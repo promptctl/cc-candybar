@@ -48,6 +48,8 @@ import {
   type SceneSample,
   type RenderWarning,
 } from "../dsl/render.js";
+import { partOf } from "../render/part.js";
+import { inClaudePane } from "../render/printed-statusline.js";
 import { standIn, transitions, type Frame } from "../render/frame.js";
 import {
   renderOptionsOf,
@@ -272,6 +274,20 @@ export function renderFrame(
         receipt,
         bar,
         handoff,
+        ...(declared.lane === "statusline" &&
+          inClaudePane(setup.req) && {
+            terminal: {
+              transitions: statusline[transitions] === true,
+              parts: statusline.rows.map((row) =>
+                row.runs.map((run) => {
+                  const part = partOf(run);
+                  return part?.kind === "body"
+                    ? { kind: part.kind, key: part.key }
+                    : (part ?? null);
+                }),
+              ),
+            },
+          }),
         displayedEvents: eventsShown,
       },
       evaluated,

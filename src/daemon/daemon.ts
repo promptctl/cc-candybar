@@ -85,6 +85,7 @@ import type { BarPaneEdge } from "./lane-setup.js";
 import type { ClaudeInputEdge } from "../claude-input/typing.js";
 import { clickLaunchVia } from "./foundations/click-launch.js";
 import { Acts } from "./acts.js";
+import { PanelHandoffs } from "./panel-handoff.js";
 import { WindowFollowers } from "./window-followers.js";
 import { DeclaredSurfaces } from "./declared-bar-panes.js";
 import { stripBound } from "./strips.js";
@@ -132,7 +133,7 @@ import {
   rendererNameOf,
   type RendererName,
 } from "./foundations/renderer-name.js";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { sessionIdOf, type SessionId } from "./foundations/session-id.js";
 import type {
   RendererBoot,
@@ -811,7 +812,37 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   let sessionsUsingTerminalPanes = new Set<SessionId>();
   const confirmedLocations = new Map<SessionId, TmuxHint>();
   let interestedSources = new Map<string, TmuxHint>();
+  const handoffs: PanelHandoffs = new PanelHandoffs({
+    clock,
+    seed: () => randomBytes(4).readUInt32LE(),
+    visible: (session) => windowFollowers.visible.has(session),
+    terminal: (session) => frameFeeds.terminal(session),
+    printed: (session) => {
+      const req = frameFeeds.latest(session);
+      const pane = req && paneHint(req.hints.tmux);
+      return pane ? windowFollowers.printed(pane) : null;
+    },
+    send(session, owner, command) {
+      const link = renderers.get(owner)?.link;
+      if (link?.kind === "window") link.configure(session, command);
+    },
+    released(session, owner, reason) {
+      log(
+        "info",
+        `statusline handoff sid=${JSON.stringify(session)} ${reason}`,
+      );
+      clock.defer("release statusline panel " + session, () => {
+        if (!serving()) return;
+        declaredSurfaces.reported();
+        const runtime = renderers.get(owner);
+        if (runtime) suspendIfUnused(runtime);
+      });
+    },
+  });
+  const panelOf = (session: SessionId) =>
+    handoffs.owner(session) ?? nameOf(session);
   const declaredSurfaces = new DeclaredSurfaces({
+    presenting: () => handoffs.sessions(),
     paneOf: (session) => {
       const latest = frameFeeds.latest(session);
       return latest === null
@@ -846,7 +877,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       // view. Its predecessor can still answer.
       for (const [name, { link }] of renderers)
         if (link.kind === "window")
-          link.panels([...desired.keys()].filter((id) => nameOf(id) === name));
+          link.panels([...desired.keys()].filter((id) => panelOf(id) === name));
     },
     clock,
     log,
@@ -883,6 +914,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // handed to the renderer, whose feeds draw them, and what each subscriber
   // was sent.
   const frameFeeds: FrameFeeds<CheckedRenderRequest> = new FrameFeeds({
+    terminalChanged: (session) => handoffs.arrive(session, "terminal"),
     publishFrame,
     acknowledgeDisplayed,
     requestChanged: (session) => {
@@ -926,6 +958,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       },
       moved: (socket) => {
         windowFollowers.tmuxMoved(socket);
+        for (const session of handoffs.sessions()) handoffs.arrive(session);
         declaredSurfaces.moved(socket);
       },
     },
@@ -940,8 +973,12 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     inputs.nativeWindowSupported,
     paneVisibility,
     (session, command) => {
-      const link = renderers.get(nameOf(session))?.link;
-      if (link?.kind === "window") link.configure(session, command);
+      const link = renderers.get(panelOf(session))?.link;
+      if (link?.kind === "window") {
+        if (command.kind === "layout" && command.placement === "inset")
+          handoffs.arrive(session, "layout");
+        link.configure(session, command);
+      }
     },
   );
   // [LAW:single-enforcer] A window follower hears its tmux server only
@@ -1092,6 +1129,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         [...holders].map((holder) => retireFrom(holder, session, [])),
       ).finally(() => {
         if (routes.get(session) === route) {
+          handoffs.end(session, "session ended");
           routes.delete(session);
           bindingProbes.delete(session);
           suspendIfUnused(runtime);
@@ -1233,24 +1271,49 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     const panel: PanelPorts = {
       reset(id) {
         const session = sessionIdOf(id);
-        if (nameOf(session) === name) windowFollowers.reset(session);
+        if (panelOf(session) === name) {
+          handoffs.lost(session);
+          windowFollowers.reset(session);
+        }
       },
       geometry(event) {
         const session = sessionIdOf(event.session);
-        if (nameOf(session) === name) windowFollowers.geometry(session, event);
+        if (panelOf(session) !== name) return;
+        // A cold panel reports hidden while it locates its first viewer.
+        // Losing a visible panel is different from waiting for that viewer.
+        if (
+          event.kind === "panelState" &&
+          (event.state === "unavailable" ||
+            (event.state === "hidden" && windowFollowers.visible.has(session)))
+        )
+          handoffs.lost(session);
+        windowFollowers.geometry(session, event);
+        if (event.kind === "panelState" && event.state === "ready")
+          handoffs.arrive(session);
       },
       input(event, current) {
-        if (event.kind !== "panelActivate") return;
         const session = sessionIdOf(event.session);
+        if (!current() || panelOf(session) !== name) return;
+        if (event.kind === "attachedPresented")
+          return handoffs.presented(session, event.presented.revision);
+        if (event.kind === "handoffEnded")
+          return handoffs.end(session, event.reason, event.seed);
+        if (event.kind === "panelPointer") return;
         const previous = clicks.get(event.attachment) ?? Promise.resolve();
         const done = previous
           .then(async () => {
-            if (!current() || nameOf(session) !== name) return;
-            const target = lineOf(readDrawnLink)(event.target);
-            const href = publishLink(target, linkSigner, {
-              session,
-              renderer: name,
-            });
+            if (!current() || panelOf(session) !== name) return;
+            const href =
+              event.kind === "attachedPress"
+                ? handoffs.href(session, event.press)
+                : nameOf(session) === name
+                  ? publishLink(
+                      lineOf(readDrawnLink)(event.target),
+                      linkSigner,
+                      { session, renderer: name },
+                    )
+                  : undefined;
+            if (!href) return;
             if (isBarLink(href)) {
               const result = await tryClickViaDaemon({ host, clock }, href);
               if (result.kind !== "ok")
@@ -1351,6 +1414,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
             subscriptions.managedFolders,
             declared.get(name)?.managedFolders,
           );
+          const prior = declared.get(name)?.lanes;
           declared.set(name, {
             sources: subscriptions.sources,
             managedFolders,
@@ -1360,6 +1424,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
             const session = id as SessionId;
             const route = routes.get(session);
             if (!route) continue;
+            if (route.name === name)
+              handoffs.selected(
+                session,
+                engineInstance(route.bundle, "webkit"),
+                prior?.[session]?.lane,
+                lane.lane,
+              );
             const selected = lane.engine ?? "node";
             const probe = bindingProbes.get(session);
             if (
@@ -1478,7 +1549,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     );
   }
   function suspendIfUnused(runtime: RendererRuntime) {
-    if (serving() && !runtimeNeeded(runtime)) {
+    if (
+      serving() &&
+      !runtimeNeeded(runtime) &&
+      !handoffs.using(runtime.renderer.name)
+    ) {
       runtime.link.suspend();
     }
   }
@@ -1620,27 +1695,33 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       const context = sessionBook.programContextOf(sid);
       if (!hint || !context)
         throw new BadVerbArgs("The session no longer reports a tmux pane");
-      await acts.inPaneTurn(hint, () =>
-        attachRelaunch({
-          sid,
-          pid,
-          hint,
-          latest,
-          active: () => serving() && active(),
-          bundle: attachBundleOf(
-            inputs.rendererEntry ?? bundle.path,
-            bundle.path,
-          ),
-          home: host.home,
-          environment: context.environment,
-          launcher,
-          release: () => launches.release(sid),
-          launchId: randomUUID(),
-          input: desktopPrograms.claudeInput,
-          sources: tmuxSourceEdges,
-          clock,
-        }),
-      );
+      handoffs.resume(sid, nameOf(sid));
+      try {
+        await acts.inPaneTurn(hint, () =>
+          attachRelaunch({
+            sid,
+            pid,
+            hint,
+            latest,
+            active: () => serving() && active(),
+            bundle: attachBundleOf(
+              inputs.rendererEntry ?? bundle.path,
+              bundle.path,
+            ),
+            home: host.home,
+            environment: context.environment,
+            launcher,
+            release: () => launches.release(sid),
+            launchId: randomUUID(),
+            input: desktopPrograms.claudeInput,
+            sources: tmuxSourceEdges,
+            clock,
+          }),
+        );
+      } catch (error) {
+        handoffs.end(sid, "relaunch failed");
+        throw error;
+      }
     },
     recordRenderer: (command) => {
       if (recordings === undefined)
@@ -1930,6 +2011,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       // [LAW:no-ambient-temporal-coupling] In the mailbox's arrival order:
       // every click ahead of it lands whole, and none behind it begins.
       ...rendererSteps("close-journal"),
+      ["statusline handoffs close", () => handoffs.close()],
       ["pane subscribers close", () => declaredSurfaces.close()],
       ["pane authority close", () => authority.close()],
       [

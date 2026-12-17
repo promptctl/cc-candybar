@@ -12,7 +12,7 @@ export interface WindowEnginePorts {
   warn(message: string): void;
   send(line: string): void;
   ended(reason: string): void;
-  changed(session: string): void;
+  changed(session: string, leaving?: boolean): void;
 }
 export interface PanelPaint {
   // A sampled paint can acknowledge acceptance just as a fitted view can.
@@ -27,6 +27,7 @@ export type PanelCanvas =
   | { readonly kind: "sampled"; sample(): PanelPaint | undefined }
   | { readonly kind: "still" };
 export interface PanelView extends PanelPaint {
+  readonly transitions: boolean;
   readonly canvas: PanelCanvas;
   commit(reason?: "presentation" | "press"): void;
   target(press: Extract<PanelEvent, { kind: "press" }>): string | undefined;

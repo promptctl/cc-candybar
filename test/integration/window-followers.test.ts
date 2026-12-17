@@ -48,6 +48,7 @@ function followers() {
     true,
     {
       loss: (socket) => losses.get(socket),
+      geometry: () => null,
       view: (socket) => views.get(socket) ?? null,
     }, configure,
   );

@@ -22,7 +22,16 @@ import {
   type OwnerFacts,
   type Response,
 } from "./foundations/protocol";
-import { REQUEST_TIMEOUT_MS } from "./foundations/request-deadline";
+import {
+  parseEffects,
+  parseHandlerUrl,
+  VERB_ATTACH_RENDERER,
+  VERB_DISPATCH,
+} from "../click/wire.js";
+import {
+  ATTACH_BUDGET_MS,
+  REQUEST_TIMEOUT_MS,
+} from "./foundations/request-deadline";
 import { keyedEnvironment, plainEnvironment } from "./foundations/session-env";
 
 export const RENDER_BUDGETS: RoundTripBudgets = {
@@ -128,10 +137,22 @@ export function tryClickViaDaemon(
   world: ClientWorld,
   url: string,
 ): Promise<ClientOutcome> {
+  const link = parseHandlerUrl(url);
+  const restarting =
+    link.ok &&
+    link.verb === VERB_DISPATCH &&
+    parseEffects(link.value).some(
+      (effect) => effect.verb === VERB_ATTACH_RENDERER,
+    );
   return requestOutcome(
     world,
     () => ({ kind: "click", url }),
-    CLICK_BUDGETS,
+    restarting
+      ? {
+          ...CLICK_BUDGETS,
+          budgetMs: CLICK_BUDGETS.budgetMs + ATTACH_BUDGET_MS,
+        }
+      : CLICK_BUDGETS,
     projectOutput,
   );
 }

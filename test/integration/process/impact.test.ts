@@ -18,13 +18,14 @@ describeChrome("Fitted browser transitions", () => {
       stdin: {
         contents: `
           import { guide } from "./transport.js";
+          import { installed } from ${JSON.stringify(path.resolve("test/browser/installed-handoff.tsx"))};
           import { probe } from ${JSON.stringify(path.resolve("test/browser/impact.tsx"))};
           import { recovery } from ${JSON.stringify(path.resolve("test/browser/recovery.tsx"))};
           import { switchRenderers } from ${JSON.stringify(path.resolve("test/browser/handoff.tsx"))};
           window.requestAnimationFrame = f => window.setTimeout(() => f(performance.now()), 16);
           window.cancelAnimationFrame = id => window.clearTimeout(id);
           const report = result => {document.body.textContent=result};
-          probe(guide).then(recovery).then(()=>switchRenderers(guide)).then(()=>report("landed"),error=>report(String(error)));
+          probe(guide).then(installed).then(recovery).then(()=>switchRenderers(guide)).then(()=>report("landed"),error=>report(String(error)));
         `,
         resolveDir: site,
       },

@@ -3,6 +3,9 @@
 // from it, that observing leaves nothing on the server, and how the client's
 // end and the server's are told apart.
 
+import { writeFileSync } from "node:fs";
+import { composeBar } from "../../src/render/frame";
+import { markStatusline, printedRows } from "../../src/render/printed-statusline";
 import { execFile, spawn } from "node:child_process";
 import { isDeepStrictEqual, promisify } from "node:util";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
@@ -119,6 +122,72 @@ function observe(socket: string, inherited = process.env) {
     heard,
   };
 }
+
+test("the same pane follows Claude's printed rows through scrolling, wrapping and copy mode", async () => {
+  const s = await server();
+  const [pane, tty] = (
+    await s.tmux(
+      "new-window",
+      "-t",
+      "a",
+      "-P",
+      "-F",
+      "#{pane_id} #{pane_tty}",
+      "sleep 900",
+    )
+  ).split(" ");
+  const observed = observe(s.socket);
+  const paint = (
+    via: "poll" | "juiced",
+    first: number,
+    ...labels: string[]
+  ) => {
+    const frame = markStatusline(
+      {
+        depth: "none",
+        rows: labels.map((text) => ({ kind: "bar", runs: [{ text }] })),
+        nextChange: Infinity,
+        motion: "still",
+        pending: [],
+      },
+      via,
+    );
+    writeFileSync(
+      tty!,
+      "\x1b[2J\x1b[" + first + ";1H" + composeBar(frame) + "  hint",
+    );
+  };
+  const position = async (
+    what: string,
+    expected: ReturnType<typeof printedRows>,
+  ) => {
+    await observed.read(what, ({ geometry }) => {
+      if (geometry.kind !== "ok") return false;
+      const at = geometry.value.panes.get(pane!)?.footer;
+      return !!at && isDeepStrictEqual(printedRows(at), expected);
+    });
+  };
+  paint("poll", 6, "  🍫 Theme");
+  await position("a short classic transcript", {
+    top: 5,
+    rows: 1,
+    via: "poll",
+  });
+  paint("juiced", 18, "   Theme", "  🍫 Theme");
+  await position("both wrapped Juiced rows", {
+    top: 17,
+    rows: 2,
+    via: "juiced",
+  });
+  await s.tmux("copy-mode", "-t", pane!);
+  await position("copy mode hides a marked line", null);
+  await s.tmux("send-keys", "-t", pane!, "-X", "cancel");
+  await position("back to the same marked lines", {
+    top: 17,
+    rows: 2,
+    via: "juiced",
+  });
+}, 15000);
 
 test("the read gives every pane's facts, and only a client that takes pane output views its session", async () => {
   const s = await server();

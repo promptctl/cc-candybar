@@ -46,7 +46,8 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     private let observeTerminal: ObserveTerminal
     private var lock: Int32 = -1
     private var emit: (WindowWire) -> Void = writeWindow
-    private var relatedMetrics: ((WindowMetrics) -> Void)?
+    private var relatedMetrics: ((WindowMetrics, @escaping () -> Void) -> Void)?
+    private var fitted = CGSize.zero
     private var viewers = [Viewer: WatchedViewer]()
     private var selected: Viewer?
     private var observation: TerminalObservation {
@@ -86,7 +87,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     // The related child already owns its DOM and navigation policy. Both
     // kinds of panel use the same WindowServer ordering and terminal grid.
     init(related web: WKWebView, observeTerminal: @escaping ObserveTerminal,
-         emit: @escaping (WindowWire) -> Void, metrics: @escaping (WindowMetrics) -> Void) {
+         emit: @escaping (WindowWire) -> Void, metrics: @escaping (WindowMetrics, @escaping () -> Void) -> Void) {
         self.web = web
         self.page = nil
         self.observeTerminal = observeTerminal
@@ -113,6 +114,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     }
 
     func retire() {
+        loaded = false
         stacking.hide()
         viewers.removeAll()
         panel.close()
@@ -192,13 +194,24 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
             }
             let cell = cells.firstCell.size
             guard let primary = NSScreen.screens.first else { hide("unavailable", "No active display"); return }
-            let native = CGRect(x: frame.minX, y: primary.frame.maxY - frame.maxY, width: frame.width, height: frame.height)
+            // NSPanel rounds its origin to whole points. Enclose the grid
+            // so a half-point inset never leaves a strip of ANSI showing.
+            let native = CGRect(x: frame.minX, y: primary.frame.maxY - frame.maxY, width: frame.width, height: frame.height).integral
             if panel.frame != native { panel.setFrame(native, display: true, animate: false) }
             if cell != metrics {
                 metrics = cell
                 let value = WindowMetrics(height: cell.height, width: cell.width)
-                if let relatedMetrics { relatedMetrics(value) } else { deliver(.metrics(value)) }
+                if let relatedMetrics {
+                    // Let WebKit fit the first picture before the window
+                    // covers the terminal. Placement may move as it fits.
+                    relatedMetrics(value) { [weak self] in
+                        guard let self, self.metrics == cell else { return }
+                        self.fitted = cell
+                        self.align()
+                    }
+                } else { deliver(.metrics(value)) }
             }
+            if relatedMetrics != nil && fitted != cell { return }
             stacking.attach(to: id, contentReady: relatedMetrics != nil)
         }
     }

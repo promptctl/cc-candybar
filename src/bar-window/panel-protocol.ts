@@ -17,10 +17,17 @@ export type PanelFrame = Tagged<"frame">;
 export type PanelEvent = Tagged<"presented" | "hover" | "press">;
 export type PanelLayout = Tagged<"layout">;
 export type NativeCommand = Tagged<"clients" | "layout" | "frame">;
+export type PanelHandoff = RecordOf<"Handoff">;
 export type PanelControl = Tagged<
-  "panelClients" | "panelLayout" | "panelPointer"
+  "panelClients" | "panelLayout" | "panelPointer" | "panelHandoff"
 >;
-export type PanelInput = Tagged<"panelActivate" | "panelPointer">;
+export type PanelInput = Tagged<
+  | "panelActivate"
+  | "panelPointer"
+  | "handoffEnded"
+  | "attachedPress"
+  | "attachedPresented"
+>;
 export type PanelGeometry = Tagged<
   "contentHeight" | "panelAvailability" | "panelState"
 >;
@@ -32,6 +39,7 @@ export type PageCommand = Tagged<
   | "attachPanel"
   | "detachPanel"
   | "panelMetrics"
+  | "panelHandoff"
   | "panelPointer"
   | "panelState"
 >;
@@ -43,9 +51,7 @@ export type PeerEvent =
       | "panelLost"
       | "panelDetached"
       | "contentHeight"
-      | "attachedPress"
       | "attachedHover"
-      | "attachedPresented"
     >;
 export type WindowEvent = Tagged<
   | "owned"

@@ -1,4 +1,5 @@
 import { compareStructural, observable, reaction, runInAction } from "mobx";
+import { printedRows } from "../render/printed-statusline.js";
 import { barWindowArgv } from "../bar-window/args.js";
 import { SOURCE_PANE_CLOSED } from "../bar-window/exit.js";
 import {
@@ -17,6 +18,7 @@ import {
 } from "../proc/launcher.js";
 import type { Timekeeper } from "../time.js";
 import {
+  paneIn,
   paneKey,
   SERVER_REPLACED,
   type SessionPane,
@@ -110,7 +112,10 @@ export class WindowFollowers {
     private readonly supported: boolean,
     // The host's one observer of each tmux server: why it cannot hear one,
     // and the panes it last read there.
-    private readonly servers: Pick<PaneVisibility, "loss" | "view">,
+    private readonly servers: Pick<
+      PaneVisibility,
+      "loss" | "view" | "geometry"
+    >,
     private readonly configure: (
       session: SessionId,
       command: GeometryCommand,
@@ -196,13 +201,30 @@ export class WindowFollowers {
     );
   }
 
+  // [LAW:no-ambient-temporal-coupling] Send the rows the observer will
+  // invalidate. An independent read could catch a transient move between
+  // identical observations and leave the panel there indefinitely.
+  private measured(pane: TmuxHint) {
+    const view = this.servers.geometry(pane.socket);
+    return view ? paneIn(view, pane)?.footer : undefined;
+  }
+
+  printed(pane: TmuxHint) {
+    return printedRows(this.measured(pane) ?? "");
+  }
+
   // [LAW:single-enforcer] The host's one observer of a tmux server says when
   // what a follower lays out from may have moved there. A follower installs
   // nothing on the server to hear it.
   tmuxMoved(socket: string) {
     for (const [session, follower] of this.active)
       if (this.live(session, follower) && follower.pane.socket === socket)
-        follower.channel.write(encodeHostCommand({ kind: "tmux" }));
+        follower.channel.write(
+          encodeHostCommand({
+            kind: "tmux",
+            footer: this.measured(follower.pane),
+          }),
+        );
   }
 
   // A session parked on its follower's report that Claude's pane closed
@@ -275,9 +297,12 @@ export class WindowFollowers {
         if (!desired.has(session)) this.desired.delete(session);
       for (const [session, want] of desired) {
         const next = this.resolve(want);
-        if (!compareStructural(this.desired.get(session), next))
+        if (!compareStructural(this.desired.get(session), next)) {
           this.desired.set(session, next);
-        if (next.kind !== "follow") this.said.delete(session);
+          // A closed pane's diagnostic belongs to that pane. A resumed
+          // session can already be drawing in its replacement.
+          this.said.delete(session);
+        }
       }
       for (const session of [...this.said.keys()])
         if (!desired.has(session)) this.said.delete(session);
@@ -390,6 +415,8 @@ export class WindowFollowers {
       },
     };
     this.active.set(sid, follower);
+    const footer = this.measured(pane);
+    if (footer) channel.write(encodeHostCommand({ kind: "tmux", footer }));
     const height = this.height.get(sid);
     if (height) channel.write(encodeHostCommand(height));
     this.clock.detach(`window follower ${sid}`, async () => {

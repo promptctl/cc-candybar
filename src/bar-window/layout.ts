@@ -15,7 +15,7 @@ import type { Launcher } from "../proc/launcher.js";
 import { runTmuxAsync, type Commands } from "../proc/tmux.js";
 import type { PanelLayout } from "./panel-protocol.js";
 import { clientKey, type Client, type Availability } from "./availability.js";
-import { statuslinePlace } from "../render/statusline-geometry.js";
+import type { PrintedRows } from "../render/printed-statusline.js";
 
 import type { TmuxHint } from "../tmux-hint.js";
 
@@ -181,12 +181,12 @@ export class WindowLayout {
   }
 
   async locate(
-    height: number,
+    statusline: PrintedRows | null,
     preferred: Client | undefined,
     observations: ReadonlyMap<string, Availability>,
   ): Promise<LayoutResult> {
     try {
-      return await this.place(height, preferred, observations);
+      return await this.place(statusline, preferred, observations);
     } catch (error) {
       // A server that ended took Claude's pane with it; one replaced at the
       // socket says so, so the session's ⚠ names the real cause.
@@ -197,7 +197,7 @@ export class WindowLayout {
   }
 
   private async place(
-    height: number,
+    statusline: PrintedRows | null,
     preferred: Client | undefined,
     observations: ReadonlyMap<string, Availability>,
   ): Promise<LayoutResult> {
@@ -252,14 +252,8 @@ export class WindowLayout {
     );
     const tiles = floating.size ? layoutTiles(original.windowLayout) : [];
     const sourceVisible = !claude.zoomed || claude.active;
-    // [LAW:one-source-of-truth] The panel lies over the rows Claude Code
-    // draws its statusline in, which Claude's pane alone decides, so the
-    // window reserves no rows of its own.
-    // [LAW:escape-local-minima] exception: those are the rows Claude Code's
-    // fullscreen footer draws it in, which a classic session's footer reaches
-    // only once its transcript fills the pane. The escape finds the
-    // statusline's rows on the pane's screen.
-    const statusline = statuslinePlace(claude.height, height);
+    if (!statusline || statusline.top + statusline.rows > claude.height)
+      return { clients, layout: hidden };
     const left = claude.left,
       top = claude.top + statusline.top;
     // [LAW:single-enforcer] The same client that supplies the viewport
@@ -278,10 +272,6 @@ export class WindowLayout {
         issue ??= observation.reason;
         continue;
       }
-      // Until the page reports its content's rows, and while Claude's pane is
-      // too short for Claude Code to show a statusline, there is nothing to
-      // lay.
-      if (statusline.rows < 1) continue;
       const xOffset = row.offsetX;
       const yOffset =
         row.offsetY - (row.statusPosition === "top" ? row.statusRows : 0);

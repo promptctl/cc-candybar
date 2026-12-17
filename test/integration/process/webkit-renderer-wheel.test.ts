@@ -73,6 +73,8 @@ testWithVisiblePanels(
     );
     const terminal = await windowTerminal(root, "wheel");
     const { tty, pane } = terminal;
+    // This fixture opens directly into the expanded Look menu.
+    terminal.paintFooter(12);
     const daemon = prepareIsolatedDaemonEnv("wh");
     // [LAW:no-ambient-temporal-coupling] Start with Look restored. This
     // measures paint and speed clicks, independent of how long the initial
@@ -879,6 +881,7 @@ testWithVisiblePanels(
     await measure(ordered.join("+"), "10x");
     await recordVisibleFrames("stack-visible.jsonl");
     tty("split-window", "-d", "-h", "-l", "62", "-t", pane, "sleep 900");
+    terminal.paintFooter(12);
     const columns = Number(
       tty("display-message", "-p", "-t", pane, "#{pane_width}"),
     );
