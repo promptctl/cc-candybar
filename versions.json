@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1151",
+      "ref": "refs/pull/1151/merge",
+      "sha": "842175012c04689d3682173e36d55061443f2db9",
+      "timestamp": "2026-12-17T05:39:05.476Z",
+      "commits": [
+        {
+          "sha": "842175012c04689d3682173e36d55061443f2db9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T05:37:29Z",
+          "message": "Merge 01ee81299c97c1dffe988900b37e50382557a38b into 550c3f3ec71979331ccd9ba98e2e66d2ce511a9e\n"
+        },
+        {
+          "sha": "01ee81299c97c1dffe988900b37e50382557a38b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T22:37:16-07:00",
+          "message": "fix(daemon): a recording command not carried out says so in the daemon's log\n\nA recording command read after its client was told TIMEOUT is not carried\nout, and the one trace of that was the connection's `answer dropped: the\nclient was already told TIMEOUT`. That line reads the same for a late reply\nwhose request did run, so the log could not show which had happened.\n\nThe recording reply now writes one `recording` line where it returns without\ncarrying the command out, under the request's accepted id, which the TIMEOUT\nanswer carried:\n\n    recording req=<id> outcome=not-carried-out reason=\"its client was already told TIMEOUT\"\n\nThe late-frame proof waits on that line for the id read off its TIMEOUT\nanswer, in place of the generic drop line. The second command's output is\nstill the assertion that decides.\n\nThe connection's four cases for a request held once read run for a click and\nfor a recording command from one block, so a recording frame already waiting\non the socket when the backstop's timer fires is pinned as read and not\nanswered TIMEOUT. The separate recording block is gone.\n\nTwo sentences said the record command prints the same words for the daemon's\nTIMEOUT answer and for its own clock running out. It does not: the message\ninside `daemon busy (...)` differs. They are deleted. The comment on the\ntimeout response names the recording reply as its third maker, and the\nheld-clock line in the testing memory excepts a request held once read.\n"
+        },
+        {
+          "sha": "31c98078a088a3e90da7899938aad35b2d704935",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T22:27:10-07:00",
+          "message": "fix(daemon): a recording command the daemon has read is answered with its outcome, and one told TIMEOUT did not run\n\n`cc-candybar record start` was refused as `daemon busy (request exceeded\n200ms)` for a command the daemon had read and was carrying out.\n\nThe connection's backstop answers TIMEOUT 200 ms after a connection opens.\nWhether it still answers once a request's frame is read is a table by kind,\nand the table bounded `recording`, while the recording client gives the round\ntrip five seconds because a recording can queue behind a turn, replace a\nprocess or publish a file. Two statements of how long the command may take\ndisagreed, and the shorter one won.\n\n`recording` joins `click` as a kind held once read, so the connection holds a\nread recording command in the phase that exists for this and answers it with\nits own outcome. The client's budget is then the one statement of how long it\nmay take.\n\nThe recording reply also read nothing of whether its client had been told\nTIMEOUT, so a frame read after the backstop answered was carried out with its\nanswer going nowhere. It now reads that fact as it starts and does not carry\nsuch a command out. The daemon's TIMEOUT answer to a recording command\ntherefore means what it means to a click: no complete frame of it was read\nbefore the backstop answered, it did not run, and it can be given again.\n\nThe client's own clock running out says no such thing, and `record` prints\n`daemon busy` for both. That wording is unchanged here.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "550c3f3ec71979331ccd9ba98e2e66d2ce511a9e",
@@ -13,28 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T22:32:54-07:00",
           "message": "test(site): the Pages site's cases run as four files by subject, over one helper that builds and probes it (#1148)\n\n* test(site): the Pages site's cases build and probe it through one helper module\n\nWhat the cases of test/integration/site.test.ts share moves as it is to\ntest/helpers/pages-site.ts, which exports it: the repository root, the\nenvironment without the deploy's LANDSCAPE_DIR, site/build.mjs as a command,\nthe probe process a test owns, and the harness that drives the public guide.\nThe file is still whole and imports them. Its 16 cases are unchanged, and\njest.setTimeout stays in the test file, because Jest keeps a timeout per file.\n\n* test(site): the Pages site's cases run as four files by subject\n\ntest/integration/site.test.ts becomes four files, each with its cases as they\nwere and in the order they had:\n\n- site-build.test.ts: the build and the dev server, 7 cases\n- site-guide.test.ts: the guide's configuration, 3 cases\n- site-inspect.test.ts: Inspect, 2 cases\n- site-project.test.ts: the guide's sample project, 4 cases\n\nA test file runs in one worker of one CI shard, so a shard cannot finish\nsooner than its longest file, and this file alone was the longest shard. Each\npiece carries jest.setTimeout itself, because Jest keeps a timeout per file.\nThe header that described the case \"the built site renders, clicks, and seeks\nits scenario with no server\" sits above that case. Each case still builds the\nsite into a directory of its own, so the pieces share no build.\n\ntest/shard-weights.generated.json is left as it is: it is regenerated from\nruns of main, and until then each new file is weighed as the table's middle\nfile.\n\n* docs(site): the Pages site helper's header says what the test files share\n\nThe header read as a claim that every build of the site by a test goes\nthrough this module, and the dev server's case starts site/build.mjs --serve\nitself. It now names what the module is: what the Pages site's test files\nshare, each once."
-        }
-      ]
-    },
-    {
-      "version": "pr-1151",
-      "ref": "refs/pull/1151/merge",
-      "sha": "c16ba326fcf28b6b06dbcbc2a14f20c441f4217b",
-      "timestamp": "2026-12-17T05:30:32.725Z",
-      "commits": [
-        {
-          "sha": "c16ba326fcf28b6b06dbcbc2a14f20c441f4217b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T22:28:32-07:00",
-          "message": "Merge 31c98078a088a3e90da7899938aad35b2d704935 into c6c97873d282a33fd7d7713e2d39dada07498bed\n"
-        },
-        {
-          "sha": "31c98078a088a3e90da7899938aad35b2d704935",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T22:27:10-07:00",
-          "message": "fix(daemon): a recording command the daemon has read is answered with its outcome, and one told TIMEOUT did not run\n\n`cc-candybar record start` was refused as `daemon busy (request exceeded\n200ms)` for a command the daemon had read and was carrying out.\n\nThe connection's backstop answers TIMEOUT 200 ms after a connection opens.\nWhether it still answers once a request's frame is read is a table by kind,\nand the table bounded `recording`, while the recording client gives the round\ntrip five seconds because a recording can queue behind a turn, replace a\nprocess or publish a file. Two statements of how long the command may take\ndisagreed, and the shorter one won.\n\n`recording` joins `click` as a kind held once read, so the connection holds a\nread recording command in the phase that exists for this and answers it with\nits own outcome. The client's budget is then the one statement of how long it\nmay take.\n\nThe recording reply also read nothing of whether its client had been told\nTIMEOUT, so a frame read after the backstop answered was carried out with its\nanswer going nowhere. It now reads that fact as it starts and does not carry\nsuch a command out. The daemon's TIMEOUT answer to a recording command\ntherefore means what it means to a click: no complete frame of it was read\nbefore the backstop answered, it did not run, and it can be given again.\n\nThe client's own clock running out says no such thing, and `record` prints\n`daemon busy` for both. That wording is unchanged here.\n"
         }
       ]
     },
