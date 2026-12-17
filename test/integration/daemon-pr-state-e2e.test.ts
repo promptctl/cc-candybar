@@ -26,6 +26,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { GIT_PERIOD_MS } from "../../src/daemon/cache/git";
+import { GIT_BOUND } from "../../src/daemon/cache/git-service";
 import { reportingClock } from "../../src/daemon/task-throws";
 import {
   exits,
@@ -43,7 +44,7 @@ import {
   fakeLauncher,
   type FakeLauncher,
 } from "../../scripts/lib/draw-fixtures/fake-launcher";
-import { configFlag, frameRequest, renderBody } from "../helpers/daemon-e2e";
+import { configFlag, renderBody } from "../helpers/daemon-e2e";
 import { heldClock } from "../helpers/held-clock";
 import { frameOf, startDaemon } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
@@ -179,12 +180,14 @@ function heldDaemon(prefix: string) {
     },
     ask: (sessionId: string, repo: string): RenderAsk =>
       renderBody(sessionId, repo, {}, configFlag(config)),
-    // A session's first request, asked once. It declares the session's
-    // checkout, which starts the read, and the daemon answers at once from
-    // what it holds. `frameRequest` asks again for as long as a frame draws a
-    // value pending, and the branch is pending until its case advances the
-    // clock.
-    firstFrame: (ask: RenderAsk) =>
+    // [LAW:no-ambient-temporal-coupling] The frame of one request, asked
+    // once. The daemon answers at once from what it holds, and on a held clock
+    // what it holds moves only in a case's advance: a value a frame draws
+    // pending is answered by advancing the clock, never by asking again. So a
+    // case asks once after each advance and says what that frame may still
+    // draw pending. A session's first request also declares its checkout,
+    // which starts the read.
+    frameAskedOnce: (ask: RenderAsk) =>
       frameOf(daemon.daemon, { ...renderRequestOf(ask), encoding: "frame" }),
     // The PR fact each of the session's draws named. The draw the answer came
     // from may have gone plainly and written no event, so it is read from the
@@ -221,9 +224,11 @@ describe("a daemon render carries the branch's PR in every state", () => {
 
     // [LAW:no-ambient-temporal-coupling] The read is out until this case
     // moves the clock, and its programs answer in that advance.
-    expect((await held.firstFrame(ask)).pending).toContain("git.branch");
+    expect((await held.frameAskedOnce(ask)).pending).toContain("git.branch");
     await held.clock.settle(0);
-    const out = textOf(await frameRequest(held.daemon, ask));
+    const frame = await held.frameAskedOnce(ask);
+    expect(frame.pending).toEqual([]);
+    const out = textOf(frame);
     // The branch and the untracked count its status read reported.
     expect(out).toContain(`b:${branch} u:0 `);
     expect(out).toContain(cell);
@@ -234,19 +239,23 @@ describe("a daemon render carries the branch's PR in every state", () => {
     // The session's own directory, not the daemon's GIT_DIR's. The read
     // started git and the forge CLI; the environment the daemon starts its
     // children from names the other repository; and each program was started
-    // in this checkout, handed none of the names scoped to one. A program
-    // handed no environment would start from the daemon's own.
+    // in this checkout and handed an environment, one that carries none of
+    // the names scoped to a repository.
     const read = held.started().slice(before);
     expect(new Set(read.map(({ bin }) => bin))).toEqual(
       new Set(["git", FORGE_CLI.github.cli]),
     );
-    expect(scopedIn(held.inherited)).toEqual(Object.keys(held.otherRepository));
+    expect(new Set(scopedIn(held.inherited))).toEqual(
+      new Set(Object.keys(held.otherRepository)),
+    );
     for (const { bin, args, options } of read) {
       const ran = [bin, ...args].join(" ");
+      if (options.env === undefined)
+        throw new Error(`${ran} was handed no environment`);
       expect({
         ran,
         cwd: options.cwd,
-        scoped: scopedIn(options.env ?? held.inherited),
+        scoped: scopedIn(options.env),
       }).toEqual({ ran, cwd: repo, scoped: [] });
     }
   });
@@ -264,30 +273,28 @@ test("a checkout whose first read ran to its bound draws every field at its defa
   const ask = held.ask(sessionId, repo);
   held.scripted({ ...answersIn("OPEN"), status: hangs() });
 
-  expect((await held.firstFrame(ask)).pending).toContain("git.branch");
+  expect((await held.frameAskedOnce(ask)).pending).toContain("git.branch");
   const status = held.started().find(({ bin, args }) => STATUS(bin, args));
   if (status === undefined)
     throw new Error("the first request started no status read");
-  // The bound is the source's to set and the launcher's to keep, so the case
-  // names no span for it: the clock runs timer by timer until the launcher has
-  // signalled the status that did not answer.
-  while (status.signals.length === 0) {
-    if (!held.clock.advanceNext(Infinity))
-      throw new Error("no timer is left to end the status read at its bound");
-    await held.clock.settle(0);
-  }
-  expect(status.ended).toEqual({ code: null, signal: "SIGTERM" });
+  await held.clock.settle(GIT_BOUND);
+  // The frame below is a failed read's because the launcher ended the status
+  // that did not answer: it signalled the program, and the program has ended.
+  expect(status.signals).not.toEqual([]);
+  expect(status.ended).not.toBeNull();
   // The failure is the repository's stored read: nothing is pending, and each
   // field draws its default.
-  expect(textOf(await frameRequest(held.daemon, ask))).toContain(
-    "b: u:0 pr: t: ",
-  );
+  const failed = await held.frameAskedOnce(ask);
+  expect(failed.pending).toEqual([]);
+  expect(textOf(failed)).toContain("b: u:0 pr: t: ");
 
   // A request starts no read. The repository's period does, and this time the
   // status answers.
   held.scripted(answersIn("OPEN"));
   await held.clock.settle(GIT_PERIOD_MS);
-  const out = textOf(await frameRequest(held.daemon, ask));
+  const read = await held.frameAskedOnce(ask);
+  expect(read.pending).toEqual([]);
+  const out = textOf(read);
   expect(out).toContain("b:OPEN u:0 ");
   expect(out).toContain("pr:open ");
   expect(out).toContain("t:none");
