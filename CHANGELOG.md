@@ -1,3 +1,9 @@
+## [1.288.1](https://github.com/promptctl/cc-candybar/compare/v1.288.0...v1.288.1) (2026-12-17)
+
+### Bug Fixes
+
+* **daemon:** a recording command the daemon has read is answered with its outcome, and one told TIMEOUT did not run ([#1151](https://github.com/promptctl/cc-candybar/issues/1151)) ([26b535e](https://github.com/promptctl/cc-candybar/commit/26b535eca8beeb87b750d2569f607b79a329ed44))
+
 ## [1.288.0](https://github.com/promptctl/cc-candybar/compare/v1.287.4...v1.288.0) (2026-12-17)
 
 ### Features
