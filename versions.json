@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "57a59d0457c3aa0d6eb9e44912db6ab7bf24fefb",
+      "timestamp": "2026-12-17T16:17:06.315Z",
+      "commits": [
+        {
+          "sha": "57a59d0457c3aa0d6eb9e44912db6ab7bf24fefb",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-17T16:14:06Z",
+          "message": "chore(release): set `package.json` to 1.298.1\n\n## [1.298.1](https://github.com/promptctl/cc-candybar/compare/v1.298.0...v1.298.1) (2026-12-17)\n\n### Bug Fixes\n\n* **menu:** keep Debug controls live while previewing the bar ([#1168](https://github.com/promptctl/cc-candybar/issues/1168)) ([7ed8c67](https://github.com/promptctl/cc-candybar/commit/7ed8c67c08b71e357caae2188893372141f80aa8))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1170",
       "ref": "refs/pull/1170/merge",
       "sha": "012c6766f5d447d372d443ad9b44f8bca41a2bf0",
@@ -63,21 +78,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T09:03:57-07:00",
           "message": "test: remove assertions on Markdown content\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "7ed8c67c08b71e357caae2188893372141f80aa8",
-      "timestamp": "2026-12-17T16:09:52.828Z",
-      "commits": [
-        {
-          "sha": "7ed8c67c08b71e357caae2188893372141f80aa8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:07:06-07:00",
-          "message": "fix(menu): keep Debug controls live while previewing the bar (#1168)\n\n* feat(motion): choose entrances and switches and bind a response to a reading\n\ncandybar-transitions-kfe1.zb3\n\n* fix(config): expose both animation names to templates without the storage prefix\n\n* fix(menu): keep Debug controls live while previewing the bar\n\nAnimate the fitted bar rows independently of the menu. Replay wakes the feed even when the last selection is unchanged. Suspend automatic dismissal while Debug is open and restore it on exit.\n\ncandybar-transitions-kfe1.fh1"
         }
       ]
     },
