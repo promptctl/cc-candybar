@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "df9b1220d3e94248aed13dd2241b86bd4f581898",
-      "timestamp": "2026-12-17T09:43:28.957Z",
+      "sha": "dea140086807dbc949483cf783c76de95a894bfd",
+      "timestamp": "2026-12-17T09:49:02.037Z",
       "commits": [
         {
-          "sha": "df9b1220d3e94248aed13dd2241b86bd4f581898",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T02:41:51-07:00",
-          "message": "feat(render): launch interacting hot metal from a fitted edge or landing (#1156)\n\n* feat(render): launch interacting hot metal from a fitted edge or landing\n\n* fix(render): let dispersed flecks fall and keep their cooling colors\n\n* fix(render): resolve an impulse at its instant and replay by fitted placement\n\n* fix(render): keep remote releases off the flight clock and resolve rebounds at contact"
+          "sha": "dea140086807dbc949483cf783c76de95a894bfd",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-17T09:47:05Z",
+          "message": "chore(release): set `package.json` to 1.290.0\n\n## [1.290.0](https://github.com/promptctl/cc-candybar/compare/v1.289.1...v1.290.0) (2026-12-17)\n\n### Features\n\n* **render:** launch interacting hot metal from a fitted edge or landing ([#1156](https://github.com/promptctl/cc-candybar/issues/1156)) ([df9b122](https://github.com/promptctl/cc-candybar/commit/df9b1220d3e94248aed13dd2241b86bd4f581898))\n"
         }
       ]
     },
