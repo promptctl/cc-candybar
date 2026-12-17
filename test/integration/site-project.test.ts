@@ -70,13 +70,13 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       assert.equal(row(first-1),"next lin!e");
       assert.equal(row(first-2),"❯ my draft");
       assert.equal(all().split("Boot ·").length,2);
-      const targets=hitMap(term,grid,narrow.display,first);
+      const targets=hitMap(term,grid,narrow.display,first,new AbortController().signal);
       // [LAW:behavior-not-structure] A scrolled terminal still activates
       // the cell beside the prompt, even after the monitor repaints it.
       assert.equal(targets.style.top,first);
       assert.equal(targets.style.left,0);
       const boot=narrow.display.lines.flat().find(cell=>cell.link?.label.startsWith("Boot"));
-      const {left,top,width}=targets.boxes.get(boot);
+      const {left,top,width}=targets.cells.boxes.get(boot);
       assert.equal(buffer.getLine(buffer.baseY+first+top).translateToString(false,left,left+width)
         .replaceAll("\\u00a0"," ").trim(),boot.link.label);
       const done=waitForFrame(()=>all().includes("Response"));
@@ -128,9 +128,8 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       assert.equal(row(reserved-1),"next lin!e");
       assert.ok(all().includes(trace));
       assert.equal(row(reserved),"","xterm reserves the web rows without duplicating them");
-      const windowMap=hitMap(term,grid,web,reserved);
-      assert.equal(windowMap.boxes,undefined);
-      assert.equal(windowMap.measure,undefined);
+      const windowMap=hitMap(term,grid,web,reserved,new AbortController().signal);
+      assert.equal(windowMap.cells,undefined);
       const refreshed={...web};
       const update=waitForFrame(display=>display===refreshed);
       shell.draw({width:cols,display:refreshed,time:null});
@@ -174,7 +173,7 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       healed.commit();
       assert.match(all(),/Test run finished\\n❯ my draft\\nnext lin!e/);
       assert.match(all(),/Tests · 4 pass · 0 fail/);
-      assert.ok(hitMap(term,grid,healed,line).boxes.size);
+      assert.ok(hitMap(term,grid,healed,line,new AbortController().signal).cells.boxes.size);
       assert.equal(buffer.cursorX,cursorBeforeSwitch);
       guide.showing(false);
       assert.equal(healed.current(),false);

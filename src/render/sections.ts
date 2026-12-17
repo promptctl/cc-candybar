@@ -17,6 +17,22 @@ export interface Section<G extends Glyph = Glyph> {
   readonly boxes: readonly Box[];
 }
 
+// [LAW:one-source-of-truth] Timing and recoil both cross the physical gap
+// between occupied spans. A point strike has zero width and height.
+export function gap(p: Box, q: Box) {
+  return Math.hypot(
+    Math.max(0, q.x - p.x - p.w, p.x - q.x - q.w),
+    Math.max(0, q.y - p.y - p.h, p.y - q.y - q.h),
+  );
+}
+
+export function nearestGap(from: readonly Box[], to: Section) {
+  let nearest = Infinity;
+  for (const p of from)
+    for (const q of to.boxes) nearest = Math.min(nearest, gap(p, q));
+  return nearest;
+}
+
 // [LAW:single-enforcer] On a fractional grid, 5 * width + width can exceed
 // 6 * width by a rounding error. Translating towards zero still carries
 // the original coordinate's precision.

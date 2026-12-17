@@ -3,11 +3,11 @@ import { sample } from "../render/choreography.js";
 import type { Frame } from "../render/frame.js";
 import {
   hasLabel,
-  glyphPicture,
   scrambleIn,
   typeIn,
   type GlyphAnimation,
 } from "../render/glyph-motion.js";
+import { glyphPicture } from "../render/glyph-frame.js";
 import type { Picture } from "../render/picture.js";
 import { changingSections } from "../render/sections.js";
 import type { Readings, Tick } from "../utils/instant.js";

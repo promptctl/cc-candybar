@@ -26,7 +26,7 @@ export function attachShell(
   interrupt: () => void,
   measure: (screen: Screen | null, openingRows: number) => { cols: number; rows: number },
   resize: (cols: number) => void,
-  present: (display: Screen["display"] | undefined, first: number) => void,
+  present: (display: Screen["display"] | undefined, first: number, lifetime: AbortSignal) => void,
 ) {
   const prompt = new Prompt();
   const tty = new Tty(terminal.cols, terminal.rows, 8, {
@@ -46,6 +46,9 @@ export function attachShell(
   let queue = "";
   let screen: Screen | null = null;
   let painted: Screen["display"] | undefined;
+  // [LAW:single-enforcer] The shell owns the viewport. A scroll, a
+  // replacement write or disposal invalidates any pending row capture.
+  let presentation: AbortController | undefined;
   let painting = false;
   let dirty = false;
   let cursorRow = 0;
@@ -55,7 +58,9 @@ export function attachShell(
     if (painting || closed) return;
     const buffer = terminal.buffer.active;
     const first = buffer.cursorY + rowsAfterCursor + 1;
-    present(painted?.current() ? painted : undefined, first);
+    presentation?.abort();
+    presentation = new AbortController();
+    present(painted?.current() ? painted : undefined, first, presentation.signal);
   }
 
   // [LAW:no-ambient-temporal-coupling] xterm parses asynchronously. Erase
@@ -67,6 +72,7 @@ export function attachShell(
       dirty = true;
       return;
     }
+    presentation?.abort();
     painting = true;
     const erase = "\r" + up(cursorRow) + "\x1b[J";
     if (tty.col !== terminal.cols) opening = wrapOpening(opening.text);
@@ -191,6 +197,7 @@ export function attachShell(
     paint,
     close() {
       closed = true;
+      presentation?.abort();
       terminal.dispose();
     },
   };

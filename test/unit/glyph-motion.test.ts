@@ -11,12 +11,13 @@ import { panelRows } from "../../src/bar-window/panel-rows";
 import { choreograph, sample } from "../../src/render/choreography";
 import { composeBar, textOf } from "../../src/render/frame";
 import {
-  glyphPicture,
   scrambleIn,
   typeIn,
   glyphEffect,
+  paintGlyphs,
   type GlyphAnimation,
 } from "../../src/render/glyph-motion";
+import { glyphPicture } from "../../src/render/glyph-frame";
 import { partKey } from "../../src/render/part";
 import { inPixels } from "../../src/render/picture";
 import {
@@ -142,6 +143,26 @@ test("the backspace cursor crosses spaces erased between letters", () => {
     { phase: "moving", section: cue!.section, cue: cue!, progress: 0.5 },
   ]);
   expect(textOf(frame)).toBe("A █▓");
+});
+
+test("backspace removes paper even at an originally blank column", () => {
+  const before = juicedPicture(barOf([{ text: "CANDY BAR", bg: "#235412" }]));
+  const empty = juicedPicture(barOf());
+  const cue = choreograph(before.picture, empty.picture, 13).cues[0]!;
+  const space = cue.section.glyphs.find((g) => g.text === " ")!;
+  const read = (progress: number) =>
+    paintGlyphs(scrambleIn.glyphs, [
+      { phase: "moving", section: cue.section, cue, progress },
+    ]).get(space.id);
+  expect(read(0)).toBe(" ");
+  expect(read(0.99)).toBeNull();
+  const clear = before.paint([
+    { phase: "moving", section: cue.section, cue, progress: 0.99 },
+  ]);
+  expect(clear.rows[0]!.runs).toEqual([
+    { text: "█▓▒░", bg: "#235412" },
+    { text: "     " },
+  ]);
 });
 
 const ready = {
