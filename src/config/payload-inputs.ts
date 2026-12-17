@@ -112,12 +112,13 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
   // the label and the bar trace to one resolution. The daemon always provides
   // each; the default is the unreachable-absence floor.
   ...EFFECTIVE_INPUTS,
-  // [LAW:one-source-of-truth] Each family speaks its members' primitive.
-  // With no follower the laneless member supplies the input's floor.
+  // [LAW:single-enforcer] The declaration supplies a type. Only a draw
+  // knows which renderer supplies the value.
   ...Object.fromEntries(
     FAMILY_NAMES.map((name) => {
       const path = effectiveVarOf(name);
-      return [path, effectiveInput(PER_RENDERER[name].input, path)];
+      const type = wireKindOf(PER_RENDERER[name].typeField);
+      return [path, { kind: "input", path, type } satisfies VariableDecl];
     }),
   ),
   ...Object.fromEntries(

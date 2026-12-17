@@ -1,4 +1,5 @@
 import { linksOf } from "../../scripts/lib/drive-bar";
+import { MOVING_FPS } from "../../src/config/lanes";
 import { placementSeedOf } from "../../src/config/layout-ops";
 import {
   DEAL_TRANSITION_KEY,
@@ -54,7 +55,8 @@ const declarations = {
     },
     plain: { set: "shade", to: "middle" },
     cycle: { set: "theme", cycle: ["nord", "dracula"], animate: "reel" },
-    together: { do: ["setTheme", "plain"], animate: "reel" },
+    switchBar: { set: "renderer", to: "native" },
+    together: { do: ["setTheme", "plain", "switchBar"], animate: "reel" },
   },
   segments: {
     mark: {
@@ -75,10 +77,16 @@ function wireAnswer(output: RendererOutput) {
 }
 
 test.each([
-  ["DEAL", true], ["SET", true], ["RING", true], ["COMPOUND", true], ["SET", false],
+  ["DEAL", true, false],
+  ["SET", true, false],
+  ["RING", true, false],
+  ["COMPOUND", true, false],
+  ["COMPOUND", false, false],
+  ["SET", false, false],
+  ["SET", false, true],
 ] as const)(
-  "the signed request %s starts at nord when its accepted renderer allows reels (pane enabled: %s)",
-  async (label, tmuxTransitions) => {
+  "the signed request %s starts at nord when its accepted renderer allows reels (pane enabled: %s, released: %s)",
+  async (label, tmuxTransitions, released) => {
     const config = JSON.stringify({
       ...declarations,
       globals: { ...declarations.globals, tmuxTransitions },
@@ -143,6 +151,17 @@ test.each([
     expect(linksOf(second).find((l) => l.text === label)?.url).not.toBe(url);
     answered(await handIn(warm, receipt(feed.receipt)));
 
+    // [LAW:no-ambient-temporal-coupling] A later statusline receipt is
+    // passive under the pane. After it leaves, a new poll owns motion.
+    if (released)
+      answered(await handIn(warm, { kind: "viewers", viewers: {} }));
+    const poll = presentOf(
+      answered(
+        await handIn(warm, { kind: "request", id: 2 as RequestId, context }),
+      ).effects,
+    );
+    answered(await handIn(warm, receipt(poll.id)));
+
     const parsed = parseClick(url, TEST_SIGNER);
     if (parsed.kind !== "link") throw Error(parsed.problem);
     expect(parsed.source).toEqual(source);
@@ -186,6 +205,15 @@ test.each([
         },
         renderer !== warm,
       );
+      const pane = renderer === warm && !released;
+      expect(Object.fromEntries(clicked.record)).toMatchObject({
+        reel: "requested",
+        reelRenderer: pane ? "tmux" : "native",
+        reelCadence: renderer === warm ? "accepted" : "cold",
+        reelFps: String(pane ? MOVING_FPS : 1),
+        reelMinHold: String(1 / (pane ? MOVING_FPS : 1)),
+        reelTransitionsAtReceipt: String(!pane || tmuxTransitions),
+      });
       const commits = clicked.effects.filter(
         (e) => e.kind === "settings-commit",
       );
@@ -198,15 +226,20 @@ test.each([
         before: null,
         after: "dracula",
       });
+      if (label === "COMPOUND")
+        expect(commit.picks).toContainEqual({
+          key: "renderer",
+          before: null,
+          after: "native",
+        });
       const ack = await turn(renderer, receipt(commit.id));
       const picks = ack.stored.find((w) => w.store === "session-state");
       const record =
         label === "DEAL"
           ? readDealTransition(picks?.value?.[DEAL_TRANSITION_KEY] ?? null)
           : readTransition(picks?.value?.[SETTINGS_TRANSITION_KEY] ?? null);
-      // Both clicks have the same signed source and choice of renderer.
-      // Only the warm renderer has accepted the pane's motion.
-      if (renderer === warm && !tmuxTransitions) {
+      // Even a click switching to native starts on the accepted clock.
+      if (pane && !tmuxTransitions) {
         expect(record).toBeNull();
         continue;
       }

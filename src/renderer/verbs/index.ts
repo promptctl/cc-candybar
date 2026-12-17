@@ -148,7 +148,7 @@ import {
   settingDrafts,
   draftKeys,
   themeDefaultSave,
-  visibleSettings,
+  sessionSettings,
   settingsSnapshot,
   type SettingsSnapshot,
 } from "../setting-drafts";
@@ -275,16 +275,19 @@ export interface DaemonContext {
     sid: SessionId,
     origin: RenderOrigin,
     snapshot: () => SettingsSnapshot,
-    received: Tick,
+    receipt: SettingsReceipt,
     animate: boolean,
     ruleSeeds?: ReadonlyMap<string, string>,
   ) =>
-    | ((
-        change: SettingsPresentation,
-        visible: SettingsSnapshot,
-        reselected: readonly string[],
-        dealt: ReadonlyMap<string, readonly string[]>,
-      ) => void)
+    | {
+        readonly before: SettingsSnapshot["values"];
+        present(
+          change: SettingsPresentation,
+          visible: SettingsSnapshot,
+          reselected: readonly string[],
+          dealt: ReadonlyMap<string, readonly string[]>,
+        ): void;
+      }
     | undefined;
   readonly settingsChanged?: (
     session: SessionId,
@@ -323,6 +326,11 @@ export interface DaemonContext {
     by: Drawing["by"],
     key: string,
   ) => string | undefined;
+}
+
+export interface SettingsReceipt {
+  readonly received: Tick;
+  readonly record: RequestFacts;
 }
 
 // Session presentation data. A consumer decides whether it needs any frames.
@@ -2136,7 +2144,7 @@ function journaled<C extends DaemonContext>(
   ctx: C,
   effects: Effect[],
   handler: (ctx: Journaled<C>) => void,
-  received?: Tick,
+  receipt?: SettingsReceipt,
   animate = false,
   ruleSeeds?: ReadonlyMap<string, string>,
 ): void {
@@ -2328,34 +2336,33 @@ function journaled<C extends DaemonContext>(
   // Resolve presentation against the same layered config as the bar, once on
   // each side of the commit. Only a renderer with a consumer pays this cost.
   const pick = (key: string) => ctx.edits.view.get(sid, key);
-  let prior: SettingsSnapshot | undefined;
-  const atReceipt = (of: RenderOrigin) =>
-    (prior ??= settingsSnapshot(scoped.configFor(of, sid), pick));
-  const observe =
-    received !== undefined && origin !== null && ctx.observeSettings
+  const received = receipt?.received;
+  const observation =
+    receipt && origin !== null && ctx.observeSettings
       ? ctx.observeSettings(
           sid,
           origin,
-          () => atReceipt(origin),
-          received,
+          () => settingsSnapshot(scoped.configFor(origin, sid), pick),
+          receipt,
           animate,
           ruleSeeds,
         )
       : undefined;
+  const observe = observation?.present;
   const before =
-    received !== undefined &&
-    (ctx.settingsChanged || observe) &&
+    observation?.before ??
+    (receipt &&
+    ctx.settingsChanged &&
     origin !== null &&
-    (observe ||
-      journal.writtenFile !== undefined ||
+    (journal.writtenFile !== undefined ||
       saved !== null ||
       requested.finish !== undefined ||
       aside.held(sid).has(EDIT_MODE_KEY) ||
       [...journal.writes(sid).keys()].some(
         (key) => key === EDIT_MODE_KEY || isSettingKey(key),
       ))
-      ? atReceipt(origin).values
-      : null;
+      ? sessionSettings(scoped.configFor(origin, sid), pick).values()
+      : null);
   const dealPicks = new Map(
     [...chosen].flatMap(([key, choice]) =>
       choice.options
@@ -2368,10 +2375,10 @@ function journaled<C extends DaemonContext>(
   // and write an unrelated setting on the ordinary session clock.
   const dealValues =
     observe && animate && origin !== null && dealPicks.size
-      ? visibleSettings(
+      ? sessionSettings(
           scoped.configFor(origin, sid),
           (key) => dealPicks.get(key)?.value ?? pick(key),
-        )
+        ).values()
       : null;
   // [LAW:no-ambient-temporal-coupling] Save releases the draft only in the
   // host's successful acknowledgement turn. Conflict and failure keep the
@@ -2519,7 +2526,9 @@ export function runClick(click: AdmittedClick, ctx: VerbContext): void {
         ctx.clickLanded(sid);
       }
     },
-    ctx.received,
+    ctx.received === undefined
+      ? undefined
+      : { received: ctx.received, record: ctx.record },
     click.animate === "reel",
     click.ruleSeeds && new Map(Object.entries(click.ruleSeeds)),
   );

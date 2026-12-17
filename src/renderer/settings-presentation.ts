@@ -32,10 +32,11 @@ import {
   settingReel,
 } from "../render/setting-reel.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
-import type { SettingsPresentation } from "./verbs/index.js";
+import { noteFacts } from "../daemon/foundations/request-event.js";
+import type { SettingsPresentation, SettingsReceipt } from "./verbs/index.js";
 import type { SettingsSnapshot } from "./setting-drafts.js";
 import type { PresentedFrames } from "./presented-frames.js";
-import type { Instant, Readings, Tick } from "../utils/instant.js";
+import type { Instant, Readings } from "../utils/instant.js";
 import { ANIMATION_SPEEDS } from "../themes/policy.js";
 
 // The animation is relative to its own start and independent of any surface.
@@ -215,7 +216,7 @@ export function observeTransition(
   session: SessionId,
   origin: RenderOrigin,
   snapshot: () => SettingsSnapshot,
-  received: Tick,
+  { received, record }: SettingsReceipt,
   readings: Readings,
   hostClock: string | undefined,
   animate: boolean,
@@ -224,7 +225,10 @@ export function observeTransition(
 ) {
   const raw = store.get(session, SETTINGS_TRANSITION_KEY);
   const rawDeal = store.get(session, DEAL_TRANSITION_KEY);
-  if (!animate && raw === null && rawDeal === null) return undefined;
+  if (!animate && raw === null && rawDeal === null) {
+    record.push(["reel", "none"]);
+    return undefined;
+  }
   const id = originKey(origin);
   const scope = dealOrigin(id, hostClock);
   const oldDeal = heldRecord(readDealTransition(rawDeal), log);
@@ -234,11 +238,12 @@ export function observeTransition(
   // [LAW:no-ambient-temporal-coupling] Only accepted motion establishes a
   // cadence. A new follower, a passive request or a pending frame cannot.
   const { renderer, fps, source } = frames.cadence(session);
-  const { config, globals: before } = snapshot();
+  const { config, globals, values: before } = snapshot();
+  const initial = inForce(globals, renderer);
   const held = frames.effects(session, previous?.clock);
   const clock = held.timelineAtReceipt(
     wall,
-    () => ANIMATION_SPEEDS[inForce(before, renderer).animationSpeed],
+    () => ANIMATION_SPEEDS[initial.animationSpeed],
   );
   const start = Timeline.at(clock, wall);
   const alive = [
@@ -250,20 +255,24 @@ export function observeTransition(
   });
   // A step holds for a whole refresh of the last display to show motion.
   const sessionHold = clock.playing ? clock.rate / fps : 0;
-  return (
+  // [LAW:nothing-unseen] The click owns the timing evidence. Its commit
+  // can land in a later turn and can itself change the transitions switch.
+  noteFacts(record, {
+    reel: animate ? "requested" : "maintain",
+    reelRenderer: renderer,
+    reelCadence: source,
+    reelFps: String(fps),
+    reelRate: String(clock.rate),
+    reelMinHold: String(sessionHold),
+    reelTransitionsAtReceipt: String(initial.transitions),
+  });
+  const present = (
     change: SettingsPresentation,
     { globals, values }: SettingsSnapshot,
     reselected: readonly string[],
     dealt: ReadonlyMap<string, readonly string[]>,
   ) => {
     const { transitions } = inForce(globals, renderer);
-    // [LAW:nothing-unseen] Report the evidence for the hold, including a
-    // cold start where a configured feed has never shown this session.
-    if (animate)
-      log(
-        "info",
-        `settings reel sid=${JSON.stringify(session)} drawnBy=${renderer} cadence=${source} fps=${fps} rate=${clock.rate} minHold=${sessionHold} transitions=${transitions}`,
-      );
     const tracks = new Map(transitions ? alive.map((t) => [t.key, t]) : []);
     const choices = [...change.changes];
     for (const key of reselected) {
@@ -324,4 +333,5 @@ export function observeTransition(
       deals.length && scope !== null ? { origin: scope, tracks: deals } : null,
     );
   };
+  return { before, present };
 }

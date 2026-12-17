@@ -119,11 +119,11 @@ import {
   settingTable,
   type PlacementRow,
 } from "../config/setting-table.js";
-import { SETTINGS, SETTING_NAMES } from "../config/setting-projections.js";
+import { SETTING_NAMES } from "../config/setting-projections.js";
 import {
   type FamilyName,
   type MemberField,
-  isMemberField,
+  settingOnDraw,
   type SettingName,
   type ValuedField,
 } from "../config/globals-fields.js";
@@ -1742,8 +1742,11 @@ export function drawDsl(
   // their settings cannot hold: each globals setting's fold answer, and each
   // drawn placement's.
   const table = settingTable(config);
-  const worn = (name: SettingName): string => {
+  const worn = (setting: SettingName): string | undefined => {
+    const name = settingOnDraw(setting, selection.drawingRenderer);
     switch (name) {
+      case undefined:
+        return undefined;
       case "theme":
         return theme.name;
       case "style":
@@ -1753,21 +1756,17 @@ export function drawDsl(
       case "preset":
         return preset;
       default:
-        // A stale pick can belong to an inactive renderer. Its control
-        // still publishes its own settled value. [LAW:one-source-of-truth]
-        return settingSpelling(
-          isMemberField(name)
-            ? store.read(SETTINGS[name].effectiveVar)
-            : selection[name],
-        );
+        return settingSpelling(selection[name]);
     }
   };
   const stale: StalePick[] = [
     ...SETTING_NAMES.flatMap((name) => {
       const decided = selection.decidedBy[name];
-      return decided.kind === "stale"
-        ? [{ row: table.globals[name], raw: decided.raw, wears: worn(name) }]
-        : [];
+      if (decided.kind !== "stale") return [];
+      const wears = worn(name);
+      return wears === undefined
+        ? []
+        : [{ row: table.globals[name], raw: decided.raw, wears }];
     }),
     ...drawnSlots.flatMap((row) => {
       const folded = placementFold(row, registry.held(row.key));

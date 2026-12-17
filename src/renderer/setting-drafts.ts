@@ -111,8 +111,9 @@ const NOT_CUSTOMIZED = (): boolean => false;
 function sessionGlobals(
   config: DslConfig,
   sessionPick: (key: string) => string | null,
+  customized: (preset: string) => boolean = NOT_CUSTOMIZED,
 ): EffectiveGlobals {
-  return resolveEffectiveGlobals(config, sessionPick, NOT_CUSTOMIZED);
+  return resolveEffectiveGlobals(config, sessionPick, customized);
 }
 
 // [LAW:one-source-of-truth] The settings other settings resolve THROUGH, in
@@ -190,21 +191,33 @@ export function sessionSettingValue(
   return spelled(sessionGlobals(config, sessionPick), name);
 }
 
-// [LAW:one-source-of-truth] Capture a click's config, typed settings and
-// editable spellings together on each side of its commit.
+// [LAW:one-source-of-truth] Bind the editable spellings to the same
+// globals and picks as the view. A view tracks placement reads separately
+// and needs them only while a reel is running.
+export function sessionSettings(
+  config: DslConfig,
+  pick: (key: string) => string | null,
+  customized?: (preset: string) => boolean,
+) {
+  const globals = sessionGlobals(config, pick, customized);
+  return { globals, values: () => visibleSettings(config, pick, globals) };
+}
+
+// [LAW:no-ambient-temporal-coupling] A click needs a fixed value on each
+// side of its commit, including the picks that the commit will replace.
 export function settingsSnapshot(
   config: DslConfig,
   pick: (key: string) => string | null,
 ) {
-  const globals = sessionGlobals(config, pick);
-  return { config, globals, values: visibleSettings(config, pick, globals) };
+  const { globals, values } = sessionSettings(config, pick);
+  return { config, globals, values: values() };
 }
 export type SettingsSnapshot = ReturnType<typeof settingsSnapshot>;
 
-export function visibleSettings(
+function visibleSettings(
   config: DslConfig,
   pick: (key: string) => string | null,
-  globals = sessionGlobals(config, pick),
+  globals: EffectiveGlobals,
 ) {
   const { blocked } = placementOrder(config, pick);
   const values = new Map<string, string | null>();

@@ -945,14 +945,14 @@ function build(
     locations: booted.locations,
     configWrites,
     settingsChanged,
-    observeSettings: (sid, origin, snapshot, received, animate, ruleSeeds) =>
+    observeSettings: (sid, origin, snapshot, receipt, animate, ruleSeeds) =>
       observeTransition(
         edits.view,
         renderCache.presentations,
         sid,
         origin,
         snapshot,
-        received,
+        receipt,
         { at: time.at, tick: time.tick },
         booted.hostClock,
         animate,

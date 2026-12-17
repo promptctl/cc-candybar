@@ -472,6 +472,8 @@ function rendererSetting<S extends string, Rows extends PerRenderer<ValuedRow>>(
   suffix: S,
   rows: Rows,
 ) {
+  // [LAW:one-source-of-truth] This spelling is persisted in both config
+  // files and session picks. Controls and readers share it with the writer.
   const key = <R extends Renderer>(renderer: R) =>
     `${renderer}${suffix}` as const;
   const field = <R extends Renderer>(renderer: R) => ({
@@ -483,11 +485,13 @@ function rendererSetting<S extends string, Rows extends PerRenderer<ValuedRow>>(
   // renderers. Each call pairs a single key with that same renderer's row.
   type Member = { [R in Renderer]: ReturnType<typeof field<R>> }[Renderer];
   const fields = RENDERER_NAMES.map(field) as readonly Member[];
-  return { fields, key, input: key(LANELESS) };
+  // A family publishes one primitive even when its option domains differ.
+  return { fields, key, typeField: key(LANELESS) };
 }
 
-// [LAW:one-source-of-truth] Pushed bars fade by default. The guide reads
-// the visitor's motion preference. Polls are too far apart for smooth fades.
+// [LAW:one-source-of-truth] Polls are too far apart for smooth fades
+// or a fast animation clock. Pushed frames can show both at 5x. The guide
+// starts fades only when the visitor's motion preference permits them.
 const pushedTransitions = PAGE_HOST ? PAGE_HOST.transitions : true;
 const fadeLabel = PAGE_HOST ? "transitions" : "fade in/out";
 
@@ -531,8 +535,8 @@ export type KeyFor<N extends FamilyName, R extends Renderer> = Extract<
   MemberOf<N>,
   { renderer: R }
 >["key"];
-const MEMBERS = FAMILY_NAMES.flatMap<Member>(
-  (name) => PER_RENDERER[name].fields,
+const MEMBERS = FAMILY_NAMES.flatMap((family) =>
+  PER_RENDERER[family].fields.map((field: Member) => ({ ...field, family })),
 );
 
 // [LAW:types-are-the-program] exception: fromEntries forgets the link
@@ -543,6 +547,13 @@ const MEMBER_ROWS = Object.fromEntries(
 
 export function isMemberField(key: string): key is MemberField {
   return Object.hasOwn(MEMBER_ROWS, key);
+}
+
+// [LAW:one-source-of-truth] A stale pick can explain a frame only if
+// its setting contributed to the draw. Look up the name the walk received.
+export function settingOnDraw(name: SettingName, renderer: Renderer) {
+  if (!isMemberField(name)) return name;
+  return MEMBERS.find((m) => m.key === name && m.renderer === renderer)?.family;
 }
 
 export const HIDDEN_MEMBERS: ReadonlySet<string> = new Set(
