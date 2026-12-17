@@ -27,7 +27,7 @@ export function dealSettings(
   frame: readonly string[],
 ): DealPick[] {
   const table = settingTable(config);
-  const { values: visible } = visibleSettings(config, pick);
+  const visible = visibleSettings(config, pick);
   const domains = configOptionDomains(config);
   const propose = (
     row: SettingRow,

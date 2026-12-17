@@ -149,7 +149,8 @@ import {
   draftKeys,
   themeDefaultSave,
   visibleSettings,
-  type VisibleSettings,
+  settingsSnapshot,
+  type SettingsSnapshot,
 } from "../setting-drafts";
 import {
   CONFIG_KEY_TO_SETTING,
@@ -273,14 +274,14 @@ export interface DaemonContext {
   readonly observeSettings?: (
     sid: SessionId,
     origin: RenderOrigin,
-    config: () => DslConfig,
+    snapshot: () => SettingsSnapshot,
     received: Tick,
     animate: boolean,
     ruleSeeds?: ReadonlyMap<string, string>,
   ) =>
     | ((
         change: SettingsPresentation,
-        visible: VisibleSettings,
+        visible: SettingsSnapshot,
         reselected: readonly string[],
         dealt: ReadonlyMap<string, readonly string[]>,
       ) => void)
@@ -2327,12 +2328,15 @@ function journaled<C extends DaemonContext>(
   // Resolve presentation against the same layered config as the bar, once on
   // each side of the commit. Only a renderer with a consumer pays this cost.
   const pick = (key: string) => ctx.edits.view.get(sid, key);
+  let prior: SettingsSnapshot | undefined;
+  const atReceipt = (of: RenderOrigin) =>
+    (prior ??= settingsSnapshot(scoped.configFor(of, sid), pick));
   const observe =
     received !== undefined && origin !== null && ctx.observeSettings
       ? ctx.observeSettings(
           sid,
           origin,
-          () => scoped.configFor(origin, sid),
+          () => atReceipt(origin),
           received,
           animate,
           ruleSeeds,
@@ -2350,7 +2354,7 @@ function journaled<C extends DaemonContext>(
       [...journal.writes(sid).keys()].some(
         (key) => key === EDIT_MODE_KEY || isSettingKey(key),
       ))
-      ? visibleSettings(scoped.configFor(origin, sid), pick).values
+      ? atReceipt(origin).values
       : null;
   const dealPicks = new Map(
     [...chosen].flatMap(([key, choice]) =>
@@ -2367,7 +2371,7 @@ function journaled<C extends DaemonContext>(
       ? visibleSettings(
           scoped.configFor(origin, sid),
           (key) => dealPicks.get(key)?.value ?? pick(key),
-        ).values
+        )
       : null;
   // [LAW:no-ambient-temporal-coupling] Save releases the draft only in the
   // host's successful acknowledgement turn. Conflict and failure keep the
@@ -2425,7 +2429,7 @@ function journaled<C extends DaemonContext>(
       origin !== null &&
       before !== null
     ) {
-      const visible = visibleSettings(ctx.configFor(origin, sid), pick);
+      const visible = settingsSnapshot(ctx.configFor(origin, sid), pick);
       const current = visible.values;
       const changes = [...before].flatMap(([key, was]) => {
         const after = current.get(key) ?? null;
@@ -2440,14 +2444,13 @@ function journaled<C extends DaemonContext>(
           const dealt = new Map<string, readonly string[]>(
             [...dealPicks].map(([key, choice]) => [key, choice.options]),
           );
-          const config = ctx.configFor(origin, sid);
           for (const { key, after } of changes)
             if (
               after !== null &&
               !chosen.has(key) &&
               dealValues?.get(key) === after
             )
-              dealt.set(key, impliedStrip(config, key, after));
+              dealt.set(key, impliedStrip(visible.config, key, after));
           observe(change, visible, reselected, dealt);
         }
         if (changes.length) ctx.settingsChanged?.(sid, change);

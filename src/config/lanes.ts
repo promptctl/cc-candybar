@@ -4,6 +4,7 @@ import {
   SAYS_WHERE_POINTER_ACTS,
   type FeedEncoding,
 } from "../render/encodings.js";
+import { keyedBy } from "./keyed-by.js";
 import type { TemplateVarDecl } from "./dsl-types.js";
 import {
   DRAWS_BAR_ITSELF,
@@ -54,7 +55,7 @@ export const LANES = {
 export const ENGINE_NAMES = ["node", "webkit"] as const;
 export type RendererEngine = (typeof ENGINE_NAMES)[number];
 export type Lane = keyof typeof LANES;
-export const LANE_NAMES = Object.keys(LANES) as readonly Lane[];
+export const { names: LANE_NAMES, record: perLane } = keyedBy(LANES);
 
 // What a renderer needs before a session can choose it, said once each: the
 // menu says it of the session it draws for, and `--help` of every session.
@@ -141,17 +142,9 @@ export const RENDERERS = {
   >
 >;
 export type Renderer = keyof typeof RENDERERS;
-export const RENDERER_NAMES = Object.keys(RENDERERS) as readonly Renderer[];
-
-// [LAW:types-are-the-program] One value for every way of drawing a bar.
 export type PerRenderer<T> = Readonly<Record<Renderer, T>>;
-export function perRenderer<T>(
-  value: (renderer: Renderer) => T,
-): PerRenderer<T> {
-  return Object.fromEntries(
-    RENDERER_NAMES.map((renderer) => [renderer, value(renderer)]),
-  ) as PerRenderer<T>;
-}
+export const { names: RENDERER_NAMES, record: perRenderer } =
+  keyedBy(RENDERERS);
 
 // [LAW:one-source-of-truth] Claude Code polls the statusline without a
 // lane roughly once a second. The feed pushes frames to every other renderer.
@@ -300,16 +293,6 @@ export const laneFeedVar = <F extends keyof LaneFeed>(
   lane: Lane,
   field: F,
 ): `feeds.${Lane}.${F}` => `feeds.${lane}.${field}`;
-
-// [LAW:types-are-the-program] A record total over LANES, one value per lane:
-// the one place the totality `Object.fromEntries` cannot see is asserted.
-export function perLane<T>(
-  value: (lane: Lane) => T,
-): Readonly<Record<Lane, T>> {
-  return Object.fromEntries(
-    LANE_NAMES.map((lane) => [lane, value(lane)]),
-  ) as Record<Lane, T>;
-}
 
 // A session no lane follows, on every lane.
 export const UNFOLLOWED_FEEDS: LaneFeeds = perLane(() => UNFOLLOWED);

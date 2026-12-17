@@ -67,6 +67,7 @@ import {
   type PerRenderer,
   type RendererEngine,
   RENDERERS,
+  RENDERER_NAMES,
   RENDERER_GLYPH,
   RENDERER_SETTING,
   type Renderer,
@@ -76,6 +77,7 @@ import type {
   LibraryEntry,
   OptionLabel,
 } from "./option-domain.js";
+import { keyedBy } from "./keyed-by.js";
 import { SETTINGS_NS } from "./reserved-names.js";
 import type { ControlDomain, FieldDomain } from "./setting-control.js";
 import type { SettingRange, TemplateVarDecl } from "./dsl-types.js";
@@ -463,8 +465,8 @@ function engineField<T extends RendererEngine>(
   return { kind: "config", ...enumValues(allowed), floor };
 }
 
-// [LAW:one-type-per-behavior] A family declares ordinary rows. Only their
-// names and the choice of which one a draw reads depend on the renderer.
+// [LAW:one-type-per-behavior] A family joins ordinary globals rows.
+// Each row retains its own domain, default and controls.
 type ValuedRow = Extract<FieldRow, { kind: "session" | "config" }>;
 function rendererSetting<S extends string, Rows extends PerRenderer<ValuedRow>>(
   suffix: S,
@@ -472,24 +474,23 @@ function rendererSetting<S extends string, Rows extends PerRenderer<ValuedRow>>(
 ) {
   const key = <R extends Renderer>(renderer: R) =>
     `${renderer}${suffix}` as const;
-  // [LAW:types-are-the-program] perRenderer covers the table. Preserve the
-  // correlation between a member's key and its own domain (e.g. WebKit only).
-  const members = perRenderer((renderer) => ({
+  const field = <R extends Renderer>(renderer: R) => ({
     renderer,
     key: key(renderer),
     row: rows[renderer],
-  })) as {
-    readonly [R in Renderer]: {
-      readonly renderer: R;
-      readonly key: `${R}${S}`;
-      readonly row: Rows[R];
-    };
-  };
-  return { members, key, input: key(LANELESS) };
+  });
+  // [LAW:types-are-the-program] exception: map widens R to the union of
+  // renderers. Each call pairs a single key with that same renderer's row.
+  type Member = { [R in Renderer]: ReturnType<typeof field<R>> }[Renderer];
+  const fields = RENDERER_NAMES.map(field) as readonly Member[];
+  return { fields, key, input: key(LANELESS) };
 }
 
-// [LAW:one-source-of-truth] Polls are too far apart for smooth fades.
-// The guide supplies its viewer's motion preference for its pushed displays.
+// [LAW:one-source-of-truth] Pushed bars fade by default. The guide reads
+// the visitor's motion preference. Polls are too far apart for smooth fades.
+const pushedTransitions = PAGE_HOST ? PAGE_HOST.transitions : true;
+const fadeLabel = PAGE_HOST ? "transitions" : "fade in/out";
+
 export const PER_RENDERER = {
   animationSpeed: rendererSetting(
     "Speed",
@@ -511,29 +512,38 @@ export const PER_RENDERER = {
     "Transitions",
     perRenderer((renderer) =>
       boolSetting(
-        !isPolled(renderer) && (PAGE_HOST?.transitions ?? true),
-        control(
-          `${RENDERERS[renderer].label} ${PAGE_HOST ? "transitions" : "fade in/out"}`,
-          "look",
-          { line: 3 },
-        ),
+        !isPolled(renderer) && pushedTransitions,
+        control(`${RENDERERS[renderer].label} ${fadeLabel}`, "look", {
+          line: 3,
+        }),
       ),
     ),
   ),
 };
 
 export type FamilyName = keyof typeof PER_RENDERER;
-export const FAMILY_NAMES = Object.keys(PER_RENDERER) as readonly FamilyName[];
-type Member = (typeof PER_RENDERER)[FamilyName]["members"][Renderer];
+export const { names: FAMILY_NAMES, record: perFamily } = keyedBy(PER_RENDERER);
+type MemberOf<N extends FamilyName> =
+  (typeof PER_RENDERER)[N]["fields"][number];
+type Member = MemberOf<FamilyName>;
 export type MemberField = Member["key"];
-const MEMBERS = FAMILY_NAMES.flatMap((name) =>
-  Object.values<Member>(PER_RENDERER[name].members),
+export type KeyFor<N extends FamilyName, R extends Renderer> = Extract<
+  MemberOf<N>,
+  { renderer: R }
+>["key"];
+const MEMBERS = FAMILY_NAMES.flatMap<Member>(
+  (name) => PER_RENDERER[name].fields,
 );
-// [LAW:types-are-the-program] Object.fromEntries loses literal keys. The
-// declaration above supplies every member, each with exactly its own row.
+
+// [LAW:types-are-the-program] exception: fromEntries forgets the link
+// between each key and its own row. Keep web's narrower engine domain.
 const MEMBER_ROWS = Object.fromEntries(
   MEMBERS.map(({ key, row }) => [key, row]),
 ) as { readonly [M in Member as M["key"]]: M["row"] };
+
+export function isMemberField(key: string): key is MemberField {
+  return Object.hasOwn(MEMBER_ROWS, key);
+}
 
 export const HIDDEN_MEMBERS: ReadonlySet<string> = new Set(
   MEMBERS.filter(({ renderer }) => !HOST_RENDERERS.includes(renderer)).map(

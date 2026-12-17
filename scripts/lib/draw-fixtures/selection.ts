@@ -10,7 +10,7 @@
 import type { DslConfig } from "../../../src/config/dsl-types";
 import {
   declaredLane,
-  inForce,
+  drawnGlobals,
   resolveEffectiveGlobals,
   type EffectiveGlobals,
 } from "../../../src/config/effective-globals";
@@ -39,9 +39,7 @@ export function drawnSelection(selection: RenderSelection): DrawSelection {
   const drawnBy = selection.drawingRenderer ?? drawingRenderer(declaredLane(selection), new Set());
   return {
     display: {},
-    ...selection,
-    ...inForce(selection, drawnBy),
-    drawingRenderer: drawnBy,
+    ...drawnGlobals(selection, drawnBy),
     effects: selection.effects ?? new SessionEffects<RenderedLine>(""),
   };
 }

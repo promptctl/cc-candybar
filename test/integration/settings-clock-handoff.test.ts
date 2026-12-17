@@ -177,9 +177,9 @@ test("a WebKit presentation uses its accepted feed cadence and queues just one s
   );
   if (!frame) throw Error("missing window frame");
   expect(sessionState.drain()).toEqual([]);
-  expect(cache.presentations.cadence(SESSION)).toEqual({ renderer: "native", fps: 1 });
+  expect(cache.presentations.cadence(SESSION)).toEqual({ renderer: "native", fps: 1, source: "cold" });
   frame.commit();
-  expect(cache.presentations.cadence(SESSION)).toEqual({ renderer: "web", fps: MOVING_FPS });
+  expect(cache.presentations.cadence(SESSION)).toEqual({ renderer: "web", fps: MOVING_FPS, source: "accepted" });
   const [write] = sessionState.drain();
   if (write?.store !== "session-state")
     throw Error("missing window checkpoint");

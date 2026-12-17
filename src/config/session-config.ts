@@ -32,7 +32,7 @@ import {
   type Path,
 } from "./json5-edit.js";
 import { parseJson5Syntax } from "./loader/diagnostics.js";
-import { RETIRED_SHARED_PICKS } from "./session-key.js";
+import { retiredSharedPick } from "./session-key.js";
 import { isPlainObject } from "./loader/validate-core.js";
 import { BOOLEAN_FALSE, BOOLEAN_TRUE } from "../themes/policy.js";
 
@@ -200,7 +200,9 @@ export function readSessionConfig(text: string | null): SessionConfig {
     );
   const obsolete: Path[] = [];
   for (const [field, value] of Object.entries(globals)) {
-    if (RETIRED_SHARED_PICKS.has(field)) {
+    const retired = retiredSharedPick(field);
+    if (retired !== undefined) {
+      problems.push(`globals.${field}: ${retired}, so it is dropped`);
       obsolete.push(["globals", field]);
       continue;
     }

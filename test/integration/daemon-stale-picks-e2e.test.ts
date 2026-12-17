@@ -141,6 +141,7 @@ describe("a pick its setting cannot hold", () => {
           effect: "glitter",
           endcaps: "bogus",
           padding: "99",
+          tmuxSpeed: "9x",
         },
         [RETIRED]: { theme: "dark" },
       },
@@ -152,7 +153,7 @@ describe("a pick its setting cannot hold", () => {
         expect(text).toContain("PRESET=default");
         expect(text).toContain("PAD=1");
         // One ⚠ per stale pick the frame wears.
-        expect(indicatorOf(bar)).toBe("⚠ 6");
+        expect(indicatorOf(bar)).toBe("⚠ 7");
         const messages = await messagesOf(rig, ALL);
         const [theme] = staleAbout(messages, "theme");
         expect(theme).toMatch(
@@ -180,6 +181,10 @@ describe("a pick its setting cannot hold", () => {
           ),
         ]);
         expect(staleAbout(messages, "endcaps")[0]).toContain('holds "bogus"');
+        // The control describes its own fallback even on a native frame.
+        expect(staleAbout(messages, "tmuxSpeed")[0]).toContain(
+          'holds "9x", which it cannot hold, so the bar wears "5x"',
+        );
         expect(staleAbout(messages, "padding")[0]).toContain(
           'holds "99", which it cannot hold, so the bar wears "1". It can hold an integer from 0 to 16',
         );

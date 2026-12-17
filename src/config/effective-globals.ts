@@ -15,6 +15,9 @@ import {
   PER_RENDERER,
   type FamilyName,
   type MemberField,
+  type KeyFor,
+  isMemberField,
+  perFamily,
   settingNameOf,
   VALUED_FIELDS,
   valuedRow,
@@ -98,9 +101,29 @@ export type EffectiveGlobals = ValuedGlobals & {
 // [LAW:types-are-the-program] A concrete renderer retains its own domain.
 // For example, inForce(globals, "web").engine can only be "webkit".
 export type InForce<R extends Renderer = Renderer> = {
-  readonly [N in FamilyName]: ValuedGlobals[(typeof PER_RENDERER)[N]["members"][R]["key"]];
+  readonly [N in FamilyName]: ValuedGlobals[KeyFor<N, R>];
 };
-export type DrawnGlobals = Omit<EffectiveGlobals, MemberField> & InForce;
+export type DrawnGlobals<T extends EffectiveGlobals = EffectiveGlobals> = Omit<
+  T,
+  MemberField
+> &
+  InForce & { readonly drawingRenderer: Renderer };
+
+// [LAW:single-enforcer] Close the walk over one renderer, including in
+// fixtures. A draw carries no other renderer's values, even at runtime.
+export function drawnGlobals<T extends EffectiveGlobals>(
+  effective: T,
+  renderer: Renderer,
+): DrawnGlobals<T> {
+  // [LAW:types-are-the-program] exception: the loop copies every common
+  // field once. Avoid building an array of key/value pairs at frame rate.
+  const common: Record<string, unknown> = {};
+  for (const key in effective)
+    if (!isMemberField(key)) common[key] = effective[key];
+  return Object.assign(common, inForce(effective, renderer), {
+    drawingRenderer: renderer,
+  }) as DrawnGlobals<T>;
+}
 
 // [LAW:single-enforcer] The lane declaration selects by preference. Animation
 // and templates select by the renderer actually drawing the session.
@@ -108,11 +131,10 @@ export function inForce<R extends Renderer>(
   effective: Pick<EffectiveGlobals, MemberField>,
   renderer: R,
 ): InForce<R> {
-  return Object.fromEntries(
-    FAMILY_NAMES.map((name) => [
-      name,
-      effective[PER_RENDERER[name].members[renderer].key],
-    ]),
+  // [LAW:types-are-the-program] exception: the callback widens its name
+  // to a union, but each result comes from that family's own field.
+  return perFamily(
+    (name) => effective[PER_RENDERER[name].key(renderer)],
   ) as InForce<R>;
 }
 
@@ -128,6 +150,8 @@ export function publishEffective<
   K extends string,
   Values extends Record<K, unknown>,
 >(names: readonly K[], values: Values): EffectiveInputsOf<K, Values> {
+  // [LAW:types-are-the-program] exception: fromEntries widens each value
+  // to a union. Each input wraps just the value indexed by its own name.
   return Object.fromEntries(
     names.map((name) => [name, { effective: values[name] }]),
   ) as EffectiveInputsOf<K, Values>;

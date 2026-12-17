@@ -1,7 +1,8 @@
 import { dealOrigin } from "../renderer-interface/settings-transition.js";
 import { originKey } from "../config-hint.js";
 import { settingsFrame, shownGlobals } from "./settings-presentation.js";
-import { FAMILY_NAMES } from "../config/globals-fields.js";
+import { settingSpelling } from "../config/dsl-types.js";
+import { perFamily } from "../config/globals-fields.js";
 import { ANIMATION_SPEEDS } from "../themes/policy.js";
 import { layerIdentities } from "../config/config-snapshot.js";
 // One render of a session, a request's or a frame's, and what it records.
@@ -63,7 +64,7 @@ import { startupViewOf } from "./juiced-startup.js";
 import { isPending } from "../utils/outcome.js";
 import {
   declaredLane,
-  inForce,
+  drawnGlobals,
   inForceInputs,
   resolveEffectiveGlobals,
 } from "../config/effective-globals.js";
@@ -578,7 +579,7 @@ export function drawRender(
   const runs = runsEffects(drawing, drawnBy);
   // [LAW:one-source-of-truth] Reels can change paint, never the rate
   // advancing their own clock or the .effective value a click will edit.
-  const current = inForce(settled, drawnBy);
+  const current = drawnGlobals(settled, drawnBy);
   const transition =
     current.transitions && parts.settingsAnimation !== false
       ? view.source.transition()
@@ -610,15 +611,17 @@ export function drawRender(
         ),
       )
     : settled;
+  // Shown globals exist only for a passing setting. A normal frame uses
+  // the same resolution for the clock, its projections and the walk.
+  const worn =
+    effective === settled ? current : drawnGlobals(effective, drawnBy);
   const configAccess = view.configAccess();
   noteFacts(facts, {
     renderer: effective.renderer,
     // [LAW:nothing-unseen] The renderer drawing the session, whose speed the
     // animation clock runs at: the chosen one only while its lane draws.
     drawnBy,
-    ...Object.fromEntries(
-      FAMILY_NAMES.map((name) => [name, String(current[name])]),
-    ),
+    ...perFamily((name) => settingSpelling(worn[name])),
     // Whether the draw ran the session's effects, which only the surface the
     // bar moves on does.
     runsEffects: String(runs),
@@ -963,8 +966,7 @@ export function drawRender(
       // those names (src/dsl/parts.ts), the same ones its payload's `.effective`
       // fields read.
       {
-        ...effective,
-        ...(shown ? inForce(effective, drawnBy) : current),
+        ...worn,
         display: parts.display,
         decidedBy: settled.decidedBy,
         frameClock: clock,
@@ -974,7 +976,6 @@ export function drawRender(
           ? layerIdentities(entry.revision.snapshot.chain)
           : undefined,
         retainScene: retain !== false,
-        drawingRenderer: drawnBy,
         effects,
         record: layout?.record,
         idleSince: idleSince ?? undefined,

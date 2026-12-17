@@ -62,11 +62,11 @@ test("a session's picks load without each key this build reads nothing of, and n
         },
         {
           part: "animationSpeed",
-          why: `the session-wide "animationSpeed" was replaced by each renderer's own speed`,
+          why: `the session-wide "animationSpeed" was replaced by each renderer's own setting`,
         },
         {
           part: "transitions",
-          why: `the session-wide "transitions" was replaced by each renderer's own transitions`,
+          why: `the session-wide "transitions" was replaced by each renderer's own setting`,
         },
       ],
     },

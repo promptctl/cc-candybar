@@ -1279,6 +1279,33 @@ describe("a draw", () => {
     expect(draw([])).toEqual(native);
   });
 
+  test("a speed reel reports the passing option while the template and clock use the committed speed", async () => {
+    const t = renderer();
+    const context = checked("%1");
+    fs.writeFileSync(path.join(dir, "config.json5"), JSON.stringify({
+      globals: { nativeTransitions: true, nativeSpeed: "5x" },
+      segments: { label: { template:
+        "shown={{ .nativeSpeed.shown }} committed={{ .animationSpeed.effective }}" } },
+      root: "label",
+    }));
+    answered(await request(t, READ, context));
+    t.rig.sessionState.set(SESSION, SETTINGS_TRANSITION_KEY, JSON.stringify({
+      origin: originKey(context.requested),
+      clock: { playing: true, origin: 0, time: 0, rate: 5 },
+      tracks: [{
+        key: "nativeSpeed", from: "1x", to: "5x",
+        start: READ.at * 5, received: READ.tick, minHold: 5,
+      }],
+    } satisfies SettingsTransition));
+    const facts: RequestFacts = [];
+    using setup = setUpRender(t.parts, takenRequestOf(context), READ, facts);
+    const frame = drawRender(t.parts, setup, LIVE_REQUEST, new Set(), UNFOLLOWED_FEEDS, null);
+    expect(textOf(frame.drawn.body)).toContain("shown=1x committed=5x");
+    expect(Object.fromEntries(facts)).toMatchObject({
+      drawnBy: "native", animationSpeed: "1x", speed: "5x",
+    });
+  });
+
   // The renderer a session chooses draws it only once its lane follows; until
   // then the native statusline draws the bar, at the native speed.
   test.each([

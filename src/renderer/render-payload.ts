@@ -31,6 +31,7 @@ import {
 import { applyStatuslineReserve } from "../utils/terminal-width.js";
 import { agentOf, relaunchDriverOf } from "../agents/registry.js";
 import { resumeLineOf } from "../agents/launch.js";
+import type { DrawFact } from "../config/payload-inputs.js";
 import type { SettingName } from "../config/setting-projections.js";
 import {
   publishEffective,
@@ -83,6 +84,7 @@ import {
 import {
   FAMILY_NAMES,
   type FamilyName,
+  type GlobalField,
   VALUED_FIELDS,
   type ValuedField,
   type ValuedGlobals,
@@ -328,6 +330,9 @@ type HookPayloadKey = "session_id" | "transcript_path" | "cwd" | "workspace";
 // against the payload's type. The daemon's answer at one of them is the only
 // answer: where it has none the name is absent, never the hook's field of
 // the same name.
+// [LAW:types-are-the-program] One root per input. A family named
+// "speed", for example, would shadow the payload's token rates.
+type ReservedRoot = keyof RenderPayload | GlobalField | SettingName | DrawFact;
 const DAEMON_KEYS: ReadonlySet<string> = new Set([
   ...Object.keys({
     home: true,
@@ -367,11 +372,7 @@ const DAEMON_KEYS: ReadonlySet<string> = new Set([
     true
   >),
   ...VALUED_FIELDS,
-  // [LAW:types-are-the-program] A draw owns these paths. A family named
-  // "speed", for example, would shadow the payload's token rates.
-  ...(FAMILY_NAMES satisfies ReadonlyArray<
-    Exclude<FamilyName, keyof RenderPayload>
-  >),
+  ...(FAMILY_NAMES satisfies ReadonlyArray<Exclude<FamilyName, ReservedRoot>>),
 ]);
 
 // [LAW:locality-or-seam] Template-facing hook shape projected once at the

@@ -18,12 +18,13 @@ import { CONFIRM_KEY_SUFFIX } from "./confirm-step.js";
 import { DIAGNOSTICS_VIEWING } from "./door.js";
 import { CLICK_MODE_KEY, HOVER_KEY } from "./click-mode.js";
 
-// [LAW:one-source-of-truth] Both versions of session storage once held
-// one pick for all renderers. No single renderer owns an old shared pick.
-export const RETIRED_SHARED_PICKS: ReadonlyMap<string, string> = new Map([
-  ["animationSpeed", "speed"],
-  ["transitions", "transitions"],
-]);
+// [LAW:one-source-of-truth] These are persisted spellings. A shared pick
+// belongs to no particular renderer, so neither session store can assign it.
+export function retiredSharedPick(key: string): string | undefined {
+  if (key === "animationSpeed" || key === "transitions")
+    return `the session-wide "${key}" was replaced by each renderer's own setting`;
+  return undefined;
+}
 
 // [LAW:types-are-the-program]
 // - edit: edit mode's own, living only in an open edit and ending with it —

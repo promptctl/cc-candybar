@@ -31,8 +31,7 @@ import {
   effectiveVarOf,
   FAMILY_NAMES,
   PER_RENDERER,
-  type FamilyName,
-  type SettingName,
+  perFamily,
   GLOBAL_FIELDS,
   wireKindOf,
   shownVarOf,
@@ -316,18 +315,11 @@ const DRAW_FACTS = {
 
   diagnostics: "the errors and warnings the draw owes its reader",
 } as const;
-// [LAW:types-are-the-program] Sharing a root would turn a session input
-// into a draw projection. The renderer checks its other payload roots too.
-type ExistingRoot = keyof typeof DRAW_FACTS | GlobalField | SettingName;
+export type DrawFact = keyof typeof DRAW_FACTS;
 export const DRAW_PROJECTIONS = {
   ...DRAW_FACTS,
-  ...(Object.fromEntries(
-    FAMILY_NAMES.map((name) => [
-      name,
-      "the renderer drawing the session decides this setting",
-    ]),
-  ) as Record<FamilyName, string>),
-} satisfies Record<Extract<FamilyName, ExistingRoot>, never>;
+  ...perFamily(() => "the renderer drawing the session decides this setting"),
+};
 export type DrawProjection = keyof typeof DRAW_PROJECTIONS;
 
 // The draw projection a payload path reads, if any.

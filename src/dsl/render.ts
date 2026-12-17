@@ -123,10 +123,11 @@ import { SETTINGS, SETTING_NAMES } from "../config/setting-projections.js";
 import {
   type FamilyName,
   type MemberField,
+  isMemberField,
   type SettingName,
   type ValuedField,
 } from "../config/globals-fields.js";
-import { RENDERERS, type Renderer } from "../config/lanes.js";
+import { RENDERERS } from "../config/lanes.js";
 import {
   staleWarnings,
   type StalePick,
@@ -1257,11 +1258,17 @@ export interface LocalDisplay {
 // effect are not among them: the view's slots settle those from what it draws
 // from (`ViewSource.selections`), so a label reading `.style.effective` and
 // the palette the bar wears are one node.
+// [LAW:one-source-of-truth] Pick the resolved fields and their provenance
+// together so a stale warning can name what the frame actually wears.
 // [LAW:types-are-the-program] The walk can only use the renderer's own
 // values. Each control still has its own input for picks and diagnostics.
 export type DrawSelection = Pick<
   DrawnGlobals,
-  Exclude<ValuedField, MemberField> | FamilyName | "preset" | "decidedBy"
+  | Exclude<ValuedField, MemberField>
+  | FamilyName
+  | "drawingRenderer"
+  | "preset"
+  | "decidedBy"
 > & {
   readonly display?: LocalDisplay;
   readonly settingsAnimation?: boolean;
@@ -1269,8 +1276,6 @@ export type DrawSelection = Pick<
   readonly frameClock?: ReturnType<MotionSource<RenderedLine>["clockAt"]>;
   readonly retainScene?: boolean;
   readonly layerIds?: LayerIdentities;
-  // The chosen renderer supplies the animation speed only while its lane draws.
-  readonly drawingRenderer: Renderer;
   // What the render draws its motion from: the session's effect memory, which
   // says when its effect came into force (the effect's own t = 0) and the
   // effects already made for its rows, or that memory run without effects.
@@ -1750,7 +1755,11 @@ export function drawDsl(
       default:
         // A stale pick can belong to an inactive renderer. Its control
         // still publishes its own settled value. [LAW:one-source-of-truth]
-        return settingSpelling(store.read(SETTINGS[name].effectiveVar));
+        return settingSpelling(
+          isMemberField(name)
+            ? store.read(SETTINGS[name].effectiveVar)
+            : selection[name],
+        );
     }
   };
   const stale: StalePick[] = [

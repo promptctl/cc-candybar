@@ -1,11 +1,7 @@
 import type { DaemonLogger } from "../utils/logger.js";
 import { type Animation, Timeline } from "@promptctl/rich-js";
 import { SESSION_KEY_TO_SETTING } from "../config/setting-projections.js";
-import {
-  inForce,
-  resolveEffectiveGlobals,
-  type EffectiveGlobals,
-} from "../config/effective-globals.js";
+import { inForce, type EffectiveGlobals } from "../config/effective-globals.js";
 import type { DslConfig } from "../config/dsl-types.js";
 import { settingTable } from "../config/setting-table.js";
 import type { SettingRow as Row } from "../config/setting-table.js";
@@ -37,7 +33,7 @@ import {
 } from "../render/setting-reel.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
 import type { SettingsPresentation } from "./verbs/index.js";
-import type { VisibleSettings } from "./setting-drafts.js";
+import type { SettingsSnapshot } from "./setting-drafts.js";
 import type { PresentedFrames } from "./presented-frames.js";
 import type { Instant, Readings, Tick } from "../utils/instant.js";
 import { ANIMATION_SPEEDS } from "../themes/policy.js";
@@ -218,7 +214,7 @@ export function observeTransition(
   frames: PresentedFrames,
   session: SessionId,
   origin: RenderOrigin,
-  configFor: () => DslConfig,
+  snapshot: () => SettingsSnapshot,
   received: Tick,
   readings: Readings,
   hostClock: string | undefined,
@@ -235,19 +231,15 @@ export function observeTransition(
   const prior = heldRecord(readTransition(raw), log);
   const previous = prior?.origin === id ? prior : null;
   const wall = (readings.at - (readings.tick - received)) as Instant;
-  const { renderer, fps } = frames.cadence(session);
-  const config = configFor();
+  // [LAW:no-ambient-temporal-coupling] Only accepted motion establishes a
+  // cadence. A new follower, a passive request or a pending frame cannot.
+  const { renderer, fps, source } = frames.cadence(session);
+  const { config, globals: before } = snapshot();
   const held = frames.effects(session, previous?.clock);
-  // A cold renderer has no evidence of a drawing feed. Its first click uses
-  // the polled native bar's effective speed from the same layers as a draw.
-  const clock = held.timelineAtReceipt(wall, () => {
-    const globals = resolveEffectiveGlobals(
-      config,
-      (key) => store.get(session, key),
-      () => false,
-    );
-    return ANIMATION_SPEEDS[inForce(globals, renderer).animationSpeed];
-  });
+  const clock = held.timelineAtReceipt(
+    wall,
+    () => ANIMATION_SPEEDS[inForce(before, renderer).animationSpeed],
+  );
   const start = Timeline.at(clock, wall);
   const alive = [
     ...(previous?.tracks ?? []),
@@ -256,16 +248,22 @@ export function observeTransition(
     const own = clockOf(track);
     return own.now(start, received) - own.start < own.seconds();
   });
-  // The accepted frame's renderer determines the cadence. A polled native bar
-  // needs a visible hold at 1 Hz. Both surfaces subsequently sample that strip.
+  // A step holds for a whole refresh of the last display to show motion.
   const sessionHold = clock.playing ? clock.rate / fps : 0;
   return (
     change: SettingsPresentation,
-    { globals, values }: VisibleSettings,
+    { globals, values }: SettingsSnapshot,
     reselected: readonly string[],
     dealt: ReadonlyMap<string, readonly string[]>,
   ) => {
     const { transitions } = inForce(globals, renderer);
+    // [LAW:nothing-unseen] Report the evidence for the hold, including a
+    // cold start where a configured feed has never shown this session.
+    if (animate)
+      log(
+        "info",
+        `settings reel sid=${JSON.stringify(session)} drawnBy=${renderer} cadence=${source} fps=${fps} rate=${clock.rate} minHold=${sessionHold} transitions=${transitions}`,
+      );
     const tracks = new Map(transitions ? alive.map((t) => [t.key, t]) : []);
     const choices = [...change.changes];
     for (const key of reselected) {

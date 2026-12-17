@@ -40,7 +40,10 @@ test("a shared pick drops on load and leaves the session file on its next write"
   const layer = readSessionConfig(`{
     globals: { transitions: true, animationSpeed: "2x", webTransitions: false, padding: 1 }
   }`);
-  expect(problemsOf(layer)).toEqual([]);
+  expect(problemsOf(layer)).toEqual([
+    expect.stringMatching(/globals\.transitions: .*dropped/),
+    expect.stringMatching(/globals\.animationSpeed: .*dropped/),
+  ]);
   expect(Object.fromEntries(picksOf(layer))).toEqual({ webTransitions: "false", padding: "1" });
   const changed = sessionConfigWith(layer, settings({ webTransitions: "false", padding: "2" }));
   expect(JSON5.parse(changed!)).toEqual({ globals: { webTransitions: false, padding: 2 } });

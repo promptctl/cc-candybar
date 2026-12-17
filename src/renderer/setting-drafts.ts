@@ -190,19 +190,23 @@ export function sessionSettingValue(
   return spelled(sessionGlobals(config, sessionPick), name);
 }
 
-// [LAW:one-source-of-truth] A click observes the typed globals and their
-// editable spellings on the same side of the commit.
-export interface VisibleSettings {
-  readonly globals: EffectiveGlobals;
-  readonly values: ReadonlyMap<string, string | null>;
+// [LAW:one-source-of-truth] Capture a click's config, typed settings and
+// editable spellings together on each side of its commit.
+export function settingsSnapshot(
+  config: DslConfig,
+  pick: (key: string) => string | null,
+) {
+  const globals = sessionGlobals(config, pick);
+  return { config, globals, values: visibleSettings(config, pick, globals) };
 }
+export type SettingsSnapshot = ReturnType<typeof settingsSnapshot>;
 
 export function visibleSettings(
   config: DslConfig,
   pick: (key: string) => string | null,
-): VisibleSettings {
+  globals = sessionGlobals(config, pick),
+) {
   const { blocked } = placementOrder(config, pick);
-  const globals = sessionGlobals(config, pick);
   const values = new Map<string, string | null>();
   for (const [name, row] of SETTING_ROWS)
     values.set(row.sessionKey, spelled(globals, name));
@@ -215,7 +219,7 @@ export function visibleSettings(
         placementFold(row, blocked.has(row.key) ? null : pick(row.key)).value,
       ),
     );
-  return { globals, values };
+  return values;
 }
 
 // Every setting the session renders differently from `config`, the bar its

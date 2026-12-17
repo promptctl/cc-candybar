@@ -250,8 +250,11 @@ export class PresentedFrames {
 
   // [LAW:one-source-of-truth] A passive request can arrive after the
   // moving feed. Only its accepted motion owns the renderer and rate.
-  cadence(session: SessionId): DrawingCadence {
-    return this.sessions.get(session)?.motion?.cadence ?? POLLING;
+  cadence(session: SessionId) {
+    const accepted = this.sessions.get(session)?.motion;
+    return accepted
+      ? { ...accepted.cadence, source: "accepted" as const }
+      : { ...POLLING, source: "cold" as const };
   }
 
   effects(

@@ -7,7 +7,7 @@ import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js"
 import { HOST } from "../../scripts/lib/host";
 import { locs } from "../helpers/host";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
-import { drawProjectionAt, SHOWN_INPUTS } from "../../src/config/payload-inputs";
+import { SHOWN_INPUTS } from "../../src/config/payload-inputs";
 import { projectionsOf } from "../../src/config/loader/projections";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { CLOCK_FUNCTIONS } from "../../src/template-engine/engine";
@@ -263,7 +263,7 @@ test("the config load line names the load's projections", () => {
       .split(",")
       .filter(
         (name) =>
-          !SHOWN_INPUTS.has(name) && drawProjectionAt(name) === undefined,
+          !SHOWN_INPUTS.has(name) && !/^(today|feeds|drawing)\./.test(name),
       );
   try {
     expect(
@@ -274,6 +274,17 @@ test("the config load line names the load's projections", () => {
       }`),
       ),
     ).toEqual([
+      // The renderer's values are derived afresh at every draw.
+      "animationSpeed.effective",
+      "engine.effective",
+      "transitions.effective",
+      "surface",
+      "hover",
+      // The settings door's indicator reads the draw's diagnostics.
+      "diagnostics.label",
+      "diagnostics.fg",
+      "diagnostics.bg",
+      "diagnostics.open",
       "clock",
       "git.timeSinceCommit",
       "block.etaMinutes",
@@ -283,6 +294,15 @@ test("the config load line names the load's projections", () => {
     // The bundled default's: what its stored instants say relative to now
     // (brandon-unfiled-3248.8ro6 step 3).
     expect(named(line("{}"))).toEqual([
+      "animationSpeed.effective",
+      "engine.effective",
+      "transitions.effective",
+      "surface",
+      "hover",
+      "diagnostics.label",
+      "diagnostics.fg",
+      "diagnostics.bg",
+      "diagnostics.open",
       "git.timeSinceCommit",
       "block.etaMinutes",
       "weekly.etaMinutes",
