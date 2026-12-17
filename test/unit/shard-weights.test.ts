@@ -105,9 +105,12 @@ describe("the deal", () => {
 // every list here, lighter or heavier than its neighbours, to show it moves
 // nothing.
 describe("the order a job starts its files in", () => {
-  const timed = (file: string, weight: number) => ({ file, weight, timed: true });
-  const untimed = (file: string, weight: number) => ({ file, weight, timed: false });
+  const timed = (file: string, weight: number) => ({ file, weight, inTable: true, timed: true });
+  const untimed = (file: string, weight: number) => ({ file, weight, inTable: true, timed: false });
+  const notInTable = (entry: ReturnType<typeof untimed>) => ({ ...entry, inTable: false });
   const files = (entries: readonly Entry[]) => entries.map((entry) => entry.file);
+  // What the deal weighs a file the table does not hold: the table's middle weight.
+  const MIDDLE = 2_400;
 
   test("with no file timed is heaviest first, and by path where two weigh the same", () => {
     const handed = [untimed("c", 5), untimed("b", 90), untimed("d", 5), untimed("a", 5), untimed("e", 400)];
@@ -139,6 +142,49 @@ describe("the order a job starts its files in", () => {
       "quick-here",
       "light",
     ]);
+  });
+
+  test("with no file timed starts the files the table does not hold first, by path, then the rest heaviest first", () => {
+    // One file the table holds is lighter than the middle weight and one is far
+    // heavier, so no order by the one number starts the others first.
+    const handed = [
+      untimed("light", 100),
+      notInTable(untimed("new-b", MIDDLE)),
+      untimed("heavy", 90_000),
+      untimed("at-the-middle", MIDDLE),
+      notInTable(untimed("new-a", MIDDLE)),
+    ];
+    expect(files(startOrder(handed))).toEqual(["new-a", "new-b", "heavy", "at-the-middle", "light"]);
+  });
+
+  test("leaves each timed file in its place, and fills the untimed places with the files the table does not hold and then the rest heaviest first", () => {
+    const handed = [
+      timed("failed-last-time", 1),
+      untimed("light", 10),
+      notInTable(untimed("new-b", MIDDLE)),
+      timed("slow-here", 50),
+      untimed("heavy", 90_000),
+      notInTable(timed("new-and-timed", MIDDLE)),
+      untimed("at-the-middle", MIDDLE),
+      timed("quick-here", 80_000),
+      notInTable(untimed("new-a", MIDDLE)),
+    ];
+    expect(files(startOrder(handed))).toEqual([
+      "failed-last-time",
+      "new-a",
+      "new-b",
+      "slow-here",
+      "heavy",
+      "new-and-timed",
+      "at-the-middle",
+      "quick-here",
+      "light",
+    ]);
+  });
+
+  test("goes by path among the files the table does not hold, whatever weight each carries", () => {
+    const handed = [notInTable(untimed("new-b", 90_000)), untimed("held", 5), notInTable(untimed("new-a", 1))];
+    expect(files(startOrder(handed))).toEqual(["new-a", "new-b", "held"]);
   });
 
   test("hands back the entries it was given", () => {
@@ -175,6 +221,30 @@ describe("a file's weight", () => {
     const files = [...weights.keys(), "test/new-1.test.ts", "test/new-2.test.ts"];
     const shards = deal(files.map((file) => ({ file, weight: weightOf(file) })), 3);
     expect(filesOf(shards).flat().sort()).toEqual([...files].sort());
+  });
+
+  test("files the table does not hold go to the shards its middle weight puts them in, and an entry saying so moves none", () => {
+    const table = new Map([
+      ["h", 10_000],
+      ["l1", 1_000],
+      ["l2", 1_000],
+      ["m1", 3_000],
+      ["m2", 3_000],
+    ]);
+    const weightOf = weigher(table);
+    // As the sequencer hands them: a weight to deal by, and apart from it
+    // whether the table holds the file.
+    const entries = [...table.keys(), "n1", "n2"].map((file) => ({
+      file,
+      weight: weightOf(file),
+      inTable: table.has(file),
+    }));
+    // Level at 12 000 a shard. Dealt as the table's heaviest, n2 would join h;
+    // dealt as its lightest, both would end the second shard behind l1 and l2.
+    expect(filesOf(deal(entries, 2))).toEqual([
+      ["h", "l1", "l2"],
+      ["m1", "m2", "n1", "n2"],
+    ]);
   });
 
   test("with an empty table every file weighs alike, and the deal is by count", () => {

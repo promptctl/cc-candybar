@@ -84,7 +84,10 @@ function weigh(records, files) {
  * [LAW:dataflow-not-control-flow] Every file has a weight, so every file is
  * dealt the same way: one the table does not hold weighs what the table's
  * middle file does, and an empty table weighs every file alike. A stale table
- * costs balance and never a test.
+ * costs balance and never a test. The middle weight is a guess that suits the
+ * deal, since most new files are small and it keeps the shards level. It is no
+ * measure of the file, so a job does not start such a file by it
+ * (`startOrder`).
  * @param {Weights} weights
  * @returns {(file: string) => number}
  */
@@ -95,8 +98,9 @@ function weigher(weights) {
 
 /**
  * [LAW:one-source-of-truth] The one order by weight: heaviest first, and of
- * two that weigh the same the one whose path is first. The deal takes files in
- * it, and a job starts in it the files it has no time for.
+ * two that weigh the same the one whose path is first. The deal takes every
+ * file in it, and a job starts in it the files the table holds that it has no
+ * time for.
  * @param {{ readonly file: string, readonly weight: number }} a
  * @param {{ readonly file: string, readonly weight: number }} b
  */
@@ -142,26 +146,36 @@ function deal(entries, shardCount) {
 
 /**
  * The order a job starts its files in. The order given stands, and only the
- * untimed entries move: heaviest first among themselves, into the places the
- * untimed held. With none timed that is heaviest first throughout, and with
+ * untimed entries move, into the places the untimed held: first the files the
+ * table does not hold, by path, then the files it holds, heaviest first. With
  * all timed it is the order given.
+ *
+ * [LAW:types-are-the-program] An entry says whether the table holds its file,
+ * apart from the weight it carries: for a file the table does not hold, that
+ * weight is the deal's guess and measures nothing. A place by the guess is
+ * near the job's end, because the files after the middle of a list that is
+ * heaviest first are its quick ones. A file that turns out long would run on
+ * alone there and add its whole length to the job. Started first, its length
+ * is shared over the job's workers like any other file's. So such a file
+ * starts first, and its weight is not read here.
  *
  * [LAW:types-are-the-program] An entry says whether a time is held for its
  * file and never what the time is. A time held is the milliseconds of the
  * machine that ran the file and a weight is a fast CI runner's, so an order
  * that set one against the other would compare two machines. With no time on
  * an entry, no order written here can.
- * @template {{ readonly file: string, readonly weight: number, readonly timed: boolean }} T
+ * @template {{ readonly file: string, readonly weight: number, readonly inTable: boolean, readonly timed: boolean }} T
  * @param {readonly T[]} entries
  * @returns {T[]} the entries given
  */
 function startOrder(entries) {
-  const untimed = entries
-    .filter((entry) => !entry.timed)
-    .sort(heavierFirst)
-    .values();
+  const untimed = entries.filter((entry) => !entry.timed);
+  const order = [
+    ...untimed.filter((entry) => !entry.inTable).sort((a, b) => compareText(a.file, b.file)),
+    ...untimed.filter((entry) => entry.inTable).sort(heavierFirst),
+  ].values();
   // One untimed entry is drawn for each untimed place, so the draw never ends early.
-  return entries.map((entry) => (entry.timed ? entry : /** @type {T} */ (untimed.next().value)));
+  return entries.map((entry) => (entry.timed ? entry : /** @type {T} */ (order.next().value)));
 }
 
 module.exports = { WEIGHED_RUN, WEIGHTS_FILE, deal, parseWeights, serializeWeights, startOrder, weigh, weigher };
