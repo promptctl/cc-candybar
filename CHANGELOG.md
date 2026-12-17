@@ -1,3 +1,9 @@
+## [1.295.0](https://github.com/promptctl/cc-candybar/compare/v1.294.0...v1.295.0) (2026-12-17)
+
+### Features
+
+* **motion:** keep controls live as each label settles ([#1164](https://github.com/promptctl/cc-candybar/issues/1164)) ([7bc4cf1](https://github.com/promptctl/cc-candybar/commit/7bc4cf13a6d2e5d077d1ea74d65bb33b95e17990))
+
 ## [1.294.0](https://github.com/promptctl/cc-candybar/compare/v1.293.0...v1.294.0) (2026-12-17)
 
 ### Features
