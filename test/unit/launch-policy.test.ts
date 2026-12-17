@@ -179,6 +179,27 @@ describe("a launch over a scripted OS", () => {
     });
   });
 
+  // A deadline is judged one deferred turn after its timer fires. This case
+  // counts that one turn on purpose: the window between the two is its subject.
+  test("an abort between a deadline's timer and its judgment is the reason, and the settled launch leaves no timer armed", async () => {
+    const r = rig();
+    r.spawner.program(shell("sleep 60"), hangs());
+    const stop = new AbortController();
+    const launch = r.launcher.launch(
+      sh("sleep 60", { timeoutMs: span(1000), signal: stop.signal }),
+    );
+    await r.advance(999);
+    // The deadline's timer alone: the bound has come, and nothing is judged.
+    expect(r.clock.advanceNext(r.clock.monotonic() + 1)).toBe(true);
+    expect(r.started()[0]!.signals).toEqual([]);
+    stop.abort(new Error("no longer wanted"));
+    expect(await settled(r, launch, 10)).toMatchObject({
+      ok: false,
+      reason: "aborted",
+    });
+    expect(r.clock.pending()).toBe(0);
+  });
+
   test("a program that writes past the bound is ended, with the first bytes kept", async () => {
     const r = rig();
     r.spawner.program(shell("yes"), floods(MAX_CAPTURED_BYTES + 100_000));
