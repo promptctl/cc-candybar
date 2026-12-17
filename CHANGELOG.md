@@ -1,3 +1,9 @@
+## [1.293.0](https://github.com/promptctl/cc-candybar/compare/v1.292.1...v1.293.0) (2026-12-17)
+
+### Features
+
+* **launch:** start an agent under the bar from its definition, sighted from birth ([#1116](https://github.com/promptctl/cc-candybar/issues/1116)) ([47eca57](https://github.com/promptctl/cc-candybar/commit/47eca5760b89f0b3f19f0d9b62c918289fff8d4d))
+
 ## [1.292.1](https://github.com/promptctl/cc-candybar/compare/v1.292.0...v1.292.1) (2026-12-17)
 
 ### Bug Fixes
