@@ -2,116 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1160",
-      "ref": "refs/pull/1160/merge",
-      "sha": "0f0daca32a654be41c5da897415da25df1a20830",
-      "timestamp": "2026-12-17T15:59:21.019Z",
+      "version": "pr-1169",
+      "ref": "refs/pull/1169/merge",
+      "sha": "bbd16282501d422b9c572abbf67c51240c9fd84c",
+      "timestamp": "2026-12-17T16:08:15.672Z",
       "commits": [
         {
-          "sha": "0f0daca32a654be41c5da897415da25df1a20830",
+          "sha": "bbd16282501d422b9c572abbf67c51240c9fd84c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T08:55:33-07:00",
-          "message": "Merge 1593bb6abd247260d90be485850c290465df5c6a into ce0df3ee15ac68c346620b0b12938ce06434c9df\n"
+          "timestamp": "2026-12-17T09:06:22-07:00",
+          "message": "Merge 3149e9e4ede7c642f3405f339d51db5d3a93f524 into ce0df3ee15ac68c346620b0b12938ce06434c9df\n"
         },
         {
-          "sha": "1593bb6abd247260d90be485850c290465df5c6a",
+          "sha": "3149e9e4ede7c642f3405f339d51db5d3a93f524",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T08:55:23-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n"
-        },
-        {
-          "sha": "dd5b242c70352f54412ec7f123f069ede0e0e4e6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T08:48:09-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n"
-        },
-        {
-          "sha": "c47ea274c21331ce21af4dfb45405cac9a00bb35",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T08:46:30-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n\n# Conflicts:\n#\ttest/integration/doc-snippets.test.ts\n"
-        },
-        {
-          "sha": "30b74de6fe43351f6739bf102563d69c374cceb0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T03:48:19-07:00",
-          "message": "test(docs): the stub comment says which variables a shell source's command gets, and from where\n\nThe comment above the PATH write in test/helpers/doc-snippet-contract.ts said\na shell source's command is spawned with the process environment, which the\nlauncher inherits when a launch names none. A shell run names its own: exactly\nthe variables its run's identity carries, the base set (PATH among them) and\nthose the source declares, at their values in the session's environment. The\ndraw fixture takes that environment from the world's host, and the contract\nbuilds its world after the PATH write, which is how the prefix reaches a stub.\n\nSo a variable outside those names, written into the world's environment, does\nnot reach a document's `shell` snippet unless the snippet declares it.\n\nComment text only: no case and no code changes.\n"
-        },
-        {
-          "sha": "46d31956a59f56ab4aa1989e68934db034f05742",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T03:45:50-07:00",
-          "message": "test(docs): the interaction reference's floors count its file and render fences\n\ndocs/interaction-authoring.md has one `file:` fence and one `render` fence,\nand its floors for both families were 0. A render fence's case comes from the\nfence itself, so an extractor that stopped matching it would drop the case,\nand at a floor of 0 nothing would fail. Both floors are 1, the count the\ndocument has.\n\nNo other floor changes, and the cases and their names are the same 165.\n"
-        },
-        {
-          "sha": "d4b913e38f6332cad5870551a8484debc57b4e88",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T03:45:49-07:00",
-          "message": "test(docs): the snippet contract's header says a pass snippet must draw and a fail snippet must produce a diagnostic\n\nTwo lines of the header in test/helpers/doc-snippet-contract.ts read \"must be\ndraw without warnings\" and \"must be produce a diagnostic\". Each loses its\n\"be\". Comment text only: no case and no code changes.\n"
-        },
-        {
-          "sha": "b3f553b4e04c5117290758b68780cccaae1cb385",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T03:38:52-07:00",
-          "message": "test(docs): each document's snippets run as a test file of its own, through one contract\n\ntest/integration/doc-snippets.test.ts checked the snippets of four documents\nin one file. A test file runs in one worker, so the four ran one after another\nand the file took as long as their sum: the one file of the worker tier that\nis a level CI job's whole span, and one that grows with every snippet the\ndocuments gain.\n\nThe contract is one function, docSnippetContract in\ntest/helpers/doc-snippet-contract.ts. It takes one document, its path and its\nfloors, and registers that document's describe, its cases and the hooks they\nneed. Each document has a test file that is its import and one call:\n\n  docs/interaction-authoring.md  doc-snippets-interaction-authoring.test.ts\n  docs/segment-authoring.md      doc-snippets-segment-authoring.test.ts\n  README.md                      doc-snippets-readme.test.ts\n  docs/feeder-authoring.md       doc-snippets-feeder-authoring.test.ts\n\nA call reads one document, so its fences are one list in document order. The\npooling of the four documents goes, and with it the care that paired a fence\nonly with a neighbour in its own document. A stub name and a file path are\nstill declared once, each within one document: every stub and declared file\nis used only by snippets of its own document.\n\nA family's cases come from a loop over that family's fences. `test.each` over\nan empty table makes one failing case, not none, and a document can have no\nfence of a family: the README has no fail snippet and the feeder reference no\npass snippet.\n\nThe cases are the same: each keeps its name, its describe and what it\nasserts. The one difference is the case that reads every fence and names no\ndocument. It ran once over all four documents, and runs once in each file\nover that file's document, so 162 cases are 165.\n\nThe three lines in the documents that cite the old path name their own test\nfile. test/shard-weights.generated.json is unchanged: it is regenerated from\nrecords and never edited, so it still holds the old file's line and none for\nthe new files, which are dealt at the table's middle weight until it is.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1168",
-      "ref": "refs/pull/1168/merge",
-      "sha": "8085b1f91e66f73b335a588cc7b577b054b721d9",
-      "timestamp": "2026-12-17T15:55:45.528Z",
-      "commits": [
-        {
-          "sha": "8085b1f91e66f73b335a588cc7b577b054b721d9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T15:52:59Z",
-          "message": "Merge f837eaa31fd7c31b28e27507637b7356f0ab7c59 into ce0df3ee15ac68c346620b0b12938ce06434c9df\n"
-        },
-        {
-          "sha": "f837eaa31fd7c31b28e27507637b7356f0ab7c59",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T08:52:46-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-debug-integration\n"
-        },
-        {
-          "sha": "267d3534492778336bae3bfba6ffb6ce588746da",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T08:50:30-07:00",
-          "message": "Merge main after the animation settings squash\n"
-        },
-        {
-          "sha": "d4b74c080afdbe8f25ce93430f70ef74bdce98e3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T08:33:19-07:00",
-          "message": "fix(menu): keep Debug controls live while previewing the bar\n\nAnimate the fitted bar rows independently of the menu. Replay wakes the feed even when the last selection is unchanged. Suspend automatic dismissal while Debug is open and restore it on exit.\n\ncandybar-transitions-kfe1.fh1\n"
-        },
-        {
-          "sha": "ca25590632b88df87d99872421c14d07499b77fa",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T08:36:44-07:00",
-          "message": "fix(config): expose both animation names to templates without the storage prefix\n"
-        },
-        {
-          "sha": "21cc35e3cd7d30e2ae37c7f38056f04edfc680e0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T08:16:01-07:00",
-          "message": "feat(motion): choose entrances and switches and bind a response to a reading\n\ncandybar-transitions-kfe1.zb3\n"
+          "timestamp": "2026-12-17T09:03:57-07:00",
+          "message": "test: remove assertions on Markdown content\n"
         }
       ]
     },
