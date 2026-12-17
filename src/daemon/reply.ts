@@ -831,28 +831,37 @@ const REPLIES: Replies = {
   recording: {
     closing: closingRequest,
     reply: async ({ parts, timedOut, accepted }, req) => {
-      // [LAW:no-ambient-temporal-coupling] The daemon's TIMEOUT answer to a
-      // recording command means it did not run (`BACKSTOP_BOUNDS_READ`), so
-      // one read after its client was told that is not carried out. Its
-      // reply is that same TIMEOUT, which the connection drops and logs as
-      // dropped. Read once, as the reply starts: a command read in time is
-      // held, and its client is told nothing before its own outcome.
-      if (timedOut()) {
-        // [LAW:nothing-unseen] Said under the request's id, which its
-        // TIMEOUT answer carried. The connection's drop line says only that a
-        // reply went to no one, as it does for a request that ran.
-        parts.log(
-          "info",
-          eventLine("recording", [
-            ["req", String(accepted.id)],
-            ["outcome", "not-carried-out"],
-            ["reason", "its client was already told TIMEOUT"],
-          ]),
-        );
-        return stay(timeoutResponse(accepted.id));
-      }
       try {
+        // [LAW:parse-dont-validate] Parsed first: the line below names the
+        // command's renderer, and nothing an untrusted request says is logged
+        // as fact before it is parsed. So a malformed command read late is
+        // answered BAD_REQUEST and writes no `recording` line: nothing
+        // well-formed was there to carry out.
         const command = recordingCommandOf(req.command);
+        // [LAW:no-ambient-temporal-coupling] The daemon's TIMEOUT answer to a
+        // recording command means it did not run (`BACKSTOP_BOUNDS_READ`), so
+        // one read after its client was told that is not carried out. Its
+        // reply is that same TIMEOUT, which the connection drops and logs as
+        // dropped. Read once, on the parsed command and before it is carried
+        // out: a command read in time is held, and its client is told nothing
+        // before its own outcome.
+        if (timedOut()) {
+          // [LAW:nothing-unseen] Named by its renderer, as the event's other
+          // lines are, and said under the request's id, which its TIMEOUT
+          // answer carried. The connection's drop line says a reply went to no
+          // one, and why: the client was already told TIMEOUT. It says neither
+          // which request that was nor whether it ran.
+          parts.log(
+            "info",
+            eventLine("recording", [
+              ["renderer", command.renderer],
+              ["req", String(accepted.id)],
+              ["outcome", "not-carried-out"],
+              ["reason", "its client was already told TIMEOUT"],
+            ]),
+          );
+          return stay(timeoutResponse(accepted.id));
+        }
         return stay({ ok: true, output: await parts.recordRenderer(command) });
       } catch (error) {
         // A command the client got wrong is refused; one the renderer failed

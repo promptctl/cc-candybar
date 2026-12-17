@@ -34,7 +34,11 @@ import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { clickBody } from "../../scripts/lib/daemon/requests";
 import { click, linkTo, render } from "../helpers/daemon-e2e";
 import { loggedWhen } from "../helpers/logged-lines";
-import { clickEventOf, logLines } from "../../scripts/lib/daemon/log";
+import {
+  clickEventOf,
+  eventOfRequest,
+  logLines,
+} from "../../scripts/lib/daemon/log";
 import { sendDaemonRequest } from "../../scripts/lib/daemon/wire";
 import { heldClock } from "../helpers/held-clock";
 import { startDaemon } from "../helpers/in-worker-daemon";
@@ -154,22 +158,16 @@ test("a recording command whose frame the daemon reads after the guard answered 
     expect(answer).toMatchObject({ ok: false, code: "TIMEOUT" });
     const { request } = answer as Extract<Response, { code: "TIMEOUT" }>;
 
-    // The daemon then reads the frame, and says under the id its TIMEOUT
-    // carried that the command was not carried out, and why.
-    const refusal = (all: readonly string[]): string | undefined =>
-      all
-        .slice(from)
-        .find(
-          (line) =>
-            line.includes("] recording ") &&
-            fieldsOf(line).get("req") === String(request),
-        );
+    // The daemon then reads the frame, and says of the renderer the command
+    // named, under the id its TIMEOUT carried, that the command was not
+    // carried out, and why.
     const lines = await loggedWhen(
       env,
-      (all) => refusal(all) !== undefined,
+      (all) => eventOfRequest("recording", all, from, request) !== undefined,
       "the late command's recording event",
     );
-    const event = fieldsOf(refusal(lines)!);
+    const event = fieldsOf(eventOfRequest("recording", lines, from, request)!);
+    expect(event.get("renderer")).toBe(start.command.renderer);
     expect(event.get("outcome")).toBe("not-carried-out");
     expect(event.get("reason")).toBe("its client was already told TIMEOUT");
 
