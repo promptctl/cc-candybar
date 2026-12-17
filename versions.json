@@ -2,6 +2,63 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1098",
+      "ref": "refs/pull/1098/merge",
+      "sha": "179a61edf0e061c9d846340acb7bdde0448b9573",
+      "timestamp": "2026-12-17T04:16:47.863Z",
+      "commits": [
+        {
+          "sha": "179a61edf0e061c9d846340acb7bdde0448b9573",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T21:15:26-07:00",
+          "message": "Merge 6453be45c86c00223f381e915547be108958a3c6 into 9f58866211c17d0f4acdb93b518727c99f77e9f8\n"
+        },
+        {
+          "sha": "6453be45c86c00223f381e915547be108958a3c6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T21:15:16-07:00",
+          "message": "Merge origin/main into candybar-tmux-events-y457.ew6\n\nMain moved the tmux layout facts into src/tmux-layout.ts and taught the\nhost's server read a window's layout tree (a `W` row), which the bar\npane's resize and the statusline bound read as geometry. This branch\nreplaces the hook observer that read it with one control-mode format\nsubscription, so the window layout now rides in that format: a `W` row\nin each window of the session/window loop, beside the pane rows.\n\nreadServer keeps main's per-membership pane read and its geometry, with\nthis branch's client kinds (a no-output client views nothing) and its\nreturned losses: an inconsistent pane identity is a defect returned, not\nthrown. The hook observer, its fake and its test stay deleted.\n\nThe real-tmux observer test now also checks that every pane's place and\nits window's layout, as the control client reads them, match tmux's own\nlist-panes.\n"
+        },
+        {
+          "sha": "cfbd5ada4a024878ee79f804b1297d17700ea46b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T08:06:31-07:00",
+          "message": "docs(tmux): a failed observation includes a client tmux ended\n"
+        },
+        {
+          "sha": "c6412fa32f6e931539e9d4aefe0f94dbd8e28fde",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T07:48:21-07:00",
+          "message": "fix(tmux): a lost observation carries its kind, and the host's own defect stays off the bar\n\nA loss crossed the observer's seam as a bare string, so visibility judged\n\"gone\" a second time by matching tmux's words, and the daemon's own parse\ndefects reached the bar as if the person could act on them.\n\nThe loss is now gone, failed or defect. The control client's end is judged\nby the same classifier every tmux call uses, a read the host cannot parse is\na defect logged and never shown, and a tmux too old to list clients fails\nthe read. A statusline request brings a retry forward only for gone.\n"
+        },
+        {
+          "sha": "d81abb58afaacbff9d9e8d279cfb7cb40ee83dd6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T07:26:52-07:00",
+          "message": "fix(tmux): the observer attaches inside a tmux pane, and its losses retry from one place\n\nReview pass 2 on the control-mode observer.\n\n- The client attaches with `$TMUX` unset. The daemon's environment is\n  the shell's that spawned it, usually one in a tmux pane, and tmux\n  refused the attach as nested whenever the server had an empty pane.\n- The observer no longer re-attaches after a clean end. Recovery has one\n  owner, visibility's backoff, and a user's `client-attached` hook that\n  detaches other clients can no longer lock them out of their session.\n- A closed observation reports nothing more, as before this branch.\n- A statusline request brings a retry forward only when tmux said the\n  server was gone; a server that answered and refused the read, such as\n  a tmux older than 3.4, keeps backing off to once a minute.\n- Every loss is logged with how many came in a row.\n- The real-tmux test covers changes in a session the client is not\n  attached to, an attach from a daemon whose environment names the\n  server, a detach's loss and a gone server's refusal.\n- The README states which features need tmux 3.4, and stale comments\n  about the guardian and a settings migration are fixed.\n"
+        },
+        {
+          "sha": "2a6ed95e034b44908e7429d197cfa71b03d9b243",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T06:56:48-07:00",
+          "message": "fix(tmux): a client that takes no pane output views nothing, and the observer's read stays current\n\nReview pass 1 on the control-mode observer.\n\n- Viewers are the clients tmux sends pane output, read from\n  `client_flags`, so any reader with `no-output` (another daemon's\n  included) views nothing. The pid-matched `S` row, the\n  `session_attached` column and the subtraction are gone, and a read\n  with no client row at all is what says tmux is older than 3.4.\n- A focus read also adds the subscription again, so its next tick sends\n  whatever the server holds. Before, a change tmux announces to no\n  control client could return the server to the value the subscription\n  last sent and leave the daemon on the focus read indefinitely.\n- A client that ends after it read the server attaches again at once,\n  so `tmux attach -d` or `detach-client` no longer reads as a lost\n  server, and a server that has gone is lost in tmux's own words.\n- The read's format lives beside its parser; the observer hears any\n  format it is given and quotes it with the tmux parser's quoter.\n- A real-tmux integration test covers the read's facts, that observing\n  leaves nothing on the server, re-attaching and the client's end.\n- The stale `daemon.ts` grant for `runTmuxAtSocket` is gone, stale\n  comments about hooks are fixed, the README names the tmux 3.4 floor,\n  and the design doc records the `exit-unattached` and\n  `destroy-unattached` costs of an attached client.\n"
+        },
+        {
+          "sha": "618d471ca3852917403092a0f1e00c5c57863672",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-14T06:24:20-07:00",
+          "message": "fix(tmux): hear a tmux server through one control-mode client and write nothing into it\n\nThe daemon used to claim an entry on 29 of the user's tmux hooks, keep a\nglobal @ccb_observer_* option, and run a detached guardian per server to\nremove them again. It now runs one `tmux -C` client per observed server as\nits own child. One format subscription is the whole read, sent within a\nsecond of any change in any session; a focus move triggers an immediate read\nof the same format. The reader's own client is a row the parser takes off its\nsession's count, and a tmux that can't list clients (before 3.4) loses the\nobservation with that reason.\n\nRefs: candybar-tmux-events-y457.ew6\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1148",
       "ref": "refs/pull/1148/merge",
       "sha": "c6c094cc5a6e9dd90241f02cb6e56a63c3520da4",
@@ -121,56 +178,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T12:11:25-07:00",
           "message": "feat(themes): the harmony knobs shape every harmony variation\n\nSpread, count and run built only a standalone `fan` variation, so on any\nharmony scheme the knob steppers changed the number shown and nothing on\nthe bar, and a lighting effect cast its hue only under `fan`.\n\nEach scheme is now its points, and the knobs lay a fan over every point:\n`count` hues `spread` degrees apart, centred on the point, held for `run`\nplaces. The hues go spoke by spoke, each spoke visiting every point, so a\nshort row already walks the scheme. Analogous is the scheme of one point,\nthe plain fan, so `fan` is no longer a variation of its own and the 🌈\nsegment no longer selects it. A count of 1 is the plain scheme. Every\nharmony variation casts its hue under a lighting effect.\n\nScheme points and fan spokes resolve through one fitter, so the separate\nnearest-safe-turn path for scheme points is gone.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1098",
-      "ref": "refs/pull/1098/merge",
-      "sha": "b4144ba444d1b3e7858c851dd683c8e9efd4af32",
-      "timestamp": "2026-12-14T15:08:06.018Z",
-      "commits": [
-        {
-          "sha": "b4144ba444d1b3e7858c851dd683c8e9efd4af32",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T15:06:46Z",
-          "message": "Merge cfbd5ada4a024878ee79f804b1297d17700ea46b into 65bcd147a827f4273652042f0bf8c5641e014c77\n"
-        },
-        {
-          "sha": "cfbd5ada4a024878ee79f804b1297d17700ea46b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T08:06:31-07:00",
-          "message": "docs(tmux): a failed observation includes a client tmux ended\n"
-        },
-        {
-          "sha": "c6412fa32f6e931539e9d4aefe0f94dbd8e28fde",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T07:48:21-07:00",
-          "message": "fix(tmux): a lost observation carries its kind, and the host's own defect stays off the bar\n\nA loss crossed the observer's seam as a bare string, so visibility judged\n\"gone\" a second time by matching tmux's words, and the daemon's own parse\ndefects reached the bar as if the person could act on them.\n\nThe loss is now gone, failed or defect. The control client's end is judged\nby the same classifier every tmux call uses, a read the host cannot parse is\na defect logged and never shown, and a tmux too old to list clients fails\nthe read. A statusline request brings a retry forward only for gone.\n"
-        },
-        {
-          "sha": "d81abb58afaacbff9d9e8d279cfb7cb40ee83dd6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T07:26:52-07:00",
-          "message": "fix(tmux): the observer attaches inside a tmux pane, and its losses retry from one place\n\nReview pass 2 on the control-mode observer.\n\n- The client attaches with `$TMUX` unset. The daemon's environment is\n  the shell's that spawned it, usually one in a tmux pane, and tmux\n  refused the attach as nested whenever the server had an empty pane.\n- The observer no longer re-attaches after a clean end. Recovery has one\n  owner, visibility's backoff, and a user's `client-attached` hook that\n  detaches other clients can no longer lock them out of their session.\n- A closed observation reports nothing more, as before this branch.\n- A statusline request brings a retry forward only when tmux said the\n  server was gone; a server that answered and refused the read, such as\n  a tmux older than 3.4, keeps backing off to once a minute.\n- Every loss is logged with how many came in a row.\n- The real-tmux test covers changes in a session the client is not\n  attached to, an attach from a daemon whose environment names the\n  server, a detach's loss and a gone server's refusal.\n- The README states which features need tmux 3.4, and stale comments\n  about the guardian and a settings migration are fixed.\n"
-        },
-        {
-          "sha": "2a6ed95e034b44908e7429d197cfa71b03d9b243",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T06:56:48-07:00",
-          "message": "fix(tmux): a client that takes no pane output views nothing, and the observer's read stays current\n\nReview pass 1 on the control-mode observer.\n\n- Viewers are the clients tmux sends pane output, read from\n  `client_flags`, so any reader with `no-output` (another daemon's\n  included) views nothing. The pid-matched `S` row, the\n  `session_attached` column and the subtraction are gone, and a read\n  with no client row at all is what says tmux is older than 3.4.\n- A focus read also adds the subscription again, so its next tick sends\n  whatever the server holds. Before, a change tmux announces to no\n  control client could return the server to the value the subscription\n  last sent and leave the daemon on the focus read indefinitely.\n- A client that ends after it read the server attaches again at once,\n  so `tmux attach -d` or `detach-client` no longer reads as a lost\n  server, and a server that has gone is lost in tmux's own words.\n- The read's format lives beside its parser; the observer hears any\n  format it is given and quotes it with the tmux parser's quoter.\n- A real-tmux integration test covers the read's facts, that observing\n  leaves nothing on the server, re-attaching and the client's end.\n- The stale `daemon.ts` grant for `runTmuxAtSocket` is gone, stale\n  comments about hooks are fixed, the README names the tmux 3.4 floor,\n  and the design doc records the `exit-unattached` and\n  `destroy-unattached` costs of an attached client.\n"
-        },
-        {
-          "sha": "618d471ca3852917403092a0f1e00c5c57863672",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-14T06:24:20-07:00",
-          "message": "fix(tmux): hear a tmux server through one control-mode client and write nothing into it\n\nThe daemon used to claim an entry on 29 of the user's tmux hooks, keep a\nglobal @ccb_observer_* option, and run a detached guardian per server to\nremove them again. It now runs one `tmux -C` client per observed server as\nits own child. One format subscription is the whole read, sent within a\nsecond of any change in any session; a focus move triggers an immediate read\nof the same format. The reader's own client is a row the parser takes off its\nsession's count, and a tmux that can't list clients (before 3.4) loses the\nobservation with that reason.\n\nRefs: candybar-tmux-events-y457.ew6\n"
         }
       ]
     }
