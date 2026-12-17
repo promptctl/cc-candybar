@@ -2,68 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "a0481a6946ea9b6ebf4f82847f49631884c94682",
-      "timestamp": "2026-12-17T11:24:47.852Z",
-      "commits": [
-        {
-          "sha": "a0481a6946ea9b6ebf4f82847f49631884c94682",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-17T11:22:40Z",
-          "message": "chore(release): set `package.json` to 1.292.0\n\n## [1.292.0](https://github.com/promptctl/cc-candybar/compare/v1.291.0...v1.292.0) (2026-12-17)\n\n### Features\n\n* **themes:** the harmony knobs shape every harmony variation ([#1134](https://github.com/promptctl/cc-candybar/issues/1134)) ([aac3840](https://github.com/promptctl/cc-candybar/commit/aac38407b966ae36251854d2802469096f26e5a6))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1116",
-      "ref": "refs/pull/1116/merge",
-      "sha": "fb0db719f07735c7a9fc3e4dfcc6c0ab297303ec",
-      "timestamp": "2026-12-17T11:22:58.138Z",
-      "commits": [
-        {
-          "sha": "fb0db719f07735c7a9fc3e4dfcc6c0ab297303ec",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:19:14-07:00",
-          "message": "Merge 9afca5ffa5bfc2f7dc3257cc67cd9958b8bc492b into aac38407b966ae36251854d2802469096f26e5a6\n"
-        },
-        {
-          "sha": "9afca5ffa5bfc2f7dc3257cc67cd9958b8bc492b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:19:01-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n\n# Conflicts:\n#\tsrc/daemon/foundations/request-deadline.ts\n#\tsrc/daemon/statusline-answer.ts\n#\tsrc/renderer/render-payload.ts\n#\ttest/integration/renderer-answer.test.ts\n"
-        },
-        {
-          "sha": "41190d8d5f3f603de39e7c05f853859b6d79d38f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T03:11:48-07:00",
-          "message": "refactor(render): a request's context and draw events share one closing check\n"
-        },
-        {
-          "sha": "78cc3309c9bfde97240f32b0b35a8f4137f4ef7b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T03:05:39-07:00",
-          "message": "feat(launch): start an agent under the bar from its definition, sighted from birth\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1098",
       "ref": "refs/pull/1098/merge",
-      "sha": "8b573da17cd02d0e333d8cdbf90d8ea0d1254a3b",
-      "timestamp": "2026-12-17T11:20:10.804Z",
+      "sha": "e44c70af697af422b7b4014fb1b487447dd20e22",
+      "timestamp": "2026-12-17T11:27:05.580Z",
       "commits": [
         {
-          "sha": "8b573da17cd02d0e333d8cdbf90d8ea0d1254a3b",
+          "sha": "e44c70af697af422b7b4014fb1b487447dd20e22",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:14:35-07:00",
-          "message": "Merge 20fa9620cd7f5d56241394a3327ac6bba5782501 into aac38407b966ae36251854d2802469096f26e5a6\n"
+          "timestamp": "2026-12-17T04:25:08-07:00",
+          "message": "Merge 613fb44df2ddc2a6e7c0d17ad661b43dc87e31f9 into a0481a6946ea9b6ebf4f82847f49631884c94682\n"
+        },
+        {
+          "sha": "613fb44df2ddc2a6e7c0d17ad661b43dc87e31f9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:25:06-07:00",
+          "message": "Merge branch 'main' into candybar-tmux-events-y457.ew6"
         },
         {
           "sha": "20fa9620cd7f5d56241394a3327ac6bba5782501",
@@ -127,6 +83,57 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T06:24:20-07:00",
           "message": "fix(tmux): hear a tmux server through one control-mode client and write nothing into it\n\nThe daemon used to claim an entry on 29 of the user's tmux hooks, keep a\nglobal @ccb_observer_* option, and run a detached guardian per server to\nremove them again. It now runs one `tmux -C` client per observed server as\nits own child. One format subscription is the whole read, sent within a\nsecond of any change in any session; a focus move triggers an immediate read\nof the same format. The reader's own client is a row the parser takes off its\nsession's count, and a tmux that can't list clients (before 3.4) loses the\nobservation with that reason.\n\nRefs: candybar-tmux-events-y457.ew6\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "a0481a6946ea9b6ebf4f82847f49631884c94682",
+      "timestamp": "2026-12-17T11:24:47.852Z",
+      "commits": [
+        {
+          "sha": "a0481a6946ea9b6ebf4f82847f49631884c94682",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-17T11:22:40Z",
+          "message": "chore(release): set `package.json` to 1.292.0\n\n## [1.292.0](https://github.com/promptctl/cc-candybar/compare/v1.291.0...v1.292.0) (2026-12-17)\n\n### Features\n\n* **themes:** the harmony knobs shape every harmony variation ([#1134](https://github.com/promptctl/cc-candybar/issues/1134)) ([aac3840](https://github.com/promptctl/cc-candybar/commit/aac38407b966ae36251854d2802469096f26e5a6))\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1116",
+      "ref": "refs/pull/1116/merge",
+      "sha": "fb0db719f07735c7a9fc3e4dfcc6c0ab297303ec",
+      "timestamp": "2026-12-17T11:22:58.138Z",
+      "commits": [
+        {
+          "sha": "fb0db719f07735c7a9fc3e4dfcc6c0ab297303ec",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:19:14-07:00",
+          "message": "Merge 9afca5ffa5bfc2f7dc3257cc67cd9958b8bc492b into aac38407b966ae36251854d2802469096f26e5a6\n"
+        },
+        {
+          "sha": "9afca5ffa5bfc2f7dc3257cc67cd9958b8bc492b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:19:01-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n\n# Conflicts:\n#\tsrc/daemon/foundations/request-deadline.ts\n#\tsrc/daemon/statusline-answer.ts\n#\tsrc/renderer/render-payload.ts\n#\ttest/integration/renderer-answer.test.ts\n"
+        },
+        {
+          "sha": "41190d8d5f3f603de39e7c05f853859b6d79d38f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T03:11:48-07:00",
+          "message": "refactor(render): a request's context and draw events share one closing check\n"
+        },
+        {
+          "sha": "78cc3309c9bfde97240f32b0b35a8f4137f4ef7b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T03:05:39-07:00",
+          "message": "feat(launch): start an agent under the bar from its definition, sighted from birth\n"
         }
       ]
     },
