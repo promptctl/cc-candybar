@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "05f3d4021f6e7c8a358aa2bb6749ef4b7ebb4167",
-      "timestamp": "2026-12-17T11:03:23.994Z",
-      "commits": [
-        {
-          "sha": "05f3d4021f6e7c8a358aa2bb6749ef4b7ebb4167",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:01:03-07:00",
-          "message": "feat(window): compose fitted rupture, landing and Juiced glyph effects (#1158)\n\n* feat(window): compose fitted rupture, landing and Juiced glyph effects\n\n* test(window): aim the spark through measured cells on every font\n\n* fix(window): preserve painted cells through rupture and cancel stale drawings\n\n* test(window): check the shaded cursor at the fitted cell center\n\n* fix(motion): vary wind independently and distinguish erased cells from spaces\n\n* fix(motion): clear departing cells and reflect the live color scheme"
-        }
-      ]
-    },
-    {
       "version": "pr-1159",
       "ref": "refs/pull/1159/merge",
-      "sha": "7c1212e584b74dd5512b9343d70fafe3f47b2fde",
-      "timestamp": "2026-12-17T10:46:28.050Z",
+      "sha": "4be884bbf68239377c700782f0c6adceae4f9c40",
+      "timestamp": "2026-12-17T11:03:45.296Z",
       "commits": [
         {
-          "sha": "7c1212e584b74dd5512b9343d70fafe3f47b2fde",
+          "sha": "4be884bbf68239377c700782f0c6adceae4f9c40",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T10:44:35Z",
-          "message": "Merge d74b2bc6798780ab414b2f2c99283d1615b70887 into ecaa55fee5bb2e75ac592ae7c613975e5c9f8789\n"
+          "timestamp": "2026-12-17T11:01:23Z",
+          "message": "Merge 8cd84a556ebcd4b0b8fb6c2ebc3f91cfc970a543 into 05f3d4021f6e7c8a358aa2bb6749ef4b7ebb4167\n"
+        },
+        {
+          "sha": "8cd84a556ebcd4b0b8fb6c2ebc3f91cfc970a543",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:01:07-07:00",
+          "message": "test(ci): files with no weight start in the order handed, and one function reads the table\n\nThe start order put the files the table does not hold by path among\nthemselves. That threw away the one thing known of them: Jest hands\nover the files it holds no time for largest first. They now keep the\norder given, ahead of the files the table holds, which stay heaviest\nfirst.\n\nWhether the table holds a file was derived in the sequencer, which no\ntest can load, so a wrong derivation passed every case. `weighing` in\nthe weights module now hands back, from one read of the table, the\nweight the deal takes a file at and whether the table holds it. The\nsequencer spreads it into an entry and asks the table nothing itself,\nand `weigher` is that weight alone, so what a file the table does not\nhold weighs still has one home. The deal is unchanged.\n\nThe start order's doc comment states the trade it makes, the\nsequencer's sort states Jest's order as its source has it, and the\nmemory entry and the worker config's comment say the same of where such\na file starts.\n"
         },
         {
           "sha": "d74b2bc6798780ab414b2f2c99283d1615b70887",
@@ -42,6 +34,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T03:37:32-07:00",
           "message": "test(ci): a file with no weight starts first on its job\n\nA file the weights table does not hold is dealt as the table's middle\nfile, and a job started it by that same number. A job's list is heaviest\nfirst, so a place by the middle weight is near the job's end by time: a\nfile that turned out long ran on alone there and added its whole length\nto a job that is cancelled at four minutes.\n\nAn entry now says whether the table holds its file (`inTable`), apart\nfrom the weight it carries, as it already says whether a time is held\n(`timed`). The start order puts the untimed files the table does not\nhold first, by path, then the files it holds heaviest first, and reads\nno weight of a file the table does not hold. A timed file keeps its\nplace.\n\nThe deal is unchanged: the weigher still gives such a file the table's\nmiddle weight, the deal reads only file and weight, and the weights\ntable and the gate's report are untouched. The sequencer's log line\ncounts the files with no weight from the same entries the start order\nreads.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "05f3d4021f6e7c8a358aa2bb6749ef4b7ebb4167",
+      "timestamp": "2026-12-17T11:03:23.994Z",
+      "commits": [
+        {
+          "sha": "05f3d4021f6e7c8a358aa2bb6749ef4b7ebb4167",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:01:03-07:00",
+          "message": "feat(window): compose fitted rupture, landing and Juiced glyph effects (#1158)\n\n* feat(window): compose fitted rupture, landing and Juiced glyph effects\n\n* test(window): aim the spark through measured cells on every font\n\n* fix(window): preserve painted cells through rupture and cancel stale drawings\n\n* test(window): check the shaded cursor at the fitted cell center\n\n* fix(motion): vary wind independently and distinguish erased cells from spaces\n\n* fix(motion): clear departing cells and reflect the live color scheme"
         }
       ]
     },
