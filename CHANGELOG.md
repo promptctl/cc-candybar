@@ -1,3 +1,9 @@
+## [1.292.1](https://github.com/promptctl/cc-candybar/compare/v1.292.0...v1.292.1) (2026-12-17)
+
+### Bug Fixes
+
+* **tmux:** hear a tmux server through one control-mode client and write nothing into it ([#1098](https://github.com/promptctl/cc-candybar/issues/1098)) ([c55231a](https://github.com/promptctl/cc-candybar/commit/c55231a33e6028c30af51c67b358bceec6608546))
+
 ## [1.292.0](https://github.com/promptctl/cc-candybar/compare/v1.291.0...v1.292.0) (2026-12-17)
 
 ### Features
