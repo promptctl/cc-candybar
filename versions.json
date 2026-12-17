@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1166",
-      "ref": "refs/pull/1166/merge",
-      "sha": "16a13a233532eeb0ca4bb5650cff7dabb5f18d03",
-      "timestamp": "2026-12-17T15:26:41.059Z",
-      "commits": [
-        {
-          "sha": "16a13a233532eeb0ca4bb5650cff7dabb5f18d03",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T15:25:08Z",
-          "message": "Merge 8720efba7229affad2f5aba32fdbdda7a85f7336 into f5b0ef4e5e4938676712affc3e6f783fbbf3aa81\n"
-        },
-        {
-          "sha": "8720efba7229affad2f5aba32fdbdda7a85f7336",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T08:24:54-07:00",
-          "message": "fix(build): stamp the portable renderer with the CLI version and exercise About in recorded menus\n"
-        },
-        {
-          "sha": "678bf0bb292cad16a78ee22f54a198fc96469b70",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T06:13:11-07:00",
-          "message": "feat(menu): open ⁈ About and replay animations on the live bar\n\nList the running version, renderer and available animation examples behind the open menu. Reuse fitted entrances and impact compositions for session-local playback, including slow motion and repeatable replays.\n\ncandybar-transitions-kfe1.z7q\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "f5b0ef4e5e4938676712affc3e6f783fbbf3aa81",
-      "timestamp": "2026-12-17T15:17:28.119Z",
+      "sha": "27cc0f1aa536cb85bff4c4e961912fd98123b242",
+      "timestamp": "2026-12-17T15:32:35.384Z",
       "commits": [
         {
-          "sha": "f5b0ef4e5e4938676712affc3e6f783fbbf3aa81",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T08:15:45-07:00",
-          "message": "feat(motion): switch the installed WebKit and Juiced bars in place (#1165)"
+          "sha": "27cc0f1aa536cb85bff4c4e961912fd98123b242",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-17T15:29:59Z",
+          "message": "chore(release): set `package.json` to 1.296.0\n\n## [1.296.0](https://github.com/promptctl/cc-candybar/compare/v1.295.0...v1.296.0) (2026-12-17)\n\n### Features\n\n* **motion:** switch the installed WebKit and Juiced bars in place ([#1165](https://github.com/promptctl/cc-candybar/issues/1165)) ([f5b0ef4](https://github.com/promptctl/cc-candybar/commit/f5b0ef4e5e4938676712affc3e6f783fbbf3aa81))\n"
         }
       ]
     },
