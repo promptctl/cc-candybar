@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1154",
+      "ref": "refs/pull/1154/merge",
+      "sha": "50d34376b61efb184da970d126d61a9980fe7a67",
+      "timestamp": "2026-12-17T07:09:18.087Z",
+      "commits": [
+        {
+          "sha": "50d34376b61efb184da970d126d61a9980fe7a67",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T00:08:02-07:00",
+          "message": "Merge 41097fedb91cc841c4f2c5f5bea41f48f858b97e into 5963881f79f3d9a91b6ff512cb160350c7275286\n"
+        },
+        {
+          "sha": "41097fedb91cc841c4f2c5f5bea41f48f858b97e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T00:06:27-07:00",
+          "message": "test(daemon): a scripted checkout's programs are matched by its directory, and the bar's wrap case reads one on a clock it holds\n\nThe wrap case of drive-bar.test.ts drew the bundled bar from a checkout a\nreal git made and waited for its branch. A daemon whose first read of a\ncheckout fails stores the failure and reads that checkout again only on its\nperiod, which is as long as the case's timeout, so a first read that failed\non a busy runner timed the case out on a change that never touched it.\n\nThe case now draws a scripted checkout on a held bar daemon: one render\nreturns the frame with the git cell, and a program nobody scripted fails the\ncase by name.\n\n- The fake spawner hands a match the options a program is started with, so\n  a registration can name its directory (`startedIn`). One list of\n  registrations, one rule for which serves a start.\n- `scriptedPrograms(clock)` builds the spawner, with the launcher's lifeline\n  registered, before the daemon, and the launcher over it when the daemon\n  hands over its owner. `fakeLauncher(clock, owner)` is made of it. Three\n  files no longer take the launcher out of the factory through a slot they\n  then guard, and the owners a launcher was built for are on record.\n- test/helpers/scripted-checkout.ts owns a checkout as the daemon finds one\n  on disk, what git and the forge CLI answer for one read of it, and the\n  registration of those answers by the checkout's directory.\n- The PR-state file's seven cases take their checkouts from the helper, and\n  the case whose first status read runs to its bound shares the file's one\n  daemon: the advance by the repository's period reads every other checkout\n  again and each is served its own answers.\n- `startHeldBarDaemon` takes the launcher of a case that scripts its\n  programs.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "5963881f79f3d9a91b6ff512cb160350c7275286",
