@@ -67,7 +67,8 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
     let zoomed = false;
     const effects: string[] = [];
     const split = Promise.withResolvers<readonly string[]>();
-    const peer = await tmuxCommandPeer(dir, ({ args }) => {
+    const resized = Promise.withResolvers<void>();
+    const peer = await tmuxCommandPeer(dir, async ({ args }) => {
       if (args[2] === "set-option") {
         expect(args).toEqual([
           "-S",
@@ -114,6 +115,10 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
           const rows = window.height(drawing);
           rowCounts.push(rows);
           resize(rows);
+          if (rows === 1) {
+            activity.notify();
+            await resized.promise;
+          }
         } else effects.push("guarded");
       } else {
         expect(cmd).toEqual([
@@ -195,6 +200,7 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
       shown = true,
       zoomed = false,
       held = false,
+      link = "fixture-click",
     ) =>
       wire!.write(
         encodeFrame({
@@ -214,7 +220,7 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
                   from: 0,
                   to: 1,
                   action: "fixture",
-                  links: { left: "fixture-click" },
+                  links: { left: link },
                 },
               ],
             ],
@@ -242,13 +248,18 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
     child.stdin.write("\x1b[<35;1;1M");
     await waitFor(() => pointer === "fixture", "hover on zoomed pane");
     zoomed = false;
-    frame("again");
+    // Hold tmux's reply after the resize. A press still belongs to
+    // "zoomed", even with a replacement waiting at the same address.
+    frame("again", true, false, false, "later-click");
     await waitFor(() => rowCounts.includes(1), "one-row resize after unzoom");
     child.stdin.write("\x1b[<0;1;1M");
     await waitFor(
       () => effects.includes("source focus"),
       "click followed by source focus",
     );
+    expect(actions).toEqual(["fixture-click"]);
+    resized.resolve();
+    await waitFor(() => output.includes("again"), "replacement painted");
     expect(enrollments).toBe(1);
     wire!.end(
       encodeFrame({

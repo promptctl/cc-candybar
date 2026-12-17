@@ -191,7 +191,7 @@ async function drawBarPane(
   // written over a newer one and no two resizes race.
   const redraw = singleFlight(drawOnce, die);
   process.stdout.on("resize", () => {
-    display.clear();
+    display.resized();
     redraw();
   });
 

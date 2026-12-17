@@ -68,6 +68,8 @@ test("a press during pane resize uses the painted frame, even with identical vis
   offer("Run\nDetails", "second");
   expect(display.rows).toBe(2);
   expect(openedAs(press()!)).toBe(hrefOf("first"));
+  display.resized();
+  expect(openedAs(press()!)).toBe(hrefOf("first"));
   show();
   expect(openedAs(press()!)).toBe(hrefOf("second"));
   offer("Run\nDetails", "third");

@@ -17,13 +17,18 @@ export function paneDisplay(initial: string) {
     return { text, lines, hits: hits.slice(0, lines) };
   }
   let next = drawing(initial);
-  let drawn: (Drawing & { rows: number; columns: number }) | undefined;
+  let drawn: (Drawing & { rows: number; columns?: number }) | undefined;
   return {
     offer(text: string, hits: HitMap = []) {
       next = drawing(text, hits);
     },
     get rows() {
       return next.lines;
+    },
+    // Resize invalidates the incremental paint baseline. The visible
+    // controls still belong to the previous draw until its replacement.
+    resized() {
+      if (drawn) drawn.columns = undefined;
     },
     clear() {
       drawn = undefined;
