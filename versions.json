@@ -4,15 +4,64 @@
     {
       "version": "pr-1144",
       "ref": "refs/pull/1144/merge",
-      "sha": "2d5ae5716ec27ae305446b5c490e520146f3c998",
-      "timestamp": "2026-12-17T00:04:45.311Z",
+      "sha": "7390ead07b01ba1449ba5bf5e4567bdedf3f31d3",
+      "timestamp": "2026-12-17T00:41:40.522Z",
       "commits": [
         {
-          "sha": "2d5ae5716ec27ae305446b5c490e520146f3c998",
+          "sha": "7390ead07b01ba1449ba5bf5e4567bdedf3f31d3",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T17:03:24-07:00",
-          "message": "Merge 934c87d118fdf01d43cf3f22e8455cf2f72cb06c into a080f33410a089707d85a1d75ca402dfd940d34a\n"
+          "timestamp": "2026-12-17T00:39:51Z",
+          "message": "Merge 21cc50ede1e47bbc8eaa12b0365ba3eaa95740e8 into a080f33410a089707d85a1d75ca402dfd940d34a\n"
+        },
+        {
+          "sha": "21cc50ede1e47bbc8eaa12b0365ba3eaa95740e8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T17:38:48-07:00",
+          "message": "ci: read a shard's runner from its middle file, not from its whole time over its weight\n\nThe report called a shard's file time over its weight how slow its runner\nwas. A file that grows raises that ratio and the shard's span together, so a\nshard that grew read as level work on a slower runner. The span over that\nratio comes to about a quarter of the shard's weight, which the deal fixes,\nso the line on the slowest runner could not move whatever a file did.\n\nA slow runner slows every file of its shard alike and growth moves one file\nor a few. Each shard's row now holds how slow its runner was as the middle\nof its files' own time over weight, the lower of the two middle ones for an\neven count, as the deal takes the middle weight of its table. The table\nprints it in a column of its own beside file time over weight, the estimate\nof the longest span is computed from it, and the part's first lines say how\nthe two ratios and the span are read. The function over a shard's totals is\ngone.\n\nThe testing memory's line on the report said the same of the whole ratio and\nnow gives the reason the middle is read.\n"
+        },
+        {
+          "sha": "eb84cb0233c1166e2ce17f6a52311215723bdb0d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T17:32:51-07:00",
+          "message": "ci: call the report's line on the slowest runner an estimate of the longest span\n\nThe report named a \"most loaded shard\", and the code held `load` and\n`mostLoaded`. In this repository load is what a machine is under, and the\nnumber is no measurement: no shard need have run that span. The line now\nreads \"Longest span at this run's slowest runner, estimated\", and the code\nnames the shard whose span is longest on a runner as fast as the weights'.\n"
+        },
+        {
+          "sha": "b53428a1dc3d5c99a6a41b23a9cdf875eae9a329",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T17:31:58-07:00",
+          "message": "ci: print the files with no weight under one heading that carries their count\n\nThe report had two wordings for the files the table of weights does not\nhold: a line saying there were none, and a heading over the list. It now\nprints one heading with the count, then a line a file, so a table that holds\nevery file reads as a count of 0.\n"
+        },
+        {
+          "sha": "756bf9d4991390b0e227cddcbaa61d5dfb26808d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T17:31:35-07:00",
+          "message": "ci: gather a shard's records by pushing to its list\n\nThe by-shard view built each shard's list by copying it once for every\nrecord of the shard. It now pushes each record to the list its shard holds.\nThe rows it gives are the same.\n"
+        },
+        {
+          "sha": "55658f4d4756eb9fe56113580bdeec3485c05599",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T17:31:26-07:00",
+          "message": "ci: say that a shard's weight in the report is its timed files'\n\nThe report's comment said a shard's weight is the weight its job's log says\nit was dealt. The by-shard view sums the weight of the files Jest timed, so\nthe two are the same only in a shard whose every file was timed. The comment\nnow says what the code sums.\n"
+        },
+        {
+          "sha": "e4ccba4eb3999533ba479c47847b8f7fba41e137",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T17:31:11-07:00",
+          "message": "ci: declare the fields of a record that the weights generator reads\n\nThe generator reads the records of other commits' runs, which hold what\nthose commits' reporters wrote, and it reads a record's file, outcome and\ntime. It was declared to take a whole record, so its type asked a run of an\nolder commit for fields the generator never reads. Its parameter is now those\nfields, derived from the record's types. Nothing changes at run time.\n\nThe unit cases' records carry no shard again, and the one written as a\nliteral holds only the fields the generator is declared to read.\n"
+        },
+        {
+          "sha": "c78d148daf5e5c10272a5db75453540c5037376c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T17:29:37-07:00",
+          "message": "ci: refuse a weight of nothing where the table of weights is parsed\n\nA weight is the least time a passed run of a file took, which is never\nnothing, and the gate's report divides a file's time by its weight. The\ntable's parse refused a negative weight and admitted 0, so the report held a\ncase for a ratio of Infinity. The parse now refuses 0 too and its message\nsays a weight is a positive whole number of milliseconds.\n\nThe unit case that held the Infinity ratio and the paragraph that explained\nit are deleted, since no table the parse admits reaches them.\n"
         },
         {
           "sha": "934c87d118fdf01d43cf3f22e8455cf2f72cb06c",
