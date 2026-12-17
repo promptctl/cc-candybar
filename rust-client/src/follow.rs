@@ -15,6 +15,7 @@
 
 use std::io::{self, Write};
 use std::os::unix::net::UnixStream;
+use std::path::Path;
 use std::thread;
 use std::time::Duration;
 
@@ -25,8 +26,8 @@ use crate::{protocol_version, read_frame, socket_path, write_frame, PROTOCOL_VER
 // [LAW:one-source-of-truth] Mirrors LANES in src/config/lanes.ts.
 const LANE_NAMES: [&str; 3] = ["statusline", "pane", "window"];
 // [LAW:one-source-of-truth] Mirror src/daemon/frame-follow.ts.
-const RECONNECT_FIRST_MS: u64 = 250;
-const RECONNECT_MAX_MS: u64 = 2000;
+pub(crate) const RECONNECT_FIRST_MS: u64 = 250;
+pub(crate) const RECONNECT_MAX_MS: u64 = 2000;
 const SWITCHED_OFF_RETRY_MS: u64 = 5000;
 
 const USAGE_HEAD: &str = "usage: cc-candybar follow --lane";
@@ -95,7 +96,7 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
 // malformed reply). A message that says no `ok` is not ok, as isRefusal reads
 // it.
 #[derive(Debug, Deserialize)]
-struct Head {
+pub(crate) struct Head {
     #[serde(default)]
     ok: bool,
     #[serde(default)]
@@ -129,21 +130,42 @@ fn classify(head: Head) -> Message {
 // the end this process never asks for (closing it here: stdout closing exits).
 // A refusal keeps its bytes, which the lane switched off writes as its line.
 #[derive(Debug)]
-enum StreamEnd {
+pub(crate) enum StreamEnd {
     Failed(String),
     ClosedThere,
     Refused(Head, Vec<u8>),
 }
 
 #[derive(Debug, PartialEq)]
-enum AfterEnd {
+pub(crate) enum AfterEnd {
     Reconnect(String),
     Off,
     Exit(String),
 }
 
+// [LAW:one-source-of-truth] A stream the daemon holds open, opened with its
+// one request: every stream this client holds, a lane's subscription and a
+// launch's hold, opens and ends here.
+pub(crate) fn open_stream(socket: &Path, request: &[u8]) -> Result<UnixStream, StreamEnd> {
+    let mut sock = UnixStream::connect(socket).map_err(|e| StreamEnd::Failed(e.to_string()))?;
+    write_frame(&mut sock, request).map_err(|e| StreamEnd::Failed(e.to_string()))?;
+    Ok(sock)
+}
+
+// The next message the daemon sends on a stream, or how the stream ended
+// before one came.
+pub(crate) fn next_message(sock: &mut UnixStream) -> Result<(Head, Vec<u8>), StreamEnd> {
+    let body = read_frame(sock).map_err(|e| match e.kind() {
+        io::ErrorKind::UnexpectedEof => StreamEnd::ClosedThere,
+        _ => StreamEnd::Failed(e.to_string()),
+    })?;
+    let head = serde_json::from_slice(&body)
+        .map_err(|e| StreamEnd::Failed(format!("a frame would not parse: {e}")))?;
+    Ok((head, body))
+}
+
 // Mirrors afterStreamEnd in src/daemon/frame-follow.ts.
-fn after_stream_end(end: &StreamEnd) -> AfterEnd {
+pub(crate) fn after_stream_end(end: &StreamEnd) -> AfterEnd {
     match end {
         StreamEnd::Failed(why) => AfterEnd::Reconnect(format!("stream failed ({why})")),
         StreamEnd::ClosedThere => AfterEnd::Reconnect("daemon closed the stream".into()),
@@ -201,14 +223,14 @@ fn worth_saying(last: &Said, next: &Said) -> bool {
 }
 
 #[derive(Debug, Clone, Copy)]
-enum RetryEvent {
+pub(crate) enum RetryEvent {
     FrameOk,
     FrameFailed,
     Fault,
 }
 
 // Mirrors nextRetryMs in src/daemon/frame-follow.ts.
-fn next_retry_ms(retry_ms: u64, event: RetryEvent) -> u64 {
+pub(crate) fn next_retry_ms(retry_ms: u64, event: RetryEvent) -> u64 {
     match event {
         RetryEvent::FrameOk => RECONNECT_FIRST_MS,
         RetryEvent::FrameFailed => retry_ms,
@@ -254,10 +276,6 @@ impl Follower {
 
     // One stream, one connection: its frames to stdout until it ends.
     fn stream(&mut self) -> StreamEnd {
-        let mut sock = match UnixStream::connect(socket_path()) {
-            Ok(s) => s,
-            Err(e) => return StreamEnd::Failed(e.to_string()),
-        };
         let subscribe = serde_json::json!({
             "v": PROTOCOL_VERSION,
             "kind": "subscribe",
@@ -265,20 +283,14 @@ impl Follower {
             "lane": self.args.lane,
         });
         let request = serde_json::to_vec(&subscribe).expect("a subscribe of strings serializes");
-        if let Err(e) = write_frame(&mut sock, &request) {
-            return StreamEnd::Failed(e.to_string());
-        }
+        let mut sock = match open_stream(&socket_path(), &request) {
+            Ok(s) => s,
+            Err(end) => return end,
+        };
         loop {
-            let body = match read_frame(&mut sock) {
-                Ok(b) => b,
-                Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => {
-                    return StreamEnd::ClosedThere
-                }
-                Err(e) => return StreamEnd::Failed(e.to_string()),
-            };
-            let head: Head = match serde_json::from_slice(&body) {
-                Ok(h) => h,
-                Err(e) => return StreamEnd::Failed(format!("a frame would not parse: {e}")),
+            let (head, body) = match next_message(&mut sock) {
+                Ok(message) => message,
+                Err(end) => return end,
             };
             match classify(head) {
                 Message::Refusal(r) => return StreamEnd::Refused(r, body),

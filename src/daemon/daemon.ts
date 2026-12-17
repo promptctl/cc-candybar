@@ -70,6 +70,8 @@ import {
   type SourceClaim,
   type createTmuxSourceEdges,
 } from "./tmux-source-authority.js";
+import { LaunchedSessions } from "./launched-sessions.js";
+import type { ProcessProbe } from "../proc/process-fingerprint.js";
 import { paneHint, paneKey, tmuxPaneOf, type TmuxHint } from "../tmux-hint.js";
 import {
   span,
@@ -279,6 +281,9 @@ export interface DaemonInputs extends DaemonAdapters {
   // [LAW:single-enforcer] The process's one death funnel: the binary watch and
   // the memory backstop end the daemon here, never on their own.
   readonly exit: (code: number) => void;
+  // [LAW:effects-at-boundaries] Whether a process still runs, and since when:
+  // how a launch's end tells an exited agent from a launcher that died first.
+  readonly probe: ProcessProbe;
 }
 
 interface DaemonClose {
@@ -862,6 +867,18 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     },
     log,
   });
+  // [LAW:single-enforcer] An agent candybar started ends here, at once: its
+  // sessions retire and its pane is given up, as a sweep would retire them
+  // once silence had gone on long enough.
+  const launches = new LaunchedSessions({
+    probe: inputs.probe,
+    clock,
+    ended: (sessions) => {
+      authority.sessionsEnded(sessions);
+      for (const session of sessions) collector.ended(session);
+    },
+    log,
+  });
   // Who watches each session's frames (candybar-animation-wbxz.jmm.usl),
   // handed to the renderer, whose feeds draw them, and what each subscriber
   // was sent.
@@ -940,15 +957,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   function reportSource(req: CheckedRenderRequest, incoming = false): void {
     const pane = paneHint(req.hints.tmux);
     // [LAW:types-are-the-program] The claim is built once, as one value:
-    // the session and the agent process its sighting names. Every agent
-    // meets the same bar — that process standing in the pane's foreground
-    // — and no agent's record outranks another agent's process. A sighting
-    // that names no process makes no claim, and a parentPid the checkpoint
-    // refused is shown in the bar by the refused-hints report.
-    const claim: SourceClaim | null =
-      req.sighting.pid !== undefined
-        ? { sid: req.sighting.sessionId, pid: req.sighting.pid }
-        : null;
+    // the session and the agent process that stands for it, its launch's when
+    // candybar started it. Every agent meets the same bar — that process
+    // standing in the pane's foreground — and no agent's record outranks
+    // another agent's process. A sighting that names no process makes no
+    // claim, and a parentPid the checkpoint refused is shown in the bar by
+    // the refused-hints report.
+    const claim: SourceClaim | null = launches.claimOf(req.sighting);
     if (pane && claim && interestedSources.has(paneKey(pane))) {
       clock.detach(`confirm source ${pane.pane}`, () =>
         authority.report(pane, claim),
@@ -1037,10 +1052,12 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     daemon: () => daemonFaults.get(),
     destination: nameOf,
     clock,
+    // A launched agent's session stays while its agent runs, silent or not.
     watched: (sessionId) =>
       inputs.viewing?.(sessionId) ||
       windowFollowers.visible.has(sessionId) ||
-      frameFeeds.isWatched(sessionId),
+      frameFeeds.isWatched(sessionId) ||
+      launches.holds(sessionId),
     deliver: (event) => {
       const { session } = event;
       // [LAW:single-enforcer] A world state goes to the renderer the collector
@@ -1595,7 +1612,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   };
 
   const parts: DaemonParts = {
-    relaunchClaude: async (sid, pid, active) => {
+    launches,
+    relaunchSession: async (sid, pid, active) => {
       const latest = () => frameFeeds.latest(sid);
       const req = latest();
       const hint = req && paneHint(req.hints.tmux);
@@ -1616,6 +1634,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           home: host.home,
           environment: context.environment,
           launcher,
+          release: () => launches.release(sid),
+          launchId: randomUUID(),
           input: desktopPrograms.claudeInput,
           sources: tmuxSourceEdges,
           clock,

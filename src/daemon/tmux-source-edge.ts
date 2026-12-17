@@ -104,7 +104,9 @@ export function claudeProcessStart(
   return fact !== null && fact.pid === pid ? fact.start : null;
 }
 
-export function claudeSessionMatches(
+// Whether the process record an agent writes for `pid`, in the directory its
+// definition names (processRecordDir), names session `sid`.
+export function recordNamesSession(
   recordDir: string,
   pid: number,
   sid: SessionId,

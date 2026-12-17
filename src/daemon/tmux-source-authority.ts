@@ -254,6 +254,20 @@ export class TmuxSourceAuthority {
     }
   }
 
+  // [LAW:one-source-of-truth] Sessions whose agent ended claim no pane: their
+  // claims go, a pane one of them owns is given up (its bar retires with it),
+  // and a read already under way on such a pane, which may still name one, is
+  // stale. A pane none of them named is left as it is.
+  sessionsEnded(sids: ReadonlySet<SessionId>): void {
+    for (const held of this.held.values()) {
+      const named = [...held.claims].filter(([, claim]) => sids.has(claim.sid));
+      for (const [key] of named) held.claims.delete(key);
+      const owned = held.owner !== null && sids.has(held.owner.sid);
+      if (owned) this.clearOwner(held);
+      if (owned || named.length > 0) this.refresh(held);
+    }
+  }
+
   release(source: TmuxHint): void {
     const key = paneKey(source);
     const held = this.held.get(key);

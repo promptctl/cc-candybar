@@ -87,6 +87,7 @@ export function emptyStats(): StatsSnapshot {
       waiting: 0,
     },
     collector: { sessions: 0, retiring: 0 },
+    launches: 0,
     runs: { started: 0, failed: 0, timedOut: 0, refused: 0, running: 0 },
     frameFeeds: {
       feeds: 0,

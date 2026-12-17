@@ -228,6 +228,7 @@ async function boot(): Promise<void> {
       heapMb: parseWorkerHeapMb(host.env),
     }),
     bundle: runningBundle(world.host),
+    probe: world.probe,
     host,
     paths,
     memoryLimitBytes: memoryLimit,

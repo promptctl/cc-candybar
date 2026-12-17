@@ -3,6 +3,7 @@ import { manualWatcherRegistry } from "./directory-watches";
 import {
   createLauncher,
   LIFELINE_PROGRAM,
+  spawnErrored,
   type LaunchOwner,
   type TestableLauncher,
 } from "../../../src/proc/launch";
@@ -116,15 +117,8 @@ export const unscriptedRuns = (ledger: RefreshLedger): SourceRuns =>
     ledger,
     watchers: manualWatcherRegistry(systemTimekeeper),
     launcher: {
-      launch: async ({ bin }) => ({
-        ok: false,
-        reason: "spawn-error",
-        exitCode: null,
-        signal: null,
-        stdout: "",
-        stderr: "",
-        error: `spawn ${bin} ENOENT`,
-      }),
+      launch: async ({ bin }) =>
+        spawnErrored({ kind: "not-found", program: bin }),
     },
     clock: systemTimekeeper,
   });

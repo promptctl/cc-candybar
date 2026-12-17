@@ -21,6 +21,7 @@ import {
   stableAttachPreload,
 } from "./install";
 import { recordIfInstall, recordingFails } from "./install/record";
+import { processLaunchWorld, runLaunch } from "./agent-launch";
 import type { RecordWorld } from "./install/world";
 import { claudeSettingsFiles, detectClaudeConfigDir } from "./claude-settings";
 import {
@@ -194,6 +195,10 @@ const SUBCOMMANDS = commandTable(
           `  run-shell -b ${click}\n` +
           "} { select-pane -t = ; send-keys -M }\n",
       );
+    },
+    // Runs until the agent it starts exits, and exits with its status.
+    launch: async (args) => {
+      process.exit(await runLaunch(args, processLaunchWorld(commandWorld())));
     },
     "url-handle": async (args) => {
       await runUrlHandle(args[0], commandWorld());

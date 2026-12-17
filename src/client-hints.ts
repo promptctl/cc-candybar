@@ -2,6 +2,7 @@
 // environment its client reported, and the client's own observation of its
 // terminal, which the host cannot make: it has no access to the client's tty.
 
+import { detectLaunchId } from "./agents/launch-hint.js";
 import type { Host } from "./host";
 import type { UserHome } from "./utils/user-path";
 import type {
@@ -63,5 +64,7 @@ export function environmentHints(
     terminalEnv: detectTerminalEnv(env),
     // Conditional: absent is a Claude Code no attach launcher started.
     attachPid: detectAttachPid(env),
+    // Conditional: absent is an agent no launch started.
+    launchId: detectLaunchId(env),
   };
 }

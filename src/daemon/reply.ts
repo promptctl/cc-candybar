@@ -18,6 +18,8 @@ import {
 import type { Rendered } from "./stated-troubles.js";
 import { failedBecause, type Delivery } from "./foundations/delivery.js";
 import { checkRenderRequest, deadlineRead } from "./render-checkpoint.js";
+import { launched, type HandledLaunch } from "./launch-reply.js";
+import { takeUp } from "./take-up.js";
 import type { EffectOutcome } from "../renderer-interface/interface.js";
 import { type CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import {
@@ -35,6 +37,7 @@ import {
   type OwnerFacts,
   type Request,
   type Response,
+  type LaunchRequest,
   type SubscribeRequest,
 } from "./foundations/protocol";
 import { parseDelivered } from "../click/gesture.js";
@@ -64,6 +67,7 @@ import { failureOf } from "./foundations/host-failure";
 import { elapsedMs, spanMs } from "../time.js";
 import { waitWithin } from "../utils/reading.js";
 import { transcriptReads } from "../utils/transcript-fs.js";
+import { eventLine } from "../utils/logfmt.js";
 import {
   rateLimitsSeen,
   transcriptSaid,
@@ -95,8 +99,6 @@ import {
   type RequestFacts,
   type RequestOutcome,
 } from "./foundations/request-event.js";
-import { continuityFacts } from "./session-continuity.js";
-import { eventLine } from "../utils/logfmt.js";
 
 // A click as its connection knows it: whether its client has left.
 interface ClickInFlight {
@@ -134,6 +136,8 @@ export interface Reply {
 // and a slow click that lands is never told as failed.
 export type HandledRequest =
   | ({ kind: "reply" } & Reply)
+  // A launch the host holds until its connection closes.
+  | Extract<HandledLaunch, { kind: "launch" }>
   | { kind: "pane-enroll"; hello: PaneHello }
   | {
       kind: "subscribe";
@@ -377,8 +381,12 @@ export async function refuseClosingInbound(
 }
 
 // [LAW:types-are-the-program] Every request kind answered with a reply: all
-// but a subscribe and a pane enrollment. Each has its row in `REPLIES`.
-export type ReplyRequest = Exclude<Request, SubscribeRequest | PaneEnrollment>;
+// but a subscribe, a pane enrollment and a launch. Each has its row in
+// `REPLIES`.
+export type ReplyRequest = Exclude<
+  Request,
+  SubscribeRequest | PaneEnrollment | LaunchRequest
+>;
 type ReplyKind = ReplyRequest["kind"];
 type RequestOf<K extends ReplyKind> = Extract<ReplyRequest, { kind: K }>;
 // [LAW:parse-dont-validate] The one reading of an untrusted request kind: a
@@ -521,6 +529,12 @@ export async function handleRequest(
   if (req.kind === "subscribe") return subscription(req);
   // [LAW:parse-dont-validate] The wire's one reading of the request's kind: the
   // frame is untrusted JSON, so a kind no reply is for is refused here.
+  if (req.kind === "launch") {
+    const handled = await launched(parts, req, accepted.id);
+    return handled.kind === "launch"
+      ? handled
+      : refuse("BAD_REQUEST", `launch refused: ${handled.problem}`);
+  }
   if (!isReplyKind(req.kind)) return refuse("BAD_REQUEST", "unknown kind");
   return replied(await replyTo({ parts, timedOut, accepted, clientLeft }, req));
 }
@@ -554,7 +568,7 @@ const replyToRender = async (
   { parts, timedOut, accepted, clientLeft }: ReplyCall,
   req: Extract<ReplyRequest, { kind: "render" | typeof SESSION_RENDER_KIND }>,
 ): Promise<Reply> => {
-  const { stats, clock, frameFeeds, renderSightings } = parts;
+  const { stats, clock, renderSightings } = parts;
   // [LAW:effects-at-boundaries] The render request's two clock reads: the
   // instant it arrived at, which its client sightings are stamped with, and the
   // monotonic start its wait and duration are measured from, so a clock
@@ -666,6 +680,16 @@ const replyToRender = async (
     let answered: StatuslineAnswer | undefined;
     try {
       if (!checked.ok) return renderRecord(refusedRender(checked.problems));
+      // [LAW:single-enforcer] Judged against the launches before the
+      // request becomes the session's data: one that joins a launch is
+      // held as part of it, and one an ended launch's agent sent too late
+      // brings nothing back.
+      const admission = parts.launches.admit(
+        checked.req.sighting,
+        checked.req.hints.launchId,
+      );
+      if (admission.kind === "refused")
+        return renderRecord(exitedAgentRender(admission.reason));
       const renderer = parts.rendererFor(
         checked.req,
         checked.registration.execution,
@@ -676,50 +700,10 @@ const replyToRender = async (
       // request. The renderer reads its own where it takes it.
       const sections = sectionsOfSighting(checked.req.sighting);
       sighted(checked.req, sections, "drawing");
-      // [LAW:one-source-of-truth] A request past the checkpoint is the
-      // session's data from now on; a followed session's next frame is drawn
-      // from it, brought forward as its view takes it up. Its answer is its
-      // own client's, drawn for a request and never pushed: its `encoding`
-      // says how that answer is spelled, and no feed reads it
-      // (src/daemon/frame-feed.ts).
-      frameFeeds.note(checked.req.sighting.sessionId, checked.req, order);
-      // [LAW:one-source-of-truth] The book keeps what the newest request says,
-      // never one that arrived behind it.
-      // Before the book hears it: a session the book holds nothing of is
-      // new to the host, and may continue the one its process showed.
-      const continuity = parts.continuity.observe(
-        checked.req.sighting.sessionId,
-        checked.processRecord,
-        !parts.sessionBook.holds(checked.req.sighting.sessionId),
-      );
-      // [LAW:one-source-of-truth] A session that continues another starts
-      // from a copy of its files, made before its context is queued: its
-      // config layer on disk, its picks and history pending in their stores,
-      // which a hand-off reads ahead of the file. So its renderer is handed
-      // the copy as any session's files.
-      const continued =
-        continuity?.kind === "continues"
-          ? parts.continueSession(
-              continuity.session,
-              checked.req.sighting.sessionId,
-            )
-          : null;
-      // [LAW:nothing-unseen] A session new to the host is said once, with
-      // what tied it or which fact was missing, and what came of the copy,
-      // so a `/clear` that kept nothing reads apart from one the host never
-      // tied. Its own line, since a render that went plainly writes no
-      // event.
-      if (continuity !== undefined)
-        parts.log(
-          "info",
-          eventLine("session new", [
-            ["sid", checked.req.sighting.sessionId],
-            ...Object.entries(continuityFacts(continuity)),
-            ...(continued === null ? [] : [["continued", continued] as const]),
-          ]),
-        );
-      if (frameFeeds.latest(checked.req.sighting.sessionId) === checked.req)
-        parts.sessionBook.record(checked);
+      // [LAW:one-source-of-truth] Its answer is its own client's, drawn for
+      // a request and never pushed: its `encoding` says how that answer is
+      // spelled, and no feed reads it (src/daemon/frame-feed.ts).
+      const sessionArrival = takeUp(parts, checked, order);
       const clientEndsAt = clientEndsOf(checked.req.deadline, arrival);
       answered = await answerStatusline(
         renderer,
@@ -734,8 +718,8 @@ const replyToRender = async (
         // environment.
         parts.sessionBook.environmentOf(checked.req.sighting.sessionId),
         order,
+        sessionArrival,
         {
-          continuity,
           clientEndsAt,
           // [LAW:no-ambient-temporal-coupling] Loss of the only recipient
           // comes from the connection's phase or its reply deadline.
@@ -809,6 +793,7 @@ const replyToStats = async ({ parts }: ReplyCall): Promise<Reply> => {
       transcriptReads: transcriptReads(),
       transcriptParses: windows.stats(),
       collector: parts.collector.stats(),
+      launches: parts.launches.size,
       frameFeeds: parts.frameFeeds.getStats(),
       watchersActive: watchers.size(),
       dirWatchesActive: watchers.dirWatches(),
@@ -1330,7 +1315,7 @@ async function handleClick(
   // client took a TIMEOUT never lands, since TIMEOUT told that client it did
   // not run, and one whose client left while it waited has no one to answer.
   if (relaunchPid !== undefined && session !== null)
-    await parts.relaunchClaude(session, relaunchPid, () => !click.gone());
+    await parts.relaunchSession(session, relaunchPid, () => !click.gone());
   const delivered = await target.answerClick(session, actsOn, () =>
     relaunchPid === undefined && click.gone()
       ? failureOf(new ClickAbandoned(verb))
@@ -1416,6 +1401,21 @@ function clickReply(outcome: RequestOutcome): Response {
       return failedWith(outcome.message);
   }
 }
+
+// [LAW:types-are-the-program] The answer to a well-formed report from an
+// agent that has exited: abandoned, since the agent that sent it is gone and
+// nobody reads its bar, never a malformed request.
+const exitedAgentRender = (reason: string) => ({
+  outcome: {
+    kind: "abandoned",
+    message: reason,
+    detail: reason,
+  } satisfies Failure,
+  clean: false as const,
+  stated: null,
+  resp: failedWith(reason),
+  settled: NOTHING_TO_SETTLE,
+});
 
 // The answer to a request the checkpoint refused.
 const refusedRender = (problems: string[]) => ({

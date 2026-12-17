@@ -155,6 +155,11 @@ export type SessionRenderRequest = Pick<
 //     Present, it is the pid the launcher set from inside the Claude Code it
 //     attached (src/attach-hint.ts), read beside `parentPid` by
 //     launcherFollows.
+//   • `launchId` absent — the session's environment names no launch. Present,
+//     it is the id a launcher set in its agent's environment, which every
+//     process started from inside that agent inherits, so it names the
+//     session's launch only beside a process that is that launch's agent
+//     (src/agents/launch-hint.ts).
 //   • `parentPid` absent — the client did not name the program that ran it.
 //   • `client` absent — the client could not name the bundle it runs.
 //     Present, it is total: the client's kind, the bundle it runs, its build
@@ -170,6 +175,7 @@ export interface EnvironmentHints {
   readonly claudeConfigDir?: string;
   readonly terminalEnv: TerminalEnvHint;
   readonly attachPid?: number;
+  readonly launchId?: string;
 }
 
 // [LAW:types-are-the-program] The hints a request carries itself: what only
@@ -530,8 +536,40 @@ export interface PaneHello {
 
 export type PaneEnrollment = PaneHello & { v: number; kind: "pane-enroll" };
 
+// [LAW:types-are-the-program] What a launcher says of the agent it started, on
+// a connection it holds open for the agent's whole life: the connection's end
+// is the launch's end, judged by whether the agent's process still runs.
+// `birth` sights the session the agent starts as, from where it started and
+// the environment it started with. `hold` takes up again a launch whose
+// sessions the host already sighted (a launcher whose daemon restarted, a
+// relaunched agent), and sights nothing: the agent's next report says which
+// session is current.
+export interface LaunchRequest {
+  v: number;
+  kind: "launch";
+  // The agent's definition, by id.
+  agent: string;
+  // The process the launcher started.
+  pid: number;
+  // The id the launcher gave the launch, which the agent's environment names
+  // (src/agents/launch-hint.ts), so every report the agent sends says which launch
+  // it belongs to.
+  launchId: string;
+  launched:
+    | {
+        kind: "birth";
+        sessionId: string;
+        cwd: string;
+        addedDirs: string[];
+        env: Record<string, string>;
+        envKey: string;
+      }
+    | { kind: "hold"; sessions: string[] };
+}
+
 export type Request =
   | PaneEnrollment
+  | LaunchRequest
   | ReaderRenderRequest
   | SessionRenderRequest
   | SubscribeRequest
@@ -541,6 +579,10 @@ export type Request =
   | ClickRequest
   | RecordingRequest
   | DebugRequest;
+
+// [LAW:one-source-of-truth] The answer a launch's connection is given once
+// the daemon holds the launch.
+export const LAUNCH_HELD = { ok: true, launch: "held" } as const;
 
 export type Response =
   // A render's ANSI, and a lane's frame in the `ansi` encoding.
@@ -553,6 +595,9 @@ export type Response =
   // A render asked for as `encoding: "frame"`, read through `parseFrame`.
   | { ok: true; frame: WireFrame<string> }
   | { ok: true; stats: StatsSnapshot }
+  // A launch the daemon holds, said once as its connection stands; nothing
+  // more is said until the connection closes.
+  | typeof LAUNCH_HELD
   // [LAW:types-are-the-program] DebugSnapshot is itself a discriminated union
   // on `what`, so the response type carries the requested kind through to the
   // client. A `{ ok: true; debug: { what: "vars"; vars: [...] } }` shape is

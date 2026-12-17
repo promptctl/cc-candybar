@@ -58,6 +58,12 @@ export interface Spawner {
   // hands SIGTERM's to its caller; the SIGKILL's lands in a timer with no
   // caller, and the launcher has nothing further to try either way.
   signalJob(pid: number, sig: NodeJS.Signals | 0): boolean;
+  // Signals one process: a child started in its starter's own group, which
+  // leads none, so no group signal reaches it.
+  // [LAW:no-silent-failure] exception: ESRCH is the process already gone —
+  // the state a signal to end it exists to reach; any other failure
+  // propagates.
+  signalProcess(pid: number, sig: NodeJS.Signals): void;
 }
 
 // Darwin answers EPERM for a group with nothing left to signal: its members
@@ -101,6 +107,13 @@ export const systemSpawner: Spawner = {
       const code = (err as NodeJS.ErrnoException).code;
       if (code === "ESRCH" || code === "EPERM") return false;
       throw err;
+    }
+  },
+  signalProcess: (pid, sig) => {
+    try {
+      process.kill(pid, sig);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ESRCH") throw err;
     }
   },
 };

@@ -8,6 +8,8 @@ export interface Subject {
   readonly live: () => Promise<number>;
   // A pid that belonged to a process that has ended.
   readonly gone: () => Promise<number>;
+  // A running process `live` started.
+  readonly child: () => Promise<number>;
 }
 
 // [LAW:one-source-of-truth] What a ProcessProbe promises, stated once. The fake
@@ -35,6 +37,19 @@ export function processProbeContract(name: string, make: () => Subject): void {
       const { probe, gone } = make();
       const read = await probe.startTime(await gone());
       expect(read.kind).toBe("unavailable");
+    });
+
+    test("a running process's parent is the process that started it", async () => {
+      const { probe, live, child } = make();
+      expect(await probe.parentOf(await child())).toEqual({
+        kind: "parent",
+        pid: await live(),
+      });
+    });
+
+    test("an ended process has no parent, and says it is unavailable", async () => {
+      const { probe, gone } = make();
+      expect((await probe.parentOf(await gone())).kind).toBe("unavailable");
     });
   });
 }

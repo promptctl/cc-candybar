@@ -1,4 +1,4 @@
-import type { LaunchResult } from "../proc/launcher";
+import type { LaunchResult, SpawnFailure } from "../proc/launcher";
 import type { ForgeName } from "../repository-cli";
 import {
   ABSENT,
@@ -237,17 +237,19 @@ export function firstLine(s: string): string {
   return s.trim().split("\n", 1)[0] ?? "";
 }
 
-// [LAW:single-enforcer] "The command is not installed": a spawn the OS refused
-// with ENOENT. Every other spawn failure (EACCES, resource limits) is a CLI
-// that is there but could not launch. The PR lookup reads this as "no forge
-// integration".
-export function isMissingCommand(result: LaunchResult): boolean {
-  return (
-    !result.ok &&
-    result.reason === "spawn-error" &&
-    /ENOENT/i.test(result.error ?? "")
-  );
-}
+// [LAW:types-are-the-program] Whether a PR lookup that could not start has
+// nothing to ask: no forge CLI installed (no forge integration), or no
+// directory left to ask about (a deleted checkout). Either never showed a PR,
+// so showing nothing costs nothing. A CLI that is there and could not run
+// (EACCES, resource limits), and a checkout that is there and refuses entry,
+// are failures that stay visible.
+const NOTHING_TO_ASK: Readonly<Record<SpawnFailure["kind"], boolean>> = {
+  "not-found": true,
+  "no-directory": true,
+  "directory-denied": false,
+  "not-runnable": false,
+  failed: false,
+};
 
 // [LAW:types-are-the-program] A git remote decomposed into the four facts every
 // consumer of one actually wants. Credentials are absent by construction — the
@@ -578,8 +580,10 @@ export function repoWebUrl(remotes: readonly GitRemote[]): string | null {
 //   ok + parse ok (any state)       → ok            (the value: open, merged or closed)
 //   ok + parse fails                → failed        (forge answered garbage)
 //   non-zero + no-PR stderr         → absent        (genuine "none for branch")
-//   spawn-error ENOENT (no CLI)     → absent        (no forge integration)
-//   spawn-error other (EACCES, …)   → failed        (CLI present but unlaunchable)
+//   spawn-error not-found (no CLI)  → absent        (no forge integration)
+//   spawn-error no-directory        → absent        (no checkout left to ask about)
+//   spawn-error directory-denied    → failed        (checkout present, entry refused)
+//   spawn-error not-runnable/failed → failed        (CLI present but unlaunchable)
 //   non-zero (auth/net/not-a-repo)  → failed        (forge couldn't answer)
 //   timeout / signal / rate-limited → failed        (forge couldn't answer)
 export function classifyForgePr(
@@ -589,12 +593,8 @@ export function classifyForgePr(
   parse: (stdout: string) => Outcome<PullRequest>,
 ): Outcome<PullRequest> {
   if (result.ok) return parse(result.stdout);
-  // ENOENT (no forge CLI on PATH) is a static configuration absence, not a
-  // transient lookup failure — it never showed a PR, so showing nothing costs
-  // nothing. [LAW:no-silent-failure] Every OTHER spawn failure (EACCES,
-  // resource limits) means the CLI is present but could not launch — a real
-  // failure that must stay visible, so it falls through to the `failed` path.
-  if (isMissingCommand(result)) return ABSENT;
+  if (result.reason === "spawn-error" && NOTHING_TO_ASK[result.failure.kind])
+    return ABSENT;
   if (result.reason === "non-zero" && noPrPattern.test(result.stderr))
     return ABSENT;
   return failed(launchFailure(label, result), "read");
