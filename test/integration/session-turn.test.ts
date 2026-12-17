@@ -31,7 +31,7 @@ import { instantOf } from "../../src/utils/instant";
 import { ok, PENDING } from "../../src/utils/outcome";
 import { settledLane } from "../../src/utils/reading";
 import type { DaemonFacts } from "../../src/facts/world-state";
-import { perSetting } from "../../src/config/setting-projections";
+import { resettableSettings } from "../../src/config/setting-projections";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import {
@@ -335,7 +335,7 @@ describe("the all-pending document", () => {
               configFacts: {
                 unsaved: 0,
                 picked: 0,
-                resettable: perSetting(() => false),
+                resettable: resettableSettings(() => false),
                 themeDefault: { differs: false },
                 layers: { user: true, project: false, local: false },
                 presetSave: "",

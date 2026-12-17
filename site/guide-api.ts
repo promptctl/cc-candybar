@@ -50,6 +50,7 @@ export interface Display {
   readonly destination: AbortSignal | undefined;
   // An unfitted diagnostic or a wire-only frame has no local motion.
   readonly transitions: boolean | undefined;
+  readonly switchAnimation?: import("../src/config/animation-settings").SwitchAnimation;
   current(): boolean;
   beginWrite?(): void;
   commit(): void;

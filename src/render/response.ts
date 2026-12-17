@@ -36,6 +36,28 @@ export function withRecoil(illuminate: Response): Response {
 
 export const recoil = withRecoil(light);
 
+export const COMPONENTS = ["flash", "recoil", "reflection"] as const;
+export type Component = (typeof COMPONENTS)[number];
+
+// [LAW:composability] The whole treatment is the landing itself. The
+// selection keeps just the channels the author asks to see.
+export function responseOf(components: readonly Component[]) {
+  const directLight = components.includes("flash");
+  const reflected = components.includes("reflection");
+  const shift = components.includes("recoil");
+  const response: Response = (age, distance, direct) => {
+    const hit = recoil(age, distance, direct);
+    return {
+      light: (direct ? directLight : reflected) ? hit.light : 0,
+      shift: shift ? hit.shift : 0,
+    };
+  };
+  return {
+    response,
+    duration: directLight || reflected ? responseMs.light : responseMs.shift,
+  };
+}
+
 // Multiple hits share a surface. Adding them would turn many nearby
 // landings into a growing displacement and bleach the label.
 export function strongest<T>(

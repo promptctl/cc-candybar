@@ -9,7 +9,7 @@ import type { Readings } from "../../../src/daemon/readings";
 import type { ValidatedConfig } from "../../../src/config/dsl-types";
 import type { EffectiveGlobals } from "../../../src/config/effective-globals";
 import { LAYER_ROLES, layerFlags } from "../../../src/config/layer-role";
-import { perSetting } from "../../../src/config/setting-projections";
+import { resettableSettings } from "../../../src/config/setting-projections";
 import {
   SAMPLE_HINTS,
   SAMPLE_HOME,
@@ -86,7 +86,7 @@ export function samplePayload(
       configFacts: {
         unsaved: 1,
         picked: 1,
-        resettable: perSetting(
+        resettable: resettableSettings(
           () => true,
         ) satisfies RenderPayload["resettable"],
         // The field the theme gear's `⤓ default for <theme>` reads, spelled as

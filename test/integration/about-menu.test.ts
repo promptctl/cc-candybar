@@ -68,8 +68,14 @@ test("previewing a motion leaves a pending draft, its history and its file untou
     await click("Flash");
     expect(textOf(draw())).not.toContain("⁈");
     await click("🍫");
+    await showTab(r, "look");
+    await click("switch");
+    await click("Enter Juiced");
+    expect(textOf(draw())).not.toContain("⁈");
+    await click("🍫");
     await click("⁈");
     await click("Debug");
+    expect(textOf(draw())).toContain("[¼×]");
     await click("Replay last");
     expect(textOf(draw())).not.toContain("⁈");
     expect(r.sessionState.picked(SID)).toEqual(draft);

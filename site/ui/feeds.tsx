@@ -23,6 +23,8 @@ export const examples: Record<
     choices: {
       "Rolling out": { env: "production", state: "rolling", release: "r42" },
       "Go live": { env: "production", state: "live", release: "r42" },
+      Failing: { env: "production", state: "failing", release: "r42" },
+      Healthy: { env: "production", state: "healthy", release: "r42" },
     },
     run: (text) => `printf '%s\\n' '${text}' > plugins/deploy/deploy.json`,
     use: "Run from the Candybar config directory. Have your release script write this file when the environment or state changes.",

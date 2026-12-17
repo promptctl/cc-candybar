@@ -23,11 +23,12 @@ import {
 } from "../helpers/main-renderer";
 
 const source = JSON.stringify({
-  globals: { harmonyCount: 3, variation: "harmony-split" },
+  globals: { harmonyCount: 3, variation: "harmony-split", startupAnimation: "typeIn" },
+  variables: { author: {kind:"state",key:"switchAnimation",default:"Deploy"} },
   themeDefaults: { nord: { shade: "muted", variation: "harmony-split" } },
   presets: {
     concert: {
-      globals: { padding: 2, harmonyRun: 5, variation: "harmony-split" },
+      globals: { padding: 2, harmonyRun: 5, variation: "harmony-split", switchAnimation:"shatter" },
       fixedPlacements: { "candybar.menu": { shade: "muted" } },
     },
   },
@@ -38,11 +39,15 @@ const source = JSON.stringify({
         { key: "harmonyCount", value: "6" },
       ],
     },
+    motion: { settings: [
+      {key: "padding", value: "4"},
+      {key: "candybar.switchAnimation", value: "off"}
+    ]},
     ordinary: { settings: [{ key: "padding", value: "3" }] },
   },
   segments: {
     cell: {
-      template: '{{ action "mixed" "MIX" }} {{ action "ordinary" "PAD" }}',
+      template: '{{ action "mixed" "MIX" }} {{ action "ordinary" "PAD" }} {{ action "motion" .author }}',
     },
   },
   root: "cell",
@@ -50,9 +55,11 @@ const source = JSON.stringify({
 
 // [LAW:behavior-not-structure] Drive signed clicks, the debug reply and the
 // host's durable commit over the same explicit fixture instant at every turn.
-test.each([false, true])(
-  "settings transactions and debug match the advertised schema (current %s)",
-  async (current) => {
+test.each([undefined, 3, CURRENT_SETTINGS_SCHEMA])(
+  "settings transactions and debug match the advertised schema %s",
+  async (schema) => {
+    const current = schema !== undefined;
+    const motion = schema === CURRENT_SETTINGS_SCHEMA;
     const boot = hostLineOf(
       JSON.stringify({
         kind: "boot",
@@ -60,7 +67,7 @@ test.each([false, true])(
           ...bootOf(),
           settingsReels: true,
           settingsTransactions: true,
-          ...(current && { settingsSchema: CURRENT_SETTINGS_SCHEMA }),
+          ...(current && { settingsSchema: schema }),
         },
       }),
     );
@@ -105,6 +112,7 @@ test.each([false, true])(
     )
       throw Error("missing debug config");
     const config = reply.snapshot.config;
+    expect(config.globals.startupAnimation).toBe(motion ? "typeIn" : undefined);
     expect(config.globals.harmonyCount).toBe(current ? 3 : undefined);
     expect(config.globals.variation).toBe(
       current ? "harmony-split" : undefined,
@@ -114,14 +122,19 @@ test.each([false, true])(
     );
     expect(config.presets.concert?.globals).toEqual(
       current
-        ? { padding: 2, harmonyRun: 5, variation: "harmony-split" }
+        ? { padding: 2, harmonyRun: 5, variation: "harmony-split", ...(motion && {switchAnimation:"shatter"}) }
         : { padding: 2 },
     );
     expect(config.themeDefaults.nord?.shade).toBe("muted");
     expect(config.themeDefaults.nord?.variation).toBe(
       current ? "harmony-split" : undefined,
     );
-    const mixed = await click("MIX");
+    const picked = await click("Deploy");
+    if (!motion) {
+      expect(picked).toMatchObject({kind:"threw",failure:{message: expect.stringMatching(/update the host.*switchAnimation/)}});
+      expect(picked.effects.some(e=>e.kind==="settings-commit")).toBe(false);
+    }
+    const mixed = motion ? picked : await click("MIX");
     if (!current) {
       expect(mixed).toMatchObject({
         kind: "threw",
@@ -148,6 +161,7 @@ test.each([false, true])(
     expect(storage.read(session)).toContain(
       current ? "padding: 4" : "padding: 3",
     );
-    if (current) expect(storage.read(session)).toContain("harmonyCount: 6");
+    if (current && !motion) expect(storage.read(session)).toContain("harmonyCount: 6");
+    if (motion) expect(storage.read(session)).toContain('switchAnimation: "off"');
   },
 );

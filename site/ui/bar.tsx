@@ -1,7 +1,6 @@
 import { useMemo, useContext, useLayoutEffect, useRef, useState } from "react";
 import { mountPrismWake } from "../../src/window-app/prism-wake";
 import { bodyOf } from "../../src/render/part";
-import type { SignalResponse } from "../../src/bar-window/motion";
 import { MotionLayer } from "../../src/window-app/motion";
 import { useWindowPreview } from "../../src/window-app/preview";
 import { BUTTONS, MODIFIERS, gestureName, PLAIN_CLICK } from "../../src/click/gesture";
@@ -24,7 +23,6 @@ function identity(part: Part) {
 interface Props {
   display: Display;
   player: Player;
-  responses?: readonly SignalResponse[];
   boxes?: NonNullable<HitMap["cells"]>["boxes"];
 }
 
@@ -136,7 +134,7 @@ function Line({
   );
 }
 
-export function Bar({ display, player, boxes, responses, visible = Infinity }: Props & { visible?: number }) {
+export function Bar({ display, player, boxes, visible = Infinity }: Props & { visible?: number }) {
   const pick = useContext(Picker);
   const settled = useSettled(player);
   const [highlight, mark] = useState("");
@@ -192,7 +190,7 @@ export function Bar({ display, player, boxes, responses, visible = Infinity }: P
         <Line clipped={y >= visible} key={keys[y]} {...{ display, line, player, boxes, highlight, mark, settled }} />
       ))}
       {trail && <canvas ref={wake} className="prism-wake" aria-hidden="true" />}
-      {display.window && <MotionLayer surface="page" runs={runs} responses={responses} />}
+      {display.window && <MotionLayer surface="page" runs={runs} lifetime={display.lifetime} />}
     </div>
   );
 }

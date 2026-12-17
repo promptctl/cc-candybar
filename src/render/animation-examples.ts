@@ -1,3 +1,8 @@
+import {
+  ENTRANCES,
+  type SwitchAnimation,
+} from "../config/animation-settings.js";
+import { keyedBy } from "../config/keyed-by.js";
 import { scrambleIn, typeIn, type GlyphAnimation } from "./glyph-motion.js";
 import {
   fromJuiced,
@@ -25,14 +30,32 @@ type Group = { readonly label: string } & (
     }
 );
 
+// [LAW:composability] The four entrances are two orders and two paints.
+const orders = { forward: scrambleIn.schedule, reverse: typeIn.schedule };
+const paints = { scramble: scrambleIn.glyphs, typeIn: typeIn.glyphs };
+export const entrances = keyedBy(ENTRANCES).record((id) => {
+  const { label, order, paint } = ENTRANCES[id];
+  return {
+    label:
+      id === "scramble"
+        ? "Juiced · Scramble"
+        : id === "typeIn"
+          ? "Tmux Pane · Type In"
+          : label,
+    motion: { schedule: orders[order], glyphs: paints[paint] },
+  };
+});
+
+export function switchMotion(choice: SwitchAnimation, intoTerminal: boolean) {
+  if (choice === "off") return;
+  return choice === "shatter" ? shatter : intoTerminal ? toJuiced : fromJuiced;
+}
+
 export const ANIMATION_GROUPS: readonly Group[] = [
   {
     label: "Startup",
     kind: "glyph",
-    examples: {
-      scramble: { label: "Juiced · Scramble", motion: scrambleIn },
-      typeIn: { label: "Tmux Pane · Type In", motion: typeIn },
-    },
+    examples: entrances,
   },
   {
     label: "Transitions",

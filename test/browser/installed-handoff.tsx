@@ -49,6 +49,7 @@ export function installed() {
   });
   const view = {
     ready: false,
+    switchAnimation: "letters" as import("../../src/config/animation-settings").SwitchAnimation,
     transitions: true,
     metrics: { width: 8, height: 20 },
     current: { rows, nextChangeMs: Infinity },
@@ -137,6 +138,20 @@ export function installed() {
   player.update({ direction: "web", seed: 53, frame: frame(2) });
   if (next || stage() || outcomes.at(-1) !== "motion disabled")
     throw Error("Animated disabled switch");
+  bar.style.width = "240px";
+  view.transitions = true;
+  view.switchAnimation = "off";
+  player.update({direction:"juiced", seed:54, frame:frame(4)});
+  if(next || stage() || outcomes.at(-1)!=="motion disabled") throw Error("Switch preference was ignored");
+  view.switchAnimation = "shatter";
+  player.update({direction:"juiced", seed:44, frame:frame(1)});
+  tick(100);
+  tick(160);
+  tick(210);
+  const other = stage()?.querySelector("canvas")?.toDataURL();
+  if(!other || other === fast[2]) throw Error("Shatter reused the lettering flight");
+  tick(7000);
+  if (next || outcomes.at(-1)!=="complete") throw Error("Shatter never finished");
   player.close();
   root.unmount();
   child.remove();
