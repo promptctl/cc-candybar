@@ -2,46 +2,38 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1116",
-      "ref": "refs/pull/1116/merge",
-      "sha": "da540c94eeb4ef9fe21194b40d5e4a42db35c026",
-      "timestamp": "2026-12-17T00:56:10.183Z",
-      "commits": [
-        {
-          "sha": "da540c94eeb4ef9fe21194b40d5e4a42db35c026",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T00:54:08Z",
-          "message": "Merge 41190d8d5f3f603de39e7c05f853859b6d79d38f into a080f33410a089707d85a1d75ca402dfd940d34a\n"
-        },
-        {
-          "sha": "41190d8d5f3f603de39e7c05f853859b6d79d38f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T03:11:48-07:00",
-          "message": "refactor(render): a request's context and draw events share one closing check\n"
-        },
-        {
-          "sha": "78cc3309c9bfde97240f32b0b35a8f4137f4ef7b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T03:05:39-07:00",
-          "message": "feat(launch): start an agent under the bar from its definition, sighted from birth\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1144",
       "ref": "refs/pull/1144/merge",
-      "sha": "c928b8df0f46027e138b3ebe0de843707d177703",
-      "timestamp": "2026-12-17T00:54:08.709Z",
+      "sha": "44d25fd5014d8eef72854318a5c706df181f679d",
+      "timestamp": "2026-12-17T01:12:22.032Z",
       "commits": [
         {
-          "sha": "c928b8df0f46027e138b3ebe0de843707d177703",
+          "sha": "44d25fd5014d8eef72854318a5c706df181f679d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T00:52:49Z",
-          "message": "Merge 9a7baffda338c61119663dda3b9bb4fe94c559ef into a080f33410a089707d85a1d75ca402dfd940d34a\n"
+          "timestamp": "2026-12-17T01:10:50Z",
+          "message": "Merge 481094adf9cfb4b2ebb4977b2f6eb861a7e92eba into a080f33410a089707d85a1d75ca402dfd940d34a\n"
+        },
+        {
+          "sha": "481094adf9cfb4b2ebb4977b2f6eb861a7e92eba",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T18:09:44-07:00",
+          "message": "ci: say what the read of this commit's records checks and what it trusts\n\nThe comment on the function that takes a file's records as this commit's\nclaimed the whole record under parse-dont-validate. The function checks one\nthing, the field a record gained last, which is what differs between\nreporters, and takes the reporter's word for the rest, because a records file\nis written by a reporter and by nothing else. The comment now says that and\ncites the one law that fits. The code does not change.\n"
+        },
+        {
+          "sha": "98e18ee9a803e59930cc675f85d0d4afe59670a5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T18:09:24-07:00",
+          "message": "ci: give the middle of a list one home that the weigher and the by-shard view both load\n\nThe deal's weigher and the by-shard view each spelled the middle of a list,\nthe lower of the two middle ones for an even count, under an exception whose\nreason was that the views over the records must not load the deal's module.\nA module that requires nothing answers that: the one function is in\nscripts/lib/middle.cjs and both load it. The exception comment and the unit\ncase that held the two spellings to one answer are deleted.\n\nAn empty table still weighs every file alike.\n"
+        },
+        {
+          "sha": "f3c9d4fbff8fafc9d22793f6cc43912fd6bf4e9a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T18:08:34-07:00",
+          "message": "ci: count in the by-shard view the files that passed, by the rule the weights are made by\n\nThe weights are made from passed runs only, because a run that did not pass\nis no measure of a file: it can stop early or wait out a timeout. The\nby-shard view divided by those weights and read its runner, file time,\nlongest file, span and slowest files from files of every outcome Jest timed.\nA shard most of whose files failed fast read as a runner many times faster\nthan any, and the estimate of the longest span came out absurd.\n\nThe rule for which records measure a file is now stated once, in the records\nmodule, and both the weights and the view go by it. Every row and the\nslowest files are over the files that passed, so a shard none of whose files\npassed has no row. The files with no weight are still read from all of a\nrun's records. The part's heading says the files counted are the ones that\npassed, and the span's line says it is the job's time less its setup where\nevery file of the shard passed.\n\nA run whose every file passed reads as it did.\n"
         },
         {
           "sha": "9a7baffda338c61119663dda3b9bb4fe94c559ef",
@@ -140,6 +132,35 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T16:53:05-07:00",
           "message": "ci: name in every test record the shard that ran its file\n\nNo record said which shard of its run ran a file. The gate joins a\nrun's shards into one records file, and the per-shard artifacts expire\nin a day, so nothing kept could be read by shard: a shard growing toward\nits job's limit could not be told from the files in it.\n\nEvery record now carries the shard its job was, its index and the\ncount, from Jest's own config. A record of a file the job lost carries\nit too. A run that is not sharded is shard 1 of 1, so every run is a\nlist of shards and no view over the records asks whether a shard is\nthere.\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1116",
+      "ref": "refs/pull/1116/merge",
+      "sha": "da540c94eeb4ef9fe21194b40d5e4a42db35c026",
+      "timestamp": "2026-12-17T00:56:10.183Z",
+      "commits": [
+        {
+          "sha": "da540c94eeb4ef9fe21194b40d5e4a42db35c026",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T00:54:08Z",
+          "message": "Merge 41190d8d5f3f603de39e7c05f853859b6d79d38f into a080f33410a089707d85a1d75ca402dfd940d34a\n"
+        },
+        {
+          "sha": "41190d8d5f3f603de39e7c05f853859b6d79d38f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T03:11:48-07:00",
+          "message": "refactor(render): a request's context and draw events share one closing check\n"
+        },
+        {
+          "sha": "78cc3309c9bfde97240f32b0b35a8f4137f4ef7b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T03:05:39-07:00",
+          "message": "feat(launch): start an agent under the bar from its definition, sighted from birth\n"
         }
       ]
     },
