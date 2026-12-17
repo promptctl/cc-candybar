@@ -4,15 +4,43 @@
     {
       "version": "pr-1144",
       "ref": "refs/pull/1144/merge",
-      "sha": "7390ead07b01ba1449ba5bf5e4567bdedf3f31d3",
-      "timestamp": "2026-12-17T00:41:40.522Z",
+      "sha": "c928b8df0f46027e138b3ebe0de843707d177703",
+      "timestamp": "2026-12-17T00:54:08.709Z",
       "commits": [
         {
-          "sha": "7390ead07b01ba1449ba5bf5e4567bdedf3f31d3",
+          "sha": "c928b8df0f46027e138b3ebe0de843707d177703",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T00:39:51Z",
-          "message": "Merge 21cc50ede1e47bbc8eaa12b0365ba3eaa95740e8 into a080f33410a089707d85a1d75ca402dfd940d34a\n"
+          "timestamp": "2026-12-17T00:52:49Z",
+          "message": "Merge 9a7baffda338c61119663dda3b9bb4fe94c559ef into a080f33410a089707d85a1d75ca402dfd940d34a\n"
+        },
+        {
+          "sha": "9a7baffda338c61119663dda3b9bb4fe94c559ef",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T17:51:28-07:00",
+          "message": "ci: read a shard as holding more only where its file time over weight stands well above its runner's\n\nThe report's second reading line said file time over weight standing above\nthe runner's is a shard that holds more than its weight says. On real runs\nthe two ratios differ by up to 0.10 where nothing grew, so the line would\nhave a reader see growth in every shard a little above. It now says well\nabove, and the testing memory's line says the same.\n"
+        },
+        {
+          "sha": "99c4445c08c277d0bd13f6f34606e79da567f12b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T17:51:03-07:00",
+          "message": "ci: name the estimate's two shards for the line they print in\n\n`longest` named a row's longest file and, in the estimate's result, the index\nof a shard. The result's two indexes are now `spanOf` and `runnerOf`: the\nshard whose span the estimate is, and the shard whose runner it is on, as the\nreport's line reads. `longest` names only a row's longest file.\n"
+        },
+        {
+          "sha": "f2e0188c8a5957b216459de08b7c26a66acfefc5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T17:50:29-07:00",
+          "message": "ci: say what has one source in the by-shard view's citation\n\nThe view cited one source of truth without naming the fact that has it. It\nnow says a run's shards are the ones its records name, and that no list of\nshards is kept beside the records, which is why every row has a file.\n"
+        },
+        {
+          "sha": "437a3c7a79d344dda00575c3f121b417c2af93fa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T17:50:18-07:00",
+          "message": "ci: say where records are read what a record of any commit holds\n\nThe weights generator reads other commits' records files, and the fields\nevery reporter has written were named only in its own parameter. The parse\nstill handed every other reader the whole record's type, so nothing kept the\nnext reader of older records narrow, and the report over an older run's file\nstopped with a TypeError at its first read of a shard.\n\nThe records module now names a record as a file of any commit holds it, and\nthe parse returns that and checks nothing, as before. The generator takes the\nnamed type. A reader that needs the whole record this commit's reporter\nwrites asks for it through one function, which refuses a record that names no\nshard and names the file it was read from and the record's test file. The\nreport calls it at its one read of a records file. The generator does not, so\nit keeps reading other commits' runs.\n"
         },
         {
           "sha": "21cc50ede1e47bbc8eaa12b0365ba3eaa95740e8",
