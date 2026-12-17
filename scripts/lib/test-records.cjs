@@ -374,7 +374,9 @@ function byShard(records, weightOf) {
   /** @type {Map<number, TimedRecord[]>} */
   const held = new Map();
   for (const record of timed) {
-    held.set(record.shard.index, [...(held.get(record.shard.index) ?? []), record]);
+    const files = held.get(record.shard.index) ?? [];
+    files.push(record);
+    held.set(record.shard.index, files);
   }
   const shards = [...held]
     .sort(([a], [b]) => a - b)
