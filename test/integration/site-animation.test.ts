@@ -68,3 +68,41 @@ test("the published plugins bind recovery to the deployment or the health readin
       next.commit();
     `,
   ));
+
+test("a Juiced recording keeps the fit and timing of its entrance and leaves live actions in the session", () =>
+  probeGuide(`
+    const { stripVTControlCharacters } = await import("node:util");
+    const source = {
+      globals: { renderer: "juiced", startupAnimation: "off" },
+      root: { h: ["model", { seg: "model", id: "second" }, "context"] },
+    };
+    assert.deepEqual(guide.apply(JSON.stringify(source), 27), []);
+    const display = await until("Opus");
+    display.commit();
+    const door = display.lines.flat().find(c => c.link && c.runs.some(r => r.text.includes("🍫")));
+    const typed = display.entrance("forwardTypeIn", 813);
+    const scrambled = display.entrance("scramble", 813);
+    const schedule = ({plan}) => plan.cues.map(({ start, impact, end }) => [start, impact, end]);
+    assert.deepEqual(schedule(typed), schedule(scrambled));
+    const cells = rows => rows.map(row => row.runs.map(run => run.text).join("")).join("\\r\\n");
+    for (const rate of [0.25, 0.5, 1]) {
+      const data = new TextDecoder().decode(typed.recording(rate).bytes);
+      const [header, ...frames] = data.trim().split("\\n").map(line => JSON.parse(line));
+      assert.equal(header.version, 2);
+      assert.equal(header.width, size.width);
+      assert.equal(header.height, display.lines.length);
+      assert.equal(header.duration, typed.plan.duration / rate / 1000);
+      assert.equal(frames.at(-1)[0], header.duration);
+      assert.ok(frames.every(([time, kind, ansi], i) =>
+        kind === "o" && (!i || frames[i - 1][0] < time) && !ansi.includes("\\x1b]8;")));
+      const [time, , ink] = frames.find(([, , ansi]) => ansi.includes("█"));
+      const ms = time * rate * 1000;
+      assert.equal(stripVTControlCharacters(ink), cells(typed.rows(ms)));
+      assert.notEqual(cells(typed.rows(ms)), cells(scrambled.rows(ms)));
+      const final = stripVTControlCharacters(frames.at(-1)[2]);
+      assert.equal(final.replaceAll("\\r\\n", ""), text(display));
+      assert.equal(final.split("Opus").length, 3);
+    }
+    assert.equal(await guide.activate(door.link.url), null);
+    await until(/look/i);
+  `));

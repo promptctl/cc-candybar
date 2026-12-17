@@ -217,5 +217,5 @@ export function simulate(
     }
     return { particles: state.particles, done: false, steps };
   }
-  return Object.assign(at, { reschedule });
+  return Object.assign(at, { reschedule, coldAt: () => end });
 }

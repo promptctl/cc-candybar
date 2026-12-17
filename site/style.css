@@ -51,7 +51,8 @@ em{font-style:normal;color:var(--purple)}
 .hero p{font-size:clamp(17px,1.52vw,20px);line-height:1.5;letter-spacing:-.012em;max-width:495px;margin:22px 0 27px}
 .chocolate{width:100%;height:auto;max-width:490px;justify-self:center;image-rendering:pixelated}
 .actions,.options,.file-buttons,.shelf,.moments,.demo-title,.demo-title>div,.live,.lesson{display:flex;align-items:center;flex-wrap:wrap}
-.actions{gap:21px;row-gap:12px}
+.actions{gap:12px}
+.actions nav{display:flex;gap:8px 21px;flex-wrap:wrap}
 .command{display:flex;justify-content:flex-start;text-align:left;gap:10px;border:1px solid var(--ink);box-shadow:0 3px 0 #201b31;background:var(--ink);border-radius:9px;color:#fff;max-width:100%;padding:13px 17px;min-height:46px}
 .command:hover{background:#393051;border-color:#393051}
 .command:active{transform:translateY(2px);box-shadow:none}
@@ -192,7 +193,6 @@ footer a{font:500 14px var(--font);color:var(--sub);text-decoration:none}
 @media(max-width:1000px) {
   .hero{grid-template-columns:1.5fr 1fr;padding-block:42px}
   .hero p{max-width:440px}
-  .actions .under{display:none}
   .top,.top nav{gap:22px}
   .cards{grid-template-columns:1fr 1fr}
   .canvas{font-size:14px}

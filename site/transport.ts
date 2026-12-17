@@ -34,6 +34,7 @@ import {
   type ReaderRenderRequest,
   type Response,
 } from "../src/daemon/foundations/protocol";
+import { fitStartup } from "./startup";
 import { composeBar, transitions } from "../src/render/frame";
 import type { ClaudeHookData } from "../src/utils/claude";
 import {
@@ -511,6 +512,8 @@ async function display(size: Size) {
     const source = currentConfig();
     const lines = cells(drawn, owner);
     return {
+      pending: drawn.pending,
+      entrance: (name, seed) => fitStartup(drawn, name, seed, size.width),
       lines, fragments: fragments(drawn, lines, source, page.tree), source, current: currentView,
       lifetime: surface.lifetime.signal, transitions: drawn[transitions], switchAnimation: page.animation(session),
       get destination() { return surface.destination; },

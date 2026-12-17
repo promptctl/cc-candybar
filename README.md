@@ -102,6 +102,10 @@ Open the diagnostics indicator to read a message. The arrows at the right move o
 
 Saving the file triggers a hot-reload of every active session.
 
+### Slow down a switch
+
+Open the [motion playground](https://promptctl.github.io/cc-candybar/main/motion.html). Choose **¼×** or **½×**, then **Play**. Drag back through a collision, or choose **Juiced startup** to try a different glyph effect on the same labels. [Replay a moment](docs/live-sessions.md#replay-a-moment) explains how to share a frame, copy the configuration and play a recording in a terminal.
+
 ### Floating window on macOS
 
 In a local tmux session, open **🎨 look → 📺 renderer** and choose **WebKit window** (`globals.renderer: "web"` in a config file). The choice applies to this session immediately. Use **Save** to keep it in the configuration file. Candybar places the window over the rows Claude Code actually printed, leaving the prompt and hint visible. The bar stays above its terminal when you click into it and leaves keyboard focus there. A window raised over the terminal also covers the bar. Choose **native statusline** to close the window.

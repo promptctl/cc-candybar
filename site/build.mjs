@@ -111,6 +111,8 @@ const ctx = await context({
       "FIT-LICENSE": path.join(here, "..", "node_modules", "@xterm", "addon-fit", "LICENSE"),
       "READLINE-LICENSE": path.join(here, "..", "node_modules", "xterm-readline", "LICENSE-MIT"),
       guide: path.join(here, "ui", "index.tsx"),
+      "motion-player": path.join(here, "ui", "motion.tsx"),
+      "motion-style": path.join(here, "motion.css"),
       qwen: path.join(here, "ui", "qwen.worker.ts"),
       "web-llm": path.join(here, "..", "node_modules", "@mlc-ai", "web-llm", "lib", "index.js") + "?download",
       "WEBLLM-LICENSE": path.join(here, "..", "node_modules", "@mlc-ai", "web-llm", "LICENSE"),
