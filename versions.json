@@ -2,53 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1167",
-      "ref": "refs/pull/1167/merge",
-      "sha": "bca9aff964844baa120a3f51a43abd11b504f537",
-      "timestamp": "2026-12-17T15:43:52.238Z",
-      "commits": [
-        {
-          "sha": "bca9aff964844baa120a3f51a43abd11b504f537",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T15:42:16Z",
-          "message": "Merge e4b6d1c8eaa61554b76b0759f43296c5704edbfc into e67bc97668c315d2f36a661783169e5edd5081f7\n"
-        },
-        {
-          "sha": "e4b6d1c8eaa61554b76b0759f43296c5704edbfc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T08:42:03-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-motion-settings\n"
-        },
-        {
-          "sha": "ca25590632b88df87d99872421c14d07499b77fa",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T08:36:44-07:00",
-          "message": "fix(config): expose both animation names to templates without the storage prefix\n"
-        },
-        {
-          "sha": "21cc35e3cd7d30e2ae37c7f38056f04edfc680e0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T08:16:01-07:00",
-          "message": "feat(motion): choose entrances and switches and bind a response to a reading\n\ncandybar-transitions-kfe1.zb3\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "e67bc97668c315d2f36a661783169e5edd5081f7",
-      "timestamp": "2026-12-17T15:42:01.736Z",
+      "sha": "4dc750ec36579a456b5d31bf96b1d201ed140381",
+      "timestamp": "2026-12-17T15:47:58.392Z",
       "commits": [
         {
-          "sha": "e67bc97668c315d2f36a661783169e5edd5081f7",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-17T15:37:48Z",
-          "message": "chore(release): set `package.json` to 1.297.0\n\n## [1.297.0](https://github.com/promptctl/cc-candybar/compare/v1.296.0...v1.297.0) (2026-12-17)\n\n### Features\n\n* **menu:** open ⁈ About and replay animations on the live bar ([#1166](https://github.com/promptctl/cc-candybar/issues/1166)) ([80b480a](https://github.com/promptctl/cc-candybar/commit/80b480aaa7f5ae89fd4d051c9380b4077b8cc6cd))\n"
+          "sha": "4dc750ec36579a456b5d31bf96b1d201ed140381",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T08:46:34-07:00",
+          "message": "feat(motion): choose entrances and switches and bind responses to readings (#1167)\n\n* feat(motion): choose entrances and switches and bind a response to a reading\n\ncandybar-transitions-kfe1.zb3\n\n* fix(config): expose both animation names to templates without the storage prefix"
         }
       ]
     },
