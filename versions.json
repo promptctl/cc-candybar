@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1155",
+      "ref": "refs/pull/1155/merge",
+      "sha": "ea5fe8f2c09ce38bcd83922dda4b7e6634297eed",
+      "timestamp": "2026-12-17T08:38:08.787Z",
+      "commits": [
+        {
+          "sha": "ea5fe8f2c09ce38bcd83922dda4b7e6634297eed",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T01:36:38-07:00",
+          "message": "Merge ab2821f253ccb202c4614759a77addd54840fd4a into 6642b1fbe70ea73e5ada593440db6a65f05ea33f\n"
+        },
+        {
+          "sha": "ab2821f253ccb202c4614759a77addd54840fd4a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T01:29:54-07:00",
+          "message": "test(harness): a held bar's request ends at its test's end, with the render helper's message\n\nA bar on a held clock whose value stays pending asked again every 200 ms\nuntil jest's timeout, because its request's only end was a timer on the\nheld clock, which a case inside its render never advances. Nothing stopped\nthe asks when the test ended, and the failure said only that the test timed\nout.\n\nThe daemon a bar draws on now supplies the lifetime a request runs in,\nwhere it supplied a signal. A held daemon runs each request until the held\nclock's timeout or its test's end, whichever is first, so the test's end\nstops a render that never settles: the render helper says what the daemon\nlogged across its asks, and the end names the request as it names any wait\nit stopped. A hand-run tool's request keeps its twelve seconds on the\nmachine's clock.\n"
+        },
+        {
+          "sha": "ede97d13b490759a7ed905e685dc365ecb02c505",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T01:25:42-07:00",
+          "message": "test(harness): a failing daemon-backed case says what its daemon logged at warn or above\n\nA case that runs a daemon inside the jest worker and fails now carries, in\nits failure, the lines that daemon logged at warn or above while the case\nran, under the log's path. No test file writes anything for it: the harness\nregisters each daemon's log where it builds the daemon, and the test\nenvironment marks the log as each case begins and reads it at the end of a\ncase that is failing, ahead of that case's releases.\n\nThe owner of test ends holds the marks, because a log belongs to what made\nit as a release does: the test that built the daemon, or the file for a\ndaemon built outside every test, whose log each case marks at its own\nstart. A passing case reads no log. The lines come through the log's one\nreader, after the daemon's log has drained, and the level of a line is read\nbeside the readers of a line's event kind.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "6642b1fbe70ea73e5ada593440db6a65f05ea33f",
