@@ -1,6 +1,7 @@
 // [LAW:one-source-of-truth] An authored action is a closed record. Its fields
 // determine parsing, the editor schema and the keys offered in diagnostics.
 import { placementSettingKey } from "../placement-identity.js";
+import { STARTABLE_AGENT_IDS } from "../../agents/registry.js";
 import { advisory, keyLocator, type Advisory } from "./diagnostics.js";
 import nodePath from "path-browserify";
 import {
@@ -789,6 +790,18 @@ const registry = {
     ),
   ),
   slash: sole(arm("slash", { slash }, (p) => p)),
+  launch: sole(
+    arm(
+      "launch",
+      {
+        launch: choice(
+          STARTABLE_AGENT_IDS,
+          `must name an agent candybar can start: ${STARTABLE_AGENT_IDS.join(", ")}`,
+        ),
+      },
+      (p) => p,
+    ),
+  ),
   run: sole(
     arm(
       "run",

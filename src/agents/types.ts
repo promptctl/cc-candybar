@@ -211,8 +211,7 @@ export interface CarriedFlag {
 // a restart does with it (an option missing from the table refuses the
 // restart, since nothing says what it does); the arguments that make the
 // program print its version and what that answer looks like, which proves the
-// launcher's preload starts it; the variables of the running session a new
-// process must not inherit; the line typed at its prompt that ends it; and
+// launcher's preload starts it; the line typed at its prompt that ends it; and
 // the part of a directory's path that marks one the agent removes as it
 // exits, where a session cannot restart.
 export interface AgentRelaunch {
@@ -222,7 +221,6 @@ export interface AgentRelaunch {
     readonly args: readonly string[];
     readonly answer: RegExp;
   };
-  readonly strippedVariables: readonly string[];
   readonly exitLine: SlashLine;
   readonly managedDirMarker: string;
 }
@@ -233,6 +231,11 @@ export interface AgentDefinition<Id extends string = string> {
   // The variables the agent sets in shells it spawns that name the session
   // (`cc-candybar <renderer>` reads the id) and its directories.
   readonly sessionVariables: SessionVariables;
+  // The variables the agent's runtime sets in every process it spawns that
+  // would change how an agent started from one runs (Claude Code's CLAUDECODE
+  // tells a Claude Code it runs inside another): a session started afresh or
+  // again from a running one's environment starts without them.
+  readonly spawnedVariables: readonly string[];
   // Columns the agent's own statusline gutter takes from the terminal.
   readonly statuslineReserve: number;
   readonly client: ClientRelation;

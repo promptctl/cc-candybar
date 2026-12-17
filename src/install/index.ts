@@ -16,7 +16,7 @@ import {
 } from "../attach-launcher.js";
 import { canonical, regularFileWith } from "../path-search.js";
 import { attachBundleOf, sourceCheckoutOf } from "../daemon/build-currency.js";
-import { packageRootOf } from "../client-hint.js";
+import { candybarCommandIn, packageRootOf } from "../package-layout.js";
 import fs from "node:fs";
 import path from "node:path";
 import { stageWindow } from "./window-runtime.js";
@@ -93,10 +93,6 @@ function supportDir(host: Host, platform: NodeJS.Platform): string {
     return path.join(host.home, "Library", "Application Support", "CCCandybar");
   }
   return path.join(locations(host).dataHome, "cc-candybar");
-}
-
-function stagedBinPath(dir: string): string {
-  return path.join(dir, "bin", "cc-candybar");
 }
 
 function stagedDistPath(dir: string): string {
@@ -209,7 +205,7 @@ function resolveRenderEntry(
 ): RenderEntry {
   const bundle = fs.realpathSync(sourceDist);
   const root = packageRootOf(bundle);
-  const adjacent = stagedBinPath(root);
+  const adjacent = candybarCommandIn(root);
   // A reinstall inherits the client beside this exact runtime, even if npm
   // can resolve an unrelated platform package higher in its directory tree.
   if (root === canonical(stagingDir))
@@ -356,7 +352,7 @@ async function stageRuntime(
   home: string,
 ): Promise<Finish<StagedRuntime>> {
   const distPath = stagedDistPath(dir);
-  const binPath = stagedBinPath(dir);
+  const binPath = candybarCommandIn(dir);
   changes.mkdir(path.dirname(distPath));
   changes.mkdir(path.dirname(binPath));
   stageRenderer(changes, path.dirname(distPath), sources.renderer);
@@ -739,7 +735,7 @@ export async function install(
   const { force, alone } = installOptions(args, targets);
   return changeInstallation(world, async (changes) => {
     const dir = supportDir(world.host, platform);
-    const binPath = stagedBinPath(dir);
+    const binPath = candybarCommandIn(dir);
     const planned = (alone !== null ? [alone] : presentTargets(targets)).map(
       (target) => {
         const settings = planSettings(

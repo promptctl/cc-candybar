@@ -33,6 +33,7 @@
 import type { OptionDomain } from "./option-domain.js";
 import type { GestureName } from "../click/gesture.js";
 import type { SlashLine } from "../claude-input/slash-line.js";
+import type { RegisteredAgentId } from "../agents/registry.js";
 import {
   DEFAULT_WRITE_LAYER,
   LAYER_ROLES,
@@ -83,6 +84,7 @@ export type ActionKey =
   | "preset"
   | "themeDefault"
   | "slash"
+  | "launch"
   | "run"
   | "do";
 
@@ -336,6 +338,11 @@ type ActionArm =
   // proved at load, and a click is honoured only as a line some declared
   // `slash` action holds, so a URL cannot make up what gets typed.
   | { readonly slash: SlashLine }
+  // [LAW:effects-at-boundaries] Start a coding agent under the bar in a new
+  // window beside the clicked session's tmux pane, in the session's project
+  // directory and environment (src/daemon/agent-window.ts). The agent is one
+  // candybar can start, proved at load.
+  | { readonly launch: RegisteredAgentId }
   // [LAW:effects-at-boundaries] Run a program for the clicked session: the
   // program and its arguments, with no shell, and the variables laid over the
   // session's process environment, every one a template the draw evaluates.

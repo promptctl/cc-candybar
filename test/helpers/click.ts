@@ -470,6 +470,7 @@ export function testActs(
     detach: heldClock(new Date(0)).detach,
     programsFor: () => ({ launch, claudeInput }),
     run: missing("run"),
+    launchAgent: missing("launch agent"),
     closing: () => false,
     log,
     ...rest,

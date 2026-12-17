@@ -60,6 +60,7 @@ import {
   RELAUNCH_PID_VAR,
   RENDERER_SETTING,
   SLASH_UNAVAILABLE,
+  LAUNCH_UNAVAILABLE,
 } from "../config/lanes.js";
 import { resolvedStyle } from "./rich-theme.js";
 import {
@@ -102,6 +103,7 @@ import {
   VERB_TOGGLE_MEMBER,
   VERB_UNDO,
   VERB_SLASH,
+  VERB_LAUNCH,
 } from "../click/wire.js";
 import {
   DEAL_STEP,
@@ -325,6 +327,8 @@ type CompiledActionShape =
   | { readonly kind: "theme-default-save"; readonly layer: LayerRole }
   // The declared slash command, compiled in from the declaration.
   | { readonly kind: "slash"; readonly line: string }
+  // The declared agent to launch, compiled in from the declaration.
+  | { readonly kind: "launch"; readonly agent: string }
   // [LAW:one-source-of-truth] A `run`: its program, arguments and environment
   // values pre-parsed, evaluated by the draw into the link it signs. It
   // carries its own name and its declaration, which the link signs: the click
@@ -604,6 +608,7 @@ const VERB_NEEDS: Readonly<
   "set-literal": [],
   "set-option": [],
   slash: [SLASH_UNAVAILABLE],
+  launch: [LAUNCH_UNAVAILABLE],
   "theme-default-save": [],
   "toggle-member": [],
   undo: [],
@@ -789,6 +794,7 @@ function compileAction(
     return { kind: "reset", key: action.reset, layer: action.layer };
   }
   if ("slash" in action) return { kind: "slash", line: action.slash };
+  if ("launch" in action) return { kind: "launch", agent: action.launch };
   if ("run" in action) {
     return {
       kind: "run",
@@ -1419,6 +1425,12 @@ function actionEffects(
     case "slash":
       return {
         effects: [{ verb: VERB_SLASH, args: [sessionId, c.line] }],
+        active: false,
+      };
+    // Never "active": a launch is a one-shot trigger.
+    case "launch":
+      return {
+        effects: [{ verb: VERB_LAUNCH, args: [sessionId, c.agent] }],
         active: false,
       };
     // [LAW:one-source-of-truth] The one evaluation of a run: here, in the

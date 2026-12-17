@@ -118,6 +118,9 @@ export function settingsMenuRig(
   // The tmux pane the session's client reports it runs in, "" outside tmux —
   // the `tmux.pane` input every render's payload carries.
   tmuxPane: string;
+  // The `cc-candybar` the session's client names, "" for a client that names
+  // none — the `candybarBin` input every render's payload carries.
+  candybarBin: string;
   // What the host observes of the session's displays — the `displays`
   // every render's payload carries.
   displays: PayloadDisplays;
@@ -162,6 +165,7 @@ export function settingsMenuRig(
   };
   let entry = load(source);
   let tmuxPane = "";
+  let candybarBin = "";
   let displays: PayloadDisplays = { ...NO_DISPLAY_ISSUES, attached: false };
   const logs: string[] = [];
   const reloads: { text: string; picks: Record<string, string | null> }[] = [];
@@ -203,6 +207,12 @@ export function settingsMenuRig(
     },
     set tmuxPane(pane: string) {
       tmuxPane = pane;
+    },
+    get candybarBin() {
+      return candybarBin;
+    },
+    set candybarBin(command: string) {
+      candybarBin = command;
     },
     sessionState,
     logs,
@@ -262,6 +272,7 @@ export function settingsMenuRig(
           },
           feeds,
           tmux: { pane: tmuxPane },
+          candybarBin,
           displays,
           // What the daemon sets beside the payload (draw-bar.ts).
           drawing,

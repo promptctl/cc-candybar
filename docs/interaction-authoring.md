@@ -66,7 +66,7 @@ and placement IDs must also be free of colons, the separator between fields
 in a layout operation. Spaces are allowed in these values.
 
 An action declares exactly one of `set` / `persist` / `copy` / `open` /
-`settings` / `deal` / `reset` / `undo` / `redo` / `back` / `rewind` / `revert` / `save` / `preset` / `themeDefault` / `slash` / `run` / `do`. A `set` or a `persist`
+`settings` / `deal` / `reset` / `undo` / `redo` / `back` / `rewind` / `revert` / `save` / `preset` / `themeDefault` / `slash` / `launch` / `run` / `do`. A `set` or a `persist`
 declares exactly one value source:
 
 | declaration | click effect |
@@ -94,6 +94,7 @@ declares exactly one value source:
 | `{ copy: "template" }` | copy the evaluated template to the clipboard |
 | `{ open: "template" }` | open the evaluated target in the editor |
 | `{ slash: "/compact" }` | type the slash command into THIS session's Claude Code prompt and submit it, through its tmux pane. The line is `/` then a command name, one line, no control characters — anything else is a load error. A draft in the prompt is stashed and comes back after; mid-turn, Claude Code runs the command or queues it. Outside tmux the button is drawn with no click (`{{ unavailable "name" }}` says why). The click is refused in the bar, typing nothing, while a dialog or picker is open, while you hold a ctrl+s stash, or while the pane is in tmux copy mode. A click is honoured only as a line the config declares |
+| `{ launch: "claude-code" }` | start a coding agent candybar can start under the bar: a new tmux window opens beside THIS session's pane, in its project directory and environment, running `cc-candybar launch <agent>`. The agent is one `cc-candybar launch` names — anything else is a load error. A launch that fails keeps its window open with the reason. Outside tmux, or from a client that does not name its install, the button is drawn with no click (`{{ unavailable "name" }}` says why). A click is honoured only as an agent the config declares |
 | `{ run: ["<program>", "<arg>", …], env: { NAME: "template" }, refreshes: ["<source>"] }` | run the program with the arguments and environment the bar drew — no shell — after the click returns; each source in `refreshes` reads as loading until the program exits, then shows what it wrote. A failure, or a link the daemon did not draw, is the click's error in the bar — see below |
 
 A `set` action writing SessionState needs a matching `state` **variable** to
@@ -1730,9 +1731,9 @@ there is nothing to go back to), and the bar's row closes up where the door was.
   which any template can bind. The menu's tray binds its own reserved copies,
   so overriding one of those actions changes `toolbar`, not the menu. Its
   second row is `/compact /model /clear`, typed into this session's prompt.
-  Its third is a `▶` button for each coding agent candybar can start: a click
-  opens a tmux window in the session's project running that agent under the
-  bar (`cc-candybar launch <agent>`).
+  Its third is a `▶` button for each coding agent candybar can start, each a
+  `launch` action: a click opens a tmux window beside this session's pane, in
+  its project, running that agent under the bar.
 - **Every setting in the menu changes this session only**, at once. While any
   of them differs from your config file, `💾 save N` sits at the end of the
   menu's line, counting them; clicking it writes them all to the config file and

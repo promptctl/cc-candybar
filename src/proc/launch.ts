@@ -197,6 +197,8 @@ const RATE_LIMITS: Partial<Record<LaunchCategory, number>> = {
   // Only the typing is limited: a click the pane refused typed nothing, so
   // clicking again once the dialog is closed goes through.
   "claude-input.type": 500,
+  // A double-click starts one agent: the second click is swallowed.
+  "agent-window.open": 500,
 };
 
 // [LAW:dataflow-not-control-flow] The rate-limit decision is a pure function

@@ -60,6 +60,7 @@ async function desktopActOf(act: HostAct): Promise<DesktopAct | null> {
       return { kind: "open", target: act.target, file: entry.isFile() };
     }
     case "type-slash":
+    case "launch-agent":
     case "run":
       return null;
   }
@@ -78,6 +79,9 @@ export interface ActDeps {
   // the session that drew this click. Both tmux operations share the selection.
   readonly programsFor: (session: SessionId | null) => ActPrograms;
   readonly run: (run: RunAct) => Promise<RunEnd>;
+  // [LAW:effects-at-boundaries] Opens the agent's window in the session's
+  // environment (src/daemon/agent-window.ts).
+  readonly launchAgent: (act: Of<"launch-agent">) => Promise<RunEnd>;
   // Whether the daemon's close has begun: no act starts after it.
   readonly closing: () => boolean;
   readonly log: DaemonLogger;
@@ -95,6 +99,8 @@ function nameOf(act: HostAct): string {
       return act.kind;
     case "type-slash":
       return act.line;
+    case "launch-agent":
+      return `launch ${act.agent}`;
     case "run":
       return `run ${act.action}`;
   }
@@ -169,6 +175,7 @@ export class Acts {
           : not({ kind: "refused", reason: typed.reason });
       },
       run: (act) => deps.run(act),
+      "launch-agent": (act) => deps.launchAgent(act),
     };
   }
 

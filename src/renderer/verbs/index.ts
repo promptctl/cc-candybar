@@ -1,5 +1,6 @@
 import { runInAction } from "mobx";
 import { agentOf } from "../../agents/registry.js";
+import { candybarCommandOf } from "../../package-layout.js";
 import { scrollKey, scrollOf } from "../../render/diagnostics.js";
 import { DIAGNOSTICS_VIEWING } from "../../config/door.js";
 import {
@@ -194,6 +195,7 @@ import {
   VERB_TURN_PAGE,
   VERB_UNDO,
   VERB_SLASH,
+  VERB_LAUNCH,
   VERB_COPY_DIAGNOSTIC,
   VERB_SCROLL_DIAGNOSTIC,
   type AdmittedClick,
@@ -1989,6 +1991,44 @@ const slash: VerbHandler = (args, ctx) => {
   });
 };
 
+// [LAW:parse-dont-validate] A click's agent is honoured only as one a
+// `launch` action in the session's config declares, as a slash click's line
+// is. The window opens beside the pane the session's live request reported,
+// in its project directory, and runs the `cc-candybar` its client names.
+const launch: VerbHandler = (args, ctx) => {
+  const [agent = ""] = args;
+  const sid = ctx.session;
+  const declared = Object.values(
+    ctx.configFor(sessionOrigin(ctx), ctx.session).actions,
+  ).flatMap((a) => ("launch" in a ? [a.launch] : []));
+  if (!declared.some((id) => id === agent))
+    throw new BadVerbArgs(
+      `${JSON.stringify(agent)} is not an agent this config launches (it launches: ${[...new Set(declared)].join(", ") || "none"})`,
+    );
+  const { displayName } = agentOf(agent);
+  const live = ctx.context?.live ?? null;
+  if (live === null)
+    throw new BadVerbArgs(
+      `${displayName} was not launched: the daemon holds no request of session ${sid}, so its pane is not known until its next request`,
+    );
+  const pane = tmuxPaneOf(live.hints.tmux);
+  if (pane.kind === "refused")
+    throw new BadVerbArgs(`${displayName} was not launched: ${pane.reason}`);
+  const client = live.hints.client;
+  if (client === undefined)
+    throw new BadVerbArgs(
+      `${displayName} was not launched: the session's client did not name its install`,
+    );
+  ask(ctx, {
+    kind: "launch-agent",
+    session: sid,
+    agent,
+    pane: pane.hint,
+    dir: live.sighting.workspace.projectDir,
+    command: candybarCommandOf(client.bundle),
+  });
+};
+
 // [LAW:no-silent-failure] The strip of a change a deal implied, from its
 // setting's options. It can land on a legal custom value: that extra member
 // rides on the recorded strip so a new config cannot reorder a spin.
@@ -2064,6 +2104,7 @@ const SESSION_HANDLERS: Record<
   [VERB_REWIND]: rewind,
   [VERB_REVERT]: revert,
   [VERB_SLASH]: slash,
+  [VERB_LAUNCH]: launch,
   [VERB_COPY_DIAGNOSTIC]: copyDiagnostic,
   [VERB_SCROLL_DIAGNOSTIC]: scrollDiagnostic,
 };

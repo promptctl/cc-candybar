@@ -12,7 +12,7 @@ import {
   externalFeederDefinition,
   feederOf,
 } from "./muse.js";
-import type { AgentDefinition, LaunchableAgent } from "./types.js";
+import type { AgentDefinition } from "./types.js";
 
 // [LAW:types-are-the-program] Each registered agent under its own id, which
 // the type holds equal to its definition's: a table keyed by the registered
@@ -33,18 +33,13 @@ export const REGISTERED_AGENTS: readonly AgentDefinition[] =
   Object.values(REGISTERED);
 
 // [LAW:one-source-of-truth] The agents `cc-candybar launch` can start: those
-// whose definition says how, in the registry's order.
-export const STARTABLE_AGENTS: ReadonlyArray<{
-  readonly agent: AgentDefinition;
-  readonly launchable: LaunchableAgent;
-}> = REGISTERED_AGENTS.flatMap((agent) => {
-  const launchable = launchableOf(agent);
-  return launchable === null ? [] : [{ agent, launchable }];
-});
+// whose definition says how (launchableOf), in the registry's order.
+export const STARTABLE_AGENTS: ReadonlyArray<
+  AgentDefinition<RegisteredAgentId>
+> = Object.values(REGISTERED).filter((agent) => launchableOf(agent) !== null);
 
-export const STARTABLE_AGENT_IDS: readonly string[] = STARTABLE_AGENTS.map(
-  ({ agent }) => agent.id,
-);
+export const STARTABLE_AGENT_IDS: readonly RegisteredAgentId[] =
+  STARTABLE_AGENTS.map(({ id }) => id);
 
 const BY_ID: ReadonlyMap<string, AgentDefinition> = new Map(
   REGISTERED_AGENTS.map((agent) => [agent.id, agent]),
@@ -56,6 +51,20 @@ export const SESSION_ENV_VARS: readonly string[] = REGISTERED_AGENTS.flatMap(
   ({ sessionVariables: { sessionId } }) =>
     sessionId === null ? [] : [sessionId],
 );
+
+// [LAW:one-source-of-truth] The variables a running agent of any registered
+// kind leaves in what it spawns that an agent started afresh from it must
+// not inherit: those naming its session and project, and those that change
+// how a new agent runs (spawnedVariables).
+export const AGENT_SPAWN_VARIABLES: readonly string[] =
+  REGISTERED_AGENTS.flatMap(
+    ({ spawnedVariables, sessionVariables: { sessionId, projectDir } }) => [
+      ...spawnedVariables,
+      ...[sessionId, projectDir].flatMap((name) =>
+        name === null ? [] : [name],
+      ),
+    ],
+  );
 
 // How a payload's agent was chosen: a registered profile matched it, a
 // feeder named itself, or it carried neither and is Claude Code's, the

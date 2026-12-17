@@ -40,7 +40,11 @@ import { environmentOf, shellCommandLine } from "../agent-command.js";
 import type { ClaudeInputEdge } from "../claude-input/typing.js";
 import { executableOn, programOn, regularFileWith } from "../path-search.js";
 import type { Launcher } from "../proc/launcher.js";
-import { packageRootOf } from "../client-hint.js";
+import {
+  binDirOf,
+  candybarCommandIn,
+  packageRootOf,
+} from "../package-layout.js";
 import { runTmuxAsync, type Command } from "../proc/tmux.js";
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import { sleep, type Timekeeper } from "../time.js";
@@ -268,11 +272,11 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
   const executable = realpathSync(binary);
   const bundle = task.bundle;
   const preload = attachPreloadOf(bundle);
-  const bin = path.join(packageRootOf(bundle), "bin");
-  const checkoutClient = path.join(bin, "cc-candybar-native");
+  const root = packageRootOf(bundle);
+  const checkoutClient = path.join(binDirOf(root), "cc-candybar-native");
   const helper = regularFileWith(checkoutClient, constants.X_OK)
     ? checkoutClient
-    : path.join(bin, "cc-candybar");
+    : candybarCommandIn(root);
   const missing = [
     preload,
     attachLauncherOf(bundle),
@@ -417,7 +421,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
       };
       const sessionVariable = agent.sessionVariables.sessionId;
       for (const key of [
-        ...relaunch.strippedVariables,
+        ...agentOf(req.sighting.agent).spawnedVariables,
         ATTACHED_PID_VARIABLE,
         ...(sessionVariable === null ? [] : [sessionVariable]),
       ])

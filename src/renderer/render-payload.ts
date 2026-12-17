@@ -31,7 +31,7 @@ import {
 import { applyStatuslineReserve } from "../utils/terminal-width.js";
 import { agentOf } from "../agents/registry.js";
 import { relaunchOf, resumeLineOf } from "../agents/launch.js";
-import { candybarBinOf } from "../client-hint.js";
+import { candybarCommandOf } from "../package-layout.js";
 import type { DrawFact } from "../config/payload-inputs.js";
 import type { SettingName } from "../config/setting-projections.js";
 import {
@@ -288,10 +288,9 @@ export interface RenderPayloadOf<P>
   // Absent for an agent cc-candybar cannot start, and for a conversation its
   // agent cannot continue.
   readonly resumeCommand?: string;
-  // The `cc-candybar` of the client that drew this session, what the bar's
-  // agent buttons run (src/config/agent-tray.ts): beside the bundle the
-  // client reports, so a button starts the candybar this person installed.
-  // Absent for a client that reports no bundle.
+  // The `cc-candybar` of the client that drew this session, beside the bundle
+  // the client reports, so a `launch` starts the candybar this person
+  // installed. Absent when the request carries no client hint.
   readonly candybarBin?: string;
   // The width the bar is drawn to (`renderWidth`): the client's measure less
   // the agent's statusline reserve.
@@ -1095,7 +1094,7 @@ export function composePayload(
     ...settingCounts,
     ...(configPath !== null && { configPath }),
     ...(resumeCommand !== null && { resumeCommand }),
-    ...(bundle !== undefined && { candybarBin: candybarBinOf(bundle) }),
+    ...(bundle !== undefined && { candybarBin: candybarCommandOf(bundle) }),
     ...(sessionPayload !== undefined && { session: sessionPayload }),
     ...(burn !== undefined && { burn }),
     ...(speedPayload !== undefined && { speed: speedPayload }),

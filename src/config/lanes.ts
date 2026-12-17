@@ -74,6 +74,16 @@ export const NEEDS_TMUX = `{{ if not (${IN_TMUX}) }}needs ${IN_A_TMUX_PANE}{{ en
 // (`unavailable`, src/render/action.ts), and no button gates itself on tmux.
 export const SLASH_UNAVAILABLE = "slash.unavailable";
 
+// [LAW:single-enforcer] The variable saying why a launch click cannot open a
+// window for the session a draw is for, "" when it can: the window opens
+// beside the session's tmux pane and runs the `cc-candybar` its client names,
+// so it needs both, and every `launch` action names it (src/render/action.ts).
+export const LAUNCH_UNAVAILABLE = "launch.unavailable";
+const NAMES_INSTALL = 'ne .candybar_bin ""';
+export const NEEDS_LAUNCH =
+  `${NEEDS_TMUX}{{ if not (or (${IN_TMUX}) (${NAMES_INSTALL})) }}; {{ end }}` +
+  `{{ if not (${NAMES_INSTALL}) }}needs a cc-candybar client that names its install{{ end }}`;
+
 // [LAW:one-source-of-truth] The ways a session's bar is drawn, in the order
 // 🎨 look lists them: the members of the one renderer setting
 // (globals.renderer). Each names the pushed lane it draws through (`native`

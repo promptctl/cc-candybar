@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { packageRootOf } from "../client-hint.js";
+import { packageRootOf } from "../package-layout.js";
 // THE reading of "this bundle was built in a source checkout": it is a checkout
 // exactly when its package root holds `src`. The installer uses it to recognize
 // a source checkout.

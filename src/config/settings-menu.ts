@@ -1272,12 +1272,7 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
       template: `{{ action "${SAVE_SEG}" "✓ save to ${role}" "${role}" }}`,
     };
   }
-  Object.assign(
-    artifacts.variables,
-    COMMANDS.variables,
-    AGENTS.variables,
-    RESET_ALL.variables,
-  );
+  Object.assign(artifacts.variables, COMMANDS.variables, RESET_ALL.variables);
   declareSettingControls(artifacts);
   return artifacts;
 }

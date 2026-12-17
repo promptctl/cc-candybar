@@ -171,6 +171,11 @@ export const VERB_REVERT = "revert";
 // be one a `slash` action in the session's config declares.
 export const VERB_SLASH = "slash";
 
+// [LAW:effects-at-boundaries] Start a coding agent in a new tmux window beside
+// the session's pane. Args: `[sessionId, agent]` — the agent must be one a
+// `launch` action in the session's config declares.
+export const VERB_LAUNCH = "launch";
+
 // [LAW:effects-at-boundaries] Run a `run` action's program for a session.
 // Args: `[sessionId, action, evaluated, mac]` — `evaluated` is the JSON of the
 // program, arguments and environment the draw evaluated (EvaluatedRun), and
@@ -426,6 +431,7 @@ const SAYS = {
   [VERB_REWIND]: () => [said("cancel edits")],
   [VERB_REVERT]: () => [said("drop this session's picks")],
   [VERB_SLASH]: ([, line]) => [said(`type ${line}`)],
+  [VERB_LAUNCH]: ([, agent]) => [said(`launch ${agent}`)],
   [VERB_RUN]: ([, action]) => [said(`run ${action}`)],
   [VERB_REPO_CONFIG]: ([, dir, answer]) => [
     said(`mark config in ${dir} ${answer}`, dir),
@@ -666,6 +672,7 @@ export const SEGMENTED_VERBS: ReadonlySet<string> = new Set([
   VERB_UNDO,
   VERB_REDO,
   VERB_SLASH,
+  VERB_LAUNCH,
   VERB_RUN,
   VERB_REPO_CONFIG,
   VERB_COPY_DIAGNOSTIC,

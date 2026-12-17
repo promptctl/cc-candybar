@@ -30,6 +30,11 @@ export const LAUNCH_CATEGORIES = [
   // is safe, `type` sends the keys.
   "claude-input.read",
   "claude-input.type",
+  // Starting a coding agent in a new tmux window (src/daemon/agent-window.ts):
+  // `read` asks which window holds the session's pane, `open` opens the new
+  // one beside it.
+  "agent-window.read",
+  "agent-window.open",
   // Assembling the URL handler app (src/install/index.ts): sign it, quit the
   // instance a previous install left resident, register the scheme.
   "install.codesign",

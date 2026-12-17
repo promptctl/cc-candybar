@@ -36,6 +36,7 @@ const ZONE_ROWS = {
   "src/agent-command.ts": "shared",
   "src/shell-word.ts": "shared",
   "src/client-hint.ts": "shared",
+  "src/package-layout.ts": "shared",
   "src/config-hint.ts": "shared",
   "src/host-facts.ts": "shared",
   "src/terminal-hint.ts": "shared",

@@ -726,6 +726,13 @@ const effectProblem = formHeldTo<Effect, "kind">("kind", {
     pane: ofRuledInputs,
     line: ofRuledInputs,
   },
+  "launch-agent": {
+    ...NAMED,
+    agent: ofRuledInputs,
+    pane: ofRuledInputs,
+    dir: ofRuledInputs,
+    command: ofRuledInputs,
+  },
   run: {
     ...NAMED,
     action: ofRuledInputs,

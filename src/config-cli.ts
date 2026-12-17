@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { CliPlan } from "./cli-plan.js";
-import { packageRootOf } from "./client-hint.js";
+import { packageRootOf } from "./package-layout.js";
 
 const EXIT_VALID = 0;
 const EXIT_USAGE = 2;
