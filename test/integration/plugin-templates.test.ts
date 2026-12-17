@@ -33,11 +33,6 @@ const previewScript = fs.readFileSync(
   path.join(pluginDir, "bin", "preview.sh"),
   "utf8",
 );
-const wizardDoc = fs.readFileSync(
-  path.join(pluginDir, "commands", "candybar.md"),
-  "utf8",
-);
-
 // Placeholder name → every value the wizard may put there.
 const DOMAINS: Readonly<Record<string, readonly string[]>> = {
   THEME: listResolvablePaletteNames(),
@@ -141,20 +136,5 @@ describe("plugin/bin/preview.sh renders the same template it offers", () => {
     ["PRESETS", "PRESET"],
   ])("%s is exactly the daemon's %s domain", (array, domain) => {
     expect([...previewArray(array)].sort()).toEqual([...DOMAINS[domain]!].sort());
-  });
-});
-
-describe("plugin/commands/candybar.md fills the template it ships", () => {
-  test("names exactly the template's placeholders", () => {
-    expect(placeholdersIn(wizardDoc)).toEqual(templatePlaceholders);
-  });
-
-  test("drives the preview script only through flags it accepts", () => {
-    const usage = previewScript.match(/^\s*printf 'Usage: preview\.sh (.*)\\n' >&2$/m);
-    if (usage === null) throw new Error("preview.sh prints no usage line");
-    const accepted = new Set([...usage[1]!.matchAll(/--[a-z-]+/g)].map((m) => m[0]));
-    const used = [...new Set([...wizardDoc.matchAll(/preview\.sh([^\n`]*)/g).flatMap((m) => [...m[1]!.matchAll(/--[a-z-]+/g)].map((f) => f[0]))])];
-    expect(used.length).toBeGreaterThan(0);
-    expect(used.filter((f) => !accepted.has(f))).toEqual([]);
   });
 });

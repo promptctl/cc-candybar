@@ -60,7 +60,7 @@ test("a visitor can compare sessions, edit and export the running guide's config
       // [LAW:behavior-not-structure] Sample the installed WebKit reader
       // on a fixed wall clock. No other event supplies these intermediate colours.
       const now = Date.now;
-      let time = now();
+      let time = 1_800_000_000_000;
       Date.now=()=>time;
       guide.apply('{globals:{effect:"wheel",webTransitions:false},root:{h:["model"]}}',"qwen");
       const moving=await draw();
@@ -68,9 +68,9 @@ test("a visitor can compare sessions, edit and export the running guide's config
       const colors=()=>moving.window.sample()?.rows.flatMap(r=>r.runs.map(s=>[s.fg,s.bg]));
       const start=colors();
       assert.ok(start?.length);
-      // At the default speed the first 150 ms can round to the same
-      // truecolor triplet. Cross several color steps in this one held view.
-      time+=1200;
+      // A wheel turns once in 907 seconds. A short interval can round to
+      // the same RGB values at some phases, so sample a larger turn.
+      time+=60_000;
       const later=colors();
       assert.ok(later?.length);
       assert.notDeepEqual(later,start);

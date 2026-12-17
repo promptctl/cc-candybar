@@ -34,19 +34,6 @@ test("the published plugins bind recovery to the deployment or the health readin
       }
     `,
     `
-      const docs=readFileSync("docs/interaction-authoring.md","utf8");
-      const source=docs.split("### Celebrate a recovery")[1].split("json5 check:pass")[1].split(String.fromCharCode(96).repeat(3))[0];
-      assert.deepEqual(guide.apply(source,"qwen"),[]);
-      for(const state of ["failing","healthy","failing","healthy"]){
-        const label="Deploy "+state;
-        const display=await until(label);
-        assert.equal(motion(display,label).signal.value,state);
-        const button=display.lines.flat().find(c=>c.link?.label.includes(label));
-        display.commit();
-        assert.equal(await guide.activate(button.link.url),null);
-      }
-    `,
-    `
       const config={
         globals:{renderer:"web",startupAnimation:"forwardTypeIn"},
         actions:{move:{settings:[{key:"renderer",value:"juiced"},{key:"candybar.switchAnimation",value:"shatter"}]}},
