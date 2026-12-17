@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1163",
+      "ref": "refs/pull/1163/merge",
+      "sha": "84b828c1ac64e8fc5a59382d2d09efa9dd2f872f",
+      "timestamp": "2026-12-17T12:34:49.703Z",
+      "commits": [
+        {
+          "sha": "84b828c1ac64e8fc5a59382d2d09efa9dd2f872f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T05:31:36-07:00",
+          "message": "Merge 20017a39b7500ad6741f2aabb8d63b76deb70eb4 into 8a335c6d827edebeb7effd5436c2f39c014bf3de\n"
+        },
+        {
+          "sha": "20017a39b7500ad6741f2aabb8d63b76deb70eb4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T05:30:50-07:00",
+          "message": "feat(menu): a button per coding agent launches it in a new tmux window\n\nThe settings menu's session tab gains one ▶ button per agent whose\ndefinition says how to start it. A click opens a tmux window in the\nsession's project running `cc-candybar launch <agent>` through the\ncc-candybar beside the bundle the session's client reports, so the agent\nstarts under the bar. Outside tmux the buttons take no click and say why.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1161",
       "ref": "refs/pull/1161/merge",
       "sha": "debd0a5696a96e199fea07b8b0c00527161cb780",
