@@ -1,7 +1,7 @@
-// [LAW:one-source-of-truth] The Pages site (site/) as a test builds and probes
-// it: site/build.mjs run as a command into the directory the test names, a
-// probe script run in a bare Node process the test owns, and a fresh build's
-// public guide driven by one such process per scenario.
+// [LAW:one-source-of-truth] What the Pages site's test files share, each once:
+// a build of site/ into the directory a test names, a probe script run in a
+// bare Node process the test owns, and a fresh build's public guide driven by
+// one such process per scenario.
 
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
