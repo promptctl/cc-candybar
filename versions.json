@@ -2,74 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1163",
-      "ref": "refs/pull/1163/merge",
-      "sha": "5172be239154db302d6e4a0a8d83b3cb59ed91be",
-      "timestamp": "2026-12-17T16:42:25.638Z",
-      "commits": [
-        {
-          "sha": "5172be239154db302d6e4a0a8d83b3cb59ed91be",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T16:38:53Z",
-          "message": "Merge 0898d6269f628c9e23fa7b31b86a8a85534ec50f into ce31ab12af944be40422c0d9bf713568c19e4794\n"
-        },
-        {
-          "sha": "0898d6269f628c9e23fa7b31b86a8a85534ec50f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:38:37-07:00",
-          "message": "fix(renderer): use portable paths for package layout\n"
-        },
-        {
-          "sha": "49b0e216be6952e7fe4774b5378b2e03124e8ab9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:36:46-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/prepare-1163\n"
-        },
-        {
-          "sha": "6c8102228e2a280cc7d5ca3597f90c675b57606f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:17:41-07:00",
-          "message": "fix: retain Claude child-session environment rule in agent definition\n"
-        },
-        {
-          "sha": "038080ff59b4e55922784634136021721d6b3d15",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:17:16-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/prepare-1163\n\n# Conflicts:\n#\tsrc/agents/claude-code-relaunch.ts\n#\tsrc/renderer-interface/wire-parse.generated.ts\n"
-        },
-        {
-          "sha": "296ff657717660a7884a02323e822f5fdc005e07",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T05:55:10-07:00",
-          "message": "fix(menu): launch an agent through a daemon act in the session's own environment\n\nA launch button is now a `launch: <agent>` action. Its click is a\nlaunch-agent act that the daemon performs on the tmux server the pane\nhint names, in the session's environment, unsetting what any agent\nleaves in its children. A launch the bar lost exits non-zero, so its\nwindow keeps the reason on screen. Package layout lives in one shared\nleaf.\n"
-        },
-        {
-          "sha": "20017a39b7500ad6741f2aabb8d63b76deb70eb4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T05:30:50-07:00",
-          "message": "feat(menu): a button per coding agent launches it in a new tmux window\n\nThe settings menu's session tab gains one ▶ button per agent whose\ndefinition says how to start it. A click opens a tmux window in the\nsession's project running `cc-candybar launch <agent>` through the\ncc-candybar beside the bundle the session's client reports, so the agent\nstarts under the bar. Outside tmux the buttons take no click and say why.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "ce31ab12af944be40422c0d9bf713568c19e4794",
-      "timestamp": "2026-12-17T16:37:40.218Z",
+      "sha": "70a0787bc1636e45eb0b2d93370943c2536dbb44",
+      "timestamp": "2026-12-17T16:45:35.548Z",
       "commits": [
         {
-          "sha": "ce31ab12af944be40422c0d9bf713568c19e4794",
+          "sha": "70a0787bc1636e45eb0b2d93370943c2536dbb44",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:36:21-07:00",
-          "message": "test: remove assertions on Markdown content (#1169)\n\n* test: remove assertions on Markdown content\n\n* test(site): sample a visible turn of the wheel"
+          "timestamp": "2026-12-17T09:44:04-07:00",
+          "message": "feat(menu): a button per coding agent launches it in a new tmux window (#1163)\n\n* feat(menu): a button per coding agent launches it in a new tmux window\n\nThe settings menu's session tab gains one ▶ button per agent whose\ndefinition says how to start it. A click opens a tmux window in the\nsession's project running `cc-candybar launch <agent>` through the\ncc-candybar beside the bundle the session's client reports, so the agent\nstarts under the bar. Outside tmux the buttons take no click and say why.\n\n* fix(menu): launch an agent through a daemon act in the session's own environment\n\nA launch button is now a `launch: <agent>` action. Its click is a\nlaunch-agent act that the daemon performs on the tmux server the pane\nhint names, in the session's environment, unsetting what any agent\nleaves in its children. A launch the bar lost exits non-zero, so its\nwindow keeps the reason on screen. Package layout lives in one shared\nleaf.\n\n* fix: retain Claude child-session environment rule in agent definition\n\n* fix(renderer): use portable paths for package layout"
         }
       ]
     }
