@@ -479,9 +479,10 @@ function renderByShard(run, { shards, slowest }, noWeight) {
       (slow) => `- ${slow.file}: ${seconds(slow.durationMs)} (weight ${seconds(slow.weightMs)}, shard ${slow.shardIndex})`,
     ),
     "",
-    ...(noWeight.length === 0
-      ? ["Files with no weight in the table: none"]
-      : ["Files with no weight in the table, each weighed as its middle file is:", ...noWeight.map((file) => `- ${file}`)]),
+    // [LAW:dataflow-not-control-flow] One heading whatever the count, so a
+    // table that holds every file reads as a count of 0.
+    `Files with no weight in the table, each weighed as the table's middle file: ${noWeight.length}`,
+    ...noWeight.map((file) => `- ${file}`),
   ];
 }
 

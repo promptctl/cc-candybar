@@ -204,15 +204,15 @@ describe("a run by shard", () => {
         "- test/integration/b.test.ts: 30.0 s (weight 10.0 s, shard 1)",
         "- test/integration/d.test.ts: 24.0 s (weight 20.0 s, shard 2)",
         "",
-        "Files with no weight in the table, each weighed as its middle file is:",
+        "Files with no weight in the table, each weighed as the table's middle file: 1",
         "- test/integration/d.test.ts",
       ]);
     });
 
-    test("says that the table holds every file", () => {
+    test("counts no file under the same heading where the table holds every file", () => {
       const held = RUN.slice(0, 3);
       expect(renderByShard("worker", byShard(held, weightOf), unweighed(held, TABLE)).at(-1)).toBe(
-        "Files with no weight in the table: none",
+        "Files with no weight in the table, each weighed as the table's middle file: 0",
       );
     });
   });
