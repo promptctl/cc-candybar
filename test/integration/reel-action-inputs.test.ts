@@ -7,7 +7,7 @@ import { BAR_SESSION_ID } from "../../scripts/lib/hook-data";
 import { reportingClock } from "../../src/daemon/task-throws";
 import { textOf } from "../../src/render/frame";
 import { heldClock, type HeldClock } from "../helpers/held-clock";
-import { startDaemon } from "../helpers/in-worker-daemon";
+import { inWorkerBarDaemon, startDaemon } from "../helpers/in-worker-daemon";
 import { WORKER_SHELL } from "../helpers/session-environment";
 
 async function exercise(run: (bar: Bar, clock: HeldClock) => Promise<void>) {
@@ -73,7 +73,7 @@ async function exercise(run: (bar: Bar, clock: HeldClock) => Promise<void>) {
       },
       async ({ env }) => {
         const daemon = startDaemon({ ...process.env, ...env }, { clock });
-        return { target: daemon, stop: daemon.stop };
+        return inWorkerBarDaemon(daemon);
       },
     );
     try {

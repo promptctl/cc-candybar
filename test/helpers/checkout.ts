@@ -18,9 +18,12 @@ export function isolateGit(env: NodeJS.ProcessEnv): void {
 // [LAW:one-source-of-truth] A bar run from the suite's own checkout draws that
 // checkout's branch, its changes, its pull request as the forge answers for
 // whoever is signed in, and any config in the folders above it: what differs
-// from one machine to the next, and from day to day. A case that draws a
-// checkout's cells draws this one: `dir` made a repository on `branch`, with
-// one commit.
+// from one machine to the next, and from day to day. A case that draws from a
+// checkout and asserts no repository value draws this one: `dir` made a
+// repository on `branch`, with one commit. A case that asserts one, and is
+// not about the git reader, takes its checkout from
+// test/helpers/scripted-checkout.ts: a real git's first read can fail on a
+// busy machine, and the daemon draws no repository value for a period after.
 export function checkoutAt(dir: string, branch = "main"): string {
   const env = { ...process.env };
   isolateGit(env);

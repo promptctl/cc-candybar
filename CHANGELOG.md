@@ -1,3 +1,27 @@
+## [1.290.0](https://github.com/promptctl/cc-candybar/compare/v1.289.1...v1.290.0) (2026-12-17)
+
+### Features
+
+* **render:** launch interacting hot metal from a fitted edge or landing ([#1156](https://github.com/promptctl/cc-candybar/issues/1156)) ([df9b122](https://github.com/promptctl/cc-candybar/commit/df9b1220d3e94248aed13dd2241b86bd4f581898))
+
+## [1.289.1](https://github.com/promptctl/cc-candybar/compare/v1.289.0...v1.289.1) (2026-12-17)
+
+### Bug Fixes
+
+* **proc:** a child that exited inside its bound is never answered as a timeout ([#1149](https://github.com/promptctl/cc-candybar/issues/1149)) ([cabd7db](https://github.com/promptctl/cc-candybar/commit/cabd7db19f7b7df1612c8d32907830000ed1b525))
+
+## [1.289.0](https://github.com/promptctl/cc-candybar/compare/v1.288.1...v1.289.0) (2026-12-17)
+
+### Features
+
+* **render:** compose a cursor-led tmux entrance from Juiced glyph motion ([#1153](https://github.com/promptctl/cc-candybar/issues/1153)) ([c3ed8d4](https://github.com/promptctl/cc-candybar/commit/c3ed8d409882d057e112845bed931aad5dcd610f))
+
+## [1.288.1](https://github.com/promptctl/cc-candybar/compare/v1.288.0...v1.288.1) (2026-12-17)
+
+### Bug Fixes
+
+* **daemon:** a recording command the daemon has read is answered with its outcome, and one told TIMEOUT did not run ([#1151](https://github.com/promptctl/cc-candybar/issues/1151)) ([26b535e](https://github.com/promptctl/cc-candybar/commit/26b535eca8beeb87b750d2569f607b79a329ed44))
+
 ## [1.288.0](https://github.com/promptctl/cc-candybar/compare/v1.287.4...v1.288.0) (2026-12-17)
 
 ### Features

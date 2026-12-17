@@ -55,6 +55,7 @@ export const LANES = {
 export const ENGINE_NAMES = ["node", "webkit"] as const;
 export type RendererEngine = (typeof ENGINE_NAMES)[number];
 export type Lane = keyof typeof LANES;
+export type TerminalLane = Exclude<Lane, "window">;
 export const { names: LANE_NAMES, record: perLane } = keyedBy(LANES);
 
 // What a renderer needs before a session can choose it, said once each: the
@@ -88,7 +89,6 @@ export const SLASH_UNAVAILABLE = "slash.unavailable";
 export const RENDERERS = {
   native: {
     lane: null,
-    fittedRuns: false,
     label: "native statusline",
     about: "Claude Code polls the bar and draws it in its statusline",
     needs: "",
@@ -96,7 +96,6 @@ export const RENDERERS = {
   },
   juiced: {
     lane: "statusline",
-    fittedRuns: true,
     label: "juiced statusline",
     about:
       "animates the statusline, restarting and resuming this session when needed",
@@ -108,7 +107,6 @@ export const RENDERERS = {
   },
   tmux: {
     lane: "pane",
-    fittedRuns: false,
     label: "tmux pane",
     about: "animates the bar in a tmux pane split under this session's pane",
     needs: IN_A_TMUX_PANE,
@@ -116,7 +114,6 @@ export const RENDERERS = {
   },
   web: {
     lane: "window",
-    fittedRuns: true,
     label: "WebKit window",
     about:
       "animates the bar over this session's statusline and follows its terminal window",
@@ -132,8 +129,6 @@ export const RENDERERS = {
     string,
     {
       readonly lane: Lane | null;
-      // This presentation reads placement identities after the strip fits.
-      readonly fittedRuns: boolean;
       readonly label: string;
       readonly about: string;
       readonly needs: string;
@@ -228,7 +223,7 @@ export const drawingRenderer = (
 
 export type DeclaredLane =
   | {
-      readonly lane: Exclude<Lane, "window"> | null;
+      readonly lane: TerminalLane | null;
       readonly engine?: RendererEngine;
     }
   | {

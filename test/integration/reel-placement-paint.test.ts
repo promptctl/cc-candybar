@@ -5,7 +5,7 @@ import { startBar, type BarSession } from "../../scripts/lib/drive-bar";
 import { reportingClock } from "../../src/daemon/task-throws";
 import { plainOf, textOf, type Frame } from "../../src/render/frame";
 import { heldClock } from "../helpers/held-clock";
-import { startDaemon } from "../helpers/in-worker-daemon";
+import { inWorkerBarDaemon, startDaemon } from "../helpers/in-worker-daemon";
 import { WORKER_SHELL } from "../helpers/session-environment";
 
 const ends = { leftEndcap: "prism", rightEndcap: "flame" };
@@ -85,7 +85,7 @@ test("each poll paints the shown style and both moving ends while cached templat
       },
       async ({ env }) => {
         const daemon = startDaemon({ ...process.env, ...env }, { clock });
-        return { target: daemon, stop: daemon.stop };
+        return inWorkerBarDaemon(daemon);
       },
     );
     try {

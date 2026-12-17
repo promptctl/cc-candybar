@@ -353,8 +353,10 @@ describe("the statusline's client says which bundle is recorded", () => {
     const asking = recordIfInstall(bundleIn(root, "checkout"), world);
     await started.started();
     // The statusline has installed its deadline and its descendant is alive.
-    // Run the command deadline at the instant its launcher scheduled it.
+    // The command deadline's instant is run where its launcher scheduled it,
+    // together with what that instant queued.
     expect(clock.advanceNext(Infinity)).toBe(true);
+    clock.advance(0);
     const outcome = await testAnswer(asking, "the timed-out statusline command to finish");
     expect(recordingFails(outcome)).toBe(true);
     expect(recordingMessage(outcome)).toMatch(

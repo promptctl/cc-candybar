@@ -2,6 +2,7 @@ import { WatcherRegistry, type WatchDirectory } from "../../src/daemon/cache/wat
 import { type Timekeeper, timeoutSignal } from "../../src/time";
 import type { HeldClock } from "./held-clock";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
+import type { ScriptedPrograms } from "../../scripts/lib/draw-fixtures/fake-launcher";
 // [LAW:one-source-of-truth] The tests' one composition root for a daemon in a
 // jest worker. It is the shell a process puts over the daemon, and no more: the
 // request handling is the daemon's and a connection is `handleConnection`, so
@@ -28,7 +29,8 @@ import {
 import type { SessionStorage } from "../../src/daemon/session-stores";
 import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import { memoryLimitBytes } from "../../src/daemon/limits";
-import { DaemonLog } from "../../src/daemon/log";
+import { DaemonLog, logLines } from "../../src/daemon/log";
+import { loggedAtOrAbove } from "../../scripts/lib/daemon/log";
 import {
   daemonPaths,
   type DaemonPaths,
@@ -47,7 +49,7 @@ import type { DaemonLogger } from "../../src/utils/logger";
 import { duringRequest, requestOn, type DaemonEndpoint } from "../../scripts/lib/daemon/wire";
 import type { StartBarDaemon } from "../../scripts/lib/drive-bar";
 import { memoryConnection } from "./memory-connection";
-import { atTestEnd, untilTestEnds } from "./test-end";
+import { atTestEnd, quotedInFailure, untilTestEnds } from "./test-end";
 import type { FetchPricing } from "../../src/daemon/cache/pricing";
 import { ok } from "../../src/utils/outcome";
 import { TAKEN } from "../../src/daemon/foundations/delivery";
@@ -61,8 +63,11 @@ const REPO_PRICES = fs.readFileSync(
 );
 const repoPricing: FetchPricing = () => Promise.resolve(ok(REPO_PRICES));
 
+// [LAW:one-source-of-truth] A case hands a daemon no log of its own: the
+// harness builds the one log, at the path it reads back for a failing case,
+// so what the daemon writes and what a failure quotes cannot be two files.
 export type DaemonOverrides = Partial<
-  Omit<DaemonInputs, "sessionStorage" | "paths" | "watchers">
+  Omit<DaemonInputs, "sessionStorage" | "paths" | "watchers" | "daemonLog">
 > & {
   readonly watchDirectory?: WatchDirectory;
   readonly watchClock?: Timekeeper;
@@ -108,10 +113,38 @@ export function buildDaemon(
   try {
     return { ...built, daemon: built.daemon.serve() };
   } catch (error) {
-    if (overrides.daemonLog === undefined) built.daemonLog.dispose();
+    built.daemonLog.dispose();
     throw error;
   }
 }
+
+type DaemonLauncher = ReturnType<DaemonInputs["launcher"]>;
+
+// [LAW:one-source-of-truth] The harness's answer for tmux: no server. A
+// reported pane can trigger session-name and migration reads even with a fake
+// observer, so a call addressed to a socket is answered as tmux answers one
+// nobody listens on, an unaddressed call is loud, and every other program is
+// the wrapped launcher's. It stands over the harness's default launcher and
+// over a bar's scripted programs. A launcher a case passes a daemon itself
+// gets none of it: that case owns every program on its launcher, tmux's
+// replies among them.
+const withNoTmuxServer = (launcher: DaemonLauncher): DaemonLauncher => ({
+  ...launcher,
+  async launch(request) {
+    if (request.bin !== "tmux") return launcher.launch(request);
+    const [flag, socket] = request.args;
+    if (flag !== "-S" || !socket)
+      throw Error("unexpected unaddressed tmux call in daemon fixture");
+    return {
+      ok: false,
+      reason: "non-zero",
+      exitCode: 1,
+      signal: null,
+      stdout: "",
+      stderr: "no server running on " + socket,
+    };
+  },
+});
 
 export function prepareDaemon(
   { watchDirectory, watchClock, ...overrides }: DaemonOverrides = {},
@@ -128,35 +161,43 @@ export function prepareDaemon(
   // its tasks throw goes to its inbox, so a case sees a throw where a user
   // does, on the bar.
   const clock = overrides.clock ?? daemonClock();
-  const daemonLog = overrides.daemonLog ?? new DaemonLog(paths.log, clock);
+  const daemonLog = new DaemonLog(paths.log, clock);
+  // [LAW:nothing-unseen] A test that fails with this daemon up says what the
+  // daemon logged at warn or above while it ran, so a failed run names what
+  // the daemon knew and no test reads the log to report it. The log is
+  // registered before the daemon is built: the mark taken here is read before
+  // any line of the daemon's start can reach the file, so a test that builds
+  // its daemon quotes that start too.
+  // [LAW:one-source-of-truth] Read through the log's one reader, once every
+  // line this daemon logged so far is in the file.
+  const landed = async (): Promise<string[]> => {
+    await daemonLog.drained();
+    return logLines(paths.log);
+  };
+  quotedInFailure(`what the daemon logged at warn or above to ${paths.log}`, {
+    mark: async () => (await landed()).length,
+    since: async (mark: number) => {
+      const lines = await landed();
+      // [LAW:no-silent-failure] The reader answers no lines for a log that is
+      // not there, which would read as a daemon that logged nothing. With the
+      // directory made above gone, what the daemon logged is not known, so
+      // the read fails and says that. A directory that is there with no log
+      // in it stays silent: that daemon logged nothing.
+      if (!fs.existsSync(paths.state))
+        throw new Error(
+          `${paths.state} no longer exists, so what the daemon logged is not known`,
+        );
+      return loggedAtOrAbove("warn", lines.slice(mark));
+    },
+  });
   try {
     const adapters = productionAdapters(paths, daemonLog, clock);
     const daemon = createDaemon({
       region: systemRegion(),
       ...adapters,
-      // The default fixture has no tmux server. Session-name and migration
-      // reads can still be triggered by a reported pane even with a fake
-      // observer. Cases with a server supply their command replies.
-      launcher: (owner) => {
-        const launcher = adapters.launcher(owner);
-        return {
-          ...launcher,
-          async launch(request) {
-            if (request.bin !== "tmux") return launcher.launch(request);
-            const [flag, socket] = request.args;
-            if (flag !== "-S" || !socket)
-              throw Error("unexpected unaddressed tmux call in daemon fixture");
-            return {
-              ok: false,
-              reason: "non-zero",
-              exitCode: 1,
-              signal: null,
-              stdout: "",
-              stderr: "no server running on " + socket,
-            };
-          },
-        };
-      },
+      // The default fixture has no tmux server. Cases with a server supply
+      // their command replies, through a launcher of their own.
+      launcher: (owner) => withNoTmuxServer(adapters.launcher(owner)),
       watchers: (owner) => new WatcherRegistry({
         ...owner,
         clock: watchClock ?? owner.clock,
@@ -191,8 +232,8 @@ export function prepareDaemon(
     });
     return { daemon, daemonLog, paths };
   } catch (e) {
-    // A log this call opened is the call's to end when no daemon takes it up.
-    if (overrides.daemonLog === undefined) daemonLog.dispose();
+    // The log this call opened is the call's to end when no daemon takes it up.
+    daemonLog.dispose();
     throw e;
   }
 }
@@ -258,38 +299,91 @@ function placeEnv(env: NodeJS.ProcessEnv): void {
   Object.assign(process.env, placed);
 }
 
+// [LAW:single-enforcer] What a bar is given of a daemon in this worker, on
+// the machine's clock or a held one, by the starters below and by a starter a
+// case writes around a `startDaemon` of its own. Its directories go as every
+// other daemon directory in the suite goes: at the end of the test or file
+// whose code stopped the bar, never in the stop. The daemon's log is in them,
+// and most cases stop their bar themselves, so directories that went with the
+// stop would leave a failing case's end no log to quote.
+export const inWorkerBarDaemon = (daemon: InWorkerDaemon) => ({
+  target: daemon,
+  stop: daemon.stop,
+  removeDirectories: atTestEnd,
+});
+
 // A bar on a daemon in this worker (scripts/lib/drive-bar.ts).
 // The daemon runs in this worker, whose environment it swaps to the one it
 // is given, so the bar's isolated env lands over the worker's own, which
 // test/setup.ts already isolated from the developer's.
-export const startBarDaemon: StartBarDaemon = async ({ env }) => {
-  const daemon = startDaemon({ ...process.env, ...env });
-  return { target: daemon, stop: daemon.stop };
-};
+export const startBarDaemon: StartBarDaemon = async ({ env }) =>
+  inWorkerBarDaemon(startDaemon({ ...process.env, ...env }));
 
-// A scripted render, its signed click, and the daemon all read the clock
-// the case advances. Log I/O settles without spending animation time.
-export const startHeldBarDaemon =
-  (makeClock: () => HeldClock & DaemonInputs["clock"]): StartBarDaemon =>
-  async ({ env }) => {
-    // A restarted daemon needs its own task-throw inbox.
-    const clock = makeClock();
-    const daemon = startDaemon({ ...process.env, ...env }, { clock });
-    return {
-      target: daemon,
-      stop: daemon.stop,
-      waits: {
-        end: (ms) => timeoutSignal(clock, "scripted bar request", ms),
-        log: (reached, what) =>
-          untilTestEnds(async (end) => {
-            while (!(await reached())) {
-              end.throwIfAborted();
-              await clock.settle(0);
-            }
-          }, what),
-      },
-    };
+type HeldDaemonClock = HeldClock & DaemonInputs["clock"];
+
+// [LAW:one-source-of-truth] The one body of a held bar's start: a scripted
+// render, its signed click, and the daemon all read the clock the case
+// advances. Log I/O settles without spending animation time.
+function heldBarDaemon(
+  env: NodeJS.ProcessEnv,
+  clock: HeldDaemonClock,
+  overrides: Pick<DaemonOverrides, "launcher">,
+): Awaited<ReturnType<StartBarDaemon>> {
+  const daemon = startDaemon(
+    { ...process.env, ...env },
+    { ...overrides, clock },
+  );
+  return {
+    ...inWorkerBarDaemon(daemon),
+    waits: {
+      // [LAW:no-ambient-temporal-coupling] A request ends at the held clock's
+      // timeout or at its test's end, whichever is first. The timeout passes
+      // only if the case advances the clock that far, and a case inside its
+      // render advances nothing, so a render that never settles is stopped by
+      // its test's end: the render helper then says what the daemon logged
+      // across its asks, and the end names the request as any wait it stopped.
+      request: (what, ms, run) =>
+        untilTestEnds(
+          (ended) =>
+            run(
+              AbortSignal.any([
+                ended,
+                timeoutSignal(clock, "scripted bar request", ms),
+              ]),
+            ),
+          what,
+        ),
+      log: (reached, what) =>
+        untilTestEnds(async (end) => {
+          while (!(await reached())) {
+            end.throwIfAborted();
+            await clock.settle(0);
+          }
+        }, what),
+    },
   };
+}
+
+// A held bar whose programs are the harness's default: the machine's, with
+// tmux answered as no server.
+export const startHeldBarDaemon =
+  (makeClock: () => HeldDaemonClock): StartBarDaemon =>
+  // A restarted daemon needs its own task-throw inbox.
+  async ({ env }) => heldBarDaemon(env, makeClock(), {});
+
+// [LAW:no-ambient-temporal-coupling] A held bar over the programs its case
+// scripted. The daemon's clock is the programs' own, so an advance that lets a
+// program answer is one the daemon's waits make. A bar's session reports a
+// pane, and tmux is answered above the programs as the default launcher
+// answers it, so it is not one of the programs the case scripts. The programs
+// have the one clock, whose throw inbox a daemon takes for good: a bar started
+// here is not restarted.
+export const startScriptedBarDaemon =
+  (programs: ScriptedPrograms<HeldDaemonClock>): StartBarDaemon =>
+  async ({ env }) =>
+    heldBarDaemon(env, programs.clock, {
+      launcher: (owner) => withNoTmuxServer(programs.launcher(owner)),
+    });
 
 // [LAW:no-shared-mutable-globals] The env that daemons started here hold, and
 // how many, with the env the first of them found, which the last to stop puts

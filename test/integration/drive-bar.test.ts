@@ -13,17 +13,26 @@ import path from "node:path";
 
 import { cellLen } from "@promptctl/rich-js";
 
-import { eventually } from "../helpers/test-end";
 import {
   describeLink,
   linksOf,
   startBar,
   type Bar,
 } from "../../scripts/lib/drive-bar";
+import { scriptedPrograms } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { reportingClock } from "../../src/daemon/task-throws";
 import { textOf } from "../../src/render/frame";
 import { checkoutAt } from "../helpers/checkout";
-import { startBarDaemon } from "../helpers/in-worker-daemon";
+import { heldClock } from "../helpers/held-clock";
+import {
+  startBarDaemon,
+  startScriptedBarDaemon,
+} from "../helpers/in-worker-daemon";
+import {
+  answersWithNoRemote,
+  scriptedCheckout,
+} from "../helpers/scripted-checkout";
 import { WORKER_SHELL } from "../helpers/session-environment";
 
 jest.setTimeout(30_000);
@@ -127,25 +136,34 @@ describe("drive-bar", () => {
 
   // Claude Code draws each line truncated, so a line past the width loses its
   // right end, and the default git cell ends in the control that expands it.
+  //
+  // [LAW:no-ambient-temporal-coupling] This case asserts a repository value,
+  // so its checkout is a scripted one (test/helpers/scripted-checkout.ts) and
+  // its daemon's clock is held: what the frame `render` returns holds does not
+  // depend on the machine. How many asks that render takes still does, because
+  // the render helper asks again on real time while a frame draws a value
+  // pending.
   test("a cell wider than the render wraps, and the control at its end still works", async () => {
     const BRANCH = "candybar-isolated-daemon-bfab.a-long-branch-name";
-    const cwd = checkoutAt(fs.mkdtempSync(path.join(scratch, "wrap-")), BRANCH);
+    const programs = scriptedPrograms(heldClock(new Date(), reportingClock));
+    const cwd = scriptedCheckout(
+      programs.spawner,
+      fs.mkdtempSync(path.join(scratch, "wrap-")),
+      answersWithNoRemote(BRANCH),
+    );
     const width = 30;
     bar = await startBar(
       { width, rows: 40, config: null, cwd, ssh: false, shell: WORKER_SHELL },
-      startBarDaemon,
+      startScriptedBarDaemon(programs),
     );
     const over = (text: string): string[] =>
       text.split("\n").filter((line) => cellLen(line) > width);
 
-    let closed = "";
-    await eventually(
-      async () => {
-        closed = textOf(await bar!.render());
-        return closed.includes("▸");
-      },
-      () => `the git cell's arrow, in:\n${closed}`,
-    );
+    const closed = textOf(await bar.render());
+    // [LAW:no-silent-failure] A program nobody scripted fails to start, and
+    // its source draws as any failed source does. So each is named, ahead of
+    // what the first frame drew without it and again once the click is done.
+    expect(programs.unscripted()).toEqual([]);
     expect(over(closed)).toEqual([]);
     expect(closed.replace(/[\s\uE000-\uF8FF]/gu, "")).toContain(BRANCH);
 
@@ -154,6 +172,7 @@ describe("drive-bar", () => {
     const expanded = textOf(rendered);
     expect(expanded).toContain("◂");
     expect(over(expanded)).toEqual([]);
+    expect(programs.unscripted()).toEqual([]);
   });
 
   test("the theme row keeps every control at a narrow width", async () => {

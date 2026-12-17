@@ -60,7 +60,7 @@ import {
 import { type SessionSource } from "./session-source.js";
 import { runInAction } from "mobx";
 import type { WorldStates } from "./world-states.js";
-import { startupViewOf } from "./juiced-startup.js";
+import { startupViewOf } from "./terminal-startup.js";
 import { isPending } from "../utils/outcome.js";
 import {
   declaredLane,
@@ -72,6 +72,7 @@ import { withoutEffects, wornBy, type PassageFrame } from "../render/effect.js";
 import {
   drawingCadence,
   drawingRenderer,
+  RENDERERS,
   MOVING_FPS,
   feedsFact,
   runsEffects,
@@ -1059,11 +1060,12 @@ export function drawRender(
       readings,
     );
   const live = panel ? standIn(frame, panel.rows, panel.nextChange) : frame;
+  const lane = RENDERERS[drawnBy].lane;
   const { frame: body, change: startup } = parts.worldStates.sampleStartup(
     sessionId,
     live,
     startupViewOf(drawing, current.transitions, {
-      visible: drawnBy === "juiced" && feeds.statusline.shown,
+      visible: lane !== null && feeds[lane].shown,
       covered: Boolean(panel),
     }),
     readings,

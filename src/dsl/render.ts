@@ -125,7 +125,7 @@ import {
   type MemberField,
   type ValuedField,
 } from "../config/globals-fields.js";
-import { RENDERERS } from "../config/lanes.js";
+import { isPolled } from "../config/lanes.js";
 import {
   staleWarnings,
   type StalePick,
@@ -1602,10 +1602,10 @@ export function drawDsl(
   const lines = renderNode(root, SHOWN, barRoot(decor));
   const { display } = selection;
   const trace = display?.traceRuns?.(config, segmentsUnder(root));
-  // [LAW:one-source-of-truth] Juiced and the local display both animate
-  // the placement and join identities produced by the strip that fitted it.
+  // [LAW:one-source-of-truth] Pushed and local displays animate the
+  // placements and joins identified by the strip that fitted the bar.
   const fittedPaint =
-    display !== undefined || RENDERERS[selection.drawingRenderer].fittedRuns;
+    display !== undefined || !isPolled(selection.drawingRenderer);
   const templateUntil = drawClock.heard();
   const retain = selection.retainScene === true && templateUntil > at;
   const rendered = lines

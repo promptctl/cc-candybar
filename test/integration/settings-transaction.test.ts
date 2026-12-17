@@ -16,7 +16,7 @@ import { inProcessRenderer } from "../../src/in-process-renderer";
 import type { SettingsPresentation } from "../../src/renderer/verbs";
 import { reportingClock } from "../../src/daemon/task-throws";
 import { heldClock } from "../helpers/held-clock";
-import { startDaemon } from "../helpers/in-worker-daemon";
+import { inWorkerBarDaemon, startDaemon } from "../helpers/in-worker-daemon";
 import { WORKER_SHELL } from "../helpers/session-environment";
 
 jest.setTimeout(60_000);
@@ -91,7 +91,7 @@ test("a signed look commits once, hands off, and remains editable through Arrang
           ),
         },
       );
-      return { target: daemon, stop: daemon.stop };
+      return inWorkerBarDaemon(daemon);
     },
   );
   try {
@@ -240,7 +240,7 @@ test.each([true, false])(
       },
       async ({ env }) => {
         const daemon = startDaemon({ ...process.env, ...env }, { clock });
-        return { target: daemon, stop: daemon.stop };
+        return inWorkerBarDaemon(daemon);
       },
     );
     try {

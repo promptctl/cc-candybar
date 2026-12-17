@@ -255,7 +255,7 @@ const withoutStartup = (input: EventInput, log: DaemonLogger): EventInput => {
   const { startup: _startup, ...context } = event;
   log(
     "info",
-    eventLine("juiced startup", [
+    eventLine("terminal startup", [
       ["sid", context.context.sighting.sessionId],
       ["outcome", "older-renderer"],
     ]),

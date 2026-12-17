@@ -1,6 +1,12 @@
 import { EASES } from "@promptctl/rich-js";
 import { keyedSeed, mixSeed } from "../utils/seed.js";
-import type { Picture, Rect, Units } from "./picture.js";
+import {
+  center,
+  type Picture,
+  type Point,
+  type Rect,
+  type Units,
+} from "./picture.js";
 import {
   changingSections,
   intersection,
@@ -20,6 +26,7 @@ interface Beat {
 export interface Cue extends Beat {
   readonly kind: "exit" | "enter";
   readonly section: Section;
+  readonly origin: Point;
   readonly seed: number;
   readonly fromRate: number;
   readonly toRate: number;
@@ -44,9 +51,9 @@ function sectionSeed(seed: number, section: Section) {
 // [LAW:one-source-of-truth] Work backwards from the shortest performance.
 // Even the last possible blocker leaves time for a gap, landing and cooling.
 const durationMin = 2500;
-const cooling = 1000;
+export const coolingMs = 1000;
 const approachMax = 610;
-const latestStart = durationMin - cooling - approachMax;
+const latestStart = durationMin - coolingMs - approachMax;
 const windupMax = 245;
 const breakMin = 50,
   breakMax = 100;
@@ -67,11 +74,6 @@ const motion = {
   exit: { from: 0.7, to: 1, ease: EASES["ease-in"], rest: "waiting" },
   enter: { from: 1, to: 0.7, ease: EASES["ease-out"], rest: "settled" },
 } as const;
-
-interface Point {
-  readonly x: number;
-  readonly y: number;
-}
 
 function distance({ x, y }: Point, section: Section) {
   let nearest = Infinity;
@@ -131,10 +133,11 @@ function cuePace(kind: Cue["kind"], seed: number, first: number, last: number) {
     const { from, to } = motion[kind];
     return from + (to - from) * t;
   };
-  return (section: Section, beat: Beat): Cue => ({
+  return (section: Section, beat: Beat, origin: Point): Cue => ({
     ...beat,
     kind,
     section,
+    origin,
     seed: sectionSeed(seed, section),
     fromRate: rate(beat.start),
     toRate: rate(beat.end),
@@ -145,6 +148,7 @@ function cues(
   kind: Cue["kind"],
   beats: Map<Section, Beat>,
   seed: number,
+  origin: Point,
 ): Cue[] {
   const times = [...beats.values()];
   const paced = cuePace(
@@ -153,14 +157,14 @@ function cues(
     Math.min(...times.map((b) => b.start)),
     Math.max(...times.map((b) => b.end)),
   );
-  return [...beats].map(([section, beat]) => paced(section, beat));
+  return [...beats].map(([section, beat]) => paced(section, beat, origin));
 }
 
 // [LAW:domain-language] Startup has no departing paint to clear. Every
-// section starts showing ink at once, with the fitted reading order
+// section starts showing ink at once, with the supplied order
 // setting when each label settles. Terminal clients can drop blank lines.
 export function assemble(sections: readonly Section[], seed: number) {
-  // Keep the first scramble readable for about half a second, then spread
+  // Keep the first label moving for about half a second, then spread
   // the remaining settles across a second interval of fixed length.
   const firstSettleMs = 540;
   const staggerMs = 760;
@@ -180,7 +184,8 @@ export function assemble(sections: readonly Section[], seed: number) {
     held: [],
     duration: last.end,
     cues: current.map((section) =>
-      enter(section, beats.get(section.key) ?? last),
+      // Startup has no shared strike. Each section seats on its own first span.
+      enter(section, beats.get(section.key) ?? last, center(section.boxes[0]!)),
     ),
   });
 }
@@ -214,7 +219,7 @@ function strike(outgoing: Section[], incoming: Section[], seed: number) {
   const sites = first.size
     ? [...first.values()]
     : choose("strike", outgoing.length ? outgoing : incoming).boxes;
-  const centres = sites.map((b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 }));
+  const centres = sites.map(center);
   // [LAW:domain-language] Start where the wave can reach an independent
   // section last. Otherwise a strike beside the only free end would force
   // most of a wide label's neighbours to break in the same display frame.
@@ -347,7 +352,10 @@ export function choreograph<U extends Units>(
     duration,
     origin,
     held,
-    cues: [...cues("exit", exits, seed), ...cues("enter", entrances, ~seed)],
+    cues: [
+      ...cues("exit", exits, seed, origin),
+      ...cues("enter", entrances, ~seed, origin),
+    ],
   };
 }
 

@@ -5,7 +5,11 @@ import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { RENDER_TIMED_OUT } from "../../../src/outcome-plan";
 import { textOf } from "../../../src/render/frame";
 import { formatPermanentGlyph } from "../../../src/render/error-glyph";
-import { startBar, type BarSession } from "../../../scripts/lib/drive-bar";
+import {
+  atBarStop,
+  startBar,
+  type BarSession,
+} from "../../../scripts/lib/drive-bar";
 import { endpointOf } from "../../../scripts/lib/daemon/wire";
 import {
   BUNDLE,
@@ -91,6 +95,7 @@ test.each(["shared", "independent"] as const)(
         hostPid = daemon.child.pid;
         return {
           target: socket,
+          removeDirectories: atBarStop,
           stop: async () => {
             await daemon.stop();
           },

@@ -108,7 +108,8 @@ import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 jest.setTimeout(30_000);
 
 // These probes read the first frame and count only the motion supplied
-// by their source. Juiced startup has its own acceptance tests.
+// by their source. Terminal startup has its own acceptance tests.
+const DIRECT_PANE = 'renderer: "tmux", tmuxTransitions: false';
 const DIRECT_JUICED = 'renderer: "juiced", juicedTransitions: false';
 
 // `moving` wears sparkle, the bundled loop whose bytes change most often from
@@ -128,20 +129,20 @@ const CONFIGS = {
   fileLane: `{ segments: { mark: { template: 'a configured mark' } }, root: { h: ['mark'] } }`,
   // The pane alone draws the bar elsewhere. It has its own file, since
   // the statusline's reset button rewrites the file it names.
-  handoff: `{ globals: { renderer: "tmux" }, segments: { mark: { template: 'a handed-off mark' } }, root: { h: ['mark'] } }`,
+  handoff: `{ globals: { ${DIRECT_PANE} }, segments: { mark: { template: 'a handed-off mark' } }, root: { h: ['mark'] } }`,
   // The same over a bar in motion.
-  handoffMoving: `{ globals: { effect: "sparkle", renderer: "tmux" }, segments: { mark: { template: 'a moving mark' } }, root: { h: ['mark'] } }`,
+  handoffMoving: `{ globals: { effect: "sparkle", ${DIRECT_PANE} }, segments: { mark: { template: 'a moving mark' } }, root: { h: ['mark'] } }`,
   // Moves, and carries a load warning (a duplicate key) the indicator
   // shows on every frame.
   warned: `{ globals: { effect: "sparkle", effect: "sparkle", ${DIRECT_JUICED} }, segments: { mark: { template: 'a warned mark' } }, root: { h: ['mark'] } }`,
   // The same, drawn in the tmux pane.
-  warnedPane: `{ globals: { effect: "sparkle", effect: "sparkle", renderer: "tmux" }, segments: { mark: { template: 'a warned mark' } }, root: { h: ['mark'] } }`,
+  warnedPane: `{ globals: { effect: "sparkle", effect: "sparkle", ${DIRECT_PANE} }, segments: { mark: { template: 'a warned mark' } }, root: { h: ['mark'] } }`,
   // The request has a valid palette. The feed alone discovers a warning,
   // and nothing in its bar changes with the clock.
   idleFeedWarning: `{ globals: { ${DIRECT_JUICED}, palette: '{{ if eq .by "feed" }}no-such-theme{{ else }}dracula{{ end }}' }, variables: { by: { kind: "input", path: "drawing.by" } }, segments: { mark: { template: 'an idle mark' } }, root: { h: ['mark'] } }`,
   // Reads the draw's pointer: what the surface delivers and the action the
   // pointer is on.
-  pointed: `{ globals: { renderer: "tmux" }, segments: { mark: { template: '{{ if eq .hover "" }}no hover{{ else }}over {{ .hover }}{{ end }} on {{ .surface }}' } }, root: { h: ['mark'] } }`,
+  pointed: `{ globals: { ${DIRECT_PANE} }, segments: { mark: { template: '{{ if eq .hover "" }}no hover{{ else }}over {{ .hover }}{{ end }} on {{ .surface }}' } }, root: { h: ['mark'] } }`,
   // The same, drawn in the window.
   pointedWindow: `{ globals: { renderer: "web" }, segments: { mark: { template: '{{ if eq .hover "" }}no hover{{ else }}over {{ .hover }}{{ end }} on {{ .surface }}' } }, root: { h: ['mark'] } }`,
   toggle: `{ globals: { ${DIRECT_JUICED} }, variables: { face: { kind: "state", key: "face", default: "shut" } }, actions: { flip: { set: "face", cycle: ["shut", "open"] } }, segments: { door: { template: '{{ action "flip" "door shut" "door open" }}' } }, root: { h: ['door'] } }`,
@@ -1625,7 +1626,7 @@ test("a running pane recovers from a failed view on the next config edit", async
   const marks = ["paneBefore", "paneBroken", "paneRecovered"] as const;
   const config = (mark: (typeof marks)[number]) =>
     JSON.stringify({
-      globals: { renderer: "tmux" },
+      globals: { renderer: "tmux", tmuxTransitions: false },
       segments: { [mark]: { template: mark } },
       root: { h: [mark] },
     });

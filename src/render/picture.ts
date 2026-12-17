@@ -90,6 +90,12 @@ export interface Rect {
   h: number;
 }
 
+export type Point = Readonly<Pick<Rect, "x" | "y">>;
+export const center = (b: Rect): Point => ({
+  x: b.x + b.w / 2,
+  y: b.y + b.h / 2,
+});
+
 // [LAW:single-enforcer] A gap has a position but obstructs no paint.
 // A standalone accent can have ink and a DOM extent without a terminal column.
 export const solid = ({ ink, paper, box }: Glyph): boolean =>

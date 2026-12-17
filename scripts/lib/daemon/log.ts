@@ -2,6 +2,7 @@ import { logLines as linesOf } from "../../../src/daemon/log";
 import { hostOf } from "../host";
 import { logPath } from "../../../src/daemon/paths";
 import { fieldsOf, valueOf } from "../../../src/utils/logfmt";
+import type { LogLevel } from "../../../src/utils/logger";
 import type { RequestId } from "../../../src/renderer-interface/interface";
 
 // [LAW:no-ambient-temporal-coupling] The daemon writes its log off the event
@@ -19,20 +20,70 @@ export const renderEventsOf = (
 ): string[] =>
   lines.filter((l) => l.includes(`] render sid=${valueOf(sessionId)} `));
 
-// Whether a log line is a click's event.
-export const isClickEvent = (line: string): boolean =>
-  line.includes("] click ");
+// [LAW:one-source-of-truth] Whether a log line is an event of one kind: the
+// kind is the word after the line's level.
+const isEvent = (kind: string, line: string): boolean =>
+  line.includes(`] ${kind} `);
 
-// The click event a request's id names, which a TIMEOUT carries back, among the
-// lines from `from` on: ids restart with each daemon, and a log outlives it.
-export const clickEventOf = (
+// Whether a log line is a click's event.
+export const isClickEvent = (line: string): boolean => isEvent("click", line);
+
+// [LAW:types-are-the-program] The levels from least to most severe. A level
+// added to the log has no rank until it is given one here.
+const SEVERITY: Readonly<Record<LogLevel, number>> = {
+  info: 0,
+  warn: 1,
+  error: 2,
+};
+const isLevel = (word: string): word is LogLevel =>
+  Object.hasOwn(SEVERITY, word);
+
+// [LAW:one-source-of-truth] The level a log line was written at, as the log
+// spells a line (`logLine`, src/daemon/log.ts): its stamp, then its level in
+// brackets. A line that states none is not the first of its message: a
+// message can span lines, as a stack does under the line that reports it.
+const STAMPED = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z \[(\w+)\] /;
+function levelOf(line: string): LogLevel | undefined {
+  const word = STAMPED.exec(line)?.[1];
+  return word !== undefined && isLevel(word) ? word : undefined;
+}
+
+// The lines of every message logged at `floor` or above, in log order: each
+// message whole, the lines under its first among them.
+export function loggedAtOrAbove(
+  floor: LogLevel,
+  lines: readonly string[],
+): string[] {
+  let within = false;
+  return lines.filter((line) => {
+    const level = levelOf(line);
+    within = level === undefined ? within : SEVERITY[level] >= SEVERITY[floor];
+    return within;
+  });
+}
+
+// [LAW:one-type-per-behavior] The event of one kind that a request's id names,
+// which a TIMEOUT carries back, among the lines from `from` on: ids restart
+// with each daemon, and a log outlives it. One finder for every kind whose
+// event carries `req`, the kind being a value.
+export const eventOfRequest = (
+  kind: string,
   lines: readonly string[],
   from: number,
   request: RequestId,
 ): string | undefined =>
   lines
     .slice(from)
-    .find((l) => isClickEvent(l) && fieldsOf(l).get("req") === String(request));
+    .find(
+      (l) => isEvent(kind, l) && fieldsOf(l).get("req") === String(request),
+    );
+
+// The click event a request's id names.
+export const clickEventOf = (
+  lines: readonly string[],
+  from: number,
+  request: RequestId,
+): string | undefined => eventOfRequest("click", lines, from, request);
 
 // [LAW:one-source-of-truth] A render event whose answer its client took, as
 // the event says: a backstop's TIMEOUT or a client that left leaves an
