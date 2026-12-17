@@ -33,6 +33,7 @@ export const SETTINGS_TRANSITION_KEY = `${SETTINGS_NS}settingsTransition`;
 export const DEAL_TRANSITION_KEY = `${SETTINGS_NS}dealTransition`;
 
 // [LAW:single-enforcer] Debug playback belongs to the current renderer.
+export const DEBUG_KEY = `${SETTINGS_NS}debug`;
 export const PREVIEW_PICK = `${SETTINGS_NS}previewPick`;
 export const PREVIEW_RATE = `${SETTINGS_NS}previewRate`;
 export const LOOK_PREVIEW = `${SETTINGS_NS}lookPreview`;

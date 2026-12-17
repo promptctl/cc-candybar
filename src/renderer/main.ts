@@ -962,8 +962,11 @@ function build(
     sessionConfigProblems: (session) => store.configProblems(session),
   };
   const verbCtx: DaemonVerbContext = {
-    preview: (session, id, rate) =>
-      worldStates.previews.play(session, id, rate),
+    preview: (session, request) => {
+      worldStates.previews.play(session, request);
+      // Replay is a new interaction even when every menu value is unchanged.
+      feeds.wake(session, "interaction", time.tick);
+    },
     tick: () => time.tick,
     sessionState,
     snapshotFor: (origin) => renderCache.snapshotFor(origin),
