@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1146",
+      "ref": "refs/pull/1146/merge",
+      "sha": "a60ccdec97dabb45f7d10cf6138957a8eb35d19a",
+      "timestamp": "2026-12-17T02:28:47.780Z",
+      "commits": [
+        {
+          "sha": "a60ccdec97dabb45f7d10cf6138957a8eb35d19a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T02:27:02Z",
+          "message": "Merge fa628fc46d293c710b232747295190b288fe721f into a831613d7fc9a2b991eb73f77fbf605339a634f8\n"
+        },
+        {
+          "sha": "fa628fc46d293c710b232747295190b288fe721f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T19:26:43-07:00",
+          "message": "test(settings): the settings menu rig's header tells it from buildRig and sessionBar\n\nThe header called this rig \"a second assembly\" beside buildRig's, and its\nfirst line read as the claim sessionBar's header makes. It now says which\ntests draw through this rig by what they do: they click the settings\nmenu's controls through the real handlers and follow the user's config\nfile through what their clicks write. The exception names buildRig and\nsessionBar, each with the tests it serves. It counts no assemblies,\nbecause a config is assembled into a registry in other places too\n(scripts/lib/draw-fixtures/prepared-config.ts, and test files of their\nown).\n\nThe comment on `.preset.customized` said no case drawn through the rig\nreads it, which a shared helper cannot promise. It says what the rig does\ninstead: it answers that the file authors no preset's root, so every bar\nit draws carries false there.\n\nComment lines only.\n"
+        },
+        {
+          "sha": "f614ca2a25f53367c35c7b817707b592e09070c0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T19:13:55-07:00",
+          "message": "test(settings): a frame's links have one name in the settings menu's rig\n\nurlsOf was linkUrls (test/helpers/frame.ts) under a second name. It was\nprivate to the test file, and moving the rig to a helper exported it, so\nthis pull request is what made the second name public. It is deleted: its\nfour callers in test/helpers/settings-menu-rig.ts call linkUrls, which the\nhelper already imports.\n\nOne case line changes, and it is the only case line this pull request\nchanges. In test/integration/settings-renderer.test.ts, the case \"the\nrenderer > its (?) says what each renderer is and how to start a juiced\nsession\" calls linkUrls(r.render()) where it called urlsOf(r.render()).\nThat file imports linkUrls from ../helpers/frame and no longer imports\nurlsOf.\n"
+        },
+        {
+          "sha": "c0195d196ad7836b22625776db3653084eec4960",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T18:58:37-07:00",
+          "message": "test(settings): the config menu's cases run as five files by subject, over one shared rig\n\nA test file runs in one worker of one shard, so no deal of files to shards\nends a shard sooner than its longest file, and this file was the worker\ntier's longest. Its fourteen describe blocks become five files of one\nsubject each, with no describe cut in two:\n\n- settings-config-menu: the menu's controls and a save from it, 34 cases\n- settings-reset-drift: reset and the drift marker, 15 cases\n- settings-save-as-preset: save as preset and the preset action, 17 cases\n- settings-save-theme-default: a theme's default look set from the bar,\n  and the themeDefault action, 11 cases\n- settings-renderer: the renderer, its readout and the frame rate beside\n  the door, 19 cases\n\nEvery case keeps its name, its describe, its body and its place in its\ndescribe. One comment changes: the rule over the Reset section loses the\nnumber that counted the old file's sections. Each file imports what it\nuses, and a fixture or helper one file alone uses stays in that file.\n\ntest/shard-weights.generated.json is left as it is. It is regenerated from\nruns of main, once, after the splits that follow this one.\n"
+        },
+        {
+          "sha": "8ea581bd1a8a7d8a1b88f5d31cd43b96af4efe22",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T18:58:26-07:00",
+          "message": "test(settings): the rig the config menu's cases draw through is a shared helper\n\nThe rig, the moves that open the menu's tabs and pickers, and the two\nfixtures that more than one subject draws move out of\ntest/integration/settings-config-menu.test.ts into\ntest/helpers/settings-menu-rig.ts, each of them once. The test file, still\nwhole, imports them, and its 96 cases are as they were.\n\nThe rig is exported as settingsMenuRig, so that nobody takes it for\nbuildRig (test/helpers/rig.ts) or sessionRig. Its header says what it gives\na test and what it does that buildRig does not, and cites the second\nassembly as an exception to [LAW:one-source-of-truth]: nothing it does\nneeds an assembly of its own.\n\nThe comments the move made false are restated: the rig's \"One rig\", and\nthree that said \"this file\", \"below\" and \"here\" of the test file. The test\nfile drops four imports it never used.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1145",
       "ref": "refs/pull/1145/merge",
       "sha": "da33d819b6f3afa0cbd6b677e8483d25b050198e",
@@ -69,42 +112,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T18:23:17-07:00",
           "message": "feat(settings): use the animation preferences of the renderer drawing the bar\n\nGive each display its own fade switch. Start polled statuslines at 1x with fades off and pushed displays at 5x with fades on, honoring reduced motion in the guide. Project the drawing renderer's values for templates and keep clicks tied to accepted motion.\n\nRefs brandon-window-apps-tz22.bzc\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1146",
-      "ref": "refs/pull/1146/merge",
-      "sha": "d59e2426d7a26298513e38f3e14fcd85146bccaa",
-      "timestamp": "2026-12-17T02:15:27.195Z",
-      "commits": [
-        {
-          "sha": "d59e2426d7a26298513e38f3e14fcd85146bccaa",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T02:14:09Z",
-          "message": "Merge f614ca2a25f53367c35c7b817707b592e09070c0 into a831613d7fc9a2b991eb73f77fbf605339a634f8\n"
-        },
-        {
-          "sha": "f614ca2a25f53367c35c7b817707b592e09070c0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T19:13:55-07:00",
-          "message": "test(settings): a frame's links have one name in the settings menu's rig\n\nurlsOf was linkUrls (test/helpers/frame.ts) under a second name. It was\nprivate to the test file, and moving the rig to a helper exported it, so\nthis pull request is what made the second name public. It is deleted: its\nfour callers in test/helpers/settings-menu-rig.ts call linkUrls, which the\nhelper already imports.\n\nOne case line changes, and it is the only case line this pull request\nchanges. In test/integration/settings-renderer.test.ts, the case \"the\nrenderer > its (?) says what each renderer is and how to start a juiced\nsession\" calls linkUrls(r.render()) where it called urlsOf(r.render()).\nThat file imports linkUrls from ../helpers/frame and no longer imports\nurlsOf.\n"
-        },
-        {
-          "sha": "c0195d196ad7836b22625776db3653084eec4960",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T18:58:37-07:00",
-          "message": "test(settings): the config menu's cases run as five files by subject, over one shared rig\n\nA test file runs in one worker of one shard, so no deal of files to shards\nends a shard sooner than its longest file, and this file was the worker\ntier's longest. Its fourteen describe blocks become five files of one\nsubject each, with no describe cut in two:\n\n- settings-config-menu: the menu's controls and a save from it, 34 cases\n- settings-reset-drift: reset and the drift marker, 15 cases\n- settings-save-as-preset: save as preset and the preset action, 17 cases\n- settings-save-theme-default: a theme's default look set from the bar,\n  and the themeDefault action, 11 cases\n- settings-renderer: the renderer, its readout and the frame rate beside\n  the door, 19 cases\n\nEvery case keeps its name, its describe, its body and its place in its\ndescribe. One comment changes: the rule over the Reset section loses the\nnumber that counted the old file's sections. Each file imports what it\nuses, and a fixture or helper one file alone uses stays in that file.\n\ntest/shard-weights.generated.json is left as it is. It is regenerated from\nruns of main, once, after the splits that follow this one.\n"
-        },
-        {
-          "sha": "8ea581bd1a8a7d8a1b88f5d31cd43b96af4efe22",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T18:58:26-07:00",
-          "message": "test(settings): the rig the config menu's cases draw through is a shared helper\n\nThe rig, the moves that open the menu's tabs and pickers, and the two\nfixtures that more than one subject draws move out of\ntest/integration/settings-config-menu.test.ts into\ntest/helpers/settings-menu-rig.ts, each of them once. The test file, still\nwhole, imports them, and its 96 cases are as they were.\n\nThe rig is exported as settingsMenuRig, so that nobody takes it for\nbuildRig (test/helpers/rig.ts) or sessionRig. Its header says what it gives\na test and what it does that buildRig does not, and cites the second\nassembly as an exception to [LAW:one-source-of-truth]: nothing it does\nneeds an assembly of its own.\n\nThe comments the move made false are restated: the rig's \"One rig\", and\nthree that said \"this file\", \"below\" and \"here\" of the test file. The test\nfile drops four imports it never used.\n"
         }
       ]
     },
