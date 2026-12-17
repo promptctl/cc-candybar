@@ -2,46 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1146",
-      "ref": "refs/pull/1146/merge",
-      "sha": "e67f60688a2675a44218f83d22ced46e1995ae2c",
-      "timestamp": "2026-12-17T02:02:14.011Z",
-      "commits": [
-        {
-          "sha": "e67f60688a2675a44218f83d22ced46e1995ae2c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T19:01:01-07:00",
-          "message": "Merge c0195d196ad7836b22625776db3653084eec4960 into a831613d7fc9a2b991eb73f77fbf605339a634f8\n"
-        },
-        {
-          "sha": "c0195d196ad7836b22625776db3653084eec4960",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T18:58:37-07:00",
-          "message": "test(settings): the config menu's cases run as five files by subject, over one shared rig\n\nA test file runs in one worker of one shard, so no deal of files to shards\nends a shard sooner than its longest file, and this file was the worker\ntier's longest. Its fourteen describe blocks become five files of one\nsubject each, with no describe cut in two:\n\n- settings-config-menu: the menu's controls and a save from it, 34 cases\n- settings-reset-drift: reset and the drift marker, 15 cases\n- settings-save-as-preset: save as preset and the preset action, 17 cases\n- settings-save-theme-default: a theme's default look set from the bar,\n  and the themeDefault action, 11 cases\n- settings-renderer: the renderer, its readout and the frame rate beside\n  the door, 19 cases\n\nEvery case keeps its name, its describe, its body and its place in its\ndescribe. One comment changes: the rule over the Reset section loses the\nnumber that counted the old file's sections. Each file imports what it\nuses, and a fixture or helper one file alone uses stays in that file.\n\ntest/shard-weights.generated.json is left as it is. It is regenerated from\nruns of main, once, after the splits that follow this one.\n"
-        },
-        {
-          "sha": "8ea581bd1a8a7d8a1b88f5d31cd43b96af4efe22",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T18:58:26-07:00",
-          "message": "test(settings): the rig the config menu's cases draw through is a shared helper\n\nThe rig, the moves that open the menu's tabs and pickers, and the two\nfixtures that more than one subject draws move out of\ntest/integration/settings-config-menu.test.ts into\ntest/helpers/settings-menu-rig.ts, each of them once. The test file, still\nwhole, imports them, and its 96 cases are as they were.\n\nThe rig is exported as settingsMenuRig, so that nobody takes it for\nbuildRig (test/helpers/rig.ts) or sessionRig. Its header says what it gives\na test and what it does that buildRig does not, and cites the second\nassembly as an exception to [LAW:one-source-of-truth]: nothing it does\nneeds an assembly of its own.\n\nThe comments the move made false are restated: the rig's \"One rig\", and\nthree that said \"this file\", \"below\" and \"here\" of the test file. The test\nfile drops four imports it never used.\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1145",
       "ref": "refs/pull/1145/merge",
-      "sha": "665ded3582dce2ad92cec67a1001c2b5c630dbb1",
-      "timestamp": "2026-12-17T01:51:27.189Z",
+      "sha": "6c5aa334bb0e0780c424fa964271f595749a4b96",
+      "timestamp": "2026-12-17T02:10:21.472Z",
       "commits": [
         {
-          "sha": "665ded3582dce2ad92cec67a1001c2b5c630dbb1",
+          "sha": "6c5aa334bb0e0780c424fa964271f595749a4b96",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T18:49:59-07:00",
-          "message": "Merge ecb550f71fa62dfb553e8abf6f38e0e8d3db90df into a831613d7fc9a2b991eb73f77fbf605339a634f8\n"
+          "timestamp": "2026-12-17T02:08:47Z",
+          "message": "Merge 84a62f0284d0fe860387f693f938e915899430f2 into a831613d7fc9a2b991eb73f77fbf605339a634f8\n"
+        },
+        {
+          "sha": "84a62f0284d0fe860387f693f938e915899430f2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T19:08:26-07:00",
+          "message": "fix(settings): bind receipt facts and stale warnings to the frame that moved\n\nAddress Claude review 2 on #1145. Preserve one pre-commit snapshot with the click. Tie spellings to the resolution that owns them and report timing on the click event. Resolve stale picks against the walk, with a warning only when the selected member decided this frame. Project types without a native input default. Generate feed readouts directly from lanes.\n\nTest the accepted motion rule required by tz22.bzc using a passive poll, a new poll after release, a click that switches renderer and a cold renderer processing that same signed click. A settings reel can show an option without changing the committed clock. The normal unknown-key error on old files and polled/pushed defaults are explicit requirements.\n"
+        },
+        {
+          "sha": "4a36579f93febc325580514dc356eabdf4cbdb8a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T19:08:15-07:00",
+          "message": "test(window): replay the live Look menu with per-renderer fades\n\nWebKit panel lifetime run 49954056093 recorded ecb550f71. The former capture contained globals.transitions and now renders an error. This is the original webkit-window-session artifact. Compare a presentation’s step before its contents because the native bridge can place viewport before step on an individual frame. The resize mutation must detect a new frame immediately.\n"
         },
         {
           "sha": "ecb550f71fa62dfb553e8abf6f38e0e8d3db90df",
@@ -77,6 +62,35 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T18:23:17-07:00",
           "message": "feat(settings): use the animation preferences of the renderer drawing the bar\n\nGive each display its own fade switch. Start polled statuslines at 1x with fades off and pushed displays at 5x with fades on, honoring reduced motion in the guide. Project the drawing renderer's values for templates and keep clicks tied to accepted motion.\n\nRefs brandon-window-apps-tz22.bzc\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1146",
+      "ref": "refs/pull/1146/merge",
+      "sha": "e67f60688a2675a44218f83d22ced46e1995ae2c",
+      "timestamp": "2026-12-17T02:02:14.011Z",
+      "commits": [
+        {
+          "sha": "e67f60688a2675a44218f83d22ced46e1995ae2c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T19:01:01-07:00",
+          "message": "Merge c0195d196ad7836b22625776db3653084eec4960 into a831613d7fc9a2b991eb73f77fbf605339a634f8\n"
+        },
+        {
+          "sha": "c0195d196ad7836b22625776db3653084eec4960",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T18:58:37-07:00",
+          "message": "test(settings): the config menu's cases run as five files by subject, over one shared rig\n\nA test file runs in one worker of one shard, so no deal of files to shards\nends a shard sooner than its longest file, and this file was the worker\ntier's longest. Its fourteen describe blocks become five files of one\nsubject each, with no describe cut in two:\n\n- settings-config-menu: the menu's controls and a save from it, 34 cases\n- settings-reset-drift: reset and the drift marker, 15 cases\n- settings-save-as-preset: save as preset and the preset action, 17 cases\n- settings-save-theme-default: a theme's default look set from the bar,\n  and the themeDefault action, 11 cases\n- settings-renderer: the renderer, its readout and the frame rate beside\n  the door, 19 cases\n\nEvery case keeps its name, its describe, its body and its place in its\ndescribe. One comment changes: the rule over the Reset section loses the\nnumber that counted the old file's sections. Each file imports what it\nuses, and a fixture or helper one file alone uses stays in that file.\n\ntest/shard-weights.generated.json is left as it is. It is regenerated from\nruns of main, once, after the splits that follow this one.\n"
+        },
+        {
+          "sha": "8ea581bd1a8a7d8a1b88f5d31cd43b96af4efe22",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T18:58:26-07:00",
+          "message": "test(settings): the rig the config menu's cases draw through is a shared helper\n\nThe rig, the moves that open the menu's tabs and pickers, and the two\nfixtures that more than one subject draws move out of\ntest/integration/settings-config-menu.test.ts into\ntest/helpers/settings-menu-rig.ts, each of them once. The test file, still\nwhole, imports them, and its 96 cases are as they were.\n\nThe rig is exported as settingsMenuRig, so that nobody takes it for\nbuildRig (test/helpers/rig.ts) or sessionRig. Its header says what it gives\na test and what it does that buildRig does not, and cites the second\nassembly as an exception to [LAW:one-source-of-truth]: nothing it does\nneeds an assembly of its own.\n\nThe comments the move made false are restated: the rig's \"One rig\", and\nthree that said \"this file\", \"below\" and \"here\" of the test file. The test\nfile drops four imports it never used.\n"
         }
       ]
     },
