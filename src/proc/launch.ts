@@ -824,6 +824,7 @@ async function launchPiped(
       conclude: `${opts.category} launch conclude`,
       groupEnd: `${opts.category} group end poll`,
       killGrace: `${opts.category} kill grace`,
+      timeout: `${opts.category} launch timeout`,
       timeoutVerdict: `${opts.category} launch timeout verdict`,
     };
     // A step that follows the child's exit, which `exited` only ever resolves.
@@ -971,10 +972,10 @@ async function launchPiped(
     // which Node sets when its loop hears it, and a loop held past the deadline
     // runs its timers before its input. So the deadline is judged one deferred
     // turn after its timer, which the clock runs after the input already
-    // waiting: an exit the OS delivered before the deadline's turn is heard
-    // first. `timer` clears whichever of the two is armed.
+    // waiting: an exit the OS delivered before the deadline's timer fired is
+    // heard first. `timer` clears whichever of the two is armed.
     if (deadline !== undefined)
-      timer = clock.after(`${opts.category} launch timeout`, deadline, () => {
+      timer = clock.after(tasks.timeout, deadline, () => {
         timer = clock.defer(tasks.timeoutVerdict, () => {
           if (gone()) groupEnded();
           else terminate({ reason: "timeout", error: timedOutError(deadline) });

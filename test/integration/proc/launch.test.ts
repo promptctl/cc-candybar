@@ -682,8 +682,8 @@ describe("a launch whose loop was held past its bound", () => {
   // the bound has passed. The thread blocks, which uses no CPU and gives the
   // loop no turn, so the launcher cannot reap the child: once exited it stays
   // a zombie, and the OS says so through `ps`, which needs no turn either.
-  // `heldMs` is how long the loop stayed held once the launch had armed its
-  // bound, on the launch's own clock.
+  // The hold is timed from the launch arming its bound, on the launch's own
+  // clock.
   const launchThenHold = async (name: string, script: string) => {
     const pidFile = path.join(scratch, name);
     // From the check phase timers run next, before any input is read.
@@ -730,14 +730,13 @@ describe("a launch whose loop was held past its bound", () => {
       () => "the bound pass",
       () => heldMs() > BOUND_MS,
     );
-    return { answer, heldMs: heldMs() };
+    return { answer };
   };
 
   it(
     "answers a child that had exited when the held loop came back as ok",
     async () => {
-      const { answer, heldMs } = await launchThenHold("held-exit-0", "exit 0");
-      expect(heldMs).toBeGreaterThan(BOUND_MS);
+      const { answer } = await launchThenHold("held-exit-0", "exit 0");
       expect(await answer).toEqual({
         ok: true,
         stdout: "",
@@ -751,11 +750,10 @@ describe("a launch whose loop was held past its bound", () => {
   it(
     "answers a child that had written and exited non-zero when the held loop came back with its own exit code and everything it wrote",
     async () => {
-      const { answer, heldMs } = await launchThenHold(
+      const { answer } = await launchThenHold(
         "held-exit-7",
         "printf out; exit 7",
       );
-      expect(heldMs).toBeGreaterThan(BOUND_MS);
       expect(await answer).toEqual({
         ok: false,
         reason: "non-zero",
