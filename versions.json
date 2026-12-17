@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1163",
+      "ref": "refs/pull/1163/merge",
+      "sha": "b743adb0dcef191dae90bb5efc88e51cd62a3c44",
+      "timestamp": "2026-12-17T12:58:18.328Z",
+      "commits": [
+        {
+          "sha": "b743adb0dcef191dae90bb5efc88e51cd62a3c44",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T12:55:21Z",
+          "message": "Merge 296ff657717660a7884a02323e822f5fdc005e07 into 3942db4dfa4629aefe0d9a603e70f30680cba4a1\n"
+        },
+        {
+          "sha": "296ff657717660a7884a02323e822f5fdc005e07",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T05:55:10-07:00",
+          "message": "fix(menu): launch an agent through a daemon act in the session's own environment\n\nA launch button is now a `launch: <agent>` action. Its click is a\nlaunch-agent act that the daemon performs on the tmux server the pane\nhint names, in the session's environment, unsetting what any agent\nleaves in its children. A launch the bar lost exits non-zero, so its\nwindow keeps the reason on screen. Package layout lives in one shared\nleaf.\n"
+        },
+        {
+          "sha": "20017a39b7500ad6741f2aabb8d63b76deb70eb4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T05:30:50-07:00",
+          "message": "feat(menu): a button per coding agent launches it in a new tmux window\n\nThe settings menu's session tab gains one ▶ button per agent whose\ndefinition says how to start it. A click opens a tmux window in the\nsession's project running `cc-candybar launch <agent>` through the\ncc-candybar beside the bundle the session's client reports, so the agent\nstarts under the bar. Outside tmux the buttons take no click and say why.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "3942db4dfa4629aefe0d9a603e70f30680cba4a1",
@@ -13,28 +42,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-17T12:51:00Z",
           "message": "chore(release): set `package.json` to 1.294.0\n\n## [1.294.0](https://github.com/promptctl/cc-candybar/compare/v1.293.0...v1.294.0) (2026-12-17)\n\n### Features\n\n* **site:** switch a running terminal between WebKit and Juiced in place ([#1161](https://github.com/promptctl/cc-candybar/issues/1161)) ([f079bd6](https://github.com/promptctl/cc-candybar/commit/f079bd6dc43a7b1b218c11e20a0e5d258a0cc308))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1163",
-      "ref": "refs/pull/1163/merge",
-      "sha": "84b828c1ac64e8fc5a59382d2d09efa9dd2f872f",
-      "timestamp": "2026-12-17T12:34:49.703Z",
-      "commits": [
-        {
-          "sha": "84b828c1ac64e8fc5a59382d2d09efa9dd2f872f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T05:31:36-07:00",
-          "message": "Merge 20017a39b7500ad6741f2aabb8d63b76deb70eb4 into 8a335c6d827edebeb7effd5436c2f39c014bf3de\n"
-        },
-        {
-          "sha": "20017a39b7500ad6741f2aabb8d63b76deb70eb4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T05:30:50-07:00",
-          "message": "feat(menu): a button per coding agent launches it in a new tmux window\n\nThe settings menu's session tab gains one ▶ button per agent whose\ndefinition says how to start it. A click opens a tmux window in the\nsession's project running `cc-candybar launch <agent>` through the\ncc-candybar beside the bundle the session's client reports, so the agent\nstarts under the bar. Outside tmux the buttons take no click and say why.\n"
         }
       ]
     },

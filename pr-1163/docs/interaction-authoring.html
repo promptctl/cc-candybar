@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=84b828c1ac64">
+  <link rel="stylesheet" href="../style.css?v=b743adb0dcef">
 <title>Interaction authoring: actions, menus, groups · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -88,7 +88,7 @@ nonempty and free of slashes, carriage returns, and newlines. Segment names
 and placement IDs must also be free of colons, the separator between fields
 in a layout operation. Spaces are allowed in these values.</p>
 <p>An action declares exactly one of <code>set</code> / <code>persist</code> / <code>copy</code> / <code>open</code> /
-<code>settings</code> / <code>deal</code> / <code>reset</code> / <code>undo</code> / <code>redo</code> / <code>back</code> / <code>rewind</code> / <code>revert</code> / <code>save</code> / <code>preset</code> / <code>themeDefault</code> / <code>slash</code> / <code>run</code> / <code>do</code>. A <code>set</code> or a <code>persist</code>
+<code>settings</code> / <code>deal</code> / <code>reset</code> / <code>undo</code> / <code>redo</code> / <code>back</code> / <code>rewind</code> / <code>revert</code> / <code>save</code> / <code>preset</code> / <code>themeDefault</code> / <code>slash</code> / <code>launch</code> / <code>run</code> / <code>do</code>. A <code>set</code> or a <code>persist</code>
 declares exactly one value source:</p>
 <div class="scroll-table" tabindex="0"><table>
 <thead>
@@ -188,6 +188,10 @@ declares exactly one value source:</p>
 <tr>
 <td><code>{ slash: &quot;/compact&quot; }</code></td>
 <td>type the slash command into THIS session&#39;s Claude Code prompt and submit it, through its tmux pane. The line is <code>/</code> then a command name, one line, no control characters — anything else is a load error. A draft in the prompt is stashed and comes back after; mid-turn, Claude Code runs the command or queues it. Outside tmux the button is drawn with no click (<code>{{ unavailable &quot;name&quot; }}</code> says why). The click is refused in the bar, typing nothing, while a dialog or picker is open, while you hold a ctrl+s stash, or while the pane is in tmux copy mode. A click is honoured only as a line the config declares</td>
+</tr>
+<tr>
+<td><code>{ launch: &quot;claude-code&quot; }</code></td>
+<td>start a coding agent candybar can start under the bar: a new tmux window opens beside THIS session&#39;s pane, in its project directory and environment, running <code>cc-candybar launch &lt;agent&gt;</code>. The agent is one <code>cc-candybar launch</code> names — anything else is a load error. A launch that fails keeps its window open with the reason. Outside tmux, or from a client that does not name its install, the button is drawn with no click (<code>{{ unavailable &quot;name&quot; }}</code> says why). A click is honoured only as an agent the config declares</td>
 </tr>
 <tr>
 <td><code>{ run: [&quot;&lt;program&gt;&quot;, &quot;&lt;arg&gt;&quot;, …], env: { NAME: &quot;template&quot; }, refreshes: [&quot;&lt;source&gt;&quot;] }</code></td>
@@ -1642,9 +1646,9 @@ bound to the bundled <code>copySession</code>/<code>copyResume</code>/<code>open
 which any template can bind. The menu&#39;s tray binds its own reserved copies,
 so overriding one of those actions changes <code>toolbar</code>, not the menu. Its
 second row is <code>/compact /model /clear</code>, typed into this session&#39;s prompt.
-Its third is a <code>▶</code> button for each coding agent candybar can start: a click
-opens a tmux window in the session&#39;s project running that agent under the
-bar (<code>cc-candybar launch &lt;agent&gt;</code>).</li>
+Its third is a <code>▶</code> button for each coding agent candybar can start, each a
+<code>launch</code> action: a click opens a tmux window beside this session&#39;s pane, in
+its project, running that agent under the bar.</li>
 <li><strong>Every setting in the menu changes this session only</strong>, at once. While any
 of them differs from your config file, <code>💾 save N</code> sits at the end of the
 menu&#39;s line, counting them; clicking it writes them all to the config file and
