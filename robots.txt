@@ -1,4 +1,5 @@
 User-agent: *
+Disallow: /cc-candybar/pr-1149/
 Disallow: /cc-candybar/pr-1098/
 Disallow: /cc-candybar/pr-1148/
 Disallow: /cc-candybar/pr-1116/

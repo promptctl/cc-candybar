@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1149",
+      "ref": "refs/pull/1149/merge",
+      "sha": "e472a6b42351f7ee7e41c4742b6dd4ccd29c4474",
+      "timestamp": "2026-12-17T04:48:31.881Z",
+      "commits": [
+        {
+          "sha": "e472a6b42351f7ee7e41c4742b6dd4ccd29c4474",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T21:47:04-07:00",
+          "message": "Merge 21e933662ee01ebf8ccfab27e01bc78aeaad5521 into 9f58866211c17d0f4acdb93b518727c99f77e9f8\n"
+        },
+        {
+          "sha": "21e933662ee01ebf8ccfab27e01bc78aeaad5521",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T21:45:36-07:00",
+          "message": "fix(proc): a child that exited inside its bound is never answered as a timeout\n\nA launch's deadline asks whether the child's group is gone, and that reads\nthe child's exit code and signal, which Node sets when its loop hears the\nexit. A loop held past the deadline runs its timers before its input, so the\ndeadline was judged before an exit the OS had already delivered was heard:\nthe launch recorded a timeout, signalled a group already gone, and answered\n`reason: \"timeout\"` beside `exitCode: 0`.\n\nThe deadline is now judged one deferred turn of the launch's clock after its\ntimer fires. The clock runs a deferred turn after the input already waiting,\nso the exit is heard first. Every deadline takes this path, whether or not\nits timer was late, and the deferred turn does what the timer's body did:\nit goes through the launch's existing end or its existing termination, so\nthe first cause still stands. The handle that cleared the deadline's timer\nclears whichever of the two is armed.\n\nThe proof holds the launching turn past a 200 ms bound by blocking the\nthread, from the check phase, where timers run before input: a child that\nexited at once is answered ok, and one that wrote and exited 7 is answered\nwith its own exit code and output.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1098",
       "ref": "refs/pull/1098/merge",
       "sha": "179a61edf0e061c9d846340acb7bdde0448b9573",
