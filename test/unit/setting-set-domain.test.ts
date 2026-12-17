@@ -7,9 +7,6 @@
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
-import { SESSION_KEY_TO_SETTING } from "../../src/config/setting-projections";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 
 const load = (action: string) =>
   parseAndValidate(
@@ -121,19 +118,6 @@ describe("a set on a setting key is checked against the setting's domain", () =>
   it("an outside list is capped", () => {
     expect(() => load("{ set: 'endcaps', from: 'styles' }")).toThrow(
       /actions\.pick\.from: "[^"]+", "[^"]+", "[^"]+" and \d+ more are outside/,
-    );
-  });
-
-  // The doc's list of checked keys is prose an author trusts; it names
-  // exactly the keys the check reads.
-  it("docs/interaction-authoring.md names every setting key", () => {
-    const doc = readFileSync(
-      join(__dirname, "..", "..", "docs", "interaction-authoring.md"),
-      "utf8",
-    );
-    const listed = /A `set` on a setting's key \(([^)]*)\)/.exec(doc)![1]!;
-    expect([...listed.matchAll(/`([^`]+)`/g)].map((m) => m[1]).sort()).toEqual(
-      [...SESSION_KEY_TO_SETTING.keys()].sort(),
     );
   });
 

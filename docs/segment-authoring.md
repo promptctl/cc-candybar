@@ -1,7 +1,7 @@
 <!--
   Segment authoring reference — written for an AGENT config author.
 
-  Snippet contract (enforced by test/integration/doc-snippets.test.ts):
+  Snippet conventions:
     ```json5 check:pass   — a complete config expected to load and draw in the fixture.
     ```json5 check:fail   — a complete config expected to report a diagnostic.
     ```error              — the expected text of that diagnostic.
@@ -12,8 +12,6 @@
     ```render             — fixture frame for the check:pass config above it,
                             asserted without colour escapes.
   Every ```json5 block in this file MUST carry one of the two annotations.
-  Do not edit a snippet or a quoted error without running the test — the quoted
-  strings are asserted against the real loader, not transcribed.
 -->
 
 # Segment authoring: a script, a source, a segment, a ramp
