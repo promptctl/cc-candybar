@@ -24,11 +24,22 @@ export const REQUEST_TIMEOUT_MS = 200;
 
 // [LAW:types-are-the-program] Whether the backstop still answers for a request
 // once its frame is read, by kind: the compiler names a kind added to the
-// protocol until it says. A click the daemon has read is answered with its own
-// outcome however long its turn takes, so a TIMEOUT to a click means no
-// complete frame of it was read before the backstop answered: its action did
-// not run, and it can be sent again (src/daemon/reply.ts). A render's TIMEOUT stays
-// bounded, since the statusline client relies on it for a draw that is slow.
+// protocol until it says. A kind it does not bound is held once read, answered
+// with its own outcome however long that takes. So the daemon's TIMEOUT
+// answer to one means no complete frame of it was read before the backstop
+// answered: it did not run, and it can be given again, because its reply does
+// not carry out one read after that answer (src/daemon/reply.ts). A client's
+// own clock can still end its wait on a held request, and that says nothing of
+// whether it ran.
+// - A click is held because it is the person's decision, and no deadline the
+//   daemon keeps removes one.
+// - A recording command is held because it can queue behind a turn, replace a
+//   process or publish a file, and its client states how long it waits for
+//   that (src/recording-cli.ts). [LAW:one-source-of-truth] A bound here would
+//   be a second, shorter statement of it, answered to a command the daemon is
+//   carrying out.
+// A render's TIMEOUT stays bounded, since the statusline client relies on it
+// for a draw that is slow.
 export const BACKSTOP_BOUNDS_READ: Readonly<Record<Request["kind"], boolean>> =
   {
     render: true,
@@ -39,7 +50,7 @@ export const BACKSTOP_BOUNDS_READ: Readonly<Record<Request["kind"], boolean>> =
     shutdown: true,
     stats: true,
     click: false,
-    recording: true,
+    recording: false,
     debug: true,
   };
 

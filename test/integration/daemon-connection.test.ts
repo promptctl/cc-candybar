@@ -40,6 +40,7 @@ import {
   type Reply,
 } from "../../src/daemon/reply";
 import { REQUEST_TIMEOUT_MS } from "../../src/daemon/foundations/request-deadline";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { barOf } from "../helpers/drawn-frame";
 import { LANE_NAMES } from "../../src/config/lanes";
@@ -395,6 +396,41 @@ describe("a connection over a stream", () => {
       client.destroy();
       await settled();
       expect(request.clientLeft()).toBe(true);
+    });
+  });
+
+  // [LAW:verifiable-goals] A recording command can queue behind a turn, replace
+  // a process or publish a file, and its client waits for that. So one the
+  // daemon has read is held as a click is: answered with its own outcome,
+  // never with a TIMEOUT for work it is carrying out.
+  describe("a recording request", () => {
+    const RECORDING: Request = {
+      v: PROTOCOL_VERSION,
+      kind: "recording",
+      command: { action: "stop", renderer: DEFAULT_RENDERER_NAME },
+    };
+
+    test("read before the backstop answered outlives it and is answered with its own reply", async () => {
+      const request = held();
+      const daemon = standIn({ handle: request.handle });
+      const { send, received, ended } = open(daemon);
+      send(RECORDING);
+      await settled();
+
+      jest.advanceTimersByTime(REQUEST_TIMEOUT_MS * 3);
+      await settled();
+      expect(received).toEqual([]);
+      expect(request.timedOut()).toBe(false);
+      expect(daemon.stats.requestsTimedOut).toBe(0);
+      expect(daemon.stats.inFlight).toBe(1);
+
+      const settle = jest.fn();
+      request.answer(replyWith({ settled: settle }));
+      await settled();
+      expect(received).toEqual([ANSWER]);
+      expect(ended()).toBe(true);
+      expect(settle.mock.calls).toEqual([[TAKEN]]);
+      expect(daemon.stats.inFlight).toBe(0);
     });
   });
 

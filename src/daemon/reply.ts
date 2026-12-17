@@ -85,6 +85,7 @@ import {
   clientEndsOf,
   type Lateness,
   REQUEST_TIMEOUT_MS,
+  timeoutResponse,
 } from "./foundations/request-deadline.js";
 import type { RendererStats } from "../renderer-interface/renderer-stats.js";
 import {
@@ -829,7 +830,14 @@ const REPLIES: Replies = {
   },
   recording: {
     closing: closingRequest,
-    reply: async ({ parts }, req) => {
+    reply: async ({ parts, timedOut, accepted }, req) => {
+      // [LAW:no-ambient-temporal-coupling] The daemon's TIMEOUT answer to a
+      // recording command means it did not run (`BACKSTOP_BOUNDS_READ`), so
+      // one read after its client was told that is not carried out. Its
+      // reply is that same TIMEOUT, which the connection drops and logs as
+      // dropped. Read once, as the reply starts: a command read in time is
+      // held, and its client is told nothing before its own outcome.
+      if (timedOut()) return stay(timeoutResponse(accepted.id));
       try {
         const command = recordingCommandOf(req.command);
         return stay({ ok: true, output: await parts.recordRenderer(command) });
