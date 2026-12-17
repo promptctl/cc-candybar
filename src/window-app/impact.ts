@@ -81,7 +81,7 @@ export function settledBodies(frame: ImpactFrame) {
 }
 
 // CSS path() keeps a union of disjoint spans, with no cut through the air.
-function clip(rects: readonly Rect[]) {
+export function clip(rects: readonly Rect[]) {
   const path = rects
     .map(({ x, y, w, h }) => `M${x} ${y}h${w}v${h}H${x}Z`)
     .join("");

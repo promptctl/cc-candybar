@@ -130,6 +130,8 @@ import {
 } from "../render/diagnostics.js";
 import { statuslineBound } from "../render/statusline-geometry.js";
 import { DIAGNOSTICS_VIEWING } from "../config/door.js";
+import { DISCLOSURE_OPEN } from "../config/disclosure.js";
+import { DEBUG_KEY } from "../config/reserved-names.js";
 import { type Instant, type Readings } from "../utils/instant.js";
 import {
   drawEvent,
@@ -574,7 +576,12 @@ export function drawRender(
   const { at } = readings;
   // [LAW:one-source-of-truth] When the idle period of the menus the session's
   // last draw showed began, on this draw's wall: what its flash is drawn from.
-  const idle = presentations.menuIdle.period(sessionId, readings);
+  // Debug is a playback control panel. Resume normal menu expiry when
+  // the user leaves it, even if the last preview ran past the timeout.
+  const debugging = sessionState.get(sessionId, DEBUG_KEY) === DISCLOSURE_OPEN;
+  const idle = debugging
+    ? null
+    : presentations.menuIdle.period(sessionId, readings);
   const idleSince = idle?.wall ?? null;
   // [LAW:no-ambient-temporal-coupling] The picks this draw settles in its own
   // turn, the one its slots and payload are read in: a pick that moved during
@@ -1091,8 +1098,12 @@ export function drawRender(
     live,
     drawing,
     lane,
-    !panel &&
-      ((drawing.by === "feed" && drawing.surface === "window") || visible),
+    {
+      debugging,
+      visible:
+        !panel &&
+        ((drawing.by === "feed" && drawing.surface === "window") || visible),
+    },
     readings,
   );
   const { frame: body, change: startup } = preview
@@ -1276,9 +1287,10 @@ export function drawRender(
           // and a level view held, are open state as a menu is: the same idle
           // period ends them.
           shown:
-            frame.rows.some((row) => row.kind === "menu") ||
-            modeIsOpen(mode) ||
-            levelHeld,
+            !debugging &&
+            (frame.rows.some((row) => row.kind === "menu") ||
+              modeIsOpen(mode) ||
+              levelHeld),
           timeoutS: effective.menuTimeout,
         },
       },

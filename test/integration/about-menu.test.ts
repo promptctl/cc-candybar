@@ -66,8 +66,9 @@ test("previewing a motion leaves a pending draft, its history and its file untou
     await click("¼×");
     expect(textOf(draw())).toContain("[¼×]");
     await click("Flash");
-    expect(textOf(draw())).not.toContain("⁈");
-    await click("🍫");
+    expect(textOf(draw())).toContain("Debug ▾");
+    await click("⁈");
+    expect(textOf(draw())).toContain("padding");
     await showTab(r, "look");
     await click("switch");
     await click("Enter Juiced");
@@ -76,8 +77,15 @@ test("previewing a motion leaves a pending draft, its history and its file untou
     await click("⁈");
     await click("Debug");
     expect(textOf(draw())).toContain("[¼×]");
+    await click("½×");
     await click("Replay last");
-    expect(textOf(draw())).not.toContain("⁈");
+    expect(textOf(draw())).toContain("[½×]");
+    await click("Recoil");
+    await click("Debug");
+    expect(textOf(draw())).toContain("Debug ▸");
+    expect(textOf(draw())).not.toContain("Recoil");
+    await click("⁈");
+    expect(textOf(draw())).toContain("arrange");
     expect(r.sessionState.picked(SID)).toEqual(draft);
     expect(durable.history(SID)).toEqual(history);
     expect(durable.text()).toBe(TWO_SEGMENT_ROOT);
