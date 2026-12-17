@@ -1,3 +1,9 @@
+## [1.289.1](https://github.com/promptctl/cc-candybar/compare/v1.289.0...v1.289.1) (2026-12-17)
+
+### Bug Fixes
+
+* **proc:** a child that exited inside its bound is never answered as a timeout ([#1149](https://github.com/promptctl/cc-candybar/issues/1149)) ([cabd7db](https://github.com/promptctl/cc-candybar/commit/cabd7db19f7b7df1612c8d32907830000ed1b525))
+
 ## [1.289.0](https://github.com/promptctl/cc-candybar/compare/v1.288.1...v1.289.0) (2026-12-17)
 
 ### Features
