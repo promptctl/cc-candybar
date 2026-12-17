@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "c3ed8d409882d057e112845bed931aad5dcd610f",
-      "timestamp": "2026-12-17T06:22:25.165Z",
+      "sha": "9862a7243bea59cb5fcace34662bb851e787e1ce",
+      "timestamp": "2026-12-17T06:27:49.091Z",
       "commits": [
         {
-          "sha": "c3ed8d409882d057e112845bed931aad5dcd610f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T23:20:55-07:00",
-          "message": "feat(render): compose a cursor-led tmux entrance from Juiced glyph motion (#1153)\n\n* feat(render): compose a cursor-led tmux entrance from Juiced glyph motion\n\nTime placements once, sample their current fit and keep the clock on accepted deliveries. Compose a reverse stagger with row-wise typing in the pane. Juiced keeps its reading-order scramble and shaded backspace.\n\ncandybar-transitions-kfe1.ehk\n\n* refactor(render): bind startup to one terminal lane and verify its delivery in tmux"
+          "sha": "9862a7243bea59cb5fcace34662bb851e787e1ce",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-17T06:25:40Z",
+          "message": "chore(release): set `package.json` to 1.289.0\n\n## [1.289.0](https://github.com/promptctl/cc-candybar/compare/v1.288.1...v1.289.0) (2026-12-17)\n\n### Features\n\n* **render:** compose a cursor-led tmux entrance from Juiced glyph motion ([#1153](https://github.com/promptctl/cc-candybar/issues/1153)) ([c3ed8d4](https://github.com/promptctl/cc-candybar/commit/c3ed8d409882d057e112845bed931aad5dcd610f))\n"
         }
       ]
     },
