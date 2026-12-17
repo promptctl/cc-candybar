@@ -2,31 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1164",
-      "ref": "refs/pull/1164/merge",
-      "sha": "fd0a31ab53048ac6d3816024c6b2ab00909d7155",
-      "timestamp": "2026-12-17T13:29:22.602Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "7bc4cf13a6d2e5d077d1ea74d65bb33b95e17990",
+      "timestamp": "2026-12-17T13:34:17.972Z",
       "commits": [
         {
-          "sha": "fd0a31ab53048ac6d3816024c6b2ab00909d7155",
+          "sha": "7bc4cf13a6d2e5d077d1ea74d65bb33b95e17990",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T13:27:37Z",
-          "message": "Merge 2acdd4c31b6eb5ece66acff4c1372e38eaa6392a into 3942db4dfa4629aefe0d9a603e70f30680cba4a1\n"
-        },
-        {
-          "sha": "2acdd4c31b6eb5ece66acff4c1372e38eaa6392a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T06:27:26-07:00",
-          "message": "fix(pane): keep the visible action through a resize notification\n\nInvalidate the paint baseline separately from the displayed hit map. Hold the actual tmux resize reply until a press has reached the original action and returned focus to the prompt.\n"
-        },
-        {
-          "sha": "b1f98c46dab1bea86fcb36c7b42fd669c4e05494",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T06:21:13-07:00",
-          "message": "feat(motion): keep controls live as each label settles\n\nKeep pending labels separate from unrelated actions and wake at the next cue. Bind input to each painted placement, track surface ownership across asynchronous draws, and update the landing with current readings on one clock. Reuse its light and recoil on a service recovery.\n"
+          "timestamp": "2026-12-17T06:32:16-07:00",
+          "message": "feat(motion): keep controls live as each label settles (#1164)\n\n* feat(motion): keep controls live as each label settles\n\nKeep pending labels separate from unrelated actions and wake at the next cue. Bind input to each painted placement, track surface ownership across asynchronous draws, and update the landing with current readings on one clock. Reuse its light and recoil on a service recovery.\n\n* fix(pane): keep the visible action through a resize notification\n\nInvalidate the paint baseline separately from the displayed hit map. Hold the actual tmux resize reply until a press has reached the original action and returned focus to the prompt."
         }
       ]
     },
@@ -56,21 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T05:30:50-07:00",
           "message": "feat(menu): a button per coding agent launches it in a new tmux window\n\nThe settings menu's session tab gains one ▶ button per agent whose\ndefinition says how to start it. A click opens a tmux window in the\nsession's project running `cc-candybar launch <agent>` through the\ncc-candybar beside the bundle the session's client reports, so the agent\nstarts under the bar. Outside tmux the buttons take no click and say why.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "3942db4dfa4629aefe0d9a603e70f30680cba4a1",
-      "timestamp": "2026-12-17T12:53:05.381Z",
-      "commits": [
-        {
-          "sha": "3942db4dfa4629aefe0d9a603e70f30680cba4a1",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-17T12:51:00Z",
-          "message": "chore(release): set `package.json` to 1.294.0\n\n## [1.294.0](https://github.com/promptctl/cc-candybar/compare/v1.293.0...v1.294.0) (2026-12-17)\n\n### Features\n\n* **site:** switch a running terminal between WebKit and Juiced in place ([#1161](https://github.com/promptctl/cc-candybar/issues/1161)) ([f079bd6](https://github.com/promptctl/cc-candybar/commit/f079bd6dc43a7b1b218c11e20a0e5d258a0cc308))\n"
         }
       ]
     },
