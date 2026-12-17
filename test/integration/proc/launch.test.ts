@@ -1,5 +1,6 @@
 import { span } from "../../../src/proc/launcher";
 import { PROCESS_MAIN } from "../../helpers/process-main";
+import { execFileSync } from "node:child_process";
 import { getEventListeners } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
@@ -671,54 +672,101 @@ describe("launch (async)", () => {
 // comes ahead of an exit the OS delivered long before it.
 describe("a launch whose loop was held past its bound", () => {
   const BOUND_MS = 200;
-  const HOLD_MS = 300;
+  // Each case's own timeout, and so where its hold gives up: a blocked thread
+  // cannot hear its test end.
+  const CASE_TIMEOUT_MS = 30_000;
+  const nap = new Int32Array(new SharedArrayBuffer(4));
 
-  // Launches, then holds the loop in the turn that launched: the thread
-  // blocks, which uses no CPU. `heldMs` is how long the loop stayed held once
-  // the launch had armed its bound, on the launch's own clock.
-  const launchThenHold = async (run: { bin: string; args: string[] }) => {
+  // Launches `script` under a shell that first publishes its own pid, then
+  // holds the loop in the turn that launched until that child has exited and
+  // the bound has passed. The thread blocks, which uses no CPU and gives the
+  // loop no turn, so the launcher cannot reap the child: once exited it stays
+  // a zombie, and the OS says so through `ps`, which needs no turn either.
+  // `heldMs` is how long the loop stayed held once the launch had armed its
+  // bound, on the launch's own clock.
+  const launchThenHold = async (name: string, script: string) => {
+    const pidFile = path.join(scratch, name);
     // From the check phase timers run next, before any input is read.
     await new Promise((turn) => setImmediate(turn));
     const answer = launch({
       ...OWNER_CONTEXT,
-      ...run,
+      bin: "/bin/sh",
+      args: [
+        "-c",
+        `echo $$ > "$1.tmp" && mv "$1.tmp" "$1"; ${script}`,
+        "sh",
+        pidFile,
+      ],
       timeoutMs: span(BOUND_MS),
       category: "user-shell",
     });
     const armed = systemTimekeeper.monotonic();
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, HOLD_MS);
-    return { answer, heldMs: systemTimekeeper.monotonic() - armed };
+    const heldMs = () => systemTimekeeper.monotonic() - armed;
+    const holdUntil = (what: () => string, reached: () => boolean) => {
+      while (!reached()) {
+        if (heldMs() > CASE_TIMEOUT_MS)
+          throw new Error(
+            `the loop was held for the case's ${CASE_TIMEOUT_MS} ms and never saw ${what()}`,
+          );
+        Atomics.wait(nap, 0, 0, 5);
+      }
+    };
+    holdUntil(
+      () => "the child publish its pid",
+      () => fs.existsSync(pidFile),
+    );
+    const pid = fs.readFileSync(pidFile, "utf8").trim();
+    let state = "";
+    holdUntil(
+      () => `the child (pid ${pid}) exit: ps last gave its state as "${state}"`,
+      () => {
+        state = execFileSync("ps", ["-o", "stat=", "-p", pid], {
+          encoding: "utf8",
+        }).trim();
+        return state.startsWith("Z");
+      },
+    );
+    holdUntil(
+      () => "the bound pass",
+      () => heldMs() > BOUND_MS,
+    );
+    return { answer, heldMs: heldMs() };
   };
 
-  it("answers a child that exited at once as ok", async () => {
-    const { answer, heldMs } = await launchThenHold({
-      bin: "/usr/bin/true",
-      args: [],
-    });
-    expect(heldMs).toBeGreaterThan(BOUND_MS);
-    expect(await answer).toEqual({
-      ok: true,
-      stdout: "",
-      stderr: "",
-      exitCode: 0,
-    });
-  });
+  it(
+    "answers a child that had exited when the held loop came back as ok",
+    async () => {
+      const { answer, heldMs } = await launchThenHold("held-exit-0", "exit 0");
+      expect(heldMs).toBeGreaterThan(BOUND_MS);
+      expect(await answer).toEqual({
+        ok: true,
+        stdout: "",
+        stderr: "",
+        exitCode: 0,
+      });
+    },
+    CASE_TIMEOUT_MS,
+  );
 
-  it("answers a child that wrote and exited non-zero with its own exit code and everything it wrote", async () => {
-    const { answer, heldMs } = await launchThenHold({
-      bin: "/bin/sh",
-      args: ["-c", "printf out; exit 7"],
-    });
-    expect(heldMs).toBeGreaterThan(BOUND_MS);
-    expect(await answer).toEqual({
-      ok: false,
-      reason: "non-zero",
-      stdout: "out",
-      stderr: "",
-      exitCode: 7,
-      signal: null,
-    });
-  });
+  it(
+    "answers a child that had written and exited non-zero when the held loop came back with its own exit code and everything it wrote",
+    async () => {
+      const { answer, heldMs } = await launchThenHold(
+        "held-exit-7",
+        "printf out; exit 7",
+      );
+      expect(heldMs).toBeGreaterThan(BOUND_MS);
+      expect(await answer).toEqual({
+        ok: false,
+        reason: "non-zero",
+        stdout: "out",
+        stderr: "",
+        exitCode: 7,
+        signal: null,
+      });
+    },
+    CASE_TIMEOUT_MS,
+  );
 });
 
 describe("launchDetachedSync", () => {
