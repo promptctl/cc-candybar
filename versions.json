@@ -4,15 +4,36 @@
     {
       "version": "pr-1157",
       "ref": "refs/pull/1157/merge",
-      "sha": "61003f895f692f71928c6ef2161dc66b3c867e90",
-      "timestamp": "2026-12-17T09:49:31.282Z",
+      "sha": "48989e5ab7ee5651e3cbee1db6615a5ebffb815e",
+      "timestamp": "2026-12-17T09:58:59.973Z",
       "commits": [
         {
-          "sha": "61003f895f692f71928c6ef2161dc66b3c867e90",
+          "sha": "48989e5ab7ee5651e3cbee1db6615a5ebffb815e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T02:46:47-07:00",
-          "message": "Merge 573d5f08990ee7e5ece4ae186d2f997481a082b7 into df9b1220d3e94248aed13dd2241b86bd4f581898\n"
+          "timestamp": "2026-12-17T09:57:29Z",
+          "message": "Merge c8916dff2c66e3b6a86e2ef6d3b4cc2b79a04cb9 into dea140086807dbc949483cf783c76de95a894bfd\n"
+        },
+        {
+          "sha": "c8916dff2c66e3b6a86e2ef6d3b4cc2b79a04cb9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T02:56:35-07:00",
+          "message": "test(ci): the worker tier's weights hold the renderer's five files\n\nThe table still named test/integration/renderer-answer.test.ts, which is\ngone, and none of the five files it became, so each of them was dealt at\nthe table's middle weight. scripts/test-weights.mjs made the table again\nfrom the sixteen runs the committed one was made from and run 50024110569,\nthe one run that holds the five files:\n\n  349 of the worker run's 349 files weighed from 17 runs\n\nThe five weigh 13297 to 23007 ms where the one file weighed 86233. Twelve\nother files are lighter by less than a second each, because a weight is the\nleast a file took and the new run was the fastest yet for those twelve.\n"
+        },
+        {
+          "sha": "08d4cc067ac9d44e1e9628b20d5a5750eea14ccd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T02:55:36-07:00",
+          "message": "docs(design): the renderer state inventory links the delivery cases where they now live\n\nThe \"Accepted layout and diagnostics\" row linked its delivery tests at\ntest/renderer-answer.test.ts, a path that does not exist. The cases are in\ntwo files: a statusline's receipts in test/integration/renderer-request.test.ts\nand a feed's in test/integration/renderer-frames.test.ts. The row links both.\n"
+        },
+        {
+          "sha": "f3aa8c521fd5e0b40ce117f0d72386f6392acfdb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T02:55:22-07:00",
+          "message": "test(renderer): the shared rig's header says when a case's directory holds a value\n\nThe header of test/helpers/renderer-turns.ts said who assigns `dir` and\n`cleanups`, and not when they hold a case's values or which of the rig's\nfunctions read them, so a caller could not see that the rig is called from\ninside a case. It now says all of it: the two hooks alone assign either,\nwhatever builds something a case must release appends to `cleanups`, outside\na running case the two are unset or a finished case's, and `renderer` and\n`checked` read them.\n\nA comment alone changes.\n"
         },
         {
           "sha": "573d5f08990ee7e5ece4ae186d2f997481a082b7",
