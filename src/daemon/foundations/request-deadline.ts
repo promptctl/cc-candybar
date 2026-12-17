@@ -50,6 +50,9 @@ export const BACKSTOP_BOUNDS_READ: Readonly<Record<Request["kind"], boolean>> =
     shutdown: true,
     stats: true,
     click: false,
+    // A launch stands for its agent's whole life; its birth's turn is
+    // answered by nothing the client waits for.
+    launch: false,
     recording: false,
     debug: true,
   };

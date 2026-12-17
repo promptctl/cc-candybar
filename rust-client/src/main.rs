@@ -28,6 +28,7 @@ mod error_glyph;
 mod attach_session;
 mod follow;
 mod launch;
+mod lifeline;
 
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;

@@ -95,6 +95,35 @@ function startTimeCommand(pid: number): LaunchOpts {
   };
 }
 
+// The process that started a pid, as `ps` reads it; unavailable for a pid it
+// cannot read, an ended one included.
+export type ParentRead =
+  | { kind: "parent"; pid: number }
+  | { kind: "unavailable"; detail: string };
+
+function parentCommand(pid: number): LaunchOpts {
+  return {
+    ...OWNER_CONTEXT,
+    bin: "ps",
+    args: ["-o", "ppid=", "-p", String(pid)],
+    category: "process-fingerprint",
+    timeoutMs: PS_BOUND,
+  };
+}
+
+function parentOf(res: LaunchResult): ParentRead {
+  const text = res.ok ? res.stdout.trim() : "";
+  if (/^\d+$/.test(text)) return { kind: "parent", pid: Number(text) };
+  return {
+    kind: "unavailable",
+    detail: res.ok
+      ? `ps printed no parent: ${JSON.stringify(text)}`
+      : res.reason === "spawn-error"
+        ? res.error
+        : `ps ${res.reason} (exit ${res.exitCode})`,
+  };
+}
+
 function startTimeOf(res: LaunchResult): StartTimeRead {
   if (res.ok) {
     const token = res.stdout.trim();
@@ -111,7 +140,8 @@ function startTimeOf(res: LaunchResult): StartTimeRead {
 }
 
 // [LAW:effects-at-boundaries] What a process asks of the machine's process
-// table about one pid: is a process of ours there, and when did it start.
+// table about one pid: is a process of ours there, when did it start, and
+// which process started it.
 // Everything that decides from these (the liveness fold below, the lease, the
 // watchdog) takes a probe, so a test names the processes it means instead of
 // starting them.
@@ -121,6 +151,7 @@ export interface ProcessProbe {
   // our processes lives under a directory only we can read.
   alive(pid: number): boolean;
   startTime(pid: number): Promise<StartTimeRead>;
+  parentOf(pid: number): Promise<ParentRead>;
 }
 
 function processAlive(pid: number): boolean {
@@ -140,6 +171,8 @@ export function systemProbe(launcher: Pick<Launcher, "launch">): ProcessProbe {
     alive: processAlive,
     startTime: async (pid) =>
       startTimeOf(await launcher.launch(startTimeCommand(pid))),
+    parentOf: async (pid) =>
+      parentOf(await launcher.launch(parentCommand(pid))),
   };
 }
 
@@ -189,7 +222,7 @@ const GONE: Liveness = { live: false, why: "is gone" };
 export async function liveness(
   pid: number,
   recorded: string | null,
-  probe: ProcessProbe,
+  probe: Pick<ProcessProbe, "alive" | "startTime">,
 ): Promise<Liveness> {
   if (!probe.alive(pid)) return GONE;
   const read = await probe.startTime(pid);
@@ -216,7 +249,7 @@ export async function liveness(
 export async function sameLiveProcess(
   pid: number,
   recorded: string | null,
-  probe: ProcessProbe,
+  probe: Pick<ProcessProbe, "alive" | "startTime">,
 ): Promise<boolean> {
   return (await liveness(pid, recorded, probe)).live;
 }

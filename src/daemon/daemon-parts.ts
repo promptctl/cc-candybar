@@ -29,6 +29,7 @@ import type { Locate } from "./statusline-answer.js";
 
 import type { Continued, SessionContinuity } from "./session-continuity.js";
 import type { SessionId } from "./foundations/session-id.js";
+import type { LaunchedSessions } from "./launched-sessions.js";
 import type { Failure } from "./foundations/verb-error.js";
 
 // The renderer a signed link's click goes to, or why none takes it.
@@ -40,7 +41,7 @@ export type ClickTarget =
 // (src/daemon/daemon.ts) and read by the request handling, which keeps none of
 // its own.
 export interface DaemonParts {
-  readonly relaunchClaude: (
+  readonly relaunchSession: (
     sid: SessionId,
     pid: number,
     active: () => boolean,
@@ -110,4 +111,7 @@ export interface DaemonParts {
   // [LAW:single-enforcer] The host's one reader of every session's world
   // (src/daemon/collector.ts).
   readonly collector: Collector<CheckedRenderRequest>;
+  // [LAW:single-enforcer] The one owner of the agents candybar started, which
+  // judges every report against them.
+  readonly launches: LaunchedSessions;
 }

@@ -248,6 +248,7 @@ export const moduleOwnership = {
       paths,
       ["socketPath", "defaultSocketPath"],
       "Only a client of the daemon reads its socket from the environment.",
+      "src/agent-launch/index.ts",
       "src/frames-cli.ts",
       "src/ssh-cli.ts",
       "src/bar-pane/index.ts",

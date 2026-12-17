@@ -144,8 +144,10 @@ already holds:
 - **Retire.** A feeder that sees its session end says so and the daemon
   retires the session and its surfaces. A feeder that dies without retiring
   is found by silence: past a bound the daemon names, an unheartbeated
-  session retires the same way. Explicit retire and expiry are one code path
-  with two triggers.
+  session retires the same way. An agent candybar started (`cc-candybar
+  launch`) retires the moment its process exits, judged when its launcher's
+  connection closes. Explicit retire, an exited launch and expiry are one
+  code path with three triggers.
 
 Feeder identity is its connection, not a credential: one feeder speaks for
 the sessions of the one agent it watches, and a second connection claiming a

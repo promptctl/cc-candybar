@@ -288,6 +288,7 @@ export const STATS_SHAPE: Shape<StatsSnapshot> = object<StatsSnapshot>({
     waiting: number,
   }),
   collector: object({ sessions: number, retiring: number }),
+  launches: number,
   runs: object({
     started: number,
     failed: number,

@@ -348,3 +348,33 @@ export function sectionsOfSighting(sighting: SessionSighting): HookSections {
     sevenDay: rateWindow(rateLimits.sevenDay, failure("sevenDay")),
   };
 }
+
+// [LAW:effects-at-boundaries] Pure: the session an agent candybar started is
+// at its birth, before it reports: where it started, as the agent's own report
+// will name it, its process and its pane. It has no model, transcript or facts
+// until the agent's first report, which replaces it.
+export function sightingOfLaunch(
+  agent: Pick<AgentDefinition, "id">,
+  session: {
+    readonly id: SessionId;
+    readonly dataDir: string | undefined;
+  },
+  place: { readonly projectDir: string; readonly addedDirs: readonly string[] },
+  pid: number,
+  pane: SessionSighting["pane"],
+): SessionSighting {
+  return {
+    v: 1,
+    sessionId: session.id,
+    agent: agent.id,
+    conversation: "pending",
+    ...(session.dataDir !== undefined && { dataDir: session.dataDir }),
+    workspace: {
+      currentDir: place.projectDir,
+      projectDir: place.projectDir,
+      addedDirs: place.addedDirs,
+    },
+    pid,
+    ...(pane !== undefined && { pane }),
+  };
+}

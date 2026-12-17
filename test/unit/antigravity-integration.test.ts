@@ -705,7 +705,6 @@ describe("The agent of a payload", () => {
     expect(AGY.actions).toMatchObject({
       kind: "pane",
       driver: ANTIGRAVITY_PROMPT_DRIVER,
-      attachRelaunch: false,
     });
     expect(MUSE_AGENT_DEF.actions).toEqual({ kind: "menu" });
   });

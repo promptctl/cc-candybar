@@ -5,6 +5,7 @@
 // lane again at a slower rate while the session has disabled it.
 
 import type { World } from "../host";
+import type { Timekeeper } from "../time";
 import {
   openFrameStream,
   type FrameStream,
@@ -44,6 +45,54 @@ export function nextRetryMs(retryMs: number, event: RetryEvent): number {
     case "fault":
       return Math.min(RECONNECT_MAX_MS, retryMs * 2);
   }
+}
+
+// [LAW:one-source-of-truth] The one reopening loop every follower of a daemon
+// stream runs (frames, the bar pane, a launch's lifeline): the backoff it
+// waits out, the reopening it has pending, and how a stream that stood or a
+// fault moves the backoff. At most one reopening is pending; `cancel` ends it.
+export interface Reopening {
+  // The stream worked, or drew a frame that failed: moves the backoff.
+  stood(event: Exclude<RetryEvent, "fault">): void;
+  // A fault: reopens after the current wait, which then grows. Returns the
+  // wait. `before` runs first, when the wait is over.
+  fault(before?: () => Promise<void>): number;
+  // Reopens after `ms`, leaving the backoff where it is.
+  after(ms: number, before?: () => Promise<void>): void;
+  cancel(): void;
+}
+
+export function reopening(
+  clock: Pick<Timekeeper, "after">,
+  task: string,
+  open: () => void,
+): Reopening {
+  let retryMs = RECONNECT_FIRST_MS;
+  let pending: (() => void) | null = null;
+  const after = (ms: number, before?: () => Promise<void>): void => {
+    pending?.();
+    pending = clock.after(task, ms, async () => {
+      pending = null;
+      await before?.();
+      open();
+    });
+  };
+  return {
+    stood: (event) => {
+      retryMs = nextRetryMs(retryMs, event);
+    },
+    fault: (before) => {
+      const wait = retryMs;
+      retryMs = nextRetryMs(retryMs, "fault");
+      after(wait, before);
+      return wait;
+    },
+    after,
+    cancel: () => {
+      pending?.();
+      pending = null;
+    },
+  };
 }
 
 // [LAW:effects-at-boundaries] A follower retries a recoverable end, waits
@@ -131,20 +180,17 @@ export function followFrames(
   follow: FrameFollow,
 ): FrameFollower {
   let stream: FrameStream | null = null;
-  // What cancels the pending reopening.
-  let cancelReopen: (() => void) | null = null;
   let closed = false;
-  let retryMs = RECONNECT_FIRST_MS;
-
-  // `refresh`: hand the daemon the session's data again first — after a
-  // fault, which may be a daemon that restarted without it; never after a
-  // lane deselected, which the daemon answered with the data in hand.
-  const reopenAfter = (ms: number, refresh: boolean): void => {
-    cancelReopen = world.clock.after("frame stream reopen", ms, async () => {
-      cancelReopen = null;
-      if (refresh) await follow.beforeReconnect?.();
-      if (!closed) open();
-    });
+  // A close that lands while a reopening hands the daemon the session's data
+  // opens nothing after it.
+  const reopen = reopening(world.clock, "frame stream reopen", () => {
+    if (!closed) open();
+  });
+  // After a fault, which may be a daemon that restarted without the session's
+  // data, it is handed again first; never after a lane deselected, which the
+  // daemon answered with the data in hand.
+  const refresh = async (): Promise<void> => {
+    await follow.beforeReconnect?.();
   };
 
   const open = (): void => {
@@ -153,7 +199,7 @@ export function followFrames(
       sessionId,
       lane,
       (resp) => {
-        retryMs = nextRetryMs(retryMs, resp.ok ? "frame-ok" : "frame-failed");
+        reopen.stood(resp.ok ? "frame-ok" : "frame-failed");
         follow.frame(resp);
       },
       (end) => {
@@ -165,15 +211,11 @@ export function followFrames(
             return;
           case "off":
             follow.off(next.resp);
-            reopenAfter(SWITCHED_OFF_RETRY_MS, false);
+            reopen.after(SWITCHED_OFF_RETRY_MS);
             return;
-          case "reconnect": {
-            follow.fault(next.reason, retryMs);
-            const wait = retryMs;
-            retryMs = nextRetryMs(retryMs, "fault");
-            reopenAfter(wait, true);
+          case "reconnect":
+            follow.fault(next.reason, reopen.fault(refresh));
             return;
-          }
         }
       },
       follow.owner?.(),
@@ -184,7 +226,7 @@ export function followFrames(
   return {
     close: () => {
       closed = true;
-      cancelReopen?.();
+      reopen.cancel();
       stream?.close();
     },
   };

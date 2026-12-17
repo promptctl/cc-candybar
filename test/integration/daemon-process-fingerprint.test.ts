@@ -10,6 +10,7 @@ import {
 } from "../../src/proc/process-fingerprint";
 import { arbitrateSocket } from "../../src/daemon/socket-lease";
 import { type LaunchResult, type Launcher } from "../../src/proc/launcher";
+import { spawnErrored } from "../../src/proc/launch";
 
 // [LAW:behavior-not-structure] The `ps` reader is reached the way the daemon
 // reaches it, through the system probe, on the real launcher or a fake one.
@@ -61,7 +62,10 @@ describe("readStartTime (real ps)", () => {
 
 describe("readStartTime (injected launcher — the unavailable branches)", () => {
   const fail = (
-    reason: Extract<LaunchResult, { ok: false }>["reason"],
+    reason: Exclude<
+      Extract<LaunchResult, { ok: false }>["reason"],
+      "spawn-error"
+    >,
     stdout: string,
     exitCode: number | null = 1,
   ): LaunchResult => ({
@@ -89,7 +93,12 @@ describe("readStartTime (injected launcher — the unavailable branches)", () =>
 
   test("ps binary missing (spawn-error) → unavailable", async () => {
     expect(
-      (await readStartTime(123, launcher(fail("spawn-error", "", null)))).kind,
+      (
+        await readStartTime(
+          123,
+          launcher(spawnErrored({ kind: "not-found", program: "ps" })),
+        )
+      ).kind,
     ).toBe("unavailable");
   });
 

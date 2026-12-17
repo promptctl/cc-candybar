@@ -264,6 +264,7 @@ export function formatStats(s: StatsSnapshot): string {
   lines.push(`collector`);
   lines.push(`  sessions      ${s.collector.sessions}`);
   lines.push(`  retiring      ${s.collector.retiring}`);
+  lines.push(`  launched      ${s.launches}`);
   lines.push(``);
   // [LAW:one-type-per-behavior] Every renderer's panel from one printer, so
   // a worktree's reads as the main renderer's does.

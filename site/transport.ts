@@ -190,6 +190,7 @@ function preview(configDir = CLAUDE_DIR) {
       targets: [],
     },
     rendererName: DEFAULT_RENDERER_NAME,
+    probe: world.probe,
     // Its picks and history live only as long as the page.
     sessionStorage: () => ephemeralSessionStorage(),
     sessionBook: () => ephemeralSessionFile(),

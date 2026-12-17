@@ -12,6 +12,7 @@ import {
   type PanelGeometry,
 } from "../bar-window/panel-protocol.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
+import { spawnErrored } from "../proc/launch.js";
 import {
   INHERIT_FROM_OWNER,
   type Channel,
@@ -42,15 +43,11 @@ interface LaunchPeer {
   observed(message: string): void;
   panel: PanelPorts;
 }
-const failure = (error: unknown): LaunchResult => ({
-  ok: false,
-  reason: "spawn-error",
-  error: "WebKit renderer: " + String(error),
-  stdout: "",
-  stderr: "",
-  exitCode: null,
-  signal: null,
-});
+const failure = (error: unknown): LaunchResult =>
+  spawnErrored({
+    kind: "failed",
+    message: "WebKit renderer: " + String(error),
+  });
 
 // [LAW:effects-at-boundaries] Stdio is the native control channel. The
 // supervisor sees the same ordered renderer byte stream it sees for Node.

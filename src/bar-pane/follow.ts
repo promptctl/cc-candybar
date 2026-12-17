@@ -6,7 +6,7 @@ import {
   isRefusal,
   type FrameStream,
 } from "../daemon/client-frames.js";
-import { nextRetryMs, RECONNECT_FIRST_MS } from "../daemon/frame-follow.js";
+import { reopening } from "../daemon/frame-follow.js";
 import {
   parseResponse,
   PROTOCOL_VERSION,
@@ -25,19 +25,19 @@ export function followPane(
   end: (reason: string) => void,
 ): FrameStream {
   let stream: FrameStream;
-  let cancel: (() => void) | null = null;
-  let retry = RECONNECT_FIRST_MS;
+  // [LAW:one-source-of-truth] The backoff every follower waits out.
+  const reopen = reopening(clock, "bar pane reconnect", () => open());
   const open = () => {
     stream = openStream(
       path,
-      { kind: "pane-enroll", v: PROTOCOL_VERSION, ...hello },
+      () => ({ kind: "pane-enroll", v: PROTOCOL_VERSION, ...hello }),
       (raw) => {
         if (raw && typeof raw === "object" && "ok" in raw) {
           const response = parseResponse(raw);
           if (isRefusal(response)) return response;
         }
         const message = parsePaneUpdate(raw);
-        retry = RECONNECT_FIRST_MS;
+        reopen.stood("frame-ok");
         update(message);
         return null;
       },
@@ -52,15 +52,14 @@ export function followPane(
             ? result.error.message
             : "daemon disconnected",
         );
-        cancel = clock.after("bar pane reconnect", retry, open);
-        retry = nextRetryMs(retry, "fault");
+        reopen.fault();
       },
     );
   };
   open();
   return {
     close: () => {
-      cancel?.();
+      reopen.cancel();
       stream.close();
     },
   };

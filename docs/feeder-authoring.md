@@ -35,7 +35,9 @@ A feeder does three things, in a loop:
 Deliver on every change you can see, plus a heartbeat at least every 30
 seconds. When the session ends, stop delivering; the daemon retires the
 session and its bar by silence, within its sweep. If your agent tells you
-the session ended, stopping early is the whole retirement protocol.
+the session ended, stopping early is the whole retirement protocol. An agent
+started with `cc-candybar launch` needs none of this to end: its session
+retires the moment its process exits.
 
 ## What a sighting says
 
@@ -105,6 +107,18 @@ states how to start it, as values:
   continue that conversation, or `null` when the agent cannot continue one.
 - `addDirFlag`: the flag that passes it one added directory, or `null` when
   it takes none. Such an agent then starts without its added directories.
+- `birth`: how a session candybar starts is named before the agent first
+  reports, so the bar that sees it start names the session the agent's own
+  reports will. `{ by: "candybar", idArgs, idPattern, relaunch }` is for an
+  agent that takes an id to start under: candybar chooses one and passes it
+  after `idArgs`, and `idPattern` is the ids the agent takes, as a regular
+  expression's source. `relaunch` says how a running session restarts in
+  place under the attach launcher, or is `null`; only such an agent can
+  restart a session, since a restart that finds nothing saved starts the same
+  session again under its id.
+  `{ by: "process", prefix }` is for an agent that names a session with no
+  conversation yet by its own process: `prefix` then the process id, exactly
+  as its hook names it.
 
 `launch` is `null` for an agent candybar cannot start.
 
@@ -125,11 +139,17 @@ else. There are no flags to set. An agent that cannot resume says
 conversation it started, rather than a fresh start that claims to be a resume.
 A launched agent reports to the bar exactly as one started by hand does,
 through its statusline hook or its feeder, into the same sighting. Launching
-adds no reporting path.
+adds no reporting path. candybar names the launch in the agent's environment
+(`CC_CANDYBAR_LAUNCH_ID`), and a report that carries the agent's environment,
+as a hook or statusline command the agent runs does, says which launch its
+session belongs to, as long as the process it names is the one candybar
+started or runs under it. That is how the bar ends the session the moment the
+agent exits. A report that doesn't carry it still lands, and its session
+ends by silence like any other.
 
 Here are the launch facts of `tern`, an imaginary agent that starts with
-`tern chat`, keeps its data under the directory `TERN_HOME` names, and cannot
-resume:
+`tern chat`, keeps its data under the directory `TERN_HOME` names, cannot
+resume, and starts under an id passed with `--session`:
 
 ```json5 launch
 {
@@ -140,6 +160,12 @@ resume:
     startArgs: ["chat"],
     resumeArgs: null,
     addDirFlag: "--include",
+    birth: {
+      by: "candybar",
+      idArgs: ["--session"],
+      idPattern: "^[a-z0-9-]+$",
+      relaunch: null,
+    },
   },
 }
 ```

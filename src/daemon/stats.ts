@@ -263,6 +263,7 @@ export class RuntimeStats {
     transcriptReads: TranscriptReads;
     transcriptParses: TranscriptParses;
     collector: StatsSnapshot["collector"];
+    launches: number;
     runs: RunStats;
     frameFeeds: FeedStats;
     watchersActive: number;
@@ -312,6 +313,7 @@ export class RuntimeStats {
       transcriptReads: extras.transcriptReads,
       transcriptParses: extras.transcriptParses,
       collector: extras.collector,
+      launches: extras.launches,
       runs: extras.runs,
       frameFeeds: extras.frameFeeds,
       watchers: {

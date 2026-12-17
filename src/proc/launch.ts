@@ -41,7 +41,7 @@
 // the process that launched it ends.
 
 import { nothing } from "../utils/nothing";
-import { existsSync, readFileSync } from "node:fs";
+import { accessSync, constants, readFileSync, statSync } from "node:fs";
 import type { Socket } from "node:net";
 import type { Readable, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
@@ -51,7 +51,9 @@ import { publishByLink } from "../utils/atomic-write";
 import { withoutRepositoryScopedEnv } from "../repository-cli";
 import type { SpawnedChild, Spawner } from "./spawner";
 
-import { INHERIT_FROM_OWNER, OWNER_CONTEXT } from "./launcher";
+type SpawnOptions = Parameters<Spawner["spawn"]>[2];
+
+import { INHERIT_FROM_OWNER, OWNER_CONTEXT, overlaid } from "./launcher";
 import type { DrainEnd, LaunchStatsHandle } from "./stats-handle";
 import type {
   LaunchCategory,
@@ -68,27 +70,112 @@ import type {
   Launcher,
   Channel,
   ChannelOpts,
+  ForegroundEnd,
+  SpawnFailure,
+  ForegroundOpts,
+  ForegroundStart,
 } from "./launcher";
 
 function childDirectory(cwd: LaunchOpts["cwd"]): string | undefined {
   return cwd === INHERIT_FROM_OWNER ? undefined : cwd;
 }
 
-// [LAW:no-silent-failure] A spawn whose `cwd` is gone fails with the SAME
-// errno as a missing binary — Node words it `spawn /bin/sh ENOENT`, blaming
-// the shell. The one place a spawn failure becomes text names the directory
-// instead when that is what is missing (a removed worktree the session is
-// still rendering from). Measured only on the failure path.
-function spawnErrorText(err: unknown, chosen: LaunchOpts["cwd"]): string {
+// [LAW:no-silent-failure] Why the OS would not start a child, as its errno
+// means it. A spawn whose `cwd` cannot be entered fails with the same errno a
+// program can (ENOENT, ENOTDIR, EACCES, EPERM) — Node words it `spawn /bin/sh
+// ENOENT`, blaming the program — so the directory is looked at, on the
+// failure path only, before the program is blamed.
+const NOT_RUNNABLE = new Set([
+  "EACCES",
+  "EISDIR",
+  "ENOEXEC",
+  "ENOTDIR",
+  "EPERM",
+]);
+// The errnos a spawn's change into its working directory fails with.
+const CWD_ERRNOS = new Set(["ENOENT", "ENOTDIR", "EACCES", "EPERM"]);
+
+// [LAW:parse-dont-validate] Why a spawn could not enter `cwd`, or null when it
+// is a directory the spawn can enter. Total: a stat or access that fails is
+// the reason, never a throw, so a classification never fails itself.
+function directoryProblem(
+  cwd: string,
+): Extract<SpawnFailure, { kind: "no-directory" | "directory-denied" }> | null {
+  try {
+    const found = statSync(cwd, { throwIfNoEntry: false });
+    if (found === undefined)
+      return { kind: "no-directory", dir: cwd, problem: "does not exist" };
+    if (!found.isDirectory())
+      return { kind: "no-directory", dir: cwd, problem: "is not a directory" };
+    accessSync(cwd, constants.X_OK);
+    return null;
+  } catch (err) {
+    return {
+      kind: "directory-denied",
+      dir: cwd,
+      code: (err as NodeJS.ErrnoException).code ?? String(err),
+    };
+  }
+}
+
+function spawnFailureOf(
+  err: unknown,
+  program: string,
+  chosen: LaunchOpts["cwd"],
+): SpawnFailure {
   const cwd = childDirectory(chosen);
   // isNativeError, not instanceof: the realm-proof test (Node's own errors
   // fail `instanceof Error` under a vm context such as Jest's).
-  if (!types.isNativeError(err)) return String(err);
-  const code = (err as NodeJS.ErrnoException).code;
-  return code === "ENOENT" && cwd !== undefined && !existsSync(cwd)
-    ? `working directory does not exist: ${cwd}`
-    : err.message;
+  if (!types.isNativeError(err))
+    return { kind: "failed", message: String(err) };
+  const code = (err as NodeJS.ErrnoException).code ?? "";
+  if (cwd !== undefined && CWD_ERRNOS.has(code)) {
+    const problem = directoryProblem(cwd);
+    if (problem !== null) return problem;
+  }
+  if (code === "ENOENT") return { kind: "not-found", program };
+  if (NOT_RUNNABLE.has(code)) return { kind: "not-runnable", program, code };
+  return { kind: "failed", message: err.message };
 }
+
+// [LAW:single-enforcer] The one place a failed start becomes words a person
+// reads. A bare name was searched for on PATH; a path names its own place.
+// The errno stays in the words, since a missing command is still told from
+// one that could not launch by it (src/segments/git.ts).
+export function spawnFailureText(failure: SpawnFailure): string {
+  switch (failure.kind) {
+    case "not-found":
+      return failure.program.includes("/")
+        ? `${failure.program} does not exist`
+        : `${failure.program} is not on PATH`;
+    case "not-runnable":
+      return `${failure.program} cannot be run (${failure.code})`;
+    case "no-directory":
+      return `working directory ${failure.problem}: ${failure.dir}`;
+    case "directory-denied":
+      return `working directory cannot be entered (${failure.code}): ${failure.dir}`;
+    case "failed":
+      return failure.message;
+  }
+}
+
+// [LAW:single-enforcer] The one result of a launch that failed before its
+// child started: why, as a value and as its text, made from one failure.
+export const spawnErrored = (
+  failure: SpawnFailure,
+  output: { readonly stdout: string; readonly stderr: string } = {
+    stdout: "",
+    stderr: "",
+  },
+): Extract<LaunchResult, { reason: "spawn-error" }> => ({
+  ok: false,
+  reason: "spawn-error",
+  failure,
+  ...output,
+  exitCode: null,
+  signal: null,
+  error: spawnFailureText(failure),
+});
 
 // [LAW:single-enforcer] Per-category quiet period between spawn attempts, a
 // debounce on the leading edge: the first launch runs, and one inside the
@@ -145,14 +232,12 @@ function childEnv(
   opts: Pick<LaunchOpts, "environment" | "envOverlay">,
 ): NodeJS.ProcessEnv {
   // [LAW:single-enforcer] The one strip; REPOSITORY_SCOPED_ENV says why.
-  const env: NodeJS.ProcessEnv = {
-    ...(opts.environment === INHERIT_FROM_OWNER
+  return overlaid(
+    opts.environment === INHERIT_FROM_OWNER
       ? withoutRepositoryScopedEnv(scope.inherited)
-      : opts.environment),
-  };
-  for (const [name, value] of Object.entries(opts.envOverlay ?? {}))
-    env[name] = value ?? undefined;
-  return env;
+      : opts.environment,
+    Object.entries(opts.envOverlay ?? {}),
+  );
 }
 
 // A launch that ended before any child ran: it has no output and no exit.
@@ -252,6 +337,45 @@ function track<T>(state: LaunchState, work: Promise<T>): Promise<T> {
   const entry = work.finally(() => state.ending.delete(entry));
   state.ending.add(entry);
   return entry;
+}
+
+// What a launch form's spawn came to: the OS refused it, or the child runs,
+// metered until its form calls `metered`.
+type Spawned =
+  | { readonly kind: "failed"; readonly failure: SpawnFailure }
+  | {
+      readonly kind: "spawned";
+      readonly child: SpawnedChild;
+      readonly metered: () => void;
+    };
+
+// [LAW:single-enforcer] Every launch form's spawn: in the child's directory
+// and environment, metered from its start, with a refusal the OS throws at
+// once closed on the meter and classified here. A child that spawned closes
+// its meter through `metered`, when its form says the launch is over: at its
+// end for one waited on, at once for one nothing waits on.
+function spawnMetered(
+  state: LaunchState,
+  opts: Pick<LaunchOpts, "category" | "cwd" | "environment" | "envOverlay">,
+  bin: string,
+  args: readonly string[],
+  io: Pick<SpawnOptions, "stdio" | "detached">,
+): Spawned {
+  const { stats, clock } = state.scope;
+  stats.onStart(opts.category);
+  const t0 = clock.monotonic();
+  const metered = () => stats.onEnd(opts.category, elapsedMs(clock, t0));
+  try {
+    const child = state.spawner.spawn(bin, args, {
+      ...io,
+      cwd: childDirectory(opts.cwd),
+      env: childEnv(state.scope, opts),
+    });
+    return { kind: "spawned", child, metered };
+  } catch (err) {
+    metered();
+    return { kind: "failed", failure: spawnFailureOf(err, bin, opts.cwd) };
+  }
 }
 
 // The one gate each launch form crosses: closed, aborted by its caller, or
@@ -390,23 +514,19 @@ function standing(state: LaunchState): LifelineWarning | null {
 // on the launcher's PATH, as every launched program is: where a machine keeps
 // it is the machine's fact (NixOS has no /usr/bin/awk).
 function spawnLifeline(state: LaunchState): Lifeline | null {
-  const { stats, clock } = state.scope;
-  stats.onStart("lifeline");
-  const t0 = clock.monotonic();
-  let line: SpawnedChild;
-  try {
-    line = state.spawner.spawn("awk", [LIFELINE_PROGRAM], {
-      cwd: childDirectory(OWNER_CONTEXT.cwd),
-      env: childEnv(state.scope, OWNER_CONTEXT),
-      stdio: ["pipe", "ignore", "ignore"],
-      detached: true,
-    });
-  } catch (err) {
-    stats.onEnd("lifeline", elapsedMs(clock, t0));
-    setFault(state, `did not start: ${spawnErrorText(err, OWNER_CONTEXT.cwd)}`);
+  const spawned = spawnMetered(
+    state,
+    { ...OWNER_CONTEXT, category: "lifeline" },
+    "awk",
+    [LIFELINE_PROGRAM],
+    { stdio: ["pipe", "ignore", "ignore"], detached: true },
+  );
+  if (spawned.kind === "failed") {
+    setFault(state, `did not start: ${spawnFailureText(spawned.failure)}`);
     return null;
   }
-  stats.onEnd("lifeline", elapsedMs(clock, t0));
+  spawned.metered();
+  const line = spawned.child;
   // stdio[0] is "pipe", so Node hands back a socket, unless descriptors ran out:
   // that spawn fails with no throw and no stdin, and only its "error" says why.
   const pipe = line.stdin as Socket | null;
@@ -422,7 +542,7 @@ function spawnLifeline(state: LaunchState): Lifeline | null {
   line.once("error", (err) => lose(state, line, `failed: ${err.message}`));
   line.once("exit", (code, sig) => lose(state, line, `exited ${sig ?? code}`));
   pipe.on("error", (err) => lose(state, line, `pipe failed: ${err.message}`));
-  clock.detach("lifeline close", () =>
+  state.scope.clock.detach("lifeline close", () =>
     track(state, new Promise((closed) => line.once("close", closed))),
   );
   line.unref();
@@ -706,28 +826,19 @@ async function launchPiped(
   opts: Omit<AsyncLaunchOpts, "stdinInput">,
   pipes: Pipes,
 ): Promise<LaunchResult> {
-  const { stats, clock } = state.scope;
+  const { clock } = state.scope;
   const deadline = opts.timeoutMs;
   const refused = admit(state, opts.category, opts.signal);
   if (refused !== null) return refused;
-  const t0 = clock.monotonic();
-  stats.onStart(opts.category);
+  const spawned = spawnMetered(state, opts, opts.bin, opts.args, {
+    stdio: ["pipe", "pipe", "pipe"],
+    detached: true,
+  });
+  if (spawned.kind === "failed") return spawnErrored(spawned.failure);
+  const { child, metered } = spawned;
 
   return new Promise<LaunchResult>((resolve) => {
     const { spawner } = state;
-    let child: SpawnedChild;
-    try {
-      child = spawner.spawn(opts.bin, opts.args, {
-        cwd: childDirectory(opts.cwd),
-        env: childEnv(state.scope, opts),
-        stdio: ["pipe", "pipe", "pipe"],
-        detached: true,
-      });
-    } catch (err) {
-      stats.onEnd(opts.category, elapsedMs(clock, t0));
-      resolve(unstarted("spawn-error", spawnErrorText(err, opts.cwd)));
-      return;
-    }
     // A child whose spawn failed asynchronously (ENOENT) has no pid, and no
     // group to guard: its `error` event settles it.
     const group = child.pid;
@@ -800,7 +911,7 @@ async function launchPiped(
       concludeTurn?.();
       unlisten();
       releaseGroup();
-      stats.onEnd(opts.category, elapsedMs(clock, t0));
+      metered();
       // The launch's scope goes once its child has exited: what still reads
       // the child's pipes then is a drain, which holds nothing of the launch.
       child.off("close", conclude);
@@ -936,14 +1047,7 @@ async function launchPiped(
     };
 
     const onError = (err: Error) => {
-      settle({
-        ok: false,
-        reason: "spawn-error",
-        ...output(),
-        exitCode: null,
-        signal: null,
-        error: spawnErrorText(err, opts.cwd),
-      });
+      settle(spawnErrored(spawnFailureOf(err, opts.bin, opts.cwd), output()));
     };
     child.on("error", onError);
 
@@ -1014,33 +1118,16 @@ function childVerdict(
 // `ok: false` rather than a discarded Promise reporting success), and meters
 // through the stats handle so orphan spawns still show up in daemon-stats.
 function launchOrphan(state: LaunchState, opts: LaunchOpts): LaunchResult {
-  const { stats, clock } = state.scope;
   const refused = admit(state, opts.category);
   if (refused !== null) return refused;
-  const t0 = clock.monotonic();
-  stats.onStart(opts.category);
-  const result = launchDetachedSyncInner(state, opts);
-  stats.onEnd(opts.category, elapsedMs(clock, t0));
-  return result;
-}
-
-function launchDetachedSyncInner(
-  state: LaunchState,
-  opts: LaunchOpts,
-): LaunchResult {
-  let child;
-  try {
-    child = state.spawner.spawn(opts.bin, opts.args, {
-      cwd: childDirectory(opts.cwd),
-      env: childEnv(state.scope, opts),
-      detached: true,
-      stdio: "ignore",
-    });
-  } catch (err) {
-    // spawn throws synchronously on some failure modes (invalid options,
-    // EACCES on some platforms).
-    return unstarted("spawn-error", spawnErrorText(err, opts.cwd));
-  }
+  const spawned = spawnMetered(state, opts, opts.bin, opts.args, {
+    detached: true,
+    stdio: "ignore",
+  });
+  if (spawned.kind === "failed") return spawnErrored(spawned.failure);
+  // Nothing waits on an orphan: its launch is over once it has started.
+  spawned.metered();
+  const { child } = spawned;
   // [LAW:no-silent-failure] spawn() with ENOENT (e.g. missing binary) does
   // *not* throw — it returns a child with pid=undefined that emits
   // 'error' asynchronously. Two things matter here:
@@ -1050,13 +1137,79 @@ function launchDetachedSyncInner(
   // of a pid as the spawn-failure signal.
   child.once("error", () => {});
   if (child.pid === undefined) {
-    return unstarted(
-      "spawn-error",
-      `spawn(${opts.bin}): no pid (binary not found or unexecutable)`,
-    );
+    return spawnErrored({
+      kind: "failed",
+      message: `spawn(${opts.bin}): no pid (binary not found or unexecutable)`,
+    });
   }
   child.unref();
   return { ok: true, stdout: "", stderr: "", exitCode: null };
+}
+
+// [LAW:types-are-the-program] The fourth lifetime: a child handed the
+// terminal (ForegroundOpts). It shares its starter's process group, the
+// terminal's foreground, so it leads no group and no lifeline holds it: the
+// terminal that owns the person's job ends it. Its owner's close still ends
+// it, as it ends every launch in flight.
+function launchForeground(
+  state: LaunchState,
+  opts: ForegroundOpts,
+): Promise<ForegroundStart> {
+  const refused = admit(state, opts.category);
+  if (refused !== null)
+    return Promise.resolve({ kind: "declined", error: refused.error });
+  const failed = (failure: SpawnFailure): ForegroundStart => ({
+    kind: "failed",
+    failure,
+    error: spawnFailureText(failure),
+  });
+  const spawned = spawnMetered(state, opts, opts.bin, opts.args, {
+    stdio: "inherit",
+    detached: false,
+  });
+  if (spawned.kind === "failed")
+    return Promise.resolve(failed(spawned.failure));
+  const { child, metered } = spawned;
+  const { signal } = state.scope;
+  // [LAW:no-silent-failure] A program the OS would not start has no pid, and
+  // says why in an 'error' after spawn returns (the orphan reads the same).
+  const pid = child.pid;
+  if (pid === undefined)
+    return new Promise((resolve) =>
+      child.once("error", (err) => {
+        metered();
+        resolve(failed(spawnFailureOf(err, opts.bin, opts.cwd)));
+      }),
+    );
+  const end = () => state.spawner.signalProcess(pid, "SIGTERM");
+  signal.addEventListener("abort", end, { once: true });
+  const ended = track(
+    state,
+    new Promise<ForegroundEnd>((resolve) =>
+      child.once("exit", (code, sig) => {
+        signal.removeEventListener("abort", end);
+        metered();
+        resolve(foregroundEnd(code, sig));
+      }),
+    ),
+  );
+  return Promise.resolve({
+    kind: "started",
+    pid,
+    ended,
+    signal: (sig) => state.spawner.signalProcess(pid, sig),
+  });
+}
+
+// [LAW:parse-dont-validate] Node's 'exit' names exactly one of a code and a
+// signal; the end is read as the one it names.
+function foregroundEnd(
+  code: number | null,
+  signal: NodeJS.Signals | null,
+): ForegroundEnd {
+  if (signal !== null) return { kind: "signal", signal };
+  if (code !== null) return { kind: "exit", code };
+  throw new Error("a child exited with neither a code nor a signal");
 }
 
 const formatJobEnd = (end: JobEnd): string =>
@@ -1079,42 +1232,36 @@ function launchJob(
   opts: LaunchOpts,
   files: JobFiles,
 ): JobLaunch {
-  const { stats, clock } = state.scope;
+  const { clock } = state.scope;
   const refused = admit(state, opts.category);
   if (refused !== null)
     return { ok: false, reason: refused.reason, error: refused.error };
-  const t0 = clock.monotonic();
-  stats.onStart(opts.category);
-  let child: SpawnedChild;
-  try {
-    child = state.spawner.spawn(
-      "/bin/sh",
-      [
-        "-c",
-        JOB_SCRIPT,
-        "sh",
-        files.stdout,
-        files.stderr,
-        files.status,
-        opts.bin,
-        ...opts.args,
-      ],
-      {
-        cwd: childDirectory(opts.cwd),
-        env: childEnv(state.scope, opts),
-        detached: true,
-        stdio: ["pipe", "ignore", "ignore"],
-      },
-    );
-  } catch (err) {
-    stats.onEnd(opts.category, elapsedMs(clock, t0));
+  const spawned = spawnMetered(
+    state,
+    opts,
+    "/bin/sh",
+    [
+      "-c",
+      JOB_SCRIPT,
+      "sh",
+      files.stdout,
+      files.stderr,
+      files.status,
+      opts.bin,
+      ...opts.args,
+    ],
+    { detached: true, stdio: ["pipe", "ignore", "ignore"] },
+  );
+  if (spawned.kind === "failed")
     return {
       ok: false,
       reason: "spawn-error",
-      error: spawnErrorText(err, opts.cwd),
+      error: spawnFailureText(spawned.failure),
     };
-  }
-  stats.onEnd(opts.category, elapsedMs(clock, t0));
+  // A job's launch is over once its shell waits at the gate: its files say
+  // how the job itself ended.
+  spawned.metered();
+  const { child } = spawned;
   // An async spawn failure has no pid; its `error` needs a listener or Node
   // crashes the launcher, and the missing pid already says it failed.
   child.once("error", ignoreJobStreamError);
@@ -1347,6 +1494,7 @@ export function createLauncher(
     launchChannel: (opts) => launchChannel(state, opts),
     launchDetachedSync: (opts) => launchOrphan(state, opts),
     launchJobSync: (opts, files) => launchJob(state, opts, files),
+    launchForeground: (opts) => launchForeground(state, opts),
     jobGroupAlive: (pid) => spawner.signalJob(pid, 0),
     endJob: (pid, status, end) => endJob(spawner, clock, pid, status, end),
     standing: () => standing(state),
