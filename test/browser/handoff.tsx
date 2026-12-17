@@ -56,10 +56,13 @@ export async function switchRenderers(guide: Guide) {
   let shown: HitMap | null = null;
   function present(map: HitMap | null) {
     shown = map;
+    render();
+  }
+  function render() {
     flushSync(() => root.render(
       <div className="agent-shell" style={{ width: 780, height: 550 }}>
         <div className="shell-host" />
-        <ConsoleBar map={map} player={player} speed={speed} />
+        <ConsoleBar map={shown} player={player} speed={speed} />
       </div>,
     ));
     if (problem) throw Error(problem);
@@ -101,9 +104,15 @@ export async function switchRenderers(guide: Guide) {
       shell.write("Completed before " + name.trim());
       while (!rows.textContent!.includes("Completed before " + name.trim())) await nextFrame();
       const held = stage();
-      if (!held?.inert || !links.inert || !before.includes("Oslo") ||
-          ink(Array.from(held.querySelectorAll(current.cells ? ".xterm-rows > div" : ".line"))) !== before)
-        throw Error("Departing paint changed while waiting for " + name);
+      if (!held?.inert || !links.inert) throw Error("Failed to retain the departing " + current.renderer);
+      if (!before.includes("Oslo")) throw Error("Station missing from the live " + current.renderer);
+      const frozen = ink(Array.from(held.querySelectorAll(current.cells ? ".xterm-rows > div" : ".line")));
+      if (frozen !== before) {
+        let at = 0;
+        while (before[at] === frozen[at]) at++;
+        const excerpt = (value: string) => value.slice(Math.max(0, at - 30), at + 80);
+        throw Error("Departing " + current.renderer + " changed from " + excerpt(before) + " to " + excerpt(frozen));
+      }
       if (meter && held.querySelector("canvas")?.toDataURL() !== pixels)
         throw Error("The frozen bar lost its live meter");
       current = await show();
@@ -115,8 +124,13 @@ export async function switchRenderers(guide: Guide) {
       // playback must not restart or finish it.
       if (speed === 0.25) {
         while (performance.now() - start < 500) await nextFrame();
+        // A write can replace the presentation without changing the
+        // display. Changing rate must use that latest mounted viewport.
+        shell.write("Results received");
+        while (!rows.textContent!.includes("Results received")) await nextFrame();
+        if (current.cells?.project()) throw Error("The old viewport survived a new write");
         speed = 0.5;
-        present(current);
+        render();
       }
       while (links.inert) await nextFrame();
       if (!held.isConnected || !held.querySelector("canvas") || held.querySelector(".grid-links") ||
