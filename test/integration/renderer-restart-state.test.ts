@@ -21,7 +21,7 @@ import {
   type Bar,
   type BarSession,
 } from "../../scripts/lib/drive-bar";
-import { startDaemon } from "../helpers/in-worker-daemon";
+import { inWorkerBarDaemon, startDaemon } from "../helpers/in-worker-daemon";
 import { WORKER_SHELL } from "../helpers/session-environment";
 
 jest.setTimeout(60_000);
@@ -73,7 +73,7 @@ async function barOf(config: string): Promise<Bar> {
         { ...process.env, ...env },
         { renderer: restartable },
       );
-      return { target: daemon, stop: daemon.stop };
+      return inWorkerBarDaemon(daemon);
     },
   );
   await bar.render();

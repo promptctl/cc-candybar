@@ -35,7 +35,7 @@ import {
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { LOOP_NAMES } from "../../../src/themes/policy";
 import { BAR_SESSION_ID } from "../../lib/hook-data";
-import { startBar } from "../../lib/drive-bar";
+import { atBarStop, startBar } from "../../lib/drive-bar";
 import { endpointOf, sendDaemonRequest } from "../../lib/daemon/wire";
 import { shellEnvironment } from "../../lib/shell";
 
@@ -122,6 +122,7 @@ async function runCase(
       );
       return {
         target: daemon.sockPath,
+        removeDirectories: atBarStop,
         stop: async () => {
           await daemon.stop("SIGTERM");
         },
