@@ -4,15 +4,22 @@
     {
       "version": "pr-1158",
       "ref": "refs/pull/1158/merge",
-      "sha": "580ec3968b9e84dc7ee03cf2676fa316161a1290",
-      "timestamp": "2026-12-17T10:24:54.440Z",
+      "sha": "3c7850679b7e1734e9b03d7fd9936c08a964405a",
+      "timestamp": "2026-12-17T10:30:30.410Z",
       "commits": [
         {
-          "sha": "580ec3968b9e84dc7ee03cf2676fa316161a1290",
+          "sha": "3c7850679b7e1734e9b03d7fd9936c08a964405a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T10:23:29Z",
-          "message": "Merge 2118c47aea6415bb3a62253c6ef206469e4ea637 into ecaa55fee5bb2e75ac592ae7c613975e5c9f8789\n"
+          "timestamp": "2026-12-17T10:29:09Z",
+          "message": "Merge 22ba2103c5ed64c0f55d68836ede6b414959c8cb into ecaa55fee5bb2e75ac592ae7c613975e5c9f8789\n"
+        },
+        {
+          "sha": "22ba2103c5ed64c0f55d68836ede6b414959c8cb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T03:28:56-07:00",
+          "message": "test(window): check the shaded cursor at the fitted cell center\n"
         },
         {
           "sha": "2118c47aea6415bb3a62253c6ef206469e4ea637",
