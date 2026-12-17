@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "a0481a6946ea9b6ebf4f82847f49631884c94682",
+      "timestamp": "2026-12-17T11:24:47.852Z",
+      "commits": [
+        {
+          "sha": "a0481a6946ea9b6ebf4f82847f49631884c94682",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-17T11:22:40Z",
+          "message": "chore(release): set `package.json` to 1.292.0\n\n## [1.292.0](https://github.com/promptctl/cc-candybar/compare/v1.291.0...v1.292.0) (2026-12-17)\n\n### Features\n\n* **themes:** the harmony knobs shape every harmony variation ([#1134](https://github.com/promptctl/cc-candybar/issues/1134)) ([aac3840](https://github.com/promptctl/cc-candybar/commit/aac38407b966ae36251854d2802469096f26e5a6))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1116",
       "ref": "refs/pull/1116/merge",
       "sha": "fb0db719f07735c7a9fc3e4dfcc6c0ab297303ec",
@@ -155,21 +170,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T03:38:52-07:00",
           "message": "test(docs): each document's snippets run as a test file of its own, through one contract\n\ntest/integration/doc-snippets.test.ts checked the snippets of four documents\nin one file. A test file runs in one worker, so the four ran one after another\nand the file took as long as their sum: the one file of the worker tier that\nis a level CI job's whole span, and one that grows with every snippet the\ndocuments gain.\n\nThe contract is one function, docSnippetContract in\ntest/helpers/doc-snippet-contract.ts. It takes one document, its path and its\nfloors, and registers that document's describe, its cases and the hooks they\nneed. Each document has a test file that is its import and one call:\n\n  docs/interaction-authoring.md  doc-snippets-interaction-authoring.test.ts\n  docs/segment-authoring.md      doc-snippets-segment-authoring.test.ts\n  README.md                      doc-snippets-readme.test.ts\n  docs/feeder-authoring.md       doc-snippets-feeder-authoring.test.ts\n\nA call reads one document, so its fences are one list in document order. The\npooling of the four documents goes, and with it the care that paired a fence\nonly with a neighbour in its own document. A stub name and a file path are\nstill declared once, each within one document: every stub and declared file\nis used only by snippets of its own document.\n\nA family's cases come from a loop over that family's fences. `test.each` over\nan empty table makes one failing case, not none, and a document can have no\nfence of a family: the README has no fail snippet and the feeder reference no\npass snippet.\n\nThe cases are the same: each keeps its name, its describe and what it\nasserts. The one difference is the case that reads every fence and names no\ndocument. It ran once over all four documents, and runs once in each file\nover that file's document, so 162 cases are 165.\n\nThe three lines in the documents that cite the old path name their own test\nfile. test/shard-weights.generated.json is unchanged: it is regenerated from\nrecords and never edited, so it still holds the old file's line and none for\nthe new files, which are dealt at the table's middle weight until it is.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "aac38407b966ae36251854d2802469096f26e5a6",
-      "timestamp": "2026-12-17T11:17:46.518Z",
-      "commits": [
-        {
-          "sha": "aac38407b966ae36251854d2802469096f26e5a6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:14:12-07:00",
-          "message": "feat(themes): the harmony knobs shape every harmony variation (#1134)\n\n* feat(themes): the harmony knobs shape every harmony variation\n\nSpread, count and run built only a standalone `fan` variation, so on any\nharmony scheme the knob steppers changed the number shown and nothing on\nthe bar, and a lighting effect cast its hue only under `fan`.\n\nEach scheme is now its points, and the knobs lay a fan over every point:\n`count` hues `spread` degrees apart, centred on the point, held for `run`\nplaces. The hues go spoke by spoke, each spoke visiting every point, so a\nshort row already walks the scheme. Analogous is the scheme of one point,\nthe plain fan, so `fan` is no longer a variation of its own and the 🌈\nsegment no longer selects it. A count of 1 is the plain scheme. Every\nharmony variation casts its hue under a lighting effect.\n\nScheme points and fan spokes resolve through one fitter, so the separate\nnearest-safe-turn path for scheme points is gone.\n\n* fix(themes): a scheme's spokes on one root are fitted together, and the catalogue builds every variation from the knobs\n\nReview pass 1 on the harmony knobs:\n- Fit every spoke a scheme lays on one palette root as one set, so two\n  points' fans that come near each other draw distinct hues (split and\n  golden repeated a colour at the default knobs).\n- The variation catalogue holds a builder per name; a harmony scheme is\n  built from the draw's knobs and nothing reads it at resting values.\n- A spoke travels as a string with its spelling and a refusing parse side\n  by side; a fan of one spoke has one identity whatever the spread.\n- 🌈 opens the harmony variations, so the knobs have a scheme to shape.\n- The knobs box compares by value; the interning map is gone.\n- Tests pin the drawn colours and the default angles instead of asking\n  the production fit for its own answer.\n\n* fix(themes): a spoke parses only its own spelling, a scheme is fitted once, and the harmony domain change bumps the settings schema\n\nReview pass 2 on the harmony knobs:\n- The spoke parse accepts only a string that spells its own spoke back,\n  and an index past the scheme's spokes is refused by name.\n- Each scheme's roles are fitted once per palette, depth and rung, and\n  decorRole indexes them.\n- harmonyCount's domain now starts at 1 and fan left the variation enum,\n  so the settings schema is 3: an older host checks picks against its\n  own domains and would refuse a count of 1 after the gate passed it.\n- The tests' resting knobs come from the loader's floors, and the\n  distinct-hue test runs over a grid of knobs.\n\n* fix(config): the harmony segment steps through the schemes with a carousel\n\nBundled controls open carousels, not menu grids, and the segment's own\neffect control is one. The scheme carousel also shows which scheme is in\nforce, and its name returns to harmony-analogous as the effect's name\nreturns to none."
         }
       ]
     }
