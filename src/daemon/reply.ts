@@ -837,7 +837,20 @@ const REPLIES: Replies = {
       // reply is that same TIMEOUT, which the connection drops and logs as
       // dropped. Read once, as the reply starts: a command read in time is
       // held, and its client is told nothing before its own outcome.
-      if (timedOut()) return stay(timeoutResponse(accepted.id));
+      if (timedOut()) {
+        // [LAW:nothing-unseen] Said under the request's id, which its
+        // TIMEOUT answer carried. The connection's drop line says only that a
+        // reply went to no one, as it does for a request that ran.
+        parts.log(
+          "info",
+          eventLine("recording", [
+            ["req", String(accepted.id)],
+            ["outcome", "not-carried-out"],
+            ["reason", "its client was already told TIMEOUT"],
+          ]),
+        );
+        return stay(timeoutResponse(accepted.id));
+      }
       try {
         const command = recordingCommandOf(req.command);
         return stay({ ok: true, output: await parts.recordRenderer(command) });

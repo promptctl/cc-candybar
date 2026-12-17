@@ -307,22 +307,32 @@ describe("a connection over a stream", () => {
     ]);
   });
 
-  // [LAW:verifiable-goals] A TIMEOUT to a click means its action did not run, so a
-  // click that was read is answered with its own outcome, however long it
-  // takes. Only a click whose frame was not read before the
-  // backstop answered was told TIMEOUT.
-  describe("a click request", () => {
-    const CLICK: Request = {
-      v: PROTOCOL_VERSION,
-      kind: "click",
-      url: "cc-candybar://x",
-    };
-
+  // [LAW:verifiable-goals] The daemon's TIMEOUT answer to a request of a kind
+  // held once read means it did not run, so one that was read is answered with
+  // its own outcome, however long it takes. Only one whose frame was not read
+  // before the backstop answered is told TIMEOUT. A click is held because it
+  // is the person's decision, and a recording command because it can queue
+  // behind a turn, replace a process or publish a file, and its client waits
+  // for that.
+  const CLICK: Request = {
+    v: PROTOCOL_VERSION,
+    kind: "click",
+    url: "cc-candybar://x",
+  };
+  const RECORDING: Request = {
+    v: PROTOCOL_VERSION,
+    kind: "recording",
+    command: { action: "stop", renderer: DEFAULT_RENDERER_NAME },
+  };
+  describe.each<[string, Request]>([
+    ["a click request", CLICK],
+    ["a recording request", RECORDING],
+  ])("%s", (_kind, REQUEST) => {
     test("read before the backstop answered outlives it and is answered with its own reply", async () => {
       const request = held();
       const daemon = standIn({ handle: request.handle });
       const { send, received, ended } = open(daemon);
-      send(CLICK);
+      send(REQUEST);
       await settled();
 
       jest.advanceTimersByTime(REQUEST_TIMEOUT_MS * 3);
@@ -348,7 +358,7 @@ describe("a connection over a stream", () => {
       const request = held();
       const daemon = standIn({ handle: request.handle });
       const { client, received } = open(daemon);
-      client.write(encodeFrame(CLICK));
+      client.write(encodeFrame(REQUEST));
       jest.advanceTimersByTime(REQUEST_TIMEOUT_MS);
       await settled();
       expect(received).toEqual([]);
@@ -371,7 +381,7 @@ describe("a connection over a stream", () => {
       await settled();
       expect(received).toMatchObject([{ ok: false, code: "TIMEOUT" }]);
 
-      client.write(encodeFrame(CLICK));
+      client.write(encodeFrame(REQUEST));
       await settled();
       expect(request.timedOut()).toBe(true);
       expect(request.clientLeft()).toBe(false);
@@ -389,48 +399,13 @@ describe("a connection over a stream", () => {
     test("whose client hangs up while it is held is said to have left", async () => {
       const request = held();
       const { client, send } = open(standIn({ handle: request.handle }));
-      send(CLICK);
+      send(REQUEST);
       await settled();
       expect(request.clientLeft()).toBe(false);
 
       client.destroy();
       await settled();
       expect(request.clientLeft()).toBe(true);
-    });
-  });
-
-  // [LAW:verifiable-goals] A recording command can queue behind a turn, replace
-  // a process or publish a file, and its client waits for that. So one the
-  // daemon has read is held as a click is: answered with its own outcome,
-  // never with a TIMEOUT for work it is carrying out.
-  describe("a recording request", () => {
-    const RECORDING: Request = {
-      v: PROTOCOL_VERSION,
-      kind: "recording",
-      command: { action: "stop", renderer: DEFAULT_RENDERER_NAME },
-    };
-
-    test("read before the backstop answered outlives it and is answered with its own reply", async () => {
-      const request = held();
-      const daemon = standIn({ handle: request.handle });
-      const { send, received, ended } = open(daemon);
-      send(RECORDING);
-      await settled();
-
-      jest.advanceTimersByTime(REQUEST_TIMEOUT_MS * 3);
-      await settled();
-      expect(received).toEqual([]);
-      expect(request.timedOut()).toBe(false);
-      expect(daemon.stats.requestsTimedOut).toBe(0);
-      expect(daemon.stats.inFlight).toBe(1);
-
-      const settle = jest.fn();
-      request.answer(replyWith({ settled: settle }));
-      await settled();
-      expect(received).toEqual([ANSWER]);
-      expect(ended()).toBe(true);
-      expect(settle.mock.calls).toEqual([[TAKEN]]);
-      expect(daemon.stats.inFlight).toBe(0);
     });
   });
 

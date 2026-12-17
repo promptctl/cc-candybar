@@ -71,8 +71,7 @@ export interface TransientOutcome {
 //   guard: it means no complete frame was read before the guard answered, and
 //   the request is not carried out if one arrives (request-deadline.ts). Only
 //   this phase says so: a wait our own clock ended says nothing of whether the
-//   request ran. The record command prints every phase alike, so what it
-//   prints does not say which.
+//   request ran.
 export type BusyPhase = TimeoutPhase | "backstop";
 
 export interface BusyOutcome {

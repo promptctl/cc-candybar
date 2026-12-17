@@ -139,6 +139,8 @@ test("a recording command whose frame the daemon reads after the guard answered 
   const clock = heldClock(new Date(), reportingClock);
   const daemon = startDaemon(env, { clock });
   try {
+    const from = logLines(env).length;
+
     // As the late click's: the guard's timer and its deferred turn run in the
     // one advance, before the frame is read.
     const opened = openedOn(daemon.connect());
@@ -148,18 +150,28 @@ test("a recording command whose frame the daemon reads after the guard answered 
       () => opened.received.length > 0,
       "the command's answer",
     );
-    expect(opened.received).toMatchObject([{ ok: false, code: "TIMEOUT" }]);
+    const [answer] = opened.received;
+    expect(answer).toMatchObject({ ok: false, code: "TIMEOUT" });
+    const { request } = answer as Extract<Response, { code: "TIMEOUT" }>;
 
-    // The daemon then reads the frame, and says its reply went to no one: by
-    // that line it has ruled on the command.
-    await loggedWhen(
+    // The daemon then reads the frame, and says under the id its TIMEOUT
+    // carried that the command was not carried out, and why.
+    const refusal = (all: readonly string[]): string | undefined =>
+      all
+        .slice(from)
+        .find(
+          (line) =>
+            line.includes("] recording ") &&
+            fieldsOf(line).get("req") === String(request),
+        );
+    const lines = await loggedWhen(
       env,
-      (all) =>
-        all.some((line) =>
-          line.includes("answer dropped: the client was already told TIMEOUT"),
-        ),
-      "the late command's dropped reply",
+      (all) => refusal(all) !== undefined,
+      "the late command's recording event",
     );
+    const event = fieldsOf(refusal(lines)!);
+    expect(event.get("outcome")).toBe("not-carried-out");
+    expect(event.get("reason")).toBe("its client was already told TIMEOUT");
 
     // A recording that started is one the daemon holds, and the same command
     // given again is told so. Told it starts one now, none was held.

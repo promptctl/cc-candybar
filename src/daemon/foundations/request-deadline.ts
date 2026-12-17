@@ -62,7 +62,9 @@ export const backstopBoundsRead = (kind: unknown): boolean =>
   BACKSTOP_BOUNDS_READ[kind as Request["kind"]];
 
 // [LAW:single-enforcer] The timeout sent by the connection backstop or by
-// the render that learned its reply cannot arrive within its own deadline.
+// the render that learned its reply cannot arrive within its own deadline. A
+// recording command's reply makes it too, for a frame read after the backstop
+// answered: it repeats the answer its client already has, and reaches no one.
 export const timeoutResponse = (
   request: RequestId,
   error = `request exceeded ${REQUEST_TIMEOUT_MS}ms`,
