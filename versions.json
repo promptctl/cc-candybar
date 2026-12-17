@@ -4,15 +4,29 @@
     {
       "version": "pr-1145",
       "ref": "refs/pull/1145/merge",
-      "sha": "4bc0ae47c1e3c032e9fc88af579b9c001adaabfe",
-      "timestamp": "2026-12-17T01:34:47.916Z",
+      "sha": "665ded3582dce2ad92cec67a1001c2b5c630dbb1",
+      "timestamp": "2026-12-17T01:51:27.189Z",
       "commits": [
         {
-          "sha": "4bc0ae47c1e3c032e9fc88af579b9c001adaabfe",
+          "sha": "665ded3582dce2ad92cec67a1001c2b5c630dbb1",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T01:33:42Z",
-          "message": "Merge f8acd85ff41413b7629296157ca54b0087643665 into a831613d7fc9a2b991eb73f77fbf605339a634f8\n"
+          "timestamp": "2026-12-16T18:49:59-07:00",
+          "message": "Merge ecb550f71fa62dfb553e8abf6f38e0e8d3db90df into a831613d7fc9a2b991eb73f77fbf605339a634f8\n"
+        },
+        {
+          "sha": "ecb550f71fa62dfb553e8abf6f38e0e8d3db90df",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T18:49:47-07:00",
+          "message": "test(webkit): restore Look before measuring paint and save completed captures\n\nRun 49951671646 timed out navigating to Look as the cold WebKit renderer held the mailbox. The recording test still navigates by pointer. Start the paint test from the saved menu, keep every effect and speed click, and upload the recording independently of the other cases.\n"
+        },
+        {
+          "sha": "1eb5822420b99bbd65355031bc3ce0fb84d81a9d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T18:42:16-07:00",
+          "message": "refactor(settings): bind the draw to one renderer and share click snapshots\n\nAddress Claude review 1 on PR #1145. Derive renderer rows and inputs from one table, check reserved roots together, and project only the drawing renderer into the walk. Report the passing value in draw facts and keep the committed value for the clock. Both session stores explain discarded shared picks.\n\nKeep the accepted-motion clock required by tz22.bzc. A follower alone cannot say what a person saw. Keep the window engine in its typed family as the ticket requires. Benchmarks author preferences with the family constructor’s key function, leaving membership and effective reads in the configuration layer.\n"
         },
         {
           "sha": "f8acd85ff41413b7629296157ca54b0087643665",
