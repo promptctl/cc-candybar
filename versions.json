@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1164",
+      "ref": "refs/pull/1164/merge",
+      "sha": "1e396e354fa3eeacbbd974bb951fbdbcc05a7e12",
+      "timestamp": "2026-12-17T13:23:13.659Z",
+      "commits": [
+        {
+          "sha": "1e396e354fa3eeacbbd974bb951fbdbcc05a7e12",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T06:21:49-07:00",
+          "message": "Merge b1f98c46dab1bea86fcb36c7b42fd669c4e05494 into 3942db4dfa4629aefe0d9a603e70f30680cba4a1\n"
+        },
+        {
+          "sha": "b1f98c46dab1bea86fcb36c7b42fd669c4e05494",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T06:21:13-07:00",
+          "message": "feat(motion): keep controls live as each label settles\n\nKeep pending labels separate from unrelated actions and wake at the next cue. Bind input to each painted placement, track surface ownership across asynchronous draws, and update the landing with current readings on one clock. Reuse its light and recoil on a service recovery.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1163",
       "ref": "refs/pull/1163/merge",
       "sha": "b743adb0dcef191dae90bb5efc88e51cd62a3c44",
