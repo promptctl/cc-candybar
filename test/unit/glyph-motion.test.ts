@@ -148,7 +148,6 @@ const ready = {
   kind: "ready",
   seed: 13,
   lane: "statusline",
-  animation: scrambleIn,
 } satisfies Startup;
 const at = (ms: number) => ({
   at: instantOf(new Date(ms)),
@@ -256,10 +255,18 @@ test("the same erase can run without a cursor", () => {
 const play = (
   animation: GlyphAnimation,
   body = bar("First label", "Last label"),
+  lane: "pane" | "statusline" = "statusline",
 ) => {
-  let state: Startup = { ...ready, animation };
+  const entrances = { statusline: animation, pane: animation };
+  let state: Startup = { ...ready, lane };
   return (ms: number, live = body) => {
-    const { frame, change } = drawStartup(state, live, "visible", at(ms));
+    const { frame, change } = drawStartup(
+      state,
+      live,
+      "visible",
+      at(ms),
+      entrances,
+    );
     if (change) state = change.next;
     return frame;
   };
@@ -328,7 +335,7 @@ test.each([scrambleIn, typeIn])(
     const wide = barOf([styled, continuation, seam, control]);
     const narrow = barOf([styled], [continuation], [seam, control]);
     const statusline = play(animation, narrow);
-    const pane = play(animation, wide);
+    const pane = play(animation, wide, "pane");
     const publish = publishingFrames(TEST_SIGNER);
     const direct = publish(wide);
     for (const ms of [0, 350, 650, 1300]) {

@@ -12,7 +12,7 @@ import type { SessionId } from "../daemon/foundations/session-id.js";
 import type { WorldState } from "../facts/world-state.js";
 import type { Subscriptions } from "../renderer-interface/interface.js";
 import { sectionsOfSighting } from "../daemon/foundations/session-sighting.js";
-import type { Lane } from "../config/lanes.js";
+import type { TerminalLane } from "../config/lanes.js";
 import type { Frame } from "../render/frame.js";
 import type { Readings } from "../utils/instant.js";
 import type { DaemonLogger } from "../utils/logger.js";
@@ -91,7 +91,11 @@ export class WorldStates {
       if (selected === startup) continue;
       this.startups.set(session, selected);
       if (selected.kind === "finished")
-        this.startupEvent(session, "other-renderer", lane);
+        this.startupEvent(
+          session,
+          "other-renderer",
+          "lane" in startup ? startup.lane : undefined,
+        );
     }
   }
 
@@ -119,13 +123,14 @@ export class WorldStates {
     this.startupEvent(session, event, from.lane);
   }
 
-  // [LAW:nothing-unseen] Record the admission and its committed decisions.
+  // [LAW:nothing-unseen] A lane names the entrance being reported, even
+  // when a switch to a different renderer ends it before the first draw.
   private startupEvent(
     session: SessionId,
     event: StartupEvent,
-    lane?: Lane | null,
+    lane?: TerminalLane,
   ): void {
-    const source = lane === undefined ? "" : ` lane=${lane ?? "native"}`;
+    const source = lane === undefined ? "" : ` lane=${lane}`;
     this.log(
       "info",
       `terminal startup sid=${JSON.stringify(session)}${source} ${event}`,

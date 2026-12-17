@@ -41,6 +41,8 @@ interface GlyphSample {
 }
 
 type GlyphPaint = (sample: GlyphSample) => string[];
+// [LAW:one-type-per-behavior] Every cue direction supplies paint. A new
+// direction cannot silently inherit the erase.
 type GlyphMotion = Readonly<Record<Cue["kind"], GlyphPaint>>;
 
 // [LAW:one-source-of-truth] The cue supplies eased travel. Rich reads that
@@ -61,7 +63,6 @@ export function glyphEffect(
 export function perRow(paint: GlyphPaint): GlyphPaint {
   return (draw) => {
     const { cells } = draw;
-    if (cells[0]?.row === cells.at(-1)?.row) return paint(draw);
     const rows: FittedGlyphCell[][] = [];
     for (const cell of cells) {
       if (cell.row !== rows.at(-1)?.[0]?.row) rows.push([]);
@@ -127,11 +128,15 @@ export const scrambleIn: GlyphAnimation = {
   glyphs: { enter: glyphEffect(scramble), exit: erase },
 };
 
+// Reverse the deadlines in fitted reading order, so even after a wrap
+// the final label settles first. Each label still types left to right.
 export const typeIn: GlyphAnimation = {
   schedule: (labels, seed) => assemble(labels.toReversed(), seed),
   glyphs: { enter: perRow(shadedCursor(glyphEffect(typewriter))), exit: erase },
 };
 
+// [LAW:one-type-per-behavior] Both presentations paint the same fitted
+// glyph identities, including after projection into pixel coordinates.
 function paintGlyphs(
   motion: GlyphMotion,
   solids: readonly Solid[],

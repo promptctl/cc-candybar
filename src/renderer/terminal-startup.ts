@@ -1,4 +1,4 @@
-import type { Drawing, Lane } from "../config/lanes.js";
+import type { Drawing, Lane, TerminalLane } from "../config/lanes.js";
 import { sample } from "../render/choreography.js";
 import type { Frame } from "../render/frame.js";
 import {
@@ -14,18 +14,17 @@ import type { Readings, Tick } from "../utils/instant.js";
 
 const EMPTY: Picture<"cells"> = { units: "cells", lines: [] };
 
-type TerminalLane = Exclude<Lane, "window">;
-const animations: Record<TerminalLane, GlyphAnimation> = {
+// [LAW:one-source-of-truth] The lane selects an entrance. The timing
+// state holds only that lane, so it cannot disagree with the selection.
+type TerminalAnimations = Readonly<Record<TerminalLane, GlyphAnimation>>;
+const DEFAULT_ANIMATIONS: TerminalAnimations = {
   statusline: scrambleIn,
   pane: typeIn,
 };
 
 // [LAW:types-are-the-program] Only a bound entrance can play. Only a
 // playing entrance owns a clock. A spent admission keeps neither.
-type Entrance = {
-  readonly lane: TerminalLane;
-  readonly animation: GlyphAnimation;
-} & (
+type Entrance = { readonly lane: TerminalLane } & (
   | { readonly kind: "ready"; readonly seed: number }
   | {
       readonly kind: "playing";
@@ -45,18 +44,13 @@ export function selectStartup(startup: Startup, lane: Lane | null): Startup {
   if (startup.kind !== "admitted")
     return startup.lane === lane ? startup : { kind: "finished" };
   if (lane === null || lane === "window") return { kind: "finished" };
-  return {
-    kind: "ready",
-    seed: startup.seed,
-    lane,
-    animation: animations[lane],
-  };
+  return { kind: "ready", seed: startup.seed, lane };
 }
 
 export type StartupView = "visible" | "passive" | "covered" | "disabled";
 
-// Polls, hidden feeds and the independently presented window leave a
-// terminal's first visible frame to its subscriber.
+// [LAW:single-enforcer] Only a visible terminal feed can spend startup.
+// The local window presents independently of the feed's receipts.
 export function startupViewOf(
   drawing: Drawing,
   enabled: boolean,
@@ -108,6 +102,7 @@ export function drawStartup(
   frame: Frame,
   view: StartupView,
   readings: Readings,
+  animations: TerminalAnimations = DEFAULT_ANIMATIONS,
 ): StartupDraw {
   if (
     startup.kind === "finished" ||
@@ -121,7 +116,8 @@ export function drawStartup(
       ? finish(startup, frame, "interrupted")
       : { frame };
 
-  const { lane, animation } = startup;
+  const { lane } = startup;
+  const animation = animations[lane];
   const scene = glyphPicture(frame, animation.glyphs);
   const { incoming } = changingSections(EMPTY, scene.picture, "all");
   const labels = incoming.filter(hasLabel);
@@ -136,7 +132,6 @@ export function drawStartup(
           kind: "playing" as const,
           start: readings.tick,
           lane,
-          animation,
           assembly: animation.schedule(labels, startup.seed),
         };
   const elapsed = (readings.tick - playing.start) * 1000;

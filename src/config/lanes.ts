@@ -55,6 +55,7 @@ export const LANES = {
 export const ENGINE_NAMES = ["node", "webkit"] as const;
 export type RendererEngine = (typeof ENGINE_NAMES)[number];
 export type Lane = keyof typeof LANES;
+export type TerminalLane = Exclude<Lane, "window">;
 export const { names: LANE_NAMES, record: perLane } = keyedBy(LANES);
 
 // What a renderer needs before a session can choose it, said once each: the
@@ -222,7 +223,7 @@ export const drawingRenderer = (
 
 export type DeclaredLane =
   | {
-      readonly lane: Exclude<Lane, "window"> | null;
+      readonly lane: TerminalLane | null;
       readonly engine?: RendererEngine;
     }
   | {

@@ -65,6 +65,8 @@ export interface RendererBoot extends Grows {
   readonly settingsSchema?: number;
   readonly settingsReels?: true;
   readonly settingsTransactions?: true;
+  // [LAW:locality-or-seam] The original wire name negotiates the fresh
+  // context marker. The renderer binds it to its chosen terminal lane.
   readonly juicedStartup?: true;
   readonly locations: Locations & Grows;
   readonly region: RegionalSettings & Grows;
