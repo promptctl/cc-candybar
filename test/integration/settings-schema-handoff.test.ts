@@ -6,6 +6,7 @@ import {
   SessionConfigs,
   ephemeralSessionConfigs,
 } from "../../src/daemon/session-configs";
+import { CURRENT_SETTINGS_SCHEMA } from "../../src/renderer-interface/settings-schema";
 import { heardContextOf } from "../../src/renderer-interface/request-context";
 import type { RequestId } from "../../src/renderer-interface/interface";
 import { hostLineOf } from "../../src/renderer-interface/wire";
@@ -22,11 +23,11 @@ import {
 } from "../helpers/main-renderer";
 
 const source = JSON.stringify({
-  globals: { harmonyCount: 3, variation: "fan" },
+  globals: { harmonyCount: 3, variation: "harmony-split" },
   themeDefaults: { nord: { shade: "muted", variation: "harmony-split" } },
   presets: {
     concert: {
-      globals: { padding: 2, harmonyRun: 5, variation: "fan" },
+      globals: { padding: 2, harmonyRun: 5, variation: "harmony-split" },
       fixedPlacements: { "candybar.menu": { shade: "muted" } },
     },
   },
@@ -59,7 +60,7 @@ test.each([false, true])(
           ...bootOf(),
           settingsReels: true,
           settingsTransactions: true,
-          ...(current && { settingsSchema: 2 }),
+          ...(current && { settingsSchema: CURRENT_SETTINGS_SCHEMA }),
         },
       }),
     );
@@ -105,13 +106,15 @@ test.each([false, true])(
       throw Error("missing debug config");
     const config = reply.snapshot.config;
     expect(config.globals.harmonyCount).toBe(current ? 3 : undefined);
-    expect(config.globals.variation).toBe(current ? "fan" : undefined);
+    expect(config.globals.variation).toBe(
+      current ? "harmony-split" : undefined,
+    );
     expect(config.presets.concert?.fixedPlacements).toEqual(
       current ? { "candybar.menu": { shade: "muted" } } : undefined,
     );
     expect(config.presets.concert?.globals).toEqual(
       current
-        ? { padding: 2, harmonyRun: 5, variation: "fan" }
+        ? { padding: 2, harmonyRun: 5, variation: "harmony-split" }
         : { padding: 2 },
     );
     expect(config.themeDefaults.nord?.shade).toBe("muted");

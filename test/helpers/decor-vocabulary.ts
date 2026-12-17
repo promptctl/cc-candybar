@@ -5,6 +5,7 @@
 // audits/decor-registry.audit.ts measure the same thing by the same words.
 
 import { ColorDepth, compositedColor, type Palette } from "@promptctl/rich-js";
+import { atRest } from "./decor";
 import {
   ColorRgba,
   getThemePalette,
@@ -16,6 +17,7 @@ import {
   KEYSTONE_HUE,
   SHADES,
   VARIATIONS,
+  variationFor,
   bandFor,
   hueOf,
   decorEntryColour,
@@ -83,7 +85,7 @@ export const drawnGround = (c: ColorRgba): ColorRgba =>
 
 // The default bar's decor: the dial's floor variation at its floor shade.
 export const TODAY: Decor = {
-  variation: VARIATIONS[floorOf("variation")],
+  variation: variationFor(floorOf("variation"), atRest),
   shade: SHADES[floorOf("shade")],
 };
 
