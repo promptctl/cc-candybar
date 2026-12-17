@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1167",
+      "ref": "refs/pull/1167/merge",
+      "sha": "8c74d6296529d7b1c86ff4bcac2520222813e692",
+      "timestamp": "2026-12-17T15:39:00.075Z",
+      "commits": [
+        {
+          "sha": "8c74d6296529d7b1c86ff4bcac2520222813e692",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T15:37:05Z",
+          "message": "Merge ca25590632b88df87d99872421c14d07499b77fa into 80b480aaa7f5ae89fd4d051c9380b4077b8cc6cd\n"
+        },
+        {
+          "sha": "ca25590632b88df87d99872421c14d07499b77fa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T08:36:44-07:00",
+          "message": "fix(config): expose both animation names to templates without the storage prefix\n"
+        },
+        {
+          "sha": "21cc35e3cd7d30e2ae37c7f38056f04edfc680e0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T08:16:01-07:00",
+          "message": "feat(motion): choose entrances and switches and bind a response to a reading\n\ncandybar-transitions-kfe1.zb3\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "80b480aaa7f5ae89fd4d051c9380b4077b8cc6cd",
@@ -13,28 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T08:30:12-07:00",
           "message": "feat(menu): open ⁈ About and replay animations on the live bar (#1166)\n\n* feat(menu): open ⁈ About and replay animations on the live bar\n\nList the running version, renderer and available animation examples behind the open menu. Reuse fitted entrances and impact compositions for session-local playback, including slow motion and repeatable replays.\n\ncandybar-transitions-kfe1.z7q\n\n* fix(build): stamp the portable renderer with the CLI version and exercise About in recorded menus"
-        }
-      ]
-    },
-    {
-      "version": "pr-1167",
-      "ref": "refs/pull/1167/merge",
-      "sha": "fdd6ef98c7f86d73f6635b47d5b3a37b9964c56b",
-      "timestamp": "2026-12-17T15:33:54.655Z",
-      "commits": [
-        {
-          "sha": "fdd6ef98c7f86d73f6635b47d5b3a37b9964c56b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T08:31:11-07:00",
-          "message": "Merge 21cc35e3cd7d30e2ae37c7f38056f04edfc680e0 into 80b480aaa7f5ae89fd4d051c9380b4077b8cc6cd\n"
-        },
-        {
-          "sha": "21cc35e3cd7d30e2ae37c7f38056f04edfc680e0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T08:16:01-07:00",
-          "message": "feat(motion): choose entrances and switches and bind a response to a reading\n\ncandybar-transitions-kfe1.zb3\n"
         }
       ]
     },
