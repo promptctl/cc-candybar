@@ -59,7 +59,7 @@ export const SETTINGS: Readonly<Record<SettingName, SettingProjection>> =
         {
           configKey: field,
           sessionKey: name,
-          effectiveVar: effectiveVarOf(effectiveName(name)),
+          effectiveVar: effectiveVarOf(name),
           ...GLOBAL_FIELDS[field].control,
         },
       ];

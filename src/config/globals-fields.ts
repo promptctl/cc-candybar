@@ -449,10 +449,6 @@ const menuGlyphSpec: FieldSpec<string> = {
 
 // ─── The rows ────────────────────────────────────────────────────────────────
 
-// [LAW:one-source-of-truth] The value a setting publishes for templates to
-// read: `<setting>.effective`. A control's `unavailable` reads another setting's
-// value under this name, and the settings table publishes it under the same.
-export const shownVarOf = (name: string): string => name + ".shown";
 // [LAW:one-source-of-truth] The namespace belongs to the stored pick.
 // The effective value keeps the same field name as the configuration.
 export type EffectiveName<K extends string> =
@@ -462,7 +458,10 @@ export function effectiveName<K extends string>(key: K): EffectiveName<K> {
     key.startsWith(SETTINGS_NS) ? key.slice(SETTINGS_NS.length) : key
   ) as EffectiveName<K>;
 }
-export const effectiveVarOf = (name: string): string => `${name}.effective`;
+export const effectiveVarOf = (key: string): string =>
+  `${effectiveName(key)}.effective`;
+export const shownVarOf = (key: string): string =>
+  `${effectiveName(key)}.shown`;
 
 const RENDERER_LABEL = `${RENDERER_GLYPH} renderer`;
 // The variable the settings menu declares for why a session cannot choose a

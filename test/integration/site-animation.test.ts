@@ -50,19 +50,21 @@ test("the published plugins bind recovery to the deployment or the health readin
       const config={
         globals:{renderer:"web",startupAnimation:"forwardTypeIn"},
         actions:{move:{settings:[{key:"renderer",value:"juiced"},{key:"candybar.switchAnimation",value:"shatter"}]}},
-        segments:{go:{template:'{{ action "move" "Move" }}'}},
+        segments:{go:{template:'{{ action "move" "Move" }} {{ .startupAnimation.shown }}/{{ .switchAnimation.shown }}'}},
         root:{h:["go"]},
       };
       assert.deepEqual(guide.apply(JSON.stringify(config),"qwen"),[]);
       const start=await draw();
       assert.ok(start.window);
       assert.equal(start.switchAnimation,"letters");
+      assert.match(text(start), /forwardTypeIn\\/letters/);
       start.commit();
       const target=start.lines.flat().find(cell=>cell.runs.some(r=>r.text.includes("Move")));
       assert.equal(await guide.activate(target.link.url),null);
       const next=await draw();
       assert.ok(!next.window);
       assert.equal(next.switchAnimation,"shatter");
+      assert.match(text(next), /forwardTypeIn\\/shatter/);
       next.commit();
     `,
   ));
