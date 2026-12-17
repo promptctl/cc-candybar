@@ -14,23 +14,22 @@ const fs = require("node:fs");
 
 const Sequencer = require("@jest/test-sequencer").default;
 
-const { WEIGHTS_FILE, deal, parseWeights, startOrder, weigher } = require("../scripts/lib/shard-weights.cjs");
+const { WEIGHTS_FILE, deal, parseWeights, startOrder, weighing } = require("../scripts/lib/shard-weights.cjs");
 const { fileOf } = require("../scripts/lib/test-records.cjs");
 
-const weights = parseWeights(fs.readFileSync(WEIGHTS_FILE, "utf8"));
-const weightOf = weigher(weights);
+const weighingOf = weighing(parseWeights(fs.readFileSync(WEIGHTS_FILE, "utf8")));
 
 /** @typedef {Parameters<Sequencer["shard"]>[0][number]} Test */
 
 /**
- * A test as the deal and the start order take it: what its file weighs in the
- * deal, and apart from that whether the table holds the file. Its file is
- * named as the records name it, which is how the table is keyed.
+ * A test as the deal and the start order take it: its file, with what the
+ * table says of it. Its file is named as the records name it, which is how
+ * the table is keyed.
  * @param {Test} test
  */
 const weighed = (test) => {
   const file = fileOf(test.context.config.rootDir, test.path);
-  return { file, weight: weightOf(file), inTable: weights.has(file), test };
+  return { file, ...weighingOf(file), test };
 };
 
 /** @param {ReadonlyArray<{ weight: number }>} entries */
@@ -57,12 +56,13 @@ class WeightedSequencer extends Sequencer {
   }
 
   /**
-   * Jest's own order: a file that failed last time first, then by the times
-   * its cache holds. Where it holds no time for a file it goes by the file's
-   * size, and only that is replaced: in the places Jest gave those files, the
-   * ones the table does not hold start first and the rest heaviest first
-   * (`startOrder` says why). A CI job holds no time for any file, so that is
-   * its whole order.
+   * Jest's own order: a file that failed last time before one that did not,
+   * then a file its cache holds no time for before one it holds a time for,
+   * then the larger of two files it holds no time for and the longer of two
+   * it does. Only the files it holds no time for move, within the places Jest
+   * gave them: the ones the table does not hold go first and keep Jest's order
+   * by size, and the ones it holds follow, heaviest first (`startOrder` says
+   * why). A CI job holds no time for any file, so that is its whole order.
    *
    * Jest's sort leaves on each test the time it holds for it, and nothing
    * where it holds none, so the tests are read after it.

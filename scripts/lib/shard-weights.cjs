@@ -81,19 +81,35 @@ function weigh(records, files) {
 }
 
 /**
+ * What the table says of a file, from one read of it: the weight the deal
+ * takes the file at, and apart from that whether the table holds the file.
+ *
  * [LAW:dataflow-not-control-flow] Every file has a weight, so every file is
  * dealt the same way: one the table does not hold weighs what the table's
  * middle file does, and an empty table weighs every file alike. A stale table
- * costs balance and never a test. The middle weight is a guess that suits the
- * deal, since most new files are small and it keeps the shards level. It is no
- * measure of the file, so a job does not start such a file by it
- * (`startOrder`).
+ * costs balance and never a test. The middle weight is a guess, and a job
+ * does not start such a file by it (`startOrder`).
+ * @param {Weights} weights
+ * @returns {(file: string) => { weight: number, inTable: boolean }}
+ */
+function weighing(weights) {
+  const unweighed = middle([...weights.values()]) ?? 1;
+  return (file) => {
+    const held = weights.get(file);
+    return { weight: held ?? unweighed, inTable: held !== undefined };
+  };
+}
+
+/**
+ * [LAW:one-source-of-truth] A file's weight alone, of the same weighing: the
+ * gate's report sets a shard's time against what its files were dealt by, and
+ * starts nothing.
  * @param {Weights} weights
  * @returns {(file: string) => number}
  */
 function weigher(weights) {
-  const unweighed = middle([...weights.values()]) ?? 1;
-  return (file) => weights.get(file) ?? unweighed;
+  const weighingOf = weighing(weights);
+  return (file) => weighingOf(file).weight;
 }
 
 /**
@@ -147,17 +163,18 @@ function deal(entries, shardCount) {
 /**
  * The order a job starts its files in. The order given stands, and only the
  * untimed entries move, into the places the untimed held: first the files the
- * table does not hold, by path, then the files it holds, heaviest first. With
- * all timed it is the order given.
+ * table does not hold, in the order given, then the files it holds, heaviest
+ * first. With all timed it is the order given.
  *
  * [LAW:types-are-the-program] An entry says whether the table holds its file,
  * apart from the weight it carries: for a file the table does not hold, that
- * weight is the deal's guess and measures nothing. A place by the guess is
- * near the job's end, because the files after the middle of a list that is
- * heaviest first are its quick ones. A file that turns out long would run on
- * alone there and add its whole length to the job. Started first, its length
- * is shared over the job's workers like any other file's. So such a file
- * starts first, and its weight is not read here.
+ * weight is the deal's guess and measures nothing, so it is not read here.
+ * Placed by the guess, such a file would start near the job's end, since the
+ * files a job starts last are its quick ones, and one that turned out long
+ * would run on alone and add its whole length to the job. So these files
+ * start ahead of every file the table holds, in the order given, which is all
+ * that is known of them. The price is that the job's heaviest held file can
+ * start late, by up to those files' total time over the job's workers.
  *
  * [LAW:types-are-the-program] An entry says whether a time is held for its
  * file and never what the time is. A time held is the milliseconds of the
@@ -171,11 +188,21 @@ function deal(entries, shardCount) {
 function startOrder(entries) {
   const untimed = entries.filter((entry) => !entry.timed);
   const order = [
-    ...untimed.filter((entry) => !entry.inTable).sort((a, b) => compareText(a.file, b.file)),
+    ...untimed.filter((entry) => !entry.inTable),
     ...untimed.filter((entry) => entry.inTable).sort(heavierFirst),
   ].values();
   // One untimed entry is drawn for each untimed place, so the draw never ends early.
   return entries.map((entry) => (entry.timed ? entry : /** @type {T} */ (order.next().value)));
 }
 
-module.exports = { WEIGHED_RUN, WEIGHTS_FILE, deal, parseWeights, serializeWeights, startOrder, weigh, weigher };
+module.exports = {
+  WEIGHED_RUN,
+  WEIGHTS_FILE,
+  deal,
+  parseWeights,
+  serializeWeights,
+  startOrder,
+  weigh,
+  weigher,
+  weighing,
+};

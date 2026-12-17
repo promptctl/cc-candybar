@@ -11,6 +11,7 @@ import {
   startOrder,
   weigh,
   weigher,
+  weighing,
 } from "../../scripts/lib/shard-weights.cjs";
 import { drawInt, seededRng } from "../helpers/seeded-trees";
 
@@ -100,16 +101,16 @@ describe("the deal", () => {
   });
 });
 
-// The order it is handed is Jest's, which starts a file that failed last time
-// first and then goes by the times its cache holds. A timed file's weight is in
-// every list here, lighter or heavier than its neighbours, to show it moves
-// nothing.
+// The order it is handed is Jest's, which the sequencer's `sort` states
+// (test/weighted-sequencer.cjs). A timed file's weight is in every list here,
+// lighter or heavier than its neighbours, to show it moves nothing.
 describe("the order a job starts its files in", () => {
   const timed = (file: string, weight: number) => ({ file, weight, inTable: true, timed: true });
   const untimed = (file: string, weight: number) => ({ file, weight, inTable: true, timed: false });
   const notInTable = (entry: ReturnType<typeof untimed>) => ({ ...entry, inTable: false });
   const files = (entries: readonly Entry[]) => entries.map((entry) => entry.file);
-  // What the deal weighs a file the table does not hold: the table's middle weight.
+  // A stand-in for the weight the deal gives a file the table does not hold. It
+  // is no table's middle: these lists are handed to the order with no table.
   const MIDDLE = 2_400;
 
   test("with no file timed is heaviest first, and by path where two weigh the same", () => {
@@ -144,9 +145,9 @@ describe("the order a job starts its files in", () => {
     ]);
   });
 
-  test("with no file timed starts the files the table does not hold first, by path, then the rest heaviest first", () => {
-    // One file the table holds is lighter than the middle weight and one is far
-    // heavier, so no order by the one number starts the others first.
+  test("with no file timed starts the files the table does not hold first, in the order handed, then the rest heaviest first", () => {
+    // One file the table holds is lighter than the stand-in weight and one is
+    // far heavier, so no order by the one number starts the others first.
     const handed = [
       untimed("light", 100),
       notInTable(untimed("new-b", MIDDLE)),
@@ -154,10 +155,10 @@ describe("the order a job starts its files in", () => {
       untimed("at-the-middle", MIDDLE),
       notInTable(untimed("new-a", MIDDLE)),
     ];
-    expect(files(startOrder(handed))).toEqual(["new-a", "new-b", "heavy", "at-the-middle", "light"]);
+    expect(files(startOrder(handed))).toEqual(["new-b", "new-a", "heavy", "at-the-middle", "light"]);
   });
 
-  test("leaves each timed file in its place, and fills the untimed places with the files the table does not hold and then the rest heaviest first", () => {
+  test("leaves each timed file in its place, and fills the untimed places with the files the table does not hold as handed and then the rest heaviest first", () => {
     const handed = [
       timed("failed-last-time", 1),
       untimed("light", 10),
@@ -171,8 +172,8 @@ describe("the order a job starts its files in", () => {
     ];
     expect(files(startOrder(handed))).toEqual([
       "failed-last-time",
-      "new-a",
       "new-b",
+      "new-a",
       "slow-here",
       "heavy",
       "new-and-timed",
@@ -182,9 +183,15 @@ describe("the order a job starts its files in", () => {
     ]);
   });
 
-  test("goes by path among the files the table does not hold, whatever weight each carries", () => {
-    const handed = [notInTable(untimed("new-b", 90_000)), untimed("held", 5), notInTable(untimed("new-a", 1))];
-    expect(files(startOrder(handed))).toEqual(["new-a", "new-b", "held"]);
+  test("starts the files the table does not hold in the order handed, whatever path and weight each has", () => {
+    // Handed neither by path nor by weight, either way up.
+    const handed = [
+      notInTable(untimed("new-b", 5)),
+      untimed("held", 7),
+      notInTable(untimed("new-c", 90_000)),
+      notInTable(untimed("new-a", 1)),
+    ];
+    expect(files(startOrder(handed))).toEqual(["new-b", "new-c", "new-a", "held"]);
   });
 
   test("hands back the entries it was given", () => {
@@ -216,6 +223,12 @@ describe("a file's weight", () => {
     expect(weigher(new Map([["test/a.test.ts", 100]]))("test/new.test.ts")).toBe(100);
   });
 
+  test("comes with whether the table holds the file: the table's weight and held, or its middle weight and not held", () => {
+    const weighingOf = weighing(weights);
+    expect(weighingOf("test/d.test.ts")).toEqual({ weight: 90_000, inTable: true });
+    expect(weighingOf("test/new.test.ts")).toEqual({ weight: 900, inTable: false });
+  });
+
   test("a file the table does not hold is dealt like any other", () => {
     const weightOf = weigher(weights);
     const files = [...weights.keys(), "test/new-1.test.ts", "test/new-2.test.ts"];
@@ -231,14 +244,10 @@ describe("a file's weight", () => {
       ["m1", 3_000],
       ["m2", 3_000],
     ]);
-    const weightOf = weigher(table);
+    const weighingOf = weighing(table);
     // As the sequencer hands them: a weight to deal by, and apart from it
     // whether the table holds the file.
-    const entries = [...table.keys(), "n1", "n2"].map((file) => ({
-      file,
-      weight: weightOf(file),
-      inTable: table.has(file),
-    }));
+    const entries = [...table.keys(), "n1", "n2"].map((file) => ({ file, ...weighingOf(file) }));
     // Level at 12 000 a shard. Dealt as the table's heaviest, n2 would join h;
     // dealt as its lightest, both would end the second shard behind l1 and l2.
     expect(filesOf(deal(entries, 2))).toEqual([
