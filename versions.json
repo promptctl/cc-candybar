@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "7ed8c67c08b71e357caae2188893372141f80aa8",
+      "timestamp": "2026-12-17T16:09:52.828Z",
+      "commits": [
+        {
+          "sha": "7ed8c67c08b71e357caae2188893372141f80aa8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:07:06-07:00",
+          "message": "fix(menu): keep Debug controls live while previewing the bar (#1168)\n\n* feat(motion): choose entrances and switches and bind a response to a reading\n\ncandybar-transitions-kfe1.zb3\n\n* fix(config): expose both animation names to templates without the storage prefix\n\n* fix(menu): keep Debug controls live while previewing the bar\n\nAnimate the fitted bar rows independently of the menu. Replay wakes the feed even when the last selection is unchanged. Suspend automatic dismissal while Debug is open and restore it on exit.\n\ncandybar-transitions-kfe1.fh1"
+        }
+      ]
+    },
+    {
       "version": "pr-1169",
       "ref": "refs/pull/1169/merge",
       "sha": "bbd16282501d422b9c572abbf67c51240c9fd84c",
@@ -20,21 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T09:03:57-07:00",
           "message": "test: remove assertions on Markdown content\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "ce0df3ee15ac68c346620b0b12938ce06434c9df",
-      "timestamp": "2026-12-17T15:55:32.280Z",
-      "commits": [
-        {
-          "sha": "ce0df3ee15ac68c346620b0b12938ce06434c9df",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-17T15:52:17Z",
-          "message": "chore(release): set `package.json` to 1.298.0\n\n## [1.298.0](https://github.com/promptctl/cc-candybar/compare/v1.297.0...v1.298.0) (2026-12-17)\n\n### Features\n\n* **motion:** choose entrances and switches and bind responses to readings ([#1167](https://github.com/promptctl/cc-candybar/issues/1167)) ([4dc750e](https://github.com/promptctl/cc-candybar/commit/4dc750ec36579a456b5d31bf96b1d201ed140381))\n"
         }
       ]
     },
