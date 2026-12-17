@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "8a335c6d827edebeb7effd5436c2f39c014bf3de",
+      "timestamp": "2026-12-17T12:18:50.111Z",
+      "commits": [
+        {
+          "sha": "8a335c6d827edebeb7effd5436c2f39c014bf3de",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T05:16:15-07:00",
+          "message": "ci: run the WebKit panel lifetime suite locally on Mac\n\nMove the visible panel probes, staged renderer tests and both Chrome replays into pnpm test:webkit. Keep observations and recordings together in a new temporary directory for each run.\n\nRequire a scoped opt-in for visible tests and native helpers. Give the transparent fixture terminal a level between ordinary apps and the bar when visible, then return it to normal for the cover check. This keeps other apps from hiding the bar after the cover exits."
+        }
+      ]
+    },
+    {
       "version": "pr-1161",
       "ref": "refs/pull/1161/merge",
       "sha": "55555854d932f3dc370a4031e90be873a5b2c66f",
@@ -69,43 +84,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T04:29:47-07:00",
           "message": "feat(site): switch a running terminal between WebKit and Juiced in place\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "c7ed8285a9593eccffbc124718dfc9da1801f0da",
-      "timestamp": "2026-12-17T12:12:44.315Z",
-      "commits": [
-        {
-          "sha": "c7ed8285a9593eccffbc124718dfc9da1801f0da",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-17T12:09:18Z",
-          "message": "chore(release): set `package.json` to 1.293.0\n\n## [1.293.0](https://github.com/promptctl/cc-candybar/compare/v1.292.1...v1.293.0) (2026-12-17)\n\n### Features\n\n* **launch:** start an agent under the bar from its definition, sighted from birth ([#1116](https://github.com/promptctl/cc-candybar/issues/1116)) ([47eca57](https://github.com/promptctl/cc-candybar/commit/47eca5760b89f0b3f19f0d9b62c918289fff8d4d))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1162",
-      "ref": "refs/pull/1162/merge",
-      "sha": "6f683907405aa98dbcf086b5c4f7c361a6d77193",
-      "timestamp": "2026-12-17T12:03:38.979Z",
-      "commits": [
-        {
-          "sha": "6f683907405aa98dbcf086b5c4f7c361a6d77193",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:57:21-07:00",
-          "message": "Merge b79554ad3f19c0760af8d07cc69b7564bac8cf91 into 47eca5760b89f0b3f19f0d9b62c918289fff8d4d\n"
-        },
-        {
-          "sha": "b79554ad3f19c0760af8d07cc69b7564bac8cf91",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T18:21:37-07:00",
-          "message": "ci: run the WebKit panel lifetime suite locally on Mac\n\nMove the visible panel probes, staged renderer tests and both Chrome replays into pnpm test:webkit. Keep observations and recordings together in a new temporary directory for each run.\n\nRequire a scoped opt-in for visible tests and native helpers. Give the transparent fixture terminal a level between ordinary apps and the bar when visible, then return it to normal for the cover check. This keeps other apps from hiding the bar after the cover exits.\n"
         }
       ]
     },
