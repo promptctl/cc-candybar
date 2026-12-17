@@ -52,7 +52,9 @@ function heat(age: number, life: number, contacts: number, flare: number) {
   const fraction = age / life;
   const peak = 0.54 + 0.46 * Math.min(1, age / 8);
   const glow = peak * (1 - 0.49 * Math.sqrt(fraction) - 0.51 * fraction ** 1.6);
-  return Math.min(1, glow * 0.96 ** contacts + flare * (1 - fraction));
+  // Close approaches light a cooling fragment. A hot one has much less
+  // room to brighten, so the overlap can still show its cooling color.
+  return glow * 0.96 ** contacts + flare * (1 - glow) * (1 - fraction);
 }
 
 // [LAW:single-enforcer] Only the common floor arrests a fragment. A

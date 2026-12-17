@@ -33,20 +33,25 @@ function interact(a: Group, b: Group) {
   const range = 140;
   if (square >= range * range) return;
   const distance = Math.sqrt(square + 1);
-  const weight = (1 - distance / range) ** 2;
+  // A sparse cloud has less influence. As the flecks disperse, gravity
+  // takes over even if there are many other small groups nearby.
+  const weight =
+    (1 - distance / range) ** 2 * Math.min(1, a.mass / 4, b.mass / 4);
   const dvx = b.vx - a.vx;
   const dvy = b.vy - a.vy;
   const closing = -(dx * dvx + dy * dvy) / distance;
-  const flash = weight * Math.max(0, Math.min(1, closing / 180));
+  const flash =
+    Math.max(0, 1 - distance / 52) ** 2 *
+    Math.max(0, Math.min(1, closing / 180));
   a.flare = Math.max(a.flare, flash);
   b.flare = Math.max(b.flare, flash);
 
   // Draw together at a distance, turn aside at close range and carry
   // some of the approaching group's velocity through the encounter.
-  const radial = 2800 * Math.min(1, (distance - 24) / 14);
-  const turn = 1200 * Math.max(0, 1 - distance / 60);
-  const ax = weight * ((radial * dx - turn * dy) / distance + 3 * dvx);
-  const ay = weight * ((radial * dy + turn * dx) / distance + 3 * dvy);
+  const radial = 980 * Math.min(1, (distance - 24) / 14);
+  const turn = 420 * Math.max(0, 1 - distance / 60);
+  const ax = weight * ((radial * dx - turn * dy) / distance + dvx);
+  const ay = weight * ((radial * dy + turn * dx) / distance + dvy);
   const share = b.mass / (a.mass + b.mass);
   a.ax += ax * share;
   a.ay += ay * share;
