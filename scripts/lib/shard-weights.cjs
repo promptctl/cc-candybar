@@ -7,6 +7,7 @@
 
 const path = require("node:path");
 const { REPO } = require("./repo.cjs");
+const { measuresFile } = require("./test-records.cjs");
 
 // The committed table, written by its generator and never by hand: a weight
 // edited to level one run is a table no records regenerate.
@@ -61,8 +62,8 @@ function serializeWeights(weights) {
  * A file's weight is the least a passed run of it took. The shards of one run
  * sit on runners of different speeds, so one run's times do not compare across
  * files; over several runs the least is each file's time on the fast kind, and
- * those compare. A run that did not pass is no measure of a file: it can stop
- * early, or wait out a timeout.
+ * those compare. Which records measure a file is the records module's rule,
+ * and the gate's report counts a run's files by the same one.
  * @param {ReadonlyArray<import("./test-records.cjs").ParsedRecord>} records the tier's records, of several runs of other commits, as their files hold them
  * @param {readonly string[]} files the tier's files; a record of any other is left out
  * @returns {Weights} the files that have a passed record
@@ -72,7 +73,7 @@ function weigh(records, files) {
   /** @type {Map<string, number>} */
   const weights = new Map();
   for (const record of records) {
-    if (record.outcome !== "passed" || !tier.has(record.file)) continue;
+    if (!measuresFile(record) || !tier.has(record.file)) continue;
     weights.set(record.file, Math.min(weights.get(record.file) ?? Infinity, record.durationMs));
   }
   return weights;

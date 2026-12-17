@@ -4,7 +4,7 @@
 
 import path from "node:path";
 
-import { weigher } from "../../scripts/lib/shard-weights.cjs";
+import { weigh, weigher } from "../../scripts/lib/shard-weights.cjs";
 import {
   atSlowestRunner,
   byShard,
@@ -116,6 +116,14 @@ describe("a run by shard", () => {
   const weightOf = weigher(TABLE);
   const ran = (name: string, index: number, runtime: number, start: number) =>
     recordOf(jestResult(file(name), runtime, start), ROOT, "worker", shardOf({ shardIndex: index, shardCount: 2 }));
+  // A file a hook threw in: Jest timed it, and it did not pass.
+  const errored = (name: string, index: number, runtime: number, start: number) =>
+    recordOf(
+      { ...jestResult(file(name), runtime, start), testExecError: { message: "a hook threw" } },
+      ROOT,
+      "worker",
+      shardOf({ shardIndex: index, shardCount: 2 }),
+    );
   const RUN = [ran("a", 1, 60_000, 1_000), ran("b", 1, 36_000, 2_000), ran("c", 2, 84_000, 500), ran("d", 2, 30_000, 84_500)];
   const SHARDS = [
     {
@@ -146,7 +154,58 @@ describe("a run by shard", () => {
     expect(byShard([...RUN].reverse(), weightOf).shards).toEqual(SHARDS);
   });
 
-  test("counts in a shard only the files Jest timed: one a job lost and one Jest built the result of are in no row", () => {
+  test("counts in a shard only the files that passed, so one that errored early does not move its runner", () => {
+    // Two files that weigh 10 s each. Counted, the one that errored after half
+    // a second would be the shard's middle file, at a twentieth of its weight.
+    const view = byShard([ran("p", 1, 10_000, 500), errored("q", 1, 500, 500)], () => 10_000);
+    expect(view.shards).toEqual([
+      {
+        index: 1,
+        files: 1,
+        durationMs: 10_000,
+        weightMs: 10_000,
+        runnerSlowdown: 1,
+        longest: { file: file("p"), durationMs: 10_000 },
+        spanMs: 10_000,
+      },
+    ]);
+    expect(view.slowest.map((slow) => slow.file)).toEqual([file("p")]);
+    expect(renderByShard("worker", view, [])).toContain(
+      "| 1 | 1 | 10.0 s | 10.0 s | 1.00 | 1.00 | test/integration/p.test.ts 10.0 s | 10.0 s |",
+    );
+  });
+
+  test("has no row for a shard none of whose files passed, and the other shards and the estimate are as they are without it", () => {
+    const shard1 = RUN.slice(0, 2);
+    const view = byShard([...shard1, errored("c", 2, 400, 500), errored("d", 2, 300, 1_000)], weightOf);
+    expect(view.shards.map((shard) => shard.index)).toEqual([1]);
+    expect(view).toEqual(byShard(shard1, weightOf));
+    expect(renderByShard("worker", view, [])).toContain(
+      "Longest span at this run's slowest runner, estimated: 60.0 s (shard 1's span on shard 1's runner)",
+    );
+  });
+
+  test("counts the files the weights are made from, by the one rule for what measures a file's time", () => {
+    const shard = shardOf({ shardIndex: 1, shardCount: 2 });
+    const failed = recordOf({ ...jestResult(file("b"), 700, 500), numFailingTests: 1 }, ROOT, "worker", shard);
+    const skipped = recordOf({ ...jestResult(file("c"), 5, 500), numPassingTests: 0 }, ROOT, "worker", shard);
+    const records = [
+      ran("a", 1, 9_000, 500),
+      failed,
+      skipped,
+      errored("d", 1, 500, 500),
+      ...neverRan([file("e")], [], "worker", shard),
+    ];
+    expect(records.map((record) => record.outcome)).toEqual(["passed", "failed", "skipped", "errored", "never-ran"]);
+    const made = weigh(
+      records,
+      records.map((record) => record.file),
+    );
+    expect([...made.keys()]).toEqual([file("a")]);
+    expect(byShard(records, weightOf).slowest.map((slow) => slow.file)).toEqual([file("a")]);
+  });
+
+  test("leaves out of every row a file a job lost and one Jest built the result of", () => {
     const shard = shardOf({ shardIndex: 1, shardCount: 2 });
     // Jest builds the result of a file that holds no test, with zeros for its times.
     const built = recordOf(
@@ -165,7 +224,7 @@ describe("a run by shard", () => {
     expect(byShard([...RUN, built, ...lost], weightOf)).toEqual(byShard(RUN, weightOf));
   });
 
-  test("has no shard for a run none of whose files Jest timed", () => {
+  test("has no shard for a run none of whose files passed", () => {
     const lost = neverRan([file("a")], [], "worker", shardOf(undefined));
     expect(byShard(lost, weightOf)).toEqual({ shards: [], slowest: [] });
     expect(renderByShard("worker", byShard(lost, weightOf), unweighed(lost, TABLE))).toEqual([]);
@@ -280,10 +339,10 @@ describe("a run by shard", () => {
     test("is how to read it, a row a shard, the estimate of the longest span at the slowest runner, the slowest files and the files with no weight", () => {
       expect(renderByShard("worker", byShard(RUN, weightOf), unweighed(RUN, TABLE))).toEqual([
         "",
-        "The worker run by shard.",
+        "The worker run by shard, over the files that passed.",
         "- Runner is the middle of a shard's files' own time over weight, because a slow runner slows every file of its shard alike.",
         "- File time / weight standing well above Runner is a shard that holds more than its weight says, because a file grew or a heavy file has no weight.",
-        "- Span is the first file's start to the last one's end, which is the job's time less its setup.",
+        "- Span is the first file's start to the last one's end, which is the job's time less its setup where every file of the shard passed.",
         "",
         "| Shard | Files | File time | Weight | File time / weight | Runner | Longest file | Span |",
         "|---:|---:|---:|---:|---:|---:|---|---:|",

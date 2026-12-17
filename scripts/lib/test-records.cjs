@@ -280,6 +280,20 @@ function isTimed(record) {
   return record.outcome !== "never-ran" && record.startedAt !== null && record.endedAt !== null;
 }
 
+/**
+ * [LAW:one-source-of-truth] Whether a record measures how long its file takes:
+ * it does where the file passed. A run that did not pass is no measure of a
+ * file: it can stop early, or wait out a timeout. The weights are made from
+ * the records this holds for, and the by-shard view sets a run's records
+ * against those weights, so both count by this one rule.
+ * @template {ParsedRecord} T
+ * @param {T} record
+ * @returns {record is T & { outcome: "passed" }}
+ */
+function measuresFile(record) {
+  return record.outcome === "passed";
+}
+
 /** @param {FileRecord[]} records */
 function summarise(records) {
   /** @type {Map<string, { layer: string, files: number, cases: number, durationMs: number, neverRan: number }>} */
@@ -395,7 +409,7 @@ function middle(values) {
 const SLOWEST_FILES = 10;
 
 /**
- * One shard of a run, over the files of it that Jest timed: how many they are,
+ * One shard of a run, over the files of it that passed: how many they are,
  * their time, what the deal weighs them, how slow its runner was, the one that
  * took longest, and the time from the first of them to start to the last to
  * end.
@@ -421,21 +435,25 @@ const SLOWEST_FILES = 10;
  *
  * [LAW:one-source-of-truth] A run's shards are the ones its records name, and
  * no list of shards is kept beside the records. So a shard has a row because
- * a record names it, and every row has a file, a longest file and a span.
+ * a record of a file that passed names it, and every row has a file, a
+ * longest file and a span.
  *
- * Only the files Jest timed are counted. A file a job lost, or one Jest built
- * the result of, has no time, and its weight in a row would be set against
- * time nobody measured. Those files are named where the report says what did
- * not pass.
+ * Only the files that passed are counted, in the rows and among the slowest:
+ * the rule the weights are made by says which records measure a file, and a
+ * file that stopped early set against its weight would read as a runner that
+ * was never there. The files left out are named where the report says what
+ * did not pass.
  * @param {readonly FileRecord[]} records one run's records
  * @param {(file: string) => number} weightOf a file's weight in milliseconds, as the deal weighs it
  * @returns {{ shards: ShardRow[], slowest: SlowFile[] }} the shards in order, and the run's slowest files, slowest first
  */
 function byShard(records, weightOf) {
-  const timed = records.filter(isTimed);
+  // A file that passed is one Jest timed, which a record's type does not say:
+  // the first filter narrows its start and its end to numbers and drops none.
+  const counted = records.filter(isTimed).filter(measuresFile);
   /** @type {Map<number, TimedRecord[]>} */
   const held = new Map();
-  for (const record of timed) {
+  for (const record of counted) {
     const files = held.get(record.shard.index) ?? [];
     files.push(record);
     held.set(record.shard.index, files);
@@ -454,7 +472,7 @@ function byShard(records, weightOf) {
         spanMs: Math.max(...files.map((file) => file.endedAt)) - Math.min(...files.map((file) => file.startedAt)),
       };
     });
-  const slowest = [...timed]
+  const slowest = [...counted]
     .sort((a, b) => b.durationMs - a.durationMs)
     .slice(0, SLOWEST_FILES)
     .map((record) => ({
@@ -510,17 +528,17 @@ function unweighed(records, weights) {
  * @param {string} run the run's name
  * @param {ReturnType<typeof byShard>} view
  * @param {readonly string[]} noWeight the run's files the table of weights does not hold
- * @returns {string[]} the report's lines, none for a run none of whose files Jest timed
+ * @returns {string[]} the report's lines, none for a run none of whose files passed
  */
 function renderByShard(run, { shards, slowest }, noWeight) {
   if (shards.length === 0) return [];
   const estimate = atSlowestRunner(shards);
   return [
     "",
-    `The ${run} run by shard.`,
+    `The ${run} run by shard, over the files that passed.`,
     "- Runner is the middle of a shard's files' own time over weight, because a slow runner slows every file of its shard alike.",
     "- File time / weight standing well above Runner is a shard that holds more than its weight says, because a file grew or a heavy file has no weight.",
-    "- Span is the first file's start to the last one's end, which is the job's time less its setup.",
+    "- Span is the first file's start to the last one's end, which is the job's time less its setup where every file of the shard passed.",
     "",
     "| Shard | Files | File time | Weight | File time / weight | Runner | Longest file | Span |",
     "|---:|---:|---:|---:|---:|---:|---|---:|",
@@ -551,6 +569,7 @@ module.exports = {
   byShard,
   fileOf,
   layerOf,
+  measuresFile,
   missingRuns,
   neverRan,
   notRunOnce,
