@@ -1,29 +1,62 @@
-import type { Drawing } from "../config/lanes.js";
-import { assemble, sample } from "../render/choreography.js";
+import type { Drawing, Lane } from "../config/lanes.js";
+import { sample } from "../render/choreography.js";
 import type { Frame } from "../render/frame.js";
-import { hasLabel, juicedPicture } from "../render/juiced-glyphs.js";
+import {
+  hasLabel,
+  glyphPicture,
+  scrambleIn,
+  typeIn,
+  type GlyphAnimation,
+} from "../render/glyph-motion.js";
 import type { Picture } from "../render/picture.js";
-import { changingSections, type Section } from "../render/sections.js";
+import { changingSections } from "../render/sections.js";
 import type { Readings, Tick } from "../utils/instant.js";
 
 const EMPTY: Picture<"cells"> = { units: "cells", lines: [] };
 
-// [LAW:types-are-the-program] A live session's one admission starts with a
-// seed, owns a clock only while playing, and leaves no schedule when finished.
-export type Startup =
+type TerminalLane = Exclude<Lane, "window">;
+const animations: Record<TerminalLane, GlyphAnimation> = {
+  statusline: scrambleIn,
+  pane: typeIn,
+};
+
+// [LAW:types-are-the-program] Only a bound entrance can play. Only a
+// playing entrance owns a clock. A spent admission keeps neither.
+type Entrance = {
+  readonly lane: TerminalLane;
+  readonly animation: GlyphAnimation;
+} & (
   | { readonly kind: "ready"; readonly seed: number }
   | {
       readonly kind: "playing";
       readonly start: Tick;
-      readonly assembly: ReturnType<typeof assemble>;
+      readonly assembly: ReturnType<GlyphAnimation["schedule"]>;
     }
+);
+export type Startup =
+  | { readonly kind: "admitted"; readonly seed: number }
+  | Entrance
   | { readonly kind: "finished" };
 
-export type StartupView = "juiced" | "passive" | "covered" | "disabled";
+// [LAW:single-enforcer] Bind once at the first committed declaration.
+// Changing renderers spends the admission even before a feed has opened.
+export function selectStartup(startup: Startup, lane: Lane | null): Startup {
+  if (startup.kind === "finished") return startup;
+  if (startup.kind !== "admitted")
+    return startup.lane === lane ? startup : { kind: "finished" };
+  if (lane === null || lane === "window") return { kind: "finished" };
+  return {
+    kind: "ready",
+    seed: startup.seed,
+    lane,
+    animation: animations[lane],
+  };
+}
 
-// [LAW:single-enforcer] Only the statusline feed can show Juiced startup.
-// A local window's commit runs outside the renderer mailbox. Polls and
-// hidden feeds leave a configured Juiced feed's clock alone.
+export type StartupView = "visible" | "passive" | "covered" | "disabled";
+
+// Polls, hidden feeds and the independently presented window leave a
+// terminal's first visible frame to its subscriber.
 export function startupViewOf(
   drawing: Drawing,
   enabled: boolean,
@@ -32,7 +65,7 @@ export function startupViewOf(
   if (drawing.by === "request" || drawing.surface === "window" || !body.visible)
     return "passive";
   if (!enabled) return "disabled";
-  return body.covered ? "covered" : "juiced";
+  return body.covered ? "covered" : "visible";
 }
 
 type StartupDecision =
@@ -49,7 +82,7 @@ export type StartupEvent =
   | `superseded:${StartupDecision}`;
 
 export interface StartupChange {
-  readonly from: Startup;
+  readonly from: Entrance;
   readonly next: Startup;
   readonly event: StartupDecision;
 }
@@ -60,7 +93,7 @@ interface StartupDraw {
 }
 
 const finish = (
-  from: Startup,
+  from: Entrance,
   frame: Frame,
   event: StartupDecision,
 ): StartupDraw => ({
@@ -76,19 +109,22 @@ export function drawStartup(
   view: StartupView,
   readings: Readings,
 ): StartupDraw {
-  if (startup.kind === "finished" || view === "passive") return { frame };
+  if (
+    startup.kind === "finished" ||
+    startup.kind === "admitted" ||
+    view === "passive"
+  )
+    return { frame };
   if (view === "disabled") return finish(startup, frame, view);
   if (view === "covered")
     return startup.kind === "playing"
       ? finish(startup, frame, "interrupted")
       : { frame };
 
-  const scene = juicedPicture(frame);
+  const { lane, animation } = startup;
+  const scene = glyphPicture(frame, animation.glyphs);
   const { incoming } = changingSections(EMPTY, scene.picture, "all");
-  const labels: Section[] = [];
-  const held: Section[] = [];
-  for (const section of incoming)
-    (hasLabel(section) ? labels : held).push(section);
+  const labels = incoming.filter(hasLabel);
   // [LAW:no-ambient-temporal-coupling] A pending empty fit has no labels to
   // assemble. Let the ordinary data wake bring the first paint into view.
   if (startup.kind === "ready" && labels.length === 0)
@@ -99,10 +135,12 @@ export function drawStartup(
       : {
           kind: "playing" as const,
           start: readings.tick,
-          assembly: assemble(labels, startup.seed),
+          lane,
+          animation,
+          assembly: animation.schedule(labels, startup.seed),
         };
   const elapsed = (readings.tick - playing.start) * 1000;
-  const { solids } = sample({ ...playing.assembly(labels), held }, elapsed);
+  const { solids } = sample(playing.assembly(labels), elapsed);
   // [LAW:single-enforcer] The sampler decides when the last solid settles.
   // Only a moving sample replaces the underlying bar's frame deadline.
   if (!solids.some((solid) => solid.phase === "moving"))

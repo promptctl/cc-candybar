@@ -334,7 +334,7 @@ export async function answerStatusline(
       // session, which the event's readers key on (`render sid=`), and says
       // what the context was, whether or not a request turn runs after it.
       recorded(facts, configured);
-      if (fresh) noteFacts(facts, { juicedStartup: "eligible" });
+      if (fresh) noteFacts(facts, { terminalStartup: "eligible" });
       if (configured.kind === "threw") {
         noteFacts(facts, { renderer: host.name });
         return failed(

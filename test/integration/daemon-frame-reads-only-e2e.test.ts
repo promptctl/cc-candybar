@@ -41,7 +41,7 @@ test("a moving pane reads the same source until its host period refreshes it", a
     writeFileSync(
       config,
       `{
-      globals: { renderer: "tmux" },
+      globals: { renderer: "tmux", tmuxTransitions: false },
       variables: {
         sample: { kind: "shell", command: ${JSON.stringify(COMMAND)}, cache: { ttl: "${TTL_MS / 1000}s" } },
       },

@@ -12,17 +12,19 @@ import type { SessionId } from "../daemon/foundations/session-id.js";
 import type { WorldState } from "../facts/world-state.js";
 import type { Subscriptions } from "../renderer-interface/interface.js";
 import { sectionsOfSighting } from "../daemon/foundations/session-sighting.js";
+import type { Lane } from "../config/lanes.js";
 import type { Frame } from "../render/frame.js";
 import type { Readings } from "../utils/instant.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import { textHash } from "../utils/seed.js";
 import {
   drawStartup,
+  selectStartup,
   type Startup,
   type StartupChange,
   type StartupEvent,
   type StartupView,
-} from "./juiced-startup.js";
+} from "./terminal-startup.js";
 
 // [LAW:parse-dont-validate] A request as this renderer took it: as the host
 // passed it on, and the sections its sighting carries, rebuilt here once
@@ -70,7 +72,7 @@ export class WorldStates {
     const next = nextDocument(document, held?.document);
     const admitted = admitStartup && !this.startups.has(session);
     if (admitted)
-      this.startups.set(session, { kind: "ready", seed: textHash(session) });
+      this.startups.set(session, { kind: "admitted", seed: textHash(session) });
     if (held?.context !== context || held.document !== next) {
       const request =
         held?.context === context ? held.request : takenRequestOf(context);
@@ -81,20 +83,15 @@ export class WorldStates {
     if (admitted) this.startupEvent(session, "admitted");
   }
 
-  // [LAW:single-enforcer] The committed lane declaration answers whether
-  // this session has a Juiced startup. A window may present independently
-  // of the host's frame receipts, but it draws the same declared session.
   selectStartupLanes(lanes: Subscriptions["lanes"]): void {
     for (const [session, startup] of this.startups) {
       const lane = lanes[session]?.lane;
-      if (
-        startup.kind === "finished" ||
-        lane === undefined ||
-        lane === "statusline"
-      )
-        continue;
-      this.startups.set(session, { kind: "finished" });
-      this.startupEvent(session, "other-renderer");
+      if (lane === undefined) continue;
+      const selected = selectStartup(startup, lane);
+      if (selected === startup) continue;
+      this.startups.set(session, selected);
+      if (selected.kind === "finished")
+        this.startupEvent(session, "other-renderer", lane);
     }
   }
 
@@ -115,16 +112,24 @@ export class WorldStates {
     { from, next, event }: StartupChange,
   ): void {
     if (this.startups.get(session) !== from) {
-      this.startupEvent(session, `superseded:${event}`);
+      this.startupEvent(session, `superseded:${event}`, from.lane);
       return;
     }
     this.startups.set(session, next);
-    this.startupEvent(session, event);
+    this.startupEvent(session, event, from.lane);
   }
 
   // [LAW:nothing-unseen] Record the admission and its committed decisions.
-  private startupEvent(session: SessionId, event: StartupEvent): void {
-    this.log("info", `juiced startup sid=${JSON.stringify(session)} ${event}`);
+  private startupEvent(
+    session: SessionId,
+    event: StartupEvent,
+    lane?: Lane | null,
+  ): void {
+    const source = lane === undefined ? "" : ` lane=${lane ?? "native"}`;
+    this.log(
+      "info",
+      `terminal startup sid=${JSON.stringify(session)}${source} ${event}`,
+    );
   }
 
   // [LAW:no-ambient-temporal-coupling] Only context can admit a session.
