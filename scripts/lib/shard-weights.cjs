@@ -1,15 +1,23 @@
 // [LAW:one-source-of-truth] How the worker tier's files are weighed, how
 // weighed files are dealt to shards, and the order a job starts them in. The
-// tier's sequencer deals and orders with it (test/weighted-sequencer.cjs) and
-// the generator writes the table with it (scripts/test-weights.mjs). CommonJS
-// because the sequencer loads it untransformed.
+// tier's sequencer deals and orders with it (test/weighted-sequencer.cjs), the
+// generator writes the table with it (scripts/test-weights.mjs), and the
+// gate's report weighs a run's shards with it (scripts/test-report.mjs).
+// CommonJS because the sequencer loads it untransformed.
 
 const path = require("node:path");
+const { middle } = require("./middle.cjs");
 const { REPO } = require("./repo.cjs");
+const { measuresFile } = require("./test-records.cjs");
 
 // The committed table, written by its generator and never by hand: a weight
 // edited to level one run is a table no records regenerate.
 const WEIGHTS_FILE = path.join(REPO, "test", "shard-weights.generated.json");
+
+// [LAW:one-source-of-truth] The run the weights are of: the one the workflow
+// shards, so the one whose files are dealt by weight. The generator weighs its
+// records, and the gate's report sets its shards against the weights.
+const WEIGHED_RUN = "worker";
 
 /** @typedef {ReadonlyMap<string, number>} Weights each weighed file's milliseconds, by its path from the repository root */
 
@@ -19,7 +27,8 @@ const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 /**
  * [LAW:parse-dont-validate] The table enters the deal here. The deal adds and
  * compares weights, so one that is not a number would unbalance every shard
- * and say nothing.
+ * and say nothing. A weight is the time a passed run took, which is never
+ * nothing, and the gate's report divides a file's time by it.
  * @param {string} text
  * @returns {Weights}
  */
@@ -31,8 +40,8 @@ function parseWeights(text) {
   }
   return new Map(
     Object.entries(table).map(([file, ms]) => {
-      if (!Number.isSafeInteger(ms) || ms < 0) {
-        throw new Error(`${file} weighs ${JSON.stringify(ms)}, which is not a whole number of milliseconds`);
+      if (!Number.isSafeInteger(ms) || ms <= 0) {
+        throw new Error(`${file} weighs ${JSON.stringify(ms)}, which is not a positive whole number of milliseconds`);
       }
       return [file, ms];
     }),
@@ -54,9 +63,9 @@ function serializeWeights(weights) {
  * A file's weight is the least a passed run of it took. The shards of one run
  * sit on runners of different speeds, so one run's times do not compare across
  * files; over several runs the least is each file's time on the fast kind, and
- * those compare. A run that did not pass is no measure of a file: it can stop
- * early, or wait out a timeout.
- * @param {ReadonlyArray<import("./test-records.cjs").FileRecord>} records the tier's records, of several runs
+ * those compare. Which records measure a file is the records module's rule,
+ * and the gate's report counts a run's files by the same one.
+ * @param {ReadonlyArray<import("./test-records.cjs").ParsedRecord>} records the tier's records, of several runs of other commits, as their files hold them
  * @param {readonly string[]} files the tier's files; a record of any other is left out
  * @returns {Weights} the files that have a passed record
  */
@@ -65,7 +74,7 @@ function weigh(records, files) {
   /** @type {Map<string, number>} */
   const weights = new Map();
   for (const record of records) {
-    if (record.outcome !== "passed" || !tier.has(record.file)) continue;
+    if (!measuresFile(record) || !tier.has(record.file)) continue;
     weights.set(record.file, Math.min(weights.get(record.file) ?? Infinity, record.durationMs));
   }
   return weights;
@@ -80,8 +89,7 @@ function weigh(records, files) {
  * @returns {(file: string) => number}
  */
 function weigher(weights) {
-  const known = [...weights.values()].sort((a, b) => a - b);
-  const unweighed = known[(known.length - 1) >> 1] ?? 1;
+  const unweighed = middle([...weights.values()]) ?? 1;
   return (file) => weights.get(file) ?? unweighed;
 }
 
@@ -156,4 +164,4 @@ function startOrder(entries) {
   return entries.map((entry) => (entry.timed ? entry : /** @type {T} */ (untimed.next().value)));
 }
 
-module.exports = { WEIGHTS_FILE, deal, parseWeights, serializeWeights, startOrder, weigh, weigher };
+module.exports = { WEIGHED_RUN, WEIGHTS_FILE, deal, parseWeights, serializeWeights, startOrder, weigh, weigher };

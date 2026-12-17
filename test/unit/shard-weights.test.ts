@@ -215,7 +215,7 @@ describe("weights from the records of several runs", () => {
         record("test/a.test.ts", "failed", 40),
         record("test/a.test.ts", "passed", 7_000),
         record("test/b.test.ts", "errored", 3),
-        { file: "test/c.test.ts", layer: "integration", run: "worker", outcome: "never-ran" as const },
+        { file: "test/c.test.ts", outcome: "never-ran" as const },
       ],
       TIER,
     );
@@ -245,9 +245,10 @@ describe("the committed table", () => {
     ["a weight that is not a number", '{ "test/a.test.ts": "90" }'],
     ["a weight that is a fraction", '{ "test/a.test.ts": 1.5 }'],
     ["a weight below nothing", '{ "test/a.test.ts": -1 }'],
+    ["a weight of nothing", '{ "test/a.test.ts": 0 }'],
     ["a weight that is missing", '{ "test/a.test.ts": null }'],
   ])("refuses %s, naming the file", (_what, text) => {
-    expect(() => parseWeights(text)).toThrow(/test\/a\.test\.ts weighs .* not a whole number of milliseconds/);
+    expect(() => parseWeights(text)).toThrow(/test\/a\.test\.ts weighs .* not a positive whole number of milliseconds/);
   });
 
   test.each([["a list", "[]"], ["a number", "3"], ["nothing", "null"]])("refuses %s for a table", (_what, text) => {
