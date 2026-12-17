@@ -2,39 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1156",
-      "ref": "refs/pull/1156/merge",
-      "sha": "fc1f66ec41b76d8491e100de3151ed04c94f3ece",
-      "timestamp": "2026-12-17T09:02:28.701Z",
-      "commits": [
-        {
-          "sha": "fc1f66ec41b76d8491e100de3151ed04c94f3ece",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T02:01:07-07:00",
-          "message": "Merge 10006e2b432b5609a6070bee447e9f197473ad16 into 6642b1fbe70ea73e5ada593440db6a65f05ea33f\n"
-        },
-        {
-          "sha": "10006e2b432b5609a6070bee447e9f197473ad16",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T02:00:18-07:00",
-          "message": "feat(render): launch interacting hot metal from a fitted edge or landing\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1155",
       "ref": "refs/pull/1155/merge",
-      "sha": "08823a7a3d044dc8daf779cb3b60c667ae84ceb2",
-      "timestamp": "2026-12-17T08:53:05.031Z",
+      "sha": "1fa534b3807b4b64c1557b95d25cc38e392568c0",
+      "timestamp": "2026-12-17T09:08:14.490Z",
       "commits": [
         {
-          "sha": "08823a7a3d044dc8daf779cb3b60c667ae84ceb2",
+          "sha": "1fa534b3807b4b64c1557b95d25cc38e392568c0",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T08:51:42Z",
-          "message": "Merge 1e2b94bbad2c1db1e4d7154abba19eb5e55e13f3 into 6642b1fbe70ea73e5ada593440db6a65f05ea33f\n"
+          "timestamp": "2026-12-17T09:06:41Z",
+          "message": "Merge 19c3e6f7c39fa6e40dedc5d8867830680b1b7f38 into 6642b1fbe70ea73e5ada593440db6a65f05ea33f\n"
+        },
+        {
+          "sha": "19c3e6f7c39fa6e40dedc5d8867830680b1b7f38",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T02:06:26-07:00",
+          "message": "test(harness): a log that is gone is said, a case's start is bounded, and every bar on an in-worker daemon keeps its directories to its case's end\n\nWhat law review pass 1 found and was accepted, with the five hand-written\nbar starters the last commit did not reach.\n\n- The five inline starters over an in-worker daemon return the harness's one\n  spelling, so their bars' directories go at the end of the case that\n  stopped them. The removal that runs at once is exported and stated by the\n  two starters over a real process.\n- The marks a case's start waits for run under a bound, the test's timeout.\n  Jest awaits that start with no timeout. A mark still being taken at the\n  bound is kept as its failure, which only a failing case's end names.\n- A log registered for a case that has ended is named at the file's end, as\n  a wait or a release registered that late is.\n- A case can no longer hand a daemon a log of its own, so the log the daemon\n  writes and the log a failure quotes cannot be two files.\n- When the directory the harness made for a daemon no longer exists as a\n  failing case's end reads its log, the read fails and says so. The log's\n  reader answers no lines for a missing file, which read as a quiet daemon.\n\n`removeDirectories` stays optional on a bar's daemon. Two bench tools start\na bar with a starter of their own that states none, and the typecheck names\nboth once it is required.\n"
         },
         {
           "sha": "1e2b94bbad2c1db1e4d7154abba19eb5e55e13f3",
@@ -56,6 +41,28 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T01:25:42-07:00",
           "message": "test(harness): a failing daemon-backed case says what its daemon logged at warn or above\n\nA case that runs a daemon inside the jest worker and fails now carries, in\nits failure, the lines that daemon logged at warn or above while the case\nran, under the log's path. No test file writes anything for it: the harness\nregisters each daemon's log where it builds the daemon, and the test\nenvironment marks the log as each case begins and reads it at the end of a\ncase that is failing, ahead of that case's releases.\n\nThe owner of test ends holds the marks, because a log belongs to what made\nit as a release does: the test that built the daemon, or the file for a\ndaemon built outside every test, whose log each case marks at its own\nstart. A passing case reads no log. The lines come through the log's one\nreader, after the daemon's log has drained, and the level of a line is read\nbeside the readers of a line's event kind.\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1156",
+      "ref": "refs/pull/1156/merge",
+      "sha": "fc1f66ec41b76d8491e100de3151ed04c94f3ece",
+      "timestamp": "2026-12-17T09:02:28.701Z",
+      "commits": [
+        {
+          "sha": "fc1f66ec41b76d8491e100de3151ed04c94f3ece",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T02:01:07-07:00",
+          "message": "Merge 10006e2b432b5609a6070bee447e9f197473ad16 into 6642b1fbe70ea73e5ada593440db6a65f05ea33f\n"
+        },
+        {
+          "sha": "10006e2b432b5609a6070bee447e9f197473ad16",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T02:00:18-07:00",
+          "message": "feat(render): launch interacting hot metal from a fitted edge or landing\n"
         }
       ]
     },
