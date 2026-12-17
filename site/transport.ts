@@ -33,7 +33,7 @@ import {
   type ReaderRenderRequest,
   type Response,
 } from "../src/daemon/foundations/protocol";
-import { composeBar } from "../src/render/frame";
+import { composeBar, transitions } from "../src/render/frame";
 import type { ClaudeHookData } from "../src/utils/claude";
 import {
   DURATION,
@@ -143,11 +143,11 @@ function preview(configDir = CLAUDE_DIR) {
   const paths = daemonPaths(host);
   const adapters = productionAdapters(paths, world.log, world.clock);
   let read: WindowReader;
-  let surface = { terminal: false };
+  let surface = { terminal: false, switching: new AbortController() };
   let visible = true;
   let feed: ReturnType<typeof followTerminal> | undefined;
   function detach(terminal = surface.terminal) {
-    surface = { terminal };
+    surface = { terminal, switching: new AbortController() };
     feed?.close();
     feed = undefined;
   }
@@ -162,6 +162,10 @@ function preview(configDir = CLAUDE_DIR) {
         const choice = result.subscriptions.lanes[sessionIdOf(live?.id ?? sessionId)];
         const terminal = choice?.lane === "statusline";
         if (choice && terminal !== surface.terminal) {
+          // [LAW:single-enforcer] Only this declaration changes renderer.
+          // Let the presenter retain the visible rows before closing the
+          // feed, even if agent output reaches the terminal before the bar.
+          surface.switching.abort();
           detach(terminal);
           notify();
         } else if (!surface.terminal && (event.kind === "world-state" ||
@@ -476,7 +480,10 @@ async function display(size: Size) {
   const picture = (drawn: ReturnType<typeof page.publish>) => {
     const source = currentConfig();
     const lines = cells(drawn, owner);
-    return { lines, fragments: fragments(drawn, lines, source, page.tree), source, current: currentView };
+    return {
+      lines, fragments: fragments(drawn, lines, source, page.tree), source, current: currentView,
+      switching: surface.switching.signal, transitions: drawn[transitions],
+    };
   };
   if (surface.terminal) {
     const frame = await page.follow(session).read();

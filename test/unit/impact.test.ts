@@ -160,6 +160,10 @@ test("the same fitted cells can scramble, type or backspace under the sparks", (
       .join("");
   expect(read(a)).not.toBe(read(b));
   expect(read(b)).toContain("█");
+  const rest = Math.max(...change.plan.cues.map((c) => c.end)) + 100;
+  expect(change.at(rest).whole).toBe("after");
+  expect(change.at(rest).done).toBe(false);
+  expect(change.at(rest)).toEqual(other.at(rest));
   const reverse = impact(end, start, { ...options, motion: fromJuiced });
   const exit = reverse.plan.cues.find((c) => c.kind === "exit")!;
   const during = reverse.at(exit.impact + 10);

@@ -26,7 +26,7 @@ export function attachShell(
   interrupt: () => void,
   measure: (screen: Screen | null, openingRows: number) => { cols: number; rows: number },
   resize: (cols: number) => void,
-  present: (display: Screen["display"] | undefined, first: number, lifetime: AbortSignal) => void,
+  present: (display: Screen["display"] | undefined, first: number) => void,
 ) {
   const prompt = new Prompt();
   const tty = new Tty(terminal.cols, terminal.rows, 8, {
@@ -46,9 +46,6 @@ export function attachShell(
   let queue = "";
   let screen: Screen | null = null;
   let painted: Screen["display"] | undefined;
-  // [LAW:single-enforcer] The shell owns the viewport. A scroll, a
-  // replacement write or disposal invalidates any pending row capture.
-  let presentation: AbortController | undefined;
   let painting = false;
   let dirty = false;
   let cursorRow = 0;
@@ -58,9 +55,7 @@ export function attachShell(
     if (painting || closed) return;
     const buffer = terminal.buffer.active;
     const first = buffer.cursorY + rowsAfterCursor + 1;
-    presentation?.abort();
-    presentation = new AbortController();
-    present(painted?.current() ? painted : undefined, first, presentation.signal);
+    present(painted?.current() ? painted : undefined, first);
   }
 
   // [LAW:no-ambient-temporal-coupling] xterm parses asynchronously. Erase
@@ -72,7 +67,6 @@ export function attachShell(
       dirty = true;
       return;
     }
-    presentation?.abort();
     painting = true;
     const erase = "\r" + up(cursorRow) + "\x1b[J";
     if (tty.col !== terminal.cols) opening = wrapOpening(opening.text);
@@ -81,6 +75,7 @@ export function attachShell(
     if (cols !== terminal.cols || rows !== terminal.rows) {
       terminal.write(erase, () => {
         if (closed) return;
+        painted = undefined;
         const changed = cols !== terminal.cols;
         terminal.resize(cols, rows);
         if (changed) resize(cols);
@@ -92,22 +87,27 @@ export function attachShell(
     }
     dirty = false;
     tty.row = rows;
-    const status = bar?.lines.length ?? 0;
+    // [LAW:no-ambient-temporal-coupling] Qwen can print while the renderer
+    // is changing. Reserve the old rows under its frozen drawing until
+    // the new bar can supply its own height.
+    const reserved = screen?.width === cols && screen.display.switching.aborted ? screen.display : undefined;
+    const status = (bar ?? reserved)?.lines.length ?? 0;
     const edit = prompt.layout(tty, rows - status);
     cursorRow = edit.row;
     rowsAfterCursor = edit.lines.length - cursorRow - 1;
     // [LAW:one-source-of-truth] xterm owns scrolling in both displays.
     // The browser draws into reserved rows, the terminal into its own cells.
-    const ansi = bar?.window
+    const ansi = !bar || bar.window
       ? "\r\n".repeat(status)
-      : bar && status
+      : status
         ? "\r\n\x1b[?7l" + bar.ansi().slice(0, -1).replaceAll("\n", "\r\n") + "\x1b[?7h"
         : "";
     const caret = "\r" + up(rowsAfterCursor + status) + (edit.col ? "\x1b[" + edit.col + "C" : "");
-    const frame = erase + queue + edit.lines.join("\r\n") + ansi + caret;
+    const frame = erase + queue + edit.lines.join("\r\n") + ansi;
     queue = "";
     function commit() {
       if (closed) return;
+      if (bar?.current() && !bar.window) bar.commit();
       painted = bar;
       painting = false;
       position();
@@ -116,20 +116,20 @@ export function attachShell(
     bar?.beginWrite?.();
     terminal.write(frame, () => {
       if (closed) return;
-      if (bar?.current() && !bar.window) bar.commit();
-      // [LAW:one-source-of-truth] Only xterm knows how many rows reflow
-      // used. Growing from the cursor pulls real history into spare rows.
-      // Only with no history left is it safe to insert blanks at the top.
+      // [LAW:no-ambient-temporal-coupling] xterm may paint between this
+      // chunk and the caret write. The old footer no longer owns the cells.
+      painted = undefined;
+      // [LAW:one-source-of-truth] Keep the cursor at the end of the
+      // footer until xterm has pulled history into the spare rows. Resizing
+      // from the prompt instead removes the very DOM rows still on screen.
       const { cursorY, baseY } = terminal.buffer.active;
-      const gap = rows - cursorY - rowsAfterCursor - status - 1;
-      if (!bar || gap <= 0) return commit();
-      if (baseY > 0) {
+      if (bar && baseY && cursorY + 1 < rows) {
         terminal.resize(cols, cursorY + 1);
         terminal.resize(cols, rows);
-        painting = false;
-        return paint();
       }
-      terminal.write(`\x1b[${gap}T\x1b[${gap}B`, commit);
+      const gap = rows - terminal.buffer.active.cursorY - 1;
+      const pad = bar && gap > 0 ? `\x1b[${gap}T\x1b[${gap}B` : "";
+      terminal.write(pad + caret, commit);
     });
   }
   terminal.onScroll(position);
@@ -175,6 +175,9 @@ export function attachShell(
   });
 
   return {
+    get committed() {
+      return painted;
+    },
     write,
     begin() {
       opening = wrapOpening(queue);
@@ -197,7 +200,6 @@ export function attachShell(
     paint,
     close() {
       closed = true;
-      presentation?.abort();
       terminal.dispose();
     },
   };

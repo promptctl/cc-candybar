@@ -48,7 +48,7 @@ import {
   type SceneSample,
   type RenderWarning,
 } from "../dsl/render.js";
-import { standIn, type Frame } from "../render/frame.js";
+import { standIn, transitions, type Frame } from "../render/frame.js";
 import {
   renderOptionsOf,
   renderWidth,
@@ -1198,7 +1198,7 @@ export function drawRender(
           }
         : undefined,
     drawn: {
-      body,
+      body: { ...body, [transitions]: current.transitions },
       viewerOpen: viewing !== null,
       diagnostics,
       geometry,

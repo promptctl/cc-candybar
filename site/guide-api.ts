@@ -44,6 +44,9 @@ export interface Fragment {
   runs: Cell["runs"];
 }
 export interface Display {
+  readonly switching: AbortSignal;
+  // An unfitted diagnostic or a wire-only frame has no local motion.
+  readonly transitions: boolean | undefined;
   current(): boolean;
   beginWrite?(): void;
   commit(): void;
