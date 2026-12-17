@@ -69,6 +69,11 @@ export interface Row<Link = DrawnLink> {
   readonly runs: ReadonlyArray<Run<Link>>;
 }
 
+// [LAW:locality-or-seam] A local presenter can animate a change between
+// two drawings. Like placement identities, this permission survives link
+// publication in memory without changing the JSON frame protocol.
+export const transitions = Symbol.for("cc-candybar.frame.transitions");
+
 // [LAW:types-are-the-program] A drawn bar (brandon-doctor-v62x.tgp): its rows
 // and its motion. `moves` is a finite `nextChange`, what its cells and the
 // holds told to its draw say, never what the config asked for: a template's
@@ -78,6 +83,7 @@ export interface Row<Link = DrawnLink> {
 // or a placement wearing its own effect that is not drawn now (hidden by its
 // `when`, or in a closed body) — which no still cell can say.
 interface FrameBody<Line> {
+  readonly [transitions]?: boolean;
   // The depth the colours were drawn at.
   readonly depth: ColorCompatibility;
   readonly rows: readonly Line[];

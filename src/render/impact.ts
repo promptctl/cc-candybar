@@ -223,7 +223,9 @@ export function impact(
       ms <= 0 &&
       !plan.held.length &&
       plan.cues.some((cue) => cue.kind === "exit");
-    const settled = ms >= lastEnd && faces.every((f) => !f.shift && !f.light);
+    // The face is native again as soon as recoil stops. Reflected light
+    // can finish independently in the air above the live readings.
+    const settled = ms >= lastEnd && faces.every((f) => !f.shift);
     const whole = initial
       ? ("before" as const)
       : settled

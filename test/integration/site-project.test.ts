@@ -149,10 +149,15 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       await activate("🍫");
       await activate("look");
       await activate("renderer");
+      assert.equal(web.transitions,true);
+      assert.equal(web.switching.aborted,false);
       await activate("juiced statusline");
       const stream=await until("≤30 fps");
       assert.ok(!stream.window);
       assert.equal(web.current(),false);
+      assert.equal(web.switching.aborted,true);
+      assert.equal(stream.switching.aborted,false);
+      assert.equal(stream.transitions,true);
       assert.ok(stream.lines.length>narrow.display.lines.length,"the menu wraps");
       await activate("✖");
       const write=term.write.bind(term);
@@ -177,6 +182,7 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       assert.equal(buffer.cursorX,cursorBeforeSwitch);
       guide.showing(false);
       assert.equal(healed.current(),false);
+      assert.equal(healed.switching.aborted,false,"a hidden feed is not a renderer switch");
       guide.showing(true);
       const resumed=await until("4 pass");
       assert.ok(resumed.current() && !resumed.window);
@@ -188,6 +194,7 @@ test("one xterm keeps a multiline draft, caret and live actions through overlapp
       const restoredBar=await draw();
       assert.ok(restoredBar.window,text(restoredBar));
       assert.equal(resumed.current(),false);
+      assert.equal(resumed.switching.aborted,true);
       stream.commit(); // the previous write cannot reclaim the bar
       assert.ok((await draw()).window);
     } finally {

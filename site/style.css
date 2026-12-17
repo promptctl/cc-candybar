@@ -347,6 +347,11 @@ body:has(.lab) #notice:not(:empty){top:64px;bottom:auto}
 .workspace-name{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-weight:600;letter-spacing:.01em}
 .model-note{color:#ffd5cb;font:600 12px/1.5 var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:auto}
 .lab[data-ready] .model-note{color:#96edcb}
+.switch-speed{display:flex;flex:none;align-items:center;gap:6px;font:500 12px var(--font)}
+.window-bar .switch-speed{margin-left:12px}
+.switch-speed select{min-width:54px;height:29px;padding:2px 5px;font:600 13px var(--mono);color:inherit;background:transparent;border:1px solid #9994ba77;border-radius:7px}
+.switch-speed select:hover{background:#9994ba33}
+@media(max-width:740px){.switch-speed span,.floating-name{display:none}.window-bar .switch-speed{margin-left:0}}
 .lab .titlebar [data-inspect]{flex:none;width:36px;height:36px;justify-content:center;padding:0;border-radius:7px;color:#f2eeff;font:900 29px/1 system-ui;-webkit-text-stroke:1px currentColor}
 .lab .titlebar [data-inspect]:is(:hover,[aria-pressed=true]){color:white;background:#4a4560;text-decoration:none}
 .lab .titlebar [data-inspect][aria-pressed=true]{color:#93f6dd}
@@ -368,6 +373,11 @@ body:has(.lab) #notice:not(:empty){top:64px;bottom:auto}
 .agent-shell{flex:1;position:relative;overflow:auto;flex-direction:column-reverse}
 .agent-shell [data-area=prompt]{flex:1;min-height:min-content;display:flex;flex-direction:column}
 .shell-host .xterm{contain:size}
+/* Keep the prompt and transcript live underneath the flying material. */
+.agent-shell[data-switching] .shell-host .xterm-rows{clip-path:inset(0 0 var(--footer-height) 0)}
+.agent-shell[data-switching]>.grid-links{visibility:hidden}
+.renderer-switch{position:absolute;inset:0;z-index:5;pointer-events:none}
+.renderer-switch .grid-links{pointer-events:none}
 /* Anchor the label in the visible pane. Fixed-width cell buttons keep their pixel offsets. */
 .grid-links{position:absolute;min-height:0;max-width:none;overflow:visible;pointer-events:none;z-index:4}
 .grid-links :is(.bar,.line){display:contents}

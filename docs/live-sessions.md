@@ -17,9 +17,10 @@ The floating window opens on **Preview**, a working view of the site served insi
 ## Compare both renderers in one session
 
 1. Follow **Get tickets** in the preview. Leave the failed request on screen. Ask Qwen to run the tests and explain the failures.
-2. While it works, open **🍫 → 🎨 look → 📺 renderer** and choose **juiced statusline**. The same terminal now prints the bar in ANSI. Watch the spinner beside the active task and the frame counter in the picker. Close the menu to see the project.
-3. Start typing a follow-up. Switch back to **WebKit window** without sending it. Your draft, the failed request, test results and usage stay in place. Try **⌖** on Tests to see the code behind the reading.
-4. To compare color motion without waiting for the model, choose **look → effect → wheel**. Switch back and forth in the renderer picker. Each renderer has its own speed setting. A new visit starts in WebKit.
+2. While it works, open **🍫 → 🎨 look → 📺 renderer** and choose **juiced statusline**. Watch the WebKit bar break apart. The letters scramble into the same cells Juiced prints in ANSI. The spinner beside the active task and the frame counter in the picker keep updating.
+3. Start typing a follow-up. Switch back to **WebKit window** without sending it. A shaded cursor erases the Juiced labels as the WebKit sections land. Your draft, the failed request, test results and usage stay in place. Try **⌖** on Tests to see the code behind the reading.
+4. Slow the switch with **Switch** in the terminal title bar. Choose **½×** or **¼×** before or during the change, then **1×** to return to normal. The same control follows the terminal over the website when you click the green light. Only the transition slows down. Qwen and the project keep running at full speed. For a direct switch, turn off either renderer’s transitions or enable reduced motion on your device.
+5. To compare color motion without waiting for the model, choose **look → effect → wheel**. Switch back and forth in the renderer picker. Each renderer has its own speed setting. A new visit starts in WebKit.
 
 ## Operate the project from Candybar
 

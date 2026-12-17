@@ -48,7 +48,7 @@ import {
   type SceneSample,
   type RenderWarning,
 } from "../dsl/render.js";
-import { standIn, type Frame } from "../render/frame.js";
+import { standIn, transitions, type Frame } from "../render/frame.js";
 import {
   renderOptionsOf,
   renderWidth,
@@ -72,6 +72,7 @@ import { withoutEffects, wornBy, type PassageFrame } from "../render/effect.js";
 import {
   drawingCadence,
   drawingRenderer,
+  PAGE_HOST,
   RENDERERS,
   MOVING_FPS,
   feedsFact,
@@ -1198,7 +1199,7 @@ export function drawRender(
           }
         : undefined,
     drawn: {
-      body,
+      body: PAGE_HOST ? { ...body, [transitions]: current.transitions } : body,
       viewerOpen: viewing !== null,
       diagnostics,
       geometry,

@@ -110,12 +110,20 @@ export function openConsole(
     return { cols, rows: Math.max(dims?.rows ?? terminal.rows, minimum) };
   }
 
-  const shell = attachShell(terminal, run, interrupt, measure, resize, (display, first, lifetime) => {
+  const shell = attachShell(terminal, run, interrupt, measure, resize, (display, first, lifetime, written) => {
     if (display && follow) {
       follow = false;
       revealCursor();
     }
-    present(display ? hitMap(terminal, grid, display, first, lifetime) : null);
+    if (!display) return present(null);
+    const map = hitMap(terminal, grid, display, first, lifetime);
+    pane.style.setProperty("--footer-height", map.style.height + "px");
+    // A window also needs its blank reservation painted before it can
+    // take over from Juiced. Sampled WebKit colors need no terminal write.
+    if (!written || !map.visible) return present(map);
+    return map.painted().then(done => {
+      if (done && display.current()) present(map);
+    });
   });
   const observer = new ResizeObserver(shell.paint);
   observer.observe(host);
@@ -144,6 +152,7 @@ export function openConsole(
     },
     close() {
       observer.disconnect();
+      pane.style.removeProperty("--footer-height");
       terminal.textarea!.removeEventListener("focus", showPrompt);
       shell.close();
     },

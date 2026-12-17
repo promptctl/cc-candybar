@@ -7,7 +7,7 @@ import { buildSite } from "../../helpers/pages-site";
 import { testDir } from "../../helpers/test-end";
 
 describeChrome("Fitted browser transitions", () => {
-  test("the graphical pair and both Juiced directions land on the live glyphs", async () => {
+  test("the fitted compositions and live renderer menu hand the terminal back with one bar", async () => {
     const root = testDir("ccb-impact-");
     const site = path.join(root, "site");
     buildSite([site]);
@@ -19,10 +19,11 @@ describeChrome("Fitted browser transitions", () => {
         contents: `
           import { guide } from "./transport.js";
           import { probe } from ${JSON.stringify(path.resolve("test/browser/impact.tsx"))};
+          import { switchRenderers } from ${JSON.stringify(path.resolve("test/browser/handoff.tsx"))};
           window.requestAnimationFrame = f => window.setTimeout(() => f(performance.now()), 16);
           window.cancelAnimationFrame = id => window.clearTimeout(id);
           const report = result => {document.body.textContent=result};
-          probe(guide).then(()=>report("landed"),error=>report(String(error)));
+          probe(guide).then(()=>switchRenderers(guide)).then(()=>report("landed"),error=>report(String(error)));
         `,
         resolveDir: site,
       },

@@ -44,6 +44,8 @@ export interface Fragment {
   runs: Cell["runs"];
 }
 export interface Display {
+  readonly switching: AbortSignal;
+  readonly transitions: boolean;
   current(): boolean;
   beginWrite?(): void;
   commit(): void;

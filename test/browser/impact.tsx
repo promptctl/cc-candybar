@@ -99,7 +99,7 @@ export async function fitted(
   host.append(terminal);
   const ready = Promise.withResolvers<{
     visible: number;
-    project: NonNullable<HitMap["cells"]>["project"];
+    painted: HitMap["painted"];
     projection: Projection;
   }>();
   const shell = openConsole(
@@ -110,22 +110,18 @@ export async function fitted(
     (map) => {
       if (map?.display !== display) return;
       if (!map.cells) return ready.reject(Error("No displayed Juiced rows"));
-      const { project } = map.cells;
-      void project().then((projection) => {
-        if (projection)
-          ready.resolve({ visible: map.visible, project, projection });
-      }, ready.reject);
+      ready.resolve({ visible: map.visible, painted: map.painted, projection: map.cells.project() });
     },
   );
   shell.begin();
   shell.draw({ display, time: null, width }, false, width);
-  const { visible, project, projection } = await ready.promise;
+  const { visible, painted, projection } = await ready.promise;
   const rows = terminal.querySelector(".xterm-rows")!;
   const live = rows.children[rows.childElementCount - visible] as HTMLElement;
   return {
     projection,
     live,
-    project,
+    painted,
     remove() {
       shell.close();
       host.remove();
@@ -328,8 +324,8 @@ export async function probe(guide: Guide) {
   const terminal = await fitted(guide, 32, "juiced", false);
   play(web, terminal, toJuiced);
   play(terminal, web, fromJuiced);
-  if (!terminal.project) throw Error("Expected actual Juiced rows");
-  const pending = terminal.project();
+  if (!terminal.painted) throw Error("Expected actual Juiced rows");
+  const pending = terminal.painted();
   for (const endpoint of [web, other, terminal]) endpoint.remove();
   if (await pending)
     throw Error("Disposed terminal published an obsolete projection");
