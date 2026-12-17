@@ -352,6 +352,32 @@ async function probeGuide(...scenarios: string[]) {
   for (const scenario of scenarios) await probed(harness + scenario + "\nprocess.exit(0);\n");
 }
 
+test("the guide honors reduced motion for each display until its own switch is set", async () => {
+  const out = testDir("ccb-guide-motion-");
+  buildSite([out]);
+  await probed(`
+    import assert from "node:assert/strict";
+    globalThis.matchMedia = query => ({ matches: query === "(prefers-reduced-motion: reduce)" });
+    const { guide } = await import(${JSON.stringify(path.join(out, "transport.js"))});
+    guide.scenario.pause();
+    for (const [globals, expected] of [
+      [{}, "false/false/false"],
+      [{ renderer: "juiced" }, "false/false/false"],
+      [{ webTransitions: true }, "true/false/true"],
+      [{ juicedTransitions: true }, "false/true/false"],
+    ]) {
+      const config = { globals, segments: { flags: { template:
+        "motion={{ .webTransitions.effective }}/{{ .juicedTransitions.effective }}/{{ .transitions.effective }}" } }, root: { h: ["flags"] } };
+      assert.deepEqual(guide.apply(JSON.stringify(config), "qwen"), []);
+      const display = await guide.render({width:120,rows:40});
+      const text = display.lines.flat().flatMap(c => c.runs.map(r => r.text)).join("");
+      assert.ok(text.includes("motion=" + expected), text);
+      display.commit();
+    }
+    process.exit(0);
+  `);
+});
+
 test("a visitor can compare sessions, edit and export the running guide's configuration", () => {
   return probeGuide(`
       const click = async (display, name) => {
@@ -365,7 +391,7 @@ test("a visitor can compare sessions, edit and export the running guide's config
       const now = Date.now;
       let time = now();
       Date.now=()=>time;
-      guide.apply('{globals:{effect:"wheel",transitions:false},root:{h:["model"]}}',"qwen");
+      guide.apply('{globals:{effect:"wheel",webTransitions:false},root:{h:["model"]}}',"qwen");
       const moving=await draw();
       moving.commit();
       const colors=()=>moving.window.sample()?.rows.flatMap(r=>r.runs.map(s=>[s.fg,s.bg]));
@@ -562,7 +588,7 @@ test("Inspect traces plain, wrapped and live readings to portable placements ind
     // Only the inspected value changes. A byte-only follower can keep its
     // previous ANSI, but the browser has to publish the new observation.
     guide.apply(JSON.stringify({
-      globals:{ renderer:"juiced", transitions:false },
+      globals:{ renderer:"juiced", juicedTransitions:false },
       plugins:["./plugins/service/plugin.json5"],
       segments:{ check:{ template:'{{ webSignal "tests" (printf "%v" .plugins.service.data.passed) }}Monitor' } },
       root:"check"
@@ -620,7 +646,7 @@ test("motion and Inspect use the same committed xterm columns, including the ove
       return {map,picture};
     };
     for(const endcaps of ["plain","powerline"]){
-      guide.apply(JSON.stringify({globals:{endcaps,padding:1,transitions:false},segments:{
+      guide.apply(JSON.stringify({globals:{endcaps,padding:1,webTransitions:false},segments:{
         badge:{template:"é界"},prose:{template:"a longer line that will wrap here"}},
         root:{h:[{seg:"badge",id:"a"},{seg:"badge",id:"b"},"prose"]}}),"qwen");
       for (const width of [18,64]){
@@ -987,7 +1013,10 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     await activate("look");
     // Deal shares its gate with fades. The default window must spin on
     // first use without requiring a visitor to discover that dependency.
-    assert.match(text(await until("transitions")),/☑ transitions/);
+    const look=text(await until("transitions"));
+    assert.match(look,/☑ WebKit window transitions/);
+    assert.match(look,/☑ juiced statusline transitions/);
+    assert.doesNotMatch(look,/(native statusline|tmux pane) (speed|transitions)/);
     await activate("renderer");
     const picker=await until("WebKit window");
     assert.match(text(picker),/local display/);

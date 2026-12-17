@@ -90,6 +90,7 @@ jobs:
           if-no-files-found: error
 
       - name: Save the live window session
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: webkit-window-session

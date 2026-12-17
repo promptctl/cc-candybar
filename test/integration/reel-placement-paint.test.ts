@@ -25,7 +25,7 @@ const config = {
     palette: "nord",
     style: "none",
     endcaps: "capsule",
-    transitions: true,
+    nativeTransitions: true,
   },
   styles: { inverted: { lightnessScale: -1, lightnessShift: 1 } },
   variables: {

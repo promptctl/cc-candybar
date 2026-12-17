@@ -109,19 +109,23 @@ import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 
 jest.setTimeout(30_000);
 
+// These probes read the first frame and count only the motion supplied
+// by their source. Juiced startup has its own acceptance tests.
+const DIRECT_JUICED = 'renderer: "juiced", juicedTransitions: false';
+
 // `moving` wears sparkle, the bundled loop whose bytes change most often from
 // one thirtieth of a second to the next (the others were tuned to move about
 // one just-noticeable step a second). `toggle` is a still bar a click changes.
 // Both subscribers receive ANSI frames.
 const CONFIGS = {
-  moving: `{ globals: { effect: "sparkle", renderer: "juiced" }, segments: { a: { template: 'directory ~/code/cc-candybar' }, b: { template: 'branch main' }, c: { template: 'a moving mark' } }, root: { h: ['a', 'b', 'c'] } }`,
+  moving: `{ globals: { effect: "sparkle", ${DIRECT_JUICED} }, segments: { a: { template: 'directory ~/code/cc-candybar' }, b: { template: 'branch main' }, c: { template: 'a moving mark' } }, root: { h: ['a', 'b', 'c'] } }`,
   // A glyph that turns every thirtieth of a second, as a lane toggle's spinner
   // does, so every frame the daemon draws while it moves is a new one.
-  turning: `{ globals: { renderer: "juiced" }, segments: { mark: { template: '{{ frames ${1 / 30} "a" ${1 / 30} "b" ${1 / 30} "c" }}' } }, root: { h: ['mark'] } }`,
-  still: `{ globals: { renderer: "juiced" }, segments: { mark: { template: 'a still mark' } }, root: { h: ['mark'] } }`,
+  turning: `{ globals: { ${DIRECT_JUICED} }, segments: { mark: { template: '{{ frames ${1 / 30} "a" ${1 / 30} "b" ${1 / 30} "c" }}' } }, root: { h: ['mark'] } }`,
+  still: `{ globals: { ${DIRECT_JUICED} }, segments: { mark: { template: 'a still mark' } }, root: { h: ['mark'] } }`,
   // A glyph that turns once a second, the bar's only motion, as the effort
   // gauge at max does.
-  beat: `{ globals: { renderer: "juiced" }, segments: { mark: { template: '{{ frames 1 "tick" 1 "tock" }}' } }, root: { h: ['mark'] } }`,
+  beat: `{ globals: { ${DIRECT_JUICED} }, segments: { mark: { template: '{{ frames 1 "tick" 1 "tock" }}' } }, root: { h: ['mark'] } }`,
   off: `{ segments: { mark: { template: 'an unswitched mark' } }, root: { h: ['mark'] } }`,
   fileLane: `{ segments: { mark: { template: 'a configured mark' } }, root: { h: ['mark'] } }`,
   // The pane alone draws the bar elsewhere. It has its own file, since
@@ -131,18 +135,18 @@ const CONFIGS = {
   handoffMoving: `{ globals: { effect: "sparkle", renderer: "tmux" }, segments: { mark: { template: 'a moving mark' } }, root: { h: ['mark'] } }`,
   // Moves, and carries a load warning (a duplicate key) the indicator
   // shows on every frame.
-  warned: `{ globals: { effect: "sparkle", effect: "sparkle", renderer: "juiced" }, segments: { mark: { template: 'a warned mark' } }, root: { h: ['mark'] } }`,
+  warned: `{ globals: { effect: "sparkle", effect: "sparkle", ${DIRECT_JUICED} }, segments: { mark: { template: 'a warned mark' } }, root: { h: ['mark'] } }`,
   // The same, drawn in the tmux pane.
   warnedPane: `{ globals: { effect: "sparkle", effect: "sparkle", renderer: "tmux" }, segments: { mark: { template: 'a warned mark' } }, root: { h: ['mark'] } }`,
   // The request has a valid palette. The feed alone discovers a warning,
   // and nothing in its bar changes with the clock.
-  idleFeedWarning: `{ globals: { renderer: "juiced", palette: '{{ if eq .by "feed" }}no-such-theme{{ else }}dracula{{ end }}' }, variables: { by: { kind: "input", path: "drawing.by" } }, segments: { mark: { template: 'an idle mark' } }, root: { h: ['mark'] } }`,
+  idleFeedWarning: `{ globals: { ${DIRECT_JUICED}, palette: '{{ if eq .by "feed" }}no-such-theme{{ else }}dracula{{ end }}' }, variables: { by: { kind: "input", path: "drawing.by" } }, segments: { mark: { template: 'an idle mark' } }, root: { h: ['mark'] } }`,
   // Reads the draw's pointer: what the surface delivers and the action the
   // pointer is on.
   pointed: `{ globals: { renderer: "tmux" }, segments: { mark: { template: '{{ if eq .hover "" }}no hover{{ else }}over {{ .hover }}{{ end }} on {{ .surface }}' } }, root: { h: ['mark'] } }`,
   // The same, drawn in the window.
   pointedWindow: `{ globals: { renderer: "web" }, segments: { mark: { template: '{{ if eq .hover "" }}no hover{{ else }}over {{ .hover }}{{ end }} on {{ .surface }}' } }, root: { h: ['mark'] } }`,
-  toggle: `{ globals: { renderer: "juiced" }, variables: { face: { kind: "state", key: "face", default: "shut" } }, actions: { flip: { set: "face", cycle: ["shut", "open"] } }, segments: { door: { template: '{{ action "flip" "door shut" "door open" }}' } }, root: { h: ['door'] } }`,
+  toggle: `{ globals: { ${DIRECT_JUICED} }, variables: { face: { kind: "state", key: "face", default: "shut" } }, actions: { flip: { set: "face", cycle: ["shut", "open"] } }, segments: { door: { template: '{{ action "flip" "door shut" "door open" }}' } }, root: { h: ['door'] } }`,
   // The same door drawn in a window that follows the session. Its own file,
   // since the handoff's reset button rewrites the file it names.
   windowed: `{ globals: { renderer: "web" }, variables: { face: { kind: "state", key: "face", default: "shut" } }, actions: { flip: { set: "face", cycle: ["shut", "open"] } }, segments: { door: { template: '{{ action "flip" "door shut" "door open" }}' } }, root: { h: ['door'] } }`,
@@ -694,7 +698,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const config = path.join(projectDir, "source-poll.json5");
     writeFileSync(
       config,
-      `{ globals: { renderer: "juiced" }, variables: { status: { kind: "file", path: ${JSON.stringify(statusFile)}, parse: { text: true }, cache: { watch_file: ${JSON.stringify(statusFile)} }, default: "?" } }, segments: { mark: { template: 'status {{ .status }}' } }, root: { h: ['mark'] } }`,
+      `{ globals: { ${DIRECT_JUICED} }, variables: { status: { kind: "file", path: ${JSON.stringify(statusFile)}, parse: { text: true }, cache: { watch_file: ${JSON.stringify(statusFile)} }, default: "?" } }, segments: { mark: { template: 'status {{ .status }}' } }, root: { h: ['mark'] } }`,
     );
     const argv = ["cc-candybar", "--config", config];
     await render(sockPath, sid, projectDir, {}, argv);
@@ -720,7 +724,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const sid = "feed-reload-wake";
     const config = path.join(projectDir, "reload-wake.json5");
     const configOf = (mark: string): string =>
-      `{ globals: { renderer: "juiced" }, segments: { mark: { template: '${mark}' } }, root: { h: ['mark'] } }`;
+      `{ globals: { ${DIRECT_JUICED} }, segments: { mark: { template: '${mark}' } }, root: { h: ['mark'] } }`;
     writeFileSync(config, configOf("before the save"));
     await render(sockPath, sid, projectDir, {}, [
       "cc-candybar",
@@ -1514,7 +1518,7 @@ test("a file source rewritten between requests is pushed within the feed's spaci
   const config = path.join(projectDir, "source-wake.json5");
   writeFileSync(
     config,
-    `{ globals: { renderer: "juiced" }, variables: { status: { kind: "file", path: ${JSON.stringify(statusFile)}, parse: { text: true }, cache: { watch_file: ${JSON.stringify(statusDir)} }, default: "?" } }, segments: { mark: { template: 'status {{ .status }}' } }, root: { h: ['mark'] } }`,
+    `{ globals: { ${DIRECT_JUICED} }, variables: { status: { kind: "file", path: ${JSON.stringify(statusFile)}, parse: { text: true }, cache: { watch_file: ${JSON.stringify(statusDir)} }, default: "?" } }, segments: { mark: { template: 'status {{ .status }}' } }, root: { h: ['mark'] } }`,
   );
   const argv = ["cc-candybar", "--config", config];
   await render(sockPath, sid, projectDir, {}, argv);

@@ -415,7 +415,7 @@ const lookControls = {
     padding: 0,
     nativeSpeed: "20x",
     colorCompatibility: "truecolor",
-    transitions: true,
+    nativeTransitions: true,
   },
   actions: {
     roll: { deal: { placements: ["theme"] }, animate: "reel" },

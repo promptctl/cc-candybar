@@ -7,6 +7,7 @@ import {
   type RenderWarning,
 } from "../../../src/dsl/render";
 import { bindView } from "../../../src/dsl/parts";
+import { inForceInputs } from "../../../src/config/effective-globals";
 import { valuedInputs } from "../../../src/renderer/render-payload";
 import type { BuildLineOptions } from "../../../src/render/strip";
 import type { Instant } from "../../../src/utils/instant";
@@ -41,8 +42,10 @@ export function bindSample(
   // [LAW:one-source-of-truth] The valued `.effective` fields are the
   // selection's, as the daemon publishes them, so a hand-made payload cannot
   // draw a state no session reaches by leaving one out.
+  const drawn = drawnSelection(selection);
   const projected = {
     ...(payload as object),
+    ...inForceInputs(drawn),
     ...valuedInputs(selection),
     term: { cols: opts.width },
     colorCompatibility: { effective: opts.colorCompatibility },
@@ -64,7 +67,7 @@ export function bindSample(
       at,
       opts,
       {
-        ...drawnSelection(selection),
+        ...drawn,
         record: selection.record ?? records.get(store),
       },
     );

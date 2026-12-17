@@ -121,9 +121,6 @@
             "pair-wide"
           ]
         },
-        "transitions": {
-          "type": "boolean"
-        },
         "autoWrap": {
           "type": "boolean"
         },
@@ -199,6 +196,18 @@
           "enum": [
             "webkit"
           ]
+        },
+        "nativeTransitions": {
+          "type": "boolean"
+        },
+        "juicedTransitions": {
+          "type": "boolean"
+        },
+        "tmuxTransitions": {
+          "type": "boolean"
+        },
+        "webTransitions": {
+          "type": "boolean"
         },
         "colorCompatibility": {
           "enum": [
@@ -2202,9 +2211,6 @@
                   "pair-wide"
                 ]
               },
-              "transitions": {
-                "type": "boolean"
-              },
               "autoWrap": {
                 "type": "boolean"
               },
@@ -2280,6 +2286,18 @@
                 "enum": [
                   "webkit"
                 ]
+              },
+              "nativeTransitions": {
+                "type": "boolean"
+              },
+              "juicedTransitions": {
+                "type": "boolean"
+              },
+              "tmuxTransitions": {
+                "type": "boolean"
+              },
+              "webTransitions": {
+                "type": "boolean"
               },
               "colorCompatibility": {
                 "enum": [

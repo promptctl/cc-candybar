@@ -47,7 +47,11 @@ import {
   stateVarDecls,
 } from "../config/dsl-types.js";
 import { QUALIFIED_LOOK } from "../config/placement-identity.js";
-import type { EffectiveGlobals } from "../config/effective-globals.js";
+import type {
+  DrawnGlobals,
+  DrawSetting,
+  inForceInputs,
+} from "../config/effective-globals.js";
 import type { Checkout } from "../utils/git-root.js";
 import { resolveFrom } from "../utils/user-path.js";
 import { PRESET_FLOOR, presetNames, presetRoot } from "../config/presets.js";
@@ -116,13 +120,12 @@ import {
   settingTable,
   type PlacementRow,
 } from "../config/setting-table.js";
-import { SETTING_NAMES } from "../config/setting-projections.js";
 import {
-  speedSettingOf,
-  type SettingName,
+  type FamilyName,
+  type MemberField,
   type ValuedField,
 } from "../config/globals-fields.js";
-import { RENDERERS, type Renderer } from "../config/lanes.js";
+import { RENDERERS } from "../config/lanes.js";
 import {
   staleWarnings,
   type StalePick,
@@ -1253,15 +1256,17 @@ export interface LocalDisplay {
 // effect are not among them: the view's slots settle those from what it draws
 // from (`ViewSource.selections`), so a label reading `.style.effective` and
 // the palette the bar wears are one node.
-// [LAW:one-source-of-truth] Each field IS the field `resolveEffectiveGlobals`
-// resolves (see EffectiveGlobals for how): a Pick, not a restatement, so the
-// selection cannot hold a field the resolution does not, and every one is
-// required — a caller hands over the whole resolution.
-// The valued settings and which rung decided each setting are here so the
-// frame can say which stale pick it wears beneath (src/dsl/stale-warnings.ts).
+// [LAW:one-source-of-truth] Pick the resolved fields and their provenance
+// together so a stale warning can name what the frame actually wears.
+// [LAW:types-are-the-program] The walk can only use the renderer's own
+// values and only the stale picks that decided this draw.
 export type DrawSelection = Pick<
-  EffectiveGlobals,
-  ValuedField | "preset" | "decidedBy"
+  DrawnGlobals,
+  | Exclude<ValuedField, MemberField>
+  | FamilyName
+  | "drawingRenderer"
+  | "preset"
+  | "stalePicks"
 > & {
   readonly display?: LocalDisplay;
   readonly settingsAnimation?: boolean;
@@ -1269,8 +1274,6 @@ export type DrawSelection = Pick<
   readonly frameClock?: ReturnType<MotionSource<RenderedLine>["clockAt"]>;
   readonly retainScene?: boolean;
   readonly layerIds?: LayerIdentities;
-  // The chosen renderer supplies the animation speed only while its lane draws.
-  readonly drawingRenderer: Renderer;
   // What the render draws its motion from: the session's effect memory, which
   // says when its effect came into force (the effect's own t = 0) and the
   // effects already made for its rows, or that memory run without effects.
@@ -1297,7 +1300,8 @@ export function drawDsl(
   // instant answers (DRAW_PROJECTIONS — who it is for, the frames its lanes
   // were sent, the day it is at). Everything else its inputs read is the
   // view's (`bindView`): a draw writes no input.
-  projected: unknown,
+  projected: ReturnType<typeof inForceInputs> &
+    Readonly<Record<string, unknown>>,
   // [LAW:effects-at-boundaries] The instant this render is drawn at, sampled by
   // the caller: nothing rendered reads a clock of its own.
   at: Instant,
@@ -1316,10 +1320,7 @@ export function drawDsl(
   const { effects } = selection;
   const clock =
     selection.frameClock ??
-    effects.clockAt(
-      at,
-      ANIMATION_SPEEDS[selection[speedSettingOf(selection.drawingRenderer)]],
-    );
+    effects.clockAt(at, ANIMATION_SPEEDS[selection.animationSpeed]);
   // [LAW:one-source-of-truth] The instant this render draws at, bound to the
   // engines' one clock for the walk and unbound on every exit: every time read
   // below — a template's `now`, a `time` variable — reads the one instant,
@@ -1735,11 +1736,9 @@ export function drawDsl(
     : armed()
       ? "can-move"
       : "still";
-  // [LAW:one-source-of-truth] The picks that decided this frame and that
-  // their settings cannot hold: each globals setting's fold answer, and each
-  // drawn placement's.
-  const table = settingTable(config);
-  const worn = (name: SettingName): string => {
+  // [LAW:one-source-of-truth] Only the picks that decided this frame
+  // reach the walk. Each warning names the fallback the bar actually wears.
+  const worn = (name: DrawSetting): string => {
     switch (name) {
       case "theme":
         return theme.name;
@@ -1754,12 +1753,11 @@ export function drawDsl(
     }
   };
   const stale: StalePick[] = [
-    ...SETTING_NAMES.flatMap((name) => {
-      const decided = selection.decidedBy[name];
-      return decided.kind === "stale"
-        ? [{ row: table.globals[name], raw: decided.raw, wears: worn(name) }]
-        : [];
-    }),
+    ...selection.stalePicks.map(({ row, raw, name }) => ({
+      row,
+      raw,
+      wears: worn(name),
+    })),
     ...drawnSlots.flatMap((row) => {
       const folded = placementFold(row, registry.held(row.key));
       return folded.decidedBy.kind === "stale"

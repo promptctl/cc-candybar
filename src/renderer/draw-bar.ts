@@ -1,7 +1,8 @@
 import { dealOrigin } from "../renderer-interface/settings-transition.js";
 import { originKey } from "../config-hint.js";
 import { settingsFrame, shownGlobals } from "./settings-presentation.js";
-import { speedSettingOf } from "../config/globals-fields.js";
+import { settingSpelling } from "../config/dsl-types.js";
+import { perFamily } from "../config/globals-fields.js";
 import { ANIMATION_SPEEDS } from "../themes/policy.js";
 import { layerIdentities } from "../config/config-snapshot.js";
 // One render of a session, a request's or a frame's, and what it records.
@@ -63,10 +64,13 @@ import { startupViewOf } from "./juiced-startup.js";
 import { isPending } from "../utils/outcome.js";
 import {
   declaredLane,
+  drawnGlobals,
+  inForceInputs,
   resolveEffectiveGlobals,
 } from "../config/effective-globals.js";
 import { withoutEffects, wornBy, type PassageFrame } from "../render/effect.js";
 import {
+  drawingCadence,
   drawingRenderer,
   MOVING_FPS,
   feedsFact,
@@ -573,8 +577,11 @@ export function drawRender(
   const declared = declaredLane(view.source.wholeEffective());
   const drawnBy = drawingRenderer(declared, following);
   const runs = runsEffects(drawing, drawnBy);
+  // [LAW:one-source-of-truth] Reels can change paint, never the rate
+  // advancing their own clock or the .effective value a click will edit.
+  const current = drawnGlobals(settled, drawnBy);
   const transition =
-    settled.transitions && parts.settingsAnimation !== false
+    current.transitions && parts.settingsAnimation !== false
       ? view.source.transition()
       : null;
   const origin = originKey(entry.origin);
@@ -585,10 +592,7 @@ export function drawRender(
       ? transition.deal
       : null;
   const held = presentations.effects(sessionId, record?.clock);
-  const clock = held.clockAt(
-    at,
-    ANIMATION_SPEEDS[settled[speedSettingOf(drawnBy)]],
-  );
+  const clock = held.clockAt(at, ANIMATION_SPEEDS[current.animationSpeed]);
   const shown =
     (record || deal) &&
     settingsFrame(
@@ -607,12 +611,17 @@ export function drawRender(
         ),
       )
     : settled;
+  // Shown globals exist only for a passing setting. A normal frame uses
+  // the same resolution for the clock, its projections and the walk.
+  const worn =
+    effective === settled ? current : drawnGlobals(effective, drawnBy);
   const configAccess = view.configAccess();
   noteFacts(facts, {
     renderer: effective.renderer,
     // [LAW:nothing-unseen] The renderer drawing the session, whose speed the
     // animation clock runs at: the chosen one only while its lane draws.
     drawnBy,
+    ...perFamily((name) => settingSpelling(worn[name])),
     // Whether the draw ran the session's effects, which only the surface the
     // bar moves on does.
     runsEffects: String(runs),
@@ -891,6 +900,7 @@ export function drawRender(
     viewLevelOf(sessionState.get(sessionId, LEVEL_KEY), state.config),
   );
   const projected = {
+    ...inForceInputs(current),
     diagnostics: diagnosticsProjection(diagnostics),
     drawing,
     feeds,
@@ -956,9 +966,8 @@ export function drawRender(
       // those names (src/dsl/parts.ts), the same ones its payload's `.effective`
       // fields read.
       {
-        ...effective,
+        ...worn,
         display: parts.display,
-        decidedBy: settled.decidedBy,
         frameClock: clock,
         settingsHold: shown ?? undefined,
         settingsAnimation: parts.settingsAnimation,
@@ -966,7 +975,6 @@ export function drawRender(
           ? layerIdentities(entry.revision.snapshot.chain)
           : undefined,
         retainScene: retain !== false,
-        drawingRenderer: drawnBy,
         effects,
         record: layout?.record,
         idleSince: idleSince ?? undefined,
@@ -1054,7 +1062,7 @@ export function drawRender(
   const { frame: body, change: startup } = parts.worldStates.sampleStartup(
     sessionId,
     live,
-    startupViewOf(drawing, settled.transitions, {
+    startupViewOf(drawing, current.transitions, {
       visible: drawnBy === "juiced" && feeds.statusline.shown,
       covered: Boolean(panel),
     }),
@@ -1205,7 +1213,7 @@ export function drawRender(
     candidate: {
       session: sessionId,
       by: drawing.by,
-      drawing,
+      cadence: drawingCadence(drawnBy, drawing),
       // [LAW:no-ambient-temporal-coupling] Only active session reels need
       // the accepted speed checkpoint. Deal receipts stay on the host tick clock.
       transition: shown?.usesSessionClock && record ? record : undefined,

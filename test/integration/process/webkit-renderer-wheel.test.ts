@@ -1,6 +1,10 @@
 import { LOOP_NAMES } from "../../../src/themes";
 import fs from "node:fs";
 import { createInterface } from "node:readline";
+import { hostOf } from "../../../scripts/lib/host";
+import { sessionsDir } from "../../../src/daemon/paths";
+import { SessionDirs } from "../../../src/daemon/session-dirs";
+import { sessionIdOf } from "../../../src/daemon/foundations/session-id";
 import { SESSION_FILES } from "../../../src/daemon/foundations/session-files.js";
 import {
   picksOf,
@@ -51,7 +55,7 @@ testOnHostedMac(
         globals: {
           renderer: "web",
           webSpeed: "5x",
-          transitions: false,
+          webTransitions: false,
           menuTimeout,
         },
         segments: { mark: { template: marker } },
@@ -61,6 +65,16 @@ testOnHostedMac(
     const terminal = await windowTerminal(root, "wheel");
     const { tty, pane } = terminal;
     const daemon = prepareIsolatedDaemonEnv("wh");
+    // [LAW:no-ambient-temporal-coupling] Start with Look restored. This
+    // measures paint and speed clicks, independent of how long the initial
+    // WebKit attachment occupies the mailbox during menu navigation.
+    const dirs = new SessionDirs(sessionsDir(hostOf(daemon.env)), { now: Date.now });
+    const session = sessionIdOf(marker);
+    fs.mkdirSync(dirs.dirOf(session), { recursive: true });
+    fs.writeFileSync(
+      dirs.fileOf(session, SESSION_FILES.state),
+      JSON.stringify({ "candybar.menu": "open", "candybar.tab": "look" }),
+    );
     if (metrics) {
       fs.mkdirSync(metrics, { recursive: true });
       daemon.env.CANDYBAR_BENCH_DIR = metrics;
@@ -206,7 +220,6 @@ testOnHostedMac(
         () => description,
       );
     };
-    for (const label of ["🍫", "🎨 look •"]) await click(label);
     await waitForMenuViewport();
     await show(
       "await document.fonts.load(getComputedStyle(document.querySelector('main')).fontSize + ' Candybar Powerline', '\uE0B0'); await document.fonts.ready; return true",
@@ -546,12 +559,7 @@ testOnHostedMac(
     expect(enginesBefore.drawn["wheel~webkit"]).toEqual(expect.any(Number));
     expect(enginesBefore.feeds).toBe(0);
     expect(enginesAfter).toEqual(enginesBefore);
-    const configFile = path.join(
-      daemon.stateDir,
-      "sessions",
-      marker,
-      SESSION_FILES.config,
-    );
+    const configFile = dirs.fileOf(session, SESSION_FILES.config);
     const speed = () =>
       picksOf(
         readSessionConfig(

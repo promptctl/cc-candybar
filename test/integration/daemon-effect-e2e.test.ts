@@ -156,7 +156,7 @@ describe("a daemon render's event names the effect it wore", () => {
     const leaving = path.join(projectDir, "leaving.json5");
     writeFileSync(
       leaving,
-      `{ globals: { transitions: true }, variables: { modelName: { kind: "input", path: "model.display_name", type: "string" } }, segments: { a: { template: 'steady' }, b: { template: 'leaves', when: '{{ ne .modelName "gone" }}' } }, root: { h: ['a', 'b'] } }`,
+      `{ globals: { nativeTransitions: true }, variables: { modelName: { kind: "input", path: "model.display_name", type: "string" } }, segments: { a: { template: 'steady' }, b: { template: 'leaves', when: '{{ ne .modelName "gone" }}' } }, root: { h: ['a', 'b'] } }`,
     );
     const renderAs = (displayName: string): Promise<string> =>
       renderRequest(daemon, {

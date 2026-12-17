@@ -148,7 +148,9 @@ import {
   settingDrafts,
   draftKeys,
   themeDefaultSave,
-  visibleSettings,
+  sessionSettings,
+  settingsSnapshot,
+  type SettingsSnapshot,
 } from "../setting-drafts";
 import {
   CONFIG_KEY_TO_SETTING,
@@ -272,17 +274,20 @@ export interface DaemonContext {
   readonly observeSettings?: (
     sid: SessionId,
     origin: RenderOrigin,
-    config: () => DslConfig,
-    received: Tick,
+    snapshot: () => SettingsSnapshot,
+    receipt: SettingsReceipt,
     animate: boolean,
     ruleSeeds?: ReadonlyMap<string, string>,
   ) =>
-    | ((
-        change: SettingsPresentation,
-        visible: ReadonlyMap<string, string | null>,
-        reselected: readonly string[],
-        dealt: ReadonlyMap<string, readonly string[]>,
-      ) => void)
+    | {
+        readonly before: SettingsSnapshot["values"];
+        present(
+          change: SettingsPresentation,
+          visible: SettingsSnapshot,
+          reselected: readonly string[],
+          dealt: ReadonlyMap<string, readonly string[]>,
+        ): void;
+      }
     | undefined;
   readonly settingsChanged?: (
     session: SessionId,
@@ -321,6 +326,11 @@ export interface DaemonContext {
     by: Drawing["by"],
     key: string,
   ) => string | undefined;
+}
+
+export interface SettingsReceipt {
+  readonly received: Tick;
+  readonly record: RequestFacts;
 }
 
 // Session presentation data. A consumer decides whether it needs any frames.
@@ -2134,7 +2144,7 @@ function journaled<C extends DaemonContext>(
   ctx: C,
   effects: Effect[],
   handler: (ctx: Journaled<C>) => void,
-  received?: Tick,
+  receipt?: SettingsReceipt,
   animate = false,
   ruleSeeds?: ReadonlyMap<string, string>,
 ): void {
@@ -2326,31 +2336,33 @@ function journaled<C extends DaemonContext>(
   // Resolve presentation against the same layered config as the bar, once on
   // each side of the commit. Only a renderer with a consumer pays this cost.
   const pick = (key: string) => ctx.edits.view.get(sid, key);
-  const observe =
-    received !== undefined && origin !== null && ctx.observeSettings
+  const received = receipt?.received;
+  const observation =
+    receipt && origin !== null && ctx.observeSettings
       ? ctx.observeSettings(
           sid,
           origin,
-          () => scoped.configFor(origin, sid),
-          received,
+          () => settingsSnapshot(scoped.configFor(origin, sid), pick),
+          receipt,
           animate,
           ruleSeeds,
         )
       : undefined;
+  const observe = observation?.present;
   const before =
-    received !== undefined &&
-    (ctx.settingsChanged || observe) &&
+    observation?.before ??
+    (receipt &&
+    ctx.settingsChanged &&
     origin !== null &&
-    (observe ||
-      journal.writtenFile !== undefined ||
+    (journal.writtenFile !== undefined ||
       saved !== null ||
       requested.finish !== undefined ||
       aside.held(sid).has(EDIT_MODE_KEY) ||
       [...journal.writes(sid).keys()].some(
         (key) => key === EDIT_MODE_KEY || isSettingKey(key),
       ))
-      ? visibleSettings(scoped.configFor(origin, sid), pick)
-      : null;
+      ? sessionSettings(scoped.configFor(origin, sid), pick).values()
+      : null);
   const dealPicks = new Map(
     [...chosen].flatMap(([key, choice]) =>
       choice.options
@@ -2363,10 +2375,10 @@ function journaled<C extends DaemonContext>(
   // and write an unrelated setting on the ordinary session clock.
   const dealValues =
     observe && animate && origin !== null && dealPicks.size
-      ? visibleSettings(
+      ? sessionSettings(
           scoped.configFor(origin, sid),
           (key) => dealPicks.get(key)?.value ?? pick(key),
-        )
+        ).values()
       : null;
   // [LAW:no-ambient-temporal-coupling] Save releases the draft only in the
   // host's successful acknowledgement turn. Conflict and failure keep the
@@ -2424,7 +2436,8 @@ function journaled<C extends DaemonContext>(
       origin !== null &&
       before !== null
     ) {
-      const current = visibleSettings(ctx.configFor(origin, sid), pick);
+      const visible = settingsSnapshot(ctx.configFor(origin, sid), pick);
+      const current = visible.values;
       const changes = [...before].flatMap(([key, was]) => {
         const after = current.get(key) ?? null;
         return was === after ? [] : [{ key, before: was, after }];
@@ -2438,15 +2451,14 @@ function journaled<C extends DaemonContext>(
           const dealt = new Map<string, readonly string[]>(
             [...dealPicks].map(([key, choice]) => [key, choice.options]),
           );
-          const config = ctx.configFor(origin, sid);
           for (const { key, after } of changes)
             if (
               after !== null &&
               !chosen.has(key) &&
               dealValues?.get(key) === after
             )
-              dealt.set(key, impliedStrip(config, key, after));
-          observe(change, current, reselected, dealt);
+              dealt.set(key, impliedStrip(visible.config, key, after));
+          observe(change, visible, reselected, dealt);
         }
         if (changes.length) ctx.settingsChanged?.(sid, change);
       } catch (error) {
@@ -2514,7 +2526,9 @@ export function runClick(click: AdmittedClick, ctx: VerbContext): void {
         ctx.clickLanded(sid);
       }
     },
-    ctx.received,
+    ctx.received === undefined
+      ? undefined
+      : { received: ctx.received, record: ctx.record },
     click.animate === "reel",
     click.ruleSeeds && new Map(Object.entries(click.ruleSeeds)),
   );

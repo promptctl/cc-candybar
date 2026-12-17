@@ -104,6 +104,9 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
     "juicedSpeed": {
       "effective": "5x",
     },
+    "juicedTransitions": {
+      "effective": true,
+    },
     "layers": {
       "local": true,
       "project": true,
@@ -136,6 +139,9 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
     },
     "nativeSpeed": {
       "effective": "1x",
+    },
+    "nativeTransitions": {
+      "effective": false,
     },
     "navigation": {
       "back": 1,
@@ -173,8 +179,10 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
       "harmonyRun": true,
       "harmonySpread": true,
       "juicedSpeed": true,
+      "juicedTransitions": true,
       "menuTimeout": true,
       "nativeSpeed": true,
+      "nativeTransitions": true,
       "padding": true,
       "preset": true,
       "renderer": true,
@@ -182,9 +190,10 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
       "style": true,
       "theme": true,
       "tmuxSpeed": true,
-      "transitions": true,
+      "tmuxTransitions": true,
       "variation": true,
       "webSpeed": true,
+      "webTransitions": true,
     },
     "resumeCommand": "cd /home/tester/code/cc-candybar && claude --resume test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "session": {
@@ -210,10 +219,10 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
     "tmuxSpeed": {
       "effective": "5x",
     },
-    "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
-    "transitions": {
-      "effective": false,
+    "tmuxTransitions": {
+      "effective": true,
     },
+    "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
     "unsaved": 1,
     "variation": {
       "effective": "accent",
@@ -224,6 +233,9 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
     },
     "webSpeed": {
       "effective": "5x",
+    },
+    "webTransitions": {
+      "effective": true,
     },
     "weekly": {
       "percentage": 21,
@@ -348,6 +360,9 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
     "juicedSpeed": {
       "effective": "5x",
     },
+    "juicedTransitions": {
+      "effective": true,
+    },
     "layers": {
       "local": true,
       "project": true,
@@ -380,6 +395,9 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
     },
     "nativeSpeed": {
       "effective": "1x",
+    },
+    "nativeTransitions": {
+      "effective": false,
     },
     "navigation": {
       "back": 1,
@@ -417,8 +435,10 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
       "harmonyRun": true,
       "harmonySpread": true,
       "juicedSpeed": true,
+      "juicedTransitions": true,
       "menuTimeout": true,
       "nativeSpeed": true,
+      "nativeTransitions": true,
       "padding": true,
       "preset": true,
       "renderer": true,
@@ -426,9 +446,10 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
       "style": true,
       "theme": true,
       "tmuxSpeed": true,
-      "transitions": true,
+      "tmuxTransitions": true,
       "variation": true,
       "webSpeed": true,
+      "webTransitions": true,
     },
     "resumeCommand": "cd /home/tester/code/cc-candybar && claude --resume test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "session": {
@@ -454,10 +475,10 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
     "tmuxSpeed": {
       "effective": "5x",
     },
-    "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
-    "transitions": {
-      "effective": false,
+    "tmuxTransitions": {
+      "effective": true,
     },
+    "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
     "unsaved": 1,
     "variation": {
       "effective": "accent",
@@ -468,6 +489,9 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
     },
     "webSpeed": {
       "effective": "5x",
+    },
+    "webTransitions": {
+      "effective": true,
     },
     "weekly": {
       "percentage": 21,
@@ -592,6 +616,9 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
     "juicedSpeed": {
       "effective": "5x",
     },
+    "juicedTransitions": {
+      "effective": true,
+    },
     "layers": {
       "local": true,
       "project": true,
@@ -624,6 +651,9 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
     },
     "nativeSpeed": {
       "effective": "1x",
+    },
+    "nativeTransitions": {
+      "effective": false,
     },
     "navigation": {
       "back": 1,
@@ -661,8 +691,10 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
       "harmonyRun": true,
       "harmonySpread": true,
       "juicedSpeed": true,
+      "juicedTransitions": true,
       "menuTimeout": true,
       "nativeSpeed": true,
+      "nativeTransitions": true,
       "padding": true,
       "preset": true,
       "renderer": true,
@@ -670,9 +702,10 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
       "style": true,
       "theme": true,
       "tmuxSpeed": true,
-      "transitions": true,
+      "tmuxTransitions": true,
       "variation": true,
       "webSpeed": true,
+      "webTransitions": true,
     },
     "resumeCommand": "cd /home/tester/code/cc-candybar && claude --resume test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "session": {
@@ -698,10 +731,10 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
     "tmuxSpeed": {
       "effective": "5x",
     },
-    "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
-    "transitions": {
-      "effective": false,
+    "tmuxTransitions": {
+      "effective": true,
     },
+    "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
     "unsaved": 1,
     "variation": {
       "effective": "accent",
@@ -712,6 +745,9 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
     },
     "webSpeed": {
       "effective": "5x",
+    },
+    "webTransitions": {
+      "effective": true,
     },
     "weekly": {
       "percentage": 21,
@@ -836,6 +872,9 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
     "juicedSpeed": {
       "effective": "5x",
     },
+    "juicedTransitions": {
+      "effective": true,
+    },
     "layers": {
       "local": true,
       "project": true,
@@ -868,6 +907,9 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
     },
     "nativeSpeed": {
       "effective": "1x",
+    },
+    "nativeTransitions": {
+      "effective": false,
     },
     "navigation": {
       "back": 1,
@@ -905,8 +947,10 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
       "harmonyRun": true,
       "harmonySpread": true,
       "juicedSpeed": true,
+      "juicedTransitions": true,
       "menuTimeout": true,
       "nativeSpeed": true,
+      "nativeTransitions": true,
       "padding": true,
       "preset": true,
       "renderer": true,
@@ -914,9 +958,10 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
       "style": true,
       "theme": true,
       "tmuxSpeed": true,
-      "transitions": true,
+      "tmuxTransitions": true,
       "variation": true,
       "webSpeed": true,
+      "webTransitions": true,
     },
     "resumeCommand": "cd /home/tester/code/cc-candybar && claude --resume test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "session": {
@@ -942,10 +987,10 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
     "tmuxSpeed": {
       "effective": "5x",
     },
-    "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
-    "transitions": {
-      "effective": false,
+    "tmuxTransitions": {
+      "effective": true,
     },
+    "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
     "unsaved": 1,
     "variation": {
       "effective": "accent",
@@ -956,6 +1001,9 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
     },
     "webSpeed": {
       "effective": "5x",
+    },
+    "webTransitions": {
+      "effective": true,
     },
     "weekly": {
       "percentage": 21,
@@ -1080,6 +1128,9 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
     "juicedSpeed": {
       "effective": "5x",
     },
+    "juicedTransitions": {
+      "effective": true,
+    },
     "layers": {
       "local": true,
       "project": true,
@@ -1112,6 +1163,9 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
     },
     "nativeSpeed": {
       "effective": "1x",
+    },
+    "nativeTransitions": {
+      "effective": false,
     },
     "navigation": {
       "back": 1,
@@ -1149,8 +1203,10 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
       "harmonyRun": true,
       "harmonySpread": true,
       "juicedSpeed": true,
+      "juicedTransitions": true,
       "menuTimeout": true,
       "nativeSpeed": true,
+      "nativeTransitions": true,
       "padding": true,
       "preset": true,
       "renderer": true,
@@ -1158,9 +1214,10 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
       "style": true,
       "theme": true,
       "tmuxSpeed": true,
-      "transitions": true,
+      "tmuxTransitions": true,
       "variation": true,
       "webSpeed": true,
+      "webTransitions": true,
     },
     "resumeCommand": "cd /home/tester/code/cc-candybar && claude --resume test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "session": {
@@ -1186,10 +1243,10 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
     "tmuxSpeed": {
       "effective": "5x",
     },
-    "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
-    "transitions": {
-      "effective": false,
+    "tmuxTransitions": {
+      "effective": true,
     },
+    "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
     "unsaved": 1,
     "variation": {
       "effective": "accent",
@@ -1200,6 +1257,9 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
     },
     "webSpeed": {
       "effective": "5x",
+    },
+    "webTransitions": {
+      "effective": true,
     },
     "weekly": {
       "percentage": 21,
@@ -1324,6 +1384,9 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
     "juicedSpeed": {
       "effective": "5x",
     },
+    "juicedTransitions": {
+      "effective": true,
+    },
     "layers": {
       "local": true,
       "project": true,
@@ -1356,6 +1419,9 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
     },
     "nativeSpeed": {
       "effective": "1x",
+    },
+    "nativeTransitions": {
+      "effective": false,
     },
     "navigation": {
       "back": 1,
@@ -1393,8 +1459,10 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
       "harmonyRun": true,
       "harmonySpread": true,
       "juicedSpeed": true,
+      "juicedTransitions": true,
       "menuTimeout": true,
       "nativeSpeed": true,
+      "nativeTransitions": true,
       "padding": true,
       "preset": true,
       "renderer": true,
@@ -1402,9 +1470,10 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
       "style": true,
       "theme": true,
       "tmuxSpeed": true,
-      "transitions": true,
+      "tmuxTransitions": true,
       "variation": true,
       "webSpeed": true,
+      "webTransitions": true,
     },
     "resumeCommand": "cd /home/tester/code/cc-candybar && claude --resume test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "session": {
@@ -1430,10 +1499,10 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
     "tmuxSpeed": {
       "effective": "5x",
     },
-    "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
-    "transitions": {
-      "effective": false,
+    "tmuxTransitions": {
+      "effective": true,
     },
+    "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
     "unsaved": 1,
     "variation": {
       "effective": "accent",
@@ -1444,6 +1513,9 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
     },
     "webSpeed": {
       "effective": "5x",
+    },
+    "webTransitions": {
+      "effective": true,
     },
     "weekly": {
       "percentage": 21,
@@ -1568,6 +1640,9 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
     "juicedSpeed": {
       "effective": "5x",
     },
+    "juicedTransitions": {
+      "effective": true,
+    },
     "layers": {
       "local": true,
       "project": true,
@@ -1600,6 +1675,9 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
     },
     "nativeSpeed": {
       "effective": "1x",
+    },
+    "nativeTransitions": {
+      "effective": false,
     },
     "navigation": {
       "back": 1,
@@ -1637,8 +1715,10 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
       "harmonyRun": true,
       "harmonySpread": true,
       "juicedSpeed": true,
+      "juicedTransitions": true,
       "menuTimeout": true,
       "nativeSpeed": true,
+      "nativeTransitions": true,
       "padding": true,
       "preset": true,
       "renderer": true,
@@ -1646,9 +1726,10 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
       "style": true,
       "theme": true,
       "tmuxSpeed": true,
-      "transitions": true,
+      "tmuxTransitions": true,
       "variation": true,
       "webSpeed": true,
+      "webTransitions": true,
     },
     "resumeCommand": "cd /home/tester/code/cc-candybar && claude --resume test0a1b-2c3d-4e5f-6a7b-8c9d0e1f2a3b",
     "session": {
@@ -1674,10 +1755,10 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
     "tmuxSpeed": {
       "effective": "5x",
     },
-    "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
-    "transitions": {
-      "effective": false,
+    "tmuxTransitions": {
+      "effective": true,
     },
+    "transcript_path": "/home/tester/.claude/projects/x/test.jsonl",
     "unsaved": 1,
     "variation": {
       "effective": "accent",
@@ -1688,6 +1769,9 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
     },
     "webSpeed": {
       "effective": "5x",
+    },
+    "webTransitions": {
+      "effective": true,
     },
     "weekly": {
       "percentage": 21,
@@ -1813,6 +1897,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
   "juicedSpeed": {
     "effective": "5x",
   },
+  "juicedTransitions": {
+    "effective": true,
+  },
   "layers": {
     "local": false,
     "project": false,
@@ -1838,6 +1925,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
   },
   "nativeSpeed": {
     "effective": "1x",
+  },
+  "nativeTransitions": {
+    "effective": false,
   },
   "navigation": {
     "back": 0,
@@ -1875,8 +1965,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
     "harmonyRun": false,
     "harmonySpread": false,
     "juicedSpeed": false,
+    "juicedTransitions": false,
     "menuTimeout": false,
     "nativeSpeed": false,
+    "nativeTransitions": false,
     "padding": false,
     "preset": true,
     "renderer": false,
@@ -1884,9 +1976,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
     "style": false,
     "theme": false,
     "tmuxSpeed": false,
-    "transitions": false,
+    "tmuxTransitions": false,
     "variation": false,
     "webSpeed": false,
+    "webTransitions": false,
   },
   "resumeCommand": "cd /home/tester/code/project && CLAUDE_CONFIG_DIR=/home/tester/.claude claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "session": {
@@ -1914,10 +2007,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
   "tmuxSpeed": {
     "effective": "5x",
   },
-  "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
-  "transitions": {
-    "effective": false,
+  "tmuxTransitions": {
+    "effective": true,
   },
+  "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
   "unsaved": 1,
   "variation": {
     "effective": "accent",
@@ -1928,6 +2021,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
   },
   "webSpeed": {
     "effective": "5x",
+  },
+  "webTransitions": {
+    "effective": true,
   },
   "weekly": {
     "percentage": 21,
@@ -2049,6 +2145,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
   "juicedSpeed": {
     "effective": "5x",
   },
+  "juicedTransitions": {
+    "effective": true,
+  },
   "layers": {
     "local": false,
     "project": false,
@@ -2074,6 +2173,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
   },
   "nativeSpeed": {
     "effective": "1x",
+  },
+  "nativeTransitions": {
+    "effective": false,
   },
   "navigation": {
     "back": 0,
@@ -2111,8 +2213,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
     "harmonyRun": false,
     "harmonySpread": false,
     "juicedSpeed": false,
+    "juicedTransitions": false,
     "menuTimeout": false,
     "nativeSpeed": false,
+    "nativeTransitions": false,
     "padding": false,
     "preset": false,
     "renderer": false,
@@ -2120,9 +2224,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
     "style": false,
     "theme": false,
     "tmuxSpeed": false,
-    "transitions": false,
+    "tmuxTransitions": false,
     "variation": false,
     "webSpeed": false,
+    "webTransitions": false,
   },
   "resumeCommand": "cd /home/tester/code/project && CLAUDE_CONFIG_DIR=/home/tester/.claude claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "session": {
@@ -2150,10 +2255,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
   "tmuxSpeed": {
     "effective": "5x",
   },
-  "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
-  "transitions": {
-    "effective": false,
+  "tmuxTransitions": {
+    "effective": true,
   },
+  "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
   "unsaved": 0,
   "variation": {
     "effective": "accent",
@@ -2164,6 +2269,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
   },
   "webSpeed": {
     "effective": "5x",
+  },
+  "webTransitions": {
+    "effective": true,
   },
   "weekly": {
     "percentage": 21,
@@ -2285,6 +2393,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
   "juicedSpeed": {
     "effective": "5x",
   },
+  "juicedTransitions": {
+    "effective": true,
+  },
   "layers": {
     "local": false,
     "project": false,
@@ -2310,6 +2421,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
   },
   "nativeSpeed": {
     "effective": "1x",
+  },
+  "nativeTransitions": {
+    "effective": false,
   },
   "navigation": {
     "back": 0,
@@ -2347,8 +2461,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
     "harmonyRun": false,
     "harmonySpread": false,
     "juicedSpeed": false,
+    "juicedTransitions": false,
     "menuTimeout": false,
     "nativeSpeed": false,
+    "nativeTransitions": false,
     "padding": false,
     "preset": true,
     "renderer": false,
@@ -2356,9 +2472,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
     "style": false,
     "theme": false,
     "tmuxSpeed": false,
-    "transitions": false,
+    "tmuxTransitions": false,
     "variation": false,
     "webSpeed": false,
+    "webTransitions": false,
   },
   "resumeCommand": "cd /home/tester/code/project && CLAUDE_CONFIG_DIR=/home/tester/.claude claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "session": {
@@ -2386,10 +2503,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
   "tmuxSpeed": {
     "effective": "5x",
   },
-  "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
-  "transitions": {
-    "effective": false,
+  "tmuxTransitions": {
+    "effective": true,
   },
+  "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
   "unsaved": 1,
   "variation": {
     "effective": "accent",
@@ -2400,6 +2517,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
   },
   "webSpeed": {
     "effective": "5x",
+  },
+  "webTransitions": {
+    "effective": true,
   },
   "weekly": {
     "percentage": 21,
@@ -2521,6 +2641,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
   "juicedSpeed": {
     "effective": "5x",
   },
+  "juicedTransitions": {
+    "effective": true,
+  },
   "layers": {
     "local": false,
     "project": false,
@@ -2546,6 +2669,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
   },
   "nativeSpeed": {
     "effective": "1x",
+  },
+  "nativeTransitions": {
+    "effective": false,
   },
   "navigation": {
     "back": 0,
@@ -2583,8 +2709,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
     "harmonyRun": false,
     "harmonySpread": false,
     "juicedSpeed": false,
+    "juicedTransitions": false,
     "menuTimeout": false,
     "nativeSpeed": false,
+    "nativeTransitions": false,
     "padding": false,
     "preset": true,
     "renderer": false,
@@ -2592,9 +2720,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
     "style": false,
     "theme": false,
     "tmuxSpeed": false,
-    "transitions": false,
+    "tmuxTransitions": false,
     "variation": false,
     "webSpeed": false,
+    "webTransitions": false,
   },
   "resumeCommand": "cd /home/tester/code/project && CLAUDE_CONFIG_DIR=/home/tester/.claude claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "session": {
@@ -2622,10 +2751,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
   "tmuxSpeed": {
     "effective": "5x",
   },
-  "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
-  "transitions": {
-    "effective": false,
+  "tmuxTransitions": {
+    "effective": true,
   },
+  "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
   "unsaved": 1,
   "variation": {
     "effective": "accent",
@@ -2636,6 +2765,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
   },
   "webSpeed": {
     "effective": "5x",
+  },
+  "webTransitions": {
+    "effective": true,
   },
   "weekly": {
     "percentage": 21,
@@ -2757,6 +2889,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
   "juicedSpeed": {
     "effective": "5x",
   },
+  "juicedTransitions": {
+    "effective": true,
+  },
   "layers": {
     "local": false,
     "project": false,
@@ -2782,6 +2917,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
   },
   "nativeSpeed": {
     "effective": "1x",
+  },
+  "nativeTransitions": {
+    "effective": false,
   },
   "navigation": {
     "back": 0,
@@ -2819,8 +2957,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
     "harmonyRun": false,
     "harmonySpread": false,
     "juicedSpeed": false,
+    "juicedTransitions": false,
     "menuTimeout": false,
     "nativeSpeed": false,
+    "nativeTransitions": false,
     "padding": false,
     "preset": false,
     "renderer": false,
@@ -2828,9 +2968,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
     "style": false,
     "theme": false,
     "tmuxSpeed": false,
-    "transitions": false,
+    "tmuxTransitions": false,
     "variation": false,
     "webSpeed": false,
+    "webTransitions": false,
   },
   "resumeCommand": "cd /home/tester/code/project && CLAUDE_CONFIG_DIR=/home/tester/.claude claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "session": {
@@ -2858,10 +2999,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
   "tmuxSpeed": {
     "effective": "5x",
   },
-  "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
-  "transitions": {
-    "effective": false,
+  "tmuxTransitions": {
+    "effective": true,
   },
+  "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
   "unsaved": 0,
   "variation": {
     "effective": "accent",
@@ -2872,6 +3013,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
   },
   "webSpeed": {
     "effective": "5x",
+  },
+  "webTransitions": {
+    "effective": true,
   },
   "weekly": {
     "percentage": 21,
@@ -2994,6 +3138,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
   "juicedSpeed": {
     "effective": "5x",
   },
+  "juicedTransitions": {
+    "effective": true,
+  },
   "layers": {
     "local": false,
     "project": false,
@@ -3019,6 +3166,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
   },
   "nativeSpeed": {
     "effective": "1x",
+  },
+  "nativeTransitions": {
+    "effective": false,
   },
   "navigation": {
     "back": 0,
@@ -3056,8 +3206,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
     "harmonyRun": false,
     "harmonySpread": false,
     "juicedSpeed": false,
+    "juicedTransitions": false,
     "menuTimeout": false,
     "nativeSpeed": false,
+    "nativeTransitions": false,
     "padding": false,
     "preset": true,
     "renderer": false,
@@ -3065,9 +3217,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
     "style": false,
     "theme": false,
     "tmuxSpeed": false,
-    "transitions": false,
+    "tmuxTransitions": false,
     "variation": false,
     "webSpeed": false,
+    "webTransitions": false,
   },
   "resumeCommand": "cd /home/tester/code/project && CLAUDE_CONFIG_DIR=/home/tester/.claude claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "session": {
@@ -3095,10 +3248,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
   "tmuxSpeed": {
     "effective": "5x",
   },
-  "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
-  "transitions": {
-    "effective": false,
+  "tmuxTransitions": {
+    "effective": true,
   },
+  "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
   "unsaved": 1,
   "variation": {
     "effective": "accent",
@@ -3109,6 +3262,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
   },
   "webSpeed": {
     "effective": "5x",
+  },
+  "webTransitions": {
+    "effective": true,
   },
   "weekly": {
     "percentage": 21,
@@ -3232,6 +3388,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
   "juicedSpeed": {
     "effective": "5x",
   },
+  "juicedTransitions": {
+    "effective": true,
+  },
   "layers": {
     "local": false,
     "project": false,
@@ -3257,6 +3416,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
   },
   "nativeSpeed": {
     "effective": "1x",
+  },
+  "nativeTransitions": {
+    "effective": false,
   },
   "navigation": {
     "back": 0,
@@ -3294,8 +3456,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
     "harmonyRun": false,
     "harmonySpread": false,
     "juicedSpeed": false,
+    "juicedTransitions": false,
     "menuTimeout": false,
     "nativeSpeed": false,
+    "nativeTransitions": false,
     "padding": false,
     "preset": true,
     "renderer": false,
@@ -3303,9 +3467,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
     "style": false,
     "theme": false,
     "tmuxSpeed": false,
-    "transitions": false,
+    "tmuxTransitions": false,
     "variation": false,
     "webSpeed": false,
+    "webTransitions": false,
   },
   "resumeCommand": "cd /home/tester/code/project && CLAUDE_CONFIG_DIR=/home/tester/.claude claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "session": {
@@ -3333,10 +3498,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
   "tmuxSpeed": {
     "effective": "5x",
   },
-  "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
-  "transitions": {
-    "effective": false,
+  "tmuxTransitions": {
+    "effective": true,
   },
+  "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
   "unsaved": 1,
   "variation": {
     "effective": "accent",
@@ -3347,6 +3512,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
   },
   "webSpeed": {
     "effective": "5x",
+  },
+  "webTransitions": {
+    "effective": true,
   },
   "weekly": {
     "percentage": 21,
@@ -3465,6 +3633,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
   "juicedSpeed": {
     "effective": "5x",
   },
+  "juicedTransitions": {
+    "effective": true,
+  },
   "layers": {
     "local": false,
     "project": false,
@@ -3490,6 +3661,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
   },
   "nativeSpeed": {
     "effective": "1x",
+  },
+  "nativeTransitions": {
+    "effective": false,
   },
   "navigation": {
     "back": 0,
@@ -3527,8 +3701,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
     "harmonyRun": false,
     "harmonySpread": false,
     "juicedSpeed": false,
+    "juicedTransitions": false,
     "menuTimeout": false,
     "nativeSpeed": false,
+    "nativeTransitions": false,
     "padding": false,
     "preset": true,
     "renderer": false,
@@ -3536,9 +3712,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
     "style": false,
     "theme": false,
     "tmuxSpeed": false,
-    "transitions": false,
+    "tmuxTransitions": false,
     "variation": false,
     "webSpeed": false,
+    "webTransitions": false,
   },
   "resumeCommand": "cd /home/tester/code/project && CLAUDE_CONFIG_DIR=/home/tester/.claude claude --resume golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a",
   "session": {
@@ -3566,10 +3743,10 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
   "tmuxSpeed": {
     "effective": "5x",
   },
-  "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
-  "transitions": {
-    "effective": false,
+  "tmuxTransitions": {
+    "effective": true,
   },
+  "transcript_path": "/home/tester/code/project/golden0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a.jsonl",
   "unsaved": 1,
   "variation": {
     "effective": "accent",
@@ -3580,6 +3757,9 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
   },
   "webSpeed": {
     "effective": "5x",
+  },
+  "webTransitions": {
+    "effective": true,
   },
   "weekly": {
     "percentage": 21,

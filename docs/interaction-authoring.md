@@ -963,7 +963,7 @@ A `settings` action takes a nonempty list of absolute writes. Use a global setti
 
 ```json5 check:pass
 {
-  globals: { transitions: true },
+  globals: { nativeTransitions: true },
   actions: {
     concert: { animate: 'reel', settings: [
       { key: 'shade', value: 'muted' },
@@ -990,7 +990,11 @@ An action reads the editable value throughout the spin. For example, when a shad
 
 To label a button with the passing shade and pin the landing, use `{{ action "pin" .shade.shown .shade.effective }}`. The last argument is the value the action writes. If you omit it on an option action, the label supplies the value, so `{{ action "pin" .shade.shown }}` deliberately picks the shade visible when the link was drawn. Literal options and values supplied through variables, helpers or pipelines follow the same binding rule.
 
-Turn on **fade in/out** in **🎨 look**, or set `globals.transitions` to `true`, to see reels. An ordinary setting change follows the speed of the renderer drawing the bar, such as `globals.nativeSpeed` on the polled statusline. On a polled statusline the reel reserves a whole refresh for the starting option and a whole refresh for an intermediate choice, even at a faster speed. With transitions off, the first frame after the click shows the chosen values. In either case, the wrench can edit the landing immediately, Save writes the chosen values, and one Undo restores the previous settings.
+Each renderer has its own **fade in/out** checkbox in **🎨 look**. Check **native statusline fade in/out** or set `globals.nativeTransitions` to `true` to see reels on the polled statusline. Fades start off there and on in the juiced statusline, tmux pane and WebKit window. To change those defaults, set `juicedTransitions`, `tmuxTransitions` or `webTransitions` in `globals`. Replace the old `globals.transitions` key with the settings you want for each renderer. The bar drops an old shared session pick.
+
+Templates can read `.transitions.effective`, `.animationSpeed.effective` and `.engine.effective` for the renderer drawing this frame. If a tmux pane is still starting, these read the native statusline’s settings. Use `.tmuxTransitions.effective` to read the pane’s own choice at any time. A cache key can read that member, but the three frame-dependent values can change between draws.
+
+An ordinary setting change follows the speed of the renderer drawing the bar, such as `globals.nativeSpeed` on the polled statusline. On a polled statusline the reel reserves a whole refresh for the starting option and a whole refresh for an intermediate choice, even at a faster speed. With transitions off, the first frame after the click shows the chosen values. In either case, the wrench can edit the landing immediately, Save writes the chosen values, and one Undo restores the previous settings.
 
 ### Deal an editable look
 
@@ -1700,10 +1704,11 @@ theme's `⚙` is open:
 
 ```
 ✖ ◁ ▾ 🎨 look •   📚 saves & presets   ⚡ session   ⚙ config   ✎ arrange   💾 save 2 ↩ revert ↶ ⟲
-✕ 🎨 theme ▀▀▀ ↺   ⚙ •   ◀ ✦ endcaps ▶   ✨ effect   ☐ fade in/out
+✕ 🎨 theme ▀▀▀ ↺   ⚙ •   ◀ ✦ endcaps ▶   ✨ effect
 ✕ ◀ ◐ style ▀▀▀ ▶ ↺   ◀ 🎼 variation ▶   ◀ 🔆 shade ▶   ⤓ default for tokyo-night ▀▀▀
   ◀ 📺 renderer ▶ (?)
   ◀ native statusline speed ▶   ◀ juiced statusline speed ▶   ◀ tmux pane speed ▶   ◀ WebKit window speed ▶
+  ☐ native statusline fade in/out   ☑ juiced statusline fade in/out   ☑ tmux pane fade in/out   ☑ WebKit window fade in/out
 polled   host   directory   gitaculous    ← the bar, less the door
 ```
 
@@ -1740,13 +1745,13 @@ there is nothing to go back to), and the bar's row closes up where the door was.
   setting holds a draft or your config file holds a value for it.
 - **`🎨 look`** holds, on its first row, the theme picker with its `⚙` (style,
   variation, shade, and `⤓ default for <theme>` while the look differs from
-  the theme's default), the endcaps, the effect and fade in/out; on its
-  second, `📺 renderer`, how the bar is drawn (`globals.renderer`: `native`,
-  `juiced`, `tmux` or `web`), and on its third, each renderer's
+  the theme's default), the endcaps and the effect. On its
+  second row, `📺 renderer` selects how the bar is drawn (`globals.renderer`: `native`,
+  `juiced`, `tmux` or `web`). Its third row sets each renderer's
   animation speed (`globals.nativeSpeed`, `juicedSpeed`, `tmuxSpeed`,
   `webSpeed`: `1x`, `5x`, `10x` or `20x`; the bundled default draws the
   native statusline at `1x`, which its slow polling draws smoothly, and the
-  renderers that push their own frames at `5x`). The bar animates at the speed of
+  renderers that push their own frames at `5x`). The fourth row switches fades and reels on or off for each renderer. The bar animates at the speed of
   the renderer drawing it. A slot-machine deal runs in real seconds. A renderer not drawing the bar keeps its speed for
   when it does. A renderer chosen whose lane is not drawing the session (a
   tmux pane outside tmux, or one still starting) leaves the bar to the native
@@ -2765,7 +2770,8 @@ Give the second its own id and each copy's menu opens on its own:
 
 A `set` on a setting's key (`theme`, `style`, `effect`, `preset`, `endcaps`,
 `variation`, `shade`, `harmonySpread`, `harmonyCount`, `harmonyRun`, `autoWrap`, `padding`, `menuTimeout`,
-`transitions`, `renderer`, `nativeSpeed`, `juicedSpeed`, `tmuxSpeed`, `webSpeed`) may only write members of
+`nativeTransitions`, `juicedTransitions`, `tmuxTransitions`, `webTransitions`,
+`renderer`, `nativeSpeed`, `juicedSpeed`, `tmuxSpeed`, `webSpeed`) may only write members of
 that setting's domain. Anything else would load, be admitted by the click
 gate, and change nothing. The check covers a `to`, a `cycle`'s members, a
 `from`'s options and a stepper's ends, and refuses an `int` cursor, which

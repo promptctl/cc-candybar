@@ -90,10 +90,10 @@ test("what the layer's file says replaces the session's settings, and nothing el
   const before = state.revision(S1);
   state.configured(
     S1,
-    `{ globals: { palette: "dracula", transitions: true } }`,
+    `{ globals: { palette: "dracula", nativeTransitions: true } }`,
   );
   expect(state.get(S1, "theme")).toBe("dracula");
-  expect(state.get(S1, "transitions")).toBe("true");
+  expect(state.get(S1, "nativeTransitions")).toBe("true");
   // A setting the file no longer holds is not picked.
   expect(state.get(S1, "padding")).toBeNull();
   expect(state.get(S1, MENU)).toBe("open");

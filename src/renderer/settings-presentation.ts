@@ -1,10 +1,7 @@
 import type { DaemonLogger } from "../utils/logger.js";
 import { type Animation, Timeline } from "@promptctl/rich-js";
 import { SESSION_KEY_TO_SETTING } from "../config/setting-projections.js";
-import {
-  resolveEffectiveGlobals,
-  type EffectiveGlobals,
-} from "../config/effective-globals.js";
+import { inForce, type EffectiveGlobals } from "../config/effective-globals.js";
 import type { DslConfig } from "../config/dsl-types.js";
 import { settingTable } from "../config/setting-table.js";
 import type { SettingRow as Row } from "../config/setting-table.js";
@@ -35,9 +32,11 @@ import {
   settingReel,
 } from "../render/setting-reel.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
-import type { SettingsPresentation } from "./verbs/index.js";
+import { noteFacts } from "../daemon/foundations/request-event.js";
+import type { SettingsPresentation, SettingsReceipt } from "./verbs/index.js";
+import type { SettingsSnapshot } from "./setting-drafts.js";
 import type { PresentedFrames } from "./presented-frames.js";
-import type { Instant, Readings, Tick } from "../utils/instant.js";
+import type { Instant, Readings } from "../utils/instant.js";
 import { ANIMATION_SPEEDS } from "../themes/policy.js";
 
 // The animation is relative to its own start and independent of any surface.
@@ -216,8 +215,8 @@ export function observeTransition(
   frames: PresentedFrames,
   session: SessionId,
   origin: RenderOrigin,
-  configFor: () => DslConfig,
-  received: Tick,
+  snapshot: () => SettingsSnapshot,
+  { received, record }: SettingsReceipt,
   readings: Readings,
   hostClock: string | undefined,
   animate: boolean,
@@ -226,24 +225,26 @@ export function observeTransition(
 ) {
   const raw = store.get(session, SETTINGS_TRANSITION_KEY);
   const rawDeal = store.get(session, DEAL_TRANSITION_KEY);
-  if (!animate && raw === null && rawDeal === null) return undefined;
+  if (!animate && raw === null && rawDeal === null) {
+    noteFacts(record, { reel: "none" });
+    return undefined;
+  }
   const id = originKey(origin);
   const scope = dealOrigin(id, hostClock);
   const oldDeal = heldRecord(readDealTransition(rawDeal), log);
   const prior = heldRecord(readTransition(raw), log);
   const previous = prior?.origin === id ? prior : null;
   const wall = (readings.at - (readings.tick - received)) as Instant;
+  // [LAW:no-ambient-temporal-coupling] Only accepted motion establishes a
+  // cadence. A new follower, a passive request or a pending frame cannot.
+  const { renderer, fps, source } = frames.cadence(session);
+  const { config, globals, values: before } = snapshot();
+  const initial = inForce(globals, renderer);
   const held = frames.effects(session, previous?.clock);
-  // A cold renderer has no evidence of a drawing feed. Its first click uses
-  // the polled native bar's effective speed from the same layers as a draw.
-  const clock = held.timelineAtReceipt(wall, () => {
-    const globals = resolveEffectiveGlobals(
-      configFor(),
-      (key) => store.get(session, key),
-      () => false,
-    );
-    return ANIMATION_SPEEDS[globals.nativeSpeed];
-  });
+  const clock = held.timelineAtReceipt(
+    wall,
+    () => ANIMATION_SPEEDS[initial.animationSpeed],
+  );
   const start = Timeline.at(clock, wall);
   const alive = [
     ...(previous?.tracks ?? []),
@@ -252,19 +253,26 @@ export function observeTransition(
     const own = clockOf(track);
     return own.now(start, received) - own.start < own.seconds();
   });
-  // The accepted frame's renderer determines the cadence. A polled native bar
-  // needs a visible hold at 1 Hz. Both surfaces subsequently sample that strip.
-  const config = configFor();
-  const sessionHold = clock.playing
-    ? clock.rate / frames.drawingFps(session)
-    : 0;
-  return (
+  // A step holds for a whole refresh of the last display to show motion.
+  const sessionHold = clock.playing ? clock.rate / fps : 0;
+  // [LAW:nothing-unseen] The click owns the timing evidence. Its commit
+  // can land in a later turn and can itself change the transitions switch.
+  noteFacts(record, {
+    reel: animate ? "requested" : "maintain",
+    reelRenderer: renderer,
+    reelCadence: source,
+    reelFps: String(fps),
+    reelRate: String(clock.rate),
+    reelMinHold: String(sessionHold),
+    reelTransitionsAtReceipt: String(initial.transitions),
+  });
+  const present = (
     change: SettingsPresentation,
-    values: ReadonlyMap<string, string | null>,
+    { globals, values }: SettingsSnapshot,
     reselected: readonly string[],
     dealt: ReadonlyMap<string, readonly string[]>,
   ) => {
-    const transitions = values.get("transitions") === "true";
+    const { transitions } = inForce(globals, renderer);
     const tracks = new Map(transitions ? alive.map((t) => [t.key, t]) : []);
     const choices = [...change.changes];
     for (const key of reselected) {
@@ -325,4 +333,5 @@ export function observeTransition(
       deals.length && scope !== null ? { origin: scope, tracks: deals } : null,
     );
   };
+  return { before, present };
 }

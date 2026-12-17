@@ -1,3 +1,4 @@
+import { POLLING } from "../../src/config/lanes";
 import { withoutCheckout } from "../helpers/working-directory";
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
@@ -246,7 +247,7 @@ describe("a placement whose value is not answered yet draws where it stood", () 
     function delivery(): FrameCandidate {
       const { candidate } = on.draw(20);
       return {
-        session: S, by: "request", target,
+        session: S, by: "request", target, cadence: POLLING,
         frame: {
           layout: { record: candidate.memory.record, segments: candidate.segments },
           motion: candidate.memory.motion, diagnostics: frameWarnings([], []),

@@ -111,8 +111,9 @@ const NOT_CUSTOMIZED = (): boolean => false;
 function sessionGlobals(
   config: DslConfig,
   sessionPick: (key: string) => string | null,
+  customized: (preset: string) => boolean = NOT_CUSTOMIZED,
 ): EffectiveGlobals {
-  return resolveEffectiveGlobals(config, sessionPick, NOT_CUSTOMIZED);
+  return resolveEffectiveGlobals(config, sessionPick, customized);
 }
 
 // [LAW:one-source-of-truth] The settings other settings resolve THROUGH, in
@@ -190,13 +191,35 @@ export function sessionSettingValue(
   return spelled(sessionGlobals(config, sessionPick), name);
 }
 
-// One linear snapshot of the visible bar for a presentation consumer.
-export function visibleSettings(
+// [LAW:one-source-of-truth] Bind the editable spellings to the same
+// globals and picks as the view. A view tracks placement reads separately
+// and needs them only while a reel is running.
+export function sessionSettings(
+  config: DslConfig,
+  pick: (key: string) => string | null,
+  customized?: (preset: string) => boolean,
+) {
+  const globals = sessionGlobals(config, pick, customized);
+  return { globals, values: () => visibleSettings(config, pick, globals) };
+}
+
+// [LAW:no-ambient-temporal-coupling] A click needs a fixed value on each
+// side of its commit, including the picks that the commit will replace.
+export function settingsSnapshot(
   config: DslConfig,
   pick: (key: string) => string | null,
 ) {
+  const { globals, values } = sessionSettings(config, pick);
+  return { config, globals, values: values() };
+}
+export type SettingsSnapshot = ReturnType<typeof settingsSnapshot>;
+
+function visibleSettings(
+  config: DslConfig,
+  pick: (key: string) => string | null,
+  globals: EffectiveGlobals,
+) {
   const { blocked } = placementOrder(config, pick);
-  const globals = sessionGlobals(config, pick);
   const values = new Map<string, string | null>();
   for (const [name, row] of SETTING_ROWS)
     values.set(row.sessionKey, spelled(globals, name));
