@@ -4,15 +4,22 @@
     {
       "version": "pr-1154",
       "ref": "refs/pull/1154/merge",
-      "sha": "c0fff81ade4e5eba2b47b61978b894b2a9aeb715",
-      "timestamp": "2026-12-17T07:30:05.276Z",
+      "sha": "d2488a3ab4889ed02ba8bc42bab3d2dea4ca6065",
+      "timestamp": "2026-12-17T07:41:53.568Z",
       "commits": [
         {
-          "sha": "c0fff81ade4e5eba2b47b61978b894b2a9aeb715",
+          "sha": "d2488a3ab4889ed02ba8bc42bab3d2dea4ca6065",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T07:28:38Z",
-          "message": "Merge 92ce517f9768e0c7953db19f5e6e8a459436d73c into 5963881f79f3d9a91b6ff512cb160350c7275286\n"
+          "timestamp": "2026-12-17T07:40:35Z",
+          "message": "Merge 0fc502b3952569dc33d047132a8622008126505c into 5963881f79f3d9a91b6ff512cb160350c7275286\n"
+        },
+        {
+          "sha": "0fc502b3952569dc33d047132a8622008126505c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T00:40:21-07:00",
+          "message": "test(daemon): the scripted programs list their unscripted starts under that name, and a case sees the list hold one\n\n- `refused` on the scripted programs is `unscripted`. A launch the\n  launcher's gate refuses and a click the daemon refuses are both \"refused\"\n  here, and what this lists is the starts of programs nobody scripted.\n- One new unit case starts a program nobody registered on the spawner of\n  `scriptedPrograms` and sees its command line listed, beside a scripted\n  start that is not. Every other use asserts the list empty, which a list\n  that stopped listing would satisfy.\n- Three comments claim only what holds: a checkout scripted again keeps an\n  earlier forge registration its new answers do not name; only a start that\n  takes the scripted programs alone reads its daemon's clock from them; and\n  the wrap case says why it is scripted without counting such cases or\n  restating the trap its helpers carry.\n"
         },
         {
           "sha": "92ce517f9768e0c7953db19f5e6e8a459436d73c",
