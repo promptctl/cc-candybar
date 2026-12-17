@@ -282,7 +282,7 @@ describe("a run by shard", () => {
         "",
         "The worker run by shard.",
         "- Runner is the middle of a shard's files' own time over weight, because a slow runner slows every file of its shard alike.",
-        "- File time / weight standing above Runner is a shard that holds more than its weight says, because a file grew or a heavy file has no weight.",
+        "- File time / weight standing well above Runner is a shard that holds more than its weight says, because a file grew or a heavy file has no weight.",
         "- Span is the first file's start to the last one's end, which is the job's time less its setup.",
         "",
         "| Shard | Files | File time | Weight | File time / weight | Runner | Longest file | Span |",
