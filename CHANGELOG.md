@@ -1,3 +1,9 @@
+## [1.300.1](https://github.com/promptctl/cc-candybar/compare/v1.300.0...v1.300.1) (2026-12-17)
+
+### Bug Fixes
+
+* **motion:** share ANSI animations across Juiced and Tmux Pane ([#1171](https://github.com/promptctl/cc-candybar/issues/1171)) ([c0d5f18](https://github.com/promptctl/cc-candybar/commit/c0d5f18c3c31eba19fb32b647622d1c8274955f3))
+
 ## [1.300.0](https://github.com/promptctl/cc-candybar/compare/v1.299.0...v1.300.0) (2026-12-17)
 
 ### Features
