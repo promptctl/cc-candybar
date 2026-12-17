@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "9862a7243bea59cb5fcace34662bb851e787e1ce",
-      "timestamp": "2026-12-17T06:27:49.091Z",
-      "commits": [
-        {
-          "sha": "9862a7243bea59cb5fcace34662bb851e787e1ce",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-17T06:25:40Z",
-          "message": "chore(release): set `package.json` to 1.289.0\n\n## [1.289.0](https://github.com/promptctl/cc-candybar/compare/v1.288.1...v1.289.0) (2026-12-17)\n\n### Features\n\n* **render:** compose a cursor-led tmux entrance from Juiced glyph motion ([#1153](https://github.com/promptctl/cc-candybar/issues/1153)) ([c3ed8d4](https://github.com/promptctl/cc-candybar/commit/c3ed8d409882d057e112845bed931aad5dcd610f))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1149",
       "ref": "refs/pull/1149/merge",
-      "sha": "a778f1f1ed33d502b521c211f0eb98051c8afffd",
-      "timestamp": "2026-12-17T06:17:17.905Z",
+      "sha": "4c13efac9404976d80d030f8b769ce91aa6e9523",
+      "timestamp": "2026-12-17T06:28:35.656Z",
       "commits": [
         {
-          "sha": "a778f1f1ed33d502b521c211f0eb98051c8afffd",
+          "sha": "4c13efac9404976d80d030f8b769ce91aa6e9523",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T23:13:21-07:00",
-          "message": "Merge c10866d30a9030738a6c8b3038a60b9d45260e30 into 689f3dcc7c3a57bc42b0989f62f5a217b7d82bd5\n"
+          "timestamp": "2026-12-16T23:26:20-07:00",
+          "message": "Merge c989aaf3d213b6ae932ad9795b225eac58d9a4a9 into 9862a7243bea59cb5fcace34662bb851e787e1ce\n"
+        },
+        {
+          "sha": "c989aaf3d213b6ae932ad9795b225eac58d9a4a9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T23:26:18-07:00",
+          "message": "Merge branch 'main' into candybar-later-fixes-nwu9.rzj"
         },
         {
           "sha": "c10866d30a9030738a6c8b3038a60b9d45260e30",
@@ -63,6 +55,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T21:45:36-07:00",
           "message": "fix(proc): a child that exited inside its bound is never answered as a timeout\n\nA launch's deadline asks whether the child's group is gone, and that reads\nthe child's exit code and signal, which Node sets when its loop hears the\nexit. A loop held past the deadline runs its timers before its input, so the\ndeadline was judged before an exit the OS had already delivered was heard:\nthe launch recorded a timeout, signalled a group already gone, and answered\n`reason: \"timeout\"` beside `exitCode: 0`.\n\nThe deadline is now judged one deferred turn of the launch's clock after its\ntimer fires. The clock runs a deferred turn after the input already waiting,\nso the exit is heard first. Every deadline takes this path, whether or not\nits timer was late, and the deferred turn does what the timer's body did:\nit goes through the launch's existing end or its existing termination, so\nthe first cause still stands. The handle that cleared the deadline's timer\nclears whichever of the two is armed.\n\nThe proof holds the launching turn past a 200 ms bound by blocking the\nthread, from the check phase, where timers run before input: a child that\nexited at once is answered ok, and one that wrote and exited 7 is answered\nwith its own exit code and output.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "9862a7243bea59cb5fcace34662bb851e787e1ce",
+      "timestamp": "2026-12-17T06:27:49.091Z",
+      "commits": [
+        {
+          "sha": "9862a7243bea59cb5fcace34662bb851e787e1ce",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-17T06:25:40Z",
+          "message": "chore(release): set `package.json` to 1.289.0\n\n## [1.289.0](https://github.com/promptctl/cc-candybar/compare/v1.288.1...v1.289.0) (2026-12-17)\n\n### Features\n\n* **render:** compose a cursor-led tmux entrance from Juiced glyph motion ([#1153](https://github.com/promptctl/cc-candybar/issues/1153)) ([c3ed8d4](https://github.com/promptctl/cc-candybar/commit/c3ed8d409882d057e112845bed931aad5dcd610f))\n"
         }
       ]
     },
