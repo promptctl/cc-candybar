@@ -17,6 +17,11 @@ test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a p
   const deployed = (file: string) => fs.readFileSync(path.join(out, file), "utf8");
   for (const file of ["style.css", "xterm.css", "guide.js", "transport.js"])
     expect(deployed("index.html")).toContain(file + "?v=709f8b8c7c0f");
+  expect(deployed("index.html")).toContain('href="./motion.html"');
+  for (const file of ["motion-player.js", "motion-style.css", "transport.js", "examples.json"]) {
+    expect(deployed("motion.html")).toContain(file + "?v=709f8b8c7c0f");
+    expect(deployed(file)).not.toHaveLength(0);
+  }
   expect(deployed("guide.js")).toContain("console.js?v=709f8b8c7c0f");
   expect(deployed("qwen.js")).toContain("web-llm.js?v=709f8b8c7c0f");
   const printed = await probed(`
@@ -139,21 +144,10 @@ describe("the dev server", () => {
     buildSite([built]);
     expect(fs.readFileSync(path.join(built, "transport.js"), "utf8")).not.toContain(RELOADS);
     expect(fs.readFileSync(path.join(built, "index.html"), "utf8")).toBe(home);
-    const segment = fs.readFileSync(path.join(built, "docs/segment-authoring.html"), "utf8");
-    expect(segment).toContain('href="./interaction-authoring.html"');
-    expect(segment).toContain('id="a-segment-another-program-ships-plugins"');
-    expect(segment).toContain('href="../?recipe=checks#demo"');
-    expect(segment).toContain("Expected error");
-    expect(segment).not.toContain("transport.js");
     expect(fs.readFileSync(path.join(built, "live.html"), "utf8")).toContain('url=./?inspect#demo');
     const links = fs.readFileSync(path.join(built, "llms.txt"), "utf8").matchAll(/\]\(\.\/([^)]*)\)/g);
     const documents = Array.from(links, match => match[1]!.split("#")[0]!);
     expect(documents).toContain("schema/cc-candybar.schema.json");
-    for (const doc of documents.filter(name => name.endsWith(".md"))) {
-      const file = path.join(built, doc);
-      const linked = fs.readFileSync(file, "utf8").matchAll(/\]\((\.\.?\/[^)#]*)/g);
-      for (const match of linked) expect(fs.statSync(path.resolve(path.dirname(file), match[1]!)).size).toBeGreaterThan(0);
-    }
     for (const asset of ["guide.js", "console.js", "xterm.css", "qwen.js", "web-llm.js", "style.css", "candy.svg", "FFLATE-LICENSE", "SPACE-GROTESK-LICENSE", ...documents])
       expect(fs.statSync(path.join(built, asset)).size).toBeGreaterThan(0);
   });

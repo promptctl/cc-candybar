@@ -253,6 +253,9 @@ export function mountImpact(
     air(frame);
   }
   return {
+    get duration() {
+      return change.duration;
+    },
     get plan() {
       return change.plan;
     },

@@ -83,7 +83,6 @@ The running bar shows config and source diagnostics under `⚠`. From a source c
 
 Open the diagnostics indicator to read a message. The arrows at the right move one screen at a time and the track jumps within the message. **Auto-scroll** moves one line per second, or one line every two seconds at **slow** speed. It stays checked at the end. The bottom toolbar lets you return to the top, switch messages, or copy the complete diagnostic. **✕** closes the viewer.
 
-<!-- The check:pass fence below is exercised by test/integration/doc-snippets.test.ts. -->
 
 ```json5 check:pass
 // A theme, one new segment, and the row it joins. Everything else — the
@@ -101,6 +100,10 @@ Open the diagnostics indicator to read a message. The arrows at the right move o
 ```
 
 Saving the file triggers a hot-reload of every active session.
+
+### Slow down a switch
+
+Open the [motion playground](https://promptctl.github.io/cc-candybar/main/motion.html). Choose **¼×** or **½×**, then **Play**. Drag back through a collision, or choose **Juiced startup** to try a different glyph effect on the same labels. [Replay a moment](docs/live-sessions.md#replay-a-moment) explains how to share a frame, copy the configuration and play a recording in a terminal.
 
 ### Floating window on macOS
 

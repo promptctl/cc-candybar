@@ -121,6 +121,7 @@ export function documentation(here, tag) {
   const pages = new Map(sources.map((file) => [route(file), file]));
   const entries = Object.fromEntries([...pages.keys()].map((id) => ["docs/" + id, layout + "?doc=" + id]));
   entries.index = layout;
+  entries.motion = layout + "?motion";
   return {
     entries,
     plugin: {
@@ -134,13 +135,16 @@ export function documentation(here, tag) {
             watchFiles.push(filename);
             return readFileSync(filename, "utf8");
           }
-          const page = file
-            ? article(file, read("../" + file))
+          const motion = suffix === "?motion";
+          const page = motion
+            ? { body: read("motion.html").replaceAll("{{tag}}", tag),
+                head: `<title>Motion playground · cc-candybar</title><link rel="stylesheet" href="./motion-style.css${tag}">` }
+            : file ? article(file, read("../" + file))
             : { body: read("index.html").replaceAll("{{tag}}", tag), head: read("home-head.html").replaceAll("{{tag}}", tag) };
           const slots = {
             ...page,
             tag,
-            home: file ? "../" : "",
+            home: file ? "../" : motion ? "./" : "",
             base: file ? "../" : "./",
             skip: file ? "article" : "demo",
           };

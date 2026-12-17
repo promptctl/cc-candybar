@@ -1,6 +1,11 @@
 import type { PanelHandoff } from "../bar-window/panel-protocol.js";
-import { partKey, type Part } from "../render/part.js";
-import { pictureOf, inPixels, type PanelRun } from "../render/picture.js";
+import { bodyOf, partKey, type Part } from "../render/part.js";
+import {
+  pictureOf,
+  inPixels,
+  type PanelRun,
+  type PanelRow,
+} from "../render/picture.js";
 import { CLAUDE_STATUSLINE_INSET } from "../render/statusline-geometry.js";
 import { palette } from "./impact.js";
 import { styleOf } from "./rows.js";
@@ -27,15 +32,33 @@ export function terminalDrawing(
   frame: TerminalFrame,
   cell: CellSize,
 ) {
+  const rows = frame.rows.map((row) => ({
+    ...row,
+    runs: row.runs.map((run) => ({ ...run, [partKey]: placement(run) })),
+  }));
+  const height = Math.min(cell.height, bar.clientHeight / rows.length);
+  const drawing = terminalProjection(bar, rows, { ...cell, height });
+  function hit(x: number, y: number, live: ReadonlySet<string | null>) {
+    const glyph = drawing.picture.lines[Math.floor(y / height)]?.find(
+      ({ box }) => box.x <= x && x < box.x + box.w,
+    );
+    if (glyph?.run.clickable && live.has(bodyOf(glyph.run) ?? null))
+      return glyph.run.at;
+    return undefined;
+  }
+  return { ...drawing, hit, revision: frame.revision };
+}
+
+export function terminalProjection(
+  bar: HTMLElement,
+  fitted: readonly PanelRow[],
+  cell: CellSize,
+) {
   const doc = bar.ownerDocument;
   const element = doc.createElement("div");
-  const h = Math.min(cell.height, bar.clientHeight / frame.rows.length);
-  const rows = frame.rows.map(({ runs }, row) => ({
-    runs: runs.map((run, x) => ({
-      ...run,
-      [partKey]: placement(run),
-      at: { row, run: x },
-    })),
+  const h = cell.height;
+  const rows = fitted.map(({ runs }, row) => ({
+    runs: runs.map((run, x) => ({ ...run, at: { row, run: x } })),
   }));
   const picture = inPixels(
     pictureOf(rows, palette(bar)),
@@ -68,13 +91,5 @@ export function terminalDrawing(
       });
       element.append(span);
     }
-  function hit(x: number, y: number, live: ReadonlySet<string | null>) {
-    const glyph = picture.lines[Math.floor(y / h)]?.find(
-      ({ box }) => box.x <= x && x < box.x + box.w,
-    );
-    if (glyph?.run.clickable && live.has(glyph.run.body ?? null))
-      return glyph.run.at;
-    return undefined;
-  }
-  return { element, picture, hit, revision: frame.revision };
+  return { element, picture };
 }

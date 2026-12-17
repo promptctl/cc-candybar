@@ -298,3 +298,25 @@ test("recoil and flash can each play on their own with no replaced labels or deb
     expect(effect.at(effect.plan.duration)).toMatchObject({whole: "after", done: true});
   }
 });
+
+test("seeking back across a timed kick replays the same letters, contacts and cooling", () => {
+  const settings = { ...options, motion: toJuiced };
+  const original = impact(start, end, settings);
+  const entry = original.plan.cues.find((cue) => cue.kind === "enter")!;
+  const hit = (entry.start + entry.impact) / 2 + 0.375;
+  const target = original.at(hit).particles.find((p) => !p.contact)!;
+  const impulses = [{ at: hit, swarm: target.launch.swarm, vx: 420, vy: -180 }];
+  const replay = () => impact(start, end, { ...settings, impulses });
+  const change = replay();
+  const before = change.at(hit - 1);
+  expect(before).toEqual(original.at(hit - 1));
+  const time = entry.impact + 140;
+  const through = change.at(time);
+  expect(through.particles.some((p) => p.contact && p.heat > 0)).toBe(true);
+  expect(through.particles).not.toEqual(original.at(time).particles);
+  expect(change.at(change.duration - 1).done).toBe(false);
+  expect(change.at(change.duration)).toMatchObject({ done: true, particles: [] });
+  expect(change.at(time)).toEqual(through);
+  expect(change.at(hit - 1)).toEqual(before);
+  expect(replay().at(time)).toEqual(through);
+});

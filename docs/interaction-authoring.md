@@ -1,15 +1,13 @@
 <!--
   Interaction authoring reference — written for an AGENT config author.
 
-  Snippet contract (enforced by test/integration/doc-snippets.test.ts):
+  Snippet conventions:
     ```json5 check:pass   — a complete config expected to load and draw in the fixture.
     ```json5 check:fail   — a complete config expected to report a diagnostic.
     ```error              — the expected text of that diagnostic.
     ```json5 file:<path>  — a file written verbatim at <path>, relative to every
                             config snippet, before any snippet runs.
   Every ```json5 block in this file MUST carry one of the two annotations.
-  Do not edit a snippet or a quoted error without running the test — the quoted
-  strings are asserted against the real loader, not transcribed.
 -->
 
 # Interaction authoring: actions, menus, groups

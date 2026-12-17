@@ -1,8 +1,38 @@
 import type { Frame, Row } from "./frame.js";
-import type { Solid } from "./choreography.js";
-import { paintGlyphs, type GlyphAnimation } from "./glyph-motion.js";
+import { sample, type Solid } from "./choreography.js";
+import { hasLabel, paintGlyphs, type GlyphAnimation } from "./glyph-motion.js";
 import { pictureOf, type Glyph } from "./picture.js";
-import type { Section } from "./sections.js";
+import { changingSections, type Section } from "./sections.js";
+
+// [LAW:one-source-of-truth] A replay retains the fit. A live draw can
+// replace it while keeping the assembly bound on the first accepted frame.
+export function fitEntrance<Link>(
+  frame: Frame<Link>,
+  motion: GlyphAnimation,
+  timing: number | ReturnType<GlyphAnimation["schedule"]>,
+) {
+  const scene = glyphPicture(frame, motion.glyphs);
+  const { incoming } = changingSections(
+    { units: "cells", lines: [] },
+    scene.picture,
+    "all",
+  );
+  const labels = incoming.filter(hasLabel);
+  const assembly =
+    typeof timing === "number" ? motion.schedule(labels, timing) : timing;
+  const plan = assembly(labels);
+  return {
+    assembly,
+    plan,
+    at(elapsed: number) {
+      const { solids, nextSolid } = sample(plan, elapsed);
+      return {
+        frame: nextSolid === Infinity ? frame : scene.paint(solids, labels),
+        nextSolid,
+      };
+    },
+  };
+}
 
 // [LAW:single-enforcer] Keep each original run boundary. Equal looks do not
 // authorize joining across a styled Unicode cluster or independently bound link.
