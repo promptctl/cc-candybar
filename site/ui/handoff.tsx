@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { fromJuiced, toJuiced } from "../../src/render/impact";
 import type { SignalResponse } from "../../src/bar-window/motion";
 import { inPixels } from "../../src/render/picture";
-import { graphical, mountImpact, type Projection } from "../../src/window-app/impact";
+import { graphical, mountImpact, settledBodies, type Projection } from "../../src/window-app/impact";
 import { Bar } from "./bar";
 import type { HitMap } from "./grid";
 import type { Player } from "./player";
@@ -94,13 +94,7 @@ function presentHandoff(links: HTMLElement, player: Player) {
       const frame = event.motion.at(elapsed);
       event.motion.draw(frame, reveal);
       if (pane.hasAttribute("data-switching")) {
-        const settled = new Set<string | null>();
-        for (const {source, solid} of frame.faces) {
-          if (source !== "after" || solid.phase !== "settled") continue;
-          // A moving join can share its key with a settled body.
-          if (solid.section.glyphs.some(g => g.part?.kind !== "join"))
-            settled.add(solid.section.key);
-        }
+        const settled = settledBodies(frame);
         links.inert = !settled.size;
         player.controls.show(settled);
       }

@@ -50,7 +50,10 @@ struct WindowRun: Codable, Equatable {
     let underline: WindowRunUnderline?
     let underlineColor: String?
     let action: String?
-    enum CodingKeys: String, CodingKey { case text, clickable, attrs, fg, bg, underline, underlineColor, action }
+    let body: String?
+    let left: String?
+    let right: String?
+    enum CodingKeys: String, CodingKey { case text, clickable, attrs, fg, bg, underline, underlineColor, action, body, left, right }
     var webFields: [String: Any] {
         var fields: [String: Any] = ["text": text, "clickable": clickable, "attrs": attrs.map { $0.rawValue }]
         if let fg { fields["fg"] = fg }
@@ -58,6 +61,9 @@ struct WindowRun: Codable, Equatable {
         if let underline { fields["underline"] = underline.rawValue }
         if let underlineColor { fields["underlineColor"] = underlineColor }
         if let action { fields["action"] = action }
+        if let body { fields["body"] = body }
+        if let left { fields["left"] = left }
+        if let right { fields["right"] = right }
         return fields
     }
 }
@@ -72,6 +78,9 @@ extension WindowRun {
         underline = fields.contains(.underline) ? try fields.decode(WindowRunUnderline.self, forKey: .underline) : nil
         underlineColor = fields.contains(.underlineColor) ? try fields.decode(String.self, forKey: .underlineColor) : nil
         action = fields.contains(.action) ? try fields.decode(String.self, forKey: .action) : nil
+        body = fields.contains(.body) ? try fields.decode(String.self, forKey: .body) : nil
+        left = fields.contains(.left) ? try fields.decode(String.self, forKey: .left) : nil
+        right = fields.contains(.right) ? try fields.decode(String.self, forKey: .right) : nil
     }
 }
 enum WindowRowRole: String, Codable { case bar, menu, diagnostic }
@@ -538,6 +547,66 @@ extension WindowPanelActivate {
         target = try fields.decode(String.self, forKey: .target)
     }
 }
+enum WindowHandoffDirection: String, Codable { case hold, juiced, web, cancel }
+struct WindowHandoff: Codable, Equatable {
+    let seed: Int
+    let direction: WindowHandoffDirection
+    let frame: WindowFrame?
+    enum CodingKeys: String, CodingKey { case seed, direction, frame }
+    var webFields: [String: Any] {
+        var fields: [String: Any] = ["seed": seed, "direction": direction.rawValue]
+        if let frame { fields["frame"] = frame.webFields }
+        return fields
+    }
+}
+extension WindowHandoff {
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        seed = try fields.windowInteger(forKey: .seed)
+        direction = try fields.decode(WindowHandoffDirection.self, forKey: .direction)
+        frame = fields.contains(.frame) ? try fields.decode(WindowFrame.self, forKey: .frame) : nil
+    }
+}
+struct WindowPanelHandoff: Codable, Equatable {
+    let generation: String
+    let attachment: String
+    let session: String
+    let handoff: WindowHandoff
+    enum CodingKeys: String, CodingKey { case generation, attachment, session, handoff }
+    var webFields: [String: Any] {
+        ["generation": generation, "attachment": attachment, "session": session, "handoff": handoff.webFields]
+    }
+}
+extension WindowPanelHandoff {
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        generation = try fields.decode(String.self, forKey: .generation)
+        attachment = try fields.decode(String.self, forKey: .attachment)
+        session = try fields.decode(String.self, forKey: .session)
+        handoff = try fields.decode(WindowHandoff.self, forKey: .handoff)
+    }
+}
+struct WindowHandoffEnded: Codable, Equatable {
+    let generation: String
+    let attachment: String
+    let session: String
+    let seed: Int
+    let reason: String
+    enum CodingKeys: String, CodingKey { case generation, attachment, session, seed, reason }
+    var webFields: [String: Any] {
+        ["generation": generation, "attachment": attachment, "session": session, "seed": seed, "reason": reason]
+    }
+}
+extension WindowHandoffEnded {
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        generation = try fields.decode(String.self, forKey: .generation)
+        attachment = try fields.decode(String.self, forKey: .attachment)
+        session = try fields.decode(String.self, forKey: .session)
+        seed = try fields.windowInteger(forKey: .seed)
+        reason = try fields.decode(String.self, forKey: .reason)
+    }
+}
 struct WindowPanelPointer: Codable, Equatable {
     let generation: String
     let attachment: String
@@ -613,6 +682,8 @@ enum WindowWire: Codable {
     case contentHeight(WindowContentHeight)
     case panelClients(WindowPanelClients)
     case panelLayout(WindowPanelLayout)
+    case panelHandoff(WindowPanelHandoff)
+    case handoffEnded(WindowHandoffEnded)
     case panelAvailability(WindowPanelAvailability)
     case panelState(WindowPanelState)
     case panelMetrics(WindowPanelMetrics)
@@ -620,7 +691,7 @@ enum WindowWire: Codable {
     case panelPointer(WindowPanelPointer)
     case engineReady(WindowEngineReady)
     case rendererLine(WindowRendererLine)
-    private enum Tag: String, Codable { case clients, layout, frame, metrics, owned, ready, hidden, unavailable, availability, presented, hover, press, attachPanel, detachPanel, panelLost, panelDetached, attachedPress, attachedHover, attachedPresented, contentHeight, panelClients, panelLayout, panelAvailability, panelState, panelMetrics, panelActivate, panelPointer, engineReady, rendererLine }
+    private enum Tag: String, Codable { case clients, layout, frame, metrics, owned, ready, hidden, unavailable, availability, presented, hover, press, attachPanel, detachPanel, panelLost, panelDetached, attachedPress, attachedHover, attachedPresented, contentHeight, panelClients, panelLayout, panelHandoff, handoffEnded, panelAvailability, panelState, panelMetrics, panelActivate, panelPointer, engineReady, rendererLine }
     private enum Keys: String, CodingKey { case kind }
     var webObject: [String: Any] {
         let kind: Tag
@@ -648,6 +719,8 @@ enum WindowWire: Codable {
         case .contentHeight(let value): kind = .contentHeight; fields = value.webFields
         case .panelClients(let value): kind = .panelClients; fields = value.webFields
         case .panelLayout(let value): kind = .panelLayout; fields = value.webFields
+        case .panelHandoff(let value): kind = .panelHandoff; fields = value.webFields
+        case .handoffEnded(let value): kind = .handoffEnded; fields = value.webFields
         case .panelAvailability(let value): kind = .panelAvailability; fields = value.webFields
         case .panelState(let value): kind = .panelState; fields = value.webFields
         case .panelMetrics(let value): kind = .panelMetrics; fields = value.webFields
@@ -684,6 +757,8 @@ enum WindowWire: Codable {
         case .contentHeight: self = .contentHeight(try WindowContentHeight(from: decoder))
         case .panelClients: self = .panelClients(try WindowPanelClients(from: decoder))
         case .panelLayout: self = .panelLayout(try WindowPanelLayout(from: decoder))
+        case .panelHandoff: self = .panelHandoff(try WindowPanelHandoff(from: decoder))
+        case .handoffEnded: self = .handoffEnded(try WindowHandoffEnded(from: decoder))
         case .panelAvailability: self = .panelAvailability(try WindowPanelAvailability(from: decoder))
         case .panelState: self = .panelState(try WindowPanelState(from: decoder))
         case .panelMetrics: self = .panelMetrics(try WindowPanelMetrics(from: decoder))
@@ -718,6 +793,8 @@ enum WindowWire: Codable {
         case .contentHeight(let value): try fields.encode(Tag.contentHeight, forKey: .kind); try value.encode(to: encoder)
         case .panelClients(let value): try fields.encode(Tag.panelClients, forKey: .kind); try value.encode(to: encoder)
         case .panelLayout(let value): try fields.encode(Tag.panelLayout, forKey: .kind); try value.encode(to: encoder)
+        case .panelHandoff(let value): try fields.encode(Tag.panelHandoff, forKey: .kind); try value.encode(to: encoder)
+        case .handoffEnded(let value): try fields.encode(Tag.handoffEnded, forKey: .kind); try value.encode(to: encoder)
         case .panelAvailability(let value): try fields.encode(Tag.panelAvailability, forKey: .kind); try value.encode(to: encoder)
         case .panelState(let value): try fields.encode(Tag.panelState, forKey: .kind); try value.encode(to: encoder)
         case .panelMetrics(let value): try fields.encode(Tag.panelMetrics, forKey: .kind); try value.encode(to: encoder)

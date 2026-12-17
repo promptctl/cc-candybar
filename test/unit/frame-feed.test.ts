@@ -540,6 +540,43 @@ describe("a subscriber", () => {
     expect(statusline.sent).toEqual([ansiAnswer("answer", "statusline")]);
   });
 
+  test("only a delivered Juiced frame in a live terminal can be used for the switch", () => {
+    const { feeds, took } = rig();
+    const terminal = deferredSubscriber("statusline");
+    const stop = feeds.subscribe(S, terminal.sub);
+    const offer = (text: string, transitions = true) =>
+      took([
+        {
+          session: S,
+          frame: {
+            kind: "drawn",
+            receipt: 1 as EffectId,
+            bar: body(text),
+            handoff: null,
+            displayedEvents: [],
+            terminal: {
+              transitions,
+              parts: [[{ kind: "body", key: "reading" }]],
+            },
+          },
+        },
+      ]);
+    offer("green");
+    expect(feeds.terminal(S)).toBeUndefined();
+    terminal.finish(true);
+    offer("red");
+    terminal.finish(false);
+    expect(feeds.terminal(S)?.cells.rows[0]?.runs[0]?.text).toBe("green");
+    // Changing transition permission produces the same terminal bytes.
+    offer("green", false);
+    terminal.finish(true);
+    expect(feeds.terminal(S)?.fit.transitions).toBe(false);
+    offer("blue");
+    stop();
+    terminal.finish(true);
+    expect(feeds.terminal(S)).toBeUndefined();
+  });
+
   test("a failed draw uses the same refusal bytes in both lanes", () => {
     const { feeds, took, settled } = rig();
     const pane = subscriber("pane");

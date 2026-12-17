@@ -3,6 +3,10 @@
 // with the launcher's preload, from the commands its agent's definition
 // builds (relaunchCommandsOf). The steps that differ by agent are facts its
 // definition states (AgentRelaunch); the rest is the launcher's.
+import {
+  PREPARE_ATTACH_MS,
+  RESTART_MS,
+} from "./foundations/request-deadline.js";
 import { span } from "../proc/launcher.js";
 import {
   constants,
@@ -303,8 +307,10 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
   const directory = mkdtempSync("/tmp/candybar-resume-");
   const address = path.join(directory, "launch");
   const client = new AbortController();
-  let timeout = clock.after("prepare the session's restart", 16000, () =>
-    client.abort(),
+  let timeout = clock.after(
+    "prepare the session's restart",
+    PREPARE_ATTACH_MS,
+    () => client.abort(),
   );
   try {
     const replacement = await tmux([
@@ -465,7 +471,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
       // The helper must own recovery before the first key can reach the agent.
       // Once armed, losing the controller cannot strand an exiting session.
       timeout();
-      timeout = clock.after("wait for the session's restart", 30000, () =>
+      timeout = clock.after("wait for the session's restart", RESTART_MS, () =>
         client.abort(),
       );
       socket.write("arm\n");

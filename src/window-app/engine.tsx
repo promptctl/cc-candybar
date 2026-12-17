@@ -1,3 +1,4 @@
+import { installedHandoff } from "./handoff.js";
 import { MotionLayer } from "./motion.js";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
@@ -25,7 +26,7 @@ interface Painter {
 export function bindWebKitEngine(bridge: RendererBridge): void {
   // The page's one warning path, the engine's port and the painter's alike.
   const warn = (reason: string): void => console.warn(reason);
-  const views = new Map<string, Set<() => void>>();
+  const views = new Map<string, Set<(leaving?: boolean) => void>>();
   const engine = window.CandybarRenderer.windowEngineOf({
     send: (line) => send(line),
     monotonic: () => window.performance.now(),
@@ -33,8 +34,8 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
     ended: (reason) => {
       throw new Error(reason);
     },
-    changed: (session) => {
-      for (const schedule of views.get(session) ?? []) schedule();
+    changed: (session, leaving) => {
+      for (const schedule of views.get(session) ?? []) schedule(leaving);
     },
   });
   const send = bridge.bind({
@@ -118,13 +119,34 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         cancelTick();
         cancelTick = nothing;
       }
+      let frozen = false;
+      // [LAW:single-enforcer] A sampled bar uses document-wide named CSS
+      // canvases. Keep that palette and its accepted text together until
+      // the panel leaves, even after the owner has retired the session.
+      function freeze() {
+        frozen = true;
+        cancelAnimation();
+      }
+      const handoff = installedHandoff(
+        bar,
+        () => ({
+          ready: panelReady,
+          metrics,
+          current: paint?.presented() ?? displayed,
+          transitions: displayed?.transitions === true,
+        }),
+        (seed, reason) =>
+          tell({ ...source, kind: "handoffEnded", seed, reason }),
+      );
       function refresh() {
+        if (frozen) return;
         paint?.restore();
         paint = undefined;
         const next = sample();
         flushSync(() => runInAction(() => model.set(next)));
       }
       function animate(delay: number) {
+        if (frozen) return;
         cancelAnimation();
         const tick = () => {
           cancelTick = nothing;
@@ -132,6 +154,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           const frame = paint?.paintNext();
           if (frame) {
             frame.commit?.();
+            handoff.present();
             animate(frame.nextChangeMs);
           } else refresh();
         };
@@ -170,7 +193,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           doc
             .elementFromPoint(pointer.x, pointer.y)
             ?.closest<HTMLElement>("[data-run]");
-        const action = hit?.dataset.action ?? null;
+        const action =
+          !frozen && handoff.webControl(hit?.dataset.motion ?? null)
+            ? (hit?.dataset.action ?? null)
+            : null;
         if (action === reportedHover) return;
         reportedHover = action;
         tell({ ...source, kind: "panelPointer", action });
@@ -190,6 +216,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           reportPointer();
           if (panelReady && displayed) {
             displayed.commit("presentation");
+            handoff.present();
             animate(displayed.nextChangeMs);
           }
         }, [result]);
@@ -216,6 +243,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         // geometry to install. Keep its last paint for the visible resize.
         if (!bar.clientWidth || !bar.clientHeight) return;
         fit();
+        if (frozen) return handoff.present();
         // Refit the accepted frame without advancing the clock.
         const previous = paint;
         installPalette(previous?.presented());
@@ -223,6 +251,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         // the frame, draw synchronously before the browser can show the
         // older React text restored for measurement.
         if (previous && !paint) refresh();
+        else handoff.present();
       };
       const resize = new ResizeObserver(remeasure);
       resize.observe(bar);
@@ -270,7 +299,23 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           const item = (event.target as Element | null)?.closest?.<HTMLElement>(
             "[data-run]",
           );
-          if (!item?.parentElement || !displayed) return;
+          const gesture = {
+            button: event.button,
+            ctrl: event.ctrlKey,
+            shift: event.shiftKey,
+            alt: event.altKey,
+          };
+          if (frozen) {
+            const hit = handoff.terminalControl(event.clientX, event.clientY);
+            if (hit) tell({ kind: "press", ...hit, ...gesture });
+            return;
+          }
+          if (
+            !item?.parentElement ||
+            !displayed ||
+            !handoff.webControl(item.dataset.motion ?? null)
+          )
+            return;
           event.preventDefault();
           displayed.commit("press");
           const target = displayed.target({
@@ -280,10 +325,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
               row: Number(item.parentElement.dataset.row),
               run: Number(item.dataset.run),
             },
-            button: event.button,
-            ctrl: event.ctrlKey,
-            shift: event.shiftKey,
-            alt: event.altKey,
+            ...gesture,
           });
           if (target !== undefined)
             tell({
@@ -303,17 +345,32 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         pending = false;
         refresh();
       };
-      const schedule = () => {
-        if (pending) return;
+      const schedule = (leaving = false) => {
+        if (leaving && displayed && panelReady) return freeze();
+        if (frozen || pending) return;
         pending = true;
         tasks.port2.postMessage(null);
       };
-      const sessionViews = views.get(source.session) ?? new Set<() => void>();
+      const sessionViews =
+        views.get(source.session) ?? new Set<(leaving?: boolean) => void>();
       sessionViews.add(schedule);
       views.set(source.session, sessionViews);
       return {
         update(event) {
-          if (event.kind === "panelMetrics") {
+          if (event.kind === "panelHandoff") {
+            const { direction } = event.handoff;
+            if (direction === "hold" || direction === "juiced") freeze();
+            else if (frozen) {
+              frozen = false;
+              schedule();
+            }
+            handoff.update(event.handoff);
+            if (direction === "juiced" && event.handoff.frame)
+              tell({
+                kind: "presented",
+                revision: event.handoff.frame.revision,
+              });
+          } else if (event.kind === "panelMetrics") {
             metrics = event.metrics;
             remeasure();
           } else if (event.kind === "panelState") {
@@ -321,6 +378,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             if (panelReady === ready) return;
             panelReady = ready;
             if (!panelReady) cancelAnimation();
+            else if (frozen) handoff.present();
             schedule();
           } else if (event.action !== hover) {
             hover = event.action;
@@ -332,6 +390,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           cancelAnimation();
           tasks.port1.close();
           tasks.port2.close();
+          handoff.close();
           stopWake();
           events.abort();
           resize.disconnect();

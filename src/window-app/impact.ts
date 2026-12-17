@@ -22,7 +22,7 @@ export interface Projection {
 // [LAW:effects-at-boundaries] CanvasText and Canvas depend on the bar's
 // color scheme. The 2D context alone assumes a light page. Ask CSS for
 // both colors here, then use the same hex representation as xterm.
-function palette(bar: HTMLElement) {
+export function palette(bar: HTMLElement) {
   const canvas = bar.ownerDocument.createElement("canvas");
   const context = canvas.getContext("2d");
   if (!context)
@@ -63,6 +63,21 @@ export function graphical(
   const picture = measureBar(bar, pictureOf(rows, palette(bar)));
   if (!picture) return;
   return { picture, element: copyDrawing(bar) };
+}
+
+// [LAW:single-enforcer] A moving join can already share a key with a
+// settled body. Only the body's arrival makes its controls live.
+export function settledBodies(frame: ImpactFrame) {
+  const settled = new Set<string | null>();
+  for (const { source, solid } of frame.faces) {
+    if (
+      source === "after" &&
+      solid.phase === "settled" &&
+      solid.section.glyphs.some((g) => g.part?.kind !== "join")
+    )
+      settled.add(solid.section.key);
+  }
+  return settled;
 }
 
 // CSS path() keeps a union of disjoint spans, with no cut through the air.

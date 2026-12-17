@@ -11,7 +11,9 @@
 // when each frame is drawn (src/renderer/feeds.ts). Each frame drawn comes back
 // in a turn's output, and the host sends each subscriber what changed for it.
 
+import { compareStructural } from "mobx";
 import { inspect } from "node:util";
+import { markStatusline } from "../render/printed-statusline.js";
 import { PROTOCOL_VERSION, type Refusal } from "./foundations/protocol";
 import {
   failedWith,
@@ -36,6 +38,7 @@ import type { LogLevel } from "../utils/logger";
 import { sameDaemonEvent, type DaemonEvent } from "../utils/event-hold.js";
 import type { Pointer } from "../click/gesture";
 import type {
+  TerminalFit,
   LaneViewers,
   SessionViewers,
   Viewers,
@@ -91,6 +94,7 @@ const presents = ({ display, drawing }: Subscriber): boolean =>
 
 export interface FeedDeps<Req> {
   readonly publishFrame: PublishFrame;
+  readonly terminalChanged?: (session: SessionId) => void;
   readonly acknowledgeDisplayed: (events: readonly DaemonEvent[]) => void;
   // Which accepted request changed independently of a renderer's declaration.
   readonly requestChanged: (
@@ -185,7 +189,13 @@ function ownerOf(watched: Watched): HeldPointer | null {
 
 type Handed = { readonly kind: "unknown" } | { kind: "handed"; json: string };
 
+export interface JuicedFrame {
+  readonly cells: ReturnType<PublishFrame>;
+  readonly fit: TerminalFit;
+}
+
 interface EncodedAnswer {
+  readonly juiced?: JuicedFrame;
   readonly cells?: ReturnType<PublishFrame>;
   readonly json: string;
   readonly displayedEvents: readonly DaemonEvent[];
@@ -212,6 +222,7 @@ const covers = (
   offered: EncodedAnswer,
 ): boolean =>
   prior.json === offered.json &&
+  compareStructural(prior.juiced?.fit, offered.juiced?.fit) &&
   (!sub.sameCells ||
     !prior.cells ||
     !offered.cells ||
@@ -255,7 +266,15 @@ function encodeFeed(
         const cells = answerOf(shown, lane);
         answer = {
           cells,
-          json: JSON.stringify(encode[LANES[lane].encoding](cells)),
+          ...(lane === "statusline" &&
+            frame.terminal && { juiced: { cells, fit: frame.terminal } }),
+          json: JSON.stringify(
+            encode[LANES[lane].encoding](
+              lane === "statusline" && frame.terminal
+                ? markStatusline(cells, "juiced")
+                : cells,
+            ),
+          ),
           displayedEvents: frame.displayedEvents,
         };
         answers.set(lane, answer);
@@ -464,6 +483,18 @@ export class FrameFeeds<Req> {
   // its world state read.
   isWatched(sessionId: SessionId): boolean {
     return this.watched.has(sessionId);
+  }
+
+  // [LAW:one-source-of-truth] Only a confirmed write to a live follower
+  // can supply an attached drawing. An undelivered offer can be superseded.
+  terminal(session: SessionId): JuicedFrame | undefined {
+    let latest: ConfirmedWrite | undefined;
+    for (const [sub, follower] of this.watched.get(session)?.followers ?? []) {
+      if (sub.lane !== "statusline" || !presents(sub)) continue;
+      const write = follower.confirmed;
+      if (write && (!latest || latest.order < write.order)) latest = write;
+    }
+    return latest?.answer.juiced;
   }
 
   // The latest request of every session someone watches.
@@ -692,6 +723,7 @@ export class FrameFeeds<Req> {
     if (watched === undefined || follower === undefined) return;
     const owned = ownerOf(watched)?.id ?? null;
     watched.followers.delete(sub);
+    if (sub.lane === "statusline") this.deps.terminalChanged?.(sessionId);
     this.ownerMoved(sessionId, owned, watched);
     if (watched.followers.size === 0) {
       this.watched.delete(sessionId);
@@ -773,6 +805,8 @@ export class FrameFeeds<Req> {
       if (!follower.writes.delete(write)) return;
       if (!delivered || !current(write)) return settleWrite(write, false);
       follower.confirmed = { order: write.order, answer, acknowledged: false };
+      if (sub.lane === "statusline" && watched.followers.get(sub) === follower)
+        this.deps.terminalChanged?.(session);
       settleWrite(write, this.present(sub, follower.confirmed));
     };
     try {

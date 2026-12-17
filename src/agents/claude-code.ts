@@ -3,6 +3,7 @@
 // contract as Muse and Antigravity CLI, never a privileged branch in core code.
 
 import path from "path-browserify";
+import { CLAUDE_STATUSLINE_INSET } from "../render/statusline-geometry.js";
 import {
   CLAUDE_CONFIG_DIR_ENV,
   claudeConfigDir,
@@ -167,7 +168,7 @@ export function claudeTodayTarget(dirs: readonly string[]): TodayTarget {
 // and "Remote Control" hints render on their own right-aligned lines below
 // the bar and never overlap a statusline row. Measured against Claude Code
 // 2.1.332; re-measure if Claude Code's gutter changes.
-export const CLAUDE_STATUSLINE_RESERVE = 4;
+export const CLAUDE_STATUSLINE_RESERVE = 2 * CLAUDE_STATUSLINE_INSET;
 
 export const CLAUDE_CODE_AGENT: AgentDefinition<typeof CLAUDE_CODE_AGENT_ID> &
   LaunchableAgent = {

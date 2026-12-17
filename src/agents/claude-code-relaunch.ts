@@ -101,8 +101,8 @@ const FLAGS: ReadonlyMap<string, CarriedFlag> = new Map(
 
 // Claude Code is a Bun executable: Bun reads a preload from BUN_OPTIONS. A
 // process it spawns inherits BUN_BE_BUN (which makes the binary plain Bun)
-// and CLAUDECODE (which tells Claude Code it runs inside another), so a new
-// session starts without them. `--worktree` sessions live under
+// and marks its children. CLAUDE_CODE_CHILD_SESSION disables transcript
+// saving on the resumed conversation if carried from the statusline. `--worktree` sessions live under
 // `.claude/worktrees/`.
 export const CLAUDE_RELAUNCH: AgentRelaunch = {
   preloadVariable: "BUN_OPTIONS",
@@ -111,7 +111,7 @@ export const CLAUDE_RELAUNCH: AgentRelaunch = {
     args: ["--print", "--version"],
     answer: /^\d+\.\d+\.\d+.*Claude Code/m,
   },
-  strippedVariables: ["BUN_BE_BUN", "CLAUDECODE"],
+  strippedVariables: ["BUN_BE_BUN", "CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION"],
   exitLine: slashLine("/exit"),
   managedDirMarker: "/.claude/worktrees/",
 };
