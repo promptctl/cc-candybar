@@ -2,11 +2,13 @@ import {
   EASES,
   backspace,
   scramble,
+  typewriter,
+  type Timing,
   type GlyphCell,
   type GlyphTransition,
 } from "@promptctl/rich-js";
 import { keyedSeed, mixSeed, seedFraction } from "../utils/seed.js";
-import type { Cue, Solid } from "./choreography.js";
+import { assemble, type Cue, type Solid } from "./choreography.js";
 import type { Frame, Row } from "./frame.js";
 import { pictureOf, type Glyph } from "./picture.js";
 import type { Section } from "./sections.js";
@@ -38,65 +40,105 @@ interface GlyphSample {
   readonly seed: number;
 }
 
-function readGlyphs(
-  transition: GlyphTransition,
-  { cells, elapsed }: GlyphSample,
-): string[] {
-  return cells.map(transition.effect({ cells, asciiOnly: false }).at(elapsed));
-}
+type GlyphPaint = (sample: GlyphSample) => string[];
+// [LAW:one-type-per-behavior] Every cue direction supplies paint. A new
+// direction cannot silently inherit the erase.
+type GlyphMotion = Readonly<Record<Cue["kind"], GlyphPaint>>;
 
-// [LAW:single-enforcer] Rich blanks an erased cell with ordinary spaces.
-// Give existing blanks a distinguishable space of the same width so the
-// cursor follows the same erasure through a gap between words.
-function paintBackspace(draw: GlyphSample): string[] {
-  const cells = draw.cells.map((cell) =>
-    cell.glyph.trim()
-      ? cell
-      : { ...cell, glyph: "\u00a0".repeat(cell.slot.to - cell.slot.from) },
-  );
-  const erased = readGlyphs(
-    backspace({ seconds: draw.seconds * ERASE_FRACTION, ease: EASES.linear }),
-    { ...draw, cells },
-  );
-  const first = cells.find(({ glyph, index }) => glyph !== erased[index]);
-  const shown = erased.map((text, index) =>
-    text === cells[index]!.glyph ? draw.cells[index]!.glyph : text,
-  );
-  if (first === undefined) return shown;
-  const { slot: start } = first;
-  let column = start.from;
-  for (let i = first.index; i < cells.length; i++) {
-    const glyph = cells[i]!.slot;
-    const offset = column - start.from;
-    if (
-      glyph.row !== start.row ||
-      glyph.from !== column ||
-      offset >= CURSOR_TRAIL.length ||
-      shown[i]!.trim()
-    )
-      break;
-    shown[i] = CURSOR_TRAIL.slice(offset, glyph.to - start.from).padEnd(
-      glyph.to - column,
+// [LAW:one-source-of-truth] The cue supplies eased travel. Rich reads that
+// position linearly, independent of the number of frames delivered.
+export function glyphEffect(
+  make: (timing: Timing, seed: number) => GlyphTransition,
+): GlyphPaint {
+  return ({ cells, seconds, elapsed, seed }) => {
+    const transition = make({ seconds, ease: EASES.linear }, seed);
+    return cells.map(
+      transition.effect({ cells, asciiOnly: false }).at(elapsed),
     );
-    column = glyph.to;
-  }
-  return shown;
+  };
 }
 
-// [LAW:one-type-per-behavior] Each direction owns its glyph effect and any
-// associated paint. Adding to the choreography cannot default to backspace.
-const glyphMotion = {
-  enter: (draw) =>
-    readGlyphs(
-      scramble({ seconds: draw.seconds, ease: EASES.linear }, draw.seed),
-      draw,
-    ),
-  exit: paintBackspace,
-} satisfies Record<Cue["kind"], (draw: GlyphSample) => string[]>;
+// [LAW:composability] The statusline client drops blank lines. Give every
+// wrapped line its own keystrokes on the same label clock.
+export function perRow(paint: GlyphPaint): GlyphPaint {
+  return (draw) => {
+    const { cells } = draw;
+    const rows: FittedGlyphCell[][] = [];
+    for (const cell of cells) {
+      if (cell.row !== rows.at(-1)?.[0]?.row) rows.push([]);
+      const line = rows.at(-1)!;
+      line.push({ ...cell, index: line.length });
+    }
+    return rows.flatMap((cells) => paint({ ...draw, cells }));
+  };
+}
 
-// [LAW:one-type-per-behavior] One glyph sample supplies both presentations.
-// The cue owns the easing and the elapsed interval, so Rich samples it linearly.
+// [LAW:single-enforcer] Rich blanks a missing cell with ordinary spaces.
+// Mark existing spaces at their fitted width so the cursor keeps stepping
+// across a gap between words in either direction.
+export function shadedCursor(paint: GlyphPaint): GlyphPaint {
+  return (draw) => {
+    const cells = draw.cells.map((cell) =>
+      cell.glyph.trim()
+        ? cell
+        : { ...cell, glyph: "\u00a0".repeat(cell.slot.to - cell.slot.from) },
+    );
+    const sampled = paint({ ...draw, cells });
+    const first = cells.find(({ glyph, index }) => glyph !== sampled[index]);
+    const shown = sampled.map((text, index) =>
+      text === cells[index]!.glyph ? draw.cells[index]!.glyph : text,
+    );
+    if (first === undefined) return shown;
+    const { slot: start } = first;
+    let column = start.from;
+    for (let i = first.index; i < cells.length; i++) {
+      const glyph = cells[i]!.slot;
+      const offset = column - start.from;
+      if (
+        glyph.row !== start.row ||
+        glyph.from !== column ||
+        offset >= CURSOR_TRAIL.length ||
+        shown[i]!.trim()
+      )
+        break;
+      shown[i] = CURSOR_TRAIL.slice(offset, glyph.to - start.from).padEnd(
+        glyph.to - column,
+      );
+      column = glyph.to;
+    }
+    return shown;
+  };
+}
+
+// [LAW:composability] A schedule assigns deadlines to placements. The
+// effects describe the glyphs at each position along those intervals.
+export interface GlyphAnimation {
+  readonly schedule: typeof assemble;
+  readonly glyphs: GlyphMotion;
+}
+
+const erase = shadedCursor(
+  glyphEffect((timing) =>
+    backspace({ ...timing, seconds: timing.seconds * ERASE_FRACTION }),
+  ),
+);
+
+export const scrambleIn: GlyphAnimation = {
+  schedule: assemble,
+  glyphs: { enter: glyphEffect(scramble), exit: erase },
+};
+
+// Reverse the deadlines in fitted reading order, so even after a wrap
+// the final label settles first. Each label still types left to right.
+export const typeIn: GlyphAnimation = {
+  schedule: (labels, seed) => assemble(labels.toReversed(), seed),
+  glyphs: { enter: perRow(shadedCursor(glyphEffect(typewriter))), exit: erase },
+};
+
+// [LAW:one-type-per-behavior] Both presentations paint the same fitted
+// glyph identities, including after projection into pixel coordinates.
 function paintGlyphs(
+  motion: GlyphMotion,
   solids: readonly Solid[],
 ): ReadonlyMap<Glyph["id"], string> {
   const paint = new Map<Glyph["id"], string>();
@@ -120,7 +162,7 @@ function paintGlyphs(
         boxFrame: undefined,
       }));
     const seconds = (cue.end - cue.start) / 1000;
-    const shown = glyphMotion[cue.kind]({
+    const shown = motion[cue.kind]({
       cells,
       seconds,
       elapsed: progress * seconds,
@@ -172,7 +214,7 @@ function paintRow<Link>(
 // [LAW:one-source-of-truth] Start from the live frame, before either
 // encoder resolves its styles and links. A WebKit projection of the picture
 // keeps glyph identities, so it can use the same styled frame as ANSI.
-export function juicedPicture<Link>(frame: Frame<Link>) {
+export function glyphPicture<Link>(frame: Frame<Link>, motion: GlyphMotion) {
   const picture = pictureOf(frame.rows);
   return {
     picture,
@@ -180,7 +222,7 @@ export function juicedPicture<Link>(frame: Frame<Link>) {
       solids: readonly Solid[],
       uncovered: Uncovered = "clear",
     ): Frame<Link> {
-      const paint = paintGlyphs(solids);
+      const paint = paintGlyphs(motion, solids);
       return {
         ...frame,
         rows: frame.rows.map((row, i) =>

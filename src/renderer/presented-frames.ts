@@ -22,7 +22,7 @@ import {
 import { combinedWarnings, type FrameWarnings } from "./render-warnings.js";
 import { evictedPast } from "../utils/recency.js";
 import type { FeedScene } from "./feed-scene.js";
-import type { StartupChange } from "./juiced-startup.js";
+import type { StartupChange } from "./terminal-startup.js";
 
 export type DrawSurface = Drawing["by"];
 const SURFACES: readonly DrawSurface[] = ["request", "feed"];

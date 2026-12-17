@@ -375,7 +375,7 @@ describe("tmux panes follow effective display settings", () => {
       writeFileSync(
         file,
         JSON.stringify({
-          globals: { renderer: "tmux" },
+          globals: { renderer: "tmux", tmuxTransitions: false },
           segments: { mark: { template: mark } },
           root: { h: ["mark"] },
         }),
