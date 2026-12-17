@@ -22,8 +22,8 @@
 // no fence of, where `test.each` over an empty table makes one failing case.
 //
 // Snippet contract (stated in each doc's header comment):
-//   ```json5 check:pass  — a complete config; must be draw without warnings
-//   ```json5 check:fail  — a complete config; must be produce a diagnostic, and the
+//   ```json5 check:pass  — a complete config; must draw without warnings
+//   ```json5 check:fail  — a complete config; must produce a diagnostic, and the
 //                          IMMEDIATELY FOLLOWING fenced block, tagged `error`,
 //                          must quote a substring of the actual fatal message.
 //   ```render            — the bar the IMMEDIATELY PRECEDING check:pass config
