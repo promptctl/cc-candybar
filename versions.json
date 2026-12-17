@@ -4,15 +4,22 @@
     {
       "version": "pr-1164",
       "ref": "refs/pull/1164/merge",
-      "sha": "1e396e354fa3eeacbbd974bb951fbdbcc05a7e12",
-      "timestamp": "2026-12-17T13:23:13.659Z",
+      "sha": "fd0a31ab53048ac6d3816024c6b2ab00909d7155",
+      "timestamp": "2026-12-17T13:29:22.602Z",
       "commits": [
         {
-          "sha": "1e396e354fa3eeacbbd974bb951fbdbcc05a7e12",
+          "sha": "fd0a31ab53048ac6d3816024c6b2ab00909d7155",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T06:21:49-07:00",
-          "message": "Merge b1f98c46dab1bea86fcb36c7b42fd669c4e05494 into 3942db4dfa4629aefe0d9a603e70f30680cba4a1\n"
+          "timestamp": "2026-12-17T13:27:37Z",
+          "message": "Merge 2acdd4c31b6eb5ece66acff4c1372e38eaa6392a into 3942db4dfa4629aefe0d9a603e70f30680cba4a1\n"
+        },
+        {
+          "sha": "2acdd4c31b6eb5ece66acff4c1372e38eaa6392a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T06:27:26-07:00",
+          "message": "fix(pane): keep the visible action through a resize notification\n\nInvalidate the paint baseline separately from the displayed hit map. Hold the actual tmux resize reply until a press has reached the original action and returned focus to the prompt.\n"
         },
         {
           "sha": "b1f98c46dab1bea86fcb36c7b42fd669c4e05494",
