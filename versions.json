@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1161",
+      "ref": "refs/pull/1161/merge",
+      "sha": "6f7174717bcbc3d94838e0522291cf70ebdb3cae",
+      "timestamp": "2026-12-17T11:48:57.044Z",
+      "commits": [
+        {
+          "sha": "6f7174717bcbc3d94838e0522291cf70ebdb3cae",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T11:46:32Z",
+          "message": "Merge 6419cd209faad10d8080fdcaab1728749276b50a into 6f4a720693a4233b29acd86ae98f0188fb8c7b7b\n"
+        },
+        {
+          "sha": "6419cd209faad10d8080fdcaab1728749276b50a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:46:07-07:00",
+          "message": "fix(site): keep terminal writes flowing while xterm defers painting\n"
+        },
+        {
+          "sha": "6bb809c7f01f7e0f7e4c94a174b000695d53e06a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:38:23-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-browser-handoff\n"
+        },
+        {
+          "sha": "9a1e4041fbf4c875aafc4b4c6df1cbb631c33b63",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:33:21-07:00",
+          "message": "fix(render): keep switch permission on the fitted in-memory frame\n"
+        },
+        {
+          "sha": "f3c7eb8ff9ec3a47018a262df11c651af773b6a1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:32:59-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-browser-handoff\n"
+        },
+        {
+          "sha": "4eade119634457239aa4f94282b2d7ad46e3896d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:29:47-07:00",
+          "message": "feat(site): switch a running terminal between WebKit and Juiced in place\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1116",
       "ref": "refs/pull/1116/merge",
       "sha": "b01b2a8c50c6c6afaa8ba77d2a8658b5f9ee470f",
@@ -56,42 +106,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-17T11:37:29Z",
           "message": "chore(release): set `package.json` to 1.292.1\n\n## [1.292.1](https://github.com/promptctl/cc-candybar/compare/v1.292.0...v1.292.1) (2026-12-17)\n\n### Bug Fixes\n\n* **tmux:** hear a tmux server through one control-mode client and write nothing into it ([#1098](https://github.com/promptctl/cc-candybar/issues/1098)) ([c55231a](https://github.com/promptctl/cc-candybar/commit/c55231a33e6028c30af51c67b358bceec6608546))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1161",
-      "ref": "refs/pull/1161/merge",
-      "sha": "b402d4a8b9ddb017250cdecdb0ad37419959e2f3",
-      "timestamp": "2026-12-17T11:35:44.752Z",
-      "commits": [
-        {
-          "sha": "b402d4a8b9ddb017250cdecdb0ad37419959e2f3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:33:39-07:00",
-          "message": "Merge 9a1e4041fbf4c875aafc4b4c6df1cbb631c33b63 into c55231a33e6028c30af51c67b358bceec6608546\n"
-        },
-        {
-          "sha": "9a1e4041fbf4c875aafc4b4c6df1cbb631c33b63",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:33:21-07:00",
-          "message": "fix(render): keep switch permission on the fitted in-memory frame\n"
-        },
-        {
-          "sha": "f3c7eb8ff9ec3a47018a262df11c651af773b6a1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:32:59-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-browser-handoff\n"
-        },
-        {
-          "sha": "4eade119634457239aa4f94282b2d7ad46e3896d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:29:47-07:00",
-          "message": "feat(site): switch a running terminal between WebKit and Juiced in place\n"
         }
       ]
     },
