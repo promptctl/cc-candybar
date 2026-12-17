@@ -4,15 +4,22 @@
     {
       "version": "pr-1144",
       "ref": "refs/pull/1144/merge",
-      "sha": "44d25fd5014d8eef72854318a5c706df181f679d",
-      "timestamp": "2026-12-17T01:12:22.032Z",
+      "sha": "b08f53aec0bd94b13f4e17e8621fb3cc8cc617b2",
+      "timestamp": "2026-12-17T01:21:52.466Z",
       "commits": [
         {
-          "sha": "44d25fd5014d8eef72854318a5c706df181f679d",
+          "sha": "b08f53aec0bd94b13f4e17e8621fb3cc8cc617b2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T01:10:50Z",
-          "message": "Merge 481094adf9cfb4b2ebb4977b2f6eb861a7e92eba into a080f33410a089707d85a1d75ca402dfd940d34a\n"
+          "timestamp": "2026-12-17T01:20:19Z",
+          "message": "Merge 69146f80287cf40d85b78eb27d1ee66175fac40b into a080f33410a089707d85a1d75ca402dfd940d34a\n"
+        },
+        {
+          "sha": "69146f80287cf40d85b78eb27d1ee66175fac40b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T18:20:05-07:00",
+          "message": "ci: say what the by-shard view's first filter drops, and what the view takes the middle of\n\nTwo comments said less than the code does. The one on the by-shard view's\ntwo filters said the first drops none: it drops no file that passed, and it\ndoes drop the records of files a job lost and of files Jest built the result\nof, which the second filter would drop too. The header of the middle's\nmodule said the view takes a shard's middle file by it: the view takes the\nmiddle of a shard's files' time over weight. No code changes.\n"
         },
         {
           "sha": "481094adf9cfb4b2ebb4977b2f6eb861a7e92eba",
