@@ -17,6 +17,8 @@ import {
   resolveColorRef,
 } from "@promptctl/rich-js";
 
+import { PER_RENDERER } from "../../src/config/globals-fields";
+import { LANELESS, type Renderer } from "../../src/config/lanes";
 import { SessionState } from "../../src/renderer/session-state";
 import { handedIn } from "../helpers/stored-state";
 import { SettingsHistory } from "../../src/renderer/settings-history";
@@ -109,7 +111,7 @@ function renderer(
     render: (
       { shown, when }: Frame,
       effects: SessionEffects<RenderedLine>,
-      selection: { transitions?: boolean; bar?: EffectName; drawingRenderer?: "juiced" } = {},
+      selection: { transitions?: boolean; bar?: EffectName; drawingRenderer?: Renderer } = {},
     ): DrawnFrame =>
       drawPayload(
         cfg,
@@ -124,7 +126,7 @@ function renderer(
           effect: decidedEffect(selection.bar ?? "none"),
           effects,
           ...(selection.transitions !== undefined && {
-            transitions: selection.transitions,
+            [PER_RENDERER.transitions.key(selection.drawingRenderer ?? LANELESS)]: selection.transitions,
           }),
         }),
       ).frame,
@@ -259,8 +261,25 @@ describe("a placement that appears fades in", () => {
     }
   });
 
-  test("a config's globals.transitions turns it on for a caller that resolves none", () => {
-    const on = renderer(config("{ transitions: true }"));
+  test.each(["native", "juiced", "tmux", "web"] as const)(
+    "a new %s bar fades placements by default only on a pushed display",
+    (drawingRenderer) => {
+      const view = renderer(ROW);
+      const fx = new SessionEffects<RenderedLine>("s");
+      try {
+        view.render({ shown: false, when: at(0) }, fx, { drawingRenderer });
+        view.render({ shown: true, when: at(S) }, fx, { drawingRenderer });
+        expect(fx.lastFrame().fades).toEqual(
+          drawingRenderer === "native" ? [] : [{ placement: "middle", t: 0 }],
+        );
+      } finally {
+        view.dispose();
+      }
+    },
+  );
+
+  test("a config's globals.nativeTransitions turns it on for a caller that resolves none", () => {
+    const on = renderer(config("{ nativeTransitions: true }"));
     const off = renderer(ROW);
     try {
       const onFx = new SessionEffects<RenderedLine>("s");

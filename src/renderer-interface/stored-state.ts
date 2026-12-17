@@ -8,7 +8,7 @@ import type { SessionId } from "../daemon/foundations/session-id";
 import { isPlainObject } from "../config/loader/validate-core";
 import type { Asked } from "../utils/outcome";
 import { kept, type Kept } from "../daemon/foundations/stored-file";
-import { isEditModeKey } from "../config/session-key";
+import { isEditModeKey, retiredSharedPick } from "../config/session-key";
 import { menuOfKey } from "../config/menu-keys";
 import { readTransition, readDealTransition } from "./settings-transition.js";
 import {
@@ -76,7 +76,7 @@ export function parseSessionPicks(value: unknown): Asked<SessionPicks> {
 // never cleared, so it would sit in the session's file for good; a click error that
 // does not parse would throw in every render of its session.
 // Stored picks an older build saved under a switch this build replaced by
-// the renderer setting, and under the session-wide speed it replaced by
+// the renderer setting, and under shared picks superseded by
 // each renderer's own: dropped by name, as a pick nothing reads would sit
 // in the session's file for good.
 const RETIRED_SWITCH_KEYS: ReadonlySet<string> = new Set([
@@ -84,7 +84,6 @@ const RETIRED_SWITCH_KEYS: ReadonlySet<string> = new Set([
   "experimentalPane",
   "experimentalWindow",
 ]);
-const RETIRED_SPEED_KEY = "animationSpeed";
 
 function retiredBecause(key: string, value: string): string | undefined {
   if (isEditModeKey(key))
@@ -100,8 +99,8 @@ function retiredBecause(key: string, value: string): string | undefined {
     return `the "${value}" settings menu was retired and now starts closed`;
   if (RETIRED_SWITCH_KEYS.has(key))
     return `the "${key}" switch was replaced by the renderer setting`;
-  if (key === RETIRED_SPEED_KEY)
-    return `the session-wide "${key}" was replaced by each renderer's own speed`;
+  const retired = retiredSharedPick(key);
+  if (retired !== undefined) return retired;
   if (isMenuStateKey(key) && menuOfKey(key) === undefined)
     return "no menu is keyed that way in this build";
   if (key === SETTINGS_TRANSITION_KEY && readTransition(value).kind !== "read")

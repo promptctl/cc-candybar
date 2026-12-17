@@ -138,6 +138,8 @@ import { declareHelp, type HelpArtifacts } from "./help.js";
 import {
   drawingVar,
   laneFeedVar,
+  LANE_NAMES,
+  rendererOf,
   RENDERERS,
   RENDERER_NAMES,
   PAGE_HOST,
@@ -432,12 +434,10 @@ const laneReadout = (lane: Lane): string => {
 // by the renderer in force: one test, the setting's value, picks which lane
 // the readout reads, and the native statusline, which has none, reads nothing.
 const rendererReadout = (): string =>
-  RENDERER_NAMES.map((name) => {
-    const { lane } = RENDERERS[name];
-    return lane === null
-      ? ""
-      : `{{ if eq .${SETTINGS[RENDERER_SETTING].effectiveVar} ${JSON.stringify(name)} }} ${laneReadout(lane)}{{ end }}`;
-  }).join("");
+  LANE_NAMES.map(
+    (lane) =>
+      `{{ if eq .${SETTINGS[RENDERER_SETTING].effectiveVar} ${JSON.stringify(rendererOf(lane))} }} ${laneReadout(lane)}{{ end }}`,
+  ).join("");
 // [LAW:nothing-unseen] Every bar says how it is redrawn, in the cell beside the
 // door. On a frame the feed drew: the most frames a second the feed draws it
 // at — the moving rate while its pane is on a screen, one a second while it

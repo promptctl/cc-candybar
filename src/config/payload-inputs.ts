@@ -28,6 +28,10 @@ import { EXPRESSION_SLOTS, type ExpressionSlot } from "../themes/policy.js";
 import { PLAIN_CLICK } from "../click/gesture.js";
 import { SURFACE_VAR } from "./click-mode.js";
 import {
+  effectiveVarOf,
+  FAMILY_NAMES,
+  PER_RENDERER,
+  perFamily,
   GLOBAL_FIELDS,
   wireKindOf,
   shownVarOf,
@@ -108,6 +112,15 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
   // the label and the bar trace to one resolution. The daemon always provides
   // each; the default is the unreachable-absence floor.
   ...EFFECTIVE_INPUTS,
+  // [LAW:single-enforcer] The declaration supplies a type. Only a draw
+  // knows which renderer supplies the value.
+  ...Object.fromEntries(
+    FAMILY_NAMES.map((name) => {
+      const path = effectiveVarOf(name);
+      const type = wireKindOf(PER_RENDERER[name].typeField);
+      return [path, { kind: "input", path, type } satisfies VariableDecl];
+    }),
+  ),
   ...Object.fromEntries(
     [...SHOWN_INPUTS].map(([path, row]) => [
       path,
@@ -294,7 +307,7 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
 // load, and the view's source answers it from the draw in progress
 // (src/dsl/view-source.ts). Each key is a root field; why it moves is how a
 // load error says it.
-export const DRAW_PROJECTIONS = {
+const DRAW_FACTS = {
   today: "the day the draw is at",
   feeds: "the frames a lane was sent up to the draw's instant",
   drawing: "who the draw is for",
@@ -303,6 +316,11 @@ export const DRAW_PROJECTIONS = {
 
   diagnostics: "the errors and warnings the draw owes its reader",
 } as const;
+export type DrawFact = keyof typeof DRAW_FACTS;
+export const DRAW_PROJECTIONS = {
+  ...DRAW_FACTS,
+  ...perFamily(() => "the renderer drawing the session decides this setting"),
+};
 export type DrawProjection = keyof typeof DRAW_PROJECTIONS;
 
 // The draw projection a payload path reads, if any.

@@ -3,7 +3,8 @@
 import { effectsUrl, VERB_RESET_CONFIG } from "../../src/click/wire";
 import { hrefOfDrawnLink } from "../../src/render/drawn-link";
 import { declaredLane } from "../../src/config/effective-globals";
-import type { EffectiveGlobals } from "../../src/config/effective-globals";
+import { PER_RENDERER } from "../../src/config/globals-fields";
+import { globalsFor } from "../../scripts/lib/draw-fixtures/selection";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { mergeWithDefault } from "../../src/config/loader/merge";
 import {
@@ -22,13 +23,7 @@ import {
 
 const S1 = sessionIdOf("s1");
 
-const effective = (
-  globals: Partial<Record<string, unknown>>,
-): EffectiveGlobals =>
-  ({
-    renderer: "native",
-    ...globals,
-  }) as unknown as EffectiveGlobals;
+const defaults = globalsFor(DEFAULT_DSL_CONFIG);
 
 // [LAW:behavior-not-structure] What each renderer asks the host for: the one
 // lane that draws it, with WebKit selected for the window.
@@ -37,14 +32,14 @@ test.each([
   ["juiced", { lane: "statusline" }],
   ["tmux", { lane: "pane" }],
   ["web", { lane: "window", engine: "webkit", windowPlacement:"inset" }],
-])("the %s renderer declares exactly its own lane", (renderer, declared) => {
+] as const)("the %s renderer declares exactly its own lane", (renderer, declared) => {
   expect(
-    declaredLane(effective({ renderer })),
+    declaredLane({ ...defaults, renderer }),
   ).toEqual(declared);
 });
 
 test.each(["native", "juiced", "tmux"] as const)("the %s output can select WebKit", (renderer) => {
-  expect(declaredLane(effective({renderer, [`${renderer}Engine`]: "webkit"})))
+  expect(declaredLane({ ...defaults, renderer, [PER_RENDERER.engine.key(renderer)]: "webkit" }))
     .toEqual({lane:RENDERERS[renderer].lane, engine:"webkit"});
 });
 
@@ -56,7 +51,7 @@ test.each(
     LANE_NAMES.map((following) => [renderer, following] as const),
   ),
 )("renderer %s followed on %s hands off only a followed pane", (renderer, following) => {
-  const declared = declaredLane(effective({ renderer }));
+  const declared = declaredLane({ ...defaults, renderer });
   expect(handedOffTo(declared, new Set([following]))).toBe(
     renderer === "tmux" && following === "pane" ? "pane" : null,
   );
@@ -74,7 +69,7 @@ test.each(
 )("renderer %s with %j drawing is drawn by its own renderer only while its lane draws", (renderer, following) => {
   const { lane } = RENDERERS[renderer];
   expect(
-    drawingRenderer(declaredLane(effective({ renderer })), new Set(following)),
+    drawingRenderer(declaredLane({ ...defaults, renderer }), new Set(following)),
   ).toBe(lane !== null && following.includes(lane) ? renderer : "native");
 });
 

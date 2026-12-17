@@ -103,7 +103,7 @@ function renderer(cfg: ValidatedConfig, session = new SessionState()) {
         { session_id: "s", shown, dark },
         when,
         { ...opts, width },
-        selectionFor(cfg, { effect: decidedEffect(bar), effects, transitions }),
+        selectionFor(cfg, { effect: decidedEffect(bar), effects, nativeTransitions: transitions }),
       ).frame,
     dispose: () => registry.dispose(),
   };

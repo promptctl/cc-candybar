@@ -31,8 +31,13 @@ import {
 import { applyStatuslineReserve } from "../utils/terminal-width.js";
 import { agentOf, relaunchDriverOf } from "../agents/registry.js";
 import { resumeLineOf } from "../agents/launch.js";
+import type { DrawFact } from "../config/payload-inputs.js";
 import type { SettingName } from "../config/setting-projections.js";
-import type { EffectiveGlobals } from "../config/effective-globals.js";
+import {
+  publishEffective,
+  type EffectiveInputsOf,
+  type EffectiveGlobals,
+} from "../config/effective-globals.js";
 import type { LaneFeeds } from "../config/lanes.js";
 import {
   PLUGIN_SCOPES,
@@ -77,6 +82,9 @@ import {
   type AutoCompactWindow,
 } from "../segments/autocompact.js";
 import {
+  FAMILY_NAMES,
+  type FamilyName,
+  type GlobalField,
   VALUED_FIELDS,
   type ValuedField,
   type ValuedGlobals,
@@ -124,9 +132,7 @@ export function renderOptionsOf(
 // with no edit here. `theme`, `style` and `effect` are not valued fields:
 // the payload never carries them, since a rule may decide them; a read of
 // their `.effective` is answered by the view's slot (src/dsl/parts.ts).
-export type ValuedInputs = {
-  readonly [K in ValuedField]: { readonly effective: ValuedGlobals[K] };
-};
+export type ValuedInputs = EffectiveInputsOf<ValuedField, ValuedGlobals>;
 
 // The `.effective` inputs a render reads back — the resolved globals, as the
 // payload fields a settings label or a carousel reads.
@@ -137,10 +143,7 @@ export type EffectiveInputs = ValuedInputs & Pick<RenderPayload, "preset">;
 // resolution: a draw's payload never states one the resolution does not.
 export const valuedInputs = (
   effective: Pick<EffectiveGlobals, ValuedField>,
-): ValuedInputs =>
-  Object.fromEntries(
-    VALUED_FIELDS.map((field) => [field, { effective: effective[field] }]),
-  ) as ValuedInputs;
+): ValuedInputs => publishEffective(VALUED_FIELDS, effective);
 
 export function effectiveInputs(effective: EffectiveGlobals): EffectiveInputs {
   return {
@@ -327,6 +330,9 @@ type HookPayloadKey = "session_id" | "transcript_path" | "cwd" | "workspace";
 // against the payload's type. The daemon's answer at one of them is the only
 // answer: where it has none the name is absent, never the hook's field of
 // the same name.
+// [LAW:types-are-the-program] One root per input. A family named
+// "speed", for example, would shadow the payload's token rates.
+type ReservedRoot = keyof RenderPayload | GlobalField | SettingName | DrawFact;
 const DAEMON_KEYS: ReadonlySet<string> = new Set([
   ...Object.keys({
     home: true,
@@ -366,6 +372,7 @@ const DAEMON_KEYS: ReadonlySet<string> = new Set([
     true
   >),
   ...VALUED_FIELDS,
+  ...(FAMILY_NAMES satisfies ReadonlyArray<Exclude<FamilyName, ReservedRoot>>),
 ]);
 
 // [LAW:locality-or-seam] Template-facing hook shape projected once at the

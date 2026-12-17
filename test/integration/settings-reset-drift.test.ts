@@ -4,7 +4,7 @@ import { durableConfig, type DurableConfig } from "../helpers/durable-config";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { effectsOf } from "../helpers/click";
 import { RENDERER_NAMES } from "../../src/config/lanes";
-import { speedSettingOf } from "../../src/config/globals-fields";
+import { PER_RENDERER } from "../../src/config/globals-fields";
 import {
   PINNING_PRESET_NAMED,
   SID,
@@ -148,11 +148,11 @@ describe("reset returns settings to the bundled default", () => {
   test("reset all resets every renderer's speed", async () => {
     r.sessionState.set(SID, "renderer", "tmux");
     for (const renderer of RENDERER_NAMES)
-      r.sessionState.set(SID, speedSettingOf(renderer), "10x");
+      r.sessionState.set(SID, PER_RENDERER.animationSpeed.key(renderer), "10x");
     await r.click(labelled("⟲")!);
     await r.click(labelled("⟲ reset all?")!);
     expect(
-      RENDERER_NAMES.map((n) => r.sessionState.get(SID, speedSettingOf(n))),
+      RENDERER_NAMES.map((n) => r.sessionState.get(SID, PER_RENDERER.animationSpeed.key(n))),
     ).toEqual(RENDERER_NAMES.map(() => null));
   });
 

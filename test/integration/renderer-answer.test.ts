@@ -1245,6 +1245,67 @@ describe("a draw", () => {
     },
   );
 
+  // [LAW:behavior-not-structure] Following changes inside a single view,
+  // without a new config, click or hook input to invalidate a cached value.
+  test.each([
+    ["juiced", "statusline", "node"],
+    ["tmux", "pane", "node"],
+    ["web", "window", "webkit"],
+  ] as const)("the %s feed takes over the template, clock and render facts together", async (rendererName, lane, engine) => {
+    const t = renderer();
+    const context = checked("%1");
+    fs.writeFileSync(path.join(dir, "config.json5"), JSON.stringify({
+      globals: { renderer: rendererName },
+      segments: { label: { template:
+        "{{ .transitions.effective }}/{{ .animationSpeed.effective }}/{{ .engine.effective }} member={{ .tmuxTransitions.effective }}" } },
+      root: { h: ["label"] },
+    }));
+    await configure(t, context);
+    const draw = (following: readonly Lane[]) => {
+      const facts: RequestFacts = [];
+      using setup = setUpRender(t.parts, takenRequestOf(context), READ, facts);
+      const { drawn } = drawRender(t.parts, setup, LIVE_REQUEST, new Set(following), UNFOLLOWED_FEEDS, null);
+      return { text: textOf(drawn.body), facts: Object.fromEntries(facts) };
+    };
+    const native = {
+      text: expect.stringContaining("false/1x/node member=true"),
+      facts: expect.objectContaining({ drawnBy: "native", animationSpeed: "1x", engine: "node", transitions: "false" }),
+    };
+    expect(draw([])).toEqual(native);
+    expect(draw([lane])).toEqual({
+      text: expect.stringContaining(`true/5x/${engine} member=true`),
+      facts: expect.objectContaining({ drawnBy: rendererName, animationSpeed: "5x", engine, transitions: "true" }),
+    });
+    expect(draw([])).toEqual(native);
+  });
+
+  test("a speed reel reports the passing option while the template and clock use the committed speed", async () => {
+    const t = renderer();
+    const context = checked("%1");
+    fs.writeFileSync(path.join(dir, "config.json5"), JSON.stringify({
+      globals: { nativeTransitions: true, nativeSpeed: "5x" },
+      segments: { label: { template:
+        "shown={{ .nativeSpeed.shown }} committed={{ .animationSpeed.effective }}" } },
+      root: "label",
+    }));
+    answered(await request(t, READ, context));
+    t.rig.sessionState.set(SESSION, SETTINGS_TRANSITION_KEY, JSON.stringify({
+      origin: originKey(context.requested),
+      clock: { playing: true, origin: 0, time: 0, rate: 5 },
+      tracks: [{
+        key: "nativeSpeed", from: "1x", to: "5x",
+        start: READ.at * 5, received: READ.tick, minHold: 5,
+      }],
+    } satisfies SettingsTransition));
+    const facts: RequestFacts = [];
+    using setup = setUpRender(t.parts, takenRequestOf(context), READ, facts);
+    const frame = drawRender(t.parts, setup, LIVE_REQUEST, new Set(), UNFOLLOWED_FEEDS, null);
+    expect(textOf(frame.drawn.body)).toContain("shown=1x committed=5x");
+    expect(Object.fromEntries(facts)).toMatchObject({
+      drawnBy: "native", animationSpeed: "1x", speed: "5x",
+    });
+  });
+
   // The renderer a session chooses draws it only once its lane follows; until
   // then the native statusline draws the bar, at the native speed.
   test.each([
@@ -1359,7 +1420,7 @@ describe("a statusline request for a bar a lane draws", () => {
         globals: {
           renderer: "tmux",
           tmuxSpeed: "1x",
-          transitions: true,
+          tmuxTransitions: true,
           palette: "dracula",
         },
         themeDefaults: Object.fromEntries(
@@ -1441,7 +1502,7 @@ describe("a statusline request for a bar a lane draws", () => {
     fs.writeFileSync(
       path.join(dir, "config.json5"),
       JSON.stringify({
-        globals: { renderer: "tmux", effect: "wheel", transitions: false },
+        globals: { renderer: "tmux", effect: "wheel", tmuxTransitions: false },
         actions: { choose: { set: "choice", to: "a" } },
         segments: {
           a: {
@@ -1479,7 +1540,7 @@ describe("a statusline request for a bar a lane draws", () => {
       JSON.stringify({
         globals: {
           renderer: "tmux",
-          transitions: false,
+          tmuxTransitions: false,
           effect:
             '{{ if eq .drawing.by "request" }}wheel{{ else }}{{ .waitvar }}{{ end }}',
         },
@@ -1517,7 +1578,7 @@ describe("a statusline request for a bar a lane draws", () => {
 
   test("an open menu keeps its fit across millisecond wall rounding and refits after a wall step", async () => {
     const t = renderer();
-    const context = wheeling("tmux", { transitions: false });
+    const context = wheeling("tmux", { tmuxTransitions: false });
     answered(await request(t, READ, context));
     t.rig.sessionState.set(SESSION, SETTINGS_ANCHOR, SETTINGS_OPEN);
     t.rig.sessionState.set(SESSION, "candybar.tab", "look");
@@ -1545,7 +1606,7 @@ describe("a statusline request for a bar a lane draws", () => {
         globals: {
           renderer: "tmux",
           effect: "none",
-          transitions: false,
+          tmuxTransitions: false,
           menuTimeout: 15,
         },
         segments: { label: { template: "stable" } },
@@ -1574,7 +1635,7 @@ describe("a statusline request for a bar a lane draws", () => {
     fs.writeFileSync(
       path.join(dir, "config.json5"),
       JSON.stringify({
-        globals: { renderer: "tmux", transitions: false, effect: "wheel" },
+        globals: { renderer: "tmux", tmuxTransitions: false, effect: "wheel" },
         segments: {
           label: {
             template:
@@ -1615,7 +1676,7 @@ describe("a statusline request for a bar a lane draws", () => {
             ? [{ kind: "task-threw", about: "fixture", event }]
             : [],
       }));
-      const context = wheeling("web", { transitions: false });
+      const context = wheeling("web", { webTransitions: false });
       answered(await request(t, READ, context));
       if (source === "click")
         holdClickError(t.rig.sessionState, SESSION, event.text, READ.at);
@@ -1635,7 +1696,7 @@ describe("a statusline request for a bar a lane draws", () => {
 
   test("a retained wheel reprojects today at host midnight", async () => {
     const t = renderer();
-    const context = wheeling("web", { transitions: false });
+    const context = wheeling("web", { webTransitions: false });
     answered(await request(t, READ, context));
     const midnight = Date.parse("2023-11-15T00:00:00Z") / 1000;
     const initial = windowFrame(t.parts, SESSION, READ, {
@@ -1677,7 +1738,7 @@ describe("a statusline request for a bar a lane draws", () => {
 
   test("a rejected Juiced offer leaves startup ready for the first accepted frame", async () => {
     const t = renderer();
-    const context = wheeling("juiced", { transitions: true, effect: "none" });
+    const context = wheeling("juiced", { effect: "none" });
     answered(await configure(t, context, true));
     answered(await followFeed(t.r));
     const events = () =>
@@ -1716,7 +1777,7 @@ describe("a statusline request for a bar a lane draws", () => {
     fs.writeFileSync(
       path.join(dir, "startup.json5"),
       JSON.stringify({
-        globals: { renderer: "juiced", transitions: true, effect: "none" },
+        globals: { renderer: "juiced", juicedTransitions: true, effect: "none" },
         variables: {
           tokens: {
             kind: "input",
@@ -1816,7 +1877,7 @@ describe("a statusline request for a bar a lane draws", () => {
 
   test("disabled transitions present the direct Juiced bar on a fresh session", async () => {
     const t = renderer();
-    const context = wheeling("juiced", { transitions: false, effect: "none" });
+    const context = wheeling("juiced", { juicedTransitions: false, effect: "none" });
     answered(await configure(t, context, true));
     answered(
       await handIn(t.r, {
@@ -1873,7 +1934,7 @@ describe("a statusline request for a bar a lane draws", () => {
 
   test("a stalled pane reports its scheduled draw delay through the bar's warnings", async () => {
     const t = renderer();
-    await configure(t, wheeling("tmux", { transitions: false }));
+    await configure(t, wheeling("tmux", { tmuxTransitions: false }));
     answered(await viewing(t.r, ["pane"]));
     const first = await dueFrame(t.r);
     answered(await done(t.r, { session: SESSION, id: first.receipt }, true));
@@ -1954,7 +2015,7 @@ describe("a statusline request for a bar a lane draws", () => {
   // from the frame it last showed: a placement it drew is no new arrival.
   test("drawn after the lane stops, compares against the request it drew without effects", async () => {
     const t = renderer();
-    const context = wheeling("web", { transitions: true });
+    const context = wheeling("web", { webTransitions: true, nativeTransitions: true });
     await configure(t, context);
     answered(await viewing(t.r, ["window"]));
     const shown = await answeredAt(t, 0, context);

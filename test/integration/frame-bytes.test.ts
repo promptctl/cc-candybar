@@ -109,7 +109,7 @@ function rig(
 const LONG = "x".repeat(24);
 const WIDTH = 40;
 const REACH = `{
-  globals: { effect: 'wheel', transitions: true },
+  globals: { effect: 'wheel', nativeTransitions: true },
   variables: {
     shown: { kind: 'input', path: 'shown', type: 'boolean', default: false },
   },

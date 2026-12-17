@@ -34,7 +34,7 @@ testOnHostedMac(
     fs.writeFileSync(
       config,
       JSON.stringify({
-        globals: { renderer: "web", transitions: false, menuTimeout: 120 },
+        globals: { renderer: "web", webTransitions: false, menuTimeout: 120 },
         variables: {
           phase: { kind: "input", path: "model.display_name" },
           delayed: {
@@ -61,7 +61,7 @@ testOnHostedMac(
     tty("split-window", "-d", "-h", "-l", "83", "-t", pane, "sleep 900");
     // Claude's pane keeps 21 of the window's 35 rows, a pane tiled below
     // it, and Claude Code shows five statusline rows in 21, which the panel
-    // lies over: the 9-row menu is fitted into those five rows' 80px.
+    // lies over: the full Look menu must fit in those five rows’ 80px.
     tty("split-window", "-d", "-v", "-l", "13", "-t", pane, "sleep 900");
     const columns = Number(
       tty("display-message", "-p", "-t", pane, "#{pane_width}"),
@@ -237,7 +237,12 @@ testOnHostedMac(
     }
     await mark(
       "fitted-menu",
-      "const bar=document.querySelector('main');const rows=bar.children.length;return rows===9 && bar.clientHeight===80 && Math.abs(rows*parseFloat(bar.style.lineHeight)-bar.clientHeight)<0.1;",
+      // [LAW:behavior-not-structure] Wait for Look's final controls and a
+      // compressed menu. Its exact row count varies with wrapping.
+      `const bar=document.querySelector("main");
+       const rows=bar.children.length;
+       return bar.textContent.includes("fade in/out") && rows>5 && bar.clientHeight===80 &&
+         Math.abs(rows*parseFloat(bar.style.lineHeight)-bar.clientHeight)<0.1;`,
     );
     // Export while the capture is live. An event recorded before the bridge
     // serializes the returned arrays must belong only to the next export.

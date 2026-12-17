@@ -1,3 +1,4 @@
+import { POLLING } from "../../src/config/lanes";
 import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
@@ -562,6 +563,7 @@ function copyCandidate(
   return {
     session: view.sessionId,
     by,
+    cadence: POLLING,
     target: view.presentationTargets[by],
     frame: {
       layout: { record: drawn.memory.record, segments: drawn.segments },

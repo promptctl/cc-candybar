@@ -1,5 +1,6 @@
 // Run each case in a fresh process, e.g.
 // pnpm exec tsx scripts/bench/effect-reference.ts --menu --loops four --mode retained
+import { PER_RENDERER } from "../../src/config/globals-fields";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -168,10 +169,10 @@ const draw = bindSample(
   selectionFor(config, {
     effect,
     effects: new SessionEffects<RenderedLine>("bench"),
-    transitions: false,
+    [PER_RENDERER.transitions.key("web")]: false,
     renderer: "web",
     drawingRenderer: "web",
-    webSpeed: "20x",
+    [PER_RENDERER.animationSpeed.key("web")]: "20x",
     retainScene: mode === "retained",
   }),
   NOTHING_READ,

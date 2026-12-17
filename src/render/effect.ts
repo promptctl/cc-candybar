@@ -73,7 +73,7 @@ export interface RowItem {
 }
 
 // What one render asks of its transitions: whether placements pass through
-// them at all (globals.transitions), what the frame is drawn from, the record
+// them at all for this renderer, what the frame is drawn from, the record
 // of the last frame its surface drew from that same source (`recordFrom`, none
 // when the last was drawn from another), how the lines a placement returned
 // divide (`Returned`), and how a placement that leaves replays one of its

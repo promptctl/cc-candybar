@@ -119,11 +119,11 @@ test.each(["powerline", "plain"] as const)(
 );
 
 test.each([false, true])(
-  "a fitted web signal follows globals.transitions = %s across repeated labels",
+  "a fitted web signal follows globals.nativeTransitions = %s across repeated labels",
   (transitions) => {
     const rig = buildRig({
       source: `{
-        globals: { transitions: ${transitions} },
+        globals: { nativeTransitions: ${transitions} },
         segments: { check: { template: '{{ webSignal "tests" "1" }}Tests' } },
         root: { h: [{seg: "check", id: "a"}, {seg: "check", id: "b"}] },
       }`,
@@ -147,7 +147,7 @@ test.each([false, true])(
 test("the same fitted label follows its current owner and link", () => {
   const rig = buildRig({
     source: `{
-      globals: { transitions: false },
+      globals: { nativeTransitions: false },
       variables: {
         second: { kind: "input", path: "second", type: "boolean", default: false },
         target: { kind: "input", path: "target", type: "string", default: "" },

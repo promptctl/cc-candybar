@@ -34,7 +34,7 @@ import {
 } from "../../src/themes";
 import type { Instant } from "../../src/utils/instant";
 import { RENDERER_NAMES, type Renderer } from "../../src/config/lanes";
-import { speedSettingOf } from "../../src/config/globals-fields";
+import { PER_RENDERER } from "../../src/config/globals-fields";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 
@@ -234,7 +234,7 @@ describe("a template's frames run at the session's animation speed; realtimeFram
                 renderer: chosen,
                 drawingRenderer: drawing,
                 ...Object.fromEntries(
-                  RENDERER_NAMES.map((r) => [speedSettingOf(r), speeds[r]]),
+                  RENDERER_NAMES.map((r) => [PER_RENDERER.animationSpeed.key(r), speeds[r]]),
                 ),
                 effects,
               }),
@@ -295,7 +295,7 @@ describe.each(COLOR_COMPATIBILITIES)("retained window paint at %s depth", depth 
   const stacks = [...LOOP_NAMES, "wheel+sparkle", "sparkle+wheel", LOOP_NAMES.join("+"), [...LOOP_NAMES].reverse().join("+")];
   test.each(stacks)("%s agrees with terminal draws at speed and content boundaries", effect => {
     const config = parseAndValidate("<effects>", JSON.stringify({
-      globals: { effect, transitions: false },
+      globals: { effect, webTransitions: false },
       segments: {
         painted: { template: '{{ action "choose" "abc  界 👩‍💻 é paint 🟢" }}' },
         clockGlyph: { template: '{{ realtimeFrames 1 "A" 1 "B" }}' },

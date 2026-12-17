@@ -32,6 +32,7 @@ import {
   type Path,
 } from "./json5-edit.js";
 import { parseJson5Syntax } from "./loader/diagnostics.js";
+import { retiredSharedPick } from "./session-key.js";
 import { isPlainObject } from "./loader/validate-core.js";
 import { BOOLEAN_FALSE, BOOLEAN_TRUE } from "../themes/policy.js";
 
@@ -123,10 +124,9 @@ export type SessionConfig =
       readonly text: string | null;
       readonly picks: SettingPicks;
       readonly problems: readonly string[];
-      // The flat `placements.<key>` entries a release that filed a pick under
-      // its preset wrote, and the picks read from them alone: the layer's
-      // next write moves each to its address.
-      readonly legacy: readonly string[];
+      // The next write drops retired globals and moves picks from flat
+      // preset keys to their placement addresses.
+      readonly obsolete: readonly Path[];
       readonly migrated: ReadonlySet<string>;
     }
   | {
@@ -140,7 +140,7 @@ export const NO_SESSION_CONFIG: SessionConfig = {
   text: null,
   picks: NO_SETTINGS,
   problems: [],
-  legacy: [],
+  obsolete: [],
   migrated: new Set(),
 };
 
@@ -198,7 +198,14 @@ export function readSessionConfig(text: string | null): SessionConfig {
       (key) =>
         `\`${key}\` is not read: a session's config holds \`globals\` and \`placements\``,
     );
+  const obsolete: Path[] = [];
   for (const [field, value] of Object.entries(globals)) {
+    const retired = retiredSharedPick(field);
+    if (retired !== undefined) {
+      problems.push(`globals.${field}: ${retired}, so it is dropped`);
+      obsolete.push(["globals", field]);
+      continue;
+    }
     const key = KEY_OF_FIELD.get(field);
     if (key === undefined) {
       problems.push(`\`globals.${field}\` is no setting a session can pick`);
@@ -273,7 +280,7 @@ export function readSessionConfig(text: string | null): SessionConfig {
     text,
     picks: settingPicksOf(picks),
     problems,
-    legacy,
+    obsolete: [...obsolete, ...legacy.map((key): Path => ["placements", key])],
     migrated,
   };
 }
@@ -316,8 +323,7 @@ export function sessionConfigWith(
     return json5Text(document) + "\n";
   }
   let text = config.text;
-  for (const old of config.legacy)
-    text = deleteValue(text, ["placements", old], 1);
+  for (const path of config.obsolete) text = deleteValue(text, path, 1);
   // A migrated pick is on no path of the file's: it is written at its
   // address, never deleted from one.
   const onFile = (key: string) =>

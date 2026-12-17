@@ -16,7 +16,7 @@ import {
   type LaneFeeds,
 } from "../../src/config/lanes";
 import { RENDERER_HELP } from "../../src/help-text";
-import { speedSettingOf } from "../../src/config/globals-fields";
+import { PER_RENDERER } from "../../src/config/globals-fields";
 import { ANIMATION_SPEED_NAMES } from "../../src/themes/policy";
 import { globalsFor } from "../../scripts/lib/draw-fixtures/selection";
 import { DOOR_GLYPH } from "../../src/config/disclosure";
@@ -177,7 +177,7 @@ describe("the renderer", () => {
     const stepped = RENDERER_NAMES.map(
       (n) =>
         ANIMATION_SPEED_NAMES[
-          ANIMATION_SPEED_NAMES.indexOf(started[speedSettingOf(n)]) + 1
+          ANIMATION_SPEED_NAMES.indexOf(started[PER_RENDERER.animationSpeed.key(n)]) + 1
         ],
     );
     try {
@@ -185,7 +185,7 @@ describe("the renderer", () => {
         await r.click(linkOf(r.render(), name)!.url);
         const frame = r.render();
         await r.click(
-          stepsWriting(frame, speedSettingOf(name)).find((l) => l.text === "▶")!
+          stepsWriting(frame, PER_RENDERER.animationSpeed.key(name)).find((l) => l.text === "▶")!
             .url,
         );
         // Each renderer, once in force, stepped its own speed one step: the
@@ -196,10 +196,10 @@ describe("the renderer", () => {
             textOf(frame).includes(`◀ ${RENDERERS[n].label} speed ▶`),
           ),
           steps: RENDERER_NAMES.map(
-            (n) => stepsWriting(frame, speedSettingOf(n)).length,
+            (n) => stepsWriting(frame, PER_RENDERER.animationSpeed.key(n)).length,
           ),
           picked: RENDERER_NAMES.map((n) =>
-            r.sessionState.get(SID, speedSettingOf(n)),
+            r.sessionState.get(SID, PER_RENDERER.animationSpeed.key(n)),
           ),
         }).toEqual({
           name,

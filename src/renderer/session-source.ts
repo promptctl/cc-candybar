@@ -56,7 +56,7 @@ import {
   type RecordRead,
   type SettingsTransitions,
 } from "../renderer-interface/settings-transition.js";
-import { settingCounts, visibleSettings } from "./setting-drafts.js";
+import { settingCounts, sessionSettings } from "./setting-drafts.js";
 import { layerFlags } from "../config/layer-role.js";
 
 // What a session's view draws from: the selections its slots settle and the
@@ -116,8 +116,8 @@ export function sessionSource(
     // fields and the draw's options, so a label cannot disagree with the bar.
     // Kept in the view's store, so its subscription to the session-state atom
     // is released with the view (`VariableStore.dispose`).
-    const effective = store.derive("session.effective", "computed", () =>
-      resolveEffectiveGlobals(state.config, pick, (preset) =>
+    const settings = store.derive("session.effective", "computed", () =>
+      sessionSettings(state.config, pick, (preset) =>
         state.authoredRoots.has(preset),
       ),
     );
@@ -148,7 +148,7 @@ export function sessionSource(
     const settingValues = store.derive(
       "session.settingValues",
       "computed",
-      () => visibleSettings(state.config, pick),
+      () => settings.read().values(),
     );
     // Derivations, so each keeps its identity until an input of it moves.
     const compose = store.derive(
@@ -170,7 +170,7 @@ export function sessionSource(
       "computed",
       (): DrawInputs => ({
         sources: [...state.sources.keys()],
-        effective: effective.read(),
+        effective: settings.read().globals,
         configFacts: {
           ...settingCounts(
             whole().config,

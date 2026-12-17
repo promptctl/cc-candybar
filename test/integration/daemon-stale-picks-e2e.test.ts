@@ -141,6 +141,8 @@ describe("a pick its setting cannot hold", () => {
           effect: "glitter",
           endcaps: "bogus",
           padding: "99",
+          nativeSpeed: "7x",
+          tmuxSpeed: "9x",
         },
         [RETIRED]: { theme: "dark" },
       },
@@ -152,7 +154,7 @@ describe("a pick its setting cannot hold", () => {
         expect(text).toContain("PRESET=default");
         expect(text).toContain("PAD=1");
         // One ⚠ per stale pick the frame wears.
-        expect(indicatorOf(bar)).toBe("⚠ 6");
+        expect(indicatorOf(bar)).toBe("⚠ 7");
         const messages = await messagesOf(rig, ALL);
         const [theme] = staleAbout(messages, "theme");
         expect(theme).toMatch(
@@ -180,6 +182,11 @@ describe("a pick its setting cannot hold", () => {
           ),
         ]);
         expect(staleAbout(messages, "endcaps")[0]).toContain('holds "bogus"');
+        // Only the setting that decided this native frame can explain it.
+        expect(staleAbout(messages, "tmuxSpeed")).toEqual([]);
+        expect(staleAbout(messages, "nativeSpeed")[0]).toContain(
+          'holds "7x", which it cannot hold, so the bar wears "1x"',
+        );
         expect(staleAbout(messages, "padding")[0]).toContain(
           'holds "99", which it cannot hold, so the bar wears "1". It can hold an integer from 0 to 16',
         );

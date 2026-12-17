@@ -62,7 +62,7 @@ testOnHostedMac(
           globals: {
             renderer: nativeEngine === "webkit" ? "web" : "native",
             nativeEngine,
-            transitions: false,
+            webTransitions: false,
           },
           variables,
           actions: { choose: { set: "picked", to: "selected" } },

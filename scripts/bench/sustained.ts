@@ -1,5 +1,6 @@
 // Two private sessions. A follows an actual feed, B makes one ordinary render
 // at a time. Neither session requests window placement or uses a live tmux.
+import { PER_RENDERER } from "../../src/config/globals-fields";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -65,11 +66,11 @@ fs.writeFileSync(
   JSON.stringify({
     globals: {
       renderer,
-      [renderer + "Engine"]: engine,
-      [renderer + "Speed"]: "20x",
+      [PER_RENDERER.engine.key(renderer)]: engine,
+      [PER_RENDERER.animationSpeed.key(renderer)]: "20x",
       effect,
       menuTimeout: 600,
-      transitions: false,
+      [PER_RENDERER.transitions.key(renderer)]: false,
     },
   }),
 );
@@ -78,7 +79,7 @@ fs.writeFileSync(
   JSON.stringify({
     globals: {
       renderer: "native",
-      nativeEngine: binding === "shared" ? engine : "node",
+      [PER_RENDERER.engine.key("native")]: binding === "shared" ? engine : "node",
     },
     variables: { marker: { kind: "input", path: "model.display_name" } },
     segments: { echo: { template: "{{ .marker }}" } },

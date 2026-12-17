@@ -24,6 +24,7 @@ import { ansiOf } from "../../src/render/frame";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { AT, openSettled, sessionRig } from "../helpers/session-rig";
+import { inForceInputs } from "../../src/config/effective-globals";
 import { drawnSelection } from "../../scripts/lib/draw-fixtures/selection";
 
 const COLS = 120;
@@ -48,19 +49,21 @@ async function drawnUnder(preset: string | null) {
     preset,
   );
   const effective = view.source.effective();
+  const selection = drawnSelection(effective);
   const { frame } = drawDsl(
     view.state.config,
     view.state.compiled,
     view.store,
     view.registry,
     {
+      ...inForceInputs(selection),
       drawing: { by: "request", client: "statusline" } satisfies Drawing,
       feeds: UNFOLLOWED_FEEDS,
       today: todayOf(view.source.facts().builtins.today, AT, SAMPLE_CALENDAR),
     },
     AT,
     renderOptionsOf(effective, COLS),
-    drawnSelection(effective),
+    selection,
   );
   // The temporary directory is the one thing a run names that differs.
   const unnamed = (text: string): string => text.split(dir).join("<dir>");

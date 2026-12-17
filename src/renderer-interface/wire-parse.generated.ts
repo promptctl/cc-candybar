@@ -427,6 +427,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "juicedEngine",
   "juicedSpeed",
   "juicedStartup",
+  "juicedTransitions",
   "justify",
   "key",
   "kind",
@@ -475,6 +476,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "named",
   "nativeEngine",
   "nativeSpeed",
+  "nativeTransitions",
   "navigation",
   "negative",
   "never",
@@ -654,6 +656,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "tmux",
   "tmuxEngine",
   "tmuxSpeed",
+  "tmuxTransitions",
   "to",
   "today",
   "todos",
@@ -663,7 +666,6 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "total",
   "trail",
   "transcript",
-  "transitions",
   "trouble",
   "truecolor",
   "truncate",
@@ -703,6 +705,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "watch_file",
   "webEngine",
   "webSpeed",
+  "webTransitions",
   "what",
   "when",
   "whitespace",
@@ -1318,10 +1321,6 @@ const C291 = new Set([
   "segments",
 ]);
 const C292 = new Set([
-  "nativeEngine",
-  "juicedEngine",
-  "tmuxEngine",
-  "webEngine",
   "colorCompatibility",
   "default_empty_value",
   "default_separator",
@@ -1330,6 +1329,14 @@ const C292 = new Set([
   "tmuxSpeed",
   "juicedSpeed",
   "webSpeed",
+  "nativeEngine",
+  "tmuxEngine",
+  "juicedEngine",
+  "webEngine",
+  "nativeTransitions",
+  "tmuxTransitions",
+  "juicedTransitions",
+  "webTransitions",
   "palette",
   "preset",
   "style",
@@ -1340,15 +1347,14 @@ const C292 = new Set([
   "harmonyCount",
   "harmonyRun",
   "shade",
-  "transitions",
   "autoWrap",
   "padding",
   "menuTimeout",
   "renderer",
 ]);
-const C293 = w.oneOf("node", "webkit");
-const C294 = w.literal("webkit");
-const C295 = w.oneOf("1x", "5x", "10x", "20x");
+const C293 = w.oneOf("1x", "5x", "10x", "20x");
+const C294 = w.oneOf("node", "webkit");
+const C295 = w.literal("webkit");
 const C296 = w.oneOf(
   "powerline",
   "prism",
@@ -4507,21 +4513,25 @@ function read_readonly_what_segments_readonly_segments(v: unknown) {
     segments: w.field(o, "segments", read_readonly_SegmentSnapshot),
   };
 }
-function read_GlobalsOf_readonly_nativeEngine_ConfigRo(v: unknown) {
+function read_GlobalsOf_readonly_colorCompatibility_sp(v: unknown) {
   const o = w.closedFields(v, C292);
   return {
-    ...w.optional(o, "nativeEngine", C293),
-    ...w.optional(o, "juicedEngine", C293),
-    ...w.optional(o, "tmuxEngine", C293),
-    ...w.optional(o, "webEngine", C294),
     ...w.optional(o, "colorCompatibility", C241),
     ...w.optional(o, "default_empty_value", w.string),
     ...w.optional(o, "default_separator", w.string),
     ...w.optional(o, "menuGlyph", w.string),
-    ...w.optional(o, "nativeSpeed", C295),
-    ...w.optional(o, "tmuxSpeed", C295),
-    ...w.optional(o, "juicedSpeed", C295),
-    ...w.optional(o, "webSpeed", C295),
+    ...w.optional(o, "nativeSpeed", C293),
+    ...w.optional(o, "tmuxSpeed", C293),
+    ...w.optional(o, "juicedSpeed", C293),
+    ...w.optional(o, "webSpeed", C293),
+    ...w.optional(o, "nativeEngine", C294),
+    ...w.optional(o, "tmuxEngine", C294),
+    ...w.optional(o, "juicedEngine", C294),
+    ...w.optional(o, "webEngine", C295),
+    ...w.optional(o, "nativeTransitions", w.boolean),
+    ...w.optional(o, "tmuxTransitions", w.boolean),
+    ...w.optional(o, "juicedTransitions", w.boolean),
+    ...w.optional(o, "webTransitions", w.boolean),
     ...w.optional(o, "palette", w.string),
     ...w.optional(o, "preset", w.string),
     ...w.optional(o, "style", w.string),
@@ -4532,7 +4542,6 @@ function read_GlobalsOf_readonly_nativeEngine_ConfigRo(v: unknown) {
     ...w.optional(o, "harmonyCount", w.number),
     ...w.optional(o, "harmonyRun", w.number),
     ...w.optional(o, "shade", C298),
-    ...w.optional(o, "transitions", w.boolean),
     ...w.optional(o, "autoWrap", w.boolean),
     ...w.optional(o, "padding", w.number),
     ...w.optional(o, "menuTimeout", w.number),
@@ -5170,7 +5179,7 @@ function read_PresetDecl(v: unknown): PresetDecl {
       read_Readonly_Partial_Record_candybar_menu_ca,
     ),
     ...w.optional(o, "root", read_RootFragment_undefined),
-    ...w.optional(o, "globals", read_GlobalsOf_readonly_nativeEngine_ConfigRo),
+    ...w.optional(o, "globals", read_GlobalsOf_readonly_colorCompatibility_sp),
   };
 }
 function read_Readonly_Record_string_PresetDecl(v: unknown) {
@@ -5179,7 +5188,7 @@ function read_Readonly_Record_string_PresetDecl(v: unknown) {
     ...w.rest(o, C5, (k: string) => k, read_PresetDecl),
   };
 }
-function read_Partial_Pick_GlobalsOf_readonly_nativeEn(v: unknown) {
+function read_Partial_Pick_GlobalsOf_readonly_colorCom(v: unknown) {
   const o = w.closedFields(v, C361);
   return {
     ...w.optional(o, "style", w.string),
@@ -5194,7 +5203,7 @@ function read_Readonly_Record_string_Partial_Pick_Glob(v: unknown) {
       o,
       C5,
       (k: string) => k,
-      read_Partial_Pick_GlobalsOf_readonly_nativeEn,
+      read_Partial_Pick_GlobalsOf_readonly_colorCom,
     ),
   };
 }
@@ -5572,7 +5581,7 @@ function read_AuthoredDslConfig(v: unknown): AuthoredDslConfig {
     globals: w.field(
       o,
       "globals",
-      read_GlobalsOf_readonly_nativeEngine_ConfigRo,
+      read_GlobalsOf_readonly_colorCompatibility_sp,
     ),
     root: w.field(o, "root", read_Root),
     actions: w.field(o, "actions", read_Readonly_Record_string_ActionDecl),
@@ -5945,7 +5954,7 @@ function read_readonly_lane_statusline_pane_null_reado(v: unknown) {
   const o = w.closedFields(v, C428);
   return {
     lane: w.field(o, "lane", read_statusline_pane_null),
-    ...w.optional(o, "engine", C293),
+    ...w.optional(o, "engine", C294),
   };
 }
 function read_readonly_lane_window_readonly_windowPlac(v: unknown) {
@@ -5953,7 +5962,7 @@ function read_readonly_lane_window_readonly_windowPlac(v: unknown) {
   return {
     lane: w.field(o, "lane", C431),
     ...w.optional(o, "windowPlacement", C432),
-    ...w.optional(o, "engine", C294),
+    ...w.optional(o, "engine", C295),
   };
 }
 function read_DeclaredLane(v: unknown): DeclaredLane {
