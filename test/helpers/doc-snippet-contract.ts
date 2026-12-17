@@ -240,9 +240,10 @@ export function docSnippetContract(doc: Doc): void {
 
   // [LAW:effects-at-boundaries] The stubs reach a `shell` source through the
   // one seam it already has: the reader spawns `/bin/sh -c <command>` with the
-  // process environment (src/proc/launch.ts inherits it when no env is given),
-  // so a PATH prefix set here is the whole mechanism — no test-only hook in the
-  // source pipeline.
+  // variables its run names, PATH among them, at their values in the
+  // environment of the world built below, after the PATH write, so a PATH
+  // prefix set here is the whole mechanism — no test-only hook in the source
+  // pipeline.
   const SAVED_PATH = process.env.PATH;
   beforeAll(() => {
     const bin = path.join(dir, "bin");
