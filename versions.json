@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "f079bd6dc43a7b1b218c11e20a0e5d258a0cc308",
-      "timestamp": "2026-12-17T12:47:29.355Z",
+      "sha": "3942db4dfa4629aefe0d9a603e70f30680cba4a1",
+      "timestamp": "2026-12-17T12:53:05.381Z",
       "commits": [
         {
-          "sha": "f079bd6dc43a7b1b218c11e20a0e5d258a0cc308",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T05:45:13-07:00",
-          "message": "feat(site): switch a running terminal between WebKit and Juiced in place (#1161)\n\n* feat(site): switch a running terminal between WebKit and Juiced in place\n\n* fix(render): keep switch permission on the fitted in-memory frame\n\n* fix(site): keep terminal writes flowing while xterm defers painting\n\n* fix(site): retire stale targets between the footer and caret writes\n\n* test(site): keep the latest painted viewport when changing switch speed"
+          "sha": "3942db4dfa4629aefe0d9a603e70f30680cba4a1",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-17T12:51:00Z",
+          "message": "chore(release): set `package.json` to 1.294.0\n\n## [1.294.0](https://github.com/promptctl/cc-candybar/compare/v1.293.0...v1.294.0) (2026-12-17)\n\n### Features\n\n* **site:** switch a running terminal between WebKit and Juiced in place ([#1161](https://github.com/promptctl/cc-candybar/issues/1161)) ([f079bd6](https://github.com/promptctl/cc-candybar/commit/f079bd6dc43a7b1b218c11e20a0e5d258a0cc308))\n"
         }
       ]
     },
