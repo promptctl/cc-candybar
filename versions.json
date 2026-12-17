@@ -4,15 +4,22 @@
     {
       "version": "pr-1159",
       "ref": "refs/pull/1159/merge",
-      "sha": "fd99e48af98dcf217a66dedc7cd801dda5fd22b1",
-      "timestamp": "2026-12-17T10:40:56.695Z",
+      "sha": "7c1212e584b74dd5512b9343d70fafe3f47b2fde",
+      "timestamp": "2026-12-17T10:46:28.050Z",
       "commits": [
         {
-          "sha": "fd99e48af98dcf217a66dedc7cd801dda5fd22b1",
+          "sha": "7c1212e584b74dd5512b9343d70fafe3f47b2fde",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T03:39:09-07:00",
-          "message": "Merge b8eb85ea18982dae5a7c7f1ed16f76dac4df6f56 into ecaa55fee5bb2e75ac592ae7c613975e5c9f8789\n"
+          "timestamp": "2026-12-17T10:44:35Z",
+          "message": "Merge d74b2bc6798780ab414b2f2c99283d1615b70887 into ecaa55fee5bb2e75ac592ae7c613975e5c9f8789\n"
+        },
+        {
+          "sha": "d74b2bc6798780ab414b2f2c99283d1615b70887",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T03:44:22-07:00",
+          "message": "test(ci): two comments say where a file the table does not hold starts\n\nThe comment on the worker config's sequencer said the tier's files are\nstarted in a job by their recorded time. A file with no recorded time\nstarts first, so it is the committed table of those times that the\nstart goes by.\n\nThe doc comment on the sequencer's sort said that of the files the\ntable holds, the one that sets the job's end starts at the job's\nbeginning. A job that holds as many files without a weight as it has\nworkers starts those first, so the clause is dropped. The start order's\nown doc comment holds the reason.\n"
         },
         {
           "sha": "b8eb85ea18982dae5a7c7f1ed16f76dac4df6f56",
