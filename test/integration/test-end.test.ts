@@ -195,3 +195,181 @@ test("what a test's body registers after its test ended stops or runs at once, a
   ]);
   expect(released).toBe(true);
 });
+
+// A log a case writes by hand. Its mark is how many lines it holds, and it
+// keeps the mark each read was asked from.
+function handLog() {
+  const lines: string[] = [];
+  const reads: number[] = [];
+  return {
+    lines,
+    reads,
+    mark: () => lines.length,
+    since: (mark: number) => {
+      reads.push(mark);
+      return lines.slice(mark);
+    },
+  };
+}
+
+test("a failing test quotes the file's log from where it stood as that test began, read before its releases run, and a passing test reads no log", async () => {
+  const ends = testEnds();
+  const log = handLog();
+  log.lines.push("the boot");
+  ends.quotedInFailure(undefined, "the daemon's log", log);
+  const quoted: string[] = [];
+  const quote = (text: string) => quoted.push(text);
+
+  await ends.begin("passes");
+  log.lines.push("a warning while the first ran");
+  expect(await ends.finish("passes", 5_000, false, quote)).toEqual([]);
+  expect(log.reads).toEqual([]);
+
+  await ends.begin("fails");
+  log.lines.push("a warning while the second ran", "    at its stack");
+  ends.atTestEnd("fails", "the daemon's directory", () => {
+    log.lines.length = 0;
+  });
+  expect(await ends.finish("fails", 5_000, true, quote)).toEqual([]);
+  expect(quoted).toEqual([
+    'the daemon\'s log while the test "fails" ran:\na warning while the second ran\n    at its stack',
+  ]);
+
+  // A log with no line since the test began adds nothing to its failure.
+  await ends.begin("fails with nothing logged");
+  expect(
+    await ends.finish("fails with nothing logged", 5_000, true, quote),
+  ).toEqual([]);
+  expect(quoted).toHaveLength(1);
+});
+
+test("a test has begun once the file's logs are marked for it", async () => {
+  const ends = testEnds();
+  const landed = Promise.withResolvers<number>();
+  ends.quotedInFailure(undefined, "the log", {
+    mark: () => landed.promise,
+    since: (mark: number) => [`read from ${mark}`],
+  });
+  let begun = false;
+  const beginning = ends.begin("t").then(() => {
+    begun = true;
+  });
+  await new Promise(setImmediate);
+  expect(begun).toBe(false);
+  landed.resolve(3);
+  await beginning;
+  const quoted: string[] = [];
+  expect(
+    await ends.finish("t", 5_000, true, (text) => quoted.push(text)),
+  ).toEqual([]);
+  expect(quoted).toEqual(['the log while the test "t" ran:\nread from 3']);
+});
+
+test("a log a test registers is quoted from where it stood then, and by that test alone", async () => {
+  const ends = testEnds();
+  await ends.begin("a");
+  await ends.begin("b");
+  const log = handLog();
+  log.lines.push("before it registered");
+  ends.quotedInFailure("a", "a's log", log);
+  log.lines.push("after it registered");
+  const quoted: string[] = [];
+  const quote = (text: string) => quoted.push(text);
+  expect(await ends.finish("b", 5_000, true, quote)).toEqual([]);
+  expect(quoted).toEqual([]);
+  expect(await ends.finish("a", 5_000, true, quote)).toEqual([]);
+  expect(quoted).toEqual([
+    'a\'s log while the test "a" ran:\nafter it registered',
+  ]);
+});
+
+test("a log registered outside every test while one runs is quoted by that test from where it stood then, and by a later test from its own start", async () => {
+  const ends = testEnds();
+  const log = handLog();
+  await ends.begin("running");
+  log.lines.push("before it registered");
+  ends.quotedInFailure(undefined, "the log", log);
+  log.lines.push("while the first ran");
+  const quoted: string[] = [];
+  const quote = (text: string) => quoted.push(text);
+  expect(await ends.finish("running", 5_000, true, quote)).toEqual([]);
+  await ends.begin("later");
+  log.lines.push("while the second ran");
+  expect(await ends.finish("later", 5_000, true, quote)).toEqual([]);
+  expect(quoted).toEqual([
+    'the log while the test "running" ran:\nwhile the first ran',
+    'the log while the test "later" ran:\nwhile the second ran',
+  ]);
+});
+
+test("a test whose end stops a wait of its still open quotes its logs, though it had no error as its end began", async () => {
+  const ends = testEnds();
+  await ends.begin("t");
+  const log = handLog();
+  ends.quotedInFailure("t", "the log", log);
+  log.lines.push("the read that never answered");
+  const waiting = ends.untilTestEnds("t", stopped, name("the frame"));
+  const why = 'the frame: still waiting when the test "t" ended';
+  const failed = expect(waiting).rejects.toThrow(why);
+  const quoted: string[] = [];
+  expect(
+    await ends.finish("t", 5_000, false, (text) => quoted.push(text)),
+  ).toEqual([why]);
+  await failed;
+  expect(quoted).toEqual([
+    'the log while the test "t" ran:\nthe read that never answered',
+  ]);
+});
+
+// Two daemons of one test can write one log: a bar's restart over the same
+// state. Each registers the log, and waits for its own lines to land.
+test("two logs under one name are quoted once, from where the first stood, each asked in turn so the last has read what both wrote", async () => {
+  const ends = testEnds();
+  await ends.begin("t");
+  const file = ["an earlier test's line"];
+  ends.quotedInFailure("t", "the log", {
+    mark: () => file.length,
+    since: (mark: number) => file.slice(mark),
+  });
+  file.push("the first daemon's line");
+  // A line of the second daemon's is on its way to the file until its own
+  // log is asked, as a write is until its log has drained.
+  ends.quotedInFailure("t", "the log", {
+    mark: () => file.length,
+    since: (mark: number) => {
+      file.push("the second daemon's line");
+      return file.slice(mark);
+    },
+  });
+  const quoted: string[] = [];
+  expect(
+    await ends.finish("t", 5_000, true, (text) => quoted.push(text)),
+  ).toEqual([]);
+  expect(quoted).toEqual([
+    'the log while the test "t" ran:\nthe first daemon\'s line\nthe second daemon\'s line',
+  ]);
+});
+
+test("a log that cannot be marked, or cannot be read, is named by the end of a test that fails, and a passing test hears of neither", async () => {
+  const ends = testEnds();
+  ends.quotedInFailure(undefined, "the unmarked log", {
+    mark: () => {
+      throw new Error("no such log");
+    },
+    since: () => [],
+  });
+  ends.quotedInFailure(undefined, "the unread log", {
+    mark: () => 0,
+    since: () => Promise.reject(new Error("the log is locked")),
+  });
+  const quoted: string[] = [];
+  const quote = (text: string) => quoted.push(text);
+  await ends.begin("passes");
+  expect(await ends.finish("passes", 5_000, false, quote)).toEqual([]);
+  await ends.begin("fails");
+  expect(await ends.finish("fails", 5_000, true, quote)).toEqual([
+    "reading the unmarked log failed: Error: no such log",
+    "reading the unread log failed: Error: the log is locked",
+  ]);
+  expect(quoted).toEqual([]);
+});

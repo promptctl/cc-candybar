@@ -1,0 +1,117 @@
+import fs from "node:fs";
+import path from "node:path";
+
+import { GIT_BOUND } from "../../../src/daemon/cache/git-service";
+import { reportingClock } from "../../../src/daemon/task-throws";
+import { hangs } from "../../../src/proc/spawner-fake";
+import { textOf } from "../../../src/render/frame";
+import { renderRequestOf } from "../../../scripts/lib/daemon/requests";
+import { scriptedPrograms } from "../../../scripts/lib/draw-fixtures/fake-launcher";
+import { configFlag, renderBody } from "../../helpers/daemon-e2e";
+import { heldClock } from "../../helpers/held-clock";
+import { frameOf, startDaemon } from "../../helpers/in-worker-daemon";
+import {
+  answersWithNoRemote,
+  scriptedCheckout,
+  type Answers,
+} from "../../helpers/scripted-checkout";
+import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
+import { testDir } from "../../helpers/test-end";
+
+// Run by test/integration/test-ends.test.ts, which reads each verdict. No case
+// here reads its daemon's log: what a failure says of it is the harness's and
+// the test environment's to add.
+
+// [LAW:effects-at-boundaries] A daemon whose time and programs are its cases':
+// one held clock under the daemon and under the real launcher, whose spawner
+// starts only what a case scripted.
+function heldDaemon() {
+  const prepared = prepareIsolatedDaemonEnv("ccb-ends");
+  const dir = testDir("ccb-ends-");
+  const config = path.join(dir, "bar.json5");
+  fs.writeFileSync(
+    config,
+    `{ segments: { branch: { template: 'b:{{ .git.branch }}' } }, root: { h: ['branch'] } }`,
+  );
+  const clock = heldClock(new Date(), reportingClock);
+  const programs = scriptedPrograms(clock);
+  const { daemon, stop } = startDaemon(prepared.env, {
+    clock,
+    launcher: programs.launcher,
+  });
+  return {
+    stop,
+    // The frame a session draws from a checkout of its own once the clock has
+    // moved `ms` past its first request, which is the one that starts the read.
+    async frameAfter(session: string, answers: Answers, ms: number) {
+      const repo = scriptedCheckout(
+        programs.spawner,
+        path.join(dir, session),
+        answers,
+      );
+      const ask = {
+        ...renderRequestOf(renderBody(session, repo, {}, configFlag(config))),
+        encoding: "frame" as const,
+      };
+      await frameOf(daemon, ask);
+      await clock.settle(ms);
+      return frameOf(daemon, ask);
+    },
+  };
+}
+
+describe("a daemon its cases share", () => {
+  let held: ReturnType<typeof heldDaemon>;
+  beforeAll(() => {
+    held = heldDaemon();
+  });
+  // The worker's env is this daemon's until it stops, and the cases below
+  // start daemons in places of their own.
+  afterAll(() => held.stop());
+
+  // The status read never answers, so the launcher ends it at the read's
+  // bound: the daemon logs the failed read at warn, stores it, and the frame
+  // settles with no branch.
+  const afterAFailedRead = (session: string) =>
+    held.frameAfter(
+      session,
+      { ...answersWithNoRemote("main"), status: hangs() },
+      GIT_BOUND,
+    );
+
+  test("a case that fails after its daemon's read failed", async () => {
+    const frame = await afterAFailedRead("failed-read");
+    expect(frame.pending).toEqual([]);
+    expect(textOf(frame)).toContain("b:main");
+  });
+
+  test("a case that passes after its daemon's read failed", async () => {
+    const frame = await afterAFailedRead("failed-read-passing");
+    expect(frame.pending).toEqual([]);
+    expect(textOf(frame)).not.toContain("b:main");
+  });
+
+  test("a case that fails after an earlier case's read failed, its own daemon work logging nothing at warn", async () => {
+    const frame = await held.frameAfter("read", answersWithNoRemote("main"), 0);
+    expect(frame.pending).toEqual([]);
+    expect(textOf(frame)).toContain("b:elsewhere");
+  });
+});
+
+// Two daemons of one case over the same state, the second started once the
+// first has stopped, as a bar's restart starts one: both write one log. Each
+// line is logged as the daemon's own code logs one.
+test("a case that fails with two daemons of its own writing one log", async () => {
+  const { env } = prepareIsolatedDaemonEnv("ccb-ends");
+  const first = startDaemon(env);
+  first.daemon.log("info", "the first daemon's note");
+  first.daemon.log(
+    "error",
+    "the first daemon's error\n    at the frame that threw",
+  );
+  await first.stop();
+  const second = startDaemon(env);
+  second.daemon.log("info", "the second daemon's note\n    and a line under it");
+  second.daemon.log("warn", "the second daemon's warning");
+  throw new Error("the case's own failure");
+});

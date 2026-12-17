@@ -29,7 +29,8 @@ import {
 import type { SessionStorage } from "../../src/daemon/session-stores";
 import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import { memoryLimitBytes } from "../../src/daemon/limits";
-import { DaemonLog } from "../../src/daemon/log";
+import { DaemonLog, logLines } from "../../src/daemon/log";
+import { loggedAtOrAbove } from "../../scripts/lib/daemon/log";
 import {
   daemonPaths,
   type DaemonPaths,
@@ -48,7 +49,7 @@ import type { DaemonLogger } from "../../src/utils/logger";
 import { duringRequest, requestOn, type DaemonEndpoint } from "../../scripts/lib/daemon/wire";
 import type { StartBarDaemon } from "../../scripts/lib/drive-bar";
 import { memoryConnection } from "./memory-connection";
-import { atTestEnd, untilTestEnds } from "./test-end";
+import { atTestEnd, quotedInFailure, untilTestEnds } from "./test-end";
 import type { FetchPricing } from "../../src/daemon/cache/pricing";
 import { ok } from "../../src/utils/outcome";
 import { TAKEN } from "../../src/daemon/foundations/delivery";
@@ -158,6 +159,23 @@ export function prepareDaemon(
   // does, on the bar.
   const clock = overrides.clock ?? daemonClock();
   const daemonLog = overrides.daemonLog ?? new DaemonLog(paths.log, clock);
+  // [LAW:nothing-unseen] A test that fails with this daemon up says what the
+  // daemon logged at warn or above while it ran, so a failed run names what
+  // the daemon knew and no test reads the log to report it. The log is
+  // registered before the daemon is built: the mark taken here is read before
+  // any line of the daemon's start can reach the file, so a test that builds
+  // its daemon quotes that start too.
+  // [LAW:one-source-of-truth] Read through the log's one reader, once every
+  // line this daemon logged so far is in the file.
+  const landed = async (): Promise<string[]> => {
+    await daemonLog.drained();
+    return logLines(paths.log);
+  };
+  quotedInFailure(`what the daemon logged at warn or above to ${paths.log}`, {
+    mark: async () => (await landed()).length,
+    since: async (mark: number) =>
+      loggedAtOrAbove("warn", (await landed()).slice(mark)),
+  });
   try {
     const adapters = productionAdapters(paths, daemonLog, clock);
     const daemon = createDaemon({

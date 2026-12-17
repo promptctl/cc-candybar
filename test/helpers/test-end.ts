@@ -33,7 +33,23 @@ declare global {
       what: string,
       release: () => unknown,
     ): void;
+    quotedInFailure<Mark>(
+      test: string | undefined,
+      what: string,
+      log: QuotedLog<Mark>,
+    ): void;
   };
+}
+
+// A log a failing test quotes. `mark` says where the log stands: it is asked
+// as the log registers while a test runs, and as each test the file's log
+// serves begins, where it is awaited with no bound, so it waits only on lines
+// already on their way to the log. `since` is the log's lines from a mark on,
+// asked only at the end of a test that is failing, ahead of that test's
+// releases. Logs registered under one name are one log.
+export interface QuotedLog<Mark> {
+  mark(): Mark | Promise<Mark>;
+  since(mark: Mark): readonly string[] | Promise<readonly string[]>;
 }
 
 // [LAW:no-ambient-temporal-coupling] The test this code runs for, as jest
@@ -59,6 +75,16 @@ export const eventually = (reached: Condition, what: What): Promise<void> =>
 // such as in a beforeAll.
 export const atTestEnd = (what: string, release: () => unknown): void =>
   testEnds.atTestEnd(ownTest(), what, release);
+
+// [LAW:nothing-unseen] What the failure of a test says beside its own error:
+// under `what`, the lines of `log` since it registered, for the test that
+// registered it, or since each test of the file began, for a log registered
+// outside every test, such as in a beforeAll. Whatever makes the thing that
+// logs registers it, so no test asks for its own.
+export const quotedInFailure = <Mark>(
+  what: string,
+  log: QuotedLog<Mark>,
+): void => testEnds.quotedInFailure(ownTest(), what, log);
 
 // A directory of the running test's own, removed at its end once everything
 // made in it, which registered later, has been released.

@@ -27,6 +27,7 @@ class FixtureEnvironment extends TestEnvironment {
           : this.testEnds.untilTestEnds(test, wait, what);
       },
       atTestEnd: this.testEnds.atTestEnd,
+      quotedInFailure: this.testEnds.quotedInFailure,
     };
   }
 
@@ -79,16 +80,22 @@ class FixtureEnvironment extends TestEnvironment {
     if (test === undefined)
       throw new Error(`jest named no test for ${event.name}`);
     if (event.name === "test_started") {
-      this.testEnds.begin(test);
+      // Awaited, so the logs the test would quote are marked before its first
+      // hook runs.
+      await this.testEnds.begin(test);
       return;
     }
     for (let block = event.test.parent; block; block = block.parent) {
       const errors = this.setupFailures.get(block);
       if (errors) event.test.errors.push(...errors);
     }
+    // [LAW:nothing-unseen] A test that has an error by now says what its logs
+    // held while it ran, as one more error of its own: jest reports each.
     const failed = await this.testEnds.finish(
       test,
       event.test.timeout || state.testTimeout,
+      event.test.errors.length > 0,
+      (text) => event.test.errors.push(new Error(text)),
     );
     if (failed.length > 0)
       event.test.errors.push(

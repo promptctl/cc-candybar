@@ -76,6 +76,68 @@ test("a failed boot fails only its own describe, a test's fixture is released af
   });
 });
 
+// One case's verdict, for a case several facts are read from.
+const verdict = (name: string, test: string) => {
+  const found = verdicts(name)[test];
+  if (found === undefined)
+    throw new Error(`${name}.fixture.ts reported no case "${test}"`);
+  return found;
+};
+
+// The cases of test/fixtures/test-ends/daemon.fixture.ts read their daemon's
+// log nowhere, so what a failure says of it was added for them.
+test("a failing case says what its daemon logged at warn or above while it ran, by the log's path, and a passing one is left as it was", () => {
+  const failed = verdict(
+    "daemon",
+    "a daemon its cases share a case that fails after its daemon's read failed",
+  );
+  expect(failed.status).toBe("failed");
+  // Its own assertion, the daemon's line for the read that failed, the log
+  // that line is in, and no line the daemon logged at info.
+  expect(failed.failure).toContain('Expected substring: "b:main"');
+  expect(failed.failure).toMatch(
+    /\[warn\] git refresh \S+failed-read asked=first .* outcome=failed/,
+  );
+  expect(failed.failure).toMatch(/\/daemon\.log\b/);
+  expect(failed.failure).not.toContain("[info]");
+
+  expect(
+    verdict(
+      "daemon",
+      "a daemon its cases share a case that passes after its daemon's read failed",
+    ),
+  ).toEqual({ status: "passed", failure: "" });
+
+  // The daemon is the one the two cases above drew on, and their failed reads
+  // are in its log: this case's failure holds its own assertion and no line.
+  const later = verdict(
+    "daemon",
+    "a daemon its cases share a case that fails after an earlier case's read failed, its own daemon work logging nothing at warn",
+  );
+  expect(later.status).toBe("failed");
+  expect(later.failure).toContain('Expected substring: "b:elsewhere"');
+  expect(later.failure).not.toContain("[warn]");
+  expect(later.failure).not.toContain("daemon.log");
+});
+
+test("a log two daemons of one case wrote is said once, each message at warn or above whole and none at info", () => {
+  const { status, failure } = verdict(
+    "daemon",
+    "a case that fails with two daemons of its own writing one log",
+  );
+  expect(status).toBe("failed");
+  expect(failure).toContain("the case's own failure");
+  // Both daemons' lines under the one log's path, in the order they were
+  // logged: the error with the line under it, then the warning.
+  expect(failure.match(/logged at warn or above to \S+\/daemon\.log /g)).toHaveLength(1);
+  expect(failure).toMatch(
+    /\[error\] the first daemon's error\n\s+at the frame that threw\n.*\[warn\] the second daemon's warning/,
+  );
+  expect(failure).not.toContain("[info]");
+  expect(failure).not.toContain("note");
+  expect(failure).not.toContain("and a line under it");
+});
+
 // A failed teardown leaves jest no verdict per test, so the file's own says it.
 test("what a cut-off body registers once its test has ended is named against that test, not the one running", () => {
   expect(file("late")).toMatchObject({
