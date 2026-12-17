@@ -1,3 +1,9 @@
+## [1.297.0](https://github.com/promptctl/cc-candybar/compare/v1.296.0...v1.297.0) (2026-12-17)
+
+### Features
+
+* **menu:** open ⁈ About and replay animations on the live bar ([#1166](https://github.com/promptctl/cc-candybar/issues/1166)) ([80b480a](https://github.com/promptctl/cc-candybar/commit/80b480aaa7f5ae89fd4d051c9380b4077b8cc6cd))
+
 ## [1.296.0](https://github.com/promptctl/cc-candybar/compare/v1.295.0...v1.296.0) (2026-12-17)
 
 ### Features
