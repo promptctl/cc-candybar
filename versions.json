@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1169",
+      "ref": "refs/pull/1169/merge",
+      "sha": "287c8fb4f148f4356621cb709e0779ed3f75dd7c",
+      "timestamp": "2026-12-17T16:18:12.402Z",
+      "commits": [
+        {
+          "sha": "287c8fb4f148f4356621cb709e0779ed3f75dd7c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:16:20-07:00",
+          "message": "Merge a06fe8f3dcf84c8b727672418bd4a05020ec68bf into 57a59d0457c3aa0d6eb9e44912db6ab7bf24fefb\n"
+        },
+        {
+          "sha": "a06fe8f3dcf84c8b727672418bd4a05020ec68bf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:16:10-07:00",
+          "message": "test(site): sample a visible turn of the wheel\n"
+        },
+        {
+          "sha": "9b7334be5306c2b51386a46dabf28f3bd8405db8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:15:53-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/remove-markdown-content-tests\n"
+        },
+        {
+          "sha": "9e35514b4ae4299cebe20411ec4f0b182370e28d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:11:57-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/remove-markdown-content-tests\n"
+        },
+        {
+          "sha": "3149e9e4ede7c642f3405f339d51db5d3a93f524",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:03:57-07:00",
+          "message": "test: remove assertions on Markdown content\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "57a59d0457c3aa0d6eb9e44912db6ab7bf24fefb",
@@ -49,35 +92,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T09:00:29-07:00",
           "message": "feat(guide): replay, inspect and export a fitted Candybar animation\n\ncandybar-transitions-kfe1.g23\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1169",
-      "ref": "refs/pull/1169/merge",
-      "sha": "8eb2adfd4fac26088f95eb830ee0046b0629d3b4",
-      "timestamp": "2026-12-17T16:13:54.219Z",
-      "commits": [
-        {
-          "sha": "8eb2adfd4fac26088f95eb830ee0046b0629d3b4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:12:08-07:00",
-          "message": "Merge 9e35514b4ae4299cebe20411ec4f0b182370e28d into 7ed8c67c08b71e357caae2188893372141f80aa8\n"
-        },
-        {
-          "sha": "9e35514b4ae4299cebe20411ec4f0b182370e28d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:11:57-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/remove-markdown-content-tests\n"
-        },
-        {
-          "sha": "3149e9e4ede7c642f3405f339d51db5d3a93f524",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:03:57-07:00",
-          "message": "test: remove assertions on Markdown content\n"
         }
       ]
     },
