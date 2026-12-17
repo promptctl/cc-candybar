@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1159",
+      "ref": "refs/pull/1159/merge",
+      "sha": "fd99e48af98dcf217a66dedc7cd801dda5fd22b1",
+      "timestamp": "2026-12-17T10:40:56.695Z",
+      "commits": [
+        {
+          "sha": "fd99e48af98dcf217a66dedc7cd801dda5fd22b1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T03:39:09-07:00",
+          "message": "Merge b8eb85ea18982dae5a7c7f1ed16f76dac4df6f56 into ecaa55fee5bb2e75ac592ae7c613975e5c9f8789\n"
+        },
+        {
+          "sha": "b8eb85ea18982dae5a7c7f1ed16f76dac4df6f56",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T03:37:32-07:00",
+          "message": "test(ci): a file with no weight starts first on its job\n\nA file the weights table does not hold is dealt as the table's middle\nfile, and a job started it by that same number. A job's list is heaviest\nfirst, so a place by the middle weight is near the job's end by time: a\nfile that turned out long ran on alone there and added its whole length\nto a job that is cancelled at four minutes.\n\nAn entry now says whether the table holds its file (`inTable`), apart\nfrom the weight it carries, as it already says whether a time is held\n(`timed`). The start order puts the untimed files the table does not\nhold first, by path, then the files it holds heaviest first, and reads\nno weight of a file the table does not hold. A timed file keeps its\nplace.\n\nThe deal is unchanged: the weigher still gives such a file the table's\nmiddle weight, the deal reads only file and weight, and the weights\ntable and the gate's report are untouched. The sequencer's log line\ncounts the files with no weight from the same entries the start order\nreads.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1158",
       "ref": "refs/pull/1158/merge",
       "sha": "ec75c8ba41ac67c7ab0e62bc672def670233ced4",
