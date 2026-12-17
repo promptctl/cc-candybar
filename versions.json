@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "ce0df3ee15ac68c346620b0b12938ce06434c9df",
-      "timestamp": "2026-12-17T15:55:32.280Z",
-      "commits": [
-        {
-          "sha": "ce0df3ee15ac68c346620b0b12938ce06434c9df",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-17T15:52:17Z",
-          "message": "chore(release): set `package.json` to 1.298.0\n\n## [1.298.0](https://github.com/promptctl/cc-candybar/compare/v1.297.0...v1.298.0) (2026-12-17)\n\n### Features\n\n* **motion:** choose entrances and switches and bind responses to readings ([#1167](https://github.com/promptctl/cc-candybar/issues/1167)) ([4dc750e](https://github.com/promptctl/cc-candybar/commit/4dc750ec36579a456b5d31bf96b1d201ed140381))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1168",
       "ref": "refs/pull/1168/merge",
-      "sha": "8048b4b5b7d407c35878aa1fb9e15ce8585fe45a",
-      "timestamp": "2026-12-17T15:53:49.334Z",
+      "sha": "8085b1f91e66f73b335a588cc7b577b054b721d9",
+      "timestamp": "2026-12-17T15:55:45.528Z",
       "commits": [
         {
-          "sha": "8048b4b5b7d407c35878aa1fb9e15ce8585fe45a",
+          "sha": "8085b1f91e66f73b335a588cc7b577b054b721d9",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T08:51:19-07:00",
-          "message": "Merge 267d3534492778336bae3bfba6ffb6ce588746da into 4dc750ec36579a456b5d31bf96b1d201ed140381\n"
+          "timestamp": "2026-12-17T15:52:59Z",
+          "message": "Merge f837eaa31fd7c31b28e27507637b7356f0ab7c59 into ce0df3ee15ac68c346620b0b12938ce06434c9df\n"
+        },
+        {
+          "sha": "f837eaa31fd7c31b28e27507637b7356f0ab7c59",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T08:52:46-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-debug-integration\n"
         },
         {
           "sha": "267d3534492778336bae3bfba6ffb6ce588746da",
@@ -56,6 +48,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T08:16:01-07:00",
           "message": "feat(motion): choose entrances and switches and bind a response to a reading\n\ncandybar-transitions-kfe1.zb3\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "ce0df3ee15ac68c346620b0b12938ce06434c9df",
+      "timestamp": "2026-12-17T15:55:32.280Z",
+      "commits": [
+        {
+          "sha": "ce0df3ee15ac68c346620b0b12938ce06434c9df",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-17T15:52:17Z",
+          "message": "chore(release): set `package.json` to 1.298.0\n\n## [1.298.0](https://github.com/promptctl/cc-candybar/compare/v1.297.0...v1.298.0) (2026-12-17)\n\n### Features\n\n* **motion:** choose entrances and switches and bind responses to readings ([#1167](https://github.com/promptctl/cc-candybar/issues/1167)) ([4dc750e](https://github.com/promptctl/cc-candybar/commit/4dc750ec36579a456b5d31bf96b1d201ed140381))\n"
         }
       ]
     },
