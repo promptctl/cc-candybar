@@ -1,0 +1,4960 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/promptctl/cc-candybar/main/schema/cc-candybar.schema.json",
+  "title": "cc-candybar config (.cc-candybar.json5)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "globals": {
+      "type": "object",
+      "properties": {
+        "palette": {
+          "type": "string"
+        },
+        "preset": {
+          "type": "string"
+        },
+        "style": {
+          "type": "string"
+        },
+        "endcaps": {
+          "enum": [
+            "powerline",
+            "prism",
+            "slant",
+            "backslant",
+            "flame",
+            "pixel",
+            "ice",
+            "bubble",
+            "capsule",
+            "wrapper",
+            "metro",
+            "stitch",
+            "torn",
+            "plain"
+          ]
+        },
+        "effect": {
+          "type": "string",
+          "description": "Use \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel, tide, ember, dapple), or a template choosing a selection.",
+          "examples": [
+            "wheel+shimmer"
+          ],
+          "anyOf": [
+            {
+              "enum": [
+                "none",
+                "shimmer",
+                "pulse",
+                "sparkle",
+                "wheel",
+                "tide",
+                "ember",
+                "dapple"
+              ]
+            },
+            {
+              "pattern": "^(?!(?:(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)\\+)*((?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))*\\+\\1(?:\\+|$))(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))+(?![\\s\\S])"
+            },
+            {
+              "pattern": "\\{\\{"
+            }
+          ]
+        },
+        "variation": {
+          "enum": [
+            "accent",
+            "duo",
+            "mono",
+            "alt",
+            "door-primary",
+            "door-secondary",
+            "door-alternate",
+            "start-primary",
+            "start-secondary",
+            "start-alternate",
+            "end-primary",
+            "end-secondary",
+            "end-alternate",
+            "ends-primary",
+            "ends-secondary",
+            "ends-alternate",
+            "harmony-analogous",
+            "harmony-split",
+            "harmony-triad",
+            "harmony-square",
+            "harmony-golden",
+            "harmony-arc",
+            "fan"
+          ]
+        },
+        "harmonySpread": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 90,
+          "multipleOf": 5
+        },
+        "harmonyCount": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 7,
+          "multipleOf": 1
+        },
+        "harmonyRun": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 8,
+          "multipleOf": 1
+        },
+        "shade": {
+          "enum": [
+            "muted",
+            "deepest",
+            "deeper",
+            "middle",
+            "brighter",
+            "brightest",
+            "wide",
+            "widest",
+            "pair",
+            "pair-wide"
+          ]
+        },
+        "autoWrap": {
+          "type": "boolean"
+        },
+        "padding": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16
+        },
+        "menuTimeout": {
+          "type": "integer",
+          "minimum": 15,
+          "maximum": 600
+        },
+        "renderer": {
+          "enum": [
+            "native",
+            "juiced",
+            "tmux",
+            "web"
+          ]
+        },
+        "nativeSpeed": {
+          "enum": [
+            "1x",
+            "5x",
+            "10x",
+            "20x"
+          ]
+        },
+        "juicedSpeed": {
+          "enum": [
+            "1x",
+            "5x",
+            "10x",
+            "20x"
+          ]
+        },
+        "tmuxSpeed": {
+          "enum": [
+            "1x",
+            "5x",
+            "10x",
+            "20x"
+          ]
+        },
+        "webSpeed": {
+          "enum": [
+            "1x",
+            "5x",
+            "10x",
+            "20x"
+          ]
+        },
+        "nativeEngine": {
+          "enum": [
+            "node",
+            "webkit"
+          ]
+        },
+        "juicedEngine": {
+          "enum": [
+            "node",
+            "webkit"
+          ]
+        },
+        "tmuxEngine": {
+          "enum": [
+            "node",
+            "webkit"
+          ]
+        },
+        "webEngine": {
+          "enum": [
+            "webkit"
+          ]
+        },
+        "nativeTransitions": {
+          "type": "boolean"
+        },
+        "juicedTransitions": {
+          "type": "boolean"
+        },
+        "tmuxTransitions": {
+          "type": "boolean"
+        },
+        "webTransitions": {
+          "type": "boolean"
+        },
+        "colorCompatibility": {
+          "enum": [
+            "truecolor",
+            "256",
+            "ansi",
+            "none"
+          ]
+        },
+        "default_empty_value": {
+          "type": "string"
+        },
+        "default_separator": {
+          "type": "string"
+        },
+        "menuGlyph": {
+          "type": "string",
+          "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$",
+          "not": {
+            "pattern": "^(?:✖|✕)[\\uFE0E\\uFE0F]?$"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "variables": {
+      "type": "object",
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "literal"
+              },
+              "value": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "default": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "input"
+              },
+              "path": {
+                "type": "string"
+              },
+              "type": {
+                "enum": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "default": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "path"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "env"
+              },
+              "name": {
+                "type": "string"
+              },
+              "default": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "file"
+              },
+              "path": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "checkout": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "checkout"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "readMode": {
+                "enum": [
+                  "whole",
+                  "first-line"
+                ]
+              },
+              "parse": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "text"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "regex": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "regex"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "json": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "json"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "cache": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ttl": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "ttl"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "watch_file": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "checkout": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "checkout"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "watch_file"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "depends_on": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "depends_on"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "never": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "never"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "default": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "array",
+                  "object"
+                ],
+                "description": "The value published when the source fails: a string under the text/regex parse arms, any non-null JSON value under the json arm"
+              }
+            },
+            "required": [
+              "kind",
+              "path",
+              "cache"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "shell"
+              },
+              "command": {
+                "type": "string"
+              },
+              "env": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+                }
+              },
+              "parse": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "text"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "regex": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "regex"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "json": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "json"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "cache": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "ttl": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "ttl"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "watch_file": {
+                        "oneOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "checkout": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "checkout"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "watch_file"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "depends_on": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "depends_on"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "never": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "never"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "default": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "array",
+                  "object"
+                ],
+                "description": "The value published when the source fails: a string under the text/regex parse arms, any non-null JSON value under the json arm"
+              }
+            },
+            "required": [
+              "kind",
+              "command",
+              "cache"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "template"
+              },
+              "template": {
+                "type": "string"
+              },
+              "type": {
+                "enum": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              "default": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "template"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "time"
+              },
+              "layout": {
+                "type": "string"
+              },
+              "default": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "layout"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "state"
+              },
+              "key": {
+                "type": "string"
+              },
+              "default": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "key"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "segments": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[^/\\r\\n:]+(?![\\s\\S])"
+      },
+      "properties": {
+        "harmony": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "directory": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "model": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "sessionId": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "version": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "tmux": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "host": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "gitaculous": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "gitPr": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "toolbar": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "commands": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "session": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "today": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "block": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "weekly": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "burnrate": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "speed": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "tokenSparkline": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "cacheTimer": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "context": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "autocompact": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "metrics": {
+          "$ref": "#/definitions/SegmentDelta"
+        },
+        "activity": {
+          "$ref": "#/definitions/SegmentDelta"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/Segment"
+      }
+    },
+    "root": {
+      "$ref": "#/definitions/RootFragment"
+    },
+    "insert": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "seg": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^/\\r\\n:]+(?![\\s\\S])",
+            "not": {
+              "pattern": "^(?:groups\\.|menus\\.|menupages\\.|edit\\.|candybar\\.)"
+            }
+          },
+          "before": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "seg"
+        ],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "before"
+            ]
+          },
+          {
+            "required": [
+              "after"
+            ]
+          }
+        ]
+      },
+      "description": "Cells this file adds beside placements the bar it merges over already has: each { seg, id?, before | after: <placement id> }"
+    },
+    "actions": {
+      "type": "object",
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "deal": {
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": false,
+                "properties": {
+                  "globals": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "minItems": 1,
+                    "uniqueItems": true
+                  },
+                  "placements": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "minItems": 1,
+                    "uniqueItems": true
+                  }
+                }
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "deal"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "settings": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "placement": {
+                          "type": "string"
+                        },
+                        "segment": {
+                          "type": "string"
+                        },
+                        "setting": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "placement",
+                        "segment",
+                        "setting",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "preset": {
+                          "type": "string"
+                        },
+                        "placement": {
+                          "type": "string"
+                        },
+                        "segment": {
+                          "type": "string"
+                        },
+                        "setting": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "preset",
+                        "placement",
+                        "segment",
+                        "setting",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "settings"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "set": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "set",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "set": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+              },
+              "from": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+                    },
+                    "minItems": 1,
+                    "uniqueItems": true
+                  }
+                ]
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "set",
+              "from"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "set": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+              },
+              "min": {
+                "type": "integer"
+              },
+              "max": {
+                "type": "integer"
+              },
+              "by": {
+                "type": "integer",
+                "not": {
+                  "const": 0
+                }
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "set",
+              "min",
+              "max",
+              "by"
+            ],
+            "additionalProperties": false,
+            "description": "The loader requires min to be less than max."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "set": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+              },
+              "cycle": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+                },
+                "minItems": 2,
+                "uniqueItems": true
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "set",
+              "cycle"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "set": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+              },
+              "toggleMember": {
+                "enum": [
+                  true
+                ]
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "set",
+              "toggleMember"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "set": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+              },
+              "int": {
+                "enum": [
+                  true
+                ]
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "set",
+              "int"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "persist": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              },
+              "layer": {
+                "enum": [
+                  "user",
+                  "project",
+                  "local"
+                ]
+              }
+            },
+            "required": [
+              "persist",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "persist": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+              },
+              "from": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+                    },
+                    "minItems": 1,
+                    "uniqueItems": true
+                  }
+                ]
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              },
+              "layer": {
+                "enum": [
+                  "user",
+                  "project",
+                  "local"
+                ]
+              }
+            },
+            "required": [
+              "persist",
+              "from"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "persist": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+              },
+              "min": {
+                "type": "integer"
+              },
+              "max": {
+                "type": "integer"
+              },
+              "by": {
+                "type": "integer",
+                "not": {
+                  "const": 0
+                }
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              },
+              "layer": {
+                "enum": [
+                  "user",
+                  "project",
+                  "local"
+                ]
+              }
+            },
+            "required": [
+              "persist",
+              "min",
+              "max",
+              "by"
+            ],
+            "additionalProperties": false,
+            "description": "The loader requires min to be less than max."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "persist": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+              },
+              "cycle": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+                },
+                "minItems": 2,
+                "uniqueItems": true
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              },
+              "layer": {
+                "enum": [
+                  "user",
+                  "project",
+                  "local"
+                ]
+              }
+            },
+            "required": [
+              "persist",
+              "cycle"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "persist": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+              },
+              "removeSegment": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n:]+(?![\\s\\S])"
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              },
+              "layer": {
+                "enum": [
+                  "user",
+                  "project",
+                  "local"
+                ]
+              }
+            },
+            "required": [
+              "persist",
+              "removeSegment"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "persist": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+              },
+              "insertSegment": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n:]+(?![\\s\\S])"
+              },
+              "anchor": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n:]+(?![\\s\\S])"
+              },
+              "relation": {
+                "enum": [
+                  "before",
+                  "after"
+                ]
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              },
+              "layer": {
+                "enum": [
+                  "user",
+                  "project",
+                  "local"
+                ]
+              }
+            },
+            "required": [
+              "persist",
+              "insertSegment",
+              "anchor",
+              "relation"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "persist": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+              },
+              "insertSegmentFrom": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[^/\\r\\n:]+(?![\\s\\S])"
+                    },
+                    "minItems": 1,
+                    "uniqueItems": true
+                  }
+                ]
+              },
+              "anchor": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n:]+(?![\\s\\S])"
+              },
+              "relation": {
+                "enum": [
+                  "before",
+                  "after"
+                ]
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              },
+              "layer": {
+                "enum": [
+                  "user",
+                  "project",
+                  "local"
+                ]
+              }
+            },
+            "required": [
+              "persist",
+              "insertSegmentFrom",
+              "anchor",
+              "relation"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "copy": {
+                "type": "string"
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "copy"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "open": {
+                "type": "string"
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "open"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "reset": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              },
+              "layer": {
+                "enum": [
+                  "user",
+                  "project",
+                  "local"
+                ]
+              }
+            },
+            "required": [
+              "reset"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "undo": {
+                "enum": [
+                  true
+                ]
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "undo"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "redo": {
+                "enum": [
+                  true
+                ]
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "redo"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "back": {
+                "enum": [
+                  true
+                ]
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "back"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "rewind": {
+                "enum": [
+                  true
+                ]
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "rewind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "revert": {
+                "enum": [
+                  true
+                ]
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "revert"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "save": {
+                "enum": [
+                  true
+                ]
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              },
+              "layer": {
+                "enum": [
+                  "user",
+                  "project",
+                  "local",
+                  "ask"
+                ]
+              }
+            },
+            "required": [
+              "save"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "preset": {
+                "enum": [
+                  "save"
+                ]
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              },
+              "layer": {
+                "enum": [
+                  "user",
+                  "project",
+                  "local"
+                ]
+              }
+            },
+            "required": [
+              "preset"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "preset": {
+                "enum": [
+                  "delete"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              },
+              "layer": {
+                "enum": [
+                  "user",
+                  "project",
+                  "local"
+                ]
+              }
+            },
+            "required": [
+              "preset",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "themeDefault": {
+                "enum": [
+                  "save"
+                ]
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              },
+              "layer": {
+                "enum": [
+                  "user",
+                  "project",
+                  "local"
+                ]
+              }
+            },
+            "required": [
+              "themeDefault"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "slash": {
+                "type": "string",
+                "pattern": "^/[^\\s\\x00-\\x1f\\x7f-\\x9f/][^\\x00-\\x1f\\x7f-\\x9f]*$"
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "slash"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "run": {
+                "type": "array",
+                "minItems": 1,
+                "items": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                ],
+                "additionalItems": {
+                  "type": "string"
+                }
+              },
+              "env": {
+                "type": "object",
+                "propertyNames": {
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "refreshes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "run"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "do": {
+                "type": "array",
+                "minItems": 2,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "animate": {
+                "enum": [
+                  "reel"
+                ]
+              },
+              "on": {
+                "$ref": "#/definitions/GestureBindings"
+              },
+              "unavailable": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "do"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "styles": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "hueShift": {
+            "type": "number"
+          },
+          "chromaScale": {
+            "type": "number",
+            "minimum": 0
+          },
+          "lightnessScale": {
+            "type": "number"
+          },
+          "lightnessShift": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "themeDefaults": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "style": {
+            "type": "string",
+            "not": {
+              "pattern": "\\{\\{"
+            }
+          },
+          "variation": {
+            "enum": [
+              "accent",
+              "duo",
+              "mono",
+              "alt",
+              "door-primary",
+              "door-secondary",
+              "door-alternate",
+              "start-primary",
+              "start-secondary",
+              "start-alternate",
+              "end-primary",
+              "end-secondary",
+              "end-alternate",
+              "ends-primary",
+              "ends-secondary",
+              "ends-alternate",
+              "harmony-analogous",
+              "harmony-split",
+              "harmony-triad",
+              "harmony-square",
+              "harmony-golden",
+              "harmony-arc",
+              "fan"
+            ]
+          },
+          "shade": {
+            "enum": [
+              "muted",
+              "deepest",
+              "deeper",
+              "middle",
+              "brighter",
+              "brightest",
+              "wide",
+              "widest",
+              "pair",
+              "pair-wide"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "presets": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "root": {
+            "$ref": "#/definitions/RootFragment"
+          },
+          "globals": {
+            "type": "object",
+            "properties": {
+              "palette": {
+                "type": "string"
+              },
+              "preset": {
+                "not": {},
+                "description": "not allowed here — a preset cannot select a preset"
+              },
+              "style": {
+                "type": "string"
+              },
+              "endcaps": {
+                "enum": [
+                  "powerline",
+                  "prism",
+                  "slant",
+                  "backslant",
+                  "flame",
+                  "pixel",
+                  "ice",
+                  "bubble",
+                  "capsule",
+                  "wrapper",
+                  "metro",
+                  "stitch",
+                  "torn",
+                  "plain"
+                ]
+              },
+              "effect": {
+                "type": "string",
+                "description": "Use \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel, tide, ember, dapple), or a template choosing a selection.",
+                "examples": [
+                  "wheel+shimmer"
+                ],
+                "anyOf": [
+                  {
+                    "enum": [
+                      "none",
+                      "shimmer",
+                      "pulse",
+                      "sparkle",
+                      "wheel",
+                      "tide",
+                      "ember",
+                      "dapple"
+                    ]
+                  },
+                  {
+                    "pattern": "^(?!(?:(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)\\+)*((?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))*\\+\\1(?:\\+|$))(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))+(?![\\s\\S])"
+                  },
+                  {
+                    "pattern": "\\{\\{"
+                  }
+                ]
+              },
+              "variation": {
+                "enum": [
+                  "accent",
+                  "duo",
+                  "mono",
+                  "alt",
+                  "door-primary",
+                  "door-secondary",
+                  "door-alternate",
+                  "start-primary",
+                  "start-secondary",
+                  "start-alternate",
+                  "end-primary",
+                  "end-secondary",
+                  "end-alternate",
+                  "ends-primary",
+                  "ends-secondary",
+                  "ends-alternate",
+                  "harmony-analogous",
+                  "harmony-split",
+                  "harmony-triad",
+                  "harmony-square",
+                  "harmony-golden",
+                  "harmony-arc",
+                  "fan"
+                ]
+              },
+              "harmonySpread": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 90,
+                "multipleOf": 5
+              },
+              "harmonyCount": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 7,
+                "multipleOf": 1
+              },
+              "harmonyRun": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 8,
+                "multipleOf": 1
+              },
+              "shade": {
+                "enum": [
+                  "muted",
+                  "deepest",
+                  "deeper",
+                  "middle",
+                  "brighter",
+                  "brightest",
+                  "wide",
+                  "widest",
+                  "pair",
+                  "pair-wide"
+                ]
+              },
+              "autoWrap": {
+                "type": "boolean"
+              },
+              "padding": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16
+              },
+              "menuTimeout": {
+                "type": "integer",
+                "minimum": 15,
+                "maximum": 600
+              },
+              "renderer": {
+                "enum": [
+                  "native",
+                  "juiced",
+                  "tmux",
+                  "web"
+                ]
+              },
+              "nativeSpeed": {
+                "enum": [
+                  "1x",
+                  "5x",
+                  "10x",
+                  "20x"
+                ]
+              },
+              "juicedSpeed": {
+                "enum": [
+                  "1x",
+                  "5x",
+                  "10x",
+                  "20x"
+                ]
+              },
+              "tmuxSpeed": {
+                "enum": [
+                  "1x",
+                  "5x",
+                  "10x",
+                  "20x"
+                ]
+              },
+              "webSpeed": {
+                "enum": [
+                  "1x",
+                  "5x",
+                  "10x",
+                  "20x"
+                ]
+              },
+              "nativeEngine": {
+                "enum": [
+                  "node",
+                  "webkit"
+                ]
+              },
+              "juicedEngine": {
+                "enum": [
+                  "node",
+                  "webkit"
+                ]
+              },
+              "tmuxEngine": {
+                "enum": [
+                  "node",
+                  "webkit"
+                ]
+              },
+              "webEngine": {
+                "enum": [
+                  "webkit"
+                ]
+              },
+              "nativeTransitions": {
+                "type": "boolean"
+              },
+              "juicedTransitions": {
+                "type": "boolean"
+              },
+              "tmuxTransitions": {
+                "type": "boolean"
+              },
+              "webTransitions": {
+                "type": "boolean"
+              },
+              "colorCompatibility": {
+                "enum": [
+                  "truecolor",
+                  "256",
+                  "ansi",
+                  "none"
+                ]
+              },
+              "default_empty_value": {
+                "type": "string"
+              },
+              "default_separator": {
+                "type": "string"
+              },
+              "menuGlyph": {
+                "not": {},
+                "description": "not allowed here — a preset cannot change the settings menu glyph"
+              }
+            },
+            "additionalProperties": false
+          },
+          "fixedPlacements": {
+            "type": "object",
+            "properties": {
+              "candybar.menu": {
+                "type": "object",
+                "properties": {
+                  "theme": {
+                    "type": "string"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel, tide, ember, dapple).",
+                    "examples": [
+                      "bar",
+                      "wheel+shimmer"
+                    ],
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "bar",
+                          "none",
+                          "shimmer",
+                          "pulse",
+                          "sparkle",
+                          "wheel",
+                          "tide",
+                          "ember",
+                          "dapple"
+                        ]
+                      },
+                      {
+                        "pattern": "^(?!(?:(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)\\+)*((?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))*\\+\\1(?:\\+|$))(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))+(?![\\s\\S])"
+                      }
+                    ]
+                  },
+                  "variation": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "accent",
+                      "duo",
+                      "mono",
+                      "alt",
+                      "door-primary",
+                      "door-secondary",
+                      "door-alternate",
+                      "start-primary",
+                      "start-secondary",
+                      "start-alternate",
+                      "end-primary",
+                      "end-secondary",
+                      "end-alternate",
+                      "ends-primary",
+                      "ends-secondary",
+                      "ends-alternate",
+                      "harmony-analogous",
+                      "harmony-split",
+                      "harmony-triad",
+                      "harmony-square",
+                      "harmony-golden",
+                      "harmony-arc",
+                      "fan"
+                    ]
+                  },
+                  "shade": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "muted",
+                      "deepest",
+                      "deeper",
+                      "middle",
+                      "brighter",
+                      "brightest",
+                      "wide",
+                      "widest",
+                      "pair",
+                      "pair-wide"
+                    ]
+                  },
+                  "paletteStyle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
+                    "description": "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
+                    "examples": [
+                      "bar",
+                      "vivid",
+                      "style:bar"
+                    ]
+                  },
+                  "leftEndcap": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "powerline",
+                      "prism",
+                      "slant",
+                      "backslant",
+                      "flame",
+                      "pixel",
+                      "ice",
+                      "bubble",
+                      "capsule",
+                      "wrapper",
+                      "metro",
+                      "stitch",
+                      "torn",
+                      "plain"
+                    ]
+                  },
+                  "rightEndcap": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "powerline",
+                      "prism",
+                      "slant",
+                      "backslant",
+                      "flame",
+                      "pixel",
+                      "ice",
+                      "bubble",
+                      "capsule",
+                      "wrapper",
+                      "metro",
+                      "stitch",
+                      "torn",
+                      "plain"
+                    ]
+                  },
+                  "seam": {
+                    "type": "string",
+                    "enum": [
+                      "ends",
+                      "powerline",
+                      "prism",
+                      "slant",
+                      "backslant",
+                      "flame",
+                      "pixel",
+                      "ice",
+                      "bubble",
+                      "capsule",
+                      "wrapper",
+                      "metro",
+                      "stitch",
+                      "torn",
+                      "plain"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              "candybar.fps": {
+                "type": "object",
+                "properties": {
+                  "theme": {
+                    "type": "string"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel, tide, ember, dapple).",
+                    "examples": [
+                      "bar",
+                      "wheel+shimmer"
+                    ],
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "bar",
+                          "none",
+                          "shimmer",
+                          "pulse",
+                          "sparkle",
+                          "wheel",
+                          "tide",
+                          "ember",
+                          "dapple"
+                        ]
+                      },
+                      {
+                        "pattern": "^(?!(?:(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)\\+)*((?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))*\\+\\1(?:\\+|$))(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))+(?![\\s\\S])"
+                      }
+                    ]
+                  },
+                  "variation": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "accent",
+                      "duo",
+                      "mono",
+                      "alt",
+                      "door-primary",
+                      "door-secondary",
+                      "door-alternate",
+                      "start-primary",
+                      "start-secondary",
+                      "start-alternate",
+                      "end-primary",
+                      "end-secondary",
+                      "end-alternate",
+                      "ends-primary",
+                      "ends-secondary",
+                      "ends-alternate",
+                      "harmony-analogous",
+                      "harmony-split",
+                      "harmony-triad",
+                      "harmony-square",
+                      "harmony-golden",
+                      "harmony-arc",
+                      "fan"
+                    ]
+                  },
+                  "shade": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "muted",
+                      "deepest",
+                      "deeper",
+                      "middle",
+                      "brighter",
+                      "brightest",
+                      "wide",
+                      "widest",
+                      "pair",
+                      "pair-wide"
+                    ]
+                  },
+                  "paletteStyle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
+                    "description": "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
+                    "examples": [
+                      "bar",
+                      "vivid",
+                      "style:bar"
+                    ]
+                  },
+                  "leftEndcap": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "powerline",
+                      "prism",
+                      "slant",
+                      "backslant",
+                      "flame",
+                      "pixel",
+                      "ice",
+                      "bubble",
+                      "capsule",
+                      "wrapper",
+                      "metro",
+                      "stitch",
+                      "torn",
+                      "plain"
+                    ]
+                  },
+                  "rightEndcap": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "powerline",
+                      "prism",
+                      "slant",
+                      "backslant",
+                      "flame",
+                      "pixel",
+                      "ice",
+                      "bubble",
+                      "capsule",
+                      "wrapper",
+                      "metro",
+                      "stitch",
+                      "torn",
+                      "plain"
+                    ]
+                  },
+                  "seam": {
+                    "type": "string",
+                    "enum": [
+                      "ends",
+                      "powerline",
+                      "prism",
+                      "slant",
+                      "backslant",
+                      "flame",
+                      "pixel",
+                      "ice",
+                      "bubble",
+                      "capsule",
+                      "wrapper",
+                      "metro",
+                      "stitch",
+                      "torn",
+                      "plain"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              "candybar.clickMode": {
+                "type": "object",
+                "properties": {
+                  "theme": {
+                    "type": "string"
+                  },
+                  "effect": {
+                    "type": "string",
+                    "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel, tide, ember, dapple).",
+                    "examples": [
+                      "bar",
+                      "wheel+shimmer"
+                    ],
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "bar",
+                          "none",
+                          "shimmer",
+                          "pulse",
+                          "sparkle",
+                          "wheel",
+                          "tide",
+                          "ember",
+                          "dapple"
+                        ]
+                      },
+                      {
+                        "pattern": "^(?!(?:(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)\\+)*((?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))*\\+\\1(?:\\+|$))(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))+(?![\\s\\S])"
+                      }
+                    ]
+                  },
+                  "variation": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "accent",
+                      "duo",
+                      "mono",
+                      "alt",
+                      "door-primary",
+                      "door-secondary",
+                      "door-alternate",
+                      "start-primary",
+                      "start-secondary",
+                      "start-alternate",
+                      "end-primary",
+                      "end-secondary",
+                      "end-alternate",
+                      "ends-primary",
+                      "ends-secondary",
+                      "ends-alternate",
+                      "harmony-analogous",
+                      "harmony-split",
+                      "harmony-triad",
+                      "harmony-square",
+                      "harmony-golden",
+                      "harmony-arc",
+                      "fan"
+                    ]
+                  },
+                  "shade": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "muted",
+                      "deepest",
+                      "deeper",
+                      "middle",
+                      "brighter",
+                      "brightest",
+                      "wide",
+                      "widest",
+                      "pair",
+                      "pair-wide"
+                    ]
+                  },
+                  "paletteStyle": {
+                    "type": "string",
+                    "minLength": 1,
+                    "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
+                    "description": "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
+                    "examples": [
+                      "bar",
+                      "vivid",
+                      "style:bar"
+                    ]
+                  },
+                  "leftEndcap": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "powerline",
+                      "prism",
+                      "slant",
+                      "backslant",
+                      "flame",
+                      "pixel",
+                      "ice",
+                      "bubble",
+                      "capsule",
+                      "wrapper",
+                      "metro",
+                      "stitch",
+                      "torn",
+                      "plain"
+                    ]
+                  },
+                  "rightEndcap": {
+                    "type": "string",
+                    "enum": [
+                      "bar",
+                      "powerline",
+                      "prism",
+                      "slant",
+                      "backslant",
+                      "flame",
+                      "pixel",
+                      "ice",
+                      "bubble",
+                      "capsule",
+                      "wrapper",
+                      "metro",
+                      "stitch",
+                      "torn",
+                      "plain"
+                    ]
+                  },
+                  "seam": {
+                    "type": "string",
+                    "enum": [
+                      "ends",
+                      "powerline",
+                      "prism",
+                      "slant",
+                      "backslant",
+                      "flame",
+                      "pixel",
+                      "ice",
+                      "bubble",
+                      "capsule",
+                      "wrapper",
+                      "metro",
+                      "stitch",
+                      "torn",
+                      "plain"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "placements": {
+      "type": "object",
+      "description": "Per-segment settings by placement id, then segment, then setting: `placements.<id>.<segment>.<setting>`. Sets one segment's setting without holding any part of the layout; within one file it ranks above the same setting on a layout node, and a more specific file ranks above both. An id no layout places sets nothing.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "propertyNames": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+              },
+              {
+                "enum": [
+                  "look:seam",
+                  "look:paletteStyle"
+                ]
+              }
+            ]
+          },
+          "properties": {
+            "look:paletteStyle": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
+              "description": "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
+              "examples": [
+                "bar",
+                "vivid",
+                "style:bar"
+              ]
+            },
+            "effect": {
+              "type": "string",
+              "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel, tide, ember, dapple).",
+              "examples": [
+                "bar",
+                "wheel+shimmer"
+              ],
+              "anyOf": [
+                {
+                  "enum": [
+                    "bar",
+                    "none",
+                    "shimmer",
+                    "pulse",
+                    "sparkle",
+                    "wheel",
+                    "tide",
+                    "ember",
+                    "dapple"
+                  ]
+                },
+                {
+                  "pattern": "^(?!(?:(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)\\+)*((?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))*\\+\\1(?:\\+|$))(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))+(?![\\s\\S])"
+                }
+              ]
+            }
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "helpers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "plugins": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Plugin definition files (json5), relative to this file; each merges its `<plugin>.`-named segments, helpers and actions between the bundled default and this file"
+    }
+  },
+  "definitions": {
+    "GestureBindings": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "hover",
+          "middle",
+          "right",
+          "ctrl+left",
+          "ctrl+middle",
+          "ctrl+right",
+          "ctrl+alt+left",
+          "alt+ctrl+left",
+          "ctrl+alt+middle",
+          "alt+ctrl+middle",
+          "ctrl+alt+right",
+          "alt+ctrl+right",
+          "ctrl+alt+shift+left",
+          "ctrl+shift+alt+left",
+          "alt+ctrl+shift+left",
+          "alt+shift+ctrl+left",
+          "shift+ctrl+alt+left",
+          "shift+alt+ctrl+left",
+          "ctrl+alt+shift+middle",
+          "ctrl+shift+alt+middle",
+          "alt+ctrl+shift+middle",
+          "alt+shift+ctrl+middle",
+          "shift+ctrl+alt+middle",
+          "shift+alt+ctrl+middle",
+          "ctrl+alt+shift+right",
+          "ctrl+shift+alt+right",
+          "alt+ctrl+shift+right",
+          "alt+shift+ctrl+right",
+          "shift+ctrl+alt+right",
+          "shift+alt+ctrl+right",
+          "ctrl+shift+left",
+          "shift+ctrl+left",
+          "ctrl+shift+middle",
+          "shift+ctrl+middle",
+          "ctrl+shift+right",
+          "shift+ctrl+right",
+          "alt+left",
+          "alt+middle",
+          "alt+right",
+          "alt+shift+left",
+          "shift+alt+left",
+          "alt+shift+middle",
+          "shift+alt+middle",
+          "alt+shift+right",
+          "shift+alt+right",
+          "shift+left",
+          "shift+middle",
+          "shift+right"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "ctrl+alt+left",
+              "alt+ctrl+left"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+alt+middle",
+              "alt+ctrl+middle"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+alt+right",
+              "alt+ctrl+right"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+alt+shift+left",
+              "ctrl+shift+alt+left"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+alt+shift+left",
+              "alt+ctrl+shift+left"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+alt+shift+left",
+              "alt+shift+ctrl+left"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+alt+shift+left",
+              "shift+ctrl+alt+left"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+alt+shift+left",
+              "shift+alt+ctrl+left"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+shift+alt+left",
+              "alt+ctrl+shift+left"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+shift+alt+left",
+              "alt+shift+ctrl+left"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+shift+alt+left",
+              "shift+ctrl+alt+left"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+shift+alt+left",
+              "shift+alt+ctrl+left"
+            ]
+          },
+          {
+            "required": [
+              "alt+ctrl+shift+left",
+              "alt+shift+ctrl+left"
+            ]
+          },
+          {
+            "required": [
+              "alt+ctrl+shift+left",
+              "shift+ctrl+alt+left"
+            ]
+          },
+          {
+            "required": [
+              "alt+ctrl+shift+left",
+              "shift+alt+ctrl+left"
+            ]
+          },
+          {
+            "required": [
+              "alt+shift+ctrl+left",
+              "shift+ctrl+alt+left"
+            ]
+          },
+          {
+            "required": [
+              "alt+shift+ctrl+left",
+              "shift+alt+ctrl+left"
+            ]
+          },
+          {
+            "required": [
+              "shift+ctrl+alt+left",
+              "shift+alt+ctrl+left"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+alt+shift+middle",
+              "ctrl+shift+alt+middle"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+alt+shift+middle",
+              "alt+ctrl+shift+middle"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+alt+shift+middle",
+              "alt+shift+ctrl+middle"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+alt+shift+middle",
+              "shift+ctrl+alt+middle"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+alt+shift+middle",
+              "shift+alt+ctrl+middle"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+shift+alt+middle",
+              "alt+ctrl+shift+middle"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+shift+alt+middle",
+              "alt+shift+ctrl+middle"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+shift+alt+middle",
+              "shift+ctrl+alt+middle"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+shift+alt+middle",
+              "shift+alt+ctrl+middle"
+            ]
+          },
+          {
+            "required": [
+              "alt+ctrl+shift+middle",
+              "alt+shift+ctrl+middle"
+            ]
+          },
+          {
+            "required": [
+              "alt+ctrl+shift+middle",
+              "shift+ctrl+alt+middle"
+            ]
+          },
+          {
+            "required": [
+              "alt+ctrl+shift+middle",
+              "shift+alt+ctrl+middle"
+            ]
+          },
+          {
+            "required": [
+              "alt+shift+ctrl+middle",
+              "shift+ctrl+alt+middle"
+            ]
+          },
+          {
+            "required": [
+              "alt+shift+ctrl+middle",
+              "shift+alt+ctrl+middle"
+            ]
+          },
+          {
+            "required": [
+              "shift+ctrl+alt+middle",
+              "shift+alt+ctrl+middle"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+alt+shift+right",
+              "ctrl+shift+alt+right"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+alt+shift+right",
+              "alt+ctrl+shift+right"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+alt+shift+right",
+              "alt+shift+ctrl+right"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+alt+shift+right",
+              "shift+ctrl+alt+right"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+alt+shift+right",
+              "shift+alt+ctrl+right"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+shift+alt+right",
+              "alt+ctrl+shift+right"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+shift+alt+right",
+              "alt+shift+ctrl+right"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+shift+alt+right",
+              "shift+ctrl+alt+right"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+shift+alt+right",
+              "shift+alt+ctrl+right"
+            ]
+          },
+          {
+            "required": [
+              "alt+ctrl+shift+right",
+              "alt+shift+ctrl+right"
+            ]
+          },
+          {
+            "required": [
+              "alt+ctrl+shift+right",
+              "shift+ctrl+alt+right"
+            ]
+          },
+          {
+            "required": [
+              "alt+ctrl+shift+right",
+              "shift+alt+ctrl+right"
+            ]
+          },
+          {
+            "required": [
+              "alt+shift+ctrl+right",
+              "shift+ctrl+alt+right"
+            ]
+          },
+          {
+            "required": [
+              "alt+shift+ctrl+right",
+              "shift+alt+ctrl+right"
+            ]
+          },
+          {
+            "required": [
+              "shift+ctrl+alt+right",
+              "shift+alt+ctrl+right"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+shift+left",
+              "shift+ctrl+left"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+shift+middle",
+              "shift+ctrl+middle"
+            ]
+          },
+          {
+            "required": [
+              "ctrl+shift+right",
+              "shift+ctrl+right"
+            ]
+          },
+          {
+            "required": [
+              "alt+shift+left",
+              "shift+alt+left"
+            ]
+          },
+          {
+            "required": [
+              "alt+shift+middle",
+              "shift+alt+middle"
+            ]
+          },
+          {
+            "required": [
+              "alt+shift+right",
+              "shift+alt+right"
+            ]
+          }
+        ]
+      }
+    },
+    "Segment": {
+      "type": "object",
+      "properties": {
+        "template": {
+          "description": "A Go template. Global <setting>.effective and placement settings.<name> read the editable configuration. <setting>.shown and shownSettings.<name> read the value displayed in this frame, including during a reel.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "group": {
+          "enum": [
+            "location",
+            "git",
+            "model-context",
+            "cost-limits",
+            "activity",
+            "session-tools"
+          ]
+        },
+        "width": {
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "const": "fill"
+            },
+            {
+              "type": "integer",
+              "minimum": 1
+            }
+          ]
+        },
+        "justify": {
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "truncate": {
+          "enum": [
+            "right",
+            "left",
+            "middle"
+          ]
+        },
+        "bg": {
+          "type": "string"
+        },
+        "fg": {
+          "type": "string"
+        },
+        "when": {
+          "type": "string"
+        },
+        "palette": {
+          "type": "string"
+        },
+        "vars": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "literal"
+                  },
+                  "value": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
+                  },
+                  "default": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "input"
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "enum": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
+                  },
+                  "default": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "env"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "default": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "file"
+                  },
+                  "path": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "checkout": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "checkout"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "readMode": {
+                    "enum": [
+                      "whole",
+                      "first-line"
+                    ]
+                  },
+                  "parse": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "regex": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "regex"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "json": {
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "json"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "cache": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "ttl": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ttl"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "watch_file": {
+                            "oneOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "checkout": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "checkout"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "watch_file"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "depends_on": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "depends_on"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "never": {
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "never"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "default": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "array",
+                      "object"
+                    ],
+                    "description": "The value published when the source fails: a string under the text/regex parse arms, any non-null JSON value under the json arm"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path",
+                  "cache"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "shell"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+                    }
+                  },
+                  "parse": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "regex": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "regex"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "json": {
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "json"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "cache": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "ttl": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ttl"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "watch_file": {
+                            "oneOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "checkout": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "checkout"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "watch_file"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "depends_on": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "depends_on"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "never": {
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "never"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "default": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "array",
+                      "object"
+                    ],
+                    "description": "The value published when the source fails: a string under the text/regex parse arms, any non-null JSON value under the json arm"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "command",
+                  "cache"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "template"
+                  },
+                  "template": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "enum": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
+                  },
+                  "default": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "template"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "time"
+                  },
+                  "layout": {
+                    "type": "string"
+                  },
+                  "default": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "layout"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "state"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "default": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "key"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "settings": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+            "not": {
+              "enum": [
+                "theme",
+                "effect",
+                "variation",
+                "shade",
+                "leftEndcap",
+                "rightEndcap"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "domain",
+              "default"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "pattern": "^[^\\n\\r]+$"
+              },
+              "domain": {
+                "anyOf": [
+                  {
+                    "const": "bool"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+                    },
+                    "minItems": 1,
+                    "uniqueItems": true
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "min",
+                      "max"
+                    ],
+                    "properties": {
+                      "min": {
+                        "type": "integer"
+                      },
+                      "max": {
+                        "type": "integer"
+                      },
+                      "step": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "atLeast": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+                      }
+                    }
+                  }
+                ]
+              },
+              "default": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "partials": {
+          "type": "object",
+          "additionalProperties": {
+            "description": "A Go template. Global <setting>.effective and placement settings.<name> read the editable configuration. <setting>.shown and shownSettings.<name> read the value displayed in this frame, including during a reel.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "template"
+      ],
+      "additionalProperties": false
+    },
+    "SegmentDelta": {
+      "type": "object",
+      "properties": {
+        "template": {
+          "description": "A Go template. Global <setting>.effective and placement settings.<name> read the editable configuration. <setting>.shown and shownSettings.<name> read the value displayed in this frame, including during a reel.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "group": {
+          "enum": [
+            "location",
+            "git",
+            "model-context",
+            "cost-limits",
+            "activity",
+            "session-tools"
+          ]
+        },
+        "width": {
+          "anyOf": [
+            {
+              "const": "auto"
+            },
+            {
+              "const": "fill"
+            },
+            {
+              "type": "integer",
+              "minimum": 1
+            }
+          ]
+        },
+        "justify": {
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        },
+        "truncate": {
+          "enum": [
+            "right",
+            "left",
+            "middle"
+          ]
+        },
+        "bg": {
+          "type": "string"
+        },
+        "fg": {
+          "type": "string"
+        },
+        "when": {
+          "type": "string"
+        },
+        "palette": {
+          "type": "string"
+        },
+        "vars": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "literal"
+                  },
+                  "value": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
+                  },
+                  "default": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "value"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "input"
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "enum": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
+                  },
+                  "default": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "env"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "default": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "file"
+                  },
+                  "path": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "checkout": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "checkout"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "readMode": {
+                    "enum": [
+                      "whole",
+                      "first-line"
+                    ]
+                  },
+                  "parse": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "regex": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "regex"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "json": {
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "json"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "cache": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "ttl": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ttl"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "watch_file": {
+                            "oneOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "checkout": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "checkout"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "watch_file"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "depends_on": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "depends_on"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "never": {
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "never"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "default": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "array",
+                      "object"
+                    ],
+                    "description": "The value published when the source fails: a string under the text/regex parse arms, any non-null JSON value under the json arm"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path",
+                  "cache"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "shell"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+                    }
+                  },
+                  "parse": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "regex": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "regex"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "json": {
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "json"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "cache": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "ttl": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "ttl"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "watch_file": {
+                            "oneOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "checkout": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "checkout"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "watch_file"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "depends_on": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "depends_on"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "never": {
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "never"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "default": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean",
+                      "array",
+                      "object"
+                    ],
+                    "description": "The value published when the source fails: a string under the text/regex parse arms, any non-null JSON value under the json arm"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "command",
+                  "cache"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "template"
+                  },
+                  "template": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "enum": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
+                  },
+                  "default": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "template"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "time"
+                  },
+                  "layout": {
+                    "type": "string"
+                  },
+                  "default": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "layout"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "const": "state"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "default": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "key"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "settings": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])",
+            "not": {
+              "enum": [
+                "theme",
+                "effect",
+                "variation",
+                "shade",
+                "leftEndcap",
+                "rightEndcap"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "domain",
+              "default"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "pattern": "^[^\\n\\r]+$"
+              },
+              "domain": {
+                "anyOf": [
+                  {
+                    "const": "bool"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+                    },
+                    "minItems": 1,
+                    "uniqueItems": true
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "min",
+                      "max"
+                    ],
+                    "properties": {
+                      "min": {
+                        "type": "integer"
+                      },
+                      "max": {
+                        "type": "integer"
+                      },
+                      "step": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "atLeast": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+                      }
+                    }
+                  }
+                ]
+              },
+              "default": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "partials": {
+          "type": "object",
+          "additionalProperties": {
+            "description": "A Go template. Global <setting>.effective and placement settings.<name> read the editable configuration. <setting>.shown and shownSettings.<name> read the value displayed in this frame, including during a reel.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "LayoutNode": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "container"
+            },
+            "direction": {
+              "enum": [
+                "vertical",
+                "horizontal"
+              ]
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/LayoutNode"
+              }
+            },
+            "when": {
+              "type": "string"
+            },
+            "distribution": {
+              "enum": [
+                "van-der-corput",
+                "golden-angle",
+                "ends-interleaved",
+                "monotonic",
+                "uniform"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "direction",
+            "children"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "segment"
+            },
+            "name": {
+              "type": "string"
+            },
+            "when": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/\\r\\n:]+(?![\\s\\S])",
+              "not": {
+                "pattern": "^(?:groups\\.|menus\\.|menupages\\.|edit\\.|candybar\\.)"
+              }
+            },
+            "settings": {
+              "type": "object",
+              "propertyNames": {
+                "anyOf": [
+                  {
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+                  },
+                  {
+                    "enum": [
+                      "look:seam",
+                      "look:paletteStyle"
+                    ]
+                  }
+                ]
+              },
+              "properties": {
+                "look:paletteStyle": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
+                  "description": "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
+                  "examples": [
+                    "bar",
+                    "vivid",
+                    "style:bar"
+                  ]
+                },
+                "effect": {
+                  "type": "string",
+                  "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel, tide, ember, dapple).",
+                  "examples": [
+                    "bar",
+                    "wheel+shimmer"
+                  ],
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "bar",
+                        "none",
+                        "shimmer",
+                        "pulse",
+                        "sparkle",
+                        "wheel",
+                        "tide",
+                        "ember",
+                        "dapple"
+                      ]
+                    },
+                    {
+                      "pattern": "^(?!(?:(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)\\+)*((?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))*\\+\\1(?:\\+|$))(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))+(?![\\s\\S])"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "group"
+            },
+            "name": {
+              "type": "string",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+            },
+            "label": {
+              "type": "string",
+              "pattern": "^[^\\n\\r]*$"
+            },
+            "open": {
+              "type": "boolean"
+            },
+            "direction": {
+              "enum": [
+                "vertical",
+                "horizontal"
+              ]
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/\\r\\n]+(?![\\s\\S])"
+            },
+            "level": {
+              "enum": [
+                "user",
+                "project",
+                "local"
+              ]
+            },
+            "bg": {
+              "type": "string"
+            },
+            "fg": {
+              "type": "string"
+            },
+            "when": {
+              "type": "string"
+            },
+            "distribution": {
+              "enum": [
+                "van-der-corput",
+                "golden-angle",
+                "ends-interleaved",
+                "monotonic",
+                "uniform"
+              ]
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/LayoutNode"
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "label",
+            "children"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "seg": {
+              "type": "string"
+            },
+            "when": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/\\r\\n:]+(?![\\s\\S])",
+              "not": {
+                "pattern": "^(?:groups\\.|menus\\.|menupages\\.|edit\\.|candybar\\.)"
+              }
+            },
+            "settings": {
+              "type": "object",
+              "propertyNames": {
+                "anyOf": [
+                  {
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+                  },
+                  {
+                    "enum": [
+                      "look:seam",
+                      "look:paletteStyle"
+                    ]
+                  }
+                ]
+              },
+              "properties": {
+                "look:paletteStyle": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "^[^/\\r\\n]+(?![\\s\\S])",
+                  "description": "A named palette style for this placement's base theme. Use bar for its inherited palette, or style:bar for a style named bar.",
+                  "examples": [
+                    "bar",
+                    "vivid",
+                    "style:bar"
+                  ]
+                },
+                "effect": {
+                  "type": "string",
+                  "description": "Use \"bar\" (the bar's loops), \"none\" or distinct loop names joined by \"+\", applied in the order written (loop names: shimmer, pulse, sparkle, wheel, tide, ember, dapple).",
+                  "examples": [
+                    "bar",
+                    "wheel+shimmer"
+                  ],
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "bar",
+                        "none",
+                        "shimmer",
+                        "pulse",
+                        "sparkle",
+                        "wheel",
+                        "tide",
+                        "ember",
+                        "dapple"
+                      ]
+                    },
+                    {
+                      "pattern": "^(?!(?:(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)\\+)*((?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))*\\+\\1(?:\\+|$))(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple)(?:\\+(?:shimmer|pulse|sparkle|wheel|tide|ember|dapple))+(?![\\s\\S])"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "seg"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "h": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/LayoutNode"
+              }
+            },
+            "when": {
+              "type": "string"
+            },
+            "distribution": {
+              "enum": [
+                "van-der-corput",
+                "golden-angle",
+                "ends-interleaved",
+                "monotonic",
+                "uniform"
+              ]
+            }
+          },
+          "required": [
+            "h"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/LayoutNode"
+              }
+            },
+            "when": {
+              "type": "string"
+            },
+            "distribution": {
+              "enum": [
+                "van-der-corput",
+                "golden-angle",
+                "ends-interleaved",
+                "monotonic",
+                "uniform"
+              ]
+            }
+          },
+          "required": [
+            "v"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "RootFragment": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/LayoutNode"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "object",
+              "propertyNames": {
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?![\\s\\S])"
+              },
+              "additionalProperties": {
+                "$ref": "#/definitions/LayoutNode"
+              }
+            },
+            "when": {
+              "type": "string"
+            },
+            "distribution": {
+              "enum": [
+                "van-der-corput",
+                "golden-angle",
+                "ends-interleaved",
+                "monotonic",
+                "uniform"
+              ]
+            }
+          },
+          "required": [
+            "rows"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}
