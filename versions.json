@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1148",
+      "ref": "refs/pull/1148/merge",
+      "sha": "5846568562fed81a8f0338f3ff03990df5e07327",
+      "timestamp": "2026-12-17T03:38:55.200Z",
+      "commits": [
+        {
+          "sha": "5846568562fed81a8f0338f3ff03990df5e07327",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T20:37:30-07:00",
+          "message": "Merge d6997736f744cbfb3539f3c2f976851df1d4847a into 9f58866211c17d0f4acdb93b518727c99f77e9f8\n"
+        },
+        {
+          "sha": "d6997736f744cbfb3539f3c2f976851df1d4847a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T20:33:20-07:00",
+          "message": "test(site): the Pages site's cases run as four files by subject\n\ntest/integration/site.test.ts becomes four files, each with its cases as they\nwere and in the order they had:\n\n- site-build.test.ts: the build and the dev server, 7 cases\n- site-guide.test.ts: the guide's configuration, 3 cases\n- site-inspect.test.ts: Inspect, 2 cases\n- site-project.test.ts: the guide's sample project, 4 cases\n\nA test file runs in one worker of one CI shard, so a shard cannot finish\nsooner than its longest file, and this file alone was the longest shard. Each\npiece carries jest.setTimeout itself, because Jest keeps a timeout per file.\nThe header that described the case \"the built site renders, clicks, and seeks\nits scenario with no server\" sits above that case. Each case still builds the\nsite into a directory of its own, so the pieces share no build.\n\ntest/shard-weights.generated.json is left as it is: it is regenerated from\nruns of main, and until then each new file is weighed as the table's middle\nfile.\n"
+        },
+        {
+          "sha": "ef611ed323f194318f57c940dfda5960b41e4bf3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T20:31:45-07:00",
+          "message": "test(site): the Pages site's cases build and probe it through one helper module\n\nWhat the cases of test/integration/site.test.ts share moves as it is to\ntest/helpers/pages-site.ts, which exports it: the repository root, the\nenvironment without the deploy's LANDSCAPE_DIR, site/build.mjs as a command,\nthe probe process a test owns, and the harness that drives the public guide.\nThe file is still whole and imports them. Its 16 cases are unchanged, and\njest.setTimeout stays in the test file, because Jest keeps a timeout per file.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "9f58866211c17d0f4acdb93b518727c99f77e9f8",
