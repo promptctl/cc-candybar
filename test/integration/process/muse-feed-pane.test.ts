@@ -153,9 +153,18 @@ test("a Muse session's bar pane opens over its tmux pane", async () => {
   )?.[0];
   if (barPane === undefined)
     throw new Error(`no node bar pane among ${JSON.stringify(paneRows)}`);
+  // [LAW:no-ambient-temporal-coupling] An attached terminal can finish
+  // typing before the next capture. Check the delivered decisions so a
+  // direct first paint cannot satisfy the settled-text assertion alone.
+  const paneEvents = () =>
+    fs.readFileSync(path.join(daemonEnv.stateDir, "daemon.log"), "utf8")
+      .split("\n")
+      .filter((line) => line.includes("terminal startup ") && line.includes("lane=pane "))
+      .map((line) => line.split(" ").at(-1))
+      .filter((event) => event === "started" || event === "settled");
   await until("the bar to draw the Muse session's model", async () => {
     const text = await tmux("capture-pane", "-p", "-t", barPane);
-    return text.includes("Wonder");
+    return text.includes("Wonder") && paneEvents().includes("settled");
   }).catch(async (e) => {
     const text = await tmux("capture-pane", "-p", "-t", barPane).catch(
       () => "(capture failed)",
@@ -173,4 +182,5 @@ test("a Muse session's bar pane opens over its tmux pane", async () => {
       `${e.message}; bar pane shows: ${JSON.stringify(text.slice(0, 400))}; daemon said:\n${log}`,
     );
   });
+  expect(paneEvents()).toEqual(["started", "settled"]);
 }, 120_000);

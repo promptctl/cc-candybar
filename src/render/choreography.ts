@@ -157,10 +157,10 @@ function cues(
 }
 
 // [LAW:domain-language] Startup has no departing paint to clear. Every
-// section starts showing ink at once, with the fitted reading order
+// section starts showing ink at once, with the supplied order
 // setting when each label settles. Terminal clients can drop blank lines.
 export function assemble(sections: readonly Section[], seed: number) {
-  // Keep the first scramble readable for about half a second, then spread
+  // Keep the first label moving for about half a second, then spread
   // the remaining settles across a second interval of fixed length.
   const firstSettleMs = 540;
   const staggerMs = 760;

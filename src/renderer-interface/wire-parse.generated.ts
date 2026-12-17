@@ -5943,17 +5943,17 @@ function read_Readonly_Record_SessionId_readonly_Subsc(v: unknown) {
     ),
   };
 }
-function read_statusline_pane_null(v: unknown) {
+function read_TerminalLane_null(v: unknown) {
   if (v === null) return null;
   if (typeof v === "string") return C429(v);
   return w.unread(
-    `expected "statusline" | "pane" | null, found ${JSON.stringify(v)?.slice(0, 80)}`,
+    `expected TerminalLane | null, found ${JSON.stringify(v)?.slice(0, 80)}`,
   );
 }
-function read_readonly_lane_statusline_pane_null_reado(v: unknown) {
+function read_readonly_lane_TerminalLane_null_readonly(v: unknown) {
   const o = w.closedFields(v, C428);
   return {
-    lane: w.field(o, "lane", read_statusline_pane_null),
+    lane: w.field(o, "lane", read_TerminalLane_null),
     ...w.optional(o, "engine", C294),
   };
 }
@@ -5967,7 +5967,7 @@ function read_readonly_lane_window_readonly_windowPlac(v: unknown) {
 }
 function read_DeclaredLane(v: unknown): DeclaredLane {
   return w.firstOf(
-    read_readonly_lane_statusline_pane_null_reado,
+    read_readonly_lane_TerminalLane_null_readonly,
     read_readonly_lane_window_readonly_windowPlac,
   )(v);
 }

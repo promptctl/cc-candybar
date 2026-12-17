@@ -180,7 +180,7 @@ describe("a connection to a daemon built in this worker", () => {
     root = mkdtempSync(path.join(os.tmpdir(), "cc-candybar-connection-"));
     projectDir = root;
     const barOf = (renderer: string) =>
-      `{ globals: { renderer: "${renderer}" }, segments: { mark: { template: 'a drawn mark {{ .session.cost }}' } }, root: { h: ['mark'] } }`;
+      `{ globals: { renderer: "${renderer}", tmuxTransitions: false }, segments: { mark: { template: 'a drawn mark {{ .session.cost }}' } }, root: { h: ['mark'] } }`;
     config = path.join(root, "bar.json5");
     writeFileSync(config, barOf("juiced"));
     paneConfig = path.join(root, "pane.json5");

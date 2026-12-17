@@ -1,3 +1,9 @@
+## [1.289.0](https://github.com/promptctl/cc-candybar/compare/v1.288.1...v1.289.0) (2026-12-17)
+
+### Features
+
+* **render:** compose a cursor-led tmux entrance from Juiced glyph motion ([#1153](https://github.com/promptctl/cc-candybar/issues/1153)) ([c3ed8d4](https://github.com/promptctl/cc-candybar/commit/c3ed8d409882d057e112845bed931aad5dcd610f))
+
 ## [1.288.1](https://github.com/promptctl/cc-candybar/compare/v1.288.0...v1.288.1) (2026-12-17)
 
 ### Bug Fixes
