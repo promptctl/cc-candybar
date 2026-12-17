@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "26b535eca8beeb87b750d2569f607b79a329ed44",
+      "timestamp": "2026-12-17T06:00:02.328Z",
+      "commits": [
+        {
+          "sha": "26b535eca8beeb87b750d2569f607b79a329ed44",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T22:57:27-07:00",
+          "message": "fix(daemon): a recording command the daemon has read is answered with its outcome, and one told TIMEOUT did not run (#1151)\n\n* fix(daemon): a recording command the daemon has read is answered with its outcome, and one told TIMEOUT did not run\n\n`cc-candybar record start` was refused as `daemon busy (request exceeded\n200ms)` for a command the daemon had read and was carrying out.\n\nThe connection's backstop answers TIMEOUT 200 ms after a connection opens.\nWhether it still answers once a request's frame is read is a table by kind,\nand the table bounded `recording`, while the recording client gives the round\ntrip five seconds because a recording can queue behind a turn, replace a\nprocess or publish a file. Two statements of how long the command may take\ndisagreed, and the shorter one won.\n\n`recording` joins `click` as a kind held once read, so the connection holds a\nread recording command in the phase that exists for this and answers it with\nits own outcome. The client's budget is then the one statement of how long it\nmay take.\n\nThe recording reply also read nothing of whether its client had been told\nTIMEOUT, so a frame read after the backstop answered was carried out with its\nanswer going nowhere. It now reads that fact as it starts and does not carry\nsuch a command out. The daemon's TIMEOUT answer to a recording command\ntherefore means what it means to a click: no complete frame of it was read\nbefore the backstop answered, it did not run, and it can be given again.\n\nThe client's own clock running out says no such thing, and `record` prints\n`daemon busy` for both. That wording is unchanged here.\n\n* fix(daemon): a recording command not carried out says so in the daemon's log\n\nA recording command read after its client was told TIMEOUT is not carried\nout, and the one trace of that was the connection's `answer dropped: the\nclient was already told TIMEOUT`. That line reads the same for a late reply\nwhose request did run, so the log could not show which had happened.\n\nThe recording reply now writes one `recording` line where it returns without\ncarrying the command out, under the request's accepted id, which the TIMEOUT\nanswer carried:\n\n    recording req=<id> outcome=not-carried-out reason=\"its client was already told TIMEOUT\"\n\nThe late-frame proof waits on that line for the id read off its TIMEOUT\nanswer, in place of the generic drop line. The second command's output is\nstill the assertion that decides.\n\nThe connection's four cases for a request held once read run for a click and\nfor a recording command from one block, so a recording frame already waiting\non the socket when the backstop's timer fires is pinned as read and not\nanswered TIMEOUT. The separate recording block is gone.\n\nTwo sentences said the record command prints the same words for the daemon's\nTIMEOUT answer and for its own clock running out. It does not: the message\ninside `daemon busy (...)` differs. They are deleted. The comment on the\ntimeout response names the recording reply as its third maker, and the\nheld-clock line in the testing memory excepts a request held once read.\n\n* fix(daemon): a recording command not carried out names its renderer in the log\n\nA recording command whose frame is read after its client was told TIMEOUT\nis not carried out, and the reply says so in the daemon's log. That line\nwas the one `recording` line that did not start with `renderer`, so a\nsearch by renderer missed it.\n\n- The recording reply parses the command first, then reads `timedOut()`\n  once, before the command is carried out. The line gains `renderer` as\n  its first field, from the parsed command: nothing an untrusted request\n  says is logged as fact before it is parsed. A malformed command read\n  late is answered BAD_REQUEST and writes no `recording` line.\n- The comment on the TIMEOUT response in the protocol says what holds for\n  both kinds held once read, and that the `recording` line of a command\n  read after its TIMEOUT records the request's id.\n- The test library has one finder for the event a request's id names,\n  taking the event's kind. `clickEventOf` is defined through it, and the\n  recording case calls it for `recording` in place of its inline copy,\n  and asserts the line's `renderer` is the renderer the command named."
+        }
+      ]
+    },
+    {
       "version": "pr-1153",
       "ref": "refs/pull/1153/merge",
       "sha": "df87533031263ad261427c1326b581dc6287bb35",
@@ -42,21 +57,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T22:53:59-07:00",
           "message": "test(ci): weigh the site's four test files in the worker tier's table\n\nThe Pages site's cases run as four files (site-build, site-guide,\nsite-inspect, site-project), and none had a weight, so the deal took each\nfor the table's middle and a job started its piece late, to run on alone\nat the end of its time.\n\nThe table is regenerated by scripts/test-weights.mjs from the records of\nsixteen Release runs, each of a tree that is the tree of one of main's own\ncommits: the ten it was last made from and the six since. It printed\n\"345 of the worker run's 345 files weighed from 16 runs\". The four pieces\ngain a line, the retired site.test.ts loses its line, and 144 other files\ntake a lesser least passed time.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "550c3f3ec71979331ccd9ba98e2e66d2ce511a9e",
-      "timestamp": "2026-12-17T05:34:23.107Z",
-      "commits": [
-        {
-          "sha": "550c3f3ec71979331ccd9ba98e2e66d2ce511a9e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T22:32:54-07:00",
-          "message": "test(site): the Pages site's cases run as four files by subject, over one helper that builds and probes it (#1148)\n\n* test(site): the Pages site's cases build and probe it through one helper module\n\nWhat the cases of test/integration/site.test.ts share moves as it is to\ntest/helpers/pages-site.ts, which exports it: the repository root, the\nenvironment without the deploy's LANDSCAPE_DIR, site/build.mjs as a command,\nthe probe process a test owns, and the harness that drives the public guide.\nThe file is still whole and imports them. Its 16 cases are unchanged, and\njest.setTimeout stays in the test file, because Jest keeps a timeout per file.\n\n* test(site): the Pages site's cases run as four files by subject\n\ntest/integration/site.test.ts becomes four files, each with its cases as they\nwere and in the order they had:\n\n- site-build.test.ts: the build and the dev server, 7 cases\n- site-guide.test.ts: the guide's configuration, 3 cases\n- site-inspect.test.ts: Inspect, 2 cases\n- site-project.test.ts: the guide's sample project, 4 cases\n\nA test file runs in one worker of one CI shard, so a shard cannot finish\nsooner than its longest file, and this file alone was the longest shard. Each\npiece carries jest.setTimeout itself, because Jest keeps a timeout per file.\nThe header that described the case \"the built site renders, clicks, and seeks\nits scenario with no server\" sits above that case. Each case still builds the\nsite into a directory of its own, so the pieces share no build.\n\ntest/shard-weights.generated.json is left as it is: it is regenerated from\nruns of main, and until then each new file is weighed as the table's middle\nfile.\n\n* docs(site): the Pages site helper's header says what the test files share\n\nThe header read as a claim that every build of the site by a test goes\nthrough this module, and the dev server's case starts site/build.mjs --serve\nitself. It now names what the module is: what the Pages site's test files\nshare, each once."
         }
       ]
     },
