@@ -220,12 +220,12 @@ test("a failing test quotes the file's log from where it stood as that test bega
   const quoted: string[] = [];
   const quote = (text: string) => quoted.push(text);
 
-  await ends.begin("passes");
+  await ends.begin("passes", 5_000);
   log.lines.push("a warning while the first ran");
   expect(await ends.finish("passes", 5_000, false, quote)).toEqual([]);
   expect(log.reads).toEqual([]);
 
-  await ends.begin("fails");
+  await ends.begin("fails", 5_000);
   log.lines.push("a warning while the second ran", "    at its stack");
   ends.atTestEnd("fails", "the daemon's directory", () => {
     log.lines.length = 0;
@@ -236,7 +236,7 @@ test("a failing test quotes the file's log from where it stood as that test bega
   ]);
 
   // A log with no line since the test began adds nothing to its failure.
-  await ends.begin("fails with nothing logged");
+  await ends.begin("fails with nothing logged", 5_000);
   expect(
     await ends.finish("fails with nothing logged", 5_000, true, quote),
   ).toEqual([]);
@@ -251,7 +251,7 @@ test("a test has begun once the file's logs are marked for it", async () => {
     since: (mark: number) => [`read from ${mark}`],
   });
   let begun = false;
-  const beginning = ends.begin("t").then(() => {
+  const beginning = ends.begin("t", 5_000).then(() => {
     begun = true;
   });
   await new Promise(setImmediate);
@@ -293,7 +293,7 @@ test("a log registered outside every test while one runs is quoted by that test 
   const quoted: string[] = [];
   const quote = (text: string) => quoted.push(text);
   expect(await ends.finish("running", 5_000, true, quote)).toEqual([]);
-  await ends.begin("later");
+  await ends.begin("later", 5_000);
   log.lines.push("while the second ran");
   expect(await ends.finish("later", 5_000, true, quote)).toEqual([]);
   expect(quoted).toEqual([
@@ -364,12 +364,52 @@ test("a log that cannot be marked, or cannot be read, is named by the end of a t
   });
   const quoted: string[] = [];
   const quote = (text: string) => quoted.push(text);
-  await ends.begin("passes");
+  await ends.begin("passes", 5_000);
   expect(await ends.finish("passes", 5_000, false, quote)).toEqual([]);
-  await ends.begin("fails");
+  await ends.begin("fails", 5_000);
   expect(await ends.finish("fails", 5_000, true, quote)).toEqual([
     "reading the unmarked log failed: Error: no such log",
     "reading the unread log failed: Error: the log is locked",
   ]);
   expect(quoted).toEqual([]);
+});
+
+// Jest awaits a test's start with no timeout, so the marks taken there have a
+// bound of their own: the test's timeout, here 1 ms.
+test("a log whose mark is not taken by its test's timeout holds no test's start, and the end of a test that fails names it", async () => {
+  const ends = testEnds();
+  ends.quotedInFailure(undefined, "the stalled log", {
+    mark: () => new Promise(() => {}),
+    since: () => ["a line read from no mark"],
+  });
+  const quoted: string[] = [];
+  const quote = (text: string) => quoted.push(text);
+  await ends.begin("passes", 1);
+  expect(await ends.finish("passes", 5_000, false, quote)).toEqual([]);
+  await ends.begin("fails", 1);
+  expect(await ends.finish("fails", 5_000, true, quote)).toEqual([
+    'reading the stalled log failed: Error: its mark was still being taken 1ms after the test "fails" began',
+  ]);
+  expect(quoted).toEqual([]);
+});
+
+test("a log registered after its test ended is quoted by no test, and the file's end names it", async () => {
+  const ends = testEnds();
+  ends.begin("t");
+  expect(await ends.finish("t", 5_000)).toEqual([]);
+  const log = handLog();
+  ends.quotedInFailure("t", "the late daemon's log", log);
+  log.lines.push("a line no failure is left to quote");
+  ends.begin("the next test");
+  const quoted: string[] = [];
+  expect(
+    await ends.finish("the next test", 5_000, true, (text) =>
+      quoted.push(text),
+    ),
+  ).toEqual([]);
+  expect(quoted).toEqual([]);
+  expect(log.reads).toEqual([]);
+  expect(await ends.close(5_000)).toEqual([
+    'the quote of the late daemon\'s log registered after the test "t" ended',
+  ]);
 });

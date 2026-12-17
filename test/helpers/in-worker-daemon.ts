@@ -63,8 +63,11 @@ const REPO_PRICES = fs.readFileSync(
 );
 const repoPricing: FetchPricing = () => Promise.resolve(ok(REPO_PRICES));
 
+// [LAW:one-source-of-truth] A case hands a daemon no log of its own: the
+// harness builds the one log, at the path it reads back for a failing case,
+// so what the daemon writes and what a failure quotes cannot be two files.
 export type DaemonOverrides = Partial<
-  Omit<DaemonInputs, "sessionStorage" | "paths" | "watchers">
+  Omit<DaemonInputs, "sessionStorage" | "paths" | "watchers" | "daemonLog">
 > & {
   readonly watchDirectory?: WatchDirectory;
   readonly watchClock?: Timekeeper;
@@ -110,7 +113,7 @@ export function buildDaemon(
   try {
     return { ...built, daemon: built.daemon.serve() };
   } catch (error) {
-    if (overrides.daemonLog === undefined) built.daemonLog.dispose();
+    built.daemonLog.dispose();
     throw error;
   }
 }
@@ -158,7 +161,7 @@ export function prepareDaemon(
   // its tasks throw goes to its inbox, so a case sees a throw where a user
   // does, on the bar.
   const clock = overrides.clock ?? daemonClock();
-  const daemonLog = overrides.daemonLog ?? new DaemonLog(paths.log, clock);
+  const daemonLog = new DaemonLog(paths.log, clock);
   // [LAW:nothing-unseen] A test that fails with this daemon up says what the
   // daemon logged at warn or above while it ran, so a failed run names what
   // the daemon knew and no test reads the log to report it. The log is
@@ -173,8 +176,19 @@ export function prepareDaemon(
   };
   quotedInFailure(`what the daemon logged at warn or above to ${paths.log}`, {
     mark: async () => (await landed()).length,
-    since: async (mark: number) =>
-      loggedAtOrAbove("warn", (await landed()).slice(mark)),
+    since: async (mark: number) => {
+      const lines = await landed();
+      // [LAW:no-silent-failure] The reader answers no lines for a log that is
+      // not there, which would read as a daemon that logged nothing. With the
+      // directory made above gone, what the daemon logged is not known, so
+      // the read fails and says that. A directory that is there with no log
+      // in it stays silent: that daemon logged nothing.
+      if (!fs.existsSync(paths.state))
+        throw new Error(
+          `${paths.state} no longer exists, so what the daemon logged is not known`,
+        );
+      return loggedAtOrAbove("warn", lines.slice(mark));
+    },
   });
   try {
     const adapters = productionAdapters(paths, daemonLog, clock);
@@ -218,8 +232,8 @@ export function prepareDaemon(
     });
     return { daemon, daemonLog, paths };
   } catch (e) {
-    // A log this call opened is the call's to end when no daemon takes it up.
-    if (overrides.daemonLog === undefined) daemonLog.dispose();
+    // The log this call opened is the call's to end when no daemon takes it up.
+    daemonLog.dispose();
     throw e;
   }
 }
@@ -285,13 +299,14 @@ function placeEnv(env: NodeJS.ProcessEnv): void {
   Object.assign(process.env, placed);
 }
 
-// [LAW:single-enforcer] What a bar is given of a daemon this file started for
-// it, on the machine's clock or a held one. Its directories go as every other
-// daemon directory in the suite goes: at the end of the test or file whose
-// code stopped the bar, never in the stop. The daemon's log is in them, and
-// most cases stop their bar themselves, so directories that went with the stop
-// would leave a failing case's end no log to quote.
-const inWorkerBarDaemon = (daemon: InWorkerDaemon) => ({
+// [LAW:single-enforcer] What a bar is given of a daemon in this worker, on
+// the machine's clock or a held one, by the starters below and by a starter a
+// case writes around a `startDaemon` of its own. Its directories go as every
+// other daemon directory in the suite goes: at the end of the test or file
+// whose code stopped the bar, never in the stop. The daemon's log is in them,
+// and most cases stop their bar themselves, so directories that went with the
+// stop would leave a failing case's end no log to quote.
+export const inWorkerBarDaemon = (daemon: InWorkerDaemon) => ({
   target: daemon,
   stop: daemon.stop,
   removeDirectories: atTestEnd,

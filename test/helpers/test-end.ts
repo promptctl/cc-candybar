@@ -43,10 +43,10 @@ declare global {
 
 // A log a failing test quotes. `mark` says where the log stands: it is asked
 // as the log registers while a test runs, and as each test the file's log
-// serves begins, where it is awaited with no bound, so it waits only on lines
-// already on their way to the log. `since` is the log's lines from a mark on,
-// asked only at the end of a test that is failing, ahead of that test's
-// releases. Logs registered under one name are one log.
+// serves begins, where that test waits for it no longer than its own timeout.
+// `since` is the log's lines from a mark on, asked only at the end of a test
+// that is failing, ahead of that test's releases. Logs registered under one
+// name are one log.
 export interface QuotedLog<Mark> {
   mark(): Mark | Promise<Mark>;
   since(mark: Mark): readonly string[] | Promise<readonly string[]>;
@@ -80,7 +80,8 @@ export const atTestEnd = (what: string, release: () => unknown): void =>
 // under `what`, the lines of `log` since it registered, for the test that
 // registered it, or since each test of the file began, for a log registered
 // outside every test, such as in a beforeAll. Whatever makes the thing that
-// logs registers it, so no test asks for its own.
+// logs registers it, so no test asks for its own. One registered by a body
+// whose test has ended is named at the file's end, as its late release is.
 export const quotedInFailure = <Mark>(
   what: string,
   log: QuotedLog<Mark>,

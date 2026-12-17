@@ -138,6 +138,21 @@ test("a log two daemons of one case wrote is said once, each message at warn or 
   expect(failure).not.toContain("and a line under it");
 });
 
+// The log's reader answers no lines for a file that is not there, so a log
+// that went with its directory would read as a daemon that logged nothing.
+test("a case whose daemon's directory is gone when its end reads the log is told so, by the directory's name", () => {
+  const { status, failure } = verdict(
+    "daemon",
+    "a case that removes its daemon's directory and then fails",
+  );
+  expect(status).toBe("failed");
+  expect(failure).toContain("the case's own failure");
+  expect(failure).toMatch(
+    /reading what the daemon logged at warn or above to (\S+)\/daemon\.log failed: Error: \1 no longer exists, so what the daemon logged is not known/,
+  );
+  expect(failure).not.toContain("a warning that goes with the directory");
+});
+
 // Most cases that draw on a bar stop it themselves, and a bar's directories
 // hold its daemon's log. They go at the end of the case that stopped the bar,
 // so that end still reads the log, and they are gone by the next case.

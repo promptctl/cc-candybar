@@ -122,6 +122,17 @@ test("a case that fails with two daemons of its own writing one log", async () =
   throw new Error("the case's own failure");
 });
 
+// The directory a daemon writes in holds its log. A case that removes it has
+// left its own end nothing to read, which is not a daemon that logged nothing.
+test("a case that removes its daemon's directory and then fails", async () => {
+  const { env } = prepareIsolatedDaemonEnv("ccb-ends");
+  const { daemon, log, stop } = startDaemon(env);
+  daemon.log("warn", "a warning that goes with the directory");
+  await stop();
+  fs.rmSync(path.dirname(log), { recursive: true, force: true });
+  throw new Error("the case's own failure");
+});
+
 // A bar its case starts and stops in its own body, as most cases that draw on
 // a bar do. The status read fails at once, so the render settles on a frame
 // with no branch, and the daemon has logged that read at warn by the time the

@@ -134,6 +134,26 @@ const markOf = (logs) =>
     (error) => ({ error }),
   );
 
+// [LAW:no-ambient-temporal-coupling] The mark a test's start waits for. Jest
+// awaits that start with no timeout, as it awaits an end, so this wait has a
+// bound too: a mark still being taken `ms` after `who` began is kept as its
+// failure, as one that throws is, and the test begins.
+function markWithin(logs, ms, who) {
+  const { promise: late, resolve: pass } = Promise.withResolvers();
+  const timer = setTimeout(
+    () =>
+      pass({
+        error: new Error(
+          `its mark was still being taken ${ms}ms after ${who} began`,
+        ),
+      }),
+    ms,
+  );
+  const marked = Promise.race([markOf(logs), late]);
+  void marked.then(() => clearTimeout(timer));
+  return marked;
+}
+
 // A test's or the file's end: the scope its waits and releases belong to, the
 // teardown scope its releases wait in once that begins, what its releases have
 // yet to finish, what its end names, and what a test quotes if it fails: by
@@ -197,7 +217,8 @@ async function finish(end, ms, failing = false, quote = () => {}) {
     await end.scope.stop(bound, end.failed);
     // [LAW:nothing-unseen] A test is failing when it had failed as its end
     // began, or when its end has just named a wait of its that it stopped. A
-    // passing test reads no log, and a log with no line since adds nothing.
+    // passing test's end asks nothing of a log: its logs were marked as it
+    // began and are not read again. A log with no line since adds nothing.
     const read = failing || end.failed.length > 0 ? [...end.quotes] : [];
     for (const [what, { marked, logs }] of read)
       await step(
@@ -249,14 +270,17 @@ function testEnds(name = "the file") {
 
   return {
     // Settles once the file's logs are marked for this test, so nothing the
-    // test does, its first hook included, is logged ahead of its marks.
-    /** @param {string} test */
-    begin(test) {
+    // test does, its first hook included, is logged ahead of its marks. `ms`
+    // is the test's timeout, and the longest this waits for a mark.
+    begin(test, ms) {
       if (running.has(test)) throw new Error(`the test "${test}" began twice`);
       const end = ending(`the test "${test}"`);
       running.set(test, end);
       for (const [what, logs] of fileLogs)
-        end.quotes.set(what, { marked: markOf(logs), logs: [...logs] });
+        end.quotes.set(what, {
+          marked: markWithin(logs, ms, end.scope.name),
+          logs: [...logs],
+        });
       return Promise.all(
         [...end.quotes.values()].map(({ marked }) => marked),
       ).then(() => {});
@@ -301,18 +325,22 @@ function testEnds(name = "the file") {
     // the lines of `log` since the test began, or since the log registered
     // while the test ran. A log registered outside every test is the file's,
     // quoted by each test running now or begun later. One that comes once its
-    // test has ended has no failure left to be quoted in.
+    // test has ended has no failure left to be quoted in, so the file's end
+    // names it, as it names a wait or a release that came as late.
     /**
      * @param {string | undefined} test
      * @param {string} what
      * @param {Log} log
      */
     quotedInFailure(test, what, log) {
-      if (test === undefined)
+      if (test === undefined) {
         fileLogs.set(what, [...(fileLogs.get(what) ?? []), log]);
-      const quoting =
-        test === undefined ? [...running.values()] : [running.get(test)];
-      for (const end of quoting) if (end !== undefined) quoteFrom(end, what, log);
+        for (const end of running.values()) quoteFrom(end, what, log);
+        return;
+      }
+      const end = running.get(test);
+      if (end === undefined) lateFor(test, `the quote of ${what}`);
+      else quoteFrom(end, what, log);
     },
   };
 }

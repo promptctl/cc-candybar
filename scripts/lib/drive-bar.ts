@@ -185,8 +185,11 @@ const TOOL_WAITS: BarWaits = {
   log: (reached, what) => until(reached, what, REPLY_BUDGET_MS),
 };
 
-// A tool's bar leaves nothing behind it: its directories go as it stops.
-const REMOVED_AT_STOP: NonNullable<BarDaemon["removeDirectories"]> = (
+/**
+ * The removal a bar over a real process states: its directories go as the bar
+ * stops, at once, so a tool leaves nothing behind it.
+ */
+export const atBarStop: NonNullable<BarDaemon["removeDirectories"]> = (
   _what,
   remove,
 ) => remove();
@@ -204,6 +207,7 @@ export const realBarDaemon: StartBarDaemon = async ({ env }) => {
   );
   return {
     target: daemon.sockPath,
+    removeDirectories: atBarStop,
     stop: async () => {
       await daemon.stop();
     },
@@ -405,7 +409,7 @@ export async function startBar(
     // A stop that fails has still killed the daemon and seen it exit, so its
     // directories go either way, when the daemon that stopped says they do.
     stop: async () => {
-      const { removeDirectories = REMOVED_AT_STOP } = daemon;
+      const { removeDirectories = atBarStop } = daemon;
       const remove = (): void =>
         removeDirectories(
           `the bar's directories under ${daemonEnv.root}`,
