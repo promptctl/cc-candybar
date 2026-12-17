@@ -1,3 +1,9 @@
+## [1.288.0](https://github.com/promptctl/cc-candybar/compare/v1.287.4...v1.288.0) (2026-12-17)
+
+### Features
+
+* **settings:** use the animation preferences of the renderer drawing the bar ([#1145](https://github.com/promptctl/cc-candybar/issues/1145)) ([85bc699](https://github.com/promptctl/cc-candybar/commit/85bc699cff1bb54b8eec55fd4ca56c22b23f1db3))
+
 ## [1.287.4](https://github.com/promptctl/cc-candybar/compare/v1.287.3...v1.287.4) (2026-12-16)
 
 ### Bug Fixes
