@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="./icon.svg">
   <link rel="preload" as="font" href="./space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=287c8fb4f148">
+  <link rel="stylesheet" href="./style.css?v=3625e259c4a2">
   <title>cc-candybar · A clickable statusline for Claude Code</title>
   <meta name="description" content="Follow Claude Code's tool calls, context, Git changes and usage. Try a live Candybar, build a layout and take the JSON5 configuration to your terminal.">
-  <link rel="modulepreload" href="./transport.js?v=287c8fb4f148">
-  <link rel="modulepreload" href="./guide.js?v=287c8fb4f148">
-  <link rel="stylesheet" href="./xterm.css?v=287c8fb4f148">
+  <link rel="modulepreload" href="./transport.js?v=3625e259c4a2">
+  <link rel="modulepreload" href="./guide.js?v=3625e259c4a2">
+  <link rel="stylesheet" href="./xterm.css?v=3625e259c4a2">
 
 </head>
 <body>
@@ -36,7 +36,10 @@
       <p>A clickable statusline for your terminal. Track tool calls, context, cost and Git changes while Claude works.</p>
       <div class="actions">
         <button class="command" data-copy type="button" aria-label="Copy the install command"><span>$</span><code>npx @promptctl/cc-candybar@latest install</code><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
-        <a class="under" href="#guide">Setup guide ↓</a>
+        <nav aria-label="Get started">
+          <a class="under" href="#guide">Setup guide ↓</a>
+          <a class="under" href="./motion.html">Motion playground →</a>
+        </nav>
       </div>
     </div>
     <img class="chocolate" src="./candy.svg" width="480" height="300" alt="">
@@ -107,8 +110,8 @@ cndy replay ./bar.jsonl</pre>
   </section>
 </main>
 <script type="module">
-  import { boot } from "./guide.js?v=287c8fb4f148";
-  boot(import("./transport.js?v=287c8fb4f148").then(module => module.guide));
+  import { boot } from "./guide.js?v=3625e259c4a2";
+  boot(import("./transport.js?v=3625e259c4a2").then(module => module.guide));
 </script>
 
 <footer class="wrap"><a class="brand" href="./"><img width="32" height="32" src="./icon.svg" alt="">cc-candybar</a>

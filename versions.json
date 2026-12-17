@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "5e7a5c85e6d0c21cd8c0c269a8c98d712ebf2d1f",
-      "timestamp": "2026-12-17T16:25:01.740Z",
-      "commits": [
-        {
-          "sha": "5e7a5c85e6d0c21cd8c0c269a8c98d712ebf2d1f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:23:08-07:00",
-          "message": "feat(guide): replay, inspect and export a fitted Candybar animation (#1170)\n\ncandybar-transitions-kfe1.g23"
-        }
-      ]
-    },
-    {
       "version": "pr-1169",
       "ref": "refs/pull/1169/merge",
-      "sha": "287c8fb4f148f4356621cb709e0779ed3f75dd7c",
-      "timestamp": "2026-12-17T16:18:12.402Z",
+      "sha": "3625e259c4a28c72ebce4a1fbc6b017f805535e5",
+      "timestamp": "2026-12-17T16:27:01.890Z",
       "commits": [
         {
-          "sha": "287c8fb4f148f4356621cb709e0779ed3f75dd7c",
+          "sha": "3625e259c4a28c72ebce4a1fbc6b017f805535e5",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:16:20-07:00",
-          "message": "Merge a06fe8f3dcf84c8b727672418bd4a05020ec68bf into 57a59d0457c3aa0d6eb9e44912db6ab7bf24fefb\n"
+          "timestamp": "2026-12-17T09:25:16-07:00",
+          "message": "Merge f9aa8839cb93ede7812fd6880efe3b6eb7a8c055 into 5e7a5c85e6d0c21cd8c0c269a8c98d712ebf2d1f\n"
+        },
+        {
+          "sha": "f9aa8839cb93ede7812fd6880efe3b6eb7a8c055",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:24:57-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/remove-markdown-content-tests\n"
         },
         {
           "sha": "a06fe8f3dcf84c8b727672418bd4a05020ec68bf",
@@ -56,6 +48,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T09:03:57-07:00",
           "message": "test: remove assertions on Markdown content\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "5e7a5c85e6d0c21cd8c0c269a8c98d712ebf2d1f",
+      "timestamp": "2026-12-17T16:25:01.740Z",
+      "commits": [
+        {
+          "sha": "5e7a5c85e6d0c21cd8c0c269a8c98d712ebf2d1f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:23:08-07:00",
+          "message": "feat(guide): replay, inspect and export a fitted Candybar animation (#1170)\n\ncandybar-transitions-kfe1.g23"
         }
       ]
     },
