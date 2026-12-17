@@ -4,15 +4,22 @@
     {
       "version": "pr-1154",
       "ref": "refs/pull/1154/merge",
-      "sha": "50d34376b61efb184da970d126d61a9980fe7a67",
-      "timestamp": "2026-12-17T07:09:18.087Z",
+      "sha": "c0fff81ade4e5eba2b47b61978b894b2a9aeb715",
+      "timestamp": "2026-12-17T07:30:05.276Z",
       "commits": [
         {
-          "sha": "50d34376b61efb184da970d126d61a9980fe7a67",
+          "sha": "c0fff81ade4e5eba2b47b61978b894b2a9aeb715",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T00:08:02-07:00",
-          "message": "Merge 41097fedb91cc841c4f2c5f5bea41f48f858b97e into 5963881f79f3d9a91b6ff512cb160350c7275286\n"
+          "timestamp": "2026-12-17T07:28:38Z",
+          "message": "Merge 92ce517f9768e0c7953db19f5e6e8a459436d73c into 5963881f79f3d9a91b6ff512cb160350c7275286\n"
+        },
+        {
+          "sha": "92ce517f9768e0c7953db19f5e6e8a459436d73c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T00:28:23-07:00",
+          "message": "test(daemon): a bar over scripted programs has one start, and a case fails if a checkout's answers stop being keyed by its directory\n\n- `startScriptedBarDaemon(programs)` starts a held bar daemon on the clock\n  the scripted programs were built on and gives it their launcher under the\n  harness's answer for tmux. That answer is now one function over a\n  launcher, `withNoTmuxServer`, used by the harness's default launcher and\n  by this start, and by no launcher a case passes itself. The start shares\n  one body with `startHeldBarDaemon`, which is back to a clock factory and\n  no second argument. The wrap case scripts no tmux and derives no socket.\n- `scriptedPrograms(clock)` returns the clock it was built on, typed as the\n  clock it was given, and `refused()`: the starts refused as a missing\n  binary, each as its command line. The wrap case and every PR-state case\n  assert it empty.\n- One new PR-state case scripts two checkouts before either is asked and\n  reads both in one advance. Each draws its own branch and PR only while\n  `scriptRead` registers each answer for its checkout's directory.\n- `scriptRead` registers each program by name, with no cast, and `Answers`\n  claims only what its type holds.\n- The first-read case asserts that the first request started exactly one\n  status read.\n- Comments and the memory line are narrowed to what holds: the frame a\n  held bar's render returns does not depend on the machine while the\n  number of asks does, the directory that holds the checkouts is what is\n  made before the daemon, and a scripted checkout is for a case that\n  asserts a repository value and is not about the git reader.\n"
         },
         {
           "sha": "41097fedb91cc841c4f2c5f5bea41f48f858b97e",
