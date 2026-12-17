@@ -26,6 +26,7 @@ import { drawingVar, RENDERERS, RENDERER_NAMES } from "./lanes.js";
 import { PREVIEW_PICK, PREVIEW_RATE, SETTINGS_NS } from "./reserved-names.js";
 
 const ABOUT = `${SETTINGS_NS}about`;
+export const ABOUT_TOGGLE = `${ABOUT}.toggle`;
 const DEBUG = `${SETTINGS_NS}debug`;
 const about: DisclosureRef = {
   key: ABOUT,
@@ -49,7 +50,6 @@ export const OUTSIDE_ABOUT = `{{ not ${disclosureTerm(about)} }}`;
 // [LAW:locality-or-seam] The open door carries the switch, so both views
 // keep the same two targets. Its ordinary tabs stay where the user left them.
 export function aboutMenu(disarm: readonly string[]) {
-  const toggle = `${ABOUT}.toggle`;
   const close = `${DEBUG}.close`;
   const variables: Record<string, VariableDecl> = {
     [ABOUT]: {
@@ -68,8 +68,8 @@ export function aboutMenu(disarm: readonly string[]) {
     },
   };
   const actions: Record<string, ActionDecl> = {
-    [ABOUT]: { do: [toggle, ...disarm] },
-    [toggle]: disclosureCycleAction(ABOUT, DISCLOSURE_OPEN),
+    [ABOUT]: { do: [ABOUT_TOGGLE, ...disarm] },
+    [ABOUT_TOGGLE]: disclosureCycleAction(ABOUT, DISCLOSURE_OPEN),
     [DEBUG]: disclosureCycleAction(DEBUG, DISCLOSURE_OPEN),
     [close]: { set: SETTINGS_ANCHOR, to: DISCLOSURE_CLOSED },
   };

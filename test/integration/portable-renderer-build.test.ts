@@ -22,7 +22,7 @@ test("the portable build rejects static and computed dependencies inside a packa
     const build = (body: string) => {
       fs.writeFileSync(path.join(pkg, "index.js"), body);
       return spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e",
-        `import { bundleRenderer } from ${JSON.stringify(builder)}; await bundleRenderer(process.argv[1]);`, root],
+        `import { bundleRenderer } from ${JSON.stringify(builder)}; await bundleRenderer(process.argv[1], {});`, root],
         { encoding: "utf8" });
     };
     expect(build("export const mainRendererOf = () => 1;").status).toBe(0);
