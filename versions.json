@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "ecaa55fee5bb2e75ac592ae7c613975e5c9f8789",
+      "timestamp": "2026-12-17T10:09:15.185Z",
+      "commits": [
+        {
+          "sha": "ecaa55fee5bb2e75ac592ae7c613975e5c9f8789",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T03:07:45-07:00",
+          "message": "test(renderer): the renderer's answer cases run as five files by subject, over one shared rig (#1157)\n\n* test(renderer): the renderer's answer cases share their rig as one helper module\n\nThe rig of test/integration/renderer-answer.test.ts moves to\ntest/helpers/renderer-turns.ts: the directory each case gets, with the two\nhooks that make and remove it, the main renderer over the session rig, and the\nturns a host hands that renderer. The file is still whole and runs the same\n115 cases. It keeps the three helpers that one describe alone uses.\n\n`dir` and `cleanups` are bindings the module exports and its own hooks assign,\nso a case body reads them as it did and no importing file can assign them. The\nhooks register when a test file imports the module, as the one in\ntest/helpers/click-parts.ts does.\n\nThis is the first of two steps. A test file runs in one worker, so no deal of\nfiles to CI's jobs ends a job sooner than its longest file, and this file\nalone is a level job's whole span. With its rig in one module, the file can be\ncut into files by subject.\n\n* test(renderer): the renderer's answer cases run as five files by subject\n\ntest/integration/renderer-answer.test.ts becomes five files over the rig in\ntest/helpers/renderer-turns.ts. The 115 cases are the same: each keeps its\nname, its describe, its body and its place among the cases of its file.\n\n  renderer-request       a statusline request\n  renderer-frames        a draw; a feed's frame\n  renderer-lane-request  a statusline request for a bar a lane draws\n  renderer-open-state    a level view; the diagnostics viewer stands whole in\n                         what Claude Code shows of a statusline; the idle close\n  renderer-config-turn   the world state the host hands in; the session's\n                         config, ahead of its request; an event that waits for\n                         its origin's config; two requests of one session at\n                         different keys; the top-level case of overlapping\n                         requests; a click\n\nA helper that one file alone uses sits in that file, above its first describe.\n\nA test file runs in one worker, so no deal of files to CI's jobs ends a job\nsooner than its longest file. This file took 81 to 86 s at the speed the\nweights are measured at, where a level job's span is about 84 s, so it was\nits job's whole span. The longest piece holds 20.7 s of cases.\n\nCases of two pieces now run at the same time. They share nothing outside\ntheir own process: each case works in a directory it alone has, and the rig\nopens no socket, writes no environment variable and names no fixed path.\n\nThe weights table still names the old file and none of the new ones. It is\nmade again from CI's records of these files, as a commit of its own.\n\n* test(renderer): the shared rig's header says when a case's directory holds a value\n\nThe header of test/helpers/renderer-turns.ts said who assigns `dir` and\n`cleanups`, and not when they hold a case's values or which of the rig's\nfunctions read them, so a caller could not see that the rig is called from\ninside a case. It now says all of it: the two hooks alone assign either,\nwhatever builds something a case must release appends to `cleanups`, outside\na running case the two are unset or a finished case's, and `renderer` and\n`checked` read them.\n\nA comment alone changes.\n\n* docs(design): the renderer state inventory links the delivery cases where they now live\n\nThe \"Accepted layout and diagnostics\" row linked its delivery tests at\ntest/renderer-answer.test.ts, a path that does not exist. The cases are in\ntwo files: a statusline's receipts in test/integration/renderer-request.test.ts\nand a feed's in test/integration/renderer-frames.test.ts. The row links both.\n\n* test(ci): the worker tier's weights hold the renderer's five files\n\nThe table still named test/integration/renderer-answer.test.ts, which is\ngone, and none of the five files it became, so each of them was dealt at\nthe table's middle weight. scripts/test-weights.mjs made the table again\nfrom the sixteen runs the committed one was made from and run 50024110569,\nthe one run that holds the five files:\n\n  349 of the worker run's 349 files weighed from 17 runs\n\nThe five weigh 13297 to 23007 ms where the one file weighed 86233. Twelve\nother files are lighter by less than a second each, because a weight is the\nleast a file took and the new run was the fastest yet for those twelve."
+        }
+      ]
+    },
+    {
       "version": "pr-1158",
       "ref": "refs/pull/1158/merge",
       "sha": "dccb9d6e05a58b19d2192baf59a708b35baf5b59",
@@ -20,78 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T03:02:39-07:00",
           "message": "feat(window): compose fitted rupture, landing and Juiced glyph effects\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1157",
-      "ref": "refs/pull/1157/merge",
-      "sha": "c43a843b57905e1c079ddf1bf3d2bf52edb11ac9",
-      "timestamp": "2026-12-17T10:02:21.266Z",
-      "commits": [
-        {
-          "sha": "c43a843b57905e1c079ddf1bf3d2bf52edb11ac9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T10:00:59Z",
-          "message": "Merge 6639286c80c85e1e33b3d710838e056896f0d642 into dea140086807dbc949483cf783c76de95a894bfd\n"
-        },
-        {
-          "sha": "6639286c80c85e1e33b3d710838e056896f0d642",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T03:00:54-07:00",
-          "message": "Merge branch 'main' into candybar-later-fixes-nwu9.eye"
-        },
-        {
-          "sha": "c8916dff2c66e3b6a86e2ef6d3b4cc2b79a04cb9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T02:56:35-07:00",
-          "message": "test(ci): the worker tier's weights hold the renderer's five files\n\nThe table still named test/integration/renderer-answer.test.ts, which is\ngone, and none of the five files it became, so each of them was dealt at\nthe table's middle weight. scripts/test-weights.mjs made the table again\nfrom the sixteen runs the committed one was made from and run 50024110569,\nthe one run that holds the five files:\n\n  349 of the worker run's 349 files weighed from 17 runs\n\nThe five weigh 13297 to 23007 ms where the one file weighed 86233. Twelve\nother files are lighter by less than a second each, because a weight is the\nleast a file took and the new run was the fastest yet for those twelve.\n"
-        },
-        {
-          "sha": "08d4cc067ac9d44e1e9628b20d5a5750eea14ccd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T02:55:36-07:00",
-          "message": "docs(design): the renderer state inventory links the delivery cases where they now live\n\nThe \"Accepted layout and diagnostics\" row linked its delivery tests at\ntest/renderer-answer.test.ts, a path that does not exist. The cases are in\ntwo files: a statusline's receipts in test/integration/renderer-request.test.ts\nand a feed's in test/integration/renderer-frames.test.ts. The row links both.\n"
-        },
-        {
-          "sha": "f3aa8c521fd5e0b40ce117f0d72386f6392acfdb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T02:55:22-07:00",
-          "message": "test(renderer): the shared rig's header says when a case's directory holds a value\n\nThe header of test/helpers/renderer-turns.ts said who assigns `dir` and\n`cleanups`, and not when they hold a case's values or which of the rig's\nfunctions read them, so a caller could not see that the rig is called from\ninside a case. It now says all of it: the two hooks alone assign either,\nwhatever builds something a case must release appends to `cleanups`, outside\na running case the two are unset or a finished case's, and `renderer` and\n`checked` read them.\n\nA comment alone changes.\n"
-        },
-        {
-          "sha": "573d5f08990ee7e5ece4ae186d2f997481a082b7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T02:44:27-07:00",
-          "message": "test(renderer): the renderer's answer cases run as five files by subject\n\ntest/integration/renderer-answer.test.ts becomes five files over the rig in\ntest/helpers/renderer-turns.ts. The 115 cases are the same: each keeps its\nname, its describe, its body and its place among the cases of its file.\n\n  renderer-request       a statusline request\n  renderer-frames        a draw; a feed's frame\n  renderer-lane-request  a statusline request for a bar a lane draws\n  renderer-open-state    a level view; the diagnostics viewer stands whole in\n                         what Claude Code shows of a statusline; the idle close\n  renderer-config-turn   the world state the host hands in; the session's\n                         config, ahead of its request; an event that waits for\n                         its origin's config; two requests of one session at\n                         different keys; the top-level case of overlapping\n                         requests; a click\n\nA helper that one file alone uses sits in that file, above its first describe.\n\nA test file runs in one worker, so no deal of files to CI's jobs ends a job\nsooner than its longest file. This file took 81 to 86 s at the speed the\nweights are measured at, where a level job's span is about 84 s, so it was\nits job's whole span. The longest piece holds 20.7 s of cases.\n\nCases of two pieces now run at the same time. They share nothing outside\ntheir own process: each case works in a directory it alone has, and the rig\nopens no socket, writes no environment variable and names no fixed path.\n\nThe weights table still names the old file and none of the new ones. It is\nmade again from CI's records of these files, as a commit of its own.\n"
-        },
-        {
-          "sha": "73ed471b780803ab945010272d3f9de5a84ee81b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T02:41:13-07:00",
-          "message": "test(renderer): the renderer's answer cases share their rig as one helper module\n\nThe rig of test/integration/renderer-answer.test.ts moves to\ntest/helpers/renderer-turns.ts: the directory each case gets, with the two\nhooks that make and remove it, the main renderer over the session rig, and the\nturns a host hands that renderer. The file is still whole and runs the same\n115 cases. It keeps the three helpers that one describe alone uses.\n\n`dir` and `cleanups` are bindings the module exports and its own hooks assign,\nso a case body reads them as it did and no importing file can assign them. The\nhooks register when a test file imports the module, as the one in\ntest/helpers/click-parts.ts does.\n\nThis is the first of two steps. A test file runs in one worker, so no deal of\nfiles to CI's jobs ends a job sooner than its longest file, and this file\nalone is a level job's whole span. With its rig in one module, the file can be\ncut into files by subject.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "dea140086807dbc949483cf783c76de95a894bfd",
-      "timestamp": "2026-12-17T09:49:02.037Z",
-      "commits": [
-        {
-          "sha": "dea140086807dbc949483cf783c76de95a894bfd",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-17T09:47:05Z",
-          "message": "chore(release): set `package.json` to 1.290.0\n\n## [1.290.0](https://github.com/promptctl/cc-candybar/compare/v1.289.1...v1.290.0) (2026-12-17)\n\n### Features\n\n* **render:** launch interacting hot metal from a fitted edge or landing ([#1156](https://github.com/promptctl/cc-candybar/issues/1156)) ([df9b122](https://github.com/promptctl/cc-candybar/commit/df9b1220d3e94248aed13dd2241b86bd4f581898))\n"
         }
       ]
     },
