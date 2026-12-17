@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "47eca5760b89f0b3f19f0d9b62c918289fff8d4d",
+      "timestamp": "2026-12-17T11:54:01.298Z",
+      "commits": [
+        {
+          "sha": "47eca5760b89f0b3f19f0d9b62c918289fff8d4d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:49:29-07:00",
+          "message": "feat(launch): start an agent under the bar from its definition, sighted from birth (#1116)\n\n* feat(launch): start an agent under the bar from its definition, sighted from birth\n\n* refactor(render): a request's context and draw events share one closing check\n\n* fix(launch): carry the launch onto main's split answer tests, renamed startup fact and recording reply\n\n* test(tmux): a failed observer launch is built as the launcher builds one"
+        }
+      ]
+    },
+    {
       "version": "pr-1161",
       "ref": "refs/pull/1161/merge",
       "sha": "7d66b997aae723cce3b2416aafa3600936be3bb1",
@@ -55,21 +70,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T04:29:47-07:00",
           "message": "feat(site): switch a running terminal between WebKit and Juiced in place\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "6f4a720693a4233b29acd86ae98f0188fb8c7b7b",
-      "timestamp": "2026-12-17T11:40:15.521Z",
-      "commits": [
-        {
-          "sha": "6f4a720693a4233b29acd86ae98f0188fb8c7b7b",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-17T11:37:29Z",
-          "message": "chore(release): set `package.json` to 1.292.1\n\n## [1.292.1](https://github.com/promptctl/cc-candybar/compare/v1.292.0...v1.292.1) (2026-12-17)\n\n### Bug Fixes\n\n* **tmux:** hear a tmux server through one control-mode client and write nothing into it ([#1098](https://github.com/promptctl/cc-candybar/issues/1098)) ([c55231a](https://github.com/promptctl/cc-candybar/commit/c55231a33e6028c30af51c67b358bceec6608546))\n"
         }
       ]
     },
