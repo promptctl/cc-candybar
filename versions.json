@@ -2,87 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1161",
-      "ref": "refs/pull/1161/merge",
-      "sha": "f04ba46f562e4f1a68deac0cf690ee3f45e5b0a0",
-      "timestamp": "2026-12-17T12:37:28.591Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "f079bd6dc43a7b1b218c11e20a0e5d258a0cc308",
+      "timestamp": "2026-12-17T12:47:29.355Z",
       "commits": [
         {
-          "sha": "f04ba46f562e4f1a68deac0cf690ee3f45e5b0a0",
+          "sha": "f079bd6dc43a7b1b218c11e20a0e5d258a0cc308",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T05:34:41-07:00",
-          "message": "Merge bf8224b868cf0c54d8961e963b736c669e7331e0 into 8a335c6d827edebeb7effd5436c2f39c014bf3de\n"
-        },
-        {
-          "sha": "bf8224b868cf0c54d8961e963b736c669e7331e0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T05:34:31-07:00",
-          "message": "test(site): keep the latest painted viewport when changing switch speed\n"
-        },
-        {
-          "sha": "be6b60f362be38d8bbdee663986acc4d488f1c43",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T05:19:46-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-browser-handoff\n"
-        },
-        {
-          "sha": "1dd58ea9d96a3574ed8d211a090f99708346260b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T05:09:38-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-browser-handoff\n"
-        },
-        {
-          "sha": "943b214ea255da317ec1c257502977e647ee988a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:50:17-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-browser-handoff\n"
-        },
-        {
-          "sha": "1a5ad7b292aa3daea107f527f754ce39e7db459c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:49:40-07:00",
-          "message": "fix(site): retire stale targets between the footer and caret writes\n"
-        },
-        {
-          "sha": "6419cd209faad10d8080fdcaab1728749276b50a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:46:07-07:00",
-          "message": "fix(site): keep terminal writes flowing while xterm defers painting\n"
-        },
-        {
-          "sha": "6bb809c7f01f7e0f7e4c94a174b000695d53e06a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:38:23-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-browser-handoff\n"
-        },
-        {
-          "sha": "9a1e4041fbf4c875aafc4b4c6df1cbb631c33b63",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:33:21-07:00",
-          "message": "fix(render): keep switch permission on the fitted in-memory frame\n"
-        },
-        {
-          "sha": "f3c7eb8ff9ec3a47018a262df11c651af773b6a1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:32:59-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-browser-handoff\n"
-        },
-        {
-          "sha": "4eade119634457239aa4f94282b2d7ad46e3896d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:29:47-07:00",
-          "message": "feat(site): switch a running terminal between WebKit and Juiced in place\n"
+          "timestamp": "2026-12-17T05:45:13-07:00",
+          "message": "feat(site): switch a running terminal between WebKit and Juiced in place (#1161)\n\n* feat(site): switch a running terminal between WebKit and Juiced in place\n\n* fix(render): keep switch permission on the fitted in-memory frame\n\n* fix(site): keep terminal writes flowing while xterm defers painting\n\n* fix(site): retire stale targets between the footer and caret writes\n\n* test(site): keep the latest painted viewport when changing switch speed"
         }
       ]
     },
@@ -105,21 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T05:30:50-07:00",
           "message": "feat(menu): a button per coding agent launches it in a new tmux window\n\nThe settings menu's session tab gains one ▶ button per agent whose\ndefinition says how to start it. A click opens a tmux window in the\nsession's project running `cc-candybar launch <agent>` through the\ncc-candybar beside the bundle the session's client reports, so the agent\nstarts under the bar. Outside tmux the buttons take no click and say why.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "8a335c6d827edebeb7effd5436c2f39c014bf3de",
-      "timestamp": "2026-12-17T12:18:50.111Z",
-      "commits": [
-        {
-          "sha": "8a335c6d827edebeb7effd5436c2f39c014bf3de",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T05:16:15-07:00",
-          "message": "ci: run the WebKit panel lifetime suite locally on Mac\n\nMove the visible panel probes, staged renderer tests and both Chrome replays into pnpm test:webkit. Keep observations and recordings together in a new temporary directory for each run.\n\nRequire a scoped opt-in for visible tests and native helpers. Give the transparent fixture terminal a level between ordinary apps and the bar when visible, then return it to normal for the cover check. This keeps other apps from hiding the bar after the cover exits."
         }
       ]
     },
