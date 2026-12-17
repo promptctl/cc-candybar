@@ -71,7 +71,7 @@ test("previewing a motion leaves a pending draft, its history and its file untou
     expect(textOf(draw())).toContain("padding");
     await showTab(r, "look");
     await click("switch");
-    await click("Enter Juiced");
+    await click("Shatter → Scramble");
     expect(textOf(draw())).not.toContain("⁈");
     await click("🍫");
     await click("⁈");

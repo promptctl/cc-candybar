@@ -1001,10 +1001,10 @@ Open **🍫 → 🎨 look**. Open **startup** or **switch**, choose a treatment,
 
 | Field in `globals` | Choices | When it plays |
 | --- | --- | --- |
-| `startupAnimation` | `auto` (default), `scramble`, `reverseScramble`, `forwardTypeIn`, `typeIn`, `off` | First fitted bar on a pushed terminal. Auto scrambles Juiced labels in order and types Tmux Pane labels in reverse order. Reverse changes the order of labels. |
+| `startupAnimation` | `auto` (default), `scramble`, `reverseScramble`, `forwardTypeIn`, `typeIn`, `off` | The first visible ANSI bar in Juiced or Tmux Pane. Auto uses `scramble` on both. `typeIn` types the last label first, the previous pane default. `forwardTypeIn` starts at the first label. |
 | `switchAnimation` | `letters` (default), `shatter`, `off` | Between WebKit and Juiced. Letters scrambles into Juiced and backspaces on the way back. Shatter & Assemble moves pieces both ways. |
 
-The next event takes your choice. The polled statusline shows the current bar directly. A switch needs both renderers' transitions enabled and a fitted bar at each end. With reduced motion, the guide starts with transitions disabled. Pick **Off** for either event to skip it independently. For session actions, use `candybar.startupAnimation` and `candybar.switchAnimation` as the pick keys. The file uses the field names above.
+Reverse changes the order in which labels settle. Each label still types left to right. WebKit can preview the same lettering on its fitted rows. The next event takes your choice. The polled statusline shows the current bar directly. A switch needs both renderers' transitions enabled and a fitted bar at each end. With reduced motion, the guide starts with transitions disabled. Pick **Off** for either event to skip it independently. For session actions, use `candybar.startupAnimation` and `candybar.switchAnimation` as the pick keys. The file uses the field names above.
 
 ### Celebrate a recovery
 

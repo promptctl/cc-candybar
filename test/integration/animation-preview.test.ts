@@ -81,6 +81,18 @@ test("Debug plays the fitted Juiced bar repeatedly, starting on delivery and sca
     bar = await frame(0.04, accept);
   }
   await click("🍫");
+  await click("look");
+  await click("startup");
+  const previews = linksOf(bar).filter((link) =>
+    link.text.includes("▶ Preview"),
+  );
+  expect(previews.map((link) => link.text.trim())).toEqual(["▶ Preview"]);
+  await click("▶ Preview");
+  expect(body(bar)).not.toMatch(/Cranberry|[█▓▒░]/u);
+  expect(bar.motion).toBe("moves");
+  bar = await settle();
+  expect(body(bar)).toContain("Cranberry");
+  await click("🍫");
   await click("⁈");
   expect(textOf(bar)).toContain(`Candybar v${PACKAGE_VERSION}`);
   expect(textOf(bar)).toContain("juiced statusline");
@@ -107,7 +119,7 @@ test("Debug plays the fitted Juiced bar repeatedly, starting on delivery and sca
     await click(speed);
     await click("Replay last");
     expect(body(bar)).toBe(rejected);
-    expect(textOf(bar)).toContain("Tmux Pane · Type In");
+    expect(textOf(bar)).toContain("Type In · reverse");
     expect(body(await advance(10 * delay))).toBe(halfway);
     bar = await settle();
     expect(body(bar)).toBe(plain);

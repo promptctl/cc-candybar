@@ -1,7 +1,7 @@
 import { panelRows } from "../src/bar-window/panel-rows";
 import type { EntranceName } from "../src/config/animation-settings";
 import { MOVING_FPS } from "../src/config/lanes";
-import { entrances } from "../src/render/animation-examples";
+import { entrances } from "../src/render/animations";
 import { encodeAnsi, type Frame } from "../src/render/frame";
 import { fitEntrance } from "../src/render/glyph-frame";
 import type { Entrance } from "./guide-api";
@@ -25,7 +25,7 @@ export function fitStartup(frame: Frame<string>, name: EntranceName, seed: numbe
       for (let n = 0; (n * 1000) / MOVING_FPS < plan.duration; n++) add((n * 1000) / MOVING_FPS);
       add(plan.duration);
       return {
-        filename: "juiced-" + name + "-" + seed + ".cast",
+        filename: "ansi-" + name + "-" + seed + ".cast",
         bytes: new TextEncoder().encode(lines.join("\n") + "\n").buffer,
         type: "application/x-asciicast",
       };

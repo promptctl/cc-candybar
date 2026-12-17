@@ -127,17 +127,17 @@ const erase = shadedCursor(
   ),
 );
 
-export const scrambleIn: GlyphAnimation = {
-  schedule: assemble,
-  glyphs: { enter: glyphEffect(scramble), exit: erase },
-};
+// [LAW:composability] Reverse the label deadlines without reversing
+// keystrokes inside a label. Either order accepts any glyph paint.
+export const labelOrders = {
+  forward: assemble,
+  reverse: (labels, seed) => assemble(labels.toReversed(), seed),
+} satisfies Record<string, typeof assemble>;
 
-// Reverse the deadlines in fitted reading order, so even after a wrap
-// the final label settles first. Each label still types left to right.
-export const typeIn: GlyphAnimation = {
-  schedule: (labels, seed) => assemble(labels.toReversed(), seed),
-  glyphs: { enter: perRow(shadedCursor(glyphEffect(typewriter))), exit: erase },
-};
+export const glyphPaints = {
+  scramble: { enter: glyphEffect(scramble), exit: erase },
+  typeIn: { enter: perRow(shadedCursor(glyphEffect(typewriter))), exit: erase },
+} satisfies Record<string, GlyphMotion>;
 
 // [LAW:one-type-per-behavior] Both presentations paint the same fitted
 // glyph identities, including after projection into pixel coordinates.

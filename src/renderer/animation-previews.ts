@@ -1,10 +1,10 @@
-import type { Drawing, Lane } from "../config/lanes.js";
+import type { AnimationRenderer } from "../render/encodings.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import {
   ANIMATION_GROUPS,
   PREVIEW_RATES,
   type WindowPreview,
-} from "../render/animation-examples.js";
+} from "../render/animations.js";
 import type { Frame } from "../render/frame.js";
 import type { GlyphAnimation } from "../render/glyph-motion.js";
 import type { Subscriptions } from "../renderer-interface/interface.js";
@@ -82,16 +82,12 @@ export class AnimationPreviews {
   draw(
     session: SessionId,
     frame: Frame,
-    drawing: Drawing,
-    lane: Lane | null,
-    view: { debugging: boolean; visible: boolean },
+    renderer: AnimationRenderer,
+    debugging: boolean,
     readings: Readings,
   ): PreviewDraw | undefined {
     const request = this.active.get(session);
-    if (!request || drawing.by === "request") return;
-    const window = drawing.surface === "window";
-    // A terminal feed may still be serving the handoff line under WebKit.
-    if (window !== (lane === "window") || !view.visible) return;
+    if (!request) return;
     const accept = (next?: Preview) => () => {
       if (this.active.get(session) !== request) return;
       if (next) this.active.set(session, next);
@@ -104,13 +100,14 @@ export class AnimationPreviews {
     );
     const here =
       request.target === "debug"
-        ? view.debugging
+        ? debugging
         : !frame.rows.some((row) => row.kind === "menu");
     if (!here || !barRows.length) return { frame, accept: accept() };
     if (request.kind === "impact")
       return {
         frame,
-        window: window ? { ...request.playback, barRows } : undefined,
+        window:
+          renderer === "webkit" ? { ...request.playback, barRows } : undefined,
         accept: accept(),
       };
 

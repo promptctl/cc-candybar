@@ -1,6 +1,6 @@
 import { Timeline } from "@promptctl/rich-js";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { switchMotion } from "../../src/render/animation-examples";
+import { switchMotion } from "../../src/render/animations";
 import { inPixels } from "../../src/render/picture";
 import { graphical, mountImpact, settledBodies, type Projection } from "../../src/window-app/impact";
 import { Bar } from "./bar";
@@ -129,7 +129,7 @@ function presentHandoff(links: HTMLElement, player: Player) {
     const after = capture(links, map);
     if (!after) return stop();
     const { before, destination } = active;
-    const choice = switchMotion(map.display.switchAnimation ?? 'letters', map.renderer === 'juiced');
+    const choice = switchMotion(map.cells ? "ansi" : "webkit", map.display.switchAnimation);
     if (!choice) return stop();
     const view = { x: pane.scrollLeft, y: pane.scrollTop, w: pane.clientWidth, h: pane.clientHeight };
     const motion = mountImpact(stage, before, after, view, {

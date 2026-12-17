@@ -18,7 +18,9 @@ import {
 import { composeBar, parseFrame, plainOf, textOf } from "../../src/render/frame";
 import { hitMapOf } from "../../src/render/hit-map";
 import {
+  LANES,
   MOVING_FPS,
+  rendererOf,
   UNFOLLOWED_FEEDS,
   type Lane,
 } from "../../src/config/lanes";
@@ -39,6 +41,9 @@ import {
 } from "../helpers/session-rig";
 import { answered, handIn, presentOf, READ } from "../helpers/main-renderer";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
+import { feedAnswers } from "../../src/daemon/foundations/render-answers";
+import { STARTUP_CHOICES } from "../../src/config/animation-settings";
+import { keyedBy } from "../../src/config/keyed-by";
 import { TEST_SIGNER } from "../helpers/link-signer";
 import { linksOf } from "../../src/click/read";
 import { DAEMON_EVENT_HOLD_S, joinedEvent } from "../../src/utils/event-hold";
@@ -454,24 +459,61 @@ describe("a statusline request for a bar a lane draws", () => {
     return drawn.frame.bar;
   };
 
+  // [LAW:behavior-not-structure] Follow the same session through each
+  // publisher. The pane adds pointer targets beside the common ANSI.
+  test.each(keyedBy(STARTUP_CHOICES).names)(
+    "%s delivers the same animation to both terminals",
+    async (choice) => {
+      const publish = publishingFrames(TEST_SIGNER);
+      const answers = feedAnswers();
+      async function play(lane: "statusline" | "pane") {
+        const t = renderer();
+        const context = wheeling(rendererOf(lane), {
+          effect: "none",
+          startupAnimation: choice,
+        });
+        answered(await configure(t, context, true));
+        answered(await viewing(t.r, [lane]));
+        const samples = [];
+        // Follow the requested cadence. A delayed draw would add a lag
+        // warning to the labels we're comparing.
+        for (let elapsed = 0; elapsed <= 2;) {
+          const offer = await dueFrame(t.r, elapsed);
+          const bar = publish(offer.bar, {
+            renderer: DEFAULT_RENDERER_NAME,
+            session: SESSION,
+          });
+          const reply = answers[LANES[lane].encoding](bar);
+          if (!reply.ok || !("output" in reply)) throw Error("Expected ANSI");
+          if (lane === "pane")
+            expect(reply).toHaveProperty("hits", hitMapOf(bar));
+          samples.push({
+            output: reply.output,
+            motion: bar.motion,
+            deadline: bar.nextChange,
+          });
+          answered(await done(t.r, { session: SESSION, id: offer.receipt }, true));
+          if (bar.motion !== "moves") break;
+          const next = t.parts.feeds.next();
+          if (next === null || next <= elapsed) throw Error("Stalled startup");
+          elapsed = next;
+        }
+        return samples;
+      }
+      const status = await play("statusline");
+      expect(await play("pane")).toEqual(status);
+      const first = status[0]!;
+      expect(first.output.includes("alpha")).toBe(choice === "off");
+      expect(first.motion === "moves").toBe(choice !== "off");
+      expect(status.at(-1)!.output).toContain("alpha");
+      expect(status.at(-1)!.motion).not.toBe("moves");
+    },
+  );
+
   describe.each([
     ["juiced", "statusline", "juicedTransitions"],
     ["tmux", "pane", "tmuxTransitions"],
   ] as const)("%s startup", (chosen, lane, setting) => {
-    test("the same startup choice plays on either lane and a disabled entrance leaves live words", async () => {
-      for (const choice of ["typeIn", "scramble", "off"]) {
-        const t = renderer();
-        const context = wheeling(chosen, {effect:"none", startupAnimation:choice});
-        answered(await configure(t, context, true));
-        answered(await viewing(t.r, [lane]));
-        const first = await dueFrame(t.r);
-        const text = textOf(first.bar);
-        expect(text.includes("alpha")).toBe(choice==="off");
-        expect(/[█▓▒░]/u.test(text)).toBe(choice==="typeIn");
-        answered(await done(t.r, { session: SESSION, id:first.receipt }, true));
-      }
-    });
-
     test("a rejected offer leaves startup ready for the first accepted frame", async () => {
       const t = renderer();
       const context = wheeling(chosen, { effect: "none" });
@@ -584,20 +626,20 @@ describe("a statusline request for a bar a lane draws", () => {
       // A new request context and a native poll leave the running cue alone.
       await through(0.1);
       await answeredAt(t, 0.1, original);
-      // The system controls precede both labels. In reverse order the
-      // final label lands first while those controls are still typing.
+      // Under Auto the system controls precede both labels in either
+      // terminal. The updated reading lands before the last label.
       const label = "é👩‍💻 Long label";
       const early = await through(0.62);
-      expect(textOf(early.bar).includes(label)).toBe(lane === "pane");
+      expect(textOf(early.bar)).not.toContain(label);
       expect(textOf(early.bar)).not.toContain("Readout 48487");
       const staggered = await through(1.14);
       expect(textOf(staggered.bar)).toContain("Readout 48487");
-      expect(textOf(staggered.bar).includes(label)).toBe(lane === "pane");
+      expect(textOf(staggered.bar)).not.toContain(label);
       await answeredAt(t, 1.17, updated);
       const current = await through(1.21);
       expect(textOf(current.bar)).toContain("Readout 41000");
-      expect(textOf(current.bar).includes("█")).toBe(lane === "pane");
-      expect(textOf(current.bar).includes(label)).toBe(lane === "pane");
+      expect(textOf(current.bar)).not.toContain("█");
+      expect(textOf(current.bar)).not.toContain(label);
 
       const settled = await through(1.4);
       expect(textOf(settled.bar)).toContain("Readout 41000");

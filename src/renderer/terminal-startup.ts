@@ -1,28 +1,11 @@
-import type { Drawing, Lane, TerminalLane } from "../config/lanes.js";
+import type { Lane, TerminalLane } from "../config/lanes.js";
+import type { DrawnGlobals } from "../config/effective-globals.js";
+import type { AnimationRenderer } from "../render/encodings.js";
 import type { Frame } from "../render/frame.js";
 import type { GlyphAnimation } from "../render/glyph-motion.js";
-import {
-  AUTOMATIC,
-  type StartupAnimation,
-} from "../config/animation-settings.js";
-import { entrances } from "../render/animation-examples.js";
+import { startupMotion } from "../render/animations.js";
 import { fitEntrance } from "../render/glyph-frame.js";
 import type { Readings, Tick } from "../utils/instant.js";
-
-type TerminalAnimations = Readonly<Record<TerminalLane, GlyphAnimation>>;
-const DEFAULT_ANIMATIONS: TerminalAnimations = {
-  statusline: entrances[AUTOMATIC.statusline].motion,
-  pane: entrances[AUTOMATIC.pane].motion,
-};
-
-export function startupAnimations(
-  choice: StartupAnimation,
-): TerminalAnimations | null {
-  if (choice === "off") return null;
-  if (choice === "auto") return DEFAULT_ANIMATIONS;
-  const { motion } = entrances[choice];
-  return { statusline: motion, pane: motion };
-}
 
 // [LAW:types-are-the-program] Only a bound entrance can play. Only a
 // playing entrance owns a clock. A spent admission keeps neither.
@@ -50,19 +33,21 @@ export function selectStartup(startup: Startup, lane: Lane | null): Startup {
   return { kind: "ready", seed: startup.seed, lane };
 }
 
-export type StartupView = "visible" | "passive" | "covered" | "disabled";
+// [LAW:types-are-the-program] A visible startup has exactly one motion.
+export type StartupView = GlyphAnimation | "passive" | "covered" | "disabled";
 
 // [LAW:single-enforcer] Only a visible terminal feed can spend startup.
 // The local window presents independently of the feed's receipts.
 export function startupViewOf(
-  drawing: Drawing,
-  enabled: boolean,
-  body: { readonly visible: boolean; readonly covered: boolean },
+  renderer: AnimationRenderer | undefined,
+  settings: Pick<DrawnGlobals, "transitions" | "startupAnimation">,
+  covered: boolean,
 ): StartupView {
-  if (drawing.by === "request" || drawing.surface === "window" || !body.visible)
-    return "passive";
-  if (!enabled) return "disabled";
-  return body.covered ? "covered" : "visible";
+  if (renderer !== "ansi") return "passive";
+  const motion =
+    settings.transitions && startupMotion(settings.startupAnimation);
+  if (!motion) return "disabled";
+  return covered ? "covered" : motion;
 }
 
 type StartupDecision =
@@ -105,7 +90,6 @@ export function drawStartup(
   frame: Frame,
   view: StartupView,
   readings: Readings,
-  animations: TerminalAnimations | null = DEFAULT_ANIMATIONS,
 ): StartupDraw {
   if (
     startup.kind === "finished" ||
@@ -113,15 +97,13 @@ export function drawStartup(
     view === "passive"
   )
     return { frame };
-  if (view === "disabled" || !animations)
-    return finish(startup, frame, "disabled");
+  if (view === "disabled") return finish(startup, frame, "disabled");
   if (view === "covered")
     return startup.kind === "playing"
       ? finish(startup, frame, "interrupted")
       : { frame };
 
-  const { lane } = startup;
-  const drawn = drawEntrance(animations[lane], startup, frame, readings, 1);
+  const drawn = drawEntrance(view, startup, frame, readings, 1);
   if (typeof drawn.next === "string") return finish(startup, frame, drawn.next);
   return {
     frame: drawn.frame,
@@ -130,7 +112,7 @@ export function drawStartup(
         ? undefined
         : {
             from: startup,
-            next: { ...drawn.next, lane },
+            next: { ...drawn.next, lane: startup.lane },
             event: "started",
           },
   };

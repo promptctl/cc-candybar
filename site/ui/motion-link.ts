@@ -1,5 +1,5 @@
 import { keyedBy } from "../../src/config/keyed-by";
-import { PREVIEW_RATES } from "../../src/render/animation-examples";
+import { PREVIEW_RATES } from "../../src/render/animations";
 import { PACKAGE_VERSION } from "../../src/version";
 import { EVENTS, type EventName } from "./motion-player";
 
@@ -26,10 +26,13 @@ export interface Moment extends Choices {
 
 export function openMoment(source: string): Moment {
   const p = new URLSearchParams(location.hash.slice(1));
-  const chosen = keyedBy(EVENTS).names.find((e) => e === p.get("event"));
+  // Older shared moments name the host display in the fragment.
+  const saved = p.get("event");
+  const event = saved === "web" ? "webkit" : saved === "juiced" ? "ansi" : saved;
+  const chosen = keyedBy(EVENTS).names.find((e) => e === event);
   return {
     source: p.get("source") ?? source,
-    event: chosen ?? "juiced",
+    event: chosen ?? "ansi",
     columns: widths(number(p.get("columns"), 84, 180)),
     seed: Math.round(number(p.get("seed"), 813, 0xffffffff)),
     at: number(p.get("at"), 0, Number.MAX_SAFE_INTEGER),

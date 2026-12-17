@@ -63,7 +63,7 @@ import { type SessionSource } from "./session-source.js";
 import { runInAction } from "mobx";
 import type { WorldStates } from "./world-states.js";
 import { startupViewOf } from "./terminal-startup.js";
-import type { WindowPreview } from "../render/animation-examples.js";
+import type { WindowPreview } from "../render/animations.js";
 import { PACKAGE_VERSION } from "../version.js";
 import { isPending } from "../utils/outcome.js";
 import {
@@ -76,7 +76,7 @@ import { withoutEffects, wornBy, type PassageFrame } from "../render/effect.js";
 import {
   drawingCadence,
   drawingRenderer,
-  RENDERERS,
+  visibleAnimationRenderer,
   MOVING_FPS,
   feedsFact,
   runsEffects,
@@ -1091,32 +1091,24 @@ export function drawRender(
       readings,
     );
   const live = panel ? standIn(frame, panel.rows, panel.nextChange) : frame;
-  const lane = RENDERERS[drawnBy].lane;
-  const visible = lane !== null && feeds[lane].shown;
-  const preview = parts.worldStates.previews.draw(
-    sessionId,
-    live,
-    drawing,
-    lane,
-    {
-      debugging,
-      visible:
-        !panel &&
-        ((drawing.by === "feed" && drawing.surface === "window") || visible),
-    },
-    readings,
-  );
+  const renderer = visibleAnimationRenderer(drawnBy, drawing, feeds);
+  const preview =
+    renderer && !panel
+      ? parts.worldStates.previews.draw(
+          sessionId,
+          live,
+          renderer,
+          debugging,
+          readings,
+        )
+      : undefined;
   const { frame: body, change: startup } = preview
     ? { frame: preview.frame, change: undefined }
     : parts.worldStates.sampleStartup(
         sessionId,
         live,
-        startupViewOf(drawing, current.transitions, {
-          visible,
-          covered: Boolean(panel),
-        }),
+        startupViewOf(renderer, current, Boolean(panel)),
         readings,
-        current.startupAnimation,
       );
   const fx = wornBy(memory.motion);
   // Each named selection lists its loop times in the same order as its

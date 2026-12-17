@@ -5,8 +5,6 @@ import {
   landing,
   lettering,
   shatter,
-  toJuiced,
-  fromJuiced,
   fracture,
 } from "../../src/render/impact";
 import {
@@ -17,7 +15,8 @@ import {
   rain,
   varied,
 } from "../../src/render/approach";
-import { typeIn } from "../../src/render/glyph-motion";
+import { glyphPaints } from "../../src/render/glyph-motion";
+import { transitions } from "../../src/render/animations";
 import { light, recoil } from "../../src/render/response";
 import { movingFront, pointBurst, swarmOf } from "../../src/render/launch";
 import { partKey } from "../../src/render/part";
@@ -43,6 +42,8 @@ function bar() {
   );
 }
 
+const scrambleIn = transitions.scrambleIn.motion;
+const backspaceOut = transitions.backspaceOut.motion;
 const start = bar(),
   end = bar();
 const options = { seed: 5, floor: 54, replace: new Set(["left"]) };
@@ -63,8 +64,8 @@ test("a landing's light can play without its recoil", () => {
 
 test.each([
   shatter,
-  toJuiced,
-  { ...toJuiced, enter: lettering(typeIn.glyphs) },
+  scrambleIn,
+  { ...scrambleIn, enter: lettering(glyphPaints.typeIn) },
 ])(
   "live readings keep their beat and released particles through a refit %#",
   (motion) => {
@@ -223,10 +224,10 @@ test("four paths converge on the same face, neighbors and metal", () => {
 });
 
 test("the same fitted cells can scramble, type or backspace under the sparks", () => {
-  const change = impact(start, end, { ...options, motion: toJuiced });
+  const change = impact(start, end, { ...options, motion: scrambleIn });
   const other = impact(start, end, {
     ...options,
-    motion: { ...toJuiced, enter: lettering(typeIn.glyphs) },
+    motion: { ...scrambleIn, enter: lettering(glyphPaints.typeIn) },
   });
   const enter = change.plan.cues.find((c) => c.kind === "enter")!;
   const ms = (enter.start + enter.impact) / 2;
@@ -251,7 +252,7 @@ test("the same fitted cells can scramble, type or backspace under the sparks", (
   expect(change.at(rest).whole).toBe("after");
   expect(change.at(rest).done).toBe(false);
   expect(change.at(rest)).toEqual(other.at(rest));
-  const reverse = impact(end, start, { ...options, motion: fromJuiced });
+  const reverse = impact(end, start, { ...options, motion: backspaceOut });
   const exit = reverse.plan.cues.find((c) => c.kind === "exit")!;
   const during = reverse.at(exit.impact + 10);
   expect(read(during)).toContain("█");
@@ -300,7 +301,7 @@ test("recoil and flash can each play on their own with no replaced labels or deb
 });
 
 test("seeking back across a timed kick replays the same letters, contacts and cooling", () => {
-  const settings = { ...options, motion: toJuiced };
+  const settings = { ...options, motion: scrambleIn };
   const original = impact(start, end, settings);
   const entry = original.plan.cues.find((cue) => cue.kind === "enter")!;
   const hit = (entry.start + entry.impact) / 2 + 0.375;

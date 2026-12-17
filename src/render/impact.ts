@@ -8,12 +8,7 @@ import {
   type Cue,
   type Solid,
 } from "./choreography.js";
-import {
-  hasLabel,
-  paintGlyphs,
-  scrambleIn,
-  type GlyphAnimation,
-} from "./glyph-motion.js";
+import { hasLabel, paintGlyphs, type GlyphAnimation } from "./glyph-motion.js";
 import {
   movingFront,
   pointBurst,
@@ -105,9 +100,7 @@ export function landing(choose: (cue: Cue) => Approach = varied): Effect {
 
 // [LAW:one-source-of-truth] The host may have drawn only part of a run.
 // Sample its actual glyph identities in place, including a wrapped cursor.
-export function lettering(
-  paint: GlyphAnimation["glyphs"] = scrambleIn.glyphs,
-): Effect {
+export function lettering(paint: GlyphAnimation["glyphs"]): Effect {
   return (cue) => ({
     launches: pointBurst(cue),
     draw: (_, solid) => ({
@@ -132,8 +125,6 @@ export const shatter: Composition = {
   enter: landing(),
   response: recoil,
 };
-export const toJuiced: Composition = { ...shatter, enter: lettering() };
-export const fromJuiced: Composition = { ...shatter, exit: lettering() };
 
 const still: Effect = () => ({ launches: [], draw: () => intact });
 
@@ -199,7 +190,7 @@ function prepare(plan: Choreography, effectOf: Effect) {
 
 /** Compose two fitted pixel drawings over one physical floor.
  *
- *     const motion = { ...fromJuiced, enter: landing(() => orbit) };
+ *     const motion = { ...shatter, enter: landing(() => orbit) };
  *     const change = impact(before, after, { seed, floor, motion });
  *     const frame = change.at(elapsed);
  *

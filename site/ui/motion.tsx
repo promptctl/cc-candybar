@@ -1,15 +1,18 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  AUTOMATIC,
+  DEFAULT_SWITCH,
+  entranceName,
   ENTRANCES,
+  GLYPH_PAINTS,
+  LABEL_ORDERS,
   STARTUP_CHOICES,
   SWITCH_CHOICES,
   type StartupAnimation,
   type SwitchAnimation,
 } from "../../src/config/animation-settings";
 import { keyedBy } from "../../src/config/keyed-by";
-import { PREVIEW_RATES } from "../../src/render/animation-examples";
+import { PREVIEW_RATES } from "../../src/render/animations";
 import { Cues, Flight, ms } from "./motion-timing";
 import type { Particle } from "../../src/render/metal";
 import { PACKAGE_VERSION } from "../../src/version";
@@ -65,7 +68,7 @@ function Stage({
   notify: (s: string) => void;
 }) {
   const { config } = fitted;
-  const { startupAnimation: initialStartup = "auto", switchAnimation: initialSwitch = "letters" } = config.globals;
+  const { startupAnimation: initialStartup = "auto", switchAnimation: initialSwitch = DEFAULT_SWITCH } = config.globals;
   const [startup, chooseStartup] = useState<StartupAnimation>(initialStartup);
   const [switching, chooseSwitch] = useState<SwitchAnimation>(initialSwitch);
   const [event, select] = useState(start.event);
@@ -86,9 +89,9 @@ function Stage({
   const stage = useRef<HTMLDivElement>(null);
   const controls = useRef<ReturnType<typeof playhead> | null>(null);
   const position = useRef(start.at);
-  const name = startup === "auto" ? AUTOMATIC.statusline : startup;
+  const name = entranceName(startup);
   const entrance = useMemo(
-    () => (name === "off" ? undefined : fitted.terminal.entrance(name, seed)),
+    () => name && fitted.terminal.entrance(name, seed),
     [fitted, name, seed],
   );
   const edited = useMemo(() => {
@@ -136,13 +139,30 @@ function Stage({
     }
     follow(false);
   }
-  function pair(part: "paint" | "order", value: string) {
-    const next = keyedBy(ENTRANCES).names.find((key) => {
-      const a = ENTRANCES[key],
-        b = ENTRANCES[name === "off" ? AUTOMATIC.statusline : name];
-      return part === "paint" ? a.paint === value && a.order === b.order : a.order === value && a.paint === b.paint;
-    });
-    if (next) chooseStartup(next);
+  function pickEntrance(choice: StartupAnimation) {
+    chooseStartup(choice);
+    chooseEvent("startup");
+  }
+  // [LAW:one-source-of-truth] Offer only the pairs a saved bar can play.
+  function variants(part: "paint" | "order") {
+    if (!name) return;
+    const keep = part === "paint" ? "order" : "paint";
+    const options = keyedBy(ENTRANCES).names.filter((id) => ENTRANCES[id][keep] === ENTRANCES[name][keep]);
+    return (
+      <label>
+        {part === "paint" ? "Glyphs" : "Label order"}
+        <select value={name} onChange={(e) => pickEntrance(e.target.value as StartupAnimation)}>
+          {options.map((id) => {
+            const { paint, order } = ENTRANCES[id];
+            return (
+              <option key={id} value={id}>
+                {part === "paint" ? GLYPH_PAINTS[paint] : LABEL_ORDERS[order]}
+              </option>
+            );
+          })}
+        </select>
+      </label>
+    );
   }
   async function clipboard(label: string, text: string) {
     try {
@@ -247,13 +267,7 @@ function Stage({
           <h2>Compose</h2>
           <label>
             Startup
-            <select
-              value={startup}
-              onChange={(e) => {
-                chooseStartup(e.target.value as StartupAnimation);
-                chooseEvent("startup");
-              }}
-            >
+            <select value={startup} onChange={(e) => pickEntrance(e.target.value as StartupAnimation)}>
               {keyedBy(STARTUP_CHOICES).names.map((k) => (
                 <option key={k} value={k}>
                   {STARTUP_CHOICES[k].label}
@@ -261,36 +275,8 @@ function Stage({
               ))}
             </select>
           </label>
-          {name !== "off" && (
-            <>
-              <label>
-                Label order
-                <select
-                  value={ENTRANCES[name].order}
-                  onChange={(e) => {
-                    pair("order", e.target.value);
-                    chooseEvent("startup");
-                  }}
-                >
-                  <option value="forward">Forward</option>
-                  <option value="reverse">Reverse</option>
-                </select>
-              </label>
-              <label>
-                Glyphs
-                <select
-                  value={ENTRANCES[name].paint}
-                  onChange={(e) => {
-                    pair("paint", e.target.value);
-                    chooseEvent("startup");
-                  }}
-                >
-                  <option value="scramble">Scramble</option>
-                  <option value="typeIn">Type In</option>
-                </select>
-              </label>
-            </>
-          )}
+          {variants("order")}
+          {variants("paint")}
           <label>
             Switch
             <select
@@ -298,7 +284,7 @@ function Stage({
               onChange={(e) => {
                 kick(undefined);
                 chooseSwitch(e.target.value as SwitchAnimation);
-                chooseEvent(flight ? event : "juiced");
+                chooseEvent(flight ? event : "ansi");
               }}
             >
               {keyedBy(SWITCH_CHOICES).names.map((k) => (
@@ -318,7 +304,7 @@ function Stage({
                 if (entrance) notify("Downloaded " + download(entrance.recording(speed.rate)));
               }}
             >
-              Juiced .cast ↓
+              ANSI .cast ↓
             </button>
           </div>
           <button

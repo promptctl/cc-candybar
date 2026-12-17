@@ -1,8 +1,14 @@
 import {
   ANIMATION_GROUPS,
   PREVIEW_RATES,
-} from "../render/animation-examples.js";
-import { AUTOMATIC, ENTRANCES } from "./animation-settings.js";
+  transitions,
+} from "../render/animations.js";
+import {
+  STARTUP_CHOICES,
+  SWITCHES,
+  entranceName,
+} from "./animation-settings.js";
+import { keyedBy } from "./keyed-by.js";
 import type { ActionDecl } from "./action.js";
 import type {
   ContainerNode,
@@ -63,15 +69,13 @@ export const STARTUP_PREVIEW = {
     `{{ if eq .startupAnimation.effective "off" }}Startup off` +
     `{{ else if not ${animated} }}Preview needs Juiced, Tmux Pane or WebKit` +
     `{{ else if not .transitions.effective }}Enable transitions to preview` +
-    `{{ else if eq .startupAnimation.effective "auto" }}` +
-    preview(AUTOMATIC.statusline, "▶ Preview Juiced") +
-    "  " +
-    preview(AUTOMATIC.pane, "▶ Preview Tmux Pane") +
-    Object.keys(ENTRANCES)
-      .map(
-        (id) =>
-          `{{ else if eq .startupAnimation.effective "${id}" }}${preview(id)}`,
-      )
+    keyedBy(STARTUP_CHOICES)
+      .names.map((choice) => {
+        const id = entranceName(choice);
+        return id
+          ? `{{ else if eq .startupAnimation.effective "${choice}" }}${preview(id)}`
+          : "";
+      })
       .join("") +
     "{{ end }}",
 };
@@ -80,8 +84,19 @@ export const SWITCH_PREVIEW = {
     `{{ if eq .switchAnimation.effective "off" }}Switch off` +
     `{{ else if not ${windowed} }}Preview needs WebKit` +
     `{{ else if not (and .webTransitions.effective .juicedTransitions.effective) }}Enable WebKit and Juiced transitions to preview` +
-    `{{ else if eq .switchAnimation.effective "shatter" }}${preview("shatter")}` +
-    `{{ else }}${preview("toJuiced", "▶ Enter Juiced")}  ${preview("fromJuiced", "▶ Leave Juiced")}{{ end }}`,
+    Object.entries(SWITCHES)
+      .map(([choice, { to }]) => {
+        const ids = new Set(Object.values(to));
+        const buttons = [...ids].map((id) =>
+          preview(
+            id,
+            ids.size === 1 ? undefined : "▶ " + transitions[id].label,
+          ),
+        );
+        return `{{ else if eq .switchAnimation.effective "${choice}" }}${buttons.join("  ")}`;
+      })
+      .join("") +
+    "{{ end }}",
 };
 
 // [LAW:locality-or-seam] The open door carries the switch, so both views

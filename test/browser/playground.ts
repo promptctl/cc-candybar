@@ -42,11 +42,16 @@ async function visit() {
   click("Copy moment link");
   await until("missing moment", () => !!copied);
   const hash = new URL(copied).hash;
+  if (!hash.includes("event=ansi")) throw Error("Missing ANSI destination in moment");
   seek(0);
   await until("could not rewind", () => !button("Contact at"));
-  location.hash = hash;
+  // Reopen a link shared before the playground named the drawing format.
+  location.hash = hash.replace("event=ansi", "event=juiced");
   await until("moment changed", () => text(".readings") === readings && button("¼×")?.ariaPressed === "true");
-  click("Juiced startup");
+  if (button("WebKit → ANSI")?.ariaPressed !== "true") throw Error("Wrong switch direction");
+  location.hash = hash.replace("event=ansi", "event=web");
+  await until("missing return switch", () => button("ANSI → WebKit")?.ariaPressed === "true");
+  click("ANSI startup");
   await until("missing startup", () => !button("Clear kick"));
   seek(260);
   await until("missing paint", () => !!text("output")?.startsWith("260"));
@@ -54,7 +59,9 @@ async function visit() {
   const glyphs = Array.from(document.querySelectorAll("label"))
     .find((label) => label.textContent?.startsWith("Glyphs"))!
     .querySelector("select")!;
-  glyphs.value = "typeIn";
+  const typed = Array.from(glyphs.options).find((o) => o.text === "Type In");
+  if (!typed) throw Error("No Type In paint");
+  glyphs.value = typed.value;
   glyphs.dispatchEvent(new Event("change", { bubbles: true }));
   await until(
     "lost the fitted entrance",

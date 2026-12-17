@@ -95,13 +95,13 @@ export async function fit(guide: Guide, source: string, columns: number, signal:
     measure.textContent = "0000000000";
     const bounds = measure.getBoundingClientRect();
     const cell = { width: bounds.width / 10, height: bounds.height };
-    const web = webProjection(measure, guide, display);
-    const juiced = terminalProjection(measure, windowRows(terminal), cell);
+    const webkit = webProjection(measure, guide, display);
+    const ansi = terminalProjection(measure, windowRows(terminal), cell);
     const size = {
       w: Math.ceil(
         Math.max(
           (columns + CLAUDE_STATUSLINE_INSET) * cell.width,
-          ...web.picture.lines.flat().map((g) => g.box.x + g.box.w),
+          ...webkit.picture.lines.flat().map((g) => g.box.x + g.box.w),
         ),
       ),
       h: Math.max(display.lines.length, terminal.lines.length) * cell.height,
@@ -109,8 +109,8 @@ export async function fit(guide: Guide, source: string, columns: number, signal:
     if (!size.h) throw Error("The fitted bar has no visible rows.");
     const signature = ({ picture }: Projection) =>
       picture.lines.map((line) => line.map((g) => [g.text, g.part, g.box, g.ink, g.paper]));
-    const id = textHash(JSON.stringify([size, signature(web), signature(juiced)])).toString(16);
-    return { config, web, juiced, terminal, cell, size, id };
+    const id = textHash(JSON.stringify([size, signature(webkit), signature(ansi)])).toString(16);
+    return { config, webkit, ansi, terminal, cell, size, id };
   } finally {
     measure.remove();
   }
