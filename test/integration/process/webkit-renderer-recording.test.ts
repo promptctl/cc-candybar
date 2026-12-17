@@ -6,12 +6,12 @@ import { sendRender } from "../../../scripts/lib/daemon/requests";
 import { daemonArgs } from "../../../src/daemon/acquire";
 import { frameRequest, renderBody } from "../../helpers/daemon-e2e";
 import { sessionProbe } from "../../helpers/stage-window-replay";
-import { stagePanel, testOnHostedMac } from "../../helpers/packaged-webkit";
+import { stagePanel, testWithVisiblePanels } from "../../helpers/packaged-webkit";
 import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../../helpers/test-end";
 import { windowTerminal } from "../../helpers/window-terminal";
 
-testOnHostedMac(
+testWithVisiblePanels(
   "record a live narrow pending cell and a menu shrunk to the statusline's rows",
   async () => {
     const root = testDir("ccb-replay-");
@@ -25,9 +25,6 @@ testOnHostedMac(
       path.join(assets, "fixture-terminal"),
       "146 columns, 36 rows",
     );
-    // This recording needs an actually presentable child; native wheel tests
-    // separately cover panels hidden by other windows.
-    fs.writeFileSync(path.join(assets, "fixture-terminal-frontmost"), "");
     const config = path.join(root, "replay.json");
     const pipe = path.join(root, "source");
     execFileSync("mkfifo", [pipe]);

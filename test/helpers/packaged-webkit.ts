@@ -11,13 +11,10 @@ import {
   RUNTIME_MANIFEST,
 } from "../../src/install/renderer-asset";
 
-// [LAW:effects-at-boundaries] Leave desktop smoke tests out of local Jest,
-// even when reproducing CI with its capture paths and a prebuilt helper.
-// TestDisplay.swift also enforces isolation for standalone native launches.
-export const testOnHostedMac =
-  process.platform === "darwin" &&
-  process.env.GITHUB_ACTIONS === "true" &&
-  process.env.RUNNER_ENVIRONMENT === "github-hosted"
+// [LAW:effects-at-boundaries] Only pnpm test:webkit opts into covering the
+// desktop. TestDisplay.swift checks the same opt-in at native entry points.
+export const testWithVisiblePanels =
+  process.platform === "darwin" && process.env.CANDYBAR_VISIBLE_PANEL_TESTS === "1"
     ? test
     : test.skip;
 

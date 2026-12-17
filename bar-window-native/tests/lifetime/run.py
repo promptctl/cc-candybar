@@ -208,7 +208,7 @@ def main():
     parser.add_argument('--dwell', type=float, default=2)
     parser.add_argument('--detached', type=float, default=15)
     parser.add_argument('--background-only', action='store_true',
-                        help='skip display assertions on the hosted Mac (the fixture still opens windows)')
+                        help='skip display assertions (the fixture still opens windows)')
     args = parser.parse_args()
     require(args.dwell > 0 and args.detached > 0, 'positive observation intervals required')
     args.output.mkdir()

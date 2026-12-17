@@ -24,7 +24,7 @@ import { atTestEnd, eventually, testDir } from "../../helpers/test-end";
 import { glyphProbe, verifyGlyphPaint } from "../../helpers/webkit-glyph-paint";
 import {
   stagePanelWithCover,
-  testOnHostedMac,
+  testWithVisiblePanels,
   windowStats,
 } from "../../helpers/packaged-webkit";
 import { processes } from "../../../scripts/bench/visible-window/resources";
@@ -38,7 +38,7 @@ import os from "node:os";
 
 type ScreenLockStatus = "locked" | "unlocked" | "unknown";
 
-testOnHostedMac(
+testWithVisiblePanels(
   "the visible WebKit wheel paints between host inputs and accepts a speed click",
   async () => {
     const metrics = process.env.CANDYBAR_WINDOW_METRICS_DIR;
