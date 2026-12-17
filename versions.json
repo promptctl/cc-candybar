@@ -4,15 +4,22 @@
     {
       "version": "pr-1149",
       "ref": "refs/pull/1149/merge",
-      "sha": "4f63d2950c3c8ab14668bc49a7a7c42a5513c0a4",
-      "timestamp": "2026-12-17T06:00:15.856Z",
+      "sha": "d195d3307a864ef270c918bd86937e38b5354bde",
+      "timestamp": "2026-12-17T06:03:51.257Z",
       "commits": [
         {
-          "sha": "4f63d2950c3c8ab14668bc49a7a7c42a5513c0a4",
+          "sha": "d195d3307a864ef270c918bd86937e38b5354bde",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T05:57:57Z",
-          "message": "Merge 38bfc1af4c429283b80aece6fc7e82e46ed489d7 into 26b535eca8beeb87b750d2569f607b79a329ed44\n"
+          "timestamp": "2026-12-17T06:02:12Z",
+          "message": "Merge cce7808c41b5cf86eba30dc61de2eef1ac5dff69 into 26b535eca8beeb87b750d2569f607b79a329ed44\n"
+        },
+        {
+          "sha": "cce7808c41b5cf86eba30dc61de2eef1ac5dff69",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T23:01:57-07:00",
+          "message": "refactor(proc): the launch deadline's task name is in the launch's table, and its proof asserts only the answer\n\nThe deadline timer's task name sat inline in its `clock.after` call while\nthe deferred turn that judges it was named in the launch's `tasks` table.\nBoth are in the table now, and the name's text is unchanged.\n\nThe comment above the deadline said an exit delivered \"before the\ndeadline's turn\" is heard first. Read as the deferred turn that judges,\nthat is false: an exit delivered after the loop has read its input for\nthat turn is not heard before the judgment. It now says \"before the\ndeadline's timer fired\", which is the exit already waiting as input.\n\nThe held-loop helper returns only after its last hold has seen the bound\npass, so each case's `expect(heldMs).toBeGreaterThan(BOUND_MS)` checked\nthe helper's own loop again and could not fail. The two assertions and the\nreturned `heldMs` are gone. The hold itself, the scripts, the expected\nanswers and the timeouts are unchanged.\n\nNo behaviour changes.\n"
         },
         {
           "sha": "38bfc1af4c429283b80aece6fc7e82e46ed489d7",
