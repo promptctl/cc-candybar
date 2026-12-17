@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=a50213e133fc">
+  <link rel="stylesheet" href="../style.css?v=c0d5f18c3c31">
 <title>Interaction authoring: actions, menus, groups · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -980,7 +980,7 @@ truncates rather than staying reachable past a new edit).</p>
 <tbody><tr>
 <td><code>startupAnimation</code></td>
 <td><code>auto</code> (default), <code>scramble</code>, <code>reverseScramble</code>, <code>forwardTypeIn</code>, <code>typeIn</code>, <code>off</code></td>
-<td>First fitted bar on a pushed terminal. Auto scrambles Juiced labels in order and types Tmux Pane labels in reverse order. Reverse changes the order of labels.</td>
+<td>The first visible ANSI bar in Juiced or Tmux Pane. Auto uses <code>scramble</code> on both. <code>typeIn</code> types the last label first, the previous pane default. <code>forwardTypeIn</code> starts at the first label.</td>
 </tr>
 <tr>
 <td><code>switchAnimation</code></td>
@@ -988,7 +988,7 @@ truncates rather than staying reachable past a new edit).</p>
 <td>Between WebKit and Juiced. Letters scrambles into Juiced and backspaces on the way back. Shatter &amp; Assemble moves pieces both ways.</td>
 </tr>
 </tbody></table>
-</div><p>The next event takes your choice. The polled statusline shows the current bar directly. A switch needs both renderers&#39; transitions enabled and a fitted bar at each end. With reduced motion, the guide starts with transitions disabled. Pick <strong>Off</strong> for either event to skip it independently. For session actions, use <code>candybar.startupAnimation</code> and <code>candybar.switchAnimation</code> as the pick keys. The file uses the field names above.</p>
+</div><p>Reverse changes the order in which labels settle. Each label still types left to right. WebKit can preview the same lettering on its fitted rows. The next event takes your choice. The polled statusline shows the current bar directly. A switch needs both renderers&#39; transitions enabled and a fitted bar at each end. With reduced motion, the guide starts with transitions disabled. Pick <strong>Off</strong> for either event to skip it independently. For session actions, use <code>candybar.startupAnimation</code> and <code>candybar.switchAnimation</code> as the pick keys. The file uses the field names above.</p>
 <h3 id="celebrate-a-recovery"><a href="#celebrate-a-recovery">Celebrate a recovery</a></h3><p>Paste this into a fresh session with the WebKit window. Click <strong>Deploy failing</strong>. The next label flashes, recoils and lights its neighbors. Click again to return to failing. Only the next recovery gets the full effect.</p>
 <figure class="sample ">
     <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>

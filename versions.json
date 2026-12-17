@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1171",
-      "ref": "refs/pull/1171/merge",
-      "sha": "681acb51aebec39137aeef3ccb963e2ec81854dd",
-      "timestamp": "2026-12-17T17:57:02.458Z",
-      "commits": [
-        {
-          "sha": "681acb51aebec39137aeef3ccb963e2ec81854dd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T10:55:25-07:00",
-          "message": "Merge fd39728053caf6ee9f6e8965fb95169628eee942 into a50213e133fcc435aeaf40bec4a9031123d2909b\n"
-        },
-        {
-          "sha": "fd39728053caf6ee9f6e8965fb95169628eee942",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T10:54:59-07:00",
-          "message": "fix(motion): share ANSI animations across Juiced and Tmux Pane\n\nSelect motion by the drawing and retain lane identity only for delivery. Resolve the same recipes for startup, handoff, previews and recordings.\n\nLit: candybar-animation-j1pc.x25\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "a50213e133fcc435aeaf40bec4a9031123d2909b",
-      "timestamp": "2026-12-17T16:52:48.071Z",
+      "sha": "c0d5f18c3c31eba19fb32b647622d1c8274955f3",
+      "timestamp": "2026-12-17T18:02:20.257Z",
       "commits": [
         {
-          "sha": "a50213e133fcc435aeaf40bec4a9031123d2909b",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-17T16:50:13Z",
-          "message": "chore(release): set `package.json` to 1.300.0\n\n## [1.300.0](https://github.com/promptctl/cc-candybar/compare/v1.299.0...v1.300.0) (2026-12-17)\n\n### Features\n\n* **menu:** a button per coding agent launches it in a new tmux window ([#1163](https://github.com/promptctl/cc-candybar/issues/1163)) ([70a0787](https://github.com/promptctl/cc-candybar/commit/70a0787bc1636e45eb0b2d93370943c2536dbb44))\n"
+          "sha": "c0d5f18c3c31eba19fb32b647622d1c8274955f3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T11:00:47-07:00",
+          "message": "fix(motion): share ANSI animations across Juiced and Tmux Pane (#1171)\n\nSelect motion by the drawing and retain lane identity only for delivery. Resolve the same recipes for startup, handoff, previews and recordings.\n\nLit: candybar-animation-j1pc.x25"
         }
       ]
     }
