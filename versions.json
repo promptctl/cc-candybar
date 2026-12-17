@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1169",
+      "ref": "refs/pull/1169/merge",
+      "sha": "8eb2adfd4fac26088f95eb830ee0046b0629d3b4",
+      "timestamp": "2026-12-17T16:13:54.219Z",
+      "commits": [
+        {
+          "sha": "8eb2adfd4fac26088f95eb830ee0046b0629d3b4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:12:08-07:00",
+          "message": "Merge 9e35514b4ae4299cebe20411ec4f0b182370e28d into 7ed8c67c08b71e357caae2188893372141f80aa8\n"
+        },
+        {
+          "sha": "9e35514b4ae4299cebe20411ec4f0b182370e28d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:11:57-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/remove-markdown-content-tests\n"
+        },
+        {
+          "sha": "3149e9e4ede7c642f3405f339d51db5d3a93f524",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:03:57-07:00",
+          "message": "test: remove assertions on Markdown content\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1170",
       "ref": "refs/pull/1170/merge",
       "sha": "de353d3a4edd2b4e5e0d854d406ca276bf009b88",
@@ -42,28 +71,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T09:07:06-07:00",
           "message": "fix(menu): keep Debug controls live while previewing the bar (#1168)\n\n* feat(motion): choose entrances and switches and bind a response to a reading\n\ncandybar-transitions-kfe1.zb3\n\n* fix(config): expose both animation names to templates without the storage prefix\n\n* fix(menu): keep Debug controls live while previewing the bar\n\nAnimate the fitted bar rows independently of the menu. Replay wakes the feed even when the last selection is unchanged. Suspend automatic dismissal while Debug is open and restore it on exit.\n\ncandybar-transitions-kfe1.fh1"
-        }
-      ]
-    },
-    {
-      "version": "pr-1169",
-      "ref": "refs/pull/1169/merge",
-      "sha": "bbd16282501d422b9c572abbf67c51240c9fd84c",
-      "timestamp": "2026-12-17T16:08:15.672Z",
-      "commits": [
-        {
-          "sha": "bbd16282501d422b9c572abbf67c51240c9fd84c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:06:22-07:00",
-          "message": "Merge 3149e9e4ede7c642f3405f339d51db5d3a93f524 into ce0df3ee15ac68c346620b0b12938ce06434c9df\n"
-        },
-        {
-          "sha": "3149e9e4ede7c642f3405f339d51db5d3a93f524",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:03:57-07:00",
-          "message": "test: remove assertions on Markdown content\n"
         }
       ]
     },
