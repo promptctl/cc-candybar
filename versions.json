@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1161",
+      "ref": "refs/pull/1161/merge",
+      "sha": "1562780c2dc57feb7ce121d41a0149ec4a0b2bc6",
+      "timestamp": "2026-12-17T11:33:33.707Z",
+      "commits": [
+        {
+          "sha": "1562780c2dc57feb7ce121d41a0149ec4a0b2bc6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:30:13-07:00",
+          "message": "Merge 4eade119634457239aa4f94282b2d7ad46e3896d into c55231a33e6028c30af51c67b358bceec6608546\n"
+        },
+        {
+          "sha": "4eade119634457239aa4f94282b2d7ad46e3896d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:29:47-07:00",
+          "message": "feat(site): switch a running terminal between WebKit and Juiced in place\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1116",
       "ref": "refs/pull/1116/merge",
       "sha": "fda1eee52c04b9732f454c4b766ff4773f943d2e",
