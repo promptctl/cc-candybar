@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=b743adb0dcef">
+  <link rel="stylesheet" href="../style.css?v=d8f3558c9a58">
 <title>Interaction authoring: actions, menus, groups · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -35,15 +35,13 @@
     <!--
   Interaction authoring reference — written for an AGENT config author.
 
-  Snippet contract (enforced by test/integration/doc-snippets.test.ts):
+  Snippet conventions:
     ```json5 check:pass   — a complete config expected to load and draw in the fixture.
     ```json5 check:fail   — a complete config expected to report a diagnostic.
     ```error              — the expected text of that diagnostic.
     ```json5 file:<path>  — a file written verbatim at <path>, relative to every
                             config snippet, before any snippet runs.
   Every ```json5 block in this file MUST carry one of the two annotations.
-  Do not edit a snippet or a quoted error without running the test — the quoted
-  strings are asserted against the real loader, not transcribed.
 -->
 
 <h1 id="interaction-authoring-actions-menus-groups">Interaction authoring: actions, menus, groups</h1><p>From a source checkout, draw the configuration in a sample session through the
@@ -970,6 +968,43 @@ truncates rather than staying reachable past a new edit).</p>
 <p>Each renderer has its own <strong>fade in/out</strong> checkbox in <strong>🎨 look</strong>. Check <strong>native statusline fade in/out</strong> or set <code>globals.nativeTransitions</code> to <code>true</code> to see reels on the polled statusline. Fades start off there and on in the juiced statusline, tmux pane and WebKit window. To change those defaults, set <code>juicedTransitions</code>, <code>tmuxTransitions</code> or <code>webTransitions</code> in <code>globals</code>. Replace the old <code>globals.transitions</code> key with the settings you want for each renderer. The bar drops an old shared session pick.</p>
 <p>Templates can read <code>.transitions.effective</code>, <code>.animationSpeed.effective</code> and <code>.engine.effective</code> for the renderer drawing this frame. If a tmux pane is still starting, these read the native statusline’s settings. Use <code>.tmuxTransitions.effective</code> to read the pane’s own choice at any time. A cache key can read that member, but the three frame-dependent values can change between draws.</p>
 <p>An ordinary setting change follows the speed of the renderer drawing the bar, such as <code>globals.nativeSpeed</code> on the polled statusline. On a polled statusline the reel reserves a whole refresh for the starting option and a whole refresh for an intermediate choice, even at a faster speed. With transitions off, the first frame after the click shows the chosen values. In either case, the wrench can edit the landing immediately, Save writes the chosen values, and one Undo restores the previous settings.</p>
+<h3 id="choose-an-entrance-and-a-switch"><a href="#choose-an-entrance-and-a-switch">Choose an entrance and a switch</a></h3><p>Open <strong>🍫 → 🎨 look</strong>. Open <strong>startup</strong> or <strong>switch</strong>, choose a treatment, then use <strong>▶ Preview</strong> or one of the two direction buttons. Preview closes the menu and plays once on your bar. Use <strong>💾 save</strong> to keep the choices. <strong>↶</strong> undoes a change and <strong>↺</strong> resets one setting. For slower playback, choose <strong>🍫 → ⁈ → Debug</strong>, a speed (<strong>¼×</strong>, <strong>½×</strong> or <strong>1×</strong>) and an animation.</p>
+<div class="scroll-table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field in <code>globals</code></th>
+<th>Choices</th>
+<th>When it plays</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>startupAnimation</code></td>
+<td><code>auto</code> (default), <code>scramble</code>, <code>reverseScramble</code>, <code>forwardTypeIn</code>, <code>typeIn</code>, <code>off</code></td>
+<td>First fitted bar on a pushed terminal. Auto scrambles Juiced labels in order and types Tmux Pane labels in reverse order. Reverse changes the order of labels.</td>
+</tr>
+<tr>
+<td><code>switchAnimation</code></td>
+<td><code>letters</code> (default), <code>shatter</code>, <code>off</code></td>
+<td>Between WebKit and Juiced. Letters scrambles into Juiced and backspaces on the way back. Shatter &amp; Assemble moves pieces both ways.</td>
+</tr>
+</tbody></table>
+</div><p>The next event takes your choice. The polled statusline shows the current bar directly. A switch needs both renderers&#39; transitions enabled and a fitted bar at each end. With reduced motion, the guide starts with transitions disabled. Pick <strong>Off</strong> for either event to skip it independently. For session actions, use <code>candybar.startupAnimation</code> and <code>candybar.switchAnimation</code> as the pick keys. The file uses the field names above.</p>
+<h3 id="celebrate-a-recovery"><a href="#celebrate-a-recovery">Celebrate a recovery</a></h3><p>Paste this into a fresh session with the WebKit window. Click <strong>Deploy failing</strong>. The next label flashes, recoils and lights its neighbors. Click again to return to failing. Only the next recovery gets the full effect.</p>
+<figure class="sample ">
+    <figcaption>Working config<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">globals</span>: { <span class="hljs-attr">startupAnimation</span>: <span class="hljs-string">&quot;forwardTypeIn&quot;</span>, <span class="hljs-attr">switchAnimation</span>: <span class="hljs-string">&quot;shatter&quot;</span> },
+  <span class="hljs-attr">variables</span>: { <span class="hljs-attr">rollout</span>: { <span class="hljs-attr">kind</span>: <span class="hljs-string">&quot;state&quot;</span>, <span class="hljs-attr">key</span>: <span class="hljs-string">&quot;rollout&quot;</span>, <span class="hljs-attr">default</span>: <span class="hljs-string">&quot;failing&quot;</span> } },
+  <span class="hljs-attr">actions</span>: { <span class="hljs-attr">advance</span>: { <span class="hljs-attr">set</span>: <span class="hljs-string">&quot;rollout&quot;</span>, <span class="hljs-attr">cycle</span>: [<span class="hljs-string">&quot;failing&quot;</span>, <span class="hljs-string">&quot;healthy&quot;</span>] } },
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">deploy</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&#x27;{{ webSignal &quot;deploy/production&quot; .rollout &quot;failing&quot; &quot;healthy&quot; &quot;flash&quot; &quot;recoil&quot; &quot;reflection&quot; }}{{ action &quot;advance&quot; (printf &quot;Deploy %s&quot; .rollout) }}&#x27;</span>,
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;deploy&quot;</span>, <span class="hljs-string">&quot;context&quot;</span>] },
+}</code></pre></figure>
+<p><code>webSignal name value</code> tracks one reading in a placement. Append the previous value, the new value and one or more effects. <code>flash</code> lights the reading, <code>recoil</code> moves it and nearby labels, and <code>reflection</code> lights its neighbors. Keep just <code>&quot;recoil&quot;</code> to try movement alone. A new name establishes a baseline. Unchanged values stay quiet and other changes keep the ordinary sweep. Juiced and Tmux Pane briefly light changed readings. Turn off the drawing renderer’s transitions to keep just the label updates.</p>
+<p>For a real feed, <a href="./live-sessions.html#show-what-changed">try the deployment and health examples</a>.</p>
 <h3 id="deal-an-editable-look"><a href="#deal-an-editable-look">Deal an editable look</a></h3><p>Click <strong>🎰 deal</strong> beside the theme in <strong>🎨 look</strong> or in the <strong>✎ arrange</strong> toolbar to mix the bar’s look and give each placement its own theme, named palette style, variation, shade, two outer endcaps and an outgoing seam. With transitions enabled, the deal spins through those settings’ options. Each pick is immediately editable. Undo restores the preceding look in one step. In Arrange, Save keeps your changes and Cancel restores the look you started editing.</p>
 <p>Each reel in a deal runs on elapsed <strong>real seconds</strong> from the click. It cycles through its choices, then leaves progressively longer gaps between clicks. Each setting has its own starting position and lands between three and eight seconds after receipt. A placement can keep changing shade after its theme has landed. A join can hold its final shape while its neighbours still change its colours.</p>
 <p>The statusline and a feed sample the same deal. At one poll per second you see fewer of the early clicks. Changing renderer or adjusting its animation speed during a deal keeps every reel’s original stop time. With transitions off, the mixed look appears on the first draw.</p>
@@ -2597,6 +2632,7 @@ segment&#39;s name as its id:</p>
 <h3 id="a-setting-value-the-setting-does-not-have"><a href="#a-setting-value-the-setting-does-not-have">A setting value the setting does not have</a></h3><p>A <code>set</code> on a setting&#39;s key (<code>theme</code>, <code>style</code>, <code>effect</code>, <code>preset</code>, <code>endcaps</code>,
 <code>variation</code>, <code>shade</code>, <code>harmonySpread</code>, <code>harmonyCount</code>, <code>harmonyRun</code>, <code>autoWrap</code>, <code>padding</code>, <code>menuTimeout</code>,
 <code>nativeTransitions</code>, <code>juicedTransitions</code>, <code>tmuxTransitions</code>, <code>webTransitions</code>,
+<code>candybar.startupAnimation</code>, <code>candybar.switchAnimation</code>,
 <code>renderer</code>, <code>nativeSpeed</code>, <code>juicedSpeed</code>, <code>tmuxSpeed</code>, <code>webSpeed</code>) may only write members of
 that setting&#39;s domain. Anything else would load, be admitted by the click
 gate, and change nothing. The check covers a <code>to</code>, a <code>cycle</code>&#39;s members, a

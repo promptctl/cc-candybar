@@ -141,6 +141,23 @@
             "web"
           ]
         },
+        "startupAnimation": {
+          "enum": [
+            "auto",
+            "scramble",
+            "typeIn",
+            "reverseScramble",
+            "forwardTypeIn",
+            "off"
+          ]
+        },
+        "switchAnimation": {
+          "enum": [
+            "letters",
+            "shatter",
+            "off"
+          ]
+        },
         "nativeSpeed": {
           "enum": [
             "1x",
@@ -2254,6 +2271,23 @@
                   "juiced",
                   "tmux",
                   "web"
+                ]
+              },
+              "startupAnimation": {
+                "enum": [
+                  "auto",
+                  "scramble",
+                  "typeIn",
+                  "reverseScramble",
+                  "forwardTypeIn",
+                  "off"
+                ]
+              },
+              "switchAnimation": {
+                "enum": [
+                  "letters",
+                  "shatter",
+                  "off"
                 ]
               },
               "nativeSpeed": {

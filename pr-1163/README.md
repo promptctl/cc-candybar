@@ -46,6 +46,10 @@ The installer runs the staged statusline client before committing the upgrade. I
 
 Restart Claude Code. The statusline appears with the bundled default layout — an identity row (host, directory, gitaculous) over a status row (model, context, autocompact, cacheTimer, block, weekly, activity). On macOS, Cmd-clicking clickable cells fires `cc-candybar://` URL verbs that the daemon dispatches (via the URL handler registered in step 2).
 
+**About and animation previews.** Open 🍫 and choose **⁈** beside **✖** to see the running version and renderer. Open **Debug** and pick an animation. The controls stay open while the bar plays it. Pick another animation or change the speed and choose **↻ Replay last** to see the same motion at 1×, ½× or ¼×. Juiced, Tmux Pane and WebKit can show both startup animations. WebKit also offers transitions and individual effects. Choose **Debug ▾** to collapse the controls, **⁈** to return to your tab or **✖** to close the menu. Preview choices last for the session and leave your settings and edits alone.
+
+**Choose an animation.** Under **🍫 → 🎨 look**, choose **startup** for Juiced and Tmux Pane entrances or **switch** for the handoff between WebKit and Juiced. Preview the choice, pick **Off** to skip that event, or use **💾 save** to keep it. [Try a clickable recovery and see all choices](docs/interaction-authoring.md#choose-an-entrance-and-a-switch).
+
 **Plain clicks over SSH with tmux.** On the machine running Claude Code, use tmux with mouse mode enabled and support for `mouse_hyperlink`. Run `cc-candybar tmux-clicks | tmux source-file -` inside tmux, then left-click 🍫 in the native statusline to open the menu. The terminal sends its ordinary mouse event over SSH. tmux forwards the signed link to Candybar on that host. This needs no software on the connecting machine. Actions such as opening a file take place on the SSH host. To load the binding on server startup, add `run-shell 'cc-candybar tmux-clicks | tmux source-file -'` to the host's tmux config. The binding uses the standard `MouseDown1Pane` action for other clicks. If you have customized that key, use your existing action in the final branch of the printed binding.
 
 **Cmd-click over SSH on macOS.** A Cmd-click opens on the Mac the terminal is on. On the SSH host run `cc-candybar ssh-config ALIAS`, where ALIAS is the `Host` your Mac uses, and add the lines it prints to the Mac's `~/.ssh/config`. Run `cc-candybar install` on the Mac to set up the URL handler and forward directory. Copy links use the Mac’s clipboard. Open-in-editor links open the remote path in VS Code on the Mac through Remote - SSH. If your forward's socket filename contains only the key ID, regenerate its stanza and reconnect so the filename includes the SSH host alias.
@@ -79,7 +83,6 @@ The running bar shows config and source diagnostics under `⚠`. From a source c
 
 Open the diagnostics indicator to read a message. The arrows at the right move one screen at a time and the track jumps within the message. **Auto-scroll** moves one line per second, or one line every two seconds at **slow** speed. It stays checked at the end. The bottom toolbar lets you return to the top, switch messages, or copy the complete diagnostic. **✕** closes the viewer.
 
-<!-- The check:pass fence below is exercised by test/integration/doc-snippets.test.ts. -->
 
 ```json5 check:pass
 // A theme, one new segment, and the row it joins. Everything else — the
@@ -98,15 +101,21 @@ Open the diagnostics indicator to read a message. The arrows at the right move o
 
 Saving the file triggers a hot-reload of every active session.
 
+### Slow down a switch
+
+Open the [motion playground](https://promptctl.github.io/cc-candybar/main/motion.html). Choose **¼×** or **½×**, then **Play**. Drag back through a collision, or choose **Juiced startup** to try a different glyph effect on the same labels. [Replay a moment](docs/live-sessions.md#replay-a-moment) explains how to share a frame, copy the configuration and play a recording in a terminal.
+
 ### Floating window on macOS
 
-In a local tmux session, open **🎨 look → 📺 renderer** and choose **WebKit window** (`globals.renderer: "web"` in a config file). The choice applies to this session immediately. Use **Save** to keep it in the configuration file. Claude Code continues to draw its own statusline above the reserved rows. The bar stays above its terminal when you click into it and leaves keyboard focus there. A window raised over the terminal also covers the bar. Choose **native statusline** to close the window.
+In a local tmux session, open **🎨 look → 📺 renderer** and choose **WebKit window** (`globals.renderer: "web"` in a config file). The choice applies to this session immediately. Use **Save** to keep it in the configuration file. Candybar places the window over the rows Claude Code actually printed, leaving the prompt and hint visible. The bar stays above its terminal when you click into it and leaves keyboard focus there. A window raised over the terminal also covers the bar. Choose **native statusline** to close the window.
 
-The window reserves space beneath a tiled tmux pane. If a floating tmux pane covers those rows, Candybar hides the window until they are visible again. A session running inside a floating tmux pane keeps its statusline.
+To see the switch, choose **juiced statusline** in the same picker, then choose **WebKit window** to go back. Save any draft first. If Claude needs to restart, Candybar resumes the conversation before the animation begins. Once Juiced takes over, the window closes. Enable **fade in/out** for both renderers and turn off Reduce Motion to see the effect.
+
+If a floating tmux pane covers the statusline, Candybar hides the window until the rows are visible again. A session running inside a floating tmux pane keeps its statusline.
 
 Sweep the pointer across the window to draw a **prism wake**. Three strands of light braid behind the pointer and dissolve when it stops. The window respects the macOS Reduce Motion setting.
 
-The **WebKit window** follows Claude’s tmux pane and draws the bar from the renderer running inside WebKit. It reserves up to half the pane’s usable rows and scales taller menus to fit. The helper uses macOS Accessibility to measure terminal cells. When a window cannot be placed, Claude Code keeps its interactive bar and diagnostics show the reason. Existing configs can remove `windowPlacement`.
+The **WebKit window** follows Claude’s tmux pane and draws the bar from the renderer running inside WebKit. It follows the printed rows as the transcript grows and scales taller menus to fit. The helper uses macOS Accessibility to measure terminal cells. When a window cannot be placed, Claude Code keeps its interactive bar and diagnostics show the reason. Existing configs can remove `windowPlacement`.
 
 iTerm2 and Terminal.app report cell positions through Accessibility. Kitty uses its authorized local remote-control socket. When Ghostty or WezTerm supplies grid dimensions without a cell origin, Candybar estimates the side margins from the space around the grid. WezTerm also assumes its default half-row of bottom padding. Custom padding can shift the inset. In WezTerm the bar can stay visible during GUI scrollback.
 

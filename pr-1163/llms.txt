@@ -6,6 +6,9 @@ All paths here are relative to this file. The examples are complete JSON5 config
 
 ## Pick a starting point
 
+- [Motion playground](./motion.html) and [replay instructions](./docs/live-sessions.md#replay-a-moment) for seeking a fitted switch, composing an entrance and exporting a Juiced asciicast.
+- [Choose startup and switch animations](./docs/interaction-authoring.md#choose-an-entrance-and-a-switch) with `globals.startupAnimation` and `globals.switchAnimation`. [Bind a recovery](./docs/interaction-authoring.md#celebrate-a-recovery) with `webSignal name value from to` followed by one or more of `"flash"`, `"recoil"`, `"reflection"`. Keep counters out of the value so repeated polls stay quiet.
+
 - [Animate a live reading](./docs/live-sessions.md#give-a-reading-a-live-meter) with `webMeter value capacity`, `webFlow beat`, `webSignal name value` and `webTrace callID destination result`. The [service monitor](./examples/plugins/service/plugin.json5) uses the same readings for text, WebKit motion and [pushed ANSI](./docs/live-sessions.md#animate-an-ansi-statusline). Keep the text meaningful on its own.
 
 - [Live sessions](./docs/live-sessions.md) covers the browser-local Qwen session and [downloadable connector](./candybar-connect.cjs). See the [monitor layout](./examples/plugin-service.json5), [service plugin](./examples/plugins/service/plugin.json5), [app](./examples/plugins/service/app.mjs), [Node host](./examples/plugins/service/serve.mjs), [action client](./examples/plugins/service/control.mjs), [tool loop](./site/repair.ts), [worker](./site/ui/qwen.worker.ts), [session projection](./site/activity.ts), [connector](./site/connector.ts) and [local session layout](./examples/recipes/claude.json5).

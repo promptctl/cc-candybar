@@ -2,32 +2,38 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "ce31ab12af944be40422c0d9bf713568c19e4794",
-      "timestamp": "2026-12-17T16:37:40.218Z",
-      "commits": [
-        {
-          "sha": "ce31ab12af944be40422c0d9bf713568c19e4794",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:36:21-07:00",
-          "message": "test: remove assertions on Markdown content (#1169)\n\n* test: remove assertions on Markdown content\n\n* test(site): sample a visible turn of the wheel"
-        }
-      ]
-    },
-    {
       "version": "pr-1163",
       "ref": "refs/pull/1163/merge",
-      "sha": "b743adb0dcef191dae90bb5efc88e51cd62a3c44",
-      "timestamp": "2026-12-17T12:58:18.328Z",
+      "sha": "d8f3558c9a587e4e528d2c5e51560b834da64ed3",
+      "timestamp": "2026-12-17T16:39:26.783Z",
       "commits": [
         {
-          "sha": "b743adb0dcef191dae90bb5efc88e51cd62a3c44",
+          "sha": "d8f3558c9a587e4e528d2c5e51560b834da64ed3",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T12:55:21Z",
-          "message": "Merge 296ff657717660a7884a02323e822f5fdc005e07 into 3942db4dfa4629aefe0d9a603e70f30680cba4a1\n"
+          "timestamp": "2026-12-17T09:37:18-07:00",
+          "message": "Merge 49b0e216be6952e7fe4774b5378b2e03124e8ab9 into ce31ab12af944be40422c0d9bf713568c19e4794\n"
+        },
+        {
+          "sha": "49b0e216be6952e7fe4774b5378b2e03124e8ab9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:36:46-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/prepare-1163\n"
+        },
+        {
+          "sha": "6c8102228e2a280cc7d5ca3597f90c675b57606f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:17:41-07:00",
+          "message": "fix: retain Claude child-session environment rule in agent definition\n"
+        },
+        {
+          "sha": "038080ff59b4e55922784634136021721d6b3d15",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:17:16-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/prepare-1163\n\n# Conflicts:\n#\tsrc/agents/claude-code-relaunch.ts\n#\tsrc/renderer-interface/wire-parse.generated.ts\n"
         },
         {
           "sha": "296ff657717660a7884a02323e822f5fdc005e07",
@@ -42,6 +48,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T05:30:50-07:00",
           "message": "feat(menu): a button per coding agent launches it in a new tmux window\n\nThe settings menu's session tab gains one ▶ button per agent whose\ndefinition says how to start it. A click opens a tmux window in the\nsession's project running `cc-candybar launch <agent>` through the\ncc-candybar beside the bundle the session's client reports, so the agent\nstarts under the bar. Outside tmux the buttons take no click and say why.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "ce31ab12af944be40422c0d9bf713568c19e4794",
+      "timestamp": "2026-12-17T16:37:40.218Z",
+      "commits": [
+        {
+          "sha": "ce31ab12af944be40422c0d9bf713568c19e4794",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:36:21-07:00",
+          "message": "test: remove assertions on Markdown content (#1169)\n\n* test: remove assertions on Markdown content\n\n* test(site): sample a visible turn of the wheel"
         }
       ]
     }

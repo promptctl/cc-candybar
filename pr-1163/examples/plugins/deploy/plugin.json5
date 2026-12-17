@@ -12,7 +12,7 @@
       // A missing data file reads as no fields: the segment hides until the
       // app writes one.
       when: '{{ hasKey .self.data "env" }}',
-      template: '⇪ {{ with .self.data }}{{ .env }} {{ if hasKey . "release" }}{{ .release }} {{ end }}{{ template "self.state" . }}{{ end }}',
+      template: '⇪ {{ with .self.data }}{{ webSignal (printf "deploy/%s" .env) (printf "%v" .state) "failing" "healthy" "flash" "recoil" "reflection" }}{{ .env }} {{ if hasKey . "release" }}{{ .release }} {{ end }}{{ template "self.state" . }}{{ end }}',
     },
   },
   helpers: {

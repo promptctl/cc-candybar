@@ -1,15 +1,13 @@
 <!--
   Interaction authoring reference — written for an AGENT config author.
 
-  Snippet contract (enforced by test/integration/doc-snippets.test.ts):
+  Snippet conventions:
     ```json5 check:pass   — a complete config expected to load and draw in the fixture.
     ```json5 check:fail   — a complete config expected to report a diagnostic.
     ```error              — the expected text of that diagnostic.
     ```json5 file:<path>  — a file written verbatim at <path>, relative to every
                             config snippet, before any snippet runs.
   Every ```json5 block in this file MUST carry one of the two annotations.
-  Do not edit a snippet or a quoted error without running the test — the quoted
-  strings are asserted against the real loader, not transcribed.
 -->
 
 # Interaction authoring: actions, menus, groups
@@ -996,6 +994,39 @@ Each renderer has its own **fade in/out** checkbox in **🎨 look**. Check **nat
 Templates can read `.transitions.effective`, `.animationSpeed.effective` and `.engine.effective` for the renderer drawing this frame. If a tmux pane is still starting, these read the native statusline’s settings. Use `.tmuxTransitions.effective` to read the pane’s own choice at any time. A cache key can read that member, but the three frame-dependent values can change between draws.
 
 An ordinary setting change follows the speed of the renderer drawing the bar, such as `globals.nativeSpeed` on the polled statusline. On a polled statusline the reel reserves a whole refresh for the starting option and a whole refresh for an intermediate choice, even at a faster speed. With transitions off, the first frame after the click shows the chosen values. In either case, the wrench can edit the landing immediately, Save writes the chosen values, and one Undo restores the previous settings.
+
+### Choose an entrance and a switch
+
+Open **🍫 → 🎨 look**. Open **startup** or **switch**, choose a treatment, then use **▶ Preview** or one of the two direction buttons. Preview closes the menu and plays once on your bar. Use **💾 save** to keep the choices. **↶** undoes a change and **↺** resets one setting. For slower playback, choose **🍫 → ⁈ → Debug**, a speed (**¼×**, **½×** or **1×**) and an animation.
+
+| Field in `globals` | Choices | When it plays |
+| --- | --- | --- |
+| `startupAnimation` | `auto` (default), `scramble`, `reverseScramble`, `forwardTypeIn`, `typeIn`, `off` | First fitted bar on a pushed terminal. Auto scrambles Juiced labels in order and types Tmux Pane labels in reverse order. Reverse changes the order of labels. |
+| `switchAnimation` | `letters` (default), `shatter`, `off` | Between WebKit and Juiced. Letters scrambles into Juiced and backspaces on the way back. Shatter & Assemble moves pieces both ways. |
+
+The next event takes your choice. The polled statusline shows the current bar directly. A switch needs both renderers' transitions enabled and a fitted bar at each end. With reduced motion, the guide starts with transitions disabled. Pick **Off** for either event to skip it independently. For session actions, use `candybar.startupAnimation` and `candybar.switchAnimation` as the pick keys. The file uses the field names above.
+
+### Celebrate a recovery
+
+Paste this into a fresh session with the WebKit window. Click **Deploy failing**. The next label flashes, recoils and lights its neighbors. Click again to return to failing. Only the next recovery gets the full effect.
+
+```json5 check:pass
+{
+  globals: { startupAnimation: "forwardTypeIn", switchAnimation: "shatter" },
+  variables: { rollout: { kind: "state", key: "rollout", default: "failing" } },
+  actions: { advance: { set: "rollout", cycle: ["failing", "healthy"] } },
+  segments: {
+    deploy: {
+      template: '{{ webSignal "deploy/production" .rollout "failing" "healthy" "flash" "recoil" "reflection" }}{{ action "advance" (printf "Deploy %s" .rollout) }}',
+    },
+  },
+  root: { h: ["model", "deploy", "context"] },
+}
+```
+
+`webSignal name value` tracks one reading in a placement. Append the previous value, the new value and one or more effects. `flash` lights the reading, `recoil` moves it and nearby labels, and `reflection` lights its neighbors. Keep just `"recoil"` to try movement alone. A new name establishes a baseline. Unchanged values stay quiet and other changes keep the ordinary sweep. Juiced and Tmux Pane briefly light changed readings. Turn off the drawing renderer’s transitions to keep just the label updates.
+
+For a real feed, [try the deployment and health examples](live-sessions.md#show-what-changed).
 
 ### Deal an editable look
 
@@ -2775,6 +2806,7 @@ Give the second its own id and each copy's menu opens on its own:
 A `set` on a setting's key (`theme`, `style`, `effect`, `preset`, `endcaps`,
 `variation`, `shade`, `harmonySpread`, `harmonyCount`, `harmonyRun`, `autoWrap`, `padding`, `menuTimeout`,
 `nativeTransitions`, `juicedTransitions`, `tmuxTransitions`, `webTransitions`,
+`candybar.startupAnimation`, `candybar.switchAnimation`,
 `renderer`, `nativeSpeed`, `juicedSpeed`, `tmuxSpeed`, `webSpeed`) may only write members of
 that setting's domain. Anything else would load, be admitted by the click
 gate, and change nothing. The check covers a `to`, a `cycle`'s members, a
