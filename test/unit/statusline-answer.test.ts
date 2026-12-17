@@ -635,7 +635,7 @@ test.each([
       { kind: "context", context: CONTEXT, worldState: WORLD, ...offer },
       { kind: "context", ...live, ...offer },
     ]);
-    expect(facts.get("juicedStartup")).toBe(eligibility);
+    expect(facts.get("terminalStartup")).toBe(eligibility);
     answered.settled(TAKEN);
   },
 );

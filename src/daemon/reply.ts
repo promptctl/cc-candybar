@@ -67,6 +67,7 @@ import { failureOf } from "./foundations/host-failure";
 import { elapsedMs, spanMs } from "../time.js";
 import { waitWithin } from "../utils/reading.js";
 import { transcriptReads } from "../utils/transcript-fs.js";
+import { eventLine } from "../utils/logfmt.js";
 import {
   rateLimitsSeen,
   transcriptSaid,
