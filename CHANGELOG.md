@@ -1,3 +1,9 @@
+## [1.294.0](https://github.com/promptctl/cc-candybar/compare/v1.293.0...v1.294.0) (2026-12-17)
+
+### Features
+
+* **site:** switch a running terminal between WebKit and Juiced in place ([#1161](https://github.com/promptctl/cc-candybar/issues/1161)) ([f079bd6](https://github.com/promptctl/cc-candybar/commit/f079bd6dc43a7b1b218c11e20a0e5d258a0cc308))
+
 ## [1.293.0](https://github.com/promptctl/cc-candybar/compare/v1.292.1...v1.293.0) (2026-12-17)
 
 ### Features
