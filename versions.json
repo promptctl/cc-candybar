@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1150",
+      "ref": "refs/pull/1150/merge",
+      "sha": "c022c3423eebaa6088c111ca2fdd406d01195a6e",
+      "timestamp": "2026-12-17T05:00:36.688Z",
+      "commits": [
+        {
+          "sha": "c022c3423eebaa6088c111ca2fdd406d01195a6e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T21:57:58-07:00",
+          "message": "Merge e7d171f22a49dc5b3549fe65ea452fa85a78ad63 into 9f58866211c17d0f4acdb93b518727c99f77e9f8\n"
+        },
+        {
+          "sha": "e7d171f22a49dc5b3549fe65ea452fa85a78ad63",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T21:56:27-07:00",
+          "message": "test(daemon): the PR-state cases script git and the forge CLI on a clock they hold\n\nThe file's cases started a real git and a stub `gh` under a daemon on the\nmachine's clock. Whether a checkout's first read answered inside its bound\nwas then the machine's to decide, and a read that did not left every field at\nits default until the repository's period, which is as long as a case's\ntimeout.\n\nThe cases now script the status, last-commit and remotes reads and the forge\nlookup on the fake spawner under the real launcher, with the daemon and that\nlauncher on one held clock. A case sends its session's first request once,\nadvances the clock, and asks for the frame: a read's programs answer in that\nadvance and at no other time.\n\nThat each session is read from its own directory, although the daemon is\nstarted from an environment that names another repository, is asserted on\nwhat the daemon started: each program of the read ran in the session's\ndirectory and was handed none of the names scoped to a repository.\n\nOne more case makes a checkout's first status read a program that never\nexits and runs the clock until the launcher's own timeout ends it. The frame\nthen draws every field at its default. The repository's period reads it\nagain, and the frame carries the branch and its PR.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1149",
       "ref": "refs/pull/1149/merge",
       "sha": "e472a6b42351f7ee7e41c4742b6dd4ccd29c4474",
