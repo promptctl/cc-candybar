@@ -17,6 +17,11 @@ test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a p
   const deployed = (file: string) => fs.readFileSync(path.join(out, file), "utf8");
   for (const file of ["style.css", "xterm.css", "guide.js", "transport.js"])
     expect(deployed("index.html")).toContain(file + "?v=709f8b8c7c0f");
+  expect(deployed("index.html")).toContain('href="./motion.html"');
+  for (const file of ["motion-player.js", "motion-style.css", "transport.js", "examples.json"]) {
+    expect(deployed("motion.html")).toContain(file + "?v=709f8b8c7c0f");
+    expect(deployed(file)).not.toHaveLength(0);
+  }
   expect(deployed("guide.js")).toContain("console.js?v=709f8b8c7c0f");
   expect(deployed("qwen.js")).toContain("web-llm.js?v=709f8b8c7c0f");
   const printed = await probed(`
