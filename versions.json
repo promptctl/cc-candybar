@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "b757c5c706c8562353d392de0f99d8a6fe69bde4",
+      "timestamp": "2026-12-17T16:31:10.968Z",
+      "commits": [
+        {
+          "sha": "b757c5c706c8562353d392de0f99d8a6fe69bde4",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-17T16:28:08Z",
+          "message": "chore(release): set `package.json` to 1.299.0\n\n## [1.299.0](https://github.com/promptctl/cc-candybar/compare/v1.298.1...v1.299.0) (2026-12-17)\n\n### Features\n\n* **guide:** replay, inspect and export a fitted Candybar animation ([#1170](https://github.com/promptctl/cc-candybar/issues/1170)) ([5e7a5c8](https://github.com/promptctl/cc-candybar/commit/5e7a5c85e6d0c21cd8c0c269a8c98d712ebf2d1f))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1169",
       "ref": "refs/pull/1169/merge",
       "sha": "3625e259c4a28c72ebce4a1fbc6b017f805535e5",
@@ -48,21 +63,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T09:03:57-07:00",
           "message": "test: remove assertions on Markdown content\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "5e7a5c85e6d0c21cd8c0c269a8c98d712ebf2d1f",
-      "timestamp": "2026-12-17T16:25:01.740Z",
-      "commits": [
-        {
-          "sha": "5e7a5c85e6d0c21cd8c0c269a8c98d712ebf2d1f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:23:08-07:00",
-          "message": "feat(guide): replay, inspect and export a fitted Candybar animation (#1170)\n\ncandybar-transitions-kfe1.g23"
         }
       ]
     },
