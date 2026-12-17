@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1116",
+      "ref": "refs/pull/1116/merge",
+      "sha": "fb0db719f07735c7a9fc3e4dfcc6c0ab297303ec",
+      "timestamp": "2026-12-17T11:22:58.138Z",
+      "commits": [
+        {
+          "sha": "fb0db719f07735c7a9fc3e4dfcc6c0ab297303ec",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:19:14-07:00",
+          "message": "Merge 9afca5ffa5bfc2f7dc3257cc67cd9958b8bc492b into aac38407b966ae36251854d2802469096f26e5a6\n"
+        },
+        {
+          "sha": "9afca5ffa5bfc2f7dc3257cc67cd9958b8bc492b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:19:01-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n\n# Conflicts:\n#\tsrc/daemon/foundations/request-deadline.ts\n#\tsrc/daemon/statusline-answer.ts\n#\tsrc/renderer/render-payload.ts\n#\ttest/integration/renderer-answer.test.ts\n"
+        },
+        {
+          "sha": "41190d8d5f3f603de39e7c05f853859b6d79d38f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T03:11:48-07:00",
+          "message": "refactor(render): a request's context and draw events share one closing check\n"
+        },
+        {
+          "sha": "78cc3309c9bfde97240f32b0b35a8f4137f4ef7b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-15T03:05:39-07:00",
+          "message": "feat(launch): start an agent under the bar from its definition, sighted from birth\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1098",
       "ref": "refs/pull/1098/merge",
       "sha": "8b573da17cd02d0e333d8cdbf90d8ea0d1254a3b",
@@ -134,35 +170,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T04:14:12-07:00",
           "message": "feat(themes): the harmony knobs shape every harmony variation (#1134)\n\n* feat(themes): the harmony knobs shape every harmony variation\n\nSpread, count and run built only a standalone `fan` variation, so on any\nharmony scheme the knob steppers changed the number shown and nothing on\nthe bar, and a lighting effect cast its hue only under `fan`.\n\nEach scheme is now its points, and the knobs lay a fan over every point:\n`count` hues `spread` degrees apart, centred on the point, held for `run`\nplaces. The hues go spoke by spoke, each spoke visiting every point, so a\nshort row already walks the scheme. Analogous is the scheme of one point,\nthe plain fan, so `fan` is no longer a variation of its own and the 🌈\nsegment no longer selects it. A count of 1 is the plain scheme. Every\nharmony variation casts its hue under a lighting effect.\n\nScheme points and fan spokes resolve through one fitter, so the separate\nnearest-safe-turn path for scheme points is gone.\n\n* fix(themes): a scheme's spokes on one root are fitted together, and the catalogue builds every variation from the knobs\n\nReview pass 1 on the harmony knobs:\n- Fit every spoke a scheme lays on one palette root as one set, so two\n  points' fans that come near each other draw distinct hues (split and\n  golden repeated a colour at the default knobs).\n- The variation catalogue holds a builder per name; a harmony scheme is\n  built from the draw's knobs and nothing reads it at resting values.\n- A spoke travels as a string with its spelling and a refusing parse side\n  by side; a fan of one spoke has one identity whatever the spread.\n- 🌈 opens the harmony variations, so the knobs have a scheme to shape.\n- The knobs box compares by value; the interning map is gone.\n- Tests pin the drawn colours and the default angles instead of asking\n  the production fit for its own answer.\n\n* fix(themes): a spoke parses only its own spelling, a scheme is fitted once, and the harmony domain change bumps the settings schema\n\nReview pass 2 on the harmony knobs:\n- The spoke parse accepts only a string that spells its own spoke back,\n  and an index past the scheme's spokes is refused by name.\n- Each scheme's roles are fitted once per palette, depth and rung, and\n  decorRole indexes them.\n- harmonyCount's domain now starts at 1 and fan left the variation enum,\n  so the settings schema is 3: an older host checks picks against its\n  own domains and would refuse a count of 1 after the gate passed it.\n- The tests' resting knobs come from the loader's floors, and the\n  distinct-hue test runs over a grid of knobs.\n\n* fix(config): the harmony segment steps through the schemes with a carousel\n\nBundled controls open carousels, not menu grids, and the segment's own\neffect control is one. The scheme carousel also shows which scheme is in\nforce, and its name returns to harmony-analogous as the effect's name\nreturns to none."
-        }
-      ]
-    },
-    {
-      "version": "pr-1116",
-      "ref": "refs/pull/1116/merge",
-      "sha": "da540c94eeb4ef9fe21194b40d5e4a42db35c026",
-      "timestamp": "2026-12-17T00:56:10.183Z",
-      "commits": [
-        {
-          "sha": "da540c94eeb4ef9fe21194b40d5e4a42db35c026",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T00:54:08Z",
-          "message": "Merge 41190d8d5f3f603de39e7c05f853859b6d79d38f into a080f33410a089707d85a1d75ca402dfd940d34a\n"
-        },
-        {
-          "sha": "41190d8d5f3f603de39e7c05f853859b6d79d38f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T03:11:48-07:00",
-          "message": "refactor(render): a request's context and draw events share one closing check\n"
-        },
-        {
-          "sha": "78cc3309c9bfde97240f32b0b35a8f4137f4ef7b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T03:05:39-07:00",
-          "message": "feat(launch): start an agent under the bar from its definition, sighted from birth\n"
         }
       ]
     }
