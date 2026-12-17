@@ -1,4 +1,5 @@
 import type { ChannelOpts, LaunchResult } from "../../src/proc/launcher";
+import { spawnErrored } from "../../src/proc/launch";
 import {
   productionTmuxServerObserver,
   type ObservationLoss,
@@ -145,17 +146,10 @@ test.each<[string, string, string[], LaunchResult, ObservationLoss]>([
 
 test("a launch that fails fails the observation with the launcher's reason", async () => {
   const { finish, lost } = observed();
-  await finish({
-    ok: false,
-    reason: "spawn-error",
-    error: "spawn tmux ENOENT",
-    stdout: "",
-    stderr: "",
-    exitCode: null,
-    signal: null,
-  });
+  const launched = spawnErrored({ kind: "not-found", program: "tmux" });
+  await finish(launched);
   expect(lost).toEqual([
-    { kind: "failed", reason: expect.stringContaining("ENOENT") },
+    { kind: "failed", reason: expect.stringContaining(launched.error) },
   ]);
 });
 
