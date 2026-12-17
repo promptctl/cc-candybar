@@ -2,52 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1153",
-      "ref": "refs/pull/1153/merge",
-      "sha": "0b423f8972efa1667c165c0c85dd81b94cc820f0",
-      "timestamp": "2026-12-17T06:17:34.823Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "c3ed8d409882d057e112845bed931aad5dcd610f",
+      "timestamp": "2026-12-17T06:22:25.165Z",
       "commits": [
         {
-          "sha": "0b423f8972efa1667c165c0c85dd81b94cc820f0",
+          "sha": "c3ed8d409882d057e112845bed931aad5dcd610f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T23:13:58-07:00",
-          "message": "Merge ad136df58e439d0267d5ffe8553d08d8edd83f06 into 689f3dcc7c3a57bc42b0989f62f5a217b7d82bd5\n"
-        },
-        {
-          "sha": "ad136df58e439d0267d5ffe8553d08d8edd83f06",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T23:13:41-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-ehk-glyph-compositions\n"
-        },
-        {
-          "sha": "5aa3b0ea050a6a043d248f847e8c3b896519308a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T23:12:01-07:00",
-          "message": "refactor(render): bind startup to one terminal lane and verify its delivery in tmux\n"
-        },
-        {
-          "sha": "af61fe2585a6f8cc9c9734bb006c5de5f432fd7b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T23:07:27-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-ehk-glyph-compositions\n"
-        },
-        {
-          "sha": "364be64464b6577ab3e1b930396d77d64b02e068",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T23:03:05-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-ehk-glyph-compositions\n"
-        },
-        {
-          "sha": "15b86a7d7760a83cee924ed26f6374540175977c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T22:57:08-07:00",
-          "message": "feat(render): compose a cursor-led tmux entrance from Juiced glyph motion\n\nTime placements once, sample their current fit and keep the clock on accepted deliveries. Compose a reverse stagger with row-wise typing in the pane. Juiced keeps its reading-order scramble and shaded backspace.\n\ncandybar-transitions-kfe1.ehk\n"
+          "timestamp": "2026-12-16T23:20:55-07:00",
+          "message": "feat(render): compose a cursor-led tmux entrance from Juiced glyph motion (#1153)\n\n* feat(render): compose a cursor-led tmux entrance from Juiced glyph motion\n\nTime placements once, sample their current fit and keep the clock on accepted deliveries. Compose a reverse stagger with row-wise typing in the pane. Juiced keeps its reading-order scramble and shaded backspace.\n\ncandybar-transitions-kfe1.ehk\n\n* refactor(render): bind startup to one terminal lane and verify its delivery in tmux"
         }
       ]
     },
@@ -98,21 +63,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T21:45:36-07:00",
           "message": "fix(proc): a child that exited inside its bound is never answered as a timeout\n\nA launch's deadline asks whether the child's group is gone, and that reads\nthe child's exit code and signal, which Node sets when its loop hears the\nexit. A loop held past the deadline runs its timers before its input, so the\ndeadline was judged before an exit the OS had already delivered was heard:\nthe launch recorded a timeout, signalled a group already gone, and answered\n`reason: \"timeout\"` beside `exitCode: 0`.\n\nThe deadline is now judged one deferred turn of the launch's clock after its\ntimer fires. The clock runs a deferred turn after the input already waiting,\nso the exit is heard first. Every deadline takes this path, whether or not\nits timer was late, and the deferred turn does what the timer's body did:\nit goes through the launch's existing end or its existing termination, so\nthe first cause still stands. The handle that cleared the deadline's timer\nclears whichever of the two is armed.\n\nThe proof holds the launching turn past a 200 ms bound by blocking the\nthread, from the check phase, where timers run before input: a child that\nexited at once is answered ok, and one that wrote and exited 7 is answered\nwith its own exit code and output.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "689f3dcc7c3a57bc42b0989f62f5a217b7d82bd5",
-      "timestamp": "2026-12-17T06:14:51.863Z",
-      "commits": [
-        {
-          "sha": "689f3dcc7c3a57bc42b0989f62f5a217b7d82bd5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T23:13:08-07:00",
-          "message": "test(ci): the worker tier's weights hold the site's four files, from sixteen runs of main's tree (#1152)\n\ntest(ci): weigh the site's four test files in the worker tier's table\n\nThe Pages site's cases run as four files (site-build, site-guide,\nsite-inspect, site-project), and none had a weight, so the deal took each\nfor the table's middle and a job started its piece late, to run on alone\nat the end of its time.\n\nThe table is regenerated by scripts/test-weights.mjs from the records of\nsixteen Release runs, each of a tree that is the tree of one of main's own\ncommits: the ten it was last made from and the six since. It printed\n\"345 of the worker run's 345 files weighed from 16 runs\". The four pieces\ngain a line, the retired site.test.ts loses its line, and 144 other files\ntake a lesser least passed time."
         }
       ]
     },
