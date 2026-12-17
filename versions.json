@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "16e40bfe9eff8812d921ba5edebc4afc3718fd64",
-      "timestamp": "2026-12-17T09:17:27.828Z",
-      "commits": [
-        {
-          "sha": "16e40bfe9eff8812d921ba5edebc4afc3718fd64",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T02:15:33-07:00",
-          "message": "test(harness): a failing daemon-backed case says what its daemon logged at warn or above, and a held bar's render ends at its test's end (#1155)\n\n* test(harness): a failing daemon-backed case says what its daemon logged at warn or above\n\nA case that runs a daemon inside the jest worker and fails now carries, in\nits failure, the lines that daemon logged at warn or above while the case\nran, under the log's path. No test file writes anything for it: the harness\nregisters each daemon's log where it builds the daemon, and the test\nenvironment marks the log as each case begins and reads it at the end of a\ncase that is failing, ahead of that case's releases.\n\nThe owner of test ends holds the marks, because a log belongs to what made\nit as a release does: the test that built the daemon, or the file for a\ndaemon built outside every test, whose log each case marks at its own\nstart. A passing case reads no log. The lines come through the log's one\nreader, after the daemon's log has drained, and the level of a line is read\nbeside the readers of a line's event kind.\n\n* test(harness): a held bar's request ends at its test's end, with the render helper's message\n\nA bar on a held clock whose value stays pending asked again every 200 ms\nuntil jest's timeout, because its request's only end was a timer on the\nheld clock, which a case inside its render never advances. Nothing stopped\nthe asks when the test ended, and the failure said only that the test timed\nout.\n\nThe daemon a bar draws on now supplies the lifetime a request runs in,\nwhere it supplied a signal. A held daemon runs each request until the held\nclock's timeout or its test's end, whichever is first, so the test's end\nstops a render that never settles: the render helper says what the daemon\nlogged across its asks, and the end names the request as it names any wait\nit stopped. A hand-run tool's request keeps its twelve seconds on the\nmachine's clock.\n\n* test(harness): a bar's directories go at the end of the case that stopped it, so a failing case still has its daemon's log\n\nMost cases that draw on a bar stop it themselves, in their own body or in\nan afterEach, and a bar's stop removed the bar's directories, its daemon's\nlog with them. The end of such a case then read a log that was gone and\nquoted nothing, which reads as a daemon that logged nothing.\n\nWhen a stopped bar's directories go is now supplied by whatever started the\nbar's daemon, as its waits are. A daemon that supplies nothing is a tool's\nand its directories go as the bar stops, as before. The bar starters in the\ntest harness supply the end of the test or file whose code stopped the bar,\nwhich is when every other daemon directory in the suite goes.\n\n* test(harness): a log that is gone is said, a case's start is bounded, and every bar on an in-worker daemon keeps its directories to its case's end\n\nWhat law review pass 1 found and was accepted, with the five hand-written\nbar starters the last commit did not reach.\n\n- The five inline starters over an in-worker daemon return the harness's one\n  spelling, so their bars' directories go at the end of the case that\n  stopped them. The removal that runs at once is exported and stated by the\n  two starters over a real process.\n- The marks a case's start waits for run under a bound, the test's timeout.\n  Jest awaits that start with no timeout. A mark still being taken at the\n  bound is kept as its failure, which only a failing case's end names.\n- A log registered for a case that has ended is named at the file's end, as\n  a wait or a release registered that late is.\n- A case can no longer hand a daemon a log of its own, so the log the daemon\n  writes and the log a failure quotes cannot be two files.\n- When the directory the harness made for a daemon no longer exists as a\n  failing case's end reads its log, the read fails and says so. The log's\n  reader answers no lines for a missing file, which read as a quiet daemon.\n\n`removeDirectories` stays optional on a bar's daemon. Two bench tools start\na bar with a starter of their own that states none, and the typecheck names\nboth once it is required.\n\n* test(harness): every bar starter states when its bar's directories go\n\n`removeDirectories` is required of a bar's daemon, and the default at its\nuse site is gone. A starter that left it unsaid took the removal that runs\nas the bar stops, and its bar lost its daemon's log there without anyone\nhaving chosen that.\n\nThe two bench tools that start a bar with a starter of their own state the\nremoval that runs at once. Both run their daemon as a real process, so\nneither changes what it does."
-        }
-      ]
-    },
-    {
       "version": "pr-1156",
       "ref": "refs/pull/1156/merge",
-      "sha": "30d26bd0a60b509ed8883c31f2d1275589df5f26",
-      "timestamp": "2026-12-17T09:10:58.060Z",
+      "sha": "2d2ed68bdcd31fffdee838b6135a58b34e84b040",
+      "timestamp": "2026-12-17T09:18:15.966Z",
       "commits": [
         {
-          "sha": "30d26bd0a60b509ed8883c31f2d1275589df5f26",
+          "sha": "2d2ed68bdcd31fffdee838b6135a58b34e84b040",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T09:09:33Z",
-          "message": "Merge 015e80f946376ff4ac118148a910be13d554801c into 6642b1fbe70ea73e5ada593440db6a65f05ea33f\n"
+          "timestamp": "2026-12-17T02:16:12-07:00",
+          "message": "Merge 906c02d8d98bee037d3b73880195f4d20b6b8acd into 16e40bfe9eff8812d921ba5edebc4afc3718fd64\n"
+        },
+        {
+          "sha": "906c02d8d98bee037d3b73880195f4d20b6b8acd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T02:15:53-07:00",
+          "message": "fix(render): resolve an impulse at its instant and replay by fitted placement\n"
         },
         {
           "sha": "015e80f946376ff4ac118148a910be13d554801c",
@@ -42,6 +34,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T02:00:18-07:00",
           "message": "feat(render): launch interacting hot metal from a fitted edge or landing\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "16e40bfe9eff8812d921ba5edebc4afc3718fd64",
+      "timestamp": "2026-12-17T09:17:27.828Z",
+      "commits": [
+        {
+          "sha": "16e40bfe9eff8812d921ba5edebc4afc3718fd64",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T02:15:33-07:00",
+          "message": "test(harness): a failing daemon-backed case says what its daemon logged at warn or above, and a held bar's render ends at its test's end (#1155)\n\n* test(harness): a failing daemon-backed case says what its daemon logged at warn or above\n\nA case that runs a daemon inside the jest worker and fails now carries, in\nits failure, the lines that daemon logged at warn or above while the case\nran, under the log's path. No test file writes anything for it: the harness\nregisters each daemon's log where it builds the daemon, and the test\nenvironment marks the log as each case begins and reads it at the end of a\ncase that is failing, ahead of that case's releases.\n\nThe owner of test ends holds the marks, because a log belongs to what made\nit as a release does: the test that built the daemon, or the file for a\ndaemon built outside every test, whose log each case marks at its own\nstart. A passing case reads no log. The lines come through the log's one\nreader, after the daemon's log has drained, and the level of a line is read\nbeside the readers of a line's event kind.\n\n* test(harness): a held bar's request ends at its test's end, with the render helper's message\n\nA bar on a held clock whose value stays pending asked again every 200 ms\nuntil jest's timeout, because its request's only end was a timer on the\nheld clock, which a case inside its render never advances. Nothing stopped\nthe asks when the test ended, and the failure said only that the test timed\nout.\n\nThe daemon a bar draws on now supplies the lifetime a request runs in,\nwhere it supplied a signal. A held daemon runs each request until the held\nclock's timeout or its test's end, whichever is first, so the test's end\nstops a render that never settles: the render helper says what the daemon\nlogged across its asks, and the end names the request as it names any wait\nit stopped. A hand-run tool's request keeps its twelve seconds on the\nmachine's clock.\n\n* test(harness): a bar's directories go at the end of the case that stopped it, so a failing case still has its daemon's log\n\nMost cases that draw on a bar stop it themselves, in their own body or in\nan afterEach, and a bar's stop removed the bar's directories, its daemon's\nlog with them. The end of such a case then read a log that was gone and\nquoted nothing, which reads as a daemon that logged nothing.\n\nWhen a stopped bar's directories go is now supplied by whatever started the\nbar's daemon, as its waits are. A daemon that supplies nothing is a tool's\nand its directories go as the bar stops, as before. The bar starters in the\ntest harness supply the end of the test or file whose code stopped the bar,\nwhich is when every other daemon directory in the suite goes.\n\n* test(harness): a log that is gone is said, a case's start is bounded, and every bar on an in-worker daemon keeps its directories to its case's end\n\nWhat law review pass 1 found and was accepted, with the five hand-written\nbar starters the last commit did not reach.\n\n- The five inline starters over an in-worker daemon return the harness's one\n  spelling, so their bars' directories go at the end of the case that\n  stopped them. The removal that runs at once is exported and stated by the\n  two starters over a real process.\n- The marks a case's start waits for run under a bound, the test's timeout.\n  Jest awaits that start with no timeout. A mark still being taken at the\n  bound is kept as its failure, which only a failing case's end names.\n- A log registered for a case that has ended is named at the file's end, as\n  a wait or a release registered that late is.\n- A case can no longer hand a daemon a log of its own, so the log the daemon\n  writes and the log a failure quotes cannot be two files.\n- When the directory the harness made for a daemon no longer exists as a\n  failing case's end reads its log, the read fails and says so. The log's\n  reader answers no lines for a missing file, which read as a quiet daemon.\n\n`removeDirectories` stays optional on a bar's daemon. Two bench tools start\na bar with a starter of their own that states none, and the typecheck names\nboth once it is required.\n\n* test(harness): every bar starter states when its bar's directories go\n\n`removeDirectories` is required of a bar's daemon, and the default at its\nuse site is gone. A starter that left it unsaid took the removal that runs\nas the bar stops, and its bar lost its daemon's log there without anyone\nhaving chosen that.\n\nThe two bench tools that start a bar with a starter of their own state the\nremoval that runs at once. Both run their daemon as a real process, so\nneither changes what it does."
         }
       ]
     },
