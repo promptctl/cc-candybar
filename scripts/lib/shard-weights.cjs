@@ -25,7 +25,8 @@ const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 /**
  * [LAW:parse-dont-validate] The table enters the deal here. The deal adds and
  * compares weights, so one that is not a number would unbalance every shard
- * and say nothing.
+ * and say nothing. A weight is the time a passed run took, which is never
+ * nothing, and the gate's report divides a file's time by it.
  * @param {string} text
  * @returns {Weights}
  */
@@ -37,8 +38,8 @@ function parseWeights(text) {
   }
   return new Map(
     Object.entries(table).map(([file, ms]) => {
-      if (!Number.isSafeInteger(ms) || ms < 0) {
-        throw new Error(`${file} weighs ${JSON.stringify(ms)}, which is not a whole number of milliseconds`);
+      if (!Number.isSafeInteger(ms) || ms <= 0) {
+        throw new Error(`${file} weighs ${JSON.stringify(ms)}, which is not a positive whole number of milliseconds`);
       }
       return [file, ms];
     }),

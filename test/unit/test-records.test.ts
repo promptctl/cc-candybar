@@ -215,16 +215,5 @@ describe("a run by shard", () => {
         "Files with no weight in the table: none",
       );
     });
-
-    // A table can weigh a file at nothing, and the deal takes it. A shard of
-    // such files has no ratio a number can hold, and the report says so.
-    test("prints no stand-in for the ratio of a shard whose files weigh nothing", () => {
-      const nothing = (name: string) => (name === file("a") || name === file("b") ? 0 : weightOf(name));
-      const lines = renderByShard("worker", byShard(RUN, nothing), []);
-      expect(lines).toContain("| 1 | 2 | 90.0 s | 0.0 s | Infinity | test/integration/a.test.ts 60.0 s | 60.0 s |");
-      expect(lines).toContain(
-        "Most loaded shard at this run's slowest runner: Infinity s (shard 2's span on shard 1's runner)",
-      );
-    });
   });
 });

@@ -246,9 +246,10 @@ describe("the committed table", () => {
     ["a weight that is not a number", '{ "test/a.test.ts": "90" }'],
     ["a weight that is a fraction", '{ "test/a.test.ts": 1.5 }'],
     ["a weight below nothing", '{ "test/a.test.ts": -1 }'],
+    ["a weight of nothing", '{ "test/a.test.ts": 0 }'],
     ["a weight that is missing", '{ "test/a.test.ts": null }'],
   ])("refuses %s, naming the file", (_what, text) => {
-    expect(() => parseWeights(text)).toThrow(/test\/a\.test\.ts weighs .* not a whole number of milliseconds/);
+    expect(() => parseWeights(text)).toThrow(/test\/a\.test\.ts weighs .* not a positive whole number of milliseconds/);
   });
 
   test.each([["a list", "[]"], ["a number", "3"], ["nothing", "null"]])("refuses %s for a table", (_what, text) => {

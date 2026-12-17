@@ -407,11 +407,6 @@ function byShard(records, weightOf) {
  * runs every file of a shard, so a slow one raises each of them by about this
  * much, and a file whose own time over its weight stands well above its
  * shard's has grown.
- *
- * [LAW:no-silent-failure] The division has no stand-in. A table can weigh a
- * file at nothing, and a shard of such files has no ratio a number holds: it
- * is `Infinity` here and in the report, and `NaN` where its time is nothing
- * too.
  * @param {ShardRow} shard
  */
 function slowdown(shard) {
