@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=6f7174717bcb">
+  <link rel="stylesheet" href="../style.css?v=7d66b997aae7">
 <title>Feeder authoring: bring a coding agent to the bar · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -64,7 +64,9 @@ same machinery every agent gets.</li>
 <p>Deliver on every change you can see, plus a heartbeat at least every 30
 seconds. When the session ends, stop delivering; the daemon retires the
 session and its bar by silence, within its sweep. If your agent tells you
-the session ended, stopping early is the whole retirement protocol.</p>
+the session ended, stopping early is the whole retirement protocol. An agent
+started with <code>cc-candybar launch</code> needs none of this to end: its session
+retires the moment its process exits.</p>
 <h2 id="what-a-sighting-says"><a href="#what-a-sighting-says">What a sighting says</a></h2><p>Only the facts with a named consumer are in the shape. Yours must carry:</p>
 <ul>
 <li><strong>sessionId</strong> — stable for the session&#39;s whole life, in the daemon&#39;s
@@ -125,6 +127,18 @@ states how to start it, as values:</p>
 continue that conversation, or <code>null</code> when the agent cannot continue one.</li>
 <li><code>addDirFlag</code>: the flag that passes it one added directory, or <code>null</code> when
 it takes none. Such an agent then starts without its added directories.</li>
+<li><code>birth</code>: how a session candybar starts is named before the agent first
+reports, so the bar that sees it start names the session the agent&#39;s own
+reports will. <code>{ by: &quot;candybar&quot;, idArgs, idPattern, relaunch }</code> is for an
+agent that takes an id to start under: candybar chooses one and passes it
+after <code>idArgs</code>, and <code>idPattern</code> is the ids the agent takes, as a regular
+expression&#39;s source. <code>relaunch</code> says how a running session restarts in
+place under the attach launcher, or is <code>null</code>; only such an agent can
+restart a session, since a restart that finds nothing saved starts the same
+session again under its id.
+<code>{ by: &quot;process&quot;, prefix }</code> is for an agent that names a session with no
+conversation yet by its own process: <code>prefix</code> then the process id, exactly
+as its hook names it.</li>
 </ul>
 <p><code>launch</code> is <code>null</code> for an agent candybar cannot start.</p>
 <p>candybar applies the rest the same way for every agent. The command runs in
@@ -143,10 +157,16 @@ else. There are no flags to set. An agent that cannot resume says
 conversation it started, rather than a fresh start that claims to be a resume.
 A launched agent reports to the bar exactly as one started by hand does,
 through its statusline hook or its feeder, into the same sighting. Launching
-adds no reporting path.</p>
+adds no reporting path. candybar names the launch in the agent&#39;s environment
+(<code>CC_CANDYBAR_LAUNCH_ID</code>), and a report that carries the agent&#39;s environment,
+as a hook or statusline command the agent runs does, says which launch its
+session belongs to, as long as the process it names is the one candybar
+started or runs under it. That is how the bar ends the session the moment the
+agent exits. A report that doesn&#39;t carry it still lands, and its session
+ends by silence like any other.</p>
 <p>Here are the launch facts of <code>tern</code>, an imaginary agent that starts with
-<code>tern chat</code>, keeps its data under the directory <code>TERN_HOME</code> names, and cannot
-resume:</p>
+<code>tern chat</code>, keeps its data under the directory <code>TERN_HOME</code> names, cannot
+resume, and starts under an id passed with <code>--session</code>:</p>
 <figure class="sample ">
     <figcaption>launch<button type="button" hidden data-copy>Copy</button></figcaption>
     <pre><code>{
@@ -157,6 +177,12 @@ resume:</p>
     <span class="hljs-attr">startArgs</span>: [<span class="hljs-string">&quot;chat&quot;</span>],
     <span class="hljs-attr">resumeArgs</span>: <span class="hljs-literal">null</span>,
     <span class="hljs-attr">addDirFlag</span>: <span class="hljs-string">&quot;--include&quot;</span>,
+    <span class="hljs-attr">birth</span>: {
+      <span class="hljs-attr">by</span>: <span class="hljs-string">&quot;candybar&quot;</span>,
+      <span class="hljs-attr">idArgs</span>: [<span class="hljs-string">&quot;--session&quot;</span>],
+      <span class="hljs-attr">idPattern</span>: <span class="hljs-string">&quot;^[a-z0-9-]+$&quot;</span>,
+      <span class="hljs-attr">relaunch</span>: <span class="hljs-literal">null</span>,
+    },
   },
 }</code></pre></figure>
 <p>A tern session in <code>/p</code>, with the added directory <code>/lib</code>, under the data

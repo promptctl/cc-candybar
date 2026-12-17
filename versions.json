@@ -4,15 +4,22 @@
     {
       "version": "pr-1161",
       "ref": "refs/pull/1161/merge",
-      "sha": "6f7174717bcbc3d94838e0522291cf70ebdb3cae",
-      "timestamp": "2026-12-17T11:48:57.044Z",
+      "sha": "7d66b997aae723cce3b2416aafa3600936be3bb1",
+      "timestamp": "2026-12-17T11:52:49.031Z",
       "commits": [
         {
-          "sha": "6f7174717bcbc3d94838e0522291cf70ebdb3cae",
+          "sha": "7d66b997aae723cce3b2416aafa3600936be3bb1",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T11:46:32Z",
-          "message": "Merge 6419cd209faad10d8080fdcaab1728749276b50a into 6f4a720693a4233b29acd86ae98f0188fb8c7b7b\n"
+          "timestamp": "2026-12-17T11:49:49Z",
+          "message": "Merge 1a5ad7b292aa3daea107f527f754ce39e7db459c into 47eca5760b89f0b3f19f0d9b62c918289fff8d4d\n"
+        },
+        {
+          "sha": "1a5ad7b292aa3daea107f527f754ce39e7db459c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:49:40-07:00",
+          "message": "fix(site): retire stale targets between the footer and caret writes\n"
         },
         {
           "sha": "6419cd209faad10d8080fdcaab1728749276b50a",
@@ -48,49 +55,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T04:29:47-07:00",
           "message": "feat(site): switch a running terminal between WebKit and Juiced in place\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1116",
-      "ref": "refs/pull/1116/merge",
-      "sha": "b01b2a8c50c6c6afaa8ba77d2a8658b5f9ee470f",
-      "timestamp": "2026-12-17T11:46:24.702Z",
-      "commits": [
-        {
-          "sha": "b01b2a8c50c6c6afaa8ba77d2a8658b5f9ee470f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:44:12-07:00",
-          "message": "Merge 066176998e4f24e78e69a534b04113aa789f1fcd into 6f4a720693a4233b29acd86ae98f0188fb8c7b7b\n"
-        },
-        {
-          "sha": "066176998e4f24e78e69a534b04113aa789f1fcd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:44:00-07:00",
-          "message": "test(tmux): a failed observer launch is built as the launcher builds one\n"
-        },
-        {
-          "sha": "fd59a2403e915b81e6eeb2b6c10415a4569824de",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:29:28-07:00",
-          "message": "fix(launch): carry the launch onto main's split answer tests, renamed startup fact and recording reply\n"
-        },
-        {
-          "sha": "ae8ccbfab384efdfc0d962474471ccde233538ab",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T03:11:48-07:00",
-          "message": "refactor(render): a request's context and draw events share one closing check\n"
-        },
-        {
-          "sha": "b4e9017af184aeecd9d8d4193106f49078b2abc3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-15T03:05:39-07:00",
-          "message": "feat(launch): start an agent under the bar from its definition, sighted from birth\n"
         }
       ]
     },
