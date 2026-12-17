@@ -9,8 +9,7 @@ import {
 } from "@promptctl/rich-js";
 import { keyedSeed, mixSeed, seedFraction } from "../utils/seed.js";
 import { assemble, type Cue, type Solid } from "./choreography.js";
-import type { Frame, Row } from "./frame.js";
-import { pictureOf, type Glyph } from "./picture.js";
+import type { Glyph } from "./picture.js";
 import type { Section } from "./sections.js";
 
 // [LAW:single-enforcer] Joins are fitted paint owned by a section, but are
@@ -137,7 +136,7 @@ export const typeIn: GlyphAnimation = {
 
 // [LAW:one-type-per-behavior] Both presentations paint the same fitted
 // glyph identities, including after projection into pixel coordinates.
-function paintGlyphs(
+export function paintGlyphs(
   motion: GlyphMotion,
   solids: readonly Solid[],
 ): ReadonlyMap<Glyph["id"], string> {
@@ -171,64 +170,4 @@ function paintGlyphs(
     for (const { index, slot } of cells) paint.set(slot.id, shown[index]!);
   }
   return paint;
-}
-
-// [LAW:single-enforcer] Keep each original run boundary. Equal looks do not
-// authorize joining across a styled Unicode cluster or independently bound link.
-type Uncovered = "keep" | "clear";
-
-function paintRow<Link>(
-  row: Frame<Link>["rows"][number],
-  glyphs: readonly Glyph[],
-  paint: ReadonlyMap<Glyph["id"], string>,
-  uncovered: Uncovered,
-): Frame<Link>["rows"][number] {
-  const runs: Array<Row<Link>["runs"][number]> = [];
-  let index = 0;
-  let end = 0;
-  for (const run of row.runs) {
-    end += run.text.length;
-    const pieces: Array<{ visible: boolean; text: string }> = [];
-    for (
-      let glyph = glyphs[index];
-      glyph && glyph.offset < end;
-      glyph = glyphs[++index]
-    ) {
-      const shown =
-        paint.get(glyph.id) ?? (uncovered === "keep" ? glyph.text : undefined);
-      // A departed solid leaves unstyled space. Startup draws over the bar
-      // and leaves all other runs, including blank actions, in place.
-      const visible = shown !== undefined;
-      const text = shown ?? " ".repeat(glyph.to - glyph.from);
-      const last = pieces.at(-1);
-      if (last?.visible === visible) last.text += text;
-      else pieces.push({ visible, text });
-    }
-    for (const { visible, text } of pieces) {
-      if (text) runs.push(visible ? { ...run, text } : { text });
-    }
-  }
-  return { ...row, runs };
-}
-
-// [LAW:one-source-of-truth] Start from the live frame, before either
-// encoder resolves its styles and links. A WebKit projection of the picture
-// keeps glyph identities, so it can use the same styled frame as ANSI.
-export function glyphPicture<Link>(frame: Frame<Link>, motion: GlyphMotion) {
-  const picture = pictureOf(frame.rows);
-  return {
-    picture,
-    paint(
-      solids: readonly Solid[],
-      uncovered: Uncovered = "clear",
-    ): Frame<Link> {
-      const paint = paintGlyphs(motion, solids);
-      return {
-        ...frame,
-        rows: frame.rows.map((row, i) =>
-          paintRow(row, picture.lines[i]!, paint, uncovered),
-        ),
-      };
-    },
-  };
 }

@@ -1,6 +1,6 @@
-import type { Oklch } from "@promptctl/rich-js";
+import { Oklch } from "@promptctl/rich-js";
 
-function ink({ l, c, h, alpha }: Oklch): string {
+export function ink({ l, c, h, alpha }: Oklch): string {
   return `oklch(${l} ${c} ${h} / ${alpha})`;
 }
 
@@ -22,4 +22,20 @@ export function colorStops(first: Stop, ...rest: Stop[]) {
     from = to;
   }
   return colors;
+}
+
+// [LAW:effects-at-boundaries] Keep the spectrum in OKLCH all the way to
+// the drawing surface. Each interval spans a quarter of the heat range.
+const metal = [
+  new Oklch(0.24, 0.08, 26),
+  new Oklch(0.54, 0.2, 35),
+  new Oklch(0.8, 0.19, 57),
+  new Oklch(0.959, 0.128, 96),
+  new Oklch(1, 0, 103),
+];
+
+export function incandescence(heat: number) {
+  const level = heat * (metal.length - 1);
+  const i = Math.min(metal.length - 2, Math.floor(level));
+  return metal[i]!.mix(metal[i + 1]!, level - i);
 }

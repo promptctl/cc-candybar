@@ -11,12 +11,12 @@ import { panelRows } from "../../src/bar-window/panel-rows";
 import { choreograph, sample } from "../../src/render/choreography";
 import { composeBar, textOf } from "../../src/render/frame";
 import {
-  glyphPicture,
   scrambleIn,
   typeIn,
   glyphEffect,
   type GlyphAnimation,
 } from "../../src/render/glyph-motion";
+import { glyphPicture } from "../../src/render/glyph-frame";
 import { partKey } from "../../src/render/part";
 import { inPixels } from "../../src/render/picture";
 import {

@@ -1,4 +1,5 @@
 import type { Terminal } from "@xterm/xterm";
+import type { Projection } from "../../src/window-app/impact";
 import type { Cell, Display, Fragment } from "../guide-api";
 import { sealed, Segment } from "@promptctl/rich-js";
 import {
@@ -100,12 +101,32 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
     place(display.lines[y]!);
     place(display.fragments[y]!);
   }
+  function measure() {
+    return inPixels(pictureOfCells(cells, palette), ({ row, from, to }) => extent(row, from, to));
+  }
   return {
     display,
     visible,
     // Xterm reserves the window's rows. Only the DOM can measure that paint.
-    measure: display.window ? undefined : () =>
-      inPixels(pictureOfCells(cells, palette), ({ row, from, to }) => extent(row, from, to)),
+    measure: display.window ? undefined : measure,
+    // [LAW:effects-at-boundaries] A write can finish a frame before xterm
+    // paints. Keep the real styled rows and fractional tracking together.
+    project: display.window || !visible ? undefined : (accept: (drawing: Projection) => void) => {
+      const end = top + visible - 1;
+      const pending = term.onRender((range) => {
+        if (range.start > top || range.end < end) return;
+        pending.dispose();
+        const native = grid.querySelector<HTMLElement>(".xterm-rows")!;
+        const rows = native.cloneNode(false) as HTMLElement;
+        const element = grid.ownerDocument.createElement("div");
+        element.className = term.element!.className;
+        for (let y = top; y <= end; y++) rows.append(native.children[y]!.cloneNode(true));
+        element.append(rows);
+        accept({ picture: measure(), element });
+      });
+      term.refresh(top, end);
+      return () => pending.dispose();
+    },
     boxes: display.window ? undefined : boxes,
     style: {
       // [LAW:one-source-of-truth] Both axes are relative to the pane's

@@ -1,0 +1,39 @@
+import { buildSync } from "esbuild";
+import { writeFileSync } from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { describeChrome, runChrome } from "../../helpers/chrome-replay";
+import { buildSite } from "../../helpers/pages-site";
+import { testDir } from "../../helpers/test-end";
+
+describeChrome("Fitted browser transitions", () => {
+  test("the graphical pair and both Juiced directions land on the live glyphs", async () => {
+    const root = testDir("ccb-impact-");
+    const site = path.join(root, "site");
+    buildSite([site]);
+    // [LAW:effects-at-boundaries] Bundle the guide as published, with the
+    // test's consumer in the same realm. file: pages cannot import modules.
+    buildSync({
+      stdin: {
+        contents: `
+          import { guide } from "./transport.js";
+          import { probe } from ${JSON.stringify(path.resolve("test/browser/impact.tsx"))};
+          const report = result => {document.body.textContent=result};
+          probe(guide).then(()=>report("landed"),error=>report(String(error)));
+        `,
+        resolveDir: site,
+      },
+      jsx: "automatic",
+      bundle: true,
+      minify: true,
+      outfile: path.join(site, "probe.js"),
+    });
+    const html = path.join(site, "probe.html");
+    writeFileSync(
+      html,
+      '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="xterm.css"><body>Waiting for paint<script src="probe.js"></script>',
+    );
+    const { stdout } = await runChrome(root, pathToFileURL(html).href, 1);
+    expect(stdout.slice(-550)).toContain("<body>landed</body>");
+  }, 90_000);
+});

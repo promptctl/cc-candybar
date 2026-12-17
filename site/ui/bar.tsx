@@ -45,7 +45,7 @@ function Line({
   // Reuse a positional slot only while it still represents the same action.
   const keys = useKeys(line.map(identity));
   return (
-    <div className="line" inert={clipped}>
+    <div className="line" data-row="" inert={clipped}>
       {line.map((part, x) => {
         const { link, reading, runs } = part;
         const style = boxes?.get(part);
