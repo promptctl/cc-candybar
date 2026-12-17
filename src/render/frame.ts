@@ -83,7 +83,6 @@ export const transitions = Symbol.for("cc-candybar.frame.transitions");
 // or a placement wearing its own effect that is not drawn now (hidden by its
 // `when`, or in a closed body) — which no still cell can say.
 interface FrameBody<Line> {
-  readonly [transitions]?: boolean;
   // The depth the colours were drawn at.
   readonly depth: ColorCompatibility;
   readonly rows: readonly Line[];
@@ -97,7 +96,9 @@ interface FrameBody<Line> {
 
 // [LAW:types-are-the-program] The fitted picture retains placement
 // metadata in memory. JSON carries plain rows and writes Infinity as null.
-export type Frame<Link = DrawnLink> = FrameBody<WithParts<Row<Link>>>;
+export type Frame<Link = DrawnLink> = FrameBody<WithParts<Row<Link>>> & {
+  readonly [transitions]?: boolean;
+};
 export type WireFrame<Link = DrawnLink> = Omit<
   FrameBody<Row<Link>>,
   "nextChange"
