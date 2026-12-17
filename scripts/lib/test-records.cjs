@@ -416,9 +416,12 @@ const SLOWEST_FILES = 10;
  */
 
 /**
- * [LAW:one-source-of-truth] A run by the shards its records name, each shard's
- * time beside the weight its files were dealt by. A shard has a row because a
- * record names it, so every row has a file, a longest file and a span.
+ * A run by its shards, each shard's time beside the weight its files were
+ * dealt by.
+ *
+ * [LAW:one-source-of-truth] A run's shards are the ones its records name, and
+ * no list of shards is kept beside the records. So a shard has a row because
+ * a record names it, and every row has a file, a longest file and a span.
  *
  * Only the files Jest timed are counted. A file a job lost, or one Jest built
  * the result of, has no time, and its weight in a row would be set against
