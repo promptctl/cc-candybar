@@ -434,8 +434,10 @@ const SLOWEST_FILES = 10;
  * @returns {{ shards: ShardRow[], slowest: SlowFile[] }} the shards in order, and the run's slowest files, slowest first
  */
 function byShard(records, weightOf) {
-  // A file that passed is one Jest timed, which a record's type does not say:
-  // the first filter narrows its start and its end to numbers and drops none.
+  // A file that passed is one Jest timed, which a record's type does not say.
+  // The first filter narrows a start and an end to numbers and drops no file
+  // that passed. It does drop the records of files a job lost and of files
+  // Jest built the result of, which the second would drop too.
   const counted = records.filter(isTimed).filter(measuresFile);
   /** @type {Map<number, TimedRecord[]>} */
   const held = new Map();
