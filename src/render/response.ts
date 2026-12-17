@@ -9,8 +9,10 @@ export type Response = (
   readonly light: number;
 };
 
+export const responseMs = { shift: 100, light: 860 } as const;
+
 export function flash(age: number) {
-  return age < 860 ? Math.exp(-age / 158) : 0;
+  return age < responseMs.light ? Math.exp(-age / 158) : 0;
 }
 export function reflection(distance: number) {
   return 0.45 * Math.exp(-distance / 1.7);
@@ -26,8 +28,8 @@ export const light: Response = (age, distance, direct) => ({
 export function withRecoil(illuminate: Response): Response {
   return (age, distance, direct) => {
     const lit = illuminate(age, distance, direct);
-    if (age >= 100) return lit;
-    const shift = 1.7 * Math.sin((Math.PI * age) / 100);
+    if (age >= responseMs.shift) return lit;
+    const shift = 1.7 * Math.sin((Math.PI * age) / responseMs.shift);
     return { ...lit, shift: shift * (direct ? 1 : reflection(distance)) };
   };
 }

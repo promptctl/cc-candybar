@@ -54,6 +54,7 @@ export interface Display {
   beginWrite?(): void;
   commit(): void;
   readonly window?: {
+    readonly preview?: import("../src/render/animation-examples").WindowPreview;
     readonly painted: import("../src/bar-window/page-engine").PanelPaint["rows"] | undefined;
     nextChangeMs(): number;
     sample(): import("../src/bar-window/page-engine").PanelPaint | undefined;

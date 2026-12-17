@@ -1,6 +1,7 @@
 import { ALL_GESTURES, HOVER, type Pointer } from "../click/gesture.js";
 import type { PanelEvent } from "./panel-protocol.js";
 import type { PanelRow } from "../render/picture.js";
+import type { WindowPreview } from "../render/animation-examples.js";
 
 // [LAW:one-source-of-truth] The window can deliver every button chord and hover.
 export const WINDOW_GESTURES: Pointer["gestures"] = [...ALL_GESTURES, HOVER];
@@ -28,6 +29,7 @@ export type PanelCanvas =
   | { readonly kind: "still" };
 export interface PanelView extends PanelPaint {
   readonly transitions: boolean;
+  readonly preview?: WindowPreview;
   readonly canvas: PanelCanvas;
   commit(reason?: "presentation" | "press"): void;
   target(press: Extract<PanelEvent, { kind: "press" }>): string | undefined;

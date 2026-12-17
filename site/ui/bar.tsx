@@ -3,6 +3,7 @@ import { mountPrismWake } from "../../src/window-app/prism-wake";
 import { bodyOf } from "../../src/render/part";
 import type { SignalResponse } from "../../src/bar-window/motion";
 import { MotionLayer } from "../../src/window-app/motion";
+import { useWindowPreview } from "../../src/window-app/preview";
 import { BUTTONS, MODIFIERS, gestureName, PLAIN_CLICK } from "../../src/click/gesture";
 import type { MouseEvent } from "react";
 import type { Cell, Display, Fragment } from "../guide-api";
@@ -10,7 +11,7 @@ import { styleOf, useKeys } from "../../src/window-app/rows";
 import type { HitMap } from "./grid";
 import { available, binding, useSettled } from "./controls";
 import { Picker } from "./inspect";
-import { presentWindow } from "./presentation";
+import { presentWindow, windowRows } from "./presentation";
 import type { Player } from "./player";
 
 type Part = Cell & Fragment;
@@ -162,6 +163,10 @@ export function Bar({ display, player, boxes, responses, visible = Infinity }: P
   useLayoutEffect(() => () => player.hover(display, null), [player, display.lifetime, picking]);
   useLayoutEffect(() => presentWindow(bar.current!, display, player), [display, player, picking]);
   const lines: readonly (readonly Part[])[] = pick ? display.fragments : display.lines;
+  useWindowPreview(trail && !boxes && display.current() ? display.lifetime : undefined, display.window?.preview, () => ({
+    bar: bar.current!,
+    rows: windowRows(display),
+  }));
   const runs = useMemo(
     () => lines.slice(0, visible).flatMap((line) => line.flatMap((part) => part.runs)),
     [lines, visible],

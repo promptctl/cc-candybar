@@ -17,6 +17,7 @@ import type { Frame } from "../render/frame.js";
 import type { Readings } from "../utils/instant.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import { textHash } from "../utils/seed.js";
+import { AnimationPreviews } from "./animation-previews.js";
 import {
   drawStartup,
   selectStartup,
@@ -48,6 +49,7 @@ interface LiveSession {
 }
 
 export class WorldStates {
+  readonly previews = new AnimationPreviews();
   private readonly live = observable.map<SessionId, LiveSession>(undefined, {
     deep: false,
   });
@@ -168,6 +170,7 @@ export class WorldStates {
   }
 
   drop(session: SessionId): void {
+    this.previews.drop(session);
     this.startups.delete(session);
     runInAction(() => this.live.delete(session));
   }

@@ -32,6 +32,12 @@ export const SETTINGS_TRANSITION_KEY = `${SETTINGS_NS}settingsTransition`;
 // session reel. Their session store carries new presentation keys verbatim.
 export const DEAL_TRANSITION_KEY = `${SETTINGS_NS}dealTransition`;
 
+// [LAW:single-enforcer] Debug playback belongs to the current renderer.
+export const PREVIEW_PICK = `${SETTINGS_NS}previewPick`;
+export const PREVIEW_RATE = `${SETTINGS_NS}previewRate`;
+export const isPreviewKey = (key: string) =>
+  key === PREVIEW_PICK || key === PREVIEW_RATE;
+
 // Whether edit mode is open, and the namespace every placement's unsaved
 // setting value lives under (edit-mode.ts). No scalar is declared at
 // `edit.draft`, so nothing under it can be shadowed by one.

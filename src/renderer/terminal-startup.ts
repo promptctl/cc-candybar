@@ -24,14 +24,14 @@ const DEFAULT_ANIMATIONS: TerminalAnimations = {
 
 // [LAW:types-are-the-program] Only a bound entrance can play. Only a
 // playing entrance owns a clock. A spent admission keeps neither.
-type Entrance = { readonly lane: TerminalLane } & (
+export type GlyphClock =
   | { readonly kind: "ready"; readonly seed: number }
   | {
       readonly kind: "playing";
       readonly start: Tick;
       readonly assembly: ReturnType<GlyphAnimation["schedule"]>;
-    }
-);
+    };
+type Entrance = { readonly lane: TerminalLane } & GlyphClock;
 export type Startup =
   | { readonly kind: "admitted"; readonly seed: number }
   | Entrance
@@ -117,38 +117,57 @@ export function drawStartup(
       : { frame };
 
   const { lane } = startup;
-  const animation = animations[lane];
+  const drawn = drawEntrance(animations[lane], startup, frame, readings, 1);
+  if (typeof drawn.next === "string") return finish(startup, frame, drawn.next);
+  return {
+    frame: drawn.frame,
+    change:
+      drawn.next === startup
+        ? undefined
+        : {
+            from: startup,
+            next: { ...drawn.next, lane },
+            event: "started",
+          },
+  };
+}
+
+// [LAW:composability] A fitted entrance can play on demand. Its caller
+// owns admission and commits the clock only when the frame reaches the bar.
+export function drawEntrance(
+  animation: GlyphAnimation,
+  clock: GlyphClock,
+  frame: Frame,
+  readings: Readings,
+  rate: number,
+): { frame: Frame; next: GlyphClock | "empty" | "settled" } {
   const scene = glyphPicture(frame, animation.glyphs);
   const { incoming } = changingSections(EMPTY, scene.picture, "all");
   const labels = incoming.filter(hasLabel);
   // [LAW:no-ambient-temporal-coupling] A pending empty fit has no labels to
   // assemble. Let the ordinary data wake bring the first paint into view.
-  if (startup.kind === "ready" && labels.length === 0)
-    return frame.pending.length ? { frame } : finish(startup, frame, "empty");
+  if (clock.kind === "ready" && labels.length === 0)
+    return { frame, next: frame.pending.length ? clock : "empty" };
   const playing =
-    startup.kind === "playing"
-      ? startup
+    clock.kind === "playing"
+      ? clock
       : {
           kind: "playing" as const,
           start: readings.tick,
-          lane,
-          assembly: animation.schedule(labels, startup.seed),
+          assembly: animation.schedule(labels, clock.seed),
         };
-  const elapsed = (readings.tick - playing.start) * 1000;
+  const elapsed = (readings.tick - playing.start) * 1000 * rate;
   const { solids, nextSolid } = sample(playing.assembly(labels), elapsed);
-  if (nextSolid === Infinity) return finish(startup, frame, "settled");
+  if (nextSolid === Infinity) return { frame, next: "settled" };
   return {
     frame: {
       ...scene.paint(solids, labels),
       motion: "moves",
       nextChange: Math.min(
         frame.nextChange,
-        readings.at + (nextSolid - elapsed) / 1000,
+        readings.at + (nextSolid - elapsed) / (1000 * rate),
       ),
     },
-    change:
-      startup.kind === "ready"
-        ? { from: startup, next: playing, event: "started" }
-        : undefined,
+    next: playing,
   };
 }

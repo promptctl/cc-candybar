@@ -277,7 +277,7 @@ export const runsEffects = (drawing: Drawing, drawnBy: Renderer): boolean =>
   isPolled(drawnBy);
 export const DRAWING_VAR = "drawing";
 export const drawingVar = (
-  field: "by" | "fps" | "surface",
+  field: "by" | "fps" | "surface" | "renderer" | "version",
 ): `drawing.${typeof field}` => `${DRAWING_VAR}.${field}`;
 
 // A session no lane follows.

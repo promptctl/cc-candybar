@@ -16,6 +16,7 @@ import {
   DEAL_TRANSITION_KEY,
   CLICK_ERROR_KEY,
   isMenuStateKey,
+  isPreviewKey,
 } from "../config/reserved-names";
 import { isClickErrorRecord } from "../daemon/foundations/click-error";
 import type { SessionHistory } from "./history-storage";
@@ -86,6 +87,7 @@ const RETIRED_SWITCH_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 function retiredBecause(key: string, value: string): string | undefined {
+  if (isPreviewKey(key)) return "a debug preview ends with its renderer";
   if (isEditModeKey(key))
     return "edit mode's keys are an open edit's, never the session's picks";
   // [LAW:one-source-of-truth] Keep the key/value pairs the old releases saved.

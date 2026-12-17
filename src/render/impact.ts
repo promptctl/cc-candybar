@@ -3,11 +3,13 @@ import {
   choreograph,
   refitEntrances,
   sample,
+  tap,
   type Choreography,
   type Cue,
   type Solid,
 } from "./choreography.js";
 import {
+  hasLabel,
   paintGlyphs,
   scrambleIn,
   type GlyphAnimation,
@@ -20,7 +22,7 @@ import {
 } from "./launch.js";
 import { simulate } from "./particles.js";
 import type { Picture, Rect } from "./picture.js";
-import { recoil, strongest, type Response } from "./response.js";
+import { recoil, responseMs, strongest, type Response } from "./response.js";
 import {
   changingSections,
   nearestGap,
@@ -117,18 +119,42 @@ export function lettering(
 export { recoil };
 
 export interface Composition {
+  readonly schedule: typeof choreograph<"pixels">;
   readonly exit: Effect;
   readonly enter: Effect;
   readonly response: Response;
 }
 
 export const shatter: Composition = {
+  schedule: choreograph,
   exit: fracture(),
   enter: landing(),
   response: recoil,
 };
 export const toJuiced: Composition = { ...shatter, enter: lettering() };
 export const fromJuiced: Composition = { ...shatter, exit: lettering() };
+
+const still: Effect = () => ({ launches: [], draw: () => intact });
+
+// [LAW:composability] Excite one fitted label and its neighbours with
+// one component of a landing. No rupture, replacement or particle launch.
+export function responseOnly(component: "shift" | "light"): Composition {
+  return {
+    exit: still,
+    enter: still,
+    schedule(before, after, seed) {
+      const { incoming } = changingSections(before, after, "all");
+      const labels = incoming.filter(hasLabel);
+      const target = labels[Math.floor(labels.length / 2)] ?? incoming[0];
+      return target
+        ? tap(incoming, target, seed, responseMs[component])
+        : { held: [], cues: [], duration: 0 };
+    },
+    response(...args) {
+      return { shift: 0, light: 0, [component]: recoil(...args)[component] };
+    },
+  };
+}
 
 export interface Face extends Surface {
   readonly solid: Solid;
@@ -192,7 +218,7 @@ export function impact(
     motion?: Composition;
   },
 ) {
-  const original = choreograph(before, after, seed, replace);
+  const original = motion.schedule(before, after, seed, replace);
   const { duration } = original;
   // The departing picture is fixed. Its release front survives every
   // reading from the live destination, including seeks through the break.

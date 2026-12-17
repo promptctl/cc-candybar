@@ -1,5 +1,6 @@
 import {
   type Face,
+  responseOnly,
   impact,
   landing,
   lettering,
@@ -273,4 +274,27 @@ test("a change to the reflected light leaves the incoming path and collision alo
   expect(a.particles).toEqual(b.particles);
   expect(bright.at(0).whole).toBe("before");
   expect(bright.at(bright.plan.duration - 50).whole).toBe("after");
+});
+
+test("recoil and flash can each play on their own with no replaced labels or debris", () => {
+  const play = (part: "light" | "shift") => impact(start, start, {
+    seed: 12, floor: 48, motion: responseOnly(part),
+  });
+  const bounce = play("shift");
+  const flash = play("light");
+  // The host releases its inert drawing as soon as it sees 'after'.
+  expect(bounce.at(0).whole).not.toBe("after");
+  const raised = bounce.at(50).faces;
+  expect(raised.some(face => face.shift > 1)).toBe(true);
+  expect(raised.every(face => face.light === 0)).toBe(true);
+  const lit = flash.at(50).faces;
+  expect(lit.some(face => face.light > 0)).toBe(true);
+  expect(lit.every(face => face.shift === 0)).toBe(true);
+  for (const effect of [flash, bounce]) {
+    const sample = effect.at(50);
+    expect(sample.faces).toHaveLength(2);
+    expect(sample.particles).toHaveLength(0);
+    expect(sample.faces.every(face => face.paint.kind === "whole")).toBe(true);
+    expect(effect.at(effect.plan.duration)).toMatchObject({whole: "after", done: true});
+  }
 });
