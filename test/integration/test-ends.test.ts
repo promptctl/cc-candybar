@@ -138,6 +138,28 @@ test("a log two daemons of one case wrote is said once, each message at warn or 
   expect(failure).not.toContain("and a line under it");
 });
 
+// Most cases that draw on a bar stop it themselves, and a bar's directories
+// hold its daemon's log. They go at the end of the case that stopped the bar,
+// so that end still reads the log, and they are gone by the next case.
+test("a case that stops its bar and then fails says what the bar's daemon logged, and the bar's directories are gone by the next case", () => {
+  const { status, failure } = verdict(
+    "daemon",
+    "a bar its case stops a case that stops its bar and then fails",
+  );
+  expect(status).toBe("failed");
+  expect(failure).toContain('Expected substring: "the-branch"');
+  // The read the case scripted to fail, in the daemon's own line for it.
+  expect(failure).toMatch(
+    /\[warn\] git refresh \S+ [^\n]*outcome=failed reason="git status [^\n]*fatal: the status read this case fails"/,
+  );
+  expect(
+    verdict(
+      "daemon",
+      "a bar its case stops a later case finds that bar's directories gone",
+    ),
+  ).toEqual({ status: "passed", failure: "" });
+});
+
 // The case's own timeout cuts its render off wherever the runner has got to:
 // before the first ask is answered, or many asks in. Either way the render is
 // stopped by its test's end, and says so in the render helper's words.

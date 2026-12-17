@@ -285,14 +285,24 @@ function placeEnv(env: NodeJS.ProcessEnv): void {
   Object.assign(process.env, placed);
 }
 
+// [LAW:single-enforcer] What a bar is given of a daemon this file started for
+// it, on the machine's clock or a held one. Its directories go as every other
+// daemon directory in the suite goes: at the end of the test or file whose
+// code stopped the bar, never in the stop. The daemon's log is in them, and
+// most cases stop their bar themselves, so directories that went with the stop
+// would leave a failing case's end no log to quote.
+const inWorkerBarDaemon = (daemon: InWorkerDaemon) => ({
+  target: daemon,
+  stop: daemon.stop,
+  removeDirectories: atTestEnd,
+});
+
 // A bar on a daemon in this worker (scripts/lib/drive-bar.ts).
 // The daemon runs in this worker, whose environment it swaps to the one it
 // is given, so the bar's isolated env lands over the worker's own, which
 // test/setup.ts already isolated from the developer's.
-export const startBarDaemon: StartBarDaemon = async ({ env }) => {
-  const daemon = startDaemon({ ...process.env, ...env });
-  return { target: daemon, stop: daemon.stop };
-};
+export const startBarDaemon: StartBarDaemon = async ({ env }) =>
+  inWorkerBarDaemon(startDaemon({ ...process.env, ...env }));
 
 type HeldDaemonClock = HeldClock & DaemonInputs["clock"];
 
@@ -309,8 +319,7 @@ function heldBarDaemon(
     { ...overrides, clock },
   );
   return {
-    target: daemon,
-    stop: daemon.stop,
+    ...inWorkerBarDaemon(daemon),
     waits: {
       // [LAW:no-ambient-temporal-coupling] A request ends at the held clock's
       // timeout or at its test's end, whichever is first. The timeout passes

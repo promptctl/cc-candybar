@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { GIT_BOUND } from "../../../src/daemon/cache/git-service";
 import { reportingClock } from "../../../src/daemon/task-throws";
-import { hangs } from "../../../src/proc/spawner-fake";
+import { exits, hangs } from "../../../src/proc/spawner-fake";
 import { textOf } from "../../../src/render/frame";
 import { renderRequestOf } from "../../../scripts/lib/daemon/requests";
 import { scriptedPrograms } from "../../../scripts/lib/draw-fixtures/fake-launcher";
@@ -120,6 +120,43 @@ test("a case that fails with two daemons of its own writing one log", async () =
   second.daemon.log("info", "the second daemon's note\n    and a line under it");
   second.daemon.log("warn", "the second daemon's warning");
   throw new Error("the case's own failure");
+});
+
+// A bar its case starts and stops in its own body, as most cases that draw on
+// a bar do. The status read fails at once, so the render settles on a frame
+// with no branch, and the daemon has logged that read at warn by the time the
+// case stops the bar.
+describe("a bar its case stops", () => {
+  // Where that bar and its daemon wrote: the directory above the bar's own,
+  // which holds its config.
+  let root: string | undefined;
+
+  test("a case that stops its bar and then fails", async () => {
+    const programs = scriptedPrograms(heldClock(new Date(), reportingClock));
+    const cwd = scriptedCheckout(
+      programs.spawner,
+      testDir("ccb-ends-stopped-"),
+      {
+        ...answersWithNoRemote("the-branch"),
+        status: exits(128, "", "fatal: the status read this case fails\n"),
+      },
+    );
+    const bar = await startBar(
+      { width: 120, rows: 40, config: null, cwd, ssh: false, shell: WORKER_SHELL },
+      startScriptedBarDaemon(programs),
+    );
+    root = path.dirname(path.dirname(bar.configPath));
+    const frame = await bar.render();
+    await bar.stop();
+    expect(textOf(frame)).toContain("the-branch");
+  });
+
+  test("a later case finds that bar's directories gone", () => {
+    expect({ root, there: root !== undefined && fs.existsSync(root) }).toEqual({
+      root: expect.stringContaining("ccb-bar-"),
+      there: false,
+    });
+  });
 });
 
 // The status read never answers and nothing moves the clock to its bound, so
