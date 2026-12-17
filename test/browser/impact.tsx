@@ -214,20 +214,30 @@ function cursor(change: ReturnType<typeof mountImpact>, stage: HTMLElement) {
   if (paint.kind !== "letters" || !paint.text.get(space.id)?.trim())
     throw Error("Expected cursor over a space");
   change.draw(frame);
+  // [LAW:behavior-not-structure] The same shade can occur in this column
+  // on another row. CSS also rounds fractional lengths when serializing.
+  const bar = stage.getBoundingClientRect();
+  const { x, y } = center(space.box);
   const slot = Array.from(stage.querySelectorAll<HTMLElement>("span")).find(
-    (n) =>
-      n.textContent === paint.text.get(space.id) &&
-      n.style.left === space.box.x + "px",
+    (n) => {
+      if (n.textContent !== paint.text.get(space.id)) return false;
+      const b = n.getBoundingClientRect();
+      return (
+        b.left <= bar.left + x &&
+        b.right > bar.left + x &&
+        b.top <= bar.top + y &&
+        b.bottom > bar.top + y
+      );
+    },
   );
+  if (!slot) throw Error(`No cursor at the fitted cell (${x}, ${y})`);
   const swatch = document.createElement("span");
   swatch.style.color = space.foreground;
   stage.append(swatch);
-  if (
-    !slot ||
-    getComputedStyle(slot).fontWeight !== "700" ||
-    getComputedStyle(slot).color !== getComputedStyle(swatch).color
-  )
-    throw Error("Shaded cursor lost its weight or foreground");
+  const { fontWeight, color } = getComputedStyle(slot);
+  const expected = getComputedStyle(swatch).color;
+  if (fontWeight !== "700" || color !== expected)
+    throw Error(`Cursor has ${fontWeight} ${color}, expected 700 ${expected}`);
   swatch.remove();
 }
 
