@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "4249a04368524debc8e2564a0c295ffaf91c7c8b",
-      "timestamp": "2026-12-17T11:14:27.779Z",
-      "commits": [
-        {
-          "sha": "4249a04368524debc8e2564a0c295ffaf91c7c8b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:12:39-07:00",
-          "message": "test(ci): a file with no weight starts first on its job (#1159)\n\n* test(ci): a file with no weight starts first on its job\n\nA file the weights table does not hold is dealt as the table's middle\nfile, and a job started it by that same number. A job's list is heaviest\nfirst, so a place by the middle weight is near the job's end by time: a\nfile that turned out long ran on alone there and added its whole length\nto a job that is cancelled at four minutes.\n\nAn entry now says whether the table holds its file (`inTable`), apart\nfrom the weight it carries, as it already says whether a time is held\n(`timed`). The start order puts the untimed files the table does not\nhold first, by path, then the files it holds heaviest first, and reads\nno weight of a file the table does not hold. A timed file keeps its\nplace.\n\nThe deal is unchanged: the weigher still gives such a file the table's\nmiddle weight, the deal reads only file and weight, and the weights\ntable and the gate's report are untouched. The sequencer's log line\ncounts the files with no weight from the same entries the start order\nreads.\n\n* test(ci): two comments say where a file the table does not hold starts\n\nThe comment on the worker config's sequencer said the tier's files are\nstarted in a job by their recorded time. A file with no recorded time\nstarts first, so it is the committed table of those times that the\nstart goes by.\n\nThe doc comment on the sequencer's sort said that of the files the\ntable holds, the one that sets the job's end starts at the job's\nbeginning. A job that holds as many files without a weight as it has\nworkers starts those first, so the clause is dropped. The start order's\nown doc comment holds the reason.\n\n* test(ci): files with no weight start in the order handed, and one function reads the table\n\nThe start order put the files the table does not hold by path among\nthemselves. That threw away the one thing known of them: Jest hands\nover the files it holds no time for largest first. They now keep the\norder given, ahead of the files the table holds, which stay heaviest\nfirst.\n\nWhether the table holds a file was derived in the sequencer, which no\ntest can load, so a wrong derivation passed every case. `weighing` in\nthe weights module now hands back, from one read of the table, the\nweight the deal takes a file at and whether the table holds it. The\nsequencer spreads it into an entry and asks the table nothing itself,\nand `weigher` is that weight alone, so what a file the table does not\nhold weighs still has one home. The deal is unchanged.\n\nThe start order's doc comment states the trade it makes, the\nsequencer's sort states Jest's order as its source has it, and the\nmemory entry and the worker config's comment say the same of where such\na file starts."
-        }
-      ]
-    },
-    {
       "version": "pr-1098",
       "ref": "refs/pull/1098/merge",
-      "sha": "179a61edf0e061c9d846340acb7bdde0448b9573",
-      "timestamp": "2026-12-17T04:16:47.863Z",
+      "sha": "cfdf189df6e0b47a51a5e4d8c2e97ebf9ca36476",
+      "timestamp": "2026-12-17T11:16:07.802Z",
       "commits": [
         {
-          "sha": "179a61edf0e061c9d846340acb7bdde0448b9573",
+          "sha": "cfdf189df6e0b47a51a5e4d8c2e97ebf9ca36476",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T21:15:26-07:00",
-          "message": "Merge 6453be45c86c00223f381e915547be108958a3c6 into 9f58866211c17d0f4acdb93b518727c99f77e9f8\n"
+          "timestamp": "2026-12-17T11:13:22Z",
+          "message": "Merge 704d1a43f69dcbb911ba805a14ca9535dc5c7e05 into 4249a04368524debc8e2564a0c295ffaf91c7c8b\n"
+        },
+        {
+          "sha": "704d1a43f69dcbb911ba805a14ca9535dc5c7e05",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:13:11-07:00",
+          "message": "test(webkit): a panel probe waits for the fixture's answer until its test ends\n\nThe probe gave up after 5 s of its own. A child replaced after its\ncontent process ends can hold the opener's answer past that on a busy\nrunner, which failed 'direct WebKit panels capture the displayed link'\nin CI. A wait on what the machine decides ends at its answer or at its\ntest's end.\n"
+        },
+        {
+          "sha": "42afae86d46983841bcaf86aeca6b9869a4e0eb7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T03:51:00-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into candybar-tmux-events-y457.ew6\n"
         },
         {
           "sha": "6453be45c86c00223f381e915547be108958a3c6",
@@ -70,6 +69,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-14T06:24:20-07:00",
           "message": "fix(tmux): hear a tmux server through one control-mode client and write nothing into it\n\nThe daemon used to claim an entry on 29 of the user's tmux hooks, keep a\nglobal @ccb_observer_* option, and run a detached guardian per server to\nremove them again. It now runs one `tmux -C` client per observed server as\nits own child. One format subscription is the whole read, sent within a\nsecond of any change in any session; a focus move triggers an immediate read\nof the same format. The reader's own client is a row the parser takes off its\nsession's count, and a tmux that can't list clients (before 3.4) loses the\nobservation with that reason.\n\nRefs: candybar-tmux-events-y457.ew6\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "4249a04368524debc8e2564a0c295ffaf91c7c8b",
+      "timestamp": "2026-12-17T11:14:27.779Z",
+      "commits": [
+        {
+          "sha": "4249a04368524debc8e2564a0c295ffaf91c7c8b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:12:39-07:00",
+          "message": "test(ci): a file with no weight starts first on its job (#1159)\n\n* test(ci): a file with no weight starts first on its job\n\nA file the weights table does not hold is dealt as the table's middle\nfile, and a job started it by that same number. A job's list is heaviest\nfirst, so a place by the middle weight is near the job's end by time: a\nfile that turned out long ran on alone there and added its whole length\nto a job that is cancelled at four minutes.\n\nAn entry now says whether the table holds its file (`inTable`), apart\nfrom the weight it carries, as it already says whether a time is held\n(`timed`). The start order puts the untimed files the table does not\nhold first, by path, then the files it holds heaviest first, and reads\nno weight of a file the table does not hold. A timed file keeps its\nplace.\n\nThe deal is unchanged: the weigher still gives such a file the table's\nmiddle weight, the deal reads only file and weight, and the weights\ntable and the gate's report are untouched. The sequencer's log line\ncounts the files with no weight from the same entries the start order\nreads.\n\n* test(ci): two comments say where a file the table does not hold starts\n\nThe comment on the worker config's sequencer said the tier's files are\nstarted in a job by their recorded time. A file with no recorded time\nstarts first, so it is the committed table of those times that the\nstart goes by.\n\nThe doc comment on the sequencer's sort said that of the files the\ntable holds, the one that sets the job's end starts at the job's\nbeginning. A job that holds as many files without a weight as it has\nworkers starts those first, so the clause is dropped. The start order's\nown doc comment holds the reason.\n\n* test(ci): files with no weight start in the order handed, and one function reads the table\n\nThe start order put the files the table does not hold by path among\nthemselves. That threw away the one thing known of them: Jest hands\nover the files it holds no time for largest first. They now keep the\norder given, ahead of the files the table holds, which stay heaviest\nfirst.\n\nWhether the table holds a file was derived in the sequencer, which no\ntest can load, so a wrong derivation passed every case. `weighing` in\nthe weights module now hands back, from one read of the table, the\nweight the deal takes a file at and whether the table holds it. The\nsequencer spreads it into an entry and asks the table nothing itself,\nand `weigher` is that weight alone, so what a file the table does not\nhold weighs still has one home. The deal is unchanged.\n\nThe start order's doc comment states the trade it makes, the\nsequencer's sort states Jest's order as its source has it, and the\nmemory entry and the worker config's comment say the same of where such\na file starts."
         }
       ]
     },

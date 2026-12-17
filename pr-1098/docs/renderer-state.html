@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=179a61edf0e0">
+  <link rel="stylesheet" href="../style.css?v=cfdf189df6e0">
 <title>What a renderer replacement can reconstruct · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -84,7 +84,7 @@
 <tbody><tr>
 <td>Accepted layout and diagnostics</td>
 <td>A draw creates a candidate. A successful host delivery receipt can advance the renderer’s accepted record for that session’s request or feed surface. Retired view targets and older same-surface receipts cannot replace it. View retirement also changes which layout and copy data remain available.</td>
-<td>Rebuild the surface’s accepted predecessor at its width, config, preset and revision, including previously drawn rows, rule choices, diagnostics and copy targets. A dropped draw cannot establish a new baseline. Without the predecessor a pending cell can change width or a copy link can lose its text. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/presented-frames.ts">PresentedFrames</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/src/render/frame-memory.ts">Frame memory</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/renderer-answer.test.ts">Delivery tests</a></td>
+<td>Rebuild the surface’s accepted predecessor at its width, config, preset and revision, including previously drawn rows, rule choices, diagnostics and copy targets. A dropped draw cannot establish a new baseline. Without the predecessor a pending cell can change width or a copy link can lose its text. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/presented-frames.ts">PresentedFrames</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/src/render/frame-memory.ts">Frame memory</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/integration/renderer-request.test.ts">Request delivery tests</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/integration/renderer-frames.test.ts">Feed delivery tests</a></td>
 </tr>
 <tr>
 <td>Motion and menu idle</td>
