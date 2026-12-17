@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1151",
+      "ref": "refs/pull/1151/merge",
+      "sha": "c16ba326fcf28b6b06dbcbc2a14f20c441f4217b",
+      "timestamp": "2026-12-17T05:30:32.725Z",
+      "commits": [
+        {
+          "sha": "c16ba326fcf28b6b06dbcbc2a14f20c441f4217b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T22:28:32-07:00",
+          "message": "Merge 31c98078a088a3e90da7899938aad35b2d704935 into c6c97873d282a33fd7d7713e2d39dada07498bed\n"
+        },
+        {
+          "sha": "31c98078a088a3e90da7899938aad35b2d704935",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T22:27:10-07:00",
+          "message": "fix(daemon): a recording command the daemon has read is answered with its outcome, and one told TIMEOUT did not run\n\n`cc-candybar record start` was refused as `daemon busy (request exceeded\n200ms)` for a command the daemon had read and was carrying out.\n\nThe connection's backstop answers TIMEOUT 200 ms after a connection opens.\nWhether it still answers once a request's frame is read is a table by kind,\nand the table bounded `recording`, while the recording client gives the round\ntrip five seconds because a recording can queue behind a turn, replace a\nprocess or publish a file. Two statements of how long the command may take\ndisagreed, and the shorter one won.\n\n`recording` joins `click` as a kind held once read, so the connection holds a\nread recording command in the phase that exists for this and answers it with\nits own outcome. The client's budget is then the one statement of how long it\nmay take.\n\nThe recording reply also read nothing of whether its client had been told\nTIMEOUT, so a frame read after the backstop answered was carried out with its\nanswer going nowhere. It now reads that fact as it starts and does not carry\nsuch a command out. The daemon's TIMEOUT answer to a recording command\ntherefore means what it means to a click: no complete frame of it was read\nbefore the backstop answered, it did not run, and it can be given again.\n\nThe client's own clock running out says no such thing, and `record` prints\n`daemon busy` for both. That wording is unchanged here.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "c6c97873d282a33fd7d7713e2d39dada07498bed",
