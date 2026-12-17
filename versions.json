@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1159",
-      "ref": "refs/pull/1159/merge",
-      "sha": "b3ffc919bdfb3cb12a6f44f5331d797ca6cbd3e2",
-      "timestamp": "2026-12-17T11:09:53.979Z",
-      "commits": [
-        {
-          "sha": "b3ffc919bdfb3cb12a6f44f5331d797ca6cbd3e2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T11:06:19Z",
-          "message": "Merge df42f514a54befdef82f9ceddcf48dd5773d6dc8 into de5fb4295e39be6db24ff05a08bef321b9dd9589\n"
-        },
-        {
-          "sha": "df42f514a54befdef82f9ceddcf48dd5773d6dc8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:06:14-07:00",
-          "message": "Merge branch 'main' into candybar-later-fixes-nwu9.eye"
-        },
-        {
-          "sha": "a0d3d7213037f44e18587bd3897905966f5f84e8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:03:27-07:00",
-          "message": "Merge branch 'main' into candybar-later-fixes-nwu9.eye"
-        },
-        {
-          "sha": "8cd84a556ebcd4b0b8fb6c2ebc3f91cfc970a543",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T04:01:07-07:00",
-          "message": "test(ci): files with no weight start in the order handed, and one function reads the table\n\nThe start order put the files the table does not hold by path among\nthemselves. That threw away the one thing known of them: Jest hands\nover the files it holds no time for largest first. They now keep the\norder given, ahead of the files the table holds, which stay heaviest\nfirst.\n\nWhether the table holds a file was derived in the sequencer, which no\ntest can load, so a wrong derivation passed every case. `weighing` in\nthe weights module now hands back, from one read of the table, the\nweight the deal takes a file at and whether the table holds it. The\nsequencer spreads it into an entry and asks the table nothing itself,\nand `weigher` is that weight alone, so what a file the table does not\nhold weighs still has one home. The deal is unchanged.\n\nThe start order's doc comment states the trade it makes, the\nsequencer's sort states Jest's order as its source has it, and the\nmemory entry and the worker config's comment say the same of where such\na file starts.\n"
-        },
-        {
-          "sha": "d74b2bc6798780ab414b2f2c99283d1615b70887",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T03:44:22-07:00",
-          "message": "test(ci): two comments say where a file the table does not hold starts\n\nThe comment on the worker config's sequencer said the tier's files are\nstarted in a job by their recorded time. A file with no recorded time\nstarts first, so it is the committed table of those times that the\nstart goes by.\n\nThe doc comment on the sequencer's sort said that of the files the\ntable holds, the one that sets the job's end starts at the job's\nbeginning. A job that holds as many files without a weight as it has\nworkers starts those first, so the clause is dropped. The start order's\nown doc comment holds the reason.\n"
-        },
-        {
-          "sha": "b8eb85ea18982dae5a7c7f1ed16f76dac4df6f56",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T03:37:32-07:00",
-          "message": "test(ci): a file with no weight starts first on its job\n\nA file the weights table does not hold is dealt as the table's middle\nfile, and a job started it by that same number. A job's list is heaviest\nfirst, so a place by the middle weight is near the job's end by time: a\nfile that turned out long ran on alone there and added its whole length\nto a job that is cancelled at four minutes.\n\nAn entry now says whether the table holds its file (`inTable`), apart\nfrom the weight it carries, as it already says whether a time is held\n(`timed`). The start order puts the untimed files the table does not\nhold first, by path, then the files it holds heaviest first, and reads\nno weight of a file the table does not hold. A timed file keeps its\nplace.\n\nThe deal is unchanged: the weigher still gives such a file the table's\nmiddle weight, the deal reads only file and weight, and the weights\ntable and the gate's report are untouched. The sequencer's log line\ncounts the files with no weight from the same entries the start order\nreads.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "de5fb4295e39be6db24ff05a08bef321b9dd9589",
-      "timestamp": "2026-12-17T11:07:49.297Z",
+      "sha": "4249a04368524debc8e2564a0c295ffaf91c7c8b",
+      "timestamp": "2026-12-17T11:14:27.779Z",
       "commits": [
         {
-          "sha": "de5fb4295e39be6db24ff05a08bef321b9dd9589",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-17T11:06:04Z",
-          "message": "chore(release): set `package.json` to 1.291.0\n\n## [1.291.0](https://github.com/promptctl/cc-candybar/compare/v1.290.0...v1.291.0) (2026-12-17)\n\n### Features\n\n* **window:** compose fitted rupture, landing and Juiced glyph effects ([#1158](https://github.com/promptctl/cc-candybar/issues/1158)) ([05f3d40](https://github.com/promptctl/cc-candybar/commit/05f3d4021f6e7c8a358aa2bb6749ef4b7ebb4167))\n"
+          "sha": "4249a04368524debc8e2564a0c295ffaf91c7c8b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:12:39-07:00",
+          "message": "test(ci): a file with no weight starts first on its job (#1159)\n\n* test(ci): a file with no weight starts first on its job\n\nA file the weights table does not hold is dealt as the table's middle\nfile, and a job started it by that same number. A job's list is heaviest\nfirst, so a place by the middle weight is near the job's end by time: a\nfile that turned out long ran on alone there and added its whole length\nto a job that is cancelled at four minutes.\n\nAn entry now says whether the table holds its file (`inTable`), apart\nfrom the weight it carries, as it already says whether a time is held\n(`timed`). The start order puts the untimed files the table does not\nhold first, by path, then the files it holds heaviest first, and reads\nno weight of a file the table does not hold. A timed file keeps its\nplace.\n\nThe deal is unchanged: the weigher still gives such a file the table's\nmiddle weight, the deal reads only file and weight, and the weights\ntable and the gate's report are untouched. The sequencer's log line\ncounts the files with no weight from the same entries the start order\nreads.\n\n* test(ci): two comments say where a file the table does not hold starts\n\nThe comment on the worker config's sequencer said the tier's files are\nstarted in a job by their recorded time. A file with no recorded time\nstarts first, so it is the committed table of those times that the\nstart goes by.\n\nThe doc comment on the sequencer's sort said that of the files the\ntable holds, the one that sets the job's end starts at the job's\nbeginning. A job that holds as many files without a weight as it has\nworkers starts those first, so the clause is dropped. The start order's\nown doc comment holds the reason.\n\n* test(ci): files with no weight start in the order handed, and one function reads the table\n\nThe start order put the files the table does not hold by path among\nthemselves. That threw away the one thing known of them: Jest hands\nover the files it holds no time for largest first. They now keep the\norder given, ahead of the files the table holds, which stay heaviest\nfirst.\n\nWhether the table holds a file was derived in the sequencer, which no\ntest can load, so a wrong derivation passed every case. `weighing` in\nthe weights module now hands back, from one read of the table, the\nweight the deal takes a file at and whether the table holds it. The\nsequencer spreads it into an entry and asks the table nothing itself,\nand `weigher` is that weight alone, so what a file the table does not\nhold weighs still has one home. The deal is unchanged.\n\nThe start order's doc comment states the trade it makes, the\nsequencer's sort states Jest's order as its source has it, and the\nmemory entry and the worker config's comment say the same of where such\na file starts."
         }
       ]
     },
@@ -149,49 +99,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-15T03:05:39-07:00",
           "message": "feat(launch): start an agent under the bar from its definition, sighted from birth\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1134",
-      "ref": "refs/pull/1134/merge",
-      "sha": "743c1cef8face0a757f7fce974e56ff3f629f188",
-      "timestamp": "2026-12-16T21:08:22.849Z",
-      "commits": [
-        {
-          "sha": "743c1cef8face0a757f7fce974e56ff3f629f188",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T21:07:02Z",
-          "message": "Merge 7107f1be9272b8f06f0c646f74a2d5545c93fa6c into b54aab888b98e589bfec129eb3c8471523a7b29d\n"
-        },
-        {
-          "sha": "7107f1be9272b8f06f0c646f74a2d5545c93fa6c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T13:18:40-07:00",
-          "message": "fix(config): the harmony segment steps through the schemes with a carousel\n\nBundled controls open carousels, not menu grids, and the segment's own\neffect control is one. The scheme carousel also shows which scheme is in\nforce, and its name returns to harmony-analogous as the effect's name\nreturns to none.\n"
-        },
-        {
-          "sha": "478af5ecc9218ab83137386fea3b25e8a6e1411d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T13:05:49-07:00",
-          "message": "fix(themes): a spoke parses only its own spelling, a scheme is fitted once, and the harmony domain change bumps the settings schema\n\nReview pass 2 on the harmony knobs:\n- The spoke parse accepts only a string that spells its own spoke back,\n  and an index past the scheme's spokes is refused by name.\n- Each scheme's roles are fitted once per palette, depth and rung, and\n  decorRole indexes them.\n- harmonyCount's domain now starts at 1 and fan left the variation enum,\n  so the settings schema is 3: an older host checks picks against its\n  own domains and would refuse a count of 1 after the gate passed it.\n- The tests' resting knobs come from the loader's floors, and the\n  distinct-hue test runs over a grid of knobs.\n"
-        },
-        {
-          "sha": "c920c5216c4c562a403917b307648580f23d1c3f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:51:47-07:00",
-          "message": "fix(themes): a scheme's spokes on one root are fitted together, and the catalogue builds every variation from the knobs\n\nReview pass 1 on the harmony knobs:\n- Fit every spoke a scheme lays on one palette root as one set, so two\n  points' fans that come near each other draw distinct hues (split and\n  golden repeated a colour at the default knobs).\n- The variation catalogue holds a builder per name; a harmony scheme is\n  built from the draw's knobs and nothing reads it at resting values.\n- A spoke travels as a string with its spelling and a refusing parse side\n  by side; a fan of one spoke has one identity whatever the spread.\n- 🌈 opens the harmony variations, so the knobs have a scheme to shape.\n- The knobs box compares by value; the interning map is gone.\n- Tests pin the drawn colours and the default angles instead of asking\n  the production fit for its own answer.\n"
-        },
-        {
-          "sha": "289098066b3a7129fec0535e2b52f77ee5ce1473",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T12:11:25-07:00",
-          "message": "feat(themes): the harmony knobs shape every harmony variation\n\nSpread, count and run built only a standalone `fan` variation, so on any\nharmony scheme the knob steppers changed the number shown and nothing on\nthe bar, and a lighting effect cast its hue only under `fan`.\n\nEach scheme is now its points, and the knobs lay a fan over every point:\n`count` hues `spread` degrees apart, centred on the point, held for `run`\nplaces. The hues go spoke by spoke, each spoke visiting every point, so a\nshort row already walks the scheme. Analogous is the scheme of one point,\nthe plain fan, so `fan` is no longer a variation of its own and the 🌈\nsegment no longer selects it. A count of 1 is the plain scheme. Every\nharmony variation casts its hue under a lighting effect.\n\nScheme points and fan spokes resolve through one fitter, so the separate\nnearest-safe-turn path for scheme points is gone.\n"
         }
       ]
     }
