@@ -1,18 +1,13 @@
 import type { Drawing, Lane, TerminalLane } from "../config/lanes.js";
-import { sample } from "../render/choreography.js";
 import type { Frame } from "../render/frame.js";
-import { hasLabel, type GlyphAnimation } from "../render/glyph-motion.js";
+import type { GlyphAnimation } from "../render/glyph-motion.js";
 import {
   AUTOMATIC,
   type StartupAnimation,
 } from "../config/animation-settings.js";
 import { entrances } from "../render/animation-examples.js";
-import { glyphPicture } from "../render/glyph-frame.js";
-import type { Picture } from "../render/picture.js";
-import { changingSections } from "../render/sections.js";
+import { fitEntrance } from "../render/glyph-frame.js";
 import type { Readings, Tick } from "../utils/instant.js";
-
-const EMPTY: Picture<"cells"> = { units: "cells", lines: [] };
 
 type TerminalAnimations = Readonly<Record<TerminalLane, GlyphAnimation>>;
 const DEFAULT_ANIMATIONS: TerminalAnimations = {
@@ -153,12 +148,14 @@ export function drawEntrance(
   // [LAW:no-ambient-temporal-coupling] The first accepted frame binds
   // both paint and order. Later picks apply to the next event.
   const animation = clock.kind === "playing" ? clock.animation : choice;
-  const scene = glyphPicture(frame, animation.glyphs);
-  const { incoming } = changingSections(EMPTY, scene.picture, "all");
-  const labels = incoming.filter(hasLabel);
+  const fitted = fitEntrance(
+    frame,
+    animation,
+    clock.kind === "playing" ? clock.assembly : clock.seed,
+  );
   // [LAW:no-ambient-temporal-coupling] A pending empty fit has no labels to
   // assemble. Let the ordinary data wake bring the first paint into view.
-  if (clock.kind === "ready" && labels.length === 0)
+  if (clock.kind === "ready" && fitted.plan.cues.length === 0)
     return { frame, next: frame.pending.length ? clock : "empty" };
   const playing =
     clock.kind === "playing"
@@ -167,14 +164,14 @@ export function drawEntrance(
           kind: "playing" as const,
           start: readings.tick,
           animation,
-          assembly: animation.schedule(labels, clock.seed),
+          assembly: fitted.assembly,
         };
   const elapsed = (readings.tick - playing.start) * 1000 * rate;
-  const { solids, nextSolid } = sample(playing.assembly(labels), elapsed);
+  const { frame: painted, nextSolid } = fitted.at(elapsed);
   if (nextSolid === Infinity) return { frame, next: "settled" };
   return {
     frame: {
-      ...scene.paint(solids, labels),
+      ...painted,
       motion: "moves",
       nextChange: Math.min(
         frame.nextChange,

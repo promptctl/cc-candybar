@@ -20,6 +20,7 @@ import {
   type Launch,
   type ReleasedTile,
 } from "./launch.js";
+import type { Impulse } from "./metal.js";
 import { simulate } from "./particles.js";
 import type { Picture, Rect } from "./picture.js";
 import { recoil, responseOf, strongest, type Response } from "./response.js";
@@ -212,15 +213,16 @@ export function impact(
     floor,
     replace,
     motion = shatter,
+    impulses,
   }: {
     seed: number;
     floor: number;
     replace?: Replacement;
     motion?: Composition;
+    impulses?: readonly Impulse[];
   },
 ) {
   const original = motion.schedule(before, after, seed, replace);
-  const { duration } = original;
   // The departing picture is fixed. Its release front survives every
   // reading from the live destination, including seeks through the break.
   const exits = new Map(
@@ -231,7 +233,8 @@ export function impact(
   const effectOf = (cue: Cue) =>
     cue.kind === "exit" ? exits.get(cue)! : motion.enter(cue);
   let fitted = prepare(original, effectOf);
-  const flight = simulate(fitted.launches, { floor });
+  const flight = simulate(fitted.launches, { floor, impulses });
+  const duration = () => Math.max(fitted.plan.duration, flight.coldAt());
   function refit(ms: number, next: Picture<"pixels">) {
     const { incoming, held } = changingSections(before, next, replace ?? "all");
     const plan = refitEntrances(original, incoming, held);
@@ -241,7 +244,7 @@ export function impact(
   function at(ms: number) {
     const { plan, sections } = fitted;
     const { solids, aftermath, nextSolid } = sample(plan, ms);
-    const { particles, done } = flight(ms);
+    const { particles } = flight(ms);
     const faces: Face[] = solids.map((solid) => {
       const { section } = solid;
       const { source, draw, distances } = sections.get(section)!;
@@ -273,9 +276,12 @@ export function impact(
       : settled
         ? ("after" as const)
         : undefined;
-    return { faces, whole, particles, done: ms >= duration && done };
+    return { faces, whole, particles, done: ms >= duration() };
   }
   return {
+    get duration() {
+      return duration();
+    },
     get plan() {
       return fitted.plan;
     },
