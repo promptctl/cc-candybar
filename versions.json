@@ -4,15 +4,22 @@
     {
       "version": "pr-1155",
       "ref": "refs/pull/1155/merge",
-      "sha": "ea5fe8f2c09ce38bcd83922dda4b7e6634297eed",
-      "timestamp": "2026-12-17T08:38:08.787Z",
+      "sha": "08823a7a3d044dc8daf779cb3b60c667ae84ceb2",
+      "timestamp": "2026-12-17T08:53:05.031Z",
       "commits": [
         {
-          "sha": "ea5fe8f2c09ce38bcd83922dda4b7e6634297eed",
+          "sha": "08823a7a3d044dc8daf779cb3b60c667ae84ceb2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T01:36:38-07:00",
-          "message": "Merge ab2821f253ccb202c4614759a77addd54840fd4a into 6642b1fbe70ea73e5ada593440db6a65f05ea33f\n"
+          "timestamp": "2026-12-17T08:51:42Z",
+          "message": "Merge 1e2b94bbad2c1db1e4d7154abba19eb5e55e13f3 into 6642b1fbe70ea73e5ada593440db6a65f05ea33f\n"
+        },
+        {
+          "sha": "1e2b94bbad2c1db1e4d7154abba19eb5e55e13f3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T01:51:27-07:00",
+          "message": "test(harness): a bar's directories go at the end of the case that stopped it, so a failing case still has its daemon's log\n\nMost cases that draw on a bar stop it themselves, in their own body or in\nan afterEach, and a bar's stop removed the bar's directories, its daemon's\nlog with them. The end of such a case then read a log that was gone and\nquoted nothing, which reads as a daemon that logged nothing.\n\nWhen a stopped bar's directories go is now supplied by whatever started the\nbar's daemon, as its waits are. A daemon that supplies nothing is a tool's\nand its directories go as the bar stops, as before. The bar starters in the\ntest harness supply the end of the test or file whose code stopped the bar,\nwhich is when every other daemon directory in the suite goes.\n"
         },
         {
           "sha": "ab2821f253ccb202c4614759a77addd54840fd4a",
