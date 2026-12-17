@@ -232,13 +232,13 @@ describe("a run by shard", () => {
       // Shard 2's 114 s span on a runner at one and a half is 76 s at the
       // weights' speed, longer than shard 1's 20 s, and shard 1's runner took
       // three times the weights.
-      expect(atSlowestRunner(SHARDS)).toEqual({ spanMs: 228_000, longest: 2, slowest: 1 });
+      expect(atSlowestRunner(SHARDS)).toEqual({ spanMs: 228_000, spanOf: 2, runnerOf: 1 });
     });
 
     test("is the span a shard had, where the shard that is longest at the weights' speed also drew the slowest runner", () => {
       const [slow, fast] = SHARDS as [(typeof SHARDS)[number], (typeof SHARDS)[number]];
       const both = [{ ...fast, runnerSlowdown: 5, spanMs: 380_000 }, slow];
-      expect(atSlowestRunner(both)).toEqual({ spanMs: 380_000, longest: 2, slowest: 2 });
+      expect(atSlowestRunner(both)).toEqual({ spanMs: 380_000, spanOf: 2, runnerOf: 2 });
     });
 
     test("is the longest span, where every runner was as slow as every other", () => {
@@ -257,7 +257,7 @@ describe("a run by shard", () => {
         { ...SHARDS[0]!, durationMs: 80_000, weightMs: 40_000, runnerSlowdown: 1, spanMs: 50_000 },
         { ...SHARDS[1]!, durationMs: 40_000, weightMs: 40_000, runnerSlowdown: 1, spanMs: 30_000 },
       ];
-      expect(atSlowestRunner(grown)).toEqual({ spanMs: 50_000, longest: 1, slowest: 1 });
+      expect(atSlowestRunner(grown)).toEqual({ spanMs: 50_000, spanOf: 1, runnerOf: 1 });
     });
   });
 

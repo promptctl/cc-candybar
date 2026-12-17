@@ -474,14 +474,18 @@ function byShard(records, weightOf) {
  * estimate is that span on the slowest runner the run drew. No shard need have
  * run it, and it takes a span to grow as its runner slows.
  * @param {readonly ShardRow[]} shards at least one
- * @returns {{ spanMs: number, longest: number, slowest: number }} the span, and the index of each of the two shards it is read from: the one whose span is longest on a runner as fast as the weights', and the one whose runner was slowest
+ * @returns {{ spanMs: number, spanOf: number, runnerOf: number }} the span, and the index of each of the two shards it is read from: the shard whose span it is, the longest on a runner as fast as the weights', and the shard whose runner it is, the slowest
  */
 function atSlowestRunner(shards) {
   /** @param {ShardRow} shard */
   const atWeightsSpeed = (shard) => shard.spanMs / shard.runnerSlowdown;
-  const longest = largest(shards, atWeightsSpeed);
-  const slowest = largest(shards, (shard) => shard.runnerSlowdown);
-  return { spanMs: atWeightsSpeed(longest) * slowest.runnerSlowdown, longest: longest.index, slowest: slowest.index };
+  const spanShard = largest(shards, atWeightsSpeed);
+  const runnerShard = largest(shards, (shard) => shard.runnerSlowdown);
+  return {
+    spanMs: atWeightsSpeed(spanShard) * runnerShard.runnerSlowdown,
+    spanOf: spanShard.index,
+    runnerOf: runnerShard.index,
+  };
 }
 
 /**
@@ -528,7 +532,7 @@ function renderByShard(run, { shards, slowest }, noWeight) {
     ),
     "",
     `Longest span at this run's slowest runner, estimated: ${seconds(estimate.spanMs)} ` +
-      `(shard ${estimate.longest}'s span on shard ${estimate.slowest}'s runner)`,
+      `(shard ${estimate.spanOf}'s span on shard ${estimate.runnerOf}'s runner)`,
     "",
     "Slowest files:",
     ...slowest.map(
