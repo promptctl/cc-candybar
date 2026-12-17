@@ -1,5 +1,5 @@
 import { fakeSpawner, program, shell, exits, hangs, readsStdin, startedIn } from "../../src/proc/spawner-fake";
-import { turns } from "../../scripts/lib/draw-fixtures/fake-launcher";
+import { scriptedPrograms, turns } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { heldClock } from "../helpers/held-clock";
 
 describe("the fake spawner", () => {
@@ -102,4 +102,23 @@ describe("the fake spawner", () => {
     expect(spawner.signalJob(424242, 0)).toBe(false);
     expect(spawner.groupGone(424242)).toBe(true);
   });
+});
+
+// Every other use of the list asserts it empty, which a list that stopped
+// listing would satisfy. Here it holds something.
+test("the scripted programs list the start of a program nobody scripted, by its command line, and no start that was scripted", async () => {
+  const clock = heldClock(new Date(0));
+  const programs = scriptedPrograms(clock);
+  programs.spawner.program(program("git"), exits(0));
+  programs.spawner.spawn("git", ["status"], {
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  const failed: Error[] = [];
+  programs.spawner
+    .spawn("gh", ["pr", "view"], { stdio: ["pipe", "pipe", "pipe"] })
+    .once("error", (error) => failed.push(error));
+  clock.advance(0);
+  await turns();
+  expect(failed).toMatchObject([{ code: "ENOENT" }]);
+  expect(programs.unscripted()).toEqual(["gh pr view"]);
 });

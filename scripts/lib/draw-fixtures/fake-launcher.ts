@@ -19,21 +19,22 @@ import { SourceRuns } from "../../../src/daemon/source-runs";
 // The programs a test scripts, and the real launcher over them for whoever
 // owns the launches.
 export interface ScriptedPrograms<C extends Timekeeper = Timekeeper> {
-  // [LAW:one-source-of-truth] The clock the programs answer on and the
-  // launcher times its launches on. Whoever starts a daemon over these
-  // programs takes its clock from here, so the daemon and its programs cannot
-  // ride two.
+  // The clock the programs answer on and the launcher times its launches on,
+  // typed as it was given. A start that takes the programs alone reads its
+  // daemon's clock here, so that daemon and its programs ride one. A case that
+  // hands a daemon the launcher and a clock itself is what keeps those the
+  // same.
   readonly clock: C;
   // Where a test says what each program does, and reads what was started.
   readonly spawner: FakeSpawner;
   // The programs the test's own launches started: the launcher's lifeline is
   // its own and is in `spawner.spawned`, where the whole record is.
   readonly started: () => readonly Spawn[];
-  // [LAW:no-silent-failure] The starts refused as a missing binary, each as
-  // its command line: programs nobody scripted. Such a start fails its launch,
-  // and its source draws as any failed source does, so a case that means every
-  // program it starts to be scripted asserts this empty.
-  readonly refused: () => readonly string[];
+  // [LAW:no-silent-failure] The starts of programs nobody scripted, each as
+  // its command line. Such a start fails as a missing binary's does, and its
+  // source draws as any failed source does, so a case that means every program
+  // it starts to be scripted asserts this empty.
+  readonly unscripted: () => readonly string[];
   // A daemon's launcher factory: the daemon calls it with the owner of its
   // launches, which exists only once the daemon is being built.
   readonly launcher: (owner: LaunchOwner) => TestableLauncher;
@@ -87,7 +88,7 @@ export function scriptedPrograms<C extends Timekeeper>(
     clock,
     spawner,
     started: () => spawner.spawned.filter((s) => !isLifeline(s)),
-    refused: () =>
+    unscripted: () =>
       spawner.spawned
         .filter(({ pid }) => pid === undefined)
         .map(({ bin, args }) => [bin, ...args].join(" ")),

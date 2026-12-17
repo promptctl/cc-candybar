@@ -88,8 +88,8 @@ function heldDaemon() {
     daemon,
     otherRepository,
     // What a case scripts its checkout on, every program the daemon has
-    // started, the starts it refused, and the owner the daemon built its
-    // launcher for.
+    // started, the starts of programs nobody scripted, and the owner the
+    // daemon built its launcher for.
     programs,
     // The directory each case makes its checkout inside. It is made before
     // the daemon, so it outlives the daemon, which goes on reading a case's
@@ -166,9 +166,9 @@ describe("a daemon render carries the branch's PR in every state", () => {
     // started git and the forge CLI; the environment the daemon starts its
     // children from names the other repository; each program was started in
     // this checkout and handed an environment, one that carries none of the
-    // names scoped to a repository; and none was refused. A program nobody
-    // scripted is on record with the right directory and a clean environment
-    // all the same, so the record of a start does not say it was served.
+    // names scoped to a repository; and every one was scripted. A program
+    // nobody scripted is on record with the right directory and a clean
+    // environment all the same, so those do not say a start was served.
     const read = held.programs.started().slice(before);
     expect(new Set(read.map(({ bin }) => bin))).toEqual(
       new Set(["git", FORGE_CLI.github.cli]),
@@ -186,7 +186,7 @@ describe("a daemon render carries the branch's PR in every state", () => {
         scoped: scopedIn(options.env),
       }).toEqual({ ran, cwd: repo, scoped: [] });
     }
-    expect(held.programs.refused()).toEqual([]);
+    expect(held.programs.unscripted()).toEqual([]);
   });
 });
 
@@ -219,7 +219,7 @@ test("two checkouts scripted together and read in one advance each draw their ow
     expect(out).toContain(cell);
     expect(held.prFacts(sessionId).at(-1)).toBe(fact);
   }
-  expect(held.programs.refused()).toEqual([]);
+  expect(held.programs.unscripted()).toEqual([]);
 });
 
 // [LAW:no-ambient-temporal-coupling] Whether a checkout's first read answers
@@ -271,5 +271,5 @@ test("a checkout whose first read ran to its bound draws every field at its defa
   expect(held.prFacts(sessionId).at(-1)).toBe("open");
   // The period read every checkout the daemon still holds again, and each
   // start of those reads was served too.
-  expect(held.programs.refused()).toEqual([]);
+  expect(held.programs.unscripted()).toEqual([]);
 });

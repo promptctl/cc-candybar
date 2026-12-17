@@ -10,8 +10,8 @@
 // lookup names its checkout in its arguments, so each answer is registered for
 // the directory its program is started in. A daemon that reads several
 // checkouts in one advance then serves each its own, in whatever order a case
-// scripted them, and a read of a directory nobody scripted is refused as a
-// missing binary is, never served another checkout's answers.
+// scripted them, and a read of a directory nobody scripted fails to start as
+// a missing binary does, never served another checkout's answers.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -105,13 +105,15 @@ export const answersWithNoRemote = (branch: string): Answers => ({
   remotes: exits(1),
 });
 
-// Scripts one read of the checkout at `repo`. The latest registration that
-// matches a start serves it, so scripting a checkout again changes what each
-// program the new answers name is answered next.
+// Scripts one read of the checkout at `repo`. Registrations only accumulate,
+// and the latest that matches a start serves it. So scripting a checkout again
+// changes what each program the new answers name is answered next, and a
+// program they do not name stays as it was scripted before.
 //
-// [LAW:no-silent-failure] Answers that name no forge answer register none. A
-// forge lookup started in that checkout is then a start nobody scripted:
-// refused as a missing binary, and on record among the refused starts.
+// [LAW:no-silent-failure] Answers that name no forge answer register none. In
+// a checkout no earlier answers gave one, a forge lookup is then a start
+// nobody scripted: it fails as a missing binary's does, and is listed among
+// the unscripted starts.
 export function scriptRead(
   spawner: FakeSpawner,
   repo: string,

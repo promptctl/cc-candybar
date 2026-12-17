@@ -137,13 +137,12 @@ describe("drive-bar", () => {
   // Claude Code draws each line truncated, so a line past the width loses its
   // right end, and the default git cell ends in the control that expands it.
   //
-  // [LAW:no-ambient-temporal-coupling] The one case here that asserts a
-  // repository value, so its programs are scripted and its daemon's clock is
-  // held: what the frame `render` returns holds does not depend on the
-  // machine. How many asks that render takes still does, because the render
-  // helper asks again on real time while a frame draws a value pending. A real
-  // git's first read can run past its bound on a busy machine, and the daemon
-  // then draws no git cell until the repository's period reads it again.
+  // [LAW:no-ambient-temporal-coupling] This case asserts a repository value,
+  // so its checkout is a scripted one (test/helpers/scripted-checkout.ts) and
+  // its daemon's clock is held: what the frame `render` returns holds does not
+  // depend on the machine. How many asks that render takes still does, because
+  // the render helper asks again on real time while a frame draws a value
+  // pending.
   test("a cell wider than the render wraps, and the control at its end still works", async () => {
     const BRANCH = "candybar-isolated-daemon-bfab.a-long-branch-name";
     const programs = scriptedPrograms(heldClock(new Date(), reportingClock));
@@ -164,7 +163,7 @@ describe("drive-bar", () => {
     // [LAW:no-silent-failure] A program nobody scripted fails to start, and
     // its source draws as any failed source does. So each is named, ahead of
     // what the first frame drew without it and again once the click is done.
-    expect(programs.refused()).toEqual([]);
+    expect(programs.unscripted()).toEqual([]);
     expect(over(closed)).toEqual([]);
     expect(closed.replace(/[\s\uE000-\uF8FF]/gu, "")).toContain(BRANCH);
 
@@ -173,7 +172,7 @@ describe("drive-bar", () => {
     const expanded = textOf(rendered);
     expect(expanded).toContain("◂");
     expect(over(expanded)).toEqual([]);
-    expect(programs.refused()).toEqual([]);
+    expect(programs.unscripted()).toEqual([]);
   });
 
   test("the theme row keeps every control at a narrow width", async () => {
