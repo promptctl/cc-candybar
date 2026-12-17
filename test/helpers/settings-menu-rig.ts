@@ -1,28 +1,28 @@
-// The rig the settings menu's tests draw and click through: one session's bar
-// over a user config's text.
+// The rig for a test that clicks the settings menu's controls through the real
+// handlers and follows the user's config file through what its clicks write. It
+// parses the config's text through the real cascade (merged on the bundled
+// default, validated — which is where the settings menu is synthesized) and
+// gates each click by the config it then holds, so a test reads the bar a
+// running daemon would produce.
 //
-// It parses the text through the real cascade (merged on the bundled default,
-// validated — which is where the settings menu is synthesized), and exposes
-// render/click over the real handlers, each click gated by the config the rig
-// currently holds, so a test reads the bar a running daemon would produce.
-// Over a durable config it reads the file again when a click's write lands, so
-// the next render is of what the click wrote.
-//
-// [LAW:one-source-of-truth] exception: a second assembly of parse → store →
-// registry → compile → draw beside `buildRig`'s (rig.ts). What this rig does
-// that `buildRig` does not sits around that assembly: it rebuilds the whole
-// entry from the file when a write lands; it draws under the strip options
-// the session's settings resolve to, on a payload carrying what the daemon
-// publishes beside them (the drafts against the file, the undo depth, the
-// lane feeds, the tmux pane, the displays, who is drawing); and it keeps the
-// click path's log and each reload. None of that needs an assembly of its
-// own. The assemblies are not the same one, though: this store is on the
-// system clock, each load parses and compiles alone, a draw hands in no host
-// readings and the sources read session state past any open edit, where
-// `buildRig`'s store is on a held clock, its rigs share one parse and one
-// compile of a source, its draw reads the session's environment and its
-// sources read through the open edit. Rebuilding this rig on `buildRig` moves
-// each of those under every case drawn through it.
+// [LAW:one-source-of-truth] exception: this rig assembles parse → store →
+// registry → compile → draw itself. `buildRig` (rig.ts) is the assembly a test
+// that draws and clicks is meant to share, and `sessionBar`
+// (scripts/lib/draw-fixtures/session-bar.ts) the one that draws the bundled bar
+// under picks set straight on the session, with no click path and no config
+// file. What this rig does that `buildRig` does not sits around the assembly:
+// it rebuilds the whole entry from the file when a click's write lands, so the
+// next render is of what the click wrote; it draws under the strip options the
+// session's settings resolve to, on a payload carrying what the daemon
+// publishes beside them (drafts against the file, undo depth, lane feeds, tmux
+// pane, displays, who is drawing); and it keeps the click path's log and each
+// reload. None of that needs an assembly of its own. Its assembly differs from
+// `buildRig`'s today: this store is on the system clock, each load parses and
+// compiles alone, a draw hands in no host readings and the sources read session
+// state past any open edit; `buildRig`'s store is on a held clock, its rigs
+// share one parse and one compile of a source, its draw reads the session's
+// environment and its sources read through the open edit. Rebuilding this rig
+// on `buildRig` moves each of those under every case drawn through it.
 
 import { wholeBar } from "../../src/config/view-level";
 import { withoutCheckout } from "./working-directory";
@@ -219,8 +219,9 @@ export function settingsMenuRig(
       // same `effectiveInputs`/`renderOptionsOf` and the resolution itself, so a preset
       // that pins a global reaches this bar exactly as it reaches the daemon's.
       // `.preset.customized` is the one fact not mirrored: the daemon reads it
-      // off the render cache's raw parse, which this rig does not keep, and no
-      // case drawn through it reads it.
+      // off the render cache's raw parse, which this rig does not keep, so the
+      // rig answers that the file authors no preset's root, and every bar it
+      // draws carries `false` there.
       const sessionPick = (key: string): string | null =>
         sessionState.get(SID, key);
       const effective = resolveEffectiveGlobals(
