@@ -1,3 +1,9 @@
+## [1.298.1](https://github.com/promptctl/cc-candybar/compare/v1.298.0...v1.298.1) (2026-12-17)
+
+### Bug Fixes
+
+* **menu:** keep Debug controls live while previewing the bar ([#1168](https://github.com/promptctl/cc-candybar/issues/1168)) ([7ed8c67](https://github.com/promptctl/cc-candybar/commit/7ed8c67c08b71e357caae2188893372141f80aa8))
+
 ## [1.298.0](https://github.com/promptctl/cc-candybar/compare/v1.297.0...v1.298.0) (2026-12-17)
 
 ### Features
