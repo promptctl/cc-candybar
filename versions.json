@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "550c3f3ec71979331ccd9ba98e2e66d2ce511a9e",
+      "timestamp": "2026-12-17T05:34:23.107Z",
+      "commits": [
+        {
+          "sha": "550c3f3ec71979331ccd9ba98e2e66d2ce511a9e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T22:32:54-07:00",
+          "message": "test(site): the Pages site's cases run as four files by subject, over one helper that builds and probes it (#1148)\n\n* test(site): the Pages site's cases build and probe it through one helper module\n\nWhat the cases of test/integration/site.test.ts share moves as it is to\ntest/helpers/pages-site.ts, which exports it: the repository root, the\nenvironment without the deploy's LANDSCAPE_DIR, site/build.mjs as a command,\nthe probe process a test owns, and the harness that drives the public guide.\nThe file is still whole and imports them. Its 16 cases are unchanged, and\njest.setTimeout stays in the test file, because Jest keeps a timeout per file.\n\n* test(site): the Pages site's cases run as four files by subject\n\ntest/integration/site.test.ts becomes four files, each with its cases as they\nwere and in the order they had:\n\n- site-build.test.ts: the build and the dev server, 7 cases\n- site-guide.test.ts: the guide's configuration, 3 cases\n- site-inspect.test.ts: Inspect, 2 cases\n- site-project.test.ts: the guide's sample project, 4 cases\n\nA test file runs in one worker of one CI shard, so a shard cannot finish\nsooner than its longest file, and this file alone was the longest shard. Each\npiece carries jest.setTimeout itself, because Jest keeps a timeout per file.\nThe header that described the case \"the built site renders, clicks, and seeks\nits scenario with no server\" sits above that case. Each case still builds the\nsite into a directory of its own, so the pieces share no build.\n\ntest/shard-weights.generated.json is left as it is: it is regenerated from\nruns of main, and until then each new file is weighed as the table's middle\nfile.\n\n* docs(site): the Pages site helper's header says what the test files share\n\nThe header read as a claim that every build of the site by a test goes\nthrough this module, and the dev server's case starts site/build.mjs --serve\nitself. It now names what the module is: what the Pages site's test files\nshare, each once."
+        }
+      ]
+    },
+    {
       "version": "pr-1151",
       "ref": "refs/pull/1151/merge",
       "sha": "c16ba326fcf28b6b06dbcbc2a14f20c441f4217b",
@@ -20,64 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-16T22:27:10-07:00",
           "message": "fix(daemon): a recording command the daemon has read is answered with its outcome, and one told TIMEOUT did not run\n\n`cc-candybar record start` was refused as `daemon busy (request exceeded\n200ms)` for a command the daemon had read and was carrying out.\n\nThe connection's backstop answers TIMEOUT 200 ms after a connection opens.\nWhether it still answers once a request's frame is read is a table by kind,\nand the table bounded `recording`, while the recording client gives the round\ntrip five seconds because a recording can queue behind a turn, replace a\nprocess or publish a file. Two statements of how long the command may take\ndisagreed, and the shorter one won.\n\n`recording` joins `click` as a kind held once read, so the connection holds a\nread recording command in the phase that exists for this and answers it with\nits own outcome. The client's budget is then the one statement of how long it\nmay take.\n\nThe recording reply also read nothing of whether its client had been told\nTIMEOUT, so a frame read after the backstop answered was carried out with its\nanswer going nowhere. It now reads that fact as it starts and does not carry\nsuch a command out. The daemon's TIMEOUT answer to a recording command\ntherefore means what it means to a click: no complete frame of it was read\nbefore the backstop answered, it did not run, and it can be given again.\n\nThe client's own clock running out says no such thing, and `record` prints\n`daemon busy` for both. That wording is unchanged here.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "c6c97873d282a33fd7d7713e2d39dada07498bed",
-      "timestamp": "2026-12-17T05:30:13.810Z",
-      "commits": [
-        {
-          "sha": "c6c97873d282a33fd7d7713e2d39dada07498bed",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T22:27:05-07:00",
-          "message": "test(daemon): the PR-state cases script git and the forge CLI on a clock they hold (#1150)\n\n* test(daemon): the PR-state cases script git and the forge CLI on a clock they hold\n\nThe file's cases started a real git and a stub `gh` under a daemon on the\nmachine's clock. Whether a checkout's first read answered inside its bound\nwas then the machine's to decide, and a read that did not left every field at\nits default until the repository's period, which is as long as a case's\ntimeout.\n\nThe cases now script the status, last-commit and remotes reads and the forge\nlookup on the fake spawner under the real launcher, with the daemon and that\nlauncher on one held clock. A case sends its session's first request once,\nadvances the clock, and asks for the frame: a read's programs answer in that\nadvance and at no other time.\n\nThat each session is read from its own directory, although the daemon is\nstarted from an environment that names another repository, is asserted on\nwhat the daemon started: each program of the read ran in the session's\ndirectory and was handed none of the names scoped to a repository.\n\nOne more case makes a checkout's first status read a program that never\nexits and runs the clock until the launcher's own timeout ends it. The frame\nthen draws every field at its default. The repository's period reads it\nagain, and the frame carries the branch and its PR.\n\n* test(daemon): the PR-state cases ask once after each advance, and take the read's bound from its source\n\nEvery frame in the file is now asked once. On a held clock what the daemon\nholds moves only in a case's advance, so after each advance a case asks one\nframe and asserts it draws nothing pending before it reads its text. A read\nthat has not landed fails there and names what is still pending, where a\nhelper that asks again would have asked until the test's end.\n\nThe case whose first status read does not answer advances the clock by\n`GIT_BOUND`, which `src/daemon/cache/git-service.ts` now exports, in place of\nrunning the clock timer by timer. It asserts that the launcher ended that\nread, from the record of its start: the program was signalled and has ended.\nWhich signal ends a child is the launcher's own tests' subject.\n\nEach program of a session's read is asserted to have been handed an\nenvironment, and that environment to carry none of the names scoped to a\nrepository. The daemon's own environment is compared with the other\nrepository's names as sets."
-        }
-      ]
-    },
-    {
-      "version": "pr-1148",
-      "ref": "refs/pull/1148/merge",
-      "sha": "5a4724f27bfb02ffd2907e72c0940def0bc16898",
-      "timestamp": "2026-12-17T05:28:53.081Z",
-      "commits": [
-        {
-          "sha": "5a4724f27bfb02ffd2907e72c0940def0bc16898",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T05:27:20Z",
-          "message": "Merge f1d0e4c56f96c963bba080e3614983ca5815219d into c6c97873d282a33fd7d7713e2d39dada07498bed\n"
-        },
-        {
-          "sha": "f1d0e4c56f96c963bba080e3614983ca5815219d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T22:27:16-07:00",
-          "message": "Merge branch 'main' into candybar-later-fixes-nwu9.eye"
-        },
-        {
-          "sha": "c48fd58f6f36208cdf7459531b406691c4a815f8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T21:03:47-07:00",
-          "message": "docs(site): the Pages site helper's header says what the test files share\n\nThe header read as a claim that every build of the site by a test goes\nthrough this module, and the dev server's case starts site/build.mjs --serve\nitself. It now names what the module is: what the Pages site's test files\nshare, each once.\n"
-        },
-        {
-          "sha": "d6997736f744cbfb3539f3c2f976851df1d4847a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T20:33:20-07:00",
-          "message": "test(site): the Pages site's cases run as four files by subject\n\ntest/integration/site.test.ts becomes four files, each with its cases as they\nwere and in the order they had:\n\n- site-build.test.ts: the build and the dev server, 7 cases\n- site-guide.test.ts: the guide's configuration, 3 cases\n- site-inspect.test.ts: Inspect, 2 cases\n- site-project.test.ts: the guide's sample project, 4 cases\n\nA test file runs in one worker of one CI shard, so a shard cannot finish\nsooner than its longest file, and this file alone was the longest shard. Each\npiece carries jest.setTimeout itself, because Jest keeps a timeout per file.\nThe header that described the case \"the built site renders, clicks, and seeks\nits scenario with no server\" sits above that case. Each case still builds the\nsite into a directory of its own, so the pieces share no build.\n\ntest/shard-weights.generated.json is left as it is: it is regenerated from\nruns of main, and until then each new file is weighed as the table's middle\nfile.\n"
-        },
-        {
-          "sha": "ef611ed323f194318f57c940dfda5960b41e4bf3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-16T20:31:45-07:00",
-          "message": "test(site): the Pages site's cases build and probe it through one helper module\n\nWhat the cases of test/integration/site.test.ts share moves as it is to\ntest/helpers/pages-site.ts, which exports it: the repository root, the\nenvironment without the deploy's LANDSCAPE_DIR, site/build.mjs as a command,\nthe probe process a test owns, and the harness that drives the public guide.\nThe file is still whole and imports them. Its 16 cases are unchanged, and\njest.setTimeout stays in the test file, because Jest keeps a timeout per file.\n"
         }
       ]
     },
