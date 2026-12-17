@@ -43,8 +43,9 @@ const selected = await Promise.all(runs.map(async (run) => ({ run, files: await 
 const notOnce = notRunOnce(selected, records);
 
 // [LAW:one-source-of-truth] The weights are the committed table's and a file
-// it does not hold weighs what the deal weighs it, so a shard's weight here is
-// the weight its job's log says it was dealt.
+// it does not hold weighs what the deal weighs it. A shard's weight here is
+// the weight of the files of it that Jest timed, which is the weight its
+// job's log says it was dealt where Jest timed every one.
 const weights = parseWeights(readFileSync(WEIGHTS_FILE, "utf8"));
 const weighed = records.filter((record) => record.run === WEIGHED_RUN);
 
