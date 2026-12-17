@@ -97,21 +97,31 @@ export async function switchRenderers(guide: Guide) {
       current = await show();
     }
     // [LAW:behavior-not-structure] Exercise the menu against a running
-    // console. A preview gets a single inert drawing of the closed bar.
+    // console. The live menu stays clickable above the inert preview.
     for (const label of ["🍫", "⁈", "Debug", "Shatter"]) await pick(label);
     const bar = links.querySelector<HTMLElement>(".bar")!;
     const preview = bar.nextElementSibling as HTMLElement;
     if (!preview?.inert || !preview.textContent?.includes("Oslo") ||
-        preview.textContent.includes("Debug") || getComputedStyle(bar).opacity !== "0")
-      throw Error("Debug did not replace the menu with a preview of the live bar");
+        preview.textContent.includes("Debug") || getComputedStyle(bar).opacity !== "1")
+      throw Error("The preview should move only the live bar under Debug");
+    const replay = Array.from(bar.querySelectorAll("button:enabled"))
+      .find(button => button.textContent?.includes("Replay last"));
+    if (!replay) throw Error("The replay button disappeared during playback");
+    const box = replay.getBoundingClientRect();
+    if (!replay.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)))
+      throw Error("The preview covered the replay button");
     current = await show();
     if (current.display.window?.preview || !preview.isConnected)
       throw Error("A fresh reading replayed or cancelled the preview");
-    while (preview.isConnected) await nextFrame();
-    if (!current.display.window || getComputedStyle(bar).opacity !== "1" ||
-        !bar.textContent?.includes("Runway 22 ready"))
+    await pick("Replay last");
+    const again = bar.nextElementSibling as HTMLElement;
+    if (preview.isConnected || !again?.inert || !again.textContent?.includes("Oslo"))
+      throw Error("Replay did not replace the current animation");
+    while (again.isConnected) await nextFrame();
+    if (!current.display.window || getComputedStyle(bar).clipPath !== "none" ||
+        !bar.textContent?.includes("Runway 22 ready") || !bar.textContent.includes("Debug ▾"))
       throw Error("The live window did not regain its bar after Debug");
-    for (const label of ["🍫", "look", "startup", "Type In · reverse", "▶ Preview"]) await pick(label);
+    for (const label of ["⁈", "look", "startup", "Type In · reverse", "▶ Preview"]) await pick(label);
     if (!bar.textContent?.includes("█▓") || bar.textContent.includes("startup"))
       throw Error("Look did not type the current bar after closing its menu");
     while (!current.display.lines.flat().some(cell => cell.link?.label.includes("🍫"))) {

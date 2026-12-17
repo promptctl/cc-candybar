@@ -239,6 +239,7 @@ import type { ActsOnTheirWay } from "../acts";
 import { dealSettings } from "../deal-settings";
 import { type SessionId } from "../../daemon/foundations/session-id";
 import type { IdleSpan } from "../menu-idle";
+import type { PreviewRequest } from "../animation-previews.js";
 import { throwAll } from "../../utils/run-each";
 import {
   LOOK_PREVIEW,
@@ -249,11 +250,7 @@ import {
 // What the daemon hands everything that writes a session's state: a click's
 // verb, and the idle close of its menus (`closeIdleMenus`).
 export interface DaemonContext {
-  readonly preview: (
-    session: SessionId,
-    id: string,
-    rate: string | null,
-  ) => void;
+  readonly preview: (session: SessionId, request: PreviewRequest) => void;
   readonly sessionState: SessionStateRW;
   // [LAW:one-source-of-truth] The snapshot the host handed in for an origin:
   // what a click reads and writes its layers from. One not held throws,
@@ -2450,8 +2447,13 @@ function journaled<C extends DaemonContext>(
       failed.push(e);
     }
     throwAll(failed);
-    if (preview) ctx.preview(sid, preview, pick(PREVIEW_RATE));
-    if (look) ctx.preview(sid, look, null);
+    if (preview)
+      ctx.preview(sid, {
+        target: "debug",
+        id: preview,
+        speed: pick(PREVIEW_RATE),
+      });
+    if (look) ctx.preview(sid, { target: "bar", id: look });
     if (
       received !== undefined &&
       (ctx.settingsChanged || observe) &&
