@@ -169,17 +169,19 @@ function parseRecords(text) {
 }
 
 /**
- * [LAW:parse-dont-validate] The whole records this commit's reporter writes,
- * from the records of a file read from disk, which an older commit's reporter
- * may have written. A reader of this commit's own run asks here, once, at its
- * read of the file, so no view after it asks whether a field is there.
+ * [LAW:single-enforcer] The one place a records file read from disk is told
+ * to be this commit's reporter's or an older one's. A reader of this commit's
+ * own run asks here, once, at its read of the file.
  *
- * [LAW:single-enforcer] A record's shard is the field it gained last, so a
- * record that names one was written by a reporter that writes every field.
- * This is the one place to change when a record gains its next.
+ * What is checked is the one thing that differs between reporters: the field
+ * a record gained last, its shard. The rest of a record is not checked. It is
+ * taken on the reporter's word, because a records file is written by a
+ * reporter and by nothing else, and a reporter that writes a shard writes
+ * every field before it. This is the place to change when a record gains its
+ * next field.
  * @param {readonly ParsedRecord[]} parsed one file's records
  * @param {string} readFrom the file they were read from, which a refusal names
- * @returns {FileRecord[]}
+ * @returns {FileRecord[]} the records given, each taken as this commit's reporter's
  */
 function wholeRecords(parsed, readFrom) {
   return parsed.map((record) => {
