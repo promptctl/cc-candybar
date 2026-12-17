@@ -79,27 +79,44 @@ describe("a records file", () => {
   });
 });
 
-// A run of two shards. Shard 1 drew the slower runner: its files took three
-// times their weight, and shard 2's took one and a half times theirs. Shard 2
-// holds more work: its span on a runner as fast as the weights' is the longer.
-// The table does not hold d, which weighs the table's middle weight, a's.
+// A run of two shards in which no file grew. Shard 1 drew the slower runner:
+// each of its files took three times its weight, and each of shard 2's took
+// one and a half times its own. Shard 2 holds more work: its span on a runner
+// as fast as the weights' is the longer. The table does not hold d, which
+// weighs the table's middle weight, a's.
 describe("a run by shard", () => {
   const file = (name: string) => `test/integration/${name}.test.ts`;
   const TABLE = new Map([
     [file("a"), 20_000],
-    [file("b"), 10_000],
+    [file("b"), 12_000],
     [file("c"), 56_000],
   ]);
   const weightOf = weigher(TABLE);
   const ran = (name: string, index: number, runtime: number, start: number) =>
     recordOf(jestResult(file(name), runtime, start), ROOT, "worker", shardOf({ shardIndex: index, shardCount: 2 }));
-  const RUN = [ran("a", 1, 60_000, 1_000), ran("b", 1, 30_000, 2_000), ran("c", 2, 90_000, 500), ran("d", 2, 24_000, 90_500)];
+  const RUN = [ran("a", 1, 60_000, 1_000), ran("b", 1, 36_000, 2_000), ran("c", 2, 84_000, 500), ran("d", 2, 30_000, 84_500)];
   const SHARDS = [
-    { index: 1, files: 2, durationMs: 90_000, weightMs: 30_000, longest: { file: file("a"), durationMs: 60_000 }, spanMs: 60_000 },
-    { index: 2, files: 2, durationMs: 114_000, weightMs: 76_000, longest: { file: file("c"), durationMs: 90_000 }, spanMs: 114_000 },
+    {
+      index: 1,
+      files: 2,
+      durationMs: 96_000,
+      weightMs: 32_000,
+      runnerSlowdown: 3,
+      longest: { file: file("a"), durationMs: 60_000 },
+      spanMs: 60_000,
+    },
+    {
+      index: 2,
+      files: 2,
+      durationMs: 114_000,
+      weightMs: 76_000,
+      runnerSlowdown: 1.5,
+      longest: { file: file("c"), durationMs: 84_000 },
+      spanMs: 114_000,
+    },
   ];
 
-  test("gives each shard its files, their time and their weight, its longest file and its span", () => {
+  test("gives each shard its files, their time and their weight, how slow its runner was, its longest file and its span", () => {
     expect(byShard(RUN, weightOf).shards).toEqual(SHARDS);
   });
 
@@ -134,10 +151,10 @@ describe("a run by shard", () => {
 
   test("names its slowest files, slowest first, each with its weight and its shard", () => {
     expect(byShard(RUN, weightOf).slowest).toEqual([
-      { file: file("c"), shardIndex: 2, durationMs: 90_000, weightMs: 56_000 },
+      { file: file("c"), shardIndex: 2, durationMs: 84_000, weightMs: 56_000 },
       { file: file("a"), shardIndex: 1, durationMs: 60_000, weightMs: 20_000 },
-      { file: file("b"), shardIndex: 1, durationMs: 30_000, weightMs: 10_000 },
-      { file: file("d"), shardIndex: 2, durationMs: 24_000, weightMs: 20_000 },
+      { file: file("b"), shardIndex: 1, durationMs: 36_000, weightMs: 12_000 },
+      { file: file("d"), shardIndex: 2, durationMs: 30_000, weightMs: 20_000 },
     ]);
   });
 
@@ -148,25 +165,77 @@ describe("a run by shard", () => {
     ]);
   });
 
+  // Two shards of four files that weigh 10 s each, a shard's files started
+  // together. Shard 1 takes 80 s for its 40 s of weight in both cases, and its
+  // runner is what tells the two apart.
+  describe("how slow a shard's runner was", () => {
+    const table = (weights: readonly number[]) => new Map(weights.map((ms, n): [string, number] => [file(`g${n}`), ms]));
+    const LEVEL = weigher(table(Array.from({ length: 8 }, () => 10_000)));
+    const four = (index: number, first: number, runtimes: readonly number[]) =>
+      runtimes.map((runtime, n) => ran(`g${first + n}`, index, runtime, 500));
+    const UNMOVED = four(2, 4, [10_000, 10_000, 10_000, 10_000]);
+
+    test("is not moved by one file that grew, so the shard's file time over weight stands above it", () => {
+      const view = byShard([...four(1, 0, [10_000, 10_000, 10_000, 50_000]), ...UNMOVED], LEVEL);
+      expect(view.shards.map((shard) => shard.runnerSlowdown)).toEqual([1, 1]);
+      const lines = renderByShard("worker", view, []);
+      expect(lines).toContain("| 1 | 4 | 80.0 s | 40.0 s | 2.00 | 1.00 | test/integration/g3.test.ts 50.0 s | 50.0 s |");
+      expect(lines).toContain("| 2 | 4 | 40.0 s | 40.0 s | 1.00 | 1.00 | test/integration/g4.test.ts 10.0 s | 10.0 s |");
+      // No runner was slow, so the estimate is the span shard 1 had.
+      expect(lines).toContain(
+        "Longest span at this run's slowest runner, estimated: 50.0 s (shard 1's span on shard 1's runner)",
+      );
+    });
+
+    test("is every file's time over its weight where a slow runner slowed them alike, so the two ratios agree", () => {
+      const view = byShard([...four(1, 0, [20_000, 20_000, 20_000, 20_000]), ...UNMOVED], LEVEL);
+      expect(view.shards.map((shard) => shard.runnerSlowdown)).toEqual([2, 1]);
+      const lines = renderByShard("worker", view, []);
+      expect(lines).toContain("| 1 | 4 | 80.0 s | 40.0 s | 2.00 | 2.00 | test/integration/g0.test.ts 20.0 s | 20.0 s |");
+      expect(lines).toContain("| 2 | 4 | 40.0 s | 40.0 s | 1.00 | 1.00 | test/integration/g4.test.ts 10.0 s | 10.0 s |");
+    });
+
+    test("is the lower of the two middle files of an even count, as the weight of a file the table does not hold is", () => {
+      // Each file weighs 1 ms, so its time over its weight is its milliseconds,
+      // and a table weighs four files at those same milliseconds.
+      const times = [100, 4_000, 900, 90_000];
+      const view = byShard(times.map((ms, n) => ran(`g${n}`, 1, ms, 500)), () => 1);
+      expect(view.shards.map((shard) => shard.runnerSlowdown)).toEqual([900]);
+      expect(weigher(table(times))(file("not-held"))).toBe(900);
+    });
+  });
+
   describe("the estimate of the longest span at the slowest runner", () => {
-    test("is the span of the shard with the most work, at the slowdown of the shard whose runner was slowest", () => {
-      // Shard 2's 114 s span at its own one and a half is 76 s of work, more
-      // than shard 1's 20 s, and shard 1's runner took three times the weights.
+    test("is the span of the shard that is longest at the weights' speed, on the runner of the shard whose runner was slowest", () => {
+      // Shard 2's 114 s span on a runner at one and a half is 76 s at the
+      // weights' speed, longer than shard 1's 20 s, and shard 1's runner took
+      // three times the weights.
       expect(atSlowestRunner(SHARDS)).toEqual({ spanMs: 228_000, longest: 2, slowest: 1 });
     });
 
-    test("is the span a shard had, where the shard with the most work also drew the slowest runner", () => {
+    test("is the span a shard had, where the shard that is longest at the weights' speed also drew the slowest runner", () => {
       const [slow, fast] = SHARDS as [(typeof SHARDS)[number], (typeof SHARDS)[number]];
-      const both = [{ ...fast, durationMs: 380_000, spanMs: 380_000 }, slow];
+      const both = [{ ...fast, runnerSlowdown: 5, spanMs: 380_000 }, slow];
       expect(atSlowestRunner(both)).toEqual({ spanMs: 380_000, longest: 2, slowest: 2 });
     });
 
     test("is the longest span, where every runner was as slow as every other", () => {
       const level = [
-        { ...SHARDS[0]!, durationMs: 60_000, weightMs: 30_000, spanMs: 41_000 },
-        { ...SHARDS[1]!, durationMs: 152_000, weightMs: 76_000, spanMs: 58_000 },
+        { ...SHARDS[0]!, runnerSlowdown: 2, spanMs: 41_000 },
+        { ...SHARDS[1]!, runnerSlowdown: 2, spanMs: 58_000 },
       ];
       expect(atSlowestRunner(level).spanMs).toBe(58_000);
+    });
+
+    test("reads a shard whose file grew as a longer span, and not as a slower runner", () => {
+      // Shard 1 took twice its weight on a runner as fast as the weights'.
+      // Read as a runner twice as slow, shard 2's 30 s would be the longest
+      // span and the estimate 60 s, which no runner this run drew makes.
+      const grown = [
+        { ...SHARDS[0]!, durationMs: 80_000, weightMs: 40_000, runnerSlowdown: 1, spanMs: 50_000 },
+        { ...SHARDS[1]!, durationMs: 40_000, weightMs: 40_000, runnerSlowdown: 1, spanMs: 30_000 },
+      ];
+      expect(atSlowestRunner(grown)).toEqual({ spanMs: 50_000, longest: 1, slowest: 1 });
     });
   });
 
@@ -186,23 +255,26 @@ describe("a run by shard", () => {
   });
 
   describe("as the report prints it", () => {
-    test("is a row a shard, the estimate of the longest span at the slowest runner, the slowest files and the files with no weight", () => {
+    test("is how to read it, a row a shard, the estimate of the longest span at the slowest runner, the slowest files and the files with no weight", () => {
       expect(renderByShard("worker", byShard(RUN, weightOf), unweighed(RUN, TABLE))).toEqual([
         "",
-        "The worker run by shard. File time over weight is how slow a shard's runner was.",
+        "The worker run by shard.",
+        "- Runner is the middle of a shard's files' own time over weight, because a slow runner slows every file of its shard alike.",
+        "- File time / weight standing above Runner is a shard that holds more than its weight says, because a file grew or a heavy file has no weight.",
+        "- Span is the first file's start to the last one's end, which is the job's time less its setup.",
         "",
-        "| Shard | Files | File time | Weight | File time / weight | Longest file | Span |",
-        "|---:|---:|---:|---:|---:|---|---:|",
-        "| 1 | 2 | 90.0 s | 30.0 s | 3.00 | test/integration/a.test.ts 60.0 s | 60.0 s |",
-        "| 2 | 2 | 114.0 s | 76.0 s | 1.50 | test/integration/c.test.ts 90.0 s | 114.0 s |",
+        "| Shard | Files | File time | Weight | File time / weight | Runner | Longest file | Span |",
+        "|---:|---:|---:|---:|---:|---:|---|---:|",
+        "| 1 | 2 | 96.0 s | 32.0 s | 3.00 | 3.00 | test/integration/a.test.ts 60.0 s | 60.0 s |",
+        "| 2 | 2 | 114.0 s | 76.0 s | 1.50 | 1.50 | test/integration/c.test.ts 84.0 s | 114.0 s |",
         "",
         "Longest span at this run's slowest runner, estimated: 228.0 s (shard 2's span on shard 1's runner)",
         "",
         "Slowest files:",
-        "- test/integration/c.test.ts: 90.0 s (weight 56.0 s, shard 2)",
+        "- test/integration/c.test.ts: 84.0 s (weight 56.0 s, shard 2)",
         "- test/integration/a.test.ts: 60.0 s (weight 20.0 s, shard 1)",
-        "- test/integration/b.test.ts: 30.0 s (weight 10.0 s, shard 1)",
-        "- test/integration/d.test.ts: 24.0 s (weight 20.0 s, shard 2)",
+        "- test/integration/b.test.ts: 36.0 s (weight 12.0 s, shard 1)",
+        "- test/integration/d.test.ts: 30.0 s (weight 20.0 s, shard 2)",
         "",
         "Files with no weight in the table, each weighed as the table's middle file: 1",
         "- test/integration/d.test.ts",

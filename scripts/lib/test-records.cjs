@@ -342,15 +342,42 @@ function largest(items, measure) {
   return items.reduce((most, item) => (measure(item) > measure(most) ? item : most));
 }
 
+/**
+ * The middle of some numbers, and of an even count the lower of its two
+ * middle ones.
+ *
+ * [LAW:one-source-of-truth] exception: the deal takes the middle weight of its
+ * table by this rule too (scripts/lib/shard-weights.cjs), and each module
+ * spells the one line. A shared spelling would have the views over the
+ * records load the deal's module, which they are handed a weigher to stay
+ * clear of. A unit case holds the two to one answer.
+ * @param {readonly number[]} values at least one
+ * @returns {number}
+ */
+function middle(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  return /** @type {number} */ (sorted[(sorted.length - 1) >> 1]);
+}
+
 // How many of a run's slowest files the report names.
 const SLOWEST_FILES = 10;
 
 /**
  * One shard of a run, over the files of it that Jest timed: how many they are,
- * their time, what the deal weighs them, the one that took longest, and the
- * time from the first of them to start to the last to end.
+ * their time, what the deal weighs them, how slow its runner was, the one that
+ * took longest, and the time from the first of them to start to the last to
+ * end.
+ *
+ * [LAW:nothing-unseen] How slow a shard's runner was is the middle of its
+ * files' own time over weight, and 1 is a runner as fast as the weights'. One
+ * runner runs every file of a shard, so a slow one slows each of them by about
+ * as much and moves the middle with them, while a file that grew raises only
+ * itself and leaves the middle where it was. The shard's whole time over its
+ * whole weight cannot stand in for it: a file that grew raises that as a slow
+ * runner does, and the shard's span with it, so the growth would read as a
+ * slower runner under level work.
  * @typedef {{
- *   index: number, files: number, durationMs: number, weightMs: number,
+ *   index: number, files: number, durationMs: number, weightMs: number, runnerSlowdown: number,
  *   longest: { file: string, durationMs: number }, spanMs: number,
  * }} ShardRow
  * @typedef {{ file: string, shardIndex: number, durationMs: number, weightMs: number }} SlowFile
@@ -387,6 +414,7 @@ function byShard(records, weightOf) {
         files: files.length,
         durationMs: sumOf(files, (file) => file.durationMs),
         weightMs: sumOf(files, (file) => weightOf(file.file)),
+        runnerSlowdown: middle(files.map((file) => file.durationMs / weightOf(file.file))),
         longest: { file: longest.file, durationMs: longest.durationMs },
         spanMs: Math.max(...files.map((file) => file.endedAt)) - Math.min(...files.map((file) => file.startedAt)),
       };
@@ -404,33 +432,21 @@ function byShard(records, weightOf) {
 }
 
 /**
- * A shard's file time over its weight. A weight is a file's time on a fast
- * runner, so this is how many times slower the shard's runner was. One runner
- * runs every file of a shard, so a slow one raises each of them by about this
- * much, and a file whose own time over its weight stands well above its
- * shard's has grown.
- * @param {ShardRow} shard
- */
-function slowdown(shard) {
-  return shard.durationMs / shard.weightMs;
-}
-
-/**
  * An estimate of the longest span this deal comes to on the runners this run
- * drew, whichever shard draws which. A shard's span over its slowdown is its
- * span on a runner as fast as the weights', so the largest of those is the
- * most work any shard holds, and the largest slowdown is the slowest runner
- * the run drew. It is an estimate because no shard need have run that span:
- * it takes a span to grow as its runner slows.
+ * drew, whichever shard draws which. A shard's span over how slow its runner
+ * was is its span on a runner as fast as the weights', a file that grew
+ * included, so the largest of those is the most work any shard holds. The
+ * estimate is that span on the slowest runner the run drew. No shard need have
+ * run it, and it takes a span to grow as its runner slows.
  * @param {readonly ShardRow[]} shards at least one
  * @returns {{ spanMs: number, longest: number, slowest: number }} the span, and the index of each of the two shards it is read from: the one whose span is longest on a runner as fast as the weights', and the one whose runner was slowest
  */
 function atSlowestRunner(shards) {
   /** @param {ShardRow} shard */
-  const atWeightsSpeed = (shard) => shard.spanMs / slowdown(shard);
+  const atWeightsSpeed = (shard) => shard.spanMs / shard.runnerSlowdown;
   const longest = largest(shards, atWeightsSpeed);
-  const slowest = largest(shards, slowdown);
-  return { spanMs: atWeightsSpeed(longest) * slowdown(slowest), longest: longest.index, slowest: slowest.index };
+  const slowest = largest(shards, (shard) => shard.runnerSlowdown);
+  return { spanMs: atWeightsSpeed(longest) * slowest.runnerSlowdown, longest: longest.index, slowest: slowest.index };
 }
 
 /**
@@ -450,7 +466,8 @@ function unweighed(records, weights) {
  * The report prints these numbers and judges none of them. One file's time
  * nearly doubles with the runner its job draws, so no number of seconds tells
  * a shard that grew from one on a slow runner, and a warning at one would fire
- * on every slow runner until nobody read it.
+ * on every slow runner until nobody read it. The first lines say how the two
+ * ratios and the span are read, and the reading is the reader's.
  * @param {string} run the run's name
  * @param {ReturnType<typeof byShard>} view
  * @param {readonly string[]} noWeight the run's files the table of weights does not hold
@@ -461,14 +478,18 @@ function renderByShard(run, { shards, slowest }, noWeight) {
   const estimate = atSlowestRunner(shards);
   return [
     "",
-    `The ${run} run by shard. File time over weight is how slow a shard's runner was.`,
+    `The ${run} run by shard.`,
+    "- Runner is the middle of a shard's files' own time over weight, because a slow runner slows every file of its shard alike.",
+    "- File time / weight standing above Runner is a shard that holds more than its weight says, because a file grew or a heavy file has no weight.",
+    "- Span is the first file's start to the last one's end, which is the job's time less its setup.",
     "",
-    "| Shard | Files | File time | Weight | File time / weight | Longest file | Span |",
-    "|---:|---:|---:|---:|---:|---|---:|",
+    "| Shard | Files | File time | Weight | File time / weight | Runner | Longest file | Span |",
+    "|---:|---:|---:|---:|---:|---:|---|---:|",
     ...shards.map(
       (shard) =>
         `| ${shard.index} | ${shard.files} | ${seconds(shard.durationMs)} | ${seconds(shard.weightMs)} | ` +
-        `${slowdown(shard).toFixed(2)} | ${shard.longest.file} ${seconds(shard.longest.durationMs)} | ${seconds(shard.spanMs)} |`,
+        `${(shard.durationMs / shard.weightMs).toFixed(2)} | ${shard.runnerSlowdown.toFixed(2)} | ` +
+        `${shard.longest.file} ${seconds(shard.longest.durationMs)} | ${seconds(shard.spanMs)} |`,
     ),
     "",
     `Longest span at this run's slowest runner, estimated: ${seconds(estimate.spanMs)} ` +

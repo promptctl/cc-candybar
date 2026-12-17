@@ -10,11 +10,11 @@
 // stopped running in a run that reads green.
 //
 // Last it prints the run the weights are of by shard, each shard's time beside
-// the weight its files were dealt by, then that run's slowest files and the
-// files the table of weights does not hold. That part judges nothing and fails
-// nothing: it is where a shard or a file growing toward its job's limit is
-// seen, and where a reader decides to generate the table again, split a file
-// or add a shard.
+// the weight its files were dealt by and how slow its runner was, then that
+// run's slowest files and the files the table of weights does not hold. That
+// part judges nothing and fails nothing: it is where a shard or a file growing
+// toward its job's limit is seen, and where a reader decides to generate the
+// table again, split a file or add a shard.
 //
 //   node scripts/test-report.mjs --runs worker,process
 
