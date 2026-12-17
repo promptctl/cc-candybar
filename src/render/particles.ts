@@ -1,0 +1,180 @@
+import type { Cue } from "./choreography.js";
+import type { Launch } from "./launch.js";
+import {
+  advance,
+  coldAt,
+  hotMetal,
+  release,
+  type Material,
+  type Particle,
+} from "./metal.js";
+
+interface Group {
+  cue: Cue;
+  mass: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  ax: number;
+  ay: number;
+  flare: number;
+}
+
+const still = { ax: 0, ay: 0, flare: 0 };
+
+// [LAW:no-ambient-temporal-coupling] Measure both sides before applying
+// either impulse. The mass shares give equal and opposite momentum changes.
+function interact(a: Group, b: Group) {
+  if (a.cue === b.cue) return;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const square = dx * dx + dy * dy;
+  const range = 140;
+  if (square >= range * range) return;
+  const distance = Math.sqrt(square + 1);
+  const weight = (1 - distance / range) ** 2;
+  const dvx = b.vx - a.vx;
+  const dvy = b.vy - a.vy;
+  const closing = -(dx * dvx + dy * dvy) / distance;
+  const flash = weight * Math.max(0, Math.min(1, closing / 180));
+  a.flare = Math.max(a.flare, flash);
+  b.flare = Math.max(b.flare, flash);
+
+  // Draw together at a distance, turn aside at close range and carry
+  // some of the approaching group's velocity through the encounter.
+  const radial = 2800 * Math.min(1, (distance - 24) / 14);
+  const turn = 1200 * Math.max(0, 1 - distance / 60);
+  const ax = weight * ((radial * dx - turn * dy) / distance + 3 * dvx);
+  const ay = weight * ((radial * dy + turn * dx) / distance + 3 * dvy);
+  const share = b.mass / (a.mass + b.mass);
+  a.ax += ax * share;
+  a.ay += ay * share;
+  b.ax -= ax * (1 - share);
+  b.ay -= ay * (1 - share);
+}
+
+// [LAW:carrying-cost] Compare nearby clouds instead of every pair of
+// fragments. Regroup in surface coordinates as material crosses rows.
+function forces(particles: readonly Particle[]) {
+  const cells = new Map<Cue, Map<string, Group>>();
+  const groups: Group[] = [];
+  const membership = particles.map((p) => {
+    if (p.contacts && p.vy === 0) return still;
+    const { cue, mass } = p.launch;
+    let field = cells.get(cue);
+    if (!field) cells.set(cue, (field = new Map()));
+    const key = Math.floor(p.x / 42) + "," + Math.floor(p.y / 42);
+    let group = field.get(key);
+    if (!group) {
+      group = { cue, mass: 0, x: 0, y: 0, vx: 0, vy: 0, ...still };
+      field.set(key, group);
+      groups.push(group);
+    }
+    group.mass += mass;
+    group.x += p.x * mass;
+    group.y += p.y * mass;
+    group.vx += p.vx * mass;
+    group.vy += p.vy * mass;
+    return group;
+  });
+  for (const [i, group] of groups.entries()) {
+    group.x /= group.mass;
+    group.y /= group.mass;
+    group.vx /= group.mass;
+    group.vy /= group.mass;
+    for (let j = 0; j < i; j++) interact(groups[j]!, group);
+  }
+  return membership;
+}
+
+interface Impulse {
+  readonly at: number;
+  readonly cue: Cue;
+  readonly vx: number;
+  readonly vy: number;
+}
+
+interface Flight {
+  readonly floor: number;
+  readonly material?: Material;
+  readonly impulses?: readonly Impulse[];
+}
+
+interface State {
+  readonly now: number;
+  readonly next: number;
+  readonly particles: readonly Particle[];
+}
+
+/** Sample one event in the same pixel space and elapsed ms as the fitted switch.
+ *
+ *     const launch = { exit: movingFront, enter: pointBurst };
+ *     const pieces = plan.cues.flatMap(c => launch[c.kind](c, plan.origin!));
+ *     const flight = simulate(pieces, { floor });
+ *     const { particles, done } = flight(elapsed);
+ *
+ * Retain any sample. Sampling an earlier time replays from the releases.
+ * [LAW:effects-at-boundaries] The host supplies elapsed milliseconds.
+ */
+// Only whole 8 ms steps advance the replay cursor.
+// A fractional display sample never becomes a new initial condition.
+export function simulate(
+  launches: readonly Launch[],
+  { floor, material = hotMetal, impulses = [] }: Flight,
+) {
+  const births = launches.toSorted((a, b) => a.at - b.at);
+  const end = births.reduce(
+    (last, p) => Math.max(last, coldAt(p, material)),
+    0,
+  );
+  const initial: State = { now: 0, next: 0, particles: [] };
+  let state = initial;
+
+  function step({ now, next, particles }: State, to: number): State {
+    const live: Particle[] = [];
+    const acceleration = forces(particles);
+    for (const [i, p] of particles.entries()) {
+      const moved = advance(p, now, to, acceleration[i]!, floor, material);
+      if (moved) live.push(moved);
+    }
+    while (next < births.length && births[next]!.at <= to) {
+      const birth = births[next++]!;
+      const p = release(birth, floor);
+      const moved =
+        to === birth.at ? p : advance(p, birth.at, to, still, floor, material);
+      if (moved) live.push(moved);
+    }
+    for (const hit of impulses) {
+      // A local impulse must leave the clock of a distant control intact.
+      if (hit.at <= now || hit.at > to) continue;
+      for (const [i, p] of live.entries()) {
+        if (p.launch.cue === hit.cue && p.launch.at <= hit.at)
+          live[i] = { ...p, vx: p.vx + hit.vx, vy: p.vy + hit.vy };
+      }
+    }
+    return { now: to, next, particles: live };
+  }
+
+  return (elapsed: number) => {
+    let steps = 0;
+    if (elapsed >= end)
+      return { particles: initial.particles, done: true, steps };
+    if (elapsed < state.now) state = initial;
+    for (;;) {
+      const to = state.particles.length
+        ? state.now + 8
+        : births[state.next]!.at;
+      if (to > elapsed) break;
+      state = step(state, to);
+      steps++;
+    }
+    if (state.now < elapsed && state.particles.length)
+      return {
+        particles: step(state, elapsed).particles,
+        done: false,
+        steps: steps + 1,
+      };
+    return { particles: state.particles, done: false, steps };
+  };
+}
