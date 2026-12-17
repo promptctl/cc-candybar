@@ -11,7 +11,7 @@ import {
 
 // [LAW:one-source-of-truth] Read xterm's committed cell widths. A UTF-16
 // offset in a run is not a screen column (emoji, wide and combining text).
-export function hitMap(term: Terminal, grid: HTMLElement, display: Display, first: number) {
+export function hitMap(term: Terminal, grid: HTMLElement, display: Display, first: number, lifetime?: AbortSignal) {
   const buffer = term.buffer.active;
   const box = grid.getBoundingClientRect();
   const parent = grid.closest<HTMLElement>(".agent-shell")!;
@@ -111,22 +111,28 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
     measure: display.window ? undefined : measure,
     // [LAW:effects-at-boundaries] A write can finish a frame before xterm
     // paints. Keep the real styled rows and fractional tracking together.
-    project: display.window || !visible ? undefined : (accept: (drawing: Projection) => void) => {
+    project: display.window || !visible || !lifetime ? undefined : () => new Promise<Projection | undefined>(resolve => {
+      if (lifetime.aborted) return resolve(undefined);
       const end = top + visible - 1;
+      function expired() {
+        pending.dispose();
+        resolve(undefined);
+      }
       const pending = term.onRender((range) => {
         if (range.start > top || range.end < end) return;
         pending.dispose();
+        lifetime.removeEventListener("abort", expired);
         const native = grid.querySelector<HTMLElement>(".xterm-rows")!;
         const rows = native.cloneNode(false) as HTMLElement;
         const element = grid.ownerDocument.createElement("div");
         element.className = term.element!.className;
         for (let y = top; y <= end; y++) rows.append(native.children[y]!.cloneNode(true));
         element.append(rows);
-        accept({ picture: measure(), element });
+        resolve({ picture: measure(), element });
       });
+      lifetime.addEventListener("abort", expired, { once: true });
       term.refresh(top, end);
-      return () => pending.dispose();
-    },
+    }),
     boxes: display.window ? undefined : boxes,
     style: {
       // [LAW:one-source-of-truth] Both axes are relative to the pane's

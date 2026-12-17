@@ -24,3 +24,9 @@ export function mixSeed(seed: number): number {
 
 // Rich's effects use a unit fraction of the unsigned 32-bit seed.
 export const seedFraction = (seed: number): number => seed / 2 ** 32;
+
+// [LAW:no-ambient-temporal-coupling] A piece's launch and approach
+// can ask for named draws in any order.
+export function draws(seed: number) {
+  return (key: string) => seedFraction(mixSeed(keyedSeed(seed, key)));
+}

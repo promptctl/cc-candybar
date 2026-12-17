@@ -40,7 +40,7 @@ export async function fitted(
           template: '{{ link "https://example.org/" "motion/impact" }}',
         },
         state: { template: alternate ? "42 passed" : "testing…" },
-        duration: { template: "1m 18s" },
+        duration: { template: '{{ bold "1m 18s" }}' },
         active: { template: renderer === "web" ? "WebKit" : "Juiced" },
       },
       root: {
@@ -97,21 +97,26 @@ export async function fitted(
   terminal.className = "shell-host";
   terminal.style.height = "100%";
   host.append(terminal);
-  const ready = Promise.withResolvers<HitMap>();
+  const ready = Promise.withResolvers<{
+    map: HitMap;
+    projection: Projection;
+  }>();
   const shell = openConsole(
     terminal,
     async () => {},
     () => {},
     () => {},
     (map) => {
-      if (map?.display === display) ready.resolve(map);
+      if (map?.display !== display) return;
+      if (!map.project) return ready.reject(Error("No displayed Juiced rows"));
+      void map.project().then((projection) => {
+        if (projection) ready.resolve({ map, projection });
+      }, ready.reject);
     },
   );
   shell.begin();
   shell.draw({ display, time: null, width }, false, width);
-  const map = await ready.promise;
-  if (!map.project) throw Error("No displayed Juiced rows");
-  const projection = await new Promise<Projection>(map.project);
+  const { map, projection } = await ready.promise;
   const rows = terminal.querySelector(".xterm-rows")!;
   const live = rows.children[
     rows.childElementCount - map.visible
@@ -119,6 +124,7 @@ export async function fitted(
   return {
     projection,
     live,
+    project: map.project!,
     remove() {
       shell.close();
       host.remove();
@@ -162,9 +168,9 @@ function trace(
   for (const [index, glyph] of [first!, second!].entries()) {
     const ms = at + index * travel;
     const frame = change.at(ms);
-    const text = frame.faces.find(
-      (f) => f.solid.section === cue.section,
-    )!.text!;
+    const { paint } = frame.faces.find((f) => f.solid.section === cue.section)!;
+    if (paint.kind !== "letters") throw Error("Expected backspace");
+    const { text } = paint;
     if (
       text.get(glyph.id)!.trim() ||
       text.get(letters[0]!.id) !== letters[0]!.text
@@ -187,6 +193,42 @@ function trace(
     if (light() - background <= 30)
       throw Error("No airborne light over an erased cell");
   }
+}
+
+function cursor(change: ReturnType<typeof mountImpact>, stage: HTMLElement) {
+  const cue = change.plan.cues.find(
+    (c) =>
+      c.kind === "exit" &&
+      c.section.glyphs.some(
+        (g) =>
+          g.text === " " &&
+          g.run.attrs?.includes("bold") &&
+          g.run.text.includes("1m 18s"),
+      ),
+  )!;
+  const space = cue.section.glyphs.find(
+    (g) => g.text === " " && g.run.attrs?.includes("bold"),
+  )!;
+  const frame = change.at(cue.start + 0.73 * (cue.end - cue.start));
+  const { paint } = frame.faces.find((f) => f.solid.section === cue.section)!;
+  if (paint.kind !== "letters" || !paint.text.get(space.id)?.trim())
+    throw Error("Expected cursor over a space");
+  change.draw(frame);
+  const slot = Array.from(stage.querySelectorAll<HTMLElement>("span")).find(
+    (n) =>
+      n.textContent === paint.text.get(space.id) &&
+      n.style.left === space.box.x + "px",
+  );
+  const swatch = document.createElement("span");
+  swatch.style.color = space.foreground;
+  stage.append(swatch);
+  if (
+    !slot ||
+    getComputedStyle(slot).fontWeight !== "700" ||
+    getComputedStyle(slot).color !== getComputedStyle(swatch).color
+  )
+    throw Error("Shaded cursor lost its weight or foreground");
+  swatch.remove();
 }
 
 export async function probe(guide: Guide) {
@@ -212,7 +254,10 @@ export async function probe(guide: Guide) {
     const frame = change.at(change.plan.cues[0]!.impact + 32);
     change.draw(frame);
     if (!frame.particles.length) throw Error("No fragments in flight");
-    if (motion === fromJuiced) trace(change, canvas);
+    if (motion === fromJuiced) {
+      trace(change, canvas);
+      cursor(change, stage);
+    }
     change.draw(change.at(change.plan.duration - 50));
     const visible = (node: HTMLElement) => node.innerText.replace(/\s/g, "");
     if (
@@ -234,6 +279,10 @@ export async function probe(guide: Guide) {
   const terminal = await fitted(guide, 32, "juiced", false);
   play(web, terminal, toJuiced);
   play(terminal, web, fromJuiced);
+  if (!terminal.project) throw Error("Expected actual Juiced rows");
+  const pending = terminal.project();
   for (const endpoint of [web, other, terminal]) endpoint.remove();
+  if (await pending)
+    throw Error("Disposed terminal published an obsolete projection");
   stage.remove();
 }

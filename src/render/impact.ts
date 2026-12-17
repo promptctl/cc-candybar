@@ -13,17 +13,30 @@ import {
 } from "./launch.js";
 import { simulate } from "./particles.js";
 import type { Picture, Rect, Glyph } from "./picture.js";
-import type { Section, Replacement } from "./sections.js";
+import { gap, type Section, type Replacement } from "./sections.js";
 
-// [LAW:composability] Prepare the releases once, before the first frame.
-// A sparse replay can skip a whole fracture without losing its fragments.
+// [LAW:types-are-the-program] Transferring tiles must stay at their
+// release coordinates. A lettering effect owns glyphs, never a tile mask.
+type Paint =
+  | { readonly kind: "whole" }
+  | { readonly kind: "transfer"; readonly tiles: readonly Rect[] }
+  | {
+      readonly kind: "letters";
+      readonly text: ReadonlyMap<Glyph["id"], string>;
+    };
+
 interface Surface {
-  readonly mask?: readonly Rect[];
-  readonly edge?: ReadonlyArray<{ tile: Rect; heat: number }>;
-  readonly air?: readonly Gathering[];
-  readonly strain?: number;
-  readonly text?: ReadonlyMap<Glyph["id"], string>;
+  readonly paint: Paint;
+  readonly edge: ReadonlyArray<{ tile: Rect; heat: number }>;
+  readonly air: readonly Gathering[];
+  readonly strain: number;
 }
+const intact: Surface = {
+  paint: { kind: "whole" },
+  edge: [],
+  air: [],
+  strain: 0,
+};
 
 type Moving = Extract<Solid, { phase: "moving" }>;
 type Effect = (cue: Cue) => {
@@ -48,7 +61,13 @@ export function fracture(
           mask.push(tile);
           if (at - ms < 19) edge.push({ tile, heat: 1 - (at - ms) / 19 });
         }
-        return { strain, edge, mask: ms < cue.impact ? undefined : mask };
+        return {
+          ...intact,
+          strain,
+          edge,
+          paint:
+            ms < cue.impact ? intact.paint : { kind: "transfer", tiles: mask },
+        };
       },
     };
   };
@@ -59,7 +78,11 @@ export function landing(choose: (cue: Cue) => Approach = varied): Effect {
     const gatherAt = gather(cue, choose(cue));
     return {
       launches: pointBurst(cue),
-      draw: (ms) => (ms < cue.impact ? gatherAt(ms) : {}),
+      draw(ms) {
+        if (ms >= cue.impact) return intact;
+        const { air, seated } = gatherAt(ms);
+        return { ...intact, air, paint: { kind: "transfer", tiles: seated } };
+      },
     };
   };
 }
@@ -71,22 +94,18 @@ export function lettering(
 ): Effect {
   return (cue) => ({
     launches: pointBurst(cue),
-    draw: (_, solid) => ({ text: paintGlyphs(paint, [solid]) }),
+    draw: (_, solid) => ({
+      ...intact,
+      paint: { kind: "letters", text: paintGlyphs(paint, [solid]) },
+    }),
   });
 }
 
 function separation(a: Section, b: Section) {
-  let gap = Infinity;
+  let nearest = Infinity;
   for (const p of a.boxes)
-    for (const q of b.boxes)
-      gap = Math.min(
-        gap,
-        Math.hypot(
-          Math.max(0, p.x - q.x - q.w, q.x - p.x - p.w),
-          Math.max(0, p.y - q.y - q.h, q.y - p.y - p.h),
-        ),
-      );
-  return gap;
+    for (const q of b.boxes) nearest = Math.min(nearest, gap(p, q));
+  return nearest / a.boxes[0]!.h;
 }
 
 // A single impulse, with the peak displaced by less than two pixels.
@@ -115,10 +134,19 @@ export const fromJuiced: Composition = { ...shatter, exit: lettering() };
 
 export interface Face extends Surface {
   readonly solid: Solid;
+  readonly source: "before" | "after";
   readonly shift: number;
   readonly light: number;
 }
 
+/** Compose two fitted pixel drawings over one physical floor.
+ *
+ *     const motion = { ...fromJuiced, enter: landing(() => orbit) };
+ *     const change = impact(before, after, { seed, floor, motion });
+ *     const frame = change.at(elapsed);
+ *
+ * Time is measured in milliseconds. Seek freely until frame.done.
+ */
 export function impact(
   before: Picture<"pixels">,
   after: Picture<"pixels">,
@@ -135,8 +163,33 @@ export function impact(
   },
 ) {
   const plan = choreograph(before, after, seed, replace);
-  const effects = new Map(plan.cues.map((cue) => [cue, motion[cue.kind](cue)]));
-  const launches = [...effects.values()].flatMap((effect) => effect.launches);
+  // [LAW:decomposition] Each fitted section has a single source drawing.
+  // Prepare the releases and distances once, even if a seek skips the break.
+  const sections = new Map<
+    Section,
+    {
+      source: Face["source"];
+      draw: ReturnType<Effect>["draw"];
+      distances: Map<Cue, number>;
+    }
+  >();
+  const launches: Launch[] = [];
+  function prepare(
+    section: Section,
+    source: Face["source"],
+    draw: ReturnType<Effect>["draw"],
+  ) {
+    const distances = new Map(
+      plan.cues.map((c) => [c, separation(section, c.section)]),
+    );
+    sections.set(section, { source, draw, distances });
+  }
+  for (const cue of plan.cues) {
+    const effect = motion[cue.kind](cue);
+    prepare(cue.section, cue.kind === "exit" ? "before" : "after", effect.draw);
+    for (const launch of effect.launches) launches.push(launch);
+  }
+  for (const section of plan.held) prepare(section, "after", () => intact);
   const flight = simulate(launches, { floor });
   const { duration } = plan;
   const lastEnd = Math.max(0, ...plan.cues.map((cue) => cue.end));
@@ -146,26 +199,32 @@ export function impact(
     const { particles, done } = flight(ms);
     const faces: Face[] = solids.map((solid) => {
       const { section } = solid;
-      const surface =
-        solid.phase === "moving" ? effects.get(solid.cue)!.draw(ms, solid) : {};
+      const { source, draw, distances } = sections.get(section)!;
+      const surface = solid.phase === "moving" ? draw(ms, solid) : intact;
       let shift = 0,
         light = 0;
       for (const { cue, age } of aftermath) {
-        const distance = separation(section, cue.section) / section.boxes[0]!.h;
+        const distance = distances.get(cue)!;
         const response = motion.response(
           age,
           distance,
           section === cue.section,
         );
-        shift = Math.max(shift, response.shift);
+        if (Math.abs(response.shift) > Math.abs(shift)) shift = response.shift;
         light = Math.max(light, response.light);
       }
       // [LAW:one-source-of-truth] During transfer the mask and the
       // particle origins share fitted coordinates, even under another hit.
-      return { solid, ...surface, shift: surface.mask ? 0 : shift, light };
+      return {
+        solid,
+        source,
+        ...surface,
+        shift: surface.paint.kind === "transfer" ? 0 : shift,
+        light: Math.max(light, surface.strain * 0.62),
+      };
     });
-    // [LAW:one-source-of-truth] Keep the whole native face at both
-    // boundaries. Separately clipped fractional advances can show seams.
+    // [LAW:one-source-of-truth] Avoid fractional seams at rest. Partial
+    // replays already show the destination's held readings at time zero.
     const initial =
       ms <= 0 &&
       !plan.held.length &&

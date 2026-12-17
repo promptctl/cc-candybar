@@ -110,12 +110,12 @@ export function openConsole(
     return { cols, rows: Math.max(dims?.rows ?? terminal.rows, minimum) };
   }
 
-  const shell = attachShell(terminal, run, interrupt, measure, resize, (display, first) => {
+  const shell = attachShell(terminal, run, interrupt, measure, resize, (display, first, lifetime) => {
     if (display && follow) {
       follow = false;
       revealCursor();
     }
-    present(display ? hitMap(terminal, grid, display, first) : null);
+    present(display ? hitMap(terminal, grid, display, first, lifetime) : null);
   });
   const observer = new ResizeObserver(shell.paint);
   observer.observe(host);

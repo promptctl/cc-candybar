@@ -1,6 +1,7 @@
-import { keyedSeed, mixSeed, seedFraction } from "../utils/seed.js";
+import { draws, keyedSeed } from "../utils/seed.js";
 import type { Cue } from "./choreography.js";
-import { center, type Point, type Rect, type Glyph } from "./picture.js";
+import { center, solid, type Point, type Rect, type Glyph } from "./picture.js";
+import { gap } from "./sections.js";
 import { tiles } from "./launch.js";
 
 // [LAW:composability] An approach only describes the offset from home.
@@ -47,10 +48,6 @@ const paths = [rain, crossing, crosswind, orbit];
 export const varied = (cue: Cue) =>
   paths[keyedSeed(cue.seed, "path") % paths.length]!;
 
-function contains({ x, y, w, h }: Rect, p: Point) {
-  return p.x >= x && p.x < x + w && p.y >= y && p.y < y + h;
-}
-
 export interface Gathering extends Point {
   readonly tail: Point;
   readonly glyph: Glyph;
@@ -61,12 +58,16 @@ export interface Gathering extends Point {
 export function gather(cue: Cue, approach: Approach) {
   const { start, impact, section, seed } = cue;
   const wind = keyedSeed(seed, "wind") % 2 ? 1 : -1;
-  const pieces = tiles(cue).map((tile, index) => {
+  const material = section.glyphs.filter(solid);
+  const pieces = tiles(cue).map(({ tile, span }, index) => {
     const home = center(tile);
-    const span = section.boxes.find((box) => contains(box, home))!;
-    const glyph = section.glyphs.find((g) => contains(g.box, home))!;
-    const draw = (key: string) =>
-      seedFraction(mixSeed(keyedSeed(seed + index, key)));
+    // A tile can straddle fractional advances. Take its color from the
+    // nearest visible paint, including when transparent accents overlap it.
+    const point = { ...home, w: 0, h: 0 };
+    const glyph = material.reduce((a, b) =>
+      gap(point, a.box) <= gap(point, b.box) ? a : b,
+    );
+    const draw = draws(seed + index);
     const path: Path = {
       home,
       span,
@@ -102,6 +103,6 @@ export function gather(cue: Cue, approach: Approach) {
           light: Math.max(0, 1 - (at - ms) / 75),
         });
     }
-    return { mask: seated, air };
+    return { seated, air };
   };
 }

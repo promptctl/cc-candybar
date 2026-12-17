@@ -1,4 +1,4 @@
-import { Oklch } from "@promptctl/rich-js";
+import { Oklch, parseHexColor } from "@promptctl/rich-js";
 
 export function ink({ l, c, h, alpha }: Oklch): string {
   return `oklch(${l} ${c} ${h} / ${alpha})`;
@@ -24,8 +24,8 @@ export function colorStops(first: Stop, ...rest: Stop[]) {
   return colors;
 }
 
-// [LAW:effects-at-boundaries] Keep the spectrum in OKLCH all the way to
-// the drawing surface. Each interval spans a quarter of the heat range.
+// [LAW:effects-at-boundaries] The painter maps physical heat onto the
+// display spectrum. The solver never sees colors or the display gamut.
 const metal = [
   new Oklch(0.24, 0.08, 26),
   new Oklch(0.54, 0.2, 35),
@@ -38,4 +38,17 @@ export function incandescence(heat: number) {
   const level = heat * (metal.length - 1);
   const i = Math.min(metal.length - 2, Math.floor(level));
   return metal[i]!.mix(metal[i + 1]!, level - i);
+}
+
+// [LAW:single-enforcer] Only resolved hex colors go through rich-js.
+// Leave a system color for the browser if the theme supplies no paper.
+export function reflection(foreground: string, paper?: string) {
+  if (!paper?.startsWith("#")) return foreground;
+  if (!foreground.startsWith("#")) return paper;
+  return ink(
+    Oklch.fromRgba(parseHexColor(paper)).mix(
+      Oklch.fromRgba(parseHexColor(foreground)),
+      1 / 3,
+    ),
+  );
 }

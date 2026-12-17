@@ -9,6 +9,7 @@ import {
 } from "./picture.js";
 import {
   changingSections,
+  gap as spanGap,
   intersection,
   neighbours,
   type Section,
@@ -76,15 +77,9 @@ const motion = {
 } as const;
 
 function distance({ x, y }: Point, section: Section) {
+  const point = { x, y, w: 0, h: 0 };
   let nearest = Infinity;
-  for (const b of section.boxes)
-    nearest = Math.min(
-      nearest,
-      Math.hypot(
-        Math.max(b.x - x, 0, x - b.x - b.w),
-        Math.max(b.y - y, 0, y - b.y - b.h),
-      ),
-    );
+  for (const b of section.boxes) nearest = Math.min(nearest, spanGap(point, b));
   return nearest;
 }
 

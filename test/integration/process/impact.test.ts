@@ -11,13 +11,16 @@ describeChrome("Fitted browser transitions", () => {
     const root = testDir("ccb-impact-");
     const site = path.join(root, "site");
     buildSite([site]);
-    // [LAW:effects-at-boundaries] Bundle the guide as published, with the
-    // test's consumer in the same realm. file: pages cannot import modules.
+    // [LAW:no-ambient-temporal-coupling] Chrome's virtual time can run
+    // out before its next display refresh. Drive xterm's frame callbacks
+    // on that same clock. The real renderer still has to publish the rows.
     buildSync({
       stdin: {
         contents: `
           import { guide } from "./transport.js";
           import { probe } from ${JSON.stringify(path.resolve("test/browser/impact.tsx"))};
+          window.requestAnimationFrame = f => window.setTimeout(() => f(performance.now()), 16);
+          window.cancelAnimationFrame = id => window.clearTimeout(id);
           const report = result => {document.body.textContent=result};
           probe(guide).then(()=>report("landed"),error=>report(String(error)));
         `,

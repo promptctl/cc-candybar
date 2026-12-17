@@ -67,6 +67,9 @@ export interface Glyph<
   // follows the fitted glyph's identity through a projection.
   readonly id: object;
   readonly part?: Part;
+  // [LAW:one-source-of-truth] A cursor can subsequently occupy a blank.
+  // Its foreground survives even when there's currently no visible ink.
+  readonly foreground: string;
   readonly ink?: string;
   readonly paper?: string;
   readonly box: Readonly<Rect>;
@@ -149,6 +152,7 @@ export function pictureOfCells<R extends PaintedRun>(
         ...cell,
         id: {},
         part,
+        foreground: color,
         ink,
         paper,
         box: { x: from, y: cell.row, w: to - from, h: 1 },

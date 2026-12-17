@@ -48,11 +48,18 @@ function plane(parent: HTMLElement) {
 // The original host can coalesce adjacent runs and set fractional tracking.
 // Keep its own text untouched for the release and the final handoff.
 function letters(layer: HTMLElement, glyphs: readonly Glyph[]) {
+  // The site scopes run attributes to a line. Keep the same CSS ancestry
+  // even though each replacement must retain its own cell width.
+  const line = layer.ownerDocument.createElement("span");
+  line.className = "line";
+  line.style.display = "contents";
+  layer.append(line);
   const slots = glyphs.map((glyph) => {
     const { run, box } = glyph;
     const slot = layer.ownerDocument.createElement("span");
-    slot.className = run.attrs?.join(" ") ?? "";
-    Object.assign(slot.style, styleOf(run), {
+    const attrs = run.attrs ?? [];
+    slot.className = attrs.join(" ");
+    Object.assign(slot.style, styleOf({ ...run, attrs, clickable: false }), {
       position: "absolute",
       whiteSpace: "pre",
       overflow: "hidden",
@@ -61,13 +68,13 @@ function letters(layer: HTMLElement, glyphs: readonly Glyph[]) {
       width: box.w + "px",
       height: box.h + "px",
       lineHeight: box.h + "px",
-      color: glyph.ink ?? "inherit",
+      color: glyph.foreground,
       backgroundColor: glyph.paper ?? "transparent",
     });
-    layer.append(slot);
+    line.append(slot);
     return { glyph, slot };
   });
-  return (text: NonNullable<Face["text"]>) => {
+  return (text: ReadonlyMap<Glyph["id"], string>) => {
     for (const { slot, glyph } of slots) {
       const shown = text.get(glyph.id)!;
       slot.hidden = !shown.trim() && shown !== glyph.text;
@@ -76,72 +83,72 @@ function letters(layer: HTMLElement, glyphs: readonly Glyph[]) {
   };
 }
 
-function faceLayer(parent: HTMLElement, source: HTMLElement, section: Section) {
-  const layer = plane(parent);
-  const native = plane(layer);
-  native.append(source.cloneNode(true));
-  const original = clip(section.boxes);
-  const cells = plane(layer);
-  let write: ReturnType<typeof letters> | undefined;
-  const first = section.boxes[0]!;
-  layer.style.transformOrigin = "0 " + (first.y + first.h / 2) + "px";
-  return {
-    layer,
-    draw({ mask, light, shift, strain = 0, text }: Face) {
-      layer.hidden = mask?.length === 0;
-      if (layer.hidden) return;
-      native.hidden = !!text;
-      cells.hidden = !text;
-      if (text) {
-        write ??= letters(cells, section.glyphs);
-        write(text);
-      }
-      native.style.clipPath = mask ? clip(mask) : original;
-      layer.style.transform =
-        shift || strain
-          ? `translateY(${shift}px) scaleY(${1 - 0.09 * strain})`
-          : "";
-      const heat = Math.max(strain, light);
-      layer.style.filter = heat ? `brightness(${1 + 0.46 * heat})` : "";
-    },
-  };
-}
-
-// [LAW:decomposition] Embers can still fly over a fully seated bar.
+// [LAW:carrying-cost] All material at its fitted coordinates can share
+// one drawing per side. Only a shifting or compressing section needs a
+// separate copy, and only while that transform is active.
 function faces(parent: HTMLElement, before: Projection, after: Projection) {
-  const layers = new Map<Section, ReturnType<typeof faceLayer>>();
-  const native = plane(parent);
-  const drawings = {
-    before: before.element.cloneNode(true),
-    after: after.element.cloneNode(true),
-  };
+  const sources = { before: before.element, after: after.element };
+  const resting = { before: plane(parent), after: plane(parent) };
+  resting.before.append(before.element.cloneNode(true));
+  resting.after.append(after.element.cloneNode(true));
+  const moving = new Map<
+    Section,
+    { layer: HTMLElement; write?: ReturnType<typeof letters> }
+  >();
   return ({ faces, whole }: ImpactFrame) => {
-    for (const { layer } of layers.values()) layer.hidden = true;
-    native.hidden = !whole;
-    if (whole) {
-      if (native.firstChild !== drawings[whole])
-        native.replaceChildren(drawings[whole]);
-      return;
-    }
-    for (const face of faces) {
-      const { solid } = face;
-      let part = layers.get(solid.section);
-      if (!part) {
-        const old =
-          solid.phase === "waiting" ||
-          (solid.phase === "moving" && solid.cue.kind === "exit");
-        part = faceLayer(
-          parent,
-          old ? before.element : after.element,
-          solid.section,
-        );
-        layers.set(solid.section, part);
+    const regions: Record<Face["source"], Rect[]> = { before: [], after: [] };
+    const active = new Set<Section>();
+    if (!whole)
+      for (const {
+        source,
+        solid: { section },
+        paint,
+        shift,
+        strain,
+      } of faces) {
+        if (paint.kind === "transfer") {
+          for (const tile of paint.tiles) regions[source].push(tile);
+          continue;
+        }
+        const typing = paint.kind === "letters";
+        if (!typing && !shift && !strain) {
+          for (const box of section.boxes) regions[source].push(box);
+          continue;
+        }
+        active.add(section);
+        let part = moving.get(section);
+        if (!part || !!part.write !== typing) {
+          part?.layer.remove();
+          const layer = plane(parent);
+          if (typing) part = { layer, write: letters(layer, section.glyphs) };
+          else {
+            layer.append(sources[source].cloneNode(true));
+            layer.style.clipPath = clip(section.boxes);
+            const first = section.boxes[0]!;
+            layer.style.transformOrigin = "0 " + (first.y + first.h / 2) + "px";
+            part = { layer };
+          }
+          moving.set(section, part);
+        }
+        if (paint.kind === "letters") part.write!(paint.text);
+        part.layer.style.transform =
+          shift || strain
+            ? `translateY(${shift}px) scaleY(${1 - 0.09 * strain})`
+            : "";
       }
-      part.draw(face);
+    for (const [section, { layer }] of moving)
+      if (!active.has(section)) {
+        layer.remove();
+        moving.delete(section);
+      }
+    for (const source of ["before", "after"] as const) {
+      const layer = resting[source];
+      layer.hidden = whole ? whole !== source : !regions[source].length;
+      if (!layer.hidden)
+        layer.style.clipPath = whole ? "" : clip(regions[source]);
     }
   };
 }
-
 /** The host positions the stage at the bar and provides the available
  * drawing bounds in that space. It owns elapsed time and removes the stage.
  */

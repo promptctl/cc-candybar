@@ -1,4 +1,5 @@
 import {
+  type Face,
   impact,
   landing,
   lettering,
@@ -12,6 +13,12 @@ import { typeIn } from "../../src/render/glyph-motion";
 import { movingFront } from "../../src/render/launch";
 import { partKey } from "../../src/render/part";
 import { inPixels, pictureOf } from "../../src/render/picture";
+
+function tiles({ paint }: Face) {
+  if (paint.kind !== "transfer")
+    throw Error("Expected a face transferring material");
+  return paint.tiles;
+}
 
 function bar() {
   const run = (key: string, text: string) => ({
@@ -42,7 +49,7 @@ test("a fracture gives up exactly the tile that flies away, wherever the hit lan
     const face = (ms: number) =>
       at(ms).faces.find((f) => f.solid.section === cue.section)!;
     const before = face(cue.impact - 0.1);
-    expect(before.mask).toBeUndefined();
+    expect(before.paint.kind).toBe("whole");
     expect(before.strain).toBeGreaterThan(0.9);
     const first = at(cue.impact).particles;
     expect(first).toHaveLength(1);
@@ -50,10 +57,10 @@ test("a fracture gives up exactly the tile that flies away, wherever the hit lan
     expect(Math.abs(hit.x - x)).toBeLessThan(5);
     const covered = (b: { x: number; y: number; w: number; h: number }) =>
       b.x <= hit.x && hit.x < b.x + b.w && b.y <= hit.y && hit.y < b.y + b.h;
-    expect(before.edge!.some((e) => covered(e.tile))).toBe(true);
-    expect(face(cue.impact).mask!.some(covered)).toBe(false);
+    expect(before.edge.some((e) => covered(e.tile))).toBe(true);
+    expect(tiles(face(cue.impact)).some(covered)).toBe(false);
     const middle = (cue.end + cue.impact) / 2;
-    expect(face(middle).mask!.length + at(middle).particles.length).toBe(
+    expect(tiles(face(middle)).length + at(middle).particles.length).toBe(
       movingFront(cue).length,
     );
     expect(face(cue.end)).toBeUndefined();
@@ -73,15 +80,15 @@ test("four paths converge on the same face, neighbors and metal", () => {
     (c) => c.kind === "enter",
   )!;
   const midway = variants.map(
-    (v) => v.at((begin + hit) / 2).faces.flatMap((f) => f.air ?? [])[0]!,
+    (v) => v.at((begin + hit) / 2).faces.flatMap((f) => f.air)[0]!,
   );
   expect(new Set(midway.map((p) => p.x + "," + p.y)).size).toBe(4);
   const locked = first!.at(hit);
   const label = (ms: number, key = "left") =>
     first!.at(ms).faces.find((f) => f.solid.section.key === key)!;
-  expect(label(hit - 18).air!.length).toBeGreaterThan(0);
-  expect(label(hit - 18).mask!.length).toBeGreaterThan(0);
-  expect(label(hit).mask).toBeUndefined();
+  expect(label(hit - 18).air.length).toBeGreaterThan(0);
+  expect(tiles(label(hit - 18)).length).toBeGreaterThan(0);
+  expect(label(hit).paint.kind).toBe("whole");
   expect(label(hit).light).toBe(1);
   expect(label(hit + 50).shift).toBeGreaterThan(1);
   expect(label(hit + 50).shift).toBeLessThanOrEqual(2);
@@ -118,7 +125,13 @@ test("the same fitted cells can scramble, type or backspace under the sparks", (
   expect(change.plan).toEqual(other.plan);
   const read = (frame: typeof a) =>
     end.lines[0]!.slice(0, 9)
-      .map((g) => frame.faces.flatMap((f) => f.text?.get(g.id) ?? []).join(""))
+      .map((g) =>
+        frame.faces
+          .flatMap((f) =>
+            f.paint.kind === "letters" ? (f.paint.text.get(g.id) ?? []) : [],
+          )
+          .join(""),
+      )
       .join("");
   expect(read(a)).not.toBe(read(b));
   expect(read(b)).toContain("█");
