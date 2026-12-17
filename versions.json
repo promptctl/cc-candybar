@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "c55231a33e6028c30af51c67b358bceec6608546",
+      "timestamp": "2026-12-17T11:33:42.760Z",
+      "commits": [
+        {
+          "sha": "c55231a33e6028c30af51c67b358bceec6608546",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T04:30:04-07:00",
+          "message": "fix(tmux): hear a tmux server through one control-mode client and write nothing into it (#1098)\n\n* fix(tmux): hear a tmux server through one control-mode client and write nothing into it\n\nThe daemon used to claim an entry on 29 of the user's tmux hooks, keep a\nglobal @ccb_observer_* option, and run a detached guardian per server to\nremove them again. It now runs one `tmux -C` client per observed server as\nits own child. One format subscription is the whole read, sent within a\nsecond of any change in any session; a focus move triggers an immediate read\nof the same format. The reader's own client is a row the parser takes off its\nsession's count, and a tmux that can't list clients (before 3.4) loses the\nobservation with that reason.\n\nRefs: candybar-tmux-events-y457.ew6\n\n* fix(tmux): a client that takes no pane output views nothing, and the observer's read stays current\n\nReview pass 1 on the control-mode observer.\n\n- Viewers are the clients tmux sends pane output, read from\n  `client_flags`, so any reader with `no-output` (another daemon's\n  included) views nothing. The pid-matched `S` row, the\n  `session_attached` column and the subtraction are gone, and a read\n  with no client row at all is what says tmux is older than 3.4.\n- A focus read also adds the subscription again, so its next tick sends\n  whatever the server holds. Before, a change tmux announces to no\n  control client could return the server to the value the subscription\n  last sent and leave the daemon on the focus read indefinitely.\n- A client that ends after it read the server attaches again at once,\n  so `tmux attach -d` or `detach-client` no longer reads as a lost\n  server, and a server that has gone is lost in tmux's own words.\n- The read's format lives beside its parser; the observer hears any\n  format it is given and quotes it with the tmux parser's quoter.\n- A real-tmux integration test covers the read's facts, that observing\n  leaves nothing on the server, re-attaching and the client's end.\n- The stale `daemon.ts` grant for `runTmuxAtSocket` is gone, stale\n  comments about hooks are fixed, the README names the tmux 3.4 floor,\n  and the design doc records the `exit-unattached` and\n  `destroy-unattached` costs of an attached client.\n\n* fix(tmux): the observer attaches inside a tmux pane, and its losses retry from one place\n\nReview pass 2 on the control-mode observer.\n\n- The client attaches with `$TMUX` unset. The daemon's environment is\n  the shell's that spawned it, usually one in a tmux pane, and tmux\n  refused the attach as nested whenever the server had an empty pane.\n- The observer no longer re-attaches after a clean end. Recovery has one\n  owner, visibility's backoff, and a user's `client-attached` hook that\n  detaches other clients can no longer lock them out of their session.\n- A closed observation reports nothing more, as before this branch.\n- A statusline request brings a retry forward only when tmux said the\n  server was gone; a server that answered and refused the read, such as\n  a tmux older than 3.4, keeps backing off to once a minute.\n- Every loss is logged with how many came in a row.\n- The real-tmux test covers changes in a session the client is not\n  attached to, an attach from a daemon whose environment names the\n  server, a detach's loss and a gone server's refusal.\n- The README states which features need tmux 3.4, and stale comments\n  about the guardian and a settings migration are fixed.\n\n* fix(tmux): a lost observation carries its kind, and the host's own defect stays off the bar\n\nA loss crossed the observer's seam as a bare string, so visibility judged\n\"gone\" a second time by matching tmux's words, and the daemon's own parse\ndefects reached the bar as if the person could act on them.\n\nThe loss is now gone, failed or defect. The control client's end is judged\nby the same classifier every tmux call uses, a read the host cannot parse is\na defect logged and never shown, and a tmux too old to list clients fails\nthe read. A statusline request brings a retry forward only for gone.\n\n* docs(tmux): a failed observation includes a client tmux ended\n\n* test(webkit): a panel probe waits for the fixture's answer until its test ends\n\nThe probe gave up after 5 s of its own. A child replaced after its\ncontent process ends can hold the opener's answer past that on a busy\nrunner, which failed 'direct WebKit panels capture the displayed link'\nin CI. A wait on what the machine decides ends at its answer or at its\ntest's end."
+        }
+      ]
+    },
+    {
       "version": "pr-1161",
       "ref": "refs/pull/1161/merge",
       "sha": "1562780c2dc57feb7ce121d41a0149ec4a0b2bc6",
@@ -56,21 +71,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-15T03:05:39-07:00",
           "message": "feat(launch): start an agent under the bar from its definition, sighted from birth\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "a0481a6946ea9b6ebf4f82847f49631884c94682",
-      "timestamp": "2026-12-17T11:24:47.852Z",
-      "commits": [
-        {
-          "sha": "a0481a6946ea9b6ebf4f82847f49631884c94682",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-17T11:22:40Z",
-          "message": "chore(release): set `package.json` to 1.292.0\n\n## [1.292.0](https://github.com/promptctl/cc-candybar/compare/v1.291.0...v1.292.0) (2026-12-17)\n\n### Features\n\n* **themes:** the harmony knobs shape every harmony variation ([#1134](https://github.com/promptctl/cc-candybar/issues/1134)) ([aac3840](https://github.com/promptctl/cc-candybar/commit/aac38407b966ae36251854d2802469096f26e5a6))\n"
         }
       ]
     },

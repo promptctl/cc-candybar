@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=a0481a6946ea">
+  <link rel="stylesheet" href="../style.css?v=c55231a33e60">
 <title>Using cc-candybar · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -274,7 +274,7 @@ cc-candybar replay ./bar.jsonl</code></pre></figure>
 <p>Terminal outputs default to Node, including over SSH and on Linux. On macOS with a GUI, set <code>globals.nativeEngine</code>, <code>globals.juicedEngine</code> or <code>globals.tmuxEngine</code> to <code>&quot;webkit&quot;</code> to run that output in WebKit. A terminal can use WebKit with the panel closed. If the GUI disconnects, that terminal reports the engine as unavailable until it reconnects. Keep <code>&quot;node&quot;</code> for terminals that need to stay independent of the window. <a href="./host-and-renderer.html#selecting-a-terminal-engine">Engine selection and recovery</a></p>
 <p>On the statusline, which can&#39;t see the pointer move or deliver an alt+click, a click-mode toggle sits beside it: <code>☝</code> clicks as usual, <code>⌖</code> hovers and <code>⌥</code> runs each region&#39;s alt+click binding. The tmux bar pane delivers those gestures itself, so it shows no toggle there.</p>
 <h2 id="themes"><a href="#themes">Themes</a></h2><p>The DSL config picks a base palette via <code>globals.palette</code> (e.g. <code>textual-dark</code>, <code>gruvbox</code>) — or a template evaluated every render, so the theme can follow live data. Each segment may override with its own <code>palette:</code> field, and <code>bg</code>/<code>fg</code> take a palette colour name (<code>primary</code>, <code>surface</code>, <code>panel</code>, <code>accent</code>, <code>foreground</code>, <code>warning</code>, <code>error</code>, …) or a computed colour such as <code>{{ darken (color &quot;primary&quot;) 2 }}</code>; a segment that authors no <code>bg</code> wears the theme&#39;s decorative tint for its position. Color math runs through OKLCH for perceptual uniformity.</p>
-<h2 id="installation"><a href="#installation">Installation</a></h2><p>Requires Node.js 20.19+ (within the 20.x line) or 22.12+, Claude Code, and Git 2.0+. For best display, install a <a href="https://www.nerdfonts.com/">Nerd Font</a> so the powerline glyphs render correctly.</p>
+<h2 id="installation"><a href="#installation">Installation</a></h2><p>Requires Node.js 20.19+ (within the 20.x line) or 22.12+, Claude Code, and Git 2.0+. The tmux pane bar and the WebKit window need tmux 3.4 or later. For best display, install a <a href="https://www.nerdfonts.com/">Nerd Font</a> so the powerline glyphs render correctly.</p>
 <h3 id="manual-setup"><a href="#manual-setup">Manual setup</a></h3><p>Run the install once to stage the runtime, then point <code>~/.claude/settings.json</code> at the staged entry (this is also exactly what <code>install</code> writes):</p>
 <figure class="sample ">
     <figcaption>json<button type="button" hidden data-copy>Copy</button></figcaption>
