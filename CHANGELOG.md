@@ -1,3 +1,9 @@
+## [1.300.0](https://github.com/promptctl/cc-candybar/compare/v1.299.0...v1.300.0) (2026-12-17)
+
+### Features
+
+* **menu:** a button per coding agent launches it in a new tmux window ([#1163](https://github.com/promptctl/cc-candybar/issues/1163)) ([70a0787](https://github.com/promptctl/cc-candybar/commit/70a0787bc1636e45eb0b2d93370943c2536dbb44))
+
 ## [1.299.0](https://github.com/promptctl/cc-candybar/compare/v1.298.1...v1.299.0) (2026-12-17)
 
 ### Features
