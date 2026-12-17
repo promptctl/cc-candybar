@@ -88,10 +88,12 @@ function heldDaemon() {
     daemon,
     otherRepository,
     // What a case scripts its checkout on, every program the daemon has
-    // started, and the owner the daemon built its launcher for.
+    // started, the starts it refused, and the owner the daemon built its
+    // launcher for.
     programs,
-    // Where a case makes its checkout: made before the daemon, so it outlives
-    // the daemon that goes on reading it after the case.
+    // The directory each case makes its checkout inside. It is made before
+    // the daemon, so it outlives the daemon, which goes on reading a case's
+    // checkout after that case.
     dir,
     ask: (sessionId: string, repo: string): RenderAsk =>
       renderBody(sessionId, repo, {}, configFlag(config)),
@@ -112,7 +114,7 @@ function heldDaemon() {
   };
 }
 
-// One daemon for the file. Each case reads a checkout of its own, and a
+// One daemon for the file. Each case reads checkouts of its own, and a
 // checkout's answers serve no other checkout's read. So when a case moves the
 // clock past the repository's period, which reads every checkout the daemon
 // still holds again, each is answered as its own case scripted it.
@@ -121,10 +123,17 @@ beforeAll(() => {
   held = heldDaemon();
 });
 
+// [LAW:one-source-of-truth] What a branch in a state draws in the PR cell, and
+// the PR fact its render names. The two rows more than one case draws are
+// named.
+type Drawn = readonly [state: ForgeState, cell: string, fact: string];
+const OPEN: Drawn = ["OPEN", "pr:open ", "open"];
+const MERGED: Drawn = ["MERGED", "pr:merged ", "merged"];
+
 describe("a daemon render carries the branch's PR in every state", () => {
-  test.each<[ForgeState, string, string]>([
-    ["OPEN", "pr:open ", "open"],
-    ["MERGED", "pr:merged ", "merged"],
+  test.each<Drawn>([
+    OPEN,
+    MERGED,
     ["CLOSED", "pr:closed ", "closed"],
     ["REUSED", "pr: ", "earlier-merged"],
     ["none", "pr: ", "-"],
@@ -155,9 +164,11 @@ describe("a daemon render carries the branch's PR in every state", () => {
 
     // The session's own directory, not the daemon's GIT_DIR's. The read
     // started git and the forge CLI; the environment the daemon starts its
-    // children from names the other repository; and each program was started
-    // in this checkout and handed an environment, one that carries none of
-    // the names scoped to a repository.
+    // children from names the other repository; each program was started in
+    // this checkout and handed an environment, one that carries none of the
+    // names scoped to a repository; and none was refused. A program nobody
+    // scripted is on record with the right directory and a clean environment
+    // all the same, so the record of a start does not say it was served.
     const read = held.programs.started().slice(before);
     expect(new Set(read.map(({ bin }) => bin))).toEqual(
       new Set(["git", FORGE_CLI.github.cli]),
@@ -175,7 +186,40 @@ describe("a daemon render carries the branch's PR in every state", () => {
         scoped: scopedIn(options.env),
       }).toEqual({ ran, cwd: repo, scoped: [] });
     }
+    expect(held.programs.refused()).toEqual([]);
   });
+});
+
+// [LAW:no-ambient-temporal-coupling] Neither the status read nor the forge
+// lookup says in its arguments which checkout it reads, and the latest
+// registration that matches a start serves it. Here two checkouts are scripted
+// before either is asked and both are read in one advance, so each draws its
+// own state only if each start was served the answers registered for the
+// directory it was started in.
+test("two checkouts scripted together and read in one advance each draw their own branch and PR", async () => {
+  const together = [OPEN, MERGED].map(([state, cell, fact]) => {
+    const sessionId = `pr-e2e-together-${state}`;
+    const repo = scriptedCheckout(
+      held.programs.spawner,
+      path.join(held.dir, `repo-together-${state}`),
+      answersIn(state),
+    );
+    return { state, cell, fact, sessionId, ask: held.ask(sessionId, repo) };
+  });
+
+  for (const { ask } of together) {
+    expect((await held.frameAskedOnce(ask)).pending).toContain("git.branch");
+  }
+  await held.clock.settle(0);
+  for (const { state, cell, fact, sessionId, ask } of together) {
+    const frame = await held.frameAskedOnce(ask);
+    expect(frame.pending).toEqual([]);
+    const out = textOf(frame);
+    expect(out).toContain(`b:${state} u:0 `);
+    expect(out).toContain(cell);
+    expect(held.prFacts(sessionId).at(-1)).toBe(fact);
+  }
+  expect(held.programs.refused()).toEqual([]);
 });
 
 // [LAW:no-ambient-temporal-coupling] Whether a checkout's first read answers
@@ -197,14 +241,17 @@ test("a checkout whose first read ran to its bound draws every field at its defa
   const ask = held.ask(sessionId, repo);
 
   expect((await held.frameAskedOnce(ask)).pending).toContain("git.branch");
-  const [status] = startsOf(started(), repo, "status");
-  if (status === undefined)
-    throw new Error("the first request started no status read");
+  // The first request started one status read, which is the one that runs to
+  // its bound.
+  const firstReads = startsOf(started(), repo, "status");
+  expect(firstReads).toHaveLength(1);
   await held.clock.settle(GIT_BOUND);
   // The frame below is a failed read's because the launcher ended the status
   // that did not answer: it signalled the program, and the program has ended.
-  expect(status.signals).not.toEqual([]);
-  expect(status.ended).not.toBeNull();
+  for (const status of firstReads) {
+    expect(status.signals).not.toEqual([]);
+    expect(status.ended).not.toBeNull();
+  }
   // The failure is the repository's stored read: nothing is pending, and each
   // field draws its default.
   const failed = await held.frameAskedOnce(ask);
@@ -222,4 +269,7 @@ test("a checkout whose first read ran to its bound draws every field at its defa
   expect(out).toContain("pr:open ");
   expect(out).toContain("t:none");
   expect(held.prFacts(sessionId).at(-1)).toBe("open");
+  // The period read every checkout the daemon still holds again, and each
+  // start of those reads was served too.
+  expect(held.programs.refused()).toEqual([]);
 });

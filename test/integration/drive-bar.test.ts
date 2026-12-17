@@ -22,13 +22,12 @@ import {
 import { scriptedPrograms } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { DOOR_GLYPH } from "../../src/config/disclosure";
 import { reportingClock } from "../../src/daemon/task-throws";
-import { exits } from "../../src/proc/spawner-fake";
 import { textOf } from "../../src/render/frame";
 import { checkoutAt } from "../helpers/checkout";
 import { heldClock } from "../helpers/held-clock";
 import {
   startBarDaemon,
-  startHeldBarDaemon,
+  startScriptedBarDaemon,
 } from "../helpers/in-worker-daemon";
 import {
   answersWithNoRemote,
@@ -140,14 +139,14 @@ describe("drive-bar", () => {
   //
   // [LAW:no-ambient-temporal-coupling] The one case here that asserts a
   // repository value, so its programs are scripted and its daemon's clock is
-  // held: the branch is in the frame its first `render` returns, whatever the
-  // machine is doing. A real git's first read can run past its bound on a busy
-  // machine, and the daemon then draws no git cell until the repository's
-  // period reads it again.
+  // held: what the frame `render` returns holds does not depend on the
+  // machine. How many asks that render takes still does, because the render
+  // helper asks again on real time while a frame draws a value pending. A real
+  // git's first read can run past its bound on a busy machine, and the daemon
+  // then draws no git cell until the repository's period reads it again.
   test("a cell wider than the render wraps, and the control at its end still works", async () => {
     const BRANCH = "candybar-isolated-daemon-bfab.a-long-branch-name";
-    const clock = heldClock(new Date(), reportingClock);
-    const programs = scriptedPrograms(clock);
+    const programs = scriptedPrograms(heldClock(new Date(), reportingClock));
     const cwd = scriptedCheckout(
       programs.spawner,
       fs.mkdtempSync(path.join(scratch, "wrap-")),
@@ -156,30 +155,16 @@ describe("drive-bar", () => {
     const width = 30;
     bar = await startBar(
       { width, rows: 40, config: null, cwd, ssh: false, shell: WORKER_SHELL },
-      startHeldBarDaemon(() => clock, { launcher: programs.launcher }),
-    );
-    // The bar's session reports a pane on a socket beside its config, where no
-    // tmux server listens (scripts/lib/drive-bar.ts), and the daemon asks that
-    // server for the pane's session name. This is the answer the harness's own
-    // launcher gives a daemon that was handed none: no server on that socket.
-    const socket = path.join(path.dirname(bar.configPath), "tmux.sock");
-    programs.spawner.program(
-      (bin, args) => bin === "tmux" && args[0] === "-S" && args[1] === socket,
-      exits(1, "", `no server running on ${socket}`),
+      startScriptedBarDaemon(programs),
     );
     const over = (text: string): string[] =>
       text.split("\n").filter((line) => cellLen(line) > width);
+
+    const closed = textOf(await bar.render());
     // [LAW:no-silent-failure] A program nobody scripted fails to start, and
     // its source draws as any failed source does. So each is named, ahead of
     // what the first frame drew without it and again once the click is done.
-    const unscripted = (): string[] =>
-      programs
-        .started()
-        .filter(({ pid }) => pid === undefined)
-        .map(({ bin, args }) => [bin, ...args].join(" "));
-
-    const closed = textOf(await bar.render());
-    expect(unscripted()).toEqual([]);
+    expect(programs.refused()).toEqual([]);
     expect(over(closed)).toEqual([]);
     expect(closed.replace(/[\s\uE000-\uF8FF]/gu, "")).toContain(BRANCH);
 
@@ -188,7 +173,7 @@ describe("drive-bar", () => {
     const expanded = textOf(rendered);
     expect(expanded).toContain("◂");
     expect(over(expanded)).toEqual([]);
-    expect(unscripted()).toEqual([]);
+    expect(programs.refused()).toEqual([]);
   });
 
   test("the theme row keeps every control at a narrow width", async () => {

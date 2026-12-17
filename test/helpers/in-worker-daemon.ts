@@ -2,6 +2,7 @@ import { WatcherRegistry, type WatchDirectory } from "../../src/daemon/cache/wat
 import { type Timekeeper, timeoutSignal } from "../../src/time";
 import type { HeldClock } from "./held-clock";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
+import type { ScriptedPrograms } from "../../scripts/lib/draw-fixtures/fake-launcher";
 // [LAW:one-source-of-truth] The tests' one composition root for a daemon in a
 // jest worker. It is the shell a process puts over the daemon, and no more: the
 // request handling is the daemon's and a connection is `handleConnection`, so
@@ -113,6 +114,34 @@ export function buildDaemon(
   }
 }
 
+type DaemonLauncher = ReturnType<DaemonInputs["launcher"]>;
+
+// [LAW:one-source-of-truth] The harness's answer for tmux: no server. A
+// reported pane can trigger session-name and migration reads even with a fake
+// observer, so a call addressed to a socket is answered as tmux answers one
+// nobody listens on, an unaddressed call is loud, and every other program is
+// the wrapped launcher's. It stands over the harness's default launcher and
+// over a bar's scripted programs. A launcher a case passes a daemon itself
+// gets none of it: that case owns every program on its launcher, tmux's
+// replies among them.
+const withNoTmuxServer = (launcher: DaemonLauncher): DaemonLauncher => ({
+  ...launcher,
+  async launch(request) {
+    if (request.bin !== "tmux") return launcher.launch(request);
+    const [flag, socket] = request.args;
+    if (flag !== "-S" || !socket)
+      throw Error("unexpected unaddressed tmux call in daemon fixture");
+    return {
+      ok: false,
+      reason: "non-zero",
+      exitCode: 1,
+      signal: null,
+      stdout: "",
+      stderr: "no server running on " + socket,
+    };
+  },
+});
+
 export function prepareDaemon(
   { watchDirectory, watchClock, ...overrides }: DaemonOverrides = {},
 ): DaemonHarness<PreparedDaemon> {
@@ -134,29 +163,9 @@ export function prepareDaemon(
     const daemon = createDaemon({
       region: systemRegion(),
       ...adapters,
-      // The default fixture has no tmux server. Session-name and migration
-      // reads can still be triggered by a reported pane even with a fake
-      // observer. Cases with a server supply their command replies.
-      launcher: (owner) => {
-        const launcher = adapters.launcher(owner);
-        return {
-          ...launcher,
-          async launch(request) {
-            if (request.bin !== "tmux") return launcher.launch(request);
-            const [flag, socket] = request.args;
-            if (flag !== "-S" || !socket)
-              throw Error("unexpected unaddressed tmux call in daemon fixture");
-            return {
-              ok: false,
-              reason: "non-zero",
-              exitCode: 1,
-              signal: null,
-              stdout: "",
-              stderr: "no server running on " + socket,
-            };
-          },
-        };
-      },
+      // The default fixture has no tmux server. Cases with a server supply
+      // their command replies, through a launcher of their own.
+      launcher: (owner) => withNoTmuxServer(adapters.launcher(owner)),
       watchers: (owner) => new WatcherRegistry({
         ...owner,
         clock: watchClock ?? owner.clock,
@@ -267,39 +276,56 @@ export const startBarDaemon: StartBarDaemon = async ({ env }) => {
   return { target: daemon, stop: daemon.stop };
 };
 
-// A scripted render, its signed click, and the daemon all read the clock
-// the case advances. Log I/O settles without spending animation time.
-// Its programs are the harness's default, the machine's with tmux answered as
-// no server, unless the case hands it a launcher over programs it scripted on
-// that same clock. Such a launcher replaces the answer for tmux too, and a
-// bar's session reports a pane, so its case scripts tmux.
-export const startHeldBarDaemon =
-  (
-    makeClock: () => HeldClock & DaemonInputs["clock"],
-    overrides: Pick<DaemonOverrides, "launcher"> = {},
-  ): StartBarDaemon =>
-  async ({ env }) => {
-    // A restarted daemon needs its own task-throw inbox.
-    const clock = makeClock();
-    const daemon = startDaemon(
-      { ...process.env, ...env },
-      { ...overrides, clock },
-    );
-    return {
-      target: daemon,
-      stop: daemon.stop,
-      waits: {
-        end: (ms) => timeoutSignal(clock, "scripted bar request", ms),
-        log: (reached, what) =>
-          untilTestEnds(async (end) => {
-            while (!(await reached())) {
-              end.throwIfAborted();
-              await clock.settle(0);
-            }
-          }, what),
-      },
-    };
+type HeldDaemonClock = HeldClock & DaemonInputs["clock"];
+
+// [LAW:one-source-of-truth] The one body of a held bar's start: a scripted
+// render, its signed click, and the daemon all read the clock the case
+// advances. Log I/O settles without spending animation time.
+function heldBarDaemon(
+  env: NodeJS.ProcessEnv,
+  clock: HeldDaemonClock,
+  overrides: Pick<DaemonOverrides, "launcher">,
+): Awaited<ReturnType<StartBarDaemon>> {
+  const daemon = startDaemon(
+    { ...process.env, ...env },
+    { ...overrides, clock },
+  );
+  return {
+    target: daemon,
+    stop: daemon.stop,
+    waits: {
+      end: (ms) => timeoutSignal(clock, "scripted bar request", ms),
+      log: (reached, what) =>
+        untilTestEnds(async (end) => {
+          while (!(await reached())) {
+            end.throwIfAborted();
+            await clock.settle(0);
+          }
+        }, what),
+    },
   };
+}
+
+// A held bar whose programs are the harness's default: the machine's, with
+// tmux answered as no server.
+export const startHeldBarDaemon =
+  (makeClock: () => HeldDaemonClock): StartBarDaemon =>
+  // A restarted daemon needs its own task-throw inbox.
+  async ({ env }) => heldBarDaemon(env, makeClock(), {});
+
+// [LAW:no-ambient-temporal-coupling] A held bar over the programs its case
+// scripted. The daemon's clock is the programs' own, so an advance that lets a
+// program answer is one the daemon's waits make. A bar's session reports a
+// pane, and tmux is answered above the programs as the default launcher
+// answers it, so it is not one of the programs the case scripts. The programs
+// have the one clock, whose throw inbox a daemon takes for good: a bar started
+// here is not restarted.
+export const startScriptedBarDaemon =
+  (programs: ScriptedPrograms<HeldDaemonClock>): StartBarDaemon =>
+  async ({ env }) =>
+    heldBarDaemon(env, programs.clock, {
+      launcher: (owner) => withNoTmuxServer(programs.launcher(owner)),
+    });
 
 // [LAW:no-shared-mutable-globals] The env that daemons started here hold, and
 // how many, with the env the first of them found, which the last to stop puts

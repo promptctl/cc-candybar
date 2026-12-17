@@ -71,12 +71,15 @@ const READ = {
 };
 type Read = keyof typeof READ;
 
-// [LAW:types-are-the-program] What each program of one read answers. Only a
-// checkout with a remote has a forge to ask, so the answers of one without
-// name no forge program: a lookup started there is a start nobody scripted.
-type GitAnswers = Readonly<Record<Exclude<Read, "forge">, Behaviour>>;
-type ForgeAnswer = Readonly<Record<"forge", Behaviour>>;
-export type Answers = GitAnswers | (GitAnswers & ForgeAnswer);
+// What each program of one read answers. The forge's answer is there or not,
+// whatever the remotes read says: the type does not hold the two together,
+// and the two makers below are how a case gets answers that agree.
+export interface Answers {
+  readonly status: Behaviour;
+  readonly committedAt: Behaviour;
+  readonly remotes: Behaviour;
+  readonly forge?: Behaviour;
+}
 
 // What git prints for a new branch with one commit and nothing to commit,
 // whether or not it has a remote it was never pushed to.
@@ -87,7 +90,7 @@ const committedOnce = (branch: string) => ({
 
 // A checkout on `state`'s branch, with an origin it was never pushed to,
 // beside the forge's answer for that state.
-export const answersIn = (state: ForgeState): GitAnswers & ForgeAnswer => ({
+export const answersIn = (state: ForgeState): Answers => ({
   ...committedOnce(state),
   remotes: exits(0, "remote.origin.url git@github.com:x/y.git\n"),
   forge: FORGE[state],
@@ -95,23 +98,29 @@ export const answersIn = (state: ForgeState): GitAnswers & ForgeAnswer => ({
 
 // A checkout on `branch` with no remote, as test/helpers/checkout.ts makes one
 // with a real git: the remotes read matches nothing, which git reports by
-// exiting 1 having printed nothing.
-export const answersWithNoRemote = (branch: string): GitAnswers => ({
+// exiting 1 having printed nothing. Nothing asks a forge about such a
+// checkout, so it names no forge answer.
+export const answersWithNoRemote = (branch: string): Answers => ({
   ...committedOnce(branch),
   remotes: exits(1),
 });
 
 // Scripts one read of the checkout at `repo`. The latest registration that
-// matches a start serves it, so scripting a checkout again changes what its
-// next read is answered.
+// matches a start serves it, so scripting a checkout again changes what each
+// program the new answers name is answered next.
+//
+// [LAW:no-silent-failure] Answers that name no forge answer register none. A
+// forge lookup started in that checkout is then a start nobody scripted:
+// refused as a missing binary, and on record among the refused starts.
 export function scriptRead(
   spawner: FakeSpawner,
   repo: string,
-  answers: Answers,
+  { status, committedAt, remotes, forge }: Answers,
 ): void {
-  for (const [read, behaviour] of Object.entries(answers)) {
-    spawner.program(startedIn(repo, READ[read as Read]), behaviour);
-  }
+  spawner.program(startedIn(repo, READ.status), status);
+  spawner.program(startedIn(repo, READ.committedAt), committedAt);
+  spawner.program(startedIn(repo, READ.remotes), remotes);
+  if (forge !== undefined) spawner.program(startedIn(repo, READ.forge), forge);
 }
 
 // A checkout at `dir` as the daemon finds one without starting a program: its
