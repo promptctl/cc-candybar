@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1157",
+      "ref": "refs/pull/1157/merge",
+      "sha": "61003f895f692f71928c6ef2161dc66b3c867e90",
+      "timestamp": "2026-12-17T09:49:31.282Z",
+      "commits": [
+        {
+          "sha": "61003f895f692f71928c6ef2161dc66b3c867e90",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T02:46:47-07:00",
+          "message": "Merge 573d5f08990ee7e5ece4ae186d2f997481a082b7 into df9b1220d3e94248aed13dd2241b86bd4f581898\n"
+        },
+        {
+          "sha": "573d5f08990ee7e5ece4ae186d2f997481a082b7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T02:44:27-07:00",
+          "message": "test(renderer): the renderer's answer cases run as five files by subject\n\ntest/integration/renderer-answer.test.ts becomes five files over the rig in\ntest/helpers/renderer-turns.ts. The 115 cases are the same: each keeps its\nname, its describe, its body and its place among the cases of its file.\n\n  renderer-request       a statusline request\n  renderer-frames        a draw; a feed's frame\n  renderer-lane-request  a statusline request for a bar a lane draws\n  renderer-open-state    a level view; the diagnostics viewer stands whole in\n                         what Claude Code shows of a statusline; the idle close\n  renderer-config-turn   the world state the host hands in; the session's\n                         config, ahead of its request; an event that waits for\n                         its origin's config; two requests of one session at\n                         different keys; the top-level case of overlapping\n                         requests; a click\n\nA helper that one file alone uses sits in that file, above its first describe.\n\nA test file runs in one worker, so no deal of files to CI's jobs ends a job\nsooner than its longest file. This file took 81 to 86 s at the speed the\nweights are measured at, where a level job's span is about 84 s, so it was\nits job's whole span. The longest piece holds 20.7 s of cases.\n\nCases of two pieces now run at the same time. They share nothing outside\ntheir own process: each case works in a directory it alone has, and the rig\nopens no socket, writes no environment variable and names no fixed path.\n\nThe weights table still names the old file and none of the new ones. It is\nmade again from CI's records of these files, as a commit of its own.\n"
+        },
+        {
+          "sha": "73ed471b780803ab945010272d3f9de5a84ee81b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T02:41:13-07:00",
+          "message": "test(renderer): the renderer's answer cases share their rig as one helper module\n\nThe rig of test/integration/renderer-answer.test.ts moves to\ntest/helpers/renderer-turns.ts: the directory each case gets, with the two\nhooks that make and remove it, the main renderer over the session rig, and the\nturns a host hands that renderer. The file is still whole and runs the same\n115 cases. It keeps the three helpers that one describe alone uses.\n\n`dir` and `cleanups` are bindings the module exports and its own hooks assign,\nso a case body reads them as it did and no importing file can assign them. The\nhooks register when a test file imports the module, as the one in\ntest/helpers/click-parts.ts does.\n\nThis is the first of two steps. A test file runs in one worker, so no deal of\nfiles to CI's jobs ends a job sooner than its longest file, and this file\nalone is a level job's whole span. With its rig in one module, the file can be\ncut into files by subject.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "dea140086807dbc949483cf783c76de95a894bfd",
