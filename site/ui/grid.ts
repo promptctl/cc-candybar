@@ -1,4 +1,5 @@
 import type { Terminal } from "@xterm/xterm";
+import type { Projection } from "../../src/window-app/impact";
 import type { Cell, Display, Fragment } from "../guide-api";
 import { sealed, Segment } from "@promptctl/rich-js";
 import {
@@ -10,7 +11,7 @@ import {
 
 // [LAW:one-source-of-truth] Read xterm's committed cell widths. A UTF-16
 // offset in a run is not a screen column (emoji, wide and combining text).
-export function hitMap(term: Terminal, grid: HTMLElement, display: Display, first: number) {
+export function hitMap(term: Terminal, grid: HTMLElement, display: Display, first: number, lifetime: AbortSignal) {
   const buffer = term.buffer.active;
   const box = grid.getBoundingClientRect();
   const parent = grid.closest<HTMLElement>(".agent-shell")!;
@@ -100,13 +101,40 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
     place(display.lines[y]!);
     place(display.fragments[y]!);
   }
+  function measure() {
+    return inPixels(pictureOfCells(cells, palette), ({ row, from, to }) => extent(row, from, to));
+  }
+  // [LAW:no-ambient-temporal-coupling] A write can finish a frame before
+  // xterm paints. Keep its styled rows and fractional tracking together.
+  function project() {
+    return new Promise<Projection | undefined>(resolve => {
+      if (lifetime.aborted || !visible) return resolve(undefined);
+      const end = top + visible - 1;
+      function expired() {
+        pending.dispose();
+        resolve(undefined);
+      }
+      const pending = term.onRender((range) => {
+        if (range.start > top || range.end < end) return;
+        pending.dispose();
+        lifetime.removeEventListener("abort", expired);
+        const native = grid.querySelector<HTMLElement>(".xterm-rows")!;
+        const rows = native.cloneNode(false) as HTMLElement;
+        const element = grid.ownerDocument.createElement("div");
+        element.className = term.element!.className;
+        for (let y = top; y <= end; y++) rows.append(native.children[y]!.cloneNode(true));
+        element.append(rows);
+        resolve({ picture: measure(), element });
+      });
+      lifetime.addEventListener("abort", expired, { once: true });
+      term.refresh(top, end);
+    });
+  }
   return {
     display,
     visible,
-    // Xterm reserves the window's rows. Only the DOM can measure that paint.
-    measure: display.window ? undefined : () =>
-      inPixels(pictureOfCells(cells, palette), ({ row, from, to }) => extent(row, from, to)),
-    boxes: display.window ? undefined : boxes,
+    // [LAW:types-are-the-program] Reserved window rows have no xterm ink.
+    cells: display.window ? undefined : { measure, project, boxes },
     style: {
       // [LAW:one-source-of-truth] Both axes are relative to the pane's
       // content. Its viewport can scroll in either direction at large sizes.

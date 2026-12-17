@@ -9,6 +9,7 @@ import {
 } from "./picture.js";
 import {
   changingSections,
+  nearestGap,
   intersection,
   neighbours,
   type Section,
@@ -76,16 +77,7 @@ const motion = {
 } as const;
 
 function distance({ x, y }: Point, section: Section) {
-  let nearest = Infinity;
-  for (const b of section.boxes)
-    nearest = Math.min(
-      nearest,
-      Math.hypot(
-        Math.max(b.x - x, 0, x - b.x - b.w),
-        Math.max(b.y - y, 0, y - b.y - b.h),
-      ),
-    );
-  return nearest;
+  return nearestGap([{ x, y, w: 0, h: 0 }], section);
 }
 
 // [LAW:domain-language] Distance from a single physical impact sets the

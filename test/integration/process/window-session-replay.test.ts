@@ -1,17 +1,10 @@
 import fs from "node:fs";
 import { gzipSync, gunzipSync } from "node:zlib";
 import path from "node:path";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { describeChrome, runChrome } from "../../helpers/chrome-replay";
 import { pathToFileURL } from "node:url";
 import { stageWindowReplay } from "../../helpers/stage-window-replay";
-import { testDir, untilTestEnds } from "../../helpers/test-end";
-
-const chrome =
-  process.env.CHROME_BIN ??
-  (process.platform === "darwin"
-    ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-    : "/usr/bin/google-chrome");
+import { testDir } from "../../helpers/test-end";
 
 const fixturePath = "test/fixtures/window-session.json.gz";
 const recordPath = process.env.CANDYBAR_REPLAY_INPUT ?? fixturePath;
@@ -21,32 +14,6 @@ const recordPath = process.env.CANDYBAR_REPLAY_INPUT ?? fixturePath;
 // the machine runs.
 const replayTestTimeout = 90_000;
 jest.setTimeout(replayTestTimeout);
-
-// [LAW:single-enforcer] The one Chrome command line every replay runs, stopped
-// only by its test's end. The logged time splits a cold start from a replay.
-async function runChrome(root: string, page: string, scale: number) {
-  const run = expect.getState().currentConcurrentTestName?.();
-  const started = Date.now();
-  const result = await untilTestEnds(
-    (signal) =>
-      promisify(execFile)(
-        chrome,
-        [
-          "--headless",
-          "--force-device-scale-factor=" + scale,
-          "--disable-gpu",
-          "--user-data-dir=" + path.join(root, "profile"),
-          "--virtual-time-budget=20000",
-          "--dump-dom",
-          page,
-        ],
-        { signal, maxBuffer: 4 * 1024 * 1024 },
-      ),
-    "the Chrome replay",
-  );
-  console.info(`headless Chrome run took ${Date.now() - started} ms (${run})`);
-  return result;
-}
 
 async function play(recording: string, css = "", scale = 1) {
   const root = testDir("ccb-chrome-");
@@ -110,9 +77,7 @@ function resizeBeforeFittedMenu(
   return { capture, firstResize: at + 1, firstSize: sizes[0] };
 }
 
-(process.env.CHROME_BIN || process.env.CI || fs.existsSync(chrome)
-  ? describe
-  : describe.skip)("Chrome window replay", () => {
+describeChrome("Chrome window replay", () => {
   test("the recorded native window plays its accepted frames without a host", async () => {
     const result = await play(recordPath);
     if (!result.ok) throw Error(result.error);

@@ -1,4 +1,4 @@
-import { keyedSeed, mixSeed, seedFraction } from "../utils/seed.js";
+import { draws, mixSeed } from "../utils/seed.js";
 import { coolingMs, type Cue } from "./choreography.js";
 import { center, type Point, type Rect } from "./picture.js";
 
@@ -40,8 +40,7 @@ const fleck = {
 } as const;
 
 function fragment(cue: Cue, index: number, tile: Rect, bias: number) {
-  const seed = mixSeed(cue.seed + index);
-  const draw = (key: string) => seedFraction(mixSeed(keyedSeed(seed, key)));
+  const draw = draws(mixSeed(cue.seed + index));
   const between = (key: string, [lo, hi]: readonly [number, number]) =>
     lo + (hi - lo) * draw(key);
   const kind = draw("mass") < 0.1 ? chip : fleck;
@@ -61,8 +60,9 @@ function fragment(cue: Cue, index: number, tile: Rect, bias: number) {
 // [LAW:one-source-of-truth] Tiling follows just the occupied spans.
 // The section already knows which side owns a join and where a wrap left gaps.
 export function tiles(cue: Cue) {
-  const pieces: Rect[] = [];
-  for (const { x, y, w, h } of cue.section.boxes) {
+  const pieces = [];
+  for (const span of cue.section.boxes) {
+    const { x, y, w, h } = span;
     const cols = Math.ceil(w / 5),
       rows = Math.ceil(h / 5);
     const width = w / cols,
@@ -70,10 +70,13 @@ export function tiles(cue: Cue) {
     for (let row = 0; row < rows; row++)
       for (let col = 0; col < cols; col++)
         pieces.push({
-          x: x + col * width,
-          y: y + row * height,
-          w: width,
-          h: height,
+          span,
+          tile: {
+            x: x + col * width,
+            y: y + row * height,
+            w: width,
+            h: height,
+          },
         });
   }
   return pieces;
@@ -81,7 +84,7 @@ export function tiles(cue: Cue) {
 
 function sites(cue: Cue) {
   const { origin } = cue;
-  return tiles(cue).map((tile) => {
+  return tiles(cue).map(({ tile }) => {
     const { x, y } = center(tile);
     const dx = x - origin.x;
     return { tile, x, y, dx, distance: Math.hypot(dx, y - origin.y) };
