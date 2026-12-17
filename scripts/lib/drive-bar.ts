@@ -161,8 +161,9 @@ interface BarDaemon {
   // bar has stopped: handed what they are and their removal, whatever started
   // the daemon decides when that removal runs. The daemon's log is in them, so
   // a starter that still has a use for the log after the stop holds them till
-  // then. A daemon that supplies none is a tool's, and they go at once.
-  readonly removeDirectories?: (what: string, remove: () => void) => void;
+  // then. Every starter says which: one that left it unsaid would lose its
+  // bar's log at the stop without having chosen to.
+  readonly removeDirectories: (what: string, remove: () => void) => void;
   stop(): void | Promise<void>;
 }
 
@@ -189,10 +190,8 @@ const TOOL_WAITS: BarWaits = {
  * The removal a bar over a real process states: its directories go as the bar
  * stops, at once, so a tool leaves nothing behind it.
  */
-export const atBarStop: NonNullable<BarDaemon["removeDirectories"]> = (
-  _what,
-  remove,
-) => remove();
+export const atBarStop: BarDaemon["removeDirectories"] = (_what, remove) =>
+  remove();
 
 /** A real daemon that dies with this process: the one a hand-run tool draws on. */
 export const realBarDaemon: StartBarDaemon = async ({ env }) => {
@@ -409,9 +408,8 @@ export async function startBar(
     // A stop that fails has still killed the daemon and seen it exit, so its
     // directories go either way, when the daemon that stopped says they do.
     stop: async () => {
-      const { removeDirectories = atBarStop } = daemon;
       const remove = (): void =>
-        removeDirectories(
+        daemon.removeDirectories(
           `the bar's directories under ${daemonEnv.root}`,
           daemonEnv.removeTmpDirs,
         );
