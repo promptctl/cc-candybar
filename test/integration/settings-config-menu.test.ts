@@ -1,5 +1,3 @@
-import { wholeBar } from "../../src/config/view-level";
-import { withoutCheckout } from "../helpers/working-directory";
 import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 // [LAW:verifiable-goals] Acceptance for the settings menu's config controls —
 // ONE control per setting (candybar-settings-ui-aok.3), every one of them a
@@ -19,11 +17,6 @@ import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 //   5b. Under a preset that pins a setting, a save lands in that preset's own
 //      globals, so the bar the file alone renders draws the saved value.
 
-import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
-import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
-import { locs } from "../helpers/host";
-import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
-import { NO_PROJECT } from "../helpers/no-project";
 import { textOf, type Frame } from "../../src/render/frame";
 import { linksOf } from "../../src/click/read";
 import { linkUrls } from "../helpers/frame";
@@ -31,346 +24,43 @@ import { durableConfig, type DurableConfig } from "../helpers/durable-config";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { TABS } from "../../src/config/menu-places";
 import { POLLED, PRESET_DELETE_GLYPH } from "../../src/config/settings-menu";
-import { ConfigError, loadConfigSource } from "../../src/config/dsl-loader";
-import { SessionState } from "../../src/renderer/session-state";
-import { SourceRegistry } from "../../src/var-system/sources";
-import { VariableStore } from "../../src/var-system/store";
-import { registerDslConfig } from "../../src/dsl/render";
-import { listResolvablePaletteNames } from "../../src/themes/policy";
-import {
-  effectiveInputs,
-  renderOptionsOf,
-  type PayloadDisplays,
-} from "../../src/renderer/render-payload";
+import type { PayloadDisplays } from "../../src/renderer/render-payload";
 import { resolveEffectiveGlobals } from "../../src/config/effective-globals";
-import { type VerbContext } from "../../src/renderer/verbs";
-import {
-  fileHeldSettings,
-  settingCounts,
-} from "../../src/renderer/setting-drafts";
 import { chmodSync } from "node:fs";
 import { dirname } from "node:path";
-import { linkClick, landsAt, ringKeyOf, CLICK_VERBS } from "../helpers/click";
-import {
-  testVerbContext,
-  verbContextWith,
-  effectsOf,
-  recordRender,
-} from "../helpers/click";
+import { landsAt, effectsOf } from "../helpers/click";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
-import type { ValidatedConfig } from "../../src/config/dsl-types";
-import { instantOf, type Instant } from "../../src/utils/instant";
+import { instantOf } from "../../src/utils/instant";
 import {
   RENDERERS,
   RENDERER_NAMES,
   MOVING_FPS,
   type Renderer,
   UNFOLLOWED_FEEDS,
-  type Drawing,
   type LaneFeeds,
 } from "../../src/config/lanes";
 import { RENDERER_HELP } from "../../src/help-text";
 import { speedSettingOf } from "../../src/config/globals-fields";
 import { ANIMATION_SPEED_NAMES } from "../../src/themes/policy";
 import { globalsFor } from "../../scripts/lib/draw-fixtures/selection";
-import { settingMenuPath } from "../../src/config/menu-places";
 import { DOOR_GLYPH } from "../../src/config/disclosure";
-import { layerFlags } from "../../src/config/layer-role";
-import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { lastClickError } from "../../src/daemon/foundations/click-error";
-import { onLanded } from "../helpers/click";
 import { sharedMenuStateKey } from "../../src/config/menu-keys";
 import { placementSettingKey } from "../../src/config/placement-identity";
-
-const ALLOWED = new Set(listResolvablePaletteNames());
-const SID = sessionIdOf("settings-ui-aok-3");
-
-// The config that motivated the whole epic: a `root` naming two segments and
-// nothing else. It declares no actions, no menu, no drawer — every control
-// this file asserts on arrives because the settings menu is synthesized into
-// EVERY root, which is precisely the claim under test.
-const TWO_SEGMENT_ROOT = `{
-  globals: {},
-  root: { h: ['directory', 'model'] },
-}`;
-
-// [LAW:one-source-of-truth] One rig: parse the user file through the real
-// cascade (merged on the bundled default, validated — which is where the
-// settings menu is synthesized), and expose render/click over the real
-// handlers, each click gated by the config the rig currently holds. Every
-// assertion below reads the same bar a running daemon would produce.
-// `durable`, when given, is the session's config file: the rig writes `source`
-// there and records the render origin a durable click resolves it from — the
-// same two facts a real render leaves behind for a real click. Without one the
-// rig records a plain render origin, since every click resolves its config
-// from the session's last render.
-function rig(
-  source: string,
-  durable?: DurableConfig,
-  width: number = Number.POSITIVE_INFINITY,
-): {
-  readonly config: ValidatedConfig;
-  sessionState: SessionState;
-  logs: string[];
-  // One entry per reload, holding the file text and the session's picks at the
-  // moment it ran — so a test can pin how many reloads a click cost and that
-  // the picks were still held while the file reloaded.
-  reloads: { text: string; picks: Record<string, string | null> }[];
-  render: (feeds?: LaneFeeds, at?: Instant, drawing?: Drawing) => Frame;
-  click: (url: string) => Promise<void>;
-  dispose: () => void;
-  // The tmux pane the session's client reports it runs in, "" outside tmux —
-  // the `tmux.pane` input every render's payload carries.
-  tmuxPane: string;
-  // What the host observes of the session's displays — the `displays`
-  // every render's payload carries.
-  displays: PayloadDisplays;
-} {
-  const sessionState = new SessionState();
-  durable?.write(source);
-  if (durable === undefined) recordRender(sessionState, SID);
-  else durable.seedOrigin(sessionState, SID);
-  // Everything the daemon's cache entry holds for one config — rebuilt whole
-  // on a reload, the old registry disposed once the new one is built.
-  const load = (text: string) => {
-    const config = parseAndValidate(
-      "<user>",
-      text,
-      ALLOWED,
-      DEFAULT_DSL_CONFIG,
-    );
-    const store = new VariableStore(systemTimekeeper);
-    const registry = new SourceRegistry({
-      store,
-      region: SAMPLE_REGION,
-      defaultEmptyValue: "",
-      sessionState,
-    });
-    const compiled = registerDslConfig(
-      config,
-      registry,
-      withoutCheckout("/tmp"),
-    );
-    // What the render cache reads off the file's raw parse (render.ts).
-    const fileHeld = fileHeldSettings(
-      loadConfigSource(
-        "<user>",
-        "user",
-        text,
-        DEFAULT_DSL_CONFIG,
-        NO_PROJECT,
-        ALLOWED,
-      ).raw,
-    );
-    return { config, store, registry, compiled, fileHeld };
-  };
-  let entry = load(source);
-  let tmuxPane = "";
-  let displays: PayloadDisplays = { ...NO_DISPLAY_ISSUES, attached: false };
-  const logs: string[] = [];
-  const reloads: { text: string; picks: Record<string, string | null> }[] = [];
-  const ctx: VerbContext = verbContextWith(
-    testVerbContext(
-      sessionState,
-      durable?.historyFor,
-      undefined,
-      durable?.host,
-    ),
-    {
-      log: (_level, msg) => logs.push(msg),
-      configFor: () => entry.config,
-    },
-  );
-  onLanded(ctx, () => {
-    reloads.push({
-      text: durable!.text()!,
-      picks: Object.fromEntries(
-        ["theme", "style", "padding"].map((k) => [k, sessionState.get(SID, k)]),
-      ),
-    });
-    const next = load(durable!.text()!);
-    entry.registry.dispose();
-    entry = next;
-  });
-  return {
-    get config() {
-      return entry.config;
-    },
-    get tmuxPane() {
-      return tmuxPane;
-    },
-    get displays() {
-      return displays;
-    },
-    set displays(facts: PayloadDisplays) {
-      displays = facts;
-    },
-    set tmuxPane(pane: string) {
-      tmuxPane = pane;
-    },
-    sessionState,
-    logs,
-    reloads,
-    render: (
-      feeds = UNFOLLOWED_FEEDS,
-      at = instantOf(new Date()),
-      drawing: Drawing = { by: "request", client: "statusline" },
-    ) => {
-      const { config, compiled, store, registry } = entry;
-      // [LAW:one-source-of-truth] The daemon's own projection (draw-bar.ts): one
-      // `resolveEffectiveGlobals` over the session's picks feeds the payload's
-      // `.effective` labels, the render options and the selection, through the
-      // same `effectiveInputs`/`renderOptionsOf` and the resolution itself, so a preset
-      // that pins a global reaches this bar exactly as it reaches the daemon's.
-      // `.preset.customized` is the one fact not mirrored: the daemon reads it
-      // off the render cache's raw parse, which this rig does not keep, and no
-      // assertion here reads it.
-      const sessionPick = (key: string): string | null =>
-        sessionState.get(SID, key);
-      const effective = resolveEffectiveGlobals(
-        config,
-        sessionPick,
-        () => false,
-      );
-      return drawPayload(
-        config,
-        compiled,
-        store,
-        registry,
-        {
-          hook_event_name: "Status",
-          session_id: SID,
-          cwd: "/tmp",
-          model: { id: "claude-opus-4-7", display_name: "Opus 4.7" },
-          workspace: {
-            current_dir: "/tmp",
-            project_dir: "/tmp",
-            added_dirs: [],
-          },
-          ...effectiveInputs(effective),
-          // The daemon derives these per render (draw-bar.ts) through the same
-          // function.
-          ...settingCounts(
-            wholeBar(config),
-            config,
-            entry.fileHeld,
-            sessionPick,
-          ),
-          picked: sessionState.picked(SID).size,
-          layers: layerFlags(["user"]),
-          // What the daemon publishes from the session's settings history.
-          history: {
-            undo: durable?.history(SID).past.length ?? 0,
-            redo: durable?.history(SID).future.length ?? 0,
-          },
-          feeds,
-          tmux: { pane: tmuxPane },
-          displays,
-          // What the daemon sets beside the payload (draw-bar.ts).
-          drawing,
-        },
-        at,
-        renderOptionsOf(effective, width),
-        effective,
-      ).frame;
-    },
-    // The daemon's own path: the URL's verb — `dispatch` for a compound
-    // click — looked up in the one table, so a click is one history step.
-    click: async (url: string) => {
-      const { verb, value } = linkClick(url);
-      const handler = CLICK_VERBS.get(verb);
-      if (!handler) throw new Error(`no handler for verb "${verb}"`);
-      await handler(value, ctx);
-    },
-    dispose: () => entry.registry.dispose(),
-  };
-}
-
-function urlsOf(rendered: Frame): string[] {
-  return linkUrls(rendered);
-}
-
-// The affordances that write `key`, whatever verb carries them — the question
-// every assertion here asks is "does any click in this bar write X", never
-// "which link is at position N".
-// A config write names its layer before the key it writes.
-const CONFIG_WRITES = new Set(["set-config", "step-config", "reset-config"]);
-const keyOf = (e: { verb: string; args: readonly string[] }) =>
-  e.args[CONFIG_WRITES.has(e.verb) ? 2 : 1];
-
-function writesTo(
-  config: ValidatedConfig,
-  rendered: Frame,
-  key: string,
-): string[] {
-  return urlsOf(rendered).filter((u) => {
-    try {
-      return effectsOf(u).some(
-        (e) => keyOf(e) === key || ringKeyOf(config, e) === key,
-      );
-    } catch {
-      return false;
-    }
-  });
-}
-
-// The menu's tabs are one accordion key; a control is reachable only while its
-// tab is open. Opens `tab` — found in the drawn links, never constructed —
-// unless it already is.
-const TAB_KEY = "candybar.tab";
-async function showTab(
-  r: {
-    render: () => Frame;
-    click: (url: string) => Promise<void>;
-    sessionState: SessionState;
-    config: ValidatedConfig;
-  },
-  tab: string,
-): Promise<void> {
-  if (r.sessionState.get(SID, TAB_KEY) === tab) return;
-  const url = urlsOf(r.render()).find((u) =>
-    effectsOf(u).some((e) => landsAt(r.config, e, TAB_KEY, tab)),
-  );
-  if (url === undefined) throw new Error(`no tab writes ${TAB_KEY}=${tab}`);
-  await r.click(url);
-}
-
-// The theme picker's gear (brandon-theme-swatch-8v9r): the style, variation
-// and shade controls are behind it, beside the theme in 🎨 look.
-async function showGear(r: {
-  render: () => Frame;
-  click: (url: string) => Promise<void>;
-  sessionState: SessionState;
-  config: ValidatedConfig;
-}): Promise<void> {
-  await showTab(r, "look");
-  if (r.sessionState.get(SID, PICKERS_KEY) === "gear") return;
-  const url = urlsOf(r.render()).find((u) =>
-    effectsOf(u).some((e) => landsAt(r.config, e, PICKERS_KEY, "gear")),
-  );
-  if (url === undefined)
-    throw new Error("no link opens the theme picker's gear");
-  await r.click(url);
-}
-// The theme picker, open: its label shows the theme in force beside its swatch.
-async function showThemePicker(r: {
-  render: () => Frame;
-  click: (url: string) => Promise<void>;
-  sessionState: SessionState;
-  config: ValidatedConfig;
-}): Promise<void> {
-  await showTab(r, "look");
-  if (r.sessionState.get(SID, PICKERS_KEY) === "candybar.apply.theme") return;
-  const url = urlsOf(r.render()).find((u) =>
-    effectsOf(u).some((e) =>
-      landsAt(r.config, e, PICKERS_KEY, "candybar.apply.theme"),
-    ),
-  );
-  if (url === undefined) throw new Error("no link opens the theme picker");
-  await r.click(url);
-}
-const PICKERS_KEY = sharedMenuStateKey("candybar.pickers");
+import {
+  ALLOWED,
+  PICKERS_KEY,
+  PINNING_PRESET_NAMED,
+  SID,
+  TWO_SEGMENT_ROOT,
+  settingsMenuRig as rig,
+  showGear,
+  showTab,
+  showThemePicker,
+  urlsOf,
+  writesTo,
+} from "../helpers/settings-menu-rig";
 
 // ─── 1. The save marker ──────────────────────────────────────────────────────
 
@@ -854,11 +544,6 @@ describe("the config menu, reached from a user config whose root is one row", ()
 // joiner's default separator " | " sits between cells, which no capsule row
 // carries.
 const PINNING_PRESET = `{
-  presets: { narrow: { globals: { endcaps: 'capsule' } } },
-  root: { h: ['directory', 'model'] },
-}`;
-const PINNING_PRESET_NAMED = `{
-  globals: { preset: 'narrow' },
   presets: { narrow: { globals: { endcaps: 'capsule' } } },
   root: { h: ['directory', 'model'] },
 }`;
