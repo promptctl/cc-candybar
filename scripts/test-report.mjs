@@ -26,16 +26,31 @@ import { selectedFiles } from "./lib/selected-files.mjs";
 
 const require = createRequire(import.meta.url);
 const { WEIGHED_RUN, WEIGHTS_FILE, parseWeights, weigher } = require("./lib/shard-weights.cjs");
-const { byShard, missingRuns, notRunOnce, parseRecords, renderByShard, renderNotRunOnce, renderSummary, summarise, unweighed } =
-  require("./lib/test-records.cjs");
+const {
+  byShard,
+  missingRuns,
+  notRunOnce,
+  parseRecords,
+  renderByShard,
+  renderNotRunOnce,
+  renderSummary,
+  summarise,
+  unweighed,
+  wholeRecords,
+} = require("./lib/test-records.cjs");
 
 const runsAt = process.argv.indexOf("--runs");
 const runs = runsAt === -1 ? [] : (process.argv[runsAt + 1] ?? "").split(",").filter(Boolean);
 if (runs.length === 0) throw new Error("--runs needs the runs to report, such as --runs worker,process");
 
 const dir = path.resolve(import.meta.dirname, "..", "test-records");
-// [LAW:no-silent-failure] A missing file throws here, naming the run.
-const records = runs.flatMap((run) => parseRecords(readFileSync(path.join(dir, `${run}.jsonl`), "utf8")));
+// [LAW:no-silent-failure] A missing file throws here, naming the run, and so
+// does a file an older commit's reporter wrote, naming the file: every view
+// below reads the whole record this commit's reporter writes.
+const records = runs.flatMap((run) => {
+  const file = path.join(dir, `${run}.jsonl`);
+  return wholeRecords(parseRecords(readFileSync(file, "utf8")), file);
+});
 const missing = missingRuns(records, runs);
 if (missing.length > 0) throw new Error(`no records for ${missing.join(", ")}`);
 

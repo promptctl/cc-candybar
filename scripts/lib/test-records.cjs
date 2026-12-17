@@ -36,7 +36,14 @@ const WHOLE_RUN = Object.freeze({ index: 1, count: 1 });
  * A file the run selected and produced no result for. It has no count and no
  * time, because a zero there would be summed into its layer as a measurement.
  * @typedef {{ file: string, layer: string, run: string, shard: Shard, outcome: "never-ran" }} NeverRanRecord
+ * A record as this commit's reporter writes it.
  * @typedef {RanRecord | NeverRanRecord} FileRecord
+ * [LAW:types-are-the-program] A record as a records file of any commit holds
+ * it: the fields every reporter has written. A records file outlives the
+ * commit whose reporter wrote it, and the weights are generated from other
+ * commits' runs, so this is all the parse says of a record. A reader that
+ * needs the whole record asks for it at its read of the file (`wholeRecords`).
+ * @typedef {Pick<RanRecord, "file" | "outcome" | "durationMs"> | Pick<NeverRanRecord, "file" | "outcome">} ParsedRecord
  */
 
 /**
@@ -148,15 +155,40 @@ function serializeRecords(records) {
 
 /**
  * An empty line is no record. The piece after the last newline is one, and so
- * is the whole file of a job that ran nothing.
+ * is the whole file of a job that ran nothing. A line is taken as it is
+ * written and none is checked: the file may be any commit's.
  * @param {string} text
- * @returns {FileRecord[]}
+ * @returns {ParsedRecord[]}
  */
 function parseRecords(text) {
   return text
     .split("\n")
     .filter((line) => line !== "")
     .map((line) => JSON.parse(line));
+}
+
+/**
+ * [LAW:parse-dont-validate] The whole records this commit's reporter writes,
+ * from the records of a file read from disk, which an older commit's reporter
+ * may have written. A reader of this commit's own run asks here, once, at its
+ * read of the file, so no view after it asks whether a field is there.
+ *
+ * [LAW:single-enforcer] A record's shard is the field it gained last, so a
+ * record that names one was written by a reporter that writes every field.
+ * This is the one place to change when a record gains its next.
+ * @param {readonly ParsedRecord[]} parsed one file's records
+ * @param {string} readFrom the file they were read from, which a refusal names
+ * @returns {FileRecord[]}
+ */
+function wholeRecords(parsed, readFrom) {
+  return parsed.map((record) => {
+    if (!("shard" in record)) {
+      throw new Error(
+        `${readFrom}: the record of ${record.file} names no shard, so a reporter older than this commit's wrote the file`,
+      );
+    }
+    return /** @type {FileRecord} */ (record);
+  });
 }
 
 /**
@@ -525,4 +557,5 @@ module.exports = {
   shardOf,
   summarise,
   unweighed,
+  wholeRecords,
 };

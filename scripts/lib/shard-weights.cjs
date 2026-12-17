@@ -63,13 +63,7 @@ function serializeWeights(weights) {
  * files; over several runs the least is each file's time on the fast kind, and
  * those compare. A run that did not pass is no measure of a file: it can stop
  * early, or wait out a timeout.
- *
- * [LAW:types-are-the-program] It reads runs of other commits, whose records
- * hold what their reporter wrote, so it asks of a record only what it reads.
- * @param {ReadonlyArray<
- *   | Pick<import("./test-records.cjs").RanRecord, "file" | "outcome" | "durationMs">
- *   | Pick<import("./test-records.cjs").NeverRanRecord, "file" | "outcome">
- * >} records the tier's records, of several runs
+ * @param {ReadonlyArray<import("./test-records.cjs").ParsedRecord>} records the tier's records, of several runs of other commits, as their files hold them
  * @param {readonly string[]} files the tier's files; a record of any other is left out
  * @returns {Weights} the files that have a passed record
  */

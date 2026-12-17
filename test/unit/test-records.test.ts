@@ -15,6 +15,7 @@ import {
   serializeRecords,
   shardOf,
   unweighed,
+  wholeRecords,
 } from "../../scripts/lib/test-records.cjs";
 
 const ROOT = "/repo";
@@ -76,6 +77,27 @@ describe("a records file", () => {
       ...first,
       ...second,
     ]);
+  });
+
+  describe("read for the whole records this commit's reporter writes", () => {
+    const READ = "/records/worker.jsonl";
+
+    test("gives the records it was written from unchanged, a file that never ran included", () => {
+      expect(wholeRecords(parseRecords(serializeRecords(first)), READ)).toEqual(first);
+    });
+
+    test("is refused where a record names no shard, naming the file read and the record's test file", () => {
+      // A line as a reporter wrote it before a record named its shard, after
+      // one this commit's reporter wrote.
+      const older = `${JSON.stringify({ ...first[1]!, shard: undefined })}\n`;
+      expect(older).not.toContain("shard");
+      expect(() => wholeRecords(parseRecords(serializeRecords(first.slice(0, 1)) + older), READ)).toThrow(
+        new Error(
+          "/records/worker.jsonl: the record of test/integration/c.test.ts names no shard, " +
+            "so a reporter older than this commit's wrote the file",
+        ),
+      );
+    });
   });
 });
 
