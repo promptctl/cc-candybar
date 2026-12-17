@@ -4,15 +4,22 @@
     {
       "version": "pr-1166",
       "ref": "refs/pull/1166/merge",
-      "sha": "e00a391e6ec3f84a0cd6aee8a574e383186a1008",
-      "timestamp": "2026-12-17T15:18:33.036Z",
+      "sha": "16a13a233532eeb0ca4bb5650cff7dabb5f18d03",
+      "timestamp": "2026-12-17T15:26:41.059Z",
       "commits": [
         {
-          "sha": "e00a391e6ec3f84a0cd6aee8a574e383186a1008",
+          "sha": "16a13a233532eeb0ca4bb5650cff7dabb5f18d03",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T08:16:32-07:00",
-          "message": "Merge 678bf0bb292cad16a78ee22f54a198fc96469b70 into f5b0ef4e5e4938676712affc3e6f783fbbf3aa81\n"
+          "timestamp": "2026-12-17T15:25:08Z",
+          "message": "Merge 8720efba7229affad2f5aba32fdbdda7a85f7336 into f5b0ef4e5e4938676712affc3e6f783fbbf3aa81\n"
+        },
+        {
+          "sha": "8720efba7229affad2f5aba32fdbdda7a85f7336",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T08:24:54-07:00",
+          "message": "fix(build): stamp the portable renderer with the CLI version and exercise About in recorded menus\n"
         },
         {
           "sha": "678bf0bb292cad16a78ee22f54a198fc96469b70",
