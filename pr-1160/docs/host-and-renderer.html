@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=72a1b763ac53">
+  <link rel="stylesheet" href="../style.css?v=b312eefee9ab">
 <title>Proposal 3: the host and its renderers · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -688,12 +688,11 @@ Each renderer&#39;s declarations replace its own held origins. Renderers naming 
 <h3 id="selecting-a-terminal-engine"><a href="#selecting-a-terminal-engine">Selecting a terminal engine</a></h3><p>A session selects its bundle with <code>CC_CANDYBAR_NAME</code>. The selected config sets where that bundle executes for each output. Set <code>globals.nativeEngine</code>, <code>globals.juicedEngine</code>, or <code>globals.tmuxEngine</code> to <code>&quot;webkit&quot;</code> to serve that terminal through the packaged WKWebView on macOS. Each defaults to <code>&quot;node&quot;</code>. The window accepts <code>globals.webEngine: &quot;webkit&quot;</code>. Two sessions with the same bundle can select different engines.</p>
 <p>The host signs frames with the execution identity. A terminal drawn by the WebKit engine of bundle <code>main</code> carries <code>main~webkit</code> in its links. Stats, logs and the recording command use that same spelling. Config changes and GUI restarts retain the host&#39;s session state. A lost GUI connection returns a renderer-unavailable diagnostic to its bound terminals until a replacement answers. The Node terminals have their own mailbox.</p>
 <p>On macOS the memory limit charges the helper and the WebContent, GPU and Networking services that its launchd process domain identifies. Stats report their total as <code>webkit_phys_footprint</code>. Membership changes or missing samples produce an unread measurement with the reason. JavaScriptCore heap size and V8 heap snapshots are unavailable for this engine.</p>
-<p>To exercise the host and both engines locally, build the bundle and native helper, then run <code>pnpm test:process --runInBand --testPathPatterns=webkit-renderer</code>. Local tests keep WebKit off screen. The <a href="https://github.com/promptctl/cc-candybar/actions/workflows/webkit-lifetime.yml">WebKit panel lifetime workflow</a> runs the visible tests on its own Mac.</p>
-<p>To replay a real session before and after a renderer restart in headless Chrome, replace <code>RUN_ID</code> with the workflow run ID.</p>
+<p>To exercise the host and both engines off screen, build the bundle and native helper, then run <code>pnpm test:process --runInBand --testPathPatterns=webkit-renderer</code>. Run the full <a href="https://github.com/promptctl/cc-candybar/blob/main/docs/design/webkit-renderer-lifetime.md#reproduce">WebKit panel lifetime suite</a> locally with <code>pnpm test:webkit</code>. It opens and covers windows on an unlocked Mac, then replays the recordings in headless Chrome.</p>
+<p>To replay a session again before and after a renderer restart, set <code>RESULTS</code> to the directory the command printed.</p>
 <figure class="sample ">
     <figcaption>sh<button type="button" hidden data-copy>Copy</button></figcaption>
-    <pre><code>gh run download RUN_ID -n webkit-live-checkpoint -D live-checkpoint
-CANDYBAR_CHECKPOINT_DIR=<span class="hljs-string">&quot;<span class="hljs-variable">$PWD</span>/live-checkpoint&quot;</span> pnpm <span class="hljs-built_in">test</span>:process --runInBand --testPathPatterns=window-session-replay</code></pre></figure>
+    <pre><code>CANDYBAR_CHECKPOINT_DIR=<span class="hljs-string">&quot;<span class="hljs-variable">$RESULTS</span>/live-checkpoint&quot;</span> pnpm <span class="hljs-built_in">test</span>:process --runInBand --testPathPatterns=window-session-replay</code></pre></figure>
 <h3 id="color-animation-in-a-related-webkit-panel"><a href="#color-animation-in-a-related-webkit-panel">Color animation in a related WebKit panel</a></h3><p>The window&#39;s renderer evaluates templates, fits rows to terminal columns and places the rich-js effect on each row. A visible child samples the retained effect on its session timeline. WebKit paints the foreground and background through two named canvas images aligned with the existing span elements. The text, font, emoji and displayed action map stay in the document. When a sampled row changes its text, attributes or action map, the page requests a fresh view. A template deadline, changed session state or new width can also require a full draw. Hidden children cancel the display callback and read the current session clock when they reappear.</p>
 
     <div class="end"><a href="#article">Back to top ↑</a></div></article></main>

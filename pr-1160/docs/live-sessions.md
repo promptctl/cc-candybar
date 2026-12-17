@@ -17,9 +17,13 @@ The floating window opens on **Preview**, a working view of the site served insi
 ## Compare both renderers in one session
 
 1. Follow **Get tickets** in the preview. Leave the failed request on screen. Ask Qwen to run the tests and explain the failures.
-2. While it works, open **🍫 → 🎨 look → 📺 renderer** and choose **juiced statusline**. The same terminal now prints the bar in ANSI. Watch the spinner beside the active task and the frame counter in the picker. Close the menu to see the project.
-3. Start typing a follow-up. Switch back to **WebKit window** without sending it. Your draft, the failed request, test results and usage stay in place. Try **⌖** on Tests to see the code behind the reading.
-4. To compare color motion without waiting for the model, choose **look → effect → wheel**. Switch back and forth in the renderer picker. Each renderer has its own speed setting. A new visit starts in WebKit.
+2. While it works, open **🍫 → 🎨 look → 📺 renderer** and choose **juiced statusline**. Watch the WebKit bar break apart. The letters scramble into the same cells Juiced prints in ANSI. The spinner beside the active task and the frame counter in the picker keep updating.
+3. Start typing a follow-up. Switch back to **WebKit window** without sending it. A shaded cursor erases the Juiced labels as the WebKit sections land. Your draft, the failed request, test results and usage stay in place. Try **⌖** on Tests to see the code behind the reading.
+4. Slow the switch with **Switch** in the terminal title bar. Choose **½×** or **¼×** before or during the change, then **1×** to return to normal. The same control follows the terminal over the website when you click the green light. Only the transition slows down. Qwen and the project keep running at full speed. For a direct switch, turn off either renderer’s transitions or enable reduced motion on your device.
+5. At **¼×**, try a label as soon as it settles. Tab to it, hover over it or use **⌖** to inspect it while the neighboring letters are still moving. The prompt stays live. In WebKit, watch **/health** flash and nudge the labels beside it when it recovers from 503 to 200. Another successful check leaves them still.
+6. To compare color motion without waiting for the model, choose **look → effect → wheel**. Switch back and forth in the renderer picker. Each renderer has its own speed setting. A new visit starts in WebKit.
+
+To change the effect, use **🍫 → 🎨 look → switch** and choose **Shatter & Assemble** or **Off**. Open **startup** to preview the terminal entrances. [Try the settings and a clickable recovery](interaction-authoring.md#choose-an-entrance-and-a-switch).
 
 ## Operate the project from Candybar
 
@@ -94,6 +98,9 @@ A plugin can pair `{{ webSignal "tests" (printf "%v/%v" .passed .failed) }}` at 
 ### Show what changed
 
 The service plugin watches process state, boot warning and error counts, test counts and health status independently. On a changed `webSignal` value a brief sweep reveals the new color. Try stopping the server and starting it again. Then compare the next two health probes. More samples of the same failure leave the bar still. A saved file can fix the route while leaving a missing heading and a degraded health check.
+
+1. Load the [deployment layout](../examples/plugin-deploy.json5) with its [deploy plugin](../examples/plugins/deploy/plugin.json5). Write `{"env":"production","state":"failing","release":"r62"}` to `plugins/deploy/deploy.json`. Change the state to `healthy`, then change just the release. Only the recovery gets the flash, recoil and reflected light. The environment is part of the signal name, so switching to staging starts a new baseline.
+2. In a fresh session, load the [service layout](../examples/plugin-service.json5) with its [service plugin](../examples/plugins/service/plugin.json5). The health reading uses the same three effects when a running service goes from 503 to 200. A second 200 updates the probe count quietly. To change only the effect, keep the two states in the health template and replace the final three arguments with `"recoil"`.
 
 ## Use the monitor in a real terminal
 
