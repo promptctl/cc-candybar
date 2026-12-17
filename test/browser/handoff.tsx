@@ -1,3 +1,4 @@
+import { Terminal } from "@xterm/xterm";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Display, Guide } from "../../site/guide-api";
@@ -53,9 +54,7 @@ export async function switchRenderers(guide: Guide) {
   const player = new Player(guide, () => {}, message => { problem = message; });
   let speed = 0.25;
   let shown: HitMap | null = null;
-  let superseded: Display | undefined;
   function present(map: HitMap | null) {
-    if (superseded && map?.display === superseded) throw Error("Presented a superseded terminal write");
     shown = map;
     flushSync(() => root.render(
       <div className="agent-shell" style={{ width: 780, height: 550 }}>
@@ -148,12 +147,28 @@ export async function switchRenderers(guide: Guide) {
       await written.promise;
       return display;
     }
-    superseded = await deliver();
+    await deliver();
+    // xterm can yield after parsing the footer. Deliver the held render
+    // there, before the next write can restore the caret and commit.
+    const caret = Promise.withResolvers<() => void>();
+    const write = Terminal.prototype.write;
+    let chunks = 0;
+    Terminal.prototype.write = function (bytes, done) {
+      if (++chunks === 2) {
+        Terminal.prototype.write = write;
+        caret.resolve(() => write.call(this, bytes, done));
+      } else write.call(this, bytes, done);
+    };
     shell.write("Gate reopened");
-    const last = await deliver();
+    const finish = await caret.promise;
     window.requestAnimationFrame = schedule;
     resume.resolve();
-    await displayed(last);
+    while (!rows.textContent!.includes("Gate reopened")) await nextFrame();
+    if (links.childElementCount || current.cells.project())
+      throw Error("The previous targets outlived a parsed replacement");
+    const last = deliver();
+    finish();
+    await displayed(await last);
     if (!rows.textContent!.includes("Gate reopened") || current.cells.project())
       throw Error("Late paint lost the transcript or left the old capture active");
   } finally {

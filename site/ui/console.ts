@@ -121,6 +121,11 @@ export function openConsole(
     present(map);
   }
   const rendered = terminal.onRender(({ start, end }) => {
+    if (!shell.committed) {
+      pending = undefined;
+      if (displayed?.cells) publish(null);
+      return;
+    }
     if (!pending || start > pending.top || end < pending.top + pending.visible - 1) return;
     if (pending.display.current()) publish(pending);
     else pending = undefined;

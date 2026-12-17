@@ -75,6 +75,7 @@ export function attachShell(
     if (cols !== terminal.cols || rows !== terminal.rows) {
       terminal.write(erase, () => {
         if (closed) return;
+        painted = undefined;
         const changed = cols !== terminal.cols;
         terminal.resize(cols, rows);
         if (changed) resize(cols);
@@ -115,6 +116,9 @@ export function attachShell(
     bar?.beginWrite?.();
     terminal.write(frame, () => {
       if (closed) return;
+      // [LAW:no-ambient-temporal-coupling] xterm may paint between this
+      // chunk and the caret write. The old footer no longer owns the cells.
+      painted = undefined;
       // [LAW:one-source-of-truth] Keep the cursor at the end of the
       // footer until xterm has pulled history into the spare rows. Resizing
       // from the prompt instead removes the very DOM rows still on screen.
@@ -171,6 +175,9 @@ export function attachShell(
   });
 
   return {
+    get committed() {
+      return painted;
+    },
     write,
     begin() {
       opening = wrapOpening(queue);
