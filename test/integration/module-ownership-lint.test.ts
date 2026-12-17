@@ -68,8 +68,8 @@ const application = {
   ],
   socketLevelTmuxOwner: [
     src(
-      'import { runTmuxAtSocket } from "../proc/tmux"; export const run = runTmuxAtSocket;',
-      "src/daemon/tmux-server-observer.ts",
+      'import { runTmuxAtSocket } from "./proc/tmux"; export const run = runTmuxAtSocket;',
+      "src/index.ts",
     ),
     null,
   ],

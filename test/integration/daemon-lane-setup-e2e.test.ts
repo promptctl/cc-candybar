@@ -47,10 +47,7 @@ import {
 } from "../helpers/daemon-e2e";
 import { renderLines } from "../helpers/logged-lines";
 import { logLines } from "../../scripts/lib/daemon/log";
-import {
-  startDaemon,
-  type InWorkerDaemon,
-} from "../helpers/in-worker-daemon";
+import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { writeAtomic } from "../../src/utils/atomic-write";
 import { valueOf } from "../../src/utils/logfmt";
@@ -107,13 +104,13 @@ describe("tmux panes follow effective display settings", () => {
     const shown = s.view === "hidden" ? 0 : 1;
     const rows = [`B ${s.serverPid}`];
     if (s.view !== "closed")
-      rows.push(`P %7 $0 1 ${shown} 0 1 1 ${s.root} /dev/pts/${s.root}`);
+      rows.push(`P %7 $0 ${shown} 0 1 1 ${s.root} /dev/pts/${s.root}`);
     if (s.instance)
       rows.push(
-        `P %9 $0 1 ${shown} 0 0 1 ${s.root + 1} /dev/pts/${s.root + 1}`,
+        `P %9 $0 ${shown} 0 0 1 ${s.root + 1} /dev/pts/${s.root + 1}`,
       );
     placements.notify();
-    s.snapshot?.([...rows, "C $0 0", `E ${s.serverPid}`].join("\n"));
+    s.snapshot?.([...rows, "C $0 terminal", "C $9 no-output", `E ${s.serverPid}`].join("\t"));
   }
   function enroll(s: Fixture, instance: string): void {
     let leave: () => void = () => {};
@@ -158,7 +155,7 @@ describe("tmux panes follow effective display settings", () => {
     daemon = startDaemon(env, {
       watchClock: poll,
       tmuxObserver: () => ({
-        observe(socket, events) {
+        observe(socket, _format, events) {
           const s = servers.get(socket)!;
           s.snapshot = events.snapshot;
           queueMicrotask(() => publish(s));
@@ -290,7 +287,10 @@ describe("tmux panes follow effective display settings", () => {
         daemon,
         urlWriting(await bar(session), SETTINGS_ANCHOR, SETTINGS_OPEN),
       );
-      await click(daemon, urlWriting(await bar(session), "candybar.tab", "look"));
+      await click(
+        daemon,
+        urlWriting(await bar(session), "candybar.tab", "look"),
+      );
       await follow(session, "📺 renderer");
     };
 
@@ -310,9 +310,7 @@ describe("tmux panes follow effective display settings", () => {
     const settingsReader = "fresh-settings-reader";
     await openRenderer(settingsReader);
     const fresh = textOf(await bar(settingsReader));
-    expect(boldText(await bar(settingsReader))).toContain(
-      RENDERERS.tmux.label,
-    );
+    expect(boldText(await bar(settingsReader))).toContain(RENDERERS.tmux.label);
     expect(fresh).not.toContain("💾 save");
     expect(source.opened).toBe(1);
     await render(daemon, "unrelated-tool", projectDir, inTmux(sid), args());

@@ -3,8 +3,8 @@ import { paneSplitOf, type PaneSplit } from "./render/statusline-geometry.js";
 
 // [LAW:one-source-of-truth] The tmux facts a pane's place is read from. A
 // window follower and the bar pane read them, and the host's observer of the
-// server reads the same formats on each event, waking followers only when
-// what they show differs. A field a follower lays out from that is missing
+// server reads the same formats whenever the server may have changed, waking
+// followers only when what they show differs. A field a follower lays out from that is missing
 // here would move without waking it.
 // Each field of a pane's row, in the order tmux prints it: the format and its
 // reader both follow this map, so a field is read where it is printed.

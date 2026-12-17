@@ -141,8 +141,10 @@ export class WindowFollowers {
     if (want === undefined) return "";
     if (want.kind === "refuse") return want.reason;
     const lost = this.servers.loss(want.pane.socket);
-    if (lost !== undefined)
-      return `The host cannot observe this tmux server: ${lost}`;
+    // [LAW:single-enforcer] A bar shows what the person at it can act on; the
+    // host's defect in reading the server is its log's alone.
+    if (lost && lost.kind !== "defect")
+      return `The host cannot observe this tmux server: ${lost.reason}`;
     return this.inputIssues.get(session) || this.said.get(session) || "";
   }
 
