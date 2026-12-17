@@ -282,10 +282,6 @@ export function settingsMenuRig(
   };
 }
 
-export function urlsOf(rendered: Frame): string[] {
-  return linkUrls(rendered);
-}
-
 // The affordances that write `key`, whatever verb carries them — the question
 // a test asks of a bar is "does any click in this bar write X", never
 // "which link is at position N".
@@ -299,7 +295,7 @@ export function writesTo(
   rendered: Frame,
   key: string,
 ): string[] {
-  return urlsOf(rendered).filter((u) => {
+  return linkUrls(rendered).filter((u) => {
     try {
       return effectsOf(u).some(
         (e) => keyOf(e) === key || ringKeyOf(config, e) === key,
@@ -324,7 +320,7 @@ export async function showTab(
   tab: string,
 ): Promise<void> {
   if (r.sessionState.get(SID, TAB_KEY) === tab) return;
-  const url = urlsOf(r.render()).find((u) =>
+  const url = linkUrls(r.render()).find((u) =>
     effectsOf(u).some((e) => landsAt(r.config, e, TAB_KEY, tab)),
   );
   if (url === undefined) throw new Error(`no tab writes ${TAB_KEY}=${tab}`);
@@ -341,7 +337,7 @@ export async function showGear(r: {
 }): Promise<void> {
   await showTab(r, "look");
   if (r.sessionState.get(SID, PICKERS_KEY) === "gear") return;
-  const url = urlsOf(r.render()).find((u) =>
+  const url = linkUrls(r.render()).find((u) =>
     effectsOf(u).some((e) => landsAt(r.config, e, PICKERS_KEY, "gear")),
   );
   if (url === undefined)
@@ -357,7 +353,7 @@ export async function showThemePicker(r: {
 }): Promise<void> {
   await showTab(r, "look");
   if (r.sessionState.get(SID, PICKERS_KEY) === "candybar.apply.theme") return;
-  const url = urlsOf(r.render()).find((u) =>
+  const url = linkUrls(r.render()).find((u) =>
     effectsOf(u).some((e) =>
       landsAt(r.config, e, PICKERS_KEY, "candybar.apply.theme"),
     ),

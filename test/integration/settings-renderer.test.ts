@@ -1,6 +1,7 @@
 import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 import { textOf, type Frame } from "../../src/render/frame";
 import { linksOf } from "../../src/click/read";
+import { linkUrls } from "../helpers/frame";
 import { durableConfig } from "../helpers/durable-config";
 import { POLLED } from "../../src/config/settings-menu";
 import type { PayloadDisplays } from "../../src/renderer/render-payload";
@@ -24,7 +25,6 @@ import {
   TWO_SEGMENT_ROOT,
   settingsMenuRig as rig,
   showTab,
-  urlsOf,
   writesTo,
 } from "../helpers/settings-menu-rig";
 
@@ -293,7 +293,7 @@ describe("the renderer", () => {
       for (const line of RENDERER_HELP)
         expect(textOf(r.render())).not.toContain(line);
       const key = "candybar.help.renderer";
-      const url = urlsOf(r.render()).find((u) => {
+      const url = linkUrls(r.render()).find((u) => {
         const effects = effectsOf(u);
         return effects.length === 1 && effects[0]!.args[1] === key;
       });
