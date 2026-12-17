@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "e67bc97668c315d2f36a661783169e5edd5081f7",
+      "timestamp": "2026-12-17T15:42:01.736Z",
+      "commits": [
+        {
+          "sha": "e67bc97668c315d2f36a661783169e5edd5081f7",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-17T15:37:48Z",
+          "message": "chore(release): set `package.json` to 1.297.0\n\n## [1.297.0](https://github.com/promptctl/cc-candybar/compare/v1.296.0...v1.297.0) (2026-12-17)\n\n### Features\n\n* **menu:** open ⁈ About and replay animations on the live bar ([#1166](https://github.com/promptctl/cc-candybar/issues/1166)) ([80b480a](https://github.com/promptctl/cc-candybar/commit/80b480aaa7f5ae89fd4d051c9380b4077b8cc6cd))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1167",
       "ref": "refs/pull/1167/merge",
       "sha": "8c74d6296529d7b1c86ff4bcac2520222813e692",
@@ -27,21 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T08:16:01-07:00",
           "message": "feat(motion): choose entrances and switches and bind a response to a reading\n\ncandybar-transitions-kfe1.zb3\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "80b480aaa7f5ae89fd4d051c9380b4077b8cc6cd",
-      "timestamp": "2026-12-17T15:35:03.625Z",
-      "commits": [
-        {
-          "sha": "80b480aaa7f5ae89fd4d051c9380b4077b8cc6cd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T08:30:12-07:00",
-          "message": "feat(menu): open ⁈ About and replay animations on the live bar (#1166)\n\n* feat(menu): open ⁈ About and replay animations on the live bar\n\nList the running version, renderer and available animation examples behind the open menu. Reuse fitted entrances and impact compositions for session-local playback, including slow motion and repeatable replays.\n\ncandybar-transitions-kfe1.z7q\n\n* fix(build): stamp the portable renderer with the CLI version and exercise About in recorded menus"
         }
       ]
     },
