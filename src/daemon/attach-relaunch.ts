@@ -40,7 +40,7 @@ import { environmentOf, shellCommandLine } from "../agent-command.js";
 import type { ClaudeInputEdge } from "../claude-input/typing.js";
 import { executableOn, programOn, regularFileWith } from "../path-search.js";
 import type { Launcher } from "../proc/launcher.js";
-import { packageRootOf } from "./build-currency.js";
+import { packageRootOf } from "../client-hint.js";
 import { runTmuxAsync, type Command } from "../proc/tmux.js";
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import { sleep, type Timekeeper } from "../time.js";

@@ -1730,6 +1730,9 @@ there is nothing to go back to), and the bar's row closes up where the door was.
   which any template can bind. The menu's tray binds its own reserved copies,
   so overriding one of those actions changes `toolbar`, not the menu. Its
   second row is `/compact /model /clear`, typed into this session's prompt.
+  Its third is a `▶` button for each coding agent candybar can start: a click
+  opens a tmux window in the session's project running that agent under the
+  bar (`cc-candybar launch <agent>`).
 - **Every setting in the menu changes this session only**, at once. While any
   of them differs from your config file, `💾 save N` sits at the end of the
   menu's line, counting them; clicking it writes them all to the config file and

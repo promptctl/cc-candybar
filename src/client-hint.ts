@@ -1,3 +1,5 @@
+import path from "node:path";
+
 // What the statusline client IS — the one fact about a render only the client
 // that sent it can state: which program drew the bar, and which bundle it
 // belongs to. The host records it with each render and its stats reply reports
@@ -40,3 +42,17 @@ export function nodeClientHint(
 ): ClientHint {
   return { kind, bundle, source: null };
 }
+
+// [LAW:one-source-of-truth] THE root of the package or checkout a bundle runs
+// from: its grandparent, `<root>/dist/index.mjs` as published and built, and
+// `<root>/src/index.ts` run from source. Pass the bundle Node loaded, links
+// resolved; a global install's commands are links in a bin directory far from
+// the package.
+export function packageRootOf(bundlePath: string): string {
+  return path.dirname(path.dirname(bundlePath));
+}
+
+// The `cc-candybar` command beside a bundle: an install stages it at its
+// root's `bin`, as the package ships it.
+export const candybarBinOf = (bundlePath: string): string =>
+  path.join(packageRootOf(bundlePath), "bin", "cc-candybar");

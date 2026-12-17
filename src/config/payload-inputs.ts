@@ -105,6 +105,9 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
   // the bundled default no config file.
   resume_command: { kind: "input", path: "resumeCommand", default: "" },
   config_path: { kind: "input", path: "configPath", default: "" },
+  // The `cc-candybar` the agent buttons run (RenderPayload.candybarBin), ""
+  // for a client that reports none.
+  candybar_bin: { kind: "input", path: "candybarBin", default: "" },
   // [LAW:one-source-of-truth] The value every setting and config-only global
   // renders with, whichever rung produced it — the theme, style and effect as
   // the view settles them, every other one as the daemon resolved it. A

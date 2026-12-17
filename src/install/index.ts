@@ -15,11 +15,8 @@ import {
   bunSupervisorOf,
 } from "../attach-launcher.js";
 import { canonical, regularFileWith } from "../path-search.js";
-import {
-  attachBundleOf,
-  packageRootOf,
-  sourceCheckoutOf,
-} from "../daemon/build-currency.js";
+import { attachBundleOf, sourceCheckoutOf } from "../daemon/build-currency.js";
+import { packageRootOf } from "../client-hint.js";
 import fs from "node:fs";
 import path from "node:path";
 import { stageWindow } from "./window-runtime.js";

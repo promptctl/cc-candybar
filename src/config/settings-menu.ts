@@ -88,6 +88,7 @@ import {
 import { presetByName, presetNames, presetRoot } from "./presets.js";
 import { quickActions } from "./quick-actions.js";
 import { commandTray } from "./command-tray.js";
+import { agentTray } from "./agent-tray.js";
 import { autocompactControl } from "./autocompact-control.js";
 import { formatTokenCount } from "./format-token-count.js";
 import { confirmStep } from "./confirm-step.js";
@@ -163,6 +164,8 @@ const TOOLBAR_SEG = `${SETTINGS_NS}toolbar`;
 const TOOLBAR = quickActions(SETTINGS_NS);
 const COMMANDS_SEG = `${SETTINGS_NS}commands`;
 const COMMANDS = commandTray(`${COMMANDS_SEG}.`);
+const AGENTS_SEG = `${SETTINGS_NS}agents`;
+const AGENTS = agentTray(`${AGENTS_SEG}.`);
 const AUTOCOMPACT_SEG = `${SETTINGS_NS}autocompact`;
 const AUTOCOMPACT = autocompactControl(`${AUTOCOMPACT_SEG}.`, formatTokenCount);
 
@@ -899,7 +902,8 @@ interface PlaceBody {
 }
 const PLACE_BODY: Readonly<Record<Place, PlaceBody>> = {
   // The quick actions, then the commands typed into Claude Code beside the
-  // auto-compact window they would summarize at.
+  // auto-compact window they would summarize at, then the agents a click
+  // starts.
   session: {
     direction: "vertical",
     content: [
@@ -909,6 +913,7 @@ const PLACE_BODY: Readonly<Record<Place, PlaceBody>> = {
         direction: "horizontal",
         children: [seg(COMMANDS_SEG), seg(AUTOCOMPACT_SEG)],
       },
+      seg(AGENTS_SEG),
     ],
     after: [],
   },
@@ -1073,6 +1078,7 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
       },
       ...TOOLBAR.actions,
       ...COMMANDS.actions,
+      ...AGENTS.actions,
       ...AUTOCOMPACT.actions,
       [DEAL_SEG]: {
         animate: "reel",
@@ -1131,6 +1137,7 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
       [ARRANGE_DEAL_SEG]: DEAL_CELL,
       [TOOLBAR_SEG]: { template: TOOLBAR.template },
       [COMMANDS_SEG]: { template: COMMANDS.template },
+      [AGENTS_SEG]: { template: AGENTS.template },
       [AUTOCOMPACT_SEG]: {
         // A menu's entries never vanish: where the controls cannot type they
         // are drawn without links, and the cell says why.
@@ -1265,7 +1272,12 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
       template: `{{ action "${SAVE_SEG}" "✓ save to ${role}" "${role}" }}`,
     };
   }
-  Object.assign(artifacts.variables, COMMANDS.variables, RESET_ALL.variables);
+  Object.assign(
+    artifacts.variables,
+    COMMANDS.variables,
+    AGENTS.variables,
+    RESET_ALL.variables,
+  );
   declareSettingControls(artifacts);
   return artifacts;
 }

@@ -12,7 +12,7 @@ import {
   externalFeederDefinition,
   feederOf,
 } from "./muse.js";
-import type { AgentDefinition } from "./types.js";
+import type { AgentDefinition, LaunchableAgent } from "./types.js";
 
 // [LAW:types-are-the-program] Each registered agent under its own id, which
 // the type holds equal to its definition's: a table keyed by the registered
@@ -33,10 +33,18 @@ export const REGISTERED_AGENTS: readonly AgentDefinition[] =
   Object.values(REGISTERED);
 
 // [LAW:one-source-of-truth] The agents `cc-candybar launch` can start: those
-// whose definition says how.
-export const STARTABLE_AGENT_IDS: readonly string[] = REGISTERED_AGENTS.filter(
-  (agent) => launchableOf(agent) !== null,
-).map((agent) => agent.id);
+// whose definition says how, in the registry's order.
+export const STARTABLE_AGENTS: ReadonlyArray<{
+  readonly agent: AgentDefinition;
+  readonly launchable: LaunchableAgent;
+}> = REGISTERED_AGENTS.flatMap((agent) => {
+  const launchable = launchableOf(agent);
+  return launchable === null ? [] : [{ agent, launchable }];
+});
+
+export const STARTABLE_AGENT_IDS: readonly string[] = STARTABLE_AGENTS.map(
+  ({ agent }) => agent.id,
+);
 
 const BY_ID: ReadonlyMap<string, AgentDefinition> = new Map(
   REGISTERED_AGENTS.map((agent) => [agent.id, agent]),
