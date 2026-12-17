@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "8a335c6d827edebeb7effd5436c2f39c014bf3de",
-      "timestamp": "2026-12-17T12:18:50.111Z",
-      "commits": [
-        {
-          "sha": "8a335c6d827edebeb7effd5436c2f39c014bf3de",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T05:16:15-07:00",
-          "message": "ci: run the WebKit panel lifetime suite locally on Mac\n\nMove the visible panel probes, staged renderer tests and both Chrome replays into pnpm test:webkit. Keep observations and recordings together in a new temporary directory for each run.\n\nRequire a scoped opt-in for visible tests and native helpers. Give the transparent fixture terminal a level between ordinary apps and the bar when visible, then return it to normal for the cover check. This keeps other apps from hiding the bar after the cover exits."
-        }
-      ]
-    },
-    {
       "version": "pr-1161",
       "ref": "refs/pull/1161/merge",
-      "sha": "55555854d932f3dc370a4031e90be873a5b2c66f",
-      "timestamp": "2026-12-17T12:14:31.591Z",
+      "sha": "debd0a5696a96e199fea07b8b0c00527161cb780",
+      "timestamp": "2026-12-17T12:23:11.036Z",
       "commits": [
         {
-          "sha": "55555854d932f3dc370a4031e90be873a5b2c66f",
+          "sha": "debd0a5696a96e199fea07b8b0c00527161cb780",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T12:09:49Z",
-          "message": "Merge 1dd58ea9d96a3574ed8d211a090f99708346260b into c7ed8285a9593eccffbc124718dfc9da1801f0da\n"
+          "timestamp": "2026-12-17T12:20:02Z",
+          "message": "Merge be6b60f362be38d8bbdee663986acc4d488f1c43 into 8a335c6d827edebeb7effd5436c2f39c014bf3de\n"
+        },
+        {
+          "sha": "be6b60f362be38d8bbdee663986acc4d488f1c43",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T05:19:46-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/kfe1-browser-handoff\n"
         },
         {
           "sha": "1dd58ea9d96a3574ed8d211a090f99708346260b",
@@ -84,6 +76,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T04:29:47-07:00",
           "message": "feat(site): switch a running terminal between WebKit and Juiced in place\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "8a335c6d827edebeb7effd5436c2f39c014bf3de",
+      "timestamp": "2026-12-17T12:18:50.111Z",
+      "commits": [
+        {
+          "sha": "8a335c6d827edebeb7effd5436c2f39c014bf3de",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T05:16:15-07:00",
+          "message": "ci: run the WebKit panel lifetime suite locally on Mac\n\nMove the visible panel probes, staged renderer tests and both Chrome replays into pnpm test:webkit. Keep observations and recordings together in a new temporary directory for each run.\n\nRequire a scoped opt-in for visible tests and native helpers. Give the transparent fixture terminal a level between ordinary apps and the bar when visible, then return it to normal for the cover check. This keeps other apps from hiding the bar after the cover exits."
         }
       ]
     },
