@@ -4,15 +4,22 @@
     {
       "version": "pr-1151",
       "ref": "refs/pull/1151/merge",
-      "sha": "2f1c1894030621b7fdc3dd835af746f41acfb201",
-      "timestamp": "2026-12-17T05:44:18.850Z",
+      "sha": "9bab610d33b3a52bc6d2d946e5f3e7d6941dd710",
+      "timestamp": "2026-12-17T05:55:48.856Z",
       "commits": [
         {
-          "sha": "2f1c1894030621b7fdc3dd835af746f41acfb201",
+          "sha": "9bab610d33b3a52bc6d2d946e5f3e7d6941dd710",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T05:43:01Z",
-          "message": "Merge fea50a9a4523dba2878df8fc2556d4c8a7acddca into 550c3f3ec71979331ccd9ba98e2e66d2ce511a9e\n"
+          "timestamp": "2026-12-17T05:53:59Z",
+          "message": "Merge 7a500b6282d975c26b9b46a6d19eededc6f30131 into 550c3f3ec71979331ccd9ba98e2e66d2ce511a9e\n"
+        },
+        {
+          "sha": "7a500b6282d975c26b9b46a6d19eededc6f30131",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-16T22:53:34-07:00",
+          "message": "fix(daemon): a recording command not carried out names its renderer in the log\n\nA recording command whose frame is read after its client was told TIMEOUT\nis not carried out, and the reply says so in the daemon's log. That line\nwas the one `recording` line that did not start with `renderer`, so a\nsearch by renderer missed it.\n\n- The recording reply parses the command first, then reads `timedOut()`\n  once, before the command is carried out. The line gains `renderer` as\n  its first field, from the parsed command: nothing an untrusted request\n  says is logged as fact before it is parsed. A malformed command read\n  late is answered BAD_REQUEST and writes no `recording` line.\n- The comment on the TIMEOUT response in the protocol says what holds for\n  both kinds held once read, and that the `recording` line of a command\n  read after its TIMEOUT records the request's id.\n- The test library has one finder for the event a request's id names,\n  taking the event's kind. `clickEventOf` is defined through it, and the\n  recording case calls it for `recording` in place of its inline copy,\n  and asserts the line's `renderer` is the renderer the command named.\n"
         },
         {
           "sha": "fea50a9a4523dba2878df8fc2556d4c8a7acddca",
