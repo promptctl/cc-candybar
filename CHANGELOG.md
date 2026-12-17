@@ -1,3 +1,9 @@
+## [1.296.0](https://github.com/promptctl/cc-candybar/compare/v1.295.0...v1.296.0) (2026-12-17)
+
+### Features
+
+* **motion:** switch the installed WebKit and Juiced bars in place ([#1165](https://github.com/promptctl/cc-candybar/issues/1165)) ([f5b0ef4](https://github.com/promptctl/cc-candybar/commit/f5b0ef4e5e4938676712affc3e6f783fbbf3aa81))
+
 ## [1.295.0](https://github.com/promptctl/cc-candybar/compare/v1.294.0...v1.295.0) (2026-12-17)
 
 ### Features
