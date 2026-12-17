@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1156",
+      "ref": "refs/pull/1156/merge",
+      "sha": "30d26bd0a60b509ed8883c31f2d1275589df5f26",
+      "timestamp": "2026-12-17T09:10:58.060Z",
+      "commits": [
+        {
+          "sha": "30d26bd0a60b509ed8883c31f2d1275589df5f26",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T09:09:33Z",
+          "message": "Merge 015e80f946376ff4ac118148a910be13d554801c into 6642b1fbe70ea73e5ada593440db6a65f05ea33f\n"
+        },
+        {
+          "sha": "015e80f946376ff4ac118148a910be13d554801c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T02:09:20-07:00",
+          "message": "fix(render): let dispersed flecks fall and keep their cooling colors\n"
+        },
+        {
+          "sha": "10006e2b432b5609a6070bee447e9f197473ad16",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T02:00:18-07:00",
+          "message": "feat(render): launch interacting hot metal from a fitted edge or landing\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1155",
       "ref": "refs/pull/1155/merge",
       "sha": "1fa534b3807b4b64c1557b95d25cc38e392568c0",
@@ -41,28 +70,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T01:25:42-07:00",
           "message": "test(harness): a failing daemon-backed case says what its daemon logged at warn or above\n\nA case that runs a daemon inside the jest worker and fails now carries, in\nits failure, the lines that daemon logged at warn or above while the case\nran, under the log's path. No test file writes anything for it: the harness\nregisters each daemon's log where it builds the daemon, and the test\nenvironment marks the log as each case begins and reads it at the end of a\ncase that is failing, ahead of that case's releases.\n\nThe owner of test ends holds the marks, because a log belongs to what made\nit as a release does: the test that built the daemon, or the file for a\ndaemon built outside every test, whose log each case marks at its own\nstart. A passing case reads no log. The lines come through the log's one\nreader, after the daemon's log has drained, and the level of a line is read\nbeside the readers of a line's event kind.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1156",
-      "ref": "refs/pull/1156/merge",
-      "sha": "fc1f66ec41b76d8491e100de3151ed04c94f3ece",
-      "timestamp": "2026-12-17T09:02:28.701Z",
-      "commits": [
-        {
-          "sha": "fc1f66ec41b76d8491e100de3151ed04c94f3ece",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T02:01:07-07:00",
-          "message": "Merge 10006e2b432b5609a6070bee447e9f197473ad16 into 6642b1fbe70ea73e5ada593440db6a65f05ea33f\n"
-        },
-        {
-          "sha": "10006e2b432b5609a6070bee447e9f197473ad16",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T02:00:18-07:00",
-          "message": "feat(render): launch interacting hot metal from a fitted edge or landing\n"
         }
       ]
     },
