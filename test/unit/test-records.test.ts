@@ -148,17 +148,17 @@ describe("a run by shard", () => {
     ]);
   });
 
-  describe("the most loaded shard at the slowest runner", () => {
+  describe("the estimate of the longest span at the slowest runner", () => {
     test("is the span of the shard with the most work, at the slowdown of the shard whose runner was slowest", () => {
       // Shard 2's 114 s span at its own one and a half is 76 s of work, more
       // than shard 1's 20 s, and shard 1's runner took three times the weights.
-      expect(atSlowestRunner(SHARDS)).toEqual({ spanMs: 228_000, mostLoaded: 2, slowest: 1 });
+      expect(atSlowestRunner(SHARDS)).toEqual({ spanMs: 228_000, longest: 2, slowest: 1 });
     });
 
     test("is the span a shard had, where the shard with the most work also drew the slowest runner", () => {
       const [slow, fast] = SHARDS as [(typeof SHARDS)[number], (typeof SHARDS)[number]];
       const both = [{ ...fast, durationMs: 380_000, spanMs: 380_000 }, slow];
-      expect(atSlowestRunner(both)).toEqual({ spanMs: 380_000, mostLoaded: 2, slowest: 2 });
+      expect(atSlowestRunner(both)).toEqual({ spanMs: 380_000, longest: 2, slowest: 2 });
     });
 
     test("is the longest span, where every runner was as slow as every other", () => {
@@ -186,7 +186,7 @@ describe("a run by shard", () => {
   });
 
   describe("as the report prints it", () => {
-    test("is a row a shard, the most loaded shard at the slowest runner, the slowest files and the files with no weight", () => {
+    test("is a row a shard, the estimate of the longest span at the slowest runner, the slowest files and the files with no weight", () => {
       expect(renderByShard("worker", byShard(RUN, weightOf), unweighed(RUN, TABLE))).toEqual([
         "",
         "The worker run by shard. File time over weight is how slow a shard's runner was.",
@@ -196,7 +196,7 @@ describe("a run by shard", () => {
         "| 1 | 2 | 90.0 s | 30.0 s | 3.00 | test/integration/a.test.ts 60.0 s | 60.0 s |",
         "| 2 | 2 | 114.0 s | 76.0 s | 1.50 | test/integration/c.test.ts 90.0 s | 114.0 s |",
         "",
-        "Most loaded shard at this run's slowest runner: 228.0 s (shard 2's span on shard 1's runner)",
+        "Longest span at this run's slowest runner, estimated: 228.0 s (shard 2's span on shard 1's runner)",
         "",
         "Slowest files:",
         "- test/integration/c.test.ts: 90.0 s (weight 56.0 s, shard 2)",

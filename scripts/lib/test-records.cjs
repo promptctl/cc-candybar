@@ -416,21 +416,21 @@ function slowdown(shard) {
 }
 
 /**
- * The span the run's most loaded shard would have had on the run's slowest
- * runner, which is the longest span this deal comes to on the runners this run
+ * An estimate of the longest span this deal comes to on the runners this run
  * drew, whichever shard draws which. A shard's span over its slowdown is its
  * span on a runner as fast as the weights', so the largest of those is the
  * most work any shard holds, and the largest slowdown is the slowest runner
- * the run drew.
+ * the run drew. It is an estimate because no shard need have run that span:
+ * it takes a span to grow as its runner slows.
  * @param {readonly ShardRow[]} shards at least one
- * @returns {{ spanMs: number, mostLoaded: number, slowest: number }} the span, and the index of each of the two shards it is read from
+ * @returns {{ spanMs: number, longest: number, slowest: number }} the span, and the index of each of the two shards it is read from: the one whose span is longest on a runner as fast as the weights', and the one whose runner was slowest
  */
 function atSlowestRunner(shards) {
   /** @param {ShardRow} shard */
-  const load = (shard) => shard.spanMs / slowdown(shard);
-  const mostLoaded = largest(shards, load);
+  const atWeightsSpeed = (shard) => shard.spanMs / slowdown(shard);
+  const longest = largest(shards, atWeightsSpeed);
   const slowest = largest(shards, slowdown);
-  return { spanMs: load(mostLoaded) * slowdown(slowest), mostLoaded: mostLoaded.index, slowest: slowest.index };
+  return { spanMs: atWeightsSpeed(longest) * slowdown(slowest), longest: longest.index, slowest: slowest.index };
 }
 
 /**
@@ -458,7 +458,7 @@ function unweighed(records, weights) {
  */
 function renderByShard(run, { shards, slowest }, noWeight) {
   if (shards.length === 0) return [];
-  const worst = atSlowestRunner(shards);
+  const estimate = atSlowestRunner(shards);
   return [
     "",
     `The ${run} run by shard. File time over weight is how slow a shard's runner was.`,
@@ -471,8 +471,8 @@ function renderByShard(run, { shards, slowest }, noWeight) {
         `${slowdown(shard).toFixed(2)} | ${shard.longest.file} ${seconds(shard.longest.durationMs)} | ${seconds(shard.spanMs)} |`,
     ),
     "",
-    `Most loaded shard at this run's slowest runner: ${seconds(worst.spanMs)} ` +
-      `(shard ${worst.mostLoaded}'s span on shard ${worst.slowest}'s runner)`,
+    `Longest span at this run's slowest runner, estimated: ${seconds(estimate.spanMs)} ` +
+      `(shard ${estimate.longest}'s span on shard ${estimate.slowest}'s runner)`,
     "",
     "Slowest files:",
     ...slowest.map(
