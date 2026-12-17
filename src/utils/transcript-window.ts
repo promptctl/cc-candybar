@@ -9,6 +9,7 @@ import {
   type JsonLine,
   type ParsedEntry,
 } from "./transcript-line";
+import type { TranscriptFormat } from "./transcript-types";
 
 // The lines of one window the folds cannot read: how many, and the first of
 // them by its index in the window (0 is the window's first line) and why.
@@ -62,8 +63,12 @@ function firstLineOf(read: JsonLine): FirstLine {
 }
 
 // [LAW:one-source-of-truth] The one line→entry loop: every window a fold reads
-// is parsed here. `bytes` is whole lines, each ending in a newline.
-export function parseLines(bytes: Uint8Array): ParsedLines {
+// is parsed here, in its transcript's dialect. `bytes` is whole lines, each
+// ending in a newline.
+export function parseLines(
+  bytes: Uint8Array,
+  format: TranscriptFormat,
+): ParsedLines {
   const entries: ParsedEntry[] = [];
   const pieces = UTF8.decode(bytes).split("\n");
   // Whole lines end in a newline, so the last piece is the empty rest.
@@ -75,7 +80,7 @@ export function parseLines(bytes: Uint8Array): ParsedLines {
   for (const [index, piece] of pieces.entries()) {
     const json = jsonLine(piece);
     if (index === 0) firstLine = firstLineOf(json);
-    const read = lineReadOf(json);
+    const read = lineReadOf(json, format);
     switch (read.kind) {
       case "entry":
         entries.push(read.entry);
@@ -118,6 +123,8 @@ export function droppedThrough(
 export interface ParseRequest {
   readonly id: number;
   readonly bytes: ArrayBuffer;
+  // The transcript dialect's id (TranscriptFormat.id).
+  readonly format: string;
 }
 
 export interface ParseReply {

@@ -13,7 +13,8 @@ import { join } from "node:path";
 
 import { ContextProvider } from "../../src/daemon/cache/context-provider";
 import { contextOver } from "../../src/segments/context";
-import { failed, ok, pendingOf } from "../../src/utils/outcome";
+import { CLAUDE_CODE_AGENT } from "../../src/agents/claude-code";
+import { failed, ok, PENDING } from "../../src/utils/outcome";
 import type { ClaudeHookData } from "../../src/utils/claude";
 import type { HookContextWindow } from "../../src/utils/claude";
 import type { Outcome } from "../../src/utils/outcome";
@@ -22,6 +23,7 @@ import { checkedHook, statusHook } from "../../scripts/lib/hook-data";
 import { mainChain, transcriptRecords } from "../helpers/transcript-records";
 import { transcriptWindows } from "../helpers/transcript-windows";
 
+import { claudeTranscript } from "../helpers/transcript-windows";
 // The hook's context window, as the checkpoint parsed it from the hook.
 function hookWindow(
   overrides: Partial<ClaudeHookData> = {},
@@ -48,13 +50,13 @@ describe("the context window's sourcing", () => {
         },
       },
     });
-    const outcome = contextOver(pendingOf("unread"), window);
+    const outcome = contextOver(PENDING, window, CLAUDE_CODE_AGENT.contextWindow);
     expect(outcome.kind).toBe("ok");
     if (outcome.kind !== "ok") return;
     // 168,912 of a 1M window is ~17% used → ~83% left. A 200k limit would have
     // reported 0% left (the bug).
-    expect(outcome.value.maxTokens).toBe(1_000_000);
-    expect(outcome.value.contextLeftPercentage).toBeGreaterThan(80);
+    expect(outcome.value.window?.maxTokens).toBe(1_000_000);
+    expect(outcome.value.window?.contextLeftPercentage).toBeGreaterThan(80);
   });
 
   it("uses native used_percentage and remaining_percentage verbatim, not a local buffer calc", async () => {
@@ -73,11 +75,11 @@ describe("the context window's sourcing", () => {
         },
       },
     });
-    const outcome = contextOver(pendingOf("unread"), window);
+    const outcome = contextOver(PENDING, window, CLAUDE_CODE_AGENT.contextWindow);
     expect(outcome.kind).toBe("ok");
     if (outcome.kind !== "ok") return;
-    expect(outcome.value.percentage).toBe(42);
-    expect(outcome.value.contextLeftPercentage).toBe(58);
+    expect(outcome.value.window?.percentage).toBe(42);
+    expect(outcome.value.window?.contextLeftPercentage).toBe(58);
   });
 
   it("falls back to a plain token-ratio (no auto-compact buffer) when native percentages are null", async () => {
@@ -93,12 +95,12 @@ describe("the context window's sourcing", () => {
         },
       },
     });
-    const outcome = contextOver(pendingOf("unread"), window);
+    const outcome = contextOver(PENDING, window, CLAUDE_CODE_AGENT.contextWindow);
     expect(outcome.kind).toBe("ok");
     if (outcome.kind !== "ok") return;
     // 200k / 1M = 20% used → 80% left, with NO 33k buffer skew.
-    expect(outcome.value.percentage).toBe(20);
-    expect(outcome.value.contextLeftPercentage).toBe(80);
+    expect(outcome.value.window?.percentage).toBe(20);
+    expect(outcome.value.window?.contextLeftPercentage).toBe(80);
   });
 
   it("falls back to context_window_size even when current_usage is null", () => {
@@ -112,10 +114,10 @@ describe("the context window's sourcing", () => {
         current_usage: null,
       },
     });
-    const outcome = contextOver(ok(168_912), window);
+    const outcome = contextOver(ok(168_912), window, CLAUDE_CODE_AGENT.contextWindow);
     expect(outcome.kind).toBe("ok");
     if (outcome.kind !== "ok") return;
-    expect(outcome.value.maxTokens).toBe(1_000_000);
+    expect(outcome.value.window?.maxTokens).toBe(1_000_000);
   });
 
   it("answers the native window whatever the transcript's fold says", () => {
@@ -131,14 +133,14 @@ describe("the context window's sourcing", () => {
         },
       },
     });
-    const native = contextOver(ok(5), window);
-    expect(contextOver(pendingOf("unread"), window)).toEqual(native);
-    expect(contextOver(failed("unreadable", "read"), window)).toEqual(native);
+    const native = contextOver(ok(5), window, CLAUDE_CODE_AGENT.contextWindow);
+    expect(contextOver(PENDING, window, CLAUDE_CODE_AGENT.contextWindow)).toEqual(native);
+    expect(contextOver(failed("unreadable", "read"), window, CLAUDE_CODE_AGENT.contextWindow)).toEqual(native);
   });
 
   it("is the fold's own answer while it has no tokens and the hook no window", () => {
-    expect(contextOver(pendingOf("unread"), hookWindow())).toEqual(
-      pendingOf("unread"),
+    expect(contextOver(PENDING, hookWindow(), CLAUDE_CODE_AGENT.contextWindow)).toEqual(
+      PENDING,
     );
   });
 });
@@ -174,24 +176,29 @@ describe("ContextProvider transcript fallback", () => {
   it("reads the newest main-chain usage entry, skipping sidechains", async () => {
     const t = join(dir, "t.jsonl");
     writeFileSync(t, entry(1000) + entry(2000) + entryOn(transcriptRecords({ isSidechain: true, sessionId: "fb" }), 9999));
-    const tokens = await new ContextProvider({ windows: transcriptWindows(), ledger: new RefreshLedger(), clock: systemTimekeeper }).refresh(sessionIdOf("fb"), t, "change");
+    const tokens = await new ContextProvider({ windows: transcriptWindows(), ledger: new RefreshLedger(), clock: systemTimekeeper }).refresh(sessionIdOf("fb"), claudeTranscript(t), "change");
     expect(tokens).toEqual(ok(2015));
-    // With no window from the hook, the ratio is against the 200k floor.
-    expect(contextOver(tokens, hookWindow())).toEqual({
+    // With no window from the hook, Claude Code's ratio is against its own
+    // 200k floor.
+    expect(contextOver(tokens, hookWindow(), CLAUDE_CODE_AGENT.contextWindow)).toEqual({
       kind: "ok",
       value: {
         totalTokens: 2015,
-        maxTokens: 200_000,
-        percentage: 1,
-        contextLeftPercentage: 99,
+        window: { maxTokens: 200_000, percentage: 1, contextLeftPercentage: 99 },
       },
+    });
+    // An agent with no window of its own has the tokens and no share of one,
+    // never a share of Claude Code's.
+    expect(contextOver(tokens, hookWindow(), null)).toEqual({
+      kind: "ok",
+      value: { totalTokens: 2015, window: null },
     });
   });
 
   it("is absent for a transcript with no usage-bearing entry", async () => {
     const t = join(dir, "t.jsonl");
     writeFileSync(t, mainChain.user({ at: new Date("2026-05-31T00:00:00.000Z"), content: "go" }));
-    const outcome = await new ContextProvider({ windows: transcriptWindows(), ledger: new RefreshLedger(), clock: systemTimekeeper }).refresh(sessionIdOf("fb"), t, "change");
+    const outcome = await new ContextProvider({ windows: transcriptWindows(), ledger: new RefreshLedger(), clock: systemTimekeeper }).refresh(sessionIdOf("fb"), claudeTranscript(t), "change");
     expect(outcome.kind).toBe("absent");
   });
 
@@ -200,11 +207,11 @@ describe("ContextProvider transcript fallback", () => {
     writeFileSync(t, entry(1000));
     const ledger = new RefreshLedger();
     const provider = new ContextProvider({ windows: transcriptWindows(), ledger, clock: systemTimekeeper });
-    expect(await provider.refresh(sessionIdOf("fb"), t, "change")).toEqual(ok(1015));
+    expect(await provider.refresh(sessionIdOf("fb"), claudeTranscript(t), "change")).toEqual(ok(1015));
 
     appendFileSync(t, entry(50_000));
     utimesSync(t, Date.now() / 1000 + 5, Date.now() / 1000 + 5);
-    expect(await provider.refresh(sessionIdOf("fb"), t, "change")).toEqual(ok(50_015));
+    expect(await provider.refresh(sessionIdOf("fb"), claudeTranscript(t), "change")).toEqual(ok(50_015));
     expect(ledger.snapshot()).toMatchObject([
       { name: "context", refreshes: { change: 2 } },
     ]);
@@ -213,7 +220,7 @@ describe("ContextProvider transcript fallback", () => {
   });
 
   it("is failed when the transcript cannot be read", async () => {
-    const outcome = await new ContextProvider({ windows: transcriptWindows(), ledger: new RefreshLedger(), clock: systemTimekeeper }).refresh(sessionIdOf("fb"), dir, "change");
+    const outcome = await new ContextProvider({ windows: transcriptWindows(), ledger: new RefreshLedger(), clock: systemTimekeeper }).refresh(sessionIdOf("fb"), claudeTranscript(dir), "change");
     expect(outcome.kind).toBe("failed");
   });
 });

@@ -23,10 +23,18 @@ import {
 import { sanitizeText } from "./diagnostic-text.js";
 import type { DrawnMotion } from "./drawn-motion.js";
 import type { RowKind } from "./effect.js";
+import type { WithParts } from "./part.js";
 import { permanentGlyphText } from "./error-glyph.js";
 import { linkFromStyle } from "./link-style.js";
+import { ATTRIBUTE_NAMES, type Attribute } from "./attribute-names.js";
 
-export type Attribute = Exclude<keyof Attributes, "underline">;
+export type { Attribute };
+// Every attribute rich-js draws is named, and every name is one it draws.
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+export const ATTRIBUTES_ARE_RICH: Same<
+  Attribute,
+  Exclude<keyof Attributes, "underline">
+> = true;
 
 // [LAW:types-are-the-program] Text in one look. `fg` and `bg` are the colours
 // drawn at the frame's depth, not the ones a config asked for, in one spelling
@@ -69,10 +77,10 @@ export interface Row<Link = DrawnLink> {
 // render — a `globals.effect` rule, placements that fade as they come and go,
 // or a placement wearing its own effect that is not drawn now (hidden by its
 // `when`, or in a closed body) — which no still cell can say.
-export interface Frame<Link = DrawnLink> {
+interface FrameBody<Line> {
   // The depth the colours were drawn at.
   readonly depth: ColorCompatibility;
-  readonly rows: ReadonlyArray<Row<Link>>;
+  readonly rows: readonly Line[];
   // The moment, in wall seconds, the frame next changes without new data, or
   // Infinity: what a feed drawing it waits for (src/daemon/frame-feed.ts).
   readonly nextChange: number;
@@ -81,8 +89,13 @@ export interface Frame<Link = DrawnLink> {
   readonly pending: readonly string[];
 }
 
-// A Frame as it crosses the wire: JSON writes Infinity as null.
-export type WireFrame<Link = DrawnLink> = Omit<Frame<Link>, "nextChange"> & {
+// [LAW:types-are-the-program] The fitted picture retains placement
+// metadata in memory. JSON carries plain rows and writes Infinity as null.
+export type Frame<Link = DrawnLink> = FrameBody<WithParts<Row<Link>>>;
+export type WireFrame<Link = DrawnLink> = Omit<
+  FrameBody<Row<Link>>,
+  "nextChange"
+> & {
   readonly nextChange: number | null;
 };
 
@@ -175,16 +188,10 @@ function drawnColor(spec: ColorSpec): string {
   return spec.number === undefined ? spec.name : `color(${spec.number})`;
 }
 
-// Every attribute a style can hold, as rich-js names them. `style.attributes`
-// builds a new object on each read, and an effect's row is a run per cell.
-const ATTRIBUTES = Object.keys(new Style().attributes).filter(
-  (name): name is Attribute => name !== "underline",
-);
-
 // The look a style draws at a depth that has one.
 function lookOf(style: Style, depth: ColorDepth): Omit<Run, "text" | "link"> {
   const { color, bgcolor, underlineColor } = style.drawnColors(depth);
-  const attrs = ATTRIBUTES.filter((name) => style[name] === true);
+  const attrs = ATTRIBUTE_NAMES.filter((name) => style[name] === true);
   return {
     ...(color !== undefined && { fg: drawnColor(color) }),
     ...(bgcolor !== undefined && { bg: drawnColor(bgcolor) }),
@@ -194,7 +201,7 @@ function lookOf(style: Style, depth: ColorDepth): Omit<Run, "text" | "link"> {
   };
 }
 
-function runOf({ text, style }: Segment, depth: ColorDepth | null): Run {
+export function runOf({ text, style }: Segment, depth: ColorDepth | null): Run {
   const link = style === undefined ? undefined : linkFromStyle(style);
   return {
     text,
@@ -210,10 +217,11 @@ function runOf({ text, style }: Segment, depth: ColorDepth | null): Run {
 export function runLines(
   segments: readonly Segment[],
   depth: ColorDepth | null,
+  convert = runOf,
 ): Run[][] {
   const written = segments.filter((s) => !s.isControl && s.text.length > 0);
   return Segment.splitLines(written).map((line) =>
-    line.map((segment) => runOf(segment, depth)),
+    line.map((segment) => convert(segment, depth)),
   );
 }
 

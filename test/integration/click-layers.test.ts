@@ -1,5 +1,6 @@
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
-import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
+import { manualDirectoryWatches, noCounters } from "../../scripts/lib/draw-fixtures/directory-watches";
 // [LAW:verifiable-goals] A click writes the layer its action names, by role,
 // in the chain of the snapshot its renderer holds for the session's origin:
 // a save names the project's file or the local one, and undo writes back to
@@ -21,7 +22,6 @@ import {
   CLICK_VERBS,
 } from "../helpers/click";
 import { answerRepo } from "../helpers/repo-approval";
-import { bareGates } from "../helpers/gates";
 import { encodeSegments } from "../../src/click/wire";
 import { type VerbContext } from "../../src/renderer/verbs";
 import { SessionState } from "../../src/renderer/session-state";
@@ -75,6 +75,7 @@ function session(): {
   readonly cache: DiscoveringCache;
 } {
   const watchers = new WatcherRegistry({
+    counters: noCounters(),
     watchDirectory: manualDirectoryWatches().open,
     clock: systemTimekeeper,
     logger: () => {},
@@ -88,12 +89,11 @@ function session(): {
       clock: systemTimekeeper,
       stateDir: stateDir(durable.host),
       locations: locations(durable.host),
-      gates: bareGates(),
       sessionState,
       watchers,
       source: SOURCES_NOTHING,
     },
-    { budgetBytes: renderCacheBudget(memoryLimitBytes({})) },
+    { observers: QUIET_OBSERVERS, budgetBytes: renderCacheBudget(memoryLimitBytes({})) },
   );
   cleanups.push(() => cache.close());
   expect(cache.getOrCreate(origin).lastError).toBeNull();

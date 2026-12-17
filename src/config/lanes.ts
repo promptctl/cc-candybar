@@ -4,6 +4,7 @@ import {
   SAYS_WHERE_POINTER_ACTS,
   type FeedEncoding,
 } from "../render/encodings.js";
+import { keyedBy } from "./keyed-by.js";
 import type { TemplateVarDecl } from "./dsl-types.js";
 import {
   DRAWS_BAR_ITSELF,
@@ -33,8 +34,8 @@ export const LANES = {
     encoding: "hit-mapped",
     called: "the pane",
   },
-  // The window occupies reserved tmux rows. Claude Code keeps its own
-  // interactive statusline in the source pane.
+  // The window lies over the interactive statusline Claude Code keeps
+  // drawing in the source pane.
   window: {
     handsOff: false,
     encoding: "frame",
@@ -54,7 +55,7 @@ export const LANES = {
 export const ENGINE_NAMES = ["node", "webkit"] as const;
 export type RendererEngine = (typeof ENGINE_NAMES)[number];
 export type Lane = keyof typeof LANES;
-export const LANE_NAMES = Object.keys(LANES) as readonly Lane[];
+export const { names: LANE_NAMES, record: perLane } = keyedBy(LANES);
 
 // What a renderer needs before a session can choose it, said once each: the
 // menu says it of the session it draws for, and `--help` of every session.
@@ -87,6 +88,7 @@ export const SLASH_UNAVAILABLE = "slash.unavailable";
 export const RENDERERS = {
   native: {
     lane: null,
+    fittedRuns: false,
     label: "native statusline",
     about: "Claude Code polls the bar and draws it in its statusline",
     needs: "",
@@ -94,6 +96,7 @@ export const RENDERERS = {
   },
   juiced: {
     lane: "statusline",
+    fittedRuns: true,
     label: "juiced statusline",
     about:
       "animates the statusline, restarting and resuming this session when needed",
@@ -105,6 +108,7 @@ export const RENDERERS = {
   },
   tmux: {
     lane: "pane",
+    fittedRuns: false,
     label: "tmux pane",
     about: "animates the bar in a tmux pane split under this session's pane",
     needs: IN_A_TMUX_PANE,
@@ -112,9 +116,10 @@ export const RENDERERS = {
   },
   web: {
     lane: "window",
+    fittedRuns: true,
     label: "WebKit window",
     about:
-      "animates the bar in reserved rows below this session and follows its terminal window",
+      "animates the bar over this session's statusline and follows its terminal window",
     needs: IN_A_TMUX_PANE,
     // The window helper's own reason, once it has tried and cannot.
     unavailable: {
@@ -127,6 +132,8 @@ export const RENDERERS = {
     string,
     {
       readonly lane: Lane | null;
+      // This presentation reads placement identities after the strip fits.
+      readonly fittedRuns: boolean;
       readonly label: string;
       readonly about: string;
       readonly needs: string;
@@ -135,8 +142,31 @@ export const RENDERERS = {
   >
 >;
 export type Renderer = keyof typeof RENDERERS;
-export const RENDERER_NAMES = Object.keys(RENDERERS) as readonly Renderer[];
-export const DEFAULT_RENDERER = "native" satisfies Renderer;
+export type PerRenderer<T> = Readonly<Record<Renderer, T>>;
+export const { names: RENDERER_NAMES, record: perRenderer } =
+  keyedBy(RENDERERS);
+
+// [LAW:one-source-of-truth] Claude Code polls the statusline without a
+// lane roughly once a second. The feed pushes frames to every other renderer.
+export const isPolled = (renderer: Renderer): boolean =>
+  RENDERERS[renderer].lane === null;
+
+// [LAW:one-source-of-truth] The guide hosts its own displays. The picker,
+// defaults and help all use the surfaces the host can actually present.
+declare const __CANDYBAR_PAGE__: { readonly transitions: boolean };
+export const PAGE_HOST =
+  typeof __CANDYBAR_PAGE__ !== "undefined" ? __CANDYBAR_PAGE__ : undefined;
+export const HOST_RENDERERS: readonly Renderer[] = PAGE_HOST
+  ? ["web", "juiced"]
+  : RENDERER_NAMES;
+export const DEFAULT_RENDERER: Renderer = HOST_RENDERERS[0]!;
+export function rendererDescription(name: Renderer): string {
+  return PAGE_HOST
+    ? name === "juiced"
+      ? `Stream ANSI directly into the terminal, up to ${MOVING_FPS} fps`
+      : "Draw the live bar in this page at display speed"
+    : RENDERERS[name].about;
+}
 // The setting that holds a session's renderer, and the glyph that marks it
 // wherever the bar names it.
 export const RENDERER_SETTING = "renderer";
@@ -161,9 +191,26 @@ const LANE_RENDERERS: { readonly [L in Lane]: OnlyDrawsThrough<L> } = {
   pane: "tmux",
   window: "web",
 };
-export const rendererOf = (lane: Lane): Renderer => LANE_RENDERERS[lane];
+export const rendererOf = <L extends Lane>(
+  lane: L,
+): (typeof LANE_RENDERERS)[L] => LANE_RENDERERS[lane];
 // The renderer that draws through no lane: Claude Code polling its statusline.
-const LANELESS: OnlyDrawsThrough<null> = "native";
+export const LANELESS: OnlyDrawsThrough<null> = "native";
+
+// [LAW:no-ambient-temporal-coupling] A reel must hold each step for a
+// frame of the display that accepted motion, even at a reduced feed rate.
+export interface DrawingCadence {
+  readonly renderer: Renderer;
+  readonly fps: number;
+}
+export const POLLING: DrawingCadence = { renderer: LANELESS, fps: 1 };
+export const drawingCadence = (
+  renderer: Renderer,
+  drawing: Drawing,
+): DrawingCadence => ({
+  renderer,
+  fps: drawing.by === "feed" ? drawing.fps : POLLING.fps,
+});
 
 // The renderer a session's declared lane is: the one that names it.
 export const declaredRenderer = ({ lane }: DeclaredLane): Renderer =>
@@ -232,7 +279,7 @@ export type Drawing =
 export const runsEffects = (drawing: Drawing, drawnBy: Renderer): boolean =>
   drawing.by === "feed" ||
   DRAWS_BAR_ITSELF[drawing.client] ||
-  RENDERERS[drawnBy].lane === null;
+  isPolled(drawnBy);
 export const DRAWING_VAR = "drawing";
 export const drawingVar = (
   field: "by" | "fps" | "surface",
@@ -246,16 +293,6 @@ export const laneFeedVar = <F extends keyof LaneFeed>(
   lane: Lane,
   field: F,
 ): `feeds.${Lane}.${F}` => `feeds.${lane}.${field}`;
-
-// [LAW:types-are-the-program] A record total over LANES, one value per lane:
-// the one place the totality `Object.fromEntries` cannot see is asserted.
-export function perLane<T>(
-  value: (lane: Lane) => T,
-): Readonly<Record<Lane, T>> {
-  return Object.fromEntries(
-    LANE_NAMES.map((lane) => [lane, value(lane)]),
-  ) as Record<Lane, T>;
-}
 
 // A session no lane follows, on every lane.
 export const UNFOLLOWED_FEEDS: LaneFeeds = perLane(() => UNFOLLOWED);

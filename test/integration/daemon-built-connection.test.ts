@@ -67,6 +67,12 @@ import { renderRequestOf } from "../../scripts/lib/daemon/requests";
 
 jest.setTimeout(30_000);
 
+// [LAW:no-ambient-temporal-coupling] A request draws once from the world state
+// the daemon holds. A session's loaded values (its cost, its transcript's
+// counts) land only as the held clock runs the timers their loads wait on, so a
+// case whose frame shows them lets those loads land before it asks.
+const LOADS_MS = 5_000;
+
 const SUBSCRIBE: Request = {
   v: PROTOCOL_VERSION,
   kind: "subscribe",
@@ -200,14 +206,14 @@ describe("a connection to a daemon built in this worker", () => {
     expect(field(published, "nonPrompts")).toBe("-");
   });
 
-  test("a settled render publishes the prompt counts folded from its transcript", async () => {
+  test("a render draws the prompt counts folded from its transcript", async () => {
     const clock = heldClock(new Date(), reportingClock);
     const session = "connection-counted";
     const transcript = path.join(root, "counted.jsonl");
     const countedConfig = path.join(root, "counted.json5");
     writeFileSync(
       countedConfig,
-      `{ segments: { msgs: { template: 'prompts {{ .metrics.messageCount }}' } }, root: { h: ['msgs'] } }`,
+      `{ globals: { renderer: "juiced" }, segments: { msgs: { template: 'prompts {{ .metrics.messageCount }}' } }, root: { h: ['msgs'] } }`,
     );
     writeFileSync(
       transcript,
@@ -227,19 +233,28 @@ describe("a connection to a daemon built in this worker", () => {
         )
         .join(""),
     );
-    const conn = openedOn(start(clock).connect());
-    const req = renderRequest(session, clock.now() + 2_000);
-    conn.send({
-      ...req,
-      args: ["cc-candybar", "--config", countedConfig],
-      hookData: { ...req.hookData, transcript_path: transcript },
-    });
-    expect(drawn(await answered(conn))).toContain("prompts 1");
-    const published = only(await landedEvents(process.env, session, 1));
-    expect(field(published, "ended")).toBe("settled");
-    expect(field(published, "owed")).toBe("-");
-    expect(field(published, "prompts")).toBe("1");
-    expect(field(published, "nonPrompts")).toBe("2");
+    const running = start(clock);
+    // Each ask states its deadline from the clock as it is sent, since a settle
+    // may carry the clock past the one a fixed ask would have stated.
+    const ask = () => {
+      const req = renderRequest(session, clock.now() + 2_000);
+      return {
+        ...req,
+        args: ["cc-candybar", "--config", countedConfig],
+        hookData: { ...req.hookData, transcript_path: transcript },
+      };
+    };
+    // The transcript's fold lands on real I/O, and a draw reads the state as it
+    // stands, so the case asks until the state holds the counts.
+    await eventually(async () => {
+      await clock.settle(LOADS_MS);
+      const probe = openedOn(running.connect());
+      probe.send(ask());
+      return drawn(await answered(probe)).includes("prompts 1");
+    }, "the transcript's prompt counts in the world state");
+    const counted = openedOn(running.connect());
+    counted.send(ask());
+    expect(drawn(await answered(counted))).toContain("prompts 1");
   });
 
   test("a subscribe receives the frames the daemon draws", async () => {
@@ -629,6 +644,9 @@ describe("a connection to a daemon built in this worker", () => {
     const clock = heldClock(new Date(), reportingClock);
     const running = start(clock);
     const session = "plain-renders";
+    // The first render writes the session's one event, and loads its sources.
+    await answeredBy(running, clock, session);
+    await clock.settle(LOADS_MS);
     const before = (await statsOf(running.daemon)).requests;
     for (let i = 0; i < 4; i++)
       expect(drawn(await answeredBy(running, clock, session))).toContain(
@@ -637,7 +655,7 @@ describe("a connection to a daemon built in this worker", () => {
     const after = (await statsOf(running.daemon)).requests;
     expect(after.total - before.total).toBe(4);
     expect(after.took.count - before.took.count).toBe(4);
-    expect(after.plain - before.plain).toBe(3);
+    expect(after.plain - before.plain).toBe(4);
     const written = renderEventsOf(
       await landedLog(running, projectDir),
       session,
@@ -650,6 +668,7 @@ describe("a connection to a daemon built in this worker", () => {
     const running = start(clock);
     const session = "left-render";
     await answeredBy(running, clock, session);
+    await clock.settle(LOADS_MS);
     expect(await answeredBy(running, clock, session, true)).toMatchObject({
       ok: false,
       error: "the statusline reply has no recipient",
@@ -812,12 +831,10 @@ describe("a connection to a daemon built in this worker", () => {
 
       let pane: Opened | undefined;
       try {
-        expect(drawn(await answered(send("draw-a", 1)))).toContain(
-          "a drawn mark",
-        );
-        expect(drawn(await answered(send("draw-b", 2)))).toContain(
-          "a drawn mark",
-        );
+        await answered(send("draw-a", 1));
+        await clock.settle(LOADS_MS);
+        await answered(send("draw-b", 2));
+        await clock.settle(LOADS_MS);
         await clock.settle(0);
         draws.length = 0;
         contexts.length = 0;

@@ -32,6 +32,26 @@ export function ownValue<T>(
   return Object.hasOwn(record, key) ? record[key] : undefined;
 }
 
+// [LAW:types-are-the-program] A union written as a map of its arms: each arm
+// of `M` carries its name in the field `T`.
+export type Tagged<T extends string, M> = {
+  [K in keyof M]: { readonly [P in T]: K } & M[K];
+}[keyof M];
+
+export type TagTable<T extends string, M, R> = {
+  readonly [K in keyof M]: (arm: { readonly [P in T]: K } & M[K]) => R;
+};
+
+// [LAW:dataflow-not-control-flow] A per-arm table read at a tagged value's arm.
+export function byTag<T extends string, M, K extends keyof M, R>(
+  tag: T,
+  table: TagTable<T, M, R>,
+  value: { readonly [P in T]: K } & M[K],
+): R {
+  const arm: K = value[tag];
+  return table[arm](value);
+}
+
 // [LAW:types-are-the-program] An object written as the projection of a `T`:
 // every key of `T`, optional ones included, and no other. Used with
 // `satisfies`, so a field added to `T` fails to compile until its projection

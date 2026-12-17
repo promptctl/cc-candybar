@@ -1,7 +1,8 @@
 import { dealOrigin } from "../renderer-interface/settings-transition.js";
 import { originKey } from "../config-hint.js";
 import { settingsFrame, shownGlobals } from "./settings-presentation.js";
-import { speedSettingOf } from "../config/globals-fields.js";
+import { settingSpelling } from "../config/dsl-types.js";
+import { perFamily } from "../config/globals-fields.js";
 import { ANIMATION_SPEEDS } from "../themes/policy.js";
 import { layerIdentities } from "../config/config-snapshot.js";
 // One render of a session, a request's or a frame's, and what it records.
@@ -43,6 +44,7 @@ import { DRAWS_BAR_ITSELF, roleOf } from "../daemon/foundations/sighting-roles";
 import { partsOf } from "../dsl/parts.js";
 import {
   drawDsl,
+  type LocalDisplay,
   type SceneSample,
   type RenderWarning,
 } from "../dsl/render.js";
@@ -58,16 +60,17 @@ import {
 import { type SessionSource } from "./session-source.js";
 import { runInAction } from "mobx";
 import type { WorldStates } from "./world-states.js";
-import { awaitingOf, type Awaiting } from "../facts/awaited.js";
-import type { WorldState } from "../facts/world-state.js";
-import type { PendingRead } from "../var-system/types.js";
+import { startupViewOf } from "./juiced-startup.js";
 import { isPending } from "../utils/outcome.js";
 import {
   declaredLane,
+  drawnGlobals,
+  inForceInputs,
   resolveEffectiveGlobals,
 } from "../config/effective-globals.js";
 import { withoutEffects, wornBy, type PassageFrame } from "../render/effect.js";
 import {
+  drawingCadence,
   drawingRenderer,
   MOVING_FPS,
   feedsFact,
@@ -89,6 +92,7 @@ import {
   modeInForce,
   modeIsOpen,
 } from "../config/click-mode.js";
+import { LEVEL_KEY, viewHeld, viewLevelOf } from "../config/view-level.js";
 import type { FeedDraw, Feeds } from "./feeds.js";
 import { sampleFeedScene } from "./feed-scene.js";
 import type { TurnTime } from "./turn-time.js";
@@ -119,6 +123,7 @@ import {
   diagnosticPanel,
   type DiagnosticGeometry,
 } from "../render/diagnostics.js";
+import { statuslineBound } from "../render/statusline-geometry.js";
 import { DIAGNOSTICS_VIEWING } from "../config/door.js";
 import { type Instant, type Readings } from "../utils/instant.js";
 import {
@@ -141,6 +146,7 @@ import {
 
 // The renderer's own state, including the world state its views were handed.
 export interface RendererParts {
+  readonly display?: LocalDisplay;
   readonly hostClock?: string;
   readonly settingsAnimation?: boolean;
   readonly settingsTransactions?: boolean;
@@ -178,7 +184,11 @@ export function windowFrame(
   session: SessionId,
   readings: Readings,
   pointer: Pointer,
-): { frame: Frame; sample?: SceneSample; commit(): void } | null {
+): {
+  frame: Frame;
+  sample?: SceneSample;
+  commit(shown?: (events: readonly DaemonEvent[]) => void): void;
+} | null {
   // [LAW:one-source-of-truth] Reference the same live session that terminal
   // turns draw. An attached WebKit view owns neither a copy nor a feed.
   return parts.time.during(readings, () => {
@@ -187,7 +197,7 @@ export function windowFrame(
     const following = new Set(parts.feeds.following(session));
     following.add("window");
     const lanes = parts.feeds.feedsOf(session, readings.tick);
-    const { drawn, candidate, sample } = drawRender(
+    const { drawn, candidate, sample, eventsShown, clickShown } = drawRender(
       parts,
       setup,
       { by: "feed", fps: MOVING_FPS, surface: "window" },
@@ -202,9 +212,10 @@ export function windowFrame(
       sample,
       // The panel accepts the frame after this draw returns. A new clock
       // checkpoint can wake the feed, which reads the accepted frame's tick.
-      commit: () =>
+      commit: (shown) =>
         parts.time.during(readings, () => {
-          parts.renderCache.acceptFrame(order, candidate);
+          const accepted = deliver(parts, { order, candidate, clickShown });
+          if (accepted && eventsShown) shown?.(eventsShown);
         }),
     };
   });
@@ -242,7 +253,7 @@ export function renderFrame(
         inputs,
       );
     const bar = drawn.body;
-    const { frame: statusline } = statuslineOf(
+    const statusline = statuslineOf(
       setup,
       drawn,
       handedOffTo(declared, following),
@@ -292,11 +303,13 @@ export function viewLanes(
   const { renderCache } = parts;
   using reference = renderCache.referenceView(sessionId);
   if (reference === null) return null;
+  // [LAW:effects-at-boundaries] Only the whole bar's committed settings
+  // declare a live host surface. A draft changes the bar's preview until
+  // Save lands, and a level view changes what is drawn, never which window,
+  // pane or engine draws it: with no draft, the view's own resolution of the
+  // whole bar, which its draw selects its lane by.
   if (committed === null)
-    return declaredLane(reference.view.source.effective());
-
-  // [LAW:effects-at-boundaries] Only committed settings declare a live
-  // host surface. A draft changes the bar's preview until Save lands.
+    return declaredLane(reference.view.source.wholeEffective());
   const { config, authoredRoots } = committed.state;
   return declaredLane(
     resolveEffectiveGlobals(
@@ -336,6 +349,11 @@ export function contextFacts(req: TakenRequest, facts: RequestFacts): void {
     termRows: String(hints.termRows ?? "?"),
     refused: req.refusedHints.map((r) => r.hint).join(",") || "-",
     badArgs: req.refusedArgs.map((r) => `${r.arg}:${r.why}`).join(",") || "-",
+    // [LAW:nothing-unseen] Which agent the checkpoint read the payload as,
+    // and why: a payload no profile claims and that names no agent is
+    // Claude Code's by default, which `agentBy` tells apart from a match.
+    agent: req.sighting.agent,
+    agentBy: req.agentChosenBy,
     // Which program drew this bar (src/client-hint.ts); `unreported` for a
     // client that could not name its bundle.
     client: hints.client?.kind ?? "unreported",
@@ -467,7 +485,7 @@ function setUpDraw(
   try {
     const { entry, state, view } = reference;
     // The instant the bar is drawn for, which a `context` turn, made before
-    // the request waited, cannot say.
+    // the request's draw, cannot say.
     noteFacts(facts, { at: readings.at.toFixed(3) });
     // [LAW:dataflow-not-control-flow] One composition every render: the
     // entry always holds a renderable state (the bundled default until a
@@ -537,7 +555,7 @@ export function drawRender(
   const idleSince = idle?.wall ?? null;
   // [LAW:no-ambient-temporal-coupling] The picks this draw settles in its own
   // turn, the one its slots and payload are read in: a pick that moved during
-  // a request's wait is drawn as one snapshot of the new one.
+  // a request is drawn as one snapshot of the new one.
   // [LAW:one-source-of-truth] Every globals field as the session's view
   // resolved it (src/renderer/session-source.ts) — the same struct its
   // payload's `*.effective` fields (what a trigger label says) are read
@@ -553,12 +571,17 @@ export function drawRender(
   const settled = view.source.effective();
   const failure = view.source.failure();
   const document = view.source.facts();
-  // The lane the session's renderer selects, as drawn.
-  const declared = declaredLane(settled);
+  // [LAW:one-source-of-truth] The lane the session's renderer selects, by
+  // the whole bar: a level view changes what is drawn, never which engine
+  // draws it, so the host's surface (`viewLanes`) and the draw agree.
+  const declared = declaredLane(view.source.wholeEffective());
   const drawnBy = drawingRenderer(declared, following);
   const runs = runsEffects(drawing, drawnBy);
+  // [LAW:one-source-of-truth] Reels can change paint, never the rate
+  // advancing their own clock or the .effective value a click will edit.
+  const current = drawnGlobals(settled, drawnBy);
   const transition =
-    settled.transitions && parts.settingsAnimation !== false
+    current.transitions && parts.settingsAnimation !== false
       ? view.source.transition()
       : null;
   const origin = originKey(entry.origin);
@@ -569,10 +592,7 @@ export function drawRender(
       ? transition.deal
       : null;
   const held = presentations.effects(sessionId, record?.clock);
-  const clock = held.clockAt(
-    at,
-    ANIMATION_SPEEDS[settled[speedSettingOf(drawnBy)]],
-  );
+  const clock = held.clockAt(at, ANIMATION_SPEEDS[current.animationSpeed]);
   const shown =
     (record || deal) &&
     settingsFrame(
@@ -591,12 +611,17 @@ export function drawRender(
         ),
       )
     : settled;
+  // Shown globals exist only for a passing setting. A normal frame uses
+  // the same resolution for the clock, its projections and the walk.
+  const worn =
+    effective === settled ? current : drawnGlobals(effective, drawnBy);
   const configAccess = view.configAccess();
   noteFacts(facts, {
     renderer: effective.renderer,
     // [LAW:nothing-unseen] The renderer drawing the session, whose speed the
     // animation clock runs at: the chosen one only while its lane draws.
     drawnBy,
+    ...perFamily((name) => settingSpelling(worn[name])),
     // Whether the draw ran the session's effects, which only the surface the
     // bar moves on does.
     runsEffects: String(runs),
@@ -608,11 +633,27 @@ export function drawRender(
   });
   const { terminal } = setup;
   const width =
-    terminal === undefined ? payload.term.cols : renderWidth(terminal);
+    terminal === undefined
+      ? payload.term.cols
+      : renderWidth(terminal, view.source.sighting());
+  // [LAW:one-source-of-truth] One bound for every surface: the rows Claude
+  // Code shows of a statusline in the client's terminal, or, while the
+  // session's strips bound the bar, the rows they leave it, which hold still
+  // as a strip grows and shrinks.
   const rows = viewerRowCap(
-    terminal === undefined ? view.source.hints().termRows : terminal.termRows,
+    statuslineBound(
+      terminal === undefined ? view.source.hints().termRows : terminal.termRows,
+      document.displays.stripRows,
+    ),
   );
-  noteFacts(facts, { width: String(width) });
+  // [LAW:nothing-unseen] The rows the viewer may draw beside its width, and
+  // the strips' rows that set them while strips bound the bar, so a viewer
+  // cut short reads off its draw.
+  noteFacts(facts, {
+    width: String(width),
+    rows: String(rows),
+    strips: String(document.displays.stripRows ?? "-"),
+  });
   // [LAW:no-ambient-temporal-coupling] The click error dispatch held for this
   // session, at this draw's instant and for whom it draws: shown by every
   // render inside its hold, and past it by a request until an answer has
@@ -655,6 +696,29 @@ export function drawRender(
           },
         ]
       : []),
+    // A file the load left out, about that file: the bar draws the others.
+    // A file the host cannot read now is named too when the state drawn
+    // predates it (an edit's draft holds the files it was opened over).
+    // [LAW:no-silent-failure] While the latest load threw before judging any
+    // file, which files are broken is unknown: the bar shows that defect
+    // (above), and no list from an earlier load stands in for it.
+    ...(configAccess.kind === "available"
+      ? [
+          // [LAW:one-source-of-truth] What the host reads now wins over
+          // what the drawn load read, which a draft can predate.
+          ...configAccess.unreadable,
+          ...state.broken.filter(
+            ({ file }) => !configAccess.unreadable.some((u) => u.file === file),
+          ),
+        ]
+      : []
+    ).map(
+      ({ file, message }): DrawError => ({
+        about: aboutSubject("broken", file),
+        text: message,
+        copy: message,
+      }),
+    ),
     ...state.dropped.map(
       (e): DrawError => ({
         about: aboutSubject("dropped", e.file),
@@ -831,7 +895,12 @@ export function drawRender(
     sessionState.get(sessionId, CLICK_MODE_KEY),
     surfaceOf(pointer),
   );
+  // The bar drawn holds the level group of any level it is drawn at.
+  const levelHeld = viewHeld(
+    viewLevelOf(sessionState.get(sessionId, LEVEL_KEY), state.config),
+  );
   const projected = {
+    ...inForceInputs(current),
     diagnostics: diagnosticsProjection(diagnostics),
     drawing,
     feeds,
@@ -897,8 +966,8 @@ export function drawRender(
       // those names (src/dsl/parts.ts), the same ones its payload's `.effective`
       // fields read.
       {
-        ...effective,
-        decidedBy: settled.decidedBy,
+        ...worn,
+        display: parts.display,
         frameClock: clock,
         settingsHold: shown ?? undefined,
         settingsAnimation: parts.settingsAnimation,
@@ -906,14 +975,13 @@ export function drawRender(
           ? layerIdentities(entry.revision.snapshot.chain)
           : undefined,
         retainScene: retain !== false,
-        drawingRenderer: drawnBy,
         effects,
         record: layout?.record,
         idleSince: idleSince ?? undefined,
       },
     );
   // [LAW:one-source-of-truth] Template term.cols and the physical strip use
-  // the same width, including a client whose request waited through a resize.
+  // the same width, including a client whose request spans a resize.
   const projectedDraw = shown
     ? () => viewParts.withShown(shown.shown, effective, draw)
     : draw;
@@ -939,7 +1007,6 @@ export function drawRender(
   const {
     frame: drawnFrame,
     sample,
-    waited,
     memory,
     warnings: drawnWarnings,
     segments,
@@ -991,7 +1058,16 @@ export function drawRender(
       geometry,
       readings,
     );
-  const body = panel ? standIn(frame, panel.rows, panel.nextChange) : frame;
+  const live = panel ? standIn(frame, panel.rows, panel.nextChange) : frame;
+  const { frame: body, change: startup } = parts.worldStates.sampleStartup(
+    sessionId,
+    live,
+    startupViewOf(drawing, current.transitions, {
+      visible: drawnBy === "juiced" && feeds.statusline.shown,
+      covered: Boolean(panel),
+    }),
+    readings,
+  );
   const fx = wornBy(memory.motion);
   // Each named selection lists its loop times in the same order as its
   // plus-joined names. A still selection has no loop clock.
@@ -1121,10 +1197,6 @@ export function drawRender(
         : undefined,
     drawn: {
       body,
-      // What the body drew as not answered yet, and the document it drew
-      // from; a viewer standing in for the body drew none.
-      waited: viewing === null ? waited : [],
-      document,
       viewerOpen: viewing !== null,
       diagnostics,
       geometry,
@@ -1141,10 +1213,11 @@ export function drawRender(
     candidate: {
       session: sessionId,
       by: drawing.by,
-      drawing,
+      cadence: drawingCadence(drawnBy, drawing),
       // [LAW:no-ambient-temporal-coupling] Only active session reels need
       // the accepted speed checkpoint. Deal receipts stay on the host tick clock.
       transition: shown?.usesSessionClock && record ? record : undefined,
+      startup,
       target,
       frame: {
         config,
@@ -1158,10 +1231,13 @@ export function drawRender(
         copies,
         menu: {
           tick: readings.tick,
-          // [LAW:no-ambient-temporal-coupling] A click mode the user left on
-          // is open state as a menu is: the same idle period ends it.
+          // [LAW:no-ambient-temporal-coupling] A click mode the user left on,
+          // and a level view held, are open state as a menu is: the same idle
+          // period ends them.
           shown:
-            frame.rows.some((row) => row.kind === "menu") || modeIsOpen(mode),
+            frame.rows.some((row) => row.kind === "menu") ||
+            modeIsOpen(mode) ||
+            levelHeld,
           timeoutS: effective.menuTimeout,
         },
       },
@@ -1177,6 +1253,7 @@ type DrawErrorKind =
   | "hints"
   | "hook"
   | "load"
+  | "broken"
   | "dropped"
   | "click"
   | "task-threw";
@@ -1321,8 +1398,6 @@ const alone = (warning: StandingWarning): Standing => ({
 // viewer, the draw's one diagnostic list, and the geometry.
 interface DrawnBar {
   readonly body: Frame;
-  readonly waited: readonly PendingRead[];
-  readonly document: WorldState;
   readonly viewerOpen: boolean;
   readonly diagnostics: DiagnosticList;
   readonly geometry: DiagnosticGeometry;
@@ -1334,9 +1409,6 @@ export interface RequestAnswer {
   // Code's statusline, the bar to a client drawing it itself.
   readonly frame: Frame;
   readonly displayedEvents?: readonly DaemonEvent[];
-  // [LAW:single-enforcer] What the frame still owes, said by the draw that
-  // made it: the one thing the host's wait reads (src/facts/awaited.ts).
-  readonly awaiting: Awaiting;
   // What the frame met that went wrong, which the request's event states.
   readonly trouble: Trouble;
   // What to record once that frame reached its client (`deliver`).
@@ -1372,23 +1444,17 @@ export function answerRequest(
       null,
     );
   const elsewhere = handedOffTo(declared, following);
-  const { frame, waited } = toStatusline
+  const frame = toStatusline
     ? statuslineOf(setup, drawn, elsewhere, parts.settingsTransactions)
-    : { frame: drawn.body, waited: drawn.waited };
+    : drawn.body;
   // [LAW:nothing-unseen] Which lane the statusline handed the bar to. How
   // long the turn took is the host's `drew=`, timed around the turn.
   noteFacts(facts, {
     handoff: (toStatusline ? elsewhere : null) ?? "-",
   });
-  const awaiting = awaitingOf(waited, drawn.document);
-  // [LAW:nothing-unseen] What the frame owes, by name; `-` for nothing.
-  noteFacts(facts, {
-    owed: awaiting.kind === "settled" ? "-" : awaiting.names.join(","),
-  });
   return {
     frame,
     displayedEvents: eventsShown,
-    awaiting,
     trouble,
     delivery: {
       order: parts.renderCache.presentations.nextOrder(),
@@ -1408,8 +1474,8 @@ export interface Delivery {
 
 export type PrepareDelivery = (delivery: Delivery) => EffectId;
 
-// [LAW:single-enforcer] Only the current surface's accepted receipt may
-// commit the renderer's layout or answer its session's click error.
+// [LAW:single-enforcer] The accepted receipt commits the layout, startup
+// observation and any answered click error.
 export function deliver(
   parts: RendererParts,
   delivery: Delivery,
@@ -1417,6 +1483,8 @@ export function deliver(
   const { candidate, clickShown } = delivery;
   const accepted = parts.renderCache.acceptFrame(delivery.order, candidate);
   if (accepted === null) return null;
+  if (candidate.startup)
+    parts.worldStates.acceptStartup(candidate.session, candidate.startup);
   if (clickShown !== null)
     answeredClickError(parts.sessionState, candidate.session, clickShown);
   return accepted;
@@ -1426,21 +1494,21 @@ export function deliver(
 // draws it `elsewhere` — the handoff line, which says where, with the bar's
 // indicator after it. [LAW:one-source-of-truth] The indicator reads the draw's
 // one list, and its click opens the one viewer: while it is open the statusline
-// shows it, the same body the lanes draw. [LAW:single-enforcer] It says what
-// the frame it returns drew as not answered yet, so the frame and what it owes
-// are decided together: the handoff line stands in for the bar and draws none
-// of the bar's.
+// shows it, the same body the lanes draw.
 function statuslineOf(
-  { sessionId, state, view, entry }: RenderSetup,
+  { sessionId, view, entry }: RenderSetup,
   drawn: DrawnBar,
   elsewhere: Lane | null,
   guarded?: boolean,
-): { readonly frame: Frame; readonly waited: readonly PendingRead[] } {
-  if (elsewhere === null || drawn.viewerOpen)
-    return { frame: drawn.body, waited: drawn.waited };
+): Frame {
+  if (elsewhere === null || drawn.viewerOpen) return drawn.body;
 
-  const effective = view.source.effective();
-  const defaultAfterReset = state.rendererAfterReset.get(effective.preset);
+  // [LAW:one-source-of-truth] What a reset leaves is the whole bar's, as
+  // the lane it hands off to is: a view leaves out files a reset keeps.
+  const effective = view.source.wholeEffective();
+  const defaultAfterReset = entry.whole.state.rendererAfterReset.get(
+    effective.preset,
+  );
   // [LAW:no-silent-failure] The reset defaults hold one entry for each preset
   // the config resolves, so a missing one is a broken load, said as one
   // rather than drawn as some renderer.
@@ -1448,22 +1516,19 @@ function statuslineOf(
     throw new Error(
       `No renderer reset default for resolved preset '${effective.preset}'`,
     );
-  return {
-    frame: standIn(
-      drawn.body,
-      handoffRows(
-        laneHandoff(
-          sessionId,
-          writableRoles(view.configAccess()),
-          elsewhere,
-          defaultAfterReset,
-          guarded ? layerIdentities(entry.revision.snapshot.chain) : undefined,
-        ),
-        drawn.diagnostics,
+  return standIn(
+    drawn.body,
+    handoffRows(
+      laneHandoff(
         sessionId,
-        drawn.geometry,
+        writableRoles(view.configAccess()),
+        elsewhere,
+        defaultAfterReset,
+        guarded ? layerIdentities(entry.revision.snapshot.chain) : undefined,
       ),
+      drawn.diagnostics,
+      sessionId,
+      drawn.geometry,
     ),
-    waited: [],
-  };
+  );
 }

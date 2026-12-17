@@ -1,10 +1,10 @@
-// Build the Pages site into site/dist (or the directory given as the first argument):
-// `pnpm bar:web`'s page and font, with a
-// transport (site/transport.ts) that runs the daemon's own modules in the page
-// over a simulated Node (site/shims).
-import { context } from "esbuild";
+// Build the static guide and the in-page daemon into site/dist (or the supplied directory).
+import { build, context } from "esbuild";
+import catalog from "./catalog.json" with { type: "json" };
+import { documentation } from "./documents.mjs";
 import { landscapeDir } from "./landscape-dir.mjs";
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
@@ -48,31 +48,132 @@ const port = Number(portText);
 // The output directory: site/dist, or the one named as the first positional argument (the test builds into its own).
 const dist = path.resolve(positionals[0] ?? path.join(here, "dist"));
 rmSync(dist, { recursive: true, force: true });
+const version = JSON.stringify(JSON.parse(readFileSync(path.join(here, "..", "package.json"), "utf8")).version);
+
+// [LAW:one-source-of-truth] A single portable Node file serves this build
+// of the guide. No package install, checkout or access to the operator's cwd.
+async function connector(outputs) {
+  const result = await build({
+    entryPoints: [path.join(here, "connector.ts")], platform: "node", target: "node20",
+    format: "cjs", bundle: true, write: false, minify: true, logLevel: "warning",
+    define: { __PACKAGE_VERSION__: version, __SOURCE_DIGEST__: "undefined" },
+  });
+  const assets = Object.fromEntries(Object.keys(outputs)
+    .filter(file => !file.endsWith(".map"))
+    .map(file => [path.relative(dist, file).split(path.sep).join("/"),
+      gzipSync(readFileSync(file), { level: 1 }).toString("base64")]));
+  const license = readFileSync(path.join(here, "..", "node_modules/ws/LICENSE"), "utf8");
+  writeFileSync(path.join(dist, "candybar-connect.cjs"),
+    "/* ws\n" + license + "*/\nconst guideFiles=" + JSON.stringify(assets) + ";\n" + result.outputFiles.map(f => f.text).join(""));
+}
 const page = path.join(here, "..", "scripts", "bar-web");
 
 const explorer = landscapeDir();
 const landscape = explorer === null ? null : explorer + "/";
 
+// [LAW:one-source-of-truth] Pages reuses the URL of a PR. Give its HTML,
+// lazy imports, worker and example data the same deployment revision.
+const revision = process.env.GITHUB_SHA?.slice(0, 12);
+const tag = revision ? "?v=" + revision : "";
+const pages = documentation(here, tag);
+const font = path.join(here, "..", "node_modules", "@fontsource-variable", "space-grotesk");
+// [LAW:one-source-of-truth] The same manifest drives the downloads, the
+// simulated filesystem and each ZIP. Bundle the HTML parser for the portable kit.
+const files = [
+  ...Object.values(catalog.recipes).map(file => `examples/${file}`),
+  ...Object.entries(catalog.plugins).flatMap(([name, assets]) =>
+    Object.values(assets).map(file => `examples/plugins/${name}/${file}`)),
+  "README.md", "schema/cc-candybar.schema.json", "docs/segment-authoring.md", "docs/interaction-authoring.md",
+  "docs/feeder-authoring.md", "docs/harmony.md", "examples/harmony.json5", "src/config/shell-env.ts",
+  "docs/live-sessions.md", "site/activity.ts", "site/live-session.ts", "site/connector.ts", "site/repair.ts", "site/ui/qwen.worker.ts",
+];
+const parser = path.join(here, "..", "examples", "plugins", "service", catalog.plugins.service.parser);
+const license = readFileSync(path.join(here, "..", "node_modules", "parse5", "LICENSE"), "utf8");
+const parserBundle = await build({
+  entryPoints: [parser], write: false, bundle: true, format: "esm", minify: true,
+  banner: { js: "/* parse5\n" + license + "*/" },
+});
+const bundledParser = parserBundle.outputFiles.map(file => file.text).join("");
+const asset = file => file === parser ? bundledParser : readFileSync(file, "utf8");
 const ctx = await context({
-  entryPoints: {
+  entryPoints: [
+    ...Object.entries({
     transport: path.join(here, "transport.ts"),
     // The page and its font are entry points copied as they are, so the watch sees an edit to them as it sees one to the sources.
-    index: path.join(page, "index.html"),
-    "rich-powerline": path.join(page, "rich-powerline.woff2"),
-    "FONT-LICENSE": path.join(page, "FONT-LICENSE"),
-  },
-  loader: { ".html": "copy", ".woff2": "copy", "": "copy" },
+      ...pages.entries,
+      examples: path.join(here, "catalog.json") + "?examples",
+      reader: path.join(here, "ui", "reader.ts"),
+      article: path.join(here, "article.css"),
+      console: path.join(here, "ui", "console.ts"),
+      xterm: path.join(here, "..", "node_modules", "@xterm", "xterm", "css", "xterm.css"),
+      "XTERM-LICENSE": path.join(here, "..", "node_modules", "@xterm", "xterm", "LICENSE"),
+      "UNICODE-LICENSE": path.join(here, "..", "node_modules", "@xterm", "addon-unicode-graphemes", "LICENSE"),
+      "FIT-LICENSE": path.join(here, "..", "node_modules", "@xterm", "addon-fit", "LICENSE"),
+      "READLINE-LICENSE": path.join(here, "..", "node_modules", "xterm-readline", "LICENSE-MIT"),
+      guide: path.join(here, "ui", "index.tsx"),
+      qwen: path.join(here, "ui", "qwen.worker.ts"),
+      "web-llm": path.join(here, "..", "node_modules", "@mlc-ai", "web-llm", "lib", "index.js") + "?download",
+      "WEBLLM-LICENSE": path.join(here, "..", "node_modules", "@mlc-ai", "web-llm", "LICENSE"),
+      style: path.join(here, "style.css"),
+      candy: path.join(here, "candy.svg"),
+      icon: path.join(here, "icon.svg"),
+      llms: path.join(here, "llms.txt"),
+      live: path.join(here, "live.html"),
+      "space-grotesk": path.join(font, "files", "space-grotesk-latin-wght-normal.woff2"),
+      "FFLATE-LICENSE": path.join(here, "..", "node_modules", "fflate", "LICENSE"),
+      "SPACE-GROTESK-LICENSE": path.join(font, "LICENSE"),
+      "rich-powerline": path.join(page, "rich-powerline.woff2"),
+      "FONT-LICENSE": path.join(page, "FONT-LICENSE"),
+    }).map(([out, input]) => ({ out, in: input })),
+    // A guide and its source share the same stem with different extensions.
+    ...files.map(f => ({ out: f.slice(0, -path.extname(f).length), in: path.join(here, "..", f) + "?download" })),
+  ],
+  plugins: [pages.plugin, {
+    name: "downloads",
+    setup(build) {
+      // [LAW:effects-at-boundaries] WebLLM is already a browser ESM bundle.
+      // Injecting the daemon's process shim selects its Node WASM loader.
+      build.onResolve({ filter: /^@mlc-ai\/web-llm$/ }, () => ({ path: "./web-llm.js" + tag, external: true }));
+      // Load the terminal only when a visitor opens the coding session.
+      build.onResolve({ filter: /^\.\/console$/ }, (args) =>
+        args.kind === "dynamic-import" ? { path: "./console.js" + tag, external: true } : undefined);
+      build.onEnd(async result => {
+        if (!result.errors.length) await connector(result.metafile.outputs);
+      });
+      // The editor reads one copy of the same sources. The individual public
+      // files remain addressable from the reference pages and llms.txt.
+      build.onLoad({ filter: /catalog\.json$/ }, ({ suffix }) => {
+        if (suffix !== "?examples") return;
+        const watchFiles = [];
+        const read = name => {
+          const file = path.join(here, "..", "examples", name);
+          watchFiles.push(file);
+          return asset(file);
+        };
+        const recipes = Object.fromEntries(Object.entries(catalog.recipes).map(([key, file]) => [key, read(file)]));
+        const plugins = Object.fromEntries(Object.entries(catalog.plugins).map(([name, assets]) => [
+          name, Object.fromEntries(Object.values(assets).map(file => [file, read(`plugins/${name}/${file}`)])),
+        ]));
+        return { loader: "copy", contents: JSON.stringify({ recipes, plugins }), watchFiles };
+      });
+      build.onLoad({ filter: /\.(json5?|md|ts|m?js|html|css)$/ }, ({ path: file, suffix }) =>
+        suffix === "?download" ? { contents: asset(file), loader: "copy" } : undefined);
+    },
+  }],
+  loader: { ".css": "copy", ".svg": "copy", ".txt": "copy", ".html": "copy", ".woff2": "copy", "": "copy" },
   bundle: true,
+  jsx: "automatic",
+  minify: !serving,
   format: "esm",
   platform: "browser",
   target: "es2022",
   outdir: dist,
-  banner: { js: serving ? `new EventSource("/esbuild").addEventListener("change", () => location.reload());` : "" },
+  banner: { js: serving ? `if (typeof window !== "undefined" && !globalThis.candybarReload) { globalThis.candybarReload = new EventSource("/esbuild"); globalThis.candybarReload.addEventListener("change", () => location.reload()); }` : "" },
   alias,
   inject: [shim("globals.ts")],
-  define: { global: "globalThis", __SOURCE_DIGEST__: "undefined",
+  define: { global: "globalThis", "process.env.NODE_ENV": '"production"', __SOURCE_DIGEST__: "undefined",
     __LANDSCAPE__: JSON.stringify(landscape),
-    __PACKAGE_VERSION__: JSON.stringify(JSON.parse(readFileSync(path.join(here, "..", "package.json"), "utf8")).version) },
+    __PACKAGE_VERSION__: version },
   logLevel: "warning",
   metafile: true,
   sourcemap: true,

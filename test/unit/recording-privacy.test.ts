@@ -22,6 +22,10 @@ import {
   encodeSegments,
   VERB_SET_STATE,
 } from "../../src/click/wire";
+import { linksOf } from "../../src/click/read";
+import { parseClick } from "../../src/daemon/click-reading";
+import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import { assembleFacts } from "../../src/daemon/facts-assembly";
 import { environmentOutput } from "../../src/daemon/environment-output";
 import {
@@ -32,31 +36,41 @@ import {
   environmentKey,
   variableOf,
 } from "../../src/daemon/foundations/session-env";
-import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import {
+  sessionIdOf,
+  type SessionId,
+} from "../../src/daemon/foundations/session-id";
 import { sharedMenuStateKey } from "../../src/config/menu-keys";
 import { checkRenderRequest } from "../../src/daemon/render-checkpoint";
 import { SESSION_STATE_FILE } from "../../src/daemon/session-state-file";
 import { documentOf } from "../../src/daemon/foundations/stored-file";
 import type { RunReading } from "../../src/daemon/readings";
 import {
+  holdsNoText,
   recordingInputProblem,
   recordingOutputProblem,
+  type FormRules,
+  type Rules,
 } from "../../src/daemon/recording-privacy";
+import type { SlashLine } from "../../src/claude-input/slash-line";
 import type { WorldState } from "../../src/facts/world-state";
 import { parseFrame, textOf } from "../../src/render/frame";
 import {
+  type Effect,
   type EffectId,
+  type EffectOutcome,
   type Event,
   type EventInput,
   type RendererBoot,
+  type RendererOutput,
   type RequestId,
 } from "../../src/renderer-interface/interface";
+import type { StoreWrite } from "../../src/renderer-interface/stored-state";
 import { heardContextOf } from "../../src/renderer-interface/request-context";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { mainRendererOf } from "../../src/renderer/main";
 import { instantOf, type Tick } from "../../src/utils/instant";
-import { ABSENT, failed, ok } from "../../src/utils/outcome";
-import { pending, type Current } from "../../src/utils/reading";
+import { ABSENT, PENDING, failed, ok, type Reading } from "../../src/utils/outcome";
 import { daemonFactsOf } from "../../scripts/lib/draw-fixtures/daemon-facts";
 import { TEST_SIGNER } from "../helpers/link-signer";
 import { viewHook } from "../../scripts/lib/draw-fixtures/view-facts";
@@ -122,7 +136,7 @@ function checked({
 }
 
 function facts(
-  env: ReadonlyMap<string, Current<string>> = new Map(),
+  env: ReadonlyMap<string, Reading<string>> = new Map(),
   runs: ReadonlyMap<string, RunReading> = new Map(),
   prior?: WorldState,
 ): WorldState {
@@ -214,7 +228,32 @@ async function draw(text: string, worldState = facts()) {
   const present = output.effects.find((effect) => effect.kind === "present");
   if (present === undefined)
     throw new Error("the request did not draw a frame");
-  return { start, request, output, present };
+  return { start, request, output, present, context, renderer: built.renderer };
+}
+
+// The turn of a click on the link `text` draws over the word "run", taken by
+// the renderer that drew it: the link as the host publishes it, and its click
+// as the host admits it.
+async function runClicked(text: string) {
+  const { present, context, renderer } = await draw(text);
+  const published = publishingFrames(TEST_SIGNER)(present.frame, {
+    session: SESSION,
+    renderer: DEFAULT_RENDERER_NAME,
+  });
+  const link = linksOf(published).find((drawn) => drawn.text === "run");
+  if (link === undefined) throw new Error("the frame drew no run link");
+  const read = parseClick(link.url, TEST_SIGNER);
+  if (read.kind !== "link") throw new Error(read.problem);
+  const output = await renderer.answer(
+    input({
+      kind: "click",
+      placementSeed: placementSeedOf("test-click"),
+      click: read.click,
+      context: heardContextOf(context),
+    }),
+  );
+  if (output.kind === "threw") throw new Error(output.failure.detail);
+  return output;
 }
 
 test("the ordinary capture retains parsed client facts and drops all unrequested environment values", async () => {
@@ -254,7 +293,7 @@ test("an environment declaration without a value is recordable, including absent
   const context = checked().req;
   for (const reading of [
     ABSENT,
-    pending("unread"),
+    PENDING,
     failed("not reported", "read"),
   ]) {
     const worldState = facts(new Map([[SELECTED, reading]]));
@@ -490,6 +529,67 @@ test("the output check sees the evaluated run environment in ordinary and pane f
   }
 });
 
+// [LAW:single-enforcer] A run's declaration is its action's program and
+// environment as the config declares them, so the effect that carries it is
+// held to the rule an action's environment has wherever it is exported.
+test("a click on a run action returns its declaration, which is refused as the action environment it spells", async () => {
+  const output = await runClicked(ACTION_CONFIG);
+  const run = output.effects.find((effect) => effect.kind === "run");
+  if (run?.kind !== "run") throw new Error("the click asked no run");
+  expect(run.declaration).toContain(ACTION_SECRET);
+  const problem = recordingOutputProblem(output);
+  expect(problem).toMatch(/an action supplies environment/);
+  expect(problem).not.toContain(ACTION_SECRET);
+
+  const plain = await runClicked(
+    ACTION_CONFIG.replace(`, env: { EXAMPLE: "${ACTION_SECRET}" }`, ""),
+  );
+  expect(plain.effects.map((effect) => effect.kind)).toEqual(["run"]);
+  expect(recordingOutputProblem(plain)).toBeNull();
+  // A declaration this build did not spell cannot be read for an environment.
+  expect(
+    recordingOutputProblem({
+      ...plain,
+      effects: plain.effects.map((effect) =>
+        effect.kind === "run"
+          ? { ...effect, declaration: `["echo", "${ACTION_SECRET}"]` }
+          : effect,
+      ),
+    }),
+  ).toMatch(/declaration could not be inspected/);
+});
+
+// [LAW:single-enforcer] A debug command answers with the config as a file
+// writes it, its actions and their environments among it: config text by
+// what it is, held to the rule a config text has.
+test("a debug command's reply is refused when the config it spells holds an action environment", async () => {
+  const debugged = async (text: string, what: "config" | "vars" | "segments") => {
+    const { renderer } = await draw(text);
+    const output = await renderer.answer(input({ kind: "debug", what }));
+    if (output.kind === "threw") throw new Error(output.failure.detail);
+    return output;
+  };
+  const carrying = await debugged(ACTION_CONFIG, "config");
+  expect(carrying.reply).toMatchObject({
+    kind: "debug",
+    snapshot: { what: "config" },
+  });
+  expect(JSON.stringify(carrying.reply)).toContain(ACTION_SECRET);
+  const problem = recordingOutputProblem(carrying);
+  expect(problem).toMatch(/an action supplies environment/);
+  expect(problem).not.toContain(ACTION_SECRET);
+
+  const plain = ACTION_CONFIG.replace(
+    `, env: { EXAMPLE: "${ACTION_SECRET}" }`,
+    "",
+  );
+  for (const what of ["config", "vars", "segments"] as const) {
+    const output = await debugged(plain, what);
+    expect(output.reply).toMatchObject({ kind: "debug", snapshot: { what } });
+    expect([what, recordingOutputProblem(output)]).toEqual([what, null]);
+  }
+});
+
 test("recording can start from picks saved under menu keys since retired, and toggles menus open", () => {
   // The keys on disk in the release that offered these two menu members.
   const tab = "candybar.tab";
@@ -615,6 +715,20 @@ test("recording can start from picks saved under menu keys since retired, and to
       },
     }),
   ).toMatch(/saved state contains values of unknown origin/);
+  // A step cleared on both sides still publishes its key.
+  const cleared = (key: string) =>
+    handedProblem({
+      [SESSION]: {
+        history: {
+          past: [],
+          future: [[{ kind: "session", key, before: null, after: null }]],
+        },
+      },
+    });
+  expect(cleared("padding")).toBeNull();
+  expect(cleared(SECRET)).toMatch(
+    /saved state contains values of unknown origin/,
+  );
 });
 
 test("a hand-off admits the click mode and refuses a hovered region's name", () => {
@@ -738,11 +852,13 @@ test("a hand-off's menu visits and open edit are refused as their values are", (
     const guarded = { ...edit, writes: [{ key, before, value }] };
     const problem = handedProblem({ [SESSION]: { edit: guarded } });
     expect(
-      recordingOutputProblem({
-        stored: [{ kind: "put", store: "edit", key: SESSION, value: guarded }],
-        effects: [],
-        frames: [],
-      }),
+      recordingOutputProblem(
+        answered({
+          stored: [
+            { kind: "put", store: "edit", key: SESSION, value: guarded },
+          ],
+        }),
+      ),
     ).toBe(problem);
     if (allowed) expect(problem).toBeNull();
     else {
@@ -800,3 +916,281 @@ function layerChange(before: string, after: string) {
     changes: diffChanges(before, after),
   };
 }
+
+// An answered turn that did nothing but `made`.
+function answered(made: {
+  readonly stored?: readonly StoreWrite[];
+  readonly effects?: readonly Effect[];
+}): RendererOutput {
+  return {
+    kind: "answered",
+    record: [],
+    effects: [],
+    stored: [],
+    frames: [],
+    wake: null,
+    subscriptions: {
+      sources: {},
+      managedFolders: [],
+      lanes: {},
+      configs: [],
+      configSelections: [],
+    },
+    ...made,
+  };
+}
+
+// A pick of a setting, made on the real renderer of a session handed in with
+// `layer` as its config layer. `BOOT` is a host's that makes no settings
+// transactions, so the renderer writes the pick straight into the layer and
+// its turn returns the layer's two texts as a `session-config` write.
+async function pickedOver(layer: string) {
+  const context = checked().req;
+  const start: EventInput = {
+    ...input({
+      kind: "start",
+      viewers: {},
+      sessions: [{ context, worldState: facts() }],
+      configs: [{ origin: context.requested, config: snapshot("{}") }],
+    }),
+    handed: [handedOf(SESSION, { config: layer })],
+  };
+  const built = mainRendererOf(BOOT);
+  if (built.kind === "refused") throw new Error(built.failure.detail);
+  const started = await built.renderer.answer(start);
+  if (started.kind === "threw") throw new Error(started.failure.detail);
+  const output = await built.renderer.answer(
+    input({
+      kind: "click",
+      placementSeed: placementSeedOf("test-click"),
+      click: admitClick(
+        VERB_SET_STATE,
+        encodeSegments([SESSION, "padding", "4"]),
+        TEST_SIGNER,
+      ).click,
+      context: heardContextOf(context),
+    }),
+  );
+  if (output.kind === "threw") throw new Error(output.failure.detail);
+  const write = output.stored.find((w) => w.store === "session-config");
+  if (write?.store !== "session-config")
+    throw new Error(`the pick wrote no layer: ${JSON.stringify(output.stored)}`);
+  return { start, output, write };
+}
+
+// [LAW:effects-at-boundaries] A turn's write of a session's config layer is
+// exported whole, the text it wrote and the text it wrote from, so both are
+// held to the rule the layer is held to as it is handed in.
+test("a turn's write of a session's config layer is refused as config text is", async () => {
+  const withEnvironment = `{ actions: { task: { env: { EXAMPLE: "${ACTION_SECRET}" } } } }\n`;
+  const { start, output, write } = await pickedOver(withEnvironment);
+  expect(write.was).toBe(withEnvironment);
+  expect(write.value).toContain(ACTION_SECRET);
+  expect(write.value).toContain("padding: 4");
+  const problem = recordingOutputProblem(output);
+  expect(problem).toMatch(/an action supplies environment/);
+  expect(problem).not.toContain(ACTION_SECRET);
+  // Each text alone refuses the write: a layer written to nothing, and one
+  // written from nothing.
+  for (const text of [
+    { value: null, was: withEnvironment },
+    { value: withEnvironment, was: null },
+  ])
+    expect(
+      recordingOutputProblem({ ...output, stored: [{ ...write, ...text }] }),
+    ).toMatch(/an action supplies environment/);
+  // The renderer holds a layer's text only as an input handed it, and that
+  // input is refused first.
+  expect(recordingInputProblem(start)).toMatch(
+    /an action supplies environment/,
+  );
+
+  const plain = await pickedOver(`{\n  // mine\n  actions: { task: {} },\n}\n`);
+  expect(plain.write.value).toContain("// mine");
+  expect(recordingInputProblem(plain.start)).toBeNull();
+  expect(recordingOutputProblem(plain.output)).toBeNull();
+});
+
+// [LAW:single-enforcer] A config change is held to one rule wherever a turn
+// returns it: as an effect to land, as a settings commit's layer, and as a
+// step of the history it writes.
+test("config changes a turn makes are refused as a handed history's are", () => {
+  const origin = checked().req.requested;
+  const target = { kind: "layer" as const, origin, role: "user" as const };
+  const made = (step: ReturnType<typeof layerChange>): RendererOutput[] => [
+    answered({
+      effects: [
+        {
+          kind: "change",
+          id: 1 as EffectId,
+          session: SESSION,
+          target,
+          changes: step.changes,
+        },
+      ],
+    }),
+    answered({
+      effects: [
+        {
+          kind: "settings-commit",
+          id: 1 as EffectId,
+          session: SESSION,
+          picks: [],
+          layers: [{ target, changes: step.changes }],
+        },
+      ],
+    }),
+    answered({
+      stored: [
+        {
+          kind: "put",
+          store: "settings-history",
+          key: SESSION,
+          value: { past: [[step]], future: [] },
+        },
+      ],
+    }),
+  ];
+  for (const output of made(
+    layerChange(
+      ACTION_CONFIG,
+      ACTION_CONFIG.replace(ACTION_SECRET, "another-private-value"),
+    ),
+  )) {
+    expect(JSON.stringify(output)).toContain(ACTION_SECRET);
+    const problem = recordingOutputProblem(output);
+    expect(problem).toMatch(/an action supplies environment/);
+    expect(problem).not.toContain(ACTION_SECRET);
+  }
+  for (const output of made(layerChange("{}", "{ globals: { padding: 2 } }")))
+    expect(recordingOutputProblem(output)).toBeNull();
+  // A pick a turn's history holds is the turn's own: its origin is judged
+  // only where a session is handed in.
+  expect(
+    recordingOutputProblem(
+      answered({
+        stored: [
+          { kind: "put", store: "session-state", key: SESSION, value: null },
+          {
+            kind: "put",
+            store: "settings-history",
+            key: SESSION,
+            value: {
+              past: [
+                [{ kind: "session", key: "padding", before: SECRET, after: "2" }],
+              ],
+              future: [],
+            },
+          },
+        ],
+      }),
+    ),
+  ).toBeNull();
+});
+
+// [LAW:no-silent-failure] The types say every field has a rule and every form
+// a table. What reaches the gate at run time is held to the same: a record
+// holding a field with no rule, or a form with no table, is refused by that
+// field's or form's name, whatever it holds.
+test("a field with no rule and a form with no table refuse the capture by name", async () => {
+  const { request, output } = await draw(
+    '{ segments: { sent: { template: "plain" } }, root: { h: ["sent"] } }',
+  );
+  const BUILD = "; record with a daemon of the renderer's build";
+  expect(recordingInputProblem(request)).toBeNull();
+  expect(recordingOutputProblem(output)).toBeNull();
+  // No type holds these shapes, so no real path makes them.
+  const unruled: ReadonlyArray<readonly [string | null, string]> = [
+    [
+      recordingInputProblem({ ...request, carried: ACTION_CONFIG } as EventInput),
+      'this daemon has no field "carried"',
+    ],
+    [
+      recordingInputProblem({
+        ...request,
+        event: { ...request.event, carried: ACTION_CONFIG } as unknown as Event,
+      }),
+      'this daemon has no field "carried"',
+    ],
+    [
+      recordingOutputProblem({
+        ...output,
+        carried: ACTION_CONFIG,
+      } as RendererOutput),
+      'this daemon has no field "carried"',
+    ],
+    [
+      recordingInputProblem(
+        input({ kind: "replayed", text: ACTION_CONFIG } as unknown as Event),
+      ),
+      'this daemon has no kind "replayed"',
+    ],
+    [
+      recordingOutputProblem({
+        ...output,
+        stored: [
+          { kind: "put", store: "drafts", key: SESSION, value: ACTION_CONFIG },
+        ] as unknown as readonly StoreWrite[],
+      }),
+      'this daemon has no store "drafts"',
+    ],
+  ];
+  expect(unruled.map(([problem]) => problem)).toEqual(
+    unruled.map(([, said]) => said + BUILD),
+  );
+});
+
+// [LAW:types-are-the-program] The gate's coverage of a record is the type
+// checker's: typecheck covers test/, and an `@ts-expect-error` that stops
+// erroring fails it.
+type Landed = Extract<EffectOutcome, { readonly kind: "ok" }>;
+type Ruled<T, Table extends Rules<T>> = Table;
+type UnruledField = Ruled<
+  Landed & { readonly carrier: string },
+  // @ts-expect-error a field a record gains has no rule in the table it had
+  Rules<Landed>
+>;
+// The rule that admits a field without a look fits a field whose type can
+// hold no text, and no other: a tag, a number, an id a checkpoint made.
+interface Sampled {
+  readonly kind: "sampled";
+  readonly at: Tick;
+  readonly session: SessionId | null;
+  readonly released: readonly SessionId[];
+  readonly said: string;
+  readonly maybeSaid: string | null;
+  readonly line: SlashLine;
+  readonly words: readonly string[];
+  readonly held: { readonly count: number };
+}
+test("the rule that admits a field without a look fits only a field whose type holds no text", () => {
+  const sampled: Rules<Sampled> = {
+    kind: holdsNoText,
+    at: holdsNoText,
+    session: holdsNoText,
+    released: holdsNoText,
+    // @ts-expect-error a string is text
+    said: holdsNoText,
+    // @ts-expect-error a string or nothing is text
+    maybeSaid: holdsNoText,
+    // @ts-expect-error a branded string that is no id is text
+    line: holdsNoText,
+    // @ts-expect-error a list of strings is text
+    words: holdsNoText,
+    // @ts-expect-error a record is not read for what it holds
+    held: holdsNoText,
+  };
+  expect(Object.keys(sampled)).toHaveLength(9);
+  expect(holdsNoText(SESSION)).toBeNull();
+});
+type Formed<
+  U,
+  Tag extends keyof U & string,
+  Table extends FormRules<U, Tag>,
+> = Table;
+type UnruledForm = Formed<
+  EffectOutcome | { readonly kind: "partial"; readonly text: string },
+  "kind",
+  // @ts-expect-error a form a union gains has no table among the ones it had
+  FormRules<EffectOutcome, "kind">
+>;

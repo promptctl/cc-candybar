@@ -21,6 +21,7 @@ import {
   JSON5_DIALECT,
   movableTextOf,
   nodeAt,
+  objectAt,
   parseDocument,
   placementNodes,
   setValue,
@@ -29,6 +30,7 @@ import {
   type Dialect,
   type Node,
   type ObjectNode,
+  type Path,
 } from "./json5-edit.js";
 
 // A setting's address: object keys from the document's root. The empty
@@ -173,34 +175,33 @@ const ABSENT: Read = { kind: "absent" };
 // [LAW:types-are-the-program] A missing file has no values. An existing file
 // the editor cannot parse, including one containing only comments or whitespace,
 // can only be replaced whole.
+// Each carries the text it was read from, so what is read at an address is
+// asked of one value.
 type Parsed =
   | { readonly kind: "none" }
-  | { readonly kind: "unparsed" }
-  | { readonly kind: "document"; readonly root: Node };
+  | { readonly kind: "unparsed"; readonly text: string }
+  | { readonly kind: "document"; readonly text: string; readonly root: Node };
 
 function parse(text: string | null): Parsed {
   if (text === null) return { kind: "none" };
   try {
-    return { kind: "document", root: parseDocument(text) };
+    return { kind: "document", text, root: parseDocument(text) };
   } catch (e) {
     if (!(e instanceof Json5EditError)) throw e;
-    return { kind: "unparsed" };
+    return { kind: "unparsed", text };
   }
 }
 
-// What is at `at` in `text`. [LAW:no-silent-failure] A setting in a file that
-// no longer parses is not there to agree with what was read, so the file's
-// bytes are what was found.
-function readAt(text: string | null, parsed: Parsed, at: Address): Read {
-  if (text === null) return ABSENT;
-  if (at.length === 0) return { kind: "file", text };
-  return parsed.kind === "document"
-    ? readOf(text, nodeAt(parsed.root, at))
-    : { kind: "file", text };
-}
-
-function readOf(text: string, node: Node | undefined): Read {
-  return node === undefined ? ABSENT : heldOf(text, node);
+// What is at an address, by what the file is. [LAW:no-silent-failure] A
+// setting in a file that no longer parses is not there to agree with what was
+// read, so the file's bytes are what was found; the document's own address is
+// its bytes whatever they hold.
+function readAt(parsed: Parsed, at: Address): Read {
+  if (parsed.kind === "none") return ABSENT;
+  if (parsed.kind === "unparsed" || at.length === 0)
+    return { kind: "file", text: parsed.text };
+  const node = nodeAt(parsed.root, at);
+  return node === undefined ? ABSENT : heldOf(parsed.text, node);
 }
 
 const heldOf = (text: string, node: Node): Held => ({
@@ -298,23 +299,41 @@ export function diffChanges(
   });
 }
 
-// A config write may create several levels above a pin. Replay its fixed
-// branch down to each setting, leaving sibling writes at their ordinary
-// addresses. Keep this representation only if it preserves both byte images.
-function onFixedPath(path: Address): boolean {
-  return (
-    (path.length < 1 || path[0] === "presets") &&
-    (path.length < 3 || path[2] === "fixedPlacements") &&
-    (path.length < 4 || isFixedPlacement(path[3]!))
-  );
-}
+// A config write may create several levels above a pin. Replay its branch
+// down to each setting, leaving sibling writes at their ordinary addresses.
+// Keep this representation only if it preserves both byte images. The
+// branches whose leaves are settings: a bar cell's fixed placement, and a
+// per-segment setting by address (`placements.<id>.<segment>.<setting>`).
+// [LAW:one-type-per-behavior] Each branch is data: the path it runs along
+// and the depth its settings sit at.
+const SETTING_BRANCHES: ReadonlyArray<{
+  readonly along: (path: Address) => boolean;
+  readonly leaf: number;
+}> = [
+  {
+    along: (path) =>
+      path[0] === "presets" &&
+      (path.length < 3 || path[2] === "fixedPlacements") &&
+      (path.length < 4 || isFixedPlacement(path[3]!)),
+    leaf: 5,
+  },
+  { along: (path) => path[0] === "placements", leaf: 4 },
+];
+const branchesOf = (path: Address) =>
+  SETTING_BRANCHES.filter((b) => path.length === 0 || b.along(path));
+// A setting itself: a leaf of a branch.
+const isSettingLeaf = (path: Address): boolean =>
+  branchesOf(path).some((b) => path.length === b.leaf);
+// Above a setting: on a branch, and short of its leaves' depth.
+const aboveSetting = (path: Address): boolean =>
+  branchesOf(path).some((b) => path.length < b.leaf);
 
 function fixedLeafInsertions(
   before: string,
   after: string,
   at: Address,
 ): Change[] | undefined {
-  if (at.length >= 5 || !onFixedPath(at)) return undefined;
+  if (!aboveSetting(at)) return undefined;
   const root = parseDocument(after);
   const branch = nodeAt(root, at);
   if (branch?.kind !== "object") return undefined;
@@ -323,7 +342,7 @@ function fixedLeafInsertions(
   let fixed = false;
 
   function visit(node: Node, path: Address): void {
-    if (onFixedPath(path) && path.length < 5 && node.kind === "object") {
+    if (aboveSetting(path) && node.kind === "object") {
       for (const { key, value } of node.entries) visit(value, [...path, key]);
       return;
     }
@@ -350,7 +369,7 @@ function fixedLeafInsertions(
     };
     changes.push(change);
     current = applied(current, change, JSON5_DIALECT)!;
-    if (path.length === 5 && onFixedPath(path)) fixed = true;
+    if (isSettingLeaf(path)) fixed = true;
   }
   visit(branch, at);
   return fixed && current === after && reversibly(before, changes) === after
@@ -632,10 +651,10 @@ export function applyChanges(
         kind: "moved",
         at: ancestor,
         read: "object",
-        found: readAt(current, parsed, ancestor),
+        found: readAt(parsed, ancestor),
       };
     const read = change.op === "insert" ? ABSENT : change.read;
-    const found = readAt(current, parsed, change.at);
+    const found = readAt(parsed, change.at);
     if (!sameRead(found, read)) {
       if (
         change.op === "replace" &&
@@ -687,31 +706,25 @@ function applied(
   change: Change,
   dialect: Dialect,
 ): string | null {
-  if (change.at.length === 0)
-    return change.op === "remove" ? null : change.text;
+  const [head, ...rest] = change.at;
+  if (head === undefined) return change.op === "remove" ? null : change.text;
+  const at: Path = [head, ...rest];
   // An ordinary member change preserves its parent. A pin that created its
   // own parents prunes them only as far as the object the save found.
   switch (change.op) {
     case "replace":
-      return setValue(text!, change.at, change.text, dialect);
+      return setValue(text!, at, change.text, dialect);
     case "insert":
-      if (change.enclosing)
-        return setValue(text!, change.at, change.text, dialect);
-      return insertValue(
-        text!,
-        change.at,
-        change.text,
-        dialect,
-        change.precedes,
-      );
+      if (change.enclosing) return setValue(text!, at, change.text, dialect);
+      return insertValue(text!, at, change.text, dialect, change.precedes);
     case "remove": {
       const keep = Math.max(0, change.enclosing?.depth ?? change.at.length - 1);
-      const removed = deleteValue(text!, change.at, keep);
+      const removed = deleteValue(text!, at, keep);
       const whitespace = change.enclosing?.whitespace;
       if (whitespace === undefined) return removed;
-      const parent = nodeAt(parseDocument(removed), change.at.slice(0, keep));
+      const parent = objectAt(parseDocument(removed), at.slice(0, keep));
       if (
-        parent?.kind !== "object" ||
+        parent === undefined ||
         parent.entries.length ||
         textOf(removed, parent).slice(1, -1).trim() !== ""
       )

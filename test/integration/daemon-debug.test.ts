@@ -39,7 +39,7 @@ import { rootOf } from "../../src/config/root";
 import { VariableStore } from "../../src/var-system/store";
 import { SourceRegistry } from "../../src/var-system/sources";
 import { registerDslConfig } from "../../src/dsl/render";
-import { ABSENT, pendingOf, failed, ok } from "../../src/utils/outcome";
+import { ABSENT, PENDING, failed, ok } from "../../src/utils/outcome";
 import { drawingAt } from "../helpers/test-engine";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 
@@ -89,10 +89,7 @@ function buildPopulatedState(): DaemonDslState {
     new Set<string>(), // no palette validation needed — segments don't set one
   );
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION,
-    "",
-    new SessionState(),
-  );
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
   // Apply a known payload so the 'session.id' input has a value.
   feedInputs(
@@ -256,7 +253,7 @@ describe("introspectVars — documents", () => {
   test("a document snapshots as its canonical JSON text, or the state a template read would surface", () => {
     const state = buildPopulatedState();
     state.store.defineDocument("doc.ok", ok({ b: 2, a: { c: 1 } }));
-    state.store.defineDocument("doc.pending", pendingOf("unread"));
+    state.store.defineDocument("doc.pending", PENDING);
     state.store.defineDocument("doc.absent", ABSENT);
     state.store.defineDocument(
       "doc.failed",

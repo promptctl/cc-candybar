@@ -6,7 +6,7 @@ import {
   RendererDown,
 } from "./daemon/foundations/verb-error.js";
 import type { RendererName } from "./daemon/foundations/renderer-name.js";
-import { mainRendererOf } from "./renderer/main.js";
+import { mainRendererOf, type AttachedDisplay } from "./renderer/main.js";
 import {
   timed,
   type Renderer,
@@ -18,7 +18,7 @@ import { runTeardown, type TeardownStep } from "./utils/teardown.js";
 export function inProcessRenderer(
   decorate: (renderer: Renderer) => Renderer = (renderer) => renderer,
   settingsChanged?: Parameters<typeof mainRendererOf>[2],
-  attached?: Parameters<typeof mainRendererOf>[1],
+  display?: AttachedDisplay,
 ): RendererPort {
   return ({ name, boot, recording }) => ({
     start: ({ clock, log, start, wrote }) =>
@@ -27,7 +27,7 @@ export function inProcessRenderer(
         () => {
           const input = boot();
           const capture = recording?.();
-          const result = mainRendererOf(input, attached, settingsChanged);
+          const result = mainRendererOf(input, display, settingsChanged);
           if (capture !== undefined) {
             if (result.kind === "refused") capture.constructed(input, result);
             else {
@@ -105,6 +105,7 @@ function localLink(
     },
   };
   return {
+    kind: "windowless",
     renderer,
     // [LAW:single-enforcer] Each turn timed around its answer, on the host's
     // clock, which the renderer's process is.
@@ -112,6 +113,7 @@ function localLink(
       built ??= build();
     },
     arm: () => {},
+    suspend: () => {},
     restart: async () => {
       const previous = built;
       built = null;

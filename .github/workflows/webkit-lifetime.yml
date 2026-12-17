@@ -56,10 +56,10 @@ jobs:
       - uses: ./.github/actions/node-setup
         with:
           cache: pnpm
-      - name: Load the staged window and relay renderer records through two WebKit generations
+      - name: Check window stacking and relay records through two WebKit generations
         run: |
           pnpm build
-          bar-window-native/check.sh --relay dist/bar-window
+          bar-window-native/check.sh --window-server --relay dist/bar-window
       - name: Serve terminals through the staged WKWebView and recover its process
         env:
           CANDYBAR_CHECKPOINT_DIR: ${{ runner.temp }}/live-checkpoint
@@ -90,6 +90,7 @@ jobs:
           if-no-files-found: error
 
       - name: Save the live window session
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: webkit-window-session

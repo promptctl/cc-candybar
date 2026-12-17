@@ -33,7 +33,7 @@ A session view's payload is composed from its session's world state, the hook, t
 - A `when` hides its segment only when it renders the literal text "false". So a gate must render a boolean. An `or` over numbers that are all zero renders "0", and the segment then shows as an empty coloured cell.
 - A missing field is an error, not empty text. A document with nothing to read is a missing field too, never an error of its own, so one gate (`hasKey`) hides what reads it until its source writes.
 - Sprig's regex functions use ECMAScript regex syntax, not RE2.
-- Parse once and evaluate many times, because parsing is the expensive step.
+- Parse once and evaluate many times, because parsing is the expensive step. The build has no parser of its own: it looks every template up from the one compile stage the load also judges with, so no text a config holds can make a build throw (config.md).
 
 ## Layout
 
@@ -55,7 +55,7 @@ The list is built once per draw, before the draw, and the indicator and the view
 
 The indicator wears the list's worst level, and the list runs worst first, so its click opens a message of the level it wears. A repository question and the handoff line are informational, not warnings: amber for what is not going wrong teaches a reader to ignore amber.
 
-The viewer's clicks write a message's identity, never a position: a list that shifts under an open viewer would show another message at the same position. The identity is the severity and what the message is about, because a message's text can move while it stays the same one (a line number shifts when an earlier warning is fixed). Its producer names what it is about, by type, so a text cannot pass for a kind; a message with nothing steadier than its text is about its text, so a changed text is another message and closes a viewer open on the old one. The viewer closes once its message leaves the list. It is bounded by the terminal's rows and by the shortest surface showing it (a feed's one frame reaches every lane), its header measured as drawn, and pages within a message whose key names every page.
+The viewer's clicks write a message's identity, never a position: a list that shifts under an open viewer would show another message at the same position. The identity is the severity and what the message is about, because a message's text can move while it stays the same one (a line number shifts when an earlier warning is fixed). Its producer names what it is about, by type, so a text cannot pass for a kind; a message with nothing steadier than its text is about its text, so a changed text is another message and closes a viewer open on the old one. The viewer closes once its message leaves the list. Every surface draws it within the rows and columns Claude Code shows of a statusline, since the statusline draws it too and a feed's one frame reaches every lane; its header is measured as drawn, and it pages within a message whose key names every page. While the session's strips bound the bar, the bound is theirs alone: the client measures Claude's pane, whose rows move with a strip trading rows with it, so a bound read off the client's terminal would move every time the strip did.
 
 The indicator and viewer depend on the `cc-candybar://` handler, and that is accepted: a broken handler breaks every click on the bar.
 
@@ -68,9 +68,11 @@ The indicator and viewer depend on the `cc-candybar://` handler, and that is acc
 
 ## Transitions
 
+The host knows which picture reached its surface. A split feed can show a handoff on one lane and the full bar on another, so the renderer’s shared delivery receipt can’t identify the outgoing glyphs. Use xterm’s committed cells or the panel’s published palette. Placement keys and the two sides of a divider travel on fitted runs in memory. The native wire carries the plain rows.
+
 - A placement that stops drawing is never evaluated again, because the payload that hides it is often one its template fails on. While it dissolves, it replays its own last rows with links removed.
 - Two frames are compared only when they were drawn from the same source: the same loaded config object, preset, width and session-state revision. So a first render, a resize, any state write (a menu opening, say) and a reload fade nothing in.
-- A draw returns its frame, layout record, animation, warnings and menu observations as values. The host confirms delivery to the worker that drew the frame. A statusline reply counts when its write completes. A pushed frame counts when any subscriber accepts the bytes, including a subscriber already displaying identical bytes. A pending identical write confirms its newest matching draw only when it finishes. A dropped or unencodable reply leaves the previous baseline in place. A slow subscriber holds at most one writing frame and the newest pending frame. The layout record and segment cells belong to the same surface. Debug shows the last delivered request's cells when available and the feed's cells for a feed-only view.
+- A draw returns its frame, layout record, animation, warnings and menu observations as values. The host confirms delivery to the worker that drew the frame. A statusline reply counts when its write completes. A pushed frame counts when any subscriber accepts it, including one already displaying identical bytes and events. For a reader with Inspect, the placement and observation must also match. A pending identical write confirms its newest matching draw only when it finishes. A dropped or unencodable reply leaves the previous baseline in place. A slow subscriber holds at most one writing frame and the newest pending frame. The layout record and segment cells belong to the same surface. Debug shows the last delivered request's cells when available and the feed's cells for a feed-only view.
 - The record and the transitions in flight belong to a surface: a request's answer and a feed's frames draw at their own widths and roots, so each compares only against its own last frame, on the view. The animation clock belongs to the session, so both surfaces animate in one phase.
 
 ## Motion

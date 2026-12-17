@@ -27,6 +27,19 @@ export function droppedLinesText(path: string, dropped: DroppedLines): string {
     : `${path}: ${dropped.lines} lines could not be read, so the session's usage leaves them out; the first, line ${dropped.firstLine}, ${dropped.reason}`;
 }
 
+// Responses whose model no price table names (null: the responses name no
+// model), in words, as the daemon's log records them.
+export function unpricedResponsesText(
+  path: string,
+  model: string | null,
+  responses: number,
+): string {
+  const named = model === null ? "naming no model" : `of ${model}`;
+  return responses === 1
+    ? `${path}: 1 response ${named} has no price, so the session's cost leaves it out`
+    : `${path}: ${responses} responses ${named} have no price, so the session's cost leaves them out`;
+}
+
 // An unowned sidechain in words, as the daemon's log records it.
 export function unownedSidechainText(sidechain: UnownedSidechain): string {
   return `${sidechain.path}: its first line ${sidechain.reason}, so whose sidechain it is cannot be told, and the session's usage leaves it out`;

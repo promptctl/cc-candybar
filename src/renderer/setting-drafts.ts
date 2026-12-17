@@ -14,7 +14,12 @@
 
 import type { SessionStateReader } from "../renderer-interface/session-state.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
-import { isPlacementSetting } from "../config/placement-identity.js";
+import {
+  isPlacementSetting,
+  placementKeyScope,
+  type PlacementAddress,
+} from "../config/placement-identity.js";
+import type { WholeBar } from "../config/view-level.js";
 import {
   rangeOf,
   settingOrderProblems,
@@ -42,7 +47,7 @@ import {
   themeDefaultKey,
   type ConfigPath,
 } from "../config/loader/persist-target.js";
-import { presetByName, presetGlobals, presetNames } from "../config/presets.js";
+import { presetByName, presetGlobals } from "../config/presets.js";
 import { BUNDLED_PRESETS } from "./bundled-presets.js";
 import {
   SETTINGS,
@@ -106,8 +111,9 @@ const NOT_CUSTOMIZED = (): boolean => false;
 function sessionGlobals(
   config: DslConfig,
   sessionPick: (key: string) => string | null,
+  customized: (preset: string) => boolean = NOT_CUSTOMIZED,
 ): EffectiveGlobals {
-  return resolveEffectiveGlobals(config, sessionPick, NOT_CUSTOMIZED);
+  return resolveEffectiveGlobals(config, sessionPick, customized);
 }
 
 // [LAW:one-source-of-truth] The settings other settings resolve THROUGH, in
@@ -185,17 +191,41 @@ export function sessionSettingValue(
   return spelled(sessionGlobals(config, sessionPick), name);
 }
 
-// One linear snapshot of the visible bar for a presentation consumer.
-export function visibleSettings(
+// [LAW:one-source-of-truth] Bind the editable spellings to the same
+// globals and picks as the view. A view tracks placement reads separately
+// and needs them only while a reel is running.
+export function sessionSettings(
+  config: DslConfig,
+  pick: (key: string) => string | null,
+  customized?: (preset: string) => boolean,
+) {
+  const globals = sessionGlobals(config, pick, customized);
+  return { globals, values: () => visibleSettings(config, pick, globals) };
+}
+
+// [LAW:no-ambient-temporal-coupling] A click needs a fixed value on each
+// side of its commit, including the picks that the commit will replace.
+export function settingsSnapshot(
   config: DslConfig,
   pick: (key: string) => string | null,
 ) {
+  const { globals, values } = sessionSettings(config, pick);
+  return { config, globals, values: values() };
+}
+export type SettingsSnapshot = ReturnType<typeof settingsSnapshot>;
+
+function visibleSettings(
+  config: DslConfig,
+  pick: (key: string) => string | null,
+  globals: EffectiveGlobals,
+) {
   const { blocked } = placementOrder(config, pick);
-  const globals = sessionGlobals(config, pick);
   const values = new Map<string, string | null>();
   for (const [name, row] of SETTING_ROWS)
     values.set(row.sessionKey, spelled(globals, name));
-  for (const row of settingTable(config).placements)
+  // [LAW:one-source-of-truth] An address may sit beneath different values in
+  // different presets; the visible bar is the preset the session draws.
+  for (const row of slotsOf(config, globals.preset))
     values.set(
       row.key,
       settingSpelling(
@@ -205,7 +235,9 @@ export function visibleSettings(
   return values;
 }
 
-// Every setting the session renders differently from the config file. The
+// Every setting the session renders differently from `config`, the bar its
+// picks are drawn over: the whole bar, or the bar at the level a save writes.
+// The
 // preset is the layer every other field resolves through, so the preset
 // compares against the file alone and every other field against the file
 // under the preset the save lands — the bar a fresh session opens on after
@@ -235,51 +267,54 @@ function landingKey(
     : field;
 }
 
-// Where a durable click on `key` lands for this session, and the globals the
-// file renders there — what a stepper steps from while the landing key is
-// unset. A globals field lands in the layer that wins under the preset the
-// session renders, as a save's does; every other persist key names its own
-// place.
-export interface DurableLanding {
-  readonly key: string;
-  readonly globals: Globals;
-}
-
+// Where a durable click on `key` lands in a file for this session. A globals
+// field lands in the layer that wins under the preset the whole bar renders,
+// since the file is read by the whole bar whatever level a view draws; every
+// other persist key names its own place. A save lands by the bar it was drawn
+// on instead, because it promises that bar holds its picks.
 export function durableLanding(
-  config: DslConfig,
+  whole: WholeBar,
   sessionPick: (key: string) => string | null,
   key: string,
-): DurableLanding {
-  // [LAW:one-source-of-truth] The preset the session renders, as the render
-  // resolves it.
-  const preset = presetOf(config, sessionPick).value;
+): string {
   const target = parsePersistTarget(key);
-  return {
-    key:
-      target?.scope === "globals"
-        ? landingKey(config, preset, target.field)
-        : key,
-    globals: presetGlobals(config, preset),
-  };
+  return target?.scope === "globals"
+    ? landingKey(whole, presetOf(whole, sessionPick).value, target.field)
+    : key;
+}
+
+// [LAW:one-source-of-truth] The globals `config` renders under the preset
+// the session renders there, as the render resolves it: what a stepper steps
+// from while the layer it writes leaves its field unset.
+export function renderedGlobals(
+  config: DslConfig,
+  sessionPick: (key: string) => string | null,
+): Globals {
+  return presetGlobals(config, presetOf(config, sessionPick).value);
 }
 
 // ─── A placement's settings (brandon-segment-settings-i4n.g64) ─────────────
 
-// One placement setting the session renders differently from the file: the
-// value configure mode's control wrote, and where a save puts it — the
-// placement `id` in the layout `preset` renders.
+// One per-segment setting the session renders differently from the files:
+// its address and setting, the session key its value is held at (what a save
+// releases), and the value a save writes there.
 export interface PlacementDraft {
-  readonly preset: string;
-  readonly id: string;
+  readonly address: PlacementAddress;
   readonly setting: string;
-  // The session key the value is held at — what a save releases.
   readonly key: string;
   readonly value: SettingValue;
 }
 
+const draftOf = (row: PlacementRow, value: SettingValue): PlacementDraft => ({
+  address: { id: row.id, segment: row.segment },
+  setting: row.setting,
+  key: row.key,
+  value,
+});
+
 // Every placement setting the session renders differently from the value the
-// file gives that placement, in one preset's layout. A stale pick is no draft:
-// the fold draws the file's value for it.
+// files give that placement, in one preset's layout. A stale pick is no draft:
+// the fold draws the files' value for it.
 export function placementDraftsIn(
   config: DslConfig,
   preset: string,
@@ -289,21 +324,33 @@ export function placementDraftsIn(
     const { value } = placementFold(row, sessionPick(row.key));
     return settingSpelling(value) === settingSpelling(row.beneath)
       ? []
-      : [{ preset, id: row.id, setting: row.setting, key: row.key, value }];
+      : [draftOf(row, value)];
   });
 }
 
-// [LAW:no-silent-failure] A save writes every placement draft the edit holds,
-// whichever preset's layout it is filed under: a draft's key names its preset,
-// so a preset switched away from mid-edit still has its drafts, and an ended
-// edit drops what a save did not write.
+// [LAW:one-source-of-truth] Every per-segment setting unsaved on the bar: an
+// address's pick is unsaved when it differs from what the files resolve to on
+// any tree that places the address, so a save that writes it leaves every
+// preset drawing the pick. One draft per address, whichever presets place it.
 export function placementDrafts(
   config: DslConfig,
   sessionPick: (key: string) => string | null,
 ): readonly PlacementDraft[] {
-  return presetNames(config.presets).flatMap((preset) =>
-    placementDraftsIn(config, preset, sessionPick),
+  const byAddress = Map.groupBy(
+    settingTable(config).placements,
+    (row) => row.key,
   );
+  return [...byAddress].flatMap(([key, rows]) => {
+    const pick = sessionPick(key);
+    const differing = rows.find(
+      (row) =>
+        settingSpelling(placementFold(row, pick).value) !==
+        settingSpelling(row.beneath),
+    );
+    return differing === undefined
+      ? []
+      : [draftOf(differing, placementFold(differing, pick).value)];
+  });
 }
 
 // [LAW:single-enforcer] What unsaved picks about to land would break between
@@ -334,7 +381,8 @@ function orderedGroups(config: DslConfig): readonly PlacementRow[][] {
   const ranges = new Map<string, PlacementRow[]>();
   for (const row of settingTable(config).placements) {
     if (!rangeOf(row.decl)) continue;
-    const id = row.key.slice(0, row.key.lastIndexOf("."));
+    // One placement: its preset's tree, and its address there.
+    const id = placementKeyScope(row);
     const group = ranges.get(id) ?? [];
     group.push(row);
     ranges.set(id, group);
@@ -421,7 +469,7 @@ export interface PresetSnapshot {
 }
 
 export function presetSnapshot(
-  config: DslConfig,
+  config: WholeBar,
   sessionPick: (key: string) => string | null,
 ): PresetSnapshot {
   const session = sessionGlobals(config, sessionPick);
@@ -496,7 +544,7 @@ function themeOwnLook(config: DslConfig, theme: string): EffectiveGlobals {
 // into a default every preset wears, and a file's `globals.shade` would offer
 // a save on every theme that could never take effect.
 export function themeDefaultSave(
-  config: DslConfig,
+  config: WholeBar,
   sessionPick: (key: string) => string | null,
 ): ThemeDefaultSave {
   const session = sessionGlobals(config, sessionPick);
@@ -570,27 +618,32 @@ export function fileHeldSettings(raw: RawDslConfig): ReadonlySet<string> {
   );
 }
 
-// [LAW:one-source-of-truth] How many drafts a save writes, settings and
-// placements alike: what the save cell counts, and what an edit has to keep.
-export function unsavedCount(
+// [LAW:one-source-of-truth] The session key of every pick that differs from
+// the bar `config`, settings and placements alike: against the bar a session
+// draws, what the save cell counts, a save from it writes and its promise
+// leaves; against the whole bar, what an edit has to keep.
+export function draftKeys(
   config: DslConfig,
   sessionPick: (key: string) => string | null,
-): number {
-  return (
-    settingDrafts(config, sessionPick).length +
-    placementDrafts(config, sessionPick).length
-  );
+): readonly string[] {
+  return [
+    ...settingDrafts(config, sessionPick).map((d) => d.sessionKey),
+    ...placementDrafts(config, sessionPick).map((p) => p.key),
+  ];
 }
 
 // [LAW:one-source-of-truth] What the menu's save cell counts and its controls
-// mark: every draft a save writes, settings and placements alike, and, per
-// setting, whether its reset would change anything — the session holds a
-// draft for it or the file holds a value for it (`fileHeld`, from
-// fileHeldSettings over the file's raw parse), exactly the layers the reset
-// clears (brandon-menu-ia-q30.nk8). A value the active preset pins is neither,
-// so it is not marked: a reset could not move it.
+// mark: every draft a save at the level `drawn` is cut at writes, settings and
+// placements alike, so the cell counts what its confirm writes whichever
+// level the view holds; and, per setting, whether its reset would change
+// anything — the session holds a draft for it against the whole bar or the
+// file holds a value for it (`fileHeld`, from fileHeldSettings over the
+// file's raw parse), exactly the layers the reset clears
+// (brandon-menu-ia-q30.nk8). A value the active preset pins is neither, so it
+// is not marked: a reset could not move it.
 export function settingCounts(
-  config: DslConfig,
+  config: WholeBar,
+  drawn: DslConfig,
   fileHeld: ReadonlySet<string>,
   sessionPick: (key: string) => string | null,
 ): SettingCounts {
@@ -603,7 +656,7 @@ export function settingCounts(
   );
   const themeDefault = themeDefaultSave(config, sessionPick);
   return {
-    unsaved: unsavedCount(config, sessionPick),
+    unsaved: draftKeys(drawn, sessionPick).length,
     resettable,
     themeDefault:
       themeDefault.kind === "look" && themeDefault.differs
@@ -623,7 +676,7 @@ function filePath(fileKey: string): ConfigPath {
   return persistPath(target);
 }
 
-function holds(doc: unknown, path: ConfigPath): boolean {
+function holds(doc: unknown, path: readonly string[]): boolean {
   const [step, ...rest] = path;
   if (step === undefined) return doc !== undefined;
   return (

@@ -2,10 +2,23 @@
 // precedence chain (session pick › active preset's globals › the theme's
 // default › floor) every renderer draws through.
 
-import { RENDERERS, type DeclaredLane } from "./lanes.js";
+import {
+  RENDERERS,
+  rendererOf,
+  type DeclaredLane,
+  type Renderer,
+} from "./lanes.js";
+import { settingTable, type SettingRow } from "./setting-table.js";
 import { effectivePresetName, presetGlobals } from "./presets.js";
 import type { DslConfig, Globals } from "./dsl-types.js";
 import {
+  FAMILY_NAMES,
+  PER_RENDERER,
+  type FamilyName,
+  type MemberField,
+  type KeyFor,
+  isMemberField,
+  perFamily,
   settingNameOf,
   VALUED_FIELDS,
   valuedRow,
@@ -19,7 +32,6 @@ import {
   type StyleSelection,
   type EffectSelection,
   effectiveGlobal,
-  type DecidedBy,
   type Folded,
 } from "../themes/policy.js";
 import {
@@ -28,11 +40,22 @@ import {
 } from "../themes/palette-resolvers.js";
 import { themeDefaultsOf, underThemeDefault } from "./theme-defaults.js";
 
-// [LAW:one-source-of-truth] Each of these is resolved exactly ONCE per render,
-// here, before both the payload build and drawDsl's BuildLineOptions, so the
-// value a trigger label displays and the value that actually shaped the render
-// can never disagree.
-//
+// [LAW:one-source-of-truth] The fold alone knows which picks were stale.
+// A warning also needs the row that rejected the spelling, even when the
+// walk knows that setting only by the name of its family.
+interface RejectedPick {
+  readonly row: SettingRow;
+  readonly raw: string;
+}
+export type DrawSetting = Exclude<SettingName, MemberField> | FamilyName;
+interface DrawnStalePick extends RejectedPick {
+  readonly name: DrawSetting;
+}
+
+type RejectedMembers = Partial<Record<MemberField, RejectedPick>>;
+
+// [LAW:one-source-of-truth] The payload and draw share this resolution so
+// a control's label and the value shaping the bar cannot disagree.
 // [LAW:types-are-the-program] Every valued field of the globals rows
 // (src/config/globals-fields.ts) is here under its own name, typed by its
 // row, so a setting declared there is resolved and carried with no edit to
@@ -80,26 +103,115 @@ export type EffectiveGlobals = ValuedGlobals & {
   // bundled", so naming a floor here would be a second copy of a constant
   // that lives in rich-js.
   readonly separator: string | undefined;
-  // [LAW:one-source-of-truth] Which rung decided each setting a session can
-  // pick, under its session key: the fold's own answer, so whether a stale
-  // pick matters is read here and never re-derived from the precedence.
-  readonly decidedBy: Readonly<Record<SettingName, DecidedBy>>;
+  readonly stalePicks: {
+    readonly common: readonly DrawnStalePick[];
+    readonly members: Readonly<RejectedMembers> | undefined;
+  };
 };
+
+// [LAW:types-are-the-program] A concrete renderer retains its own domain.
+// For example, inForce(globals, "web").engine can only be "webkit".
+type MemberValues =
+  | Pick<ValuedGlobals, MemberField>
+  | Readonly<RejectedMembers>;
+export type InForce<
+  R extends Renderer = Renderer,
+  Values extends MemberValues = ValuedGlobals,
+> = {
+  readonly [N in FamilyName]: Values[KeyFor<N, R>];
+};
+export type DrawnGlobals<T extends EffectiveGlobals = EffectiveGlobals> = Omit<
+  T,
+  MemberField | "stalePicks"
+> &
+  InForce & {
+    readonly drawingRenderer: Renderer;
+    readonly stalePicks: readonly DrawnStalePick[];
+  };
+
+// [LAW:single-enforcer] Close the walk over one renderer, including in
+// fixtures. A draw carries no other renderer's values, even at runtime.
+export function drawnGlobals<T extends EffectiveGlobals>(
+  effective: T,
+  renderer: Renderer,
+): DrawnGlobals<T> {
+  // [LAW:types-are-the-program] exception: the loop copies every common
+  // field once. Avoid building an array of key/value pairs at frame rate.
+  const common: Record<string, unknown> = {};
+  for (const key in effective)
+    if (!isMemberField(key)) common[key] = effective[key];
+  return Object.assign(common, inForce(effective, renderer), {
+    drawingRenderer: renderer,
+    stalePicks: staleOnDraw(effective.stalePicks, renderer),
+  }) as DrawnGlobals<T>;
+}
+
+// [LAW:one-source-of-truth] Project rejections through the very same keys
+// as the values. The usual frame has no rejected member to project.
+function staleOnDraw(
+  { common, members }: EffectiveGlobals["stalePicks"],
+  renderer: Renderer,
+): readonly DrawnStalePick[] {
+  if (!members) return common;
+  const rejected = inForce(members, renderer);
+  return [
+    ...common,
+    ...FAMILY_NAMES.flatMap((name) => {
+      const pick = rejected[name];
+      return pick ? [{ ...pick, name }] : [];
+    }),
+  ];
+}
+
+// [LAW:single-enforcer] The lane declaration selects by preference. Animation
+// and templates select by the renderer actually drawing the session.
+export function inForce<R extends Renderer, Values extends MemberValues>(
+  effective: Values,
+  renderer: R,
+): InForce<R, Values> {
+  // [LAW:types-are-the-program] exception: the callback widens its name
+  // to a union, but each result comes from that family's own field.
+  return perFamily(
+    (name) => effective[PER_RENDERER[name].key(renderer)],
+  ) as InForce<R, Values>;
+}
+
+// [LAW:one-type-per-behavior] Payload members and draw projections publish
+// the same shape. Their keys differ because their lifetimes do.
+export type EffectiveInputsOf<
+  K extends string,
+  Values extends Record<K, unknown>,
+> = {
+  readonly [N in K]: { readonly effective: Values[N] };
+};
+export function publishEffective<
+  K extends string,
+  Values extends Record<K, unknown>,
+>(names: readonly K[], values: Values): EffectiveInputsOf<K, Values> {
+  // [LAW:types-are-the-program] exception: fromEntries widens each value
+  // to a union. Each input wraps just the value indexed by its own name.
+  return Object.fromEntries(
+    names.map((name) => [name, { effective: values[name] }]),
+  ) as EffectiveInputsOf<K, Values>;
+}
+
+export const inForceInputs = (settings: InForce) =>
+  publishEffective(FAMILY_NAMES, settings);
 
 // [LAW:single-enforcer] The lane a session's renderer selects admits its
 // feed, however that renderer was chosen: a click, a config file or a preset.
 export function declaredLane(
-  effective: Pick<
-    EffectiveGlobals,
-    "renderer" | `${keyof typeof RENDERERS}Engine`
-  >,
+  effective: Pick<EffectiveGlobals, "renderer" | MemberField>,
 ): DeclaredLane {
   const { lane } = RENDERERS[effective.renderer];
-  return lane === "window"
-    ? { lane, engine: "webkit", windowPlacement: "inset" }
-    : effective[`${effective.renderer}Engine`] === "webkit"
-      ? { lane, engine: "webkit" }
-      : { lane };
+  if (lane === "window")
+    return {
+      lane,
+      engine: inForce(effective, rendererOf(lane)).engine,
+      windowPlacement: "inset",
+    };
+  const { engine } = inForce(effective, effective.renderer);
+  return engine === "webkit" ? { lane, engine } : { lane };
 }
 
 // [LAW:one-type-per-behavior] THE fold for one valued field: the session's
@@ -178,6 +290,24 @@ export function resolveEffectiveGlobals(
     globals.effect,
     domains.effect,
   );
+  const common: DrawnStalePick[] = [];
+  let members: RejectedMembers | undefined;
+  const note = (name: SettingName, { decidedBy }: Folded<unknown>) => {
+    if (decidedBy.kind !== "stale") return;
+    const pick = {
+      raw: decidedBy.raw,
+      row: settingTable(config).globals[name],
+    };
+    if (isMemberField(name)) (members ??= {})[name] = pick;
+    else common.push({ name, ...pick });
+  };
+  for (const [field, folded] of valued)
+    if (valuedRow(field).kind === "session")
+      note(settingNameOf(field as SessionField), folded);
+  note(settingNameOf("preset"), preset);
+  note(settingNameOf("palette"), theme);
+  note(settingNameOf("style"), style);
+  note(settingNameOf("effect"), effect);
   return {
     ...(Object.fromEntries(
       valued.map(([field, folded]) => [field, folded.value]),
@@ -187,19 +317,7 @@ export function resolveEffectiveGlobals(
     theme: theme.value,
     style: style.value,
     effect: effect.value,
-    decidedBy: {
-      ...(Object.fromEntries(
-        valued.flatMap(([field, folded]) =>
-          valuedRow(field).kind === "session"
-            ? [[settingNameOf(field as SessionField), folded.decidedBy]]
-            : [],
-        ),
-      ) as Record<SessionField, DecidedBy>),
-      [settingNameOf("preset")]: preset.decidedBy,
-      [settingNameOf("palette")]: theme.decidedBy,
-      [settingNameOf("style")]: style.decidedBy,
-      [settingNameOf("effect")]: effect.decidedBy,
-    },
+    stalePicks: { common, members },
     // [LAW:one-source-of-truth] The separator has no session half: the
     // config's value is the whole chain.
     separator: globals.default_separator,

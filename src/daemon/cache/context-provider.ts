@@ -1,4 +1,6 @@
+import { tokenCounts } from "./pricing";
 import type { SessionId } from "../foundations/session-id.js";
+import type { TranscriptRef } from "../../utils/transcript-types.js";
 import type { Timekeeper } from "../../time.js";
 import type { ParsedEntry } from "../../utils/transcript-line.js";
 import type { TranscriptWindows } from "../../utils/transcript-fs.js";
@@ -26,13 +28,9 @@ type ContextState = number | undefined;
 
 // The newest usage-bearing, non-sidechain entry replaces what came before.
 function step(state: ContextState, entry: ParsedEntry): ContextState {
-  const usage = entry.message.usage;
-  if (!usage?.input_tokens || entry.isSidechain === true) return state;
-  return (
-    usage.input_tokens +
-    (usage.cache_read_input_tokens || 0) +
-    (usage.cache_creation_input_tokens || 0)
-  );
+  const used = tokenCounts(entry.message.usage);
+  if (used.input === 0 || entry.isSidechain === true) return state;
+  return used.input + used.cacheRead + used.cacheCreation;
 }
 
 export class ContextProvider {
@@ -69,10 +67,10 @@ export class ContextProvider {
   // boundary logs it); a transcript with no usable usage entry is `absent`.
   async refresh(
     sessionId: SessionId,
-    transcriptPath: string,
+    transcript: TranscriptRef,
     by: RefreshTrigger,
   ): Promise<Outcome<number>> {
-    return tokensFrom(await this.fold.read(sessionId, transcriptPath, by));
+    return tokensFrom(await this.fold.read(sessionId, transcript, by));
   }
 
   // The session's context tokens as its last refresh left them, for a draw.

@@ -37,6 +37,78 @@ test("a native interval delivered early waits for its monotonic deadline", () =>
   expect(clock.pending()).toBe(0);
 });
 
+test("a native timer delivered early waits for its monotonic deadline, then runs once", () => {
+  const clock = heldClock(START, (source) => clockOver({
+    ...source,
+    timer: (ms, fire, options) => source.timer(Math.max(1, ms - 1), fire, options),
+  }, rethrowing));
+  const fire = jest.fn();
+  clock.after("probe", 5, fire);
+  clock.advance(4);
+  expect(fire).not.toHaveBeenCalled();
+  clock.advance(1);
+  expect(fire).toHaveBeenCalledTimes(1);
+  clock.advance(50);
+  expect(fire).toHaveBeenCalledTimes(1);
+  expect(clock.pending()).toBe(0);
+});
+
+test("a repeating timer whose re-arm throws keeps the interval it had, and still runs", () => {
+  let arms = 0;
+  const clock = heldClock(START, (source) => clockOver({
+    ...source,
+    interval: (ms, fire, options) => {
+      arms++;
+      if (arms === 2) throw broke;
+      return source.interval(Math.max(1, ms - 1), fire, options);
+    },
+  }, rethrowing));
+  const fire = jest.fn();
+  const stop = clock.every("probe", 5, fire);
+  // The native interval comes a millisecond early, and re-arming for the
+  // remaining millisecond throws.
+  expect(() => clock.advance(4)).toThrow(broke);
+  expect(fire).not.toHaveBeenCalled();
+  clock.advance(4);
+  expect(fire).toHaveBeenCalledTimes(1);
+  stop();
+});
+
+test("a zero delay runs once at once, and a zero period repeats each millisecond", () => {
+  const { clock } = rig();
+  const once = jest.fn();
+  const every = jest.fn();
+  clock.after("now", 0, once);
+  const stop = clock.every("tight", 0, every);
+  clock.advance(0);
+  expect(once).toHaveBeenCalledTimes(1);
+  expect(every).not.toHaveBeenCalled();
+  clock.advance(3);
+  expect(every).toHaveBeenCalledTimes(3);
+  stop();
+  expect(clock.pending()).toBe(0);
+});
+
+test("a period past the native timer's reach runs once each period", () => {
+  const { clock } = rig();
+  const fire = jest.fn();
+  const period = 40 * 24 * 60 * 60 * 1000;
+  const stop = clock.every("monthly", period, fire);
+  clock.advance(period - 1);
+  expect(fire).not.toHaveBeenCalled();
+  clock.advance(1);
+  expect(fire).toHaveBeenCalledTimes(1);
+  clock.advance(period);
+  expect(fire).toHaveBeenCalledTimes(2);
+  stop();
+});
+
+test("a delay that is no finite number is refused by name", () => {
+  const { clock } = rig();
+  expect(() => clock.after("broken", Number.NaN, () => {})).toThrow(/broken/);
+  expect(() => clock.every("broken", Infinity, () => {})).toThrow(/broken/);
+});
+
 test("every portion of an unreferenced multi-week wait lets the process exit", () => {
   const unref: Array<boolean | undefined> = [];
   const clock = heldClock(START, (source) => clockOver({

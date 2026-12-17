@@ -27,8 +27,10 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
   const receive = rendererPeer({
     ...ports,
     build: (boot) => {
-      const built = mainRendererOf(boot, (view) => {
-        read = view;
+      const built = mainRendererOf(boot, {
+        attach(view) {
+          read = view;
+        },
       });
       if (built.kind === "refused") return built;
       return {
@@ -120,21 +122,27 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
           frame && readings
             ? Math.max(0, (frame.nextChange - readings.at) * 1000)
             : Infinity,
-        sample:
+        canvas:
           sample && anchor
-            ? () => {
-                const at = (anchor.at +
-                  Math.max(0, ports.monotonic() - anchor.local) /
-                    1000) as Instant;
-                const painted = sample(at);
-                return (
-                  painted && {
-                    rows: panelRows(painted, actionOf),
-                    nextChangeMs: Math.max(0, (painted.nextChange - at) * 1000),
-                  }
-                );
+            ? {
+                kind: "sampled",
+                sample: () => {
+                  const at = (anchor.at +
+                    Math.max(0, ports.monotonic() - anchor.local) /
+                      1000) as Instant;
+                  const painted = sample(at);
+                  return (
+                    painted && {
+                      rows: panelRows(painted, actionOf),
+                      nextChangeMs: Math.max(
+                        0,
+                        (painted.nextChange - at) * 1000,
+                      ),
+                    }
+                  );
+                },
               }
-            : undefined,
+            : { kind: "still" },
         commit: () => draw?.commit(),
         rows: frame ? panelRows(frame, actionOf) : [],
         target(press) {

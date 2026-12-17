@@ -36,6 +36,7 @@ import {
   controlDeclOf,
   controlOptions,
   type ControlDomain,
+  type FieldDomain,
 } from "./setting-control.js";
 import type { MemberDomain } from "./member-domain.js";
 import { qualifiedLook } from "./placement-identity.js";
@@ -71,20 +72,29 @@ export interface SettingRow {
 export function dealOptions(
   row: SettingRow,
   domains: Parameters<typeof controlOptions>[1],
-): readonly string[] | undefined {
+): readonly string[] {
   const options = controlOptions(row.domain, domains);
   if (row.look === undefined) return options;
   const inherit = row.look === "seam" ? FACING_ENDS : FOLLOW_BAR;
-  return options?.filter((name) => name !== inherit);
+  return options.filter((name) => name !== inherit);
 }
 
-export function memberDomainOf(
-  row: SettingRow | undefined,
-): MemberDomain | undefined {
-  const domain = row?.domain;
-  return domain && domain !== "bool" && "multiple" in domain
-    ? domain.multiple
-    : undefined;
+const FREE_TEXT: FieldDomain = { kind: "text" };
+
+// [LAW:one-source-of-truth] What a key holds, asked of the rows once: its
+// setting's domain, or, at a key no setting is declared at, free text, which
+// is whatever a click wrote there. A reader that asks only what a key can hold
+// asks here, so none of them meets a missing row.
+export function keyDomain(
+  rows: SettingTable["rows"],
+  key: string,
+): FieldDomain {
+  const row = rows.get(key);
+  return row === undefined ? FREE_TEXT : row.domain;
+}
+
+export function memberDomainOf(domain: FieldDomain): MemberDomain | undefined {
+  return domain.kind === "multiple" ? domain.multiple : undefined;
 }
 
 // A placement's setting: its row, beside the slot it was minted from — the
@@ -95,11 +105,14 @@ export interface PlacementRow extends SettingRow, PlacementSlot {
 }
 
 export interface SettingTable {
-  // Every setting's row by its session key.
-  readonly rows: ReadonlyMap<string, SettingRow | PlacementRow>;
+  // Every setting's row by its session key: what parses and offers its
+  // values. A per-segment key is shared by every preset placing the address,
+  // and the value beneath its pick is each preset's own, so that lives only
+  // on the preset's row in `placements`.
+  readonly rows: ReadonlyMap<string, SettingRow>;
   // The globals settings, each by its name — which is its session key.
   readonly globals: Readonly<Record<SettingName, SettingRow>>;
-  // The placement settings of every preset's layout, each once.
+  // The placement settings of every preset's layout, each once per preset.
   readonly placements: readonly PlacementRow[];
 }
 
@@ -188,23 +201,32 @@ export function settingTable(config: SettingConfig): SettingTable {
     }),
   ) as Record<SettingName, SettingRow>;
   // A name label reads its placement's slots, so one slot can sit on two
-  // nodes; the key names one value, so it is one row.
-  const placementsByKey = new Map(
+  // nodes of one tree: a preset and a key name one placement's value, so they
+  // are one row. The key is an address every preset placing it shares, and
+  // each preset's row keeps the value its own tree holds beneath the pick.
+  const placementsByTree = new Map(
     presetNames(config.presets).flatMap((preset) =>
       [...walkNodes(presetRoot(config, preset).node)].flatMap((node) =>
         node.kind === "segment" && node.drafts
-          ? placementRows(node.drafts).map((row) => [row.key, row] as const)
+          ? placementRows(node.drafts).map(
+              (row) => [`${preset}\0${row.key}`, row] as const,
+            )
           : [],
       ),
     ),
   );
+  const placements = [...placementsByTree.values()];
   const table: SettingTable = {
-    rows: new Map<string, SettingRow | PlacementRow>([
+    // One row per key: every preset's row of an address parses its pick by
+    // the one segment's declaration.
+    rows: new Map<string, SettingRow>([
       ...Object.values(globals).map((row) => [row.key, row] as const),
-      ...placementsByKey,
+      // Every preset's row of a key parses by the one declaration, so any
+      // stands for it.
+      ...placements.toReversed().map((row) => [row.key, row] as const),
     ]),
     globals,
-    placements: [...placementsByKey.values()],
+    placements,
   };
   TABLES.set(config, table);
   return table;

@@ -48,6 +48,7 @@ import {
   ansiAnswer,
   click,
   frameRequest,
+  hookData,
   linkTo,
   refusedClick,
   render,
@@ -83,6 +84,12 @@ import type { Condition } from "../../scripts/lib/until";
 import { elapsedMs } from "../../src/time";
 import { loggedLines, renderLines } from "../helpers/logged-lines";
 import { logLines, renderEventsOf } from "../../scripts/lib/daemon/log";
+import { fieldsOf, valueOf } from "../../src/utils/logfmt";
+import {
+  inProcessParser,
+  type TranscriptParserPort,
+} from "../../src/utils/transcript-parser";
+import { mainChain } from "../helpers/transcript-records";
 import { drawRecords } from "../helpers/renderers";
 import { POLLED } from "../../src/config/settings-menu";
 import { effectsUrl, VERB_SET_STATE } from "../../src/click/wire";
@@ -100,19 +107,23 @@ import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 
 jest.setTimeout(30_000);
 
+// These probes read the first frame and count only the motion supplied
+// by their source. Juiced startup has its own acceptance tests.
+const DIRECT_JUICED = 'renderer: "juiced", juicedTransitions: false';
+
 // `moving` wears sparkle, the bundled loop whose bytes change most often from
 // one thirtieth of a second to the next (the others were tuned to move about
 // one just-noticeable step a second). `toggle` is a still bar a click changes.
 // Both subscribers receive ANSI frames.
 const CONFIGS = {
-  moving: `{ globals: { effect: "sparkle", renderer: "juiced" }, segments: { a: { template: 'directory ~/code/cc-candybar' }, b: { template: 'branch main' }, c: { template: 'a moving mark' } }, root: { h: ['a', 'b', 'c'] } }`,
+  moving: `{ globals: { effect: "sparkle", ${DIRECT_JUICED} }, segments: { a: { template: 'directory ~/code/cc-candybar' }, b: { template: 'branch main' }, c: { template: 'a moving mark' } }, root: { h: ['a', 'b', 'c'] } }`,
   // A glyph that turns every thirtieth of a second, as a lane toggle's spinner
   // does, so every frame the daemon draws while it moves is a new one.
-  turning: `{ globals: { renderer: "juiced" }, segments: { mark: { template: '{{ frames ${1 / 30} "a" ${1 / 30} "b" ${1 / 30} "c" }}' } }, root: { h: ['mark'] } }`,
-  still: `{ globals: { renderer: "juiced" }, segments: { mark: { template: 'a still mark' } }, root: { h: ['mark'] } }`,
+  turning: `{ globals: { ${DIRECT_JUICED} }, segments: { mark: { template: '{{ frames ${1 / 30} "a" ${1 / 30} "b" ${1 / 30} "c" }}' } }, root: { h: ['mark'] } }`,
+  still: `{ globals: { ${DIRECT_JUICED} }, segments: { mark: { template: 'a still mark' } }, root: { h: ['mark'] } }`,
   // A glyph that turns once a second, the bar's only motion, as the effort
   // gauge at max does.
-  beat: `{ globals: { renderer: "juiced" }, segments: { mark: { template: '{{ frames 1 "tick" 1 "tock" }}' } }, root: { h: ['mark'] } }`,
+  beat: `{ globals: { ${DIRECT_JUICED} }, segments: { mark: { template: '{{ frames 1 "tick" 1 "tock" }}' } }, root: { h: ['mark'] } }`,
   off: `{ segments: { mark: { template: 'an unswitched mark' } }, root: { h: ['mark'] } }`,
   fileLane: `{ segments: { mark: { template: 'a configured mark' } }, root: { h: ['mark'] } }`,
   // The pane alone draws the bar elsewhere. It has its own file, since
@@ -122,18 +133,18 @@ const CONFIGS = {
   handoffMoving: `{ globals: { effect: "sparkle", renderer: "tmux" }, segments: { mark: { template: 'a moving mark' } }, root: { h: ['mark'] } }`,
   // Moves, and carries a load warning (a duplicate key) the indicator
   // shows on every frame.
-  warned: `{ globals: { effect: "sparkle", effect: "sparkle", renderer: "juiced" }, segments: { mark: { template: 'a warned mark' } }, root: { h: ['mark'] } }`,
+  warned: `{ globals: { effect: "sparkle", effect: "sparkle", ${DIRECT_JUICED} }, segments: { mark: { template: 'a warned mark' } }, root: { h: ['mark'] } }`,
   // The same, drawn in the tmux pane.
   warnedPane: `{ globals: { effect: "sparkle", effect: "sparkle", renderer: "tmux" }, segments: { mark: { template: 'a warned mark' } }, root: { h: ['mark'] } }`,
   // The request has a valid palette. The feed alone discovers a warning,
   // and nothing in its bar changes with the clock.
-  idleFeedWarning: `{ globals: { renderer: "juiced", palette: '{{ if eq .by "feed" }}no-such-theme{{ else }}dracula{{ end }}' }, variables: { by: { kind: "input", path: "drawing.by" } }, segments: { mark: { template: 'an idle mark' } }, root: { h: ['mark'] } }`,
+  idleFeedWarning: `{ globals: { ${DIRECT_JUICED}, palette: '{{ if eq .by "feed" }}no-such-theme{{ else }}dracula{{ end }}' }, variables: { by: { kind: "input", path: "drawing.by" } }, segments: { mark: { template: 'an idle mark' } }, root: { h: ['mark'] } }`,
   // Reads the draw's pointer: what the surface delivers and the action the
   // pointer is on.
   pointed: `{ globals: { renderer: "tmux" }, segments: { mark: { template: '{{ if eq .hover "" }}no hover{{ else }}over {{ .hover }}{{ end }} on {{ .surface }}' } }, root: { h: ['mark'] } }`,
   // The same, drawn in the window.
   pointedWindow: `{ globals: { renderer: "web" }, segments: { mark: { template: '{{ if eq .hover "" }}no hover{{ else }}over {{ .hover }}{{ end }} on {{ .surface }}' } }, root: { h: ['mark'] } }`,
-  toggle: `{ globals: { renderer: "juiced" }, variables: { face: { kind: "state", key: "face", default: "shut" } }, actions: { flip: { set: "face", cycle: ["shut", "open"] } }, segments: { door: { template: '{{ action "flip" "door shut" "door open" }}' } }, root: { h: ['door'] } }`,
+  toggle: `{ globals: { ${DIRECT_JUICED} }, variables: { face: { kind: "state", key: "face", default: "shut" } }, actions: { flip: { set: "face", cycle: ["shut", "open"] } }, segments: { door: { template: '{{ action "flip" "door shut" "door open" }}' } }, root: { h: ['door'] } }`,
   // The same door drawn in a window that follows the session. Its own file,
   // since the handoff's reset button rewrites the file it names.
   windowed: `{ globals: { renderer: "web" }, variables: { face: { kind: "state", key: "face", default: "shut" } }, actions: { flip: { set: "face", cycle: ["shut", "open"] } }, segments: { door: { template: '{{ action "flip" "door shut" "door open" }}' } }, root: { h: ['door'] } }`,
@@ -288,6 +299,88 @@ const closedSummary = async (
   return line!;
 };
 
+// [LAW:no-ambient-temporal-coupling] The statusline lane's `framesOf`, for a
+// feed opened once its session has settled: its first transcript read has
+// ended and its renderer holds what the read left. What a case that measures
+// a quiet feed, by the wakes it counts or the frames it draws, gets its feed
+// from. A render is asked until its bar draws nothing pending, which says
+// nothing of a lane the bar does not read, and a view tells its feed when
+// anything in its session's world state moves. So a feed opened while that
+// read is out is woken by each lane the read lands, whatever the bar reads: a
+// `data` wake it counts, and a frame it draws ahead of the bar's own next.
+// The read's end is the daemon's own line. The render asked after it takes the
+// world state at its own slot, so the renderer holds all the read left before
+// the feed opens, and a delivery still queued behind it brings an equal state,
+// which wakes nothing. Asked of a session that has rendered: its first request
+// is what starts the read.
+async function settledFramesOf(
+  session: {
+    readonly sockPath: string;
+    readonly env: NodeJS.ProcessEnv;
+    readonly sessionId: string;
+    readonly cwd: string;
+    readonly args: string[];
+  },
+  during: Parameters<typeof framesOf>[2],
+): Promise<Pushed[]> {
+  const { sockPath, env, sessionId, cwd, args } = session;
+  const read = `] transcript refresh sid=${valueOf(sessionId)} `;
+  await loggedLines(
+    env,
+    // A read its owner abandoned states no outcome: its lanes are still out.
+    (lines) =>
+      lines.filter((l) => l.includes(read) && fieldsOf(l).has("outcome")),
+    (ended) => ended.length > 0,
+    `the end of ${sessionId}'s first transcript read`,
+  );
+  await render(sockPath, sessionId, cwd, {}, args);
+  return framesOf(sockPath, sessionId, during);
+}
+
+// [LAW:no-ambient-temporal-coupling] The transcript parser a daemon here is
+// built over, with a gate a case shuts: a parse that arrives while it is shut
+// waits there until the case opens it, so a transcript read ends when the
+// case says, never when the machine gets to it. Open, it parses in place, as
+// every worker daemon's parser does. Only a transcript that exists is parsed.
+function gatedParser() {
+  const parser = inProcessParser();
+  const changes = testChanges();
+  let gate = { opened: Promise.resolve(), arrived: 0 };
+  const port: TranscriptParserPort = () => ({
+    parse: async (bytes, format) => {
+      const at = gate;
+      at.arrived++;
+      changes.notify();
+      await at.opened;
+      return parser.parse(bytes, format);
+    },
+    close: () => parser.close(),
+  });
+  return {
+    port,
+    // Shut from here until `open`, which the test's end calls too, so a case
+    // that fails leaves no read waiting at it.
+    shut() {
+      let open!: () => void;
+      const closed = {
+        opened: new Promise<void>((resolve) => (open = resolve)),
+        arrived: 0,
+      };
+      gate = closed;
+      atTestEnd("the transcript parser's gate", open);
+      return {
+        open,
+        // A parse waiting at the gate: its read is out, and stays out.
+        held: () =>
+          changes.waitFor(
+            () => closed.arrived > 0,
+            "a transcript parse waiting at the gate",
+          ),
+      };
+    },
+  };
+}
+
 describe("a subscriber receives a session's frames as the bar moves", () => {
   let sockPath: string;
   let env: NodeJS.ProcessEnv;
@@ -295,6 +388,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
   let daemon: InWorkerDaemon;
   const draws = drawRecords();
   const poll = watchClock();
+  const parser = gatedParser();
 
   const args = (name: keyof typeof CONFIGS): string[] => [
     "cc-candybar",
@@ -322,6 +416,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     daemon = startDaemon(prepared.env, {
       renderer: draws.renderer,
       watchClock: poll,
+      transcriptParser: parser.port,
       tmuxObserver: () => ({
         observe(_socket, _format, events) {
           // The source exists in a detached session and has no viewer.
@@ -416,9 +511,16 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       new RegExp(`${POLLED}.*a still mark`, "su"),
     );
     let drawn = 0;
-    const frames = await framesOf(
-      sockPath,
-      "feed-still",
+    // The feed opens on a settled session, so the draws counted are the still
+    // bar's own.
+    const frames = await settledFramesOf(
+      {
+        sockPath,
+        env,
+        sessionId: "feed-still",
+        cwd: projectDir,
+        args: args("still"),
+      },
       async ({ received, waitFor }) => {
         await waitFor(() => received.length > 0, "the first frame");
         const before = (await feedStats()).drawn;
@@ -472,9 +574,15 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     await render(sockPath, "feed-beat", projectDir, {}, args("beat"));
     let drawn = 0;
     let pushed = 0;
-    const frames = await framesOf(
-      sockPath,
-      "feed-beat",
+    // The feed opens on a settled session, so every draw counted is a turn's.
+    const frames = await settledFramesOf(
+      {
+        sockPath,
+        env,
+        sessionId: "feed-beat",
+        cwd: projectDir,
+        args: args("beat"),
+      },
       async ({ received, waitFor }) => {
         await waitFor(() => received.length > 0, "the first frame");
         // [LAW:no-ambient-temporal-coupling] The renderer counts a draw and
@@ -525,15 +633,20 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const bar = await render(sockPath, sid, projectDir, {}, args("warned"));
     await click(sockPath, viewerLink(bar, "open")!.url);
     let drawn = 0;
-    await framesOf(sockPath, sid, async ({ received, waitFor }) => {
-      await waitFor(
-        () => bars(received).some((o) => /\[1\/1\]/u.test(textOf(o))),
-        "a frame showing the viewer",
-      );
-      const before = await feedStats();
-      await sleep(2000);
-      drawn = (await feedStats()).drawn - before.drawn;
-    });
+    // The feed opens on a settled session, so the draws counted are the
+    // viewer's own.
+    await settledFramesOf(
+      { sockPath, env, sessionId: sid, cwd: projectDir, args: args("warned") },
+      async ({ received, waitFor }) => {
+        await waitFor(
+          () => bars(received).some((o) => /\[1\/1\]/u.test(textOf(o))),
+          "a frame showing the viewer",
+        );
+        const before = await feedStats();
+        await sleep(2000);
+        drawn = (await feedStats()).drawn - before.drawn;
+      },
+    );
     // The viewer is still text: two still periods, not sixty moving ones.
     expect(drawn).toBeLessThanOrEqual(4);
   });
@@ -546,6 +659,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       {},
       args("toggle"),
     );
+    let firstAt = 0;
     let secondAt = 0;
     const frames = await framesOf(
       sockPath,
@@ -554,6 +668,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
         // The click lands the moment the bar's first frame is in.
         await waitFor(() => received.length > 0, "the bar before the click");
         await click(sockPath, urlWriting(shut, "face", "open", TOGGLE_CONFIG));
+        firstAt = elapsed();
         await waitFor(() => received.length > 1, "the clicked bar");
         // A second click 100 ms after the first, inside the still period the
         // first one's frame started: it too is drawn within the feed's spacing,
@@ -574,12 +689,12 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     ]);
     // Measured from the click's answer, so a loop held up before it delays
     // both alike.
+    expect(frames[1]!.at - firstAt).toBeLessThan(FEED_PERIODS.still / 2);
     expect(frames[2]!.at - secondAt).toBeLessThan(FEED_PERIODS.still / 2);
-    // [LAW:no-ambient-temporal-coupling] The still bar's next frame falls due
-    // a period after its first STARTED drawing, which is after the
-    // subscription opened, so a frame in before a period from then can only be
-    // the click's.
-    expect(frames[1]!.at).toBeLessThan(FEED_PERIODS.still);
+    // [LAW:no-ambient-temporal-coupling] That both clicks reached the feed as
+    // interaction wakes is read from the feed's own count, not inferred from
+    // when frames arrived; the bounds above prove each was drawn at once.
+    expect(await closedSummary(env, "feed-click")).toMatch(/[ ,=]interaction:2[ ,]/u);
   });
 
   // A `watch_file` that names a file is polled, so its wake trails the write
@@ -592,24 +707,19 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const config = path.join(projectDir, "source-poll.json5");
     writeFileSync(
       config,
-      `{ globals: { renderer: "juiced" }, variables: { status: { kind: "file", path: ${JSON.stringify(statusFile)}, parse: { text: true }, cache: { watch_file: ${JSON.stringify(statusFile)} }, default: "?" } }, segments: { mark: { template: 'status {{ .status }}' } }, root: { h: ['mark'] } }`,
+      `{ globals: { ${DIRECT_JUICED} }, variables: { status: { kind: "file", path: ${JSON.stringify(statusFile)}, parse: { text: true }, cache: { watch_file: ${JSON.stringify(statusFile)} }, default: "?" } }, segments: { mark: { template: 'status {{ .status }}' } }, root: { h: ['mark'] } }`,
     );
-    await render(sockPath, sid, projectDir, {}, [
-      "cc-candybar",
-      "--config",
-      config,
-    ]);
-    const frames = await framesOf(
-      sockPath,
-      sid,
+    const argv = ["cc-candybar", "--config", config];
+    await render(sockPath, sid, projectDir, {}, argv);
+    // The feed opens on a settled session, so the wakes it counts are the
+    // rewrite's.
+    const frames = await settledFramesOf(
+      { sockPath, env, sessionId: sid, cwd: projectDir, args: argv },
       async ({ received, waitFor }) => {
         await waitFor(() => received.length > 0, "the bar before the write");
         writeAtomic(statusFile, "red");
         poll.sweep();
-        await waitFor(
-          () => shows(received, "status red"),
-          "the rewritten value",
-        );
+        await waitFor(() => shows(received, "status red"), "the rewritten value");
       },
     );
     expect(bars(frames).map(textOf)).toEqual([
@@ -623,7 +733,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     const sid = "feed-reload-wake";
     const config = path.join(projectDir, "reload-wake.json5");
     const configOf = (mark: string): string =>
-      `{ globals: { renderer: "juiced" }, segments: { mark: { template: '${mark}' } }, root: { h: ['mark'] } }`;
+      `{ globals: { ${DIRECT_JUICED} }, segments: { mark: { template: '${mark}' } }, root: { h: ['mark'] } }`;
     writeFileSync(config, configOf("before the save"));
     await render(sockPath, sid, projectDir, {}, [
       "cc-candybar",
@@ -1308,10 +1418,24 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
 
   test("a warning an idle lane's frame meets is counted by a frame, with no wake of its own", async () => {
     const sid = "feed-idle-warning";
-    await render(sockPath, sid, projectDir, {}, args("idleFeedWarning"));
-    const frames = await framesOf(
-      sockPath,
-      sid,
+    // [LAW:no-ambient-temporal-coupling] The session's first transcript read
+    // is still out when its first render is answered, whatever the host's
+    // speed: its parse waits at the gate until the answer is in. Left to the
+    // host, it ends on either side of a feed opened straight after that
+    // answer. Only a transcript that exists is parsed, so the session has a
+    // directory and a transcript of its own.
+    const cwd = path.join(projectDir, sid);
+    mkdirSync(cwd);
+    writeFileSync(
+      hookData(sid, cwd).transcript_path,
+      mainChain.user({ at: new Date(), content: "a prompt" }),
+    );
+    const gate = parser.shut();
+    await render(sockPath, sid, cwd, {}, args("idleFeedWarning"));
+    await gate.held();
+    gate.open();
+    const frames = await settledFramesOf(
+      { sockPath, env, sessionId: sid, cwd, args: args("idleFeedWarning") },
       async ({ received, waitFor }) => {
         await waitFor(
           () => received.some((f) => shows([f], "⚠ 1")),
@@ -1324,7 +1448,12 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
     expect(shows([frames[0]!], "⚠ 1")).toBe(false);
     const onset = frames.findIndex((frame) => shows([frame], "⚠ 1"));
     expect(onset).toBeGreaterThan(0);
-    expect(frames[onset]!.at - frames[onset - 1]!.at).toBeGreaterThan(500);
+    // [LAW:no-ambient-temporal-coupling] "No wake of its own" is read from
+    // the feed's own count of what woke it, not from when frames arrived: a
+    // late idle frame makes the next ordinary draw look like a wake.
+    // [LAW:one-source-of-truth] Every cause the feed counts reads 0, whatever
+    // the causes are; the list itself lives with the feed.
+    expect(await closedSummary(env, sid)).toMatch(/ woke=\w+:0(,\w+:0)* /u);
   });
 
   test("a frame records nothing: no session-state write", async () => {
@@ -1451,17 +1580,15 @@ test("a file source rewritten between requests is pushed within the feed's spaci
   const config = path.join(projectDir, "source-wake.json5");
   writeFileSync(
     config,
-    `{ globals: { renderer: "juiced" }, variables: { status: { kind: "file", path: ${JSON.stringify(statusFile)}, parse: { text: true }, cache: { watch_file: ${JSON.stringify(statusDir)} }, default: "?" } }, segments: { mark: { template: 'status {{ .status }}' } }, root: { h: ['mark'] } }`,
+    `{ globals: { ${DIRECT_JUICED} }, variables: { status: { kind: "file", path: ${JSON.stringify(statusFile)}, parse: { text: true }, cache: { watch_file: ${JSON.stringify(statusDir)} }, default: "?" } }, segments: { mark: { template: 'status {{ .status }}' } }, root: { h: ['mark'] } }`,
   );
-  await render(sockPath, sid, projectDir, {}, [
-    "cc-candybar",
-    "--config",
-    config,
-  ]);
+  const argv = ["cc-candybar", "--config", config];
+  await render(sockPath, sid, projectDir, {}, argv);
   let wrote = 0;
-  const frames = await framesOf(
-    sockPath,
-    sid,
+  // The feed opens on a settled session, so the wakes it counts are the
+  // rewrites'.
+  const frames = await settledFramesOf(
+    { sockPath, env, sessionId: sid, cwd: projectDir, args: argv },
     async ({ received, elapsed, waitFor, untilWritten }) => {
       await waitFor(() => received.length > 0, "the bar before the write");
       // [LAW:no-ambient-temporal-coupling] The watch has no ready signal, so

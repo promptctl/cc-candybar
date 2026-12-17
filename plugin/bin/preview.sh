@@ -93,20 +93,20 @@ process.stdout.write(JSON.stringify({
 JS
 }
 
-# [LAW:no-ambient-temporal-coupling] A cold statusline request starts the daemon and can return blank. Repeat the
-# same ordinary request until this session's first frame arrives.
+# [LAW:no-ambient-temporal-coupling] Claude polls again while the daemon
+# starts or the first draw compiles. This one-shot caller supplies those ticks.
+# The CLI reports both states on stdout with a successful exit (outcome-plan.ts).
 render_config() {
-    local file="$1" payload frame deadline=$((SECONDS + 15))
+    local file="$1" payload frame="" deadline=$((SECONDS + 15))
     payload="$(sample_json)" || return
     while ((SECONDS < deadline)); do
         frame="$(cd "${REPO}" && "${CLIENT[@]}" --config-only="${file}" <<<"${payload}")" || return
-        if [[ -n "${frame}" ]]; then
-            printf '%s\n\n' "${frame}"
-            return 0
-        fi
-        sleep 0.1
+        case "$frame" in
+            ""|$'\033[1mCandybar · waiting for daemon…\033[0m'|$'\033[1mCandybar timed out\033[0m · tail -n 40 '*) sleep 0.1 ;;
+            *) printf '%s\n\n' "$frame"; return 0 ;;
+        esac
     done
-    printf 'preview: the cc-candybar daemon returned no frame within 15s\n' >&2
+    printf 'preview: no bar within 15s. Last response: %s\n' "${frame:-empty}" >&2
     return 1
 }
 

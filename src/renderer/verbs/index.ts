@@ -1,4 +1,5 @@
 import { runInAction } from "mobx";
+import { agentOf } from "../../agents/registry.js";
 import { scrollKey, scrollOf } from "../../render/diagnostics.js";
 import { DIAGNOSTICS_VIEWING } from "../../config/door.js";
 import {
@@ -79,6 +80,11 @@ import {
 } from "../../config/disclosure-nest";
 import { DISCLOSURE_CLOSED } from "../../config/disclosure";
 import {
+  LEVEL_KEY,
+  viewLevelOf,
+  type WholeBar,
+} from "../../config/view-level.js";
+import {
   CLICK_MODE_KEY,
   DEFAULT_CLICK_MODE,
   HOVER_KEY,
@@ -88,11 +94,7 @@ import {
 } from "../../config/click-mode";
 import type { Drawing } from "../../config/lanes";
 import { closingView } from "../closing-view";
-import type { Gates } from "../../daemon/foundations/gates";
-import type {
-  Gate,
-  RangeParams,
-} from "../../daemon/foundations/validator-registry";
+import type { Gate, RangeParams } from "../../config/gates/validator-registry";
 import {
   applyLayoutOp as applyLayoutOpToFile,
   deletePreset as deletePresetFromFile,
@@ -100,6 +102,7 @@ import {
   proveLoads,
   readDeclared,
   writePreset,
+  barAt,
   writeDrafts,
   writeThemeDefault,
   writeValues,
@@ -123,6 +126,7 @@ import {
   rangeOf,
   settingSpelling,
   type DslConfig,
+  type ValidatedConfig,
   type Globals,
 } from "../../config/dsl-types";
 import { THEME_DEFAULT_FIELDS } from "../../config/globals-fields";
@@ -132,28 +136,42 @@ import {
   isEditModeKey,
   isPlacementDraftKey,
 } from "../../config/session-key";
+import { placementSettingKey } from "../../config/placement-identity";
 import {
   durableLanding,
+  renderedGlobals,
   placementDrafts,
   placementPickProblems,
   presetSnapshot,
   type PlacementDraft,
   resetLayers,
   settingDrafts,
-  unsavedCount,
+  draftKeys,
   themeDefaultSave,
-  visibleSettings,
+  sessionSettings,
+  settingsSnapshot,
+  type SettingsSnapshot,
 } from "../setting-drafts";
 import {
   CONFIG_KEY_TO_SETTING,
   SETTINGS,
 } from "../../config/setting-projections";
-import { actionValueSpelling } from "../../config/loader/persist-target";
+import {
+  actionValueSpelling,
+  parsePersistTarget,
+  steppedRange,
+} from "../../config/loader/persist-target";
 import {
   stepDeltaIssue,
-  type ControlDomain,
+  type FieldDomain,
+  type RangeDomain,
 } from "../../config/setting-control.js";
-import { memberDomainOf, settingTable } from "../../config/setting-table";
+import {
+  dealOptions,
+  keyDomain,
+  memberDomainOf,
+  settingTable,
+} from "../../config/setting-table";
 import { decodeLayoutOp } from "../../config/layout-ops";
 import {
   VERB_APPLY_LAYOUT_OP,
@@ -161,6 +179,7 @@ import {
   VERB_REDO,
   VERB_BACK,
   VERB_REWIND,
+  VERB_REVERT,
   VERB_RESET_CONFIG,
   VERB_SAVE,
   VERB_SAVE_PRESET,
@@ -223,8 +242,6 @@ import { throwAll } from "../../utils/run-each";
 // What the daemon hands everything that writes a session's state: a click's
 // verb, and the idle close of its menus (`closeIdleMenus`).
 export interface DaemonContext {
-  // What this daemon's clicks may write: the gates its root built.
-  readonly gates: Gates;
   readonly sessionState: SessionStateRW;
   // [LAW:one-source-of-truth] The snapshot the host handed in for an origin:
   // what a click reads and writes its layers from. One not held throws,
@@ -245,7 +262,6 @@ export interface DaemonContext {
   // around each click, so a handler records by writing, never by remembering.
   readonly history: SettingsHistory;
   readonly edits: EditTransactions;
-  readonly editViewChanged: (sid: SessionId) => void;
   // [LAW:one-source-of-truth] The one back history over what a session has
   // open (src/renderer/navigation-history.ts), journaled around each click
   // beside the settings history.
@@ -258,34 +274,51 @@ export interface DaemonContext {
   readonly observeSettings?: (
     sid: SessionId,
     origin: RenderOrigin,
-    config: () => DslConfig,
-    received: Tick,
+    snapshot: () => SettingsSnapshot,
+    receipt: SettingsReceipt,
     animate: boolean,
     ruleSeeds?: ReadonlyMap<string, string>,
   ) =>
-    | ((
-        change: SettingsPresentation,
-        visible: ReadonlyMap<string, string | null>,
-        reselected: readonly string[],
-        dealt: ReadonlyMap<string, readonly string[] | undefined>,
-      ) => void)
+    | {
+        readonly before: SettingsSnapshot["values"];
+        present(
+          change: SettingsPresentation,
+          visible: SettingsSnapshot,
+          reselected: readonly string[],
+          dealt: ReadonlyMap<string, readonly string[]>,
+        ): void;
+      }
     | undefined;
   readonly settingsChanged?: (
     session: SessionId,
     change: SettingsPresentation,
   ) => void;
   readonly clickLanded: (sessionId: SessionId) => void;
-  // [LAW:effects-at-boundaries] The config a session renders with, looked up
-  // by the inputs its last render resolved from (the render cache owns it), so
-  // `save` compares the session against the same config the bar was drawn from.
-  readonly configFor: (origin: RenderOrigin, editing?: SessionId) => DslConfig;
+  // [LAW:effects-at-boundaries] The config `session` renders with at `origin`
+  // (the render cache owns it): its open edit's draft, at the level it views,
+  // so a click is gated, nested and dispatched by the bar it was drawn on.
+  readonly configFor: (
+    origin: RenderOrigin,
+    session: SessionId,
+  ) => ValidatedConfig;
+  // [LAW:one-source-of-truth] The same session's bar at every level: what a
+  // save, a release and an edit's unsaved work compare picks against, since
+  // a write lands in files a view may leave out. A view changes what is drawn
+  // and nothing else.
+  readonly wholeConfigFor: (
+    origin: RenderOrigin,
+    session: SessionId,
+  ) => WholeBar;
   // [LAW:single-enforcer] Where every click's config writes go: changes its
   // turn returns, and its consequence held until they land
   // (src/renderer/config-writes.ts).
   readonly configWrites: ConfigWrites;
   // The storage folder of each source that config declares, from the same
   // render state: what a `run` supersedes.
-  readonly sourcesFor: (origin: RenderOrigin) => DeclaredSources;
+  readonly sourcesFor: (
+    origin: RenderOrigin,
+    session: SessionId,
+  ) => DeclaredSources;
   // What the diagnostic the frame renderer `by` last delivered for the
   // session listed under `key` copies; undefined when it lists none under it.
   readonly diagnosticCopy: (
@@ -293,6 +326,11 @@ export interface DaemonContext {
     by: Drawing["by"],
     key: string,
   ) => string | undefined;
+}
+
+export interface SettingsReceipt {
+  readonly received: Tick;
+  readonly record: RequestFacts;
 }
 
 // Session presentation data. A consumer decides whether it needs any frames.
@@ -458,7 +496,7 @@ const setState: VerbHandler = (rest, ctx) => writeState([{ pairs: rest }], ctx);
 function writeState(batches: readonly StatePairs[], ctx: ClickContext): void {
   const sid = ctx.session;
   const config = sessionConfig(ctx);
-  const gate = ctx.gates.state.gateFor(config);
+  const gate = config.gates.state;
   // [LAW:types-are-the-program] Validate the entire batch before any
   // write. The "validated pairs" array IS the proof that every write
   // about to happen is legal — once it's built, the write loop is
@@ -571,26 +609,62 @@ function writeState(batches: readonly StatePairs[], ctx: ClickContext): void {
 // steps from what the session's config shows (stepFrom).
 const STEP_INT_RE = /^-?\d+$/;
 
+// [LAW:types-are-the-program] What a stepper's key holds: an integer range, on
+// a grid or off one, or the free text of a key no setting is declared at,
+// which only the stepper's own bounds shape.
+type SteppedDomain = Extract<FieldDomain, { readonly kind: "range" | "text" }>;
+
+// [LAW:parse-dont-validate] The domain a step at a session key moves in, read
+// once per click. The load refuses a stepper over a setting of any other
+// kind, so one here is a config the load should have refused: the daemon's
+// fault, thrown as one, never stepped through.
+function steppedDomain(config: DslConfig, key: string): SteppedDomain {
+  const domain = keyDomain(settingTable(config).rows, key);
+  switch (domain.kind) {
+    case "range":
+    case "text":
+      return domain;
+    case "bool":
+    case "from":
+    case "themes":
+    case "multiple":
+      throw new Error(
+        `step-state: "${key}" has a stepper's bounds, and its setting holds no integer range`,
+      );
+  }
+}
+
+// [LAW:one-source-of-truth] The range a step at a persist key moves in: that
+// of the field its target lands a value in, read where the load reads it, so
+// a preset's own globals key steps as its field's plain key does. The load
+// refuses a stepper at every other key, so one here is the daemon's fault,
+// thrown as one.
+function requireSteppedRange(key: string): RangeDomain {
+  const target = parsePersistTarget(key);
+  const range = target === null ? null : steppedRange(target);
+  if (range === null)
+    throw new Error(
+      `step-config: "${key}" has a stepper's bounds, and no integer field holds its value`,
+    );
+  return range;
+}
+
 // [LAW:no-ambient-temporal-coupling] A step that would pass a bound STOPS on it,
 // and only a step taken FROM the bound wraps to the other end — so a stride
 // wider than 1 (a setting's `step`) still reaches both ends, and one click past
 // a bound never lands a value no click was aimed at. The navigation owner is
 // THIS handler (moved off the render side, which is no longer the timing
 // authority for the value). The range gate still owns the [min,max] CLAMP;
-// wrap is navigation, clamp is enforcement.
+// wrap is navigation, clamp is enforcement. A range on a grid takes only a
+// step along the grid and stops on its bounds, never wrapping.
 function stepWithin(
   current: number,
   by: number,
   min: number,
   max: number,
-  domain: ControlDomain | undefined,
+  domain: SteppedDomain,
 ): number {
-  if (
-    domain &&
-    domain !== "bool" &&
-    "min" in domain &&
-    domain.multipleOf !== undefined
-  ) {
+  if (domain.kind === "range" && domain.multipleOf !== undefined) {
     const issue = stepDeltaIssue(domain, by);
     if (issue) throw new BadVerbArgs(issue);
     return Math.max(min, Math.min(max, current + by));
@@ -627,7 +701,7 @@ const stepState: VerbHandler = (args, ctx) => {
   }
   const by = parseInt(byRaw, 10);
   const config = sessionConfig(ctx);
-  const gate = ctx.gates.state.gateFor(config);
+  const gate = config.gates.state;
   // [LAW:no-silent-failure] A key the session's config declares no range for
   // is not a stepper — reject loudly rather than fabricate bounds or silently
   // no-op.
@@ -651,7 +725,7 @@ const stepState: VerbHandler = (args, ctx) => {
     by,
     params.min,
     params.max,
-    settingTable(config).rows.get(key)?.domain,
+    steppedDomain(config, key),
   );
   const result = gate.validate(key, String(next));
   if (!result.ok) throw new BadVerbArgs(`step-state: ${result.reason}`);
@@ -679,7 +753,7 @@ const toggleMember: VerbHandler = (args, ctx) => {
       "toggle-member: expected a setting key, member and rule seed",
     );
   const config = sessionConfig(ctx);
-  const domain = memberDomainOf(settingTable(config).rows.get(key));
+  const domain = memberDomainOf(keyDomain(settingTable(config).rows, key));
   if (domain === undefined)
     throw new BadVerbArgs(
       `toggle-member: "${key}" is not a multi-select setting`,
@@ -885,27 +959,27 @@ function proveLoadsAsLayer(
 // merge of every config the daemon holds.
 function sessionConfig(
   ctx: Pick<ClickContext, "configFor" | "session" | "context">,
-): DslConfig {
-  return ctx.configFor(sessionOrigin(ctx));
+): ValidatedConfig {
+  return ctx.configFor(sessionOrigin(ctx), ctx.session);
 }
 
 function menuContext(
-  ctx: Pick<DaemonContext, "gates" | "edits">,
+  ctx: Pick<DaemonContext, "edits">,
   sid: SessionId,
-  config: DslConfig,
+  config: ValidatedConfig,
 ): MenuContext {
   return {
-    gate: ctx.gates.state.gateFor(config),
+    gate: config.gates.state,
   };
 }
 
 // What the session's config nests; a session the context names nothing of
 // has no config, so nothing nested.
 function nestOf(
-  ctx: DaemonContext,
   origin: RenderOrigin | null,
+  config: (origin: RenderOrigin) => DslConfig,
 ): DisclosureNest {
-  return origin === null ? NO_NEST : disclosureNest(ctx.configFor(origin));
+  return origin === null ? NO_NEST : disclosureNest(config(origin));
 }
 
 // [LAW:single-enforcer] The layer a config write names in the session's
@@ -973,8 +1047,8 @@ const setConfig: VerbHandler = (args, ctx) => {
     args: [key = "", incoming = ""],
   } = configArgs(ctx, "set-config", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
-  const gate = ctx.gates.config.gateFor(config);
+  const config = ctx.configFor(origin, ctx.session);
+  const gate = config.gates.config;
   if (!key) {
     throw new BadVerbArgs(
       `set-config: <key>/<value> is required (have keys: ${gate.listKeys().join(", ")})`,
@@ -983,17 +1057,19 @@ const setConfig: VerbHandler = (args, ctx) => {
   const result = gate.validate(key, incoming);
   if (!result.ok) throw new BadVerbArgs(`set-config: ${result.reason}`);
   const into = heldLayer(ctx, origin, role);
+  // [LAW:one-source-of-truth] The click is gated by the bar it was drawn on,
+  // and lands where the whole bar reads it.
   const landing = durableLanding(
-    config,
+    ctx.wholeConfigFor(origin, sid),
     (k) => ctx.sessionState.get(sid, k),
     key,
   );
-  writeValues(editStore(ctx, sid), into, [[landing.key, result.value]]);
+  writeValues(editStore(ctx, sid), into, [[landing, result.value]]);
   const setting = CONFIG_KEY_TO_SETTING.get(key);
   if (setting !== undefined) ctx.chooseSetting(setting, String(result.value));
   ctx.log(
     "info",
-    `set-config: ${landing.key}=${result.value} → ${into.path} (session=${sid})`,
+    `set-config: ${landing}=${result.value} → ${into.path} (session=${sid})`,
   );
 };
 
@@ -1019,8 +1095,8 @@ const stepConfig: VerbHandler = (args, ctx) => {
   }
   const by = parseInt(byRaw, 10);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
-  const gate = ctx.gates.config.gateFor(config);
+  const config = ctx.configFor(origin, ctx.session);
+  const gate = config.gates.config;
   const params = gate.rangeParamsFor(key);
   if (!params) {
     throw new BadVerbArgs(
@@ -1029,16 +1105,16 @@ const stepConfig: VerbHandler = (args, ctx) => {
     );
   }
   const into = heldLayer(ctx, origin, role);
-  const landing = durableLanding(
-    config,
-    (k) => ctx.sessionState.get(sid, k),
-    key,
-  );
+  const pick = (k: string) => ctx.sessionState.get(sid, k);
+  // [LAW:one-source-of-truth] Where the step lands is the whole bar's, as a
+  // save's is; what it steps from, while the layer declares none, is what
+  // the bar the click was drawn on shows.
+  const landing = durableLanding(ctx.wholeConfigFor(origin, sid), pick, key);
   const store = editStore(ctx, sid);
   const declared = readDeclared(
     into.path,
     requireLayerText(into.path, store.read(into.path)),
-    landing.key,
+    landing,
   );
   // [LAW:no-silent-failure] A layer that declares the key holds an integer, to
   // step from (clamped into the stepper's own range), or something else, which
@@ -1046,7 +1122,7 @@ const stepConfig: VerbHandler = (args, ctx) => {
   // would overwrite what its author wrote.
   if (declared.kind === "other" || declared.kind === "text") {
     throw new BadVerbArgs(
-      `step-config: ${landing.key} holds ${declared.source} in ${into.path}, not an integer to step`,
+      `step-config: ${landing} holds ${declared.source} in ${into.path}, not an integer to step`,
     );
   }
   const current =
@@ -1056,21 +1132,21 @@ const stepConfig: VerbHandler = (args, ctx) => {
           "step-config",
           key,
           params,
-          configKeySeed(landing.globals, key),
+          configKeySeed(renderedGlobals(config, pick), key),
         );
   const next = stepWithin(
     current,
     by,
     params.min,
     params.max,
-    settingTable(config).rows.get(key)?.domain,
+    requireSteppedRange(key),
   );
   const result = gate.validate(key, String(next));
   if (!result.ok) throw new BadVerbArgs(`step-config: ${result.reason}`);
-  writeValues(editStore(ctx, sid), into, [[landing.key, result.value]]);
+  writeValues(editStore(ctx, sid), into, [[landing, result.value]]);
   ctx.log(
     "info",
-    `step-config: ${landing.key} ${current}→${result.value} (by ${by}) → ${into.path} (session=${sid})`,
+    `step-config: ${landing} ${current}→${result.value} (by ${by}) → ${into.path} (session=${sid})`,
   );
 };
 
@@ -1353,8 +1429,7 @@ function declaredName(
 ): string | undefined {
   const declared = readDeclared(file, text, key);
   if (declared.kind !== "text") return undefined;
-  const spell = actionValueSpelling("persist", key);
-  return spell ? spell(declared.value) : declared.value;
+  return actionValueSpelling("persist", key)(declared.value);
 }
 
 // `persist`'s twin of a ring-state step: the option lands in the layer's file
@@ -1370,7 +1445,7 @@ const ringConfig: VerbHandler = (args, ctx) => {
     args: [name = "", ...rest],
   } = configArgs(ctx, "ring-config", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const whole = ctx.wholeConfigFor(origin, ctx.session);
   const into = heldLayer(ctx, origin, role);
   const { ring, next, turn } = landRing(
     "ring-config",
@@ -1386,10 +1461,10 @@ const ringConfig: VerbHandler = (args, ctx) => {
       )
         return r.shown;
       const key = durableLanding(
-        config,
+        whole,
         (k) => ctx.sessionState.get(ctx.session, k),
         r.key,
-      ).key;
+      );
       const declared = declaredName(
         into.path,
         requireLayerText(
@@ -1459,62 +1534,91 @@ const turnPage: VerbHandler = (args, ctx) => {
 
 // Save (brandon-save-undo-bwi.hpi): every unsaved setting lands in the config
 // file as ONE write. The drafts are derived at click time by the SAME function
-// the render counts them with, over the config this session renders with, so
-// the click writes exactly what the `💾 save N` cell counted.
+// the render counts them with, over the bar this session draws, so the click
+// writes exactly what the `💾 save N` cell counted.
 // [LAW:no-ambient-temporal-coupling] The write and the picks it releases are
 // one click, which lands whole (changeLanded): the picks are released in the
 // turn the session's config reloads the file that now holds them, so no frame
 // draws the old file without them, and a write refused here or by the host
 // keeps every draft. Released, the session follows the file again — a later
 // hand edit, another session's save, a reset — instead of pinning over it.
-// [LAW:single-enforcer] Each value re-crosses the gate that admitted it as a
-// session pick (the session's stateGate): a value the gate no longer admits is
-// refused loudly here, never written to the file.
+// [LAW:single-enforcer] Each value re-crosses the gate of the bar it was
+// picked on: a value that gate no longer admits is refused loudly here, never
+// written to the file.
+//
+// [LAW:one-source-of-truth] A save is judged by the bar it was drawn on: the
+// level the session draws at, loaded from the files as the click reads them
+// by the view's own cut. A pick that bar already draws is no draft, and the
+// write must leave that bar drawing every pick, so nothing is left unsaved
+// and the bar does not move. Drawn at the level it writes (the save menu's
+// confirm), that holds whatever a more specific level sets, which shows once
+// the view is let go. Drawn with a level above the one it writes, a pick that
+// level sets over it is refused, since saving it would move the bar.
 const save: VerbHandler = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const store = editStore(ctx, sid);
+  const into = heldLayer(ctx, origin, role);
+  const whole = ctx.wholeConfigFor(origin, sid);
+  const at = viewLevelOf(ctx.sessionState.get(sid, LEVEL_KEY), whole);
+  const drawn = barAt(store, into, at);
   const pick = (key: string) => ctx.sessionState.get(sid, key);
-  const drafts = settingDrafts(config, pick);
-  const placements = placementDrafts(config, pick);
+  const drafts = settingDrafts(drawn, pick);
+  const placements = placementDrafts(drawn, pick);
+  // A pick the drawn bar cannot hold that the whole bar can (a preset only a
+  // level above declares) is no draft here and no stale pick: it stays.
+  const settled = { domain: whole };
   // Nothing unsaved writes nothing — a second click on a bar drawn before the
-  // first save released its picks — so it is never a failure the bar reports,
-  // and the bar draws what the file holds. It still settles the session: a
-  // pick that is no draft (a stale one) is released, as any save releases it.
+  // first save released its picks — and is no failure of its own, so the bar
+  // draws what the file holds. It still settles the session: a pick that is
+  // no draft (a stale one) is released, as any save releases it.
   if (drafts.length + placements.length === 0) {
-    ctx.log("info", `save: nothing unsaved (session=${sid})`);
-    releaseSaved(ctx, config);
+    ctx.log(
+      "info",
+      `save: nothing unsaved at the ${role} level, drawn at ${at} (session=${sid})`,
+    );
+    releaseSaved(ctx, drawn, settled);
     ctx.finishEdit("save");
     return;
   }
-  const gate = ctx.gates.state.gateFor(config);
+  const gate = drawn.gates.state;
   const pairs = drafts.map((d): readonly [string, string] => {
     const result = gate.validate(d.sessionKey, d.value);
     if (!result.ok) throw new BadVerbArgs(`save: ${result.reason}`);
     return [d.target, result.value];
   });
   gatePlacements("save", gate, placements);
-  const into = heldLayer(ctx, origin, role);
-  releaseSaved(ctx, writeDrafts(editStore(ctx, sid), into, pairs, placements));
+  const unsettled = (bar: DslConfig) => draftKeys(bar, pick);
+  releaseSaved(
+    ctx,
+    writeDrafts(store, into, pairs, placements, at, unsettled),
+    settled,
+  );
   ctx.finishEdit("save");
   ctx.log(
     "info",
     `save: ${[
       ...pairs.map(([k, v]) => `${k}=${v}`),
       ...placements.map(placementLog),
-    ].join(" ")} → ${into.path} (session=${sid})`,
+    ].join(
+      " ",
+    )} → ${role} level, ${into.path}, drawn at ${at} (session=${sid})`,
   );
 };
 
 // [LAW:single-enforcer] THE release every save makes: a save is the user
 // deciding what the bar draws, so once `written` holds it, every pick of a
 // setting that is no draft against `written` lets go — the session follows
-// the file again. A pick its setting cannot hold is never written and never a
-// draft, so a save releases it too, and the bar keeps what was saved when
-// its domain returns. `movedOn` are the drafts the write put somewhere else
-// (save as preset lays a preset's drafts into its copy), which stay drafts
-// against the file they came from and are released all the same. Only a pick
+// the file again. A pick its setting cannot hold on the whole bar (`domain`,
+// which is `written` for a write the whole bar judges) is never written and
+// never a draft, so a save releases it too, and the bar keeps what was saved
+// when its domain returns. A pick only `written` cannot hold is the person's
+// to save at a level that can, so it stays. `movedOn` are the drafts the
+// write put somewhere else: save as preset takes the look into its copy, which
+// is the person's choice not to change the presets they had, so a
+// per-segment pick it wrote there is released though every other preset
+// placing the address goes back to the files. Only a pick
 // the session holds is released: letting go of nothing writes nothing, which
 // matters for an edit mode key with no edit open.
 //
@@ -1528,36 +1632,45 @@ function releaseSaved(
   settled: {
     readonly read?: (key: string) => string | null;
     readonly movedOn?: readonly string[];
+    readonly domain?: DslConfig;
   } = {},
 ): void {
   const sid = ctx.session;
   const pick =
     settled.read ?? ((key: string) => ctx.sessionState.get(sid, key));
-  const drafted = new Set([
-    ...settingDrafts(written, pick).map((d) => d.sessionKey),
-    ...placementDrafts(written, pick).map((p) => p.key),
-  ]);
+  const drafted = new Set(draftKeys(written, pick));
   for (const key of settled.movedOn ?? []) drafted.delete(key);
-  // [LAW:nothing-unseen] A release that lets go of a stale pick is a decision
-  // the save made for the user: the log names it.
-  const released = [...settingTable(written).rows].flatMap(([key, row]) => {
+  const domain = settingTable(settled.domain ?? written).rows;
+  const holdable = (key: string, raw: string): boolean =>
+    domain.get(key)?.parse(raw) != null;
+  // [LAW:nothing-unseen] A release that lets go of a stale pick, and a pick
+  // kept because only a level above can hold it, are decisions the save made
+  // for the user: the log names them.
+  const settles = [...settingTable(written).rows].flatMap(([key, row]) => {
     const raw = pick(key);
-    return drafted.has(key) || raw === null
-      ? []
-      : [{ key, stale: row.parse(raw) === null }];
+    if (drafted.has(key) || raw === null) return [];
+    const held = row.parse(raw) !== null;
+    return [{ key, stale: !held, kept: !held && holdable(key, raw) }];
   });
+  const released = settles.filter((s) => !s.kept);
+  const kept = settles.filter((s) => s.kept);
   for (const { key } of released) ctx.sessionState.clear(sid, key);
   if (released.length > 0)
     ctx.log(
       "info",
       `released: ${released.map((r) => `${r.key}${r.stale ? " (stale)" : ""}`).join(" ")} (session=${sid})`,
     );
+  if (kept.length > 0)
+    ctx.log(
+      "info",
+      `kept: ${kept.map((k) => k.key).join(" ")} (a level above declares the value, session=${sid})`,
+    );
 }
 
 // [LAW:single-enforcer] A placement's value re-crosses the gate its control's
 // click passed, as a display setting's does.
 const placementLog = (p: PlacementDraft): string =>
-  `${p.preset}/${p.id}.settings.${p.setting}=${settingSpelling(p.value)}`;
+  `placements.${p.address.id}.${p.address.segment}.${p.setting}=${settingSpelling(p.value)}`;
 
 function gatePlacements(
   verb: string,
@@ -1584,11 +1697,11 @@ const savePreset: VerbHandler = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save-preset", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.wholeConfigFor(origin, ctx.session);
   const snapshot = presetSnapshot(config, (key) =>
     ctx.sessionState.get(sid, key),
   );
-  const gate = ctx.gates.state.gateFor(config);
+  const gate = config.gates.state;
   const picks = snapshot.picks.map((d): readonly [keyof Globals, string] => {
     const result = gate.validate(d.sessionKey, d.value);
     if (!result.ok) throw new BadVerbArgs(`save-preset: ${result.reason}`);
@@ -1602,6 +1715,9 @@ const savePreset: VerbHandler = (args, ctx) => {
     snapshot.from,
     snapshot.globals,
     picks,
+    // A new preset is a copy of a layout, so the settings its placements
+    // take are written on the copy's nodes: an address would reach every
+    // preset placing it, not the one being made.
     snapshot.placements,
   );
   ctx.sessionState.set(sid, SETTINGS.preset.sessionKey, name);
@@ -1634,7 +1750,7 @@ const saveThemeDefault: VerbHandler = (args, ctx) => {
   const sid = ctx.session;
   const { role } = configArgs(ctx, "save-theme-default", args);
   const origin = sessionOrigin(ctx);
-  const config = ctx.configFor(origin);
+  const config = ctx.wholeConfigFor(origin, ctx.session);
   const save = themeDefaultSave(config, (key) =>
     ctx.sessionState.get(sid, key),
   );
@@ -1691,7 +1807,7 @@ const resetConfig: VerbHandler = (args, ctx) => {
   const sid = ctx.session;
   const { role, args: keys } = configArgs(ctx, "reset-config", args);
   const origin = sessionOrigin(ctx);
-  const known = ctx.gates.config.gateFor(ctx.configFor(origin)).listKeys();
+  const known = ctx.configFor(origin, ctx.session).gates.config.listKeys();
   const unknown =
     keys.length === 0 ? [""] : keys.filter((k) => !known.includes(k));
   if (unknown.length > 0) {
@@ -1728,7 +1844,7 @@ const applyLayoutOp: VerbHandler = (args, ctx) => {
     args: [key = "", opToken = ""],
   } = configArgs(ctx, "apply-layout-op", args);
   const origin = sessionOrigin(ctx);
-  const gate = ctx.gates.config.gateFor(ctx.configFor(origin));
+  const gate = ctx.configFor(origin, ctx.session).gates.config;
   if (!key) {
     throw new BadVerbArgs(
       `apply-layout-op: <key>/<op> is required (have: ${gate.listKeys().join(", ")})`,
@@ -1794,6 +1910,25 @@ const rewind: VerbHandler = (_args, ctx) => {
   ctx.log("info", `rewind: discarded draft (session=${sid})`);
 };
 
+// Revert: every pick the session level holds dropped, a pick another program
+// wrote into the session's file included, so the bar draws what the config
+// files give.
+// [LAW:one-source-of-truth] Which settings it drops is the session level's
+// own `picked`, the count that offers it, never a list of kinds of setting,
+// so a kind that comes to wait there is dropped with no change here. Each
+// clear passes the click's journal, so one undo puts every one back.
+// [LAW:nothing-unseen] It logs what it dropped, or that it dropped nothing:
+// a click on a bar drawn before an earlier revert landed.
+const revert: VerbHandler = (_args, ctx) => {
+  const sid = ctx.session;
+  const dropped = [...ctx.sessionState.picked(sid)];
+  for (const key of dropped) ctx.sessionState.clear(sid, key);
+  ctx.log(
+    "info",
+    `revert: dropped ${dropped.join(" ") || "nothing"} (session=${sid})`,
+  );
+};
+
 // undo's mirror — steps the same history forward one click.
 const redo: VerbHandler = (_args, ctx) => {
   const sid = ctx.session;
@@ -1811,7 +1946,7 @@ const slash: VerbHandler = (args, ctx) => {
   const [line = ""] = args;
   const sid = ctx.session;
   const declared = Object.values(
-    ctx.configFor(sessionOrigin(ctx)).actions,
+    ctx.configFor(sessionOrigin(ctx), ctx.session).actions,
   ).filter((a): a is SlashAction => "slash" in a);
   const action = declared.find((a) => a.slash === line);
   if (action === undefined) {
@@ -1828,23 +1963,48 @@ const slash: VerbHandler = (args, ctx) => {
     throw new BadVerbArgs(
       `${line} was not typed: the daemon holds no request of session ${sid}, so its pane is not known until its next request`,
     );
-  // [LAW:single-enforcer] The feeder's declared actions, enforced where the
-  // typing is asked for: a session whose agent did not declare pane actions
-  // is never typed into, and the click says why.
-  if (live.sighting.capabilities.actions !== "pane")
+  // [LAW:single-enforcer] The agent's actions, enforced where the typing is
+  // asked for: a session whose agent takes no pane input is never typed
+  // into, and the click says why.
+  const agent = agentOf(live.sighting.agent);
+  if (agent.actions.kind !== "pane")
     throw new BadVerbArgs(
-      `${line} was not typed: ${live.sighting.agent} sessions do not take typed input through candybar (their feeder declared ${JSON.stringify(live.sighting.capabilities.actions)} actions)`,
+      `${line} was not typed: ${agent.displayName} sessions do not take typed input through candybar (it takes ${agent.actions.kind === "menu" ? "menu actions only" : "no actions"})`,
     );
+  // [LAW:dataflow-not-control-flow] What keeps the agent's prompt from a
+  // typed line (a pending tool confirmation, a Vim mode) is a fact the
+  // agent's profile read off the payload, never an agent-name conditional.
+  const blocked = live.sighting.facts?.inputBlockedBy;
+  if (blocked !== undefined)
+    throw new BadVerbArgs(`${line} was not typed: ${blocked}`);
   const pane = tmuxPaneOf(live.hints.tmux);
   if (pane.kind === "refused")
     throw new BadVerbArgs(`${line} was not typed: ${pane.reason}`);
   ask(ctx, {
     kind: "type-slash",
     session: sid,
+    agent: agent.id,
     pane: pane.hint,
     line: action.slash,
   });
 };
+
+// [LAW:no-silent-failure] The strip of a change a deal implied, from its
+// setting's options. It can land on a legal custom value: that extra member
+// rides on the recorded strip so a new config cannot reorder a spin.
+function impliedStrip(
+  config: DslConfig,
+  key: string,
+  after: string,
+): readonly string[] {
+  const row = settingTable(config).rows.get(key);
+  if (row === undefined)
+    throw new Error(`deal: no setting "${key}" for an implied change to spin`);
+  const options = dealOptions(row, configOptionDomains(config));
+  return options.length === 0 || options.includes(after)
+    ? options
+    : [after, ...options];
+}
 
 // ─── Run (a `run` action) ───────────────────────────────────────────────────
 
@@ -1856,14 +2016,14 @@ function runOf(
 ): Extract<ActRequest, { kind: "run" }> {
   const sid = ctx.session;
   const origin = sessionOrigin(ctx);
-  const actions = ctx.configFor(origin).actions;
+  const actions = ctx.configFor(origin, ctx.session).actions;
   const decl = Object.hasOwn(actions, action) ? actions[action] : undefined;
   if (decl === undefined || !("run" in decl)) {
     throw new BadVerbArgs(
       `"${action}" is not a run action this session's config declares`,
     );
   }
-  const sources = ctx.sourcesFor(origin);
+  const sources = ctx.sourcesFor(origin, ctx.session);
   return {
     kind: "run",
     session: sid,
@@ -1902,6 +2062,7 @@ const SESSION_HANDLERS: Record<
   [VERB_REDO]: redo,
   [VERB_BACK]: back,
   [VERB_REWIND]: rewind,
+  [VERB_REVERT]: revert,
   [VERB_SLASH]: slash,
   [VERB_COPY_DIAGNOSTIC]: copyDiagnostic,
   [VERB_SCROLL_DIAGNOSTIC]: scrollDiagnostic,
@@ -1983,7 +2144,7 @@ function journaled<C extends DaemonContext>(
   ctx: C,
   effects: Effect[],
   handler: (ctx: Journaled<C>) => void,
-  received?: Tick,
+  receipt?: SettingsReceipt,
   animate = false,
   ruleSeeds?: ReadonlyMap<string, string>,
 ): void {
@@ -2015,7 +2176,6 @@ function journaled<C extends DaemonContext>(
           ...ctx,
           snapshotFor: (of: RenderOrigin) =>
             ctx.edits.revision(of, sid)?.snapshot ?? ctx.snapshotFor(of),
-          configFor: (of: RenderOrigin) => ctx.configFor(of, sid),
         };
   const edit = draft?.begin((file, text, read) =>
     proveLoadsAsLayer(scoped, origin, file, text, read),
@@ -2042,7 +2202,10 @@ function journaled<C extends DaemonContext>(
   const failures: unknown[] = [];
   const sessionState = closingView(
     writes,
-    (target) => (target === sid ? nestOf(scoped, origin) : NO_NEST),
+    (target) =>
+      target === sid
+        ? nestOf(origin, (of) => scoped.configFor(of, sid))
+        : NO_NEST,
     (line) => ctx.log("info", line),
   );
   // [LAW:single-enforcer] Choosing a menu uses the same disclosure rules as
@@ -2090,7 +2253,7 @@ function journaled<C extends DaemonContext>(
           destination,
           files,
           ctx.snapshotFor(origin),
-          settingTable(scoped.configFor(origin)).rows,
+          settingTable(scoped.wholeConfigFor(origin, sid)).rows,
         );
         proveSettingPicks(
           {
@@ -2151,10 +2314,11 @@ function journaled<C extends DaemonContext>(
     if (origin !== null && picks.some((p) => isPlacementDraftKey(p.key))) {
       const touched = new Set(picks.map((p) => p.key));
       const guards = new Set<string>();
-      for (const row of settingTable(scoped.configFor(origin)).placements) {
+      for (const row of settingTable(scoped.wholeConfigFor(origin, sid))
+        .placements) {
         const floor = rangeOf(row.decl)?.atLeast;
         if (floor === undefined) continue;
-        const floorKey = row.key.slice(0, -row.setting.length) + floor;
+        const floorKey = placementSettingKey(row, floor);
         if (touched.has(row.key) && !touched.has(floorKey))
           guards.add(floorKey);
         if (touched.has(floorKey) && !touched.has(row.key)) guards.add(row.key);
@@ -2172,34 +2336,38 @@ function journaled<C extends DaemonContext>(
   // Resolve presentation against the same layered config as the bar, once on
   // each side of the commit. Only a renderer with a consumer pays this cost.
   const pick = (key: string) => ctx.edits.view.get(sid, key);
-  const observe =
-    received !== undefined && origin !== null && ctx.observeSettings
+  const received = receipt?.received;
+  const observation =
+    receipt && origin !== null && ctx.observeSettings
       ? ctx.observeSettings(
           sid,
           origin,
-          () => scoped.configFor(origin),
-          received,
+          () => settingsSnapshot(scoped.configFor(origin, sid), pick),
+          receipt,
           animate,
           ruleSeeds,
         )
       : undefined;
+  const observe = observation?.present;
   const before =
-    received !== undefined &&
-    (ctx.settingsChanged || observe) &&
+    observation?.before ??
+    (receipt &&
+    ctx.settingsChanged &&
     origin !== null &&
-    (observe ||
-      journal.writtenFile !== undefined ||
+    (journal.writtenFile !== undefined ||
       saved !== null ||
       requested.finish !== undefined ||
       aside.held(sid).has(EDIT_MODE_KEY) ||
       [...journal.writes(sid).keys()].some(
         (key) => key === EDIT_MODE_KEY || isSettingKey(key),
       ))
-      ? visibleSettings(scoped.configFor(origin), pick)
-      : null;
+      ? sessionSettings(scoped.configFor(origin, sid), pick).values()
+      : null);
   const dealPicks = new Map(
     [...chosen].flatMap(([key, choice]) =>
-      choice.options ? [[key, choice] as const] : [],
+      choice.options
+        ? [[key, { value: choice.value, options: choice.options }] as const]
+        : [],
     ),
   );
   // [LAW:one-source-of-truth] Resolve the deal's picks through the same fold
@@ -2207,10 +2375,10 @@ function journaled<C extends DaemonContext>(
   // and write an unrelated setting on the ordinary session clock.
   const dealValues =
     observe && animate && origin !== null && dealPicks.size
-      ? visibleSettings(
-          scoped.configFor(origin),
+      ? sessionSettings(
+          scoped.configFor(origin, sid),
           (key) => dealPicks.get(key)?.value ?? pick(key),
-        )
+        ).values()
       : null;
   // [LAW:no-ambient-temporal-coupling] Save releases the draft only in the
   // host's successful acknowledgement turn. Conflict and failure keep the
@@ -2224,12 +2392,11 @@ function journaled<C extends DaemonContext>(
     } catch (e) {
       failed.push(e);
     }
-    // The one way an edit ends: its Back steps land outside it, and its view
-    // is redrawn without it.
+    // The one way an edit ends: its Back steps land outside it. Its view is
+    // redrawn without it as the turn ends (`settleViews`).
     const end = (): void => {
       ctx.navigation.landOutsideEdit(visits);
       ctx.edits.close(sid);
-      ctx.editViewChanged(sid);
     };
     try {
       if (edit === undefined) {
@@ -2247,7 +2414,6 @@ function journaled<C extends DaemonContext>(
         // mean anything in.
         if (entering) {
           ctx.edits.open(sid, origin, ctx.snapshotFor(origin), edited);
-          ctx.editViewChanged(sid);
         } else if (edited.size > 0) failed.push(staleEdit(edited.keys()));
       } else if (saved !== null) {
         saved.commit();
@@ -2258,10 +2424,7 @@ function journaled<C extends DaemonContext>(
         if (mode !== undefined && mode !== EDIT_MODE_ARRANGE) {
           edit.leave(clicked);
           end();
-        } else if (moved) {
-          ctx.edits.changed(sid);
-          ctx.editViewChanged(sid);
-        }
+        } else if (moved) ctx.edits.changed(sid);
       }
     } catch (e) {
       failed.push(e);
@@ -2273,7 +2436,8 @@ function journaled<C extends DaemonContext>(
       origin !== null &&
       before !== null
     ) {
-      const current = visibleSettings(ctx.configFor(origin, sid), pick);
+      const visible = settingsSnapshot(ctx.configFor(origin, sid), pick);
+      const current = visible.values;
       const changes = [...before].flatMap(([key, was]) => {
         const after = current.get(key) ?? null;
         return was === after ? [] : [{ key, before: was, after }];
@@ -2284,13 +2448,17 @@ function journaled<C extends DaemonContext>(
       try {
         const change = { received, changes };
         if (observe) {
-          const dealt = new Map<string, readonly string[] | undefined>(
+          const dealt = new Map<string, readonly string[]>(
             [...dealPicks].map(([key, choice]) => [key, choice.options]),
           );
           for (const { key, after } of changes)
-            if (!chosen.has(key) && dealValues?.get(key) === after)
-              dealt.set(key, undefined);
-          observe(change, current, reselected, dealt);
+            if (
+              after !== null &&
+              !chosen.has(key) &&
+              dealValues?.get(key) === after
+            )
+              dealt.set(key, impliedStrip(visible.config, key, after));
+          observe(change, visible, reselected, dealt);
         }
         if (changes.length) ctx.settingsChanged?.(sid, change);
       } catch (error) {
@@ -2358,7 +2526,9 @@ export function runClick(click: AdmittedClick, ctx: VerbContext): void {
         ctx.clickLanded(sid);
       }
     },
-    ctx.received,
+    ctx.received === undefined
+      ? undefined
+      : { received: ctx.received, record: ctx.record },
     click.animate === "reel",
     click.ruleSeeds && new Map(Object.entries(click.ruleSeeds)),
   );
@@ -2375,33 +2545,46 @@ export function closeIdleMenus(
   effects: Effect[],
 ): void {
   journaled("menu-idle", sid, context, ctx, effects, (c) => {
-    const nest = nestOf(c, c.context?.durable.origin ?? null);
-    // An edit's work is what the save cell counts (the files it changed and
-    // the drafts a save would write) and redo besides, which the cell does not
-    // show but a timer must not discard.
+    const origin = c.context?.durable.origin ?? null;
+    // [LAW:no-ambient-temporal-coupling] What is open is session state, so
+    // the close ends what either bar nests: the one drawn at the view's
+    // level, and the whole one a view leaves files of out.
+    const nests = [
+      nestOf(origin, (of) => c.configFor(of, sid)),
+      nestOf(origin, (of) => c.wholeConfigFor(of, sid)),
+    ];
+    // An edit's work is the files it changed, every pick the whole bar does
+    // not already draw, and redo besides: the close lets any view go with the
+    // menus, so the whole bar is what the session draws after it.
     const depth = c.edits.draft(sid)?.depth();
     const hasWork =
       depth !== undefined &&
       depth.sinceEdit +
         depth.redo +
-        unsavedCount(sessionConfig(c), (key) => c.sessionState.get(sid, key)) >
+        draftKeys(c.wholeConfigFor(sessionOrigin(c), sid), (key) =>
+          c.sessionState.get(sid, key),
+        ).length >
         0;
-    const roots = openRoots(nest, (key) => c.sessionState.get(sid, key))
-      // [LAW:no-ambient-temporal-coupling] A timer cannot abandon an
-      // edit with work to keep or redo. Other disclosures still time out.
-      .filter(
-        (root) =>
-          !hasWork ||
-          !nest.inside(root).some(({ key }) => key === EDIT_MODE_KEY),
-      );
+    const roots = nests.flatMap((nest) =>
+      openRoots(nest, (key) => c.sessionState.get(sid, key))
+        // [LAW:no-ambient-temporal-coupling] A timer cannot abandon an
+        // edit with work to keep or redo. Other disclosures still time out.
+        .filter(
+          (root) =>
+            !hasWork ||
+            !nest.inside(root).some(({ key }) => key === EDIT_MODE_KEY),
+        ),
+    );
     // [LAW:no-ambient-temporal-coupling] A click mode left on ends with the
     // menus, and the region it made hovered with it.
     const modeOpen = modeIsOpen(
       clickModeOf(c.sessionState.get(sid, CLICK_MODE_KEY)),
     );
-    // [LAW:nothing-unseen] What the choice closes is what the log names.
+    // [LAW:nothing-unseen] What the choice closes is what the log names, each
+    // key once: both bars nest most of the same roots.
+    const closing = new Set(roots.map(({ key }) => key));
     const closed = [
-      ...roots.map(({ key }) => ({ key, value: DISCLOSURE_CLOSED })),
+      ...[...closing].map((key) => ({ key, value: DISCLOSURE_CLOSED })),
       ...(modeOpen
         ? [
             { key: CLICK_MODE_KEY, value: DEFAULT_CLICK_MODE },

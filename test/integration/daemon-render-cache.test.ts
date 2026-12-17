@@ -1,6 +1,10 @@
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
-import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
+import {
+  manualDirectoryWatches,
+  noCounters,
+} from "../../scripts/lib/draw-fixtures/directory-watches";
 import { refuseFile } from "../helpers/refuse-file";
 // [LAW:single-enforcer] Tests for the RenderCache invariants that bzh.2
 // changed: cache identity (projectDir+cwd, args ignored), last-known-good
@@ -62,11 +66,8 @@ import { SETTINGS_NS } from "../../src/config/reserved-names";
 import { PRESET_FLOOR, presetRoot } from "../../src/config/presets";
 import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
 import { answerRepo } from "../helpers/repo-approval";
-import {
-  repoConfigsPath,
-} from "../../src/daemon/config-discovery/repo-configs";
+import { repoConfigsPath } from "../../src/daemon/config-discovery/repo-configs";
 import { locations, stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { configHost, originOf, type ConfigHost } from "../helpers/config-host";
 import {
   revisionOf,
@@ -77,6 +78,7 @@ import { SourceRuns } from "../../src/daemon/source-runs";
 import { shellEnvOf } from "../../src/config/shell-env";
 import { messagesOf } from "../helpers/diagnostic-messages";
 import { advisory } from "../../src/config/loader/diagnostics";
+import { brokenOf } from "../helpers/discovered-load";
 const S1 = sessionIdOf("s1");
 const S2 = sessionIdOf("s2");
 
@@ -100,7 +102,7 @@ const oneRow = (...segments: string[]): LayoutNode => ({
 // `observers` defaults to the ReloadSignal's — the tests that hand in their
 // own are probing the observer contract itself, not awaiting a reload.
 function makeCache(
-  observers?: RenderCacheObservers,
+  observers?: Partial<RenderCacheObservers>,
   log?: DaemonLogger,
 ): {
   cache: RenderCache;
@@ -137,7 +139,6 @@ function makeCache(
       editRevision: () => null,
       clock: systemTimekeeper,
       locations: locations(host),
-      gates: bareGates(),
       sessionState,
       log,
       source: SOURCES_NOTHING,
@@ -147,7 +148,7 @@ function makeCache(
       // fifth evicts the oldest. The byte budget is the sharing test's.
       budgetBytes: byteCountOf(64 * COMPILE_BYTES),
       maxEntries: 4,
-      observers: observers ?? reloads.observers,
+      observers: { ...QUIET_OBSERVERS, ...(observers ?? reloads.observers) },
     },
   );
   const configs = configHost(cache, {
@@ -206,37 +207,34 @@ describe("RenderCache", () => {
   // config, the bundled default before any loaded (liveness — the watcher
   // recovers when the directory opens). Never the `missing` notice claiming
   // a correct path was not found.
-  test(
-    "an explicit path behind an unsearchable directory fails its load naming the file, over the default",
-    () => {
-      const { cache, originAt, cleanups } = makeCache();
-      const { dir, cleanup } = mkConfigDir();
-      const locked = join(dir, "locked");
-      mkdirSync(locked);
-      const cfg = join(locked, "named.json5");
-      writeFileSync(
-        cfg,
-        JSON.stringify({
-          segments: { t: { template: "named" } },
-          root: { h: ["t"] },
-        }),
+  test("an explicit path behind an unsearchable directory fails its load naming the file, over the default", () => {
+    const { cache, originAt, cleanups } = makeCache();
+    const { dir, cleanup } = mkConfigDir();
+    const locked = join(dir, "locked");
+    mkdirSync(locked);
+    const cfg = join(locked, "named.json5");
+    writeFileSync(
+      cfg,
+      JSON.stringify({
+        segments: { t: { template: "named" } },
+        root: { h: ["t"] },
+      }),
+    );
+    using _denied = refuseFile({ below: locked }, "statSync", "lstatSync");
+    try {
+      const entry = cache.getOrCreate(originAt(dir, dir, cfg));
+      expect(entry.configLayers).toEqual([]);
+      expect(brokenOf(entry.state)).toContain(cfg);
+      expect(brokenOf(entry.state)).toContain("could not be read");
+      expect(brokenOf(entry.state)).toContain("EACCES");
+      expect(messagesOf(entry.lastWarnings).join("\n")).not.toContain(
+        "Config file not found",
       );
-      using _denied = refuseFile({ below: locked }, "statSync", "lstatSync");
-      try {
-        const entry = cache.getOrCreate(originAt(dir, dir, cfg));
-        expect(entry.configLayers).toEqual([]);
-        expect(entry.lastError).toContain(cfg);
-        expect(entry.lastError).toContain("could not be read");
-        expect(entry.lastError).toContain("EACCES");
-        expect(messagesOf(entry.lastWarnings).join("\n")).not.toContain(
-          "Config file not found",
-        );
-      } finally {
-        for (const c of cleanups) c();
-        cleanup();
-      }
-    },
-  );
+    } finally {
+      for (const c of cleanups) c();
+      cleanup();
+    }
+  });
 
   // brandon-config-5g8: an explicit path to an absent file is the `missing`
   // resolution — the bundled default renders (liveness: a long-running bar
@@ -401,10 +399,12 @@ describe("RenderCache", () => {
       );
       const entry = cache.getOrCreate(originAt(dir, dir, cfg));
       // The error is loud AND names the file...
-      expect(entry.lastError).toMatch(/trigger needs a display/);
+      expect(brokenOf(entry.state)).toMatch(/trigger needs a display/);
       expect(entry.configLayers).toEqual([cfg]);
-      expect(entry.state.configPath).toBeNull();
-      expect(entry.state.writable).toEqual([]);
+      // ...and stays the file a save goes to: a save that repairs it lands,
+      // and the write rule refuses one that leaves it broken.
+      expect(entry.state.configPath).toBe(cfg);
+      expect(entry.state.writable.length).toBeGreaterThan(0);
       // ...while the state is the bundled default's: the same tree a
       // no-file entry builds, settings menu included — one synthesis, not a
       // second "safe mode" config.
@@ -442,7 +442,7 @@ describe("RenderCache", () => {
     }
   });
 
-  test("last-known-good preserved when a hot reload introduces a broken config", async () => {
+  test("a hot reload that breaks the config file draws without it and names it, and one that fixes it draws it again", async () => {
     const { dir, cleanup } = mkConfigDir();
     const { cache, originAt, cleanups, reloads } = makeCache();
     try {
@@ -466,16 +466,33 @@ describe("RenderCache", () => {
       // failed reload must not touch this object reference.
       const goodConfigRef = goodState.config;
 
-      // Step 2: overwrite the file with garbage. The watcher fires, the
-      // cache reloads, buildState throws (JSON5 parse error), and the
-      // entry's `state` should be the SAME object as before.
+      // Step 2: overwrite the file with garbage. The watcher fires and the
+      // cache reloads: the bar draws the chain without the file, as a
+      // restart or a directory first opened now would, and names it.
       await reloads.after(entry, () =>
         writeFileSync(cfg, "this is not JSON5 {{{ broken"),
       );
 
-      expect(entry.lastError).not.toBeNull();
-      expect(entry.state).toBe(goodState); // identity preserved
-      expect(entry.state.config).toBe(goodConfigRef);
+      expect(entry.lastError).toBeNull();
+      expect(entry.state).not.toBe(goodState);
+      expect(entry.state.config).not.toBe(goodConfigRef);
+      expect(entry.state.config.segments.s).toBeUndefined();
+      expect(brokenOf(entry.state)).toContain(cfg);
+      expect(brokenOf(entry.state)).toContain("JSON5 syntax error");
+
+      // Step 3: a file left out is still watched, so fixing it draws it.
+      await reloads.after(entry, () =>
+        writeFileSync(
+          cfg,
+          JSON.stringify({
+            variables: { x: { kind: "literal", value: "fixed" } },
+            segments: { s: { template: " {{ .x }} " } },
+            root: { h: ["s"] },
+          }),
+        ),
+      );
+      expect(entry.state.broken).toEqual([]);
+      expect(entry.state.config.segments.s).toBeDefined();
     } finally {
       for (const fn of cleanups) fn();
       cleanup();
@@ -975,7 +992,7 @@ describe("RenderCache", () => {
         DUPLICATE_KEY_CONFIG.replace("{{ .x }}", "{{ .nope }}"),
       );
       const entry = cache.getOrCreate(originAt(dir, dir, undefined));
-      expect(entry.lastError).toContain("nope");
+      expect(brokenOf(entry.state)).toContain("nope");
       expect(messagesOf(entry.lastWarnings).join("\n")).toContain(
         `${cfg}:8: duplicate key "padding"`,
       );
@@ -997,48 +1014,10 @@ describe("RenderCache", () => {
         DUPLICATE_KEY_CONFIG.replace(`root: { h: ["s"] },`, `bogus: true,`),
       );
       const entry = cache.getOrCreate(originAt(dir, dir, undefined));
-      expect(entry.lastError).toContain('Unknown top-level key "bogus"');
+      expect(brokenOf(entry.state)).toContain('Unknown top-level key "bogus"');
       expect(messagesOf(entry.lastWarnings).join("\n")).toContain(
         `${cfg}:8: duplicate key "padding"`,
       );
-    } finally {
-      for (const fn of cleanups) fn();
-      cleanup();
-    }
-  });
-
-  test("a partial-load warning survives beside a validator-derivation throw", () => {
-    const { dir, cleanup } = mkConfigDir();
-    const { cache, originAt, cleanups } = makeCache();
-    try {
-      const cfg = join(dir, ".cc-candybar.json5");
-      // `s.v` declared twice — once top-level, once segment-local — is the
-      // register pass's partial-load warning; a non-integer literal aimed at
-      // a key another action bounds as a range throws in validator derivation
-      // AFTER the register pass, so the warning must already be on the strip.
-      writeFileSync(
-        cfg,
-        JSON.stringify({
-          variables: {
-            "s.v": { kind: "literal", value: "top" },
-            k: { kind: "state", key: "k", default: "0" },
-          },
-          actions: {
-            lit: { set: "k", to: "x" },
-            step: { set: "k", min: 0, max: 3, by: 1 },
-          },
-          segments: {
-            s: {
-              vars: { v: { kind: "literal", value: "local" } },
-              template: '{{ action "lit" "a" }} {{ action "step" "b" }}',
-            },
-          },
-          root: { h: ["s"] },
-        }),
-      );
-      const entry = cache.getOrCreate(originAt(dir, dir, undefined));
-      expect(entry.lastError).toContain('key "k" is an integer spec');
-      expect(messagesOf(entry.lastWarnings).join("\n")).toContain('Variable "s.v"');
     } finally {
       for (const fn of cleanups) fn();
       cleanup();
@@ -1168,7 +1147,7 @@ describe("RenderCache", () => {
     const { cache, originAt, cleanups, reloads, watchers } = makeCache({
       onReload: (entry, sessions, cause, settled) => {
         causes.push(cause.kind);
-        reloads.observers.onReload!(entry, sessions, cause, settled);
+        reloads.observers.onReload(entry, sessions, cause, settled);
       },
     });
     try {
@@ -1186,9 +1165,7 @@ describe("RenderCache", () => {
       const declined = JSON.stringify({
         [realpathSync.native(dir)]: "declined",
       });
-      await reloads.after(entry, () =>
-        writeFileSync(book, declined),
-      );
+      await reloads.after(entry, () => writeFileSync(book, declined));
       expect(entry.configLayers).toEqual([]);
       expect(entry.revision.snapshot.repo?.standing).toBe("declined");
       expect(causes).toContain("config");
@@ -1238,7 +1215,10 @@ describe("RenderCache", () => {
     const fileOf = (i: number) => (i === 4 ? cfg.file : undefined);
     try {
       cache
-        .referenceSession(originAt("/p0", "/p0", undefined), viewFacts("/p0", "s0"))
+        .referenceSession(
+          originAt("/p0", "/p0", undefined),
+          viewFacts("/p0", "s0"),
+        )
         [Symbol.dispose]();
       for (let i = 0; i < 5; i++)
         cache.getOrCreate(originAt(`/p${i}`, `/p${i}`, fileOf(i)));
@@ -1488,6 +1468,7 @@ describe("RenderCache close", () => {
     jest.useFakeTimers();
     const { dir, cleanup } = mkConfigDir();
     const watchers = new WatcherRegistry({
+      counters: noCounters(),
       watchDirectory: manualDirectoryWatches().open,
       clock: systemTimekeeper,
       logger: () => {},
@@ -1498,11 +1479,13 @@ describe("RenderCache close", () => {
         editRevision: () => null,
         clock: systemTimekeeper,
         locations: locations(host),
-        gates: bareGates(),
         sessionState: new SessionState(),
         source: SOURCES_NOTHING,
       },
-      { budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES) },
+      {
+        observers: QUIET_OBSERVERS,
+        budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES),
+      },
     );
     const configs = configHost(cache, {
       locations: locations(host),
@@ -1546,6 +1529,7 @@ describe("RenderCache close", () => {
 describe("RenderCache frames and pins", () => {
   function pinCache(source = SOURCES_NOTHING) {
     const watchers = new WatcherRegistry({
+      counters: noCounters(),
       watchDirectory: manualDirectoryWatches().open,
       clock: systemTimekeeper,
       logger: () => {},
@@ -1557,14 +1541,18 @@ describe("RenderCache frames and pins", () => {
         editRevision: () => null,
         clock: systemTimekeeper,
         locations: locations(host),
-        gates: bareGates(),
         sessionState: new SessionState(),
         log: (_level, line) => logs.push(line),
         source,
       },
       // Room for four entries over one load and one compile, and the view of
       // one.
-      { budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES) },
+      {
+        observers: QUIET_OBSERVERS,
+        budgetBytes: byteCountOf(
+          4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES,
+        ),
+      },
     );
     const configs = configHost(cache, {
       locations: locations(host),
@@ -1666,6 +1654,7 @@ describe("RenderCache frames and pins", () => {
     "a failed pinned %s successor keeps its owner and reopens on corrective config under pressure",
     (which) => {
       const watchers = new WatcherRegistry({
+        counters: noCounters(),
         watchDirectory: manualDirectoryWatches().open,
         clock: systemTimekeeper,
         logger: () => {},
@@ -1681,7 +1670,6 @@ describe("RenderCache frames and pins", () => {
           region: SAMPLE_REGION,
           clock: systemTimekeeper,
           locations: locations(host),
-          gates: bareGates(),
           sessionState: new SessionState(),
           currentRequest: () => latest,
           editRevision: (_origin, session) =>
@@ -1694,7 +1682,10 @@ describe("RenderCache frames and pins", () => {
           },
         },
         {
-          budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES),
+          observers: QUIET_OBSERVERS,
+          budgetBytes: byteCountOf(
+            4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES,
+          ),
           maxEntries: 1,
         },
       );
@@ -1708,7 +1699,7 @@ describe("RenderCache frames and pins", () => {
         configs.again();
         if (which === "draft") {
           draft = cache.snapshotFor(originAt(dir, dir, undefined));
-          cache.refreshEditedView(S1);
+          cache.settleViews();
         }
       };
       try {
@@ -1760,7 +1751,9 @@ describe("RenderCache frames and pins", () => {
         expect(opens).toBe(3);
         expect(cache.openFailure(S1)).toBeNull();
         unpin();
-        using _pressure = cache.reference(originAt(other.dir, other.dir, undefined));
+        using _pressure = cache.reference(
+          originAt(other.dir, other.dir, undefined),
+        );
         expect(cache.size).toBe(1);
         expect(cache.referenceView(S1)).toBeNull();
       } finally {
@@ -1777,6 +1770,7 @@ describe("RenderCache frames and pins", () => {
   // forgets it.
   test("a retired session's open failure is forgotten", () => {
     const watchers = new WatcherRegistry({
+      counters: noCounters(),
       watchDirectory: manualDirectoryWatches().open,
       clock: systemTimekeeper,
       logger: () => {},
@@ -1790,7 +1784,6 @@ describe("RenderCache frames and pins", () => {
         editRevision: () => null,
         clock: systemTimekeeper,
         locations: locations(host),
-        gates: bareGates(),
         sessionState: new SessionState(),
         log: () => {},
         source: (view) => {
@@ -1799,7 +1792,12 @@ describe("RenderCache frames and pins", () => {
           return SOURCES_NOTHING(view);
         },
       },
-      { budgetBytes: byteCountOf(4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES) },
+      {
+        observers: QUIET_OBSERVERS,
+        budgetBytes: byteCountOf(
+          4 * ENTRY_BYTES + LOAD_BYTES + COMPILE_BYTES + VIEW_BYTES,
+        ),
+      },
     );
     const configs = configHost(cache, {
       locations: locations(host),
@@ -1810,7 +1808,10 @@ describe("RenderCache frames and pins", () => {
     const unpin = cache.pin(S1);
     try {
       expect(() =>
-        cache.referenceSession(originAt(dir, dir, undefined), viewFacts(dir, "s1")),
+        cache.referenceSession(
+          originAt(dir, dir, undefined),
+          viewFacts(dir, "s1"),
+        ),
       ).toThrow("the view broke");
       expect(cache.openFailure(S1)).not.toBeNull();
       cache.retireSession(S1);

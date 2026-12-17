@@ -3,7 +3,7 @@
 // holds what only one renderer reads, and a load that drops a key is reading
 // what an older build wrote.
 
-import { placementDraftKey } from "../../src/config/placement-identity";
+import { placementSettingKey } from "../../src/config/placement-identity";
 import { SESSION_STATE_FILE } from "../../src/daemon/session-state-file";
 import { SessionState } from "../../src/renderer/session-state";
 import { SettingsHistory } from "../../src/renderer/settings-history";
@@ -35,6 +35,7 @@ test("a session's picks load without each key this build reads nothing of, and n
     [CLICK_ERROR_KEY]: "x",
     // The session-wide speed an older build's 🎨 look picked.
     animationSpeed: "5x",
+    transitions: "true",
     [live]: "applyTheme",
     theme: "nord",
   });
@@ -43,7 +44,10 @@ test("a session's picks load without each key this build reads nothing of, and n
     value: {
       value: { [live]: "applyTheme", theme: "nord" },
       dropped: [
-        { part: EDIT_MODE_KEY, why: "edit mode's keys are an open edit's, never the session's picks" },
+        {
+          part: EDIT_MODE_KEY,
+          why: "edit mode's keys are an open edit's, never the session's picks",
+        },
         {
           part: "menus.picker.applyTheme",
           why: "no menu is keyed that way in this build",
@@ -58,7 +62,11 @@ test("a session's picks load without each key this build reads nothing of, and n
         },
         {
           part: "animationSpeed",
-          why: `the session-wide "animationSpeed" was replaced by each renderer's own speed`,
+          why: `the session-wide "animationSpeed" was replaced by each renderer's own setting`,
+        },
+        {
+          part: "transitions",
+          why: `the session-wide "transitions" was replaced by each renderer's own setting`,
         },
       ],
     },
@@ -113,7 +121,7 @@ test("history retains an identified placement setting and ignores obsolete draft
   const draft = `${PLACEMENT_DRAFT_NS}default.clock.format`;
   const both = history.begin(NO_LAYERS);
   both.sessionState.set(S1, "theme", "nord");
-  const key = placementDraftKey({ preset: "default", id: "clock", segment: "clock" }, "format");
+  const key = placementSettingKey({ id: "clock", segment: "clock" }, "format");
   both.sessionState.set(S1, key, "24h");
   both.commit();
   const only = history.begin(NO_LAYERS);

@@ -2,8 +2,20 @@ import path from "node:path";
 import { EventEmitter } from "node:events";
 import {
   WatcherRegistry,
+  type WatcherCounters,
   type WatchDirectory,
 } from "../../../src/daemon/cache/watchers";
+
+// The counters of a registry nothing reads them from: a fresh set, every count
+// zero, so each such registry counts into its own.
+export const noCounters = (): WatcherCounters => ({
+  watchersOpened: 0,
+  watchersClosed: 0,
+  watchRefusals: 0,
+  watchErrors: 0,
+  dirWatchesOpened: 0,
+  dirWatchesClosed: 0,
+});
 
 export function manualDirectoryWatches(refused = new Set<string>()) {
   const opened: Array<{
@@ -57,5 +69,9 @@ export function manualWatcherRegistry(
   clock: ConstructorParameters<typeof WatcherRegistry>[0]["clock"],
   events = manualDirectoryWatches(),
 ): WatcherRegistry {
-  return new WatcherRegistry({ clock, watchDirectory: events.open });
+  return new WatcherRegistry({
+    clock,
+    counters: noCounters(),
+    watchDirectory: events.open,
+  });
 }

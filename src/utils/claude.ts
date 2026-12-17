@@ -1,10 +1,11 @@
-import { existsSync } from "node:fs";
 // [LAW:single-enforcer] readdir and the forward read come from the gated
 // transcript-fs owner, not node:fs/promises — the in-flight-I/O bound lives at
 // one seam.
+import type { TranscriptFormat, TranscriptRef } from "./transcript-types";
 import {
   readdir,
   type TranscriptWindows,
+  type Stamp,
   type WholeLines,
 } from "./transcript-fs";
 import { join } from "node:path";
@@ -117,51 +118,14 @@ export interface HookRateLimits {
 }
 
 // [LAW:types-are-the-program] A render can omit the current directory. The
-// host supplies it from the client's cwd before handing it to a renderer.
-export type RenderHookData = Omit<ClaudeHookData, "workspace"> & {
+// host supplies it from the client's cwd before handing it to a renderer. A
+// session with no model chosen yet names none.
+export type RenderHookData = Omit<ClaudeHookData, "workspace" | "model"> & {
+  readonly model: ClaudeHookData["model"] | null;
   readonly workspace: Omit<ClaudeHookData["workspace"], "current_dir"> & {
     readonly current_dir?: string;
   };
 };
-
-// The directories a session's Claude Code keeps its transcripts under:
-// the one its environment names (the `claudeConfigDir` hint), else the two
-// default locations that exist.
-//
-// [LAW:single-enforcer] The directory comes from the session's reported
-// environment (detectClaudeConfigDir, src/claude-settings.ts): this runs in
-// the detached daemon, whose own CLAUDE_CONFIG_DIR answers for whichever
-// session spawned it.
-export function getClaudePaths(
-  detected: string | undefined,
-  homeDir: string,
-): string[] {
-  if (detected !== undefined) return [detected];
-  return [join(homeDir, ".config", "claude"), join(homeDir, ".claude")].filter(
-    (dir) => existsSync(dir),
-  );
-}
-
-export async function findProjectPaths(
-  claudePaths: readonly string[],
-): Promise<string[]> {
-  const projectPaths: string[] = [];
-
-  for (const claudePath of claudePaths) {
-    const projectsDir = join(claudePath, "projects");
-    // [LAW:no-silent-failure] A directory with no `projects/` yet has no
-    // projects; one that cannot be listed is the caller's failure, never an
-    // empty tree.
-    const entries = await unlessGone(
-      readdir(projectsDir, { withFileTypes: true }),
-    );
-    for (const entry of entries ?? []) {
-      if (entry.isDirectory()) projectPaths.push(join(projectsDir, entry.name));
-    }
-  }
-
-  return projectPaths;
-}
 
 // A read of something that may have gone (or never been): `undefined` on
 // ENOENT, the read's own throw otherwise.
@@ -186,6 +150,8 @@ export async function findAgentTranscripts(
   windows: TranscriptWindows,
   sessionId: string,
   projectPath: string,
+  // The session's dialect, which its sidechains are written in too.
+  format: TranscriptFormat,
   // [LAW:one-source-of-truth] Agent-file session identity is IMMUTABLE — a file
   // that belonged to this session never changes owner. Paths in `verified` skip
   // the first-line read, so an incremental refold (which passes its prior file
@@ -224,7 +190,11 @@ export async function findAgentTranscripts(
     // The first line only: the forward read from the file start, which the
     // sidechain's fold then folds from the same parse (a file with no
     // complete line yet is read again next time).
-    const read = await windows.read(filePath, undefined, undefined);
+    const read = await windows.read(
+      { path: filePath, format },
+      undefined,
+      undefined,
+    );
     // [LAW:no-silent-failure] A sidechain gone since the listing is one the
     // listing would not have named; one that cannot be read fails the fold.
     if (read.kind === "absent") continue;
@@ -290,7 +260,7 @@ function sidechainOwnerOf(head: FirstLine, sessionId: string): SidechainOwner {
 export interface TranscriptCursor {
   readonly offset: number;
   readonly line: number;
-  readonly stamp: string;
+  readonly stamp: Stamp;
   readonly ino: number;
 }
 
@@ -351,17 +321,17 @@ export interface Folded<S> {
 // straight through.
 export async function foldAppended<S>(
   windows: TranscriptWindows,
-  filePath: string,
+  transcript: TranscriptRef,
   prior: Folded<S> | undefined,
   empty: S,
   step: (state: S, entries: readonly ParsedEntry[]) => S | Promise<S>,
 ): Promise<Outcome<{ folded: Folded<S>; longLines: readonly LongLine[] }>> {
   let longLines: readonly LongLine[] = [];
   let folded = prior;
-  let end: { size: number; stamp: string } | undefined;
+  let end: { size: number; stamp: Stamp } | undefined;
   for (;;) {
     const read = await windows.read(
-      filePath,
+      transcript,
       folded === undefined
         ? undefined
         : { offset: folded.cursor.offset, ino: folded.cursor.ino },
@@ -383,7 +353,11 @@ export async function foldAppended<S>(
             value: folded.value,
             dropped: folded.dropped,
           };
-    longLines = longLinesWith(window.reset ? [] : longLines, filePath, window);
+    longLines = longLinesWith(
+      window.reset ? [] : longLines,
+      transcript.path,
+      window,
+    );
     if (end === undefined || window.reset) {
       end = { size: window.size, stamp: window.stamp };
     }

@@ -6,6 +6,7 @@
 // Every sample is checked against what the fixture holds, so a read that
 // returned early, empty or stale is a failure and not a fast sample.
 
+import { CLAUDE_TRANSCRIPT_FORMAT } from "../../../src/utils/transcript-line.js";
 import { RefreshLedger } from "../../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../lib/draw-fixtures/sample-region.js";
 import path from "node:path";
@@ -95,7 +96,13 @@ async function folded(
   transcript: string,
   turns: number,
 ): Promise<void> {
-  const usage = await store.refresh(SESSION, transcript, "change").usage();
+  const usage = await store
+    .refresh(
+      SESSION,
+      { path: transcript, format: CLAUDE_TRANSCRIPT_FORMAT },
+      "change",
+    )
+    .usage();
   if (usage.kind !== "ok") {
     throw new Error(`usage fold ended ${JSON.stringify(usage)}`);
   }
@@ -127,18 +134,29 @@ const coldFold = ([
       const transcript = path.join(root, "t.jsonl");
       writeTranscript(transcript, SESSION, root, turns);
       const { world } = plan;
-      const ms = await repeat(plan.samples, async () => {
-        const store = new SessionUsageStore({
-          windows: new TranscriptWindows(inProcessParser()),
-          ledger: new RefreshLedger(),
-          timeZone: SAMPLE_REGION.timeZone,
-          host: world.host,
-          prices: PRICES,
-          clock: world.clock,
-          sweepIntervalMs: 0,
-        });
-        await folded(store, transcript, turns);
-      });
+      // [LAW:single-enforcer] A store owns its sweep timer from
+      // construction, so each repetition's store is closed once it has been
+      // timed. Construction stays in the timed body, as it always has.
+      const built: SessionUsageStore[] = [];
+      const ms = await repeat(
+        plan.samples,
+        async () => {
+          const store = new SessionUsageStore({
+            windows: new TranscriptWindows(inProcessParser()),
+            ledger: new RefreshLedger(),
+            timeZone: SAMPLE_REGION.timeZone,
+            host: world.host,
+            prices: PRICES,
+            clock: world.clock,
+          });
+          built.push(store);
+          await folded(store, transcript, turns);
+        },
+        undefined,
+        () => {
+          for (const store of built.splice(0)) store.close();
+        },
+      );
       return measured([{ name: "fold", samples: ms }], {
         bytes: fs.statSync(transcript).size,
       });
@@ -174,19 +192,22 @@ const warmFold = (
         host: world.host,
         prices: PRICES,
         clock: world.clock,
-        sweepIntervalMs: 0,
       });
-      let turns = WARM_TURNS;
-      await folded(store, transcript, turns);
-      // The writer's cost stays out of the timed fold.
-      const ms = await repeat(
-        plan.samples,
-        () => folded(store, transcript, turns),
-        () => {
-          if (appends) appendTurn(transcript, SESSION, root, turns++);
-        },
-      );
-      return measured([{ name: "fold", samples: ms }]);
+      try {
+        let turns = WARM_TURNS;
+        await folded(store, transcript, turns);
+        // The writer's cost stays out of the timed fold.
+        const ms = await repeat(
+          plan.samples,
+          () => folded(store, transcript, turns),
+          () => {
+            if (appends) appendTurn(transcript, SESSION, root, turns++);
+          },
+        );
+        return measured([{ name: "fold", samples: ms }]);
+      } finally {
+        store.close();
+      }
     } finally {
       removeTree(root);
     }

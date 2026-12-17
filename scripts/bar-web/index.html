@@ -33,9 +33,6 @@
   body { margin: 0; background: var(--page); color: var(--text); font: 13px/1.45 system-ui, sans-serif; }
   header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
   header h1 { font-size: 14px; margin: 0; font-weight: 600; }
-  #nav { margin-left: auto; }
-  #nav a { color: var(--accent); text-decoration: none; }
-  #nav a:hover { text-decoration: underline; }
   .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .label { color: var(--muted); }
   button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 3px 9px; cursor: pointer; }
@@ -45,15 +42,6 @@
   #font-slider { accent-color: currentColor; width: 120px; }
   #size { font-family: var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
   main { padding: 16px; display: grid; gap: 12px; }
-  #about { margin: 0; max-width: 72ch; color: var(--muted); }
-  #about a { color: var(--accent); }
-  /* The scenario strip exists only when the transport plays one (the Pages build). */
-  #scenario { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); }
-  #caption { font-size: 14px; }
-  #caption .turn { color: var(--accent); font-variant-numeric: tabular-nums; }
-  #track { position: relative; height: 6px; border-radius: 3px; background: var(--line); cursor: pointer; }
-  #progress { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--accent); }
-  .tick { position: absolute; top: -3px; width: 2px; height: 12px; background: var(--muted); }
   /* Drag the frame's right edge to change the columns the bar is rendered at. */
   #frame { resize: horizontal; overflow: hidden; width: 100%; max-width: 100%; min-width: 240px;
            border: 1px solid var(--line); border-radius: 4px; padding: 8px; background: var(--ground); }
@@ -93,22 +81,8 @@
     <button type="button" id="restart" title="A fresh session: nothing open, nothing saved">⟲ new session</button>
   </div>
   <span id="size"></span>
-  <nav id="nav" hidden></nav>
 </header>
 <main>
-  <p id="about" hidden></p>
-  <section id="scenario" hidden>
-    <div class="group">
-      <button type="button" id="play">⏸ pause</button>
-      <button type="button" id="replay">⟲ replay</button>
-      <span class="label">speed</span>
-      <button type="button" data-speed="1" aria-pressed="true">1×</button>
-      <button type="button" data-speed="2">2×</button>
-      <button type="button" data-speed="4">4×</button>
-    </div>
-    <div id="caption"></div>
-    <div id="track" title="Jump to a moment"><div id="progress"></div></div>
-  </section>
   <div id="frame"><div id="term"></div></div>
   <div id="status"><span class="muted">Click anything in the bar. Hover a link to see what it does.</span></div>
   <details>
@@ -117,10 +91,7 @@
   </details>
 </main>
 <script type="module">
-// The page draws what a transport answers. `pnpm bar:web` serves an HTTP transport to an
-// isolated daemon; the Pages build serves one that runs the daemon in this page. Either:
-//   render(size), click(url, size), restart(size) → { ansi, links: [{ text, url, does }], refused }
-//   about?: string (HTML)   landscape?: string | null (path to the landscape explorer)   scenario?: see the scenario strip below
+import { fontSizes, storedFontSize, rememberFontSize } from "./font.js";
 import { transport } from "./transport.js";
 
 const GROUNDS = {
@@ -142,31 +113,9 @@ function say(text, cls) {
   $("status").replaceChildren(Object.assign(document.createElement("span"), { className: cls ?? "", textContent: text }));
 }
 
-// The font size is a preference this browser keeps. What comes back from storage is parsed here: a value
-// that is not a whole size within the slider's range is not a size, so the default stands. Storage the
-// page may not use leaves the default too, and says so.
-const FONT_SIZES = { min: 10, max: 32, default: 16 };
-const FONT_SIZE_KEY = "cc-candybar:bar-font-size";
-function storedFontSize() {
-  try {
-    const size = Number(localStorage.getItem(FONT_SIZE_KEY));
-    return Number.isInteger(size) && size >= FONT_SIZES.min && size <= FONT_SIZES.max ? size : FONT_SIZES.default;
-  } catch (e) {
-    say(`font size not read: ${e.message}`, "muted");
-    return FONT_SIZES.default;
-  }
-}
-function rememberFontSize(size) {
-  try {
-    localStorage.setItem(FONT_SIZE_KEY, size);
-  } catch (e) {
-    say(`font size not remembered: ${e.message}`, "muted");
-  }
-}
-
 const term = new Terminal({
   fontFamily: getComputedStyle(document.documentElement).getPropertyValue("--mono"),
-  fontSize: storedFontSize(),
+  fontSize: storedFontSize() ?? 16,
   convertEol: true,
   disableStdin: true,
   cursorBlink: false,
@@ -296,7 +245,7 @@ const press = (selector, chosen) =>
 $("fit").addEventListener("click", () => { frame.style.width = "100%"; });
 // The frame keeps its width, so a larger font is fewer columns and the bar lays itself out again.
 const fontSlider = $("font-slider");
-Object.assign(fontSlider, { min: FONT_SIZES.min, max: FONT_SIZES.max, value: term.options.fontSize });
+Object.assign(fontSlider, { min: fontSizes[0], max: fontSizes.at(-1), value: term.options.fontSize });
 const showFontSize = () => { $("font-size").textContent = `${term.options.fontSize}px`; };
 showFontSize();
 fontSlider.addEventListener("input", () => {
@@ -312,39 +261,6 @@ document.querySelectorAll("[data-ground]").forEach((b) => b.addEventListener("cl
   press("[data-ground]", b);
 }));
 
-// The scenario strip: a transport that plays Claude turns over time says so with `scenario`:
-//   steps: [{ turn, caption }]   subscribe(({ index, playing, progress }) => …) — called whenever the world moves
-//   play() pause() replay() seek(fraction) setSpeed(n)
-function mountScenario(scenario) {
-  $("scenario").hidden = false;
-  const turns = Math.max(...scenario.steps.map((s) => s.turn));
-  $("track").append(...scenario.steps.map((s) => {
-    const tick = Object.assign(document.createElement("div"), { className: "tick", title: s.caption });
-    tick.style.left = `${s.at * 100}%`;
-    return tick;
-  }));
-  scenario.subscribe(({ index, playing, progress }) => {
-    const step = scenario.steps[index];
-    $("caption").replaceChildren(
-      Object.assign(document.createElement("span"), { className: "turn", textContent: step.turn === 0 ? "Before the first turn · " : `Turn ${step.turn} of ${turns} · ` }),
-      document.createTextNode(step.caption),
-    );
-    $("progress").style.width = `${progress * 100}%`;
-    $("play").textContent = playing ? "⏸ pause" : "▶ play";
-    redraw();
-  });
-  $("play").addEventListener("click", () => (scenario.playing() ? scenario.pause() : scenario.play()));
-  $("replay").addEventListener("click", () => scenario.replay());
-  $("track").addEventListener("click", (e) => {
-    const box = $("track").getBoundingClientRect();
-    scenario.seek(Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)));
-  });
-  document.querySelectorAll("[data-speed]").forEach((b) => b.addEventListener("click", () => {
-    scenario.setSpeed(Number(b.dataset.speed));
-    press("[data-speed]", b);
-  }));
-}
-
 // Measure cells only once the Powerline face is loaded, or the arrows are measured in a fallback.
 document.fonts.load(`${term.options.fontSize}px 'Rich Powerline'`, "").then(() => {
   frame.style.setProperty("--ground", GROUNDS.dark.background);
@@ -357,20 +273,8 @@ document.fonts.load(`${term.options.fontSize}px 'Rich Powerline'`, "").then((
   $("restart").addEventListener("click", async () => {
     if (await call(() => transport.restart(size()))) say("new session", "muted");
   });
-  if (transport.about) {
-    $("about").innerHTML = transport.about;
-    $("about").hidden = false;
-  }
-  if (transport.landscape) {
-    const a = document.createElement("a");
-    a.href = transport.landscape;
-    a.textContent = "Statusline landscape →";
-    $("nav").append(a);
-    $("nav").hidden = false;
-  }
-  if (transport.scenario) mountScenario(transport.scenario);
-  redraw();
   setInterval(redraw, REFRESH_MS);
+  redraw();
 });
 </script>
 </body>

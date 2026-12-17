@@ -5,6 +5,7 @@
 import { SessionState } from "../../src/renderer/session-state";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { picksOf } from "../helpers/stored-state";
+import { placementSettingKey } from "../../src/config/placement-identity";
 
 const S1 = sessionIdOf("s1");
 const S2 = sessionIdOf("s2");
@@ -56,6 +57,27 @@ test("a setting picked is written to the session's config layer, and what else i
   });
 });
 
+test("the settings a session picks are what its layer holds, whoever wrote them", () => {
+  const placed = placementSettingKey({ id: "clock", segment: "clock" }, "n");
+  const state = new SessionState();
+  state.take(S1, null, null);
+  state.take(S2, null, null);
+  state.setBatch(S1, [
+    { key: "theme", value: "nord" },
+    { key: MENU, value: "open" },
+  ]);
+  // Another program's write: a setting, a placement's, and a field no
+  // session can pick, which decides nothing and so is no pick.
+  state.configured(
+    S1,
+    `{ globals: { palette: "nord", padding: 4, nope: 1 }, placements: { clock: { clock: { n: 7 } } } }`,
+  );
+  expect([...state.picked(S1)].sort()).toEqual(
+    ["padding", "theme", placed].sort(),
+  );
+  expect([...state.picked(S2)]).toEqual([]);
+});
+
 test("what the layer's file says replaces the session's settings, and nothing else it holds", () => {
   const state = new SessionState();
   state.take(S1, null, null);
@@ -68,10 +90,10 @@ test("what the layer's file says replaces the session's settings, and nothing el
   const before = state.revision(S1);
   state.configured(
     S1,
-    `{ globals: { palette: "dracula", transitions: true } }`,
+    `{ globals: { palette: "dracula", nativeTransitions: true } }`,
   );
   expect(state.get(S1, "theme")).toBe("dracula");
-  expect(state.get(S1, "transitions")).toBe("true");
+  expect(state.get(S1, "nativeTransitions")).toBe("true");
   // A setting the file no longer holds is not picked.
   expect(state.get(S1, "padding")).toBeNull();
   expect(state.get(S1, MENU)).toBe("open");

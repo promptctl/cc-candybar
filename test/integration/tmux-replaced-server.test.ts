@@ -4,6 +4,7 @@ import { TmuxService } from "../../src/daemon/cache/tmux";
 import { productionClaudeInputEdge } from "../../src/claude-input/edge";
 import { parseSlashLine } from "../../src/claude-input/slash-line";
 import { typeInPane } from "../../src/claude-input/typing";
+import { CLAUDE_PROMPT_DRIVER } from "../../src/claude-input/prompt-screen";
 import {
   launcherIn,
   OWNER_CONTEXT,
@@ -13,7 +14,7 @@ import {
 import { runTmuxAsync, type Commands } from "../../src/proc/tmux";
 import { SERVER_REPLACED, type TmuxHint } from "../../src/tmux-hint";
 import { References } from "../../src/utils/references";
-import { laneOutcome } from "../../src/utils/reading";
+import { laneOutcome } from "../helpers/answered";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { unscriptedLauncher } from "../helpers/scripted-launcher";
 import { tmuxCall } from "../helpers/tmux-guard";
@@ -32,7 +33,7 @@ function twoServers() {
   const accepted: string[][] = [];
   const launch = async (opts: AsyncLaunchOpts): Promise<LaunchResult> => {
     expect(opts.bin).toBe("tmux");
-    const call = tmuxCall(opts.args ?? []);
+    const call = tmuxCall(opts.args);
     expect(call.socket).toBe(second.socket);
     if (call.server !== second.server) {
       return {
@@ -68,7 +69,8 @@ function twoServers() {
         break;
       }
       case "list-panes":
-        stdout = "%0|$0|@0|0|0|80|24|0|1|1|0\n";
+        // Claude's pane, tiled, with its window's layout.
+        stdout = "%0|$0|@0|0|0|80|24|0|1|1||b25e,80x24,0,0,0\n";
         break;
       case "list-clients":
         stdout = "";
@@ -129,13 +131,7 @@ describe("a hint's pane on a server that replaced its own", () => {
 
   test("a window follower of the first server ends, and never lays out on the second server's pane", async () => {
     const { first, second, launcher, accepted } = twoServers();
-    const layoutOn = (hint: TmuxHint) =>
-      new WindowLayout(
-        launcher,
-        hint,
-        { title: "cc-candybar-window-test", holder: "/fixture/holder" },
-        "/fixture/tmux",
-      );
+    const layoutOn = (hint: TmuxHint) => new WindowLayout(launcher, hint);
       expect(
         await layoutOn(first).locate(1, undefined, new Map()),
       ).toMatchObject({
@@ -155,11 +151,11 @@ describe("a hint's pane on a server that replaced its own", () => {
       kind: "refused",
       reason: expect.stringContaining(SERVER_REPLACED),
     });
-    expect(await edge.type(first, line("/compact"))).toEqual({
+    expect(await edge.type(first, line("/compact"), CLAUDE_PROMPT_DRIVER)).toEqual({
       kind: "refused",
       reason: expect.stringContaining(SERVER_REPLACED),
     });
-    expect(await typeInPane(edge)(first, line("/compact"))).toEqual({
+    expect(await typeInPane(edge)(first, line("/compact"), CLAUDE_PROMPT_DRIVER)).toEqual({
       kind: "refused",
       reason: expect.stringContaining(SERVER_REPLACED),
     });
@@ -177,11 +173,11 @@ describe("a hint's pane on a server that replaced its own", () => {
     });
     atTestEnd("the session names", () => names.close());
     const references = new References();
-    expect(await laneOutcome(names.declare(references, first))).toMatchObject({
+    expect(await laneOutcome(names.declare(references, first), "the tmux server name for the first server")).toMatchObject({
       kind: "failed",
       reason: expect.stringContaining(SERVER_REPLACED),
     });
-    expect(await laneOutcome(names.declare(references, second))).toEqual({
+    expect(await laneOutcome(names.declare(references, second), "the tmux server name for the second server")).toEqual({
       kind: "ok",
       value: "bar",
     });

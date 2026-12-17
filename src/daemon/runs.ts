@@ -6,6 +6,8 @@
 
 import path from "node:path";
 import {
+  span,
+  type Span,
   failureText,
   saidBy,
   type LaunchResult,
@@ -31,7 +33,7 @@ export interface RunEnd {
 // One timeout for every run: long enough for a program that reads a file and
 // writes another, short enough that a hung one does not hold its sources
 // pending for good.
-export const RUN_TIMEOUT_MS = 10_000;
+export const RUN_TIMEOUT_MS = span(10_000);
 
 // How a run ended. `aborted`: the owner closed under it.
 export type RunOutcome =
@@ -52,7 +54,7 @@ export interface RunsDeps {
   readonly environmentOf: (session: SessionId) => SessionEnvironment;
   // [LAW:effects-at-boundaries] The daemon's clock, which times each run.
   readonly clock: Pick<Timekeeper, "monotonic">;
-  readonly timeoutMs?: number;
+  readonly timeoutMs?: Span;
 }
 
 // [LAW:dataflow-not-control-flow] A launch's result read as a run's outcome:
@@ -87,7 +89,7 @@ function exitOf(result: LaunchResult): string {
 
 export class Runs {
   private readonly deps: RunsDeps;
-  private readonly timeoutMs: number;
+  private readonly timeoutMs: Span;
   private readonly inFlight = new Set<AbortController>();
   private started = 0;
   private failed = 0;

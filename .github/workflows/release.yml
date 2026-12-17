@@ -40,15 +40,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # [LAW:verifiable-goals] The workflows' wiring (expressions, job outputs,
-      # needs, the shell in each step) is checked here, not first by a run
-      # that skips or misroutes a job. actionlint 1.7.12, pinned by digest: the
-      # image reads a workspace whose checkout holds the job's token.
-      - name: Workflow lint
-        uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
-        with:
-          args: -color
-
       - name: Node setup
         uses: ./.github/actions/node-setup
         with:
@@ -84,6 +75,72 @@ jobs:
 
       - name: Rust tests (spawn-boundary guard)
         run: cargo test --manifest-path rust-client/Cargo.toml
+
+  # [LAW:verifiable-goals] The workflows' wiring (expressions, job outputs,
+  # needs, the shell in each step) is checked here, not first by a run that
+  # skips or misroutes a job. It is a job of its own, so a linter that cannot
+  # be fetched fails under this name, and the static checks run whatever
+  # becomes of it.
+  #
+  # [LAW:one-source-of-truth] The verdict is actionlint's and, on the shell in
+  # a step, the shellcheck it calls. Each is its project's release asset, used
+  # only if it has the sha256 pinned here: they read a workspace whose checkout
+  # holds the job's token, and a linter that moved without a commit here would
+  # change the verdict on every branch at once.
+  workflow-lint:
+    name: Workflow lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    env:
+      ACTIONLINT_VERSION: 1.7.12
+      # The linux_amd64 tarball's line in the release's checksums.txt.
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+      SHELLCHECK_VERSION: 0.11.0
+      # The linux.x86_64 tar.gz's sha256 as its release page lists it.
+      SHELLCHECK_SHA256: b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # [LAW:no-silent-failure] A linter that is not fetched is this step's
+      # failure, which names the program and what went wrong with it.
+      - name: Fetch actionlint and shellcheck
+        run: |
+          set -euo pipefail
+          linters="$RUNNER_TEMP/linters"
+          mkdir "$linters"
+          refuse() { echo "::error title=Linter not fetched::$1"; exit 1; }
+          # fetch <program> <its path in the archive> <the archive's sha256> <url>
+          fetch() {
+            local program=$1 member=$2 pinned=$3 url=$4 sum
+            local archive="$RUNNER_TEMP/${url##*/}"
+            curl -fsSL --connect-timeout 10 --max-time 60 -o "$archive" "$url" \
+              || refuse "$program: no download from $url"
+            sum=$(sha256sum "$archive")
+            [[ ${sum%% *} == "$pinned" ]] \
+              || refuse "$program: $url has sha256 ${sum%% *}, and the one pinned for it is $pinned"
+            tar -xzOf "$archive" "$member" > "$linters/$program" \
+              || refuse "$program: could not extract $member from $url"
+            chmod +x "$linters/$program"
+          }
+          fetch actionlint actionlint "$ACTIONLINT_SHA256" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          fetch shellcheck "shellcheck-v${SHELLCHECK_VERSION}/shellcheck" "$SHELLCHECK_SHA256" \
+            "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.gz"
+          echo "LINTERS=$linters" >> "$GITHUB_ENV"
+
+      # [LAW:no-silent-failure] actionlint takes a shellcheck or a pyflakes it
+      # finds on the PATH, the runner's own included, and drops one it cannot
+      # run without a word. So shellcheck is named by its path and answers
+      # before the lint starts. pyflakes reads only a step that Python runs,
+      # and no workflow has one, so it is off rather than left to whichever
+      # the runner has.
+      - name: Lint the workflows
+        run: |
+          set -euo pipefail
+          "$LINTERS/actionlint" -version
+          "$LINTERS/shellcheck" --version
+          "$LINTERS/actionlint" -color -shellcheck="$LINTERS/shellcheck" -pyflakes=
 
   # Each test job keeps its run's records (test-records/<run>.jsonl) as an
   # artifact, red or green, and `Test` reports over all of them. The three runs
@@ -123,7 +180,7 @@ jobs:
       fail-fast: false
       matrix:
         # [LAW:one-source-of-truth] The shard count is this list's length.
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -148,7 +205,9 @@ jobs:
   test-process:
     name: Test the process tier
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    # The job's own limit, not a per-test budget, with headroom over the Test
+    # step; read that step's current time in the job log.
+    timeout-minutes: 8
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -177,7 +236,7 @@ jobs:
     name: Test
     runs-on: ubuntu-latest
     timeout-minutes: 1
-    needs: [checks, test-unit, test-worker, test-process, build-rust, mac-apps-key, build-url-handler]
+    needs: [checks, workflow-lint, test-unit, test-worker, test-process, build-rust, mac-apps-key, build-url-handler]
     # Runs after a red job too: a red run is the one whose records matter most.
     if: always()
     permissions:
@@ -209,7 +268,11 @@ jobs:
           done
 
       # One record per test file, kept so a number about the suite is read from
-      # a run and not remembered. The report fails on a run that left none.
+      # a run and not remembered. The report fails on a run that left none, and
+      # on a file a run's config selects that has no record, more than one, or
+      # one of a file that never ran: a shard's reporter counts only the files
+      # that shard was dealt, so this is where every file of a run is seen to
+      # have run once.
       - name: Report tests by layer
         run: pnpm test:report --runs unit,worker,process
 

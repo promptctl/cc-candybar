@@ -2,6 +2,7 @@ import AppKit
 
 // Run with bar-window-native/check.sh --window-server. The fixture and both
 // helpers are nonactivating. No terminal, Accessibility grant or input is used.
+TestDisplay.requireIsolated()
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 
@@ -16,14 +17,10 @@ func fixtureWindow() -> NSPanel {
 if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "panel",
    let target = CGWindowID(CommandLine.arguments[2]) {
     let panel = fixtureWindow()
-    weak var receiver: PanelStacking?
-    var ready = false
-    let stacking = PanelStacking(panel) { kind, _ in
-        if kind == "ready", !ready { DispatchQueue.main.async { receiver?.framePresented() } }
-        ready = kind == "ready"
-    }
-    receiver = stacking
-    stacking.attach(to: target)
+    // This static panel has content immediately. Waiting for a visible
+    // panel to signal readiness would prevent its first presentation.
+    let stacking = PanelStacking(panel) { _, _ in }
+    stacking.attach(to: target, contentReady: true)
     // The parent owns the write end, including when a test timeout kills it.
     DispatchQueue.global().async {
         _ = FileHandle.standardInput.readDataToEndOfFile()

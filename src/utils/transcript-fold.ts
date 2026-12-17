@@ -20,16 +20,12 @@
 // missed copy would cause; an immutable state deletes the hazard rather than
 // guarding it.
 
+import type { TranscriptRef } from "./transcript-types";
 import { foldAppended, longLineLog, type Folded } from "./claude";
 import type { ParsedEntry } from "./transcript-line";
-import { statStamp, type TranscriptWindows } from "./transcript-fs";
+import { statVersion, type TranscriptWindows } from "./transcript-fs";
 import { quietLogger, type DaemonLogger } from "./logger";
-import {
-  pendingOf,
-  type FactPendingWhy,
-  type FailedAt,
-  type Pending,
-} from "./outcome";
+import { PENDING, type FailedAt, type Pending } from "./outcome";
 import { ObservableLru } from "./observable-lru";
 import { valueOf } from "./logfmt";
 import type { RefreshTrigger, Refreshes } from "./refresh-ledger";
@@ -85,18 +81,18 @@ export class TranscriptFold<S> {
   // appended since its last read, and stores what it answered.
   async read(
     sessionId: SessionId,
-    transcriptPath: string,
+    transcript: TranscriptRef,
     by: RefreshTrigger,
   ): Promise<FoldOutcome<S>> {
     const held = this.sessions.get(sessionId);
     const prior = held?.folded;
-    const stamp = statStamp(transcriptPath);
+    const stamp = statVersion(transcript.path);
     // [LAW:no-ambient-temporal-coupling] Fast hit: the transcript has not moved
     // since we last folded it, so the prior state stands. The hit counts as a
     // use, so an active session whose transcript is momentarily unchanged is
     // not evicted ahead of idle ones; an answer already standing is not
     // stored again, so no view reading it wakes.
-    if (held?.folded && stamp !== "" && held.folded.cursor.stamp === stamp) {
+    if (held?.folded !== undefined && held.folded.cursor.stamp === stamp) {
       const { folded, answer } = held;
       if (answer.kind === "ok" && answer.value === folded.value) {
         this.sessions.touch(sessionId);
@@ -108,7 +104,7 @@ export class TranscriptFold<S> {
     const startedAt = this.clock.monotonic();
     const read = await foldAppended(
       this.windows,
-      transcriptPath,
+      transcript,
       prior,
       this.empty,
       (state, entries) => entries.reduce(this.step, state),
@@ -136,8 +132,8 @@ export class TranscriptFold<S> {
 
   // What the session's last read answered, as it stands: never read is
   // pending, its first read the next request's.
-  answer(sessionId: SessionId): FoldOutcome<S> | Pending<FactPendingWhy> {
-    return this.sessions.get(sessionId)?.answer ?? pendingOf("unread");
+  answer(sessionId: SessionId): FoldOutcome<S> | Pending {
+    return this.sessions.get(sessionId)?.answer ?? PENDING;
   }
 
   private store(

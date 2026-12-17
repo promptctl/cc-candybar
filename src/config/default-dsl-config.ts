@@ -28,7 +28,13 @@
 // loader's own synthesis pass (see the bottom of this file) — a `DslConfig`,
 // the same effective shape every user config resolves to.
 
-import type { DslConfig, SegmentDecl, SettingDecl } from "./dsl-types.js";
+import { NO_ADDRESSED } from "./loader/addressed.js";
+import type {
+  UnresolvedSegmentDecl,
+  AuthoredDslConfig,
+  DslConfig,
+  AuthoredSettingDecl,
+} from "./dsl-types.js";
 import type { ActionDecl } from "./action.js";
 import { confirmStep } from "./confirm-step.js";
 import { parseDslConfig } from "./dsl-loader.js";
@@ -142,7 +148,7 @@ export const EFFORT_BUBBLE_CONTRAST = 1.08;
 // refused where it is written, and a file that does fails to load.
 const PERCENT = { min: 0, max: 100, step: 5 } as const;
 
-const QUOTA_SETTINGS: Readonly<Record<string, SettingDecl>> = {
+const QUOTA_SETTINGS: Readonly<Record<string, AuthoredSettingDecl>> = {
   warnAt: { label: "warning at %", domain: PERCENT, default: 50 },
   errorAt: {
     label: "error at %",
@@ -151,7 +157,9 @@ const QUOTA_SETTINGS: Readonly<Record<string, SettingDecl>> = {
   },
 };
 
-function budgetSettings(budget: number): Readonly<Record<string, SettingDecl>> {
+function budgetSettings(
+  budget: number,
+): Readonly<Record<string, AuthoredSettingDecl>> {
   return {
     budget: {
       label: "budget $",
@@ -186,12 +194,6 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     // warmer bases (gruvbox, dracula) drifted toward mud and the pastel
     // ones (rose-pine, atom-one) washed out at this contrast.
     palette: "tokyo-night",
-    // Claude Code polls the native statusline slowly, so its animations read
-    // smooth at 1x; the renderers that push their own frames draw often
-    // enough to run them faster.
-    juicedSpeed: "5x",
-    tmuxSpeed: "5x",
-    webSpeed: "5x",
   },
 
   // ─── Variables ─────────────────────────────────────────────────────────────
@@ -401,6 +403,14 @@ export const RAW_DEFAULT_DSL_CONFIG = {
       type: "number",
       default: 0,
     },
+    // Responses the cost leaves out, having no price: a cost with any is a
+    // lower bound, which the bundled cost segments draw as `≥`.
+    "session.unpriced": {
+      kind: "input",
+      path: "session.unpriced",
+      type: "number",
+      default: 0,
+    },
 
     // Today — daemon folds today's cross-session total from the SessionUsageStore.
     "today.cost": {
@@ -412,6 +422,12 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     "today.tokens": {
       kind: "input",
       path: "today.tokens",
+      type: "number",
+      default: 0,
+    },
+    "today.unpriced": {
+      kind: "input",
+      path: "today.unpriced",
       type: "number",
       default: 0,
     },
@@ -520,6 +536,14 @@ export const RAW_DEFAULT_DSL_CONFIG = {
       path: "context.contextLeft",
       type: "number",
       default: 100,
+    },
+    // The window's size, 0 for a session whose agent states none: its
+    // context is tokens with no share to draw.
+    "context.maxTokens": {
+      kind: "input",
+      path: "context.maxTokens",
+      type: "number",
+      default: 0,
     },
 
     // Metrics — daemon fetches via MetricsProvider; numeric.
@@ -803,7 +827,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
       description:
         "This session's cost and token total, with a budget warning once a budget is configured.",
       template:
-        '§ {{ template "formatCost" .session.cost }} ({{ template "formatTokens" .session.tokens }})' +
+        '§ {{ if .session.unpriced }}≥{{ end }}{{ template "formatCost" .session.cost }} ({{ template "formatTokens" .session.tokens }})' +
         '{{ template "budgetStatus" (dict "cost" .session.cost "budget" .settings.budget "warn" .settings.warnAt) }}',
       // [LAW:dataflow-not-control-flow] A budget of 0 is budgetStatus's
       // non-displayable value, so a placement with no budget renders no
@@ -815,7 +839,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
       description:
         "Today's cost and tokens across every session, with a budget warning once a budget is configured.",
       template:
-        '☉ {{ template "formatCost" .today.cost }} ({{ template "formatTokens" .today.tokens }})' +
+        '☉ {{ if .today.unpriced }}≥{{ end }}{{ template "formatCost" .today.cost }} ({{ template "formatTokens" .today.tokens }})' +
         '{{ template "budgetStatus" (dict "cost" .today.cost "budget" .settings.budget "warn" .settings.warnAt) }}',
       settings: budgetSettings(50),
     },
@@ -944,7 +968,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
       description:
         "Context used, in tokens and percent remaining, heating as it fills.",
       template:
-        "◔ {{ formatInteger .context.totalTokens }} ({{ .context.contextLeft }}%)",
+        "◔ {{ formatInteger .context.totalTokens }}{{ if gt .context.maxTokens 0 }} ({{ .context.contextLeft }}%){{ end }}",
       // contextLeft is an integer (src/segments/context.ts rounds it), so the
       // "≤ 20 / ≤ 40" edges are the stops at 21 and 41 exactly.
       bg: '{{ ramp .context.contextLeft "step" 0 "error" 21 "warning" 41 (tint) }}',
@@ -1674,7 +1698,7 @@ export const RAW_DEFAULT_DSL_CONFIG = {
     formatResetCountdown:
       '{{ template "formatLongTimeRemaining" (add 1 (minutesUntilReset .)) }}',
   },
-} satisfies DslConfig;
+} satisfies AuthoredDslConfig;
 
 // [LAW:locality-or-seam] The palette names this module-level parse is allowed
 // to accept — DERIVED from RAW_DEFAULT_DSL_CONFIG itself (globals.palette +
@@ -1692,9 +1716,9 @@ const AUTHORED_PALETTE_NAMES = new Set(
   [
     RAW_DEFAULT_DSL_CONFIG.globals.palette,
     ...Object.keys(RAW_DEFAULT_DSL_CONFIG.themeDefaults),
-    ...(Object.values(RAW_DEFAULT_DSL_CONFIG.segments) as SegmentDecl[]).map(
-      (s) => s.palette,
-    ),
+    ...(
+      Object.values(RAW_DEFAULT_DSL_CONFIG.segments) as UnresolvedSegmentDecl[]
+    ).map((s) => s.palette),
   ].filter((name): name is string => name !== undefined),
 );
 
@@ -1714,5 +1738,17 @@ export const DEFAULT_DSL_CONFIG: DslConfig = mergeWithDefault(
     JSON.stringify(RAW_DEFAULT_DSL_CONFIG),
     AUTHORED_PALETTE_NAMES,
   ),
-  RAW_DEFAULT_DSL_CONFIG,
+  // The parse holds the whole default, so it merges over nothing.
+  {
+    globals: {},
+    variables: {},
+    segments: {},
+    root: { rows: {} },
+    actions: {},
+    styles: RAW_DEFAULT_DSL_CONFIG.styles,
+    presets: {},
+    helpers: {},
+    themeDefaults: {},
+    placements: NO_ADDRESSED,
+  },
 );

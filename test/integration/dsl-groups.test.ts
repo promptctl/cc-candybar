@@ -22,10 +22,14 @@ import { linkUrls } from "../helpers/frame";
 import { ownValidators } from "../helpers/ambient-chrome";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
-import { deriveActionValidators } from "../../src/daemon/foundations/state-validators";
+import { deriveActionValidators } from "../../src/config/gates/state-validators";
 import { ConfigError } from "../../src/config/dsl-loader";
+import { brokenError, loadChain } from "../helpers/discovered-load";
+import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
+import type { LayerRole } from "../../src/config/layer-role";
 import { effectsOf, landsAt } from "../helpers/click";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import { LEVEL_KEY, viewLevelOf } from "../../src/config/view-level";
 
 const S1 = sessionIdOf("s1");
 
@@ -39,7 +43,11 @@ function groupsBar(source: string, sessionId = S1) {
   const { click } = rig;
   // Click the toggle whose URL writes `value` to `key` (a group toggle's
   // set-state), regardless of which row it rendered on.
-  const clickToggle = async (out: Frame, key: string, value: string): Promise<void> => {
+  const clickToggle = async (
+    out: Frame,
+    key: string,
+    value: string,
+  ): Promise<void> => {
     const url = linkUrls(out).find((u) =>
       effectsOf(u).some((e) => landsAt(rig.config, e, key, value)),
     );
@@ -75,8 +83,7 @@ describe("2de.4 — group sugar: toggle round trip", () => {
   });
 
   test("click opens: ▾ + body rendered; second click closes", async () => {
-    const { render, clickToggle, sessionState } =
-      groupsBar(DETAILS_SRC);
+    const { render, clickToggle, sessionState } = groupsBar(DETAILS_SRC);
     await clickToggle(render(), "groups.details", "details");
     expect(sessionState.get(S1, "groups.details")).toBe("details");
     const open = textOf(render());
@@ -341,6 +348,138 @@ describe("2de.4 — loader proves the group invariants", () => {
     expectIssue(
       withGroups(group(`name: 'g', label: 'x', glyph: '✦'`)),
       /Unknown layout-node key "glyph"/,
+    );
+  });
+});
+
+// ─── Level groups: a view held while the group is open ───────────────────────
+
+describe("level groups", () => {
+  // Two level groups inside a menu of the author's own: the menu's body is
+  // what holds each, so closing it lets the view go.
+  const SRC = `{
+    globals: {},
+    segments: {
+      confirm: { template: 'CONFIRM-BODY', bg: 'surface', fg: 'foreground' },
+      other: { template: 'OTHER-BODY', bg: 'surface', fg: 'foreground' },
+    },
+    root: {
+      kind: 'container', direction: 'vertical', children: [
+        { kind: 'group', name: 'saveMenu', label: 'save', children: [
+          { kind: 'group', name: 'toGlobal', label: 'global', level: 'user', children: [
+            { kind: 'segment', name: 'confirm' },
+          ]},
+          { kind: 'group', name: 'toProject', label: 'project', level: 'project', children: [
+            { kind: 'segment', name: 'other' },
+          ]},
+        ]},
+      ],
+    },
+  }`;
+
+  test("a level group holds the level key, with its level and name as its member", () => {
+    const config = parseAndValidate("<test>", SRC, ALLOWED);
+    expect(config.variables["groups.toGlobal"]).toEqual({
+      kind: "state",
+      key: LEVEL_KEY,
+      default: "closed",
+    });
+    expect(
+      deriveActionValidators(config).find(({ key }) => key === LEVEL_KEY),
+    ).toEqual({
+      key: LEVEL_KEY,
+      spec: {
+        kind: "allow-list",
+        // The authored groups', then the bundled save menu's level choices.
+        allowed: [
+          "closed",
+          "user.toGlobal",
+          "project.toProject",
+          "user.candybar.save",
+          "project.candybar.save",
+          "local.candybar.save",
+        ],
+      },
+    });
+  });
+
+  test("opening a level group asks for its level; another replaces it; closing the menu lets it go", async () => {
+    const { render, clickToggle, sessionState, config } = groupsBar(SRC);
+    await clickToggle(render(), "groups.saveMenu", "saveMenu");
+    await clickToggle(render(), LEVEL_KEY, "user.toGlobal");
+    expect(textOf(render())).toContain("CONFIRM-BODY");
+    expect(viewLevelOf(sessionState.get(S1, LEVEL_KEY), config)).toBe("user");
+
+    await clickToggle(render(), LEVEL_KEY, "project.toProject");
+    const out = textOf(render());
+    expect(out).toContain("OTHER-BODY");
+    expect(out).not.toContain("CONFIRM-BODY");
+    expect(viewLevelOf(sessionState.get(S1, LEVEL_KEY), config)).toBe(
+      "project",
+    );
+
+    await clickToggle(render(), "groups.saveMenu", "closed");
+    expect(viewLevelOf(sessionState.get(S1, LEVEL_KEY), config)).toBe("every");
+  });
+
+  const expectIssue = (src: string, re: RegExp) =>
+    expect(() => parseAndValidate("<test>", src, ALLOWED)).toThrow(re);
+  const levelGroup = (fields: string) => `{
+    globals: {},
+    segments: { body: { template: 'B', bg: 'surface', fg: 'foreground' } },
+    root: { kind: 'container', direction: 'vertical', children: [
+      { kind: 'group', name: 'g', label: 'g', level: 'user', ${fields}
+        children: [{ kind: 'segment', name: 'body' }] },
+    ] },
+  }`;
+
+  test("a level group names no key of its own", () => {
+    expectIssue(levelGroup(`key: 'mine',`), /both "level" and "key"/);
+  });
+
+  test("a plain group cannot hold the level key", () => {
+    expectIssue(
+      levelGroup(`key: '${LEVEL_KEY}',`).replace("level: 'user', ", ""),
+      /cannot be the level key/,
+    );
+  });
+
+  test("a level group starts closed", () => {
+    expectIssue(levelGroup(`open: true,`), /both "level" and open: true/);
+  });
+
+  // A view leaves out every file above its level, so a group in one of
+  // those files would hide the very toggle that closes its view.
+  test("a level group sits in a file its level draws", () => {
+    const load = (role: LayerRole, level: LayerRole) =>
+      loadChain(
+        [{ role, path: `/${role}.json5` }],
+        DEFAULT_DSL_CONFIG,
+        { warned: () => {} },
+        {
+          texts: () =>
+            levelGroup("").replace("level: 'user'", `level: '${level}'`),
+        },
+      );
+    expect(brokenError(load("project", "user")).message).toMatch(
+      /asks for the "user" level, which leaves out this project file/,
+    );
+    expect(brokenError(load("local", "project")).message).toMatch(
+      /asks for the "project" level, which leaves out this local file/,
+    );
+    for (const [role, level] of [
+      ["user", "user"],
+      ["project", "project"],
+      ["project", "local"],
+      ["local", "local"],
+    ] as const)
+      expect(load(role, level).broken).toEqual([]);
+  });
+
+  test("a level that is no saved level is refused", () => {
+    expectIssue(
+      levelGroup(`level: 'session',`).replace("level: 'user', ", ""),
+      /level/,
     );
   });
 });

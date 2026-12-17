@@ -6,11 +6,12 @@ import type { MetricsFold } from "../segments/metrics";
 import type { TranscriptUsage } from "../segments/session";
 import type { JsonValue } from "../var-system/types";
 import type { Fact } from "./fact";
-import { pendingOf } from "../utils/outcome";
+import { PENDING } from "../utils/outcome";
 import type { FileEventsWarning } from "../daemon/foundations/file-events-warnings";
 import type { LifelineWarning } from "../proc/launcher";
 import type { DaemonEvent } from "../utils/event-hold";
 import type { StoreUnsavedWarning } from "../daemon/foundations/stored-file";
+import type { StripRows } from "../render/statusline-geometry";
 
 // [LAW:types-are-the-program] The seam between the host and a renderer: one
 // total document per session. Every field exists on every document; a fact
@@ -39,12 +40,12 @@ export interface RunFact {
 
 // An `env` variable no world state carries yet: the host has not handed it
 // in.
-export const UNREAD_ENV: Fact<string> = pendingOf("unread");
+export const UNREAD_ENV: Fact<string> = PENDING;
 
 // [LAW:types-are-the-program] A run no world state carries yet: never read,
 // with no watch to fault.
 export const UNREAD_RUN: RunFact = {
-  reading: pendingOf("unread"),
+  reading: PENDING,
   fault: null,
 };
 
@@ -100,11 +101,13 @@ export interface DisplayFacts {
   readonly windowIssue: string;
   // Older recordings omit this physical display observation.
   readonly windowShown?: boolean;
+  // The rows the session's strips leave its bar, which bound every surface's
+  // bar; absent while no strip bounds it.
+  readonly stripRows?: StripRows;
 }
 
 export interface WorldState {
   readonly session: SessionId;
-  readonly seq: number;
   readonly builtins: BuiltinFacts;
   readonly sources: Readonly<Record<SourceId, Fact<SourceValue>>>;
   readonly runs: Readonly<Record<string, RunFact>>;
@@ -158,6 +161,8 @@ export interface SpeedObservation {
 // memory is O(retained-days), not O(entries).
 export interface DayUsage {
   cost: number;
+  // Responses no price was found for: `cost` leaves them out.
+  unpriced: number;
   input: number;
   output: number;
   cacheCreation: number;

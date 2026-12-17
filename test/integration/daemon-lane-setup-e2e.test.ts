@@ -338,7 +338,8 @@ describe("tmux panes follow effective display settings", () => {
       async () => existsSync(path.join(sessionsDir(hostOf(env)), sid)),
       "the session's directory, made by its first draw",
     );
-    const run = (renderer: Renderer) => rendererPlan(renderer, [], sid, files);
+    const run = (renderer: Renderer) =>
+      rendererPlan(renderer, [], { CLAUDE_CODE_SESSION_ID: sid }, files);
     const heard = (what: string, held: () => boolean) =>
       eventually(async () => {
         poll.sweep();

@@ -1,4 +1,4 @@
-import {preparedFile} from "../../src/renderer/config-writes";
+import { preparedFile } from "../../src/renderer/config-writes";
 // [LAW:verifiable-goals] brandon-layout-edit-2gc.2 done-gates, driven through
 // the real spine (mirroring dsl-layout-edit.test.ts's model one arm over):
 //
@@ -29,7 +29,8 @@ import { ownLinks, ownValidators } from "../helpers/ambient-chrome";
 import { chmodSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
-import type { DslConfig } from "../../src/config/dsl-types";
+import type { DslConfig, ValidatedConfig } from "../../src/config/dsl-types";
+import { gated } from "../helpers/gates";
 import { SessionState } from "../../src/renderer/session-state";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { ConfigError } from "../../src/config/dsl-loader";
@@ -37,7 +38,7 @@ import { clickUrl, effectsOf } from "../helpers/click";
 import { buildRig } from "../helpers/rig";
 import { SettingsHistory } from "../../src/renderer/settings-history";
 import type { VerbContext } from "../../src/renderer/verbs";
-import { deriveConfigActionValidators } from "../../src/daemon/foundations/config-validators";
+import { deriveConfigActionValidators } from "../../src/config/gates/config-validators";
 import { durableConfig, type DurableConfig } from "../helpers/durable-config";
 
 import {
@@ -170,7 +171,7 @@ function undoBar(
   });
   // The config a click is gated by and a save compares against, re-read from
   // the file on a reload.
-  let current: DslConfig = rig.config;
+  let current: ValidatedConfig = gated(rig.config);
   const ctx: VerbContext = {
     ...rig.ctx,
     configFor: () => current,
@@ -469,7 +470,7 @@ describe("undo/redo click → the session's settings history", () => {
     writeFileSync(durable.configPath, handEdited);
 
     await expect(press(runtime, "back")).rejects.toThrow(
-      /the config file would not load after this click/,
+      /would not load after this write/,
     );
     expect(durable.text()).toBe(handEdited);
   });

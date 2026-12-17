@@ -8,14 +8,14 @@ import { evictedPast, putNewest } from "../utils/recency.js";
 import type { SessionId } from "./foundations/session-id.js";
 
 // [LAW:types-are-the-program][LAW:parse-dont-validate] Whether a render
-// request identified a Claude Code process whose startup record can link
-// `/clear` session continuity: both pid and its config directory together,
-// or absent. Host-only — never crosses the renderer wire.
+// request identified an agent process whose startup record can link
+// `/clear` session continuity: both pid and the agent's record directory
+// together, or absent. Host-only — never crosses the renderer wire.
 export type ProcessRecordSource =
   | {
       readonly kind: "process";
       readonly pid: number;
-      readonly configDir: string;
+      readonly recordDir: string;
     }
   | { readonly kind: "none" };
 
@@ -68,8 +68,8 @@ export class SessionContinuity {
 
   constructor(
     // When the Claude Code process `pid` started, by its record under
-    // `configDir`, or null for a process with no record.
-    private readonly startOf: (configDir: string, pid: number) => string | null,
+    // `recordDir`, or null for a process with no record.
+    private readonly startOf: (recordDir: string, pid: number) => string | null,
   ) {}
 
   // [LAW:types-are-the-program] Determine whether a new session continues the
@@ -86,14 +86,14 @@ export class SessionContinuity {
       return isNewSession
         ? { kind: "none", why: "process-not-reported" }
         : undefined;
-    const { pid, configDir } = source;
+    const { pid, recordDir } = source;
     const previous = this.shown.get(pid);
     // Steady state: no file read; keep an active process fresh in the LRU.
     if (previous?.session === session) {
       putNewest(this.shown, pid, previous);
       return undefined;
     }
-    const start = this.startOf(configDir, pid);
+    const start = this.startOf(recordDir, pid);
     putNewest(this.shown, pid, { session, start });
     evictedPast(this.shown, MAX_PROCESSES);
     if (!isNewSession) return undefined;

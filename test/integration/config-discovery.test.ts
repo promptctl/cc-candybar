@@ -1,7 +1,7 @@
 import { revisionOf } from "../../src/config/config-snapshot";
 import { watchClock } from "../helpers/watch-clock";
 import { systemWatchDirectory } from "../../src/daemon/cache/watchers";
-import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
+import { manualDirectoryWatches, noCounters } from "../../scripts/lib/draw-fixtures/directory-watches";
 // [LAW:verifiable-goals] The host's config discovery
 // (src/daemon/config-discovery/config-discovery.ts): it follows exactly the
 // origins the renderer names, each discovered once as it is first named and
@@ -51,7 +51,9 @@ import { clockOver, systemTimers } from "../../src/time";
 import { withRegularTextFile } from "../../src/utils/regular-text";
 import { ConfigText } from "../../src/daemon/config-discovery/config-text";
 import { performChanges } from "../../src/daemon/effect-interpreter";
-import { writeConfigFile } from "../../src/daemon/file-rewrites";
+import { NO_ANSWERS } from "../helpers/trust-book";
+import { NO_FINISH, writeConfigFile } from "../../src/daemon/file-rewrites";
+import { NO_HOME, NO_RECOVERY } from "../helpers/file-rewrites";
 import { diffChanges } from "../../src/config/config-changes";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import type { ConfigChange, EffectId } from "../../src/renderer-interface/interface";
@@ -850,6 +852,7 @@ function physicalDiscovery(
   } = {},
 ) {
   const watchers = new WatcherRegistry({
+    counters: noCounters(),
     watchDirectory,
     clock,
     logger: () => {},
@@ -1053,6 +1056,10 @@ test("the two renderers and an answer written through the host read each book re
       said: () => {},
     },
     worker,
+    writeConfigFile,
+    NO_FINISH,
+    NO_RECOVERY,
+    NO_HOME,
   );
   expect(result).toEqual({ kind: "ok", files: [book], reports: [] });
   // The same fresh observation supplies both the plan and the rollback bytes.
@@ -1096,13 +1103,16 @@ test("an unrestored write reaches a directory alias but leaves a different hardl
 
   const outcome = performChanges(
     [paddingEdit(writerOrigin, initial), paddingEdit(later.origin, initial)],
-    null,
+    NO_ANSWERS,
     writer,
     (at, text) => {
       if (at === later.file) throw new Error("later publication refused");
       if (text === initial) throw new Error("restore refused");
       writeConfigFile(at, text);
     },
+    NO_FINISH,
+    NO_RECOVERY,
+    NO_HOME,
   );
   if (outcome.kind !== "incomplete") throw new Error(JSON.stringify(outcome));
   expect(writer.landed(outcome.files)).toEqual([writerOrigin]);
@@ -1134,12 +1144,15 @@ test("a batch composes disjoint edits addressed through two names of one directo
         changes: diffChanges(initial, separator),
       },
     ],
-    null,
+    NO_ANSWERS,
     discovery,
     (target, text) => {
       published.push(target);
       writeConfigFile(target, text);
     },
+    NO_FINISH,
+    NO_RECOVERY,
+    NO_HOME,
   );
   expect(fs.readFileSync(direct.file, "utf8")).toBe(changePadding(separator));
   expect(result).toEqual({ kind: "ok", files: [file], reports: [] });
@@ -1185,7 +1198,15 @@ test.each([
 
     const current = edited ? initial.replace('" "', '" | "') : initial;
     if (edited) fs.writeFileSync(file, current);
-    const landed = performChanges([paddingEdit(origin, initial)], null, second);
+    const landed = performChanges(
+      [paddingEdit(origin, initial)],
+      NO_ANSWERS,
+      second,
+      writeConfigFile,
+      NO_FINISH,
+      NO_RECOVERY,
+      NO_HOME,
+    );
     expect(landed).toEqual({ kind: "ok", files: [file], reports: [] });
     expect(opens).toEqual([file, file]);
     expect(reads).toHaveLength(1 + newReads);
@@ -1231,7 +1252,15 @@ test("a held layer replaced by a directory cannot be overwritten by an edit", ()
   fs.mkdirSync(file);
 
   expect(
-    performChanges([paddingEdit(origin, initial)], null, renderer),
+    performChanges(
+      [paddingEdit(origin, initial)],
+      NO_ANSWERS,
+      renderer,
+      writeConfigFile,
+      NO_FINISH,
+      NO_RECOVERY,
+      NO_HOME,
+    ),
   ).toEqual({
     kind: "failed",
     reason: `config read failed: ${file}: not a file`,
@@ -1481,7 +1510,7 @@ test("a deleted layer heard through its descriptor revision retires on the first
     target: requestedConfigTarget(file, undefined, "config-only"),
   };
   const clock = heldClock(new Date());
-  const watchers = new WatcherRegistry({ clock, watchDirectory: manualDirectoryWatches().open, logger: () => {} });
+  const watchers = new WatcherRegistry({ counters: noCounters(), clock, watchDirectory: manualDirectoryWatches().open, logger: () => {} });
   const reads: string[] = [];
   const moved: RenderOrigin[] = [];
   const observe = countingText(reads);

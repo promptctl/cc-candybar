@@ -9,7 +9,7 @@ import { withoutCheckout } from "../helpers/working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
-import { plainOf, textOf, type Frame as DrawnFrame, type Run } from "../../src/render/frame";
+import { composeBar, plainOf, textOf, type Frame as DrawnFrame, type Run } from "../../src/render/frame";
 import { selectionFor } from "../../scripts/lib/draw-fixtures/selection";
 import {
   DEFAULT_TERMINAL_THEME,
@@ -17,6 +17,8 @@ import {
   resolveColorRef,
 } from "@promptctl/rich-js";
 
+import { PER_RENDERER } from "../../src/config/globals-fields";
+import { LANELESS, type Renderer } from "../../src/config/lanes";
 import { SessionState } from "../../src/renderer/session-state";
 import { handedIn } from "../helpers/stored-state";
 import { SettingsHistory } from "../../src/renderer/settings-history";
@@ -92,7 +94,7 @@ function renderer(
 ) {
   handedIn(session, SID_S);
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", session);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: session });
   declareDslVariables(cfg, registry, withoutCheckout("/tmp"), EVERY_SCOPE);
   const opts = {
     endcaps: "powerline" as const,
@@ -109,7 +111,7 @@ function renderer(
     render: (
       { shown, when }: Frame,
       effects: SessionEffects<RenderedLine>,
-      selection: { transitions?: boolean; bar?: EffectName } = {},
+      selection: { transitions?: boolean; bar?: EffectName; drawingRenderer?: Renderer } = {},
     ): DrawnFrame =>
       drawPayload(
         cfg,
@@ -120,10 +122,11 @@ function renderer(
         when,
         opts,
         selectionFor(cfg, {
+          ...(selection.drawingRenderer && {drawingRenderer:selection.drawingRenderer}),
           effect: decidedEffect(selection.bar ?? "none"),
           effects,
           ...(selection.transitions !== undefined && {
-            transitions: selection.transitions,
+            [PER_RENDERER.transitions.key(selection.drawingRenderer ?? LANELESS)]: selection.transitions,
           }),
         }),
       ).frame,
@@ -258,8 +261,25 @@ describe("a placement that appears fades in", () => {
     }
   });
 
-  test("a config's globals.transitions turns it on for a caller that resolves none", () => {
-    const on = renderer(config("{ transitions: true }"));
+  test.each(["native", "juiced", "tmux", "web"] as const)(
+    "a new %s bar fades placements by default only on a pushed display",
+    (drawingRenderer) => {
+      const view = renderer(ROW);
+      const fx = new SessionEffects<RenderedLine>("s");
+      try {
+        view.render({ shown: false, when: at(0) }, fx, { drawingRenderer });
+        view.render({ shown: true, when: at(S) }, fx, { drawingRenderer });
+        expect(fx.lastFrame().fades).toEqual(
+          drawingRenderer === "native" ? [] : [{ placement: "middle", t: 0 }],
+        );
+      } finally {
+        view.dispose();
+      }
+    },
+  );
+
+  test("a config's globals.nativeTransitions turns it on for a caller that resolves none", () => {
+    const on = renderer(config("{ nativeTransitions: true }"));
     const off = renderer(ROW);
     try {
       const onFx = new SessionEffects<RenderedLine>("s");
@@ -397,6 +417,8 @@ describe("a render that throws leaves the last drawn frame to compare against", 
     placement: {
       id,
       effect: "bar",
+      preset: "test",
+      segment: "label",
       ground: DEFAULT_TERMINAL_THEME.backgroundColor,
       leftEndcap: "bar", rightEndcap: "bar",
     },
@@ -517,4 +539,41 @@ describe("a session's state revision moves with every change to it, whoever writ
     undoOf(history, SID_S, NO_LAYERS);
     expect(state.revision(SID_S)).not.toBe(before);
   });
+});
+
+test.each([
+  '{{ webSignal "tests" (printf "%v" .shown) }}',
+  '{{ if .shown }}{{ webTrace "7" "tests" "pass" }}{{ end }}',
+  '{{ webTrace "7" "tests" "pass" }}{{ webSignal "tests" (printf "%v" .shown) }}',
+])("a changed reading fades once in Juiced at a stable width — %s", (mark) => {
+  const cfg = parseAndValidate("<reading>", `{
+    globals: { juicedSpeed: "5x" },
+    variables: { shown: { kind: "input", path: "shown", type: "boolean", default: false } },
+    segments: { result: { template: '${mark}Tests ✓', bg: "success" } },
+    root: "result",
+  }`, undefined, DEFAULT_DSL_CONFIG);
+  const view = renderer(cfg);
+  const fx = new SessionEffects<RenderedLine>("s");
+  const draw = (s: number, on: boolean, transitions = true) =>
+    view.render({ shown: on, when: at(s) }, fx, { transitions, drawingRenderer: "juiced" });
+  try {
+    const base = draw(0, false);
+    const changed = draw(1, true);
+    const rewound = draw(0, true);
+    expect(composeBar(rewound)).toBe(composeBar(changed));
+    const halfway = draw(1.3, true);
+    const settled = draw(2, true);
+    expect(textOf(changed)).toContain("Tests ✓");
+    expect(textOf(halfway)).toBe(textOf(changed));
+    // Compare what a terminal actually prints. Inspect keeps the new reading
+    // after the change has settled, even when the ANSI is back at rest.
+    expect(composeBar(changed)).not.toBe(composeBar(halfway));
+    expect(composeBar(halfway)).not.toBe(composeBar(settled));
+    expect(composeBar(settled)).toBe(composeBar(base));
+    expect(settled.nextChange).toBe(Infinity);
+    expect(draw(3, true).rows).toEqual(settled.rows);
+    expect(composeBar(draw(4, false, false))).toBe(composeBar(base));
+  } finally {
+    view.dispose();
+  }
 });

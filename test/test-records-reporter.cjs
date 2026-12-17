@@ -1,6 +1,7 @@
 // [LAW:nothing-unseen] Writes one record per test file of a run to
-// test-records/<run>.jsonl, which CI keeps as an artifact. The record's shape
-// and every view over it live in scripts/lib/test-records.cjs.
+// test-records/<run>.jsonl, which CI keeps as an artifact. The record's shape,
+// the file's format and every view over the records live in
+// scripts/lib/test-records.cjs.
 //
 // A result exists only for a file that ran. Jest counts the files it scheduled
 // after every narrowing (-o, --shard, path filters), so the count of files that
@@ -10,7 +11,7 @@
 
 const { mkdirSync, writeFileSync } = require("node:fs");
 const path = require("node:path");
-const { neverRan, recordOf } = require("../scripts/lib/test-records.cjs");
+const { fileOf, neverRan, recordOf, serializeRecords, shardOf } = require("../scripts/lib/test-records.cjs");
 
 // The files the config selects, by jest's own search. Imported here and not at
 // the top so a test of the reporter does not load jest.
@@ -29,13 +30,15 @@ class TestRecordsReporter {
   constructor(globalConfig, options) {
     this.globalConfig = globalConfig;
     this.run = options.run;
+    // The job this process is, of its run's: every record it writes names it.
+    this.shard = shardOf(globalConfig.shard);
     this.select = options.select ?? selectedBySearch;
     this.records = [];
     this.error = undefined;
   }
 
   onTestResult(_test, result) {
-    this.records.push(recordOf(result, this.globalConfig.rootDir, this.run));
+    this.records.push(recordOf(result, this.globalConfig.rootDir, this.run, this.shard));
   }
 
   async onRunComplete(contexts, results) {
@@ -46,9 +49,10 @@ class TestRecordsReporter {
         lost === 0
           ? []
           : neverRan(
-              (await this.select(this.globalConfig, contexts)).map((file) => path.relative(rootDir, file)),
+              (await this.select(this.globalConfig, contexts)).map((file) => fileOf(rootDir, file)),
               this.records,
               this.run,
+              this.shard,
             );
       // The search knows the config's files and not a narrowing of them, so a
       // run that lost files it cannot name has no honest record of which.
@@ -61,10 +65,7 @@ class TestRecordsReporter {
       const records = [...this.records, ...lostFiles];
       const dir = path.join(rootDir, "test-records");
       mkdirSync(dir, { recursive: true });
-      writeFileSync(
-        path.join(dir, `${this.run}.jsonl`),
-        records.map((record) => JSON.stringify(record)).join("\n") + "\n",
-      );
+      writeFileSync(path.join(dir, `${this.run}.jsonl`), serializeRecords(records));
     } catch (error) {
       // [LAW:no-silent-failure] A run whose records are lost fails, because a
       // green run with no record is the gap this reporter exists to close.

@@ -28,7 +28,6 @@ import {
   type LayoutNode,
   type RawDslConfig,
   type RootFragment,
-  type SegmentDecl,
   type SegmentNode,
   type VariableDecl,
 } from "../dsl-types.js";
@@ -46,14 +45,15 @@ import {
 } from "../option-domain.js";
 import { configOptionDomains } from "../edit-chrome.js";
 import { listGlobalsFieldNames } from "./globals.js";
-import { globalsControlDomain, optionDomainOf } from "../globals-fields.js";
+import { optionDomainOf } from "../globals-fields.js";
 import { CONFIG_ONLY_KEYS } from "../setting-projections.js";
 import {
   describeControlDomain,
   stepDeltaIssue,
-  type ControlDomain,
+  type FieldDomain,
 } from "../setting-control.js";
 import {
+  keyDomain,
   memberDomainOf,
   settingTable,
   type SettingRow,
@@ -61,11 +61,13 @@ import {
 import { EXPRESSION_SLOTS, isExpression, oneOf } from "../../themes/policy.js";
 import { SLOT_PATHS, slotAt } from "../payload-inputs.js";
 import {
-  holdsInteger,
   parsePersistTarget,
   persistedValueIssue,
   persistPath,
+  steppedRange,
+  type PersistTargetArms,
 } from "./persist-target.js";
+import { byTag, ownValue, type TagTable } from "../../utils/plain.js";
 import { presetNames, presetRoot } from "../presets.js";
 import {
   fragmentNode,
@@ -173,7 +175,10 @@ function missingSegmentHint(
   name: string,
   segments: Readonly<Record<string, unknown>>,
 ): string {
-  return otherScopeHint(name, (other) => Object.hasOwn(segments, other));
+  return otherScopeHint(
+    name,
+    (other) => ownValue(segments, other) !== undefined,
+  );
 }
 
 export function validateCrossReferences(
@@ -419,11 +424,18 @@ export function validateCrossReferences(
       // globals + namespaced segment vars) — the same existence-check shape as a
       // segment template, surfaced at load time.
       if (node.when !== undefined) {
-        checkTemplateRefs(ctx, `${path}.when`, node.when, templateScope, {
+        const at = `${path}.when`;
+        checkTemplateRefs(ctx, at, node.when, templateScope, GLOBAL_SITE, line);
+        checkWhenParses(ctx, at, node.when, line);
+        checkActionRefs(
+          ctx,
+          cfg,
+          at,
+          node.when,
           line,
-        });
-        checkWhenParses(ctx, `${path}.when`, node.when, line);
-        checkActionRefs(ctx, cfg, `${path}.when`, node.when, line);
+          templateScope,
+          GLOBAL_SITE,
+        );
       }
       if (node.kind !== "segment") continue;
       // [LAW:one-source-of-truth] The anchor is a position, not a declared
@@ -450,13 +462,19 @@ export function validateCrossReferences(
           line,
         });
       }
-      if (Object.hasOwn(cfg.segments, node.name))
-        checkPlacementSettings(
-          ctx,
+      // The relations between its settings are judged once, on the
+      // placement as it renders, where every address has settled over it.
+      if (ownValue(cfg.segments, node.name) !== undefined)
+        settingDomainProblems(
           settingsOf(cfg.segments[node.name]!, cfg.styles),
-          node,
-          path,
-          line,
+          node.name,
+          node.settings ?? {},
+        ).forEach((m) =>
+          ctx.issues.push({
+            path,
+            message: `${path}: placement "${placementId(node)}" of segment "${node.name}" ${m}`,
+            line,
+          }),
         );
     }
   };
@@ -491,6 +509,8 @@ export function validateCrossReferences(
   for (const [key, tree] of rendered) {
     checkPlacementCounts(tree, key, findKeyLine(ctx.source, key.split(".")));
   }
+  checkAddressedSettings(ctx, cfg, authored, presence);
+  checkSettledRelations(ctx, cfg, rendered);
   // [LAW:no-silent-failure] Every placement the bar drops (loader/unplaced.ts)
   // is reported: one this file wrote above, at its own line; one a layer below
   // wrote, here, for the loader to report against the file that wrote it
@@ -520,12 +540,8 @@ export function validateCrossReferences(
   validateDeclarations(ctx, cfg, templateScope, () => true);
 }
 
-// [LAW:no-silent-failure] brandon-layout-edit-2gc.1's structural-edit target
-// check, one arm of the persist/reset key cross-ref above. Three things must
-// hold at load time, same spirit as the segment-palette check just above it:
-// the preset name must be real (mirrors globals.preset's check earlier in
-// this function), the arm pairing must make sense for this scope (only
-// removeSegment/insertSegment address a tree — a `to`/`from`/cycle/bounded
+// [LAW:no-silent-failure] A persist to a declared preset's root is a
+// structural edit: it pairs with a tree op (a `to`/`from`/cycle/bounded
 // literal has no meaning as "a tree"), and a segment an insertion names must
 // be declared. The placements an op addresses by id are the click's to check.
 const TREE_OP_ARMS = [
@@ -534,38 +550,18 @@ const TREE_OP_ARMS = [
   "insertSegmentFrom",
 ] as const;
 
-function checkPresetRootTarget(
+function checkTreeOp(
   ctx: ValidateCtx,
   cfg: DslConfig,
   name: string,
-  discriminator: "persist" | "reset",
   key: string,
-  presetName: string,
-  a: ActionDecl,
+  a: PersistAction,
 ): void {
-  const at = `actions.${name}.${discriminator}`;
-  const line = findKeyLine(ctx.source, ["actions", name, discriminator]);
-  if (!presetNames(cfg.presets).includes(presetName)) {
-    ctx.issues.push({
-      path: at,
-      message: `actions.${name}: "${key}" names preset "${presetName}" which is not declared (have: ${presetNames(cfg.presets).join(", ")})`,
-      line,
-    });
-    return;
-  }
-  // [LAW:one-source-of-truth] `reset` has no value-source arm to check — its
-  // shape is a bare `{ reset: key }` — so the arm-pairing/segment checks
-  // below are `persist`-only, exactly as the "reset" action's clean-slate
-  // undo is meant to be: it deletes the whole authored root regardless of
-  // what wrote it.
-  if (discriminator === "reset") return;
-  const hasRemove = "removeSegment" in a;
-  const hasInsert = "insertSegment" in a;
-  // [LAW:one-source-of-truth] brandon-layout-edit-2gc.3's domain-sourced
-  // sibling — the segment name is picked at render, so only `anchor` (still
-  // literal at author time) needs the declared-segment check below.
-  const hasInsertFrom = "insertSegmentFrom" in a;
-  if (!hasRemove && !hasInsert && !hasInsertFrom) {
+  const at = `actions.${name}.persist`;
+  const line = findKeyLine(ctx.source, ["actions", name, "persist"]);
+  // An `insertSegmentFrom`'s segment name is picked at render, from a domain
+  // checked with every other `from`.
+  if (!TREE_OP_ARMS.some((arm) => arm in a)) {
     ctx.issues.push({
       path: at,
       message: `actions.${name}: "${key}" is a "presets.<name>.root" target and can only be paired with "removeSegment", "insertSegment", or "insertSegmentFrom" (not "to"/"from"/"cycle"/bounded — those have no meaning as a tree op)`,
@@ -573,22 +569,22 @@ function checkPresetRootTarget(
     });
     return;
   }
-  // [LAW:single-enforcer] One spelling for every tree-op segment reference.
-  const checkDeclared = (role: string, segName: string): void => {
-    if (Object.prototype.hasOwnProperty.call(cfg.segments, segName)) return;
-    ctx.issues.push({
-      path: at,
-      message: `actions.${name}: ${role} "${segName}" is not a declared segment (have: ${Object.keys(cfg.segments).join(", ")})`,
-      line,
-    });
-  };
   // [LAW:single-enforcer] A removal's target and an insertion's anchor are
   // PLACEMENT ids, which name positions in a tree the op itself rewrites — an
   // authored `removeSegment` names a placement that is gone once it has run,
   // so a load-time check would refuse the very config its own click wrote.
   // The one enforcer is the click: the file store refuses an id the tree no
   // longer holds, loudly, and leaves the file untouched.
-  if ("insertSegment" in a) checkDeclared("insertSegment", a.insertSegment);
+  if (
+    "insertSegment" in a &&
+    ownValue(cfg.segments, a.insertSegment) === undefined
+  ) {
+    ctx.issues.push({
+      path: at,
+      message: `actions.${name}: insertSegment "${a.insertSegment}" is not a declared segment (have: ${Object.keys(cfg.segments).join(", ")})`,
+      line,
+    });
+  }
 }
 
 // `.settings.` — a read under it is one of the placement's settings.
@@ -668,49 +664,54 @@ function defaultsOf(
 function floorProblems(
   settings: Readonly<Record<string, SettingDecl>>,
 ): readonly SettingOrderProblem[] {
-  const floorOf = (name: string): string | undefined =>
-    rangeOf(own(settings, name))?.atLeast;
-  return Object.keys(settings).flatMap((name): SettingOrderProblem[] => {
-    const floor = floorOf(name);
-    if (floor === undefined) return [];
-    if (floor === name || rangeOf(own(settings, floor)) === undefined) {
-      return [
-        {
-          setting: name,
-          message: `atLeast "${floor}" must name another range setting of this segment (its range settings: ${rangeSettingNames(settings, name).join(", ") || "none"})`,
-        },
-      ];
-    }
-    const chain = [name];
-    for (
-      let next: string | undefined = floor;
-      next !== undefined;
-      next = floorOf(next)
-    ) {
-      if (next === name) {
-        return chain.every((member) => name <= member)
-          ? [
-              {
-                setting: name,
-                message: `atLeast closes a cycle (${[...chain, name].join(" ≥ ")}) — every setting on it could only ever equal the rest`,
-              },
-            ]
-          : [];
+  // Every name the walk below reaches is a declared range setting: the first
+  // check settles that before the walk starts.
+  const floorOf = (name: string): string | undefined => {
+    const decl = ownValue(settings, name);
+    return decl && rangeOf(decl)?.atLeast;
+  };
+  return Object.entries(settings).flatMap(
+    ([name, decl]): SettingOrderProblem[] => {
+      const floor = rangeOf(decl)?.atLeast;
+      if (floor === undefined) return [];
+      const floorDecl = ownValue(settings, floor);
+      const ranges = rangeSettingNames(settings, name).join(", ") || "none";
+      const refused =
+        floor === name || floorDecl === undefined
+          ? `atLeast "${floor}" must name another setting of this segment`
+          : rangeOf(floorDecl) === undefined
+            ? `atLeast "${floor}" names a setting that is not a range`
+            : null;
+      if (refused !== null) {
+        return [
+          {
+            setting: name,
+            message: `${refused} (its range settings: ${ranges})`,
+          },
+        ];
       }
-      if (chain.includes(next)) return [];
-      chain.push(next);
-    }
-    return [];
-  });
-}
-
-function own(
-  settings: Readonly<Record<string, SettingDecl>>,
-  name: string,
-): SettingDecl | undefined {
-  return Object.prototype.hasOwnProperty.call(settings, name)
-    ? settings[name]
-    : undefined;
+      const chain = [name];
+      for (
+        let next: string | undefined = floor;
+        next !== undefined;
+        next = floorOf(next)
+      ) {
+        if (next === name) {
+          return chain.every((member) => name <= member)
+            ? [
+                {
+                  setting: name,
+                  message: `atLeast closes a cycle (${[...chain, name].join(" ≥ ")}) — every setting on it could only ever equal the rest`,
+                },
+              ]
+            : [];
+        }
+        if (chain.includes(next)) return [];
+        chain.push(next);
+      }
+      return [];
+    },
+  );
 }
 
 function rangeSettingNames(
@@ -734,36 +735,117 @@ function checkPlacementSettings(
   line: number | undefined,
 ): void {
   const where = `${layoutKey}: placement "${placementId(node)}" of segment "${node.name}"`;
-  for (const [setting, value] of Object.entries(node.settings ?? {})) {
-    const decl = Object.prototype.hasOwnProperty.call(declared, setting)
-      ? declared[setting]!
-      : undefined;
-    const problem =
-      decl === undefined
-        ? `sets "${setting}", which segment "${node.name}" does not declare (it has: ${Object.keys(declared).join(", ")})`
-        : inSettingDomain(decl, value)
-          ? undefined
-          : `sets "${setting}" to ${JSON.stringify(value)}, but it must be ${describeSettingDomain(decl)}`;
-    if (problem !== undefined) {
-      ctx.issues.push({
-        path: layoutKey,
-        message: `${where} ${problem}`,
-        line,
-      });
-    }
-  }
-  // Values out of their domains were reported above; the relations are asked
-  // of the placement's resolved values only once every one is a member.
+  const report = (suffix: string): void => {
+    ctx.issues.push({ path: layoutKey, message: `${where}${suffix}`, line });
+  };
+  settingDomainProblems(declared, node.name, node.settings ?? {}).forEach((m) =>
+    report(` ${m}`),
+  );
+  settingRelationProblems(declared, node).forEach(report);
+}
+
+// What a placement's settings say that its segment cannot hold: a setting it
+// does not declare, or a value outside its domain.
+function settingDomainProblems(
+  declared: Readonly<Record<string, SettingDecl>>,
+  segment: string,
+  settings: Readonly<Record<string, SettingValue>>,
+): readonly string[] {
+  return Object.entries(settings).flatMap(([setting, value]) => {
+    const decl = ownValue(declared, setting);
+    return decl === undefined
+      ? [
+          `sets "${setting}", which segment "${segment}" does not declare (it has: ${Object.keys(declared).join(", ")})`,
+        ]
+      : inSettingDomain(decl, value)
+        ? []
+        : [
+            `sets "${setting}" to ${JSON.stringify(value)}, but it must be ${describeSettingDomain(decl)}`,
+          ];
+  });
+}
+
+// [LAW:single-enforcer] The relations between a placement's settings, asked
+// once of its resolved values, whichever level and form set each, and only
+// once every one is a member (an out-of-domain value is reported above).
+function settingRelationProblems(
+  declared: Readonly<Record<string, SettingDecl>>,
+  node: SegmentNode,
+): readonly string[] {
   const resolved = Object.fromEntries(
     Object.entries(declared).map(([n, d]) => [n, settingBeneath(node, n, d)]),
   );
   const members = Object.entries(resolved).every(([n, v]) =>
     inSettingDomain(declared[n]!, v),
   );
-  if (!members || relationsReported(declared)) return;
-  for (const { message } of settingOrderProblems(declared, resolved)) {
-    ctx.issues.push({ path: layoutKey, message: `${where}: ${message}`, line });
+  if (!members || relationsReported(declared)) return [];
+  return settingOrderProblems(declared, resolved).map(
+    ({ message }) => `: ${message}`,
+  );
+}
+
+// [LAW:single-enforcer] The settings a file holds by address are checked as a
+// node's are: against the segment's declaration and its domains. An address naming a segment under a plugin absent here is
+// data, as a placement of one is; one nothing declares is broken.
+function checkAddressedSettings(
+  ctx: ValidateCtx,
+  cfg: DslConfig,
+  authored: RawDslConfig,
+  presence: (name: string) => SegmentPresence,
+): void {
+  for (const [id, segments] of Object.entries(authored.placements ?? {})) {
+    for (const [segment, settings] of Object.entries(segments)) {
+      const path = ["placements", id, segment];
+      const at = path.join(".");
+      const line = findKeyLine(ctx.source, path);
+      const report = (message: string): void => {
+        ctx.issues.push({ path: at, message, line });
+      };
+      const placed = presence(segment);
+      if (placed.kind !== "declared") {
+        if (reportable(placed))
+          report(
+            unplacedMessage(`placements.${id}`, segment, cfg.segments, placed),
+          );
+        continue;
+      }
+      const declared = settingsOf(
+        ownValue(cfg.segments, segment) ?? {},
+        cfg.styles,
+      );
+      const where = `${at}: placement "${id}" of segment "${segment}"`;
+      settingDomainProblems(declared, segment, settings).forEach((m) =>
+        report(`${where} ${m}`),
+      );
+    }
   }
+}
+
+// [LAW:single-enforcer] The relations between a placement's settings, judged
+// once per placement, on the trees that render: there every level and form
+// has settled into the node, so a node and an address that together hold a
+// valid placement are one valid placement. A placement several trees share is
+// one placement.
+function checkSettledRelations(
+  ctx: ValidateCtx,
+  cfg: DslConfig,
+  rendered: ReadonlyMap<string, LayoutNode>,
+): void {
+  const judged = new Set<SegmentNode>();
+  for (const [key, tree] of rendered)
+    for (const node of walkNodes(tree)) {
+      if (node.kind !== "segment" || judged.has(node)) continue;
+      judged.add(node);
+      const decl = ownValue(cfg.segments, node.name);
+      if (decl === undefined) continue;
+      settingRelationProblems(settingsOf(decl, cfg.styles), node).forEach((m) =>
+        ctx.issues.push({
+          path: key,
+          message: `${key}: placement "${placementId(node)}" of segment "${node.name}"${m}`,
+          line: findKeyLine(ctx.source, key.split(".")),
+        }),
+      );
+    }
 }
 
 function checkVarRefs(
@@ -771,12 +853,18 @@ function checkVarRefs(
   declPath: string,
   v: VariableDecl,
   scope: TemplateScope,
-  segCtx?: string,
+  site: TemplateSite,
 ): void {
   for (const [field, template] of variableTemplates(v)) {
-    checkTemplateRefs(ctx, `${declPath}.${field}`, template, scope, {
-      segCtx,
-    });
+    const path = `${declPath}.${field}`;
+    checkTemplateRefs(
+      ctx,
+      path,
+      template,
+      scope,
+      site,
+      findKeyLine(ctx.source, path.split(".")),
+    );
   }
 }
 
@@ -785,22 +873,17 @@ function checkDependsOn(
   declPath: string,
   v: VariableDecl,
   scope: TemplateScope,
-  segCtx?: string,
+  site: TemplateSite,
 ): void {
-  if (!hasCacheField(v) || !("depends_on" in v.cache)) return;
-  for (let i = 0; i < v.cache.depends_on.length; i++) {
-    const target = v.cache.depends_on[i]!;
+  if (!hasCacheField(v) || v.cache.kind !== "depends_on") return;
+  v.cache.depends_on.forEach((target, i) => {
     // [LAW:one-source-of-truth] Exact membership, not refResolves: the
     // depends_on reaction calls store.changeKey(name) with each listed name
     // verbatim, and the store is an exact-key map. A dotted prefix that
     // merely navigates INTO a value (resolvable in a template) is not a
     // store key and would throw at runtime.
-    if (scope.names.has(target)) continue;
-    const namespaced = segCtx !== undefined ? `${segCtx}.${target}` : undefined;
-    const hint =
-      namespaced !== undefined && scope.names.has(namespaced)
-        ? ` (segment-local vars are namespaced — write "${namespaced}")`
-        : "";
+    if (scope.names.has(target)) return;
+    const hint = namespacedHint(site, target, (n) => scope.names.has(n), "");
     ctx.issues.push({
       path: `${declPath}.cache.depends_on[${i}]`,
       message: `cache.depends_on references unknown variable "${target}"${hint}`,
@@ -810,7 +893,7 @@ function checkDependsOn(
         "depends_on",
       ]),
     });
-  }
+  });
 }
 
 // [LAW:no-silent-failure] A cache policy re-runs its source when a stored value
@@ -831,7 +914,7 @@ function checkPolicyInstant(
   if (!hasCacheField(v)) return;
   const line = (field: string): number | undefined =>
     findKeyLine(ctx.source, [...declPath.split("."), "cache", field]);
-  if ("key" in v.cache) {
+  if (v.cache.kind === "key") {
     const why = instantReadOf(v.cache.key, cfg);
     if (why !== null) {
       ctx.issues.push({
@@ -841,7 +924,7 @@ function checkPolicyInstant(
       });
     }
   }
-  if ("depends_on" in v.cache) {
+  if (v.cache.kind === "depends_on") {
     const projections = projectionsOf(cfg);
     v.cache.depends_on.forEach((target, i) => {
       const why = projections.get(target);
@@ -943,49 +1026,67 @@ function checkWhenParses(
   }
 }
 
+// Where a template is written, which decides what it may read and where a
+// helper it calls lives: a segment's own fields read its placement's settings
+// and its own partials; a segment-local variable is named under its segment;
+// any other template reads the global scope alone.
+type TemplateSite =
+  | { readonly kind: "global" }
+  | { readonly kind: "segment-var"; readonly segment: string }
+  | {
+      readonly kind: "segment";
+      readonly segment: string;
+      readonly partials: ReadonlySet<string>;
+    };
+
+const GLOBAL_SITE: TemplateSite = { kind: "global" };
+
+// The namespaced spelling a bare ref inside a segment would resolve under,
+// as a hint; "" where none does.
+function namespacedHint(
+  site: TemplateSite,
+  ref: string,
+  resolves: (name: string) => boolean,
+  dot: string,
+): string {
+  if (site.kind === "global") return "";
+  const namespaced = `${site.segment}.${ref}`;
+  return resolves(namespaced)
+    ? ` (segment-local vars are namespaced — write "${dot}${namespaced}")`
+    : "";
+}
+
 // [LAW:single-enforcer] `{{ action "name" … }}` refs, and the option domain a
 // `{{ picker }}`/`{{ menu }}`/`{{ carousel }}`/`{{ swatches }}` lays out,
 // resolve against the action table on the merged config — so a template can
-// reference a default-provided action — through every helper it calls,
-// exactly as its variable reads do: one check for every authored template
-// that binds actions, a segment's and a layout node's `when` alike.
+// reference a default-provided action — through every helper the scope holds
+// (a segment's own partials included), exactly as its variable reads do: one
+// check for every authored template that binds actions, a segment's and a
+// layout node's `when` alike.
 function checkActionRefs(
   ctx: ValidateCtx,
   cfg: DslConfig,
   path: string,
   template: string,
   line: number | undefined,
-  // [LAW:one-source-of-truth] The call-graph's name→body map: the global
-  // `helpers` by default, OR a segment's own (helpers + partials) when the
-  // template being checked is that segment's — so an `{{ action }}` inside a
-  // partial is walked into, not silently skipped
-  // (candybar-templates-zh8b.53s). Never `cfg.actions`: that stays `cfg`'s,
-  // since partials never declare actions of their own.
-  helpers: Readonly<Record<string, string>> = cfg.helpers,
-  // The segment `helpers` was scoped for — so `helperKeyPath` can tell a
-  // partial's name from a global helper's. Absent ≡ every name in `helpers`
-  // is global (every pre-existing call site).
-  segment?: {
-    readonly name: string;
-    readonly partials: Readonly<Record<string, string>> | undefined;
-  },
+  scope: TemplateScope,
+  site: TemplateSite,
 ): void {
   const field = path.slice(path.lastIndexOf(".") + 1);
-  for (const { name: aref, site, via } of templateActionRefs(
+  for (const { name: aref, site: at, via } of templateActionRefs(
     template,
-    helpers,
+    scope.helpers,
   )) {
-    if (Object.prototype.hasOwnProperty.call(cfg.actions, aref)) continue;
+    if (ownValue(cfg.actions, aref) !== undefined) continue;
     const inOptions =
-      site === "options"
+      at === "options"
         ? " (in a picker, menu, carousel, swatch, swatches or themePreview)"
         : "";
     if (via !== null) {
       checkHelperIssue(
         ctx,
-        via,
         `Template references unknown action "${aref}"${inOptions}`,
-        helperKeyPath(via, segment),
+        helperKeyPath(via, site),
       );
       continue;
     }
@@ -1002,25 +1103,8 @@ function checkTemplateRefs(
   declPath: string,
   template: string,
   scope: TemplateScope,
-  opts?: {
-    // [LAW:one-source-of-truth] Callers whose `declPath` is not a literal key
-    // path into the source (a node `when`, whose canonical tree position no
-    // longer maps to a source key after the layout/root merge) pass the
-    // already-resolved line explicitly. Absent, the line is derived from the
-    // dotted declPath as before.
-    line?: number;
-    // The segment whose template is being checked — a diagnostic hint only,
-    // never a resolution rule. When a failing bare ref would resolve under
-    // this segment's namespace, the message names the namespaced form.
-    segCtx?: string;
-    // The settings that segment declares, so a read of one it does not
-    // declare says which it does.
-    settings?: SegmentDecl["settings"];
-    // That segment's own partials — so a `via` name found among them is
-    // reported at `segments.<segCtx>.partials.<name>`, not `helpers.<name>`
-    // (candybar-templates-zh8b.53s). Always paired with `segCtx`.
-    partials?: Readonly<Record<string, string>>;
-  },
+  site: TemplateSite,
+  line: number | undefined,
 ): void {
   for (const [ref, via] of templateReads(template, scope.helpers)) {
     if (refResolves(ref, scope)) continue;
@@ -1031,88 +1115,62 @@ function checkTemplateRefs(
     if (namespace) {
       const through = via === null ? "" : ` through helper "${via}"`;
       const setting = ref.slice(namespace.length + 1);
-      // `settings` is passed exactly for a segment's own templates — the ones
-      // a placement renders; a variable (a segment-local one included) has no
-      // placement, so no declaration could make its read valid.
+      // Only a segment's own templates are rendered by a placement; a
+      // variable (a segment-local one included) has none, so no declaration
+      // could make its read valid.
       const message =
-        opts?.segCtx === undefined || opts.settings === undefined
-          ? `Template reads ".${ref}"${through}, but only a segment's own templates have settings — call it from a segment that declares "${setting}"`
-          : `Template reads ".${ref}"${through}, but segment "${opts.segCtx}" has no setting "${setting}" (it has: ${Object.keys(opts.settings).join(", ")}) — declare it under segments.${opts.segCtx}.settings`;
-      ctx.issues.push({
-        path: declPath,
-        message,
-        line: opts?.line ?? findKeyLine(ctx.source, declPath.split(".")),
-      });
+        site.kind === "segment"
+          ? `Template reads ".${ref}"${through}, but segment "${site.segment}" has no setting "${setting}" (it has: ${settingNames(scope, namespace).join(", ")}) — declare it under segments.${site.segment}.settings`
+          : `Template reads ".${ref}"${through}, but only a segment's own templates have settings — call it from a segment that declares "${setting}"`;
+      ctx.issues.push({ path: declPath, message, line });
       continue;
     }
     if (via !== null) {
       checkHelperIssue(
         ctx,
-        via,
         `Template references unknown variable ".${ref}"`,
-        helperKeyPath(
-          via,
-          opts?.segCtx === undefined
-            ? undefined
-            : { name: opts.segCtx, partials: opts.partials },
-        ),
+        helperKeyPath(via, site),
       );
       continue;
     }
-    const namespaced =
-      opts?.segCtx !== undefined ? `${opts.segCtx}.${ref}` : undefined;
-    const hint =
-      namespaced !== undefined && refResolves(namespaced, scope)
-        ? ` (segment-local vars are namespaced — write ".${namespaced}")`
-        : "";
+    const hint = namespacedHint(site, ref, (n) => refResolves(n, scope), ".");
     ctx.issues.push({
       path: declPath,
       message: `Template references unknown variable ".${ref}"${hint}`,
-      line: opts?.line ?? findKeyLine(ctx.source, declPath.split(".")),
+      line,
     });
   }
 }
 
-// A helper's unknown ref — a variable or an action — is the helper's error,
-// reported at the helper — the
-// one place the author fixes it, in their file when they override a bundled
-// helper — and ONCE, however many templates reach it.
-// [LAW:one-source-of-truth] THE one answer to "where did this name live" —
-// a segment's own partial, or a global helper — so `checkTemplateRefs` and
-// `checkActionRefs` can't give two different answers for the same name
-// (candybar-templates-zh8b.53s). `segment` is `undefined` for any caller
-// outside a segment's own template fields (a layout node's `when`, a
-// variable's template), where no partials scope exists at all.
-function helperKeyPath(
-  name: string,
-  segment?: {
-    readonly name: string;
-    readonly partials: Readonly<Record<string, string>> | undefined;
-  },
-): readonly string[] {
-  return segment?.partials !== undefined &&
-    Object.hasOwn(segment.partials, name)
-    ? ["segments", segment.name, "partials", name]
+// The settings a placement scope holds under `namespace`, in declared order.
+function settingNames(scope: TemplateScope, namespace: string): string[] {
+  const prefix = `${namespace}.`;
+  return [...scope.names].flatMap((n) =>
+    n.startsWith(prefix) ? [n.slice(prefix.length)] : [],
+  );
+}
+
+// [LAW:one-source-of-truth] THE one answer to "where did this helper name
+// live" — a segment's own partial, or a global helper — so a variable read
+// and an action ref through one helper are reported at one key.
+function helperKeyPath(name: string, site: TemplateSite): readonly string[] {
+  return site.kind === "segment" && site.partials.has(name)
+    ? ["segments", site.segment, "partials", name]
     : ["helpers", name];
 }
 
-// [LAW:one-source-of-truth] `keyPath` is the dotted key into the SOURCE this
-// helper name actually was declared at — built by `helperKeyPath`.
-// Defaulted so every pre-existing call site (global helpers only) is
-// unchanged.
+// A helper's unknown ref — a variable or an action — is the helper's error,
+// reported at the helper — the one place the author fixes it, in their file
+// when they override a bundled helper — and ONCE, however many templates
+// reach it.
 function checkHelperIssue(
   ctx: ValidateCtx,
-  helper: string,
   message: string,
-  keyPath: readonly string[] = ["helpers", helper],
+  keyPath: readonly string[],
 ): void {
   const path = keyPath.join(".");
   if (ctx.issues.some((i) => i.path === path && i.message === message)) return;
-  ctx.issues.push({
-    path,
-    message,
-    line: findKeyLine(ctx.source, keyPath),
-  });
+  ctx.issues.push({ path, message, line: findKeyLine(ctx.source, keyPath) });
 }
 
 // [LAW:single-enforcer] The one refusal of a name the merged config does not
@@ -1141,7 +1199,7 @@ type PersistAction = Extract<ActionDecl, { readonly persist: string }>;
 function checkStepDelta(
   ctx: ValidateCtx,
   name: string,
-  domain: ControlDomain | "text",
+  domain: FieldDomain,
   by: number,
 ): void {
   const issue = stepDeltaIssue(domain, by);
@@ -1173,17 +1231,19 @@ function checkPersistedValues(
   if (target === null || target.scope === "preset-root" || writes === null) {
     return;
   }
-  // A stepper writes integers, which only an integer field holds.
-  if ("min" in a && !holdsInteger(target)) {
-    ctx.issues.push({
-      path: `actions.${name}.min`,
-      message: `actions.${name}: a stepper writes the integers from ${a.min} to ${a.max}, and ${a.persist} does not hold an integer — use "to", "from", or "cycle" instead`,
-      line: findKeyLine(ctx.source, ["actions", name, "min"]),
-    });
-    return;
-  }
-  if ("min" in a && "field" in target) {
-    checkStepDelta(ctx, name, globalsControlDomain(target.field), a.by);
+  if ("min" in a) {
+    // A stepper writes integers, which only an integer field holds, and
+    // steps in that field's range.
+    const range = steppedRange(target);
+    if (range === null) {
+      ctx.issues.push({
+        path: `actions.${name}.min`,
+        message: `actions.${name}: a stepper writes the integers from ${a.min} to ${a.max}, and ${a.persist} does not hold an integer — use "to", "from", or "cycle" instead`,
+        line: findKeyLine(ctx.source, ["actions", name, "min"]),
+      });
+      return;
+    }
+    checkStepDelta(ctx, name, range, a.by);
   }
   const steps = persistPath(target);
   const at = steps.slice(0, -1);
@@ -1227,7 +1287,7 @@ function checkSettingWrites(
   const takes = `${key} takes ${describeControlDomain(domain, optionDomains)}`;
   // A stepper writes every integer between its ends, which only a range
   // domain holds by construction; its ends stand for it there and nowhere else.
-  if ("min" in a && (domain === "bool" || !("min" in domain))) {
+  if ("min" in a && domain.kind !== "range") {
     ctx.issues.push({
       path: `actions.${name}.min`,
       message: `actions.${name}: a stepper writes the integers from ${a.min} to ${a.max}, and ${key} is not an integer range; ${takes}`,
@@ -1324,6 +1384,83 @@ function subjects<T>(
   return Object.entries(record).filter(([name]) => subject(name));
 }
 
+// [LAW:no-silent-failure] Every `persist`/`reset` target names somewhere
+// real, checked at load rather than at the click.
+function checkWrittenTargets(
+  ctx: ValidateCtx,
+  cfg: DslConfig,
+  subject: Subject,
+): void {
+  // [LAW:no-silent-failure] A `persist`/`reset` target must name somewhere
+  // real: a Globals field, a declared segment's `palette`, a declared preset's
+  // globals or root, an installed theme's default (parsed by the one shared
+  // authority in persist-target.ts). The loader's structural pass
+  // (loader/actions.ts) only proves the key's shape, so a typo
+  // (`persist: "pallete"`) or a dangling name is caught here, at load, naming
+  // the targets that exist, rather than at the click.
+  const declaredPresets = presetNames(cfg.presets);
+  const presetProblem = (preset: string): string | null =>
+    declaredPresets.includes(preset)
+      ? null
+      : `names preset "${preset}" which is not declared (have: ${declaredPresets.join(", ")})`;
+  // [LAW:dataflow-not-control-flow] What each target scope must name, one row
+  // per scope; the compiler holds the table to the scopes the parser makes.
+  const targetProblem: TagTable<"scope", PersistTargetArms, string | null> = {
+    globals: () => null,
+    "preset-globals": (t) => presetProblem(t.preset),
+    "preset-root": (t) => presetProblem(t.preset),
+    "theme-default": (t) =>
+      ctx.allowedPalettes.has(t.theme)
+        ? null
+        : `names theme "${t.theme}" which is not installed (have ${oneOf([...ctx.allowedPalettes].sort())})`,
+    "segment-palette": (t) =>
+      ownValue(cfg.segments, t.segment) !== undefined
+        ? null
+        : `names segment "${t.segment}" which is not declared (have segments: ${Object.keys(cfg.segments).join(", ")})`,
+  };
+  for (const [name, a] of subjects(cfg.actions, subject)) {
+    const written = writtenTarget(a);
+    if (written === null) continue;
+    const { write: discriminator, key } = written;
+    const push = (message: string): void => {
+      ctx.issues.push({
+        path: `actions.${name}.${discriminator}`,
+        message: `actions.${name}: "${key}" ${message}`,
+        line: findKeyLine(ctx.source, ["actions", name, discriminator]),
+      });
+    };
+    const target = parsePersistTarget(key);
+    if (target === null) {
+      push(
+        `is not a config globals field (have: ${listGlobalsFieldNames().join(", ")}), a "segments.<name>.palette" target, a "presets.<name>.globals.<field>" target, a "themeDefaults.<theme>.<shade|variation|style>" target, or a "presets.<name>.root" target`,
+      );
+      continue;
+    }
+    // [LAW:single-enforcer] The arm-pairing check in both directions: a
+    // tree op names a preset-root target (checkPresetRootTarget rejects the
+    // absence), and only a preset-root target takes a tree op — otherwise
+    // the click's own "not a presets.<name>.root target" is the first sign.
+    const treeOps = TREE_OP_ARMS.filter((arm) => arm in a);
+    if (target.scope !== "preset-root" && treeOps.length > 0) {
+      push(
+        `is not a "presets.<name>.root" target — ${treeOps.map((arm) => `"${arm}"`).join("/")} is a tree op and applies only to one`,
+      );
+      continue;
+    }
+    const problem = byTag("scope", targetProblem, target);
+    if (problem !== null) {
+      push(problem);
+      continue;
+    }
+    // [LAW:one-source-of-truth] `reset` has no value-source arm to check —
+    // its shape is a bare `{ reset: key }` — so a tree target's arm pairing
+    // is judged for a `persist` alone: a reset deletes the whole authored
+    // root regardless of what wrote it.
+    if (target.scope === "preset-root" && written.write === "persist")
+      checkTreeOp(ctx, cfg, name, key, written.action);
+  }
+}
+
 /**
  * Every reference a declaration makes — an action's domain, members and
  * target, a variable's or segment's template reads, actions and depends_on —
@@ -1380,7 +1517,9 @@ export function validateDeclarations(
     }
     // An unknown `from` was refused above, so every domain a persist draws
     // from here resolves.
-    if ("persist" in a) checkPersistedValues(ctx, name, a, optionDomains);
+    const written = writtenTarget(a);
+    if (written?.write === "persist")
+      checkPersistedValues(ctx, name, written.action, optionDomains);
     if (!("set" in a)) continue;
     if (CONFIG_ONLY_KEYS.has(a.set)) {
       ctx.issues.push({
@@ -1389,9 +1528,9 @@ export function validateDeclarations(
         line: findKeyLine(ctx.source, ["actions", name, "set"]),
       });
     }
-    const row = settingTable(cfg).rows.get(a.set);
+    const { rows } = settingTable(cfg);
     if ("toggleMember" in a) {
-      if (memberDomainOf(row) === undefined) {
+      if (memberDomainOf(keyDomain(rows, a.set)) === undefined) {
         ctx.issues.push({
           path: `actions.${name}.set`,
           message: `actions.${name}: toggleMember requires a multi-select setting, got "${a.set}"`,
@@ -1400,6 +1539,7 @@ export function validateDeclarations(
       }
       continue;
     }
+    const row = rows.get(a.set);
     if (row !== undefined) {
       checkSettingWrites(ctx, name, a, row, optionDomains);
     }
@@ -1415,9 +1555,7 @@ export function validateDeclarations(
   for (const [name, a] of subjects(cfg.actions, subject)) {
     if (!("do" in a)) continue;
     a.do.forEach((member, i) => {
-      const target = Object.prototype.hasOwnProperty.call(cfg.actions, member)
-        ? cfg.actions[member]!
-        : undefined;
+      const target = ownValue(cfg.actions, member);
       const problem =
         target === undefined
           ? `references unknown action "${member}"`
@@ -1443,9 +1581,7 @@ export function validateDeclarations(
   // own and binds no display of its own, so it would write the region's.
   for (const [name, a] of subjects(cfg.actions, subject)) {
     for (const [gesture, member] of Object.entries(a.on ?? {})) {
-      const target = Object.prototype.hasOwnProperty.call(cfg.actions, member)
-        ? cfg.actions[member]!
-        : undefined;
+      const target = ownValue(cfg.actions, member);
       const problem =
         target === undefined
           ? `references unknown action "${member}"`
@@ -1467,7 +1603,7 @@ export function validateDeclarations(
   for (const [name, a] of subjects(cfg.actions, subject)) {
     if (
       a.unavailable === undefined ||
-      Object.hasOwn(cfg.variables, a.unavailable)
+      ownValue(cfg.variables, a.unavailable) !== undefined
     )
       continue;
     ctx.issues.push({
@@ -1482,9 +1618,7 @@ export function validateDeclarations(
   for (const [name, a] of subjects(cfg.actions, subject)) {
     if (!("run" in a)) continue;
     for (const ref of a.refreshes) {
-      const decl = Object.hasOwn(cfg.variables, ref)
-        ? cfg.variables[ref]
-        : undefined;
+      const decl = ownValue(cfg.variables, ref);
       if (decl?.kind === "source") continue;
       ctx.issues.push({
         path: `actions.${name}.refreshes`,
@@ -1493,108 +1627,28 @@ export function validateDeclarations(
       });
     }
   }
-  // [LAW:no-silent-failure] A `persist`/`reset` target must name a REAL
-  // Globals field OR a declared segment's `palette` (candybar-config-engine-
-  // 71o.6 — `segments.<name>.palette`, parsed by the one shared authority in
-  // persist-target.ts) — the loader's structural pass (loader/actions.ts)
-  // only proves the key is non-empty/slash-free, the same shape a `set` key
-  // needs for the wire, but a persist/reset key additionally has to land
-  // somewhere real. Catching a typo (`persist: "pallete"`) or a dangling
-  // segment name here turns a confusing click-time "registration invariant
-  // broken" error into a clear load-time one naming the actual allowed
-  // targets — the same species of fix as the `from` domain check just above.
-  for (const [name, a] of subjects(cfg.actions, subject)) {
-    const key = "persist" in a ? a.persist : "reset" in a ? a.reset : null;
-    if (key === null) continue;
-    const discriminator = "persist" in a ? "persist" : "reset";
-    const target = parsePersistTarget(key);
-    if (target === null) {
-      ctx.issues.push({
-        path: `actions.${name}.${discriminator}`,
-        message: `actions.${name}: "${key}" is not a config globals field (have: ${listGlobalsFieldNames().join(", ")}), a "segments.<name>.palette" target, a "presets.<name>.globals.<field>" target, a "themeDefaults.<theme>.<shade|variation|style>" target, or a "presets.<name>.root" target`,
-        line: findKeyLine(ctx.source, ["actions", name, discriminator]),
-      });
-      continue;
-    }
-    // [LAW:single-enforcer] The arm-pairing check in both directions: a
-    // tree op names a preset-root target (checkPresetRootTarget rejects the
-    // absence), and only a preset-root target takes a tree op — otherwise
-    // the click's own "not a presets.<name>.root target" is the first sign.
-    const treeOps = TREE_OP_ARMS.filter((arm) => arm in a);
-    if (target.scope !== "preset-root" && treeOps.length > 0) {
-      ctx.issues.push({
-        path: `actions.${name}.${discriminator}`,
-        message: `actions.${name}: "${key}" is not a "presets.<name>.root" target — ${treeOps.map((arm) => `"${arm}"`).join("/")} is a tree op and applies only to one`,
-        line: findKeyLine(ctx.source, ["actions", name, discriminator]),
-      });
-      continue;
-    }
-    if (target.scope === "preset-root") {
-      checkPresetRootTarget(
-        ctx,
-        cfg,
-        name,
-        discriminator,
-        key,
-        target.preset,
-        a,
-      );
-      continue;
-    }
-    if (
-      target.scope === "preset-globals" &&
-      !presetNames(cfg.presets).includes(target.preset)
-    ) {
-      ctx.issues.push({
-        path: `actions.${name}.${discriminator}`,
-        message: `actions.${name}: "${key}" names preset "${target.preset}" which is not declared (have: ${presetNames(cfg.presets).join(", ")})`,
-        line: findKeyLine(ctx.source, ["actions", name, discriminator]),
-      });
-      continue;
-    }
-    if (
-      target.scope === "theme-default" &&
-      !ctx.allowedPalettes.has(target.theme)
-    ) {
-      ctx.issues.push({
-        path: `actions.${name}.${discriminator}`,
-        message: `actions.${name}: "${key}" names theme "${target.theme}" which is not installed (have ${oneOf([...ctx.allowedPalettes].sort())})`,
-        line: findKeyLine(ctx.source, ["actions", name, discriminator]),
-      });
-      continue;
-    }
-    if (target.scope !== "segment-palette") continue;
-    if (!Object.prototype.hasOwnProperty.call(cfg.segments, target.segment)) {
-      ctx.issues.push({
-        path: `actions.${name}.${discriminator}`,
-        message: `actions.${name}: "${key}" names segment "${target.segment}" which is not declared (have segments: ${Object.keys(cfg.segments).join(", ")})`,
-        line: findKeyLine(ctx.source, ["actions", name, discriminator]),
-      });
-    }
-  }
+  checkWrittenTargets(ctx, cfg, subject);
   // For each variable's template/cache.key, every dotted ref must exist
   // (full path OR a prefix that matches an existing variable's namespace).
   for (const [name, v] of subjects(cfg.variables, subject)) {
-    checkVarRefs(ctx, `variables.${name}`, v, templateScope);
+    checkVarRefs(ctx, `variables.${name}`, v, templateScope, GLOBAL_SITE);
   }
 
   for (const [segName, seg] of subjects(cfg.segments, subject)) {
     // [LAW:one-source-of-truth] Segment templates check against the SAME
     // templateScope as everything else — segment locals resolve via the
     // namespaced segName.varName form only, exactly as the runtime store
-    // keys them. The segment name is passed purely as a diagnostic hint: a
-    // bare ref to an own local is rejected with a message naming the
-    // namespaced form the author should write.
-    if (seg.vars) {
-      for (const [vName, vDecl] of Object.entries(seg.vars)) {
-        checkVarRefs(
-          ctx,
-          `segments.${segName}.vars.${vName}`,
-          vDecl,
-          templateScope,
-          segName,
-        );
-      }
+    // keys them. The segment name is a diagnostic hint only: a bare ref to an
+    // own local is rejected with a message naming the namespaced form.
+    const varSite: TemplateSite = { kind: "segment-var", segment: segName };
+    for (const [vName, vDecl] of Object.entries(seg.vars)) {
+      checkVarRefs(
+        ctx,
+        `segments.${segName}.vars.${vName}`,
+        vDecl,
+        templateScope,
+        varSite,
+      );
     }
     // [LAW:locality-or-seam] Variable refs AND `{{ action }}`/`{{ picker }}` refs
     // are checked across EVERY template-bearing field, not just `template` —
@@ -1606,11 +1660,12 @@ export function validateDeclarations(
     // segment declares, and nothing else under that name.
     const settings = settingsOf(seg, cfg.styles);
     checkSettingOrder(ctx, segName, settings);
+    const { partials } = seg;
     // [LAW:one-source-of-truth] A segment's own `partials` are visible to its
     // own `{{ template "name" ctx }}`/action-ref checks, same as a helper —
-    // candybar-templates-zh8b.53s's compile scopes them the same way (chained
-    // onto the shared helpers Defines, parsed only for this segment). Never
-    // merged into the SHARED templateScope passed to other segments or nodes.
+    // the compile scopes them the same way (chained onto the shared helpers
+    // Defines, parsed only for this segment). Never merged into the SHARED
+    // templateScope passed to other segments or nodes.
     // [LAW:no-silent-failure] A partial named the same as a global helper is
     // rejected here, loudly, at load — never let through as a silent shadow.
     // `registerDslConfig`'s compile chains a segment's partials onto the
@@ -1618,46 +1673,31 @@ export function validateDeclarations(
     // chain's redefinition check throws uncaught for a reused name; this
     // check is what keeps that throw from ever reaching a config this pass
     // already called clean.
-    if (seg.partials !== undefined) {
-      for (const name of Object.keys(seg.partials)) {
-        if (!Object.hasOwn(templateScope.helpers, name)) continue;
-        ctx.issues.push({
-          path: `segments.${segName}.partials.${name}`,
-          message: `segments.${segName}.partials.${name} reuses the name of a global helper (helpers.${name}) — partials and helpers share one define chain, so pick a name no helper already uses`,
-          line: findKeyLine(ctx.source, [
-            "segments",
-            segName,
-            "partials",
-            name,
-          ]),
-        });
-      }
+    const site: TemplateSite = {
+      kind: "segment",
+      segment: segName,
+      partials: new Set(Object.keys(partials)),
+    };
+    for (const name of site.partials) {
+      if (ownValue(templateScope.helpers, name) === undefined) continue;
+      const keyPath = helperKeyPath(name, site);
+      ctx.issues.push({
+        path: keyPath.join("."),
+        message: `${keyPath.join(".")} reuses the name of a global helper (helpers.${name}) — partials and helpers share one define chain, so pick a name no helper already uses`,
+        line: findKeyLine(ctx.source, keyPath),
+      });
     }
-    const segHelpers =
-      seg.partials === undefined
-        ? templateScope.helpers
-        : { ...templateScope.helpers, ...seg.partials };
     const segScope = withSettingsScope(
-      { ...templateScope, helpers: segHelpers },
+      { ...templateScope, helpers: { ...templateScope.helpers, ...partials } },
       settings,
     );
     for (const field of SEGMENT_TEMPLATE_FIELDS) {
       const tpl = seg[field];
       if (typeof tpl !== "string") continue;
-      checkTemplateRefs(ctx, `segments.${segName}.${field}`, tpl, segScope, {
-        segCtx: segName,
-        settings,
-        partials: seg.partials,
-      });
-      checkActionRefs(
-        ctx,
-        cfg,
-        `segments.${segName}.${field}`,
-        tpl,
-        findKeyLine(ctx.source, ["segments", segName, field]),
-        segHelpers,
-        { name: segName, partials: seg.partials },
-      );
+      const path = `segments.${segName}.${field}`;
+      const line = findKeyLine(ctx.source, ["segments", segName, field]);
+      checkTemplateRefs(ctx, path, tpl, segScope, site, line);
+      checkActionRefs(ctx, cfg, path, tpl, line, segScope, site);
     }
   }
 
@@ -1666,21 +1706,31 @@ export function validateDeclarations(
   // runtime store. The segment name is a diagnostic hint only, never a
   // resolution rule, exactly as for templates.
   for (const [name, v] of subjects(cfg.variables, subject)) {
-    checkDependsOn(ctx, `variables.${name}`, v, templateScope);
+    checkDependsOn(ctx, `variables.${name}`, v, templateScope, GLOBAL_SITE);
     checkPolicyInstant(ctx, `variables.${name}`, v, cfg);
   }
   checkRuleSlotReads(ctx, cfg);
   for (const [segName, seg] of subjects(cfg.segments, subject)) {
-    if (!seg.vars) continue;
+    const varSite: TemplateSite = { kind: "segment-var", segment: segName };
     for (const [vName, vDecl] of Object.entries(seg.vars)) {
-      checkDependsOn(
-        ctx,
-        `segments.${segName}.vars.${vName}`,
-        vDecl,
-        templateScope,
-        segName,
-      );
-      checkPolicyInstant(ctx, `segments.${segName}.vars.${vName}`, vDecl, cfg);
+      const declPath = `segments.${segName}.vars.${vName}`;
+      checkDependsOn(ctx, declPath, vDecl, templateScope, varSite);
+      checkPolicyInstant(ctx, declPath, vDecl, cfg);
     }
   }
+}
+
+// [LAW:single-enforcer] The target an action writes or resets, with the
+// field that names it; none for an action that writes no file. The one place
+// cross-ref asks whether an action persists or resets.
+type WrittenTarget =
+  | {
+      readonly write: "persist";
+      readonly key: string;
+      readonly action: PersistAction;
+    }
+  | { readonly write: "reset"; readonly key: string };
+function writtenTarget(a: ActionDecl): WrittenTarget | null {
+  if ("persist" in a) return { write: "persist", key: a.persist, action: a };
+  return "reset" in a ? { write: "reset", key: a.reset } : null;
 }

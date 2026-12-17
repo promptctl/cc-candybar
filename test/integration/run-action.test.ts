@@ -1,6 +1,8 @@
+import { span, type Span } from "../../src/proc/launcher";
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
-import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
+import { manualDirectoryWatches, noCounters } from "../../scripts/lib/draw-fixtures/directory-watches";
 // [LAW:behavior-not-structure] The `run` action through what a user and an
 // operator see: the load errors a declaration earns, the link a draw makes,
 // what a click does with a link (runs the program, or refuses it into the
@@ -49,6 +51,9 @@ import {
   type SessionFacts,
 } from "../../src/daemon/foundations/session-env";
 import { TEST_ENV, TEST_ENVIRONMENT } from "../helpers/session-environment";
+import { CLAUDE_CODE_AGENT } from "../../src/agents/claude-code";
+import { ANTIGRAVITY_AGENT_DEF } from "../../src/agents/antigravity";
+import type { AgentDefinition } from "../../src/agents/types";
 import { lastClickError } from "../../src/daemon/foundations/click-error";
 import { linkSigner, linkSignerOver } from "../../src/click/link-signer";
 import { linkKeyFromFile } from "../../src/daemon/link-key";
@@ -76,9 +81,8 @@ import { throughout } from "../../scripts/lib/until";
 import { textOf } from "../../src/render/frame";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
 import { stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
-import { pendingOf } from "../../src/utils/outcome";
+import { PENDING } from "../../src/utils/outcome";
 import { SourceRuns } from "../../src/daemon/source-runs";
 import {
   DiscoveringCache,
@@ -87,6 +91,7 @@ import {
   originOf,
 } from "../helpers/config-host";
 import { inProcessParser } from "../../src/utils/transcript-parser";
+import { inForceInputs } from "../../src/config/effective-globals";
 import { drawnSelection } from "../../scripts/lib/draw-fixtures/selection";
 
 const S2 = sessionIdOf("s2");
@@ -224,12 +229,14 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
   };
   const directoryEvents = manualDirectoryWatches();
   const watchers = new WatcherRegistry({
+    counters: noCounters(),
     watchDirectory: directoryEvents.open,
     clock: systemTimekeeper,
     logger: log,
   });
   const ledger = new RefreshLedger(log);
-  const providers = createPayloadProviders({ parser: inProcessParser(),
+  const providers = createPayloadProviders({
+    parser: inProcessParser(),
     timeZone: SAMPLE_REGION.timeZone,
     prices: settledPrices,
     clock: systemTimekeeper,
@@ -262,17 +269,17 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
       sessionState,
       watchers,
       reloaded: (folders) => providers.managedStorage.recheck(folders),
-      gates: bareGates(),
       log,
       source: sessionSource({
         sessionState,
         worldStates: served.worldStates,
         home: providers.home,
+        log: () => {},
         history: () => EMPTY_HISTORY_DEPTH,
         navigation: () => 0,
       }),
     },
-    { budgetBytes: byteCountOf(1024 * 1024 * 1024) },
+    { observers: QUIET_OBSERVERS, budgetBytes: byteCountOf(1024 * 1024 * 1024) },
   );
   served.serve(cache);
   const stopFollowing = followManagedStorage(cache, providers.managedStorage);
@@ -283,11 +290,16 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
     // reported: a shell's search path, under the session's own facts.
     environmentOf: () => ({
       kind: "ok",
-      value: sessionEnvironment(TEST_ENV, {
-        sessionId: SID,
-        projectDir: dir,
-        claudeConfigDir: "/u/.claude-x",
-      }),
+      value: sessionEnvironment(
+        TEST_ENV,
+        {
+          sessionId: SID,
+          conversation: "started",
+          projectDir: dir,
+          dataDir: "/u/.claude-x",
+        },
+        CLAUDE_CODE_AGENT.sessionVariables,
+      ),
     }),
     launch,
   });
@@ -324,15 +336,21 @@ function draw(view: SessionView<SessionSource>): {
   readonly errors: readonly string[];
 } {
   const effective = view.source.effective();
+  const selection = drawnSelection(effective);
   const { frame, warnings } = drawDsl(
     view.state.config,
     view.state.compiled,
     view.store,
     view.registry,
-    { drawing: { by: "request", client: "statusline" } satisfies Drawing, feeds: UNFOLLOWED_FEEDS, today: undefined },
+    {
+      ...inForceInputs(selection),
+      drawing: { by: "request", client: "statusline" } satisfies Drawing,
+      feeds: UNFOLLOWED_FEEDS,
+      today: undefined,
+    },
     instantOf(new Date()),
     renderOptionsOf(effective, 200),
-    drawnSelection(effective),
+    selection,
   );
   const errors = segmentErrorsOf(warnings);
   return {
@@ -457,7 +475,6 @@ describe("a run's declaration", () => {
       stateDir: stateDir(HOST),
       locations: locs(),
       sessionState: r.sessionState,
-      gates: bareGates(),
     });
     try {
       expect(loaded.error).toBeNull();
@@ -485,7 +502,6 @@ describe("a run's declaration", () => {
       stateDir: stateDir(HOST),
       locations: locs(),
       sessionState: r.sessionState,
-      gates: bareGates(),
     });
     try {
       expect(loaded.error).toBeNull();
@@ -799,12 +815,7 @@ describe("a click on a run link", () => {
 
     await clickActing(link.url, clickContext(r, view), running(r));
     expect(r.runs.stats()).toMatchObject({ started: 1, running: 1 });
-    // `superseded` is the state no request waits on
-    // (test/integration/render-payload-outcomes.test.ts).
-    expect(view.source.facts().sources[STATUS]).toMatchObject({
-      kind: "pending",
-      why: "superseded",
-    });
+    expect(view.source.facts().sources[STATUS]).toEqual(PENDING);
     const during = draw(view).text;
     expect(during).toContain(LOADING_GLYPH);
     expect(during).not.toContain("home=/h/old");
@@ -876,7 +887,7 @@ describe("the run owner", () => {
   // A run of `script` under /bin/sh, refreshing one source whose supersedes
   // and resumes are recorded.
   function owner(
-    timeoutMs?: number,
+    timeoutMs?: Span,
     launch: Launcher["launch"] = processLauncher.launch,
   ) {
     const held: string[] = [];
@@ -959,7 +970,7 @@ describe("the run owner", () => {
   });
 
   test("a timeout fails with the reason, resumes its sources, and counts as timed out", async () => {
-    const o = owner(200);
+    const o = owner(span(200));
     const ended = o.runs.start(o.run("sleep 5"));
     const result = await testAnswer(ended, "the timeout");
     expect(o.runs.stats().running).toBe(0);
@@ -1070,10 +1081,12 @@ describe("the session's process environment", () => {
     const launcher = fixtureLauncher({ inherited: daemon });
     const childSees = async (
       facts: SessionFacts,
+      agent: AgentDefinition = CLAUDE_CODE_AGENT,
+      from: Record<string, string> = reported,
     ): Promise<Record<string, string>> => {
       const ran = await launcher.launch({ cwd: INHERIT_FROM_OWNER,
-        bin: "/usr/bin/env",
-        environment: sessionEnvironment(reported, facts),
+        bin: "/usr/bin/env", args: [],
+        environment: sessionEnvironment(from, facts, agent.sessionVariables),
         category: "click.run",
       });
       if (!ran.ok) throw new Error(`env failed: ${JSON.stringify(ran)}`);
@@ -1089,8 +1102,9 @@ describe("the session's process environment", () => {
     };
     const seen = await childSees({
       sessionId: S9,
+      conversation: "started",
       projectDir: "/p",
-      claudeConfigDir: "/u/.claude-z",
+      dataDir: "/u/.claude-z",
     });
     expect(seen).toMatchObject({
       PATH: "/usr/bin",
@@ -1107,10 +1121,46 @@ describe("the session's process environment", () => {
     // whatever the client's own environment said.
     const defaulted = await childSees({
       sessionId: S9,
+      conversation: "started",
       projectDir: "/p",
-      claudeConfigDir: undefined,
+      dataDir: undefined,
     });
     expect(defaulted).not.toHaveProperty("CLAUDE_CONFIG_DIR");
+    // Another agent's session is named by that agent's own variables: an
+    // Antigravity CLI session's programs see its conversation and app data
+    // directory, and the host writes none of Claude Code's. What its client
+    // reported of an outer Claude Code session is left as it was.
+    const agy = await childSees(
+      {
+        sessionId: S9,
+        conversation: "started",
+        projectDir: "/p",
+        dataDir: "/u/.agy",
+      },
+      ANTIGRAVITY_AGENT_DEF,
+    );
+    expect(agy).toMatchObject({
+      ANTIGRAVITY_CONVERSATION_ID: "s9",
+      ANTIGRAVITY_APP_DATA_DIR: "/u/.agy",
+      CLAUDE_CODE_SESSION_ID: "stale-sid",
+      CLAUDE_CONFIG_DIR: "/reported/.claude",
+    });
+    expect(agy).not.toHaveProperty("CLAUDE_PROJECT_DIR");
+    // Before its first prompt the session has no conversation Antigravity
+    // CLI issued, so its programs are given no id to resume or key on, not
+    // even one an outer Antigravity session left in its environment.
+    const pending = await childSees(
+      {
+        sessionId: S9,
+        conversation: "pending",
+        projectDir: "/p",
+        dataDir: "/u/.agy",
+      },
+      ANTIGRAVITY_AGENT_DEF,
+      { ...reported, ANTIGRAVITY_CONVERSATION_ID: "outer-conversation" },
+    );
+    expect(pending).not.toHaveProperty("ANTIGRAVITY_CONVERSATION_ID");
+    expect(pending).toMatchObject({ ANTIGRAVITY_APP_DATA_DIR: "/u/.agy" });
   });
 });
 

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Timeline } from "@promptctl/rich-js";
-import { MOVING_FPS, UNFOLLOWED_FEEDS } from "../../src/config/lanes";
+import { POLLING, MOVING_FPS, UNFOLLOWED_FEEDS } from "../../src/config/lanes";
 import { SETTINGS_TRANSITION_KEY } from "../../src/config/reserved-names";
 import { originKey } from "../../src/config-hint";
 import { textOf } from "../../src/render/frame";
@@ -12,10 +12,8 @@ import {
   windowFrame,
   type Delivery,
 } from "../../src/renderer/draw-bar";
-import {
-  readTransition,
-  type SettingsTransition,
-} from "../../src/renderer-interface/settings-transition";
+import { type SettingsTransition } from "../../src/renderer-interface/settings-transition";
+import { readTransition } from "../helpers/transition-records";
 import type { SessionPicks } from "../../src/renderer-interface/stored-state";
 import type { Instant, Tick } from "../../src/utils/instant";
 import { originOf } from "../helpers/config-host";
@@ -38,7 +36,7 @@ beforeEach(() => {
     JSON.stringify({
       globals: {
         shade: "muted",
-        transitions: true,
+        nativeTransitions: true,
         nativeSpeed: "1x",
         effect: "none",
       },
@@ -179,9 +177,9 @@ test("a WebKit presentation uses its accepted feed cadence and queues just one s
   );
   if (!frame) throw Error("missing window frame");
   expect(sessionState.drain()).toEqual([]);
-  expect(cache.presentations.drawingFps(SESSION)).toBe(1);
+  expect(cache.presentations.cadence(SESSION)).toEqual({ renderer: "native", fps: 1, source: "cold" });
   frame.commit();
-  expect(cache.presentations.drawingFps(SESSION)).toBe(MOVING_FPS);
+  expect(cache.presentations.cadence(SESSION)).toEqual({ renderer: "web", fps: MOVING_FPS, source: "accepted" });
   const [write] = sessionState.drain();
   if (write?.store !== "session-state")
     throw Error("missing window checkpoint");
@@ -269,19 +267,19 @@ test("drawing cadence follows the newest accepted motion across surfaces", async
   const { draw, cache, view } = await renderer();
   const frames = cache.presentations;
   const pending = draw(0, 24);
-  expect(frames.drawingFps(SESSION)).toBe(1);
+  expect(frames.cadence(SESSION).fps).toBe(1);
   pending.accept();
-  expect(frames.drawingFps(SESSION)).toBe(24);
+  expect(frames.cadence(SESSION).fps).toBe(24);
 
   const { candidate } = pending.delivery;
   const request = {
     ...candidate,
     by: "request" as const,
-    drawing: { by: "request" as const, client: "statusline" as const },
+    cadence: POLLING,
     target: view.presentationTargets.request,
   };
   const olderFeed = draw(0.25, 30);
   cache.acceptFrame(frames.nextOrder(), request);
   olderFeed.accept();
-  expect(frames.drawingFps(SESSION)).toBe(1);
+  expect(frames.cadence(SESSION).fps).toBe(1);
 });

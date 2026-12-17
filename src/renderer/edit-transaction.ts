@@ -46,6 +46,7 @@ import {
   EDIT_MODE_KEY,
 } from "../config/loader/edit-mode.js";
 import type { SessionStateRW } from "../renderer-interface/session-state.js";
+import { pickedThrough } from "./session-state.js";
 import { NavigationHistory, type Navigation } from "./navigation-history.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import { StoredMoves } from "./stored-moves.js";
@@ -91,6 +92,8 @@ export interface EditTurn {
 export interface DraftWrites {
   read(key: string): string | null;
   put(key: string, value: string | null): void;
+  // The keys the edit holds a write to, as they stand when asked.
+  written(): readonly string[];
 }
 
 // Where edit mode's keys go for a session with no edit open.
@@ -131,19 +134,25 @@ export function routedWrites(
       flush();
     });
   };
+  const get = (sid: SessionId, key: string): string | null => {
+    const draft = draftOf(sid);
+    return draft !== null && isHeldByEdit(key)
+      ? draft.read(key)
+      : isEditModeKey(key)
+        ? unheld.get(sid, key)
+        : store.get(sid, key);
+  };
   return {
-    get: (sid, key) => {
-      const draft = draftOf(sid);
-      return draft !== null && isHeldByEdit(key)
-        ? draft.read(key)
-        : isEditModeKey(key)
-          ? unheld.get(sid, key)
-          : store.get(sid, key);
-    },
+    get,
     revision: (sid) => store.revision(sid),
     set: (sid, key, value) => write(sid, [{ key, value }]),
     setBatch: write,
     clear: (sid, key) => write(sid, [{ key, value: null }]),
+    // With no edit open there is nothing written over the store.
+    picked: (sid) =>
+      pickedThrough(store.picked(sid), draftOf(sid)?.written() ?? [], (key) =>
+        get(sid, key),
+      ),
     write,
   };
 }
@@ -281,6 +290,11 @@ class EditDraft implements DraftWrites {
       ...this.history.depth(this.session),
       sinceEdit: this.files.size,
     };
+  }
+
+  // A copy, so no holder sees the draft move under it.
+  written(): readonly string[] {
+    return [...this.writes.keys()];
   }
 
   // [LAW:one-source-of-truth] Whether edit mode is open is the draft's
@@ -476,6 +490,7 @@ export class EditTransactions {
       set: routed.set,
       setBatch: routed.setBatch,
       clear: routed.clear,
+      picked: routed.picked,
       revision: (sid) =>
         committed.revision(sid) + (this.entries.get(sid)?.revision ?? 0),
     };
@@ -493,6 +508,7 @@ export class EditTransactions {
       ? null
       : {
           read: (key) => draft.read(key),
+          written: () => draft.written(),
           put: (key, value) => {
             draft.put(key, value);
             this.changed(sid);
@@ -507,15 +523,11 @@ export class EditTransactions {
       : null;
   }
 
-  configured(origin: RenderOrigin, snapshot: ConfigSnapshot): SessionId[] {
+  configured(origin: RenderOrigin, snapshot: ConfigSnapshot): void {
     const key = originKey(origin);
-    const refreshed: SessionId[] = [];
-    for (const [sid, { draft }] of this.entries) {
-      if (draft === null || originKey(draft.origin) !== key) continue;
-      draft.updated(snapshot);
-      refreshed.push(sid);
-    }
-    return refreshed;
+    for (const { draft } of this.entries.values())
+      if (draft !== null && originKey(draft.origin) === key)
+        draft.updated(snapshot);
   }
 
   depth(sid: SessionId, committed: SettingsHistory): HistoryDepth {

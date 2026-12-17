@@ -25,7 +25,7 @@ import { ObservableLru } from "../utils/observable-lru.js";
 import {
   ABSENT,
   ok,
-  pendingOf,
+  PENDING,
   type Outcome,
   type Reading,
 } from "../utils/outcome.js";
@@ -36,39 +36,44 @@ import type {
 } from "../utils/refresh-ledger.js";
 import type { SourceStats } from "../utils/keyed-source.js";
 import { valueOf } from "../utils/logfmt.js";
-import { readTailText, statStamp } from "../utils/transcript-fs.js";
+import {
+  readTailText,
+  statVersion,
+  type Stamp,
+} from "../utils/transcript-fs.js";
 import { lineOf } from "../utils/transcript-line.js";
+import type {
+  TranscriptFormat,
+  TranscriptRef,
+} from "../utils/transcript-types.js";
 import { elapsedMs, type Timekeeper } from "../time.js";
 
-// Anthropic prompt cache TTL. A const, not a knob: it is a property of the
-// upstream cache, not of this renderer. If a future cache tier ships a
-// different TTL, that is a new arm here, not a user config field.
-const CACHE_TTL_MS = 60 * 60 * 1000;
 const TAIL_CHUNK = 64 * 1024;
 const TAIL_MAX = 1 * 1024 * 1024;
 
-// [LAW:types-are-the-program] A cheap CANDIDATE filter, not the authority. It
+// [LAW:types-are-the-program] The dialect's cache `hit` is a cheap CANDIDATE
+// filter, not the authority. It
 // matches any line mentioning a non-zero cache-token field, which includes a
 // line whose *message content* merely quotes the string (a pasted JSON snippet,
 // a transcript of a review discussing these very fields). The authoritative
 // check is the parsed `message.usage` value — the regex only avoids JSON.parsing
 // every line; a match is verified before its timestamp is trusted. The `[1-9]`
 // rejects the `":0` common case so most non-cache lines never reach the parser.
-const CACHE_HIT_RE =
-  /"(?:cache_read_input_tokens|cache_creation_input_tokens)":[1-9]/;
 
 // [LAW:one-source-of-truth] A candidate line's millisecond timestamp ONLY if
 // its `message.usage` actually records positive cache activity, read through
 // the one line reading. A content-only mention, a partial line or one the
 // reading drops (the usage fold reports that one) yields null, so a
 // false-positive regex match can never set the timer warm.
-function cacheActivityTs(line: string): number | null {
-  const read = lineOf(line);
+function cacheActivityTs(
+  line: string,
+  format: TranscriptFormat,
+): number | null {
+  const read = lineOf(line, format);
   if (read.kind !== "entry") return null;
   const usage = read.entry.message.usage;
   const positive =
-    (usage?.cache_read_input_tokens ?? 0) > 0 ||
-    (usage?.cache_creation_input_tokens ?? 0) > 0;
+    usage.cache_read_input_tokens > 0 || usage.cache_creation_input_tokens > 0;
   return positive ? read.entry.timestampMs : null;
 }
 
@@ -76,7 +81,7 @@ function cacheActivityTs(line: string): number | null {
 const MAX_SESSIONS = 256;
 
 interface Known {
-  readonly stamp: string;
+  readonly stamp: Stamp | undefined;
   readonly outcome: Outcome<number>;
 }
 
@@ -109,17 +114,17 @@ export class CacheExpiryProvider {
   // The session's refresh, which its transcript's watch and period make.
   async refresh(
     sessionId: string,
-    transcriptPath: string,
+    transcript: TranscriptRef,
     by: RefreshTrigger,
   ): Promise<Outcome<number>> {
-    const stamp = statStamp(transcriptPath);
+    const stamp = statVersion(transcript.path);
     const prior = this.known.get(sessionId);
-    // A stamp of "" is a transcript no stat could see, and a failure is no
-    // answer about the stamp it was read at: both are read again, never
-    // believed unchanged.
+    // No stamp is a transcript no stat could see, and a failure is no answer
+    // about the stamp it was read at: both are read again, never believed
+    // unchanged.
     if (
       prior !== undefined &&
-      stamp !== "" &&
+      stamp !== undefined &&
       prior.stamp === stamp &&
       prior.outcome.kind !== "failed"
     ) {
@@ -127,14 +132,14 @@ export class CacheExpiryProvider {
       this.known.touch(sessionId);
       return prior.outcome;
     }
-    const outcome = await this.read(sessionId, transcriptPath, stamp, by);
+    const outcome = await this.read(sessionId, transcript, stamp, by);
     this.known.set(sessionId, { stamp, outcome });
     return outcome;
   }
 
   // The expiry as the session's last refresh left it, for a draw.
   expiryOf(sessionId: string): Reading<number> {
-    return this.known.get(sessionId)?.outcome ?? pendingOf("unread");
+    return this.known.get(sessionId)?.outcome ?? PENDING;
   }
 
   getStats(): SourceStats {
@@ -144,14 +149,14 @@ export class CacheExpiryProvider {
 
   private async read(
     sessionId: string,
-    transcriptPath: string,
-    stamp: string,
+    transcript: TranscriptRef,
+    stamp: Stamp | undefined,
     by: RefreshTrigger,
   ): Promise<Outcome<number>> {
     const startedAt = this.clock.monotonic();
-    const outcome = await cacheExpiresAt(transcriptPath);
+    const outcome = await cacheExpiresAt(transcript);
     this.refreshes.recorded(
-      `sid=${valueOf(sessionId)} stamp=${valueOf(stamp)}`,
+      `sid=${valueOf(sessionId)} stamp=${valueOf(stamp ?? "")}`,
       by,
       outcome,
       elapsedMs(this.clock, startedAt),
@@ -168,11 +173,14 @@ export class CacheExpiryProvider {
  * `minutesUntilReset .cache.expiresAt` with no unit translation.
  */
 export async function cacheExpiresAt(
-  transcriptPath: string,
+  transcript: TranscriptRef,
 ): Promise<Outcome<number>> {
-  const lastCacheMs = await findLastCacheActivityTs(transcriptPath);
+  // A dialect whose provider states no cache lifetime has no expiry to read.
+  const { cache } = transcript.format;
+  if (cache === null) return ABSENT;
+  const lastCacheMs = await findLastCacheActivityTs(transcript, cache.hit);
   if (lastCacheMs.kind !== "ok") return lastCacheMs;
-  return ok(Math.floor((lastCacheMs.value + CACHE_TTL_MS) / 1000));
+  return ok(Math.floor((lastCacheMs.value + cache.ttlMs) / 1000));
 }
 
 // Tail-read the JSONL transcript and return the millisecond timestamp of the
@@ -183,14 +191,20 @@ export async function cacheExpiresAt(
 // bounded with every other transcript read instead of blocking the event loop
 // on synchronous fs.
 async function findLastCacheActivityTs(
-  transcriptPath: string,
+  { path, format }: TranscriptRef,
+  hit: RegExp,
 ): Promise<Outcome<number>> {
   for (const maxBytes of [TAIL_CHUNK, TAIL_MAX]) {
-    const tail = await readTailText(transcriptPath, maxBytes);
+    const tail = await readTailText(path, maxBytes);
     // absent (no transcript yet) and failed (unreadable) both end the scan;
     // the outcome carries which one happened to the payload boundary.
     if (tail.kind !== "ok") return tail;
-    const ts = scanLastCacheTs(tail.value.text, tail.value.fromStart);
+    const ts = scanLastCacheTs(
+      tail.value.text,
+      tail.value.fromStart,
+      format,
+      hit,
+    );
     if (ts != null) return ok(ts);
     // The window reached the file start: the whole transcript is scanned, no
     // hit exists — growing further would re-read the same bytes.
@@ -199,15 +213,20 @@ async function findLastCacheActivityTs(
   return ABSENT;
 }
 
-function scanLastCacheTs(text: string, fromStart: boolean): number | null {
+function scanLastCacheTs(
+  text: string,
+  fromStart: boolean,
+  format: TranscriptFormat,
+  hit: RegExp,
+): number | null {
   const lines = text.split("\n");
   // When the window doesn't start at the file beginning, the first line is
   // likely a partial JSON object — skip it so we never mis-parse a fragment.
   const start = fromStart ? 0 : 1;
   for (let i = lines.length - 1; i >= start; i--) {
     const line = lines[i];
-    if (!line || !CACHE_HIT_RE.test(line)) continue; // cheap candidate filter
-    const ts = cacheActivityTs(line); // authoritative: parsed usage must be > 0
+    if (!line || !hit.test(line)) continue; // cheap candidate filter
+    const ts = cacheActivityTs(line, format); // authoritative: parsed usage must be > 0
     if (ts != null) return ts;
   }
   return null;

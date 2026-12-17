@@ -1,5 +1,5 @@
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
-import { manualWatcherRegistry } from "../../scripts/lib/draw-fixtures/directory-watches";
 // A session's view draws from one turn (candybar-gather-renderer-76bb.6pj.83l):
 // the world state, the payload composed from it and the globals the draw's
 // options are built from are derived together, so no reader joins one turn's
@@ -10,7 +10,10 @@ import { manualWatcherRegistry } from "../../scripts/lib/draw-fixtures/directory
 // own composition (test/helpers/session-rig.ts) and read the way a draw reads
 // it; what moves is an owner, a pick, a request or a daemon warning.
 
-import { daemonFactsOf, FILE_EVENTS_STALLED } from "../../scripts/lib/draw-fixtures/daemon-facts";
+import {
+  daemonFactsOf,
+  FILE_EVENTS_STALLED,
+} from "../../scripts/lib/draw-fixtures/daemon-facts";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -25,7 +28,7 @@ import type { Readings } from "../../src/daemon/readings";
 import { readTranscriptLanes } from "../../scripts/lib/draw-fixtures/payload-owners";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { instantOf } from "../../src/utils/instant";
-import { ok, pendingOf } from "../../src/utils/outcome";
+import { ok, PENDING } from "../../src/utils/outcome";
 import { settledLane } from "../../src/utils/reading";
 import type { DaemonFacts } from "../../src/facts/world-state";
 import { perSetting } from "../../src/config/setting-projections";
@@ -38,13 +41,9 @@ import {
   openSettled,
   requestOf,
   sessionRig,
-  settledRequest,
 } from "../helpers/session-rig";
 import { sessionBar } from "../../scripts/lib/draw-fixtures/session-bar";
 import { whenObserved } from "../helpers/observed-value";
-import { testAnswer } from "../helpers/test-end";
-import { SourceRuns } from "../../src/daemon/source-runs";
-import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { originOf } from "../helpers/config-host";
 
 const SID = sessionIdOf(SESSION);
@@ -144,7 +143,10 @@ describe("a world state that cannot be stamped", () => {
         if (broken.get()) throw new Error("host read exploded");
       }),
       log: (level, message) => logged.push(`${level} ${message}`),
-      observers: { onViewChanged: (sid) => changed.push(sid) },
+      observers: {
+        ...QUIET_OBSERVERS,
+        onViewChanged: (sid) => changed.push(sid),
+      },
     });
     const view = await openSettled(rig, dir, cleanups, null);
     const before = view.source.payload();
@@ -179,7 +181,10 @@ describe("a fault that persists", () => {
         if (broken.get()) throw new Error("host read exploded");
       }),
       log: (level, message) => logged.push(`${level} ${message}`),
-      observers: { onViewChanged: (sid) => changed.push(sid) },
+      observers: {
+        ...QUIET_OBSERVERS,
+        onViewChanged: (sid) => changed.push(sid),
+      },
     });
     const view = await openSettled(rig, dir, cleanups, null);
 
@@ -208,7 +213,10 @@ describe("what wakes a view", () => {
       source: {
         history: () => ({ undo: depth.get(), redo: 0, sinceEdit: 0 }),
       },
-      observers: { onViewChanged: (sid) => changed.push(sid) },
+      observers: {
+        ...QUIET_OBSERVERS,
+        onViewChanged: (sid) => changed.push(sid),
+      },
     });
     const view = await openSettled(rig, dir, cleanups, null);
     return { rig, view, changed, depth, warnings };
@@ -266,25 +274,21 @@ describe("the all-pending document", () => {
     new Set(listResolvablePaletteNames()),
     DEFAULT_DSL_CONFIG,
   );
-  const waiting = {
-    kind: "pending",
-    why: "unread",
-    landed: new Promise<void>(() => {}),
-  } as const;
+  const waiting = PENDING;
   // Every owner has not answered yet.
   const pendingReadings: Readings = {
     lanes: {
       git: waiting,
-      usage: pendingOf("unread"),
-      context: pendingOf("unread"),
-      metrics: pendingOf("unread"),
-      activity: pendingOf("unread"),
+      usage: PENDING,
+      context: PENDING,
+      metrics: PENDING,
+      activity: PENDING,
       tmuxSession: waiting,
       hostName: waiting,
       hostUser: waiting,
-      cache: pendingOf("unread"),
-      speed: pendingOf("unread"),
-      autoCompact: pendingOf("unread"),
+      cache: PENDING,
+      speed: PENDING,
+      autoCompact: PENDING,
       sources: new Map(),
       runs: new Map(),
       env: new Map(),
@@ -330,9 +334,11 @@ describe("the all-pending document", () => {
               effective,
               configFacts: {
                 unsaved: 0,
+                picked: 0,
                 resettable: perSetting(() => false),
                 themeDefault: { differs: false },
                 layers: { user: true, project: false, local: false },
+                presetSave: "",
                 configPath: null,
               },
               history: { undo: 0, redo: 0, sinceEdit: 0 },
@@ -343,67 +349,4 @@ describe("the all-pending document", () => {
       expect(frame.rows.length).toBeGreaterThan(0);
     },
   );
-});
-
-// A run keyed on a fact that lands after the config turn is named only when
-// that fact lands, before the host subscribes it: the request still waits on
-// its first read.
-describe("a request's wait", () => {
-  test("covers a run whose key lands after the request arrived", async () => {
-    const rig = sessionRig(dir, cleanups);
-    const began = Promise.withResolvers<void>();
-    const release = Promise.withResolvers<void>();
-    const sourceRuns = new SourceRuns({
-      ledger: rig.providers.ledger,
-      watchers: manualWatcherRegistry(systemTimekeeper),
-      launcher: { launch: async () => {
-        began.resolve();
-        await release.promise;
-        return { ok: true, stdout: "hi\n", stderr: "", exitCode: 0 };
-      } },
-      clock: systemTimekeeper,
-    });
-    cleanups.push(() => sourceRuns.close());
-    rig.providers.sourceRuns = sourceRuns;
-    // The repository lands after the request's own refresh has, as a real
-    // read of it does, so the key moves while the wait is already listening.
-    const landed = observable.box(false);
-    const arrival = Promise.withResolvers<void>();
-    const declare = rig.providers.gitProvider.declare;
-    rig.providers.gitProvider.declare = ((
-      ...args: Parameters<typeof declare>
-    ) => {
-      const lane = declare(...args);
-      return {
-        current: () =>
-          landed.get()
-            ? lane.current()
-            : {
-                kind: "pending",
-                why: "unread",
-                landed: arrival.promise,
-              },
-      };
-    }) as typeof declare;
-    const configFile = path.join(dir, "config.json5");
-    fs.writeFileSync(
-      configFile,
-      `{ variables: { branchy: { kind: "shell", command: "echo hi", cache: { key: "{{ .git.branch }}" } } },
-         segments: { mine: { template: "b={{ .branchy }}" } }, root: { h: ["mine"] } }`,
-    );
-    // Capture what the request saw when it answered, before the source can
-    // change the same live view again.
-    const answer = settledRequest(rig, dir, configFile, cleanups).then((view) => {
-      const run = view.registry.namedRuns().get("branchy");
-      return run && view.source.run(run.digest).reading;
-    });
-    runInAction(() => landed.set(true));
-    arrival.resolve();
-    try {
-      await testAnswer(began.promise, "the run keyed on the repository to start");
-    } finally {
-      release.resolve();
-    }
-    expect(await testAnswer(answer, "the request to include the run's answer")).toMatchObject({ kind: "ok" });
-  });
 });

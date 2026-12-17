@@ -15,6 +15,7 @@ import {
 
 import { observable, reaction, runInAction, when } from "mobx";
 import { Collector } from "../../../src/daemon/collector";
+import { DEFAULT_RENDERER_NAME } from "../../../src/daemon/foundations/renderer-name";
 import {
   registrySubscriptions,
   SOURCES_NOTHING,
@@ -28,7 +29,6 @@ import {
 import { SourceRuns } from "../../../src/daemon/source-runs";
 import type { SessionEnvironment } from "../../../src/daemon/foundations/session-env";
 import type { HostReadings, ViewSource } from "../../../src/dsl/view-source";
-import { awaits } from "../../../src/facts/awaited";
 import {
   UNREAD_ENV,
   UNREAD_RUN,
@@ -38,6 +38,7 @@ import type { Launcher } from "../../../src/proc/launcher";
 import { systemTimekeeper } from "../system-clock";
 import { ownValue } from "../../../src/utils/plain";
 import type { SourceRegistry } from "../../../src/var-system/sources";
+import { noCounters } from "./directory-watches";
 import { daemonFactsOf } from "./daemon-facts";
 import { absentOwners, withTranscriptLanes } from "./payload-owners";
 import { viewFacts } from "./view-facts";
@@ -74,19 +75,24 @@ export function collectedRuns(
   const collector = new Collector({
     owners,
     daemon: () => daemonFactsOf(),
+    destination: () => DEFAULT_RENDERER_NAME,
     displays: () => NO_DISPLAY_ISSUES,
     clock: systemTimekeeper,
     watched: () => false,
     deliver: async (event) => {
-      if (event.kind === "world-state")
-        runInAction(() => latest.set(event.worldState));
+      if (event.kind === "world-state") {
+        // The renderer's slot comes up here, at once, and reads the document as it stands.
+        const worldState = event.document();
+        runInAction(() => latest.set(worldState));
+      }
       return null;
     },
     log: () => {},
   });
-  runInAction(() =>
-    latest.set(collector.requested(viewFacts(cwd, session), environment)),
-  );
+  runInAction(() => {
+    collector.requested(viewFacts(cwd, session), environment);
+    latest.set(collector.documentOf(sid));
+  });
   // [LAW:one-source-of-truth] The registry's set, whole, every time it moves:
   // what a renderer's output hands back for the session.
   const stop = reaction(
@@ -103,15 +109,14 @@ export function collectedRuns(
     run: (digest) => document().runs[digest] ?? UNREAD_RUN,
     env: (name) => ownValue(document().env, name) ?? UNREAD_ENV,
   };
-  // A case waits for its runs to be done, which is more than a request
-  // waits for: every run the registry names that the host has not yet read
-  // an answer for, a re-run under a moved key included (its old value stands
-  // on the bar, so a draw owes nothing for it).
+  // A case is settled once no run the registry names is still pending: a run
+  // the host has not answered for yet holds the case open. A re-run under a
+  // moved key is not counted, since its old value stands on the bar.
   const stragglers = (): string[] =>
     [...registry.namedRuns()]
       .filter(([, run]) => {
         const { reading } = readings.run(run.digest);
-        return reading.kind === "pending" && awaits(reading.why);
+        return reading.kind === "pending";
       })
       .map(([name]) => name);
   // Ends the reference whichever comes first, the case's close or the registry's
@@ -165,6 +170,7 @@ export function referencedRuns(
   const sourceRuns = new SourceRuns({
     ledger,
     watchers: new WatcherRegistry({
+      counters: noCounters(),
       clock: systemTimekeeper,
       watchDirectory: systemWatchDirectory,
     }),

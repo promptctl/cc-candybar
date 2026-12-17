@@ -41,6 +41,8 @@ function placed(
       ...ends,
       id: label,
       effect: "bar",
+      preset: "test",
+      segment: "label",
       ground: DEFAULT_TERMINAL_THEME.backgroundColor,
     },
   };

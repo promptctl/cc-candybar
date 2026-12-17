@@ -17,6 +17,7 @@ import {
   backoffMs,
   processRenderer,
   rendererNodeArgs,
+  type EngineOwner,
   type RendererLink,
   type RendererProcess,
 } from "../../src/daemon/renderer-process";
@@ -48,6 +49,7 @@ import {
 } from "../../src/daemon/foundations/verb-error";
 import { failureOf } from "../../src/daemon/foundations/host-failure";
 import { heldClock, type HeldClock } from "../helpers/held-clock";
+import { contextOf, worldStateOf } from "../helpers/main-renderer";
 
 // One renderer process as the test plays it: what the host wrote to it, and
 // what it says back.
@@ -87,7 +89,10 @@ const RENDERER_BOOT = {
   memoryLimitBytes: byteCountOf(1),
 } satisfies Extract<HostLine, { kind: "boot" }>["boot"];
 
-function rig(start: () => Promise<void> = async () => {}) {
+function rig(
+  start: () => Promise<void> = async () => {},
+  engine: EngineOwner = { engine: "node" },
+) {
   const clock: HeldClock = heldClock(new Date("2026-11-15T00:00:00Z"));
   const children: Child[] = [];
   const logs: string[] = [];
@@ -151,6 +156,7 @@ function rig(start: () => Promise<void> = async () => {}) {
     entry: "/app/index.mjs",
     cwd: "/state",
     heapCapMb: 512,
+    ...engine,
     name: DEFAULT_RENDERER_NAME,
     boot: () => RENDERER_BOOT,
   });
@@ -343,6 +349,35 @@ describe("a renderer process's start", () => {
           supported ? { ...click, ...presentation } : click,
         );
       child.say({ kind: "output", n: sent!.n, output: PINNED });
+      await answered;
+    },
+  );
+
+  test.each([false, true])(
+    "startup admission crosses the wire only when a renderer accepts it (%s)",
+    async (supported) => {
+      const { link, children, inputs } = rig();
+      link.arm();
+      const child = children[0]!;
+      child.say({
+        kind: "started",
+        ...(supported && { juicedStartup: true }),
+      });
+      const context = contextOf(SESSION);
+      const worldState = worldStateOf(SESSION);
+      const answered = link.renderer.answer({
+        ...pin,
+        event: { kind: "context", context, worldState, startup: true },
+      });
+      await settled();
+      const sent = inputs(child).at(-1)!;
+      expect(sent.input.event).toEqual({
+        kind: "context",
+        context: JSON.parse(JSON.stringify(context)),
+        worldState: JSON.parse(JSON.stringify(worldState)),
+        ...(supported && { startup: true }),
+      });
+      child.say({ kind: "output", n: sent.n, output: PINNED });
       await answered;
     },
   );
@@ -710,6 +745,20 @@ describe("a renderer process's end", () => {
       expect.stringMatching(/^renderer main\[1\] stopped answering/),
     ]);
   });
+});
+
+// Its window helper is the filesystem's, so a running one is the process
+// tier's: here the engine is not running, as a suspended one is not.
+test("a window engine not running takes a tmux view change and its panels without a word", () => {
+  const { link, logs } = rig(async () => {}, {
+    engine: "webkit",
+    panel: { reset: () => {}, geometry: () => {}, input: () => {} },
+  });
+  if (link.kind !== "window") throw new Error("a webkit link places windows");
+  link.suspend();
+  link.configure("s1", { kind: "clients", clients: [] });
+  link.panels(["s1"]);
+  expect(logs).toEqual([]);
 });
 
 test("a failed restoration ends that generation and starts its successor after backoff", async () => {

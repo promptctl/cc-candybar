@@ -56,12 +56,12 @@ impl Client {
     // A `node` on this client's PATH that records how it was started, in place
     // of a daemon.
     fn node_that_records_its_arguments(&self) -> PathBuf {
-        use std::os::unix::fs::PermissionsExt;
-        let node = self.home.join("node");
-        let log = self.home.join("node-args");
-        fs::write(&node, format!("#!/bin/sh\necho \"$@\" > {}\n", log.display())).unwrap();
-        fs::set_permissions(&node, fs::Permissions::from_mode(0o755)).unwrap();
-        log
+        // [LAW:no-ambient-temporal-coupling] A concurrent fork can still hold
+        // a freshly written script open for writing after this thread closes
+        // it. Link a read-only fixture so exec cannot race it (ETXTBSY).
+        let recorder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/record-node.sh");
+        std::os::unix::fs::symlink(recorder, self.home.join("node")).unwrap();
+        self.home.join("node-args")
     }
 
     // Asks the binary at `exe` which bundle it runs, as an install does, and

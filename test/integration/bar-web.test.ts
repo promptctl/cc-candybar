@@ -49,6 +49,9 @@ describe("bar-web", () => {
     const page = await fetch(web.url);
     expect(page.headers.get("content-type")).toMatch(/text\/html/);
     expect(await page.text()).toContain("linkHandler");
+    const preference = await fetch(new URL("/font.js", web.url));
+    expect(preference.ok).toBe(true);
+    expect(preference.headers.get("content-type")).toContain("javascript");
     const font = await fetch(new URL("/rich-powerline.woff2", web.url));
     expect(font.headers.get("content-type")).toBe("font/woff2");
   });

@@ -56,6 +56,20 @@ export default defineConfig([{
 	noExternal: [/./],
 	define,
 	plugins: [sourceDigestPlugin(), portableRenderer(ROOT), parseWorker(ROOT), {
+		name: 'cc-candybar:one-staged-bundle',
+		// [LAW:single-enforcer] Install stages dist/index.mjs as the one bundle
+		// (src/install/index.ts), so a code chunk split beside it would be
+		// missing from every installed runtime. A dynamic import or a module
+		// shared with one splits a chunk; the build refuses it here.
+		generateBundle(_options, bundle) {
+			const split = Object.values(bundle).filter(
+				(file) => file.type === 'chunk' && file.fileName !== 'index.mjs',
+			);
+			if (split.length > 0) {
+				this.error(`The CLI bundle split ${split.map((file) => file.fileName).join(', ')} beside index.mjs, which install does not stage`);
+			}
+		},
+	}, {
 		name: 'cc-candybar:renderer-boundary',
 		// [LAW:effects-at-boundaries] Only the renderer's graph is bounded in
 		// this shared CLI bundle. Follow packages and dynamic imports as well.

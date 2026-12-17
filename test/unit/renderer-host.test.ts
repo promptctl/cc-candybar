@@ -26,14 +26,17 @@ import {
   type Notification,
   type PushedFrame,
   type RendererOutput,
+  type RequestId,
   type Subscriptions,
 } from "../../src/renderer-interface/interface";
 import type { StoreWrite } from "../../src/renderer-interface/stored-state";
+import type { WireFrame } from "../../src/render/frame";
 import type { Monotonic, TimerSource } from "../../src/time";
 import { handClock } from "../helpers/hand-clock";
-import type { Tick } from "../../src/utils/instant";
+import type { DaemonEvent } from "../../src/utils/event-hold";
+import type { Instant, Tick } from "../../src/utils/instant";
 import { fieldsOf } from "../../src/utils/logfmt";
-import { hostHeld, NO_ACTS, NO_STORES } from "../helpers/renderers";
+import { hostHeld, NO_ACTS, NO_STORES, NO_TROUBLE } from "../helpers/renderers";
 import type { Renderer } from "../../src/renderer-interface/interface";
 import { heardRequest } from "../helpers/click";
 import { worldStateOf } from "../helpers/main-renderer";
@@ -536,6 +539,7 @@ test("a taker that throws fails no turn that answered: it is said on every bar, 
         pending: [],
       },
       handoff: null,
+      displayedEvents: [],
     },
   };
   const host = rendererHost(
@@ -1513,4 +1517,190 @@ test("an input refused in its slot moves nothing", async () => {
     [],
   );
   expect(moves).toEqual(["restart "]);
+});
+
+test("a clock that fails as the renderer's answer is timed leaves the hop untimed: the turn answers, says so on every bar, and lets its session go", async () => {
+  const session = sessionIdOf("timed-session");
+  const unheard: string[] = [];
+  const released: SessionId[] = [];
+  let failNextRead = false;
+  const host = rendererHost(
+    DEFAULT_RENDERER_NAME,
+    handClock({
+      now: () => 0,
+      monotonic: () => {
+        if (!failNextRead) return 0 as Monotonic;
+        failNextRead = false;
+        throw new Error("the clock broke");
+      },
+    }),
+    held({
+      answer: async () => {
+        failNextRead = true;
+        return answered();
+      },
+    }),
+    () => {},
+    {
+      subscribed: () => {},
+      frames: () => {},
+      stores: NO_STORES,
+      recorded: () => {},
+      referenceSession: (held) => () => void released.push(held),
+    },
+    { ...NO_ACTS, unheard: (line) => void unheard.push(line) },
+  );
+  const turn = await host.answer(() => ({
+    kind: "event",
+    event: {
+      kind: "effect-done",
+      session,
+      of: 1 as EffectId,
+      outcome: { kind: "ok" },
+    },
+  }));
+  expect(turn).toMatchObject({ kind: "answered", hopMs: null });
+  expect(unheard).toEqual([
+    expect.stringContaining("renderer round-trip timing could not be taken"),
+  ]);
+  expect(released).toEqual([session]);
+  // The generation goes on: the next input is answered.
+  expect(
+    await host.answer(() => ({ kind: "event", event: { kind: "due" } })),
+  ).toMatchObject({ kind: "answered" });
+});
+
+// A renderer names the daemon events a frame showed, and names none on a
+// frame that showed none: the field is absent from its answer. The host reads
+// both as a list where it takes the answer, so the delivery of a frame that
+// showed nothing answers no event, and the feeds hold a frame that shows none.
+describe("the daemon events a frame showed", () => {
+  const session = sessionIdOf("frames");
+  const frame: WireFrame = {
+    depth: "none",
+    rows: [{ kind: "diagnostic", runs: [{ text: "bar" }] }],
+    nextChange: null,
+    motion: "still",
+    pending: [],
+  };
+  const event: DaemonEvent = {
+    kind: "act-failed",
+    about: "act-failed",
+    event: { text: "an act failed", at: 7 as Instant, answered: false },
+  };
+  const REQUEST = 9 as RequestId;
+
+  // A host whose renderer answers a request with one statusline frame and one
+  // feed frame, each naming `named` as the events it showed.
+  function drawing(named: {
+    readonly displayedEvents?: readonly DaemonEvent[];
+  }) {
+    const acknowledged: Array<readonly DaemonEvent[]> = [];
+    const framed: unknown[] = [];
+    const host = rendererHost(
+      DEFAULT_RENDERER_NAME,
+      clockAt({ wall: 0, mono: 0 }),
+      held({
+        answer: async ({ event: input }) =>
+          input.kind !== "request"
+            ? answered()
+            : {
+                ...answered(),
+                effects: [
+                  {
+                    kind: "present",
+                    id: 1 as EffectId,
+                    session,
+                    surface: "statusline",
+                    request: input.id,
+                    frame,
+                    trouble: NO_TROUBLE,
+                    ...named,
+                  },
+                ],
+                frames: [
+                  {
+                    session,
+                    frame: {
+                      kind: "drawn",
+                      receipt: 2 as EffectId,
+                      bar: frame,
+                      handoff: null,
+                      ...named,
+                    },
+                  },
+                ],
+              },
+      }),
+      () => {},
+      {
+        subscribed: () => {},
+        frames: (frames) => void framed.push(...frames),
+        stores: NO_STORES,
+        recorded: () => {},
+        referenceSession: () => () => {},
+      },
+      {
+        ...NO_ACTS,
+        acknowledgeDisplayed: (events) => void acknowledged.push(events),
+      },
+    );
+    // The request's draw, its statusline frame taken by its client or not,
+    // and the receipt's own turn let through the mailbox.
+    const deliver = async (reason: string | null) => {
+      const turn = await host.answer(() => ({
+        kind: "event",
+        event: {
+          kind: "request",
+          id: REQUEST,
+          context: heardRequest(session, "/frames"),
+        },
+      }));
+      for (const effect of turn.effects)
+        if (effect.kind === "present") turn.settlePresentation(effect, reason);
+      await host.answer(() => ({ kind: "event", event: { kind: "due" } }));
+    };
+    return { deliver, acknowledged, framed };
+  }
+
+  test("a statusline frame that names none acknowledges none once its client takes it", async () => {
+    const { deliver, acknowledged } = drawing({});
+    await deliver(null);
+    expect(acknowledged).toEqual([[]]);
+  });
+
+  test("a statusline frame acknowledges the events it names once its client takes it", async () => {
+    const { deliver, acknowledged } = drawing({ displayedEvents: [event] });
+    await deliver(null);
+    expect(acknowledged).toEqual([[event]]);
+  });
+
+  test("a statusline frame its client did not take acknowledges nothing", async () => {
+    const { deliver, acknowledged } = drawing({ displayedEvents: [event] });
+    await deliver("the client hung up");
+    expect(acknowledged).toEqual([]);
+  });
+
+  test("a feed frame that names none reaches the feeds showing none", async () => {
+    const { deliver, framed } = drawing({});
+    await deliver(null);
+    expect(framed).toEqual([
+      {
+        session,
+        frame: {
+          kind: "drawn",
+          receipt: 2,
+          bar: frame,
+          handoff: null,
+          displayedEvents: [],
+        },
+      },
+    ]);
+  });
+
+  test("a feed frame reaches the feeds with the events it names", async () => {
+    const { deliver, framed } = drawing({ displayedEvents: [event] });
+    await deliver(null);
+    expect(framed).toMatchObject([{ frame: { displayedEvents: [event] } }]);
+  });
 });

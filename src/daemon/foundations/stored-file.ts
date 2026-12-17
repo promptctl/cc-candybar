@@ -155,10 +155,12 @@ export interface StoreReport {
   readonly found: Found;
 }
 
-// [LAW:no-silent-failure] A per-session file that is behind what the daemon
-// holds: one whose files could not be listed, which nothing is saved to
-// while this daemon runs, or one whose last write failed. It stands
-// on every bar, about its file, until a write lands.
+// [LAW:no-silent-failure] A file that does not hold what the daemon last
+// meant to write it: a per-session file behind what the daemon holds (one
+// whose files could not be listed, which nothing is saved to while this
+// daemon runs, or one whose last write failed), or a config file a failed
+// settings write left changed, whose restoration failed. It stands on every
+// bar, about its file, until a write lands.
 export interface StoreUnsavedWarning {
   readonly kind: "store-unsaved";
   readonly file: string;
@@ -180,6 +182,57 @@ export interface StoreStanding {
   readonly store: string;
   readonly file: string;
   readonly behind: Error | null;
+}
+
+// What a failed write came to, as the same thing every time its cause is: a
+// system error's code, or the message of an error that has none. The message
+// is not the cause of a system error: a failed write's names a staged file
+// unique to the attempt.
+const causeOf = (error: Error): string =>
+  (error as Error & { readonly code?: string }).code ?? error.message;
+
+// [LAW:one-source-of-truth] A failure as a journal keeps it, to be told again
+// to a host that starts later: its message, and the code a system error's
+// cause is, so the one told again is the same standing as the one kept.
+export interface KeptFailure {
+  readonly message: string;
+  readonly code?: string;
+}
+
+export const keptFailure = (error: Error): KeptFailure => {
+  const { code } = error as Error & { readonly code?: unknown };
+  return { message: error.message, ...(typeof code === "string" && { code }) };
+};
+
+export const failureKept = ({ message, code }: KeptFailure): Error =>
+  Object.assign(new Error(message), code === undefined ? {} : { code });
+
+// [LAW:single-enforcer] How a file's standing reaches whoever shows it, for
+// every teller of one: told when it changes. `failed` is the write's error,
+// or null for one that landed. A failure is the same standing while its cause
+// is, and a subject no failure was told of is not told it landed.
+// `identityOf` is what makes two tellings the same subject's.
+// [LAW:one-source-of-truth] What it records is what was last told, and
+// nothing else rides on it: `told` is skipped while a cause stands, so a
+// caller changes what it keeps of a subject before it calls this, never
+// inside `told`.
+export function toldWhenChanged<Subject>(
+  identityOf: (subject: Subject) => string,
+  told: (subject: Subject, failed: Error | null) => void,
+): (subject: Subject, failed: Error | null) => void {
+  // The cause each standing failure was told by.
+  const causes = new Map<string, string>();
+  return (subject, failed) => {
+    const identity = identityOf(subject);
+    if (failed === null) {
+      if (!causes.delete(identity)) return;
+    } else {
+      const cause = causeOf(failed);
+      if (causes.get(identity) === cause) return;
+      causes.set(identity, cause);
+    }
+    told(subject, failed);
+  };
 }
 
 // [LAW:one-type-per-behavior] Whoever hears what a storage's writes came to:

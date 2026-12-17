@@ -45,6 +45,9 @@ import {
   type SessionId,
 } from "../daemon/foundations/session-id";
 import type { LinkSigner, SignedFields } from "./link-signer.js";
+import { VERB_SET_CONFIG, VERB_SET_STATE } from "../config/write-verbs.js";
+
+export { VERB_SET_CONFIG, VERB_SET_STATE };
 
 // [LAW:one-source-of-truth] The scheme string lives here, with the codec that
 // emits it; install/ (Launch Services registration) imports it.
@@ -64,7 +67,6 @@ export const APP_NAME = "CCCandybarURLHandler";
 // [LAW:one-source-of-truth] The verb vocabulary used by emitters, the host's
 // admission and the renderer's handler table.
 export const VERB_DISPATCH = "dispatch";
-export const VERB_SET_STATE = "set-state";
 // [LAW:types-are-the-program] A RELATIVE state nudge: its args are
 // `[sessionId, key, by]` where `by` is the signed integer delta. Distinct from
 // set-state because the click intent is "step from whatever the value IS now",
@@ -95,12 +97,6 @@ export const VERB_OPEN_VSCODE = "open-vscode";
 // Every config write's args begin `[sessionId, layer]`: the session whose
 // chain the write resolves in, and the role of the layer it writes there
 // (configWire, src/renderer/verbs/index.ts).
-// [LAW:one-source-of-truth] `persist`'s twin of set-state/step-state: writes
-// land in a config FILE of the session's chain (the one durable store),
-// spliced in place so comments survive, and reach the bar through the SAME
-// file-watcher path a hand edit already takes. Args: `[sessionId, layer, key,
-// value]`.
-export const VERB_SET_CONFIG = "set-config";
 // [LAW:types-are-the-program] A RELATIVE nudge to a bounded config-file
 // key (e.g. a padding stepper) — the config twin of step-state. Args:
 // `[sessionId, layer, key, by]`.
@@ -164,6 +160,11 @@ export const VERB_BACK = "back";
 // Saving is the settings menu's `save`; leaving edit mode releases the
 // savepoint.
 export const VERB_REWIND = "rewind";
+// [LAW:one-source-of-truth] Revert: drop every pick the session level holds,
+// as one step of its settings history.
+// Args: `[sessionId]`, like undo: which settings it drops is the session's
+// own state, never wire input.
+export const VERB_REVERT = "revert";
 
 // [LAW:effects-at-boundaries] Type a slash command into the session's Claude
 // Code prompt through its tmux pane. Args: `[sessionId, line]` — the line must
@@ -423,6 +424,7 @@ const SAYS = {
   [VERB_REDO]: () => [said("redo")],
   [VERB_BACK]: () => [said("go back")],
   [VERB_REWIND]: () => [said("cancel edits")],
+  [VERB_REVERT]: () => [said("drop this session's picks")],
   [VERB_SLASH]: ([, line]) => [said(`type ${line}`)],
   [VERB_RUN]: ([, action]) => [said(`run ${action}`)],
   [VERB_REPO_CONFIG]: ([, dir, answer]) => [
@@ -445,16 +447,20 @@ const spell = (text: string): string =>
     .replaceAll("%2F", "/")
     .replaceAll("%3A", ":");
 
+// [LAW:one-source-of-truth] The verbs that write the session's own state.
+const SESSION_WRITES: ReadonlySet<EffectVerb> = new Set([
+  VERB_SET_STATE,
+  VERB_STEP_STATE,
+  VERB_TOGGLE_MEMBER,
+  VERB_RING_STATE,
+  VERB_TURN_PAGE,
+]);
+
 // What a click's effects say, face first. Session writes are the bar's own
 // housekeeping, so whatever else the click does is its face: a confirm disarms
 // first, but what it does is what it fires.
 export function saysOf(effects: readonly Effect[]): Said[] {
-  const writesSession = (e: Effect): boolean =>
-    e.verb === VERB_SET_STATE ||
-    e.verb === VERB_STEP_STATE ||
-    e.verb === VERB_TOGGLE_MEMBER ||
-    e.verb === VERB_RING_STATE ||
-    e.verb === VERB_TURN_PAGE;
+  const writesSession = (e: Effect): boolean => SESSION_WRITES.has(e.verb);
   return [
     ...effects.filter((e) => !writesSession(e)),
     ...effects.filter(writesSession),
@@ -647,11 +653,7 @@ export function parseHandlerUrl(rawUrl: string): HandlerUrl {
 // as the handler will read them; a handler that changes codec changes its row.
 export const SEGMENTED_VERBS: ReadonlySet<string> = new Set([
   VERB_ATTACH_RENDERER,
-  VERB_SET_STATE,
-  VERB_STEP_STATE,
-  VERB_TOGGLE_MEMBER,
-  VERB_RING_STATE,
-  VERB_TURN_PAGE,
+  ...SESSION_WRITES,
   VERB_SET_CONFIG,
   VERB_STEP_CONFIG,
   VERB_RING_CONFIG,
@@ -776,18 +778,22 @@ export function admitClick(
   if (verb !== VERB_DISPATCH && !isEffectVerb(verb))
     throw new BadVerbArgs(`unknown click verb: ${verb}`);
 
-  const params =
-    verb === VERB_DISPATCH ? new URLSearchParams(value) : undefined;
-  const raw = params ? parseEffects(params) : [{ verb, value }];
-  const global: GlobalStep[] = [];
+  // A direct link is one effect and carries no params of its own.
+  const dispatch = verb === VERB_DISPATCH;
+  const params = new URLSearchParams(dispatch ? value : "");
+  const raw = dispatch ? parseEffects(params) : [{ verb, value }];
   const runEvidence: RunEvidence[] = [];
   let relaunchPid: number | undefined;
-  let scoped: { id: SessionId; steps: ClickStep[] } | undefined;
+  // Every step lands in order in one list. Until a step names the click's
+  // session, only global steps can be in it.
+  let scope:
+    | { readonly id?: never; readonly steps: GlobalStep[] }
+    | { readonly id: SessionId; readonly steps: ClickStep[] } = { steps: [] };
 
   for (const step of batchAdjacentWrites(raw)) {
     const name = step.verb;
     if (!isEffectVerb(name)) {
-      (scoped?.steps ?? global).push({
+      scope.steps.push({
         kind: "invalid",
         reason: `unknown effect verb "${name}"`,
       });
@@ -795,17 +801,14 @@ export function admitClick(
     }
     if (name === VERB_COPY || name === VERB_OPEN_VSCODE) {
       try {
-        (scoped?.steps ?? global).push({
+        scope.steps.push({
           kind: "global",
           verb: name,
           value: decodeWire(() => decodeURIComponent(step.value)),
         });
       } catch (e) {
         if (!(e instanceof BadVerbArgs)) throw e;
-        (scoped?.steps ?? global).push({
-          kind: "invalid",
-          reason: `${name}: ${e.message}`,
-        });
+        scope.steps.push({ kind: "invalid", reason: `${name}: ${e.message}` });
       }
       continue;
     }
@@ -818,13 +821,14 @@ export function admitClick(
         ? decodeFirstSegment(step.value)
         : decodeURIComponent(step.value),
     );
-    if (scoped === undefined) {
+    if (scope.id === undefined) {
       const parsed = parseSessionId(claimed);
       if (!parsed.ok) throw new BadVerbArgs(`session id ${parsed.problem}`);
-      scoped = { id: parsed.id, steps: [...global] };
-    } else if (scoped.id !== claimed) {
+      scope = { id: parsed.id, steps: [...scope.steps] };
+    } else if (scope.id !== claimed) {
       throw new BadVerbArgs("a click cannot name more than one session");
     }
+    const scoped = scope;
 
     const separator = segmented ? step.value.indexOf("/") : -1;
     try {
@@ -883,21 +887,20 @@ export function admitClick(
       scoped.steps.push({ kind: "invalid", reason: `${name}: ${e.message}` });
     }
   }
-  const reel = params?.get("animate") === "reel";
-  const seeds =
-    reel && params
-      ? [...params]
-          .filter(([key]) => key.startsWith("from."))
-          .map(([key, value]) => [key.slice(5), value])
-      : [];
+  const reel = params.get("animate") === "reel";
+  const seeds = reel
+    ? [...params]
+        .filter(([key]) => key.startsWith("from."))
+        .map(([key, value]) => [key.slice(5), value])
+    : [];
   const click: AdmittedClick =
-    scoped === undefined
-      ? { scope: "global", verb, steps: global }
+    scope.id === undefined
+      ? { scope: "global", verb, steps: scope.steps }
       : {
           scope: "session",
           verb,
-          session: scoped.id,
-          steps: scoped.steps,
+          session: scope.id,
+          steps: scope.steps,
           ...(reel && { animate: "reel" }),
           ...(seeds.length > 0 && { ruleSeeds: Object.fromEntries(seeds) }),
         };

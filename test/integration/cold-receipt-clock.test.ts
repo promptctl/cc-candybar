@@ -20,14 +20,14 @@ import { heardContextOf } from "../../src/renderer-interface/request-context";
 import {
   readDealTransition,
   readTransition,
-} from "../../src/renderer-interface/settings-transition";
+} from "../helpers/transition-records";
 import type { Instant, Tick } from "../../src/utils/instant";
 import {
   listResolvablePaletteNames,
   SHADE_NAMES,
 } from "../../src/themes/policy";
 import { dealReel } from "../../src/render/setting-reel";
-import { placementDraftKey } from "../../src/config/placement-identity";
+import { placementSettingKey } from "../../src/config/placement-identity";
 import { TEST_SIGNER } from "../helpers/link-signer";
 import {
   answered,
@@ -57,7 +57,7 @@ const config = (nativeSpeed: "1x" | "5x") =>
       renderer: "tmux",
       tmuxSpeed: "1x",
       nativeSpeed,
-      transitions: true,
+      nativeTransitions: true,
       shade: "middle",
       palette: "nord",
     },
@@ -238,7 +238,7 @@ test("a mixed click starts at receipt on a cold renderer; a handoff keeps deal d
     JSON.stringify({
       globals: {
         nativeSpeed,
-        transitions: true,
+        nativeTransitions: true,
         shade: "middle",
         effect: "none",
       },
@@ -284,10 +284,7 @@ test("a mixed click starts at receipt on a cold renderer; a handoff keeps deal d
   const generic = readTransition(stored.picks[SETTINGS_TRANSITION_KEY] ?? null);
   expect(generic?.tracks.map((track) => track.key)).toEqual(["shade"]);
   const wheels = ["first", "second"].map((id) => {
-    const key = placementDraftKey(
-      { preset: "default", id, segment: "cell" },
-      "word",
-    );
+    const key = placementSettingKey({ id, segment: "cell" }, "word");
     const track = deal.tracks.find((track) => track.key === key);
     if (!track) throw new Error("missing dealt placement " + id);
     expect(track.from).toBe(id === "first" ? "green" : "blue");
@@ -376,7 +373,7 @@ test.each(["palette", "spin", "withPadding"] as const)(
         endcaps: "powerline",
         padding: 1,
         nativeSpeed: "5x",
-        transitions: true,
+        nativeTransitions: true,
       },
       themeDefaults: Object.fromEntries(
         listResolvablePaletteNames().map((name) => [
@@ -428,7 +425,7 @@ test.each(["palette", "spin", "withPadding"] as const)(
 
 test("a native-only renderer deal keeps its signed strip on handoff and an unrelated click retires the landed record", async () => {
   const sourceText = JSON.stringify({
-    globals: { renderer: "native", transitions: true, shade: "middle" },
+    globals: { renderer: "native", nativeTransitions: true, shade: "middle" },
     variables: { panel: { kind: "state", key: "panel", default: "closed" } },
     actions: {
       spin: { deal: { globals: ["renderer", "shade"] }, animate: "reel" },
@@ -515,9 +512,9 @@ test("a native-only renderer deal keeps its signed strip on handoff and an unrel
 });
 
 test("re-dealing with transitions disabled commits the new destination and retires the previous spin", async () => {
-  const sourceText = (transitions: boolean) =>
+  const sourceText = (nativeTransitions: boolean) =>
     JSON.stringify({
-      globals: { transitions, shade: "middle" },
+      globals: { nativeTransitions, shade: "middle" },
       actions: { spin: { deal: { globals: ["shade"] }, animate: "reel" } },
       segments: {
         row: { template: 'S={{ .shade.shown }} {{ action "spin" "SPIN" }}' },

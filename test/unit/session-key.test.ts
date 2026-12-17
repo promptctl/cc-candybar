@@ -11,7 +11,7 @@ import {
   isUndoStepKey,
   sessionKeyKind,
 } from "../../src/config/session-key";
-import { placementDraftKey } from "../../src/config/edit-chrome";
+import { placementSettingKey } from "../../src/config/edit-chrome";
 import { CONFIRM_KEY_SUFFIX } from "../../src/config/confirm-step";
 import { DIAGNOSTICS_VIEWING } from "../../src/config/door";
 import {
@@ -21,9 +21,10 @@ import {
 import { EDIT_CONFIGURE_KEY } from "../../src/config/loader/edit-mode";
 import { SETTING_PROJECTIONS } from "../../src/config/setting-projections";
 import { menuPageKey, menuStateKey } from "../../src/config/menu-keys";
+import { LEVEL_KEY } from "../../src/config/view-level";
 
 const PLACEMENT = { preset: "default", id: "clock", segment: "clock" };
-const DRAFT = placementDraftKey(PLACEMENT, "n");
+const DRAFT = placementSettingKey(PLACEMENT, "n");
 const SETTING = SETTING_PROJECTIONS[0]!.sessionKey;
 const MENU = menuStateKey(PLACEMENT, "applyTheme", undefined);
 
@@ -39,6 +40,7 @@ describe("sessionKeyKind", () => {
     [MENU, { kind: "menu" }],
     [menuPageKey(MENU), { kind: "menu" }],
     ["groups.row", { kind: "menu" }],
+    [LEVEL_KEY, { kind: "menu" }],
     ["author.pick", { kind: "plain" }],
   ])("%s is %j", (key, kind) => {
     expect(sessionKeyKind(key)).toEqual(kind);
@@ -69,7 +71,13 @@ describe("what each reader asks of a key", () => {
   test("an undo step holds settings and drafts, nothing else", () => {
     expect(isUndoStepKey(SETTING)).toBe(true);
     expect(isUndoStepKey(DRAFT)).toBe(true);
-    for (const key of [EDIT_MODE_KEY, EDIT_CONFIGURE_KEY, MENU, "author.pick"])
+    for (const key of [
+      EDIT_MODE_KEY,
+      EDIT_CONFIGURE_KEY,
+      MENU,
+      LEVEL_KEY,
+      "author.pick",
+    ])
       expect(isUndoStepKey(key)).toBe(false);
   });
 
@@ -81,7 +89,7 @@ describe("what each reader asks of a key", () => {
   });
 
   test("Back restores menus, an author's state and an edit's view, never a decision", () => {
-    for (const key of [MENU, "author.pick", EDIT_CONFIGURE_KEY])
+    for (const key of [MENU, LEVEL_KEY, "author.pick", EDIT_CONFIGURE_KEY])
       expect(isNavigationKey(key)).toBe(true);
     for (const key of [
       SETTING,
@@ -96,7 +104,7 @@ describe("what each reader asks of a key", () => {
 
   test("an edit holds every write but the bar's record of a failed click", () => {
     expect(isHeldByEdit(CLICK_ERROR_KEY)).toBe(false);
-    for (const key of [SETTING, DRAFT, MENU, "author.pick"])
+    for (const key of [SETTING, DRAFT, MENU, LEVEL_KEY, "author.pick"])
       expect(isHeldByEdit(key)).toBe(true);
   });
 });

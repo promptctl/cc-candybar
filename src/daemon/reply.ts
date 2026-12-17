@@ -1,3 +1,4 @@
+import type { DaemonLogger } from "../utils/logger.js";
 import { tickFromMilliseconds, type Tick } from "../utils/instant.js";
 import { parsePaneHello, type PaneHello } from "./pane-subscription.js";
 import type { PaneEnrollment } from "./foundations/protocol.js";
@@ -29,6 +30,7 @@ import {
   awaitsVerdict,
   type ActsOn,
   type DesktopAct,
+  type ErrorCode,
   type Inbound,
   type OwnerFacts,
   type Request,
@@ -55,7 +57,6 @@ import {
   badRequest,
   ClickAbandoned,
   DaemonClosing,
-  RendererDown,
   renderFailure,
   type Failure,
 } from "./foundations/verb-error";
@@ -70,7 +71,6 @@ import {
 } from "./foundations/sightings";
 import { type HookSections } from "./foundations/hook-sections";
 import { sectionsOfSighting } from "./foundations/session-sighting";
-import { claudeConfigDir } from "../claude-settings";
 import { DEBUG_WHATS, isDebugWhat } from "./foundations/debug-types";
 import { recordingCommandOf } from "./foundations/recording-command.js";
 import {
@@ -82,7 +82,7 @@ import {
 import { instantAt, instantOf } from "../utils/instant.js";
 import {
   latenessOf,
-  renderDeadlines,
+  clientEndsOf,
   type Lateness,
   REQUEST_TIMEOUT_MS,
 } from "./foundations/request-deadline.js";
@@ -106,7 +106,7 @@ interface ClickInFlight {
 // [LAW:no-ambient-temporal-coupling] A request whose semantics include "then
 // exit" (the shutdown verb) must not exit
 // until its response has flushed — but handleRequest cannot see the socket.
-// So the exit is returned as DATA (the exit code; null = stay up) and the
+// So the exit is returned as data (its after-flush) and the
 // connection boundary, which owns the flush, sequences shutdown on the write
 // completion. No timer stands between respond and exit.
 // [LAW:effects-at-boundaries] handleRequest computes the description; the
@@ -119,7 +119,7 @@ export interface Reply {
   readonly resp: Response;
   readonly frame: Buffer;
   readonly unsent: Error | null;
-  readonly exitAfterFlush: number | null;
+  readonly afterFlush: AfterFlush;
   // [LAW:effects-at-boundaries] Told by the reply's sender, once, what became
   // of the response — only the connection knows: a render's answer is a
   // present its renderer is owed an `effect-done` for, and its event is
@@ -170,14 +170,29 @@ const toldAtOnce = (
     ? { when: "at-once", verdict, land }
     : { when: "never", land };
 
+// [LAW:one-type-per-behavior] What follows a reply's write, and how a reply
+// dropped unwritten is said: a dropped exit warns, since the daemon stays up.
+export interface AfterFlush {
+  readonly perform: (exit: (code: number) => void) => void;
+  readonly dropped: (what: string) => Parameters<DaemonLogger>;
+}
+export const STAY_UP: AfterFlush = {
+  perform: () => {},
+  dropped: (what) => ["info", what],
+};
+export const exitAfterFlush = (code: number): AfterFlush => ({
+  perform: (exit) => exit(code),
+  dropped: () => ["warn", "exit-after-flush"],
+});
+
 // The one way a reply is made.
 export function replyOf(
   resp: Response,
-  exitAfterFlush: number | null = null,
+  afterFlush: AfterFlush = STAY_UP,
   settled: (delivery: Delivery) => void = NOTHING_TO_SETTLE,
 ): Reply {
   const { sent, frame, unsent } = framedResponse(resp);
-  return { resp: sent, frame, unsent, exitAfterFlush, settled };
+  return { resp: sent, frame, unsent, afterFlush, settled };
 }
 
 const stay = (resp: Response): Reply => replyOf(resp);
@@ -194,7 +209,7 @@ export function renderRecord(
     readonly settled: (delivery: Delivery) => void;
   },
 ): RenderRecord {
-  const reply = replyOf(rendered.resp, null, rendered.settled);
+  const reply = replyOf(rendered.resp, STAY_UP, rendered.settled);
   return reply.unsent === null
     ? { ...rendered, reply }
     : {
@@ -297,101 +312,93 @@ const replied = (reply: Reply): HandledRequest => ({ kind: "reply", ...reply });
 // [LAW:single-enforcer] A click refused for the close ends as every click
 // does, its event written by the one writer of click events, with the failure
 // made where it is refused.
-const closingClick = (
-  parts: DaemonParts,
-  accepted: Acceptance,
-  fate: Fate,
-  failure: Failure,
-): Promise<Clicked> =>
-  clickEvent(parts, accepted, fate.timedOut, fate.clientLeft, async () =>
-    nothingLeft(failure),
-  );
+const closingClick = (call: ReplyCall, failure: Failure): Promise<Clicked> =>
+  clickEvent(call, async () => nothingLeft(failure));
 
-export async function refuseClosingReply(
-  parts: DaemonParts,
-  rawKind: unknown,
-  accepted: Acceptance,
-  fate: Fate,
-): Promise<Reply> {
-  const kind = eventOf(rawKind);
-  const failure = failureOf(new DaemonClosing(kind));
-  if (kind === "click")
-    return stay(
-      clickReply((await closingClick(parts, accepted, fate, failure)).outcome),
-    );
+// How each kind of request is refused for the close.
+type Closing = (call: ReplyCall) => Promise<Reply>;
+const closingRequest: Closing = async () =>
+  stay(failedWith(failureOf(new DaemonClosing("request")).message));
+const closingClickReply: Closing = async (call) => {
+  const failure = failureOf(new DaemonClosing("click"));
+  return stay(clickReply((await closingClick(call, failure)).outcome));
+};
+// [LAW:single-enforcer] A render refused for the close ends as every render
+// does, stating nothing of what went wrong: it reached no checkout.
+// [LAW:no-ambient-temporal-coupling] Counted before any await, as every
+// render is, so the close's wait for its judgment never misses it.
+const closingRender: Closing = async ({ parts, accepted, timedOut }) => {
+  const failure = failureOf(new DaemonClosing("render"));
   const reply = stay(failedWith(failure.message));
-  if (kind !== "render") return reply;
-  // [LAW:single-enforcer] A render refused for the close ends as every render
-  // does, stating nothing of what went wrong: it reached no checkout.
-  // [LAW:no-ambient-temporal-coupling] Counted before any await, as every
-  // render is, so the close's wait for its judgment never misses it.
   parts.stats.requestsTotal++;
   return endedRender(
     parts,
     accepted,
-    fate.timedOut,
+    timedOut,
     [],
     { reply, outcome: failure, clean: false, stated: null },
     elapsedMs(parts.clock, accepted.at),
     // Its deadline was never read.
     { at: accepted.at, lateness: "unknown" },
   );
-}
+};
+
+// [LAW:single-enforcer] The close refuses every request before the
+// checkpoint reads it, so a daemon shutting down says so whatever it was sent,
+// and a client retries against the next one. Only the event the refusal is
+// written as reads the untrusted kind: one no reply is for is a plain request.
+const closingOf = (kind: unknown): Closing =>
+  isReplyKind(kind) ? REPLIES[kind].closing : closingRequest;
+
+// The in-process request, whose kind the compiler proved, refused for the close.
+export const refuseClosingReply = (
+  call: ReplyCall,
+  req: ReplyRequest,
+): Promise<Reply> => REPLIES[req.kind].closing(call);
 
 // A url frame refused for the close is told so at once, and its click's
 // event is written as it lands, as every url click's is.
 export async function refuseClosingInbound(
-  parts: DaemonParts,
+  call: ReplyCall,
   inbound: Inbound,
-  accepted: Acceptance,
-  fate: Fate,
 ): Promise<HandledRequest> {
   if (inbound.kind !== "url")
-    return replied(
-      await refuseClosingReply(parts, inbound.req?.kind, accepted, fate),
-    );
+    return replied(await closingOf(inbound.req?.kind)(call));
   const failure = failureOf(new DaemonClosing("click"));
   return {
     kind: "url",
     told: toldAtOnce(
       inbound.frame.urlV,
       clickReply(failure),
-      async () => void (await closingClick(parts, accepted, fate, failure)),
+      async () => void (await closingClick(call, failure)),
     ),
   };
 }
 
 // [LAW:types-are-the-program] Every request kind answered with a reply: all
-// but a subscribe, the compiler naming one added to the protocol until it is,
-// and the event its outcome is written as.
+// but a subscribe and a pane enrollment. Each has its row in `REPLIES`.
 export type ReplyRequest = Exclude<Request, SubscribeRequest | PaneEnrollment>;
-const REPLY_EVENTS: Readonly<
-  Record<ReplyRequest["kind"], "render" | "click" | "request">
-> = {
-  recording: "request",
-  render: "render",
-  [SESSION_RENDER_KIND]: "render",
-  pointer: "request",
-  shutdown: "request",
-  stats: "request",
-  click: "click",
-  debug: "request",
-};
-
-// The kind is untrusted JSON, and one no reply is for leaves no event of its own.
-const eventOf = (kind: unknown): "render" | "click" | "request" =>
-  typeof kind === "string" && Object.hasOwn(REPLY_EVENTS, kind)
-    ? REPLY_EVENTS[kind as ReplyRequest["kind"]]
-    : "request";
+type ReplyKind = ReplyRequest["kind"];
+type RequestOf<K extends ReplyKind> = Extract<ReplyRequest, { kind: K }>;
+// [LAW:parse-dont-validate] The one reading of an untrusted request kind: a
+// name no reply is for, or no name at all, which `Object.hasOwn` would coerce
+// into one, is no kind.
+const isReplyKind = (kind: unknown): kind is ReplyKind =>
+  typeof kind === "string" && Object.hasOwn(REPLIES, kind);
 
 // [LAW:single-enforcer] The checkpoint's one refusal: the request is
 // answered, never streamed, and the connection stays up.
-const refusal = (code: "BAD_REQUEST" | "VERSION_MISMATCH", error: string) =>
-  stay({ ok: false, error, code, daemonV: PROTOCOL_VERSION });
-const refuse = (
-  code: "BAD_REQUEST" | "VERSION_MISMATCH",
-  error: string,
-): HandledRequest => replied(refusal(code, error));
+type RefusalCode = Extract<ErrorCode, "BAD_REQUEST" | "VERSION_MISMATCH">;
+const refused = (code: RefusalCode, error: string): Response => ({
+  ok: false,
+  error,
+  code,
+  daemonV: PROTOCOL_VERSION,
+});
+const refusal = (code: RefusalCode, error: string) =>
+  stay(refused(code, error));
+const refuse = (code: RefusalCode, error: string): HandledRequest =>
+  replied(refusal(code, error));
 
 // [LAW:parse-dont-validate] An owner's report of its pointer, read once into
 // what the feed holds. The report is untrusted JSON: the id names the owner, the
@@ -475,7 +482,7 @@ export async function handleRequest(
   // of them writes a click event, refused ones included), or a request, which
   // the `v` gate below admits.
   if (inbound.kind === "url")
-    return urlClick(parts, inbound.frame, timedOut, accepted, clientLeft);
+    return urlClick({ parts, timedOut, accepted, clientLeft }, inbound.frame);
   const req = inbound.req;
   if (
     !req ||
@@ -498,13 +505,9 @@ export async function handleRequest(
       "info",
       `version mismatch: client=${req.v} ${req.v > PROTOCOL_VERSION ? ">" : "<"} daemon=${PROTOCOL_VERSION}; staying up`,
     );
-    return replied(
-      stay({
-        ok: false,
-        error: `protocol v${req.v} not supported (daemon at v${PROTOCOL_VERSION})`,
-        code: "VERSION_MISMATCH",
-        daemonV: PROTOCOL_VERSION,
-      }),
+    return refuse(
+      "VERSION_MISMATCH",
+      `protocol v${req.v} not supported (daemon at v${PROTOCOL_VERSION})`,
     );
   }
 
@@ -515,383 +518,380 @@ export async function handleRequest(
       : refuse("BAD_REQUEST", "invalid pane enrollment identity");
   }
   if (req.kind === "subscribe") return subscription(req);
-  // [LAW:parse-dont-validate] The kind is untrusted JSON: one no request
-  // carries — a name no kind has, or no name at all, which `Object.hasOwn`
-  // would coerce into one — is refused here, so replyTo is total over the
-  // kinds it is typed for.
-  if (typeof req.kind !== "string" || !Object.hasOwn(REPLY_EVENTS, req.kind))
-    return refuse("BAD_REQUEST", "unknown kind");
-  return replied(await replyTo(parts, req, timedOut, accepted, clientLeft));
+  // [LAW:parse-dont-validate] The wire's one reading of the request's kind: the
+  // frame is untrusted JSON, so a kind no reply is for is refused here.
+  if (!isReplyKind(req.kind)) return refuse("BAD_REQUEST", "unknown kind");
+  return replied(await replyTo({ parts, timedOut, accepted, clientLeft }, req));
 }
 
+export interface ReplyCall extends Fate {
+  readonly parts: DaemonParts;
+  readonly accepted: Acceptance;
+}
+
+// [LAW:one-type-per-behavior] Each request kind's row: its reply, given the
+// request of that kind, and its refusal for the close.
+type Replies = {
+  readonly [K in ReplyKind]: {
+    readonly reply: (call: ReplyCall, req: RequestOf<K>) => Promise<Reply>;
+    readonly closing: Closing;
+  };
+};
+const answer = <K extends ReplyKind>(
+  kind: K,
+  call: ReplyCall,
+  req: RequestOf<K>,
+): Promise<Reply> => REPLIES[kind].reply(call, req);
+
 // The reply to a request of any kind but a subscribe, past the connection's
-// checkpoint. The site (site/transport.ts) calls it with requests it built.
-export async function replyTo(
-  parts: DaemonParts,
-  req: ReplyRequest,
-  timedOut: () => boolean,
-  accepted: Acceptance,
-  clientLeft: () => boolean,
-): Promise<Reply> {
-  const {
-    stats,
-    clock,
-    frameFeeds,
-    renderer,
-    payloadProviders: { gitProvider, usageStore, windows },
-    fileEvents,
-    runs,
-    sourceRuns,
-    watcherRegistry,
-    limits,
-    renderSightings,
-    bundle,
-    sourceDigest,
-  } = parts;
-  if (req.kind === "shutdown") {
-    return replyOf({ ok: true, output: "" }, 0);
-  }
-  if (req.kind === "recording") {
-    try {
-      const command = recordingCommandOf(req.command);
-      return stay({ ok: true, output: await parts.recordRenderer(command) });
-    } catch (error) {
-      const failure = failureOf(error);
-      return stay({
-        ok: false,
-        code: failure.kind === "bad-request" ? "BAD_REQUEST" : "RENDER_FAILED",
-        error: failure.message,
-        daemonV: PROTOCOL_VERSION,
-      });
-    }
-  }
+// checkpoint, or from the site (site/transport.ts) in process, whose requests
+// the compiler types.
+export const replyTo = (call: ReplyCall, req: ReplyRequest): Promise<Reply> =>
+  answer(req.kind, call, req);
 
-  if (req.kind === "pointer") {
-    const session = parseSessionId(req.sessionId);
-    if (!session.ok)
-      return refusal("BAD_REQUEST", `pointer's sessionId ${session.problem}`);
-    const owner = parseOwner(req.owner);
-    if (owner.kind !== "ok")
-      return refusal("BAD_REQUEST", `pointer's ${owner.reason}`);
-    const admitted = frameFeeds.pointerOf(session.id, owner.value);
-    return admitted.kind === "ok"
-      ? stay({ ok: true, output: "" })
-      : refusal("BAD_REQUEST", admitted.reason);
-  }
-
-  if (req.kind === "stats") {
-    // [LAW:single-enforcer] Stats requests do NOT bump request counters —
-    // observability shouldn't pollute the metric being observed.
-    // [LAW:nothing-unseen] Each mailbox as the request found it, before its
-    // own input joins it: the input holding it and everything ahead.
-    const held = parts
-      .renderers()
-      .map((runtime) => ({ ...runtime, mailbox: runtime.renderer.stats() }));
-    const renderers = await Promise.all(
-      held.map(({ renderer, process, mailbox }) =>
-        rendererPanel(
-          {
-            name: renderer.name,
-            ask: (until) =>
-              renderer
-                .command({ kind: "stats" }, until)
-                .then(({ stats }) => stats),
-            process,
-            mailbox,
-          },
-          limits,
-          clock,
-          parts.closing,
-        ),
-      ),
-    );
-    return stay({
-      ok: true,
-      stats: stats.snapshot({
-        gitCache: gitProvider.getStats(),
-        usageCache: usageStore.getStats(),
-        sources: sourceSnapshots(parts),
-        fileEvents: fileEvents.stats(),
-        sourceRuns: sourceRuns.stats(),
-        runs: runs.stats(),
-        transcriptReads: transcriptReads(),
-        transcriptParses: windows.stats(),
-        collector: parts.collector.stats(),
-        frameFeeds: frameFeeds.getStats(),
-        watchersActive: watcherRegistry.size(),
-        dirWatchesActive: watcherRegistry.dirWatches(),
-        polledPaths: watcherRegistry.polledPaths(),
-        clients: renderSightings.list(instantAt(clock)),
-        bundle,
-        sourceDigest,
-        linkKeyId: parts.linkSigner.keyId(),
-        host: limits.host(),
-        renderers,
-      }),
-    });
-  }
-
-  if (req.kind === "render" || req.kind === SESSION_RENDER_KIND) {
-    // [LAW:effects-at-boundaries] The render request's two clock reads: the
-    // instant it arrived at, which its client sightings are stamped with, and the
-    // monotonic start its wait and duration are measured from, so a clock
-    // stepped meanwhile moves neither. The bar is drawn at its turn's own
-    // readings, made as its slot comes.
-    const started = new Date(clock.now());
-    const at = instantOf(started);
-    const t0 = clock.monotonic();
-    const arrival = { epochMs: started.getTime(), monoMs: t0 };
-    const queuedMs = spanMs(accepted.at, t0);
-    // [LAW:nothing-unseen] A render request's event, judged here on every
-    // exit — a refusal and a throw included — from the facts the render
-    // reached, so a failing render is described like any other. Only a render
-    // that went plainly writes none (src/daemon/stated-troubles.ts). A throw
-    // is this request's own RENDER_FAILED reply, so the event is the one
-    // record of it and the connection's catch never sees a render.
-    const facts: RequestFacts = [];
-    // Where this request came in the order they arrived: renders of one session
-    // can finish out of it.
-    // [LAW:one-source-of-truth] The request's id, its place in the order the
-    // daemon accepted requests, is that order.
-    const order = accepted.id;
-    // [LAW:single-enforcer] A render REQUEST is a client sighting — the
-    // frames a feed draws from a session's data are not, so this is the one
-    // write, here rather than in drawRender. It is written as the request
-    // arrives, `drawing`, and again once its render settles, carrying what the
-    // frame drew — both stamped with the instant and order it arrived in.
-    const sighted = (
-      req: CheckedRenderRequest,
-      sections: HookSections,
-      frame: FrameSeen,
-    ): void =>
-      renderSightings.see(
-        req.sighting.sessionId,
-        {
-          client: req.hints.client ?? null,
-          termCols: req.hints.termCols ?? null,
-          rateLimits: rateLimitsSeen(sections),
-          claudeConfigDir: claudeConfigDir(
-            req.hints.claudeConfigDir,
-            parts.home,
-          ),
-          projectDir: req.requested.projectDir,
-          transcript: transcriptSaid(
-            req.sighting.transcript?.path ?? "",
-            sections,
-          ),
-          frame,
-        },
-        at,
-        order,
-      );
-    // The request's end, on every exit, and its reply. How long the request
-    // was queued, from the connection's accept, before it began: the
-    // daemon's own delay and the client's sending of its frame both count,
-    // so a round trip longer than `took` is time spent there.
-    const recorded = (rendered: RenderRecord, lateness: Lateness): Reply => {
-      noteFacts(facts, { queued: `${queuedMs}ms` });
-      return endedRender(
-        parts,
-        accepted,
-        timedOut,
-        facts,
-        rendered,
-        elapsedMs(clock, t0),
-        { at: t0, lateness },
-      );
-    };
-    const failedDraw = (error: unknown, stated: Rendered["stated"]) => {
-      const failure = renderFailure(failureOf(error));
-      return renderRecord({
-        outcome: failure,
-        clean: false,
-        stated,
-        resp: failedWith(failure.message),
-        settled: NOTHING_TO_SETTLE,
-      });
-    };
-    let checked: ReturnType<typeof checkRenderRequest>;
-    try {
-      checked = checkRenderRequest(req, stats, parts.log, {
-        reportedFor: (session, key) =>
-          parts.sessionBook.reportedFor(session, key),
-        accountHome: parts.accountHome,
-      });
-    } catch (error) {
-      stats.requestsTotal++;
-      // A request the checkpoint threw on has no deadline read.
-      return recorded(failedDraw(error, null), "unknown");
-    }
-    // [LAW:one-source-of-truth] A request is late by the deadline the
-    // checkpoint read, whatever its verdict, and the instant it arrived at,
-    // which its draw waits by.
-    const lateness = latenessOf(deadlineRead(checked), arrival);
-    if ("need" in checked) {
-      stats.environmentMisses++;
-      // [LAW:nothing-unseen] Asking for the environment is a statusline
-      // request's answer too, and is judged against its client's wait. It is
-      // no render, so it is counted as an environment miss, not a render.
-      return replyOf({ ok: true, need: ENVIRONMENT_NEEDED }, null, (delivery) =>
-        timed(parts, { at: t0, lateness }, delivery),
-      );
-    }
-    // [LAW:no-ambient-temporal-coupling] Counted before the render's first
-    // await: the close waits for every counted render to be judged, so one
-    // admitted before it is never missed.
-    stats.requestsTotal++;
-    const draw = async (): Promise<RenderRecord> => {
-      let answered: StatuslineAnswer | undefined;
-      try {
-        if (!checked.ok) return renderRecord(refusedRender(checked.problems));
-        const renderer =
-          parts.rendererFor?.(
-            checked.req,
-            checked.registration.execution,
-            order,
-          ) ?? parts.renderer;
-        // [LAW:parse-dont-validate] What the host reads of the sighting's
-        // sections, its sightings' marks, read once where it takes the
-        // request. The renderer reads its own where it takes it.
-        const sections = sectionsOfSighting(checked.req.sighting);
-        sighted(checked.req, sections, "drawing");
-        // [LAW:one-source-of-truth] A request past the checkpoint is the
-        // session's data from now on; a followed session's next frame is drawn
-        // from it, brought forward as its view takes it up. Its answer is its
-        // own client's, drawn for a request and never pushed: its `encoding`
-        // says how that answer is spelled, and no feed reads it
-        // (src/daemon/frame-feed.ts).
-        frameFeeds.note(checked.req.sighting.sessionId, checked.req, order);
-        // [LAW:one-source-of-truth] The book keeps what the newest request says,
-        // never one that arrived behind it.
-        // Before the book hears it: a session the book holds nothing of is
-        // new to the host, and may continue the one its process showed.
-        const continuity = parts.continuity.observe(
-          checked.req.sighting.sessionId,
-          checked.processRecord,
-          !parts.sessionBook.holds(checked.req.sighting.sessionId),
-        );
-        // [LAW:one-source-of-truth] A session that continues another starts
-        // from a copy of its files, made before its context is queued: its
-        // config layer on disk, its picks and history pending in their stores,
-        // which a hand-off reads ahead of the file. So its renderer is handed
-        // the copy as any session's files.
-        const continued =
-          continuity?.kind === "continues"
-            ? parts.continueSession(
-                continuity.session,
-                checked.req.sighting.sessionId,
-              )
-            : null;
-        // [LAW:nothing-unseen] A session new to the host is said once, with
-        // what tied it or which fact was missing, and what came of the copy,
-        // so a `/clear` that kept nothing reads apart from one the host never
-        // tied. Its own line, since a render that went plainly writes no
-        // event.
-        if (continuity !== undefined)
-          parts.log(
-            "info",
-            eventLine("session new", [
-              ["sid", checked.req.sighting.sessionId],
-              ...Object.entries(continuityFacts(continuity)),
-              ...(continued === null
-                ? []
-                : [["continued", continued] as const]),
-            ]),
-          );
-        if (frameFeeds.latest(checked.req.sighting.sessionId) === checked.req)
-          parts.sessionBook.record(checked);
-        const { waitEndsAt, clientEndsAt } = renderDeadlines(
-          checked.req.deadline,
-          accepted.at,
-          arrival,
-        );
-        answered = await answerStatusline(
-          renderer,
-          parts.publishFrame,
-          parts.collector,
-          clock,
-          parts.closing,
-          parts.checkoutLocation,
-          checked.req,
-          // [LAW:one-source-of-truth] The book's, the newest request's, so a
-          // request that arrived behind a newer one runs nothing in its older
-          // environment.
-          parts.sessionBook.environmentOf(checked.req.sighting.sessionId),
-          order,
-          {
-            waitEndsAt,
-            // [LAW:no-ambient-temporal-coupling] Loss of the only recipient
-            // comes from the connection's phase or its reply deadline.
-            gone: () =>
-              timedOut() ||
-              clientLeft() ||
-              (clientEndsAt !== null && clock.monotonic() >= clientEndsAt),
-          },
-          facts,
-          parts.selectedAfterContext,
-        );
-        noteFacts(facts, cacheTallyFacts(parts.payloadProviders));
-        const rendered = renderRecord(answered);
-        sighted(
-          checked.req,
+const replyToRender = async (
+  { parts, timedOut, accepted, clientLeft }: ReplyCall,
+  req: Extract<ReplyRequest, { kind: "render" | typeof SESSION_RENDER_KIND }>,
+): Promise<Reply> => {
+  const { stats, clock, frameFeeds, renderSightings } = parts;
+  // [LAW:effects-at-boundaries] The render request's two clock reads: the
+  // instant it arrived at, which its client sightings are stamped with, and the
+  // monotonic start its wait and duration are measured from, so a clock
+  // stepped meanwhile moves neither. The bar is drawn at its turn's own
+  // readings, made as its slot comes.
+  const started = new Date(clock.now());
+  const at = instantOf(started);
+  const t0 = clock.monotonic();
+  const arrival = { epochMs: started.getTime(), monoMs: t0 };
+  const queuedMs = spanMs(accepted.at, t0);
+  // [LAW:nothing-unseen] A render request's event, judged here on every exit
+  // that reaches a render — a refusal and a throw included; an environment
+  // ask is no render, and is judged against its client's wait alone — from the facts the render
+  // reached, so a failing render is described like any other. Only a render
+  // that went plainly writes none (src/daemon/stated-troubles.ts). A throw
+  // is this request's own RENDER_FAILED reply, so the event is the one
+  // record of it and the connection's catch never sees a render.
+  const facts: RequestFacts = [];
+  // Where this request came in the order they arrived: renders of one session
+  // can finish out of it.
+  // [LAW:one-source-of-truth] The request's id, its place in the order the
+  // daemon accepted requests, is that order.
+  const order = accepted.id;
+  // [LAW:single-enforcer] A render REQUEST is a client sighting — the
+  // frames a feed draws from a session's data are not, so this is the one
+  // write, here rather than in drawRender. It is written as the request
+  // arrives, `drawing`, and again once its render settles, carrying what the
+  // frame drew — both stamped with the instant and order it arrived in.
+  const sighted = (
+    req: CheckedRenderRequest,
+    sections: HookSections,
+    frame: FrameSeen,
+  ): void =>
+    renderSightings.see(
+      req.sighting.sessionId,
+      {
+        client: req.hints.client ?? null,
+        termCols: req.hints.termCols ?? null,
+        rateLimits: rateLimitsSeen(sections),
+        dataDir: req.sighting.dataDir ?? null,
+        projectDir: req.requested.projectDir,
+        transcript: transcriptSaid(
+          req.sighting.transcript?.path ?? "",
           sections,
-          rendered.reply.unsent === null ? answered.seen : "failed",
-        );
-        return rendered;
-      } catch (error) {
-        // [LAW:single-enforcer] If the answer never reaches the connection,
-        // it still settles the present that the renderer handed back. The
-        // answer answers its own throws, so one with no answer came before
-        // the request's checkout was looked up, and states nothing.
-        answered?.settled(
-          failedBecause(
-            `its reply was never made: ${failureOf(error).message}`,
-          ),
-        );
-        return failedDraw(error, answered?.stated ?? null);
-      }
-    };
-    return recorded(await draw(), lateness);
-  }
-
-  if (req.kind === "click") {
-    const { outcome } = await clickEvent(
+        ),
+        frame,
+      },
+      at,
+      order,
+    );
+  // The request's end, on every exit, and its reply. How long the request
+  // was queued, from the connection's accept, before it began: the
+  // daemon's own delay and the client's sending of its frame both count,
+  // so a round trip longer than `took` is time spent there.
+  const recorded = (rendered: RenderRecord, lateness: Lateness): Reply => {
+    noteFacts(facts, { queued: `${queuedMs}ms` });
+    return endedRender(
       parts,
       accepted,
       timedOut,
-      clientLeft,
-      (facts, click) => clickOutcome(parts, req, facts, click),
+      facts,
+      rendered,
+      elapsedMs(clock, t0),
+      { at: t0, lateness },
     );
-    return stay(clickReply(outcome));
-  }
-
-  if (req.kind === "debug") {
-    // [LAW:single-enforcer] One trust-boundary check at the wire edge —
-    // `what` is untrusted JSON. isDebugWhat narrows it to the discriminated
-    // union the introspector consumes; an invalid value short-circuits
-    // here, not deep inside buildDebugSnapshot.
-    if (!isDebugWhat(req.what)) {
-      return stay({
-        ok: false,
-        // [LAW:no-silent-failure] Include the allowed values so a
-        // CLI consumer (or operator) sees what is supported without
-        // grep — same pattern as the set-state verb's unknown-key error
-        // in src/daemon/foundations/state-validators.ts.
-        error: `unknown debug 'what': ${String(req.what)} (have: ${DEBUG_WHATS.join(", ")})`,
-        code: "BAD_REQUEST",
-        daemonV: PROTOCOL_VERSION,
-      });
-    }
-    const { snapshot } = await renderer.command({
-      kind: "debug",
-      what: req.what,
+  };
+  const failedDraw = (error: unknown, stated: Rendered["stated"]) => {
+    const failure = renderFailure(failureOf(error));
+    return renderRecord({
+      outcome: failure,
+      clean: false,
+      stated,
+      resp: failedWith(failure.message),
+      settled: NOTHING_TO_SETTLE,
     });
-    return stay({ ok: true, debug: snapshot });
+  };
+  let checked: ReturnType<typeof checkRenderRequest>;
+  try {
+    checked = checkRenderRequest(req, stats, parts.log, {
+      reportedFor: (session, key) =>
+        parts.sessionBook.reportedFor(session, key),
+      accountHome: parts.accountHome,
+    });
+  } catch (error) {
+    stats.requestsTotal++;
+    // A request the checkpoint threw on has no deadline read.
+    return recorded(failedDraw(error, null), "unknown");
   }
+  // [LAW:one-source-of-truth] A request is late by the deadline the
+  // checkpoint read, whatever its verdict, and the instant it arrived at,
+  // which the client's deadline is read against.
+  const lateness = latenessOf(deadlineRead(checked), arrival);
+  if ("need" in checked) {
+    stats.environmentMisses++;
+    // [LAW:nothing-unseen] Asking for the environment is a statusline
+    // request's answer too, and is judged against its client's wait. It is
+    // no render, so it is counted as an environment miss, not a render.
+    return replyOf(
+      { ok: true, need: ENVIRONMENT_NEEDED },
+      STAY_UP,
+      (delivery) => timed(parts, { at: t0, lateness }, delivery),
+    );
+  }
+  // [LAW:no-ambient-temporal-coupling] Counted before the render's first
+  // await: the close waits for every counted render to be judged, so one
+  // admitted before it is never missed.
+  stats.requestsTotal++;
+  const draw = async (): Promise<RenderRecord> => {
+    let answered: StatuslineAnswer | undefined;
+    try {
+      if (!checked.ok) return renderRecord(refusedRender(checked.problems));
+      const renderer = parts.rendererFor(
+        checked.req,
+        checked.registration.execution,
+        order,
+      );
+      // [LAW:parse-dont-validate] What the host reads of the sighting's
+      // sections, its sightings' marks, read once where it takes the
+      // request. The renderer reads its own where it takes it.
+      const sections = sectionsOfSighting(checked.req.sighting);
+      sighted(checked.req, sections, "drawing");
+      // [LAW:one-source-of-truth] A request past the checkpoint is the
+      // session's data from now on; a followed session's next frame is drawn
+      // from it, brought forward as its view takes it up. Its answer is its
+      // own client's, drawn for a request and never pushed: its `encoding`
+      // says how that answer is spelled, and no feed reads it
+      // (src/daemon/frame-feed.ts).
+      frameFeeds.note(checked.req.sighting.sessionId, checked.req, order);
+      // [LAW:one-source-of-truth] The book keeps what the newest request says,
+      // never one that arrived behind it.
+      // Before the book hears it: a session the book holds nothing of is
+      // new to the host, and may continue the one its process showed.
+      const continuity = parts.continuity.observe(
+        checked.req.sighting.sessionId,
+        checked.processRecord,
+        !parts.sessionBook.holds(checked.req.sighting.sessionId),
+      );
+      // [LAW:one-source-of-truth] A session that continues another starts
+      // from a copy of its files, made before its context is queued: its
+      // config layer on disk, its picks and history pending in their stores,
+      // which a hand-off reads ahead of the file. So its renderer is handed
+      // the copy as any session's files.
+      const continued =
+        continuity?.kind === "continues"
+          ? parts.continueSession(
+              continuity.session,
+              checked.req.sighting.sessionId,
+            )
+          : null;
+      // [LAW:nothing-unseen] A session new to the host is said once, with
+      // what tied it or which fact was missing, and what came of the copy,
+      // so a `/clear` that kept nothing reads apart from one the host never
+      // tied. Its own line, since a render that went plainly writes no
+      // event.
+      if (continuity !== undefined)
+        parts.log(
+          "info",
+          eventLine("session new", [
+            ["sid", checked.req.sighting.sessionId],
+            ...Object.entries(continuityFacts(continuity)),
+            ...(continued === null ? [] : [["continued", continued] as const]),
+          ]),
+        );
+      if (frameFeeds.latest(checked.req.sighting.sessionId) === checked.req)
+        parts.sessionBook.record(checked);
+      const clientEndsAt = clientEndsOf(checked.req.deadline, arrival);
+      answered = await answerStatusline(
+        renderer,
+        parts.publishFrame,
+        parts.collector,
+        clock,
+        parts.closing,
+        parts.checkoutLocation,
+        checked.req,
+        // [LAW:one-source-of-truth] The book's, the newest request's, so a
+        // request that arrived behind a newer one runs nothing in its older
+        // environment.
+        parts.sessionBook.environmentOf(checked.req.sighting.sessionId),
+        order,
+        {
+          continuity,
+          clientEndsAt,
+          // [LAW:no-ambient-temporal-coupling] Loss of the only recipient
+          // comes from the connection's phase or its reply deadline.
+          gone: () =>
+            timedOut() ||
+            clientLeft() ||
+            (clientEndsAt !== null && clock.monotonic() >= clientEndsAt),
+        },
+        facts,
+        parts.selectedAfterContext,
+      );
+      noteFacts(facts, cacheTallyFacts(parts.payloadProviders));
+      const rendered = renderRecord(answered);
+      sighted(
+        checked.req,
+        sections,
+        rendered.reply.unsent === null ? answered.seen : "failed",
+      );
+      return rendered;
+    } catch (error) {
+      // [LAW:single-enforcer] If the answer never reaches the connection,
+      // it still settles the present that the renderer handed back. The
+      // answer answers its own throws, so one with no answer came before
+      // the request's checkout was looked up, and states nothing.
+      answered?.settled(
+        failedBecause(`its reply was never made: ${failureOf(error).message}`),
+      );
+      return failedDraw(error, answered?.stated ?? null);
+    }
+  };
+  return recorded(await draw(), lateness);
+};
 
-  const unanswered: never = req;
-  throw new Error(`no reply for request ${inspect(unanswered)}`);
-}
+const replyToStats = async ({ parts }: ReplyCall): Promise<Reply> => {
+  const { clock, limits, watcherRegistry: watchers } = parts;
+  const { gitProvider, usageStore, windows } = parts.payloadProviders;
+  // [LAW:single-enforcer] Stats requests do NOT bump request counters —
+  // observability shouldn't pollute the metric being observed.
+  // [LAW:nothing-unseen] Each mailbox as the request found it, before its
+  // own input joins it: the input holding it and everything ahead.
+  const held = parts
+    .renderers()
+    .map((runtime) => ({ ...runtime, mailbox: runtime.renderer.stats() }));
+  const renderers = await Promise.all(
+    held.map(({ renderer, process, mailbox }) =>
+      rendererPanel(
+        {
+          name: renderer.name,
+          ask: (until) =>
+            renderer
+              .command({ kind: "stats" }, until)
+              .then(({ stats }) => stats),
+          process,
+          mailbox,
+        },
+        limits,
+        clock,
+        parts.closing,
+      ),
+    ),
+  );
+  return stay({
+    ok: true,
+    stats: parts.stats.snapshot({
+      gitCache: gitProvider.getStats(),
+      usageCache: usageStore.getStats(),
+      sources: sourceSnapshots(parts),
+      fileEvents: parts.fileEvents.stats(),
+      sourceRuns: parts.sourceRuns.stats(),
+      runs: parts.runs.stats(),
+      transcriptReads: transcriptReads(),
+      transcriptParses: windows.stats(),
+      collector: parts.collector.stats(),
+      frameFeeds: parts.frameFeeds.getStats(),
+      watchersActive: watchers.size(),
+      dirWatchesActive: watchers.dirWatches(),
+      polledPaths: watchers.polledPaths(),
+      clients: parts.renderSightings.list(instantAt(clock)),
+      bundle: parts.bundle,
+      sourceDigest: parts.sourceDigest,
+      linkKeyId: parts.linkSigner.keyId(),
+      host: limits.host(),
+      renderers,
+    }),
+  });
+};
+
+const REPLIES: Replies = {
+  shutdown: {
+    closing: closingRequest,
+    reply: async () => replyOf({ ok: true, output: "" }, exitAfterFlush(0)),
+  },
+  recording: {
+    closing: closingRequest,
+    reply: async ({ parts }, req) => {
+      try {
+        const command = recordingCommandOf(req.command);
+        return stay({ ok: true, output: await parts.recordRenderer(command) });
+      } catch (error) {
+        // A command the client got wrong is refused; one the renderer failed
+        // to carry out is the daemon's failure.
+        const failure = failureOf(error);
+        return failure.kind === "bad-request"
+          ? refusal("BAD_REQUEST", failure.message)
+          : stay(failedWith(failure.message));
+      }
+    },
+  },
+  pointer: {
+    closing: closingRequest,
+    reply: async ({ parts }, req) => {
+      const session = parseSessionId(req.sessionId);
+      if (!session.ok)
+        return refusal("BAD_REQUEST", `pointer's sessionId ${session.problem}`);
+      const owner = parseOwner(req.owner);
+      if (owner.kind !== "ok")
+        return refusal("BAD_REQUEST", `pointer's ${owner.reason}`);
+      const admitted = parts.frameFeeds.pointerOf(session.id, owner.value);
+      return admitted.kind === "ok"
+        ? stay({ ok: true, output: "" })
+        : refusal("BAD_REQUEST", admitted.reason);
+    },
+  },
+  stats: { closing: closingRequest, reply: replyToStats },
+  render: { reply: replyToRender, closing: closingRender },
+  [SESSION_RENDER_KIND]: { reply: replyToRender, closing: closingRender },
+  click: {
+    closing: closingClickReply,
+    reply: async (call, req) => {
+      const { outcome } = await clickEvent(call, (facts, click) =>
+        clickOutcome(call.parts, req, facts, click),
+      );
+      return stay(clickReply(outcome));
+    },
+  },
+  debug: {
+    closing: closingRequest,
+    reply: async ({ parts }, req) => {
+      // [LAW:single-enforcer] One trust-boundary check at the wire edge —
+      // `what` is untrusted JSON. isDebugWhat narrows it to the discriminated
+      // union the introspector consumes; an invalid value short-circuits
+      // here, not deep inside buildDebugSnapshot.
+      // [LAW:no-silent-failure] Include the allowed values so a CLI consumer
+      // (or operator) sees what is supported without grep.
+      if (!isDebugWhat(req.what))
+        return refusal(
+          "BAD_REQUEST",
+          `unknown debug 'what': ${String(req.what)} (have: ${DEBUG_WHATS.join(", ")})`,
+        );
+      const { snapshot } = await parts.renderer.command({
+        kind: "debug",
+        what: req.what,
+      });
+      return stay({ ok: true, debug: snapshot });
+    },
+  },
+};
 
 // [LAW:no-ambient-temporal-coupling] How long the stats reply waits for any
 // one renderer's own answer: half the connection backstop's bound on the
@@ -1033,10 +1033,7 @@ function sourceSnapshots(parts: DaemonParts): SourceSnapshots {
 // status-line click's link, the verb that ran, its session). A field absent
 // means it stopped before it.
 async function clickEvent(
-  parts: DaemonParts,
-  accepted: Acceptance,
-  timedOut: () => boolean,
-  clientLeft: () => boolean,
+  { parts, accepted, timedOut, clientLeft }: ReplyCall,
   run: (facts: RequestFacts, click: ClickInFlight) => Promise<Clicked>,
 ): Promise<Clicked> {
   const { clock } = parts;
@@ -1149,18 +1146,16 @@ function readUrlFrame(
 // own failure is held on the bar; a writer told once its click landed is also
 // told it (`landedReply`), because it never sees the bar.
 function urlClick(
-  parts: DaemonParts,
+  call: ReplyCall,
   frame: Record<string, unknown>,
-  timedOut: () => boolean,
-  accepted: Acceptance,
-  clientLeft: () => boolean,
 ): HandledRequest {
+  const { parts } = call;
   const read = readUrlFrame(frame, parts);
   const onDesktop = read.kind === "link" && read.actsOn === ACTS_ON_DESKTOP;
   // [LAW:nothing-unseen] Where the click's acts went, and how many went to the
   // desktop: zero acts and no count are different facts.
   const land = (): Promise<Clicked> =>
-    clickEvent(parts, accepted, timedOut, clientLeft, async (facts, click) => {
+    clickEvent(call, async (facts, click) => {
       noteFacts(facts, {
         via: "forwarder",
         urlV: String(frame.urlV),
@@ -1194,14 +1189,14 @@ function urlClick(
 // or the verdict could not be sent) takes its acts and its failure with it, and
 // the daemon says so.
 function landedReply(parts: DaemonParts, { desktop, outcome }: Clicked): Reply {
-  const reply: Reply = replyOf(
+  return replyOf(
     {
       ok: true,
       output: "",
       desktopActs: desktop,
       ...(outcome.kind === "ok" ? {} : { desktopError: outcome.message }),
     },
-    null,
+    STAY_UP,
     (delivery) => {
       const lost = [
         ...(desktop.length > 0
@@ -1216,7 +1211,6 @@ function landedReply(parts: DaemonParts, { desktop, outcome }: Clicked): Reply {
         );
     },
   );
-  return reply;
 }
 
 type ClickLink = Extract<ReadClick, { kind: "link" }>;
@@ -1251,19 +1245,13 @@ function routeClick(
   // captured. Whether what its click writes lands is the session's hold,
   // decided where the write is taken (src/daemon/session-stores.ts).
   const target = parts.rendererForClick(source.renderer, source.session);
-  if (typeof target === "string")
-    return refusedClick(target, { link: read.link, verb: read.click.verb });
-  return target === undefined
-    ? {
-        kind: "refused",
-        failure: failureOf(
-          new RendererDown(
-            `renderer ${source.renderer} has no statusline client's bundle`,
-          ),
-        ),
-        signed: { link: read.link, verb: read.click.verb },
-      }
-    : { ...read, target, actsOn };
+  if (target.kind !== "host")
+    return {
+      kind: "refused",
+      failure: target,
+      signed: { link: read.link, verb: read.click.verb },
+    };
+  return { ...read, target: target.host, actsOn };
 }
 
 // [LAW:types-are-the-program] A refused click has an outcome already.
@@ -1390,12 +1378,7 @@ function clickReply(outcome: RequestOutcome): Response {
     case "ok":
       return { ok: true, output: "" };
     case "bad-request":
-      return {
-        ok: false,
-        error: outcome.message,
-        code: "BAD_REQUEST",
-        daemonV: PROTOCOL_VERSION,
-      };
+      return refused("BAD_REQUEST", outcome.message);
     case "threw":
     case "closing":
     case "abandoned":
@@ -1409,11 +1392,6 @@ const refusedRender = (problems: string[]) => ({
   outcome: badRequest(...problems),
   clean: false as const,
   stated: null,
-  resp: {
-    ok: false,
-    error: `malformed hookData: ${problems.join("; ")}`,
-    code: "BAD_REQUEST",
-    daemonV: PROTOCOL_VERSION,
-  } satisfies Response,
+  resp: refused("BAD_REQUEST", `malformed hookData: ${problems.join("; ")}`),
   settled: NOTHING_TO_SETTLE,
 });

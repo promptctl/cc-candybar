@@ -37,11 +37,7 @@ import type { VerifiedRender } from "./render-checkpoint.js";
 export const SESSION_BOOK_FILE: SessionFileKind<DurableContext> = {
   name: "session-book",
   file: SESSION_FILES.context,
-  // Flat: the origin's record, and the Claude Code directory beside it.
-  record: ({ origin, claudeConfigDir }) => ({
-    ...originRecord(origin),
-    ...(claudeConfigDir !== undefined && { claudeConfigDir }),
-  }),
+  record: ({ origin }) => originRecord(origin),
   parse: (value) => {
     const durable = durableOfRecord(value);
     return durable.kind === "ok" ? kept(durable.value) : durable;
@@ -54,22 +50,13 @@ function durableOfRecord(value: unknown): Asked<DurableContext> {
   const origin = originOfRecord(value);
   if (origin === null)
     return { kind: "failed", reason: "is not the origin of a render" };
-  const { claudeConfigDir } = value as { claudeConfigDir?: unknown };
   if (
     !isAbsolute(origin.projectDir) ||
     !isAbsolute(origin.cwd) ||
-    (origin.target.path !== undefined && !isAbsolute(origin.target.path)) ||
-    (claudeConfigDir !== undefined &&
-      (typeof claudeConfigDir !== "string" || !isAbsolute(claudeConfigDir)))
+    (origin.target.path !== undefined && !isAbsolute(origin.target.path))
   )
     return { kind: "failed", reason: "holds a path that is not absolute" };
-  return {
-    kind: "ok",
-    value: {
-      origin,
-      ...(claudeConfigDir !== undefined && { claudeConfigDir }),
-    },
-  };
+  return { kind: "ok", value: { origin } };
 }
 
 // [LAW:one-source-of-truth] Whether two contexts keep as one record: every
@@ -79,8 +66,7 @@ const sameDurable = (a: DurableContext, b: DurableContext): boolean =>
   a.origin.projectDir === b.origin.projectDir &&
   a.origin.cwd === b.origin.cwd &&
   a.origin.target.path === b.origin.target.path &&
-  a.origin.target.source === b.origin.target.source &&
-  a.claudeConfigDir === b.claudeConfigDir;
+  a.origin.target.source === b.origin.target.source;
 
 export class SessionBook {
   // [LAW:one-source-of-truth] Its storage decides which sessions there are,

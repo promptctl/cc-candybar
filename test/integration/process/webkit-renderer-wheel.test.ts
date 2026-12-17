@@ -1,12 +1,16 @@
 import { LOOP_NAMES } from "../../../src/themes";
 import fs from "node:fs";
 import { createInterface } from "node:readline";
+import { hostOf } from "../../../scripts/lib/host";
+import { sessionsDir } from "../../../src/daemon/paths";
+import { SessionDirs } from "../../../src/daemon/session-dirs";
+import { sessionIdOf } from "../../../src/daemon/foundations/session-id";
 import { SESSION_FILES } from "../../../src/daemon/foundations/session-files.js";
 import {
   picksOf,
   readSessionConfig,
 } from "../../../src/config/session-config.js";
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import path from "node:path";
 import { daemonArgs } from "../../../src/daemon/acquire";
 import { windowTerminal } from "../../helpers/window-terminal";
@@ -18,7 +22,7 @@ import {
 } from "../../helpers/spawn-isolated-daemon";
 import { atTestEnd, eventually, testDir } from "../../helpers/test-end";
 import { glyphProbe, verifyGlyphPaint } from "../../helpers/webkit-glyph-paint";
-import { stagePanel, windowStats } from "../../helpers/packaged-webkit";
+import { stagePanelWithCover, testOnHostedMac, windowStats } from "../../helpers/packaged-webkit";
 import { processes } from "../../../scripts/bench/visible-window/resources";
 import { sendRender } from "../../../scripts/lib/daemon/requests";
 import { RENDER_BUDGETS } from "../../../src/daemon/client";
@@ -30,7 +34,7 @@ import os from "node:os";
 
 type ScreenLockStatus = "locked" | "unlocked" | "unknown";
 
-(process.platform === "darwin" ? test : test.skip)(
+testOnHostedMac(
   "the visible WebKit wheel paints between host inputs and accepts a speed click",
   async () => {
     const metrics = process.env.CANDYBAR_WINDOW_METRICS_DIR;
@@ -39,18 +43,9 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
     const trace = process.env.CANDYBAR_WHEEL_TRACE_DIR;
     if (trace) fs.mkdirSync(trace, { recursive: true });
     const root = testDir("ccb-wheel-");
-    const { bundle, assets, probe } = stagePanel(
+    const { bundle, assets, probe } = stagePanelWithCover(
       root,
       [fs.readFileSync("test/fixtures/webkit-wheel-probe.js", "utf8"), glyphProbe()].join("\n"),
-    );
-    execFileSync("swiftc", [
-      "bar-window-native/tests/cover/main.swift",
-      "-o",
-      path.join(root, "bin", "fixture-cover"),
-    ]);
-    fs.writeFileSync(
-      path.join(assets, "fixture-terminal"),
-      "146 columns, 36 rows",
     );
     const config = path.join(root, "wheel.json");
     const marker = "wheel-visible-fixture";
@@ -60,7 +55,7 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
         globals: {
           renderer: "web",
           webSpeed: "5x",
-          transitions: false,
+          webTransitions: false,
           menuTimeout,
         },
         segments: { mark: { template: marker } },
@@ -70,6 +65,16 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
     const terminal = await windowTerminal(root, "wheel");
     const { tty, pane } = terminal;
     const daemon = prepareIsolatedDaemonEnv("wh");
+    // [LAW:no-ambient-temporal-coupling] Start with Look restored. This
+    // measures paint and speed clicks, independent of how long the initial
+    // WebKit attachment occupies the mailbox during menu navigation.
+    const dirs = new SessionDirs(sessionsDir(hostOf(daemon.env)), { now: Date.now });
+    const session = sessionIdOf(marker);
+    fs.mkdirSync(dirs.dirOf(session), { recursive: true });
+    fs.writeFileSync(
+      dirs.fileOf(session, SESSION_FILES.state),
+      JSON.stringify({ "candybar.menu": "open", "candybar.tab": "look" }),
+    );
     if (metrics) {
       fs.mkdirSync(metrics, { recursive: true });
       daemon.env.CANDYBAR_BENCH_DIR = metrics;
@@ -159,7 +164,7 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
     await eventually(
       async () =>
         ((await probe(marker, "", "geometry")) as { visible: boolean }).visible,
-      () => "the live wheel panel to order above its reserved terminal cells",
+      () => "the live wheel panel to order above Claude's statusline",
     );
     const windowInfo = (await probe(marker, "", "geometry")) as {
       number: number;
@@ -215,12 +220,26 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
         () => description,
       );
     };
-    for (const label of ["🍫", "🎨 look •"]) await click(label);
     await waitForMenuViewport();
     await show(
       "await document.fonts.load(getComputedStyle(document.querySelector('main')).fontSize + ' Candybar Powerline', '\uE0B0'); await document.fonts.ready; return true",
     );
-    const glyphs = await verifyGlyphPaint(probe, marker);
+    // The pictures each glyph comparison took go where this run's observations
+    // go. A run with no such place keeps them only if it fails.
+    const picturesOfAFailure = () => {
+      const made = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-glyph-pictures-"));
+      atTestEnd(`the glyph pictures in ${made}`, () => {
+        if (completed) fs.rmSync(made, { recursive: true, force: true });
+      });
+      return made;
+    };
+    const kept = trace || metrics;
+    const glyphs = await verifyGlyphPaint(probe, marker, {
+      source: assets,
+      destination: kept
+        ? path.join(kept, "glyph-pictures")
+        : picturesOfAFailure(),
+    });
     // [LAW:nothing-unseen] The process fixture observes local sampling and
     // output traffic. Only a display capture can speak to presentation.
     const measure = async (effect: string, speed: string) => {
@@ -540,12 +559,7 @@ type ScreenLockStatus = "locked" | "unlocked" | "unknown";
     expect(enginesBefore.drawn["wheel~webkit"]).toEqual(expect.any(Number));
     expect(enginesBefore.feeds).toBe(0);
     expect(enginesAfter).toEqual(enginesBefore);
-    const configFile = path.join(
-      daemon.stateDir,
-      "sessions",
-      marker,
-      SESSION_FILES.config,
-    );
+    const configFile = dirs.fileOf(session, SESSION_FILES.config);
     const speed = () =>
       picksOf(
         readSessionConfig(

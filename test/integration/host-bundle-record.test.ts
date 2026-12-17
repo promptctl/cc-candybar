@@ -21,6 +21,8 @@ import {
   recordIfInstall,
   recordingFails,
   recordingMessage,
+  type Recording,
+  type TargetRecording,
 } from "../../src/install/record";
 import type { RecordWorld } from "../../src/install/world";
 import {
@@ -73,8 +75,19 @@ function machine(clock?: Timekeeper) {
     { ...process.env, XDG_STATE_HOME: root },
     { home, tmp: root },
   );
-  const world: RecordWorld = { ...worldOf(host, clock), claudeSettings };
+  // Antigravity CLI is not on this machine: its directory is never made.
+  const world: RecordWorld = {
+    ...worldOf(host, clock),
+    claudeSettings,
+    antigravitySettings: path.join(root, "antigravity", "settings.json"),
+  };
   return { root, world, ...claudeSettings };
+}
+
+// The one recording of a machine where Claude Code is the only agent.
+function claudes(recordings: readonly TargetRecording[]): Recording {
+  expect(recordings.map(({ target }) => target.agent.id)).toEqual(["claude-code"]);
+  return recordings[0]!.recording;
 }
 
 const writeJson = (file: string, value: object): void => {
@@ -193,9 +206,9 @@ describe("the statusline's client says which bundle is recorded", () => {
     const { bundle, client } = checkoutClient(root, "checkout");
     writeJson(userFile, running(shellWord(client)));
     const outcome = await recordIfInstall(bundle, world);
-    expect(outcome).toMatchObject({ kind: "recorded", bundle });
+    expect(outcome).toMatchObject([{ recording: { kind: "recorded", bundle } }]);
     expect(recorded(world)).toEqual({ kind: "ok", value: bundle });
-    expect(recordingMessage(world.claudeSettings.userFile, outcome)).toBe(
+    expect(recordingMessage(outcome)).toBe(
       `Claude Code is configured to use ${bundle}\n  User settings  ${userFile}\n`,
     );
   });
@@ -210,7 +223,7 @@ describe("the statusline's client says which bundle is recorded", () => {
     const { root, world, userFile } = machine();
     const { bundle, client } = checkoutClient(root, "checkout");
     writeJson(userFile, running(command(client)));
-    expect((await recordIfInstall(bundle, world)).kind).toBe("recorded");
+    expect(claudes(await recordIfInstall(bundle, world)).kind).toBe("recorded");
   });
 
   // The macOS install path has a space in it, and install writes the command
@@ -222,7 +235,7 @@ describe("the statusline's client says which bundle is recorded", () => {
       "Application Support/CCCandybar",
     );
     writeJson(userFile, running(shellWord(client)));
-    expect((await recordIfInstall(bundle, world)).kind).toBe("recorded");
+    expect(claudes(await recordIfInstall(bundle, world)).kind).toBe("recorded");
   });
 
   test("through a launcher script, reached directly or through a symlink", async () => {
@@ -233,14 +246,14 @@ describe("the statusline's client says which bundle is recorded", () => {
       `exec ${singleQuoted(client)} "$@"`,
     );
     writeJson(userFile, running(launcher));
-    expect((await recordIfInstall(bundle, world)).kind).toBe("recorded");
+    expect(claudes(await recordIfInstall(bundle, world)).kind).toBe("recorded");
 
     fs.rmSync(hostBundlePath(world.host));
     const linked = path.join(root, "bin-dir", "candybar");
     fs.mkdirSync(path.dirname(linked));
     fs.symlinkSync(launcher, linked);
     writeJson(userFile, running(linked));
-    expect((await recordIfInstall(bundle, world)).kind).toBe("recorded");
+    expect(claudes(await recordIfInstall(bundle, world)).kind).toBe("recorded");
   });
 
   test("a checkout reached through a symlinked directory is recorded by its real path", async () => {
@@ -249,7 +262,7 @@ describe("the statusline's client says which bundle is recorded", () => {
     fs.symlinkSync(path.join(root, "real"), path.join(root, "link"));
     writeJson(userFile, running(path.join(root, "link", "bin", "cc-candybar")));
     const linkedBundle = path.join(root, "link", "dist", "index.mjs");
-    expect((await recordIfInstall(linkedBundle, world)).kind).toBe("recorded");
+    expect(claudes(await recordIfInstall(linkedBundle, world)).kind).toBe("recorded");
     expect(recorded(world)).toEqual({ kind: "ok", value: bundle });
   });
 
@@ -263,7 +276,7 @@ describe("the statusline's client says which bundle is recorded", () => {
     const outcome = await recordIfInstall(worktree, world);
 
     expect(recorded(world)).toEqual({ kind: "ok", value: bundle });
-    expect(recordingMessage(world.claudeSettings.userFile, outcome)).toBe(
+    expect(recordingMessage(outcome)).toBe(
       `Claude Code uses a separate installation.\n  Runtime   ${bundle}\n  Command   ${client}\n  User settings  ${userFile}\n`,
     );
   });
@@ -291,7 +304,7 @@ describe("the statusline's client says which bundle is recorded", () => {
       writeJson(userFile, running(command));
       const outcome = await recordIfInstall(bundle, world);
       expect(recordingFails(outcome)).toBe(true);
-      expect(recordingMessage(world.claudeSettings.userFile, outcome)).toBe(
+      expect(recordingMessage(outcome)).toBe(
         `Could not verify the Claude Code statusline.\n  User settings  ${userFile}\n  Command   ${command}\n  Reason    ${why}\n`,
       );
       expect(recorded(world).kind).toBe("absent");
@@ -322,7 +335,7 @@ describe("the statusline's client says which bundle is recorded", () => {
     };
     const outcome = await recordIfInstall(bundle, unanswering);
     expect(recordingFails(outcome)).toBe(true);
-    expect(recordingMessage(world.claudeSettings.userFile, outcome)).toBe(
+    expect(recordingMessage(outcome)).toBe(
       `Could not verify the Claude Code statusline.\n  User settings  ${userFile}\n  Command   ${client}\n  Reason    timed out after 10000ms\n`,
     );
     expect(recorded(world).kind).toBe("absent");
@@ -344,7 +357,7 @@ describe("the statusline's client says which bundle is recorded", () => {
     expect(clock.advanceNext(Infinity)).toBe(true);
     const outcome = await testAnswer(asking, "the timed-out statusline command to finish");
     expect(recordingFails(outcome)).toBe(true);
-    expect(recordingMessage(world.claudeSettings.userFile, outcome)).toMatch(
+    expect(recordingMessage(outcome)).toMatch(
       /Reason    timed out after .+\n$/,
     );
     await started.ended();
@@ -356,7 +369,7 @@ describe("the statusline's client says which bundle is recorded", () => {
     const { root, world, userFile } = machine();
     const { bundle, client } = checkoutClient(root, "checkout");
     writeJson(userFile, running(`${client}; exit 1`));
-    expect((await recordIfInstall(bundle, world)).kind).toBe("recorded");
+    expect(claudes(await recordIfInstall(bundle, world)).kind).toBe("recorded");
 
     fs.rmSync(hostBundlePath(world.host));
     writeJson(userFile, running(client));
@@ -379,7 +392,7 @@ describe("the statusline's client says which bundle is recorded", () => {
         },
       },
     };
-    expect((await recordIfInstall(bundle, endedAfterAnswering)).kind).toBe(
+    expect(claudes(await recordIfInstall(bundle, endedAfterAnswering)).kind).toBe(
       "recorded",
     );
   });
@@ -394,7 +407,7 @@ describe("the statusline's client says which bundle is recorded", () => {
       const { root, world, userFile, managedDir } = machine();
       writeJson(userFile, settings);
       const outcome = await recordIfInstall(bundleIn(root, "checkout"), world);
-      expect(recordingMessage(world.claudeSettings.userFile, outcome)).toBe(
+      expect(recordingMessage(outcome)).toBe(
         "statusLine" in settings
           ? `No statusline command is configured in ${userFile}.\n`
           : `No Claude Code statusline is configured in ${userFile} or ${managedDir}.\n`,
@@ -413,7 +426,7 @@ describe("the statusline's client says which bundle is recorded", () => {
     writeJson(path.join(managedDir, "managed-settings.json"), {
       env: { CHECKOUT: path.join(root, "checkout") },
     });
-    expect((await recordIfInstall(bundle, world)).kind).toBe("recorded");
+    expect(claudes(await recordIfInstall(bundle, world)).kind).toBe("recorded");
   });
 
   describe("managed settings over the user's", () => {
@@ -426,10 +439,10 @@ describe("the statusline's client says which bundle is recorded", () => {
         path.join(managedDir, "managed-settings.json"),
         running(managed.client),
       );
-      expect((await recordIfInstall(user.bundle, world)).kind).toBe(
+      expect(claudes(await recordIfInstall(user.bundle, world)).kind).toBe(
         "runs-another",
       );
-      expect((await recordIfInstall(managed.bundle, world)).kind).toBe(
+      expect(claudes(await recordIfInstall(managed.bundle, world)).kind).toBe(
         "recorded",
       );
     });
@@ -441,7 +454,7 @@ describe("the statusline's client says which bundle is recorded", () => {
       fs.mkdirSync(managedDir);
       const managed = path.join(managedDir, "managed-settings.json");
       fs.writeFileSync(managed, "");
-      expect((await recordIfInstall(bundle, world)).kind).toBe("recorded");
+      expect(claudes(await recordIfInstall(bundle, world)).kind).toBe("recorded");
       expect(fs.readFileSync(managed, "utf8")).toBe("");
     });
 
@@ -464,7 +477,7 @@ describe("the statusline's client says which bundle is recorded", () => {
       writeJson(path.join(dropIns, ".30-hidden.json"), running(hidden.client));
       writeJson(path.join(dropIns, "40-notes.txt"), running(hidden.client));
       fs.writeFileSync(path.join(dropIns, "50-empty.json"), "");
-      expect((await recordIfInstall(later.bundle, world)).kind).toBe(
+      expect(claudes(await recordIfInstall(later.bundle, world)).kind).toBe(
         "recorded",
       );
     });
@@ -481,7 +494,7 @@ describe("the statusline's client says which bundle is recorded", () => {
       const off = path.join(managedDir, "managed-settings.d", "50-off.json");
       writeJson(off, running(""));
       const outcome = await recordIfInstall(bundle, world);
-      expect(recordingMessage(world.claudeSettings.userFile, outcome)).toBe(
+      expect(recordingMessage(outcome)).toBe(
         `No statusline command is configured in ${off}.\n`,
       );
       expect(recorded(world).kind).toBe("absent");
@@ -496,7 +509,7 @@ describe("the statusline's client says which bundle is recorded", () => {
       const managed = path.join(managedDir, "managed-settings.json");
       writeJson(managed, { statusLine: { refreshInterval: 2 } });
       const outcome = await recordIfInstall(bundle, world);
-      expect(recordingMessage(world.claudeSettings.userFile, outcome)).toBe(
+      expect(recordingMessage(outcome)).toBe(
         `No statusline command is configured in ${managed}.\n`,
       );
     });

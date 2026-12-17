@@ -15,7 +15,12 @@ import { requestOn } from "../../scripts/lib/daemon/wire";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { clockOver, systemTimers } from "../../src/time";
 import { NOTHING_TO_SETTLE } from "../../src/daemon/statusline-answer";
-import { hungUpBefore, failedBecause, supersededBecause, TAKEN } from "../../src/daemon/foundations/delivery";
+import {
+  hungUpBefore,
+  failedBecause,
+  supersededBecause,
+  TAKEN,
+} from "../../src/daemon/foundations/delivery";
 import type { Subscriber } from "../../src/daemon/frame-feed";
 import {
   FRAME_HEADER_BYTES,
@@ -27,7 +32,13 @@ import {
   type Request,
   type Response,
 } from "../../src/daemon/foundations/protocol";
-import { replyOf, type HandledRequest, type Reply } from "../../src/daemon/reply";
+import {
+  exitAfterFlush,
+  replyOf,
+  STAY_UP,
+  type HandledRequest,
+  type Reply,
+} from "../../src/daemon/reply";
 import { REQUEST_TIMEOUT_MS } from "../../src/daemon/foundations/request-deadline";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { barOf } from "../helpers/drawn-frame";
@@ -55,12 +66,12 @@ const SUBSCRIBED: HandledRequest = {
 const ANSWER: Response = { ok: true, output: "the answer" };
 
 const replyWith = (
-  over: Partial<Pick<Reply, "resp" | "exitAfterFlush" | "settled">> = {},
+  over: Partial<Pick<Reply, "resp" | "afterFlush" | "settled">> = {},
 ): HandledRequest => ({
   kind: "reply",
   ...replyOf(
     over.resp ?? ANSWER,
-    over.exitAfterFlush ?? null,
+    over.afterFlush ?? STAY_UP,
     over.settled ?? NOTHING_TO_SETTLE,
   ),
 });
@@ -241,7 +252,9 @@ describe("a connection over a stream", () => {
   test("a malformed reply releases the connection even if its sender remains open", async () => {
     const { client, daemonEnd } = memoryConnection();
     daemonEnd.once("data", () => daemonEnd.write(encodeFrame({})));
-    await expect(requestOn(client, STATS, 5000)).rejects.toThrow("not a response");
+    await expect(requestOn(client, STATS, 5000)).rejects.toThrow(
+      "not a response",
+    );
     expect(client.destroyed).toBe(true);
     await settled();
     expect(daemonEnd.destroyed).toBe(true);
@@ -624,7 +637,9 @@ describe("a connection over a stream", () => {
     expect(settle.mock.calls).toEqual([
       [hungUpBefore("ERR_STREAM_WRITE_AFTER_END")],
     ]);
-    expect(log.mock.calls.filter(([, line]) => line.includes("socket error"))).toEqual([]);
+    expect(
+      log.mock.calls.filter(([, line]) => line.includes("socket error")),
+    ).toEqual([]);
   });
 
   test("a client that hangs up leaves nothing in flight and no backstop armed", async () => {
@@ -659,7 +674,7 @@ describe("a connection over a stream", () => {
     let heldAtExit = 0;
     const { send, received } = open(
       standIn({
-        handle: async () => replyWith({ exitAfterFlush: 3 }),
+        handle: async () => replyWith({ afterFlush: exitAfterFlush(3) }),
         exit: (code) => {
           heldAtExit = received.length;
           exit(code);
@@ -683,7 +698,9 @@ describe("a connection over a stream", () => {
     await settled();
 
     const settle = jest.fn();
-    request.answer(replyWith({ exitAfterFlush: 0, settled: settle }));
+    request.answer(
+      replyWith({ afterFlush: exitAfterFlush(0), settled: settle }),
+    );
     await settled();
 
     expect(exit).toHaveBeenCalledWith(0);
@@ -698,7 +715,7 @@ describe("a connection over a stream", () => {
     jest.advanceTimersByTime(REQUEST_TIMEOUT_MS);
     await settled();
 
-    request.answer(replyWith({ exitAfterFlush: 0 }));
+    request.answer(replyWith({ afterFlush: exitAfterFlush(0) }));
     await settled();
 
     expect(exit).not.toHaveBeenCalled();
@@ -785,7 +802,7 @@ describe("a connection over a stream", () => {
       handle: async () =>
         replyWith({
           resp: { ok: true, output: "x".repeat(MAX_FRAME_BYTES + 1) },
-          exitAfterFlush: 0,
+          afterFlush: exitAfterFlush(0),
           settled: settledDelivered,
         }),
     });
@@ -938,6 +955,7 @@ describe("a connection over a stream", () => {
         session: sessionIdOf("first"),
         shown: true,
         zoomed: false,
+        held: false,
         mouse: true,
       };
       const next = { ...placement, session: sessionIdOf("second") };

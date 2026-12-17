@@ -26,9 +26,12 @@ import type {
   EffectOutcome,
   LandedLayer,
 } from "../renderer-interface/interface.js";
-import { contentOfText } from "../config/config-snapshot.js";
-import { loadSnapshot } from "../config/dsl-loader.js";
-import { DEFAULT_DSL_CONFIG } from "../config/default-dsl-config.js";
+import {
+  contentOfText,
+  type Layer,
+  type LayerContent,
+} from "../config/config-snapshot.js";
+import { loadForWrite, writeRefusal } from "../config/write-rule.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
 import { answeredBook } from "./config-discovery/repo-configs.js";
 import type { RendererConfigs } from "./config-discovery/config-discovery.js";
@@ -57,6 +60,12 @@ export interface TrustBook {
   readonly answers: readonly ApproveRepo[];
   readonly said: (line: string) => void;
 }
+
+// [LAW:dataflow-not-control-flow] A file no change named yet: a rewrite as read.
+const unchanged = (file: string, read: (file: string) => string | null) => {
+  const text = read(file);
+  return { file, was: text, will: text };
+};
 
 // [LAW:single-enforcer] Where a change naming an origin's layer lands, and
 // which repository an answer may be given for: config discovery's, so a
@@ -130,12 +139,12 @@ const originText = (origin: RenderOrigin): string =>
 // one outcome, naming the file, and the setting when one moved.
 export function performChanges(
   changes: ReadonlyArray<Pick<ConfigChange, "target" | "changes">>,
-  book: TrustBook | null,
+  book: TrustBook,
   files: ConfigWriteFiles & Partial<Pick<RendererConfigs, "snapshotOf">>,
-  write?: WriteConfigFile,
-  finish?: () => void,
-  recovery?: RewriteRecovery,
-  home?: string,
+  write: WriteConfigFile,
+  finish: () => void,
+  recovery: Pick<RewriteRecovery, "holds" | "remember">,
+  home: string,
 ): ConfigLanding {
   const rebased: LandedLayer[] = [];
   const toProve = new Map<string, RenderOrigin>();
@@ -147,7 +156,7 @@ export function performChanges(
   let answered: readonly string[] = [];
   // [LAW:no-silent-failure] An answer is for the repository its origin asks
   // about as discovery last found it, or none is recorded.
-  for (const { origin, dir } of book?.answers ?? []) {
+  for (const { origin, dir } of book.answers) {
     const asked = files.repoDir(origin);
     if (asked === undefined)
       return refused(
@@ -169,13 +178,13 @@ export function performChanges(
       if (target.role === "local") local.add(entry);
       // A file an earlier change of the turn named, as that change left it,
       // an absent one included.
-      const prior = rewrites.get(entry);
-      const was = prior === undefined ? files.readText(file) : prior.was;
+      const prior = rewrites.get(entry) ?? unchanged(file, files.readText);
+      const { was } = prior;
       const applied = applyChanges(
-        prior === undefined ? was : prior.will,
+        prior.will,
         list,
         JSON5_DIALECT,
-        home !== undefined && files.snapshotOf !== undefined,
+        files.snapshotOf !== undefined,
       );
       if (applied.kind === "incomplete")
         return refused(`${file}: ${applied.reason}`);
@@ -195,30 +204,43 @@ export function performChanges(
         toProve.set(originKey(target.origin), target.origin);
       }
       rewrites.set(entry, {
-        file: prior?.file ?? file,
+        file: prior.file,
         was,
         will: applied.text,
       });
     }
     // A concurrent edit invalidates the renderer's proof of the full result.
     // Read the final chain once per rebased origin before the first rename.
-    if (files.snapshotOf && home !== undefined)
+    if (files.snapshotOf)
       for (const origin of toProve.values()) {
         const snapshot = files.snapshotOf(origin);
         if (!snapshot)
           return refused("the configuration for this edit is no longer held");
-        const chain = snapshot.chain.map((layer) => {
+        // [LAW:single-enforcer] The renderer's write rule, over the chain
+        // as it stands and as the landing leaves it: each file is read once
+        // for both sides.
+        const sides = snapshot.chain.map((layer) => {
           const rewrite = rewrites.get(entryOf(resolvedTarget(layer.path)));
+          const now = contentAt(files.readText, layer.path);
           return {
-            ...layer,
-            content: contentOfText(
-              rewrite ? rewrite.will : files.readText(layer.path),
-            ),
+            before: { ...layer, content: now },
+            after: {
+              ...layer,
+              content: rewrite ? contentOfText(rewrite.will) : now,
+            },
+            written: rewrite !== undefined,
           };
         });
-        loadSnapshot({ ...snapshot, chain }, home, DEFAULT_DSL_CONFIG, {
-          warned: () => {},
-        });
+        const load = (chain: readonly Layer[]) =>
+          loadForWrite({ ...snapshot, chain }, home);
+        const refusal = writeRefusal(
+          load(sides.map((side) => side.before)),
+          load(sides.map((side) => side.after)),
+          new Set(
+            sides.flatMap((side) => (side.written ? [side.after.path] : [])),
+          ),
+        );
+        if (refusal !== null) return refused(refusal);
       }
     // [LAW:single-enforcer] A local layer a change creates is one person's,
     // so git never shows it: its repository's shared exclude names it, in the
@@ -234,7 +256,7 @@ export function performChanges(
       if (excluded.kind === "ok")
         rewrites.set(entryOf(excluded.value.file), excluded.value);
     }
-    if (book !== null && book.answers.length > 0) {
+    if (book.answers.length > 0) {
       const planned = answeredBook(book.stateDir, book.answers, files.readText);
       bookWrite = planned.write;
       answered = planned.said;
@@ -243,7 +265,7 @@ export function performChanges(
       ...rewrites.values(),
       ...(bookWrite ? [bookWrite.rewrite] : []),
     ]) {
-      if (recovery?.holds(file))
+      if (recovery.holds(file))
         return refused(
           `a previous settings write still needs to restore ${file}`,
         );
@@ -282,10 +304,11 @@ export function performChanges(
       ].join("\n"),
     };
   }
-  for (const line of answered) book?.said(line);
+  for (const line of answered) book.said(line);
   // [LAW:no-silent-failure] Once the answer has landed the book reads again,
   // so its unread notice is gone: the report says where the old one went.
-  const reports = [landed.setAside].flatMap((aside): StoreReport[] =>
+  const aside = landed.setAside;
+  const reports: StoreReport[] =
     aside === null
       ? []
       : [
@@ -294,8 +317,7 @@ export function performChanges(
             file: aside.file,
             found: { kind: "set-aside", reason: aside.reason, to: aside.to },
           },
-        ],
-  );
+        ];
   return {
     kind: "ok",
     files: landed.files,
@@ -318,9 +340,8 @@ function excludeRewrite(
   const at = sharedExcludeOf(root);
   if (at.kind !== "ok") return at;
   const exclude = resolvedTarget(at.value);
-  const prior = rewrites.get(entryOf(exclude));
-  const was = prior === undefined ? readText(exclude) : prior.was;
-  const text = prior === undefined ? (was ?? "") : (prior.will ?? "");
+  const prior = rewrites.get(entryOf(exclude)) ?? unchanged(exclude, readText);
+  const text = prior.will ?? "";
   // The path as a gitignore pattern names it: glob characters in a directory
   // name are escaped, so the entry matches this file and only it.
   const entry = `/${path
@@ -333,8 +354,25 @@ function excludeRewrite(
   if (text.split("\n").some((line) => line.trimEnd() === entry)) return ABSENT;
   const lead = text === "" || text.endsWith("\n") ? "" : "\n";
   return ok({
-    file: prior?.file ?? exclude,
-    was,
+    file: prior.file,
+    was: prior.was,
     will: `${text}${lead}${entry}\n`,
   });
+}
+
+// [LAW:no-silent-failure] A file as the host reads it now. What the read
+// itself throws is that file's: the loader leaves it out and the write rule
+// judges the landing beside it, as the renderer's own proof does.
+function contentAt(
+  readText: ConfigWriteFiles["readText"],
+  file: string,
+): LayerContent {
+  try {
+    return contentOfText(readText(file));
+  } catch (e) {
+    return {
+      kind: "unreadable",
+      error: e instanceof Error ? e.message : String(e),
+    };
+  }
 }

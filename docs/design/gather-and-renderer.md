@@ -12,7 +12,7 @@ The joint between the two halves is the one the goal names: what is true about a
 
 `SessionFacts` is one plain JSON document per session: every built-in fact (session, metrics, activity, context, git, PR, today's sums, usage speed, tmux visibility), every declared `shell` and `file` source's reading, and Gather's own diagnostics for that session. It is total: every field always exists, and a fact that is not yet known is a typed `pending` value, never a missing key and never an identity-compared sentinel. A renderer that has a document can draw; a renderer that has no document draws the all-pending bar. There is no "wants" negotiation, no closure of which fields a config reads, and the code that computes one today (`wantsOf`, `buildNeededPrefixes`, `sourcesRead`, the `closure` parameters) is deleted. The measured cost of totality is about 150 bytes per payload and 1 ms per built-in, which is the price of having one shape. [LAW:dataflow-not-control-flow] [LAW:types-are-the-program]
 
-Two sources must stop blocking the first bar before totality lands, exactly as the gather draft says: `today` draws pending and lands through its reaction, and the PR fact leaves the first-request wait and gets a concurrency cap and backoff. Without that, totality makes every first bar pay for a scan and a network call that nothing on the bar may read.
+Two sources must stop costing the first bar its latency before totality lands, exactly as the gather draft says: `today` draws `…` and lands through its reaction, and the PR fact gets a concurrency cap and backoff. Without that, totality makes every first bar pay for a scan and a network call that nothing on the bar may read.
 
 **The test that defines the seam.** A renderer given a recorded `SessionFacts` stream and no Gather draws byte-identical bars with zero filesystem reads and zero spawned processes. The counters are armed from the end of load, after the config and link key are read, and cover every draw after it; a read inside a draw is a failure, and there is no allow-list. This is not a nice-to-have; it is the acceptance test for the split, and it is cheap to hold forever because the inventory already has a probe that counts disk and process calls during draws. [LAW:verifiable-goals]
 
@@ -113,11 +113,11 @@ Part I is the shape. This part sets every seam to the point where a ticket can b
 
 ## 12. `SessionFacts`
 
-One document per session. Every field exists on every document. A field that is not yet known is a `Reading` in the pending arm; a field that was read and found nothing is `absent`; a field whose read failed carries its reason. `Reading<T>` in `src/utils/outcome.ts` is this shape without the instant, and the owners hold it as `Held<T>` in `src/utils/reading.ts`, whose pending arm also carries the landing a waiter awaits; a fact is a `Reading` with `at` on each answered arm, stamped by `restamp` (`src/facts/fact.ts`) when the document is assembled, so no owner stores a time. The identity-compared `PENDING` singleton is retired: pending is a plain `{ kind, why }` recognised by its discriminator, because a site left on identity would read a deserialised pending as a value and draw a default with a `last_error`. A source's own document can spell the same thing, so a path walk stops testing for pending once it steps into an `ok` reading's `value`. [LAW:types-are-the-program] [LAW:one-source-of-truth]
+One document per session. Every field exists on every document. A field that is not yet known is a `Reading` in the pending arm; a field that was read and found nothing is `absent`; a field whose read failed carries its reason. `Reading<T>` in `src/utils/outcome.ts` is this shape without the instant, and the owners hold it as-is; a fact is a `Reading` with `at` on each answered arm, stamped by `restamp` (`src/facts/fact.ts`) when the document is assembled, so no owner stores a time. The identity-compared `PENDING` singleton is retired: pending is a plain `{ kind }` recognised by its discriminator, because a site left on identity would read a deserialised pending as a value and draw a default with a `last_error`. A source's own document can spell the same thing, so a path walk stops testing for pending once it steps into an `ok` reading's `value`. [LAW:types-are-the-program] [LAW:one-source-of-truth]
 
 ```ts
 type Fact<T> =
-  | { kind: "pending"; why: "unread" | "superseded" }
+  | { kind: "pending" }
   | { kind: "ok"; value: T; at: Instant }
   | { kind: "absent"; at: Instant }
   | { kind: "failed"; reason: string; failedAt: "read" | "parse"; at: Instant };
@@ -125,7 +125,6 @@ type Fact<T> =
 interface SessionFacts {
   readonly v: number;                       // facts protocol major, the N in §3
   readonly session: SessionId;
-  readonly seq: number;                     // per session, monotonic, Gather's
   readonly builtins: {
     readonly session: Fact<UsageFacts>;     // the transcript's priced totals and tokens
     readonly today: Fact<DaySums>;          // the day Gather is in; the renderer re-cuts at its instant
@@ -176,7 +175,7 @@ Gather sends only `{ kind: "facts"; facts: SessionFacts }`, one per change, and 
 
 **Follow set.** Gather reads for a session while at least one renderer follows it. The last `unfollow`, or the close of the last following connection, retires the session's readers after the same idle period a view has today. A renderer follows every session it holds a view for and unfollows when the view is retired.
 
-**Reconnect.** The connection's close is the fact that the other side has gone. A renderer whose connection closes marks every built-in of every session `pending(unread)` and redials with the daemon's existing backoff (`spawn.backoff` rules), spawning Gather on a refused connect (§15). It re-sends `follow` and `declare` for every session on reconnect, because Gather's state was its connection's. Gather losing a renderer drops that renderer's follows.
+**Reconnect.** The connection's close is the fact that the other side has gone. A renderer whose connection closes marks every built-in of every session `pending` and redials with the daemon's existing backoff (`spawn.backoff` rules), spawning Gather on a refused connect (§15). It re-sends `follow` and `declare` for every session on reconnect, because Gather's state was its connection's. Gather losing a renderer drops that renderer's follows.
 
 ## 14. The facts source
 
@@ -282,10 +281,10 @@ Nothing here falls back to a second data source, and nothing draws a value where
 
 One wide event per unit of work, in each process, under one correlation id:
 
-- **Gather**: per facts push: `{ event: "facts", session, seq, changed: [field], bytes, followers, took }`; per source run: `{ event: "source", digest, kind, outcome, took, sharedBy }`; per connection open and close with the renderer's name.
-- **Renderer**: today's `requestEvent` line gains `factsSeq` (the `seq` of the document it drew from) and `rendererName`; the click line gains `effects: [{kind, outcome}]` and `revision`; a new `apply` line per event with its kind, the effects it produced and the revision it left.
+- **Gather**: per facts push: `{ event: "facts", session, changed: [field], bytes, followers, took }`; per source run: `{ event: "source", digest, kind, outcome, took, sharedBy }`; per connection open and close with the renderer's name.
+- **Renderer**: today's `requestEvent` line gains `rendererName`; the click line gains `effects: [{kind, outcome}]` and `revision`; a new `apply` line per event with its kind, the effects it produced and the revision it left.
 
-A recording's lines carry `seq`, so a frame in a bug report can be traced to the document it drew from. The record is the panel; a renderer whose panel you are watching is the whole of "dev mode". [LAW:nothing-unseen]
+The record is the panel; a renderer whose panel you are watching is the whole of "dev mode". [LAW:nothing-unseen]
 
 ## 22. The rule every decision was checked against
 

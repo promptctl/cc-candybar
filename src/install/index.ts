@@ -34,21 +34,13 @@ import type { BusyPhase, FailureOutcome } from "../daemon/client-transport";
 import type { PermanentOutcome } from "../daemon/foundations/protocol";
 import { APP_NAME, URL_SCHEME } from "../click/wire";
 import { PACKAGE_VERSION } from "../version";
-import { shellWord, singleQuoted } from "../shell-word";
+import { readClaudeSettingsText } from "../claude-settings-read";
 import {
-  namesCommand,
-  parseClaudeSettings,
-  readClaudeSettingsText,
-  sessionStatusLine,
-  settingsLevel,
-  type SettingsLevel,
-} from "../claude-settings-read";
-import {
-  JSON_DIALECT,
-  Json5EditError,
-  parseDocument,
-  setValue,
-} from "../config/json5-edit";
+  installTargetsFor,
+  planSettings,
+  presentTargets,
+  type InstallTarget,
+} from "./targets";
 import {
   assessCurrency,
   currencyReport,
@@ -66,7 +58,7 @@ import {
   recordingMessage,
   recordingStep,
   verifyStagedClient,
-  type Recording,
+  type TargetRecording,
 } from "./record";
 import { readTextIfPresent } from "../utils/regular-text";
 import {
@@ -701,53 +693,75 @@ function formatPermanent(outcome: PermanentOutcome): string {
 
 // [LAW:no-silent-failure] Report the runtime the launcher identified. A
 // higher-priority setting can point to a working installation elsewhere.
-function installMessage(userFile: string, recording: Recording): string {
-  const result = recordingFails(recording)
+function installMessage(recordings: readonly TargetRecording[]): string {
+  const result = recordingFails(recordings)
     ? "Runtime installed. Check the statusline command and run install again."
     : "Installation complete.";
-  return recordingMessage(userFile, recording) + result + "\n";
+  return recordingMessage(recordings) + result + "\n";
 }
 
 // [LAW:effects-at-boundaries] The install's arguments, read before anything
-// changes: `--force` alone. Everything a bar shows is authored in the
-// cc-candybar config, so an argument meant for the bar has nowhere to go.
-function installOptions(args: readonly string[]): { readonly force: boolean } {
-  const unknown = args.filter((a) => a !== "--force");
+// changes: `--force`, and the flag of a target to configure alone. Everything
+// a bar shows is authored in the cc-candybar config, so an argument meant for
+// the bar has nowhere to go.
+function installOptions(
+  args: readonly string[],
+  targets: readonly InstallTarget[],
+): {
+  readonly force: boolean;
+  readonly alone: InstallTarget | null;
+} {
+  const flags = ["--force", ...targets.flatMap((t) => t.flag ?? [])];
+  const unknown = args.filter((a) => !flags.includes(a));
   if (unknown.length > 0) {
     throw new Error(
-      `install: ${unknown.join(" ")}: install takes only --force. The bar is configured in its config file, not by flags on the statusLine command.`,
+      `install: ${unknown.join(" ")}: install takes only ${flags.join(" and ")}. The bar is configured in its config file, not by flags on the statusLine command.`,
     );
   }
-  return { force: args.includes("--force") };
+  const alone = targets.filter((t) => t.flag !== null && args.includes(t.flag));
+  if (alone.length > 1) {
+    throw new Error(
+      `install: pass at most one of ${alone.map((t) => t.flag).join(" and ")}.`,
+    );
+  }
+  return { force: args.includes("--force"), alone: alone[0] ?? null };
 }
 
 // The install, whole or not at all: every precondition is read before the
 // first change, and a step that fails puts back each change before it
-// (src/install/changes.ts). The configured statusline identifies the host
+// (src/install/changes.ts). It configures every agent on this machine, or the
+// one its flag names, and each configured statusline identifies the host
 // bundle. Without an answer, the existing record survives.
 export async function install(
   args: readonly string[],
   bundle: string,
   world: RecordWorld,
   platform: NodeJS.Platform,
-): Promise<Recording> {
-  const { force } = installOptions(args);
+): Promise<readonly TargetRecording[]> {
+  const targets = installTargetsFor(world);
+  const { force, alone } = installOptions(args, targets);
   return changeInstallation(world, async (changes) => {
     const dir = supportDir(world.host, platform);
-    const settingsPath = world.claudeSettings.userFile;
-    const settings = planSettings(
-      settingsPath,
-      readClaudeSettingsText(settingsPath),
-      stagedBinPath(dir),
-      force,
+    const binPath = stagedBinPath(dir);
+    const planned = (alone !== null ? [alone] : presentTargets(targets)).map(
+      (target) => {
+        const settings = planSettings(
+          target,
+          readClaudeSettingsText(target.settingsFile),
+          binPath,
+          force,
+        );
+        // [LAW:one-source-of-truth] The statusline every session of the agent
+        // runs once this install lands: its settings file as the install
+        // leaves it, under any file that outranks it.
+        return {
+          target,
+          settings,
+          statusLine: target.sessionStatusLine(settings.leaves),
+        };
+      },
     );
-    // [LAW:one-source-of-truth] The statusline every session runs once this
-    // install lands: the managed settings over the user's file as the install
-    // leaves it.
-    const statusLine = sessionStatusLine(world.claudeSettings, [
-      settings.leaves,
-    ]);
-    const record = recordingStep(null, statusLine, world, changes);
+    const record = recordingStep(null, planned, world, changes);
 
     const { verify, register } = await prepareInstallation(
       bundle,
@@ -756,16 +770,19 @@ export async function install(
       changes,
     );
 
-    const { change } = settings;
-    if (statusLine.kind !== "unset" && statusLine.from !== settingsPath) {
-      changes.expectText(settingsPath, settings.was);
-    } else if (change.kind === "set") {
-      changes.writeText(settingsPath, settings.was, change.text);
-    } else {
-      changes.expectText(settingsPath, settings.was);
-      changes.report(
-        `Kept the custom statusline command in ${settingsPath}. Use install --force to replace it.\n`,
-      );
+    for (const { target, settings, statusLine } of planned) {
+      const file = target.settingsFile;
+      const { change } = settings;
+      if (statusLine.kind !== "unset" && statusLine.from !== file) {
+        changes.expectText(file, settings.was);
+      } else if (change.kind === "set") {
+        changes.writeText(file, settings.was, change.text);
+      } else {
+        changes.expectText(file, settings.was);
+        changes.report(
+          `Kept ${change.setting} in ${file}. Use install --force to replace it.\n`,
+        );
+      }
     }
     // [LAW:no-ambient-temporal-coupling] The record is a file, so it lands
     // before the app is registered: no file step follows an effect outside
@@ -788,8 +805,8 @@ export async function runInstall(
   platform: NodeJS.Platform,
 ): Promise<number> {
   process.stdout.write(`Installing cc-candybar ${PACKAGE_VERSION}…\n`);
-  const recording = await install(args, bundle, world, platform);
-  const fails = recordingFails(recording);
+  const recordings = await install(args, bundle, world, platform);
+  const fails = recordingFails(recordings);
 
   // [LAW:no-silent-failure] The staged runtime works either way; the verdict
   // is shown, and it never fails the install.
@@ -801,100 +818,8 @@ export async function runInstall(
     ),
   );
   process[report.stream].write(report.text);
-  process[fails ? "stderr" : "stdout"].write(
-    installMessage(world.claudeSettings.userFile, recording),
-  );
+  process[fails ? "stderr" : "stdout"].write(installMessage(recordings));
   return fails ? 1 : 0;
-}
-
-// [LAW:types-are-the-program] What the install does to Claude Code's
-// settings, decided from the one read of them before anything changes: the
-// bytes it read, whether it sets the command or keeps the user's, and what the
-// file then says of the statusline.
-interface SettingsPlan {
-  readonly was: string | null;
-  readonly leaves: SettingsLevel;
-  readonly change:
-    | { readonly kind: "set"; readonly command: string; readonly text: string }
-    | { readonly kind: "kept"; readonly command: string };
-}
-
-// One value spliced at one key path of settings.json.
-type SettingsEdit = readonly [keyPath: readonly string[], value: unknown];
-
-// [LAW:one-source-of-truth] The command install writes is the staged entry
-// alone. The config file holds the renderer settings. Install adopts the staged
-// entry in any spelling a version of install used (a version whose quoter
-// left fewer characters bare wrote the path quoted where shellWord leaves it
-// bare), or the legacy `pnpm dlx` form with a package version and no arguments.
-// Any other command is the user's, the entry with words of theirs after it
-// included, and is kept unless `--force`.
-function planSettings(
-  settingsPath: string,
-  text: string | null,
-  binPath: string,
-  force: boolean,
-): SettingsPlan {
-  const settings = parseClaudeSettings(settingsPath, text);
-  try {
-    parseDocument(settings.edited);
-  } catch (error) {
-    if (!(error instanceof Json5EditError)) throw error;
-    throw new Error(`cannot edit ${settingsPath}: ${error.reason}`);
-  }
-  const level = settingsLevel(settingsPath, settings.document);
-  const { statusLine } = level;
-  const existing = statusLine?.command ?? null;
-  const ours =
-    !namesCommand(existing) ||
-    (existing.startsWith(`pnpm dlx ${PACKAGE_NAME}@`) &&
-      /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/.test(
-        existing.slice(`pnpm dlx ${PACKAGE_NAME}@`.length),
-      )) ||
-    [binPath, shellWord(binPath), singleQuoted(binPath)].includes(existing);
-  if (!ours && !force)
-    return {
-      was: text,
-      leaves: level,
-      change: { kind: "kept", command: existing },
-    };
-
-  // [LAW:one-source-of-truth] Splices, not a rewrite, so every byte install
-  // does not own survives: a statusLine object is amended, so its other keys
-  // (a `refreshInterval` the user set) survive an upgrade.
-  const command = shellWord(binPath);
-  const edits: readonly SettingsEdit[] =
-    statusLine === null
-      ? [[["statusLine"], { type: "command", command }]]
-      : [
-          [["statusLine", "type"], "command"],
-          [["statusLine", "command"], command],
-        ];
-  try {
-    return {
-      was: text,
-      leaves: { ...level, statusLine: { command } },
-      change: {
-        kind: "set",
-        command,
-        text: edits.reduce(
-          (edited, [keyPath, value]) =>
-            setValue(
-              edited,
-              keyPath,
-              JSON.stringify(value, null, 2),
-              JSON_DIALECT,
-            ),
-          settings.edited,
-        ),
-      },
-    };
-  } catch (e) {
-    // [LAW:no-silent-failure] JSON reads a duplicate key as its last one; the
-    // splicer refuses a document whose meaning is ambiguous.
-    if (!(e instanceof Json5EditError)) throw e;
-    throw new Error(`cannot edit ${settingsPath}: ${e.reason}`);
-  }
 }
 
 // Exports for testing

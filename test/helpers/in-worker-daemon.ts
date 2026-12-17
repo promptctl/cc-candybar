@@ -119,6 +119,11 @@ export function prepareDaemon(
   // The env a case placed names where the daemon lives, read once here.
   const paths = overrides.paths ?? daemonPaths(HOST);
   fs.mkdirSync(paths.state, { recursive: true });
+  // [LAW:single-enforcer] Every daemon here has a home of its own, empty, so
+  // nothing a case sends can have it read the account's: a request naming no
+  // Claude config dir scans the home's, which here holds nothing.
+  const home = path.join(paths.state, "home");
+  fs.mkdirSync(home, { recursive: true });
   // [LAW:single-enforcer] The daemon's clock from the process's builder: what
   // its tasks throw goes to its inbox, so a case sees a throw where a user
   // does, on the bar.
@@ -138,7 +143,7 @@ export function prepareDaemon(
           ...launcher,
           async launch(request) {
             if (request.bin !== "tmux") return launcher.launch(request);
-            const [flag, socket] = request.args ?? [];
+            const [flag, socket] = request.args;
             if (flag !== "-S" || !socket)
               throw Error("unexpected unaddressed tmux call in daemon fixture");
             return {
@@ -167,7 +172,7 @@ export function prepareDaemon(
       renderer: inProcessRenderer(),
       transcriptParser: () => inProcessParser(),
       bundle: bundleAt(path.join(paths.state, "checkout")),
-      host: HOST,
+      host: { ...HOST, home },
       memoryLimitBytes: memoryLimitBytes(process.env),
       clock,
       // [LAW:no-silent-failure] Nothing here should end a worker, so a reply that

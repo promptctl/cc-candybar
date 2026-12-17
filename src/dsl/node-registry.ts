@@ -22,8 +22,10 @@
 // structural (one segment = one strip item), not a function of matching
 // backgrounds.
 
+import { LANES, RENDERERS, type Renderer } from "../config/lanes.js";
+import type { WebMotion } from "../bar-window/motion.js";
 import { RichText } from "@promptctl/rich-js";
-import type { ColorDepth, ColorRgba, Palette, Style } from "@promptctl/rich-js";
+import type { ColorDepth, Palette, Style } from "@promptctl/rich-js";
 import type { Template } from "@promptctl/go-template-js";
 import type {
   ContainerNode,
@@ -375,9 +377,8 @@ export interface NodeRenderCtx {
   // What the view's last drawn frame showed of the placement `id`: none in a
   // view that has drawn none, or where the walk never reached it.
   lastDrawn(id: string): PlacementRecord<RenderedLine> | undefined;
-  // A source whose value this frame drew as not answered yet, and what it is
-  // pending for.
-  waited(read: PendingRead): void;
+  // A source whose value this frame drew as not answered yet.
+  pendingRead(read: PendingRead): void;
   fittedText(cell: LaidCell): RichText;
   wrappedWidths(cell: LaidCell): readonly number[] | undefined;
   // The styles the placement's region deals it in `palette`, its authored
@@ -393,18 +394,31 @@ export interface NodeRenderCtx {
 export function returnedBy(
   id: string,
   lines: RenderedLines,
+  renderer: Renderer,
 ): Returned<RenderedLine> {
   const own: RenderedLine[] = [];
   const deeper: RenderedLine[] = [];
-  let ground: ColorRgba | undefined;
+  let placement: LaidCell["placement"] | undefined;
   for (const line of lines) {
     (line.band === "own" ? own : deeper).push(line);
-    ground ??= line.cells.find((cell) => cell.placement.id === id)?.placement
-      .ground;
+    placement ??= line.cells.find(
+      (cell) => cell.placement.id === id,
+    )?.placement;
   }
+  // [LAW:one-source-of-truth] Window cues are painted on the canvas.
+  // Pushed terminal cells read the very same observation in their frame.
+  const { lane } = RENDERERS[renderer];
+  const observation =
+    lane && LANES[lane].encoding !== "frame" ? placement?.motion : undefined;
   return {
-    drawing:
-      ground === undefined ? null : { own, opened: deeper.length > 0, ground },
+    drawing: !placement
+      ? null
+      : {
+          own,
+          opened: deeper.length > 0,
+          ground: placement.ground,
+          observation,
+        },
     deeper,
   };
 }
@@ -443,6 +457,7 @@ export interface SegmentStyles {
 // What evaluating one segment's templates produced: the Styles it can wear,
 // its inline fragments, and the rows its open `{{ menu }}`s dropped.
 export interface EvaluatedSegment {
+  readonly motion?: WebMotion;
   readonly styles: SegmentStyles;
   readonly fragments: readonly RichText[];
   readonly lead: readonly RichText[];
@@ -901,7 +916,7 @@ function drawSegment(
     // cells), and every one fades in from its palette's ground when the
     // placement appears.
     const placement = {
-      id: node.placement.id,
+      ...node.placement,
       effect: node.shownSettings.effect,
       seam: node.shownSettings[QUALIFIED_LOOK.seam],
       leftEndcap: node.shownSettings.leftEndcap,
@@ -910,9 +925,9 @@ function drawSegment(
     };
     const layoutOf = (baseStyle: Style, disclosure?: Disclosure) =>
       ({
-        width: seg.width ?? "auto",
-        justify: seg.justify ?? "left",
-        truncate: seg.truncate ?? "right",
+        width: seg.width,
+        justify: seg.justify,
+        truncate: seg.truncate,
         baseStyle,
         // [LAW:dataflow-not-control-flow] Padding is uniform across every
         // line a segment contributes — inline rows AND dropped menu bands —
@@ -1043,10 +1058,9 @@ type OwnAnswer =
   | { readonly kind: "drawn"; readonly segment: EvaluatedSegment }
   | ({ readonly kind: "waiting" } & PendingRead);
 
-const waitingOn = ({ variable, why }: PendingRead): OwnAnswer => ({
+const waitingOn = ({ variable }: PendingRead): OwnAnswer => ({
   kind: "waiting",
   variable,
-  why,
 });
 
 // [LAW:single-enforcer] `readPending` is the one thing that tells not answered
@@ -1100,6 +1114,9 @@ function drawnRows(
   ).map((line, i) => ({
     cells: applySegmentLayout(line, {
       ...layout,
+      placement: segment.motion
+        ? { ...layout.placement, motion: segment.motion }
+        : layout.placement,
       lead: i === 0 ? fragmentsToCells(lead, baseStyle) : [],
       trail: i === 0 ? fragmentsToCells(trail, baseStyle) : [],
     }),
@@ -1158,7 +1175,7 @@ function waitingRows(
   bodyOpen: boolean,
   layoutOf: (baseStyle: Style) => Layout,
 ): OwnRows | null {
-  ctx.waited(read);
+  ctx.pendingRead(read);
   const last = ctx.lastDrawn(node.placement.id);
   if (last?.kind === "hidden") return null;
   const styles = ctx.decorations(node, palette);
@@ -1243,7 +1260,7 @@ function brokenSegment(
           // failure it reports may be the read of this placement's own
           // settings.
           placement: {
-            id: node.placement.id,
+            ...node.placement,
             effect: FOLLOW_BAR,
             ground: groundOf(ctx.palette),
             leftEndcap: FOLLOW_BAR,
@@ -1277,7 +1294,7 @@ function errorAffix(
   } catch (err) {
     // [LAW:single-enforcer] `readPending` is the one thing that tells them apart.
     const pending = readPending(err);
-    if (pending !== undefined) ctx.waited(pending);
+    if (pending !== undefined) ctx.pendingRead(pending);
     else
       ctx.brokenPlacement(
         node.placement.id,

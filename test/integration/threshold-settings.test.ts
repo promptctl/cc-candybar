@@ -13,7 +13,10 @@ import { placementReader } from "../../src/renderer/setting-drafts";
 
 import type { Frame } from "../../src/render/frame";
 import { backgroundsOf, linkUrls } from "../helpers/frame";
-import { picked, selectionFor } from "../../scripts/lib/draw-fixtures/selection";
+import {
+  picked,
+  selectionFor,
+} from "../../scripts/lib/draw-fixtures/selection";
 import { arrange, configurePlacement } from "../helpers/configure";
 import { getThemePalette } from "@promptctl/rich-js";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
@@ -21,8 +24,11 @@ import { SessionState } from "../../src/renderer/session-state";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { effectsOf, CLICK_VERBS } from "../helpers/click";
 import { buildRig } from "../helpers/rig";
-import { configureMember, EDIT_MODE_KEY } from "../../src/config/loader/edit-mode";
-import { placementDraftKey } from "../../src/config/edit-chrome";
+import {
+  configureMember,
+  EDIT_MODE_KEY,
+} from "../../src/config/loader/edit-mode";
+import { placementSettingKey } from "../../src/config/edit-chrome";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { durableConfig, type DurableConfig } from "../helpers/durable-config";
 import { lastClickError } from "../../src/daemon/foundations/click-error";
@@ -80,7 +86,7 @@ function thresholdBar(src: string, utilization: number) {
     }).frame;
   // The one stepper link that steps `setting` of `id` by `by`.
   const stepper = (id: string, setting: string, by: number): string => {
-    const key = placementDraftKey(bare(id), setting);
+    const key = placementSettingKey(bare(id), setting);
     const hits = linkUrls(render()).filter((u) =>
       effectsOf(u).some((e) => e.args[1] === key && e.args[2] === String(by)),
     );
@@ -88,7 +94,7 @@ function thresholdBar(src: string, utilization: number) {
     return hits[0]!;
   };
   const pick = (id: string, setting: string): string | null =>
-    rig.ctx.edits.view.get(SID, placementDraftKey(bare(id), setting));
+    rig.ctx.edits.view.get(SID, placementSettingKey(bare(id), setting));
   // `rig.click` goes through the verb the URL names — `dispatch` included,
   // which is what turns a refused effect into the bar's transient `candybar.clickError`.
   return { ...rig, render, stepper, pick };
@@ -137,8 +143,8 @@ describe("block's thresholds are settings configure mode steps", () => {
     const rt = thresholdBar(BLOCK_ONLY, 10);
     // A placement's draft is written inside an edit.
     arrange(rt.ctx, SID);
-    const warn = placementDraftKey(bare("block"), "warnAt");
-    const error = placementDraftKey(bare("block"), "errorAt");
+    const warn = placementSettingKey(bare("block"), "warnAt");
+    const error = placementSettingKey(bare("block"), "errorAt");
     const setState = CLICK_VERBS.get("set-state")!;
     const ctx = { ...rt.ctx, configFor: () => load(BLOCK_ONLY) };
     expect(() => setState(`${SID}/${warn}/70/${error}/60`, ctx)).toThrow(
@@ -156,7 +162,7 @@ describe("a stride wider than 1 reaches both ends", () => {
   test("a step past a bound stops on it; only a step from the bound wraps", async () => {
     const rt = thresholdBar(withRoot("{ v: [ { h: ['session'] } ] }"), 0);
     configurePlacement(rt.ctx, SID, "default", "session");
-    const budget = placementDraftKey(bare("session"), "budget");
+    const budget = placementSettingKey(bare("session"), "budget");
     rt.ctx.sessionState.set(SID, budget, "9998");
     await rt.click(rt.stepper("session", "budget", 5));
     expect(rt.pick("session", "budget")).toBe("10000");
@@ -261,7 +267,25 @@ describe("the loader holds the file to the same order", () => {
       root: { v: [ { h: ['gauge'] } ] },
     }`;
     expect(() => load(src)).toThrow(
-      /segments\.gauge\.settings\.low: atLeast "high" must name another range setting of this segment \(its range settings: none\)/,
+      /segments\.gauge\.settings\.low: atLeast "high" must name another setting of this segment \(its range settings: none\)/,
+    );
+  });
+
+  test("atLeast naming a setting that is no range says so", () => {
+    const src = `{
+      segments: {
+        gauge: {
+          template: '{{ .settings.low }}',
+          settings: {
+            low: { label: 'low', domain: { min: 0, max: 9, atLeast: 'flag' }, default: 1 },
+            flag: { label: 'flag', domain: 'bool', default: true },
+          },
+        },
+      },
+      root: { v: [ { h: ['gauge'] } ] },
+    }`;
+    expect(() => load(src)).toThrow(
+      /segments\.gauge\.settings\.low: atLeast "flag" names a setting that is not a range \(its range settings: none\)/,
     );
   });
 
@@ -306,14 +330,19 @@ test("persisted thresholds fall back together after a hand edit and recover on c
   const { config } = thresholdBar(BLOCK_ONLY, 10);
   const store = new SessionState();
   store.take(SID, null, null);
-  const warn = placementDraftKey(bare("block"), "warnAt"), error = placementDraftKey(bare("block"), "errorAt");
-  const read = placementReader(config,store);
-  const file = (high: string) => JSON.stringify({ placements: { [warn]: "75", [error]: high } });
-  store.configured(SID,file("55"));
-  expect(read.get(SID,warn)).toBeNull();
-  expect(read.get(SID,error)).toBeNull();
+  const warn = placementSettingKey(bare("block"), "warnAt"),
+    error = placementSettingKey(bare("block"), "errorAt");
+  const read = placementReader(config, store);
+  // The session's own file holds them at their address.
+  const file = (high: string) =>
+    JSON.stringify({
+      placements: { block: { block: { warnAt: 75, errorAt: Number(high) } } },
+    });
+  store.configured(SID, file("55"));
+  expect(read.get(SID, warn)).toBeNull();
+  expect(read.get(SID, error)).toBeNull();
   expect(read.problems(SID).join(" ")).toContain('is below "warnAt"');
-  store.configured(SID,file("80"));
-  expect(read.get(SID,warn)).toBe("75");
+  store.configured(SID, file("80"));
+  expect(read.get(SID, warn)).toBe("75");
   expect(read.problems(SID)).toEqual([]);
 });

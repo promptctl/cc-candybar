@@ -14,7 +14,6 @@ import {
   type Host,
   type World,
 } from "./host";
-import type { Timekeeper } from "./time";
 import {
   runInstall,
   runInstallUrlHandler,
@@ -23,8 +22,15 @@ import {
 } from "./install";
 import { recordIfInstall, recordingFails } from "./install/record";
 import type { RecordWorld } from "./install/world";
-import { claudeSettingsFiles } from "./claude-settings";
-import { runDaemon } from "./daemon/server";
+import { claudeSettingsFiles, detectClaudeConfigDir } from "./claude-settings";
+import {
+  antigravityAppDataDir,
+  antigravitySettingsPath,
+  detectAntigravityAppDataDir,
+} from "./agents/antigravity";
+import { CLAUDE_CODE_AGENT } from "./agents/claude-code";
+import { startCommandOf } from "./agents/launch";
+import { logOfDaemon, runDaemon } from "./daemon/server";
 import { runRenderer } from "./renderer-process.js";
 import { tryRenderViaDaemon } from "./daemon/client";
 import { daemonStatsPlan } from "./daemon/client-stats";
@@ -56,11 +62,11 @@ import { runBarPane } from "./bar-pane";
 import { exitWith } from "./cli-plan";
 import { recordPlan, replayPlan } from "./recording-cli.js";
 import { replayRecording } from "./renderer/replay.js";
-import {
-  rendererPlan,
-  SESSION_ENV,
-  sessionConfigFileOn,
-} from "./renderer-cli.js";
+import { rendererPlan, sessionConfigFileOn } from "./renderer-cli.js";
+// [LAW:one-source-of-truth] Imported statically: install stages dist/index.mjs
+// as the one bundle, so no subcommand may live in a chunk beside it.
+import { runMuseFeed, museFeedOptions } from "./muse-feed/index.js";
+import { tmuxEnvValue } from "./muse-feed/parse.js";
 
 // [LAW:one-source-of-truth] The bundle this process runs: the file this entry
 // was loaded from, which Node's loader resolved through every link (an npm
@@ -70,22 +76,25 @@ const RUNNING_BUNDLE = fileURLToPath(import.meta.url);
 
 // [LAW:effects-at-boundaries] Commands that act on the machine assemble its
 // world as they run and configure their debug channel from that environment.
-function debugged<C extends Timekeeper>(world: World<C>): World<C> {
+function debugged<W extends World>(world: W): W {
   setDebug(Boolean(world.host.env.CC_CANDYBAR_DEBUG));
   return world;
 }
 const commandWorld = (): World => debugged(processWorld());
 
 // The world of a command that records the host's bundle: it also reads the
-// settings files Claude Code takes the statusline from.
+// settings files Claude Code and Antigravity CLI take the statusline from.
 function recordingWorld(): World & RecordWorld {
   const world = commandWorld();
+  const cwd = process.cwd();
   return {
     ...world,
-    claudeSettings: claudeSettingsFiles(
-      world.host,
-      process.platform,
-      process.cwd(),
+    claudeSettings: claudeSettingsFiles(world.host, process.platform, cwd),
+    antigravitySettings: antigravitySettingsPath(
+      antigravityAppDataDir(
+        detectAntigravityAppDataDir(world.host.env, cwd),
+        world.host.home,
+      ),
     ),
   };
 }
@@ -100,8 +109,17 @@ function showHelpText(host: Host): void {
   const missing = fs.existsSync(preload)
     ? ""
     : "  (nothing is there yet: run `cc-candybar install` first — in a checkout, `pnpm build`)\n";
+  // Claude Code started where `--help` runs, under the configuration
+  // directory this shell names: the CLI runs in the person's own shell, so
+  // its environment is theirs.
+  const cwd = process.cwd();
+  const start = startCommandOf(
+    CLAUDE_CODE_AGENT,
+    { projectDir: cwd, addedDirs: [] },
+    detectClaudeConfigDir(host.env, cwd),
+  );
   console.log(
-    `Starting Claude Code under the attach launcher, so ${RENDERERS.juiced.label} can animate its statusline (a Bun-compiled Claude Code):\n  ${attachCommandLine(preload, { dir: undefined, env: [], program: "claude", args: [] })}\n${missing}  To use standalone Bun for the launcher, set ${ATTACH_BUN} to its absolute path (${MIN_ATTACH_BUN_VERSION} or newer).\n`,
+    `Starting Claude Code under the attach launcher, so ${RENDERERS.juiced.label} can animate its statusline (a Bun-compiled Claude Code):\n  ${attachCommandLine(preload, start)}\n${missing}  To use standalone Bun for the launcher, set ${ATTACH_BUN} to its absolute path (${MIN_ATTACH_BUN_VERSION} or newer).\n`,
   );
 }
 
@@ -183,7 +201,7 @@ const SUBCOMMANDS = commandTable(
     // The daemon owns its own lifecycle. What any of its tasks throws shows on
     // every bar; every other command's world ends on a throw.
     daemon: async () => {
-      runDaemon(debugged(daemonWorld()));
+      runDaemon(debugged(daemonWorld(logOfDaemon)));
     },
     // A renderer's own process, which its daemon starts and talks to over its
     // stdio; it ends when its stdin does.
@@ -218,9 +236,6 @@ const SUBCOMMANDS = commandTable(
     },
     // Feeds Muse sessions to the daemon from their logs. Runs until killed.
     "muse-feed": async (args) => {
-      const { runMuseFeed, museFeedOptions } =
-        await import("./muse-feed/index.js");
-      const { tmuxEnvValue } = await import("./muse-feed/parse.js");
       const world = commandWorld();
       await runMuseFeed(
         world,
@@ -255,12 +270,7 @@ const SUBCOMMANDS = commandTable(
       async (args) => {
         const { host } = commandWorld();
         await exitWith(
-          rendererPlan(
-            renderer,
-            args,
-            host.env[SESSION_ENV],
-            sessionConfigFileOn(host),
-          ),
+          rendererPlan(renderer, args, host.env, sessionConfigFileOn(host)),
         );
       },
     ]),
@@ -315,12 +325,12 @@ async function main(): Promise<void> {
     }
 
     if (process.stdin.isTTY === true) {
-      console.error(`Error: This tool requires input from Claude Code
+      console.error(`Error: This tool requires input from Claude Code or Antigravity CLI
 
-cc-candybar is designed to be used as a Claude Code statusLine command.
+cc-candybar is designed to be used as a Claude Code or Antigravity CLI statusLine command.
 It reads hook data from stdin and outputs formatted statusline.
 
-Add to ~/.claude/settings.json:
+Add to ~/.claude/settings.json (or ~/.gemini/antigravity-cli/settings.json):
 {
   "statusLine": {
     "type": "command",

@@ -17,7 +17,10 @@ import { plainOf, textOf } from "../../src/render/frame";
 import type { Frame } from "../../src/render/frame";
 import type { RenderWarning } from "../../src/dsl/render";
 import { ownValidators } from "../helpers/ambient-chrome";
-import { parseAndValidate, validateConfig } from "../../scripts/lib/draw-fixtures/parse-and-validate";
+import {
+  parseAndValidate,
+  validateConfig,
+} from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { buildRig } from "../helpers/rig";
 import { effectsUrl, VERB_SET_STATE } from "../../src/click/wire";
 import {
@@ -27,7 +30,7 @@ import {
   unauthored,
 } from "../../src/config/dsl-loader";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
-import { deriveActionValidators } from "../../src/daemon/foundations/state-validators";
+import { deriveActionValidators } from "../../src/config/gates/state-validators";
 import { resolveSelection, styleSlotDomain } from "../../src/themes";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 
@@ -174,7 +177,11 @@ describe("old spellings are ordinary unknown keys and values", () => {
 
   test("a style may share a name with an endcaps shape", () => {
     const merged = mergeWithDefault(
-      parseDslConfig("<renames>", `{ styles: { capsule: {}, flame: {} } }`, ALLOWED),
+      parseDslConfig(
+        "<renames>",
+        `{ styles: { capsule: {}, flame: {} } }`,
+        ALLOWED,
+      ),
       DEFAULT_DSL_CONFIG,
     );
     validateConfig(unauthored(merged), "<renames>", ALLOWED);
@@ -445,7 +452,11 @@ describe("globals.style as an expression — a style chosen by data", () => {
         selection: selectionFor(
           config,
           {
-            style: resolveSelection(sessionState.get(SID, "style"), config.globals.style, styleSlotDomain(config.styles)).value,
+            style: resolveSelection(
+              sessionState.get(SID, "style"),
+              config.globals.style,
+              styleSlotDomain(config.styles),
+            ).value,
           },
           (key) => sessionState.get(SID, key),
         ),
@@ -535,7 +546,8 @@ describe("globals.style as an expression — a style chosen by data", () => {
         {
           kind: "rule",
           slot: "style",
-          message: 'globals.style rendered "none": "vapor" names no declared style',
+          message:
+            'globals.style rendered "none": "vapor" names no declared style',
         },
       ]);
     } finally {
@@ -680,10 +692,12 @@ describe("resolveSelection over the style slot", () => {
   });
 
   test("an expression is undecided only when no higher rung decided", () => {
-    expect(resolveSelection(null, EXPR, styleSlotDomain(STYLES)).value).toEqual({
-      kind: "expression",
-      source: EXPR,
-    });
+    expect(resolveSelection(null, EXPR, styleSlotDomain(STYLES)).value).toEqual(
+      {
+        kind: "expression",
+        source: EXPR,
+      },
+    );
     // A session pick decides, so the expression is never reached — including a
     // pick of the floor name itself.
     expect(

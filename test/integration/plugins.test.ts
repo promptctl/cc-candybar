@@ -1,4 +1,6 @@
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
+import { wholeBar } from "../../src/config/view-level";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
 // [LAW:behavior-not-structure] A plugin, end to end, as the two programs that
@@ -42,7 +44,6 @@ import { installFromRepo } from "../../src/plugin-install";
 import { bindSelf } from "../../src/config/loader/refs";
 import { SETTINGS_ANCHOR } from "../../src/config/settings-menu";
 import { locations, stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { SourceRuns } from "../../src/daemon/source-runs";
 import { collectedRuns } from "../../scripts/lib/draw-fixtures/referenced-runs";
@@ -53,6 +54,7 @@ import {
   originOf,
 } from "../helpers/config-host";
 import { ReloadSignal } from "../helpers/reload-signal";
+import { brokenOf } from "../helpers/discovered-load";
 
 let dir: string;
 // The machine a test runs on: this worker's own unless its describe states another.
@@ -183,7 +185,8 @@ describe("a listed plugin", () => {
       fs.writeFileSync(data, `{ "env": "prod", "state": "live" }`);
       clock.sweep();
       await whenObserved(
-        () => (read() as { value?: { state?: string } }).value?.state === "live",
+        () =>
+          (read() as { value?: { state?: string } }).value?.state === "live",
         "the rewrite's arrival in the store",
       );
       expect(read()).toEqual({
@@ -531,7 +534,10 @@ test("a data file written after load, and replaced by rename, is read", async ()
       ).value?.state;
     const delivered = async (state: string) => {
       clock.sweep();
-      await whenObserved(() => read() === state, `the store reading "${state}"`);
+      await whenObserved(
+        () => read() === state,
+        `the store reading "${state}"`,
+      );
     };
     const data = path.join(dir, "deploy/state.json");
     fs.writeFileSync(data, `{ "state": "first" }`);
@@ -591,7 +597,6 @@ test("the daemon's load records the plugins it merged and dropped", () => {
     clock: systemTimekeeper,
     stateDir: stateDir(host),
     locations: locations(host),
-    gates: bareGates(),
     sessionState: new SessionState(),
   });
   try {
@@ -605,7 +610,9 @@ test("the daemon's load records the plugins it merged and dropped", () => {
     expect(loaded.state?.plugins.dropped.map((d) => d.path)).toEqual([
       path.join(dir, "q/plugin.json5"),
     ]);
-    expect(loaded.warnings.map(({ message }) => message).join("\n")).toContain("was not loaded");
+    expect(loaded.warnings.map(({ message }) => message).join("\n")).toContain(
+      "was not loaded",
+    );
   } finally {
     loaded.state?.registry.dispose();
   }
@@ -648,7 +655,6 @@ describe("a plugin's own variables", () => {
       clock: systemTimekeeper,
       stateDir: stateDir(host),
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     });
     try {
@@ -691,7 +697,6 @@ describe("a plugin's own variables", () => {
       clock: systemTimekeeper,
       stateDir: stateDir(host),
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     });
     try {
@@ -748,7 +753,6 @@ describe("a plugin's own variables", () => {
       clock: systemTimekeeper,
       stateDir: stateDir(host),
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     });
     try {
@@ -766,7 +770,6 @@ describe("a plugin's own variables", () => {
       clock: systemTimekeeper,
       stateDir: stateDir(host),
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     });
     try {
@@ -814,7 +817,6 @@ describe("an installed plugin", () => {
       clock: systemTimekeeper,
       stateDir: stateDir(host),
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     });
     try {
@@ -903,7 +905,6 @@ describe("an installed plugin", () => {
         clock: systemTimekeeper,
         stateDir: stateDir(host),
         locations: locations(host),
-        gates: bareGates(),
         sessionState: new SessionState(),
       },
     );
@@ -945,7 +946,6 @@ describe("an installed plugin", () => {
       region: SAMPLE_REGION,
       clock: systemTimekeeper,
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     };
     const loaded = loadDiscovered(main, main, placing("plugins.lit.ticket"), {
@@ -996,15 +996,16 @@ describe("an installed plugin", () => {
       region: SAMPLE_REGION,
       clock: systemTimekeeper,
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     };
-    const { snapshot } = loadDiscovered(
+    const discovered = loadDiscovered(
       main,
       main,
       placing("plugins.lit.ticket"),
       { ...deps, stateDir: stateDir(host) },
     );
+    discovered.state?.registry.dispose();
+    const { snapshot } = discovered;
     const unread = loadOrigin(
       main,
       revisionOf({ ...snapshot, checkout: null }),
@@ -1030,26 +1031,32 @@ describe("an installed plugin", () => {
         source: SOURCES_NOTHING,
         changed: () => {},
         log: () => {},
+        whole: () => ({
+          config: wholeBar(unread.state!.config),
+          authoredRoots: unread.state!.authoredRoots,
+        }),
       });
       try {
         const s = unread.state!;
-        expect(textOf(
-          drawPayload(
-            s.config,
-            s.compiled,
-            view.store,
-            view.registry,
-            { session_id: "s", project_dir: main },
-            instantOf(new Date()),
-            {
-              endcaps: "powerline",
-              colorCompatibility: "truecolor",
-              wrap: true,
-              padding: 1,
-              width: 200,
-            },
-          ).frame,
-        )).toContain(
+        expect(
+          textOf(
+            drawPayload(
+              s.config,
+              s.compiled,
+              view.store,
+              view.registry,
+              { session_id: "s", project_dir: main },
+              instantOf(new Date()),
+              {
+                endcaps: "powerline",
+                colorCompatibility: "truecolor",
+                wrap: true,
+                padding: 1,
+                width: 200,
+              },
+            ).frame,
+          ),
+        ).toContain(
           `⚠ plugins.lit.ticket: field "plugins.lit.data.id" not found`,
         );
       } finally {
@@ -1095,12 +1102,11 @@ describe("an installed plugin", () => {
         clock: systemTimekeeper,
         stateDir: stateDir(host),
         locations: locations(host),
-        gates: bareGates(),
         sessionState: new SessionState(),
         watchers,
         source: SOURCES_NOTHING,
       },
-      { budgetBytes: renderCacheBudget(memoryLimitBytes({})) },
+      { observers: QUIET_OBSERVERS, budgetBytes: renderCacheBudget(memoryLimitBytes({})) },
     );
     // The runs each view's sources name, held as the host holds a session's.
     const ledger = new RefreshLedger();
@@ -1199,7 +1205,6 @@ describe("an installed plugin", () => {
         clock: systemTimekeeper,
         stateDir: stateDir(host),
         locations: locations(host),
-        gates: bareGates(),
         sessionState: new SessionState(),
       });
       loaded.state?.registry.dispose();
@@ -1459,15 +1464,14 @@ describe("an installed plugin", () => {
       `{ plugins: ["./deploy/plugin.json5"] }`,
     );
     const warnings: string[] = [];
-    await expect(
-      prepareConfig(
-        world,
-        [user, project].map(homeLayer),
-        dir,
-        warnings,
-        instantOf(new Date()),
-      ),
-    ).rejects.toThrow("Dependency cycle");
+    using prepared = await prepareConfig(
+      world,
+      [user, project].map(homeLayer),
+      dir,
+      warnings,
+      instantOf(new Date()),
+    );
+    expect(prepared.brokenFiles.join("\n")).toContain("Dependency cycle");
     expect(warnings.join("\n")).not.toContain("was not loaded");
   });
 
@@ -1709,7 +1713,6 @@ describe("an installed plugin", () => {
       clock: systemTimekeeper,
       stateDir: stateDir(host),
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     });
     try {
@@ -1727,7 +1730,7 @@ describe("an installed plugin", () => {
 
   // A config that fails its first load still renders the seeded default; the
   // seed searches the entry's repo, so the plugin that would fix it reloads.
-  test("a failed first load still watches the repo's plugin root", async () => {
+  test("a first load that leaves its file out still watches the repo's plugin root", async () => {
     const reloads = new ReloadSignal();
     const watchers = new WatcherRegistry({
       watchDirectory: manualDirectoryWatches().open,
@@ -1749,7 +1752,6 @@ describe("an installed plugin", () => {
         clock: systemTimekeeper,
         stateDir: stateDir(host),
         locations: locations(host),
-        gates: bareGates(),
         sessionState: new SessionState(),
         watchers,
         source: SOURCES_NOTHING,
@@ -1768,7 +1770,7 @@ describe("an installed plugin", () => {
         `{ segments: { s: { template: "{{ .plugins.lit.nope }}" } }, root: { h: ["s"] } }`,
       );
       const entry = cache.getOrCreate(originOf(repo, repo, p));
-      expect(entry.lastError).not.toBeNull();
+      expect(brokenOf(entry.state)).toContain("plugins.lit.nope");
       // A plugin dropped in the repo's root moves the origin's config.
       const dropped = path.join(repo, ".cc-candybar/plugins/lit/plugin.json5");
       await reloads.after(entry, () => {
@@ -1861,7 +1863,6 @@ describe("an installed plugin", () => {
       clock: systemTimekeeper,
       stateDir: stateDir(host),
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     });
     try {
@@ -1940,7 +1941,6 @@ describe("an installed plugin", () => {
       clock: systemTimekeeper,
       stateDir: stateDir(host),
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     });
     try {
@@ -2079,7 +2079,6 @@ describe("a repo's plugin beside an installed one of its name", () => {
       clock: systemTimekeeper,
       stateDir: stateDir(host),
       locations: locations(host),
-      gates: bareGates(),
       sessionState: new SessionState(),
     });
     try {
@@ -2250,25 +2249,42 @@ describe("a plugin names itself without its scope", () => {
 
   test.each([
     ["direct", "{{.self.label}}/{{.self.data.self.label}}"],
-    ["saved argument", '{{define "piece"}}{{$me := .}}{{$me.self.label}}{{end}}{{include "piece" .}}/{{include "piece" .self.data}}'],
-    ["included", [
-      '{{define "piece"}}{{.self.label}}{{end}}',
-      '{{include "piece" .}}',
-      '/',
-      '{{include "piece" .self.data}}',
-    ].join("")],
-  ])("%s output reads self from the argument of each call", async (_form, template) => {
-    write("repo/.cc-candybar/plugins/deploy/plugin.json5", JSON.stringify({
-      data: "./state.json",
-      variables: { label: { kind: "literal", value: "plugin" } },
-      segments: { status: { template } },
-    }));
-    write("repo/.cc-candybar/plugins/deploy/state.json", '{"self":{"label":"document"}}');
-    write("repo/.cc-candybar.json5", '{ root: "repo.deploy.status" }');
-    const repo = path.join(dir, "repo");
-    answerRepo(repo);
-    expect(drawn(await renderConfig(world, undefined, repo))).toContain("plugin/document");
-  });
+    [
+      "saved argument",
+      '{{define "piece"}}{{$me := .}}{{$me.self.label}}{{end}}{{include "piece" .}}/{{include "piece" .self.data}}',
+    ],
+    [
+      "included",
+      [
+        '{{define "piece"}}{{.self.label}}{{end}}',
+        '{{include "piece" .}}',
+        "/",
+        '{{include "piece" .self.data}}',
+      ].join(""),
+    ],
+  ])(
+    "%s output reads self from the argument of each call",
+    async (_form, template) => {
+      write(
+        "repo/.cc-candybar/plugins/deploy/plugin.json5",
+        JSON.stringify({
+          data: "./state.json",
+          variables: { label: { kind: "literal", value: "plugin" } },
+          segments: { status: { template } },
+        }),
+      );
+      write(
+        "repo/.cc-candybar/plugins/deploy/state.json",
+        '{"self":{"label":"document"}}',
+      );
+      write("repo/.cc-candybar.json5", '{ root: "repo.deploy.status" }');
+      const repo = path.join(dir, "repo");
+      answerRepo(repo);
+      expect(drawn(await renderConfig(world, undefined, repo))).toContain(
+        "plugin/document",
+      );
+    },
+  );
 
   test("a cache's depends_on names a variable through self", async () => {
     write(
@@ -2463,10 +2479,7 @@ describe("binding self", () => {
       '{{ $x := include "self.h" .self.data }}',
       '{{ $x := include "repo.lit.h" .repo.lit.data }}',
     ],
-    [
-      String.raw`{{ include "s\u0065lf.h" . }}`,
-      '{{ include "repo.lit.h" . }}',
-    ],
+    [String.raw`{{ include "s\u0065lf.h" . }}`, '{{ include "repo.lit.h" . }}'],
     ['{{ action "self.go" "[go]" }}', '{{ action "repo.lit.go" "[go]" }}'],
     [
       '{{ picker "self.apply" "self.page" true true }}',

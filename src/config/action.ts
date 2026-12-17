@@ -2,7 +2,7 @@
 // ACTION — the config-file schema for `DslConfig.actions`. Pure data (no engine,
 // no rich-js): the strongest theorem about what a user can declare. The loader
 // narrows `unknown` to these; the runtime (render/action.ts) and the validator
-// derivation (daemon/foundations/state-validators.ts) consume them.
+// derivation (config/gates/state-validators.ts) consume them.
 //
 // [LAW:locality-or-seam] An action is the SEAM between the clickable
 // REPRESENTATION (a template region, `{{ action "name" … }}`) and the BEHAVIOR
@@ -39,6 +39,7 @@ import {
   type LayerChoice,
   type LayerRole,
 } from "./layer-role.js";
+import type { Asked } from "../utils/outcome.js";
 export type { OptionDomain } from "./option-domain.js";
 
 // [LAW:types-are-the-program] The top-level discriminator of an ActionDecl — the
@@ -77,6 +78,7 @@ export type ActionKey =
   | "redo"
   | "back"
   | "rewind"
+  | "revert"
   | "save"
   | "preset"
   | "themeDefault"
@@ -152,6 +154,10 @@ export const LAYER_CHOICES: Partial<Record<ActionKey, readonly LayerChoice[]>> =
 //                         opened or closed -> no gate, no key: the values
 //                         restored are the daemon's own record, never wire
 //                         input
+//   revert              — drop every pick the session level holds, back to
+//                         what the config files give -> no gate, no key:
+//                         which settings it drops is the session's own state,
+//                         never wire input
 //   save                — write every unsaved setting to the config file and
 //                         release it from the session -> no gate of its own:
 //                         each value re-crosses the session gate that admitted
@@ -309,6 +315,9 @@ type ActionArm =
   | { readonly redo: true }
   | { readonly back: true }
   | { readonly rewind: true }
+  // Revert: drop every pick the session level holds. It writes no config
+  // file, so it names no layer.
+  | { readonly revert: true }
   // Save writes the user layer by default, as every config write does;
   // `ask` has each link bind one of the session's writable layers.
   | { readonly save: true; readonly layer?: LayerChoice }
@@ -382,6 +391,28 @@ export interface RunAction {
 // edited run never runs what was drawn before the edit.
 export function runDeclaration(a: RunAction): string {
   return JSON.stringify([a.run, Object.entries(a.env), a.cwd, a.refreshes]);
+}
+
+// [LAW:one-source-of-truth] Whether a declaration `runDeclaration` spelled
+// declares an environment for its run. It is read here, beside its spelling,
+// so the layout has one owner and no reader indexes into it.
+// [LAW:parse-dont-validate] A text this build's spelling could not have made
+// (another build's, or no declaration at all) does not read, and the caller
+// is told so instead of being answered "none".
+export function runDeclaresEnvironment(declaration: string): Asked<boolean> {
+  const unread: Asked<boolean> = {
+    kind: "failed",
+    reason: "is not a run's declaration as this build spells one",
+  };
+  let spelled: unknown;
+  try {
+    spelled = JSON.parse(declaration);
+  } catch {
+    return unread;
+  }
+  if (!Array.isArray(spelled) || spelled.length !== 4) return unread;
+  const [, env]: readonly unknown[] = spelled;
+  return Array.isArray(env) ? { kind: "ok", value: env.length > 0 } : unread;
 }
 
 export type SlashAction = Extract<ActionDecl, { readonly slash: string }>;

@@ -1,3 +1,4 @@
+import type { DaemonLogger } from "../utils/logger.js";
 // [LAW:single-enforcer] The one builder of what a session's view draws
 // from: its payload, composed from the session's world state, the hook's fields, the client's hints, the session's
 // picks and the depths of its histories — and the globals those picks resolve
@@ -31,7 +32,11 @@ import {
 } from "../facts/world-state.js";
 import { ownValue } from "../utils/plain.js";
 import type { WorldStates } from "./world-states.js";
-import { writableRoles, type SourceOf } from "./render-cache.js";
+import {
+  presetSaveIssue,
+  writableRoles,
+  type SourceOf,
+} from "./render-cache.js";
 import {
   composePayload,
   type ComposeInputs,
@@ -47,9 +52,11 @@ import {
 import {
   readTransition,
   readDealTransition,
+  heldRecord,
+  type RecordRead,
   type SettingsTransitions,
 } from "../renderer-interface/settings-transition.js";
-import { settingCounts, visibleSettings } from "./setting-drafts.js";
+import { settingCounts, sessionSettings } from "./setting-drafts.js";
 import { layerFlags } from "../config/layer-role.js";
 
 // What a session's view draws from: the selections its slots settle and the
@@ -59,6 +66,10 @@ import { layerFlags } from "../config/layer-role.js";
 export interface SessionSource extends ViewSource {
   readonly payload: () => ViewPayload;
   readonly effective: () => EffectiveGlobals;
+  // The same globals resolved over the whole bar: what decides the lane a
+  // bar is drawn on, and what a reset of it leaves, whatever level a view
+  // draws. A view changes what is drawn, never which engine draws it.
+  readonly wholeEffective: () => EffectiveGlobals;
   readonly transition: () => SettingsTransitions;
   readonly settingValues: () => ReadonlyMap<string, string | null>;
   // The session's world state (src/facts/world-state.ts), as the host last
@@ -68,6 +79,7 @@ export interface SessionSource extends ViewSource {
   // client beside the payload, so it never pairs a payload with a request it
   // was not composed from.
   readonly hints: () => ComposeInputs["hints"];
+  readonly sighting: () => ComposeInputs["sighting"];
   // Why the host's last stamp of the session failed, or null when it held:
   // while it is set the bar is drawn from the last document that stamped,
   // and says so.
@@ -81,6 +93,8 @@ export interface SessionSourceDeps {
   readonly worldStates: Pick<WorldStates, "of">;
   // The user's home, which the payload's `home` reads.
   readonly home: string;
+  // The daemon's log, which hears of a stored transition it cannot read.
+  readonly log: DaemonLogger;
   // The session's undo/redo depth — SettingsHistory.depth in the daemon.
   readonly history: (sessionId: SessionId) => HistoryDepth;
   // The session's back depth, measured against the gate of the config its
@@ -94,7 +108,7 @@ export interface SessionSourceDeps {
 export function sessionSource(
   deps: SessionSourceDeps,
 ): SourceOf<SessionSource> {
-  return ({ sessionId, state, store, requested, configAccess }) => {
+  return ({ sessionId, state, store, requested, configAccess, whole }) => {
     const pick = (key: string): string | null =>
       deps.sessionState.get(sessionId, key);
     // [LAW:one-source-of-truth] Every globals field resolved once per change
@@ -102,24 +116,39 @@ export function sessionSource(
     // fields and the draw's options, so a label cannot disagree with the bar.
     // Kept in the view's store, so its subscription to the session-state atom
     // is released with the view (`VariableStore.dispose`).
-    const effective = store.derive("session.effective", "computed", () =>
-      resolveEffectiveGlobals(state.config, pick, (preset) =>
+    const settings = store.derive("session.effective", "computed", () =>
+      sessionSettings(state.config, pick, (preset) =>
         state.authoredRoots.has(preset),
       ),
+    );
+    const wholeEffective = store.derive(
+      "session.wholeEffective",
+      "computed",
+      () => {
+        const { config, authoredRoots } = whole();
+        return resolveEffectiveGlobals(config, pick, (preset) =>
+          authoredRoots.has(preset),
+        );
+      },
     );
     // [LAW:one-source-of-truth] A speed checkpoint changes just the session
     // record. Keep each parsed record (and its cached strips) for the lifetime
     // of its own serialized value, including across unrelated store writes.
-    const record = <T>(key: string, parse: (raw: string | null) => T) => {
+    const record = <T>(
+      key: string,
+      parse: (raw: string | null) => RecordRead<T>,
+    ) => {
       const raw = store.derive(key, "computed", () => pick(key));
-      return store.derive(key + ".parsed", "computed", () => parse(raw.read()));
+      return store.derive(key + ".parsed", "computed", () =>
+        heldRecord(parse(raw.read()), deps.log),
+      );
     };
     const sessionReels = record(SETTINGS_TRANSITION_KEY, readTransition);
     const dealReels = record(DEAL_TRANSITION_KEY, readDealTransition);
     const settingValues = store.derive(
       "session.settingValues",
       "computed",
-      () => visibleSettings(state.config, pick),
+      () => settings.read().values(),
     );
     // Derivations, so each keeps its identity until an input of it moves.
     const compose = store.derive(
@@ -141,11 +170,18 @@ export function sessionSource(
       "computed",
       (): DrawInputs => ({
         sources: [...state.sources.keys()],
-        effective: effective.read(),
+        effective: settings.read().globals,
         configFacts: {
-          ...settingCounts(state.config, state.fileHeldSettings, pick),
+          ...settingCounts(
+            whole().config,
+            state.config,
+            state.fileHeldSettings,
+            pick,
+          ),
+          picked: deps.sessionState.picked(sessionId).size,
           configPath: state.configPath,
           layers: layerFlags(writableRoles(configAccess())),
+          presetSave: presetSaveIssue(configAccess()),
         },
         history: deps.history(sessionId),
         back: deps.navigation(sessionId, state.config),
@@ -166,6 +202,7 @@ export function sessionSource(
       settingValues: () => settingValues.read(),
       payload: () => payload.read(),
       effective: () => draw.read().effective,
+      wholeEffective: () => wholeEffective.read(),
       facts: document,
       // [LAW:types-are-the-program] A digest the document does not carry is a
       // run the host has not read for this session yet.
@@ -174,6 +211,7 @@ export function sessionSource(
       // handed in for this session yet.
       env: (name) => ownValue(document().env, name) ?? UNREAD_ENV,
       hints: () => compose.read().hints,
+      sighting: () => compose.read().sighting,
       failure: () => document().stampFailure,
       selections: () => draw.read().effective,
     };

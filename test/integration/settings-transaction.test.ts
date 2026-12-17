@@ -11,7 +11,7 @@ import path from "node:path";
 import { linksOf, startBar } from "../../scripts/lib/drive-bar";
 import { textOf } from "../../src/render/frame";
 import { DOOR_GLYPH } from "../../src/config/disclosure";
-import { placementDraftKey } from "../../src/config/placement-identity";
+import { placementSettingKey } from "../../src/config/placement-identity";
 import { inProcessRenderer } from "../../src/in-process-renderer";
 import type { SettingsPresentation } from "../../src/renderer/verbs";
 import { reportingClock } from "../../src/daemon/task-throws";
@@ -110,12 +110,12 @@ test("a signed look commits once, hands off, and remains editable through Arrang
         changes: expect.arrayContaining([
           { key: "shade", before: "middle", after: "muted" },
           {
-            key: placementDraftKey(id, "leftEndcap"),
+            key: placementSettingKey(id, "leftEndcap"),
             before: "bar",
             after: "prism",
           },
           {
-            key: placementDraftKey(id, "rightEndcap"),
+            key: placementSettingKey(id, "rightEndcap"),
             before: "bar",
             after: "flame",
           },
@@ -207,7 +207,7 @@ test.each([true, false])(
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-reel-"));
     const config = path.join(dir, "config.json5");
     const authored = JSON.parse(source);
-    authored.globals.transitions = transitions;
+    authored.globals.nativeTransitions = transitions;
     authored.globals.palette =
       '{{ if eq .drawing.by "request" }}nord{{ else }}dracula{{ end }}';
     authored.actions.look.animate = "reel";
@@ -217,8 +217,15 @@ test.each([true, false])(
     authored.segments.controls.template +=
       ' {{ action "reselect" "RESELECT" }}';
     authored.actions.look.settings.push({ key: "theme", value: "dracula" });
-    authored.segments.controls.template = authored.segments.controls.template.replace(".shade.effective", ".shade.shown") + " Theme={{ .theme.shown }}";
-    authored.segments.a.template = authored.segments.a.template.replaceAll(".settings.", ".shownSettings.");
+    authored.segments.controls.template =
+      authored.segments.controls.template.replace(
+        ".shade.effective",
+        ".shade.shown",
+      ) + " Theme={{ .theme.shown }}";
+    authored.segments.a.template = authored.segments.a.template.replaceAll(
+      ".settings.",
+      ".shownSettings.",
+    );
     fs.writeFileSync(config, JSON.stringify(authored));
     const clockAt = (ms: number) => heldClock(new Date(ms), reportingClock);
     let clock = clockAt(1800000000000);

@@ -22,18 +22,19 @@
 //   other than human: a task notification, an auto-continuation).
 // - `interrupt`: the marker Claude Code leaves when a person stops a turn.
 // - `tool-result`: a tool's answer echoed back.
-// - `claude-code`: what passes between the person and Claude Code without
-//   reaching Claude as input — what Claude Code writes on its own (`isMeta`: a
-//   skill's expanded body, a command caveat; a compaction summary; a command's
-//   output) and what a person addresses to Claude Code itself (a built-in
-//   command such as `/clear` or `/model`, a `!` shell command).
+// - `harness`: what passes between the person and the coding agent's harness
+//   without reaching the model as input — what the harness writes on its own
+//   (Claude Code's `isMeta`: a skill's expanded body, a command caveat; a
+//   compaction summary; a command's output; an Antigravity system message) and
+//   what a person addresses to the harness itself (a built-in command such as
+//   `/clear` or `/model`, a `!` shell command).
 export type MessageKind =
   | "response"
   | "prompt"
   | "turn"
   | "interrupt"
   | "tool-result"
-  | "claude-code";
+  | "harness";
 
 // One tool call, as the transcript names it. The id is retained for exactly one
 // reason: it is the only thing that pairs a `tool_result` back to the call it
@@ -79,18 +80,24 @@ export interface EntryActivity {
 // a text block — both forms are read anyway, since one is free).
 const COMMAND_NAME = /<command-name>\s*([^<\s][^<]*?)\s*<\/command-name>/;
 
-function slashCommand(text: unknown): string | undefined {
-  if (typeof text !== "string") return undefined;
-  return COMMAND_NAME.exec(text)?.[1];
+// [LAW:parse-dont-validate] A field of a value a transcript line gives, read
+// without trusting its shape: anything but an object has no fields.
+export function fieldOf(value: unknown, key: string): unknown {
+  return typeof value === "object" && value !== null
+    ? (value as Record<string, unknown>)[key]
+    : undefined;
 }
 
 function todoItems(input: unknown): readonly TodoItem[] | undefined {
-  const todos = (input as { todos?: unknown } | undefined)?.todos;
+  const todos = fieldOf(input, "todos");
   if (!Array.isArray(todos)) return undefined;
   const items: TodoItem[] = [];
   for (const raw of todos) {
-    if (typeof raw !== "object" || raw === null) continue;
-    const { content, activeForm, status } = raw as Record<string, unknown>;
+    const [content, activeForm, status] = [
+      fieldOf(raw, "content"),
+      fieldOf(raw, "activeForm"),
+      fieldOf(raw, "status"),
+    ];
     const active = status === "in_progress";
     const text =
       active && typeof activeForm === "string" ? activeForm : content;
@@ -106,15 +113,12 @@ function todoItems(input: unknown): readonly TodoItem[] | undefined {
 // under two different rules.
 export function turnText(content: unknown): string {
   if (typeof content === "string") return content;
-  if (!Array.isArray(content)) return "";
-  const block = content.find(
-    (b): b is { type: "text"; text: string } =>
-      typeof b === "object" &&
-      b !== null &&
-      (b as { type?: unknown }).type === "text" &&
-      typeof (b as { text?: unknown }).text === "string",
-  );
-  return block?.text ?? "";
+  for (const block of Array.isArray(content) ? content : []) {
+    const text = fieldOf(block, "text");
+    if (fieldOf(block, "type") === "text" && typeof text === "string")
+      return text;
+  }
+  return "";
 }
 
 /**
@@ -134,51 +138,49 @@ export function entryActivity(
   const finished: string[] = [];
   let todos: readonly TodoItem[] | undefined;
 
-  if (Array.isArray(content)) {
-    for (const block of content) {
-      if (typeof block !== "object" || block === null) continue;
-      const b = block as Record<string, unknown>;
-      switch (b.type) {
-        case "tool_use": {
-          const { id, name } = b;
-          if (typeof id !== "string" || typeof name !== "string") break;
-          started.push({ id, name });
-          // The todo list rides its own tool call's input. A later block in the
-          // same entry supersedes an earlier one: it is the newer state.
-          if (name === "TodoWrite") todos = todoItems(b.input) ?? todos;
-          break;
-        }
-        case "tool_result": {
-          const id = b.tool_use_id;
-          if (typeof id === "string") finished.push(id);
-          break;
-        }
-        default:
-          break;
-      }
+  // [LAW:dataflow-not-control-flow] A block of any other type, or no block
+  // at all, contributes nothing.
+  for (const block of Array.isArray(content) ? content : []) {
+    const [type, id, name] = [
+      fieldOf(block, "type"),
+      fieldOf(block, "id"),
+      fieldOf(block, "name"),
+    ];
+    if (
+      type === "tool_use" &&
+      typeof id === "string" &&
+      typeof name === "string"
+    ) {
+      started.push({ id, name });
+      // The todo list rides its own tool call's input. A later block in the
+      // same entry supersedes an earlier one: it is the newer state.
+      if (name === "TodoWrite")
+        todos = todoItems(fieldOf(block, "input")) ?? todos;
     }
+    const answers = fieldOf(block, "tool_use_id");
+    if (type === "tool_result" && typeof answers === "string")
+      finished.push(answers);
   }
 
   // A `<command-name>` tag is the command only in a prompt a person wrote; an
   // assistant echoing the tag back is discussing a command, not running one.
   const command =
-    kind === "prompt" ? slashCommand(turnText(content)) : undefined;
+    kind === "prompt" ? COMMAND_NAME.exec(turnText(content))?.[1] : undefined;
 
-  // [LAW:polishing-by-subtraction] Undefined when there is nothing to say, so
-  // the whole-tree cost scan retains not one extra byte for the entries it folds
-  // (assistant text and usage lines carry no activity at all).
-  if (
-    started.length === 0 &&
-    finished.length === 0 &&
-    todos === undefined &&
-    command === undefined
-  ) {
-    return undefined;
-  }
-  return {
-    ...(started.length > 0 && { started }),
-    ...(finished.length > 0 && { finished }),
-    ...(todos !== undefined && { todos }),
-    ...(command !== undefined && { command }),
-  };
+  // [LAW:polishing-by-subtraction] Undefined when there is nothing to say,
+  // so the whole-tree cost scan retains not one extra byte for the entries it
+  // folds (assistant text and usage lines carry no activity at all), and an
+  // activity holds only the keys it has something to say under.
+  const said =
+    started.length + finished.length > 0 ||
+    todos !== undefined ||
+    command !== undefined;
+  return said
+    ? {
+        ...(started.length > 0 && { started }),
+        ...(finished.length > 0 && { finished }),
+        ...(todos !== undefined && { todos }),
+        ...(command !== undefined && { command }),
+      }
+    : undefined;
 }

@@ -13,12 +13,13 @@ import {
 import { join } from "path";
 import { tmpdir } from "os";
 import type { ClaudeHookData } from "../../src/utils/claude";
-import { ABSENT, failed, ok, pendingOf } from "../../src/utils/outcome";
+import { ABSENT, failed, ok, PENDING } from "../../src/utils/outcome";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { checkedHook, statusHook } from "../../scripts/lib/hook-data";
 import { mainChain } from "../helpers/transcript-records";
 import { transcriptWindows } from "../helpers/transcript-windows";
 
+import { claudeTranscript } from "../helpers/transcript-windows";
 describe("Metrics Provider", () => {
   let tempDir: string;
   let ledger: RefreshLedger;
@@ -69,7 +70,7 @@ describe("Metrics Provider", () => {
 
     const outcome = await metricsProvider.refresh(
       sessionIdOf("test-session"),
-      transcriptPath,
+      claudeTranscript(transcriptPath),
       "change",
     );
 
@@ -104,7 +105,7 @@ describe("Metrics Provider", () => {
 
     const outcome = await metricsProvider.refresh(
       sessionIdOf("meta-session"),
-      transcriptPath,
+      claudeTranscript(transcriptPath),
       "change",
     );
     expect(outcome.kind === "ok" && outcome.value).toMatchObject({
@@ -130,7 +131,7 @@ describe("Metrics Provider", () => {
 
     const outcome = await metricsProvider.refresh(
       sessionIdOf("clock-session"),
-      transcriptPath,
+      claudeTranscript(transcriptPath),
       "change",
     );
     expect(outcome.kind === "ok" && outcome.value.lastResponseTime).toBe(25);
@@ -153,7 +154,7 @@ describe("Metrics Provider", () => {
 
     const outcome = await metricsProvider.refresh(
       sessionIdOf("turn-session"),
-      transcriptPath,
+      claudeTranscript(transcriptPath),
       "change",
     );
     expect(outcome.kind === "ok" && outcome.value.lastResponseTime).toBe(5);
@@ -164,7 +165,7 @@ describe("Metrics Provider", () => {
   it("handles missing transcript gracefully", async () => {
     const outcome = await metricsProvider.refresh(
       sessionIdOf("nonexistent-session"),
-      join(tempDir, "nonexistent.jsonl"),
+      claudeTranscript(join(tempDir, "nonexistent.jsonl")),
       "change",
     );
 
@@ -183,7 +184,7 @@ describe("Metrics Provider", () => {
 
     const outcome = await metricsProvider.refresh(
       sessionIdOf("locked-session"),
-      transcriptPath,
+      claudeTranscript(transcriptPath),
       "change",
     );
     chmodSync(transcriptPath, 0o644);
@@ -210,7 +211,7 @@ describe("Metrics Provider", () => {
 
     writeFileSync(transcriptPath, v1);
     utimesSync(transcriptPath, fixedMtime, fixedMtime);
-    const warm = await metricsProvider.refresh(sessionIdOf("cache-session"), transcriptPath, "change");
+    const warm = await metricsProvider.refresh(sessionIdOf("cache-session"), claudeTranscript(transcriptPath), "change");
     expect(warm.kind === "ok" && warm.value.messageCount).toBe(2);
 
     // Mutate content but hold mtime identical: foldMetrics's mtime gate is
@@ -221,7 +222,7 @@ describe("Metrics Provider", () => {
     utimesSync(transcriptPath, fixedMtime, fixedMtime);
     const cached = await metricsProvider.refresh(
       sessionIdOf("cache-session"),
-      transcriptPath,
+      claudeTranscript(transcriptPath),
       "change",
     );
     expect(cached.kind === "ok" && cached.value.messageCount).toBe(2);
@@ -236,7 +237,7 @@ describe("Metrics Provider", () => {
     writeFileSync(transcriptPath, userLine() + userLine());
     let mtime = 1_700_000_000;
     utimesSync(transcriptPath, mtime, mtime);
-    const first = await metricsProvider.refresh(sessionIdOf("inc-session"), transcriptPath, "change");
+    const first = await metricsProvider.refresh(sessionIdOf("inc-session"), claudeTranscript(transcriptPath), "change");
     expect(first.kind === "ok" && first.value.messageCount).toBe(2);
     // No assistant turn yet → no user→assistant pair → no response time.
     expect(first.kind === "ok" && first.value.lastResponseTime).toBeNull();
@@ -246,7 +247,7 @@ describe("Metrics Provider", () => {
     // that happens to also be 3 — verified next by appending a non-user line.
     appendFileSync(transcriptPath, userLine());
     utimesSync(transcriptPath, ++mtime, mtime);
-    const second = await metricsProvider.refresh(sessionIdOf("inc-session"), transcriptPath, "change");
+    const second = await metricsProvider.refresh(sessionIdOf("inc-session"), claudeTranscript(transcriptPath), "change");
     expect(second.kind === "ok" && second.value.messageCount).toBe(3);
     expect(second.kind === "ok" && second.value.lastResponseTime).toBeNull();
 
@@ -267,7 +268,7 @@ describe("Metrics Provider", () => {
       }),
     );
     utimesSync(transcriptPath, ++mtime, mtime);
-    const third = await metricsProvider.refresh(sessionIdOf("inc-session"), transcriptPath, "change");
+    const third = await metricsProvider.refresh(sessionIdOf("inc-session"), claudeTranscript(transcriptPath), "change");
     expect(third.kind === "ok" && third.value.messageCount).toBe(3);
     expect(third.kind === "ok" && third.value.lastResponseTime).toBeCloseTo(
       1.0,
@@ -281,7 +282,7 @@ describe("Metrics Provider", () => {
 
     const outcome = await metricsProvider.refresh(
       sessionIdOf("empty-session"),
-      transcriptPath,
+      claudeTranscript(transcriptPath),
       "change",
     );
 
@@ -326,8 +327,8 @@ describe("metricsOver", () => {
   });
 
   it("carries a fold not answered or failed as it stands", () => {
-    expect(metricsOver(pendingOf("unread"), hook(cost))).toEqual(
-      pendingOf("unread"),
+    expect(metricsOver(PENDING, hook(cost))).toEqual(
+      PENDING,
     );
     const failure = failed("unreadable", "read");
     expect(metricsOver(failure, hook(cost))).toBe(failure);

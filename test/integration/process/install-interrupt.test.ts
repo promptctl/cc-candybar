@@ -41,6 +41,7 @@ test("Ctrl-C during the install's question ends the installer and everything the
          ...world,
          host: { ...world.host, home },
          claudeSettings: { userFile, managedDir },
+         antigravitySettings: home + "/.gemini/antigravity-cli/settings.json",
        });`,
       home,
       userFile,

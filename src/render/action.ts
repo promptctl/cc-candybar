@@ -36,6 +36,7 @@ import type { VariableStore } from "../var-system/store.js";
 import type { SourceRegistry } from "../var-system/sources.js";
 import { toString as varToString } from "../var-system/types.js";
 import { buildScope } from "../template-engine/scope.js";
+import { evaluatePlain } from "../template-engine/engine.js";
 import {
   dealDeclaration,
   settingWritePairs,
@@ -67,7 +68,11 @@ import {
   EXPRESSION_SLOT_OF_KEY,
 } from "../config/setting-projections.js";
 import { actionValueSpelling } from "../config/loader/persist-target.js";
-import { memberDomainOf, type SettingRow } from "../config/setting-table.js";
+import {
+  keyDomain,
+  memberDomainOf,
+  type SettingRow,
+} from "../config/setting-table.js";
 import { controlApply } from "../config/setting-control.js";
 import type { MemberDomain } from "../config/member-domain.js";
 import type { ExpressionSlot } from "../themes/policy.js";
@@ -82,6 +87,7 @@ import {
   VERB_REDO,
   VERB_BACK,
   VERB_REWIND,
+  VERB_REVERT,
   VERB_RESET_CONFIG,
   VERB_RING_CONFIG,
   VERB_RING_STATE,
@@ -302,6 +308,9 @@ type CompiledActionShape =
   // A step of the session's navigation history — the same keyless shape.
   | { readonly kind: "back" }
   | { readonly kind: "rewind" }
+  // Drop every pick the session level holds — the daemon reads which at
+  // click time.
+  | { readonly kind: "revert" }
   // Write every unsaved setting — the daemon derives which at click time — to
   // a layer, or to the one the click binds (`ask`).
   | { readonly kind: "save"; readonly layer: LayerChoice }
@@ -585,6 +594,7 @@ const VERB_NEEDS: Readonly<
   "preset-save": [],
   redo: [],
   reset: [],
+  revert: [],
   rewind: [],
   run: [],
   save: [],
@@ -640,7 +650,7 @@ function compileAction(
       const domain = resolveOptionDomain(action.from, perConfigDomains);
       return {
         kind: "set-option",
-        spell: actionValueSpelling("set", action.set) ?? String,
+        spell: actionValueSpelling("set", action.set),
         key: action.set,
         stateVar,
         options: [...domain.members],
@@ -650,7 +660,7 @@ function compileAction(
       };
     }
     if ("toggleMember" in action) {
-      const domain = memberDomainOf(settings.get(action.set));
+      const domain = memberDomainOf(keyDomain(settings, action.set));
       if (domain === undefined)
         throw new Error(
           `toggleMember action "${name}" needs a multi-select setting at "${action.set}"`,
@@ -698,7 +708,7 @@ function compileAction(
       const domain = resolveOptionDomain(action.from, perConfigDomains);
       return {
         kind: "persist-option",
-        spell: actionValueSpelling("persist", action.persist) ?? String,
+        spell: actionValueSpelling("persist", action.persist),
         key: action.persist,
         layer,
         stateVar,
@@ -795,6 +805,7 @@ function compileAction(
   if ("redo" in action) return { kind: "redo" };
   if ("back" in action) return { kind: "back" };
   if ("rewind" in action) return { kind: "rewind" };
+  if ("revert" in action) return { kind: "revert" };
   if ("save" in action) return { kind: "save", layer: action.layer };
   if ("preset" in action) {
     const { layer } = action;
@@ -997,13 +1008,6 @@ export function clickSession(
   reader: string,
 ): SessionId {
   return renderBinding(runtime, reader).registry.session();
-}
-
-function evalTemplate(tpl: Template<RichText>, scope: object): string {
-  return tpl
-    .evaluate(scope)
-    .map((f) => f.plain)
-    .join("");
 }
 
 // The current mark, as bold, and the drawn link when the draw offers one: a
@@ -1266,7 +1270,7 @@ function actionEffects(
         effects: [
           {
             verb: VERB_COPY,
-            args: [evalTemplate(c.text, buildScope(store))],
+            args: [evaluatePlain(c.text, buildScope(store))],
           },
         ],
         active: false,
@@ -1276,7 +1280,7 @@ function actionEffects(
         effects: [
           {
             verb: VERB_OPEN_VSCODE,
-            args: [evalTemplate(c.target, buildScope(store))],
+            args: [evaluatePlain(c.target, buildScope(store))],
           },
         ],
         active: false,
@@ -1366,6 +1370,11 @@ function actionEffects(
         effects: [{ verb: VERB_REWIND, args: [sessionId] }],
         active: false,
       };
+    case "revert":
+      return {
+        effects: [{ verb: VERB_REVERT, args: [sessionId] }],
+        active: false,
+      };
     // [LAW:no-silent-failure] A save that asks writes the layer its click
     // binds, and one drawn without a layer to bind is the author's error,
     // said on the bar — never a write to some layer it did not name.
@@ -1401,7 +1410,7 @@ function actionEffects(
             VERB_DELETE_PRESET,
             sessionId,
             c.layer,
-            evalTemplate(c.name, buildScope(store)),
+            evaluatePlain(c.name, buildScope(store)),
           ),
         ],
         active: false,
@@ -1419,11 +1428,11 @@ function actionEffects(
     case "run": {
       const scope = buildScope(store);
       const evaluated = {
-        run: c.argv.map((item) => evalTemplate(item, scope)),
+        run: c.argv.map((item) => evaluatePlain(item, scope)),
         env: Object.fromEntries(
           c.env.map(([variable, value]) => [
             variable,
-            evalTemplate(value, scope),
+            evaluatePlain(value, scope),
           ]),
         ),
       };

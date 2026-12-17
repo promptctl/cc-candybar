@@ -90,7 +90,7 @@ function renderer(
   readonly dispose: () => void;
 } {
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
   const opts = {
     endcaps: "powerline" as const,
@@ -300,6 +300,8 @@ describe("globals.effect: the whole bar wears a looping effect", () => {
         effect: "bar" as const,
         leftEndcap: "bar" as const,
         rightEndcap: "bar" as const,
+        preset: "test",
+        segment: "label",
         ground: lights[0]!,
         light: lights[i % lights.length]!,
       },

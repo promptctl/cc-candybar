@@ -5,7 +5,7 @@ import type { DaemonLogger } from "../utils/logger.js";
 import { parseSessionId, type SessionId } from "./foundations/session-id.js";
 import type { PaneProcess } from "./pane-visibility.js";
 import type { SourceEdges, SourceProof } from "./tmux-source-authority.js";
-import { PROCESS_START_ENV } from "../proc/process-fingerprint.js";
+import { PROCESS_START_ENV, PS_BOUND } from "../proc/process-fingerprint.js";
 
 interface Member {
   readonly pid: number;
@@ -80,17 +80,17 @@ interface RecordFact {
 }
 
 // [LAW:one-source-of-truth] When the interactive Claude Code process `pid`
-// started, by its own record under `configDir`: null for a process that
+// started, by its own record in `recordDir`: null for a process that
 // keeps none.
 // [LAW:no-silent-failure] A record that is there and does not read ties the
 // process to no start either, and the log says why, since a `/clear` then
 // carries nothing over.
 export function claudeProcessStart(
-  configDir: string,
+  recordDir: string,
   pid: number,
   log: DaemonLogger,
 ): string | null {
-  const file = path.join(configDir, "sessions", `${pid}.json`);
+  const file = path.join(recordDir, `${pid}.json`);
   let fact: RecordFact | null;
   try {
     fact = record(file);
@@ -105,11 +105,11 @@ export function claudeProcessStart(
 }
 
 export function claudeSessionMatches(
-  configDir: string,
+  recordDir: string,
   pid: number,
   sid: SessionId,
 ): boolean {
-  const fact = record(path.join(configDir, "sessions", `${pid}.json`));
+  const fact = record(path.join(recordDir, `${pid}.json`));
   return fact?.pid === pid && fact.sid === sid;
 }
 
@@ -177,7 +177,7 @@ export function createTmuxSourceEdges(
           "pid=,ppid=,pgid=,tpgid=,tty=,lstart=",
         ],
         category: "process-fingerprint",
-        timeoutMs: 2000,
+        timeoutMs: PS_BOUND,
         envOverlay: PROCESS_START_ENV,
       });
       if (!result.ok)

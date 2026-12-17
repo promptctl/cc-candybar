@@ -1,3 +1,126 @@
+## [1.288.0](https://github.com/promptctl/cc-candybar/compare/v1.287.4...v1.288.0) (2026-12-17)
+
+### Features
+
+* **settings:** use the animation preferences of the renderer drawing the bar ([#1145](https://github.com/promptctl/cc-candybar/issues/1145)) ([85bc699](https://github.com/promptctl/cc-candybar/commit/85bc699cff1bb54b8eec55fd4ca56c22b23f1db3))
+
+## [1.287.4](https://github.com/promptctl/cc-candybar/compare/v1.287.3...v1.287.4) (2026-12-16)
+
+### Bug Fixes
+
+* **window:** draw the frame ring from the run's own box, as encircle does ([#1138](https://github.com/promptctl/cc-candybar/issues/1138)) ([dbf43c3](https://github.com/promptctl/cc-candybar/commit/dbf43c36edbea3f33e844e180b36dea2796b39d1))
+
+## [1.287.3](https://github.com/promptctl/cc-candybar/compare/v1.287.2...v1.287.3) (2026-12-16)
+
+### Bug Fixes
+
+* say on every bar when a settings restoration fails again ([#1137](https://github.com/promptctl/cc-candybar/issues/1137)) ([05157ae](https://github.com/promptctl/cc-candybar/commit/05157ae82b5978ba15c2a9e6c65efe032bcee49f))
+
+## [1.287.2](https://github.com/promptctl/cc-candybar/compare/v1.287.1...v1.287.2) (2026-12-16)
+
+### Bug Fixes
+
+* give parsed transcript entries complete counts and a decided model ([#1136](https://github.com/promptctl/cc-candybar/issues/1136)) ([3afa808](https://github.com/promptctl/cc-candybar/commit/3afa80851001126ca2a9965f88174503a753d40d))
+
+## [1.287.1](https://github.com/promptctl/cc-candybar/compare/v1.287.0...v1.287.1) (2026-12-16)
+
+### Bug Fixes
+
+* **proc:** a launcher settles though its warning sink throws, and a process main warns with a message ([#1135](https://github.com/promptctl/cc-candybar/issues/1135)) ([93c5caa](https://github.com/promptctl/cc-candybar/commit/93c5caad8ae3ca916750cda32e25848804cf16d7))
+* **recording:** rule on every field a recording holds, and refuse config text a landing answers or a turn writes ([#1140](https://github.com/promptctl/cc-candybar/issues/1140)) ([99ccf3a](https://github.com/promptctl/cc-candybar/commit/99ccf3a06b261d747fd7018a2494c070270ed520))
+
+## [1.287.0](https://github.com/promptctl/cc-candybar/compare/v1.286.0...v1.287.0) (2026-12-16)
+
+### Features
+
+* **render:** assemble Juiced bars from fitted glyphs ([#1133](https://github.com/promptctl/cc-candybar/issues/1133)) ([e319829](https://github.com/promptctl/cc-candybar/commit/e319829e3732145dcc1f9c69f86964cb8c9ae357))
+
+### Bug Fixes
+
+* hold a preset-scoped stepper to its field's grid, and answer a control domain and a frame's displayed events once ([#1139](https://github.com/promptctl/cc-candybar/issues/1139)) ([81ab4f4](https://github.com/promptctl/cc-candybar/commit/81ab4f4a751ec956dd463f92baf72b282b22caa6))
+* **window:** isolate native tests and correct WebKit's encircle stroke ([#1132](https://github.com/promptctl/cc-candybar/issues/1132)) ([bac94a9](https://github.com/promptctl/cc-candybar/commit/bac94a9f1c26492fe72e4eecf2ed318740f3b8e7))
+
+## [1.286.0](https://github.com/promptctl/cc-candybar/compare/v1.285.2...v1.286.0) (2026-12-16)
+
+### Features
+
+* Candybar transitions and physical motion ([#1129](https://github.com/promptctl/cc-candybar/issues/1129)) ([444cab8](https://github.com/promptctl/cc-candybar/commit/444cab8d69de22463254aa0a69ed721da8a28603)), closes [#1128](https://github.com/promptctl/cc-candybar/issues/1128) [#1130](https://github.com/promptctl/cc-candybar/issues/1130)
+
+## [1.285.2](https://github.com/promptctl/cc-candybar/compare/v1.285.1...v1.285.2) (2026-12-16)
+
+### Bug Fixes
+
+* correct guide and renderer defects found reviewing [#1120](https://github.com/promptctl/cc-candybar/issues/1120) ([#1127](https://github.com/promptctl/cc-candybar/issues/1127)) ([678ef2b](https://github.com/promptctl/cc-candybar/commit/678ef2baf92454c18f56f88452bb553adf72856d))
+
+## [1.285.1](https://github.com/promptctl/cc-candybar/compare/v1.285.0...v1.285.1) (2026-12-16)
+
+### Bug Fixes
+
+* **render:** use released template and rendering APIs without local patches ([#1131](https://github.com/promptctl/cc-candybar/issues/1131)) ([49c9049](https://github.com/promptctl/cc-candybar/commit/49c9049216ef4cc1cd75d59e8f7b108f983e5364))
+
+## [1.285.0](https://github.com/promptctl/cc-candybar/compare/v1.284.2...v1.285.0) (2026-12-15)
+
+### Features
+
+* **settings:** a per-segment setting is held by address at every level ([#1123](https://github.com/promptctl/cc-candybar/issues/1123)) ([1e814ed](https://github.com/promptctl/cc-candybar/commit/1e814ed36fa2497729c0035836f0e136c81604a5))
+
+## [1.284.2](https://github.com/promptctl/cc-candybar/compare/v1.284.1...v1.284.2) (2026-12-15)
+
+### Bug Fixes
+
+* **config:** one broken config file never takes the others down ([#1121](https://github.com/promptctl/cc-candybar/issues/1121)) ([dd14533](https://github.com/promptctl/cc-candybar/commit/dd145338b6aba63399a897afe3fc3d4af14111f6))
+
+### Performance Improvements
+
+* **config:** a load judges each template once while a config that passed it lives ([#1126](https://github.com/promptctl/cc-candybar/issues/1126)) ([52a7e62](https://github.com/promptctl/cc-candybar/commit/52a7e624d44e0b58de1b3a1863280f11bd697f6c))
+
+## [1.284.1](https://github.com/promptctl/cc-candybar/compare/v1.284.0...v1.284.1) (2026-12-15)
+
+### Bug Fixes
+
+* **test:** give the Chrome replays a timeout that covers a cold start and log each run's time ([#1114](https://github.com/promptctl/cc-candybar/issues/1114)) ([4f0eb81](https://github.com/promptctl/cc-candybar/commit/4f0eb8116887862843f7f61658553e1bf1d7fb85))
+
+## [1.284.0](https://github.com/promptctl/cc-candybar/compare/v1.283.1...v1.284.0) (2026-12-14)
+
+### Features
+
+* **settings:** save to the level the bar shows, and confirm without the bar moving ([#1117](https://github.com/promptctl/cc-candybar/issues/1117)) ([30eb9aa](https://github.com/promptctl/cc-candybar/commit/30eb9aab81dec049b876b57b2befe7f2fba0e2b5))
+
+### Bug Fixes
+
+* **window:** the diagnostics viewer shows whole on every surface, and the window lies over Claude Code's statusline ([#1102](https://github.com/promptctl/cc-candybar/issues/1102)) ([9e3e031](https://github.com/promptctl/cc-candybar/commit/9e3e03186c1285f2a98b0a3bdaceb7fffdef0172))
+
+## [1.283.1](https://github.com/promptctl/cc-candybar/compare/v1.283.0...v1.283.1) (2026-12-14)
+
+### Bug Fixes
+
+* **test:** run a process-tier worker per two cores ([#1115](https://github.com/promptctl/cc-candybar/issues/1115)) ([d7d4e07](https://github.com/promptctl/cc-candybar/commit/d7d4e07bb289b741ebf9ae6f69926501e3b79da2))
+
+## [1.283.0](https://github.com/promptctl/cc-candybar/compare/v1.282.0...v1.283.0) (2026-12-14)
+
+### Features
+
+* **settings:** draw a session's bar at one saved level ([#1106](https://github.com/promptctl/cc-candybar/issues/1106)) ([bc40fb9](https://github.com/promptctl/cc-candybar/commit/bc40fb9db51eff0481d4baa772e5f7d36a72ae9d))
+
+## [1.282.0](https://github.com/promptctl/cc-candybar/compare/v1.281.0...v1.282.0) (2026-12-14)
+
+### Features
+
+* **agents:** every agent definition says how to start the agent ([#1101](https://github.com/promptctl/cc-candybar/issues/1101)) ([0ed7db7](https://github.com/promptctl/cc-candybar/commit/0ed7db73943aa4444ff974ed6ef1c36db491d976))
+
+## [1.281.0](https://github.com/promptctl/cc-candybar/compare/v1.280.3...v1.281.0) (2026-12-14)
+
+### Features
+
+* **agents:** draw the bar in Antigravity CLI through one agent definition per coding agent ([#1096](https://github.com/promptctl/cc-candybar/issues/1096)) ([00917d2](https://github.com/promptctl/cc-candybar/commit/00917d2991af2a02c361375df50865d848e184cb))
+* **settings:** revert drops every unsaved setting in one undoable click ([#1100](https://github.com/promptctl/cc-candybar/issues/1100)) ([b7a2551](https://github.com/promptctl/cc-candybar/commit/b7a255183f4cdac0145470a403b8313f9650889b))
+
+## [1.280.3](https://github.com/promptctl/cc-candybar/compare/v1.280.2...v1.280.3) (2026-12-14)
+
+### Bug Fixes
+
+* **render:** a statusline request draws once and never waits for a newer world state ([#1097](https://github.com/promptctl/cc-candybar/issues/1097)) ([a0826b7](https://github.com/promptctl/cc-candybar/commit/a0826b7489280e7f26f3328347af60fb9d895cf0))
+
 ## [1.280.2](https://github.com/promptctl/cc-candybar/compare/v1.280.1...v1.280.2) (2026-12-14)
 
 ### Bug Fixes

@@ -24,7 +24,6 @@ import {
 import type { Run } from "../facts/source-identity";
 import type { SourceId, WorldState } from "../facts/world-state";
 import type { WireFrame } from "../render/frame";
-import type { Awaiting } from "../facts/awaited";
 import type { Readings, Tick } from "../utils/instant";
 import type { Field } from "../utils/logfmt";
 import type { LogLine } from "../utils/logger";
@@ -66,6 +65,7 @@ export interface RendererBoot extends Grows {
   readonly settingsSchema?: number;
   readonly settingsReels?: true;
   readonly settingsTransactions?: true;
+  readonly juicedStartup?: true;
   readonly locations: Locations & Grows;
   readonly region: RegionalSettings & Grows;
   readonly memoryLimitBytes: ByteCount;
@@ -279,7 +279,7 @@ export type Notification =
       // A request's opening turn, delivered ahead of it: the session's
       // context as its newest request names it. Its turn opens the session's
       // view, so the output names what the view reads before the request
-      // waits on it. It carries no config: that is its origin's, which the
+      // draws it. It carries no config: that is its origin's, which the
       // renderer subscribes (`Subscriptions.configs`).
       readonly kind: "context";
       readonly context: CheckedRenderRequest;
@@ -288,6 +288,10 @@ export type Notification =
       // one value, so a renderer never holds a context beside a document read
       // at another request's keys.
       readonly worldState: WorldState;
+      // [LAW:no-ambient-temporal-coupling] This request introduces a fresh
+      // session, including its initial engine handoff. Restored contexts
+      // use the collector's live facts without this arrival's admission.
+      readonly startup?: true;
     }
   | {
       // [LAW:one-source-of-truth] What discovery found at `origin`, which the
@@ -299,9 +303,9 @@ export type Notification =
       readonly config: ConfigSnapshot;
     }
   | {
-      // A request of a session whose `context` came before it, delivered once
-      // its wait on the session's world state has ended in the host: the
-      // turn draws at once, from the world state the renderer holds.
+      // A request of a session whose `context` came before it, delivered after
+      // that context: the turn draws at once, from the world state the renderer
+      // holds.
       readonly kind: "request";
       readonly id: RequestId;
       readonly context: CheckedRenderRequest;
@@ -333,7 +337,7 @@ export type Notification =
       // The host ended the session: the renderer lets go of what it holds
       // of it, its stored state included, and its document goes however the
       // turn ends, answered or threw, so the host's next record for the
-      // session starts again at seq 1, and its next input hands it again.
+      // session starts fresh, and its next input hands it again.
       readonly kind: "retire";
       readonly session: SessionId;
     }
@@ -438,10 +442,6 @@ export interface Present {
   // Read through `parseFrame`: its Infinity crosses as null.
   readonly frame: WireFrame;
   readonly displayedEvents?: readonly DaemonEvent[];
-  // [LAW:single-enforcer] What the draw says the frame still owes, about the
-  // world state it drew from: the host waits for a later world state to be
-  // stamped (`Collector.moved`) while it is owed, and for nothing else.
-  readonly awaiting: Awaiting;
   // [LAW:single-enforcer] What the frame met that went wrong, whole: the host
   // judges it against what the session's last written event stated, and a
   // render whose trouble moved writes its event, as one that failed or that
@@ -526,6 +526,8 @@ export type Act = { readonly id: EffectId } & (
       // and refused unless it shows the bare input box, then the line goes in.
       readonly kind: "type-slash";
       readonly session: SessionId;
+      // The session's agent, whose prompt protocol the line is typed in.
+      readonly agent: string;
       readonly pane: TmuxHint;
       readonly line: SlashLine;
     }

@@ -4,21 +4,23 @@
 //
 // A fake keeps what its reader answered as a real owner keeps its source's
 // value: a keyed lane (git, tmux) is declared into a lane that is
-// pending from its first read until its reader lands, so a request waits on it
-// as on the real one; a request lane (session, today, speed, context, metrics,
+// pending from its first read until its reader lands, as the real owner's is;
+// a request lane (session, today, speed, context, metrics,
 // activity, cache, autocompact) stores what its refresh's reader answered, and
 // a draw reads that back. So a test says what a lane answers, and the payload
 // reads it the way it reads the daemon's. `requestPayload` below declares
 // the lanes over the fakes as the collector declares a session's.
 
+import type { TranscriptRef } from "../../../src/utils/transcript-types";
 import { NO_DISPLAY_ISSUES } from "./displays";
 import { SAMPLE_CALENDAR } from "./sample-region.js";
 import type { SessionEnvironment } from "../../../src/daemon/foundations/session-env";
 import { daemonFactsOf } from "./daemon-facts";
-import { observable, runInAction } from "mobx";
+import { observable, runInAction, when } from "mobx";
 import { References } from "../../../src/utils/references";
 import type { SessionUsageStore } from "../../../src/daemon/cache/session-usage-store";
 import { HOST } from "../host";
+import type { TodayTarget } from "../../../src/agents/types";
 import type { ManagedStorage } from "../../../src/daemon/cache/managed-storage";
 
 // [LAW:no-silent-failure] The storage owner of a rig whose configs declare no
@@ -44,13 +46,14 @@ import type { Instant } from "../../../src/utils/instant";
 import {
   ABSENT,
   isPending,
-  pendingOf,
+  ok,
+  PENDING,
   type Outcome,
   type PayloadNode,
   type Pending,
   type Reading,
 } from "../../../src/utils/outcome";
-import type { Current, Lane } from "../../../src/utils/reading";
+import type { Lane } from "../../../src/utils/reading";
 import {
   HostService,
   type HostReads,
@@ -58,7 +61,6 @@ import {
 import { assembleFacts } from "../../../src/daemon/facts-assembly";
 import { instantOf } from "../../../src/utils/instant";
 import { settledWorld } from "./settled";
-import { spelled } from "../../../src/facts/awaited";
 import {
   composePayload,
   todayOf,
@@ -111,19 +113,16 @@ const lane = <T>(answer: Loose): Answer<T> => answer as Answer<T>;
 function keyed<A extends unknown[], T>(
   read: (references: References, ...args: A) => Loose,
 ) {
-  const values = observable.map<string, Current<T>>({}, { deep: false });
-  return (references: References, ...args: A): Current<T> => {
+  const values = observable.map<string, Reading<T>>({}, { deep: false });
+  return (references: References, ...args: A): Reading<T> => {
     const key = JSON.stringify(args);
     const known = values.get(key);
     if (known !== undefined) return known;
-    const landed = Promise.resolve(lane<T>(read(references, ...args))).then(
-      (outcome) => {
-        runInAction(() => values.set(key, outcome));
-      },
-    );
-    const pending: Current<T> = { kind: "pending", why: "unread", landed };
-    runInAction(() => values.set(key, pending));
-    return pending;
+    void Promise.resolve(lane<T>(read(references, ...args))).then((outcome) => {
+      runInAction(() => values.set(key, outcome));
+    });
+    runInAction(() => values.set(key, PENDING));
+    return PENDING;
   };
 }
 
@@ -137,8 +136,7 @@ function refreshed<T>() {
       runInAction(() => stored.set(sessionId, outcome));
       return outcome;
     },
-    read: (sessionId: string): Reading<T> =>
-      stored.get(sessionId) ?? pendingOf("unread"),
+    read: (sessionId: string): Reading<T> => stored.get(sessionId) ?? PENDING,
   };
 }
 
@@ -188,9 +186,8 @@ export function todayReadingOf(inputs: LanedInputs) {
   return readingsOf(inputs, inputs.lanes()).today;
 }
 
-// A request's wait over the inputs' lanes, as the daemon settles one over its
-// world state (`settledWorld`): the document is stamped again on every owner
-// landing the wait hears.
+// A test's wait over the inputs' lanes, as `settledWorld` waits over a world
+// state: the document is stamped again on every owner landing the wait hears.
 export async function settleLanes(inputs: LanedInputs): Promise<void> {
   await settledWorld(
     () => documentOf(inputs),
@@ -233,12 +230,12 @@ export function fakeTmux(
 export function fakeUsage(
   readers: {
     readonly usage?: (sessionId: string) => Loose;
-    // The day sums of the directory set declared at `claudeConfigDir`, as its
-    // scan answered them.
-    readonly today?: (claudeConfigDir: string | undefined) => Outcome<DaySums>;
+    // The day sums of the transcript tree `target` scans, as its scan
+    // answered them.
+    readonly today?: (target: TodayTarget) => Outcome<DaySums>;
     readonly speed?: (
       sessionId: string,
-      transcriptPath: string | undefined,
+      transcriptPath: string,
       nowMs: number,
     ) => Loose;
   } = {},
@@ -249,18 +246,17 @@ export function fakeUsage(
   const usage = refreshed<TranscriptUsage>();
   const speed = refreshed<SpeedObservation>();
   // A directory set's scans: not answered until the first lands.
-  const scans = keyed<[string | undefined], DaySums>(
-    (_references, claudeConfigDir) =>
-      readers.today?.(claudeConfigDir) ?? ABSENT,
+  const scans = keyed<[TodayTarget], DaySums>(
+    (_references, target) => readers.today?.(target) ?? ABSENT,
   );
   return {
     // A refresh's lanes over its session, as the real store's `refresh`.
-    refresh: (sessionId: string, transcriptPath: string | undefined) => ({
+    refresh: (sessionId: string, transcript: TranscriptRef) => ({
       usage: () => usage.store(sessionId, readers.usage?.(sessionId) ?? ABSENT),
       speed: (nowMs: number) =>
         speed.store(
           sessionId,
-          readers.speed?.(sessionId, transcriptPath, nowMs) ?? ABSENT,
+          readers.speed?.(sessionId, transcript.path, nowMs) ?? ABSENT,
         ),
     }),
     usageOf: (sessionId: string): Reading<TranscriptUsage> =>
@@ -268,12 +264,12 @@ export function fakeUsage(
     // What the reader gave for the set, once its first scan lands.
     declareToday: (
       references: References,
-      claudeConfigDir: string | undefined,
+      target: TodayTarget,
     ): Lane<DaySums> => {
-      scans(references, claudeConfigDir);
-      return { current: () => scans(references, claudeConfigDir) };
+      scans(references, target);
+      return { current: () => scans(references, target) };
     },
-    daysOutside: (): Outcome<never> => ABSENT,
+    daysOutside: () => ok({}),
     speedOf: (sessionId: string): Reading<SpeedObservation> =>
       speed.read(sessionId),
   };
@@ -286,8 +282,8 @@ export function fakeContext(
 ) {
   const lane = refreshed<number>();
   return {
-    refresh: (sessionId: string, transcriptPath: string) =>
-      lane.store(sessionId, read(sessionId, transcriptPath)),
+    refresh: (sessionId: string, transcript: TranscriptRef) =>
+      lane.store(sessionId, read(sessionId, transcript.path)),
     tokensOf: (sessionId: string): Reading<number> => lane.read(sessionId),
   };
 }
@@ -299,8 +295,8 @@ export function fakeMetrics(
 ) {
   const lane = refreshed<MetricsFold>();
   return {
-    refresh: (sessionId: string, transcriptPath: string) =>
-      lane.store(sessionId, read(sessionId, transcriptPath)),
+    refresh: (sessionId: string, transcript: TranscriptRef) =>
+      lane.store(sessionId, read(sessionId, transcript.path)),
     foldOf: (sessionId: string): Reading<MetricsFold> => lane.read(sessionId),
   };
 }
@@ -310,8 +306,8 @@ export function fakeActivity(
 ) {
   const lane = refreshed<ActivityInfo>();
   return {
-    refresh: (sessionId: string, transcriptPath: string) =>
-      lane.store(sessionId, read(sessionId, transcriptPath)),
+    refresh: (sessionId: string, transcript: TranscriptRef) =>
+      lane.store(sessionId, read(sessionId, transcript.path)),
     activityOf: (sessionId: string): Reading<ActivityInfo> =>
       lane.read(sessionId),
   };
@@ -322,8 +318,8 @@ export function fakeCacheExpiry(
 ) {
   const lane = refreshed<number>();
   return {
-    refresh: (sessionId: string, transcriptPath: string) =>
-      lane.store(sessionId, read(sessionId, transcriptPath)),
+    refresh: (sessionId: string, transcript: TranscriptRef) =>
+      lane.store(sessionId, read(sessionId, transcript.path)),
     expiryOf: (sessionId: string): Reading<number> => lane.read(sessionId),
   };
 }
@@ -342,7 +338,7 @@ export function fakeAutoCompact(
       return outcome;
     },
     stored: (settingsPath: string): Reading<AutoCompactWindow> =>
-      stored.get(settingsPath) ?? pendingOf("unread"),
+      stored.get(settingsPath) ?? PENDING,
   };
 }
 
@@ -452,7 +448,7 @@ export async function requestPayload(
 ): Promise<DrawnPayload> {
   // [LAW:one-source-of-truth] The hook is parsed by the checkpoint once
   // here; the inputs read it as the checkpoint passed it on.
-  const checked = checkedHook(rawHookData);
+  const checked = checkedHook(rawHookData, hints);
   using home = openHome(deps, {
     ...checked,
     cwd,
@@ -475,7 +471,7 @@ export async function requestPayload(
   return {
     ...payload,
     feeds: UNFOLLOWED_FEEDS,
-    today: todayOf(spelled(todayReadingOf(inputs)), at, SAMPLE_CALENDAR),
+    today: todayOf(todayReadingOf(inputs), at, SAMPLE_CALENDAR),
   };
 }
 
@@ -537,8 +533,8 @@ export async function readTranscriptLanes(
   clock: TranscriptClock = systemTimekeeper,
 ): Promise<void> {
   using home = openHome(owners, facts, clock);
-  const read = home.lanes().transcript.current();
-  if (read.kind === "pending") await read.landed;
+  const transcript = home.lanes().transcript;
+  await when(() => transcript.current().kind !== "pending");
 }
 
 // The lanes a view declared at `facts` over `owners`, for a test that draws

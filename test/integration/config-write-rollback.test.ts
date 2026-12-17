@@ -11,16 +11,20 @@ import { writeConfigFile } from "../../src/daemon/file-rewrites";
 import { textOf } from "../../src/render/frame";
 import {
   click,
+  clickAnswer,
   frameRequest,
+  linkTo,
   refusedClick,
   renderBody,
 } from "../helpers/daemon-e2e";
-import { logLines } from "../../scripts/lib/daemon/log";
-import { readDiagnostics } from "../helpers/diagnostics-viewer";
+import { logLines, renderEventsOf } from "../../scripts/lib/daemon/log";
+import { saidOf } from "../../scripts/lib/daemon/requests";
+import { indicatorOf, readDiagnostics } from "../helpers/diagnostics-viewer";
 import { heldClock } from "../helpers/held-clock";
 import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
 import { answerRepo } from "../helpers/repo-approval";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
+import { testDir } from "../helpers/test-end";
 
 jest.setTimeout(30_000);
 
@@ -159,6 +163,175 @@ test.each(["restored", "unrestored"] as const)(
   },
 );
 
+// [LAW:no-silent-failure] A config file a failed settings write left changed
+// is never silent. This rig's compound write is left half made: the project
+// file refuses its publication and the user file its restoration, as files
+// made read-only would. As a real refusal does, each attempt's message names
+// a staged file of its own. `unrestored` is each refusal of the user file's
+// restoration, the failed write's own first.
+const READ_ONLY = "EACCES: permission denied";
+const bare = (text: string) => text.replace(/\s/g, "");
+function halfMadeWrite() {
+  const { env } = prepareIsolatedDaemonEnv("ccb-unrestored");
+  const project = fs.realpathSync.native(testDir("ccb-unrestored-repo-"));
+  const userFile = path.join(
+    env.XDG_CONFIG_HOME!,
+    "cc-candybar",
+    "config.json5",
+  );
+  const projectFile = path.join(project, ".cc-candybar.json5");
+  fs.mkdirSync(path.dirname(userFile), { recursive: true });
+  fs.writeFileSync(userFile, USER);
+  fs.writeFileSync(projectFile, PROJECT);
+  answerRepo(project, "approved", env);
+  const disk = { readOnly: true };
+  const unrestored: string[] = [];
+  let attempts = 0;
+  const refusal = (file: string): Error =>
+    Object.assign(
+      new Error(`${READ_ONLY}, open '${file}.${++attempts}.tmp'`),
+      { code: "EACCES" },
+    );
+  const start = () =>
+    startDaemon(env, {
+      clock: heldClock(new Date(), reportingClock),
+      writeConfigFile(file, text) {
+        if (disk.readOnly && file === projectFile) throw refusal(file);
+        if (disk.readOnly && file === userFile && text === USER) {
+          const refused = refusal(file);
+          unrestored.push(refused.message);
+          throw refused;
+        }
+        writeConfigFile(file, text);
+      },
+    });
+  let daemon = start();
+  const wide = { termCols: 300 };
+  const draw = (session: string) =>
+    frameRequest(daemon, renderBody(session, project, wide));
+  // A viewer's messages that name the user's file and why it took no write,
+  // without their wrapping, as a path wraps mid-word. Reading the viewer
+  // clicks it open and closed: clicks that write no file, which retry the
+  // restoration and go on whatever it came to.
+  const refusedOn = async (session: string): Promise<string[]> => {
+    const bar = await draw(session);
+    const pages = await readDiagnostics(daemon, session, project, bar, wide);
+    return pages
+      .map(({ text }) => bare(text))
+      .filter(
+        (text) =>
+          text.includes(bare(userFile)) && text.includes(bare(READ_ONLY)),
+      );
+  };
+  return {
+    env,
+    disk,
+    userFile,
+    projectFile,
+    unrestored,
+    draw,
+    refusedOn,
+    get daemon() {
+      return daemon;
+    },
+    // The host ends, and a new one starts over the same state directory.
+    async restart() {
+      await daemon.stop();
+      daemon = start();
+    },
+  };
+}
+
+// [LAW:behavior-not-structure] Read from a session that never clicked, with
+// no click after the failed write, since any click retries the restoration:
+// its bar's indicator, and what its render's event says the frame met.
+test("a write left unrestored stands on a bar that never clicked, before any further click", async () => {
+  const rig = halfMadeWrite();
+  expect(indicatorOf(await rig.draw("observer"))).toBeNull();
+  const commit = linkTo(await rig.draw("writer"), "WRITE BOTH");
+  await refusedClick(rig.daemon, commit, "threw");
+  expect(fs.readFileSync(rig.userFile, "utf8")).toContain("padding: 2");
+
+  expect(indicatorOf(await rig.draw("observer"))).toBe("⚠ 1");
+
+  // The row is the file's, with the error that left it unrestored.
+  await rig.daemon.stop();
+  const shown = renderEventsOf(logLines(rig.env), "observer").at(-1);
+  expect(shown).toContain("warn=store-unsaved");
+  expect(shown).toContain(rig.userFile);
+  expect(rig.unrestored).toHaveLength(1);
+  expect(shown).toContain(rig.unrestored[0]);
+});
+
+// [LAW:behavior-not-structure] The host that left the write half made is gone.
+// A new one over the same state directory draws a session that never clicks,
+// and nobody clicks at all: its first frame, and what that render's event
+// says the frame met.
+test("a file left unrestored stands on a new host's first frame, for a session that never clicks", async () => {
+  const rig = halfMadeWrite();
+  const commit = linkTo(await rig.draw("writer"), "WRITE BOTH");
+  await refusedClick(rig.daemon, commit, "threw");
+  await rig.restart();
+
+  expect(indicatorOf(await rig.draw("observer"))).toBe("⚠ 1");
+
+  // The row is the file's, with the failure that left it unrestored.
+  await rig.daemon.stop();
+  const shown = renderEventsOf(logLines(rig.env), "observer").at(-1);
+  expect(shown).toContain("warn=store-unsaved");
+  expect(shown).toContain(rig.userFile);
+  expect(rig.unrestored).toHaveLength(1);
+  expect(shown).toContain(rig.unrestored[0]);
+});
+
+// [LAW:behavior-not-structure] Read from another session's viewer, the next
+// click's own answer and the drained log, which are where a person finds it.
+test("a restoration that keeps failing stays one row on every bar until it lands", async () => {
+  const rig = halfMadeWrite();
+  const commit = linkTo(await rig.draw("writer"), "WRITE BOTH");
+  await refusedClick(rig.daemon, commit, "threw");
+  expect(fs.readFileSync(rig.userFile, "utf8")).toContain("padding: 2");
+
+  // The next click retries the restoration, which fails again, and is
+  // itself told why it writes nothing.
+  const retried = await clickAnswer(rig.daemon, commit);
+  expect(saidOf(retried)).toContain(
+    `a previous settings write still needs to restore ${rig.userFile}`,
+  );
+  expect(fs.readFileSync(rig.userFile, "utf8")).toContain("padding: 2");
+
+  // A bar that never clicked shows one row, in the words of the failure that
+  // left the file unrestored: the retries since failed the same way, so they
+  // said nothing new. The clicking session's own click errors name the file
+  // and the reason too, so its bar proves nothing here.
+  const rows = await rig.refusedOn("observer");
+  expect(rows).toEqual([expect.stringContaining(bare(rig.unrestored[0]!))]);
+  await clickAnswer(rig.daemon, commit);
+  expect(await rig.refusedOn("observer")).toEqual(rows);
+
+  // The file takes writes again: the next click restores it, its row is
+  // gone, and the click's own write lands on the restored file.
+  rig.disk.readOnly = false;
+  await click(rig.daemon, commit);
+  expect(await rig.refusedOn("observer")).toEqual([]);
+  expect(textOf(await rig.draw("writer"))).toContain("padding=2 undo=1");
+  expect(fs.readFileSync(rig.projectFile, "utf8")).toContain("31");
+
+  // Warned of in the log once, however many clicks retried it, and said
+  // there again when it ended.
+  await rig.daemon.stop();
+  const lines = logLines(rig.env);
+  expect(
+    lines.filter(
+      (line) =>
+        line.includes(`[warn] ${rig.userFile} `) && line.includes(READ_ONLY),
+    ),
+  ).toHaveLength(1);
+  expect(
+    lines.filter((line) => line.includes(`[info] ${rig.userFile} is restored`)),
+  ).toHaveLength(1);
+});
+
 test("a refused session-layer write restores the shared layer before retry", async () => {
   const { env } = prepareIsolatedDaemonEnv("ccb-mixed");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-mixed-"));
@@ -186,7 +359,7 @@ test("a refused session-layer write restores the shared layer before retry", asy
         }
         return output;
       },
-    }), undefined, read => { view = read; }),
+    }), undefined, { attach: read => { view = read; } }),
     sessionStorage: () => ({
       config: {
         ...storage,

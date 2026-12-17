@@ -1,5 +1,14 @@
+import { span, type Span } from "../../src/proc/launcher";
+import { PROCESS_MAIN } from "../helpers/process-main";
 import { fixtureFakeLauncher } from "../helpers/scripted-launcher";
-import { createLauncher, MAX_CAPTURED_BYTES } from "../../src/proc/launch";
+import {
+  createLauncher,
+  MAX_CAPTURED_BYTES,
+  warnOnStderr,
+} from "../../src/proc/launch";
+import { processWarnings } from "../helpers/process-warnings";
+import { UNMETERED } from "../../src/proc/stats-handle";
+import { PassThrough } from "node:stream";
 import { EventEmitter } from "node:events";
 import type { Spawner } from "../../src/proc/spawner";
 import {
@@ -20,6 +29,7 @@ import {
   turns,
 } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { heldClock } from "../helpers/held-clock";
+import { clockOver } from "../../src/time";
 
 // The compiler rejects both an omitted choice and an explicit undefined.
 type ExplicitContext<T extends LaunchContext> = T;
@@ -64,7 +74,7 @@ function rig() {
 
 const sh = (
   command: string,
-  extra: { timeoutMs?: number; signal?: AbortSignal } = {},
+  extra: { timeoutMs?: Span; signal?: AbortSignal } = {},
 ) => ({
   ...OWNER_CONTEXT,
   bin: "/bin/sh",
@@ -130,7 +140,7 @@ describe("a launch over a scripted OS", () => {
   test("a program that outlives its timeout is ended and the reason is the timeout", async () => {
     const r = rig();
     r.spawner.program(shell("sleep 60"), hangs());
-    const launch = r.launcher.launch(sh("sleep 60", { timeoutMs: 1000 }));
+    const launch = r.launcher.launch(sh("sleep 60", { timeoutMs: span(1000) }));
     await r.advance(999);
     let early = false;
     void launch.then(() => (early = true));
@@ -147,7 +157,7 @@ describe("a launch over a scripted OS", () => {
   test("a program that ignores the timeout's signal is killed after the grace", async () => {
     const r = rig();
     r.spawner.program(shell("stubborn"), ignoring(["SIGTERM"], hangs()));
-    const launch = r.launcher.launch(sh("stubborn", { timeoutMs: 100 }));
+    const launch = r.launcher.launch(sh("stubborn", { timeoutMs: span(100) }));
     expect(await settled(r, launch, 10)).toMatchObject({
       ok: false,
       reason: "timeout",
@@ -227,6 +237,59 @@ describe("a launch over a scripted OS", () => {
 });
 
 describe("an owner's launcher over a scripted OS", () => {
+  test.each([0, -1, Number.NaN, Infinity])(
+    "a launch bound of %s is refused where it is made",
+    (ms) => {
+      expect(() => span(ms)).toThrow(/positive span/);
+    },
+  );
+
+  // A pipe a descendant still holds after its launch settled, which then fails
+  // to read: a captured launch and a channel say so alike.
+  test.each(["captured", "relayed"] as const)(
+    "a %s pipe that fails to read after its launch settled is a pipe event",
+    async (form) => {
+      const r = rig();
+      r.spawner.program(shell("leaves a reader"), exits(0));
+      const held = Object.assign(new PassThrough(), { ref() {}, unref() {} });
+      const spawner: Spawner = {
+        ...r.spawner,
+        spawn: (bin, args, options) =>
+          Object.assign(r.spawner.spawn(bin, args, options), { stdout: held }),
+      };
+      const warnings: unknown[] = [];
+      const launcher = createLauncher(
+        {
+          stats: UNMETERED,
+          inherited: {},
+          signal: r.ownerSignal,
+          observeWarnings: (change) => warnings.push(change),
+        },
+        r.clock,
+        spawner,
+      );
+      const opts = sh("leaves a reader");
+      const ended =
+        form === "captured"
+          ? launcher.launch(opts)
+          : launcher.launchChannel({
+              ...opts,
+              heard: { stdout: () => {}, stderr: () => {} },
+            }).ended;
+      expect(await settled(r, ended)).toMatchObject({ ok: true });
+      held.destroy(new Error("the descendant's pipe broke"));
+      await r.advance(0);
+      expect(warnings).toEqual([
+        {
+          kind: "launch-pipes",
+          text: expect.stringContaining("output failed to read"),
+        },
+      ]);
+      // The launch is over and its group released: the error signals nothing.
+      expect(r.spawner.spawned.flatMap((s) => s.signals)).toEqual([]);
+    },
+  );
+
   test("a job whose native spawn cannot allocate stdio returns a failure and consumes the native error", async () => {
     const r = rig();
     const spawner: Spawner = {
@@ -238,7 +301,7 @@ describe("an owner's launcher over a scripted OS", () => {
       },
     };
     const launcher = createLauncher(
-      { inherited: {}, signal: r.ownerSignal },
+      { ...PROCESS_MAIN, inherited: {}, signal: r.ownerSignal },
       r.clock,
       spawner,
     );
@@ -252,11 +315,14 @@ describe("an owner's launcher over a scripted OS", () => {
     expect(await launcher.settled()).toEqual({ unreaped: [] });
   });
 
-  test("a refused escalation reports the unreaped gate until its child closes", async () => {
-    const clock = heldClock(new Date(1000));
+  test("a refused escalation warns its process once, and its launcher settles on the unreaped gate until its child closes", async () => {
+    const threw: Array<{ task: string; thrown: unknown }> = [];
+    const clock = heldClock(new Date(1000), (source) =>
+      clockOver(source, (task, thrown) => threw.push({ task, thrown })),
+    );
     const owner = new AbortController();
     const { spawner } = fakeLauncher(clock, {
-      inherited: {},
+      ...PROCESS_MAIN, inherited: {},
       signal: owner.signal,
     });
     spawner.program((bin) => bin === "/bin/sh", runsFor(1000, exits(0)));
@@ -266,43 +332,38 @@ describe("an owner's launcher over a scripted OS", () => {
     const signalGroup = jest.fn(() => {
       throw cause;
     });
-    const warn = jest
-      .spyOn(process, "emitWarning")
-      .mockImplementation(() => {});
-    try {
-      const launcher = createLauncher(
-        { inherited: {}, signal: owner.signal },
-        clock,
-        { ...spawner, signalGroup },
-      );
-      const job = launcher.launchJobSync(sh("never started"), {
-        stdout: "unused.out",
-        stderr: "unused.err",
-        status: "unused.status",
-      });
-      if (!job.ok) throw new Error(job.error);
-      owner.abort();
-      job.release();
-      const settlement = launcher.settled();
-      // The held clock uses the process reporter: a throw from this callback
-      // would escape advance and terminate an ordinary launcher process.
-      expect(() => clock.advance(250)).not.toThrow();
-      expect(signalGroup.mock.calls).toEqual([[job.pid, "SIGKILL"]]);
-      expect(await settlement).toEqual({ unreaped: ["user-shell"] });
-      expect(warn).toHaveBeenCalledTimes(1);
-      expect(warn).toHaveBeenCalledWith(
-        expect.objectContaining({
-          message: expect.stringContaining("operation not permitted"),
-          cause,
-        }),
-      );
-      clock.advance(750);
-      expect(await launcher.settled()).toEqual({ unreaped: [] });
-      expect(spawner.spawned[0]!.stdin).toBe("");
-      expect(warn).toHaveBeenCalledTimes(1);
-    } finally {
-      warn.mockRestore();
-    }
+    // Heard from Node itself: a stand-in for Node takes what Node refuses.
+    const warnings = await processWarnings();
+    const refusal = {
+      name: "Warning",
+      message: expect.stringContaining("operation not permitted"),
+    };
+    const launcher = createLauncher(
+      { ...PROCESS_MAIN, inherited: {}, signal: owner.signal },
+      clock,
+      { ...spawner, signalGroup },
+    );
+    const job = launcher.launchJobSync(sh("never started"), {
+      stdout: "unused.out",
+      stderr: "unused.err",
+      status: "unused.status",
+    });
+    if (!job.ok) throw new Error(job.error);
+    owner.abort();
+    job.release();
+    const settlement = launcher.settled();
+    clock.advance(250);
+    expect(signalGroup.mock.calls).toEqual([[job.pid, "SIGKILL"]]);
+    expect(await settlement).toEqual({ unreaped: ["user-shell"] });
+    // No task of the launcher threw: neither the refusal out of its timer,
+    // which would end an ordinary launcher process, nor its sink at the
+    // warning.
+    expect(threw).toEqual([]);
+    expect(await warnings.told()).toEqual([refusal]);
+    clock.advance(750);
+    expect(await launcher.settled()).toEqual({ unreaped: [] });
+    expect(spawner.spawned[0]!.stdin).toBe("");
+    expect(await warnings.told()).toEqual([refusal]);
   });
 
   test.each([false, true])(
@@ -340,7 +401,7 @@ describe("an owner's launcher over a scripted OS", () => {
         },
       };
       const launcher = createLauncher(
-        { inherited: {}, signal: r.ownerSignal },
+        { ...PROCESS_MAIN, inherited: {}, signal: r.ownerSignal },
         r.clock,
         spawner,
       );
@@ -369,7 +430,7 @@ describe("an owner's launcher over a scripted OS", () => {
     const clock = heldClock(new Date(1_000_000));
     const closing = new AbortController();
     const { launcher, spawner, started } = fakeLauncher(clock, {
-      inherited: {},
+      ...PROCESS_MAIN, inherited: {},
       signal: closing.signal,
     });
     spawner.program(shell("sleep 60"), hangs());
@@ -388,6 +449,30 @@ describe("an owner's launcher over a scripted OS", () => {
       reason: "aborted",
     });
     expect(started()).toHaveLength(1);
+  });
+});
+
+// Node prints a warning's name before its message, so on a process main's
+// stderr the name is how loud the launcher is being.
+describe("a process main's warning sink", () => {
+  test.each([
+    [
+      "a lost lifeline, as a warning",
+      { kind: "lifeline", fault: "exited 1" },
+      {
+        name: "Warning",
+        message: expect.stringContaining("its launch lifeline exited 1"),
+      },
+    ],
+    [
+      "a lifeline running again, as a notice",
+      { kind: "lifeline", fault: null },
+      { name: "Notice", message: "launch lifeline running again" },
+    ],
+  ] as const)("tells its process of %s", async (_what, change, told) => {
+    const warnings = await processWarnings();
+    warnOnStderr(change);
+    expect(await warnings.told()).toEqual([told]);
   });
 });
 

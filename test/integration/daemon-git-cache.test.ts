@@ -30,7 +30,7 @@ import {
 import { GitService } from "../../src/daemon/cache/git-service";
 import { ABSENT, failed, ok, type Outcome } from "../../src/utils/outcome";
 import { References } from "../../src/utils/references";
-import { answered } from "../../src/utils/reading";
+import { answered } from "../helpers/answered";
 import { eventually } from "../helpers/test-end";
 import { watchClock } from "../helpers/watch-clock";
 
@@ -242,7 +242,7 @@ function gitOf(
     return info.kind === "ok" && info.value.pullRequest.kind === "pending"
       ? info.value.pullRequest
       : info;
-  });
+  }, `git at ${workingDir}`);
 }
 
 // Drains a refresh a watch fire started: it has no handle of its own to await,
@@ -942,6 +942,33 @@ describe("GitDataProvider PR source", () => {
     expect(inner.prCalls).toHaveLength(2);
   });
 
+  // A key's lookup settling frees it for its period's next lookup, which the
+  // retry-timing case below shows by its period's second call.
+  test("a key switched away and back while its lookup is out shares that lookup", async () => {
+    const { svc, inner, references } = makeCache();
+    inner.repoRootByDir = { "/repo": "/repo" };
+    let open = () => {};
+    inner.prGate = {
+      promise: new Promise((r) => (open = r)),
+      resolve: () => {},
+    };
+
+    inner.stubInfo = { ...inner.stubInfo, branch: "feature-a" };
+    svc.declare(references, "/repo");
+    await tick();
+    for (const branch of ["feature-b", "feature-a"]) {
+      inner.stubInfo = { ...inner.stubInfo, branch };
+      svc.changed("/repo");
+      await tick();
+    }
+    expect(inner.prCalls).toHaveLength(2);
+    open();
+    await tick();
+    const out = await gitOf(svc, references, "/repo");
+    expect(out.kind === "ok" && out.value.pullRequest).toEqual(OPEN_PR);
+    expect(inner.prCalls).toHaveLength(2);
+  });
+
   test("a failed forge lookup is attached as failed (surfaced, not dropped) and logged once", async () => {
     const { svc, inner, logs, references } = makeCache();
     inner.repoRootByDir = { "/repo": "/repo" };
@@ -1155,11 +1182,10 @@ describe("GitDataProvider owns its failures and its PR's timing", () => {
     // Stored, b's values wait for b's PR rather than wear a's.
     inner.remoteGate.resolve();
     await tick();
-    // b's PR is a key never answered, which a request waits for.
+    // b's PR is a key never answered, so a request answers pending for it.
     const now = svc.declare(references, "/repo").current();
     expect(now.kind === "ok" && now.value.pullRequest).toMatchObject({
       kind: "pending",
-      why: "unread",
     });
     let read: Outcome<GitInfo> | null = null;
     void gitOf(svc, references, "/repo").then((out) => (read = out));
@@ -1541,7 +1567,9 @@ describe("GitDataProvider keeps a reference to the repo's watch across its value
       // The refs tree under it is refused, on every platform.
       expect(
         logs.some((l) =>
-          /^git watch bound root=.* dirs=[^,]*refs\/heads polled=\S* deaf=1$/.test(l),
+          /^git watch bound root=.* dirs=[^,]*refs\/heads polled=\S* deaf=1$/.test(
+            l,
+          ),
         ),
       ).toBe(true);
       expect(counters).toEqual({

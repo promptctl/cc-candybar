@@ -49,6 +49,12 @@ const sameFacts = <T extends object>(now: T, held: T): boolean => {
   );
 };
 
+// The facts a stamp restamps against.
+type Held = Pick<WorldState, "sources" | "runs" | "env"> & {
+  readonly builtins: Partial<BuiltinFacts>;
+};
+const NOTHING_HELD: Held = { builtins: {}, sources: {}, runs: {}, env: {} };
+
 function gitFactsOf({ pullRequest: _pullRequest, ...git }: GitInfo): GitRead {
   return git;
 }
@@ -71,32 +77,33 @@ export function assembleFacts(
   const { lanes } = readings;
   const stamp = <T>(held: Fact<T> | undefined, reading: Reading<T>): Fact<T> =>
     restamp(held, reading, at);
-  const held = prior?.builtins;
+  // [LAW:dataflow-not-control-flow] The first document restamps against none.
+  const { builtins: held, ...was }: Held = prior ?? NOTHING_HELD;
 
   const builtins: BuiltinFacts = {
-    session: stamp(held?.session, lanes.usage),
-    today: stamp(held?.today, readings.today),
-    speed: stamp(held?.speed, lanes.speed),
-    context: stamp(held?.context, lanes.context),
-    metrics: stamp(held?.metrics, lanes.metrics),
-    activity: stamp(held?.activity, lanes.activity),
-    cache: stamp(held?.cache, lanes.cache),
-    autocompact: stamp(held?.autocompact, lanes.autoCompact),
-    git: stamp(held?.git, over(lanes.git, gitFactsOf)),
-    pr: stamp(held?.pr, prOf(lanes.git)),
+    session: stamp(held.session, lanes.usage),
+    today: stamp(held.today, readings.today),
+    speed: stamp(held.speed, lanes.speed),
+    context: stamp(held.context, lanes.context),
+    metrics: stamp(held.metrics, lanes.metrics),
+    activity: stamp(held.activity, lanes.activity),
+    cache: stamp(held.cache, lanes.cache),
+    autocompact: stamp(held.autocompact, lanes.autoCompact),
+    git: stamp(held.git, over(lanes.git, gitFactsOf)),
+    pr: stamp(held.pr, prOf(lanes.git)),
     tmux: stamp(
-      held?.tmux,
+      held.tmux,
       over(lanes.tmuxSession, (name) => ({ session: name })),
     ),
-    hostName: stamp(held?.hostName, lanes.hostName),
-    hostUser: stamp(held?.hostUser, lanes.hostUser),
+    hostName: stamp(held.hostName, lanes.hostName),
+    hostUser: stamp(held.hostUser, lanes.hostUser),
   };
   // [LAW:dataflow-not-control-flow] Every source the config declares has a
   // lane, and so a key.
   const sources: Record<string, Fact<SourceValue>> = Object.fromEntries(
     [...lanes.sources].map(([name, reading]) => [
       name,
-      stamp(prior?.sources[name], reading),
+      stamp(ownValue(was.sources, name), reading),
     ]),
   );
 
@@ -105,7 +112,7 @@ export function assembleFacts(
   const runs: Record<string, RunFact> = Object.fromEntries(
     [...lanes.runs].map(([digest, observation]) => {
       const { reading, fault } = observation;
-      const held = prior?.runs[digest];
+      const held = ownValue(was.runs, digest);
       const fact = stamp(held?.reading, reading);
       const privateOutput = isEnvironmentOutput(observation);
       return [
@@ -123,28 +130,17 @@ export function assembleFacts(
   const env: Record<string, Fact<string>> = Object.fromEntries(
     [...lanes.env].map(([name, reading]) => [
       name,
-      stamp(prior && ownValue(prior.env, name), reading),
+      stamp(ownValue(was.env, name), reading),
     ]),
   );
 
   const unknownReads = readings.unknown;
-  const parts = {
-    builtins,
-    sources,
-    runs,
-    env,
-    daemon,
-    displays,
-    stampFailure: null,
-    unknownReads,
-  };
   // [LAW:single-enforcer] `restamp` is the one judge of whether a fact moved,
   // and it returns the prior fact itself when not, so the document is
-  // unmoved when every fact is the prior's own. The builtins, sources and runs are
-  // compared by that identity, never walked again (a source's value can be
+  // unmoved when every fact is the prior's own. The builtins, sources and runs
+  // are compared by that identity, never walked again (a source's value can be
   // large JSON); the daemon's facts and the unknown reads are small and not
-  // restamped here. A prior drawn from older facts
-  // is moved by this stamp holding.
+  // restamped here. A prior drawn from older facts is moved by this stamp.
   if (
     prior !== undefined &&
     sameFacts(builtins, prior.builtins) &&
@@ -157,19 +153,24 @@ export function assembleFacts(
       { daemon, unknownReads },
       { daemon: prior.daemon, unknownReads: prior.unknownReads },
     )
-  ) {
+  )
     return prior;
-  }
   return {
     session,
-    seq: prior === undefined ? 1 : prior.seq + 1,
-    ...parts,
+    builtins,
+    sources,
+    runs,
+    env,
+    daemon,
+    displays,
+    stampFailure: null,
+    unknownReads,
   };
 }
 
 // [LAW:single-enforcer] The other way a document is minted: a stamp that threw
-// keeps the readings of `prior` and says why, with the next `seq`, so the bar's
-// ⚠ says it is drawn from older facts. The daemon's facts are read apart from
+// keeps the readings of `prior` and says why, so the bar's ⚠ says it is drawn
+// from older facts. The daemon's facts are read apart from
 // the session's owners, so they are `daemon` as it stands whatever threw. A
 // failure for the reason already held, over the daemon's facts already held,
 // is that document, so a fault that persists mints nothing per landing; the
@@ -190,7 +191,6 @@ export function failedStamp(
     ...prior,
     displays,
     daemon,
-    seq: prior.seq + 1,
     stampFailure: reason,
   };
 }

@@ -110,7 +110,7 @@ export function valueReads({ names, helpers, actions }: ReadBasis): ValueReads {
     ...variableTemplates(decl).flatMap(([field, template]) =>
       ofTemplate(template).map((read) => ({ ...read, field })),
     ),
-    ...(hasCacheField(decl) && "depends_on" in decl.cache
+    ...(hasCacheField(decl) && decl.cache.kind === "depends_on"
       ? decl.cache.depends_on.map((name) => ({
           path: name,
           reaches: names.has(name) ? [name] : [],

@@ -36,7 +36,10 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import JSON5 from "json5";
 import { getThemePalette } from "@promptctl/rich-js";
-import { EMPTY_DEFAULT, parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
+import {
+  EMPTY_DEFAULT,
+  parseAndValidate,
+} from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import type { DslConfig } from "../../src/config/dsl-types";
 import { VariableStore } from "../../src/var-system/store";
 import { SourceRegistry } from "../../src/var-system/sources";
@@ -50,9 +53,15 @@ import { resolveSelection, themeSlotDomain } from "../../src/themes";
 import { ConfigError } from "../../src/config/dsl-loader";
 import { testVerbContext, effectsOf, CLICK_VERBS } from "../helpers/click";
 import { linkClick } from "../helpers/click";
-import { encodeSegments, parseEffects, VERB_DISPATCH } from "../../src/click/wire";
+import {
+  effectsUrl,
+  encodeSegments,
+  parseEffects,
+  VERB_DISPATCH,
+  VERB_STEP_CONFIG,
+} from "../../src/click/wire";
 import type { VerbContext } from "../../src/renderer/verbs";
-import { deriveConfigActionValidators } from "../../src/daemon/foundations/config-validators";
+import { deriveConfigActionValidators } from "../../src/config/gates/config-validators";
 import { configGate } from "../helpers/gates";
 import {
   persistValueText,
@@ -70,7 +79,6 @@ import { WatcherRegistry } from "../../src/daemon/cache/watchers";
 import { PRESET_FLOOR, presetGlobals } from "../../src/config/presets";
 import { instantOf } from "../../src/utils/instant";
 import { stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { SourceRuns } from "../../src/daemon/source-runs";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -414,7 +422,7 @@ function buildPersistRuntime(
   const sessionState = new SessionState();
   durable.seedOrigin(sessionState, sessionId);
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
   const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
   const basePalette = getThemePalette("textual-dark"!);
   const render = (width = Number.POSITIVE_INFINITY): Frame =>
@@ -501,7 +509,10 @@ describe("persist action click → the config file", () => {
       root: 'bar',
     }`;
     const at = themes.indexOf("nord");
-    for (const [glyph, by] of [["▶", 1], ["◀", -1]] as const) {
+    for (const [glyph, by] of [
+      ["▶", 1],
+      ["◀", -1],
+    ] as const) {
       const { render, click } = buildPersistRuntime(
         SRC_CAROUSEL,
         S1,
@@ -614,7 +625,7 @@ describe("persist action click → the config file", () => {
     const sessionState = new SessionState();
     durable.seedOrigin(sessionState, S1);
     const store = new VariableStore(systemTimekeeper);
-    const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
+    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
     const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
     const basePalette = getThemePalette("textual-dark"!);
     const render = (): Frame =>
@@ -778,7 +789,13 @@ describe("persist action click → the config file", () => {
       await click(url);
       landed.push(globalsInFile().palette);
     }
-    expect(landed).toEqual(["gruvbox", "dracula", "nord", "gruvbox", "dracula"]);
+    expect(landed).toEqual([
+      "gruvbox",
+      "dracula",
+      "nord",
+      "gruvbox",
+      "dracula",
+    ]);
     expect(sessionState.get(S1, "theme")).toBeNull();
   });
 
@@ -834,6 +851,87 @@ describe("persist action click → the config file", () => {
     durable.write(narrow.replace("globals: {},", "globals: { padding: 12 },"));
     await click(url);
     expect(globalsInFile()).toEqual({ padding: 2 });
+  });
+
+  // A persist stepper steps as a session one does: a range with no grid wraps
+  // from its bound, and one on a grid stops on it.
+  test("a persist stepper over a range with no grid wraps from its bound", async () => {
+    const { render, click } = buildPersistRuntime(SRC2);
+    const url = ownUrls(render())[2]!;
+    durable.write(SRC2.replace("globals: {},", "globals: { padding: 16 },"));
+    await click(url);
+    expect(globalsInFile()).toEqual({ padding: 0 });
+  });
+
+  test("a persist stepper over a range on a grid stops on its bound", async () => {
+    const onGrid = SRC2.replace(
+      "persist: 'padding', min: 0, max: 16, by: 1",
+      "persist: 'harmonySpread', min: 5, max: 90, by: 5",
+    );
+    const { render, click } = buildPersistRuntime(onGrid);
+    const url = ownUrls(render())[2]!;
+    durable.write(
+      onGrid.replace("globals: {},", "globals: { harmonySpread: 85 },"),
+    );
+    await click(url);
+    expect(globalsInFile()).toEqual({ harmonySpread: 90 });
+    await click(url);
+    expect(globalsInFile()).toEqual({ harmonySpread: 90 });
+  });
+
+  // A stepper may name a preset's own globals. Its field is the one the plain
+  // key names, so it steps in that field's range: off a grid it wraps, and on
+  // one it stops on the bound and takes only a step along the grid.
+  const atPreset = (field: string, stepper: string, held: number): string =>
+    SRC2.replace(
+      "persist: 'padding', min: 0, max: 16, by: 1",
+      `persist: 'presets.roomy.globals.${field}', ${stepper}`,
+    ).replace(
+      "root: 'bar',",
+      `root: 'bar', presets: { roomy: { globals: { ${field}: ${held} } } },`,
+    );
+  const SPREAD_STEPPER = "min: 5, max: 90, by: 5";
+
+  test("a persist stepper at a preset's own globals key over a range with no grid wraps from its bound", async () => {
+    const { render, click } = buildPersistRuntime(
+      atPreset("padding", "min: 0, max: 16, by: 1", 16),
+    );
+    await click(ownUrls(render())[2]!);
+    expect(durable.parsed().presets).toEqual({
+      roomy: { globals: { padding: 0 } },
+    });
+  });
+
+  test("a persist stepper at a preset's own globals key over a range on a grid stops on its bound", async () => {
+    const { render, click } = buildPersistRuntime(
+      atPreset("harmonySpread", SPREAD_STEPPER, 90),
+    );
+    await click(ownUrls(render())[2]!);
+    expect(durable.parsed().presets).toEqual({
+      roomy: { globals: { harmonySpread: 90 } },
+    });
+  });
+
+  test("a persist stepper at a preset's own globals key refuses a step off its field's grid, and leaves the file", async () => {
+    const { render, click } = buildPersistRuntime(
+      atPreset("harmonySpread", SPREAD_STEPPER, 40),
+    );
+    const [drawn] = effectsOf(ownUrls(render())[2]!);
+    // The drawn link steps by the 5 its action declares; this is that click
+    // with a delta of 3.
+    expect(drawn).toMatchObject({ verb: VERB_STEP_CONFIG });
+    expect(drawn!.args[3]).toBe("5");
+    const offGrid = effectsUrl([
+      {
+        verb: VERB_STEP_CONFIG,
+        args: drawn!.args.map((arg, at) => (at === 3 ? "3" : arg)),
+      },
+    ]);
+    const before = durable.text();
+    await expect(click(offGrid)).rejects.toThrow(
+      "step delta must be a multiple of 5, got 3",
+    );
+    expect(durable.text()).toBe(before);
   });
 
   // brandon-settings-2ov: a preset whose fragment names a field wins over
@@ -1024,7 +1122,6 @@ function makeCache(): {
       clock: systemTimekeeper,
       stateDir: stateDir(durable.host),
       locations: locations(durable.host),
-      gates: bareGates(),
       sessionState,
       watchers,
       source: SOURCES_NOTHING,
@@ -1240,11 +1337,19 @@ describe("RenderCache: the config file is the durable store", () => {
       sessionState.take(S1, null, null);
       sessionState.set(S1, "theme", "dracula");
       expect(
-        resolveSelection(sessionState.get(S1, "theme"), entry.state.config.globals.palette, themeSlotDomain()).value,
+        resolveSelection(
+          sessionState.get(S1, "theme"),
+          entry.state.config.globals.palette,
+          themeSlotDomain(),
+        ).value,
       ).toMatchObject({ kind: "decided", name: "dracula" });
       // A session that never picked reads the file's default.
       expect(
-        resolveSelection(sessionState.get(S2_NO_PICK, "theme"), entry.state.config.globals.palette, themeSlotDomain()).value,
+        resolveSelection(
+          sessionState.get(S2_NO_PICK, "theme"),
+          entry.state.config.globals.palette,
+          themeSlotDomain(),
+        ).value,
       ).toMatchObject({ kind: "decided", name: "nord" });
     } finally {
       for (const fn of cleanups) fn();

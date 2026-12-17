@@ -1,5 +1,6 @@
 import { reaction } from "mobx";
 import { failed, ok } from "../../src/utils/outcome";
+import { answered } from "../helpers/answered";
 import { renew, settle, unread, type Readable } from "../../src/utils/reading";
 
 // brandon-unfiled-3248.8ro6 §4e: a stored value moves only when a read finds
@@ -15,10 +16,11 @@ test("a read that found what is stored, by structure, moves nothing derived from
     (reading) => moves.push(reading.kind),
   );
   const first = source.reading.get();
+  // A pending value's waiter is answered once the value changes.
+  const answer = answered(() => source.reading.get(), "the source's pending reading");
   settle(source, ok({ branch: "main", ahead: 1 }));
-  // A pending value lands, and its waiter is answered.
   expect(first.kind).toBe("pending");
-  if (first.kind === "pending") await first.landed;
+  await answer;
   // A new object, equal by structure.
   settle(source, ok({ branch: "main", ahead: 1 }));
   expect(moves).toEqual(["ok"]);
@@ -28,7 +30,7 @@ test("a read that found what is stored, by structure, moves nothing derived from
   expect(moves).toEqual(["ok", "ok", "failed"]);
   // A renewed value is pending, and the read after it lands even when it
   // found what was stored before.
-  renew(source, "unread");
+  renew(source);
   settle(source, failed("git exited 128", "read"));
   expect(moves).toEqual(["ok", "ok", "failed", "pending", "failed"]);
   stop();

@@ -24,7 +24,10 @@ import {
 } from "../../src/config/dsl-loader";
 import { mergeWithDefault } from "../../src/config/loader/merge";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
-import { createKeyspace } from "../../src/daemon/foundations/validator-registry";
+import {
+  createGate,
+  STATE_KEYS,
+} from "../../src/config/gates/validator-registry";
 import { ConfigError } from "../../src/config/loader/diagnostics";
 
 const SCHEMA_PATH = path.resolve(
@@ -55,7 +58,10 @@ const GOOD: ReadonlyArray<readonly [string, string]> = [
     "fixed look",
     `{presets:{default:{fixedPlacements:{"candybar.menu":{shade:"muted",paletteStyle:"bar"}}}}}`,
   ],
-  ["WebKit terminals and window", `{globals:{nativeEngine:"webkit",juicedEngine:"webkit",tmuxEngine:"webkit",webEngine:"webkit"}}`],
+  [
+    "WebKit terminals and window",
+    `{globals:{nativeEngine:"webkit",juicedEngine:"webkit",tmuxEngine:"webkit",webEngine:"webkit"}}`,
+  ],
   [
     "rows-form root (merges by row name)",
     `{ segments: { a: { template: 'a' } }, root: { rows: { extra: { h: ['a'] } } } }`,
@@ -185,10 +191,22 @@ const GOOD: ReadonlyArray<readonly [string, string]> = [
     "delta re-describing a bundled segment",
     `{ segments: { directory: { description: 'my own directory cell' } } }`,
   ],
+  [
+    "settings write by address",
+    `{ actions: { look: { settings: [{ placement: 'clock', segment: 'clock', setting: 'leftEndcap', value: 'prism' }] } } }`,
+  ],
+  [
+    "settings write by address carrying the preset it once scoped to",
+    `{ actions: { look: { settings: [{ preset: 'default', placement: 'clock', segment: 'clock', setting: 'leftEndcap', value: 'prism' }] } } }`,
+  ],
 ];
 
 // Structurally broken — schema rejects, loader rejects.
 const BAD_STRUCTURAL: ReadonlyArray<readonly [string, string]> = [
+  [
+    "settings write naming both a key and an address",
+    `{ actions: { look: { settings: [{ key: 'shade', placement: 'clock', segment: 'clock', setting: 'leftEndcap', value: 'prism' }] } } }`,
+  ],
   [
     "misspelled fixed setting",
     `{presets:{default:{fixedPlacements:{"candybar.menu":{shdae:"muted"}}}}}`,
@@ -197,6 +215,7 @@ const BAD_STRUCTURAL: ReadonlyArray<readonly [string, string]> = [
     "numeric fixed shade",
     `{presets:{default:{fixedPlacements:{"candybar.fps":{shade:7}}}}}`,
   ],
+  ["retired shared transitions", `{globals:{transitions:true}}`],
   ["unknown terminal engine", `{globals:{nativeEngine:"chrome"}}`],
   ["window with no WebKit renderer", `{globals:{webEngine:"node"}}`],
   ["unknown top-level key", `{ segmnets: {} }`],
@@ -421,21 +440,27 @@ describe("authored picker values and their click destinations", () => {
           valid,
         ]);
       }
-      const keys = createKeyspace(
-        { unrestricted: (raw) => ({ ok: true, value: raw }) },
-        "state",
-        () => [],
-      );
-      expect(keys.gateFor({}).validate("unrestricted", value).ok).toBe(valid);
+      const unrestricted = {
+        unrestricted: (raw: string) => ({ ok: true as const, value: raw }),
+      };
+      const listing = (key: string, member: string) =>
+        createGate(
+          unrestricted,
+          [{ key, spec: { kind: "allow-list", allowed: [member] } }],
+          STATE_KEYS,
+        );
+      expect(
+        createGate(unrestricted, [], STATE_KEYS).validate("unrestricted", value)
+          .ok,
+      ).toBe(valid);
       if (valid) {
-        keys.register("picked", [value]);
-        expect(keys.gateFor({}).validate("picked", value)).toEqual({
+        expect(listing("picked", value).validate("picked", value)).toEqual({
           ok: true,
           value,
         });
       } else {
-        expect(() => keys.register("picked", [value])).toThrow();
-        expect(() => keys.register(value, ["chosen"])).toThrow();
+        expect(() => listing("picked", value)).toThrow();
+        expect(() => listing(value, "chosen")).toThrow();
       }
     },
   );

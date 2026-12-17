@@ -12,6 +12,7 @@ import { isBuiltin } from "node:module";
 // never loads a tool's entry. The tests may import the tools they test.
 // Jest's packages are the test zone's too (packageZoneOf).
 const PANEL_ROOT = "src/window-app/";
+const SITE_UI = "site/ui/";
 const BAR_WEB_ROOT = "scripts/bar-web/";
 const ZONE_ROWS = {
   "src/renderer/": "renderer",
@@ -29,10 +30,10 @@ const ZONE_ROWS = {
   "src/utils/": "shared",
   "src/time.ts": "shared",
   "src/claude-settings.ts": "shared",
+  "src/agents/": "shared",
   "src/repository-cli.ts": "shared",
   "src/proc/launcher.ts": "shared",
-  "src/claude-resume.ts": "shared",
-  "src/claude-command-line.ts": "shared",
+  "src/agent-command.ts": "shared",
   "src/shell-word.ts": "shared",
   "src/client-hint.ts": "shared",
   "src/config-hint.ts": "shared",
@@ -69,12 +70,14 @@ const ZONE_ROWS = {
   "tsdown.config.ts": "tools",
   [PANEL_ROOT]: "window-app",
   "src/bar-window/page-engine.ts": "shared",
+  "src/bar-window/motion.ts": "shared",
   "src/bar-window/panel-rows.ts": "shared",
   "src/bar-window/panel-protocol.ts": "shared",
   "src/bar-window/window-schema.ts": "shared",
   [BAR_WEB_ROOT]: "tools",
   "scripts/": "tools",
   "site/": "tools",
+  "examples/plugins/": "tools",
   "proto-looks/": "tools",
 };
 const rendererDependencies = ["renderer", "start", "shared"];
@@ -124,6 +127,7 @@ export const isJavaScript = (file) => JS_EXTENSION.test(file);
 const WEB_DECLARATION = new RegExp(`\\.d\\.(?:${DECLARATION_EXTENSIONS.join("|")})$`);
 export const BROWSER_FILES = [
   PANEL_ROOT + CODE_GLOB,
+  SITE_UI + CODE_GLOB,
   BAR_WEB_ROOT + JS_GLOB,
   `${BAR_WEB_ROOT}**/*.d.{${DECLARATION_EXTENSIONS.join(",")}}`,
 ];
@@ -163,7 +167,7 @@ export const coverageOf = (file) =>
   table.find(({row}) => row.endsWith("/") ? file.startsWith(row) : file === row);
 
 export function environmentOf(file, zone) {
-  if (file.startsWith(PANEL_ROOT) || file.startsWith("test/browser/") ||
+  if (file.startsWith(SITE_UI) || file.startsWith(PANEL_ROOT) || file.startsWith("test/browser/") ||
       (file.startsWith(BAR_WEB_ROOT) && (isJavaScript(file) || WEB_DECLARATION.test(file))))
     return "browser";
   return zone === "test" ? "jest" : "node";

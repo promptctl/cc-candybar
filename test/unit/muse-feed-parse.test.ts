@@ -75,7 +75,7 @@ describe("hookOf", () => {
       model: { id: "muse-wonder-1.0", display_name: "Wonder" },
       workspace: { current_dir: "/work/proj/sub", project_dir: "/work/proj" },
       session_name: "woodland",
-      agent: { name: "muse", pid: 4242 },
+      feeder: { name: "muse", pid: 4242 },
     });
   });
 

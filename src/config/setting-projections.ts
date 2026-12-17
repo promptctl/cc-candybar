@@ -14,6 +14,7 @@
 // modules: config/ sits below render/, which already imports from here, so both
 // sides depend downhill.
 
+import { keyedBy } from "./keyed-by.js";
 import {
   CONTROLLED_FIELDS,
   GLOBAL_FIELDS,
@@ -63,7 +64,7 @@ export const SETTINGS: Readonly<Record<SettingName, SettingProjection>> =
     }),
   ) as Record<SettingName, SettingProjection>;
 
-export const SETTING_NAMES = Object.keys(SETTINGS) as readonly SettingName[];
+export const { names: SETTING_NAMES, record: perSetting } = keyedBy(SETTINGS);
 
 export const SETTING_PROJECTIONS: readonly SettingProjection[] =
   Object.values(SETTINGS);
@@ -137,17 +138,6 @@ export const CONFIG_KEY_TO_EFFECTIVE_VAR: ReadonlyMap<string, string> = new Map(
 // bar still wears a theme (brandon-theme-picker-bgw.exj).
 export const SESSION_KEY_TO_EFFECTIVE_VAR: ReadonlyMap<string, string> =
   new Map(SETTING_PROJECTIONS.map((p) => [p.sessionKey, p.effectiveVar]));
-
-// [LAW:types-are-the-program] A record total over SETTINGS, one value per
-// setting: the one place the totality `Object.fromEntries` cannot see is
-// asserted, so every caller's record is checked as total by construction.
-export function perSetting<T>(
-  value: (name: SettingName) => T,
-): Readonly<Record<SettingName, T>> {
-  return Object.fromEntries(
-    SETTING_NAMES.map((name) => [name, value(name)]),
-  ) as Record<SettingName, T>;
-}
 
 // The setting whose SessionState key a step click names.
 export const SESSION_KEY_TO_SETTING: ReadonlyMap<string, SettingName> = new Map(

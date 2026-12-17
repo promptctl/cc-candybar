@@ -2,8 +2,8 @@
 // `launch.ts` cannot import `RuntimeStats` directly — that would couple every
 // caller's runtime (Node fallback, install path) to the daemon's stats object.
 // Instead, the daemon constructs a stats object that implements this
-// interface and hands it to `createLauncher()`. Other runtimes pass none; the
-// launcher no-ops.
+// interface and hands it to `createLauncher()`. Every other owner hands it
+// `UNMETERED`.
 
 import type { LaunchCategory } from "./launcher";
 
@@ -24,3 +24,14 @@ export interface LaunchStatsHandle {
 }
 
 export type DrainEnd = "closed" | "cut";
+
+// An owner that keeps no stats: a launch it starts is counted nowhere.
+export const UNMETERED: LaunchStatsHandle = {
+  onStart: () => {},
+  onEnd: () => {},
+  onRefused: () => {},
+  onDrainOpen: () => {},
+  onDrainRead: () => {},
+  onDrainClose: () => {},
+  onPipeError: () => {},
+};

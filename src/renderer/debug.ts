@@ -27,8 +27,10 @@ import type { StoreNode, VariableStore } from "../var-system/store";
 import type { SourceRegistry } from "../var-system/sources";
 import {
   type DslConfig,
+  type ValidatedConfig,
   type Globals,
   type VariableDecl,
+  authoredConfig,
   placementId,
   walkNodes,
 } from "../config/dsl-types";
@@ -38,6 +40,7 @@ import { templateReads, variableRead } from "../config/loader/refs";
 import type { CompiledConfig } from "../dsl/render";
 import type { Timekeeper } from "../time";
 import type {
+  DebugConfig,
   DebugSnapshot,
   DebugWhat,
   SegmentSnapshot,
@@ -62,7 +65,7 @@ import type { RichText } from "@promptctl/rich-js";
 export interface DaemonDslState {
   readonly store: VariableStore;
   readonly registry: SourceRegistry;
-  readonly config: DslConfig;
+  readonly config: ValidatedConfig;
   readonly compiled: CompiledConfig;
   // [LAW:dataflow-not-control-flow] Per-segment last-render strings live in
   // the same state bundle the renderer mutates. Today (legacy renderer) it
@@ -213,7 +216,6 @@ function buildSourceKindIndex(
     index.set(name, sourceKindOf(decl));
   }
   for (const [segName, seg] of Object.entries(config.segments)) {
-    if (!seg.vars) continue;
     for (const [varName, decl] of Object.entries(seg.vars)) {
       index.set(`${segName}.${varName}`, sourceKindOf(decl));
     }
@@ -356,9 +358,12 @@ export function introspectConfig(
   state: DaemonDslState | null,
   settingsAnimation = true,
   settingsSchema?: number,
-): DslConfig | null {
+): DebugConfig | null {
   if (!state) return null;
-  const config = state.config;
+  // The config as authored and merged: its gates are behaviour derived from
+  // it, with no wire shape.
+  const { gates: _gates, ...merged } = state.config;
+  const config = authoredConfig(merged);
   const projected = supportsHarmonySettings(settingsSchema)
     ? config
     : {

@@ -111,7 +111,7 @@ function rig(
   );
   const sessionState = new SessionState();
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
   const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
   recordRender(sessionState, SID);
   const ctx = testVerbContext(sessionState, undefined, config);
@@ -821,10 +821,7 @@ describe("the preset control's list carries the layout beneath it", () => {
       ALLOWED,
       DEFAULT_DSL_CONFIG,
     );
-    const registry = new SourceRegistry(
-      new VariableStore(systemTimekeeper), SAMPLE_REGION,
-      "",
-    );
+    const registry = new SourceRegistry({ store: new VariableStore(systemTimekeeper), region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
     const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
     // Every segment but edit mode's chrome, which edit mode alone shows.
     const content = (node: CompiledNode): boolean =>

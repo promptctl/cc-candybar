@@ -7,7 +7,6 @@ import {
   environmentOutput,
   isEnvironmentOutput,
 } from "./environment-output.js";
-import type { ClientHints } from "./foundations/protocol.js";
 import type { TranscriptLanes } from "./cache/transcript-lanes.js";
 import type { GitInfo } from "../segments/git.js";
 import {
@@ -18,7 +17,7 @@ import {
   type Reading,
 } from "../utils/outcome.js";
 import type { CacheExpiryProvider } from "../segments/cache.js";
-import { settledLane, type Current, type Lane } from "../utils/reading.js";
+import { settledLane, type Lane } from "../utils/reading.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import type {
   DaySums,
@@ -39,7 +38,8 @@ import type { TmuxService } from "./cache/tmux.js";
 import type { HostService } from "./cache/host-identity.js";
 import type { AutoCompactProvider } from "./cache/autocompact.js";
 import type { AutoCompactWindow } from "../segments/autocompact.js";
-import { claudeConfigDir, claudeSettingsPath } from "../claude-settings.js";
+import { agentOf } from "../agents/registry.js";
+import type { SessionSighting } from "./foundations/session-sighting.js";
 import type { GitDataProvider } from "./cache/git.js";
 import type { References } from "../utils/references.js";
 import type { RefreshFaults } from "./refresh-faults.js";
@@ -121,11 +121,15 @@ export interface PayloadInputs extends LaneKeys {
   readonly deps: RenderPayloadDeps;
 }
 
-// The settings file of THIS session's Claude Code, from the client's
-// `claudeConfigDir` hint — never the daemon's own env, which answers for
-// whichever session spawned it. [LAW:single-enforcer]
-function settingsPathOf(hints: ClientHints, home: string): string {
-  return claudeSettingsPath(claudeConfigDir(hints.claudeConfigDir, home));
+// The settings file of THIS session's agent, from the data directory its
+// environment named at the checkpoint — never the daemon's own env, which
+// answers for whichever session spawned it. Null for an agent with no
+// auto-compact setting. [LAW:single-enforcer]
+function settingsPathOf(
+  sighting: SessionSighting,
+  home: string,
+): string | null {
+  return agentOf(sighting.agent).autoCompactSettings(sighting.dataDir, home);
 }
 
 // [LAW:nothing-unseen] The repository and usage caches' tallies, as a render
@@ -147,31 +151,31 @@ export function cacheTallyFacts(deps: {
 }
 
 // Each lane's value as its owner holds it now. The keyed lanes' (git, tmux)
-// are `Current`: a value not answered yet carries its landing.
+// are `Reading`: a value not answered yet is pending.
 // `today` is no lane of the payload: the day it sums is the draw's
 // (`todayOf`).
 export interface Lanes {
-  readonly git: Current<GitInfo>;
+  readonly git: Reading<GitInfo>;
   readonly usage: Reading<TranscriptUsage>;
   readonly context: Reading<number>;
   readonly metrics: Reading<MetricsFold>;
   readonly activity: Reading<ActivityInfo>;
-  readonly tmuxSession: Current<string>;
-  readonly hostName: Current<string>;
-  readonly hostUser: Current<string>;
+  readonly tmuxSession: Reading<string>;
+  readonly hostName: Reading<string>;
+  readonly hostUser: Reading<string>;
   readonly cache: Reading<number>;
   readonly speed: Reading<SpeedObservation>;
   readonly autoCompact: Reading<AutoCompactWindow>;
-  readonly sources: ReadonlyMap<string, Current<JsonValue>>;
+  readonly sources: ReadonlyMap<string, Reading<JsonValue>>;
   // Each run the session's renderer subscribes to, by digest: its reading
   // and its watch's fault.
   readonly runs: ReadonlyMap<string, RunReading>;
   // Each variable the session's `env` sources name, from its environment.
-  readonly env: ReadonlyMap<string, Current<string>>;
+  readonly env: ReadonlyMap<string, Reading<string>>;
 }
 
 export interface RunReading {
-  readonly reading: Current<JsonValue>;
+  readonly reading: Reading<JsonValue>;
   readonly fault: string | null;
 }
 
@@ -183,7 +187,7 @@ export interface RunReading {
 // record.
 export interface Readings {
   readonly lanes: Lanes;
-  readonly today: Current<TodayFacts>;
+  readonly today: Reading<TodayFacts>;
   readonly unknown: readonly string[];
 }
 
@@ -313,14 +317,24 @@ export function declareLanes(
     hostUser: declare("host.user", () =>
       owners.hostService.declareUser(references),
     ),
-    today: declare("today", () =>
-      owners.usageStore.declareToday(references, facts.hints.claudeConfigDir),
-    ),
+    today: declare("today", () => {
+      const tree = agentOf(facts.sighting.agent).transcripts.today(
+        facts.sighting.dataDir,
+        owners.home,
+      );
+      return tree.kind === "ok"
+        ? owners.usageStore.declareToday(references, tree.value)
+        : settledLane(tree);
+    }),
     transcript: declare("transcript", () =>
       owners.transcriptLanes.declare(references, {
         session: facts.sighting.sessionId,
-        transcript: facts.sighting.transcript?.path ?? "",
-        settings: settingsPathOf(facts.hints, owners.home),
+        // Read in the dialect of the session's agent.
+        transcript: {
+          path: facts.sighting.transcript?.path ?? "",
+          format: agentOf(facts.sighting.agent).transcripts.format,
+        },
+        settings: settingsPathOf(facts.sighting, owners.home),
       }),
     ),
     // [LAW:one-source-of-truth] Each source's reference at (its storage folder,
@@ -414,9 +428,12 @@ export function readingsOf(
     hostUser: lanes.hostUser.current(),
     cache: read("cache", () => deps.cacheExpiry.expiryOf(sessionId)),
     speed: read("speed", () => deps.usageStore.speedOf(sessionId)),
-    autoCompact: read("autocompact", () =>
-      deps.autoCompact.stored(settingsPathOf(inputs.hints, deps.home)),
-    ),
+    autoCompact: (() => {
+      const settingsPath = settingsPathOf(inputs.sighting, deps.home);
+      return settingsPath === null
+        ? ABSENT
+        : read("autocompact", () => deps.autoCompact.stored(settingsPath));
+    })(),
     sources: new Map(
       [...lanes.sources].map(([name, lane]) => [name, lane.current()]),
     ),
@@ -457,10 +474,10 @@ export function todayReading(
   lane: Lane<DaySums>,
   usage: Pick<SessionUsageStore, "daysOutside">,
   sessionId: SessionId,
-): Current<TodayFacts> {
+): Reading<TodayFacts> {
   const set = lane.current();
   if (set.kind !== "ok") return set;
   const own = usage.daysOutside(sessionId, set.value.roots);
   if (own.kind === "failed") return own;
-  return ok({ sums: set.value.sums, own: own.kind === "ok" ? own.value : {} });
+  return ok({ sums: set.value.sums, own: own.value });
 }

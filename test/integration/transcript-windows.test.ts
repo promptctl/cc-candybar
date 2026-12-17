@@ -35,6 +35,8 @@ import { settledPrices } from "../helpers/prices";
 import { mainChain, transcriptRecords } from "../helpers/transcript-records";
 import { transcriptWindows } from "../helpers/transcript-windows";
 
+import { claudeTranscript } from "../helpers/transcript-windows";
+import { CLAUDE_TRANSCRIPT_FORMAT } from "../../src/utils/transcript-line";
 const SID = sessionIdOf("windows-session");
 const at = new Date("2026-12-07T10:00:00.000Z");
 
@@ -51,7 +53,7 @@ function countingParser(failing: () => boolean = () => false): {
         parses++;
         return failing()
           ? Promise.resolve(failed("transcript parse threw: boom", "parse"))
-          : inner.parse(bytes);
+          : inner.parse(bytes, CLAUDE_TRANSCRIPT_FORMAT);
       },
       close: () => inner.close(),
     },
@@ -78,21 +80,27 @@ let dir: string;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "transcript-windows-"));
 });
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+// Every store a case built, closed as it ends: its sweep period is armed.
+const stores: SessionUsageStore[] = [];
+afterEach(() => {
+  for (const store of stores.splice(0)) store.close();
+  rmSync(dir, { recursive: true, force: true });
+});
 
 function lanes(windows: TranscriptWindows) {
   const ledger = new RefreshLedger();
   const clock = systemTimekeeper;
+  const store = new SessionUsageStore({
+    windows,
+    ledger,
+    timeZone: SAMPLE_REGION.timeZone,
+    prices: settledPrices,
+    clock,
+    host: HOST,
+  });
+  stores.push(store);
   return {
-    store: new SessionUsageStore({
-      windows,
-      ledger,
-      timeZone: SAMPLE_REGION.timeZone,
-      prices: settledPrices,
-      clock,
-      host: HOST,
-      sweepIntervalMs: 0,
-    }),
+    store,
     context: new ContextProvider({ windows, clock, ledger }),
     metrics: new MetricsProvider({ windows, clock, ledger }),
     activity: new ActivityProvider({ windows, clock, ledger }),
@@ -104,7 +112,7 @@ async function windowsOf(path: string): Promise<number> {
   const alone = countingParser();
   const read = await foldAppended(
     new TranscriptWindows(alone.parser),
-    path,
+    claudeTranscript(path),
     undefined,
     0,
     (n, entries) => n + entries.length,
@@ -130,10 +138,10 @@ describe("TranscriptWindows — each window parsed once for every fold of it", (
     );
     try {
       const [usage, ctx, msgs, act] = await Promise.all([
-        store.refresh(SID, t, "first").usage(),
-        context.refresh(SID, t, "first"),
-        metrics.refresh(SID, t, "first"),
-        activity.refresh(SID, t, "first"),
+        store.refresh(SID, claudeTranscript(t), "first").usage(),
+        context.refresh(SID, claudeTranscript(t), "first"),
+        metrics.refresh(SID, claudeTranscript(t), "first"),
+        activity.refresh(SID, claudeTranscript(t), "first"),
       ]);
       expect([usage.kind, ctx.kind, msgs.kind, act.kind]).toEqual([
         "ok",
@@ -173,7 +181,7 @@ describe("TranscriptWindows — each window parsed once for every fold of it", (
     const fold = () =>
       foldAppended(
         windows,
-        t,
+        claudeTranscript(t),
         undefined,
         0,
         (n, entries) => n + entries.length,
@@ -206,14 +214,14 @@ describe("TranscriptWindows — each window parsed once for every fold of it", (
     const windows = transcriptWindows();
     const count = (n: number, entries: readonly unknown[]) =>
       n + entries.length;
-    const partial = await foldAppended(windows, t, undefined, 0, count);
+    const partial = await foldAppended(windows, claudeTranscript(t), undefined, 0, count);
     if (partial.kind !== "ok") throw new Error("the first fold failed");
     expect(partial.value.folded.value).toBe(1);
 
     appendFileSync(t, "\n" + response(mainChain, 2));
     const grown = await foldAppended(
       windows,
-      t,
+      claudeTranscript(t),
       partial.value.folded,
       0,
       count,
@@ -234,7 +242,7 @@ describe("TranscriptWindows — each window parsed once for every fold of it", (
     const counted = countingParser();
     const { store } = lanes(new TranscriptWindows(counted.parser));
     try {
-      const usage = await store.refresh(SID, t, "first").usage();
+      const usage = await store.refresh(SID, claudeTranscript(t), "first").usage();
       expect(usage.kind).toBe("ok");
       // The main transcript's one window and the sidechain's one window.
       expect(counted.parses()).toBe(2);
@@ -253,9 +261,9 @@ describe("TranscriptWindows — each window parsed once for every fold of it", (
     );
     const reads = () =>
       Promise.all([
-        context.refresh(SID, t, "first"),
-        metrics.refresh(SID, t, "first"),
-        activity.refresh(SID, t, "first"),
+        context.refresh(SID, claudeTranscript(t), "first"),
+        metrics.refresh(SID, claudeTranscript(t), "first"),
+        activity.refresh(SID, claudeTranscript(t), "first"),
       ]);
 
     const broken = await reads();
@@ -288,7 +296,7 @@ describe("TranscriptWindows — each window parsed once for every fold of it", (
     const windows = new TranscriptWindows(counted.parser);
     const foldTwice = async (path: string) => {
       for (let i = 0; i < 2; i++) {
-        const read = await foldAppended(windows, path, undefined, 0, (n) => n);
+        const read = await foldAppended(windows, claudeTranscript(path), undefined, 0, (n) => n);
         expect(read.kind).toBe("ok");
       }
     };

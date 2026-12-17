@@ -42,9 +42,9 @@ updates and the presets that place it.
 A user config merges onto the bundled default by name. Declare only what differs, including the variables and
 segments below, plus the row that places the segment. A row you name under
 `root.rows` replaces the bundled row of that name wholesale — the bundled
-`status` row is `model · context · cacheTimer · block · weekly` — so list
-every built-in you want kept beside yours; the short rows in the snippets
-below drop the last three on purpose.
+`status` row is `model · context · autocompact · cacheTimer · block · weekly · activity`.
+List each built-in you want to keep beside your segment. The examples below
+use short rows so you can see the new segment in isolation.
 
 ## The decision rule
 
@@ -334,7 +334,7 @@ An `input` with a present value that cannot be read as its declared type
 also shows a ⚠. Give the variable a `default` to display a fallback for
 that failure. An answered payload missing the input path still uses the
 empty-value policy, including `globals.default_empty_value` when it can be
-read as the input's type. An input waiting for its first answer draws as
+read as the input's type. An input with no answer yet draws as
 pending.
 
 ## Step 4 — the template
@@ -489,6 +489,10 @@ already contain terminal colours or OSC 8 hyperlinks retain them on display.
 A literal include name is checked when the config compiles. A computed name,
 such as `{{ include .chosenPiece . }}`, is looked up when the segment draws.
 A missing piece reports the requested name.
+
+### Show progress and change on the web surface
+
+Use [the meter and service examples](./live-sessions.md#give-a-reading-a-live-meter) to overlay progress, recent output or changed values on a placement. The functions consume template values and occupy zero text cells. Keep the label and its actions usable in a terminal.
 
 ## Step 5 — colour: a `ramp` over one field
 
@@ -858,6 +862,36 @@ The segment's `when`, `bg:` and `fg:` read the same `.settings` as its
 template. No variable may be named `settings` or `settings.<x>` — inside a
 segment that name is the placement's.
 
+### A setting by address
+
+A file can set one placement's setting without writing any layout:
+`placements.<id>.<segment>.<setting>`. The id and segment name the
+placement wherever the bar places it, in every preset, so a repository's
+config can show one segment differently in that repository while the
+arrangement keeps following your own. An address the bar does not place
+sets nothing.
+
+When files disagree about one setting, the most specific file wins: local
+over project over your own config over the bundled default, whichever form
+each used. Within one file, the address wins over the same setting on a
+layout node. The bar's own cells have addresses too: their id and segment
+are both the cell's name, such as `"candybar.fps"`.
+
+```json5 check:pass
+{
+  segments: {
+    modelTag: {
+      template: '{{ if eq .settings.length "short" }}{{ trunc 4 .model.display_name }}{{ else }}{{ .model.display_name }}{{ end }}',
+      settings: {
+        length: { label: "Length", domain: ["full", "short"], default: "full" },
+      },
+    },
+  },
+  root: { h: ["modelTag"] },
+  placements: { modelTag: { modelTag: { length: "short" } } },
+}
+```
+
 Every placement also has built-in look settings. `theme` is
 the palette that placement renders in. It is `"bar"` (the bar's own theme,
 style included) or an installed theme name, which pins that placement to that
@@ -938,9 +972,8 @@ per setting hangs below the cell, one row each (a toggle for `"bool"`, a `◀ la
 list, a `◀ ▶` stepper for `{ min, max }`, a list of loop toggles for `effect`, and for `theme` the theme picker,
 whose swatches show the available themes),
 bounded by the declaration. A change shows at once and is unsaved until `💾 save`, which
-writes it into that placement in the config file — a bare `"modelTag"`
-becomes `{ seg: "modelTag", settings: { … } }`. One placement is configured at
-a time.
+writes it at the placement's address in the config file of the level you save
+to (see below). One placement is configured at a time.
 
 Thresholds a `ramp` reads are settings too, and a ramp's stops must ascend.
 Say so in the declaration: `atLeast` names another range setting this one may

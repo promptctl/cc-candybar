@@ -15,6 +15,9 @@ import path from "node:path";
 import { instantOf } from "../../src/utils/instant";
 import { prepareSnapshot, renderEffective } from "../../scripts/lib/draw-fixtures/prepared-config";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
+import { noProject, validateRenderable } from "../../src/config/dsl-loader";
+import { loadFile } from "../helpers/discovered-load";
+import { unresolvedReads } from "../helpers/synthesis-reads";
 import { presetNames } from "../../src/config/presets";
 import { checkText, discoverFixture, expectClean, renderConfig, withTempConfig } from "../helpers/config-fixture";
 
@@ -42,6 +45,19 @@ describe("shipped example configs (examples/*.json5)", () => {
         "demo-variables.json5",
       ]),
     );
+  });
+
+  // [LAW:one-source-of-truth] Discover the files this recipe lists. Its
+  // own templates can read variables declared by those plugins.
+  const recipes = fs.readdirSync(path.join(examplesDir, "recipes"))
+    .filter(name => name.endsWith(".json5")).map(name => path.join("recipes", name));
+  test.each([...exampleFiles, ...recipes])("every read the chrome mints over %s resolves", (name) => {
+    const filename = path.join(examplesDir, name);
+    const file = loadFile(filename, DEFAULT_DSL_CONFIG, noProject(examplesDir));
+    expect(file.plugins.dropped).toEqual([]);
+    const { config, placed, dropped } = validateRenderable(file, file.plugins.rendering, filename);
+    expect(dropped).toEqual([]);
+    expect(unresolvedReads(config, placed)).toEqual([]);
   });
 
   test.each(exampleFiles)("%s renders every preset it ships", async (file) => {

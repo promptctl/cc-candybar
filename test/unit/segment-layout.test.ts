@@ -47,6 +47,8 @@ function texts(cells: readonly RichText[]): string[] {
 const PLACEMENT = {
   id: "seg",
   effect: "bar",
+  preset: "test",
+  segment: "label",
   ground: DEFAULT_TERMINAL_THEME.backgroundColor,
   leftEndcap: "bar", rightEndcap: "bar",
 } as const;

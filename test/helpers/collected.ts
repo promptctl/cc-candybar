@@ -7,6 +7,9 @@
 
 import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 import { Collector, type CollectorDeps } from "../../src/daemon/collector";
+import type { WorldState } from "../../src/facts/world-state";
+import type { SessionEnvironment } from "../../src/daemon/foundations/session-env";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import type { RendererHost } from "../../src/daemon/renderer-host";
 import { instantAt } from "../../src/utils/instant";
 import { retireSession } from "../../src/renderer/draw-bar";
@@ -23,6 +26,18 @@ type Served = Pick<
   RenderCache<never, never>,
   "retireSession" | "subscriptions"
 >;
+
+// A request as the host takes it at its arrival: the collector is asked for
+// the request's keys, then reads the session's document, the one a context
+// taken at that instant carries.
+export function requestedDocument(
+  collector: Collector,
+  context: CheckedRenderRequest,
+  environment: SessionEnvironment,
+): WorldState {
+  collector.requested(context, environment);
+  return collector.documentOf(context.sighting.sessionId);
+}
 
 export interface Collected {
   readonly collector: Collector;
@@ -43,10 +58,15 @@ export interface Collected {
 
 export function collected(
   deps: Pick<CollectorDeps, "owners" | "log"> &
-    Partial<Pick<CollectorDeps, "clock" | "watched" | "daemon">>,
+    Partial<
+      Pick<
+        CollectorDeps,
+        "clock" | "watched" | "daemon" | "destination" | "displays"
+      >
+    >,
   cleanups: Array<() => void>,
 ): Collected {
-  const worldStates = new WorldStates();
+  const worldStates = new WorldStates(deps.log);
   let served: Served | null = null;
   let routed: Pick<RendererHost, "deliver"> | null = null;
   const cache = (): Served => {
@@ -58,19 +78,30 @@ export function collected(
     clock: systemTimekeeper,
     watched: () => false,
     daemon: () => daemonFactsOf(),
+    destination: () => DEFAULT_RENDERER_NAME,
     displays: () => NO_DISPLAY_ISSUES,
     ...deps,
     // The host hands an output's subscriptions back once the renderer's
     // answer settles, a turn of the event loop after the store took the
-    // world state, so a wait resolved inside the take sees no run it names
-    // subscribed yet.
+    // world state.
     deliver: async (event) => {
       if (routed !== null)
         return routed.deliver(
-          () => ({ kind: "event", event, at: instantAt(systemTimekeeper) }),
+          event.kind === "world-state"
+            ? () => ({
+                kind: "event",
+                event: {
+                  kind: "world-state",
+                  worldState: event.document(),
+                },
+              })
+            : () => ({
+                kind: "event",
+                event: { kind: "retire", session: event.session },
+              }),
           [],
         );
-      if (event.kind === "world-state") worldStates.take(event.worldState);
+      if (event.kind === "world-state") worldStates.take(event.document());
       else retireSession({ renderCache: cache(), worldStates }, event.session);
       await Promise.resolve();
       collector.subscribed(cache().subscriptions());
@@ -88,7 +119,7 @@ export function collected(
       routed = host;
     },
     config: (facts, hold) => {
-      worldStates.open(facts, collector.requested(facts, TEST_ENVIRONMENT));
+      worldStates.open(facts, requestedDocument(collector, facts, TEST_ENVIRONMENT));
       const held = hold();
       collector.subscribed(cache().subscriptions());
       return held;

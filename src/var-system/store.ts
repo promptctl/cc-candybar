@@ -16,6 +16,7 @@ import {
   runInAction as mobxRunInAction,
   type IObservableValue,
   type IComputedValue,
+  type ObservableMap,
 } from "mobx";
 import {
   PendingValueError,
@@ -29,10 +30,9 @@ import {
 import {
   isPending,
   ok,
-  pendingOf,
+  PENDING,
   type Ok,
   type Pending,
-  type PendingWhy,
   type Reading,
 } from "../utils/outcome.js";
 import type { Timekeeper } from "../time";
@@ -60,15 +60,10 @@ export interface VarNode {
   lastUpdatedMs(): number | null;
 }
 
-// Not written yet is pending: any other value a box is handed is checked
-// against its type.
-const unwritten = (value: VarValue | Pending): value is Pending =>
-  isPending(value);
-
 // What a written node holds: a box's value, or a document's reading.
-// A document as a draw reads it: a source's reading, whose pending may be
-// `deferred` when the document is derived from the draw's payload.
-export type DocumentReading = Reading<JsonValue, PendingWhy>;
+// A document as a draw reads it: a source's reading, pending until the
+// document has been read.
+export type DocumentReading = Reading<JsonValue>;
 
 export type StoredValue = VarValue | Pending | DocumentReading;
 
@@ -78,11 +73,8 @@ class BoxNode implements VarNode {
   // [LAW:single-enforcer] One write path (`set`) updates both the value and
   // the timestamp; introspection reads from the same place renderers do.
   //
-  // It records when the value last CHANGED, which is what debug.ts calls the
-  // node's age and what anyone reading that age is asking (brandon-var-system-
-  // 1tl). Stamping every write instead reported attempts, and reported them most
-  // misleadingly in the one situation where the age is consulted: a source
-  // re-running with no effect.
+  // It records when the value last CHANGED: the node's age, which a source
+  // re-running with no effect must not move.
   private lastChangedAt: number | null;
 
   constructor(
@@ -93,9 +85,9 @@ class BoxNode implements VarNode {
   ) {
     // What a box holds before anything has written it, when nothing may stand
     // in for its first value: an input before its view's first payload.
-    if (!unwritten(initial)) assertType(name, type, initial, "initial value");
+    if (!isPending(initial)) assertType(name, type, initial, "initial value");
     this.cell = observable.box(initial, { deep: false });
-    this.lastChangedAt = unwritten(initial) ? null : clock.now();
+    this.lastChangedAt = isPending(initial) ? null : clock.now();
   }
 
   // [LAW:types-are-the-program] Not written yet is not a value: it is read as
@@ -103,10 +95,9 @@ class BoxNode implements VarNode {
   // own outcome.
   read(): VarValue {
     const value = this.cell.get();
-    if (unwritten(value)) {
+    if (isPending(value)) {
       throw new PendingValueError(
         this.name,
-        value.why,
         `variable "${this.name}" has no value yet: nothing has written it`,
       );
     }
@@ -116,14 +107,10 @@ class BoxNode implements VarNode {
   // A box written pending is not answered yet again: what its payload holds
   // is a source that has not answered (src/renderer/render-payload.ts).
   set(value: VarValue | Pending): void {
-    if (!unwritten(value)) assertType(this.name, this.type, value, "set value");
+    if (!isPending(value)) assertType(this.name, this.type, value, "set value");
     // [LAW:single-enforcer] ONE comparison decides both halves of a write:
-    // whether observers hear about it (they do not, because an unchanged value is
-    // never written) and whether the age moved. Configuring the box's own
-    // `equals` beside this would be a second mechanism for the same decision —
-    // and a dead one, since `set` is the only writer and never hands the cell an
-    // equal value. A mutation proved it dead rather than an argument: inverting
-    // that `equals` changed no test.
+    // whether observers hear about it (an unchanged value is never written) and
+    // whether the age moved, so the box needs no `equals` of its own.
     if (compareStructural(this.cell.get(), value)) return;
     this.cell.set(value);
     this.lastChangedAt = this.clock.now();
@@ -149,7 +136,7 @@ interface KeepAliveComputed<T> extends IComputedValue<T> {
 }
 
 // [LAW:one-type-per-behavior] A value the store derives, whatever it is a
-// value of: a variable (ComputedNode, ProjectionNode), or a template a draw
+// value of: a variable (DerivedNode), or a template a draw
 // evaluates (a placement's parts, src/dsl/parts.ts). Read is the whole of it.
 export interface Derived<T> {
   read(): T;
@@ -168,12 +155,9 @@ export class Kept<T> implements Derived<T> {
     deriver: () => T,
     equals?: (a: T, b: T) => boolean,
   ) {
-    // [LAW:one-source-of-truth] keepAlive caches the value across reads
-    // so `.get()` re-runs the deriver only when a tracked dep
-    // invalidates — without it, MobX treats an unobserved computed as
-    // "not cached" and re-runs on every read. The render path is pull-
-    // only (no autorun), so keepAlive is the only mode that gives the
-    // reactive-cache contract the proposal promises.
+    // [LAW:one-source-of-truth] keepAlive caches the value across reads: an
+    // unobserved computed otherwise re-runs on every read, and the render
+    // path is pull-only (no autorun).
     this.cell = computed(deriver, {
       keepAlive: true,
       ...(equals !== undefined && { equals }),
@@ -205,8 +189,8 @@ export class Kept<T> implements Derived<T> {
   // computed never does this on its own — MobX keeps it subscribed to whatever
   // it read for as long as those observables live, which for a daemon-wide
   // observable (the SessionState atom) is the life of the daemon, and that
-  // subscription kept every disposed config's whole store reachable
-  // (brandon-unfiled-3248.t14). MobX offers no public release for a keepAlive
+  // subscription would keep every disposed config's whole store reachable.
+  // MobX offers no public release for a keepAlive
   // computed, so this lifts the guard its own teardown checks and runs that
   // teardown. Must run inside an action: the unobservation it cascades is
   // settled when the outermost batch ends.
@@ -229,63 +213,22 @@ class Projected<T> implements Derived<T> {
   }
 }
 
-class ComputedNode implements VarNode {
-  readonly kind = "computed" as const;
-  private readonly cell: Kept<VarValue>;
-
+// A variable the store derives: kept until what it read changes (computed),
+// or derived at every read (projection). Its freshness is what it read, so it
+// has no age.
+class DerivedNode implements VarNode {
   constructor(
     readonly name: string,
     readonly type: VarType,
-    deriver: () => VarValue,
-  ) {
-    this.cell = new Kept(`Variable "${name}"`, () => {
-      const v = deriver();
-      assertType(this.name, this.type, v, "computed result");
-      return v;
-    });
-  }
-
-  read(): VarValue {
-    return this.cell.read();
-  }
-
-  release(): void {
-    this.cell.release();
-  }
-
-  lastUpdatedMs(): null {
-    // [LAW:no-defensive-null-guards] Computed nodes have no single
-    // "updated" moment — the cache is valid until a tracked dep changes.
-    // Returning null is structurally distinct from "updated at 0," so a
-    // consumer can render "—" for computed and a real age for boxes.
-    return null;
-  }
-}
-
-// A projection holds no value: each read runs its deriver, at the draw in
-// progress. Nothing cached reads one, so it has no subscriptions to release.
-class ProjectionNode implements VarNode {
-  readonly kind = "projection" as const;
-  private readonly cell: Projected<VarValue>;
-
-  constructor(
-    readonly name: string,
-    readonly type: VarType,
-    deriver: () => VarValue,
-  ) {
-    this.cell = new Projected(() => {
-      const v = deriver();
-      assertType(this.name, this.type, v, "projection result");
-      return v;
-    });
-  }
+    readonly kind: Derivation,
+    private readonly cell: Derived<VarValue>,
+  ) {}
 
   read(): VarValue {
     return this.cell.read();
   }
 
   lastUpdatedMs(): null {
-    // Derived on every read: it has no age.
     return null;
   }
 }
@@ -302,11 +245,7 @@ class ProjectionNode implements VarNode {
 // [LAW:single-enforcer].
 //
 // Equality is by CONTENT (documentKey), not by identity: `toDocument` rebuilds a
-// fresh object on every scan, so an identity comparison made a `json` source that
-// re-read byte-identical bytes wake every observer of the document — while
-// `changeKey`, whose own comment explains why it compares structurally, said the
-// same rescan was not a change. Two answers to "did this document change" that
-// disagreed; they are one function now (brandon-var-system-1tl).
+// fresh object on every scan, and a rescan of identical bytes is no change.
 export interface DocumentNode {
   readonly name: string;
   readonly kind: "document";
@@ -353,32 +292,20 @@ class DocumentCell implements DocumentNode {
 // a plugin source's reading, as its view's payload carries it — rather than
 // written by a scan. Kept until what it read changes, and compared by content
 // exactly as a written document is, so a payload recomputed with the same
-// reading wakes nobody.
+// reading wakes nobody. Derived: its freshness is what it read.
 class DerivedDocument implements DocumentNode {
   readonly kind = "document" as const;
-  private readonly cell: Kept<DocumentReading>;
 
   constructor(
     readonly name: string,
-    deriver: () => DocumentReading,
-  ) {
-    this.cell = new Kept(
-      `Variable "${name}"`,
-      () => shaped(deriver()),
-      sameDocument,
-    );
-  }
+    private readonly cell: Derived<DocumentReading>,
+  ) {}
 
   read(): DocumentReading {
     return this.cell.read();
   }
 
-  release(): void {
-    this.cell.release();
-  }
-
   lastUpdatedMs(): null {
-    // Derived: its freshness is what it read, as a computed's is.
     return null;
   }
 }
@@ -439,13 +366,40 @@ function assertType(
 // its own nodes, so no session's write lands in another session's values, and
 // a directory value is one node however many sessions read it.
 
+type Layer = ObservableMap<string, StoreNode>;
+
+// A store's flat names, and every interior prefix they nest under ("git" for
+// "git.branch").
+export interface ScopeShape {
+  readonly names: ReadonlySet<string>;
+  readonly namespaces: ReadonlySet<string>;
+}
+
+function shapeOf(names: readonly string[]): ScopeShape {
+  return {
+    names: new Set(names),
+    namespaces: new Set(
+      names.flatMap((name) =>
+        name
+          .split(".")
+          .slice(0, -1)
+          .map((_, i, parts) => parts.slice(0, i + 1).join(".")),
+      ),
+    ),
+  };
+}
+
 export class VariableStore {
   // [LAW:one-source-of-truth] `clock` stamps when each box and document last
-  // changed; a child store reads the same one as its parent.
+  // changed; a view reads the same one as its directory. `beneath` is the
+  // node layers a view reads through to, nearest first; a directory has none.
   constructor(
     readonly clock: Pick<Timekeeper, "now" | "after">,
-    private readonly parent: VariableStore | null = null,
-  ) {}
+    private readonly beneath: readonly Layer[] = [],
+  ) {
+    this.layers = [this.nodes, ...beneath];
+    this.shape = new Kept("Scope shape", () => shapeOf(this.names()));
+  }
 
   // [LAW:no-ambient-temporal-coupling] Which names are declared is itself
   // observable: a reaction that read a name before its declaration (a cache
@@ -455,18 +409,37 @@ export class VariableStore {
   private readonly nodes = observable.map<string, StoreNode>(undefined, {
     deep: false,
   });
+  // Every layer a read searches: this store's own nodes, then beneath.
+  private readonly layers: readonly Layer[];
+
+  // A session's view over this store: its own nodes, reading through to these.
+  view(): VariableStore {
+    return new VariableStore(this.clock, this.layers);
+  }
 
   defineBox(name: string, type: VarType, initial: VarValue | Pending): void {
-    this.declare(name, new BoxNode(name, type, initial, this.clock));
+    this.declare(name, () => new BoxNode(name, type, initial, this.clock));
   }
 
   defineDocument(name: string, initial: DocumentReading): void {
-    this.declare(name, new DocumentCell(name, initial, this.clock));
+    this.declare(name, () => new DocumentCell(name, initial, this.clock));
   }
 
   // A document whose reading the deriver computes from what it reads.
   defineDerivedDocument(name: string, deriver: () => DocumentReading): void {
-    this.declare(name, new DerivedDocument(name, deriver));
+    this.declare(
+      name,
+      () =>
+        new DerivedDocument(
+          name,
+          this.hold(
+            `Variable "${name}"`,
+            "computed",
+            () => shaped(deriver()),
+            sameDocument,
+          ),
+        ),
+    );
   }
 
   // Computed deriver receives a `read` function that returns the value
@@ -488,8 +461,21 @@ export class VariableStore {
     deriver: (read: (other: string) => VarValue) => VarValue,
   ): void {
     const reader = (other: string): VarValue => this.read(other);
-    const Node = derivation === "computed" ? ComputedNode : ProjectionNode;
-    this.declare(name, new Node(name, type, () => deriver(reader)));
+    const checked = (): VarValue => {
+      const v = deriver(reader);
+      assertType(name, type, v, `${derivation} result`);
+      return v;
+    };
+    this.declare(
+      name,
+      () =>
+        new DerivedNode(
+          name,
+          type,
+          derivation,
+          this.hold(`Variable "${name}"`, derivation, checked),
+        ),
+    );
   }
 
   // A derived value of this store that is no variable — a template a draw
@@ -500,14 +486,25 @@ export class VariableStore {
     derivation: Derivation,
     deriver: () => T,
   ): Derived<T> {
-    this.refuseDisposed(`Derived value "${name}"`);
+    return this.hold(`Derived value "${name}"`, derivation, deriver);
+  }
+
+  // Every derived value the store holds: a kept one is released with it; a
+  // projection holds nothing to release.
+  private hold<T>(
+    what: string,
+    derivation: Derivation,
+    deriver: () => T,
+    equals?: (a: T, b: T) => boolean,
+  ): Derived<T> {
+    this.refuseDisposed(what);
     if (derivation === "projection") return new Projected(deriver);
-    const kept = new Kept(`Derived value "${name}"`, deriver);
+    const kept = new Kept(what, deriver, equals);
     this.kept.push(kept);
     return kept;
   }
 
-  private readonly kept: Array<Kept<unknown>> = [];
+  private readonly kept: Array<Pick<Kept<unknown>, "release">> = [];
 
   read(name: string): VarValue {
     return this.requireVar(name).read();
@@ -556,12 +553,9 @@ export class VariableStore {
         `Variable "${name}" is a ${node.kind}, not a box (use defineBox to create a settable variable)`,
       );
     }
-    // [LAW:single-enforcer] All mutations go through one action. MobX
-    // strict-mode (the default in v6) rejects modifications outside an
-    // action once the observable has observers — and our keepAlive
-    // computeds always do. Wrapping setBox here means callers do not
-    // need to remember; runInAction stays useful for batching multiple
-    // sets so dependents invalidate once.
+    // [LAW:single-enforcer] All mutations go through one action: MobX
+    // strict-mode rejects modifications outside one once the observable has
+    // observers, and the keepAlive computeds always are.
     mobxRunInAction(() => (node as BoxNode).set(value));
   }
 
@@ -573,7 +567,7 @@ export class VariableStore {
   }
 
   has(name: string): boolean {
-    return this.nodes.has(name) || (this.parent?.has(name) ?? false);
+    return this.layers.some((layer) => layer.has(name));
   }
 
   getType(name: string): VarType {
@@ -588,8 +582,8 @@ export class VariableStore {
   // observers see, with pending blocking a first run and failures counting
   // as changes. A document key uses the store's own structural comparison.
   //
-  // [LAW:types-are-the-program] What it is pending for passes through: a key
-  // over a value no request waits for is no key a request waits for either.
+  // [LAW:types-are-the-program] Pending passes through: a key over a value not
+  // answered yet is not answered yet either.
   changeKey(name: string): Pending | Ok<VariableKey> {
     const node = this.requireNode(name);
     if (node.kind === "document") {
@@ -597,7 +591,7 @@ export class VariableStore {
       return doc.kind === "pending" ? doc : ok(["document", documentKey(doc)]);
     }
     // A scalar read can throw: a `template` variable with no authored `default`
-    // reads as its failure (brandon-var-sources-1p6). Failing IS a change — a
+    // reads as its failure. Failing IS a change — a
     // dependant must re-run when its dependency stops producing a value — and a
     // key derived from the reason keeps it one: ok → failed differs, and two
     // consecutive failures for the same reason do not. Letting the throw escape
@@ -609,7 +603,7 @@ export class VariableStore {
     } catch (e) {
       const pending = readPending(e);
       return pending !== undefined
-        ? pendingOf(pending.why)
+        ? PENDING
         : ok(["failed", e instanceof Error ? e.message : String(e)]);
     }
   }
@@ -622,11 +616,6 @@ export class VariableStore {
   // any level (no structural escape, no plain-JS reach-through). The
   // mutation path remains gated behind `setBox`, which wraps in
   // runInAction to satisfy MobX strict-mode.
-  //
-  // [LAW:single-enforcer] One requireNode call per consumer-row — the
-  // round-1 dedup fix in introspectVars relies on the caller getting both
-  // type/kind and a read() in one go without paying for a second
-  // requireNode. The wrapper preserves that.
   getNode(name: string): StoreNode {
     const node = this.requireNode(name);
     return node.kind === "document"
@@ -646,8 +635,16 @@ export class VariableStore {
   }
 
   names(): string[] {
-    return [...(this.parent?.names() ?? []), ...this.nodes.keys()];
+    return this.layers.toReversed().flatMap((layer) => [...layer.keys()]);
   }
+
+  // The names a template scope navigates, recomputed only when a declaration
+  // moves them rather than at every scope a render builds.
+  scopeShape(): ScopeShape {
+    return this.shape.read();
+  }
+
+  private readonly shape: Kept<ScopeShape>;
 
   // Release every computed's subscriptions, so nothing outliving this store
   // (the daemon-wide SessionState atom) keeps it reachable. The store's own
@@ -667,25 +664,22 @@ export class VariableStore {
     // reporting the same computeds twice.
     if (this.disposed) return 0;
     this.disposed = true;
-    let released = 0;
     mobxRunInAction(() => {
-      for (const node of this.nodes.values()) {
-        if (node instanceof ComputedNode || node instanceof DerivedDocument) {
-          node.release();
-          released++;
-        }
-      }
       for (const kept of this.kept) kept.release();
+      this.shape.release();
     });
-    return released + this.kept.length;
+    return this.kept.length;
   }
 
   private disposed = false;
 
+  // The nearest layer's node for `name`.
   private requireNode(name: string): StoreNode {
-    const node = this.nodes.get(name) ?? this.parent?.requireNode(name);
-    if (!node) throw new ReferenceError(`Unknown variable "${name}"`);
-    return node;
+    for (const layer of this.layers) {
+      const node = layer.get(name);
+      if (node !== undefined) return node;
+    }
+    throw new ReferenceError(`Unknown variable "${name}"`);
   }
 
   // [LAW:single-enforcer] The one door a write takes: a node of this store.
@@ -693,7 +687,7 @@ export class VariableStore {
   private requireOwn(name: string): StoreNode {
     const node = this.nodes.get(name);
     if (node !== undefined) return node;
-    if (this.parent?.has(name)) {
+    if (this.beneath.some((layer) => layer.has(name))) {
       throw new Error(
         `Variable "${name}" lives in the directory's store; a session's view cannot write it`,
       );
@@ -715,19 +709,18 @@ export class VariableStore {
   }
 
   // [LAW:no-silent-failure] A computed declared after dispose has no release
-  // to come: it would subscribe to the world and hold this store exactly as
-  // before brandon-unfiled-3248.t14.
+  // to come: it would subscribe to the world and hold this store.
   private refuseDisposed(what: string): void {
     if (this.disposed) {
       throw new Error(`${what}: cannot declare on a disposed store`);
     }
   }
 
-  private declare(name: string, node: StoreNode): void {
+  private declare(name: string, node: () => StoreNode): void {
     this.refuseDisposed(`Variable "${name}"`);
     if (this.has(name)) {
       throw new Error(`Variable "${name}" is already declared`);
     }
-    mobxRunInAction(() => this.nodes.set(name, node));
+    mobxRunInAction(() => this.nodes.set(name, node()));
   }
 }

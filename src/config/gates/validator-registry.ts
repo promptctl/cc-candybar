@@ -1,0 +1,379 @@
+import { VERB_SET_CONFIG, VERB_SET_STATE } from "../write-verbs.js";
+import { clickValue } from "../../click/wire-value.js";
+// [LAW:no-silent-failure] A config's action table that cannot gate its
+// writes says so with this, and only this: the loader refuses the config for
+// it, while any other throw from a derivation is a defect and propagates.
+export class ActionTableConflict extends Error {
+  override readonly name = "ActionTableConflict";
+}
+
+// The writes a config's clicks may make: SessionState (`set-state`,
+// `step-state`) and the config file (`persist`).
+export interface ActionGates {
+  readonly state: Gate;
+  readonly config: Gate;
+}
+
+// [LAW:one-type-per-behavior] The keyed-validator ALGEBRA, extracted from
+// state-validators.ts (candybar-config-engine-71o.2) so it has exactly ONE
+// implementation shared by two independent keyspaces: SessionState writes
+// (`set` actions, state-validators.ts) and persistent config writes (`persist`
+// actions, config-validators.ts). What differs between the two is only DATA —
+// which keys are built in, what a config contributes, and what namespace the
+// keys live in — so this module is the "one cutter" and each keyspace is an
+// instance of it, not a hand-rolled copy of the merge.
+//
+// [LAW:one-source-of-truth] THE spec algebra: a key's contributions
+// (DerivedValidatorSpec[]) collapse to ONE spec via mergeKeySpecs, and a spec
+// is residue-projected to a KeyValidator via validatorForSpec. Both keyspaces
+// read this from the SAME functions, so "what does a range/allow-list/int
+// spec mean" cannot drift between session and config gates.
+
+// [LAW:types-are-the-program] Discriminated union — every legal return is
+// either an accepted-and-canonicalized string or a structured rejection
+// reason. There is no third state (no `null`, no thrown exception path
+// inside a validator). The verb body matches exhaustively on `ok`.
+export type ValidateResult =
+  | { ok: true; value: string }
+  | { ok: false; reason: string };
+
+// [LAW:one-type-per-behavior] All key validators have the same shape — they
+// don't carry the key name, the registry does. The validator's only concern
+// is: does this raw string belong in this key's value-set?
+export type KeyValidator = (rawValue: string) => ValidateResult;
+
+// [LAW:one-way-deps] The key's declaring domain supplies its parser and the
+// spelling an operator can use. The same parser identifies compatible
+// contributions, checks authored options and canonicalizes a wire value.
+interface ParsedDomain {
+  readonly parse: (raw: string) => string | null;
+  readonly description: string;
+}
+
+// [LAW:types-are-the-program] Each action contributes the shape it writes.
+// A named domain supplies its own membership; integer, range and allow-list
+// contributions state their members or bounds directly.
+export type DerivedValidatorSpec =
+  | { readonly kind: "domain"; readonly domain: ParsedDomain }
+  | { readonly kind: "int" }
+  | { readonly kind: "allow-list"; readonly allowed: readonly string[] }
+  | {
+      // A bounded-integer key (a stepper's value): `min`/`max` gate it. What
+      // an UNSET key steps from is not here: it is a value some session's
+      // picks resolve, so the step verbs resolve it at click time.
+      readonly kind: "range";
+      readonly min: number;
+      readonly max: number;
+    };
+
+// [LAW:one-source-of-truth] One contribution shape — a (key, spec) pair —
+// every action's write declaration projects to. mergeContributions folds a
+// list of these into the final per-key validator specs, so multiple actions
+// writing one key feed ONE coherence merge regardless of which action
+// authored the write.
+export interface KeySpecContribution {
+  readonly key: string;
+  readonly spec: DerivedValidatorSpec;
+}
+
+const INT_RE = /^-?\d+$/;
+
+// [LAW:one-type-per-behavior] The "values come from list Y" pattern IS the
+// canonical widget-config use case (theme picker draws from themes(), style
+// picker draws from endcaps(), a custom enum picker draws from a
+// user-declared list). One factory builds the validator from the list —
+// every callsite that registers an allow-list key passes through the same
+// shape, so error messages, empty-input rejection, and lookup semantics are
+// identical by construction.
+//
+// [LAW:no-silent-failure] Empty input is rejected with a label-referencing
+// reason rather than silently mapped to a default.
+//
+// [LAW:one-source-of-truth] `wire` names the ACTUAL wire this allow-list's
+// values travel over — "set-state" for SessionState keys, "set-config" for
+// config-file (persist) keys — so the slash-rejection message points at the wire
+// the operator is actually debugging. Defaults to "set-state" (this
+// factory's original, sole caller) so existing direct callers (tests) don't
+// need to pass it; validatorForSpec passes the correct wire for its noun.
+export function makeAllowListValidator(
+  allowed: readonly string[],
+  label: string,
+  wire: string = "set-state",
+): KeyValidator {
+  // A picker can offer only values the click wire can deliver unchanged.
+  // Check the list when the gate is built, before its first click.
+  const refused = allowed.filter((option) => clickValue.parse(option) === null);
+  if (refused.length)
+    throw new ActionTableConflict(
+      `makeAllowListValidator(${label}): options ${clickValue.rule} on the ${wire} wire. Offending values: ${refused.map((option) => JSON.stringify(option)).join(", ")}`,
+    );
+  const allowedSet: ReadonlySet<string> = new Set(allowed);
+  const allowedList = [...allowed];
+  return (raw) => {
+    if (!raw) return { ok: false, reason: `${label} value is required` };
+    if (!allowedSet.has(raw)) {
+      return {
+        ok: false,
+        reason: `unknown ${label} "${raw}" (have: ${allowedList.join(", ")})`,
+      };
+    }
+    return { ok: true, value: raw };
+  };
+}
+
+// [LAW:types-are-the-program] An integer-valued state key (a menu's page
+// index). The wire delivers a string; the validator IS the parse boundary —
+// it accepts only `^-?\d+$` and canonicalizes to the minimal decimal form.
+// Negative is legal: -1 is the menu's CLOSED sentinel.
+export function makeIntValidator(label: string): KeyValidator {
+  return (raw) => {
+    if (!raw) return { ok: false, reason: `${label} value is required` };
+    if (!INT_RE.test(raw)) {
+      return { ok: false, reason: `${label} must be an integer, got "${raw}"` };
+    }
+    const neg = raw[0] === "-";
+    const digits = (neg ? raw.slice(1) : raw).replace(/^0+/, "");
+    if (digits === "") return { ok: true, value: "0" };
+    return { ok: true, value: neg ? `-${digits}` : digits };
+  };
+}
+
+// [LAW:types-are-the-program] A bounded-integer state key (a stepper's
+// value). The validator is the parse-AND-clamp boundary: it accepts only
+// `^-?\d+$` then clamps into [min,max]. [LAW:single-enforcer] This is the ONE
+// place bounds are enforced.
+export function makeRangeValidator(
+  min: number,
+  max: number,
+  label: string,
+): KeyValidator {
+  return (raw) => {
+    if (!raw) return { ok: false, reason: `${label} value is required` };
+    if (!INT_RE.test(raw)) {
+      return { ok: false, reason: `${label} must be an integer, got "${raw}"` };
+    }
+    const clamped = Math.max(min, Math.min(max, parseInt(raw, 10)));
+    return { ok: true, value: String(clamped) };
+  };
+}
+
+// [LAW:types-are-the-program] Collapse one key's spec contributions into the
+// single spec that gates it. A parsed domain admits compatible allow-list
+// members and repeated contributions of the same parser. An integer spec
+// ABSORBS integer allow-list members (a trigger writing "0" to a page cursor
+// is a legal int write), and a NON-integer member aimed at it is the genuine
+// contradiction that throws. Two ranges widen-union; two allow-lists union;
+// an int and a range on one key conflict.
+// [LAW:one-source-of-truth] `noun` ("state"/"config") names the keyspace in
+// every thrown message — this function is the SAME merge both
+// deriveActionValidators (state-validators.ts) and deriveConfigActionValidators
+// (config-validators.ts) call, so a conflict thrown while merging a `persist`
+// action's contributions must say "config", never the SessionState-era
+// "state" wording (or the operator debugging a persist action gets pointed at
+// the wrong keyspace's mental model).
+export function mergeKeySpecs(
+  key: string,
+  specs: readonly DerivedValidatorSpec[],
+  space: KeySpace,
+): DerivedValidatorSpec {
+  type Range = Extract<DerivedValidatorSpec, { kind: "range" }>;
+  const ranges = specs.filter((s): s is Range => s.kind === "range");
+  const hasInt = specs.some((s) => s.kind === "int");
+  const allowed = specs.flatMap((s) =>
+    s.kind === "allow-list" ? s.allowed : [],
+  );
+  const parsed = specs.find((s) => s.kind === "domain");
+  if (parsed !== undefined) {
+    const { domain } = parsed;
+    if (
+      hasInt ||
+      ranges.length ||
+      specs.some((s) => s.kind === "domain" && s.domain.parse !== domain.parse)
+    ) {
+      throw new ActionTableConflict(
+        `${space.noun} action table: key "${key}" is declared with incompatible value domains`,
+      );
+    }
+    const outside = allowed.find(
+      (value) =>
+        clickValue.parse(value) === null || domain.parse(value) === null,
+    );
+    if (outside !== undefined) {
+      throw new ActionTableConflict(
+        `${space.noun} action table: key "${key}" writes ${JSON.stringify(outside)} outside its domain (expected ${domain.description})`,
+      );
+    }
+    return parsed;
+  }
+  if (ranges.length === 0 && !hasInt) {
+    return { kind: "allow-list", allowed: [...new Set(allowed)] };
+  }
+  const nonInt = allowed.filter((v) => !INT_RE.test(v));
+  if (nonInt.length > 0) {
+    throw new ActionTableConflict(
+      `${space.noun} action table: key "${key}" is an integer spec (a paged ` +
+        `cursor or a bounded value) but a click writes non-integer ` +
+        `value(s) to it (${nonInt.join(", ")}). A ${space.noun} key has one key ` +
+        `shape — point that click at a distinct key, or write an integer.`,
+    );
+  }
+  if (hasInt && ranges.length > 0) {
+    throw new ActionTableConflict(
+      `${space.noun} action table: key "${key}" is declared as both a paged ` +
+        `cursor (int) and a bounded value (range) — a ${space.noun} key has one key ` +
+        `shape. Use distinct keys.`,
+    );
+  }
+  if (ranges.length > 0) {
+    const min = Math.min(...ranges.map((r) => r.min));
+    const max = Math.max(...ranges.map((r) => r.max));
+    const outOfRange = allowed.filter((v) => {
+      const n = parseInt(v, 10);
+      return n < min || n > max;
+    });
+    if (outOfRange.length > 0) {
+      throw new ActionTableConflict(
+        `${space.noun} action table: key "${key}" is a bounded range [${min},${max}] ` +
+          `but a click writes out-of-range value(s) to it ` +
+          `(${outOfRange.join(", ")}). The range gate would clamp them, storing a ` +
+          `different value than the click renders — write an in-range integer, ` +
+          `or point that click at a distinct key.`,
+      );
+    }
+    return { kind: "range", min, max };
+  }
+  return { kind: "int" };
+}
+
+// [LAW:one-source-of-truth] A keyspace: the noun every message names it by,
+// and the click-wire verb its writes travel over, defined together once.
+export interface KeySpace {
+  readonly noun: string;
+  readonly wire: string;
+}
+export const STATE_KEYS: KeySpace = { noun: "state", wire: VERB_SET_STATE };
+export const CONFIG_KEYS: KeySpace = { noun: "config", wire: VERB_SET_CONFIG };
+
+// [LAW:types-are-the-program] The validator is RESIDUE of a SETTLED spec:
+// given one merged spec, its validator is forced, one arm per kind.
+function validatorForSpec(
+  key: string,
+  spec: DerivedValidatorSpec,
+  space: KeySpace,
+): KeyValidator {
+  switch (spec.kind) {
+    case "domain":
+      return (raw) => {
+        const value = spec.domain.parse(raw);
+        return value === null
+          ? {
+              ok: false,
+              reason: `${space.noun} "${key}" expects ${spec.domain.description}, got ${JSON.stringify(raw)}`,
+            }
+          : { ok: true, value };
+      };
+    case "int":
+      return makeIntValidator(`menu page "${key}"`);
+    case "range":
+      return makeRangeValidator(
+        spec.min,
+        spec.max,
+        `${space.noun} stepper "${key}"`,
+      );
+    case "allow-list":
+      return makeAllowListValidator(
+        spec.allowed,
+        `${space.noun} "${key}"`,
+        space.wire,
+      );
+  }
+}
+
+// [LAW:single-enforcer] THE coherence merge: group every contribution by key
+// and collapse each key's specs into the one spec that gates it. `noun`
+// names the keyspace (default "state" — the original, sole caller before
+// config-validators.ts's twin) so a conflict thrown mid-merge for a
+// `persist` action's contributions names the config keyspace, not state.
+export function mergeContributions(
+  contributions: readonly KeySpecContribution[],
+  space: KeySpace,
+): KeySpecContribution[] {
+  const byKey = new Map<string, DerivedValidatorSpec[]>();
+  for (const { key, spec } of contributions) {
+    const specs = byKey.get(key);
+    if (specs) specs.push(spec);
+    else byKey.set(key, [spec]);
+  }
+  return [...byKey].map(([key, specs]) => ({
+    key,
+    spec: mergeKeySpecs(key, specs, space),
+  }));
+}
+
+export interface RangeParams {
+  readonly min: number;
+  readonly max: number;
+}
+
+// [LAW:types-are-the-program] What ONE config's sessions may write: built
+// whole from a set of contributions and never changed after, so a session's
+// click is gated — and its stepper wrapped — by the config that session
+// renders and by no other the daemon happens to hold.
+export interface Gate {
+  validate(key: string, rawValue: string): ValidateResult;
+  listKeys(): readonly string[];
+  rangeParamsFor(key: string): RangeParams | null;
+}
+
+// [LAW:no-silent-failure] An unknown key is a caller-visible rejection
+// (validate); a contribution that cannot be addressed, re-claims a built-in
+// key, or contradicts another on its key is a loud throw — never a silent
+// accept-and-store.
+//
+// [LAW:one-type-per-behavior] One gate builder for both wires. `baseline`
+// seeds the built-in keys (SessionState's theme/endcaps; none for the config
+// file), never re-claimable; `derived` is what a config's action table
+// writes; `space` names the wire in every message.
+export function createGate(
+  baseline: Readonly<Record<string, KeyValidator>>,
+  derived: readonly KeySpecContribution[],
+  space: KeySpace,
+): Gate {
+  const validators = new Map<string, KeyValidator>(Object.entries(baseline));
+  const ranges = new Map<string, RangeParams>();
+  for (const { key, spec } of mergeContributions(derived, space)) {
+    if (clickValue.parse(key) === null)
+      throw new ActionTableConflict(
+        `${space.noun} gate: key is required and ${clickValue.rule}, got ${JSON.stringify(key)}`,
+      );
+    if (Object.hasOwn(baseline, key)) {
+      throw new ActionTableConflict(
+        `${space.noun} gate: key "${key}" is a built-in ${space.noun} key and cannot be ` +
+          `re-claimed (built-in keys: ${Object.keys(baseline).join(", ")})`,
+      );
+    }
+    validators.set(key, validatorForSpec(key, spec, space));
+    if (spec.kind === "range") {
+      ranges.set(key, { min: spec.min, max: spec.max });
+    }
+  }
+  return {
+    validate(key, rawValue) {
+      const validator = validators.get(key);
+      if (!validator) {
+        return {
+          ok: false,
+          reason: `unknown ${space.noun} key "${key}" (have: ${[...validators.keys()].join(", ")})`,
+        };
+      }
+      if (clickValue.parse(rawValue) === null)
+        return {
+          ok: false,
+          reason: `${space.noun} value is required and ${clickValue.rule}`,
+        };
+      return validator(rawValue);
+    },
+    listKeys: () => [...validators.keys()],
+    rangeParamsFor: (key) => ranges.get(key) ?? null,
+  };
+}

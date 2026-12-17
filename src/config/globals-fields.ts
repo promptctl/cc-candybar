@@ -30,7 +30,6 @@
 import {
   ANIMATION_SPEED_NAMES,
   COLOR_COMPATIBILITIES,
-  type AnimationSpeedName,
   EFFECT_DOMAIN,
   ENDCAPS_SHAPES,
   PADDING_RANGE,
@@ -58,7 +57,14 @@ import { findKeyLine } from "./loader/diagnostics.js";
 import { DISCLOSURE_GLYPH_CLOSE, DOOR_CLOSE_GLYPH } from "./disclosure.js";
 import {
   DEFAULT_RENDERER,
+  PAGE_HOST,
+  HOST_RENDERERS,
+  rendererDescription,
   ENGINE_NAMES,
+  isPolled,
+  LANELESS,
+  perRenderer,
+  type PerRenderer,
   type RendererEngine,
   RENDERERS,
   RENDERER_NAMES,
@@ -71,8 +77,9 @@ import type {
   LibraryEntry,
   OptionLabel,
 } from "./option-domain.js";
+import { keyedBy } from "./keyed-by.js";
 import { SETTINGS_NS } from "./reserved-names.js";
-import type { ControlDomain } from "./setting-control.js";
+import type { ControlDomain, FieldDomain } from "./setting-control.js";
 import type { SettingRange, TemplateVarDecl } from "./dsl-types.js";
 import { FAN_SETTINGS } from "../themes/harmony-settings.js";
 import { MENU_TIMEOUT_DEFAULT, MENU_TIMEOUT_RANGE } from "./menu-timeout.js";
@@ -103,10 +110,10 @@ export interface Control {
 // bounded integer, or a closed list of words. A per-config or theme domain is a
 // `selection`'s, so it is not representable here.
 type ValueDomain<T> = [T] extends [boolean]
-  ? "bool"
+  ? { readonly kind: "bool" }
   : [T] extends [number]
-    ? SettingRange
-    : { readonly from: readonly T[] };
+    ? SettingRange & { readonly kind: "range" }
+    : { readonly kind: "from"; readonly from: readonly T[] };
 
 export interface NamedDomain {
   readonly name: string;
@@ -224,7 +231,7 @@ const enumValues = <T extends string>(
   };
   return {
     spec: optionalEnumSpec(members),
-    domain: { from: members } as ValueDomain<T>,
+    domain: { kind: "from", from: members } as ValueDomain<T>,
     parse,
     ...(optionDomain !== undefined && {
       optionDomain: {
@@ -252,13 +259,13 @@ const markTrials =
 
 const boolValues = {
   spec: optionalBooleanSpec(),
-  domain: "bool" as const,
+  domain: { kind: "bool" } as const,
   parse: parseSessionBoolean,
 };
 
 const intValues = (range: SettingRange) => ({
   spec: optionalIntSpec(range),
-  domain: range,
+  domain: { ...range, kind: "range" } as const,
   parse: (raw: string): number | null => parseSessionInt(raw, range),
 });
 
@@ -449,39 +456,6 @@ const RENDERER_LABEL = `${RENDERER_GLYPH} renderer`;
 export const rendererUnavailableVar = (renderer: Renderer): string =>
   `${SETTINGS_NS}unavailable.${RENDERER_SETTING}.${renderer}`;
 
-// [LAW:one-source-of-truth] The setting holding how fast a renderer's bar
-// animates: the rate the session's animation clock advances against the wall
-// clock (`ANIMATION_SPEEDS`), for every decorative animation — the effects,
-// fades and dissolves, and a template's `frames`/`stepped` — while that
-// renderer draws the session (src/dsl/render.ts).
-export const speedSettingOf = <R extends Renderer>(renderer: R): `${R}Speed` =>
-  `${renderer}Speed`;
-// [LAW:one-type-per-behavior] One speed row per renderer, on the line under
-// the renderer control. [LAW:domain-language] Each is named by the renderer's
-// own label, the name the renderer list shows. [LAW:dataflow-not-control-flow] Every speed
-// is drawn and can act in every session: a renderer not drawing the session
-// keeps its speed for when it does, and the speed in force is the one named
-// for the renderer in force.
-const SPEED_FIELDS = Object.fromEntries(
-  RENDERER_NAMES.map((renderer) => [
-    speedSettingOf(renderer),
-    enumSetting(
-      ANIMATION_SPEED_NAMES,
-      "1x",
-      control(`${RENDERERS[renderer].label} speed`, "look", { line: 2 }),
-    ),
-  ]),
-  // [LAW:types-are-the-program] exception: `Object.fromEntries` cannot carry a
-  // mapped key type. The keys are total by construction: RENDERER_NAMES is
-  // every renderer, and `speedSettingOf`'s return type pins each key's
-  // spelling.
-) as {
-  readonly [R in Renderer as `${R}Speed`]: SessionRow<
-    AnimationSpeedName,
-    false
-  >;
-};
-
 // Engine is a property of the selected output. A direct window always runs
 // its bundle in WebKit. Terminal outputs can use either execution environment.
 function engineField<T extends RendererEngine>(
@@ -490,6 +464,96 @@ function engineField<T extends RendererEngine>(
 ): ConfigRow<T> {
   return { kind: "config", ...enumValues(allowed), floor };
 }
+
+// [LAW:one-type-per-behavior] A family joins ordinary globals rows.
+// Each row retains its own domain, default and controls.
+type ValuedRow = Extract<FieldRow, { kind: "session" | "config" }>;
+function rendererSetting<S extends string, Rows extends PerRenderer<ValuedRow>>(
+  suffix: S,
+  rows: Rows,
+) {
+  // [LAW:one-source-of-truth] This spelling is persisted in both config
+  // files and session picks. Controls and readers share it with the writer.
+  const key = <R extends Renderer>(renderer: R) =>
+    `${renderer}${suffix}` as const;
+  const field = <R extends Renderer>(renderer: R) => ({
+    renderer,
+    key: key(renderer),
+    row: rows[renderer],
+  });
+  // [LAW:types-are-the-program] exception: map widens R to the union of
+  // renderers. Each call pairs a single key with that same renderer's row.
+  type Member = { [R in Renderer]: ReturnType<typeof field<R>> }[Renderer];
+  const fields = RENDERER_NAMES.map(field) as readonly Member[];
+  // A family publishes one primitive even when its option domains differ.
+  return { fields, key, typeField: key(LANELESS) };
+}
+
+// [LAW:one-source-of-truth] Polls are too far apart for smooth fades
+// or a fast animation clock. Pushed frames can show both at 5x. The guide
+// starts fades only when the visitor's motion preference permits them.
+const pushedTransitions = PAGE_HOST ? PAGE_HOST.transitions : true;
+const fadeLabel = PAGE_HOST ? "transitions" : "fade in/out";
+
+export const PER_RENDERER = {
+  animationSpeed: rendererSetting(
+    "Speed",
+    perRenderer((renderer) =>
+      enumSetting(
+        ANIMATION_SPEED_NAMES,
+        isPolled(renderer) ? "1x" : "5x",
+        control(`${RENDERERS[renderer].label} speed`, "look", { line: 2 }),
+      ),
+    ),
+  ),
+  engine: rendererSetting("Engine", {
+    native: engineField(ENGINE_NAMES, "node"),
+    juiced: engineField(ENGINE_NAMES, "node"),
+    tmux: engineField(ENGINE_NAMES, "node"),
+    web: engineField(["webkit"], "webkit"),
+  }),
+  transitions: rendererSetting(
+    "Transitions",
+    perRenderer((renderer) =>
+      boolSetting(
+        !isPolled(renderer) && pushedTransitions,
+        control(`${RENDERERS[renderer].label} ${fadeLabel}`, "look", {
+          line: 3,
+        }),
+      ),
+    ),
+  ),
+};
+
+export type FamilyName = keyof typeof PER_RENDERER;
+export const { names: FAMILY_NAMES, record: perFamily } = keyedBy(PER_RENDERER);
+type MemberOf<N extends FamilyName> =
+  (typeof PER_RENDERER)[N]["fields"][number];
+type Member = MemberOf<FamilyName>;
+export type MemberField = Member["key"];
+export type KeyFor<N extends FamilyName, R extends Renderer> = Extract<
+  MemberOf<N>,
+  { renderer: R }
+>["key"];
+const MEMBERS = FAMILY_NAMES.flatMap<Member>(
+  (name) => PER_RENDERER[name].fields,
+);
+
+// [LAW:types-are-the-program] exception: fromEntries forgets the link
+// between each key and its own row. Keep web's narrower engine domain.
+const MEMBER_ROWS = Object.fromEntries(
+  MEMBERS.map(({ key, row }) => [key, row]),
+) as { readonly [M in Member as M["key"]]: M["row"] };
+
+export function isMemberField(key: string): key is MemberField {
+  return Object.hasOwn(MEMBER_ROWS, key);
+}
+
+export const HIDDEN_MEMBERS: ReadonlySet<string> = new Set(
+  MEMBERS.filter(({ renderer }) => !HOST_RENDERERS.includes(renderer)).map(
+    ({ key }) => key,
+  ),
+);
 
 // Row order is the order the settings carry everywhere they are listed — the
 // menu's controls within a place, the drafts a save writes, the schema's keys.
@@ -500,7 +564,7 @@ export const GLOBAL_FIELDS = {
   palette: selection(
     "theme",
     verbatimSelection(paletteOrRuleSpec),
-    { themes: "themes" },
+    { kind: "themes", themes: "themes" },
     control("🎨 theme", "look"),
   ),
   // The config default for the PRESET — a named fragment from `presets:`
@@ -512,7 +576,7 @@ export const GLOBAL_FIELDS = {
   preset: selection(
     "preset",
     verbatimSelection(optionalStringSpec()),
-    { from: "presets" },
+    { kind: "from", from: "presets" },
     control("▦ preset", "presets", { previews: ["layout", "presetDelete"] }),
   ),
   // The config default for the STYLE (a named theme adaptation from
@@ -521,7 +585,7 @@ export const GLOBAL_FIELDS = {
   style: selection(
     "style",
     verbatimSelection(optionalStringSpec()),
-    { from: "styles" },
+    { kind: "from", from: "styles" },
     control("◐ style", "gear", { previews: ["palette"] }),
     { themeDefault: true },
   ),
@@ -539,7 +603,7 @@ export const GLOBAL_FIELDS = {
   effect: selection(
     "effect",
     effectOrRuleSpec,
-    { multiple: EFFECT_DOMAIN.global },
+    { kind: "multiple", multiple: EFFECT_DOMAIN.global },
     control("✨ effect", "look"),
   ),
   // Which theme role each ROW of the closed bar wears, in order — a named
@@ -577,10 +641,6 @@ export const GLOBAL_FIELDS = {
       themeDefault: true,
     },
   ),
-  // Whether a placement that appears mid-session fades in over 20 s
-  // (brandon-effects-2gka.631) and one that leaves dissolves out over 30 s
-  // (brandon-effects-2gka.3vt). Off: a bloom is a look somebody chooses.
-  transitions: boolSetting(false, control("fade in/out", "look")),
   // Whether a root row that exceeds the usable width soft-wraps, between
   // cells and through a cell wider than a line (the legacy display.autoWrap).
   // False renders each row as one unbounded line, overflow off-screen.
@@ -607,7 +667,7 @@ export const GLOBAL_FIELDS = {
   // four ways, each listed with its long name and what it is, an option a
   // session cannot use yet listing what it needs instead of a click.
   renderer: enumSetting(
-    RENDERER_NAMES,
+    HOST_RENDERERS,
     DEFAULT_RENDERER,
     control(RENDERER_LABEL, "look", { line: 1 }),
     {
@@ -617,17 +677,13 @@ export const GLOBAL_FIELDS = {
         groups: [{ id: RENDERER_SETTING, label: RENDERER_LABEL }],
         entry: (option) => ({
           group: RENDERER_SETTING,
-          description: RENDERERS[option].about,
+          description: rendererDescription(option),
           unavailable: rendererUnavailableVar(option),
         }),
       },
     },
   ),
-  ...SPEED_FIELDS,
-  nativeEngine: engineField(ENGINE_NAMES, "node"),
-  juicedEngine: engineField(ENGINE_NAMES, "node"),
-  tmuxEngine: engineField(ENGINE_NAMES, "node"),
-  webEngine: engineField(["webkit"], "webkit"),
+  ...MEMBER_ROWS,
   // The color depth rich-js downsamples output to (the legacy
   // display.colorCompatibility) — truecolor by default. Set in the config
   // file only: Brandon cut the control (brandon-menu-ia-q30.5y4).
@@ -723,10 +779,6 @@ const ROWS = Object.entries(GLOBAL_FIELDS) as ReadonlyArray<
   [GlobalField, FieldRow]
 >;
 
-export function globalFieldRow(field: GlobalField): FieldRow {
-  return GLOBAL_FIELDS[field];
-}
-
 export const VALUED_FIELDS = ROWS.filter(
   ([, row]) => row.kind === "session" || row.kind === "config",
 ).map(([field]) => field) as readonly ValuedField[];
@@ -763,15 +815,17 @@ export const floorOf = <K extends ValuedField>(field: K): ValuedGlobals[K] =>
 // The primitive a field's value is written as — the one fact a persist
 // write's JSON5 text, a payload input's declared type and its default read.
 export type WireKind = "string" | "number" | "boolean";
+const WIRE_KINDS: Readonly<Record<ControlDomain["kind"], WireKind>> = {
+  bool: "boolean",
+  range: "number",
+  from: "string",
+  themes: "string",
+  multiple: "string",
+};
 export function wireKindOf(field: GlobalField): WireKind {
   const row: FieldRow = GLOBAL_FIELDS[field];
   if (row.kind === "text") return "string";
-  const { domain } = row;
-  return domain === "bool"
-    ? "boolean"
-    : typeof domain === "object" && "min" in domain
-      ? "number"
-      : "string";
+  return WIRE_KINDS[row.domain.kind];
 }
 
 // The named option domain a field's row draws its values from (`styles`,
@@ -781,9 +835,7 @@ export function optionDomainOf(key: string): string | null {
   const row: FieldRow = GLOBAL_FIELDS[key as GlobalField];
   if (row.kind === "text") return null;
   const { domain } = row;
-  return typeof domain === "object" &&
-    "from" in domain &&
-    typeof domain.from === "string"
+  return domain.kind === "from" && typeof domain.from === "string"
     ? domain.from
     : null;
 }
@@ -829,11 +881,9 @@ export function liftToFile(field: GlobalField, raw: string): FileValue {
 // The domain a control changing `field` from the bar ranges, as its row
 // declares it beside the field's spec — `text` for a field no control shape
 // fits.
-export function globalsControlDomain(
-  field: GlobalField,
-): ControlDomain | "text" {
+export function globalsControlDomain(field: GlobalField): FieldDomain {
   const row = GLOBAL_FIELDS[field];
-  return row.kind === "text" ? "text" : rangedDomain(row);
+  return row.kind === "text" ? { kind: "text" } : rangedDomain(row);
 }
 
 // The domain of a setting the bar controls. Every controlled row declares
@@ -849,6 +899,6 @@ function rangedDomain(
   row: Exclude<FieldRow, { readonly kind: "text" }>,
 ): ControlDomain {
   return "optionDomain" in row && row.optionDomain !== undefined
-    ? { from: row.optionDomain.name }
+    ? { kind: "from", from: row.optionDomain.name }
     : row.domain;
 }

@@ -4,8 +4,12 @@
 // renderer accepts only ValidatedConfig, so the chain proven here is the chain
 // used in production.
 
+import { NO_ADDRESSED } from "../../src/config/loader/addressed";
 import { PAYLOAD_INPUTS } from "../../src/config/payload-inputs";
-import { parseAndPlace, validateConfig } from "../../scripts/lib/draw-fixtures/parse-and-validate";
+import {
+  parseAndPlace,
+  validateConfig,
+} from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import {
   mergeWithDefault,
   unauthored,
@@ -33,6 +37,17 @@ const vert = (...rows: string[][]): LayoutNode => ({
   children: rows.map((segments) => hrow(...segments)),
 });
 
+// What a merge makes of a segment that sets nothing but its template.
+const mergedSegment = (template: string): SegmentDecl => ({
+  template,
+  width: "auto",
+  justify: "left",
+  truncate: "right",
+  vars: {},
+  partials: {},
+});
+const MERGED_SEGMENTS = { a: mergedSegment(" A "), b: mergedSegment(" B ") };
+
 // Self-contained default for these tests. Avoids coupling to
 // DEFAULT_DSL_CONFIG's evolving content — merge semantics are the subject,
 // not the bundled default's specific shape. Two named rows, so a replaced
@@ -48,10 +63,7 @@ const DFLT: DslConfig = {
     foo: { kind: "literal", value: "default-foo" },
     bar: { kind: "literal", value: "default-bar" },
   },
-  segments: {
-    a: { template: " A " } as SegmentDecl,
-    b: { template: " B " } as SegmentDecl,
-  },
+  segments: MERGED_SEGMENTS,
   root: { rows: { main: hrow("a"), status: hrow("b") } },
   actions: {},
   styles: {
@@ -63,6 +75,7 @@ const DFLT: DslConfig = {
   },
   helpers: {},
   themeDefaults: {},
+  placements: NO_ADDRESSED,
 };
 
 describe("mergeWithDefault", () => {
@@ -99,8 +112,8 @@ describe("mergeWithDefault", () => {
   test("segments: merge by name — user override, defaults retained", () => {
     const raw: RawDslConfig = {
       segments: {
-        a: { template: " A-user " } as SegmentDecl,
-        c: { template: " C " } as SegmentDecl,
+        a: { template: " A-user " },
+        c: { template: " C " },
       },
     };
     const out = mergeWithDefault(raw, DFLT);
@@ -114,8 +127,22 @@ describe("mergeWithDefault", () => {
   test("segments: a delta over a bundled name merges by field", () => {
     const raw: RawDslConfig = { segments: { a: { palette: "nord" } } };
     const out = mergeWithDefault(raw, DFLT);
-    expect(out.segments.a).toEqual({ template: " A ", palette: "nord" });
-    expect(out.segments.b).toEqual(DFLT.segments.b);
+    expect(out.segments.a).toEqual({
+      ...mergedSegment(" A "),
+      palette: "nord",
+    });
+    expect(out.segments.b).toEqual(mergedSegment(" B "));
+  });
+
+  test("segments: a field set to undefined merges as unset", () => {
+    const raw: RawDslConfig = {
+      segments: {
+        a: { width: undefined, justify: undefined, vars: undefined },
+      },
+    };
+    expect(mergeWithDefault(raw, DFLT).segments.a).toEqual(
+      mergedSegment(" A "),
+    );
   });
 
   test("presets: a delta over a bundled name merges by field", () => {
@@ -254,7 +281,9 @@ describe("validateConfig", () => {
   });
 
   test("lowering a missing variable type replaces only the declarations that need it", () => {
-    const { config, placed } = parseAndPlace("<test>", `{
+    const { config, placed } = parseAndPlace(
+      "<test>",
+      `{
       variables: {
         count: { kind: 'input', path: 'count', type: 'number' },
         label: { kind: 'input', path: 'label' },
@@ -273,7 +302,8 @@ describe("validateConfig", () => {
         },
       },
       root: { h: ['fixed', 'lowered'] },
-    }`);
+    }`,
+    );
     expect(config.variables.count).toBe(placed.variables.count);
     expect(placed.variables.label).toEqual({ kind: "input", path: "label" });
     expect(config.variables.label).toEqual({
@@ -300,6 +330,7 @@ describe("validateConfig", () => {
   test("throws ConfigError when a merged layout references an unknown segment", () => {
     const merged: DslConfig = {
       ...DFLT,
+      segments: MERGED_SEGMENTS,
       root: rootOf(vert(["does-not-exist"])),
     };
     expect(() => validateConfig(unauthored(merged), "<test>")).toThrow(
@@ -311,8 +342,8 @@ describe("validateConfig", () => {
     const merged: DslConfig = {
       ...DFLT,
       segments: {
-        ...DFLT.segments,
-        a: { template: " {{ .does_not_exist }} " } as SegmentDecl,
+        ...MERGED_SEGMENTS,
+        a: mergedSegment(" {{ .does_not_exist }} "),
       },
     };
     expect(() => validateConfig(unauthored(merged), "<test>")).toThrow(

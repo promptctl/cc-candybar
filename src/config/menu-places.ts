@@ -12,6 +12,7 @@ import {
   perSetting,
   type SettingName,
 } from "./setting-projections.js";
+import { HIDDEN_MEMBERS } from "./globals-fields.js";
 import { RENDERERS, RENDERER_SETTING, rendererOf, type Lane } from "./lanes.js";
 
 // The tabs the door opens onto, in the order its one line leads them. Every
@@ -89,8 +90,13 @@ export const settingMenuPath = (name: SettingName): string =>
 
 // Both the menu and CLI help traverse the same rows. Settings sharing a line
 // retain the order of their declarations.
+// [LAW:one-source-of-truth] Reset and its markers operate on exactly the
+// settings visible in the current host, preserving other hosts' preferences.
+export const MENU_SETTINGS = SETTING_NAMES.filter(
+  (name) => !HIDDEN_MEMBERS.has(name),
+);
 export function settingRows(place: Place): SettingName[][] {
-  const settings = SETTING_NAMES.filter((name) => PLACE[name] === place);
+  const settings = MENU_SETTINGS.filter((name) => PLACE[name] === place);
   const lines = [...new Set(settings.map((name) => SETTINGS[name].line))];
   return lines
     .sort((a, b) => a - b)

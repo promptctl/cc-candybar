@@ -1,10 +1,12 @@
+import { POLLING } from "../../src/config/lanes";
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { HOST } from "../../scripts/lib/host";
-import { fixtureLauncher, locs, processLauncher } from "../helpers/host";
+import { fixtureLauncher, meteredFixtureLauncher, locs, processLauncher } from "../helpers/host";
 import { textOf } from "../../src/render/frame";
 import fs from "node:fs";
 import os from "node:os";
@@ -34,7 +36,6 @@ import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
 import { type Launcher } from "../../src/proc/launcher";
 import { answerRepo } from "../helpers/repo-approval";
 import { stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { SourceRuns } from "../../src/daemon/source-runs";
 import {
@@ -45,6 +46,7 @@ import { TEST_ENV, TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { DiscoveringCache, originOf } from "../helpers/config-host";
 import { messagesOf } from "../helpers/diagnostic-messages";
+import { brokenOf } from "../helpers/discovered-load";
 const S_A = sessionIdOf("s-a");
 const S_COPY = sessionIdOf("s-copy");
 
@@ -73,7 +75,11 @@ afterEach(() => {
 
 // What references each view's runs, over the one owner the test's cache was made
 // with.
-let runFixture: { ledger: RefreshLedger; sourceRuns: SourceRuns; references: Map<SessionView, CollectedRuns> };
+let runFixture: {
+  ledger: RefreshLedger;
+  sourceRuns: SourceRuns;
+  references: Map<SessionView, CollectedRuns>;
+};
 const runsOf = (view: SessionView): CollectedRuns => {
   let reference = runFixture.references.get(view);
   if (reference === undefined) {
@@ -112,7 +118,6 @@ function makeCache(
       clock: systemTimekeeper,
       stateDir: stateDir(HOST),
       locations: locs(),
-      gates: bareGates(),
       sessionState: new SessionState(),
       watchers,
       source: SOURCES_NOTHING,
@@ -121,7 +126,7 @@ function makeCache(
         lines.push(line);
       },
     },
-    { budgetBytes: byteCountOf(opts.budgetBytes ?? 1024 * 1024 * 1024) },
+    { observers: QUIET_OBSERVERS, budgetBytes: byteCountOf(opts.budgetBytes ?? 1024 * 1024 * 1024) },
   );
   cleanups.push(() => cache.close());
   const ledger = new RefreshLedger();
@@ -223,9 +228,9 @@ async function render(
     viewFacts(cwd, sid),
   );
   drawn(reference.view, sid, at);
-  expect(await runsOf(reference.view).settled(AbortSignal.timeout(5000))).toEqual(
-    [],
-  );
+  expect(
+    await runsOf(reference.view).settled(AbortSignal.timeout(5000)),
+  ).toEqual([]);
   return { text: drawn(reference.view, sid, at), view: reference.view };
 }
 
@@ -312,10 +317,15 @@ test("a kept view draws by each request referenceSession is given, inside a batc
   configure(dir);
   const { cache } = makeCache();
   const first = viewFacts(dir, "s-a");
-  cache.referenceSession(originOf(dir, dir, undefined), first)[Symbol.dispose]();
+  cache
+    .referenceSession(originOf(dir, dir, undefined), first)
+    [Symbol.dispose]();
   const next = viewFacts(dir, "s-a");
   runInAction(() => {
-    using reference = cache.referenceSession(originOf(dir, dir, undefined), next);
+    using reference = cache.referenceSession(
+      originOf(dir, dir, undefined),
+      next,
+    );
     expect(reference.view.facts()).toBe(next);
   });
 });
@@ -334,9 +344,9 @@ test("a view referenced by a render in flight is disposed only when the render r
   // sources answer is its own session's.
   expect(lines.some((l) => l.startsWith("session view closed"))).toBe(false);
   drawn(reference.view);
-  expect(await runsOf(reference.view).settled(AbortSignal.timeout(5000))).toEqual(
-    [],
-  );
+  expect(
+    await runsOf(reference.view).settled(AbortSignal.timeout(5000)),
+  ).toEqual([]);
   expect(drawn(reference.view)).toContain("who=s-a");
   reference[Symbol.dispose]();
   expect(cache.stats.retiredViews).toBe(0);
@@ -367,8 +377,8 @@ test("a source keyed on the instant is refused at load, naming the period that r
   );
   const { cache } = makeCache();
   const entry = cache.getOrCreate(originOf(dir, dir, undefined));
-  expect(entry.lastError).toContain('cache.key calls "now"');
-  expect(entry.lastError).toContain('cache: { ttl: "<duration>" }');
+  expect(brokenOf(entry.state)).toContain('cache.key calls "now"');
+  expect(brokenOf(entry.state)).toContain('cache: { ttl: "<duration>" }');
 });
 
 // A key over the depth reads a session's setting, which only its view holds:
@@ -448,7 +458,10 @@ test("a view that fails to open releases the state reference it was opened under
     },
   });
   expect(() =>
-    cache.referenceSession(originOf(dir, dir, undefined), viewFacts(dir, "s-a")),
+    cache.referenceSession(
+      originOf(dir, dir, undefined),
+      viewFacts(dir, "s-a"),
+    ),
   ).toThrow("log boom");
   // Retired by the reload and referenced by nothing, the state is reclaimed now.
   configure(dir, 1);
@@ -501,7 +514,7 @@ test("a config load starts no view's source, and still names a session value tha
     }),
   );
   let shells = 0;
-  const launcher = fixtureLauncher({
+  const launcher = meteredFixtureLauncher({
     inherited: process.env,
     stats: {
       onStart: (c) => {
@@ -550,6 +563,7 @@ function copyCandidate(
   return {
     session: view.sessionId,
     by,
+    cadence: POLLING,
     target: view.presentationTargets[by],
     frame: {
       layout: { record: drawn.memory.record, segments: drawn.segments },

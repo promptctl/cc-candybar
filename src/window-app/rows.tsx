@@ -1,17 +1,26 @@
+import { motionOf } from "../render/part.js";
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
-import { runColors, glyphs, type Run } from "./paint.js";
-import type { PanelFrame } from "../bar-window/panel-protocol.js";
+import { glyphs } from "./paint.js";
+import { isUnderlined, runColors, type PanelRun } from "../render/picture.js";
+import type { PanelPaint } from "../bar-window/page-engine.js";
 
-function styleOf(run: Run): CSSProperties {
-  const attrs = run.attrs ?? [];
+// [LAW:effects-at-boundaries] Clear the previous background explicitly in
+// both the fitted DOM and a later paint of the same span.
+export function cssColors(run: PanelRun) {
+  const { color, backgroundColor } = runColors(run);
+  return { color, backgroundColor: backgroundColor ?? "transparent" };
+}
 
+export function styleOf(run: PanelRun): CSSProperties {
+  const { attrs } = run;
+  const underlined = isUnderlined(run);
   const lines = [
-    run.underline && "underline",
+    underlined && "underline",
     attrs.includes("strike") && "line-through",
     attrs.includes("overline") && "overline",
   ].filter(Boolean);
   return {
-    ...runColors(run),
+    ...cssColors(run),
     textDecorationLine: lines.join(" "),
     textDecorationStyle:
       run.underline === "single"
@@ -19,7 +28,7 @@ function styleOf(run: Run): CSSProperties {
         : run.underline === "curly"
           ? "wavy"
           : run.underline,
-    textDecorationColor: run.underline ? run.underlineColor : undefined,
+    textDecorationColor: underlined ? run.underlineColor : undefined,
   };
 }
 
@@ -31,7 +40,7 @@ interface Identity {
 // Match surviving siblings before allocating slots for new ones. A menu row
 // inserted above the bar or an item inserted before a pressed run keeps the
 // unchanged node alive. Changed labels can reuse a remaining positional slot.
-function useKeys(signatures: string[]): readonly number[] {
+export function useKeys(signatures: string[]): readonly number[] {
   const committed = useRef<readonly Identity[]>([]);
   const prior = committed.current;
   const groups = new Map<string, number[]>();
@@ -56,7 +65,7 @@ function useKeys(signatures: string[]): readonly number[] {
   return current.map((item) => item.key);
 }
 
-function runIdentity(run: Run): string {
+function runIdentity(run: PanelRun): string {
   return run.action ? "action/" + run.action : "text/" + run.text;
 }
 function Row({
@@ -64,7 +73,7 @@ function Row({
   y,
   paintable,
 }: {
-  row: PanelFrame["rows"][number];
+  row: PanelPaint["rows"][number];
   y: number;
   paintable: boolean;
 }) {
@@ -75,9 +84,10 @@ function Row({
         <span
           key={keys[x]}
           data-run={x}
+          data-motion={motionOf(run)?.key}
           data-action={run.action}
           role={run.clickable ? "button" : undefined}
-          className={run.attrs?.join(" ")}
+          className={run.attrs.join(" ")}
           style={styleOf(run)}
         >
           {paintable ? (
@@ -103,7 +113,7 @@ function Row({
 export function FrameRows({
   rows,
   paintable = false,
-}: Pick<PanelFrame, "rows"> & { paintable?: boolean }) {
+}: Pick<PanelPaint, "rows"> & { paintable?: boolean }) {
   const keys = useKeys(
     rows.map((row) => {
       if (row.role === "bar") return "bar";

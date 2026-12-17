@@ -25,6 +25,8 @@ import type { ColorAdjustment } from "@promptctl/rich-js";
 import type { Axis, DistributionName } from "../themes/decor.js";
 import type { JsonValue } from "../var-system/types.js";
 import type { SegmentGroup } from "./segment-groups.js";
+import type { Tagged } from "../utils/plain.js";
+import type { LayerRole } from "./layer-role.js";
 import type {
   GlobalFieldRows,
   GlobalsOf,
@@ -37,6 +39,7 @@ import {
   oneOf,
   parseSessionBoolean,
   parseSessionInt,
+  BOOLEAN_MEMBERS,
   EFFECT_DOMAIN,
   SHADE_NAMES,
   VARIATION_NAMES,
@@ -188,6 +191,7 @@ export interface PlacementSlot {
   // The placement whose value it is. A name label carries its placement's
   // `theme` slot too, so the node holding a slot is not always its owner.
   readonly id: string;
+  readonly segment: string;
   readonly setting: string;
   readonly decl: SettingDecl;
   readonly key: string;
@@ -348,6 +352,7 @@ export interface GroupSugarDecl {
   readonly open?: boolean;
   readonly direction?: Direction;
   readonly key?: string;
+  readonly level?: LayerRole;
   readonly bg?: string;
   readonly fg?: string;
   readonly when?: string;
@@ -447,6 +452,28 @@ export interface PresetDecl {
 // what the file leaves unsaid.
 export type ThemeDefault = Partial<Pick<Globals, ThemeDefaultField>>;
 
+// One address's settings: setting name → value.
+export type SettingsAt = Readonly<Record<string, SettingValue>>;
+
+// [LAW:types-are-the-program] Per-segment settings by address: id → segment
+// → settings (loader/addressed.ts). An author's id may be `__proto__` or
+// `constructor`, so the map is read by own key alone (`settingsAt`), whoever
+// built the record.
+export type AddressedSettings = Readonly<
+  Record<string, Readonly<Record<string, SettingsAt>>>
+>;
+
+// The settings a map holds at one address; none for an address it lacks.
+export function settingsAt(
+  held: AddressedSettings,
+  { id, segment }: { readonly id: string; readonly segment: string },
+): SettingsAt | undefined {
+  const segments = Object.hasOwn(held, id) ? held[id]! : undefined;
+  return segments !== undefined && Object.hasOwn(segments, segment)
+    ? segments[segment]
+    : undefined;
+}
+
 export interface RawDslConfig {
   readonly globals?: Partial<Globals>;
   readonly variables?: Readonly<Record<string, VariableDecl>>;
@@ -483,6 +510,9 @@ export interface RawDslConfig {
   // defined ONCE and callable from any segment/predicate, never re-inlined per
   // segment. Absent ≡ no helpers; merges by-name (user overrides a helper).
   readonly helpers?: Readonly<Record<string, string>>;
+  // Per-segment settings by address, `<id>.<segment>.<setting>`, beside the
+  // layout rather than in it (loader/addressed.ts).
+  readonly placements?: AddressedSettings;
   // Plugin definition paths (loader/plugins.ts), relative to the file that
   // lists them. Consumed by the load, which merges each plugin between the
   // bundled default and this file; absent from the merged DslConfig.
@@ -533,6 +563,12 @@ export interface DslConfig {
   // actions). The single definition site for each formatter/transform a template
   // calls via `{{ template "name" .arg }}`.
   readonly helpers: Readonly<Record<string, string>>;
+  // [LAW:one-source-of-truth] Every per-segment setting the merged files hold
+  // by address, the most specific level's winning setting by setting. The
+  // trees already carry each one their placements take (loader/addressed.ts);
+  // this is what the next file laid over settles its own nodes against, and
+  // what an insert cell takes when it is placed.
+  readonly placements: AddressedSettings;
 }
 
 // [LAW:single-enforcer] The brand symbol is `unique` and module-private —
@@ -541,11 +577,15 @@ export interface DslConfig {
 // callsite of `config as ValidatedConfig`). Renderer signatures require
 // ValidatedConfig; the type system therefore proves the validation step
 // ran before any render path consumed the config.
+import type { ActionGates } from "./gates/validator-registry.js";
 declare const __validated: unique symbol;
 export type ValidatedConfig = DslConfig & {
   readonly actions: Readonly<Record<string, ResolvedActionDecl>>;
   readonly variables: Readonly<Record<string, ResolvedVariableDecl>>;
   readonly segments: Readonly<Record<string, ResolvedSegmentDecl>>;
+  // [LAW:parse-dont-validate] The write gates its action table derives,
+  // judged when it loaded: a click reads them here and derives none.
+  readonly gates: ActionGates;
   readonly [__validated]: true;
 };
 
@@ -584,7 +624,7 @@ export type ResolvedVariableDecl =
     });
 
 export type ResolvedSegmentDecl = Omit<SegmentDecl, "vars"> & {
-  readonly vars?: Readonly<Record<string, ResolvedVariableDecl>>;
+  readonly vars: Readonly<Record<string, ResolvedVariableDecl>>;
 };
 
 // What a config may write under `variables:`.
@@ -761,32 +801,27 @@ export interface StateVarDecl {
   readonly within?: readonly DisclosureRef[];
 }
 
-// [LAW:dataflow-not-control-flow] The discriminator is "which key is present"
-// in the user's JSON — not a `kind` field. Encoded as a 5-arm union so the
-// type system enforces "exactly one of these." The loader validates the
-// runtime invariant (one and only one); the type then carries it forward.
-export type CacheDecl =
-  | TtlCacheDecl
+// [LAW:parse-dont-validate] The user's JSON names a policy by which key is
+// present; the loader reads that once and stamps the arm as `kind`, so every
+// reader dispatches on `kind` and none asks which key is there again.
+export type AuthoredCacheDecl =
+  | { readonly ttl: string }
   | { readonly watch_file: SourcePath }
   | { readonly depends_on: readonly string[] }
   | { readonly key: string }
   | { readonly never: true };
 
-// [LAW:one-source-of-truth] The ttl arm named once, so the kinds that honor
-// only a refresh interval (time) reference the same member the full vocabulary
-// is composed from — narrowing is a subset, never a parallel shape.
-export interface TtlCacheDecl {
-  readonly ttl: string;
-}
+// Each arm of a present-key union, carrying its key as `kind`.
+export type StampedByKey<A> = A extends unknown
+  ? A & { readonly kind: keyof A }
+  : never;
 
-export const CACHE_KEYS = [
-  "ttl",
-  "watch_file",
-  "depends_on",
-  "key",
-  "never",
-] as const;
-export type CacheKey = (typeof CACHE_KEYS)[number];
+export type CacheDecl = StampedByKey<AuthoredCacheDecl>;
+
+export const authoredCache = ({
+  kind: _kind,
+  ...authored
+}: CacheDecl): AuthoredCacheDecl => authored;
 
 export const SOURCE_KINDS = [
   "literal",
@@ -822,7 +857,7 @@ export function mapVariableTemplates(
 ): VariableDecl {
   const body: VariableDecl =
     v.kind === "template" ? { ...v, template: f(v.template, "template") } : v;
-  return hasCacheField(body) && "key" in body.cache
+  return hasCacheField(body) && body.cache.kind === "key"
     ? ({
         ...body,
         cache: { ...body.cache, key: f(body.cache.key, "cache.key") },
@@ -872,9 +907,9 @@ export interface SegmentDecl {
   // it was given: when the other cells already fill it every share is zero and
   // the strip's own wrap owns the overflow exactly as before. A cell of any width
   // wider than a line wraps across lines, unless `autoWrap` is off.
-  readonly width?: "auto" | number | "fill";
-  readonly justify?: JustifyMode;
-  readonly truncate?: TruncateMode;
+  readonly width: "auto" | number | "fill";
+  readonly justify: JustifyMode;
+  readonly truncate: TruncateMode;
   readonly bg?: string;
   readonly fg?: string;
   readonly when?: string;
@@ -887,7 +922,7 @@ export interface SegmentDecl {
   // segment local ONLY via that namespaced form (`.<segment>.local`), from any
   // segment including the owning one; the loader rejects bare refs at load
   // with a diagnostic naming the namespaced form. [LAW:one-source-of-truth]
-  readonly vars?: Readonly<Record<string, VariableDecl>>;
+  readonly vars: Readonly<Record<string, VariableDecl>>;
   // The settings each PLACEMENT of this segment may set
   // (brandon-segment-settings-i4n): name → what the value may be and what it
   // is when a placement says nothing. The segment's templates read the
@@ -904,7 +939,7 @@ export interface SegmentDecl {
   // (cross-ref.ts), never a silent shadow: the chain's redefinition check
   // would otherwise throw uncaught at compile for a config that validated
   // clean. [LAW:one-source-of-truth]
-  readonly partials?: Readonly<Record<string, string>>;
+  readonly partials: Readonly<Record<string, string>>;
 }
 
 // [LAW:one-source-of-truth] Every `state` variable a config declares, by the
@@ -1014,44 +1049,44 @@ export function settingsOf(
     ...seg.settings,
     [THEME_SETTING]: {
       label: THEME_SETTING,
-      domain: "theme",
+      domain: { kind: "theme" },
       default: seg.palette ?? FOLLOW_BAR,
     },
     // [LAW:one-type-per-behavior] A placement inherits or toggles loops. Its
     // effect domain supplies both the set parser and the multi-select control.
     [EFFECT_SETTING]: {
       label: EFFECT_SETTING,
-      domain: "effects",
+      domain: { kind: "implied", name: "effects" },
       default: FOLLOW_BAR,
     },
     [VARIATION_SETTING]: {
       label: VARIATION_SETTING,
-      domain: PLACEMENT_VARIATIONS,
+      domain: { kind: "words", words: PLACEMENT_VARIATIONS },
       default: FOLLOW_BAR,
     },
     [SHADE_SETTING]: {
       label: SHADE_SETTING,
-      domain: PLACEMENT_SHADES,
+      domain: { kind: "words", words: PLACEMENT_SHADES },
       default: FOLLOW_BAR,
     },
     [impliedSettingAddress(seg, PALETTE_STYLE_SETTING)]: {
       label: "palette style",
-      domain: placementStyleNames(styles),
+      domain: { kind: "words", words: placementStyleNames(styles) },
       default: FOLLOW_BAR,
     },
     leftEndcap: {
       label: "left endcap",
-      domain: PLACEMENT_ENDCAPS,
+      domain: { kind: "words", words: PLACEMENT_ENDCAPS },
       default: FOLLOW_BAR,
     },
     rightEndcap: {
       label: "right endcap",
-      domain: PLACEMENT_ENDCAPS,
+      domain: { kind: "words", words: PLACEMENT_ENDCAPS },
       default: FOLLOW_BAR,
     },
     [impliedSettingAddress(seg, "seam")]: {
       label: "outgoing seam",
-      domain: PLACEMENT_SEAMS,
+      domain: { kind: "words", words: PLACEMENT_SEAMS },
       default: FACING_ENDS,
     },
   };
@@ -1064,31 +1099,45 @@ export type SettingValue = boolean | string | number;
 // [LAW:types-are-the-program] One setting's declaration, discriminated by its
 // DOMAIN — a flag, a closed list of words, or a bounded integer — and each arm
 // carries a default of that arm's own type, so a default outside its kind is
-// unrepresentable. The authored JSON is this shape verbatim: `domain` is
-// `"bool"`, an array of words, or `{ min, max }`.
+// unrepresentable. A file spells the domain by its shape (`"bool"`, a list of
+// words, `{ min, max }`); the loader stamps that arm as `kind`, as it stamps
+// a cache policy's.
+type SettingDomainOf<K extends SettingDomain["kind"]> = Extract<
+  SettingDomain,
+  { readonly kind: K }
+>;
 export type SettingDecl =
   | {
       readonly label: string;
-      readonly domain: "bool";
+      readonly domain: SettingDomainOf<"bool">;
       readonly default: boolean;
     }
   | {
       readonly label: string;
-      readonly domain: readonly string[];
+      readonly domain: SettingDomainOf<"words">;
       readonly default: string;
     }
   | {
       readonly label: string;
-      readonly domain: SettingRange;
+      readonly domain: SettingDomainOf<"range">;
       readonly default: number;
     }
   | {
       // The theme and effect settings every placement inherits from the bar.
       // Their domains are implied by settingsOf, never declared by a segment.
       readonly label: string;
-      readonly domain: "theme" | keyof typeof IMPLIED_MEMBER_DOMAINS;
+      readonly domain: SettingDomainOf<"theme" | "implied">;
       readonly default: string;
     };
+
+interface SettingDomainArms {
+  readonly bool: Readonly<Record<never, never>>;
+  readonly theme: Readonly<Record<never, never>>;
+  readonly implied: { readonly name: keyof typeof IMPLIED_MEMBER_DOMAINS };
+  readonly range: SettingRange;
+  readonly words: { readonly words: readonly string[] };
+}
+export type SettingDomain = Tagged<"kind", SettingDomainArms>;
 
 export interface SettingRange {
   readonly min: number;
@@ -1115,14 +1164,14 @@ export interface SettingOrderProblem {
   readonly message: string;
 }
 
-// A setting's range domain, or undefined for every other arm — the one
-// spelling of "is this setting a number between bounds".
-export function rangeOf(
-  decl: SettingDecl | undefined,
-): SettingRange | undefined {
-  const domain = decl?.domain;
-  return typeof domain === "object" && "min" in domain ? domain : undefined;
-}
+// A setting's range domain, or undefined for every other arm.
+export const rangeOf = ({ domain }: SettingDecl): SettingRange | undefined =>
+  domain.kind === "range" ? domain : undefined;
+
+// How a flag and a range read in a message, wherever a domain is described.
+export const DESCRIBE_BOOL = BOOLEAN_MEMBERS.join(" or ");
+export const describeRange = (range: SettingRange): string =>
+  `an integer from ${range.min} to ${range.max}`;
 
 // `decls` is a LOADED declaration: every `atLeast` names another range
 // setting of it and none closes a cycle (the loader refuses both), so each
@@ -1154,25 +1203,27 @@ export function inSettingDomain(
   decl: SettingDecl,
   value: SettingValue,
 ): boolean {
-  const { domain } = decl;
-  if (domain === "bool") return typeof value === "boolean";
-  if (domain === "theme") {
-    return typeof value === "string" && isPlacementThemeName(value);
+  const arm = decl.domain;
+  switch (arm.kind) {
+    case "bool":
+      return typeof value === "boolean";
+    case "theme":
+      return typeof value === "string" && isPlacementThemeName(value);
+    case "implied":
+      return (
+        typeof value === "string" &&
+        IMPLIED_MEMBER_DOMAINS[arm.name].parse(value) !== null
+      );
+    case "range":
+      return (
+        typeof value === "number" &&
+        Number.isInteger(value) &&
+        value >= arm.min &&
+        value <= arm.max
+      );
+    case "words":
+      return typeof value === "string" && arm.words.includes(value);
   }
-  if (typeof domain === "string")
-    return (
-      typeof value === "string" &&
-      IMPLIED_MEMBER_DOMAINS[domain].parse(value) !== null
-    );
-  if ("min" in domain) {
-    return (
-      typeof value === "number" &&
-      Number.isInteger(value) &&
-      value >= domain.min &&
-      value <= domain.max
-    );
-  }
-  return typeof value === "string" && domain.includes(value);
 }
 
 // [LAW:one-source-of-truth] A setting value as a SessionState string, and
@@ -1189,30 +1240,38 @@ export function parseSettingSpelling(
   decl: SettingDecl,
   raw: string,
 ): SettingValue | undefined {
-  const { domain } = decl;
-  if (typeof domain === "object" && "min" in domain) {
-    return parseSessionInt(raw, domain) ?? undefined;
+  const arm = decl.domain;
+  switch (arm.kind) {
+    case "range":
+      return parseSessionInt(raw, arm) ?? undefined;
+    // [LAW:one-source-of-truth] A boolean is spelled in the session store as
+    // BOOLEAN_MEMBERS says, and parsed where every boolean key is.
+    case "bool":
+      return parseSessionBoolean(raw) ?? undefined;
+    case "implied":
+      return IMPLIED_MEMBER_DOMAINS[arm.name].parse(raw) ?? undefined;
+    case "theme":
+    case "words":
+      return inSettingDomain(decl, raw) ? raw : undefined;
   }
-  // [LAW:one-source-of-truth] A boolean is spelled in the session store as
-  // BOOLEAN_MEMBERS says, and parsed where every boolean key is.
-  if (domain === "bool") return parseSessionBoolean(raw) ?? undefined;
-  if (typeof domain === "string" && domain !== "theme")
-    return IMPLIED_MEMBER_DOMAINS[domain].parse(raw) ?? undefined;
-  return inSettingDomain(decl, raw) ? raw : undefined;
 }
 
 // How a domain reads in a message: `true or false`, `one of "a", "b"`, or
 // `an integer from 0 to 9`.
 export function describeSettingDomain(decl: SettingDecl): string {
-  const { domain } = decl;
-  if (domain === "bool") return "true or false";
-  if (domain === "theme") {
-    return `"${FOLLOW_BAR}" (the bar's own theme) or an installed theme name`;
+  const arm = decl.domain;
+  switch (arm.kind) {
+    case "bool":
+      return DESCRIBE_BOOL;
+    case "theme":
+      return `"${FOLLOW_BAR}" (the bar's own theme) or an installed theme name`;
+    case "implied":
+      return IMPLIED_MEMBER_DOMAINS[arm.name].description;
+    case "range":
+      return describeRange(arm);
+    case "words":
+      return oneOf(arm.words);
   }
-  if (typeof domain === "string")
-    return IMPLIED_MEMBER_DOMAINS[domain].description;
-  if ("min" in domain) return `an integer from ${domain.min} to ${domain.max}`;
-  return oneOf(domain);
 }
 
 // [LAW:types-are-the-program] What a FILE may say about a segment: a complete
@@ -1223,9 +1282,19 @@ export function describeSettingDomain(decl: SettingDecl): string {
 // its `inheritedSegments` set (loader/segments.ts), and mergeWithDefault lays
 // the delta over that base field by field (loader/merge.ts), so a file that
 // pins one `palette` never restates — or shadows — the bundled template.
-export type RawSegmentDecl = Omit<SegmentDecl, "template"> & {
+export type RawSegmentDecl = Omit<UnresolvedSegmentDecl, "template"> & {
   readonly template?: string;
 };
+
+// The fields a file may leave unset and a merged segment always carries.
+type SegmentResolved = Pick<
+  SegmentDecl,
+  "width" | "justify" | "truncate" | "vars" | "partials"
+>;
+
+// A segment as a file writes it.
+export type UnresolvedSegmentDecl = Omit<SegmentDecl, keyof SegmentResolved> &
+  Partial<SegmentResolved>;
 
 export type JustifyMode = "left" | "center" | "right";
 export type TruncateMode = "right" | "left" | "middle";
@@ -1240,3 +1309,123 @@ export const TRUNCATE_MODES: readonly TruncateMode[] = [
   "left",
   "middle",
 ];
+
+// [LAW:single-enforcer] The one place a merged segment asks whether its
+// author set a field, so nothing that reads one asks again.
+export const resolveSegment = (seg: UnresolvedSegmentDecl): SegmentDecl => ({
+  ...seg,
+  width: seg.width ?? "auto",
+  justify: seg.justify ?? "left",
+  truncate: seg.truncate ?? "right",
+  vars: seg.vars ?? {},
+  partials: seg.partials ?? {},
+});
+
+export const resolveSegments = (
+  segments: Readonly<Record<string, UnresolvedSegmentDecl>>,
+): Record<string, SegmentDecl> =>
+  Object.fromEntries(
+    Object.entries(segments).map(([name, seg]) => [name, resolveSegment(seg)]),
+  );
+
+// [LAW:one-source-of-truth] The config as a file writes it, derived from the
+// loaded config so a field cannot drift between the two: each stamped arm in
+// the spelling the loader stamps it from, each field the merge resolves
+// optional.
+type AuthoredSettingDomain<D> = D extends { kind: "bool" | "theme" }
+  ? D["kind"]
+  : D extends { kind: "implied"; name: infer N }
+    ? N
+    : D extends { kind: "range" }
+      ? SettingRange
+      : readonly string[];
+type Authored<T> = T extends { readonly cache: CacheDecl }
+  ? Omit<T, "cache"> & { readonly cache: AuthoredCacheDecl }
+  : T extends SettingDecl
+    ? Omit<T, "domain"> & {
+        readonly domain: AuthoredSettingDomain<T["domain"]>;
+      }
+    : T;
+type AuthoredRecord<T> = Readonly<Record<string, Authored<T>>>;
+export type AuthoredSettingDecl = Authored<SettingDecl>;
+export type AuthoredSegmentDecl = Omit<
+  SegmentDecl,
+  keyof SegmentResolved | "settings"
+> &
+  Partial<Omit<SegmentResolved, "vars">> & {
+    readonly vars?: AuthoredRecord<VariableDecl>;
+    readonly settings?: AuthoredRecord<SettingDecl>;
+  };
+export type AuthoredDslConfig = Omit<
+  DslConfig,
+  "variables" | "segments" | "placements"
+> & {
+  // The bundled default sets nothing by address; a loaded config carries
+  // what its files do.
+  readonly placements?: AddressedSettings;
+  readonly variables: AuthoredRecord<VariableDecl>;
+  readonly segments: Readonly<Record<string, AuthoredSegmentDecl>>;
+};
+
+const authoredVars = (
+  vars: Readonly<Record<string, VariableDecl>>,
+): AuthoredRecord<VariableDecl> =>
+  Object.fromEntries(
+    Object.entries(vars).map(([name, v]) => [
+      name,
+      hasCacheField(v) ? { ...v, cache: authoredCache(v.cache) } : v,
+    ]),
+  );
+
+const hasArm =
+  <K extends SettingDomain["kind"]>(kind: K) =>
+  (
+    decl: SettingDecl,
+  ): decl is Extract<SettingDecl, { readonly domain: { readonly kind: K } }> =>
+    decl.domain.kind === kind;
+
+function authoredSetting(decl: SettingDecl): AuthoredSettingDecl {
+  if (hasArm("bool")(decl)) return { ...decl, domain: "bool" };
+  if (hasArm("words")(decl)) return { ...decl, domain: decl.domain.words };
+  if (hasArm("range")(decl)) {
+    const { kind: _kind, ...range } = decl.domain;
+    return { ...decl, domain: range };
+  }
+  // [LAW:types-are-the-program] The arms left after the guards, one case per
+  // kind and no default: a kind that reaches here without a case leaves the
+  // function without a return, which does not compile.
+  const { domain } = decl;
+  switch (domain.kind) {
+    case "theme":
+      return { ...decl, domain: "theme" };
+    case "implied":
+      return { ...decl, domain: domain.name };
+  }
+}
+
+// The loaded config in the spelling a file writes it.
+export function authoredConfig(config: DslConfig): AuthoredDslConfig {
+  return {
+    ...config,
+    variables: authoredVars(config.variables),
+    segments: Object.fromEntries(
+      Object.entries(config.segments).map(
+        ([name, { vars, settings, ...seg }]) => [
+          name,
+          {
+            ...seg,
+            vars: authoredVars(vars),
+            ...(settings && {
+              settings: Object.fromEntries(
+                Object.entries(settings).map(([n, d]) => [
+                  n,
+                  authoredSetting(d),
+                ]),
+              ),
+            }),
+          },
+        ],
+      ),
+    ),
+  };
+}

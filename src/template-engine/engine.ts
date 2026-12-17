@@ -1,42 +1,3 @@
-// [LAW:one-source-of-truth] One Engine instance covers all segment template
-// evaluation. Callers parse their template once (engine.parse(src)) and call
-// template.evaluate(scope) per render — the expensive parse step is not
-// repeated per render cycle.
-//
-// Function registry (closed set for cc-candybar):
-//  • Go builtins (always registered by the engine): printf, print, println,
-//    eq/ne/lt/gt/le/ge, and/or/not, len, index, slice, call.
-//  • sprigDefaults: default, empty, coalesce, ternary, fromJson, toJson.
-//  • sprigStrings: trunc, lower, upper, replace, trim/trimPrefix/trimSuffix,
-//    split/join, contains, hasPrefix, hasSuffix, and more string utils.
-//  • sprigLists: has (membership test: `has "v" $list`).
-//  • sprigMath: add, sub, mul, div, mod, floor, ceil, round, min, max,
-//    seq, until (round here is shadowed by formatterFuncs' Math.round below).
-//  • sprigDatetime: now and ago read the engine's clock (a clock factory);
-//    date, dateInZone, dateModify, toDate, duration, unixEpoch, … are
-//    functions of their arguments alone.
-//  • sprigConversions: atoi, int, int64, float64, toString, toStrings
-//    (int here is shadowed by ccCandybarFuncs' var-system cast below).
-//  • sprigDicts: dict, get, set, keys, values, pick, omit, hasKey, merge —
-//    `dict` lets a helper take multiple named inputs through its one dot arg.
-//  • richTextFuncs: fg, bg, bold, italic, link, style (painting) PLUS the
-//    palette-free color math (darken, lighten, mix, contrastOn, readableOn,
-//    shiftHue, scaleChroma, scaleLightness, shiftLightness) — all from rich-js.
-//    Naming a THEME color (`{{ color "primary" }}`, `{{ ramp … }}` over palette
-//    names) and asking for the current segment's background (`{{ bgOf }}`)
-//    are segment-scoped, so they arrive through `extraFuncs` from the DSL
-//    render layer, which is the only place that knows which segment is rendering.
-//  • withAnimation: frames, stepped — the frame and the colour in progress
-//    at the draw's animation clock (rich-js), and realtimeFrames/realtimeStepped
-//    at its instant: clock factories.
-//  • ccCandybarFuncs: basename, dirname, int, string, bool, urlEncode,
-//    themes, endcaps, sparkline.
-//  • relativeTimeFuncs: minutesUntilReset, etaMinutes — a clock factory.
-//  • formatterFuncs: formatInteger, round, formatModelName, shortenModelName.
-//    (The cost/token/
-//    budget AND duration/time-remaining formatters moved to DSL helper templates
-//    — see DEFAULT_DSL_CONFIG.helpers.)
-
 import { PLUGIN_CONTEXT } from "../config/loader/plugin-scope.js";
 import { pluginContext } from "./scope.js";
 import { disposeSymbol } from "../utils/dispose-symbol.js";
@@ -46,6 +7,8 @@ import {
   include,
   type EngineConfig,
   type Engine,
+  type Template,
+  type TemplateFunc,
   type FuncMap,
   sprigDefaults,
   sprigLists,
@@ -80,19 +43,10 @@ import { dateOf, isDateInstant, type Instant } from "../utils/instant.js";
 import { inputText } from "./input-text.js";
 import { authoredLinks } from "../render/link-style.js";
 
-// [LAW:no-shared-mutable-globals] The draw in progress: the one record every
-// clock function reads, owned here and written only by `bindClock`, which binds
-// it for a draw's synchronous walk and unbinds it on every exit (`using`, a
-// throw included). Process-wide because a draw is: JS draws one frame at a
-// time, and both engines (a registry's and a compile's) read the frame being
-// drawn. A read with no draw bound is a read outside any frame, and throws
-// [LAW:no-silent-failure] — only a projection reads the clock, and only a draw
-// evaluates one (brandon-unfiled-3248.8ro6, step 6).
 interface Drawing {
   readonly at: Instant;
   readonly timeline: Timeline;
   readonly frame: TemplateFrame;
-  readonly reads: ClockReads;
 }
 
 // The validity of everything the active template actually consumed. A raw
@@ -109,8 +63,23 @@ const forever = (): ClockReads => ({
   validFrom: -Infinity,
   validUntil: Infinity,
 });
-let drawing: Drawing | null = null;
-let collecting: { reads: ClockReads; derivation: unknown } | undefined;
+// Where clock reads land, and the MobX derivation allowed to make them (the
+// draw's own collector allows none).
+interface Collector {
+  readonly reads: ClockReads;
+  readonly derivation: unknown;
+}
+
+// The innermost collector, and the draw if one is in progress: a kept globals
+// rule settles outside any draw (src/dsl/parts.ts). With none, nothing collects.
+interface ClockContext<D = Drawing | null> {
+  readonly drawing: D;
+  readonly collector: Collector;
+}
+type DrawContext = ClockContext<Drawing>;
+// [LAW:no-shared-mutable-globals] exception: bindClock owns the synchronous draw scope.
+// timedAnswer temporarily replaces its collector and restores it on exit.
+let context: ClockContext | null = null;
 
 // A projected variable executes inside its caller's derivation. An
 // intervening ordinary computed has its own identity and may never read the
@@ -121,13 +90,16 @@ export function timedAnswer<T>(evaluate: () => T): {
   value: T;
   reads: ClockReads;
 } {
-  const previous = collecting;
+  const outer = context;
   const reads = forever();
-  collecting = { reads, derivation: tracking() };
+  context = {
+    drawing: outer === null ? null : outer.drawing,
+    collector: { reads, derivation: tracking() },
+  };
   try {
     return { value: evaluate(), reads };
   } finally {
-    collecting = previous;
+    context = outer;
   }
 }
 
@@ -137,9 +109,11 @@ function hear(into: ClockReads, mark: ValidityInterval): void {
 }
 
 // Replay a cached child's observations into the parent that actually read it.
+// Read where nothing collects (a kept rule settling outside a draw), they
+// have no reader.
 export function hearClockReads(reads: ClockReads): void {
-  const into = collecting?.reads ?? drawing?.reads;
-  if (!into) return;
+  if (context === null) return;
+  const into = context.collector.reads;
   hear(into, reads);
   if (reads.instant !== undefined) into.instant = reads.instant;
   if (reads.requiresDate) into.requiresDate = true;
@@ -180,7 +154,7 @@ export interface BoundClock extends Disposable {
 // cells. A template decision can affect output without emitting a fragment,
 // so the draw also collects the validity intervals reported by those decisions.
 export function bindClock(at: Instant, timeline: Timeline): BoundClock {
-  if (drawing !== null) {
+  if (context !== null) {
     throw new Error("a draw is already in progress: draws do not nest");
   }
   const bound: Drawing = {
@@ -189,17 +163,25 @@ export function bindClock(at: Instant, timeline: Timeline): BoundClock {
     frame: {
       time: at,
       onValidity: (interval) => {
-        hear(collecting?.reads ?? bound.reads, interval);
+        hear(drawInProgress("validity").collector.reads, interval);
       },
     },
-    reads: forever(),
   };
-  drawing = bound;
+  const reads = forever();
+  const own: DrawContext = {
+    drawing: bound,
+    collector: { reads, derivation: null },
+  };
+  context = own;
   return {
-    heard: () => bound.reads.instant ?? bound.reads.validUntil,
-    validAt: (next) => validClockReads(bound.reads, next, timeline),
+    heard: () => reads.instant ?? reads.validUntil,
+    validAt: (next) => validClockReads(reads, next, timeline),
+    // [LAW:no-silent-failure] A draw ends only from its own scope, with no
+    // timed answer open inside it.
     [disposeSymbol]: () => {
-      drawing = null;
+      if (context !== own)
+        throw new Error("a draw ended inside a timed answer or another draw");
+      context = null;
     },
   };
 }
@@ -224,7 +206,7 @@ export function requireDrawInput(path: string): void {
   const derivation = tracking();
   if (
     derivation &&
-    derivation !== collecting?.derivation &&
+    derivation !== context?.collector.derivation &&
     derivation !== drawInputReader
   )
     throw new Error(
@@ -232,17 +214,22 @@ export function requireDrawInput(path: string): void {
     );
 }
 
-function drawInProgress(read: string): Drawing {
+function drawInProgress(read: string): DrawContext {
+  if (context === null || context.drawing === null) {
+    throw new Error(`the clock was read outside a draw (${read})`);
+  }
+  return { drawing: context.drawing, collector: context.collector };
+}
+
+// A read of the clock itself: only the derivation collecting it may make one.
+function clockRead(read: string): DrawContext {
   const derivation = tracking();
-  if (derivation && derivation !== collecting?.derivation) {
+  if (derivation && derivation !== context?.collector.derivation) {
     throw new Error(
       `the clock was read by a value that keeps its answer (${read}): a template reaching a time variable or a clock function by a name it does not spell (index, get) is not known to read the instant — name it: {{ .clock }}`,
     );
   }
-  if (drawing === null) {
-    throw new Error(`the clock was read outside a draw (${read})`);
-  }
-  return drawing;
+  return drawInProgress(read);
 }
 
 // [LAW:types-are-the-program] The one Clock. No module exports it: a function
@@ -250,22 +237,22 @@ function drawInProgress(read: string): Drawing {
 // function passed in `extraFuncs` cannot capture a clock — none is in reach.
 const CLOCK: Clock = {
   civilDate: () => {
-    const bound = drawInProgress("civil date");
-    const reads = collecting?.reads ?? bound.reads;
+    const { drawing: bound, collector } = clockRead("civil date");
+    const { reads } = collector;
     const date = dateOf(bound.at);
     if (Number.isNaN(date.getTime())) reads.instant = bound.at;
     else reads.requiresDate = true;
     return date;
   },
   now: () => {
-    const bound = drawInProgress("now");
-    (collecting?.reads ?? bound.reads).instant = bound.at;
+    const { drawing: bound, collector } = clockRead("now");
+    collector.reads.instant = bound.at;
     return dateOf(bound.at);
   },
-  frame: () => drawInProgress("frame").frame,
+  frame: () => clockRead("frame").drawing.frame,
   timeline: () => {
-    const bound = drawInProgress("timeline");
-    (collecting?.reads ?? bound.reads).timeline = bound.timeline;
+    const { drawing: bound, collector } = clockRead("timeline");
+    collector.reads.timeline = bound.timeline;
     return bound.timeline;
   },
 };
@@ -293,18 +280,34 @@ const textConfig: EngineConfig<RichText> = {
 
 // Both function pairs mark values for the same engine hooks. Only their
 // timeline differs: decoration runs at session speed, realtime at wall time.
-const animation = withAnimation(textConfig, CLOCK.frame, {
+const animation = withAnimation(textConfig, {
   timeline: CLOCK.timeline,
 });
-const realtime = withAnimation(textConfig, CLOCK.frame);
+const realtime = withAnimation(textConfig);
+// [LAW:single-enforcer] Bind the draw at the clock function, including in
+// helper templates. Raw evaluation and static branches need no frame setup.
+function bindAnimationFrame(
+  binding: TemplateFunc | undefined,
+  name: string,
+): TemplateFunc {
+  if (binding?.contextual !== true) {
+    throw new Error(`rich-js did not register a contextual ${name} function`);
+  }
+  const { contextual: _contextual, fn, ...signature } = binding;
+  const invoke = fn as (frame: TemplateFrame, ...args: never[]) => unknown;
+  return {
+    ...signature,
+    fn: (...args: never[]) => invoke(CLOCK.frame(), ...args),
+  };
+}
+
 function animationPair(
   config: EngineConfig<RichText>,
 ): Required<Pick<FuncMap, "frames" | "stepped">> {
-  const { frames, stepped } = config.funcs ?? {};
-  if (frames === undefined || stepped === undefined) {
-    throw new Error("rich-js did not register frames and stepped");
-  }
-  return { frames, stepped };
+  return {
+    frames: bindAnimationFrame(config.funcs?.frames, "frames"),
+    stepped: bindAnimationFrame(config.funcs?.stepped, "stepped"),
+  };
 }
 const sessionPair = animationPair(animation);
 const realtimePair = animationPair(realtime);
@@ -320,7 +323,7 @@ export const CLOCK_FUNCTIONS: ReadonlySet<string> = new Set([
 ]);
 
 // [LAW:one-source-of-truth] The functions that read the drawn depth: rich-js's one DrawnAt-reading
-// binding, registered from this table over richTextFuncs' own.
+// binding, registered under Candybar's readableOn name.
 const DEPTH_BINDINGS = { readableOn: ensureContrastFunc } as const;
 
 // [LAW:single-enforcer] fromString/toString are declared once here.
@@ -397,4 +400,16 @@ export function createCcCandybarEngine(opts: {
       ...(extraFuncs ?? {}),
     },
   });
+}
+
+// [LAW:one-source-of-truth] Plain consumers flatten the same styled
+// fragments in order. Animation bindings supply the clock on demand.
+export function evaluatePlain(
+  template: Template<RichText>,
+  scope: unknown,
+): string {
+  return template
+    .evaluate(scope)
+    .map((fragment) => fragment.plain)
+    .join("");
 }

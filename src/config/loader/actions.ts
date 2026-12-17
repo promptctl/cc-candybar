@@ -1,6 +1,7 @@
 // [LAW:one-source-of-truth] An authored action is a closed record. Its fields
 // determine parsing, the editor schema and the keys offered in diagnostics.
-import { placementDraftKey } from "../placement-identity.js";
+import { placementSettingKey } from "../placement-identity.js";
+import { advisory, keyLocator, type Advisory } from "./diagnostics.js";
 import nodePath from "path-browserify";
 import {
   LAYER_CHOICES,
@@ -359,7 +360,15 @@ const refresh = required<string[]>(
         },
 );
 // [LAW:parse-dont-validate] Resolve the public placement address once. The
-// resulting key is the same one the wrench and setting table use.
+// resulting key is the same one the wrench and setting table use. An address
+// names no preset, so a write that still names one keeps loading and every
+// preset placing the address draws it.
+const placementWrite = {
+  placement: text,
+  segment: text,
+  setting: text,
+  value: text,
+};
 const settingsWrites = required<readonly SettingWrite[]>(
   {
     type: "array",
@@ -367,13 +376,8 @@ const settingsWrites = required<readonly SettingWrite[]>(
     items: {
       oneOf: [
         objectJson({ key: text, value: text }),
-        objectJson({
-          preset: text,
-          placement: text,
-          segment: text,
-          setting: text,
-          value: text,
-        }),
+        objectJson(placementWrite),
+        objectJson({ preset: text, ...placementWrite }),
       ],
     },
   },
@@ -381,32 +385,36 @@ const settingsWrites = required<readonly SettingWrite[]>(
     if (!Array.isArray(raw) || raw.length === 0)
       return { error: "settings needs at least one write" };
     const writes: SettingWrite[] = [];
+    const nonEmpty = (v: unknown): v is string =>
+      typeof v === "string" && v !== "";
     for (const [index, item] of raw.entries()) {
       const invalid = {
-        error: `settings[${index}] needs a key or preset, placement, segment and setting, and a string value`,
+        error: `settings[${index}] needs a key or placement, segment and setting, and a string value`,
       };
       if (!isPlainObject(item) || typeof item.value !== "string")
         return invalid;
-      const { key, preset, placement, segment, setting, value } = item;
-      if (
-        Object.keys(item).length === 2 &&
-        typeof key === "string" &&
-        key.length > 0
-      ) {
+      // [LAW:one-type-per-behavior] Two writes, told apart by the field that
+      // names each: a key, or an address. `preset` is the one optional field
+      // an address write admits, and it names nothing: a per-segment setting
+      // is held by address, so it reaches every preset that places it. It is
+      // still read because configs written when it scoped the write carry it.
+      const { key, preset, placement, segment, setting, value, ...rest } = item;
+      const extra = Object.keys(rest).length > 0;
+      if (key !== undefined) {
+        const addressed = [preset, placement, segment, setting].some(
+          (v) => v !== undefined,
+        );
+        if (!nonEmpty(key) || extra || addressed) return invalid;
         writes.push({ key, value });
       } else if (
-        Object.keys(item).length === 5 &&
-        typeof preset === "string" &&
-        preset &&
-        typeof placement === "string" &&
-        placement &&
-        typeof segment === "string" &&
-        segment &&
-        typeof setting === "string" &&
-        setting
+        !extra &&
+        (preset === undefined || nonEmpty(preset)) &&
+        nonEmpty(placement) &&
+        nonEmpty(segment) &&
+        nonEmpty(setting)
       ) {
         writes.push({
-          key: placementDraftKey({ preset, id: placement, segment }, setting),
+          key: placementSettingKey({ id: placement, segment }, setting),
           value,
         });
       } else return invalid;
@@ -624,7 +632,7 @@ interface Family {
 function sole(a: Arm): Family {
   return { arms: [a], select: () => a };
 }
-type MarkerKey = "undo" | "redo" | "back" | "rewind" | "save";
+type MarkerKey = "undo" | "redo" | "back" | "rewind" | "revert" | "save";
 type Marker = { [K in MarkerKey]: Record<K, true> }[MarkerKey];
 function marker(member: Marker) {
   const key = Object.keys(member)[0] as MarkerKey;
@@ -758,6 +766,7 @@ const registry = {
   redo: marker({ redo: true }),
   back: marker({ back: true }),
   rewind: marker({ rewind: true }),
+  revert: marker({ revert: true }),
   save: marker({ save: true }),
   preset: {
     arms: Object.values(presetVerbs),
@@ -804,7 +813,6 @@ function actionSource(
   const key = raw[write];
   if (typeof key !== "string") return raw;
   const spell = actionValueSpelling(write, key);
-  if (spell === undefined) return raw;
   if (typeof raw.to === "string") return { ...raw, to: spell(raw.to) };
   const memberField = Array.isArray(raw.cycle) ? "cycle" : "from";
   const members = raw[memberField];
@@ -863,4 +871,37 @@ export function actionsJson(): JsonNode {
       anyOf: Object.values(registry).flatMap((f) => f.arms.map((a) => a.json)),
     },
   };
+}
+
+// [LAW:no-silent-failure] A settings write's `preset` once kept it to one
+// preset. Per-segment settings are now held by address, so such a write
+// reaches every preset placing it. The config still loads, and the bar says
+// which action's write widened.
+export function unscopedPresetNotices(
+  filePath: string,
+  source: string,
+  json: unknown,
+): readonly Advisory[] {
+  const actions =
+    isPlainObject(json) && isPlainObject(json.actions) ? json.actions : {};
+  const lineOf = keyLocator(source);
+  return Object.entries(actions).flatMap(([name, action]) => {
+    const writes =
+      isPlainObject(action) && Array.isArray(action.settings)
+        ? action.settings
+        : [];
+    const scoped = writes.filter(
+      (w): w is Record<string, unknown> =>
+        isPlainObject(w) && w.preset !== undefined,
+    );
+    if (scoped.length === 0) return [];
+    const line = lineOf(["actions", name]);
+    const at = line === undefined ? filePath : `${filePath}:${line}`;
+    return [
+      advisory(
+        ["unscoped-preset", filePath, name],
+        `${at}: action "${name}" names a preset (${[...new Set(scoped.map((w) => JSON.stringify(w.preset)))].join(", ")}) on a per-segment settings write, which no longer limits it: the write reaches every preset placing that placement and segment — remove \`preset\``,
+      ),
+    ];
+  });
 }

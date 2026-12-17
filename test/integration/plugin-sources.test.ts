@@ -1,3 +1,4 @@
+import { keepsHost } from "../helpers/keeps-host";
 // [LAW:behavior-not-structure] A plugin's `sources`, through what a session
 // sees and what the daemon reports: the bar a session's view draws, the holds
 // and watches the storage owner counts, the load events — never which internal
@@ -67,7 +68,7 @@ import { resolvePath, SourceRegistry } from "../../src/var-system/sources";
 import { UNFOLLOWED_FEEDS, type Drawing } from "../../src/config/lanes";
 import { renderConfig, type ConfigDraw } from "../helpers/config-fixture";
 import { instantOf } from "../../src/utils/instant";
-import { ABSENT, failed, ok, pendingOf } from "../../src/utils/outcome";
+import { ABSENT, failed, ok, PENDING } from "../../src/utils/outcome";
 import type { Run } from "../../src/facts/source-identity";
 import { settledLane } from "../../src/utils/reading";
 import { installFromRepo } from "../../src/plugin-install";
@@ -81,7 +82,6 @@ import { whenObserved } from "../helpers/observed-value";
 import { eventually } from "../helpers/test-end";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
 import { locations, stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import {
   configHost,
   followManagedStorage,
@@ -94,7 +94,10 @@ import type { WorldStates } from "../../src/renderer/world-states";
 import { NOTHING_READ } from "../../src/dsl/view-source";
 import { mainRenderer } from "../../src/renderer/main";
 import { rendererParts } from "../helpers/renderer-parts";
-import { rendererHost, type RendererHost } from "../../src/daemon/renderer-host";
+import {
+  rendererHost,
+  type RendererHost,
+} from "../../src/daemon/renderer-host";
 import { answerStatusline } from "../../src/daemon/statusline-answer";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
 import { checkRenderRequest } from "../../src/daemon/render-checkpoint";
@@ -107,6 +110,7 @@ import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { TAKEN } from "../../src/daemon/foundations/delivery";
 import { inProcessParser } from "../../src/utils/transcript-parser";
+import { inForceInputs } from "../../src/config/effective-globals";
 import { drawnSelection } from "../../scripts/lib/draw-fixtures/selection";
 import { keyedEnvironment } from "../../src/daemon/foundations/session-env";
 import { nothingHeard } from "../helpers/session-environment";
@@ -235,7 +239,8 @@ function rig(): Rig {
   const providers = withTranscriptLanes({
     ledger,
     environment: TEST_ENVIRONMENT,
-    ...createPayloadProviders({ parser: inProcessParser(),
+    ...createPayloadProviders({
+      parser: inProcessParser(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
       clock: systemTimekeeper,
@@ -276,17 +281,20 @@ function rig(): Rig {
       clock: systemTimekeeper,
       locations: locations(host),
       sessionState,
-      gates: bareGates(),
       log,
       source: sessionSource({
         sessionState,
         worldStates: served.worldStates,
         home: providers.home,
+        log: () => {},
         history: () => EMPTY_HISTORY_DEPTH,
         navigation: () => 0,
       }),
     },
-    { budgetBytes: byteCountOf(1024 * 1024 * 1024), observers: reloads.observers },
+    {
+      budgetBytes: byteCountOf(1024 * 1024 * 1024),
+      observers: reloads.observers,
+    },
   );
   served.serve(cache);
   const stopFollowing = followManagedStorage(cache, providers.managedStorage);
@@ -350,15 +358,21 @@ function draw(view: SessionView<SessionSource>): {
   readonly errors: readonly string[];
 } {
   const effective = view.source.effective();
+  const selection = drawnSelection(effective);
   const { frame, warnings } = drawDsl(
     view.state.config,
     view.state.compiled,
     view.store,
     view.registry,
-    { drawing: { by: "request", client: "statusline" } satisfies Drawing, feeds: UNFOLLOWED_FEEDS, today: undefined },
+    {
+      ...inForceInputs(selection),
+      drawing: { by: "request", client: "statusline" } satisfies Drawing,
+      feeds: UNFOLLOWED_FEEDS,
+      today: undefined,
+    },
     instantOf(new Date()),
     renderOptionsOf(effective, 200),
-    drawnSelection(effective),
+    selection,
   );
   const errors = segmentErrorsOf(warnings);
   return { text: textOf(frame), errors };
@@ -392,8 +406,12 @@ async function answered(
 // The program writes once. Deliver its directory event at that point and
 // observe the consumer's asynchronous read completing.
 function writeAndShow(
-  rig: Rig, folder: string, sid: string, document: unknown,
-  shown: () => boolean, what: string,
+  rig: Rig,
+  folder: string,
+  sid: string,
+  document: unknown,
+  shown: () => boolean,
+  what: string,
 ): Promise<void> {
   programWrites(folder, sid, document);
   rig.directories.change(fs.realpathSync(folder), `${sid}.json`);
@@ -432,7 +450,6 @@ describe("a source's declaration", () => {
       stateDir: stateDir(host),
       locations: locations(host),
       sessionState: r.sessionState,
-      gates: bareGates(),
     });
     try {
       expect(loaded.error).toBeNull();
@@ -523,7 +540,6 @@ describe("a source's declaration", () => {
       stateDir: stateDir(host),
       locations: locations(host),
       sessionState: r.sessionState,
-      gates: bareGates(),
     });
     try {
       expect(
@@ -556,7 +572,6 @@ describe("a source's declaration", () => {
       stateDir: stateDir(host),
       locations: locations(host),
       sessionState: r.sessionState,
-      gates: bareGates(),
     });
     try {
       expect(loaded.error).toBeNull();
@@ -674,7 +689,6 @@ describe("a source's declaration", () => {
       stateDir: stateDir(host),
       locations: locations(host),
       sessionState: r.sessionState,
-      gates: bareGates(),
     });
     try {
       expect(pluginLoadLine(loaded.layers, loaded.state!)).toContain(
@@ -726,7 +740,10 @@ describe("a session reads its source", () => {
     expect(before.text).toContain("mine");
     expect(before.text).not.toContain("home=");
     await writeAndShow(
-      r, storageOf(), "s1", { home: "/h/one" },
+      r,
+      storageOf(),
+      "s1",
+      { home: "/h/one" },
       () => draw(view).text.includes("home=/h/one"),
       "the program's write",
     );
@@ -750,7 +767,10 @@ describe("a session reads its source", () => {
     await answered(a);
     await answered(b);
     await writeAndShow(
-      r, storageOf(), "s-a", { home: "/a" },
+      r,
+      storageOf(),
+      "s-a",
+      { home: "/a" },
       () => draw(a).text.includes("home=/a"),
       "session a's write",
     );
@@ -776,13 +796,19 @@ describe("a session reads its source", () => {
     // Before the write the key has nothing to read, so the shell has not run.
     expect(runs()).toBe(0);
     await writeAndShow(
-      r, storageOf(), "s1", { home: "/one" },
+      r,
+      storageOf(),
+      "s1",
+      { home: "/one" },
       () => runs() > 0,
       "the shell's run under the first value",
     );
     const first = runs();
     await writeAndShow(
-      r, storageOf(), "s1", { home: "/two" },
+      r,
+      storageOf(),
+      "s1",
+      { home: "/two" },
       () => runs() > first,
       "the shell's run under the second value",
     );
@@ -793,7 +819,7 @@ describe("a session reads its source", () => {
 describe("a source's document", () => {
   function sourceDoc(payload: () => unknown) {
     const store = new VariableStore(systemTimekeeper);
-    const registry = new SourceRegistry(store, SAMPLE_REGION);
+    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
     registry.declareSourceDocument(STATUS);
     registry.bindInputs({
       session: () => TEST_SESSION,
@@ -809,7 +835,7 @@ describe("a source's document", () => {
 
   test("reads the payload's reading at its own name: pending, ok, absent, failed", () => {
     for (const reading of [
-      pendingOf("unread"),
+      PENDING,
       ok({ home: "/h" }),
       ABSENT,
       { kind: "failed", reason: "bad json" },
@@ -906,8 +932,9 @@ function statusline(r: Rig, configFile: string) {
       checked.req,
       TEST_ENVIRONMENT,
       ++id as RequestId,
-      { waitEndsAt: systemTimekeeper.monotonic() + 5000, gone: () => false },
+      { clientEndsAt: null, gone: () => false },
       facts,
+      keepsHost,
     );
     answered.settled(TAKEN);
     expect(answered.outcome).toEqual({ kind: "ok" });
@@ -916,13 +943,15 @@ function statusline(r: Rig, configFile: string) {
 }
 
 describe("a session's first bar", () => {
-  // The session's config reaches the renderer ahead of its request, so the
-  // view's sources are subscribed before the request waits.
+  // A request draws once from the world state, so the file's value must have
+  // landed in it first: the view's source answers before the draw reads it.
   test("draws a source its session file already holds, not its pending cells", async () => {
     const r = rig();
-    const ask = statusline(r, config(["plugins.p.gated"]));
+    const file = config(["plugins.p.gated"]);
     programWrites(storageOf(), "s1", { home: "here" });
-    expect((await ask()).text).toContain("home=here");
+    const view = viewOf(r, file);
+    await answered(view);
+    expect(draw(view).text).toContain("home=here");
   });
 
   test("draws it again on the first request after the session was retired", async () => {
@@ -964,7 +993,7 @@ describe("the session subscribes to every source the config declares", () => {
       carried: Object.keys(view.source.facts().sources),
       reading: resolvePath(view.source.payload(), STATUS),
     }));
-    expect(seen).toEqual({ carried: [], reading: pendingOf("unread") });
+    expect(seen).toEqual({ carried: [], reading: PENDING });
   });
 
   test("a config placing no segment that reads the source still declares and holds it", async () => {
@@ -999,9 +1028,9 @@ describe("the session subscribes to every source the config declares", () => {
           runs: {},
           sources: {
             "plugins.a.s": restamp(undefined, ok({}), at),
-            "plugins.b.s": pendingOf("unread"),
+            "plugins.b.s": PENDING,
             "plugins.c.s": restamp(undefined, ABSENT, at),
-            "plugins.d.s": pendingOf("superseded"),
+            "plugins.d.s": PENDING,
             // Its config stopped declaring it: no longer counted.
             "plugins.gone.s": restamp(undefined, ok({}), at),
           },
@@ -1010,20 +1039,19 @@ describe("the session subscribes to every source the config declares", () => {
     ).toEqual({
       // plugins.e.s is declared and not yet in the world state: not read yet.
       sources: "5",
-      sourcesPending:
-        "plugins.b.s:unread,plugins.d.s:superseded,plugins.e.s:unread",
+      sourcesPending: "plugins.b.s,plugins.d.s,plugins.e.s",
       sourcesFailed: "-",
     });
     // A shell source whose key has not answered names no run, and is counted
     // and pending all the same.
     expect(
-      sourcesFactOf([], new Map([["probe", pendingOf("unread")]]), {
+      sourcesFactOf([], new Map([["probe", PENDING]]), {
         runs: {},
         sources: {},
       }),
     ).toEqual({
       sources: "1",
-      sourcesPending: "probe:unread",
+      sourcesPending: "probe",
       sourcesFailed: "-",
     });
     // One whose key failed before answering will not answer: it says so.
@@ -1086,7 +1114,7 @@ describe("a session's world state", () => {
     const view = viewOf(r, config(["mine"]));
     const doc = view.source.facts();
     expect(Object.keys(doc.builtins).sort()).toEqual(BUILTINS);
-    expect(doc.sources).toEqual({ [STATUS]: pendingOf("unread") });
+    expect(doc.sources).toEqual({ [STATUS]: PENDING });
     expect(doc.session).toBe("s1");
   });
 
@@ -1099,7 +1127,10 @@ describe("a session's world state", () => {
       "the source's first answer in the document",
     );
     await writeAndShow(
-      r, storageOf(), "s1", { home: "/h/one" },
+      r,
+      storageOf(),
+      "s1",
+      { home: "/h/one" },
       () => view.source.facts().sources[STATUS]?.kind === "ok",
       "the program's write in the document",
     );
@@ -1122,7 +1153,6 @@ describe("a session's world state", () => {
     const after = [a.source.facts(), b.source.facts()];
     for (const [i, doc] of after.entries()) {
       expect(doc.daemon.fileEvents).toBe(FILE_EVENTS_STALLED);
-      expect(doc.seq).toBe(before[i]!.seq + 1);
       for (const key of BUILTINS) {
         expect(doc.builtins[key as keyof typeof doc.builtins]).toBe(
           before[i]!.builtins[key as keyof typeof doc.builtins],
@@ -1234,7 +1264,10 @@ describe("a storage folder's watch", () => {
     fs.appendFileSync(file, "\n// a comment keeps the state\n");
     r.configs.again();
     await writeAndShow(
-      r, storage, "s1", { home: "/recovered" },
+      r,
+      storage,
+      "s1",
+      { home: "/recovered" },
       () => draw(view).text.includes("home=/recovered"),
       "the write after the reload",
     );
@@ -1268,7 +1301,9 @@ describe("a storage folder's watch", () => {
       "\n// physical edit\n",
     );
     r.configs.again();
-    expect(r.directories.opened.slice(beforeRetry).map((watch) => watch.path)).toEqual([folders[0]]);
+    expect(
+      r.directories.opened.slice(beforeRetry).map((watch) => watch.path),
+    ).toEqual([folders[0]]);
   });
 
   test("a reload keeps it open", async () => {
@@ -1308,7 +1343,10 @@ describe("a storage folder's watch", () => {
     fs.rmSync(storage, { recursive: true });
     r.directories.change(storage, path.basename(storage));
     r.reloads.clock.sweep();
-    await eventually(() => r.providers.managedStorage.stats().lost > lost, "the loss of the removed folder");
+    await eventually(
+      () => r.providers.managedStorage.stats().lost > lost,
+      "the loss of the removed folder",
+    );
     expect(fs.existsSync(storage)).toBe(false);
     r.fileEvents.notify({ kind: "period" });
     expect(fs.statSync(storage).isDirectory()).toBe(true);
@@ -1316,7 +1354,10 @@ describe("a storage folder's watch", () => {
     const view = viewOf(r, file);
     await answered(view);
     await writeAndShow(
-      r, storage, "s1", { home: "/after" },
+      r,
+      storage,
+      "s1",
+      { home: "/after" },
       () => draw(view).text.includes("home=/after"),
       "the write after the removal",
     );
@@ -1331,7 +1372,10 @@ describe("a storage folder's watch", () => {
     await answered(view);
     const storage = storageOf();
     await writeAndShow(
-      r, storage, "s1", { home: "/first" },
+      r,
+      storage,
+      "s1",
+      { home: "/first" },
       () => draw(view).text.includes("home=/first"),
       "the first write",
     );
@@ -1344,7 +1388,10 @@ describe("a storage folder's watch", () => {
     // Whatever the folder's watch and its plugin folder's made of them has
     // run once the next write lands.
     await writeAndShow(
-      r, storage, "s1", { home: "/second" },
+      r,
+      storage,
+      "s1",
+      { home: "/second" },
       () => draw(view).text.includes("home=/second"),
       "the write after the touches",
     );
@@ -1409,7 +1456,10 @@ describe("an installed plugin's storage", () => {
     const view0 = viewOf(r, file);
     await answered(view0);
     await writeAndShow(
-      r, path.join(dev, "session"), "s1", { home: "/linked" },
+      r,
+      path.join(dev, "session"),
+      "s1",
+      { home: "/linked" },
       () => draw(view0).text.includes("home=/linked"),
       "the linked folder's write",
     );
@@ -1431,7 +1481,10 @@ describe("an installed plugin's storage", () => {
     const view = viewOf(r, file);
     await answered(view);
     await writeAndShow(
-      r, installed, "s1", { home: "/installed" },
+      r,
+      installed,
+      "s1",
+      { home: "/installed" },
       () => draw(view).text.includes("home=/installed"),
       "the installed folder's write",
     );

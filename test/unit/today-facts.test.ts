@@ -16,9 +16,11 @@ import { todayReading } from "../../src/daemon/readings";
 import { dateOf, instantOf } from "../../src/utils/instant";
 import {
   ABSENT,
+  PENDING,
   failed,
   ok,
-  pendingOf,
+  type Failed,
+  type Ok,
   type Outcome,
 } from "../../src/utils/outcome";
 import { settledLane } from "../../src/utils/reading";
@@ -30,6 +32,7 @@ const key = (at: typeof NOON) => SAMPLE_CALENDAR.dayKey(dateOf(at));
 
 const day = (cost: number, input: number) => ({
   cost,
+  unpriced: 0,
   input,
   output: 0,
   cacheCreation: 0,
@@ -47,8 +50,8 @@ test("the recorded calendar selects the host bucket at midnight and spans both l
   const facts = { sums: {
     "2024-03-09": day(9, 90), "2024-03-10": day(10, 100),
   }, own: {} };
-  expect(todayOf(ok(facts), instant("2024-03-10T04:59:59Z"), calendar)).toEqual({ cost: 9, tokens: 90 });
-  expect(todayOf(ok(facts), instant("2024-03-10T05:00:00Z"), calendar)).toEqual({ cost: 10, tokens: 100 });
+  expect(todayOf(ok(facts), instant("2024-03-10T04:59:59Z"), calendar)).toEqual({ cost: 9, unpriced: 0, tokens: 90 });
+  expect(todayOf(ok(facts), instant("2024-03-10T05:00:00Z"), calendar)).toEqual({ cost: 10, unpriced: 0, tokens: 100 });
   expect(calendar.nextMidnight(Date.parse("2024-03-10T05:00:00Z"))).toBe(Date.parse("2024-03-11T04:00:00Z"));
   expect(calendar.nextMidnight(Date.parse("2024-11-03T04:00:00Z"))).toBe(Date.parse("2024-11-04T05:00:00Z"));
   expect(calendar.previousMidnight(Date.parse("2024-03-11T04:00:00Z"))).toBe(Date.parse("2024-03-10T05:00:00Z"));
@@ -111,7 +114,7 @@ describe("todayReading", () => {
   const SID = sessionIdOf("s1");
   const own = { [key(NOON)]: day(0.5, 5) };
   // A usage store that answers `days`, and says which roots it was asked about.
-  const usage = (days: Outcome<Readonly<Record<string, DayUsage>>>) => {
+  const usage = (days: Ok<Readonly<Record<string, DayUsage>>> | Failed) => {
     const asked: Array<readonly string[]> = [];
     return {
       asked,
@@ -130,7 +133,7 @@ describe("todayReading", () => {
   });
 
   test("a session with no days outside the set has none of its own", () => {
-    const fact = todayReading(settledLane(ok(SET)), usage(ABSENT), SID);
+    const fact = todayReading(settledLane(ok(SET)), usage(ok({})), SID);
     expect(fact).toEqual(ok({ sums: SET.sums, own: {} }));
   });
 
@@ -156,13 +159,23 @@ describe("todayOf", () => {
   const facts: TodayFacts = { sums: SET.sums, own: {} };
 
   test("an ok fact is the day's cost and tokens", () => {
-    expect(todayOf(ok(facts), NOON, SAMPLE_CALENDAR)).toEqual({ cost: 4, tokens: 40 });
+    expect(todayOf(ok(facts), NOON, SAMPLE_CALENDAR)).toEqual({ cost: 4, unpriced: 0, tokens: 40 });
   });
 
-  test("a fact not answered yet is not answered yet, in the reason it gave", () => {
-    expect(todayOf(pendingOf("superseded"), NOON, SAMPLE_CALENDAR)).toEqual(
-      pendingOf("superseded"),
-    );
+  // A day's cost is a lower bound when any of its responses had no price,
+  // whether the directory's sums or the session's own days hold them.
+  test("a day's cost says how many responses it leaves out, from the sums and the session's own", () => {
+    const today = key(NOON);
+    const leaving = (cost: number, unpriced: number) => ({ ...day(cost, 10), unpriced });
+    const mixed: TodayFacts = {
+      sums: { [today]: leaving(4, 2) },
+      own: { [today]: leaving(1, 3) },
+    };
+    expect(todayOf(ok(mixed), NOON, SAMPLE_CALENDAR)).toEqual({ cost: 5, unpriced: 5, tokens: 20 });
+  });
+
+  test("a fact not answered yet is not answered yet", () => {
+    expect(todayOf(PENDING, NOON, SAMPLE_CALENDAR)).toEqual(PENDING);
   });
 
   test("a failed or absent fact draws nothing", () => {

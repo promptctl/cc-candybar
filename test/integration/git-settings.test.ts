@@ -13,7 +13,7 @@ import { VariableStore } from "../../src/var-system/store";
 import { SourceRegistry } from "../../src/var-system/sources";
 import { SessionState } from "../../src/renderer/session-state";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
-import { placementDraftKey } from "../../src/config/edit-chrome";
+import { placementSettingKey } from "../../src/config/edit-chrome";
 import { instantOf } from "../../src/utils/instant";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -72,15 +72,29 @@ function renderPair(
     sessionState.set(SESSION, key, value);
   }
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
+  const registry = new SourceRegistry({
+    store,
+    region: SAMPLE_REGION,
+    defaultEmptyValue: "",
+    sessionState,
+  });
   try {
-    const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
+    const compiled = registerDslConfig(
+      config,
+      registry,
+      withoutCheckout("/tmp"),
+    );
     const { segments } = drawPayload(
       config,
       compiled,
       store,
       registry,
-      { session_id: SESSION, cwd: "/tmp", workspace: { current_dir: "/tmp" }, git: GIT },
+      {
+        session_id: SESSION,
+        cwd: "/tmp",
+        workspace: { current_dir: "/tmp" },
+        git: GIT,
+      },
       instantOf(new Date(AT_SEC * 1000)),
       {
         endcaps: "powerline",
@@ -92,7 +106,10 @@ function renderPair(
       undefined,
     );
     const textOf = (id: string): string =>
-      (segments.get(id) ?? []).map((t) => t.plain).join("").trim();
+      (segments.get(id) ?? [])
+        .map((t) => t.plain)
+        .join("")
+        .trim();
     return { full: textOf("full"), lean: textOf("lean") };
   } finally {
     registry.dispose();
@@ -101,9 +118,14 @@ function renderPair(
 
 describe("gitaculous settings", () => {
   test("a gitPaint override that hides the ahead count leaves one separator before the behind count", () => {
-    const { full } = renderPair({}, "collapsed", {}, {
-      gitPaint: '{{ if ne .text "+2" }}{{ .text }}{{ end }}',
-    });
+    const { full } = renderPair(
+      {},
+      "collapsed",
+      {},
+      {
+        gitPaint: '{{ if ne .text "+2" }}{{ .text }}{{ end }}',
+      },
+    );
     expect(full).toBe("⎇ feature -1 SU? ▸");
   });
 
@@ -127,7 +149,7 @@ describe("gitaculous settings", () => {
     ["flags", "collapsed", " SU?"],
     ["flags", "expanded", " SU?"],
     ["operation", "expanded", " [rebase]"],
-        ["upstream", "expanded", " [origin/feature +2/-1]"],
+    ["upstream", "expanded", " [origin/feature +2/-1]"],
     ["sha", "expanded", " abc1234"],
     ["stash", "expanded", " (1 stashed)"],
     ["age", "expanded", " ◷ 5m"],
@@ -141,10 +163,8 @@ describe("gitaculous settings", () => {
   // or the fact would stay after the user unticks it on the bar.
   test("a configure-mode draft turns a fact off in its copy only", () => {
     const { full, lean } = renderPair({}, "expanded", {
-      [placementDraftKey(
-        { preset: "default", id: "lean", segment: "gitaculous" },
-        "sha",
-      )]: "false",
+      [placementSettingKey({ id: "lean", segment: "gitaculous" }, "sha")]:
+        "false",
     });
     expect(full).toContain(" abc1234");
     expect(lean).toBe(full.replace(" abc1234", ""));
@@ -158,7 +178,9 @@ describe("gitaculous settings", () => {
       JSON.stringify({
         segments: {
           gitaculous: {
-            settings: { compact: { label: "c", domain: "bool", default: false } },
+            settings: {
+              compact: { label: "c", domain: "bool", default: false },
+            },
           },
         },
       }),

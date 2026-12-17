@@ -78,7 +78,7 @@ function rig(
   const sessionState = new SessionState();
   sessionState.take(SID, null, null);
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
   const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp/proj"));
   const effects = new SessionEffects<RenderedLine>(SID);
   return {
@@ -109,7 +109,7 @@ function rig(
 const LONG = "x".repeat(24);
 const WIDTH = 40;
 const REACH = `{
-  globals: { effect: 'wheel', transitions: true },
+  globals: { effect: 'wheel', nativeTransitions: true },
   variables: {
     shown: { kind: 'input', path: 'shown', type: 'boolean', default: false },
   },

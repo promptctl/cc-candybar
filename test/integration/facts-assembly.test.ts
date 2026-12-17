@@ -7,7 +7,7 @@ import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 import { SAMPLE_CALENDAR } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { daemonFactsOf, FILE_EVENTS_STALLED } from "../../scripts/lib/draw-fixtures/daemon-facts";
 import { restamp, type Fact } from "../../src/facts/fact";
-import type { BuiltinFacts } from "../../src/facts/world-state";
+import type { BuiltinFacts, WorldState } from "../../src/facts/world-state";
 import type { GitRead } from "../../src/segments/git";
 import {
   assembleFacts,
@@ -25,7 +25,7 @@ import {
   ABSENT,
   failed,
   ok,
-  pendingOf,
+  PENDING,
   type Outcome,
 } from "../../src/utils/outcome";
 import { settledLane } from "../../src/utils/reading";
@@ -138,7 +138,6 @@ const sampled = async (r: ReturnType<typeof rig>) => {
   return r;
 };
 
-const PENDING = pendingOf("unread");
 const BUILTIN_KEYS = [
   "activity",
   "autocompact",
@@ -193,7 +192,6 @@ describe("a session's facts document", () => {
     expect(Object.keys(doc.builtins).sort()).toEqual([...BUILTIN_KEYS]);
     expect(doc.builtins).toEqual(expected);
     expect(doc.session).toBe(SID);
-    expect(doc.seq).toBe(1);
   });
 
   test("is total before any owner has answered, every fact pending", () => {
@@ -276,6 +274,24 @@ describe("a session's facts document", () => {
     });
   });
 
+  test("a source and a run named like an inherited member are new on the turn they appear", async () => {
+    const r = await sampled(rig());
+    const value = ok({ home: "/h" });
+    const turn = (named: boolean, when: Instant, prior?: WorldState) => {
+      const run = { digest: "constructor", current: () => value, fault: () => null };
+      const lanes = {
+        ...r.inputs.lanes(),
+        sources: new Map(named ? [["constructor", settledLane(value)]] : []),
+        runs: new Map(named ? [["constructor", run]] : []),
+      };
+      return assembleFacts(prior, SID, readingsOf(r.inputs, lanes), daemonFactsOf(), when, NO_DISPLAY_ISSUES);
+    };
+    const second = turn(true, at(5), turn(false, T0));
+    const fact = { kind: "ok", value: { home: "/h" }, at: at(5) };
+    expect(second.sources["constructor"]).toEqual(fact);
+    expect(second.runs["constructor"]).toEqual({ reading: fact, fault: null });
+  });
+
   describe("restamped against the document it replaces", () => {
     test("a turn in which nothing moved is the same document", async () => {
       const r = await sampled(rig());
@@ -298,7 +314,7 @@ describe("a session's facts document", () => {
       expect(again).toBe(first);
     });
 
-    test("one answer moving moves its instant and the sequence, and nothing else", async () => {
+    test("one answer moving moves its instant, and nothing else", async () => {
       const r = await sampled(rig());
       const first = assembleFacts(
         undefined,
@@ -317,7 +333,6 @@ describe("a session's facts document", () => {
         at(60),
         NO_DISPLAY_ISSUES,
       );
-      expect(second.seq).toBe(2);
       expect(second.builtins.cache).toEqual({
         kind: "failed",
         reason: "refresh threw",
@@ -339,7 +354,6 @@ describe("a session's facts document", () => {
         at(120),
         NO_DISPLAY_ISSUES,
       );
-      expect(third.seq).toBe(3);
       expect(third.builtins.cache).toEqual({
         kind: "ok",
         value: 1_700_003_600,
@@ -371,7 +385,6 @@ describe("a session's facts document", () => {
         NO_DISPLAY_ISSUES,
       );
       expect(second.daemon.fileEvents).toBe(FILE_EVENTS_STALLED);
-      expect(second.seq).toBe(2);
       for (const key of BUILTIN_KEYS) {
         expect(second.builtins[key]).toBe(first.builtins[key]);
       }
@@ -379,7 +392,7 @@ describe("a session's facts document", () => {
   });
 
   describe("a stamp that threw", () => {
-    test("is the prior document with its stamp failure and the next seq; the same failure again is that document", async () => {
+    test("is the prior document with its stamp failure; the same failure again is that document", async () => {
       const r = await sampled(rig());
       const first = assembleFacts(
         undefined,
@@ -390,7 +403,6 @@ describe("a session's facts document", () => {
         NO_DISPLAY_ISSUES,
       );
       const failedOnce = failedStamp(first, "the read broke", daemonFactsOf(), NO_DISPLAY_ISSUES);
-      expect(failedOnce.seq).toBe(first.seq + 1);
       expect(failedOnce.builtins).toBe(first.builtins);
       expect(failedOnce.stampFailure).toBe("the read broke");
       expect(failedStamp(failedOnce, "the read broke", daemonFactsOf(), NO_DISPLAY_ISSUES)).toBe(
@@ -407,7 +419,6 @@ describe("a session's facts document", () => {
         daemonFactsOf(FILE_EVENTS_STALLED),
         NO_DISPLAY_ISSUES,
       );
-      expect(moved.seq).toBe(failedOnce.seq + 1);
       expect(moved.daemon.fileEvents).toBe(FILE_EVENTS_STALLED);
       expect(moved.builtins).toBe(first.builtins);
       expect(first.stampFailure).toBeNull();
@@ -420,7 +431,6 @@ describe("a session's facts document", () => {
         at(60),
         NO_DISPLAY_ISSUES,
       );
-      expect(clean.seq).toBe(failedOnce.seq + 1);
       expect(clean.stampFailure).toBeNull();
     });
   });

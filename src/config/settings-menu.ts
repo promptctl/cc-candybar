@@ -61,21 +61,25 @@ import {
   type DslConfig,
   type LayoutNode,
   type PresetDecl,
-  type SegmentDecl,
+  type UnresolvedSegmentDecl,
   type VariableDecl,
+  resolveSegments,
 } from "./dsl-types.js";
 import {
   DISCLOSURE_CLOSED,
   DISCLOSURE_GLYPH_OPEN,
+  DISCLOSURE_OPEN,
   DOOR_CLOSE_GLYPH,
   DOOR_GLYPH,
   disclosureCycleAction,
   disclosureNode,
   disclosureStateVar,
   disclosureTerm,
+  disclosureTrigger,
   disclosureTriggerCall,
   templateLiteral,
 } from "./disclosure.js";
+import { LEVEL_KEY, levelMember } from "./view-level.js";
 import {
   EDIT_MODE_REF,
   EDIT_TOGGLE_ACTION,
@@ -113,6 +117,7 @@ import {
   SUBMENU_NAMES,
   TABS,
   settingRows,
+  MENU_SETTINGS,
   isSubmenu,
   within,
   type Place,
@@ -133,8 +138,11 @@ import { declareHelp, type HelpArtifacts } from "./help.js";
 import {
   drawingVar,
   laneFeedVar,
+  LANE_NAMES,
+  rendererOf,
   RENDERERS,
   RENDERER_NAMES,
+  PAGE_HOST,
   RENDERER_SETTING,
   MOVING_FPS,
   type Drawing,
@@ -198,6 +206,7 @@ const SAVE_SEG = `${SETTINGS_NS}save`;
 
 // ─── Presets the user makes (brandon-save-undo-bwi.o6u) ─────────────────────
 const PRESET_SAVE = `${SETTINGS_NS}preset.save`;
+const PRESET_SAVE_UNAVAILABLE = `${SETTINGS_NS}preset.saveUnavailable`;
 const PRESET_DELETE = `${SETTINGS_NS}preset.delete`;
 // A default emoji (Emoji_Presentation), so rich-js measures it the two cells a
 // terminal draws: the wastebasket U+1F5D1 is text-default, measured one cell,
@@ -224,7 +233,7 @@ const THEME_DEFAULT_DIFFERS = `${SETTINGS_NS}themeDefault.differs`;
 const THEME_DEFAULT_THEME = `${SETTINGS_NS}themeDefault.theme`;
 // The theme's name carries its swatch, as every theme name the bar shows does
 // (brandon-theme-swatch-8v9r), drawn through the theme control's own action.
-const THEME_DEFAULT_CELL: SegmentDecl = {
+const THEME_DEFAULT_CELL: UnresolvedSegmentDecl = {
   when: `{{ and ${USER_LAYER_WRITABLE} .${THEME_DEFAULT_DIFFERS} }}`,
   template:
     `{{ action "${THEME_DEFAULT_SEG}" (printf "⤓ default for %s" .${THEME_DEFAULT_THEME}) }} ` +
@@ -247,6 +256,8 @@ export const DOOR_TOGGLE = `${SETTINGS_ANCHOR}.toggle`;
 // Undo and redo step the session's one settings history
 // (src/renderer/settings-history.ts).
 const UNDO_ACTION = `${SETTINGS_NS}undo`;
+// Revert drops every pick the session level holds.
+const REVERT_ACTION = `${SETTINGS_NS}revert`;
 // [LAW:one-source-of-truth] `◁` restores what the session's last navigating
 // click opened or closed (src/renderer/navigation-history.ts). It leads the
 // menu's line, right after the risen door, and is always drawn — quiet
@@ -259,7 +270,7 @@ const BACK_GLYPH = "◁";
 // [LAW:one-source-of-truth] Navigation and editing controls share the theme’s panel
 // ground. The bar’s placements keep the decorative colours of their own themes.
 export const MENU_CONTROL_STYLE = { bg: "panel", fg: "foreground" } as const;
-const BACK_CELL: SegmentDecl = {
+const BACK_CELL: UnresolvedSegmentDecl = {
   ...MENU_CONTROL_STYLE,
   template:
     `{{ if gt .${BACK_COUNT} 0 }}{{ action "${BACK_ACTION}" "${BACK_GLYPH}" }}` +
@@ -304,7 +315,7 @@ const submenuRef = (name: SubmenuName): DisclosureRef => {
 // [LAW:types-are-the-program] What each preview a setting's row names draws
 // under its list of options — each a row, open while the list is. The list
 // names the options; these show what the current one does to the bar.
-const PREVIEWS: Readonly<Record<PreviewName, SegmentDecl>> = {
+const PREVIEWS: Readonly<Record<PreviewName, UnresolvedSegmentDecl>> = {
   // `{{ layoutPreview }}` draws every row of the arrangement, one block per
   // segment, named, each block in the tint the bar's variation and shade deal
   // it — so it shows what a preset, a variation or a shade changes.
@@ -385,7 +396,7 @@ const HELP: Partial<Record<SettingName, LayoutNode>> = {
 interface MenuControl extends SettingProjection {
   readonly name: SettingName;
   readonly control: Affordance;
-  readonly beneath: readonly SegmentDecl[];
+  readonly beneath: readonly UnresolvedSegmentDecl[];
   // What the menu lays right after it: its help, and the submenus beside it.
   readonly help: readonly LayoutNode[];
   readonly submenus: readonly SubmenuName[];
@@ -423,12 +434,10 @@ const laneReadout = (lane: Lane): string => {
 // by the renderer in force: one test, the setting's value, picks which lane
 // the readout reads, and the native statusline, which has none, reads nothing.
 const rendererReadout = (): string =>
-  RENDERER_NAMES.map((name) => {
-    const { lane } = RENDERERS[name];
-    return lane === null
-      ? ""
-      : `{{ if eq .${SETTINGS[RENDERER_SETTING].effectiveVar} ${JSON.stringify(name)} }} ${laneReadout(lane)}{{ end }}`;
-  }).join("");
+  LANE_NAMES.map(
+    (lane) =>
+      `{{ if eq .${SETTINGS[RENDERER_SETTING].effectiveVar} ${JSON.stringify(rendererOf(lane))} }} ${laneReadout(lane)}{{ end }}`,
+  ).join("");
 // [LAW:nothing-unseen] Every bar says how it is redrawn, in the cell beside the
 // door. On a frame the feed drew: the most frames a second the feed draws it
 // at — the moving rate while its pane is on a screen, one a second while it
@@ -491,7 +500,7 @@ const RATE_WIDTH = Math.max(
   AT_MOST.length + String(MOVING_FPS).length + FPS_UNIT.length,
 );
 const FRAME_RATE =
-  `{{ if ${LOCAL_WINDOW} }}${"display".padStart(RATE_WIDTH)}{{ else if eq .${drawingVar("by")} "${"feed" satisfies Drawing["by"]}" }}` +
+  `{{ if ${LOCAL_WINDOW} }}${(PAGE_HOST ? "WebKit" : "display").padStart(RATE_WIDTH)}{{ else if eq .${drawingVar("by")} "${"feed" satisfies Drawing["by"]}" }}` +
   `{{ printf "%${RATE_WIDTH - FPS_UNIT.length}s" (printf "${AT_MOST}%d" (int .${drawingVar("fps")})) }}${FPS_UNIT}` +
   `{{ else }}${POLLED.padStart(RATE_WIDTH)}{{ end }}`;
 
@@ -527,9 +536,7 @@ const menuControl = (name: SettingName): MenuControl => {
           : { unavailable: controlUnavailable(name) }),
       },
       row.sessionKey,
-      domain !== "bool" && "themes" in domain
-        ? shownVarOf(name)
-        : row.effectiveVar,
+      domain.kind === "themes" ? shownVarOf(name) : row.effectiveVar,
       controlApply(name),
       accordionOf(place),
     ),
@@ -539,7 +546,7 @@ const menuControl = (name: SettingName): MenuControl => {
   };
 };
 const CONTROL_BY_NAME = perSetting(menuControl);
-const CONTROLS = Object.values(CONTROL_BY_NAME);
+const CONTROLS = MENU_SETTINGS.map((name) => CONTROL_BY_NAME[name]);
 // What a place holds, the controls inside its submenus included.
 const controlsUnder = (place: Place): readonly MenuControl[] =>
   CONTROLS.filter((c) => within(c.place, place));
@@ -598,10 +605,11 @@ const RESET_ALL = confirmStep(
 
 // ─── The save cell ──────────────────────────────────────────────────────────
 //
-// [LAW:one-source-of-truth] `💾 save 3 ↶ ↷ ⟲` — one cell beside arrange,
-// each part present exactly while it has something to do, read from what the
-// daemon publishes every render: save while there are drafts, undo and redo
-// while their stack has a step, `⟲` while any control's reset would change
+// [LAW:one-source-of-truth] `💾 save 3 ↩ revert ↶ ↷ ⟲` — one cell beside
+// arrange, each part present exactly while it has something to do, read from
+// what the daemon publishes every render: save while there are drafts, revert
+// while the session level holds a pick, undo and redo while their stack has
+// a step, `⟲` while any control's reset would change
 // something (its `↺` shows) or while it is armed, so its confirm is never
 // hidden armed. So a click on any part always does something.
 interface SavePart {
@@ -610,7 +618,12 @@ interface SavePart {
 }
 // The payload paths of the counts the save cell reads; each is read through
 // the input variable `saveCountVar(path)`.
-const SAVE_COUNTS = ["unsaved", "history.undo", "history.redo"] as const;
+const SAVE_COUNTS = [
+  "unsaved",
+  "picked",
+  "history.undo",
+  "history.redo",
+] as const;
 type SaveCount = (typeof SAVE_COUNTS)[number];
 const saveCountVar = (count: SaveCount): string => `${SETTINGS_NS}${count}`;
 // Exported for edit mode's `✓ save`, which reads the same count.
@@ -621,7 +634,11 @@ const counted = (count: SaveCount, body: string): SavePart => ({
 });
 // The save asks which layer (its declaration's `layer: "ask"`), so each link
 // binds one. A chain with one writable layer — the user's — draws the save as
-// one link; a project's chain draws a link per layer it can write.
+// one link, since the bar at that level is the whole bar. A project's chain
+// opens the save menu: one level choice per layer it can write, each drawing
+// the bar at its level with the picks on top, and a confirm under it that
+// writes there. The bar does not change at the confirm, because the save
+// compares the picks against that same level.
 const SAVE_LABEL = `(printf "💾 save %d" .${UNSAVED_VAR})`;
 const writableLayers = (roles: readonly LayerRole[]): string =>
   `(or ${roles.map((role) => `.${layerVar(role)}`).join(" ")})`;
@@ -630,14 +647,51 @@ const HAS_OTHER_LAYER = writableLayers(
   LAYER_ROLES.filter((role) => role !== DEFAULT_WRITE_LAYER),
 );
 
-// [LAW:single-enforcer] Settings Save offers exactly the layer roles the
+// [LAW:one-type-per-behavior] The save menu is a disclosure like any menu's,
+// opened and closed by the one disclosure lowering: hung on the save cell,
+// whose body is the level choices.
+const SAVE_MENU_KEY = `${SETTINGS_NS}saveMenu`;
+const SAVE_MENU_TOGGLE = `${SAVE_MENU_KEY}.toggle`;
+const SAVE_MENU_REF: DisclosureRef = {
+  variable: SAVE_MENU_KEY,
+  key: SAVE_MENU_KEY,
+  member: DISCLOSURE_OPEN,
+};
+// A level choice asks for its level on the level key, as a level group does;
+// the save cell's name is its asker, which no group name can spell (the loader
+// admits only an identifier as a group name), so no group of the user's opens
+// with it.
+const saveLevelSeg = (role: LayerRole): string => `${SAVE_SEG}.at.${role}`;
+const saveLevelToggle = (role: LayerRole): string =>
+  `${saveLevelSeg(role)}.toggle`;
+const saveConfirmSeg = (role: LayerRole): string =>
+  `${saveLevelSeg(role)}.confirm`;
+const saveLevelRef = (role: LayerRole): DisclosureRef => ({
+  variable: LEVEL_KEY,
+  key: LEVEL_KEY,
+  member: levelMember(role, SAVE_SEG),
+});
+// [LAW:single-enforcer] The save menu offers exactly the layer roles the
 // current snapshot can write.
-const SAVE_TARGETS = LAYER_ROLES.map(
-  (role) =>
-    `{{ if .${layerVar(role)} }} {{ action "${SAVE_SEG}" "${role}" "${role}" }}{{ end }}`,
-).join("");
+const SAVE_MENU_BODY: ContainerNode = {
+  kind: "container",
+  direction: "horizontal",
+  children: LAYER_ROLES.map((role) =>
+    disclosureNode(
+      saveLevelSeg(role),
+      saveLevelRef(role),
+      {
+        kind: "container",
+        direction: "horizontal",
+        children: [seg(saveConfirmSeg(role))],
+      },
+      "drop",
+      `{{ .${layerVar(role)} }}`,
+    ),
+  ),
+};
 const SAVE_BODY =
-  `{{ if ${HAS_OTHER_LAYER} }}{{ ${SAVE_LABEL} }}:${SAVE_TARGETS}` +
+  `{{ if ${HAS_OTHER_LAYER} }}{{ ${disclosureTriggerCall(SAVE_MENU_TOGGLE, SAVE_LABEL, `(print "${DISCLOSURE_GLYPH_OPEN} " ${SAVE_LABEL})`)} }}` +
   `{{ else if ${USER_LAYER_WRITABLE} }}{{ action "${SAVE_SEG}" ${SAVE_LABEL} "${DEFAULT_WRITE_LAYER}" }}{{ end }}`;
 
 const HISTORY_PARTS = [
@@ -648,10 +702,15 @@ export const ARRANGE_BACK_SEG = `${EDIT_NS}back`;
 export const ARRANGE_ISSUES_SEG = `${EDIT_NS}issues`;
 export const HISTORY_SEG = `${EDIT_NS}history`;
 const SAVE_PARTS: readonly SavePart[] = [
+  // The save menu's trigger stays while the menu is open, so a level whose
+  // bar already holds the picks, or a confirm that leaves nothing unsaved,
+  // leaves the menu's toggle in place.
   {
     body: SAVE_BODY,
-    shown: `(and (gt .${UNSAVED_VAR} 0) ${HAS_WRITABLE_LAYER})`,
+    shown: `(and ${HAS_WRITABLE_LAYER} (or (gt .${UNSAVED_VAR} 0) ${disclosureTerm(SAVE_MENU_REF)}))`,
   },
+  // Revert writes no layer, so it is offered whatever the chain can write.
+  counted("picked", `{{ action "${REVERT_ACTION}" "↩ revert" }}`),
   ...HISTORY_PARTS,
   {
     body: RESET_ALL.template,
@@ -663,7 +722,7 @@ const SAVE_PARTS: readonly SavePart[] = [
 // [LAW:dataflow-not-control-flow] The gate is a boolean `or` of booleans: a
 // `when` hides only on the literal "false", so an `or` over bare counts would
 // render "0" and show an empty cell.
-const controlParts = (parts: readonly SavePart[]): SegmentDecl => ({
+const controlParts = (parts: readonly SavePart[]): UnresolvedSegmentDecl => ({
   ...MENU_CONTROL_STYLE,
   when: `{{ or ${parts.map((p) => p.shown).join(" ")} }}`,
   template:
@@ -955,7 +1014,7 @@ function doorBody(): ContainerNode {
         ),
       ),
       seg(EDIT_SEG),
-      seg(SAVE_SEG),
+      disclosureNode(SAVE_SEG, SAVE_MENU_REF, SAVE_MENU_BODY, "drop"),
     ],
   };
 }
@@ -967,7 +1026,7 @@ const DOOR_BODY = doorBody();
 interface MenuArtifacts {
   readonly variables: Record<string, VariableDecl>;
   readonly actions: Record<string, ActionDecl>;
-  readonly segments: Record<string, SegmentDecl>;
+  readonly segments: Record<string, UnresolvedSegmentDecl>;
 }
 
 // [LAW:one-source-of-truth] Everything the menu is, minted ONCE per config and
@@ -1025,6 +1084,7 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
         },
       },
       [SAVE_SEG]: { save: true, layer: "ask" },
+      [REVERT_ACTION]: { revert: true },
       [UNDO_ACTION]: { undo: true },
       // [LAW:composability] Going back can reopen a view a confirm sits in, so
       // it disarms every confirm as the door does: a confirm is only ever
@@ -1032,7 +1092,7 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
       [BACK_STEP]: { back: true },
       [BACK_ACTION]: { do: [BACK_STEP, ...DOOR_DISARMS] },
       [REDO_ACTION]: { redo: true },
-      [PRESET_SAVE]: { preset: "save" },
+      [PRESET_SAVE]: { preset: "save", unavailable: PRESET_SAVE_UNAVAILABLE },
       [THEME_DEFAULT_SEG]: { themeDefault: "save" },
       [PRESET_DELETE]: {
         preset: "delete",
@@ -1103,8 +1163,9 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
   // renderer, "" when it can: the picker lists every renderer and reads each
   // one's reason here (globals-fields.ts `rendererUnavailableVar`).
   for (const name of RENDERER_NAMES)
-    artifacts.variables[rendererUnavailableVar(name)] =
-      RENDERERS[name].unavailable;
+    artifacts.variables[rendererUnavailableVar(name)] = PAGE_HOST
+      ? { kind: "template", template: "" }
+      : RENDERERS[name].unavailable;
   artifacts.variables[THEME_DEFAULT_DIFFERS] = {
     kind: "input",
     path: "themeDefault.differs",
@@ -1122,6 +1183,12 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
     path: "navigation.back",
     type: "number",
     default: 0,
+  };
+  // Why a new preset cannot be saved, as the daemon publishes it every render.
+  artifacts.variables[PRESET_SAVE_UNAVAILABLE] = {
+    kind: "input",
+    path: "presetSave",
+    default: "",
   };
   // The layers the save offers, as the daemon publishes them every render.
   for (const role of LAYER_ROLES) {
@@ -1164,6 +1231,38 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
         display(label),
         display(`${DISCLOSURE_GLYPH_OPEN} ${label}`),
       )} }}`,
+    };
+  }
+  // The save menu and its level choices: each choice draws the bar at its
+  // level while open, and its confirm writes there.
+  artifacts.variables[SAVE_MENU_KEY] = disclosureStateVar(
+    SAVE_MENU_KEY,
+    DISCLOSURE_CLOSED,
+  );
+  artifacts.actions[SAVE_MENU_TOGGLE] = disclosureCycleAction(
+    SAVE_MENU_KEY,
+    DISCLOSURE_OPEN,
+  );
+  artifacts.variables[LEVEL_KEY] = disclosureStateVar(
+    LEVEL_KEY,
+    DISCLOSURE_CLOSED,
+  );
+  for (const role of LAYER_ROLES) {
+    artifacts.actions[saveLevelToggle(role)] = disclosureCycleAction(
+      LEVEL_KEY,
+      saveLevelRef(role).member,
+    );
+    artifacts.segments[saveLevelSeg(role)] = {
+      ...MENU_CONTROL_STYLE,
+      template: disclosureTrigger(
+        saveLevelToggle(role),
+        role,
+        `${DISCLOSURE_GLYPH_OPEN} ${role}`,
+      ),
+    };
+    artifacts.segments[saveConfirmSeg(role)] = {
+      ...MENU_CONTROL_STYLE,
+      template: `{{ action "${SAVE_SEG}" "✓ save to ${role}" "${role}" }}`,
     };
   }
   Object.assign(artifacts.variables, COMMANDS.variables, RESET_ALL.variables);
@@ -1222,7 +1321,9 @@ function declareSettingControls(artifacts: MenuArtifacts): void {
     };
     if (c.control.kind === "picker") {
       [
-        ...c.control.list.rows.map((template): SegmentDecl => ({ template })),
+        ...c.control.list.rows.map(
+          (template): UnresolvedSegmentDecl => ({ template }),
+        ),
         ...c.beneath,
       ].forEach((row, i) => {
         artifacts.segments[controlRow(c.name, i)] = row;
@@ -1285,7 +1386,7 @@ export function synthesizeSettingsMenu(config: DslConfig): DslConfig {
     ...config,
     variables: { ...config.variables, ...artifacts.variables },
     actions: { ...config.actions, ...artifacts.actions },
-    segments: { ...config.segments, ...artifacts.segments },
+    segments: { ...config.segments, ...resolveSegments(artifacts.segments) },
     presets,
   };
 }

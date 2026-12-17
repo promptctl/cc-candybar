@@ -11,6 +11,7 @@ import {
   type ConfigLayer,
   type LoadContext,
   type LoadedChain,
+  ConfigError,
 } from "../../src/config/dsl-loader";
 import {
   installedRoots,
@@ -34,6 +35,7 @@ export function loadFile(
   if (layer.content.kind !== "text") throw new Error(layer.content.kind);
   return loadConfigSource(
     file,
+    layer.role,
     layer.content.text,
     dflt,
     { ...ctx, listed: layer.listed },
@@ -65,3 +67,22 @@ export function loadChain(
   );
   return loadSnapshot(snapshot, locs.home, dflt, trace);
 }
+
+// The error that left `path` out of the chain (the only file it left out,
+// when no path is named). Fails the test when the load left no such file out.
+export function brokenError(chain: LoadedChain, path?: string): ConfigError {
+  const broken =
+    path === undefined
+      ? chain.broken
+      : chain.broken.filter((b) => b.file === path);
+  if (broken.length !== 1)
+    throw new Error(
+      `expected one broken file${path === undefined ? "" : ` at ${path}`}, got ${JSON.stringify(chain.broken.map((b) => b.file))}`,
+    );
+  return broken[0]!;
+}
+
+// What a state's bar names of the files its load left out.
+export const brokenOf = (state: {
+  readonly broken: readonly ConfigError[];
+}): string => state.broken.map(({ message }) => message).join("\n");

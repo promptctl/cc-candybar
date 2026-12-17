@@ -2,11 +2,13 @@ import { hearClockReads, type ClockReads } from "../template-engine/engine.js";
 import type { LayerIdentities } from "../config/config-snapshot.js";
 import { commitAgeHelpers } from "../config/commit-age.js";
 import {
-  compileHelpers,
-  parseInScope,
   sharedHelpers,
   type HelperScope,
 } from "../config/loader/template-scope.js";
+import {
+  compileTemplates,
+  ownsPartials,
+} from "../config/loader/compile-templates.js";
 // [LAW:single-enforcer] registerCompiled + drawDsl are THE two spine
 // functions the daemon calls verbatim (through its render cache).
 // registerDslConfig is registerCompiled over a fresh compile, for tests and
@@ -45,7 +47,11 @@ import {
   stateVarDecls,
 } from "../config/dsl-types.js";
 import { QUALIFIED_LOOK } from "../config/placement-identity.js";
-import type { EffectiveGlobals } from "../config/effective-globals.js";
+import type {
+  DrawnGlobals,
+  DrawSetting,
+  inForceInputs,
+} from "../config/effective-globals.js";
 import type { Checkout } from "../utils/git-root.js";
 import { resolveFrom } from "../utils/user-path.js";
 import { PRESET_FLOOR, presetNames, presetRoot } from "../config/presets.js";
@@ -60,8 +66,7 @@ import {
   type CachePolicy,
 } from "../var-system/sources.js";
 import type { SourceParse } from "../var-system/parse.js";
-import type { JsonValue, PendingRead } from "../var-system/types.js";
-import type { PendingWhy } from "../utils/outcome.js";
+import type { JsonValue } from "../var-system/types.js";
 import {
   type BuildLineOptions,
   drawPreparedStrip,
@@ -115,13 +120,12 @@ import {
   settingTable,
   type PlacementRow,
 } from "../config/setting-table.js";
-import { SETTING_NAMES } from "../config/setting-projections.js";
 import {
-  speedSettingOf,
-  type SettingName,
+  type FamilyName,
+  type MemberField,
   type ValuedField,
 } from "../config/globals-fields.js";
-import type { Renderer } from "../config/lanes.js";
+import { RENDERERS } from "../config/lanes.js";
 import {
   staleWarnings,
   type StalePick,
@@ -141,6 +145,8 @@ import {
   createActiveSegmentRef,
   type ActiveSegmentRef,
 } from "../render/active-segment.js";
+import { webMotionFuncs } from "../render/web-motion.js";
+import { fittedRuns } from "../render/fitted-runs.js";
 import { segmentColorFuncs } from "../render/segment-color.js";
 import { variableScopes, type VarScope } from "./variable-scope.js";
 import {
@@ -224,11 +230,9 @@ export interface CompiledConfig {
   // [LAW:locality-or-seam] The menu runtime the engine's `menu` func closes over.
   readonly menuRuntime: MenuRuntime;
   // [LAW:one-source-of-truth] The compiled template for every RULE the config
-  // authored where a name could go — `style` (brandon-looks-pe6) and `palette`
-  // (brandon-themes-dzl) — in every globals fragment the config-default rung
-  // reads: the config's own `globals` and each preset's (brandon-themes-owl: the
-  // resolution reads the ACTIVE preset's globals over the config's, so a rule
-  // there is the default's rule while that preset is active). Keyed by the rule's
+  // authored where a name could go — `style` and `palette` — in every globals
+  // fragment the config-default rung reads: the config's own `globals` and each
+  // preset's (the ACTIVE preset's globals read over the config's). Keyed by the rule's
   // SOURCE, because that is what the `expression` arm a render meets carries: the
   // selection names the template it needs, so no reader re-derives which
   // fragment won [LAW:dataflow-not-control-flow]. A source is present here
@@ -308,26 +312,43 @@ function sourcePathAt(source: SourcePath, at: WorkingDirectory): string {
 
 // ─── CacheDecl → CachePolicy ─────────────────────────────────────────────────
 
-// [LAW:dataflow-not-control-flow] One arm per CacheDecl variant; the in-check
-// is the discriminator, not control flow. Adding a new variant requires one
-// new arm here and a matching CacheDecl arm in dsl-types.
-function toCachePolicy(
-  cache: CacheDecl,
+type CacheKind = CacheDecl["kind"];
+type CacheOf = { [K in CacheKind]: Extract<CacheDecl, { kind: K }> };
+
+// [LAW:dataflow-not-control-flow] One row per CacheDecl kind, stamped at load;
+// the mapped type demands a row for every kind.
+const CACHE_POLICY: {
+  readonly [K in CacheKind]: (
+    cache: CacheOf[K],
+    helpers: HelperScope,
+    at: WorkingDirectory,
+  ) => CachePolicy;
+} = {
+  ttl: (cache) => ({ kind: "ttl", durationMs: parseDuration(cache.ttl) }),
+  watch_file: (cache, _helpers, at) => ({
+    kind: "watch_file",
+    path: sourcePathAt(cache.watch_file, at),
+  }),
+  depends_on: (cache) => ({ kind: "depends_on", varNames: cache.depends_on }),
+  key: (cache, helpers) => ({ kind: "key", template: cache.key, helpers }),
+  never: () => ({ kind: "never" }),
+};
+
+// `kind` correlates the declaration with its row.
+function lowerCache<K extends CacheKind>(
+  kind: K,
+  cache: CacheOf[K],
   helpers: HelperScope,
   at: WorkingDirectory,
 ): CachePolicy {
-  if ("ttl" in cache)
-    return { kind: "ttl", durationMs: parseDuration(cache.ttl) };
-  if ("watch_file" in cache)
-    return { kind: "watch_file", path: sourcePathAt(cache.watch_file, at) };
-  if ("depends_on" in cache)
-    return { kind: "depends_on", varNames: cache.depends_on };
-  if ("key" in cache) return { kind: "key", template: cache.key, helpers };
-  if ("never" in cache) return { kind: "never" };
-  throw new Error(
-    `Unknown CacheDecl discriminator — loader invariant violated: ${JSON.stringify(cache)}`,
-  );
+  return CACHE_POLICY[kind](cache, helpers, at);
 }
+
+const toCachePolicy = (
+  cache: CacheDecl,
+  helpers: HelperScope,
+  at: WorkingDirectory,
+): CachePolicy => lowerCache(cache.kind, cache, helpers, at);
 
 // [LAW:one-source-of-truth] The authored parse step lowered onto the runtime
 // seam — the ONE place "no `parse:`" is read as the text arm. The regex
@@ -356,97 +377,89 @@ function toSourceParse(
 
 // ─── Single variable declaration ──────────────────────────────────────────────
 
-// [LAW:single-enforcer] One function dispatches every VariableDecl kind to its
-// SourceRegistry method. No other code path declares variables.
-function declareOne(
-  registry: SourceRegistry,
-  name: string,
-  decl: ResolvedVariableDecl,
-  at: WorkingDirectory,
-  derivation: Derivation,
-  helpers: HelperScope,
+// What declaring one variable needs beside its declaration.
+interface Declaring {
+  readonly registry: SourceRegistry;
+  readonly name: string;
+  readonly at: WorkingDirectory;
+  readonly derivation: Derivation;
+  readonly helpers: HelperScope;
+}
+
+type DeclKind = ResolvedVariableDecl["kind"];
+type DeclOf = { [K in DeclKind]: Extract<ResolvedVariableDecl, { kind: K }> };
+
+// [LAW:single-enforcer] One table dispatches every VariableDecl kind to its
+// SourceRegistry method; the mapped type makes the compiler demand a row per
+// kind. No other code path declares variables.
+const DECLARE: {
+  readonly [K in DeclKind]: (decl: DeclOf[K], d: Declaring) => void;
+} = {
+  literal: (decl, d) =>
+    d.registry.declareLiteral(d.name, decl.value as string | number | boolean),
+  dropped: (decl, d) => d.registry.declareFailedDocument(d.name, decl.reason),
+  // [LAW:single-enforcer] A plugin source's reading is read by the managed
+  // storage owner and carried by the view's payload at the source's name
+  // (src/renderer/render-payload.ts); the view derives the document from it.
+  source: (_decl, d) => d.registry.declareSourceDocument(d.name),
+  input: (decl, d) =>
+    d.registry.declareInput(
+      d.name,
+      decl.path,
+      decl.type,
+      decl.default,
+      d.derivation,
+    ),
+  env: (decl, d) => d.registry.declareEnv(d.name, decl.name, decl.default),
+  file: (decl, d) =>
+    d.registry.declareFile(d.name, sourcePathAt(decl.path, d.at), {
+      readMode: decl.readMode,
+      cache: toCachePolicy(decl.cache, d.helpers, d.at),
+      parse: toSourceParse(decl.parse, decl.default),
+    }),
+  shell: (decl, d) =>
+    d.registry.declareShell(d.name, decl.command, {
+      cwd: d.at.cwd,
+      env: shellEnvOf(decl.env),
+      cache: toCachePolicy(decl.cache, d.helpers, d.at),
+      parse: toSourceParse(decl.parse, decl.default),
+    }),
+  template: (decl, d) =>
+    d.registry.declareTemplate(d.name, decl.template, {
+      helpers: d.helpers,
+      type: decl.type,
+      varDefault: decl.default,
+      derivation: d.derivation,
+    }),
+  time: (decl, d) =>
+    d.registry.declareTime(d.name, {
+      format: decl.layout,
+      varDefault: decl.default,
+    }),
+  // An unset state key reads as the declaration's default.
+  state: (decl, d) =>
+    d.registry.declareState(d.name, {
+      key: decl.key,
+      read: (raw) => raw ?? decl.default ?? null,
+    }),
+  // [LAW:one-source-of-truth] A placement's setting reads its fold, the one
+  // every reader of its key shares (src/config/setting-table.ts).
+  setting: (decl, d) => {
+    const row = placementRow(decl.slot);
+    d.registry.declareState(d.name, {
+      key: decl.slot.key,
+      read: (raw) => settingSpelling(placementFold(row, raw).value),
+    });
+  },
+};
+
+// `kind` correlates the declaration with its row.
+function declareOne<K extends DeclKind>(
+  kind: K,
+  decl: DeclOf[K],
+  d: Declaring,
 ): void {
-  switch (decl.kind) {
-    case "literal":
-      registry.declareLiteral(name, decl.value as string | number | boolean);
-      break;
-
-    case "dropped":
-      registry.declareFailedDocument(name, decl.reason);
-      break;
-
-    // [LAW:single-enforcer] A plugin source's reading is read by the managed
-    // storage owner and carried by the view's payload at the source's name
-    // (src/renderer/render-payload.ts); the view derives the document from it.
-    case "source":
-      registry.declareSourceDocument(name);
-      break;
-
-    case "input":
-      registry.declareInput(
-        name,
-        decl.path,
-        decl.type,
-        decl.default,
-        derivation,
-      );
-      break;
-
-    case "env":
-      registry.declareEnv(name, decl.name, decl.default);
-      break;
-
-    case "file":
-      registry.declareFile(name, sourcePathAt(decl.path, at), {
-        readMode: decl.readMode,
-        cache: toCachePolicy(decl.cache, helpers, at),
-        parse: toSourceParse(decl.parse, decl.default),
-      });
-      break;
-
-    case "shell":
-      registry.declareShell(name, decl.command, {
-        cwd: at.cwd,
-        env: shellEnvOf(decl.env),
-        cache: toCachePolicy(decl.cache, helpers, at),
-        parse: toSourceParse(decl.parse, decl.default),
-      });
-      break;
-
-    case "template":
-      registry.declareTemplate(name, decl.template, {
-        helpers,
-        type: decl.type,
-        varDefault: decl.default,
-        derivation,
-      });
-      break;
-
-    case "time":
-      registry.declareTime(name, {
-        format: decl.layout,
-        varDefault: decl.default,
-      });
-      break;
-
-    case "state":
-      registry.declareState(name, {
-        key: decl.key,
-        read: (raw) => raw ?? decl.default ?? null,
-      });
-      break;
-
-    // [LAW:one-source-of-truth] A placement's setting reads its fold, the one
-    // every reader of its key shares (src/config/setting-table.ts).
-    case "setting": {
-      const row = placementRow(decl.slot);
-      registry.declareState(name, {
-        key: decl.slot.key,
-        read: (raw) => settingSpelling(placementFold(row, raw).value),
-      });
-      break;
-    }
-  }
+  DECLARE[kind](decl, d);
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -579,7 +592,7 @@ export interface RegisteredConfig extends CompiledConfig {
 // and directory are joined where it is declared, and a compile captures
 // nothing that differs per directory. Plain JSON data by type — `stateReads` is entries sorted by key,
 // never a Map, which JSON.stringify writes as `{}` — so its serialization is
-// the identity of every compile it can produce (brandon-unfiled-3248.8yp).
+// the identity of every compile it can produce.
 export interface CompileInput {
   readonly region: RegionalSettings;
   // [LAW:one-source-of-truth] Only the fields a compile reads, so a field it
@@ -610,34 +623,24 @@ export function compileInputOf(
   region: RegionalSettings,
 ): CompileInput {
   const { variables, presets } = config;
-  // [LAW:one-source-of-truth] Map each SessionState key → the variable a `set`
-  // on it reads back, so an option picker marks its current selection by
-  // reading the SAME value the templates read — independent of whether the
-  // config named the variable after the key. For an ordinary key that is the
-  // `state` variable over it.
-  //
-  // A settings key the daemon resolves per render (theme, style, preset, …)
-  // reads back through its `.effective` projection FIRST, ahead of any `state`
-  // variable over the same key: the current value of a setting is the one the
-  // bar is rendering with, so a carousel over `{ set: "theme", from: "themes" }`
-  // centres on the theme the bar wears even when the session never picked one
-  // — the same read-back the settings menu's controls get, so a bar control
-  // and the menu cannot disagree (brandon-theme-picker-bgw.exj).
-  const stateKeyToVar = new Map<string, string>();
-  for (const [key, name] of SESSION_KEY_TO_EFFECTIVE_VAR) {
-    if (name in variables) stateKeyToVar.set(key, name);
-  }
-  // A placement's setting reads back through its fold, for the same reason.
-  for (const [name, decl] of Object.entries(variables)) {
-    if (decl.kind === "setting") stateKeyToVar.set(decl.slot.key, name);
-  }
-  // Segment-local state vars read the same SessionState keys under their
-  // namespaced `segName.varName` (the form the store + scope use); a global
-  // wins on key collision (yielded first) — the value is the same key
-  // regardless, so either reads correctly.
-  for (const [name, decl] of stateVarDecls(config)) {
-    if (!stateKeyToVar.has(decl.key)) stateKeyToVar.set(decl.key, name);
-  }
+  // [LAW:one-source-of-truth] Each SessionState key → the variable a `set` on
+  // it reads back, so an option picker marks its selection by the SAME value
+  // the templates read. Entries run lowest precedence first, so a later entry
+  // replaces an earlier one: `state` variables (the first yielded, a global,
+  // wins), then a resolved setting's `.effective` read-back (the value the bar
+  // wears, even when the session never picked one, as the settings menu reads
+  // it), then a placement's setting, which reads back through its fold.
+  const stateKeyToVar = new Map<string, string>([
+    ...[...stateVarDecls(config)]
+      .reverse()
+      .map(([name, decl]) => [decl.key, name] as const),
+    ...[...SESSION_KEY_TO_EFFECTIVE_VAR].filter(
+      ([, name]) => name in variables,
+    ),
+    ...Object.entries(variables).flatMap(([name, decl]) =>
+      decl.kind === "setting" ? [[decl.slot.key, name] as const] : [],
+    ),
+  ]);
   return {
     region,
     config: {
@@ -686,14 +689,13 @@ export function declareDslVariables(
   for (const [name, decl] of declaredVariables(config)) {
     if (!scopes.has(scopeOf.get(name)!)) continue;
     try {
-      declareOne(
+      declareOne(decl.kind, decl, {
         registry,
         name,
-        decl,
         at,
-        projections.has(name) ? "projection" : "computed",
+        derivation: projections.has(name) ? "projection" : "computed",
         helpers,
-      );
+      });
     } catch (err) {
       loadWarnings.push(
         advisory(
@@ -789,6 +791,7 @@ export function compileDslConfig({
       // so parse-once/evaluate-many is untouched.
       // `{{ bgOf }}` rides the same record. [LAW:one-source-of-truth]
       ...segmentColorFuncs(activeSegment),
+      ...webMotionFuncs(activeSegment),
       // [LAW:one-type-per-behavior] The per-config sibling of the static
       // themes()/styles() bindings (template-engine/funcs.ts): zero-arg
       // projection of the "styles" option domain. Injected here — not in the
@@ -806,35 +809,18 @@ export function compileDslConfig({
     },
     drawnAt,
   });
-  // [LAW:single-enforcer] THE one parse path for this config: every template —
-  // segment template/when/bg/fg, node `when`, and action copy/open — inherits
-  // the same helper define set, so `{{ template "name" }}` resolves against one
-  // shared AST. One closure, not raw engine.parse scattered across sites, so
-  // there is exactly one boundary where helpers come into scope (and one place
-  // a helper could fail to be visible). The helpers are parsed ONCE here.
-  const helpers = sharedHelpers(config.helpers);
-  // Every template parsed, with its text: which read the instant is decided
-  // once all are parsed (below), since a `{{ layoutPreview }}` reads every
-  // layout gate.
-  const sources = new Map<Template<RichText>, string>();
-  const parse = (src: string, scope = helpers): Template<RichText> => {
-    const parsed = parseInScope(engine, src, scope);
-    sources.set(parsed, src);
-    return parsed;
-  };
-  // A node's templates recur across many nodes — edit mode gates every chrome
-  // cell and every placed segment in every preset by a handful of predicates,
-  // and draws one segment's remove lead and configure trail on both its label and its content —
-  // so each distinct source is parsed once and its template shared. A parsed
-  // template holds no evaluation state, so sharing one is sharing its AST.
-  const sharedTemplates = new Map<string, Template<RichText>>();
-  const parseShared = (src: string): Template<RichText> => {
-    const known = sharedTemplates.get(src);
-    if (known !== undefined) return known;
-    const parsed = parse(src);
-    sharedTemplates.set(src, parsed);
-    return parsed;
-  };
+  // [LAW:single-enforcer] Every template this config holds is parsed by the
+  // compile stage the loader judged it with, run here with this engine; the
+  // build looks each one up and has no parser of its own. The loader refused
+  // any config whose templates fail, so a failure here is a defect.
+  const built = compileTemplates(engine, { config, rules });
+  if (built.kind === "failed")
+    throw new Error(
+      `a validated config failed the compile stage: ${built.issues.map((i) => i.message).join("; ")}`,
+    );
+  const { table } = built;
+  const sources = table.sources;
+  const parseShared = table.shared;
   const stateKeyToVar = new Map(stateReads);
   // [LAW:one-source-of-truth] Actions resolve their set key → the reading
   // variable through the stateKeyToVar map, so an apply action and the picker
@@ -857,39 +843,13 @@ export function compileDslConfig({
     null,
   ) as Record<string, CompiledSegment>;
   for (const [segName, seg] of Object.entries(config.segments)) {
-    // [LAW:one-source-of-truth] A segment's own `partials`, chained onto the
-    // config's shared `helpers` Defines — never the other way, and never
-    // merged into `helpers` itself — so a partial can call any helper, but no
-    // other segment's templates (nor this one's siblings compiled against
-    // plain `helpers`, like a layout node's `when`) can reach it
-    // (candybar-templates-zh8b.53s). Segments that declare no partials parse
-    // against `helpers` unchanged — no new Defines, no new diagnostic
-    // surface for the common case.
-    const segDefines =
-      seg.partials === undefined
-        ? helpers
-        : compileHelpers(seg.partials, `segments.${segName}.partials`, helpers);
-    const segParse = (src: string): Template<RichText> =>
-      parse(src, segDefines);
-    // [LAW:one-source-of-truth] A template can share its parsed tree with
-    // every field and action using the same helpers. Segment-local partials
-    // give that segment its own scope, even for identical source text.
-    const read = seg.partials === undefined ? parseShared : segParse;
-    const parseField = (src: string, field: string) => {
-      try {
-        return read(src);
-      } catch (e) {
-        throw new Error(
-          `Template parse error in segments.${segName}.${field}: ${(e as Error).message}`,
-          { cause: e },
-        );
-      }
-    };
+    const read = (src: string | undefined) =>
+      src === undefined ? undefined : table.segment(segName, src);
     compiled[segName] = {
-      when: seg.when !== undefined ? parseField(seg.when, "when") : undefined,
-      template: parseField(seg.template, "template"),
-      bg: seg.bg !== undefined ? parseField(seg.bg, "bg") : undefined,
-      fg: seg.fg !== undefined ? parseField(seg.fg, "fg") : undefined,
+      when: read(seg.when),
+      template: table.segment(segName, seg.template),
+      bg: read(seg.bg),
+      fg: read(seg.fg),
     };
   }
 
@@ -900,16 +860,6 @@ export function compileDslConfig({
   // capabilities; the kind-specific assembly lives in node-registry.
   // [LAW:single-enforcer] The compiled tree mirrors config.root 1:1, so a node's
   // predicate and its children travel together.
-  const parseNodeField = (src: string, path: string, field: string) => {
-    try {
-      return parseShared(src);
-    } catch (e) {
-      throw new Error(
-        `Template parse error in ${path}.${field}: ${(e as Error).message}`,
-        { cause: e },
-      );
-    }
-  };
   // [LAW:parse-dont-validate] A placement's settings, resolved once against
   // its segment's declaration: the loader proved every value it sets is
   // declared and in its domain, so resolution is a fill of the defaults.
@@ -994,11 +944,8 @@ export function compileDslConfig({
         path,
         at,
         preset,
-        when:
-          node.when === undefined
-            ? undefined
-            : parseNodeField(node.when, path, "when"),
-        parse: (src, field) => parseNodeField(src, path, field),
+        when: node.when === undefined ? undefined : parseShared(node.when),
+        parse: parseShared,
         compileChild: compileNode,
         placementSettings: resolvedSettings,
       };
@@ -1045,7 +992,7 @@ export function compileDslConfig({
     slotRules.set(
       authored,
       seen === undefined
-        ? { where, template: parseExpressionSlot(parse, where, authored) }
+        ? { where, template: parseShared(authored) }
         : { where: `${seen.where}, ${where}`, template: seen.template },
     );
   }
@@ -1091,7 +1038,7 @@ export function compileDslConfig({
   // dispatch can reach, never shrinks it — a collision with a helper name is
   // already a load-time error) rather than replacing the generic answer.
   for (const [segName, seg] of Object.entries(config.segments)) {
-    if (seg.partials === undefined) continue;
+    if (!ownsPartials(seg)) continue;
     const segReadsInstant = templateInstants({
       reads: valueReads({
         names: instantNames,
@@ -1152,25 +1099,6 @@ const layoutGates =
         : []),
     ]);
   };
-
-// ─── A globals slot holding a rule (brandon-looks-pe6, brandon-themes-dzl) ───
-
-// [LAW:no-silent-failure] Re-thrown with the slot attached: the engine knows the
-// template is malformed, only cc-candybar knows which config field it came from.
-// The same reasoning (and the same shape) as a `bg:`/`fg:` parse failure.
-function parseExpressionSlot(
-  parse: (src: string) => Template<RichText>,
-  path: string,
-  source: string,
-): Template<RichText> {
-  try {
-    return parse(source);
-  } catch (e) {
-    throw new Error(
-      `${path} is not a valid template: ${e instanceof Error ? e.message : String(e)}`,
-    );
-  }
-}
 
 // The ids of the placements a layout node holds, its open bodies' included:
 // what names a container to its author. Its compiled `when` is edit chrome's
@@ -1233,10 +1161,6 @@ export type SceneSample = (at: Instant) => PaintSample | undefined;
 export interface DrawnFrame {
   readonly sample?: SceneSample;
   readonly frame: Frame;
-  // What each variable the frame drew as not answered yet is pending for
-  // (`frame.pending` names them): what the renderer says the frame still owes
-  // is judged from it, so the draw is the one definition of a wait.
-  readonly waited: readonly PendingRead[];
   // [LAW:effects-at-boundaries] What the frame leaves, which the draw writes
   // nowhere: the surface's record of it (handed to its next draw as
   // `DrawSelection.record`) and what it leaves the session's motion, which the
@@ -1304,7 +1228,7 @@ export type RenderWarning =
     }
   // A variable whose cache policy cannot fire — its key template throws, or
   // the OS refused its watch — so the bar draws its last value with no cell of
-  // its own to say it has stopped refreshing (brandon-var-system-7wl9).
+  // its own to say it has stopped refreshing.
   | {
       readonly kind: "refresh";
       readonly variable: string;
@@ -1315,6 +1239,15 @@ export type RenderWarning =
   // wears, so the bar wears what lies beneath it (src/dsl/stale-warnings.ts).
   | StaleWarning;
 
+// [LAW:locality-or-seam] Only a display sharing the renderer's heap can
+// read fitted identities. An inspector can attach authoring data as well.
+export interface LocalDisplay {
+  readonly traceRuns?: (
+    config: ValidatedConfig,
+    nodes: readonly CompiledSegmentNode[],
+  ) => (id: string) => Readonly<Record<symbol, unknown>> | undefined;
+}
+
 // [LAW:locality-or-seam] The per-render RESOLUTION the caller performs and hands
 // down — the values that are neither config (compiled once) nor payload (input
 // data), but the session's live choices resolved against the config: which
@@ -1323,25 +1256,24 @@ export type RenderWarning =
 // effect are not among them: the view's slots settle those from what it draws
 // from (`ViewSource.selections`), so a label reading `.style.effective` and
 // the palette the bar wears are one node.
-// [LAW:one-source-of-truth] Each field IS the field `resolveEffectiveGlobals`
-// resolves (see EffectiveGlobals for how): a Pick, not a restatement, so the
-// selection cannot hold a field the resolution does not, and every one is
-// required — a caller hands over the whole resolution.
-// The valued settings and which rung decided each setting are here so the
-// frame can say which stale pick it wears beneath (src/dsl/stale-warnings.ts).
+// [LAW:one-source-of-truth] Pick the resolved fields and their provenance
+// together so a stale warning can name what the frame actually wears.
+// [LAW:types-are-the-program] The walk can only use the renderer's own
+// values and only the stale picks that decided this draw.
 export type DrawSelection = Pick<
-  EffectiveGlobals,
-  ValuedField | "preset" | "decidedBy"
+  DrawnGlobals,
+  | Exclude<ValuedField, MemberField>
+  | FamilyName
+  | "drawingRenderer"
+  | "preset"
+  | "stalePicks"
 > & {
-  // The renderer drawing the session (`drawingRenderer`,
-  // src/config/lanes.ts), whose speed the session's animation clock runs at.
-  // It is the chosen renderer only while that renderer's lane draws.
+  readonly display?: LocalDisplay;
   readonly settingsAnimation?: boolean;
   readonly settingsHold?: ClockReads;
   readonly frameClock?: ReturnType<MotionSource<RenderedLine>["clockAt"]>;
   readonly retainScene?: boolean;
   readonly layerIds?: LayerIdentities;
-  readonly drawingRenderer: Renderer;
   // What the render draws its motion from: the session's effect memory, which
   // says when its effect came into force (the effect's own t = 0) and the
   // effects already made for its rows, or that memory run without effects.
@@ -1368,7 +1300,8 @@ export function drawDsl(
   // instant answers (DRAW_PROJECTIONS — who it is for, the frames its lanes
   // were sent, the day it is at). Everything else its inputs read is the
   // view's (`bindView`): a draw writes no input.
-  projected: unknown,
+  projected: ReturnType<typeof inForceInputs> &
+    Readonly<Record<string, unknown>>,
   // [LAW:effects-at-boundaries] The instant this render is drawn at, sampled by
   // the caller: nothing rendered reads a clock of its own.
   at: Instant,
@@ -1382,15 +1315,12 @@ export function drawDsl(
   const segmentCells = new Map<string, readonly LaidCell[]>();
   // [LAW:one-source-of-truth] The session's animation clock, read once at the
   // render's instant: its templates' `frames` run through this timeline, and
-  // the effects below through the same one (brandon-menus-sjhy.nt2). It runs
-  // at the speed of the renderer drawing the session.
+  // the effects below through the same one, at the speed of the renderer
+  // drawing the session.
   const { effects } = selection;
   const clock =
     selection.frameClock ??
-    effects.clockAt(
-      at,
-      ANIMATION_SPEEDS[selection[speedSettingOf(selection.drawingRenderer)]],
-    );
+    effects.clockAt(at, ANIMATION_SPEEDS[selection.animationSpeed]);
   // [LAW:one-source-of-truth] The instant this render draws at, bound to the
   // engines' one clock for the walk and unbound on every exit: every time read
   // below — a template's `now`, a `time` variable — reads the one instant,
@@ -1446,7 +1376,9 @@ export function drawDsl(
     revision: registry.stateRevision(),
     width: drawOpts.width,
   };
-  const record = beginRecord(source, returnedBy);
+  const returned = (id: string, lines: readonly RenderedLine[]) =>
+    returnedBy(id, lines, selection.drawingRenderer);
+  const record = beginRecord(source, returned);
   const previous = selection.record;
   const last = recordFrom(previous ?? null, source);
   const wrapped = new Map<LaidCell, readonly number[]>();
@@ -1463,11 +1395,11 @@ export function drawDsl(
     previous.strip.separator === drawOpts.separator
       ? previous
       : undefined;
-  const waited = new Map<string, PendingWhy>();
+  const pendingReads = new Set<string>();
   // [LAW:one-source-of-truth] What each slot wears is its view part's: a
   // decided selection with its value, a kept rule as it settled, or a
-  // per-draw rule settled here, at this draw's instant. Its warning and the variable it waits on
-  // are reported for every draw that wears it.
+  // per-draw rule settled here, at this draw's instant. Its warning and the
+  // variable it reads as pending are reported for every draw that wears it.
   const rules = new Map<ExpressionSlot, "kept" | "per-draw">();
   const wear = <S extends ExpressionSlot>(slot: S): Decided<SlotValues[S]> => {
     const state = parts.slot(slot);
@@ -1478,8 +1410,7 @@ export function drawDsl(
         : state.settled;
     if (settled.warning !== null)
       warn({ kind: "rule", slot, message: settled.warning });
-    if (settled.waited !== null)
-      waited.set(settled.waited.variable, settled.waited.why);
+    if (settled.pending !== null) pendingReads.add(settled.pending.variable);
     return settled.decided;
   };
   const theme = wear("palette");
@@ -1534,7 +1465,7 @@ export function drawDsl(
       transitions,
       source,
       last,
-      returned: returnedBy,
+      returned,
       hold: (line) => heldLine(line, previous?.sizes),
     },
     flash,
@@ -1634,7 +1565,9 @@ export function drawDsl(
       },
       wrappedWidths: (cell) => priorLayout?.wrapped.get(cell),
       fittedText: (cell) => priorLayout?.sizes.get(cell) ?? cell.text,
-      waited: ({ variable, why }) => waited.set(variable, why),
+      pendingRead: ({ variable }) => {
+        pendingReads.add(variable);
+      },
       decorations: (node, palette) =>
         decoratedStyles(
           compiled.activeSegment,
@@ -1667,11 +1600,17 @@ export function drawDsl(
     );
   }
   const lines = renderNode(root, SHOWN, barRoot(decor));
+  const { display } = selection;
+  const trace = display?.traceRuns?.(config, segmentsUnder(root));
+  // [LAW:one-source-of-truth] Juiced and the local display both animate
+  // the placement and join identities produced by the strip that fitted it.
+  const fittedPaint =
+    display !== undefined || RENDERERS[selection.drawingRenderer].fittedRuns;
   const templateUntil = drawClock.heard();
   const retain = selection.retainScene === true && templateUntil > at;
   const rendered = lines
     // A row fits its width here and nowhere else: this is the one place a
-    // composed row and that width are both in hand (brandon-layout-0c2).
+    // composed row and that width are both in hand.
     // [LAW:one-source-of-truth] A row's motion follows the row, not its line
     // number, so a menu opening over it does not move it onto another's.
     // Its items are what the strip stamps their cells with, each beside the
@@ -1701,6 +1640,7 @@ export function drawDsl(
         motion.row(line.row, kind, items),
         retain,
         at,
+        fittedPaint ? fittedRuns(items, clock, transitions, trace) : undefined,
       );
       return {
         ...drawn,
@@ -1796,11 +1736,9 @@ export function drawDsl(
     : armed()
       ? "can-move"
       : "still";
-  // [LAW:one-source-of-truth] The picks that decided this frame and that
-  // their settings cannot hold: each globals setting's fold answer, and each
-  // drawn placement's.
-  const table = settingTable(config);
-  const worn = (name: SettingName): string => {
+  // [LAW:one-source-of-truth] Only the picks that decided this frame
+  // reach the walk. Each warning names the fallback the bar actually wears.
+  const worn = (name: DrawSetting): string => {
     switch (name) {
       case "theme":
         return theme.name;
@@ -1815,12 +1753,11 @@ export function drawDsl(
     }
   };
   const stale: StalePick[] = [
-    ...SETTING_NAMES.flatMap((name) => {
-      const decided = selection.decidedBy[name];
-      return decided.kind === "stale"
-        ? [{ row: table.globals[name], raw: decided.raw, wears: worn(name) }]
-        : [];
-    }),
+    ...selection.stalePicks.map(({ row, raw, name }) => ({
+      row,
+      raw,
+      wears: worn(name),
+    })),
     ...drawnSlots.flatMap((row) => {
       const folded = placementFold(row, registry.held(row.key));
       return folded.decidedBy.kind === "stale"
@@ -1845,10 +1782,8 @@ export function drawDsl(
       message: `variable "${variable}" cannot refresh: ${fault.message}`,
     });
   // [LAW:one-source-of-truth] The one list of what the frame drew as not
-  // answered yet: the frame names them, and the wait reads why.
-  const pendingReads = [...waited]
-    .map(([variable, why]) => ({ variable, why }))
-    .sort((a, b) => (a.variable < b.variable ? -1 : 1));
+  // answered yet: the frame names them.
+  const pendingNames = [...pendingReads].sort();
   return {
     sample,
     frame: {
@@ -1856,9 +1791,8 @@ export function drawDsl(
       rows: rendered.flatMap((row) => row.rows),
       nextChange,
       motion: frameMotion,
-      pending: pendingReads.map(({ variable }) => variable),
+      pending: pendingNames,
     },
-    waited: pendingReads,
     memory,
     warnings,
     segments: new Map(

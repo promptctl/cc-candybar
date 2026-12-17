@@ -1,0 +1,81 @@
+<main>
+  <section class="wrap hero">
+    <div>
+      <h1>Claude Code,<br><em>at a glance.</em></h1>
+      <p>A clickable statusline for your terminal. Track tool calls, context, cost and Git changes while Claude works.</p>
+      <div class="actions">
+        <button class="command" data-copy type="button" aria-label="Copy the install command"><span>$</span><code>npx @promptctl/cc-candybar@latest install</code><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
+        <a class="under" href="#guide">Setup guide ↓</a>
+      </div>
+    </div>
+    <img class="chocolate" src="./candy.svg" width="480" height="300" alt="">
+  </section>
+  <div id="app" class="wrap">
+    <section class="loading" id="demo"><strong>Loading the live bar…</strong><p>Candybar runs in your browser.</p>
+      <p><a href="#guide">Setup guide</a> · <a href="./llms.txt">Recipes and reference</a></p>
+    </section>
+  </div>
+  <section id="guide" class="wrap split">
+    <div><span class="eyebrow">Setup guide</span><h2>In your terminal.</h2>
+      <p>You’ll need Git 2+ and Node.js 20.19+ on the 20.x line, or 22.12 or newer. A Nerd Font gives you the Powerline arrows.</p>
+      <a class="under" href="./docs/index.html#installation">Installation details →</a>
+    </div>
+    <ol class="steps">
+      <li><h3>Install once, then restart Claude Code</h3>
+        <p>The command at the top stages Candybar and sets up the statusline in your agent’s settings. It keeps custom commands. It also configures Antigravity CLI if installed. Use <code>install --antigravity</code> to target just that agent.</p>
+        <p>For the <code>cndy</code> shortcut used below, install the CLI on your path.</p>
+        <button type="button" class="command" data-copy aria-label="Copy the global CLI command"><code>npm install -g @promptctl/cc-candybar</code><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
+      </li>
+      <li><h3>Make a recipe your own</h3>
+        <p>The default layout works immediately. To customize it, download your recipe as <code>config.json5</code> and put it in <code>~/.config/cc-candybar/</code> or the equivalent under <code>$XDG_CONFIG_HOME</code>. Merge into an existing file to keep your settings. The bar reloads on save.</p>
+        <p><code>root.rows.status</code> changes just the status row. A whole <code>root</code> tree replaces the layout. Use <code>h</code> to place segments side by side and <code>v</code> to stack them.</p>
+        <details><summary>Share a layout with your team</summary><p>Commit <code>.cc-candybar.json5</code> at the project root. Keep personal overrides in <code>.cc-candybar.local.json5</code>. Values take precedence in that order over user settings. For a plugin kit, keep the <code>plugins/</code> folder beside the project file. In the project config change <code>plugins.checks.result</code> to <code>repo.checks.result</code> and use the same <code>repo.</code> prefix for other plugin references. Keep the file paths and the <code>plugins</code> list as they are. Review project files and plugins before approving them in the bar. They can run commands.</p></details>
+      </li>
+      <li><h3>Choose how to interact</h3>
+        <p>In the browser, click the chocolate bar. On macOS, Cmd-click it in a terminal with hyperlink support. Open <b>look → renderer</b> to change displays for this session. Save a setting to keep it.</p>
+        <p>In <a href="?recipe=qwen#demo">Afterglow</a>, ask Qwen to run the tests. While it works, switch from <b>WebKit window</b> to <b>juiced statusline</b>. Watch the same task move from browser effects to ANSI inside the terminal. Your conversation and draft stay put. <a href="./docs/live-sessions.html#compare-both-renderers-in-one-session">Compare both renderers →</a></p>
+        <details><summary>Plain clicks in tmux over SSH</summary>
+          <p>On the machine running Claude Code, enable mouse mode in a tmux version that supports <code>mouse_hyperlink</code>. Run this inside tmux. If you customized <code>MouseDown1Pane</code>, inspect the binding first with <code>cndy tmux-clicks</code>.</p>
+          <button type="button" class="command" data-copy aria-label="Copy tmux command"><code>cndy tmux-clicks | tmux source-file -</code><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
+          <p>Left-click the menu in the native statusline. Actions run on the remote host. For Cmd-click forwarding to a Mac, see the <a href="./docs/index.html#quick-start">SSH setup</a>.</p>
+        </details>
+        <details><summary>Animate the bar in a pane or a window</summary>
+          <p>The native statusline updates when Claude Code polls. Inside tmux, choose <b>tmux pane</b> for a separate bar that can refresh up to 30 times per second. In a local macOS tmux session, <b>WebKit window</b> follows your terminal and animates on display callbacks. It needs Accessibility permission to measure the grid.</p>
+          <a href="./docs/harmony.html">Tune the colors and motion →</a>
+        </details>
+      </li>
+    </ol>
+  </section>
+  <section class="wrap split" id="reference">
+    <div><span class="eyebrow">Reference</span><h2>Go further.</h2>
+      <p>Follow the data from your own program to a clickable segment. The same examples and schema are available as plain files for coding agents.</p>
+      <a class="under" href="./llms.txt">Agent guide · llms.txt ↗</a>
+    </div>
+    <div class="reference">
+      <a href="./docs/segment-authoring.html">Add your own data source <span>Segments →</span></a>
+      <a href="./docs/interaction-authoring.html">Wire up a click or menu <span>Actions →</span></a>
+      <a href="./docs/feeder-authoring.html">Connect another coding agent <span>Feeders →</span></a>
+      <a href="./schema/cc-candybar.schema.json">Get editor completion <span>JSON Schema ↗</span></a>
+      <a href="./docs/index.html#segments">Browse built-in segments and themes <span>Reference →</span></a>
+      <a id="landscape" hidden>Explore other statuslines <span>Landscape ↗</span></a>
+      <details><summary>Why is a segment missing?</summary>
+        <p>With Claude Code running, compare the merged configuration with the last values and template output. These commands query the running daemon.</p>
+        <pre>cndy config --json
+cndy vars --json
+cndy segments --json</pre>
+        <p>Check the row and the segment’s <code>when</code> condition. For example, <code>host</code> waits for SSH and <code>block</code> needs a five-hour usage window. Open ⚠ on the bar for config or source problems.</p>
+      </details>
+      <details><summary>How can I reproduce a display issue?</summary>
+        <p>Start a recording with a fresh filename, reproduce the issue and then stop. Replay with the same Candybar build. Recording can reset unsaved drafts and menu history. Keep the file private because it can contain paths, settings and displayed data.</p>
+        <pre>cndy record start ./bar.jsonl
+cndy record stop
+cndy replay ./bar.jsonl</pre>
+        <a href="./docs/index.html#record-and-replay-a-renderer">Recording details and limits →</a>
+      </details>
+    </div>
+  </section>
+</main>
+<script type="module">
+  import { boot } from "./guide.js{{tag}}";
+  boot(import("./transport.js{{tag}}").then(module => module.guide));
+</script>

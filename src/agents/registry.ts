@@ -1,0 +1,103 @@
+// [LAW:one-source-of-truth][LAW:single-enforcer] The coding agents cc-candybar
+// supports. The render checkpoint resolves a payload's agent here once; every
+// later reader resolves the sighting's agent id through `agentOf`, which
+// answers the same definition the checkpoint chose.
+
+import { ANTIGRAVITY_AGENT_DEF } from "./antigravity.js";
+import { CLAUDE_CODE_AGENT } from "./claude-code.js";
+import {
+  FEEDER_MARKER,
+  MUSE_AGENT_DEF,
+  externalFeederDefinition,
+  feederOf,
+} from "./muse.js";
+import type { PromptDriver } from "../claude-input/prompt-screen.js";
+import type { AgentDefinition } from "./types.js";
+
+// [LAW:types-are-the-program] Each registered agent under its own id, which
+// the type holds equal to its definition's: a table keyed by the registered
+// ids (install's) must then name every agent, and only these. Listed in the
+// order their profiles are asked, Claude Code's last since it claims none.
+const REGISTERED = {
+  [ANTIGRAVITY_AGENT_DEF.id]: ANTIGRAVITY_AGENT_DEF,
+  [MUSE_AGENT_DEF.id]: MUSE_AGENT_DEF,
+  [CLAUDE_CODE_AGENT.id]: CLAUDE_CODE_AGENT,
+} as const;
+REGISTERED satisfies {
+  readonly [Id in keyof typeof REGISTERED]: AgentDefinition<Id>;
+};
+
+export type RegisteredAgentId = keyof typeof REGISTERED;
+
+export const REGISTERED_AGENTS: readonly AgentDefinition[] =
+  Object.values(REGISTERED);
+
+const BY_ID: ReadonlyMap<string, AgentDefinition> = new Map(
+  REGISTERED_AGENTS.map((agent) => [agent.id, agent]),
+);
+
+// [LAW:one-source-of-truth] Session id environment variables of every
+// registered agent (`cc-candybar <renderer>`).
+export const SESSION_ENV_VARS: readonly string[] = REGISTERED_AGENTS.flatMap(
+  ({ sessionVariables: { sessionId } }) =>
+    sessionId === null ? [] : [sessionId],
+);
+
+// How a payload's agent was chosen: a registered profile matched it, a
+// feeder named itself, or it carried neither and is Claude Code's, the
+// statusline host that sends no marker of its own.
+export type AgentChosenBy = "profile" | "named" | "default";
+
+// [LAW:types-are-the-program] The payload's agent, or why it has none: a
+// feeder marker that names no feeder, or names a registered agent whose
+// profile did not claim the payload (read downstream as that agent), is
+// refused.
+export type AgentChoice =
+  | {
+      readonly kind: "chosen";
+      readonly agent: AgentDefinition;
+      readonly by: AgentChosenBy;
+    }
+  | { readonly kind: "refused"; readonly reason: string };
+
+// [LAW:nothing-unseen] Which agent a payload is, and why: the render record
+// carries both, so a payload that fell to Claude Code because its own marker
+// changed reads differently from one that is Claude Code's.
+export function agentForHook(raw: Record<string, unknown>): AgentChoice {
+  const matched = REGISTERED_AGENTS.find((agent) => agent.hook.match(raw));
+  if (matched !== undefined)
+    return { kind: "chosen", agent: matched, by: "profile" };
+  // Claude Code never sends the feeder marker, so only its absence is Claude
+  // Code's; a marker that names no feeder is a broken feeder, refused.
+  if (!(FEEDER_MARKER in raw))
+    return { kind: "chosen", agent: CLAUDE_CODE_AGENT, by: "default" };
+  const { name } = feederOf(raw);
+  if (typeof name !== "string" || name === "")
+    return {
+      kind: "refused",
+      reason: "field 'feeder.name' is not a feeder's name",
+    };
+  const registered = BY_ID.get(name);
+  return registered === undefined
+    ? { kind: "chosen", agent: externalFeederDefinition(name), by: "named" }
+    : {
+        kind: "refused",
+        reason: `field 'feeder.name' names ${registered.displayName}, whose own payload this is not`,
+      };
+}
+
+// [LAW:one-source-of-truth] Total: a registered id is its definition; any
+// other id is a feeder that named itself, whose definition is built from its
+// name alone, exactly as the checkpoint built it.
+export function agentOf(id: string): AgentDefinition {
+  return BY_ID.get(id) ?? externalFeederDefinition(id);
+}
+
+// The prompt driver of an agent the renderer picker may relaunch under the
+// attach launcher; null for one it may not.
+export function relaunchDriverOf(id: string): PromptDriver | null {
+  const { actions } = agentOf(id);
+  return actions.kind === "pane" && actions.attachRelaunch
+    ? actions.driver
+    : null;
+}

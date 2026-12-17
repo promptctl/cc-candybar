@@ -1,5 +1,5 @@
 import { placementSeedOf } from "../../src/config/layout-ops";
-import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
+import { manualDirectoryWatches, noCounters } from "../../scripts/lib/draw-fixtures/directory-watches";
 // [LAW:verifiable-goals] An origin's config as the host routes it
 // (src/daemon/renderer-host.ts): an origin a turn newly names gets its
 // `config` turn in that turn's slot, before anything queued behind it; each
@@ -154,7 +154,7 @@ function hostOver(
       ...NO_ACTS,
       stateDir: path.join(dir, "state"),
       configs: bound?.configs ?? configs,
-      writeConfigFile: bound?.writeConfigFile,
+      writeConfigFile: bound?.writeConfigFile ?? writeConfigFile,
       unheard: (text) => void logged.push(`unheard ${text}`),
     },
   );
@@ -389,7 +389,7 @@ test("a write through a config symlink reloads the remaining holder after the wr
   fs.symlinkSync(file, link);
   const origin = originOf(dir, dir, link);
   const secondary = rendererNameOf("secondary");
-  const watches = new WatcherRegistry({ watchDirectory: manualDirectoryWatches().open, clock: systemTimekeeper });
+  const watches = new WatcherRegistry({ counters: noCounters(), watchDirectory: manualDirectoryWatches().open, clock: systemTimekeeper });
   const hosts = new Map<RendererName, RendererHost>();
   const discovery = new ConfigDiscovery({
     locations: locations(HOST),
@@ -568,4 +568,57 @@ describe("a turn settles as the config turns it named", () => {
       { kind: "failed", reason: "the renderer let the origin go" },
     ]);
   });
+});
+
+// A click whose context names `origin`, its config not yet delivered.
+const clickIn = (host: ReturnType<typeof hostOver>["host"], origin: RenderOrigin) =>
+  host.answerClick(S, ACTS_ON_DAEMON, () => ({
+    kind: "event",
+    runEvidence: [],
+    event: {
+      kind: "click",
+      placementSeed: placementSeedOf("test-click"),
+      click: { scope: "session", verb: VERB_RUN, session: S, steps: [] },
+      context: { session: S, durable: { origin }, live: null },
+    },
+  }));
+const OTHER: RenderOrigin = { ...ORIGIN, projectDir: "/q", cwd: "/q" };
+
+describe("the discovery a click borrows for its cold config is given back", () => {
+  test("to what discovery followed before it, in a generation that declared nothing", async () => {
+    const { host, follows } = hostOver(() => {
+      throw new Error("the renderer broke on the click");
+    });
+    await clickIn(host, OTHER);
+    expect(follows).toEqual([[OTHER], []]);
+  });
+
+  test("to what its generation declares, once the click's own output declares it", async () => {
+    const opened = output([], [ORIGIN]);
+    const moved = output([], [OTHER]);
+    let current = opened;
+    const { host, follows } = hostOver(() => current);
+    await host.answer(() => ({ kind: "event", event: due }));
+    current = moved;
+    await clickIn(host, { ...ORIGIN, projectDir: "/r", cwd: "/r" });
+    expect(follows.slice(1)).toEqual([
+      [ORIGIN, { ...ORIGIN, projectDir: "/r", cwd: "/r" }],
+      [OTHER],
+      [OTHER],
+    ]);
+  });
+});
+
+test("an origin a declaration drops and names again is delivered again", async () => {
+  const opened = output([], [ORIGIN]);
+  const empty = output([], []);
+  let current = opened;
+  const { host, heard } = hostOver(() => current);
+  const dueTurn = () => host.answer(() => ({ kind: "event", event: due }));
+  await dueTurn();
+  current = empty;
+  await dueTurn();
+  current = opened;
+  await dueTurn();
+  expect(heard).toEqual(["due", "config", "due", "due", "config"]);
 });

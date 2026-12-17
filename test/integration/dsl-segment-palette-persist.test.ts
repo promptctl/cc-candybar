@@ -47,9 +47,12 @@ import { existsSync } from "node:fs";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { SessionState } from "../../src/renderer/session-state";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
-import { deriveConfigActionValidators } from "../../src/daemon/foundations/config-validators";
+import { deriveConfigActionValidators } from "../../src/config/gates/config-validators";
 import { configGate } from "../helpers/gates";
-import { writeValues, type EditStore } from "../../src/renderer/config-file-store";
+import {
+  writeValues,
+  type EditStore,
+} from "../../src/renderer/config-file-store";
 import {
   parsePersistTarget,
   persistPath,
@@ -69,7 +72,6 @@ import { WatcherRegistry } from "../../src/daemon/cache/watchers";
 import { ReloadSignal } from "../helpers/reload-signal";
 import { durableConfig, type DurableConfig } from "../helpers/durable-config";
 import { stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { SourceRuns } from "../../src/daemon/source-runs";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
@@ -477,7 +479,6 @@ function makeCache(): {
       clock: systemTimekeeper,
       stateDir: stateDir(durable.host),
       locations: locations(durable.host),
-      gates: bareGates(),
       sessionState,
       watchers,
       source: SOURCES_NOTHING,

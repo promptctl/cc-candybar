@@ -18,12 +18,14 @@
 // authors it.
 
 import type { Globals } from "../dsl-types.js";
+import type { Tagged } from "../../utils/plain.js";
+import type { Path } from "../json5-edit.js";
+import type { FieldDomain, RangeDomain } from "../setting-control.js";
 import { SESSION_KEY_TO_SETTING, SETTINGS } from "../setting-projections.js";
 import {
   globalsControlDomain,
   liftToFile,
   THEME_DEFAULT_FIELDS,
-  wireKindOf,
   type FileValue,
   type ThemeDefaultField,
 } from "../globals-fields.js";
@@ -41,31 +43,31 @@ import {
   type ValidateCtx,
 } from "./validate-core.js";
 
-export type PersistTarget =
-  | { readonly scope: "globals"; readonly field: keyof Globals }
-  | { readonly scope: "segment-palette"; readonly segment: string }
+export interface PersistTargetArms {
+  readonly globals: { readonly field: keyof Globals };
+  readonly "segment-palette": { readonly segment: string };
   // One preset's own globals fragment — the layer that wins over `globals`
   // for every field it names while that preset is active (presetGlobals,
   // src/config/presets.ts), so a value meant to hold under the preset lands
   // here or is shadowed.
-  | {
-      readonly scope: "preset-globals";
-      readonly preset: string;
-      readonly field: keyof Globals;
-    }
+  readonly "preset-globals": {
+    readonly preset: string;
+    readonly field: keyof Globals;
+  };
   // One theme's default look (src/config/theme-defaults.ts) — the rung under
   // the config's globals, so a reset that returns a look field to the bundled
   // default clears it too.
-  | {
-      readonly scope: "theme-default";
-      readonly theme: string;
-      readonly field: ThemeDefaultField;
-    }
+  readonly "theme-default": {
+    readonly theme: string;
+    readonly field: ThemeDefaultField;
+  };
   // The layout one preset renders. A structural edit (remove/insert a
   // segment) lands in the ROW of the cascade that holds the segment —
   // `presets.<name>.root` or the config's own `root`, the file's or the
   // bundled default's — resolved by the config-file store per click.
-  | { readonly scope: "preset-root"; readonly preset: string };
+  readonly "preset-root": { readonly preset: string };
+}
+export type PersistTarget = Tagged<"scope", PersistTargetArms>;
 
 // [LAW:locality-or-seam] `segments.<name>.palette` reuses the SAME dotted
 // namespacing SegmentDecl.vars already uses for segment-local variables
@@ -143,7 +145,7 @@ export function parsePersistTarget(key: string): PersistTarget | null {
 // [LAW:types-are-the-program] A config-file path as its steps — the shape
 // json5-edit's setValue/deleteValue/nodeAt navigate by — so a dotted preset
 // name is one step, never re-split on "." downstream.
-export type ConfigPath = readonly string[];
+export type ConfigPath = Path;
 
 // A target that writes a value into the config file, as against a tree op.
 export type ValueTarget = Exclude<PersistTarget, { scope: "preset-root" }>;
@@ -182,13 +184,34 @@ export function persistedValueOf(target: ValueTarget, raw: string): FileValue {
     : liftToFile(target.field, raw);
 }
 
+type Spelling = (value: string) => string;
+
+const asWritten: Spelling = (value) => value;
+
+// [LAW:types-are-the-program] How each kind of domain spells a value. One arm
+// per kind, so a new kind fails to compile here until it says how its values
+// are spelled.
+function spellingIn(domain: FieldDomain): Spelling {
+  switch (domain.kind) {
+    case "multiple":
+      return (raw) => domain.multiple.parse(raw) ?? raw;
+    case "bool":
+    case "range":
+    case "from":
+    case "themes":
+    case "text":
+      return asWritten;
+  }
+}
+
 // [LAW:one-source-of-truth] A set-valued setting owns the same spelling for a
 // declared choice, a template-bound member and the value in its file. An
-// unparsed value reaches the normal validator with the author's spelling.
+// unparsed value reaches the normal validator with the author's spelling, and
+// so does every value of a key no globals field holds.
 export function actionValueSpelling(
   write: "set" | "persist",
   key: string,
-): ((value: string) => string) | undefined {
+): Spelling {
   const session = write === "set" ? SESSION_KEY_TO_SETTING.get(key) : undefined;
   const target = write === "persist" ? parsePersistTarget(key) : undefined;
   const field =
@@ -197,17 +220,27 @@ export function actionValueSpelling(
       : target && "field" in target
         ? target.field
         : undefined;
-  const domain = field === undefined ? undefined : globalsControlDomain(field);
-  return typeof domain === "object" && "multiple" in domain
-    ? (raw) => domain.multiple.parse(raw) ?? raw
-    : undefined;
+  return field === undefined
+    ? asWritten
+    : spellingIn(globalsControlDomain(field));
 }
 
-// Whether the file holds an integer at a target, which is all a stepper writes.
-export function holdsInteger(target: ValueTarget): boolean {
-  return (
-    target.scope !== "segment-palette" && wireKindOf(target.field) === "number"
-  );
+// [LAW:single-enforcer] The range a stepper at a target steps in: that of the
+// globals field its value lands in, where the field holds an integer. Null at
+// every other target, where the load refuses a stepper and a click throws.
+// One arm per scope, so a new one fails to compile here until it says.
+export function steppedRange(target: PersistTarget): RangeDomain | null {
+  switch (target.scope) {
+    case "globals":
+    case "preset-globals":
+    case "theme-default": {
+      const domain = globalsControlDomain(target.field);
+      return domain.kind === "range" ? domain : null;
+    }
+    case "segment-palette":
+    case "preset-root":
+      return null;
+  }
 }
 
 // [LAW:single-enforcer] The loader's own verdict on the value a click would

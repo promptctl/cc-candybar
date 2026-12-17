@@ -14,7 +14,6 @@ import {
   type EventInput,
   type Effect,
   type Event,
-  type Present,
   type Renderer,
   type RendererBoot,
   type RendererOutput,
@@ -123,7 +122,6 @@ export function worldStateOf(session: SessionId): WorldState {
   const absent = { ...ABSENT, at: AT };
   return {
     session,
-    seq: 1,
     builtins: {
       session: absent,
       today: absent,
@@ -211,12 +209,20 @@ export const answered = (output: RendererOutput) => {
   return output;
 };
 
-// A turn's one effect, its present.
-export const presentOf = (effects: readonly Effect[]): Present => {
+type PresentOf<E extends Effect> = Extract<E, { readonly kind: "present" }>;
+const isPresent = <E extends Effect>(effect: E): effect is PresentOf<E> =>
+  effect.kind === "present";
+
+// A turn's one effect, its present, as the turn holds it: a renderer's own
+// answer, or a host's turn.
+export const presentOf = <E extends Effect>(
+  effects: readonly E[],
+): PresentOf<E> => {
   if (effects.length !== 1)
     throw new Error(`the turn had ${effects.length} effects, not one present`);
   const [present] = effects;
-  if (present?.kind !== "present") throw new Error("the turn presented nothing");
+  if (present === undefined || !isPresent(present))
+    throw new Error("the turn presented nothing");
   return present;
 };
 

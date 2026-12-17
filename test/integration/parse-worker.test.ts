@@ -11,6 +11,7 @@ import { REPO } from "../../scripts/lib/repo.cjs";
 import { mainChain } from "../helpers/transcript-records";
 import { atTestEnd } from "../helpers/test-end";
 
+import { CLAUDE_TRANSCRIPT_FORMAT } from "../../src/utils/transcript-line";
 const at = new Date("2026-12-07T10:00:00.000Z");
 const records = mainChain;
 const text =
@@ -57,18 +58,18 @@ describe("workerParserPort — the transcript parse on a thread of its own", () 
     const { parser } = parserOver(
       parseWorkerScript(path.join(REPO, "src", "index.ts")),
     );
-    const parsed = await parser.parse(bytesOf(text));
+    const parsed = await parser.parse(bytesOf(text), CLAUDE_TRANSCRIPT_FORMAT);
     expect(parsed).toEqual({
       kind: "ok",
-      value: parseLines(new TextEncoder().encode(text)),
+      value: parseLines(new TextEncoder().encode(text), CLAUDE_TRANSCRIPT_FORMAT),
     });
   });
 
   test("a worker that dies fails the window it died on, and the windows behind it parse on the next", async () => {
     const { parser, logged } = parserOver(EXITS_ON_MARK);
     const [marked, behind] = await Promise.all([
-      parser.parse(bytesOf("!\n")),
-      parser.parse(bytesOf("{}\n")),
+      parser.parse(bytesOf("!\n"), CLAUDE_TRANSCRIPT_FORMAT),
+      parser.parse(bytesOf("{}\n"), CLAUDE_TRANSCRIPT_FORMAT),
     ]);
     expect(marked).toEqual({
       kind: "failed",
@@ -102,7 +103,7 @@ describe("workerParserPort — the transcript parse on a thread of its own", () 
         });
       });
     `);
-    const parsed = await parser.parse(bytesOf("{}\n"));
+    const parsed = await parser.parse(bytesOf("{}\n"), CLAUDE_TRANSCRIPT_FORMAT);
     expect(parsed.kind === "ok" && parsed.value.lines).toBe(64);
   });
 
@@ -113,7 +114,7 @@ describe("workerParserPort — the transcript parse on a thread of its own", () 
     // A buffer detached by a transfer elsewhere cannot be copied to a worker.
     const bytes = bytesOf(text);
     structuredClone(bytes, { transfer: [bytes] });
-    expect(await parser.parse(bytes)).toEqual({
+    expect(await parser.parse(bytes, CLAUDE_TRANSCRIPT_FORMAT)).toEqual({
       kind: "failed",
       failedAt: "parse",
       reason: expect.stringMatching(/^transcript parse not posted: /),
@@ -125,7 +126,7 @@ describe("workerParserPort — the transcript parse on a thread of its own", () 
     const { parser, logged } = parserOver(
       `require("node:worker_threads").parentPort.on("message", () => {});`,
     );
-    const inFlight = parser.parse(bytesOf("{}\n"));
+    const inFlight = parser.parse(bytesOf("{}\n"), CLAUDE_TRANSCRIPT_FORMAT);
     await parser.close();
     const closed = {
       kind: "failed",
@@ -133,7 +134,7 @@ describe("workerParserPort — the transcript parse on a thread of its own", () 
       reason: "transcript parse: the daemon has closed",
     };
     expect(await inFlight).toEqual(closed);
-    expect(await parser.parse(bytesOf("{}\n"))).toEqual(closed);
+    expect(await parser.parse(bytesOf("{}\n"), CLAUDE_TRANSCRIPT_FORMAT)).toEqual(closed);
     // One worker started, and its end was the close's alone.
     expect(logged).toEqual([
       "info transcript parse worker started heapMb=64",

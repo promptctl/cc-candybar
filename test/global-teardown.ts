@@ -1,3 +1,4 @@
+import { PROCESS_MAIN } from "./helpers/process-main";
 // [LAW:verifiable-goals] Runs once after the entire `pnpm test` invocation
 // (Jest `globalTeardown`, a separate process from every worker). Leaves ZERO
 // leftover jest daemon-pool cruft on a clean run — "a leftover
@@ -72,7 +73,7 @@ export function sweepJestTmp(
 export default async function globalTeardown(): Promise<void> {
   const ending = new AbortController();
   const launcher = systemLauncher(
-    { inherited: process.env, signal: ending.signal },
+    { ...PROCESS_MAIN, inherited: process.env, signal: ending.signal },
     systemTimekeeper,
   );
   try {

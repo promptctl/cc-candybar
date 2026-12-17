@@ -13,7 +13,11 @@
 
 import { SETTINGS_NS } from "./reserved-names.js";
 
-import { IMPLIED_MEMBER_DOMAINS } from "./dsl-types.js";
+import {
+  DESCRIBE_BOOL,
+  describeRange,
+  IMPLIED_MEMBER_DOMAINS,
+} from "./dsl-types.js";
 import type { MemberDomain } from "./member-domain.js";
 import type { ActionDecl } from "./action.js";
 import {
@@ -41,6 +45,7 @@ import {
   type ResolvedDomain,
 } from "./option-domain.js";
 import { BOOLEAN_MEMBERS, oneOf } from "../themes/policy.js";
+import type { Tagged } from "../utils/plain.js";
 
 export const controlApply = (name: string): string =>
   `${SETTINGS_NS}apply.${name}`;
@@ -54,23 +59,23 @@ export const controlApply = (name: string): string =>
 // control is the theme picker, swatches and a demo, never a list of names. The
 // two domains whose members are themes are the arm's whole range.
 export type ThemeDomain = "themes" | typeof PLACEMENT_THEMES;
-export type ControlDomain =
-  | "bool"
-  | (SettingRange & { readonly multipleOf?: number })
-  | { readonly from: OptionDomain }
-  | { readonly themes: ThemeDomain }
-  | { readonly multiple: MemberDomain };
+interface ControlArms {
+  readonly bool: Readonly<Record<never, never>>;
+  readonly range: SettingRange & { readonly multipleOf?: number };
+  readonly from: { readonly from: OptionDomain };
+  readonly themes: { readonly themes: ThemeDomain };
+  readonly multiple: { readonly multiple: MemberDomain };
+}
+export type ControlDomain = Tagged<"kind", ControlArms>;
+// The one domain that holds integers, which is all a stepper writes.
+export type RangeDomain = Extract<ControlDomain, { kind: "range" }>;
+// The domain of a field: a control's, or free text no control shape fits.
+export type FieldDomain = ControlDomain | { readonly kind: "text" };
 
 // [LAW:single-enforcer] A step is a displacement on the setting's grid.
 // The loader and signed click handler check the displacement before clamping.
-export function stepDeltaIssue(
-  domain: ControlDomain | "text" | undefined,
-  by: number,
-): string | null {
-  const step =
-    typeof domain === "object" && "min" in domain
-      ? domain.multipleOf
-      : undefined;
+export function stepDeltaIssue(domain: FieldDomain, by: number): string | null {
+  const step = domain.kind === "range" ? domain.multipleOf : undefined;
   return step !== undefined && by % step !== 0
     ? `step delta must be a multiple of ${step}, got ${by}`
     : null;
@@ -78,8 +83,8 @@ export function stepDeltaIssue(
 
 // The option domain a control over named options ranges.
 const optionsOf = (
-  domain: { readonly from: OptionDomain } | { readonly themes: ThemeDomain },
-): OptionDomain => ("from" in domain ? domain.from : domain.themes);
+  domain: Extract<ControlDomain, { kind: "from" | "themes" }>,
+): OptionDomain => (domain.kind === "from" ? domain.from : domain.themes);
 
 export interface ControlDecl {
   readonly label: string;
@@ -115,16 +120,16 @@ export type Affordance =
   | (AffordanceParts & { readonly kind: "picker"; readonly list: PickerList });
 
 // Ordered choices shared by controls and settings actions. A stepper and a
-// multi-select have distinct operations and do not declare an option list.
+// multi-select have distinct operations and declare no options: an empty list.
 export function controlOptions(
   domain: ControlDomain,
   perConfigDomains: ReadonlyMap<string, ResolvedDomain>,
-): readonly string[] | undefined {
-  if (domain === "bool") return BOOLEAN_MEMBERS;
-  if ("multiple" in domain) return undefined;
-  if ("min" in domain) {
+): readonly string[] {
+  if (domain.kind === "bool") return BOOLEAN_MEMBERS;
+  if (domain.kind === "multiple") return [];
+  if (domain.kind === "range") {
     const { min, max, multipleOf } = domain;
-    if (multipleOf === undefined) return undefined;
+    if (multipleOf === undefined) return [];
     return Array.from({ length: (max - min) / multipleOf + 1 }, (_, i) =>
       String(min + i * multipleOf),
     );
@@ -138,16 +143,16 @@ export function describeControlDomain(
   perConfigDomains: ReadonlyMap<string, ResolvedDomain>,
   listing: (members: readonly string[]) => string = oneOf,
 ): string {
-  if (domain === "bool") return BOOLEAN_MEMBERS.join(" or ");
-  if ("multiple" in domain) return domain.multiple.description;
-  if (!("min" in domain)) {
+  if (domain.kind === "bool") return DESCRIBE_BOOL;
+  if (domain.kind === "multiple") return domain.multiple.description;
+  if (domain.kind !== "range") {
     const { members } = resolveOptionDomain(
       optionsOf(domain),
       perConfigDomains,
     );
     return listing(members);
   }
-  return `an integer from ${domain.min} to ${domain.max}`;
+  return describeRange(domain);
 }
 
 // A placement setting's declaration as a control: a word list is an inline
@@ -160,11 +165,20 @@ export function controlDeclOf(decl: SettingDecl): ControlDecl {
 // narrowing alone, so a new arm is a compile error here, not a stepper minted
 // over an undefined range.
 function controlDomainOf(domain: SettingDecl["domain"]): ControlDomain {
-  if (domain === "theme") return { themes: PLACEMENT_THEMES };
-  if (domain === "bool") return domain;
-  if (typeof domain === "string")
-    return { multiple: IMPLIED_MEMBER_DOMAINS[domain] };
-  return "min" in domain ? domain : { from: domain };
+  switch (domain.kind) {
+    case "bool":
+    case "range":
+      return domain;
+    case "theme":
+      return { kind: "themes", themes: PLACEMENT_THEMES };
+    case "implied":
+      return {
+        kind: "multiple",
+        multiple: IMPLIED_MEMBER_DOMAINS[domain.name],
+      };
+    case "words":
+      return { kind: "from", from: domain.words };
+  }
 }
 
 // The control, and the actions it writes `key` through — named `name` (and
@@ -195,7 +209,7 @@ export function settingControl(
     decl.unavailable === undefined
       ? action
       : { ...action, unavailable: decl.unavailable };
-  if (domain === "bool") {
+  if (domain.kind === "bool") {
     // The displays match BOOLEAN_MEMBERS position by position: ☑ is true.
     return {
       kind: "inline",
@@ -204,7 +218,7 @@ export function settingControl(
       variables: {},
     };
   }
-  if ("multiple" in domain) {
+  if (domain.kind === "multiple") {
     const { empty, inherit } = domain.multiple;
     const ref: DisclosureRef = {
       variable: listKey,
@@ -243,7 +257,7 @@ export function settingControl(
       },
     };
   }
-  if ("from" in domain) {
+  if (domain.kind === "from") {
     return optionPicker(
       writes({ set: key, from: domain.from }),
       name,
@@ -254,7 +268,7 @@ export function settingControl(
       }),
     );
   }
-  if ("themes" in domain) {
+  if (domain.kind === "themes") {
     // The theme picker (design-docs/PROPOSAL-ui-pickers.md, "Theme picker"):
     // closed, the setting's label and the swatch of the theme in force; open,
     // that theme's name and swatch, over the row of swatches and the two-row

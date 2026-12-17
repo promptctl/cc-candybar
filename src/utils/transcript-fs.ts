@@ -3,6 +3,7 @@ import {
   readdir as fsReaddir,
   stat as fsStat,
 } from "node:fs/promises";
+import type { TranscriptRef } from "./transcript-types";
 import type { FileHandle } from "node:fs/promises";
 import { constants, statSync } from "node:fs";
 import type { BigIntStats } from "node:fs";
@@ -11,6 +12,7 @@ import { SingleFlight } from "./single-flight";
 
 import { ABSENT, failed, ok, type Outcome } from "./outcome";
 import { debug } from "./logger";
+import { diagnosticMessage } from "./describe-value";
 import { evictedPast, putNewest } from "./recency";
 import type { TranscriptParser } from "./transcript-parser";
 import type { ParsedLines } from "./transcript-window";
@@ -21,29 +23,35 @@ import type { ParsedLines } from "./transcript-window";
 // `readAppended`/`readTail` bulk reads are what the limiter bounds).
 //
 // A stamp is only ever a reason to SKIP a read: a consumer that holds a fold at
-// this stamp has the file as it stands. "" is no stamp — no path, or a stat
-// that failed for ANY reason — so a consumer never takes "" as a hit. With a
-// path, it reads; with none, what it serves is its own call (the usage store
+// this stamp has the file as it stands. No stamp (`undefined`) is no path, or
+// a stat that failed for ANY reason, and matches no stamp. With a path, the
+// consumer reads; with none, what it serves is its own call (the usage store
 // keeps its last record, since nothing has replaced it). Whether a file that
 // IS named is absent (ENOENT) or unreadable (EACCES, EIO) is the read's call,
 // not the stat's: `readAppended`/`readTail` answer `absent` or `failed` with
 // the reason. A stat that classified the same error would be a second
 // enforcer of its read's rule.
-export function statStamp(filePath: string | undefined): string {
-  if (!filePath) return "";
+export function statVersion(filePath: string | undefined): Stamp | undefined {
+  if (!filePath) return undefined;
   try {
     const stat = statSync(filePath, { bigint: true });
-    return stat.isFile() ? transcriptVersion(stat) : "";
+    return stat.isFile() ? transcriptVersion(stat) : undefined;
   } catch {
-    return "";
+    return undefined;
   }
 }
+
+declare const stampBrand: unique symbol;
+// [LAW:types-are-the-program] A file version a stat or a read saw: only
+// `transcriptVersion` makes one, so no stamp is ever "" or made up.
+export type Stamp = string & { readonly [stampBrand]: true };
 
 // [LAW:one-source-of-truth] Aliases of the same regular file and version
 // share windows. A replacement, append or in-place change has another
 // identity even when the path or the size stays the same.
-export function transcriptVersion(stat: BigIntStats): string {
-  return `${stat.dev}:${stat.ino}:${stat.mtimeNs}:${stat.ctimeNs}:${stat.size}`;
+export function transcriptVersion(stat: BigIntStats): Stamp {
+  // The brand's one constructor.
+  return `${stat.dev}:${stat.ino}:${stat.mtimeNs}:${stat.ctimeNs}:${stat.size}` as Stamp;
 }
 
 export function stampOf(st: { mtimeMs: number; size: number }): string {
@@ -129,7 +137,7 @@ export interface WholeLines {
   readonly start: number;
   readonly atEnd: boolean;
   readonly size: number;
-  readonly stamp: string;
+  readonly stamp: Stamp;
   readonly ino: number;
   readonly reset: boolean;
   readonly longLine: number;
@@ -214,7 +222,7 @@ interface TailText {
 }
 interface Observed<T> {
   readonly value: T;
-  readonly stamp: string;
+  readonly stamp: Stamp;
   readonly bytes: number;
 }
 
@@ -233,11 +241,12 @@ class Observations<T> {
 
   async read(
     path: string,
-    stamp: string,
+    stamp: Stamp | undefined,
     range: string,
     read: () => Promise<Outcome<Observed<T>>>,
   ): Promise<Outcome<T>> {
-    if (stamp === "") return observedValue(await read());
+    // A file no stat could see shares no read: nothing names its version.
+    if (stamp === undefined) return observedValue(await read());
     const key = `${stamp}|${range}`;
     const recent = this.recent.get(key);
     if (recent !== undefined) {
@@ -332,17 +341,17 @@ export class TranscriptWindows {
   // up to `end.size` (the end of the file when `end` is undefined), as
   // readAppended reads them, parsed.
   read(
-    path: string,
+    transcript: TranscriptRef,
     from: { offset: number; ino: number } | undefined,
-    end: { readonly size: number; readonly stamp: string } | undefined,
+    end: { readonly size: number; readonly stamp: Stamp } | undefined,
   ): Promise<Outcome<ParsedWindow>> {
     this.counts.reads++;
     return this.observed.read(
-      path,
-      end?.stamp ?? statStamp(path),
+      transcript.path,
+      end?.stamp ?? statVersion(transcript.path),
       JSON.stringify(from),
       async () => {
-        const read = await this.parsed(path, from, end?.size);
+        const read = await this.parsed(transcript, from, end?.size);
         if (read.kind !== "ok") return read;
         const window = read.value;
         // A read up to `end` is of the version `end` names, unless the file
@@ -355,7 +364,7 @@ export class TranscriptWindows {
   }
 
   private parsed(
-    path: string,
+    { path, format }: TranscriptRef,
     from: { offset: number; ino: number } | undefined,
     until: number | undefined,
   ): Promise<Outcome<ParsedWindow>> {
@@ -373,7 +382,7 @@ export class TranscriptWindows {
         const { info, bytes } = copied(read.value);
         const size = bytes.byteLength;
         this.counts.parsed++;
-        const parsed = await this.parser.parse(bytes);
+        const parsed = await this.parser.parse(bytes, format);
         if (parsed.kind !== "ok") {
           this.counts.parseFailed++;
           return parsed;
@@ -399,7 +408,7 @@ export function readTailText(
   path: string,
   maxBytes: number,
 ): Promise<Outcome<TailText>> {
-  return tails.read(path, statStamp(path), String(maxBytes), async () => {
+  return tails.read(path, statVersion(path), String(maxBytes), async () => {
     const read = await readTail(path, maxBytes);
     if (read.kind !== "ok") return read;
     const { stamp, fromStart, buf } = read.value;
@@ -411,21 +420,54 @@ export function readTailText(
   });
 }
 
+// [LAW:single-enforcer] The one boundary of a transcript file read: it opens
+// the file, refuses anything but a regular file, and closes it before it
+// returns. [LAW:no-silent-failure] The file not existing is the expected,
+// every-render case for a fresh session (no transcript yet): `absent`. Any
+// other error (permissions, I/O) is a real read failure: `failed`, carrying
+// its reason to whichever boundary owns the log effect.
+async function readRegularFile<T>(
+  op: string,
+  path: string,
+  body: (fh: FileHandle, stat: BigIntStats) => Promise<T>,
+): Promise<Outcome<T>> {
+  const failure = (e: unknown) =>
+    (e as NodeJS.ErrnoException).code === "ENOENT"
+      ? ABSENT
+      : failed(`${op} ${path}: ${diagnosticMessage(e)}`, "read");
+  let fh: FileHandle;
+  try {
+    fh = await fsOpen(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  } catch (e) {
+    return failure(e);
+  }
+  try {
+    const stat = await fh.stat({ bigint: true });
+    if (!stat.isFile())
+      return failed(`${op} ${path}: not a regular file`, "read");
+    return ok(await body(fh, stat));
+  } catch (e) {
+    return failure(e);
+  } finally {
+    // [LAW:no-silent-failure] A close() rejection must NOT override the typed
+    // Outcome the try returned. A failed close after a good read doesn't
+    // invalidate the read, but it can signal a real fs problem, so it is
+    // logged at debug.
+    await fh.close().catch((e: unknown) => {
+      debug(`transcript-fs: close failed: ${diagnosticMessage(e)}`);
+    });
+  }
+}
+
 // readAppended's file work, inside its gate slot: the whole lines into
-// `window` (or, for a long line, a buffer of its own), the file closed
-// before it returns.
-async function readWholeLines(
+// `window` (or, for a long line, a buffer of its own).
+function readWholeLines(
   path: string,
   prior: { offset: number; ino: number } | undefined,
   until: number | undefined,
   window: Buffer,
 ): Promise<Outcome<WholeLines>> {
-  let fh: FileHandle | null = null;
-  try {
-    fh = await fsOpen(path, constants.O_RDONLY | constants.O_NONBLOCK);
-    const st = await fh.stat({ bigint: true });
-    if (!st.isFile())
-      return failed(`readAppended ${path}: not a regular file`, "read");
+  return readRegularFile("readAppended", path, async (fh, st) => {
     const size = Number(st.size);
     const ino = Number(st.ino);
     const stamp = transcriptVersion(st);
@@ -438,12 +480,11 @@ async function readWholeLines(
       prior !== undefined && (ino !== prior.ino || size < prior.offset);
     const start = reset || prior === undefined ? 0 : prior.offset;
     const end = reset || until === undefined ? size : Math.min(size, until);
-    let bytesRead = 0;
     // The window's bytes, then — when they hold no newline — the scan for
     // the one that ends the line. A short read (the file shrank under us)
     // ends the read as EOF does.
     const first = await readInto(fh, window.subarray(0, end - start), start);
-    bytesRead += first.length;
+    let bytesRead = first.length;
     let lastNl = first.lastIndexOf(0x0a);
     let reached = start + first.length;
     let shortRead = first.length < Math.min(window.length, end - start);
@@ -460,53 +501,34 @@ async function readWholeLines(
       reached += next.length;
     }
     const bytes = lastNl + 1;
-    const longLine = bytes > window.length ? bytes : 0;
-    // A long line is read once more, whole, now that its length is known.
-    const wholeLines =
-      longLine > 0
-        ? await readInto(fh, Buffer.allocUnsafe(bytes), start)
-        : first.subarray(0, bytes);
-    bytesRead += longLine > 0 ? wholeLines.length : 0;
+    // A line longer than the window was found by its newline alone, so it is
+    // read once more, whole, now that its length is known, and lines after
+    // it may still be unread.
+    const long = bytes > window.length;
+    const wholeLines = long
+      ? await readInto(fh, Buffer.allocUnsafe(bytes), start)
+      : first.subarray(0, bytes);
     // A long line's re-read that comes back short (the file shrank between
     // the scan and the read) is EOF, as a short read is everywhere here, and
     // its fragment is no line.
     const complete = wholeLines.length === bytes;
+    const longLine = long ? bytes : 0;
     totals.reads++;
-    totals.bytes += bytesRead;
-    totals.longLines += longLine > 0 ? 1 : 0;
+    totals.bytes += bytesRead + (long ? wholeLines.length : 0);
+    totals.longLines += Number(long);
     totals.largestLine = Math.max(totals.largestLine, longLine);
-    return ok({
+    const readToEnd = long ? start + bytes >= end : reached >= end || shortRead;
+    return {
       lines: complete ? wholeLines : wholeLines.subarray(0, 0),
       start,
-      // A long line was found by its newline alone, so lines after it may
-      // still be unread; otherwise the read saw everything up to its end.
-      atEnd:
-        !complete ||
-        (longLine > 0 ? start + bytes >= end : reached >= end || shortRead),
+      atEnd: !complete || readToEnd,
       size,
       stamp,
       ino,
       reset,
       longLine,
-    });
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return ABSENT;
-    return failed(
-      `readAppended ${path}: ${e instanceof Error ? e.message : String(e)}`,
-      "read",
-    );
-  } finally {
-    // [LAW:no-silent-failure] A close() rejection must NOT override the typed
-    // Outcome the try returned — callers await this and read `.kind`, so a raw
-    // rejection would escape every failed-guard. A failed close after a good
-    // read doesn't invalidate the read, but it can signal a real fs problem
-    // (ENOSPC on fsync), so log it at debug rather than swallowing it blind.
-    await fh?.close().catch((e: unknown) => {
-      debug(
-        `transcript-fs: close failed: ${e instanceof Error ? e.message : String(e)}`,
-      );
-    });
-  }
+    };
+  });
 }
 
 // Fill `buf` from `position`, fewer bytes only at EOF. [LAW:no-silent-failure]
@@ -538,47 +560,19 @@ async function readInto(
 // a tail read counts as one in-flight op exactly like a stat — a transcript
 // scanner that grows its window backward must use THIS, not raw node:fs, or it
 // reintroduces the unbounded-fs state the gate forbids.
-//
-// [LAW:no-silent-failure] The file not existing is the expected, every-render
-// case for a fresh session (no transcript yet) — `absent`. Any other error
-// (permissions, I/O) is a real read failure — `failed`, carrying its reason
-// to whichever boundary owns the log effect. Folding both into one null made
-// a broken transcript indistinguishable from a missing one.
-export async function readTail(
+export function readTail(
   path: string,
   maxBytes: number,
-): Promise<Outcome<{ buf: Buffer; fromStart: boolean; stamp: string }>> {
-  return gate.run(async () => {
-    let fh: FileHandle | null = null;
-    try {
-      fh = await fsOpen(path, constants.O_RDONLY | constants.O_NONBLOCK);
-      const stat = await fh.stat({ bigint: true });
-      if (!stat.isFile())
-        return failed(`readTail ${path}: not a regular file`, "read");
+): Promise<Outcome<{ buf: Buffer; fromStart: boolean; stamp: Stamp }>> {
+  return gate.run(() =>
+    readRegularFile("readTail", path, async (fh, stat) => {
       const size = Number(stat.size);
       const start = Math.max(0, size - maxBytes);
-      return ok({
+      return {
         buf: await readInto(fh, Buffer.alloc(size - start), start),
         fromStart: start === 0,
         stamp: transcriptVersion(stat),
-      });
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === "ENOENT") return ABSENT;
-      return failed(
-        `readTail ${path}: ${e instanceof Error ? e.message : String(e)}`,
-        "read",
-      );
-    } finally {
-      // [LAW:no-silent-failure] A close() rejection must NOT override the typed
-      // Outcome the try returned — callers await this and read `.kind`, so a raw
-      // rejection would escape every failed-guard. A failed close after a good
-      // read doesn't invalidate the read, but it can signal a real fs problem
-      // (ENOSPC on fsync), so log it at debug rather than swallowing it blind.
-      await fh?.close().catch((e: unknown) => {
-        debug(
-          `transcript-fs: close failed: ${e instanceof Error ? e.message : String(e)}`,
-        );
-      });
-    }
-  });
+      };
+    }),
+  );
 }

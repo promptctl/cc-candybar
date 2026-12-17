@@ -1,9 +1,9 @@
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { observable, runInAction } from "mobx";
 import type { ConfigSnapshot } from "../../src/config/config-snapshot";
 import type { RenderOrigin } from "../../src/config-hint";
-import { createGates } from "../../src/daemon/foundations/gates";
 import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import {
@@ -89,21 +89,23 @@ function rig(
         dataDirs: [],
       },
       sessionState: state,
-      gates: createGates(),
       source: SOURCES_NOTHING,
     },
-    { budgetBytes: byteCountOf(1024 * 1024 * 1024) },
+    { observers: QUIET_OBSERVERS, budgetBytes: byteCountOf(1024 * 1024 * 1024) },
   );
   const parts = rendererParts({
     cache,
     sessionState: state,
-    worldStates: new WorldStates(),
+    worldStates: new WorldStates((_level, message) => onBars.push(message)),
   });
   const say = parts.turnLog.add;
   const renderer = mainRenderer(
     {
       ...parts,
-      configWrites: { close: () => fault.closeJournal?.(say), offer: (_origin, apply) => apply() },
+      configWrites: {
+        close: () => fault.closeJournal?.(say),
+        offer: (_origin, apply) => apply(),
+      },
     },
     {
       "session-state": {

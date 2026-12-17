@@ -1,3 +1,4 @@
+import { POLLING } from "../../src/config/lanes";
 import { withoutCheckout } from "../helpers/working-directory";
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
@@ -36,7 +37,7 @@ import { LOADING_GLYPH } from "../../src/dsl/node-registry";
 import type { ValidatedConfig } from "../../src/config/dsl-types";
 import { paletteForThemeName } from "../../src/themes/palette-resolvers";
 import { THEME_FLOOR } from "../../src/themes/policy";
-import { ok, pendingOf } from "../../src/utils/outcome";
+import { ok, PENDING } from "../../src/utils/outcome";
 import type { JsonValue } from "../../src/var-system/types";
 import type { EffectId } from "../../src/renderer-interface/interface";
 import { PresentedFrames, type FrameCandidate } from "../../src/renderer/presented-frames";
@@ -89,7 +90,7 @@ function renderer(cfg: ValidatedConfig) {
   const store = new VariableStore(clock);
   const session = new SessionState();
   session.take(S, null, null);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", session);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: session });
   declareDslVariables(cfg, registry, withoutCheckout("/tmp"), EVERY_SCOPE);
   // The runs its sources name, held as the host holds a session's.
   const ledger = new RefreshLedger();
@@ -114,7 +115,7 @@ function renderer(cfg: ValidatedConfig) {
     // The base palette the latest frame wore.
     palette: () => drawn().look!.basePalette,
     answer: (value: JsonValue) => store.setDocument("doc", ok(value)),
-    unanswer: () => store.setDocument("doc", pendingOf("unread")),
+    unanswer: () => store.setDocument("doc", PENDING),
     draw: (
       width = 160,
       record?: DrawnFrame["memory"]["record"],
@@ -246,7 +247,7 @@ describe("a placement whose value is not answered yet draws where it stood", () 
     function delivery(): FrameCandidate {
       const { candidate } = on.draw(20);
       return {
-        session: S, by: "request", target,
+        session: S, by: "request", target, cadence: POLLING,
         frame: {
           layout: { record: candidate.memory.record, segments: candidate.segments },
           motion: candidate.memory.motion, diagnostics: frameWarnings([], []),

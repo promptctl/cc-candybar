@@ -3,7 +3,12 @@
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { FrameRows } from "../../src/window-app/rows";
-import { preparePalette } from "../../src/window-app/paint";
+import {
+  preparePalette,
+  type CanvasDocument,
+} from "../../src/window-app/paint";
+import { pictureOf } from "../../src/render/picture";
+import { measureBar } from "../../src/window-app/geometry";
 import type { PanelPaint } from "../../src/bar-window/page-engine";
 
 export async function mount(panel: Document, initial: PanelPaint) {
@@ -45,7 +50,7 @@ export async function mount(panel: Document, initial: PanelPaint) {
 }
 
 function mountRows(
-  doc: Document,
+  doc: CanvasDocument,
   initial: PanelPaint,
   style: CSSStyleDeclaration,
   remove: () => void,
@@ -63,8 +68,82 @@ function mountRows(
     flushSync(() =>
       root.render(<FrameRows rows={view.rows} paintable={paintable} />),
     );
+  // The viewport cuts through the second column. Replacing the wide
+  // glyph with two narrow ones must leave the colour boundary halfway
+  // across the full advance, even though less of it blocks motion.
+  const cell = (text: string, bg: string) => ({
+    text,
+    bg,
+    attrs: [],
+    clickable: false,
+  });
+  const wide = {
+    rows: [{ runs: [cell("界", "#000000")] }],
+    nextChangeMs: 0,
+  };
+  render(wide, true);
+  const full = bar.querySelector(".paint-glyph")!.getBoundingClientRect();
+  bar.style.width = full.width * 0.75 + "px";
+  const cut = preparePalette(bar, wide, 2);
+  if (
+    cut.kind !== "painter" ||
+    !cut.paint({
+      rows: [{ runs: [cell("a", "#ff0000"), cell("b", "#0000ff")] }],
+      nextChangeMs: 0,
+    })
+  )
+    throw Error("Cannot repaint a clipped wide glyph");
+  const paper = doc.getCSSCanvasContext!(
+    "2d",
+    "candybar-paper",
+    bar.clientWidth * 2,
+    bar.clientHeight * 2,
+  )!;
+  const middle = Math.round(full.width);
+  const pixels = paper.getImageData(
+    middle - 1,
+    Math.floor(full.height),
+    2,
+    1,
+  ).data;
+  if (pixels[0] !== 255 || pixels[6] !== 255)
+    throw Error("Clipping shifted the paint between the two columns");
+  cut.restore();
+  bar.style.removeProperty("width");
   render(initial, true);
   const viewport = bar.getBoundingClientRect();
+  // [LAW:verifiable-goals] Check the painter's text ranges against the
+  // independent element boxes WebKit laid out for each glyph.
+  const measured = measureBar(bar, pictureOf(initial.rows));
+  if (!measured) throw Error("Cannot measure the fitted panel");
+  const glyphs = measured.lines.flat();
+  const slots = bar.querySelectorAll(".paint-glyph");
+  if (slots.length !== glyphs.length) throw Error("Missing glyph bounds");
+  let slot = 0;
+  for (const glyph of glyphs) {
+    const { box } = glyph;
+    const rect = slots[slot++]!.getBoundingClientRect();
+    if (
+      Math.abs(rect.left - viewport.left - box.x) > 1 ||
+      Math.abs(rect.width - box.w) > 1
+    )
+      throw Error(
+        `Motion misses the displayed glyph ${glyph.text} at column ${glyph.from}`,
+      );
+  }
+  // [LAW:behavior-not-structure] A no-wrap bar can extend past the
+  // viewport. Its cut edge clips one glyph and excludes all later ones.
+  const first = slots[0]!.getBoundingClientRect();
+  bar.style.width = first.width / 2 + "px";
+  const clipped = measureBar(bar, pictureOf(initial.rows));
+  const edge = bar.getBoundingClientRect().width;
+  if (
+    !clipped ||
+    Math.abs(clipped.lines[0]![0]!.box.w - edge) > 1 ||
+    clipped.lines[0]!.slice(1).some((glyph) => glyph.box.w > 0)
+  )
+    throw Error("Motion includes glyphs outside the visible panel");
+  bar.style.removeProperty("width");
   const lastRow = bar.lastElementChild?.getBoundingClientRect();
   if (!lastRow || lastRow.height <= 0 || lastRow.bottom > viewport.bottom + 0.5)
     throw Error("Glyph fixture rows extend outside the visible panel");
@@ -73,7 +152,8 @@ function mountRows(
     initial,
     doc.defaultView!.devicePixelRatio,
   );
-  if (!palette) throw Error("Glyph fixture did not measure its initial rows");
+  if (palette.kind !== "painter")
+    throw Error(`Glyph fixture cannot paint: ${palette.why}`);
   const buttons = Array.from(
     bar.querySelectorAll<HTMLElement>("[role=button]"),
   );
@@ -103,6 +183,14 @@ function mountRows(
       } finally {
         observer.disconnect();
       }
+    },
+    // Why the canvas would not paint a bar not laid out yet, and one whose
+    // drawn rows are not the view's.
+    outcomes(next: PanelPaint) {
+      const scale = doc.defaultView!.devicePixelRatio;
+      const unlaid = preparePalette(doc.createElement("main"), next, scale);
+      const extra = { ...next, rows: [...next.rows, ...next.rows] };
+      return [unlaid, preparePalette(bar, extra, scale)];
     },
     reference(next: PanelPaint) {
       palette.restore();

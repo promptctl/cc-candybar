@@ -16,6 +16,15 @@ import type { Collector } from "../../src/daemon/collector";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { authorizeRun } from "../../src/daemon/foundations/run-authorization";
 import { TEST_SIGNER } from "./link-signer";
+import { writeConfigFile } from "../../src/daemon/file-rewrites";
+import { NO_HOME, recoveryOver } from "./file-rewrites";
+
+// A host part a test does not provide: using it fails the test by name, as
+// a rejection, the shape of the async parts it stands in for.
+const noPart = (part: string) => new Error(`${part}: no host part in this test`);
+export const missing = (part: string) => async (): Promise<never> => {
+  throw noPart(part);
+};
 
 // What a present says of a frame that met nothing wrong.
 export const NO_TROUBLE: Trouble = {
@@ -69,6 +78,9 @@ export const NO_STORES: SlotStores = {
   take: () => {},
   moved: () => ({ released: [], handed: [] }),
   released: () => {},
+  prepareSettings: () => {
+    throw noPart("session settings");
+  },
 };
 
 // The config discovery of a rig whose renderer names no origin: one it
@@ -94,14 +106,22 @@ export const NO_CONFIGS: HostWorld["configs"] = {
 // The world of a rig whose renderer asks no act: one it is handed fails by
 // name, its renderer names no origin, the daemon is not closing, and an act's
 // failure no bar holds would be the rig's bug.
+const NO_STATE_DIR = "/nonexistent/this-rig-has-no-state-dir";
 export const NO_ACTS: HostWorld = {
+  home: NO_HOME,
   authorizeRun: (request, captures) =>
     authorizeRun(TEST_SIGNER, request, captures),
   perform: async (act) => ({
     kind: "failed",
     reason: `${act.kind}: this rig performs no act`,
   }),
-  stateDir: "/nonexistent/this-rig-has-no-state-dir",
+  stateDir: NO_STATE_DIR,
+  writeConfigFile,
+  // Each rig that spreads this world, and each click of one that holds it,
+  // gets a recovery of its own: no restoration leaks between tests.
+  get recovery() {
+    return recoveryOver(NO_STATE_DIR);
+  },
   configs: NO_CONFIGS,
   closing: () => false,
   acknowledgeDisplayed: () => {},

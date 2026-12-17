@@ -37,7 +37,7 @@ function frameOf(
     DEFAULT_DSL_CONFIG,
   );
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
   try {
     return drawPayload(
@@ -102,7 +102,7 @@ describe("a drawn frame says whether it moves", () => {
   });
 
   test("placements that fade as they come and go can move it later", () => {
-    expect(motionOf("still", "{ transitions: true }")).toBe("can-move");
+    expect(motionOf("still", "{ nativeTransitions: true }")).toBe("can-move");
   });
 });
 

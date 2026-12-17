@@ -6,6 +6,8 @@
 import { execFile, spawn } from "node:child_process";
 import { isDeepStrictEqual, promisify } from "node:util";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
+import { UNMETERED } from "../../src/proc/stats-handle";
+import type { LayoutCell } from "../../src/tmux-layout";
 import {
   readServer,
   SERVER_READ,
@@ -71,7 +73,7 @@ function observe(socket: string, inherited = process.env) {
     {
       inherited,
       signal: ending.signal,
-      stats: null,
+      stats: UNMETERED,
       observeWarnings: () => {},
     },
     systemTimekeeper,
@@ -156,13 +158,46 @@ test("the read gives every pane's facts, and only a client that takes pane outpu
         ];
       }),
   );
-  const { view } = await observe(s.socket).read(
+  const { view, geometry } = await observe(s.socket).read(
     "a read of every pane",
     ({ view }) => isDeepStrictEqual(view.panes, panes),
   );
   expect(view.panes).toEqual(panes);
   expect(view.serverPid).toBe(
     Number(await s.tmux("display-message", "-p", "#{pid}")),
+  );
+  // Where each pane is tiled, as tmux's own list places it, in a window whose
+  // layout the control client's read holds.
+  const places = (
+    await s.tmux(
+      "list-panes",
+      "-a",
+      "-F",
+      "#{pane_id} #{window_id} #{pane_top} #{pane_height}",
+    )
+  )
+    .split("\n")
+    .map((row) => row.split(" "));
+  const panesIn = (cell: LayoutCell): string[] =>
+    cell.kind === "pane" ? [cell.pane] : cell.cells.flatMap(panesIn);
+  expect(geometry.kind === "ok" && geometry.value.serverPid).toBe(
+    view.serverPid,
+  );
+  expect(
+    geometry.kind === "ok" &&
+      new Map(
+        [...geometry.value.panes].map(([id, p]) => [
+          id,
+          [p.window, p.top, p.height, panesIn(p.windowLayout).includes(id)],
+        ]),
+      ),
+  ).toEqual(
+    new Map(
+      places.map(([id, window, top, height]) => [
+        id!,
+        [window, Number(top), Number(height), true],
+      ]),
+    ),
   );
 });
 

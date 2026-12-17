@@ -30,7 +30,7 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import type { ViewFacts } from "../../src/renderer-interface/request-context";
 import { checkedHook } from "../../scripts/lib/hook-data";
 import { instantOf } from "../../src/utils/instant";
-import { ABSENT, pendingOf } from "../../src/utils/outcome";
+import { ABSENT } from "../../src/utils/outcome";
 import { NO_CONFIG_FILE } from "../helpers/config-file-facts";
 import { hostOf } from "../../scripts/lib/host";
 import {
@@ -125,7 +125,6 @@ function inputsOf(hook: Pick<ViewFacts, "sighting" | "sections">) {
     prices: settledPrices,
     clock: systemTimekeeper,
     host: hostOf({}, { home: dir }),
-    sweepIntervalMs: 0,
   });
   stores.push(usageStore);
   const deps = withTranscriptLanes({
@@ -199,8 +198,8 @@ test("two hooks that differ only in their instantaneous fields read one document
     { cost: 2 },
   ]);
   expect([first.context, second.context]).toEqual([
-    { totalTokens: 500, contextLeft: 99 },
-    { totalTokens: 1_000, contextLeft: 98 },
+    { totalTokens: 500, contextLeft: 99, maxTokens: 100_000 },
+    { totalTokens: 1_000, contextLeft: 98, maxTokens: 200_000 },
   ]);
   expect([first.metrics, second.metrics]).toMatchObject([
     { responseTime: 1, sessionDuration: 100, linesAdded: 10, linesRemoved: 3 },

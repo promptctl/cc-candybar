@@ -7,7 +7,7 @@ import { heldAside, routedWrites } from "../../src/renderer/edit-transaction";
 import type { DraftWrites } from "../../src/renderer/edit-transaction";
 import { SessionState } from "../../src/renderer/session-state";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import { placementDraftKey } from "../../src/config/edit-chrome";
+import { placementSettingKey } from "../../src/config/edit-chrome";
 import {
   CLICK_ERROR_KEY,
   EDIT_MODE_KEY,
@@ -17,10 +17,7 @@ import { SETTING_PROJECTIONS } from "../../src/config/setting-projections";
 
 const S1 = sessionIdOf("s1");
 const SETTING = SETTING_PROJECTIONS[0]!.sessionKey;
-const DRAFT = placementDraftKey(
-  { preset: "default", id: "clock", segment: "clock" },
-  "n",
-);
+const DRAFT = placementSettingKey({ id: "clock", segment: "clock" }, "n");
 
 function draftOver(store: SessionState): {
   draft: DraftWrites;
@@ -32,6 +29,7 @@ function draftOver(store: SessionState): {
     draft: {
       read: (key) => (held.has(key) ? held.get(key)! : store.get(S1, key)),
       put: (key, value) => held.set(key, value),
+      written: () => [...held.keys()],
     },
   };
 }
@@ -67,6 +65,37 @@ describe("with an edit open", () => {
     expect(held.size).toBe(0);
     expect(store.get(S1, CLICK_ERROR_KEY)).toBe("{}");
     expect(routed.get(S1, CLICK_ERROR_KEY)).toBe("{}");
+  });
+});
+
+describe("the settings a session picks, read through the router", () => {
+  test("with an edit open, the edit's writes lie over the store's picks", () => {
+    const store = new SessionState();
+    store.take(S1, null, null);
+    store.setBatch(S1, [
+      { key: "padding", value: "2" },
+      { key: "autoWrap", value: "false" },
+    ]);
+    const { draft } = draftOver(store);
+    const routed = routedWrites(store, () => draft, heldAside());
+    routed.setBatch(S1, [
+      { key: "style", value: "dim" },
+      { key: "author.pick", value: "y" },
+    ]);
+    routed.clear(S1, "padding");
+    expect([...routed.picked(S1)].sort()).toEqual(["autoWrap", "style"]);
+    expect([...store.picked(S1)].sort()).toEqual(["autoWrap", "padding"]);
+  });
+
+  test("with none open, they are the store's", () => {
+    const store = new SessionState();
+    store.take(S1, null, null);
+    const routed = routedWrites(store, () => null, heldAside());
+    routed.setBatch(S1, [
+      { key: "padding", value: "2" },
+      { key: "author.pick", value: "y" },
+    ]);
+    expect([...routed.picked(S1)]).toEqual(["padding"]);
   });
 });
 

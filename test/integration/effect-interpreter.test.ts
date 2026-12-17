@@ -18,6 +18,12 @@ import {
   type ConfigWriteFiles,
 } from "../../src/daemon/effect-interpreter.js";
 import type { RenderOrigin } from "../../src/config-hint.js";
+import { NO_ANSWERS } from "../helpers/trust-book.js";
+import { NO_HOME, NO_RECOVERY } from "../helpers/file-rewrites.js";
+import {
+  NO_FINISH,
+  writeConfigFile,
+} from "../../src/daemon/file-rewrites.js";
 import type { LayerRole } from "../../src/config/layer-role.js";
 import {
   repoConfigs,
@@ -98,7 +104,16 @@ const change = (
 const perform = (
   changes: readonly ConfigChange[],
   book: Parameters<typeof performChanges>[1],
-) => performChanges(changes, book, places);
+) =>
+  performChanges(
+    changes,
+    book,
+    places,
+    writeConfigFile,
+    NO_FINISH,
+    NO_RECOVERY,
+    NO_HOME,
+  );
 
 const read = (file: string): string => fs.readFileSync(file, "utf8");
 
@@ -107,7 +122,7 @@ describe("performChanges", () => {
     const removed = change(user, USER, null);
     // Read from the file as it stood: the removal ahead of it moved it.
     const edited = change(user, USER, USER.replace("padding: 1", "padding: 3"));
-    expect(perform([removed, edited], null)).toMatchObject({
+    expect(perform([removed, edited], NO_ANSWERS)).toMatchObject({
       kind: "refused",
     });
     expect(read(user)).toBe(USER);
@@ -116,7 +131,7 @@ describe("performChanges", () => {
   test("splices a setting into the file as it stands, keeping every other byte", () => {
     const set = change(user, USER, USER.replace("padding: 1", "padding: 3"));
     fs.writeFileSync(user, USER.replace("// mine", "// mine, edited"));
-    expect(perform([set], null)).toMatchObject({ kind: "ok" });
+    expect(perform([set], NO_ANSWERS)).toMatchObject({ kind: "ok" });
     expect(read(user)).toBe(
       USER.replace("// mine", "// mine, edited").replace(
         "padding: 1",
@@ -129,7 +144,7 @@ describe("performChanges", () => {
     const set = change(user, USER, USER.replace("padding: 1", "padding: 3"));
     const moved = USER.replace("padding: 1", "padding: 5");
     fs.writeFileSync(user, moved);
-    expect(perform([set], null)).toEqual({
+    expect(perform([set], NO_ANSWERS)).toEqual({
       kind: "refused",
       reason: `globals.padding in ${user} changed since it was read (it was 1, it is 5) — nothing was written`,
     });
@@ -140,14 +155,14 @@ describe("performChanges", () => {
     const inUser = change(user, USER, USER.replace("padding: 1", "padding: 3"));
     const inProject = change(project, PROJECT, PROJECT.replace(`" "`, `"|"`));
     fs.writeFileSync(project, PROJECT.replace(`" "`, `"/"`));
-    expect(perform([inUser, inProject], null).kind).toBe("refused");
+    expect(perform([inUser, inProject], NO_ANSWERS).kind).toBe("refused");
     expect(read(user)).toBe(USER);
   });
 
   test("a historical whole-file edit does not overwrite the same blank bytes at the live host", () => {
     const truncated = " \n";
     fs.writeFileSync(user, truncated);
-    const result = perform([change(user, truncated, USER)], null);
+    const result = perform([change(user, truncated, USER)], NO_ANSWERS);
     expect(result.kind).toBe("refused");
     expect(JSON.stringify(result)).toContain("holds no value");
     expect(read(user)).toBe(truncated);
@@ -162,7 +177,7 @@ describe("performChanges", () => {
     try {
       const outcome = perform(
         [inUser, change(unwritable, PROJECT, PROJECT.replace(`" "`, `"|"`))],
-        null,
+        NO_ANSWERS,
       );
       expect(outcome).toMatchObject({ kind: "failed" });
       expect(outcome.kind === "failed" && outcome.reason).toMatch(
@@ -179,24 +194,24 @@ describe("performChanges", () => {
   test("a file removed through a link removes its target and keeps the link", () => {
     const link = path.join(dir, "linked.json5");
     fs.symlinkSync("dotfiles.json5", link);
-    expect(perform([change(link, null, USER)], null)).toEqual({ kind: "ok", files: [path.join(fs.realpathSync(dir), "dotfiles.json5")], reports: [] });
-    expect(perform([change(link, USER, null)], null)).toMatchObject({ kind: "ok" });
+    expect(perform([change(link, null, USER)], NO_ANSWERS)).toEqual({ kind: "ok", files: [path.join(fs.realpathSync(dir), "dotfiles.json5")], reports: [] });
+    expect(perform([change(link, USER, null)], NO_ANSWERS)).toMatchObject({ kind: "ok" });
     expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
     expect(fs.existsSync(path.join(dir, "dotfiles.json5"))).toBe(false);
   });
 
   test("creates a file a change creates, and removes one it removes", () => {
     const fresh = path.join(dir, "fresh.json5");
-    expect(perform([change(fresh, null, USER)], null)).toMatchObject({ kind: "ok" });
+    expect(perform([change(fresh, null, USER)], NO_ANSWERS)).toMatchObject({ kind: "ok" });
     expect(read(fresh)).toBe(USER);
-    expect(perform([change(fresh, USER, null)], null)).toMatchObject({ kind: "ok" });
+    expect(perform([change(fresh, USER, null)], NO_ANSWERS)).toMatchObject({ kind: "ok" });
     expect(fs.existsSync(fresh)).toBe(false);
   });
 
   test("a change naming an origin discovery does not follow is refused, and nothing is written", () => {
     const set = change(user, USER, USER.replace("padding: 1", "padding: 3"));
     chains.delete(user);
-    expect(perform([set], null)).toEqual({
+    expect(perform([set], NO_ANSWERS)).toEqual({
       kind: "refused",
       reason: `a change names an origin config discovery does not follow (projectDir=${user} cwd=${user} configFile=-) — nothing was written`,
     });
@@ -209,7 +224,7 @@ describe("performChanges", () => {
       ...change(project, PROJECT, PROJECT.replace(`" "`, `"|"`)),
       target: { kind: "layer", origin: originAt(project), role: "local" },
     };
-    expect(perform([inUser, unplaced], null)).toEqual({
+    expect(perform([inUser, unplaced], NO_ANSWERS)).toEqual({
       kind: "refused",
       reason: `a change names the local layer, and its origin's chain holds none (projectDir=${project} cwd=${project} configFile=-) — nothing was written`,
     });
@@ -223,7 +238,7 @@ describe("performChanges", () => {
     const set = change(user, USER, USER.replace("padding: 1", "padding: 3"));
     // Discovery found the role at another file since the change was made.
     chains.set(user, { user: moved });
-    expect(perform([set], null)).toMatchObject({ kind: "ok" });
+    expect(perform([set], NO_ANSWERS)).toMatchObject({ kind: "ok" });
     expect(read(user)).toBe(USER);
     expect(read(moved)).toContain("padding: 3");
   });
@@ -295,19 +310,32 @@ describe("performChanges with the trust book", () => {
     const book = repoConfigsPath(state);
     fs.mkdirSync(path.dirname(book), { recursive: true });
     fs.writeFileSync(book, "{ not json");
-    const outcome = perform([], { stateDir: state, answers: [answer(dir)], said: () => {} });
-    if (outcome.kind !== "ok") throw new Error(`the landing failed: ${outcome.kind}`);
+    const outcome = perform([], {
+      stateDir: state,
+      answers: [answer(dir)],
+      said: () => {},
+    });
+    if (outcome.kind !== "ok")
+      throw new Error(`the landing failed: ${outcome.kind}`);
     const reported = outcome.reports;
-    expect(repoConfigs(state).read()).toEqual({ kind: "ok", value: { [dir]: "approved" } });
+    expect(repoConfigs(state).read()).toEqual({
+      kind: "ok",
+      value: { [dir]: "approved" },
+    });
     const to = expect.stringMatching(new RegExp(`^${book}\\.unread-`));
     expect(reported).toEqual([
       {
         store: "Repository config answers",
         file: book,
-        found: { kind: "set-aside", reason: expect.stringContaining(`${book} is not JSON`), to },
+        found: {
+          kind: "set-aside",
+          reason: expect.stringContaining(`${book} is not JSON`),
+          to,
+        },
       },
     ]);
-    const kept = reported[0]!.found.kind === "set-aside" ? reported[0]!.found.to : "";
+    const kept =
+      reported[0]!.found.kind === "set-aside" ? reported[0]!.found.to : "";
     expect(read(kept)).toBe("{ not json");
   });
 
@@ -321,13 +349,21 @@ describe("performChanges with the trust book", () => {
     fs.mkdirSync(path.dirname(target));
     fs.writeFileSync(target, "{ not json");
     fs.symlinkSync(target, book);
-    const outcome = perform([], { stateDir: state, answers: [answer(dir)], said: () => {} });
-    if (outcome.kind !== "ok") throw new Error(`the landing failed: ${outcome.kind}`);
+    const outcome = perform([], {
+      stateDir: state,
+      answers: [answer(dir)],
+      said: () => {},
+    });
+    if (outcome.kind !== "ok")
+      throw new Error(`the landing failed: ${outcome.kind}`);
     const reported = outcome.reports;
     expect(fs.lstatSync(book).isSymbolicLink()).toBe(true);
     expect(JSON.parse(read(target))).toEqual({ [dir]: "approved" });
     const found = reported[0]!.found;
-    expect(found).toMatchObject({ kind: "set-aside", to: expect.stringMatching(new RegExp(`^${target}\\.unread-`)) });
+    expect(found).toMatchObject({
+      kind: "set-aside",
+      to: expect.stringMatching(new RegExp(`^${target}\\.unread-`)),
+    });
     expect(read(found.kind === "set-aside" ? found.to : "")).toBe("{ not json");
   });
 
@@ -385,14 +421,14 @@ describe("a created local layer is kept out of git", () => {
     const exclude = path.join(root, ".git", "info", "exclude");
     fs.writeFileSync(exclude, "# mine\n*.log");
     const local = path.join(root, ".cc-candybar.local.json5");
-    expect(perform([change(local, null, LOCAL, "local")], null)).toMatchObject({
+    expect(perform([change(local, null, LOCAL, "local")], NO_ANSWERS)).toMatchObject({
       kind: "ok",
     });
     expect(read(local)).toBe(LOCAL);
     expect(read(exclude)).toBe("# mine\n*.log\n/.cc-candybar.local.json5\n");
     // Written again, it is already named: the exclude is left as it is.
     fs.rmSync(local);
-    perform([change(local, null, LOCAL, "local")], null);
+    perform([change(local, null, LOCAL, "local")], NO_ANSWERS);
     expect(read(exclude)).toBe("# mine\n*.log\n/.cc-candybar.local.json5\n");
   });
 
@@ -401,7 +437,7 @@ describe("a created local layer is kept out of git", () => {
     const exclude = path.join(root, ".git", "info", "exclude");
     fs.writeFileSync(exclude, "*.log\r\n/.cc-candybar.local.json5\r\n");
     const local = path.join(root, ".cc-candybar.local.json5");
-    perform([change(local, null, LOCAL, "local")], null);
+    perform([change(local, null, LOCAL, "local")], NO_ANSWERS);
     expect(read(exclude)).toBe("*.log\r\n/.cc-candybar.local.json5\r\n");
   });
 
@@ -410,7 +446,7 @@ describe("a created local layer is kept out of git", () => {
     execFileSync("git", ["init", "-q", root]);
     const local = path.join(root, "app[v2]", ".cc-candybar.local.json5");
     fs.mkdirSync(path.dirname(local));
-    perform([change(local, null, LOCAL, "local")], null);
+    perform([change(local, null, LOCAL, "local")], NO_ANSWERS);
     expect(
       execFileSync("git", ["check-ignore", local], {
         cwd: root,
@@ -428,7 +464,7 @@ describe("a created local layer is kept out of git", () => {
     fs.mkdirSync(tree);
     fs.writeFileSync(path.join(tree, ".git"), `gitdir: ${meta}\n`);
     const local = path.join(tree, ".cc-candybar.local.json5");
-    expect(perform([change(local, null, LOCAL, "local")], null)).toMatchObject({
+    expect(perform([change(local, null, LOCAL, "local")], NO_ANSWERS)).toMatchObject({
       kind: "ok",
     });
     expect(read(path.join(main, ".git", "info", "exclude"))).toBe(
@@ -448,7 +484,7 @@ describe("a created local layer is kept out of git", () => {
         change(local, LOCAL, LOCAL.replace("2", "3"), "local"),
         change(shared, null, LOCAL, "project"),
       ],
-      null,
+      NO_ANSWERS,
     );
     expect(fs.existsSync(exclude)).toBe(false);
   });
@@ -456,7 +492,7 @@ describe("a created local layer is kept out of git", () => {
   test("a file named as a local layer that its chain holds as the user's writes no exclude", () => {
     const root = repo();
     const named = path.join(root, ".cc-candybar.local.json5");
-    expect(perform([change(named, null, LOCAL, "user")], null)).toMatchObject({
+    expect(perform([change(named, null, LOCAL, "user")], NO_ANSWERS)).toMatchObject({
       kind: "ok",
     });
     expect(fs.existsSync(path.join(root, ".git", "info", "exclude"))).toBe(
@@ -469,7 +505,7 @@ describe("a created local layer is kept out of git", () => {
     fs.mkdirSync(tree);
     fs.writeFileSync(path.join(tree, ".git"), "not a gitdir line\n");
     const local = path.join(tree, ".cc-candybar.local.json5");
-    expect(perform([change(local, null, LOCAL, "local")], null)).toMatchObject({
+    expect(perform([change(local, null, LOCAL, "local")], NO_ANSWERS)).toMatchObject({
       kind: "failed",
     });
     expect(fs.existsSync(local)).toBe(false);
@@ -482,7 +518,7 @@ test("a receipt inverts the change to the layout the host actually read", () => 
   const concurrent = "{root:{h:['b',/* keep */'a']}}";
   const planned = change(user, before, intended);
   fs.writeFileSync(user, concurrent);
-  const result = perform([{...planned, target: {...planned.target, digest: digestOf(user), sourceDigest: digestOf(JSON.stringify(before))}}], null);
+  const result = perform([{...planned, target: {...planned.target, digest: digestOf(user), sourceDigest: digestOf(JSON.stringify(before))}}], NO_ANSWERS);
   if (result.kind !== "ok" || !result.rebased) throw new Error(JSON.stringify(result));
   expect(applyChanges(read(user), invertChanges(result.rebased[0]!.changes))).toEqual({kind:"applied",text:concurrent});
 });
@@ -490,15 +526,112 @@ test("a receipt inverts the change to the layout the host actually read", () => 
 test("a disjoint edit cannot make a range illegal during host rebase", () => {
   const before = "{root:{seg:'block',settings:{warnAt:50,errorAt:80}}}";
   const concurrent = before.replace("errorAt:80", "errorAt:55");
-  const proposed = change(user, before, before.replace("warnAt:50", "warnAt:75"));
+  const proposed = change(
+    user,
+    before,
+    before.replace("warnAt:50", "warnAt:75"),
+  );
   fs.writeFileSync(user, concurrent);
   const result = performChanges(
     [{...proposed,target:{...proposed.target,digest:digestOf(user),sourceDigest:digestOf(JSON.stringify(before))}}],
-    null, {...places, snapshotOf: () => ({
+    NO_ANSWERS, {...places, snapshotOf: () => ({
       chain: [{role:"user",path:user,listed:{},content:{kind:"text",text:before}}],
       repo:null,plugins:[],strays:[],checkout:null,notices:[],watch:null,
-    })}, undefined, undefined, undefined, dir,
+    })}, writeConfigFile, NO_FINISH, NO_RECOVERY, dir,
   );
-  expect(result).toMatchObject({reason:expect.stringContaining("warnAt")});
+  expect(result).toMatchObject({ reason: expect.stringContaining("warnAt") });
   expect(read(user)).toBe(concurrent);
+});
+
+// [LAW:single-enforcer] The host's proof of a rebased landing is the
+// renderer's write rule: it lands beside a file already broken, read or not,
+// and is refused when it would leave another file out.
+describe("a rebased landing beside the chain's other files", () => {
+  const rebased = (before: string, after: string, concurrent: string) => {
+    const proposed = change(user, before, after);
+    fs.writeFileSync(user, concurrent);
+    return performChanges(
+      [
+        {
+          ...proposed,
+          target: {
+            ...proposed.target,
+            digest: digestOf(user),
+            sourceDigest: digestOf(JSON.stringify(before)),
+          },
+        },
+      ],
+      NO_ANSWERS,
+      {
+        ...places,
+        snapshotOf: () => ({
+          chain: [
+            {
+              role: "user",
+              path: user,
+              listed: {},
+              content: { kind: "text", text: before },
+            },
+            {
+              role: "project",
+              path: project,
+              listed: {},
+              content: { kind: "text", text: "{}" },
+            },
+          ],
+          repo: null,
+          plugins: [],
+          strays: [],
+          checkout: null,
+          notices: [],
+          watch: null,
+        }),
+      },
+      writeConfigFile,
+      NO_FINISH,
+      NO_RECOVERY,
+      dir,
+    );
+  };
+  const before = `{ globals: { padding: 1, menuGlyph: "A" } }`;
+
+  test.each([
+    [
+      "a file that does not load",
+      () => fs.writeFileSync(project, "{ globals: { padding: 'wide' } }"),
+    ],
+    [
+      "a file that cannot be read",
+      () => {
+        fs.rmSync(project);
+        fs.mkdirSync(project);
+      },
+    ],
+  ])("lands beside %s", (_what, breakIt) => {
+    breakIt();
+    const result = rebased(
+      before,
+      before.replace('"A"', '"B"'),
+      before.replace("padding: 1", "padding: 2"),
+    );
+    expect(result).toMatchObject({ kind: "ok" });
+    expect(read(user)).toContain('"B"');
+  });
+
+  test("is refused when it would leave another file out, and nothing is written", () => {
+    fs.writeFileSync(project, `{ actions: { b: { set: "k", to: "y" } } }`);
+    const owned = `{ globals: { padding: 1 }, actions: { a: { set: "k", to: "x" } } }`;
+    const concurrent = owned.replace("padding: 1", "padding: 2");
+    const result = rebased(
+      owned,
+      owned.replace('to: "x"', "int: true"),
+      concurrent,
+    );
+    expect(result).toMatchObject({
+      reason: expect.stringContaining(
+        `this write would leave ${project} out of the bar`,
+      ),
+    });
+    expect(read(user)).toBe(concurrent);
+  });
 });

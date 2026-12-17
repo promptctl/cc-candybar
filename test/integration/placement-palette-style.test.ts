@@ -44,7 +44,7 @@ const authored = {
     preset: "concert",
     palette: "nord",
     style: "dim",
-    transitions: true,
+    nativeTransitions: true,
     colorCompatibility: "truecolor",
   },
   segments: {
@@ -107,7 +107,7 @@ test.each(["seam", "paletteStyle"])(
   },
 );
 
-function fixture(config: object = authored, previous?: Record<string, string>) {
+function fixture(config: object = authored, previous?: object) {
   const { root, env } = prepareIsolatedDaemonEnv("ccb-placement-style");
   const file = path.join(root, "config.json5");
   fs.writeFileSync(file, JSON.stringify(config));
@@ -227,13 +227,11 @@ test("the wrench saves a literal style named bar on the active preset alongside 
   await click(await draw(), "✓ save");
   const saved = JSON5.parse(fs.readFileSync(file, "utf8"));
   expect(saved.root).toEqual(authored.root);
-  expect(saved.presets.concert.root.v[0].h).toEqual([
-    {
-      ...placements[0],
-      settings: { style: "wide", paletteStyle: "style:bar" },
-    },
-    ...placements.slice(1),
-  ]);
+  // Written at its address; the preset's layout is as authored.
+  expect(saved.presets.concert.root.v[0].h).toEqual(placements);
+  expect(saved.placements).toEqual({
+    one: { meter: { paletteStyle: "style:bar" } },
+  });
   expect(readCells(await draw("fresh"))[0]).toMatchObject({
     format: "wide",
     picked: "style:bar",
@@ -241,9 +239,10 @@ test("the wrench saves a literal style named bar on the active preset alongside 
   });
 });
 
-// [LAW:behavior-not-structure] Start the host with the literal keys a previous
-// release wrote. Drive its signed links, then reopen the saved file in a fresh
-// session so a successful preview cannot stand in for a durable edit.
+// [LAW:behavior-not-structure] Start the host with the session's own file
+// picking a segment's own `seam` and `paletteStyle`, which share their names
+// with the built-in looks. Drive its signed links, then reopen the saved file in
+// a fresh session so a successful preview cannot stand in for a durable edit.
 test("legacy seam and paletteStyle picks coexist with the dealt and saved looks in their preset", async () => {
   const root = { h: [{ seg: "meter", id: "one" }, "tail"] };
   const config = {
@@ -252,7 +251,7 @@ test("legacy seam and paletteStyle picks coexist with the dealt and saved looks 
       preset: "concert",
       palette: "nord",
       padding: 0,
-      transitions: false,
+      nativeTransitions: false,
     },
     segments: {
       meter: {
@@ -276,8 +275,7 @@ test("legacy seam and paletteStyle picks coexist with the dealt and saved looks 
     },
   };
   const { draw, click, follow, file } = fixture(config, {
-    "edit.draft.pconcert.done.smeter.seam": "ends",
-    "edit.draft.pconcert.done.smeter.paletteStyle": "true",
+    one: { meter: { seam: "ends", paletteStyle: true } },
   });
   const before = await draw();
   expect(textOf(before)).toContain("M[ends/true|ends/bar|");
@@ -308,13 +306,16 @@ test("legacy seam and paletteStyle picks coexist with the dealt and saved looks 
   await click(wrench, "✓ save");
   const saved = JSON5.parse(fs.readFileSync(file, "utf8"));
   expect(saved.root).toEqual(root);
-  expect(saved.presets.concert.root.h[0].settings).toMatchObject({
+  // Every pick is written at the placement's address, the preset's layout
+  // left as authored.
+  expect(saved.presets.concert.root).toEqual(root);
+  expect(saved.placements.one.meter).toMatchObject({
     seam: "ends",
     paletteStyle: true,
     "look:seam": "prism",
     "look:paletteStyle": "style:bar",
   });
-  const base = getThemePalette(saved.presets.concert.root.h[0].settings.theme)!;
+  const base = getThemePalette(saved.placements.one.meter.theme)!;
   const primary = adjustPalette(base, styles.bar!).get("primary")!.hex;
   const fresh = textOf(await draw("fresh"));
   expect(fresh.toLowerCase()).toContain(

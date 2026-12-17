@@ -22,7 +22,12 @@ A feeder does three things, in a loop:
    delivery is lost, the next one heals it.
 3. **Deliver it.** Run the candybar client with the agent-shaped payload on
    stdin and the session's tmux pane in the environment (`TMUX`,
-   `TMUX_PANE`), exactly as a statusline invocation does. The daemon checks
+   `TMUX_PANE`), exactly as a statusline invocation does. The payload names
+   your feeder in a top-level `feeder: { name, pid }`: `name` is your
+   agent's, `pid` its own process when you can name it. Don't use `agent`,
+   which is Claude Code's own field for the persona a session runs as. A
+   `name` that is already a built-in agent's (`claude-code`, `antigravity`) is
+   refused. The daemon checks
    the payload at its one checkpoint, translates it into a sighting, and
    everything after that — rendering, menus, the bar pane, clicks — is the
    same machinery every agent gets.
@@ -72,14 +77,82 @@ read it hide or degrade. Two rules follow:
   estimated percentage. Muse has no cost in its records, so Muse bars show
   no cost; its context shows token counts from the translated transcript,
   with no window size claimed and therefore no percentage invented.
-- **Declare what clicks may ask.** `capabilities.actions` is one of `none`
-  (display only), `menu` (bar-owned menus work; nothing is typed into the
-  agent), or `pane` (actions may type into the agent's pane, like Claude
-  Code's slash commands). Typing assumes the agent's input box understands
-  what is typed — Muse's does not, so the Muse feeder declares `menu`, and a
-  click that would type is **refused with the reason on the bar**, never
-  silently dropped. Declare the highest level you have actually watched
-  work, not the one you hope for.
+- **Say what clicks may ask in the agent's definition.** The agent your
+  sighting names has one definition (`src/agents/`), and its actions are one
+  of `none` (display only), `menu` (bar-owned menus work; nothing is typed
+  into the agent), or `pane` (actions may type into the agent's pane, like
+  Claude Code's slash commands). Typing assumes the agent's input box
+  understands what is typed — Muse's does not, so Muse's definition says
+  `menu`, and a click that would type is **refused with the reason on the
+  bar**, never silently dropped. Give it the highest level you have actually
+  watched work, not the one you hope for.
+
+## Make the agent launchable
+
+candybar can start an agent, not only watch one. What starts it is part of
+the agent's one definition in `src/agents/`, beside its hook profile, its
+transcripts and its actions, never a table of its own. An agent that only
+names itself in its payload's `feeder` has no definition there, so it cannot
+be launched until it has one.
+
+The definition's `displayName` is the name a person picks it by. Its `launch`
+states how to start it, as values:
+
+- `program`: its name on PATH, or a path.
+- `env`: the variables it always starts with, as `[name, value]` pairs.
+- `startArgs`: the arguments that start it afresh.
+- `resumeArgs`: the arguments that come before a conversation's id to
+  continue that conversation, or `null` when the agent cannot continue one.
+- `addDirFlag`: the flag that passes it one added directory, or `null` when
+  it takes none. Such an agent then starts without its added directories.
+
+`launch` is `null` for an agent candybar cannot start.
+
+candybar applies the rest the same way for every agent. The command runs in
+the session's project directory, and passes each added directory again with
+`addDirFlag`. It also sets the variable the definition's
+`sessionVariables.dataDir` names to the session's data directory. For the
+agent's default it unsets the variable when candybar starts the agent
+itself, so the agent never inherits another directory from the daemon. The
+shell line the bar copies leaves it to the person's shell instead, because
+an unset that every shell reads would skip their `claude` alias or
+function. You state that variable once, and the launch
+and the session's environment both read it.
+
+The capability rule holds here too: state what the agent has, and nothing
+else. There are no flags to set. An agent that cannot resume says
+`resumeArgs: null`. The bar's `⎘ resume` then offers nothing for a
+conversation it started, rather than a fresh start that claims to be a resume.
+A launched agent reports to the bar exactly as one started by hand does,
+through its statusline hook or its feeder, into the same sighting. Launching
+adds no reporting path.
+
+Here are the launch facts of `tern`, an imaginary agent that starts with
+`tern chat`, keeps its data under the directory `TERN_HOME` names, and cannot
+resume:
+
+```json5 launch
+{
+  sessionVariables: { sessionId: null, projectDir: null, dataDir: "TERN_HOME" },
+  launch: {
+    program: "tern",
+    env: [],
+    startArgs: ["chat"],
+    resumeArgs: null,
+    addDirFlag: "--include",
+  },
+}
+```
+
+A tern session in `/p`, with the added directory `/lib`, under the data
+directory `/h`, resumes before its first conversation as:
+
+```sh launch:start
+cd /p && TERN_HOME=/h tern chat --include /lib
+```
+
+Claude Code's definition (`src/agents/claude-code.ts`) is the real one to
+read.
 
 ## The pane, end to end
 

@@ -1,17 +1,23 @@
-// The gates a test builds a piece against. Each call makes its own, so nothing
-// here is shared between tests or between files, and a gate derives from the
-// config alone: no key the daemon's links hold, as before any daemon armed.
+// The write gates a test reads off a config it built by hand: what the loader
+// derives for a config it validates (src/config/gates/action-gates.ts).
 
-import type { DslConfig } from "../../src/config/dsl-types";
-import { createGates, type Gates } from "../../src/daemon/foundations/gates";
-import type { Gate } from "../../src/daemon/foundations/validator-registry";
+import type { DslConfig, ValidatedConfig } from "../../src/config/dsl-types";
+import { deriveActionGates } from "../../src/config/gates/action-gates";
+import { configGateOf } from "../../src/config/gates/config-validators";
+import { stateGateOf } from "../../src/config/gates/state-validators";
+import type { Gate } from "../../src/config/gates/validator-registry";
 
-export function bareGates(): Gates {
-  return createGates({ state: [], config: [] });
-}
+export const stateGate = (config: DslConfig): Gate => stateGateOf(config);
 
-export const stateGate = (config: DslConfig): Gate =>
-  bareGates().state.gateFor(config);
+export const configGate = (config: DslConfig): Gate => configGateOf(config);
 
-export const configGate = (config: DslConfig): Gate =>
-  bareGates().config.gateFor(config);
+// A config built by hand, with the gates the loader would carry on it: what a
+// click reads, for a test whose config never went through a load.
+export const gated = (config: DslConfig): ValidatedConfig => {
+  const derived = deriveActionGates(config);
+  if (derived.kind === "conflict")
+    throw new Error(
+      `the test's config conflicts: ${derived.issues.map((i) => i.message).join("; ")}`,
+    );
+  return { ...config, gates: derived.gates } as ValidatedConfig;
+};

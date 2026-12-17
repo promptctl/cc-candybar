@@ -6,16 +6,16 @@ trap 'rm -rf "$work"' EXIT
 swiftc -target "$(uname -m)-apple-macos12.0" -typecheck "$here"/*.swift
 swiftc -o "$work/wire" "$here/WindowWire.generated.swift" "$here/tests/window-wire/main.swift"
 "$work/wire"
-swiftc -o "$work/expectations" "$here/Geometry.swift" "$here/AdapterGeometry.swift" "$here/PanelOrder.swift" "$here/TabQuestion.swift" "$here/tests/main.swift"
+swiftc -o "$work/expectations" "$here/Geometry.swift" "$here/AdapterGeometry.swift" "$here/PanelOrder.swift" "$here/TabQuestion.swift" "$here/tests/TestDisplay.swift" "$here/tests/main.swift"
 "$work/expectations"
 
-# Also exercise AppKit's cross-process window ordering on a Mac with a window
-# server (including a locked desktop). This opens only test-owned windows.
+# The cross-process stacking check needs the hosted Mac's private display.
 if [ "${1:-}" = --window-server ]; then
-    swiftc -o "$work/fixture" "$here/PanelOrder.swift" "$here/tests/stacking/main.swift"
+    swiftc -o "$work/fixture" "$here/PanelOrder.swift" "$here/tests/TestDisplay.swift" "$here/tests/stacking/main.swift"
     # Sibling sessions run one helper executable, distinct from the target app.
     cp "$work/fixture" "$work/panel-helper"
     "$work/fixture" "$work/panel-helper"
+    shift
 fi
 
 # Exercise the actual staged JS bridge with a private Unix socket on macOS.

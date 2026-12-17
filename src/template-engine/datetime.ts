@@ -236,47 +236,31 @@ const SECOND = 1_000,
   DAY = 24 * HOUR;
 const MONTH = 31 * DAY,
   YEAR = 366 * DAY;
+// The civil unit each Go reference token reads. A zone token changes only at
+// a zone transition, so its unit is unbounded.
+const TOKEN_UNITS: ReadonlyArray<readonly [number, readonly string[]]> = [
+  // The clock reads milliseconds, so every fraction changes each one.
+  [1, [".000", ".999", ".000000", ".999999", ".000000000", ".999999999"]],
+  [SECOND, ["5", "05"]],
+  [MINUTE, ["4", "04"]],
+  [HOUR, ["3", "03", "15"]],
+  [12 * HOUR, ["PM", "pm"]],
+  [DAY, ["2", "02", "_2", "Mon", "Monday"]],
+  [MONTH, ["1", "01", "Jan", "January"]],
+  [YEAR, ["06", "2006"]],
+  [Infinity, ["MST", "Z07", "-07", "Z0700", "-0700", "Z07:00", "-07:00"]],
+];
+const TOKEN_UNIT: ReadonlyMap<string, number> = new Map(
+  TOKEN_UNITS.flatMap(([unit, tokens]) => tokens.map((t) => [t, unit])),
+);
+
+// [LAW:no-silent-failure] Every token the formatter consumes has a row: one
+// missing would otherwise redraw at some guessed rate.
 function tokenUnit(token: string): number {
-  if (token.startsWith(".")) return 1;
-  switch (token) {
-    case "5":
-    case "05":
-      return SECOND;
-    case "4":
-    case "04":
-      return MINUTE;
-    case "3":
-    case "03":
-    case "15":
-      return HOUR;
-    case "PM":
-    case "pm":
-      return 12 * HOUR;
-    case "2":
-    case "02":
-    case "_2":
-    case "Mon":
-    case "Monday":
-      return DAY;
-    case "1":
-    case "01":
-    case "Jan":
-    case "January":
-      return MONTH;
-    case "06":
-    case "2006":
-      return YEAR;
-    case "MST":
-    case "Z07":
-    case "-07":
-    case "Z0700":
-    case "-0700":
-    case "Z07:00":
-    case "-07:00":
-      return Infinity;
-    default:
-      return 1;
-  }
+  const unit = TOKEN_UNIT.get(token);
+  if (unit === undefined)
+    throw new Error(`Go layout token "${token}" has no civil unit`);
+  return unit;
 }
 
 function nextCivil(
@@ -372,17 +356,17 @@ export function dateFunctions(timeZone: string, clock: Clock): FuncMap {
       previous = { zone, calendar: destination(zone) };
     return previous.calendar;
   };
-  const sprig = sprigDatetimeIn(
-    () => clock.civilDate(),
-    () => timeZone,
-    (date, zone) => forZone(zone).partsAt(date),
-    (text) => dateInput(text, calendar),
-    (from, until) =>
+  const sprig = sprigDatetimeIn({
+    clock: () => clock.civilDate(),
+    timeZone: () => timeZone,
+    parts: (date, zone) => forZone(zone).partsAt(date),
+    parseString: (text) => dateInput(text, calendar),
+    onAgoValidity: (from, until) =>
       clock.frame().onValidity?.({
         validFrom: dateBoundary(from),
         validUntil: dateBoundary(until),
       }),
-  );
+  });
   const describe = (date: Date): string => {
     const zone = calendar.nameAt(date, "long");
     const local = apply(

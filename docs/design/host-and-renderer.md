@@ -243,7 +243,7 @@ Nothing falls back to another renderer or another data source, and nothing draws
 
 One wide event per unit of work, under one correlation id:
 
-- **The host,** per input delivered: renderer, session, input kind, mailbox wait, the renderer's `took`, the effects returned and each outcome, and the world state's `seq` the renderer last held. Per world-state push and per source run, as Proposal 1 §21. Per renderer start and end, with its bundle.
+- **The host,** per input delivered: renderer, session, input kind, mailbox wait, the renderer's `took`, and the effects returned and each outcome. Per world-state push and per source run, as Proposal 1 §21. Per renderer start and end, with its bundle.
 - **A renderer** writes nothing. Its turn record (the event kind, the state revision it left, what it drew and what it settled for) is part of its output, and the host writes it beside the input's event.
 - **A turn's first failure determines its outcome.** Each store contributes its writes independently. A failed subscription collection keeps the previous declaration while the wake still moves. Any pruning owed by an offered config resumes on the next successful collection. The host reports later failures alongside the first and takes the writes this turn collected before it serves the next input.
 
@@ -369,7 +369,16 @@ A session selects its bundle with `CC_CANDYBAR_NAME`. The selected config sets w
 
 The host signs frames with the execution identity. A terminal drawn by the WebKit engine of bundle `main` carries `main~webkit` in its links. Stats, logs and the recording command use that same spelling. Config changes and GUI restarts retain the host's session state. A lost GUI connection returns a renderer-unavailable diagnostic to its bound terminals until a replacement answers. The Node terminals have their own mailbox.
 
-On macOS the memory limit charges the helper and the WebContent, GPU and Networking services that its launchd process domain identifies. Stats report their total as `webkit_phys_footprint`. Membership changes or missing samples produce an unread measurement with the reason. JavaScriptCore heap size and V8 heap snapshots are unavailable for this engine. To exercise the host and both engines together, build the bundle and native helper, then run `pnpm test:process --runInBand --testPathPatterns=webkit-renderer`.
+On macOS the memory limit charges the helper and the WebContent, GPU and Networking services that its launchd process domain identifies. Stats report their total as `webkit_phys_footprint`. Membership changes or missing samples produce an unread measurement with the reason. JavaScriptCore heap size and V8 heap snapshots are unavailable for this engine.
+
+To exercise the host and both engines locally, build the bundle and native helper, then run `pnpm test:process --runInBand --testPathPatterns=webkit-renderer`. Local tests keep WebKit off screen. The [WebKit panel lifetime workflow](https://github.com/promptctl/cc-candybar/actions/workflows/webkit-lifetime.yml) runs the visible tests on its own Mac.
+
+To replay a real session before and after a renderer restart in headless Chrome, replace `RUN_ID` with the workflow run ID.
+
+```sh
+gh run download RUN_ID -n webkit-live-checkpoint -D live-checkpoint
+CANDYBAR_CHECKPOINT_DIR="$PWD/live-checkpoint" pnpm test:process --runInBand --testPathPatterns=window-session-replay
+```
 
 
 ### Color animation in a related WebKit panel

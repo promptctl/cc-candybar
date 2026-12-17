@@ -1,26 +1,32 @@
-import { cellLen } from "@promptctl/rich-js";
+import {
+  needsCurrentColor,
+  pictureOf,
+  runColors,
+  type PanelRun,
+} from "../render/picture.js";
+import { cellLen, graphemes } from "@promptctl/rich-js";
 import type { PanelPaint } from "../bar-window/page-engine.js";
 
-export type Run = PanelPaint["rows"][number]["runs"][number];
+import { colorStops } from "./motion-ink.js";
+import { measureBar } from "./geometry.js";
 
-// [LAW:one-source-of-truth] DOM and canvas painting share the same defaults and reverse-color rules.
-function runForeground(run: Run, reverse = run.attrs?.includes("reverse")) {
-  return reverse ? (run.bg ?? "Canvas") : (run.fg ?? "CanvasText");
+// [LAW:effects-at-boundaries] Keep the authored chroma until the browser
+// maps it to the display. A terminal's truecolor hex would clip it to sRGB.
+export function motionContext(canvas: HTMLCanvasElement) {
+  return (
+    canvas.getContext("2d", { colorSpace: "display-p3" }) ??
+    canvas.getContext("2d")
+  );
 }
 
-function runBackground(run: Run, reverse = run.attrs?.includes("reverse")) {
-  return reverse ? (run.fg ?? "CanvasText") : (run.bg ?? "transparent");
-}
-
-export function runColors(run: Run) {
-  const reverse = run.attrs?.includes("reverse");
-  return {
-    color: runForeground(run, reverse),
-    backgroundColor: runBackground(run, reverse),
+export function ramp(...stops: Parameters<typeof colorStops>) {
+  const colors = colorStops(...stops);
+  return (gradient: CanvasGradient) => {
+    for (const [at, color] of colors) gradient.addColorStop(at, color);
+    return gradient;
   };
 }
 
-const clusters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const nativeEmoji = /[\p{Emoji_Presentation}\uFE0F\u20E3]/u;
 
 function isEmojiGlyph(text: string): boolean {
@@ -30,17 +36,17 @@ function isEmojiGlyph(text: string): boolean {
 // Leave multi-code-point emoji to the font rasterizer. Clipping a single
 // foreground paint to the entire glyph would flatten its original colors.
 export function glyphs(value: string) {
-  return Array.from(
-    clusters.segment(value),
-    ({ segment: text, index: offset }) => ({
-      text,
-      offset,
-      emoji: isEmojiGlyph(text),
-    }),
-  );
+  // [LAW:one-source-of-truth] The glyph slots and cell positions use Rich's
+  // boundaries, even when a WebKit build has older Unicode data.
+  let offset = 0;
+  return graphemes(value).map((text) => {
+    const glyph = { text, offset, emoji: isEmojiGlyph(text) };
+    offset += text.length;
+    return glyph;
+  });
 }
 
-type CanvasDocument = Document & {
+export type CanvasDocument = Document & {
   getCSSCanvasContext?(
     type: "2d",
     name: string,
@@ -53,7 +59,7 @@ interface PlacedRun {
   readonly top: number;
   readonly bottom: number;
   readonly until: number;
-  readonly run: Run;
+  readonly run: PanelRun;
   readonly foreground: string;
 }
 interface PlacedRow {
@@ -86,7 +92,7 @@ const mayReorder =
 // [LAW:one-source-of-truth] Glyph effects preserve terminal columns. UTF-16
 // offsets can change when one wide glyph is replaced by two ASCII glyphs.
 // [LAW:effects-at-boundaries] Reuse row-local scratch only inside this installed scene; swap the column map after validation so a rejected paint keeps its current geometry.
-function textMatches(rowText: string, runs: readonly Run[]): boolean {
+function textMatches(rowText: string, runs: readonly PanelRun[]): boolean {
   let offset = 0;
   for (const run of runs) {
     if (!rowText.startsWith(run.text, offset)) return false;
@@ -95,7 +101,7 @@ function textMatches(rowText: string, runs: readonly Run[]): boolean {
   return offset === rowText.length;
 }
 
-function joinRunText(runs: readonly Run[]): string {
+function joinRunText(runs: readonly PanelRun[]): string {
   let text = "";
   for (const run of runs) text += run.text;
   return text;
@@ -112,8 +118,9 @@ function updateText(row: PlacedRow, text: string): boolean {
   slotEmoji.fill(false);
   let column = 0,
     index = 0,
-    runIndex = 0;
-  for (const { segment, index: offset } of clusters.segment(text)) {
+    runIndex = 0,
+    offset = 0;
+  for (const segment of graphemes(text)) {
     const emoji = isEmojiGlyph(segment);
     while (index < row.slots.length && row.slots[index]!.until <= column)
       index++;
@@ -129,7 +136,8 @@ function updateText(row: PlacedRow, text: string): boolean {
     // backgrounds and the font's native advance. Reconcile their new runs.
     const run = row.runs[runIndex];
     if (!run || column > run.until) return false;
-    columns.set(offset + segment.length, column);
+    offset += segment.length;
+    columns.set(offset, column);
   }
   if (column !== row.edges.length - 1) return false;
   for (let i = 0; i < row.slots.length; i++) {
@@ -151,10 +159,10 @@ function measure(
   bar: HTMLElement,
   source: PanelPaint["rows"],
 ): PlacedRow[] | undefined {
-  const doc = bar.ownerDocument;
+  const measured = measureBar(bar, pictureOf(source));
+  if (!measured) return;
   const base = bar.getBoundingClientRect();
   const placed: PlacedRow[] = [];
-  const range = doc.createRange();
   const positions: Array<{ element: HTMLElement; x: number; y: number }> = [];
   const offsets: Array<{
     element: HTMLElement;
@@ -175,6 +183,7 @@ function measure(
     const edges: number[] = [];
     const columns = new Map<number, number>([[0, 0]]);
     const slots: GlyphSlot[] = [];
+    const glyphs = measured.lines[y]!;
     let column = 0;
     const runs: PlacedRun[] = [];
     let text = "";
@@ -193,20 +202,19 @@ function measure(
         const node = slot.firstChild as Text | null;
         if (!node || node.nodeType !== Node.TEXT_NODE) return;
         const original = node.data;
-        const width = cellLen(original);
+        const glyph = glyphs[slots.length];
+        if (!glyph || glyph.text !== original) return;
+        const width = glyph.to - glyph.from;
         if (width < 1) return;
-        range.selectNodeContents(slot);
-        const cell = range.getBoundingClientRect();
-        const left = cell.left - base.left,
-          right = cell.right - base.left;
-        const prior = edges[column];
+        const { x: left, w } = glyph.advance;
+        const prior = edges[glyph.from];
         if (prior !== undefined && Math.abs(prior - left) > 1) return;
         // The continuation of a wide character can show two narrow glyphs.
         for (let n = 0; n <= width; n++)
-          edges[column + n] = left + ((right - left) * n) / width;
-        column += width;
+          edges[glyph.from + n] = left + (w * n) / width;
+        column = glyph.to;
         text += original;
-        columns.set(text.length, column);
+        columns.set(glyph.offset + original.length, glyph.to);
         slots.push({
           node,
           element: slot,
@@ -218,11 +226,12 @@ function measure(
       runs.push({
         until: column,
         run,
-        foreground: runForeground(run),
+        foreground: runColors(run).color,
         top: box.top - base.top,
         bottom: box.bottom - base.top,
       });
     }
+    if (slots.length !== glyphs.length) return;
     placed.push({
       text,
       runs,
@@ -248,7 +257,7 @@ function measure(
   return placed;
 }
 
-function sameGlyphStyle(run: Run, prior: Run): boolean {
+function sameGlyphStyle(run: PanelRun, prior: PanelRun): boolean {
   if (
     run.clickable !== prior.clickable ||
     run.action !== prior.action ||
@@ -256,34 +265,19 @@ function sameGlyphStyle(run: Run, prior: Run): boolean {
     run.underlineColor !== prior.underlineColor
   )
     return false;
-  const attrs = run.attrs,
+  const { attrs } = run,
     priorAttrs = prior.attrs;
-  if ((attrs?.length ?? 0) !== (priorAttrs?.length ?? 0)) return false;
-  for (let i = 0; i < (attrs?.length ?? 0); i++)
-    if (attrs![i] !== priorAttrs![i]) return false;
-  return true;
-}
-
-function needsCurrentColor(run: Run): boolean {
-  if (run.underline && !run.underlineColor) return true;
-  const attrs = run.attrs;
-  if (!attrs) return false;
-  for (const attr of attrs)
-    if (
-      attr === "strike" ||
-      attr === "overline" ||
-      attr === "frame" ||
-      attr === "encircle"
-    )
-      return true;
-  return false;
+  return (
+    attrs.length === priorAttrs.length &&
+    attrs.every((attr, i) => attr === priorAttrs[i])
+  );
 }
 
 // A spinner can change text without moving a single painted boundary.
 // Compare terminal columns, since equal UTF-16 lengths need not be equally wide.
 function samePaletteRow(
-  before: readonly Run[],
-  after: readonly Run[],
+  before: readonly PanelRun[],
+  after: readonly PanelRun[],
   oldColumns: ReadonlyMap<number, number>,
   columns: ReadonlyMap<number, number>,
 ): boolean {
@@ -302,17 +296,32 @@ function samePaletteRow(
   return true;
 }
 
+// Why the canvas cannot paint a view. A bar with no size yet is `passing`: it
+// paints once laid out. The rest are `lasting`, until the view or the WebKit
+// underneath it changes.
+export type Unpainted =
+  | { readonly kind: "passing"; readonly why: "empty" }
+  | {
+      readonly kind: "lasting";
+      readonly why: "no-css-canvas" | "unmeasured" | "no-context" | "refused";
+    };
+const lasting = (
+  why: Extract<Unpainted, { kind: "lasting" }>["why"],
+): Unpainted => ({ kind: "lasting", why });
+
 export function preparePalette(
   bar: HTMLElement,
   view: PanelPaint,
   scale: number,
+  current: PanelPaint = view,
 ) {
   const doc = bar.ownerDocument as CanvasDocument;
   const width = bar.clientWidth,
     height = bar.clientHeight;
-  if (!doc.getCSSCanvasContext || !width || !height) return;
+  if (!doc.getCSSCanvasContext) return lasting("no-css-canvas");
+  if (!width || !height) return { kind: "passing", why: "empty" } as const;
   const rows = measure(bar, view.rows);
-  if (!rows) return;
+  if (!rows) return lasting("unmeasured");
   const pixelsWide = Math.ceil(width * scale),
     pixelsHigh = Math.ceil(height * scale);
   function layer(name: string) {
@@ -335,7 +344,7 @@ export function preparePalette(
   // Build the complete palette offscreen before publishing it to those runs.
   const foreground = layer("candybar-ink"),
     background = layer("candybar-paper");
-  if (!foreground || !background) return;
+  if (!foreground || !background) return lasting("no-context");
   const ink = foreground.ink,
     paper = background.ink;
   bar.style.setProperty("--palette-size", width + "px " + height + "px");
@@ -349,12 +358,11 @@ export function preparePalette(
         ? defaultPaper
         : color;
   const snap = (pixel: number) => Math.round(pixel * scale) / scale;
-  let published: PanelPaint["rows"] | undefined;
   // [LAW:effects-at-boundaries] All DOM measurement belongs to scene
   // installation. A paint tick samples immutable coordinates and writes pixels.
-  const paint = (next: PanelPaint): boolean => {
+  const paint = (next: PanelPaint, previous?: PanelPaint["rows"]): boolean => {
     if (next.rows.length !== rows.length) return false;
-    let reuse = published !== undefined;
+    let reuse = previous;
     for (const [y, row] of next.rows.entries()) {
       const position = rows[y]!;
       const oldColumns = position.columns;
@@ -365,19 +373,11 @@ export function preparePalette(
       }
       if (
         reuse &&
-        !samePaletteRow(
-          published![y]!.runs,
-          row.runs,
-          oldColumns,
-          position.columns,
-        )
+        !samePaletteRow(reuse[y]!.runs, row.runs, oldColumns, position.columns)
       )
-        reuse = false;
+        reuse = undefined;
     }
-    if (reuse) {
-      published = next.rows;
-      return true;
-    }
+    if (reuse) return true;
     paper.clearRect(0, 0, width, height);
     ink.clearRect(0, 0, width, height);
     for (const [y, row] of next.rows.entries()) {
@@ -396,22 +396,20 @@ export function preparePalette(
           right = position.edges[to]!;
         while (position.runs[index] && position.runs[index]!.until <= from)
           index++;
-        const reverse = run.attrs?.includes("reverse");
-        const color = runForeground(run, reverse);
-        const backgroundColor = runBackground(run, reverse);
+        const { color, backgroundColor } = runColors(run);
         const currentColorSensitive = needsCurrentColor(run);
-        if (backgroundColor !== "transparent")
+        if (backgroundColor !== undefined)
           paper.fillStyle = resolve(backgroundColor);
         let paperFrom = from;
         for (let i = index; i < position.runs.length; i++) {
           const placed = position.runs[i]!;
           if (!sameGlyphStyle(run, placed.run)) return false;
-          // CSS draws outlines and inherited-decoration ink from currentColor.
+          // CSS draws rings and inherited-decoration ink from currentColor.
           // Use the semantic draw if that color would change under the canvas.
           if (currentColorSensitive && color !== placed.foreground)
             return false;
           const paperTo = Math.min(placed.until, to);
-          if (backgroundColor !== "transparent") {
+          if (backgroundColor !== undefined) {
             const x = snap(position.edges[paperFrom]!);
             const y = snap(Math.max(placed.top, position.top));
             paper.fillRect(
@@ -434,24 +432,37 @@ export function preparePalette(
     }
     background.publish();
     foreground.publish();
-    published = next.rows;
     return true;
   };
-  if (!paint(view)) return;
+  const restore = () => {
+    // React owns the semantic tree. Give it its last committed text before
+    // reconciliation or measurement, including glyphs whose strings it will reuse.
+    for (const row of rows)
+      for (const slot of row.slots) {
+        if (slot.node.data === slot.original) continue;
+        slot.node.data = slot.original;
+        if (slot.element.classList.contains("paint-emoji") !== slot.emoji)
+          slot.element.classList.toggle("paint-emoji", slot.emoji);
+      }
+    bar.classList.remove("painted");
+  };
+  // [LAW:no-ambient-temporal-coupling] Refit an accepted frame using the new
+  // geometry. If it no longer fits, leave the DOM ready for a fitted draw.
+  if (!paint(current)) {
+    restore();
+    return lasting("refused");
+  }
   bar.classList.add("painted");
+  // [LAW:one-source-of-truth] Reflow reads the same frame as palette reuse.
+  let published = current;
   return {
-    paint,
-    restore() {
-      // React owns the semantic tree. Give it its last committed text before
-      // reconciliation or measurement, including glyphs whose strings it will reuse.
-      for (const row of rows)
-        for (const slot of row.slots) {
-          if (slot.node.data === slot.original) continue;
-          slot.node.data = slot.original;
-          if (slot.element.classList.contains("paint-emoji") !== slot.emoji)
-            slot.element.classList.toggle("paint-emoji", slot.emoji);
-        }
-      bar.classList.remove("painted");
+    kind: "painter" as const,
+    paint(next: PanelPaint): boolean {
+      if (!paint(next, published.rows)) return false;
+      published = next;
+      return true;
     },
+    presented: (): PanelPaint => published,
+    restore,
   };
 }

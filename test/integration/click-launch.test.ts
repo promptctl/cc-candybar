@@ -1,3 +1,4 @@
+import { PROCESS_MAIN } from "../helpers/process-main";
 // A click's launch of a program (src/renderer/verbs/index.ts): one that fails
 // says what the launch itself said of why, so the click's reply and its event
 // carry the cause, not only the class of failure.
@@ -53,7 +54,7 @@ describe("clickLaunch", () => {
           signal: null,
           error: "too many click.pbcopy launches",
         }),
-        { bin: "/usr/bin/pbcopy", stdinInput: "x", category: "click.pbcopy" },
+        { bin: "/usr/bin/pbcopy", args: [], stdinInput: "x", category: "click.pbcopy" },
         "pbcopy",
         "copied",
       ),
@@ -67,14 +68,14 @@ describe("clickLaunch", () => {
     const clock = heldClock(new Date(0));
     const closing = new AbortController();
     const { launcher, spawner } = fakeLauncher(clock, {
-      inherited: {},
+      ...PROCESS_MAIN, inherited: {},
       signal: closing.signal,
     });
     spawner.program((bin) => bin === "/example/opener", hangs());
     try {
       const result = clickLaunch(
         clickLaunchVia(launcherIn(launcher, OWNER_CONTEXT)),
-        { bin: "/example/opener", category: "click.open" },
+        { bin: "/example/opener", args: [], category: "click.open" },
         "opening a file",
         "opened",
       );

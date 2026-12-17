@@ -50,50 +50,10 @@ export const drewRender = (line: string): boolean =>
 const listedBy = (event: string, name: string): string[] =>
   (fieldsOf(event).get(name) ?? "-").split(",").filter((v) => v !== "-");
 
-// What the request waited for and its last draw still owed (`owed=`): the
-// draw's own statement, the one thing the host's wait reads.
-const owedBy = (event: string): string[] => listedBy(event, "owed");
-
-// The values no request waits for: each draws pending on a first bar and lands
-// through its owner's refresh, which that owner logs as `<source> refresh`.
-const UNWAITED: ReadonlyArray<{
-  readonly name: RegExp;
-  readonly lands: string;
-}> = [
-  { name: /^git\.pr[A-Z]/, lands: "] pr refresh " },
-  { name: /^today\./, lands: "] today refresh " },
-];
-
-// The log lines that land the values a render drew pending, when every one of
-// them is a value no request waits for; none otherwise, since a render that
-// drew any other value pending is the one the deadline or a bug explains.
-export function owedLandings(event: string): readonly string[] {
-  const pending = listedBy(event, "pending");
-  const owed = pending.map(
-    (name) => UNWAITED.find((u) => u.name.test(name))?.lands,
-  );
-  return owed.length > 0 && owed.every((l) => l !== undefined)
-    ? [...new Set(owed as string[])]
-    : [];
-}
-
 // A render event that drew any value pending: one with no `pending=` (a
 // render that failed before its draw) drew none.
 export const drewPending = (event: string): boolean =>
   listedBy(event, "pending").length > 0;
-
-// An answered render whose values are still on their way: its draw owed a
-// source, or drew only values no request waits for, pending. A value a run
-// superseded is pending by design and owed to no one, so it is neither.
-export const drewAwaitedPending = (event: string): boolean =>
-  owedBy(event).length > 0 || owedLandings(event).length > 0;
-
-// [LAW:one-source-of-truth] The answer `renderRequest` asks again after: one
-// whose wait ended at the deadline with a source still owed, or that drew only
-// values no request waits for. The retry loop decides with this.
-export const retriedRender = (event: string): boolean =>
-  (owedBy(event).length > 0 && fieldsOf(event).get("ended") === "deadline") ||
-  (owedBy(event).length === 0 && owedLandings(event).length > 0);
 
 // A session's render events whose answer its client read, in log order: the
 // retry loop's read of the attempt whose frame it holds.

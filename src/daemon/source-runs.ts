@@ -21,6 +21,7 @@
 // The collector references a session's runs across each whole set of
 // subscriptions, so a view reopened within a turn's output keeps its runs.
 
+import { span } from "../proc/launcher.js";
 import { SourceFiles } from "./source-files.js";
 import { environmentOutput } from "./environment-output.js";
 import { observable, runInAction } from "mobx";
@@ -41,13 +42,19 @@ import {
 } from "./cache/file-events.js";
 import type { References } from "../utils/references.js";
 import { KeyedSource, NO_WATCH } from "../utils/keyed-source.js";
-import { failed, ok, type Asked, type Outcome } from "../utils/outcome.js";
+import {
+  failed,
+  ok,
+  type Asked,
+  type Outcome,
+  type Reading,
+} from "../utils/outcome.js";
 import { digestOf, ownValue } from "../utils/plain.js";
 import type {
   Environment,
   SessionEnvironment,
 } from "./foundations/session-env.js";
-import { settledLane, type Current } from "../utils/reading.js";
+import { settledLane } from "../utils/reading.js";
 import {
   type RefreshLedger,
   REFRESH_TRIGGERS,
@@ -66,7 +73,7 @@ import type { SourceRunsStats } from "./foundations/stats-snapshot";
 // of the daemon, and so for every declaration sharing it. A run past it is
 // failed in its read phase, naming the bound.
 // [LAW:no-mode-explosion] Not a config knob: one bound, named where chosen.
-export const SHELL_READ_TIMEOUT_MS = 10_000;
+export const SHELL_READ_TIMEOUT_MS = span(10_000);
 
 // ─── Readers ─────────────────────────────────────────────────────────────────
 
@@ -331,7 +338,7 @@ const derived = (filePath: string): PathsWatch =>
 // its watch's fault, read the same way; and the digest, for the record.
 export interface SourceLane {
   readonly digest: string;
-  current(): Current<JsonValue>;
+  current(): Reading<JsonValue>;
   // Why the run cannot be trusted to answer: the judge refused it, or its
   // watch may be missing changes to its path. `null` when the run was
   // accepted and hears every place its path can change, or watches nothing.

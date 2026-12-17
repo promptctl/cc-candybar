@@ -27,7 +27,13 @@
 // re-exports below keep the import surface stable for every consumer.
 
 import nodePath from "path-browserify";
-import type { LoadSource, PluginFile, Stray } from "./config-snapshot.js";
+import type {
+  Layer,
+  LoadSource,
+  PluginFile,
+  Stray,
+} from "./config-snapshot.js";
+import type { LayerRole } from "./layer-role.js";
 import {
   type DslConfig,
   type InsertCell,
@@ -35,6 +41,9 @@ import {
   type ValidatedConfig,
 } from "./dsl-types.js";
 import { listResolvablePaletteNames } from "../themes/policy.js";
+import { deriveActionGates } from "./gates/action-gates.js";
+import { largestLoadingSet, type Verdict } from "./loader/largest-set.js";
+import { judgeTemplates } from "./loader/judge-templates.js";
 import {
   ConfigError,
   editabilityNotice,
@@ -52,6 +61,7 @@ import {
   type ValidateCtx,
 } from "./loader/validate-core.js";
 import { mergeWithDefault } from "./loader/merge.js";
+import { validatePlacements } from "./loader/addressed.js";
 import { validateGlobals, validateThemeDefaults } from "./loader/globals.js";
 import { resolveVariableTypes, validateVariables } from "./loader/variables.js";
 import {
@@ -80,6 +90,7 @@ import {
 import { SETTINGS_NS } from "./reserved-names.js";
 import {
   actionHomeOf,
+  unscopedPresetNotices,
   validateActions,
   type ActionHome,
 } from "./loader/actions.js";
@@ -217,6 +228,8 @@ export function noProject(home: string): LoadContext {
  */
 export function loadConfigSource(
   path: string,
+  // The file's place in the chain: which levels draw it.
+  role: LayerRole,
   source: string,
   dflt: DslConfig,
   ctx: LoadContext,
@@ -228,23 +241,29 @@ export function loadConfigSource(
   // rather than the config that lists it. The names the file may author as a
   // delta are the segments of that very layer.
   // A name a dropped plugin owns is a delta too: its stand-in is the base.
-  const parsed = parseDslFile(path, source, allowedPalettes, (refs, names) => {
-    const layer = layPlugins(
-      listedPlugins(refs, path, ctx.listed),
-      ctx,
-      { config: dflt, rendering: ctx.beneath.rendering },
-      path,
-      allowedPalettes,
-    );
-    const owning = dropsOwning(layer, ctx.beneath.dropped);
-    return {
-      inherited: new Set([
-        ...inheritableSegmentNames(layer.config),
-        ...names.filter((n) => owning(n).length > 0),
-      ]),
-      layer: { plugins: layer, owning },
-    };
-  });
+  const parsed = parseDslFile(
+    path,
+    role,
+    source,
+    allowedPalettes,
+    (refs, names) => {
+      const layer = layPlugins(
+        listedPlugins(refs, path, ctx.listed),
+        ctx,
+        { config: dflt, rendering: ctx.beneath.rendering },
+        path,
+        allowedPalettes,
+      );
+      const owning = dropsOwning(layer, ctx.beneath.dropped);
+      return {
+        inherited: new Set([
+          ...inheritableSegmentNames(layer.config),
+          ...names.filter((n) => owning(n).length > 0),
+        ]),
+        layer: { plugins: layer, owning },
+      };
+    },
+  );
   const { plugins, owning } = parsed.layer;
   const standing = withDroppedPlacements(
     mergeWithDefault(parsed.raw, plugins.config),
@@ -331,22 +350,22 @@ function strayDrop({ path: file, scope }: Stray): DroppedPlugin {
  * the config the layers below it built (the bundled default and the installed
  * plugins at the bottom), through the very merge the bundled default takes —
  * so a layer may declare only what differs, a segment the user declared
- * included (brandon-plugins-ktag.8th). The top layer's validation is the
- * config that renders, and the only one a good chain pays for; when it fails,
- * the layers below are validated over the layers they join, lowest first, and
- * the first that fails is the error — so a broken file fails naming ITS path
- * and line, never the file above it.
+ * included (brandon-plugins-ktag.8th).
+ *
+ * A broken file never takes the others down: the load takes the largest set
+ * of the chain's files that loads (largest-set.ts), and each file left out
+ * is `broken`, with the error that left it out.
  *
  * [LAW:effects-at-boundaries] Every text and every fact about the disk is the
  * snapshot's: the load opens no file, so a writer proves the text it is about
  * to write by handing in a snapshot that holds it. `home` is what a `~` in a
- * plugin's data path expands to. `trace` hears each layer's advisories before
- * its validation runs, so a caller still holds them when a layer throws; the
- * throw itself names the file it is blamed on. The snapshot's own notices are
- * the caller's to show: the load reads none.
+ * plugin's data path expands to. `trace` hears the advisories of the chain
+ * taken. The snapshot's own notices are the caller's to show: the load reads
+ * none.
  *
- * [LAW:dataflow-not-control-flow] One fold; an empty chain validates the
- * bundled default through the same no-file load.
+ * [LAW:dataflow-not-control-flow] One fold over the sets; an empty chain, and
+ * a chain whose every file is broken, load the bundled default through the
+ * same no-file load.
  */
 export function loadSnapshot(
   snapshot: LoadSource,
@@ -355,33 +374,91 @@ export function loadSnapshot(
   trace: ChainTrace,
   allowedPalettes?: ReadonlySet<string>,
 ): LoadedChain {
-  const { plugins, base, layers } = mergeChain(
-    snapshot,
-    home,
-    dflt,
-    trace,
-    allowedPalettes,
-  );
-  return validateChain(plugins, base, layers, trace, allowedPalettes);
+  const files = snapshot.chain.filter((l) => l.content.kind !== "absent");
+  // [LAW:no-silent-failure] A ConfigError is a verdict on the files tried,
+  // carrying the advisories their texts earned before it; anything else is a
+  // defect and propagates.
+  const judge = (taken: readonly Layer[]): Judgement => {
+    const heard: Advisory[] = [];
+    const hears: ChainTrace = { warned: (w) => heard.push(...w) };
+    try {
+      const { plugins, base, layers } = mergeChain(
+        { ...snapshot, chain: taken },
+        home,
+        dflt,
+        hears,
+        allowedPalettes,
+      );
+      const loaded = validateChain(
+        plugins,
+        base,
+        layers,
+        hears,
+        allowedPalettes,
+      );
+      return { kind: "loaded", value: { loaded, heard } };
+    } catch (e) {
+      if (!(e instanceof ConfigError)) throw e;
+      return {
+        kind: "refused",
+        value: { error: e, heard: [...heard, ...e.warnings] },
+      };
+    }
+  };
+  const chosen = largestLoadingSet(files, judge);
+  // [LAW:no-silent-failure] The empty set is the bundled default with the
+  // installed plugins, each of which drops itself rather than failing it, so
+  // its refusal is a defect, thrown as the error it is: file and line.
+  if (chosen.kind === "none") throw chosen.refused.error;
+  const { loaded, heard } = chosen.loaded;
+  // [LAW:no-silent-failure] A file left out still says what its text earned,
+  // once, beside its error: the sets judged overlap, so they hear the same
+  // advisories.
+  const said = new Set(heard.map((a) => JSON.stringify(a)));
+  trace.warned([
+    ...heard,
+    ...chosen.left.flatMap(({ refused }) =>
+      refused.heard.filter((a) => {
+        const key = JSON.stringify(a);
+        if (said.has(key)) return false;
+        said.add(key);
+        return true;
+      }),
+    ),
+  ]);
+  return {
+    ...loaded,
+    broken: chosen.left.map(({ file, refused }) =>
+      about(file.path, refused.error),
+    ),
+  };
 }
 
-/**
- * What a file over `snapshot`'s chain inherits: the bundled default, the
- * installed plugins and every layer of the chain merged in order — the config
- * the next layer up merges over. [LAW:one-source-of-truth] The very merge the
- * chain load runs, stopped before its validation: a lower layer merges to the
- * same config whatever sits above it, so a prefix of a real chain is never
- * judged as if it were the chain that renders.
- */
-export function inheritedConfig(
-  snapshot: LoadSource,
-  home: string,
-  dflt: DslConfig,
-): DslConfig {
-  const { base, layers } = mergeChain(snapshot, home, dflt, {
-    warned: () => {},
-  });
-  return layers.at(-1)?.config ?? base;
+// [LAW:one-source-of-truth] The one error of a file that could not be read:
+// the load leaves it out in these words, and the bar names a file the host
+// cannot read now in them.
+export const unreadableFile = (path: string, error: string): ConfigError =>
+  new ConfigError(path, [{ path: "", message: `could not be read: ${error}` }]);
+
+type Judgement = Verdict<
+  {
+    readonly loaded: Omit<LoadedChain, "broken">;
+    readonly heard: readonly Advisory[];
+  },
+  { readonly error: ConfigError; readonly heard: readonly Advisory[] }
+>;
+
+// [LAW:one-source-of-truth] A file left out is named by its error alone: one
+// whose chain's error names another file says that error as its own.
+function about(file: string, error: ConfigError): ConfigError {
+  return error.file === file
+    ? error
+    : new ConfigError(file, [
+        {
+          path: "",
+          message: `the chain does not load with this file — ${error.message}`,
+        },
+      ]);
 }
 
 type MergedLayers = Array<LoadedFile & { path: string; config: DslConfig }>;
@@ -405,21 +482,18 @@ function mergeChain(
   };
   const base = plugins.config;
   const layers: MergedLayers = [];
-  for (const { path, content, listed } of snapshot.chain) {
+  for (const { path, role, content, listed } of snapshot.chain) {
     // [LAW:dataflow-not-control-flow] A layer not written yet is no layer of
     // the merge; a write creates it.
     if (content.kind === "absent") continue;
-    // [LAW:no-silent-failure] A layer that could not be read fails the load
-    // naming it, and the bar keeps its last good config: the chain without
-    // it is a config nobody wrote, which a read that fails for a moment
-    // would swap in under every setting the layer holds.
+    // [LAW:no-silent-failure] A layer that could not be read fails every set
+    // holding it, naming it, so the load leaves it out and says why.
     if (content.kind === "unreadable")
-      throw new ConfigError(path, [
-        { path: "", message: `could not be read: ${content.error}` },
-      ]);
+      throw unreadableFile(path, content.error);
     const below = layers.at(-1)?.plugins;
     const loaded = loadConfigSource(
       path,
+      role,
       content.text,
       layers.at(-1)?.config ?? base,
       {
@@ -449,7 +523,7 @@ function validateChain(
   layers: MergedLayers,
   trace: ChainTrace,
   allowedPalettes?: ReadonlySet<string>,
-): LoadedChain {
+): Omit<LoadedChain, "broken"> {
   // [LAW:no-silent-failure] An installed plugin is on only where a config
   // places it, so its drop is the config's problem only where the config
   // reaches it (a stand-in carries it); one nothing reaches is said in the
@@ -497,37 +571,20 @@ function validateChain(
       ),
     };
   }
-  try {
-    return {
-      layers,
-      base,
-      installed,
-      ...renderable(
-        validateRenderable(
-          top,
-          rendering,
-          top.path,
-          allowedPalettes,
-          layers.slice(0, -1).reverse(),
-        ),
-      ),
-    };
-  } catch (e) {
-    // [LAW:single-enforcer] Blame goes to the lowest layer that fails on its
-    // own, judged by the same tolerant validation the merged chain failed
-    // under: a placement a lower layer leaves undeclared only drops its cell
-    // there too, so it cannot stand in for the error that actually refused
-    // the chain. Each is judged over the layers it joins, as it loads.
-    for (const [i, layer] of layers.slice(0, -1).entries())
+  return {
+    layers,
+    base,
+    installed,
+    ...renderable(
       validateRenderable(
-        layer,
-        layer.plugins.rendering,
-        layer.path,
+        top,
+        rendering,
+        top.path,
         allowedPalettes,
-        layers.slice(0, i).reverse(),
-      );
-    throw e;
-  }
+        layers.slice(0, -1).reverse(),
+      ),
+    ),
+  };
 }
 
 export interface ChainTrace {
@@ -556,7 +613,14 @@ export interface LoadedChain {
   // The merged config with every layer's insert cells placed
   // (validateRenderable's `placed`).
   readonly placed: DslConfig;
+  // [LAW:no-silent-failure] Each file of the chain the load left out, with
+  // why, in chain order; empty when every file loads.
+  readonly broken: readonly BrokenFile[];
 }
+
+// A file of the chain the load left out: the error that left it out, which
+// names it (`file`).
+export type BrokenFile = ConfigError;
 
 export interface LoadedFile {
   readonly raw: RawDslConfig;
@@ -800,14 +864,15 @@ function judgeRenderable(
   };
   // [LAW:single-enforcer] The one refusal every stage throws through, so the
   // drops ride with whichever issue refuses the config.
+  const refuse = (): never => {
+    throw new ConfigError(
+      filePath,
+      [...issues, ...ctx.unplaced, ...ctx.inherited],
+      notices,
+    );
+  };
   const refuseIfIssues = (): void => {
-    if (issues.length > 0) {
-      throw new ConfigError(
-        filePath,
-        [...issues, ...ctx.unplaced, ...ctx.inherited],
-        notices,
-      );
-    }
+    if (issues.length > 0) refuse();
   };
   validateCrossReferences(ctx, merged, raw, presence);
   validateNoCycles(ctx, merged);
@@ -871,12 +936,31 @@ function judgeRenderable(
       resolveActionLayer(action),
     ]),
   );
+  const resolved = {
+    ...withChrome,
+    ...resolveVariableTypes(withChrome),
+    actions,
+  };
+  const derived = deriveActionGates(resolved);
+  if (derived.kind === "conflict") {
+    issues.push(...derived.issues);
+    return refuse();
+  }
+  const validated = { ...resolved, gates: derived.gates } as ValidatedConfig;
+  // [LAW:single-enforcer] Whether the config's templates build is judged over
+  // the very sites and scopes the build folds (foldSites): no text the loader
+  // takes can make the build throw.
+  const lineOf = keyLocator(source);
+  issues.push(
+    ...judgeTemplates(validated).map(({ at, message }) => ({
+      path: at.join("."),
+      message,
+      line: lineOf(at),
+    })),
+  );
+  refuseIfIssues();
   return {
-    config: {
-      ...withChrome,
-      ...resolveVariableTypes(withChrome),
-      actions,
-    } as ValidatedConfig,
+    config: validated,
     dropped,
     placed: merged,
     warnings: notices,
@@ -1020,7 +1104,7 @@ export function parseDslConfig(
   allowedPalettes: ReadonlySet<string> = new Set(listResolvablePaletteNames()),
   inheritedSegments: ReadonlySet<string> = NO_INHERITED_SEGMENTS,
 ): RawDslConfig {
-  return parseDslFile(filePath, source, allowedPalettes, () => ({
+  return parseDslFile(filePath, null, source, allowedPalettes, () => ({
     inherited: inheritedSegments,
     layer: null,
   })).raw;
@@ -1034,6 +1118,9 @@ export function parseDslConfig(
 // beside that error, not after it is fixed.
 function parseDslFile<L>(
   filePath: string,
+  // The file's level, or null for one beneath every level (the bundled
+  // default, a file judged alone).
+  level: LayerRole | null,
   source: string,
   allowedPalettes: ReadonlySet<string> | undefined,
   // The layer the file merges over, built from the plugins it lists, and the
@@ -1057,6 +1144,7 @@ function parseDslFile<L>(
   // Named before structural validation, so a refusal carries them too.
   const warnings = [
     ...(notice === null ? [] : [notice]),
+    ...unscopedPresetNotices(filePath, source, json),
     ...payloadDeclarationNotices(
       filePath,
       source,
@@ -1106,6 +1194,7 @@ function parseDslFile<L>(
     inherited,
     actionHomeOf(filePath),
     filePath,
+    level,
   );
 
   const advised = [...warnings];
@@ -1132,6 +1221,7 @@ function validateTopLevel(
   home: ActionHome,
   // The file being parsed: stamped on each `insert` cell it writes.
   file: string,
+  level: LayerRole | null,
 ): RawDslConfig {
   for (const key of Object.keys(raw)) {
     if (!TOP_LEVEL_KEYS.has(key)) {
@@ -1170,6 +1260,8 @@ function validateTopLevel(
     out.helpers = validateHelpers(ctx, raw.helpers);
   if (raw.plugins !== undefined)
     out.plugins = validatePluginRefs(ctx, raw.plugins);
+  if (raw.placements !== undefined)
+    out.placements = validatePlacements(ctx, raw.placements);
   // [LAW:one-source-of-truth] Group sugar synthesis runs AFTER every section
   // parsed: each group collected during the root walk emits its state var +
   // cycle action + toggle segment into the raw sections (so they merge over the
@@ -1183,7 +1275,7 @@ function validateTopLevel(
   // reads the sections before `synthesizeGroupDecls` writes its minted
   // `groups.` keys into them, or it refuses the loader's own keys as authored.
   refuseMintedKeys(ctx, out, checkMenuDecls(ctx, out));
-  synthesizeGroupDecls(ctx, out);
+  synthesizeGroupDecls(ctx, out, level);
   // [LAW:one-source-of-truth] Edit-mode's TOGGLE half (brandon-layout-edit-
   // 2gc.3) — unconditional, like the reservation above, so `edit.mode`/
   // `edit.toggle` exist in EVERY parsed file and a hand-authored trigger
@@ -1219,6 +1311,7 @@ const TOP_LEVEL_KEYS = new Set([
   "presets",
   "helpers",
   "plugins",
+  "placements",
 ]);
 
 // `plugins:` is a list of definition paths. Loading them is applyPlugins'

@@ -6,7 +6,10 @@
 
 import { REQUEST_TIMEOUT_MS } from "../../../src/daemon/foundations/request-deadline";
 import { fieldsOf } from "../../../src/utils/logfmt";
-import { interpretResponse } from "../../../src/daemon/client-transport";
+import {
+  interpretException,
+  interpretResponse,
+} from "../../../src/daemon/client-transport";
 import {
   PROTOCOL_VERSION,
   type ClickRequest,
@@ -22,15 +25,9 @@ import { logLines } from "../../../src/daemon/log";
 import { parseFrame, type Frame } from "../../../src/render/frame";
 import type { RenderEncoding } from "../../../src/render/encodings";
 import { holdsWithin, withBudget, type Condition, type What } from "../until";
+import { setTimeout as sleep } from "node:timers/promises";
 
-import {
-  answeredRenders,
-  drewAwaitedPending,
-  drewPending,
-  owedLandings,
-  retriedRender,
-  renderEventsOf,
-} from "./log";
+import { answeredRenders, drewPending, renderEventsOf } from "./log";
 import {
   endpointOf,
   REPLY_BUDGET_MS,
@@ -80,14 +77,43 @@ export type SessionRenderAsk = Omit<SessionRenderRequest, "v" | "encoding">;
 // new repo's first git reads, a config's first compile. A real client shows
 // those cells and the next tick shows them answered; a test asks again
 // inline, bounded. The answer's frame says whether it drew a value pending,
-// and one that did wrote its event, which says why. A case that means to see
-// the pending answer sends a request of its own (sendDaemonRequest).
-const PENDING_RETRY_BUDGET = 20;
+// and one that did wrote its event. A case that means to see the pending
+// answer sends a request of its own (sendDaemonRequest).
+//
+// The daemon answers at once, so a bound of asks would spend itself before a
+// slow value (git, the PR lookup) lands. The bound is a time budget, read on
+// the endpoint's clock, the one sendRender's deadline reads, and the asks are
+// spaced by a short interval rather than run back to back.
+const PENDING_BUDGET_MS = 10_000;
+const PENDING_ASK_INTERVAL_MS = 200;
 
 // [LAW:single-enforcer] The one rule for when an answer is asked again: one the
 // real client calls busy (interpretResponse). The caller's end bounds the asks.
 const askAgain = (kind: "render" | "click", resp: Response): boolean =>
   interpretResponse(kind, resp, () => resp).kind === "busy";
+
+// [LAW:types-are-the-program] A render's ask either got the daemon's answer
+// or reached the client's own deadline first, which the real client calls busy
+// (interpretException): a listener holds the socket and has not answered yet.
+// A starved runner reaches that deadline with the daemon still working. A
+// render is safe to ask again, so a lapse is a TIMEOUT the client told itself;
+// a click is not, since the daemon answers a click it has read with its own
+// outcome however long its turn takes, so a click's lapse is thrown.
+type RenderAsked =
+  | { readonly kind: "answered"; readonly resp: Response }
+  | { readonly kind: "lapsed" };
+
+async function askRender(
+  send: () => Promise<Response>,
+  end: AbortSignal,
+): Promise<RenderAsked> {
+  try {
+    return { kind: "answered", resp: await send() };
+  } catch (thrown) {
+    if (end.aborted || interpretException(thrown).kind !== "busy") throw thrown;
+    return { kind: "lapsed" };
+  }
+}
 
 // A session's render events whose reply its client read, in log order
 // (scripts/lib/daemon/log.ts).
@@ -164,7 +190,7 @@ export async function renderFrame(
 
 // [LAW:no-ambient-temporal-coupling] Its asks of a session are one at a time,
 // so the session's first event past an ask's count that drew pending is that
-// ask's: an earlier ask that drew pending was waited for, and an earlier one
+// ask's: an earlier ask that drew pending was asked again, and an earlier one
 // that did not drew nothing pending.
 async function askForFrame(
   target: DaemonTarget,
@@ -174,41 +200,44 @@ async function askForFrame(
   end: AbortSignal,
   asked: number,
 ): Promise<Frame> {
-  const { log } = endpointOf(target);
+  const { log, now } = endpointOf(target);
   const sessionId = request.hookData.session_id;
+  const startedAt = now();
   for (let attempt = 1; ; attempt++) {
     end.throwIfAborted();
     const before = answeredEvents(log, sessionId).length;
     const linesBefore = logLines(log).length;
-    const resp = await sendRender(target, request, "frame", replyBudgetMs, end);
+    const answer = await askRender(
+      () => sendRender(target, request, "frame", replyBudgetMs, end),
+      end,
+    );
     end.throwIfAborted();
+    // A timeout, the daemon's or the client's own, ends the client's wait
+    // while its render can still be in the mailbox. Wait for this attempt's
+    // settlement before asking again: the daemon's event for the request it
+    // answered, or after a lapse, any render event of the session since the
+    // ask. A backstop can also fire before a complete request was read. If
+    // there is no render event, ask again after a bounded backoff.
+    const settle = (req: string | null) =>
+      withBudget(
+        (tick) =>
+          holdsWithin(
+            () =>
+              renderEventsOf(logLines(log).slice(linesBefore), sessionId).some(
+                (line) => req === null || fieldsOf(line).get("req") === req,
+              ),
+            AbortSignal.any([end, tick]),
+          ),
+        Math.min(replyBudgetMs, REQUEST_TIMEOUT_MS * 2 ** (attempt - 1)),
+      );
+    if (answer.kind === "lapsed") {
+      await settle(null);
+      continue;
+    }
+    const { resp } = answer;
     if (!resp.ok) {
       if (askAgain("render", resp)) {
-        if (resp.code === "TIMEOUT") {
-          // A timeout ends the client's wait while its render can still be in
-          // the mailbox. Wait for this attempt's settlement before retrying.
-          // A backstop can also fire before a complete request was read. If
-          // there is no render event, retry with a bounded backoff.
-          const delay = Math.min(
-            replyBudgetMs,
-            REQUEST_TIMEOUT_MS * 2 ** (attempt - 1),
-          );
-          await withBudget(
-            (tick) =>
-              holdsWithin(
-                () =>
-                  renderEventsOf(
-                    logLines(log).slice(linesBefore),
-                    sessionId,
-                  ).some(
-                    (line) =>
-                      fieldsOf(line).get("req") === String(resp.request),
-                  ),
-                AbortSignal.any([end, tick]),
-              ),
-            delay,
-          );
-        }
+        if (resp.code === "TIMEOUT") await settle(String(resp.request));
         continue;
       }
       // [LAW:nothing-unseen] What the daemon logged across every attempt,
@@ -228,42 +257,24 @@ async function askForFrame(
     if (frame.pending.length === 0) return frame;
     // A frame that drew a value pending was no plain render, so its event is
     // written, once its reply's fate is known.
-    let event = "";
     await waitForLog(
-      () =>
-        (event =
-          answeredEvents(log, sessionId).slice(before).find(drewPending) ??
-          "") !== "",
+      () => answeredEvents(log, sessionId).slice(before).some(drewPending),
       `the render event of ${sessionId}'s answer, which drew ${frame.pending.join(",")} pending`,
     );
-    if (!drewAwaitedPending(event)) return frame;
-    // [LAW:no-silent-failure] Only a wait its deadline ended may leave a
-    // source owed: a request that ended any other way with one owed (a stamp
-    // that failed, a world state the renderer did not take) is a failure
-    // asking again would hide. A value still pending after every ask is the
-    // failure too. Both are named by the event that drew them, never a bar a
-    // later assertion trips over.
-    if (!retriedRender(event))
+    // [LAW:no-silent-failure] A value still pending at the budget's end fails
+    // the ask, naming what it drew and the event that drew it; no caller gets a
+    // pending frame as an answer.
+    if (now() - startedAt >= PENDING_BUDGET_MS) {
+      const drew = answeredEvents(log, sessionId)
+        .slice(before)
+        .filter(drewPending)
+        .at(-1);
       throw new Error(
-        `render ended owing a source before its deadline: ${event}`,
+        `${sessionId} still drew ${frame.pending.join(",")} pending after asking for ${now() - startedAt}ms; the render event that drew them: ${drew}`,
       );
-    if (attempt >= PENDING_RETRY_BUDGET)
-      throw new Error(
-        `render still drew pending after ${attempt} asks: ${event}`,
-      );
-    // [LAW:no-ambient-temporal-coupling] A value no request waits for is asked
-    // again once its owner logs the refresh that lands it, never after a guessed
-    // delay. The landing is logged after this ask began, since a value landed
-    // before it would have been drawn.
-    const owed = owedLandings(event);
-    if (owed.length > 0)
-      await waitForLog(
-        () =>
-          logLines(log)
-            .slice(linesBefore)
-            .some((line) => owed.some((o) => line.includes(o))),
-        `${owed.join(" or ")} after ${sessionId}'s answer`,
-      );
+    }
+    // [LAW:no-ambient-temporal-coupling] exception: no log line lands every source (an owner logs a refresh only for its unit-of-work triggers), so a fresh ask is the only observation that a pending value landed. The asks are spaced and bounded, and a value still pending at the bound fails loudly.
+    await sleep(PENDING_ASK_INTERVAL_MS, undefined, { signal: end });
   }
 }
 

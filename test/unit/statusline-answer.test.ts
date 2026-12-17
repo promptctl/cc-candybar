@@ -1,3 +1,4 @@
+import { keepsHost } from "../helpers/keeps-host";
 // A render request answered through its renderer (src/daemon/statusline-
 // answer.ts): the host answers the client with the one frame presented for the
 // request, a turn that presents none or throws is a failure naming the
@@ -28,8 +29,6 @@ import {
   answerStatusline,
   type Locate,
 } from "../../src/daemon/statusline-answer";
-import type { Moved } from "../../src/daemon/collector";
-import type { Awaiting } from "../../src/facts/awaited";
 import {
   publishingFrames,
   type PublishFrame,
@@ -86,7 +85,7 @@ const LOCATION = { main: "", worktree: "", subpath: "", noRepo: true };
 const locate = () => ABSENT;
 const CONTEXT = { ...REQ, location: LOCATION };
 // The world state the collector reads at the request's keys.
-const WORLD = { session: SESSION, seq: 4 } as unknown as WorldState;
+const WORLD = { session: SESSION } as unknown as WorldState;
 const NO_SUBSCRIPTIONS: Subscriptions = {
   sources: {},
   lanes: {},
@@ -118,16 +117,8 @@ const present = (id: number, request = REQUEST): Present => ({
   surface: "statusline",
   request,
   frame: FRAME,
-  awaiting: { kind: "settled", seq: 1 },
   trouble: NO_TROUBLE,
 });
-
-// The request's present, owing what `awaiting` says its draw owes.
-const owing = (id: number, awaiting: Awaiting): Present => ({
-  ...present(id),
-  awaiting,
-});
-const OWED: Awaiting = { kind: "owed", seq: 1, names: ["slow"] };
 
 // A turn's output with no subscriptions.
 const output = (
@@ -195,18 +186,19 @@ function scripted(
   };
 }
 
-// What a case's request meets in the host: the wait for its session's next
-// world state, how long it may take, and the daemon's close.
+// What a case's request meets in the host: the client's deadline, and the
+// daemon's close.
 interface Meets {
-  readonly moved?: (
-    session: unknown,
-    after: number,
-    signal: AbortSignal,
-  ) => Promise<Moved>;
-  readonly waitEndsAt?: number;
+  // When the client hangs up, on the monotonic clock; nothing for one that
+  // states no deadline.
+  readonly clientEndsAt?: number;
   readonly closing?: AbortSignal;
   // Whether the client has hung up.
   readonly gone?: () => boolean;
+  // The session's document as the collector holds it now; a case moves it.
+  readonly world?: { current: WorldState };
+  // Told the host before the request arrives, to queue inputs ahead of it.
+  readonly beforeRequest?: (host: ReturnType<typeof rendererHost>) => void;
   // Where the request's directory sits in its repository.
   readonly locate?: Locate;
   // What publishes the frame that answers it.
@@ -219,7 +211,10 @@ async function answer(
   renderer: Renderer,
   logged: string[] = [],
   subscribed: Subscriptions[] = [],
-  references: { count: number; sessions: string[] } = { count: 0, sessions: [] },
+  references: { count: number; sessions: string[] } = {
+    count: 0,
+    sessions: [],
+  },
   meets: Meets = {},
 ) {
   const facts: RequestFacts = [];
@@ -231,30 +226,31 @@ async function answer(
     references.sessions.push(session);
     return () => void references.count--;
   };
+  const world = meets.world ?? { current: WORLD };
+  const host = rendererHost(
+    DEFAULT_RENDERER_NAME,
+    CLOCK,
+    hostHeld(renderer, CLOCK.monotonic),
+    (_level, line) => logged.push(line),
+    {
+      subscribed: (subscriptions) => void subscribed.push(subscriptions),
+      frames: () => {},
+      stores: NO_STORES,
+      recorded: () => {},
+      referenceSession,
+    },
+    { ...NO_ACTS, unheard: meets.unheard ?? NO_ACTS.unheard },
+  );
+  meets.beforeRequest?.(host);
   const answered = await answerStatusline(
-    rendererHost(
-      DEFAULT_RENDERER_NAME,
-      CLOCK,
-      hostHeld(renderer, CLOCK.monotonic),
-      (_level, line) => logged.push(line),
-      {
-        subscribed: (subscriptions) => void subscribed.push(subscriptions),
-        frames: () => {},
-        stores: NO_STORES,
-        recorded: () => {},
-        referenceSession,
-      },
-      { ...NO_ACTS, unheard: meets.unheard ?? NO_ACTS.unheard },
-    ),
+    host,
     meets.publish ?? publishingFrames(TEST_SIGNER),
     {
       requested: (req) => {
         named.add(req.sighting.sessionId);
-        return WORLD;
       },
+      documentOf: () => world.current,
       referenceSession,
-      // A draw that owes nothing never waits.
-      moved: meets.moved ?? (async () => ({ kind: "gone" })),
     },
     CLOCK,
     meets.closing ?? NOT_CLOSING,
@@ -262,8 +258,12 @@ async function answer(
     REQ,
     TEST_ENVIRONMENT,
     REQUEST,
-    { waitEndsAt: meets.waitEndsAt ?? 0, gone: meets.gone ?? (() => false) },
+    {
+      clientEndsAt: meets.clientEndsAt ?? null,
+      gone: meets.gone ?? (() => false),
+    },
     facts,
+    keepsHost,
   );
   return { answered, facts: new Map(facts) };
 }
@@ -446,9 +446,7 @@ test("a renderer that rejects is the turn's failure, said on its line and on eve
       /^turn renderer=main input=effect-done sid=a-session effect=1 error=.*the renderer went away/,
     ),
   ]);
-  expect(onBars).toEqual([
-    "renderer main effect-done: the renderer went away",
-  ]);
+  expect(onBars).toEqual(["renderer main effect-done: the renderer went away"]);
   expect(subscribed).toEqual([NO_SUBSCRIPTIONS]);
 });
 
@@ -591,7 +589,38 @@ test("the session's context reaches the renderer first, with the world state rea
   expect(subscribed).toEqual([opened, drawn]);
 });
 
-test("the request holds its session from its context to its answer, wait included, the host holds it through each turn, and every hold is let go once each answers or throws", async () => {
+// [LAW:no-ambient-temporal-coupling] The gate holds the mailbox on an input
+// queued ahead of the request, so the request's context waits for its slot
+// while the collector's document moves.
+test("a context whose slot comes up after the document moved carries the newer document, not the one the request arrived with", async () => {
+  const NEWER = { session: SESSION, moved: true } as unknown as WorldState;
+  const world = { current: WORLD };
+  let open!: () => void;
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  const { renderer, contexts } = scripted(output([present(1)]));
+  const gated = eventRenderer(async (input) => {
+    if (input.event.kind === "due") await gate;
+    return renderer.answer(input);
+  });
+  let earlier: Promise<unknown> | undefined;
+  const pending = answer(gated, [], [], undefined, {
+    world,
+    beforeRequest: (host) => {
+      earlier = host.answer(() => ({ kind: "event", event: { kind: "due" } }));
+    },
+  });
+  // The request has arrived and its context is queued behind the held input.
+  world.current = NEWER;
+  open();
+  await earlier;
+  const { answered } = await pending;
+  expect(answered.resp).toEqual({ ok: true, frame: FRAME });
+  expect(contexts).toEqual([
+    { kind: "context", context: CONTEXT, worldState: NEWER },
+  ]);
+});
+
+test("the request holds its session from its context to its answer, the host holds it through each turn, and every hold is let go once each answers or throws", async () => {
   const threw = () => threwWith([], "x");
   for (const [config, request] of [
     [output([]), output([present(1)])],
@@ -610,198 +639,36 @@ test("the request holds its session from its context to its answer, wait include
       config.kind === "threw" ? ["context:2"] : ["context:2", "request:2"],
     );
     // Each turn's hold names the session the request's document was read for.
-    expect(new Set(references.sessions)).toEqual(new Set([REQ.sighting.sessionId]));
+    expect(new Set(references.sessions)).toEqual(
+      new Set([REQ.sighting.sessionId]),
+    );
     expect(references.count).toBe(0);
   }
 });
 
-describe("the request's draws, and its wait for what a draw owes", () => {
-  // A wait the case ends with `end`: a world state landing.
-  const held = () => {
-    let end = (_moved: Moved): void => {};
-    const moved = (_session: unknown, _after: number, signal: AbortSignal) =>
-      new Promise<Moved>((resolve) => {
-        end = resolve;
-        signal.addEventListener("abort", () => resolve({ kind: "gone" }));
-      });
-    return { moved, end: (m: Moved) => end(m) };
-  };
-
-  test("a draw that owes nothing answers at once, with no wait", async () => {
+describe("the request's one draw", () => {
+  test("a draw answers at once from the world state the request read, with no second draw", async () => {
     const { renderer, requests } = scripted(output([present(1)]));
-    const { answered, facts } = await answer(renderer, [], [], undefined, {
-      waitEndsAt: 5000,
-    });
+    const { answered, facts } = await answer(renderer);
     expect(answered.resp).toEqual({ ok: true, frame: FRAME });
     expect(requests).toHaveLength(1);
-    expect(facts.get("ended")).toBe("settled");
-    expect(facts.get("draws")).toBe("1");
-    expect(facts.get("cause")).toBe("-");
-  });
-
-  test("a draw that owes waits for a later world state and draws again; the frame it replaces is refused, never shown", async () => {
-    const waits: number[] = [];
-    const { renderer, requests, heard } = scripted([
-      output([owing(1, OWED)]),
-      output([owing(2, { kind: "settled", seq: 2 })]),
-    ]);
-    const { answered, facts } = await answer(renderer, [], [], undefined, {
-      moved: async (_session, after) => {
-        waits.push(after);
-        return { kind: "moved" };
-      },
-      waitEndsAt: 5000,
-    });
-    expect(answered.resp).toEqual({ ok: true, frame: FRAME });
-    expect(requests).toHaveLength(2);
-    // It waited past the world state the draw read.
-    expect(waits).toEqual([1]);
-    expect(facts.get("draws")).toBe("2");
-    expect(facts.get("ended")).toBe("settled");
-    await drained();
-    expect(heard).toMatchObject([
-      { kind: "effect-done", of: 1, outcome: { kind: "failed" } },
-    ]);
-  });
-
-  test("a wait that outlasts the client's deadline ends there, and the request answers with the frame it drew, owing", async () => {
-    const { renderer, requests } = scripted(output([owing(1, OWED)]));
-    const answering = answer(renderer, [], [], undefined, {
-      moved: held().moved,
-      waitEndsAt: 5000,
-    });
-    // The deadline is armed once the first draw is back and the wait begins.
-    while (CLOCK.pending() === 0) await drained();
-    CLOCK.advance(5000);
-    const { answered, facts } = await answering;
-    expect(answered.resp).toEqual({ ok: true, frame: FRAME });
-    expect(requests).toHaveLength(1);
-    expect(facts.get("ended")).toBe("deadline");
-  });
-
-  test("a draw owing with no time left answers at once, with no wait", async () => {
-    const { renderer, requests } = scripted(output([owing(1, OWED)]));
-    const { answered, facts } = await answer(renderer, [], [], undefined, {
-      moved: () => {
-        throw new Error("waited with no time left");
-      },
-      waitEndsAt: 0,
-    });
-    expect(answered.resp).toEqual({ ok: true, frame: FRAME });
-    expect(requests).toHaveLength(1);
-    expect(facts.get("ended")).toBe("deadline");
-  });
-
-  test("a draw owing what cannot come ends the request at once, naming the cause", async () => {
-    const { renderer, requests } = scripted(
-      output([
-        owing(1, {
-          kind: "stalled",
-          seq: 1,
-          names: ["slow"],
-          reason: "the owners could not be read",
-        }),
-      ]),
-    );
-    const { answered, facts } = await answer(renderer, [], [], undefined, {
-      moved: () => {
-        throw new Error("waited for what cannot come");
-      },
-      waitEndsAt: 5000,
-    });
-    expect(answered.resp).toEqual({ ok: true, frame: FRAME });
-    expect(requests).toHaveLength(1);
-    expect(facts.get("ended")).toBe("stalled");
-    expect(facts.get("cause")).toBe("the owners could not be read");
-  });
-
-  test("a redraw that reads no later world state than the draw before it ends the request, naming why, since what was stamped never reached the renderer", async () => {
-    const { renderer, requests } = scripted([
-      output([owing(1, OWED)]),
-      output([owing(2, { kind: "owed", seq: 1, names: ["slow"] })]),
-    ]);
-    const { answered, facts } = await answer(renderer, [], [], undefined, {
-      moved: async () => ({ kind: "moved" }),
-      waitEndsAt: 5000,
-    });
-    expect(answered.resp).toEqual({ ok: true, frame: FRAME });
-    expect(requests).toHaveLength(2);
-    expect(facts.get("ended")).toBe("stale");
-    expect(facts.get("cause")).toMatch(/world state 1 again/);
-    // What the first draw owed is what held the request.
-    expect(facts.get("waitedFor")).toBe("slow");
+    expect(facts.get("ended")).toBe("answered");
+    expect(facts.get("effects")).toBe("present:statusline");
   });
 
   test("a client gone before any draw is answered abandoned, and no draw is sent", async () => {
     const { renderer, requests } = scripted(output([present(1)]));
     const { answered, facts } = await answer(renderer, [], [], undefined, {
       gone: () => true,
-      waitEndsAt: 5000,
     });
     expect(answered.outcome).toMatchObject({ kind: "abandoned" });
     expect(requests).toHaveLength(0);
-    expect(facts.has("ended")).toBe(false);
-  });
-
-  test("a client that leaves while its draw waited is answered abandoned, the frame it drew refused and its draw named, not a throw", async () => {
-    let left = false;
-    const { renderer, requests, heard } = scripted(output([owing(1, OWED)]));
-    const { answered, facts } = await answer(renderer, [], [], undefined, {
-      gone: () => left,
-      moved: async () => {
-        left = true;
-        return { kind: "moved" };
-      },
-      waitEndsAt: 5000,
-    });
-    expect(answered.outcome).toMatchObject({ kind: "abandoned" });
-    expect(requests).toHaveLength(1);
     expect(facts.get("ended")).toBe("abandoned");
-    // The draw that ran is still on the record.
-    expect(facts.get("drew")).not.toBe("-");
-    await drained();
-    expect(heard).toMatchObject([
-      { kind: "effect-done", of: 1, outcome: { kind: "failed" } },
-    ]);
-  });
-
-  test("a client that leaves while its wait ends any other way is answered abandoned too, and the frame is refused", async () => {
-    let left = false;
-    const { renderer, heard } = scripted(output([owing(1, OWED)]));
-    const { answered, facts } = await answer(renderer, [], [], undefined, {
-      gone: () => left,
-      moved: async () => {
-        left = true;
-        return { kind: "gone" };
-      },
-      waitEndsAt: 5000,
-    });
-    expect(answered.outcome).toMatchObject({ kind: "abandoned" });
-    expect(facts.get("ended")).toBe("abandoned");
-    await drained();
-    expect(heard).toMatchObject([
-      { kind: "effect-done", of: 1, outcome: { kind: "failed" } },
-    ]);
-  });
-
-  test("a session no longer read ends the request with the frame it drew", async () => {
-    const { renderer } = scripted(output([owing(1, OWED)]));
-    const { answered, facts } = await answer(renderer, [], [], undefined, {
-      moved: async () => ({ kind: "gone" }),
-      waitEndsAt: 5000,
-    });
-    expect(answered.resp).toEqual({ ok: true, frame: FRAME });
-    expect(facts.get("ended")).toBe("gone");
   });
 
   test("a draw that threw ends the request at once with its failure", async () => {
     const { renderer, requests } = scripted(threwWith([], "x"));
-    const { answered, facts } = await answer(renderer, [], [], undefined, {
-      moved: () => {
-        throw new Error("waited after a throw");
-      },
-      waitEndsAt: 5000,
-    });
+    const { answered, facts } = await answer(renderer);
     expect(answered.resp).toMatchObject({ ok: false });
     expect(requests).toHaveLength(1);
     expect(facts.get("ended")).toBe("threw");
@@ -816,42 +683,12 @@ describe("the request's draws, and its wait for what a draw owes", () => {
     });
     const { answered, facts } = await answer(renderer, [], [], undefined, {
       closing: closing.signal,
-      waitEndsAt: 5000,
     });
     expect(facts.get("ended")).toBe("threw");
     expect(answered.resp).toMatchObject({
       ok: false,
       error: expect.stringContaining("template exploded"),
     });
-  });
-
-  test("the daemon's close ends the wait, and the request draws nothing more into the closing views", async () => {
-    const closing = new AbortController();
-    const { renderer, contexts, requests, heard } = scripted(
-      output([owing(1, OWED)]),
-    );
-    const { answered, facts } = await answer(renderer, [], [], undefined, {
-      // The close begins while the request waits.
-      moved: () => {
-        closing.abort();
-        return new Promise(() => {});
-      },
-      waitEndsAt: 5000,
-      closing: closing.signal,
-    });
-    expect(facts.get("ended")).toBe("closed");
-    expect(answered.outcome.kind).toBe("closing");
-    expect(contexts).toHaveLength(1);
-    expect(requests).toHaveLength(1);
-    expect(answered.resp).toMatchObject({
-      ok: false,
-      error: expect.stringContaining("the daemon closed"),
-    });
-    // The frame it drew is refused: nothing showed it.
-    await drained();
-    expect(heard).toMatchObject([
-      { kind: "effect-done", of: 1, outcome: { kind: "failed" } },
-    ]);
   });
 
   test("a request whose context turn comes up once the close has begun opens no view", async () => {
@@ -868,77 +705,13 @@ describe("the request's draws, and its wait for what a draw owes", () => {
       error: expect.stringContaining("the daemon closed"),
     });
   });
-
-  test("holds no place in the mailbox: an input sent during the wait is answered before the next draw", async () => {
-    const wait = held();
-    const order: string[] = [];
-    let draws = 0;
-    const host = rendererHost(
-      DEFAULT_RENDERER_NAME,
-      CLOCK,
-      hostHeld(
-        eventRenderer(async ({ event }) => {
-          order.push(event.kind);
-          if (event.kind !== "request") return output([]);
-          draws++;
-          return output([
-            draws === 1
-              ? owing(1, OWED)
-              : owing(2, { kind: "settled", seq: 2 }),
-          ]);
-        }),
-        CLOCK.monotonic,
-      ),
-      () => {},
-      {
-        subscribed: () => {},
-        frames: () => {},
-        stores: NO_STORES,
-        recorded: () => {},
-        referenceSession: () => () => {},
-      },
-      NO_ACTS,
-    );
-    const answering = answerStatusline(
-      host,
-      publishingFrames(TEST_SIGNER),
-      {
-        requested: () => WORLD,
-        referenceSession: () => () => {},
-        moved: wait.moved,
-      },
-      CLOCK,
-      NOT_CLOSING,
-      locate,
-      REQ,
-      TEST_ENVIRONMENT,
-      REQUEST,
-      { waitEndsAt: 5000, gone: () => false },
-      [],
-    );
-    await drained();
-    await host.deliver(
-      () => ({ kind: "event", event: { kind: "retire", session: SESSION } }),
-      [],
-    );
-    wait.end({ kind: "moved" });
-    await answering;
-    // The first draw's frame is replaced, so it is refused once the wait ends.
-    expect(order).toEqual([
-      "context",
-      "request",
-      "retire",
-      "effect-done",
-      "request",
-    ]);
-  });
 });
 
 // [LAW:verifiable-goals] What the request's event is judged by
 // (src/daemon/stated-troubles.ts): an answer that presented a frame says
-// whether its draws ended settled with nothing drawn pending; every answer
-// that reached its checkout states the checkout's failure and what the frame
-// its last draw made met, whatever became of that frame.
+// whether its draw drew nothing pending; every answer that reached its
+// checkout states the checkout's failure and what the frame its draw made met,
+// whatever became of that frame.
 describe("what an answer says its event is judged by", () => {
   const TROUBLE = {
     faults: '[{"level":"error","kind":"load","message":"bad"}]',
@@ -947,8 +720,10 @@ describe("what an answer says its event is judged by", () => {
     ],
   };
 
-  test("a settled draw that drew nothing pending is clean, and states what its frame met", async () => {
-    const { renderer } = scripted(output([{ ...present(1), trouble: TROUBLE }]));
+  test("a draw that drew nothing pending is clean, and states what its frame met", async () => {
+    const { renderer } = scripted(
+      output([{ ...present(1), trouble: TROUBLE }]),
+    );
     const { answered } = await answer(renderer);
     expect({ clean: answered.clean, stated: answered.stated }).toEqual({
       clean: true,
@@ -956,26 +731,11 @@ describe("what an answer says its event is judged by", () => {
     });
   });
 
-  test("a settled draw that drew a value pending is not clean", async () => {
+  test("a draw that drew a value pending is not clean", async () => {
     const { renderer } = scripted(
       output([{ ...present(1), frame: { ...FRAME, pending: ["git.branch"] } }]),
     );
     const { answered } = await answer(renderer);
-    expect(answered.clean).toBe(false);
-  });
-
-  test.each<[string, Awaiting]>([
-    ["ended at its deadline", OWED],
-    [
-      "stalled",
-      { kind: "stalled", seq: 1, names: ["slow"], reason: "unreadable" },
-    ],
-  ])("a draw that %s is not clean", async (_, awaiting) => {
-    const { renderer } = scripted(output([owing(1, awaiting)]));
-    const { answered } = await answer(renderer, [], [], undefined, {
-      waitEndsAt: 0,
-    });
-    expect(answered.outcome).toEqual({ kind: "ok" });
     expect(answered.clean).toBe(false);
   });
 
@@ -1014,45 +774,10 @@ describe("what an answer says its event is judged by", () => {
     ]);
   });
 
-  test("a client that leaves while its draw waited states what the frame it drew met", async () => {
-    let left = false;
-    const { renderer } = scripted(
-      output([{ ...owing(1, OWED), trouble: TROUBLE }]),
-    );
-    const { answered } = await answer(renderer, [], [], undefined, {
-      gone: () => left,
-      moved: async () => {
-        left = true;
-        return { kind: "moved" };
-      },
-      waitEndsAt: 5000,
-    });
-    expect(answered.outcome).toMatchObject({ kind: "abandoned" });
-    expect({ clean: answered.clean, stated: answered.stated }).toEqual({
-      clean: false,
-      stated: { session: SESSION, checkoutError: null, trouble: TROUBLE },
-    });
-  });
-
-  test("a close while its draw waited states what the frame it drew met", async () => {
-    const closing = new AbortController();
-    const { renderer } = scripted(
-      output([{ ...owing(1, OWED), trouble: TROUBLE }]),
-    );
-    const { answered } = await answer(renderer, [], [], undefined, {
-      moved: () => {
-        closing.abort();
-        return new Promise(() => {});
-      },
-      waitEndsAt: 5000,
-      closing: closing.signal,
-    });
-    expect(answered.outcome.kind).toBe("closing");
-    expect(answered.stated).toMatchObject({ trouble: TROUBLE });
-  });
-
   test("a frame that could not be encoded states what it met", async () => {
-    const { renderer } = scripted(output([{ ...present(1), trouble: TROUBLE }]));
+    const { renderer } = scripted(
+      output([{ ...present(1), trouble: TROUBLE }]),
+    );
     const { answered } = await answer(renderer, [], [], undefined, {
       publish: () => {
         throw new Error("the frame would not publish");
@@ -1060,68 +785,5 @@ describe("what an answer says its event is judged by", () => {
     });
     expect(answered.outcome).toMatchObject({ kind: "threw" });
     expect(answered.stated).toMatchObject({ trouble: TROUBLE });
-  });
-
-  // The event states one frame: what it met, and what its draw recorded.
-  test.each<[string, RendererOutput]>([
-    ["throws", threwWith([["lanes", "redraw"]], "boom")],
-    ["presents nothing", output([], [["lanes", "redraw"]])],
-  ])("a replaced frame whose redraw %s still states what the frame met, and records it", async (_, redraw) => {
-    const { renderer } = scripted([
-      output([{ ...owing(1, OWED), trouble: TROUBLE }], [["lanes", "frame"]]),
-      redraw,
-    ]);
-    const { answered, facts } = await answer(renderer, [], [], undefined, {
-      moved: async () => ({ kind: "moved" }),
-      waitEndsAt: 5000,
-    });
-    expect(answered.outcome.kind).not.toBe("ok");
-    expect(answered.stated).toMatchObject({ trouble: TROUBLE });
-    expect(facts.get("lanes")).toBe("frame");
-  });
-
-  test("a replaced frame whose redraw the close refuses still states what the frame met", async () => {
-    const closing = new AbortController();
-    const { renderer, requests } = scripted(
-      output([{ ...owing(1, OWED), trouble: TROUBLE }], [["lanes", "frame"]]),
-    );
-    const { answered, facts } = await answer(renderer, [], [], undefined, {
-      moved: async () => {
-        closing.abort();
-        return { kind: "moved" };
-      },
-      waitEndsAt: 5000,
-      closing: closing.signal,
-    });
-    expect(answered.outcome.kind).toBe("closing");
-    expect(requests).toHaveLength(1);
-    expect(answered.stated).toMatchObject({ trouble: TROUBLE });
-    expect(facts.get("lanes")).toBe("frame");
-  });
-
-  test("a throw past the lookup is answered as a failure that states the checkout and the frame drawn, which is settled once", async () => {
-    const { renderer, heard } = scripted(
-      output([{ ...owing(1, OWED), trouble: TROUBLE }]),
-    );
-    const { answered } = await answer(renderer, [], [], undefined, {
-      locate: () => failed("ELOOP: too many symbolic links", "read"),
-      moved: async () => {
-        throw new Error("the wait broke");
-      },
-      waitEndsAt: 5000,
-    });
-    expect(answered.outcome).toMatchObject({
-      kind: "threw",
-      message: expect.stringContaining("the wait broke"),
-    });
-    expect(answered.stated).toEqual({
-      session: SESSION,
-      checkoutError: "ELOOP: too many symbolic links",
-      trouble: TROUBLE,
-    });
-    await drained();
-    expect(heard).toMatchObject([
-      { kind: "effect-done", of: 1, outcome: { kind: "failed" } },
-    ]);
   });
 });

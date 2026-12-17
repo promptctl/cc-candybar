@@ -60,6 +60,12 @@ import { advisory, type Advisory } from "./loader/diagnostics.js";
 // it, so every merged DslConfig carries it by construction.
 export const PRESET_FLOOR = "default";
 
+// [LAW:one-source-of-truth] Why a new preset cannot be named beside a file
+// that cannot be read: its name must avoid every name that file could hold.
+// The menu withholds `+ preset` in these words and a save refuses in them.
+export const unreadNeighbourWithholds = (path: string): string =>
+  `${path} could not be read, so a new preset's name could clash with one it holds`;
+
 // [LAW:dataflow-not-control-flow] The floor's fragment is the EMPTY one — no
 // alternative root, no globals delta — which is exactly what "no preset chosen"
 // already means. It is a value the lookup below starts from rather than a case
@@ -202,13 +208,17 @@ export function placeInserts(
   authored: AuthoredTrees,
 ): { readonly config: DslConfig; readonly notices: readonly Advisory[] } {
   if (cells.length === 0) return { config, notices: [] };
-  const own = insertCells(config.root, cells);
+  const own = insertCells(config.root, cells, config.placements);
   const restaged = Object.entries(config.presets)
     .filter(([, preset]) => restages(preset.root ?? EMPTY_ROWS))
     .map(([name, preset]) => ({
       name,
       preset,
-      ...insertCells(mergeRoot(preset.root ?? EMPTY_ROWS, config.root), cells),
+      ...insertCells(
+        mergeRoot(preset.root ?? EMPTY_ROWS, config.root),
+        cells,
+        config.placements,
+      ),
     }));
   // Every tree each cell missed, by the kind of why, in the order the trees
   // were placed: a cell and a kind of why are one advisory.

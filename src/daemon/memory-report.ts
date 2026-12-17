@@ -17,6 +17,7 @@ import fs from "node:fs";
 import type { RendererEngine } from "../config/lanes.js";
 
 import {
+  span,
   OWNER_CONTEXT,
   failureText,
   type LaunchResult,
@@ -31,6 +32,15 @@ export type ProbeOutcome =
   | { readonly kind: "text"; readonly text: string }
   | { readonly kind: "unavailable"; readonly reason: string };
 
+const unavailable = (reason: string): ProbeOutcome => ({
+  kind: "unavailable",
+  reason,
+});
+// Output that is empty is not an answer: writing it would produce the empty
+// artifact this module refuses to leave behind.
+const answer = (text: string, empty: string): ProbeOutcome =>
+  text.trim().length > 0 ? { kind: "text", text } : unavailable(empty);
+
 export interface MemoryProbe {
   // How the report names what answered (or what did not) — a command line or a
   // path, so a reader can re-run it by hand.
@@ -40,7 +50,7 @@ export interface MemoryProbe {
 
 // The capture runs on a path where the daemon is already dying, so it gets a
 // bounded wait rather than the operator's patience.
-const PROBE_TIMEOUT_MS = 5000;
+const PROBE_TIMEOUT_MS = span(5000);
 
 // [LAW:no-silent-failure] Total by construction: the first probe that answers,
 // else a report naming every probe that did not and why. It never throws — its
@@ -346,17 +356,9 @@ function commandProbe(
         timeoutMs: PROBE_TIMEOUT_MS,
         category: "limits.memory-report",
       });
-      if (!result.ok) {
-        return {
-          kind: "unavailable",
-          reason: failureText(result),
-        };
-      }
-      // A clean exit that printed nothing is not an answer: writing it would
-      // produce the empty artifact this module refuses to leave behind.
-      return result.stdout.trim().length > 0
-        ? { kind: "text", text: result.stdout }
-        : { kind: "unavailable", reason: "exited 0 but printed nothing" };
+      return result.ok
+        ? answer(result.stdout, "exited 0 but printed nothing")
+        : unavailable(failureText(result));
     },
   };
 }
@@ -366,12 +368,9 @@ function fileProbe(path: string): MemoryProbe {
     name: path,
     read: async () => {
       try {
-        const text = fs.readFileSync(path, "utf8");
-        return text.trim().length > 0
-          ? { kind: "text", text }
-          : { kind: "unavailable", reason: "empty file" };
+        return answer(fs.readFileSync(path, "utf8"), "empty file");
       } catch (e) {
-        return { kind: "unavailable", reason: (e as Error).message };
+        return unavailable((e as Error).message);
       }
     },
   };

@@ -33,7 +33,15 @@ import {
 } from "../helpers/click";
 import { VERB_SET_STATE, VERB_SLASH, effectsUrl } from "../../src/click/wire";
 import { productionClaudeInputEdge } from "../../src/claude-input/edge";
-import { promptState } from "../../src/claude-input/prompt-screen";
+import {
+  CLAUDE_PROMPT_DRIVER,
+  promptState as statedBy,
+  type PaneSnapshot,
+} from "../../src/claude-input/prompt-screen";
+
+// Claude Code's reading of a pane, whose screen holds no colour.
+const promptState = (shown: Omit<PaneSnapshot, "styledScreen">) =>
+  statedBy({ ...shown, styledScreen: shown.screen }, CLAUDE_PROMPT_DRIVER);
 import { parseSlashLine } from "../../src/claude-input/slash-line";
 import type { TmuxHint } from "../../src/tmux-hint";
 import { AUTOCOMPACT_WINDOWS } from "../../src/segments/autocompact";
@@ -237,7 +245,7 @@ function runtime(tmux: TmuxHint | null, drawnIn: TmuxHint | null = tmux) {
   const sessionState = new SessionState();
   hearRender(sessionState, heardRequest(S1, "/tmp/proj", { tmux: tmux ?? undefined }));
   const store = new VariableStore(clock);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
   const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp/proj"));
   const raw = drawPayload(
     config,
@@ -281,7 +289,7 @@ describe("a slash click", () => {
     expect(invocations()).toEqual([
       [
         ["display", "-p", "-t", "%7", "#{pane_in_mode}"],
-        ["capture-pane", "-p", "-t", "%7"],
+        ["capture-pane", "-p", "-e", "-t", "%7"],
       ],
       [
         ["load-buffer", "-b", "cc-candybar-slash", "-"],
@@ -367,7 +375,7 @@ describe("a slash click", () => {
     expect(invocations()).toEqual([
       [
         ["display", "-p", "-t", HINT.pane, "#{pane_in_mode}"],
-        ["capture-pane", "-p", "-t", HINT.pane],
+        ["capture-pane", "-p", "-e", "-t", HINT.pane],
       ],
     ]);
   });
@@ -411,7 +419,7 @@ function tray(tmux: TmuxHint | null, drawnIn: TmuxHint | null = tmux) {
   const sessionState = new SessionState();
   hearRender(sessionState, heardRequest(S1, "/tmp/proj", { tmux: tmux ?? undefined }));
   const store = new VariableStore(clock);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
   const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp/proj"));
   const ctx = testVerbContext(sessionState, undefined, config);
   // What the daemon's payload carries for that hint (RenderPayload.tmux).

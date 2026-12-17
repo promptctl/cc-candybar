@@ -87,7 +87,7 @@ test("a kind of source the daemon has no read for is a ⚠ on its session's bar,
   answered(
     await handIn(r, {
       kind: "world-state",
-      worldState: { ...worldStateOf(session), seq: 2 },
+      worldState: worldStateOf(session),
     }),
   );
   const after = await request();

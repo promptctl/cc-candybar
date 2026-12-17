@@ -37,12 +37,13 @@ import {
   type InsertedBy,
   type LayoutNode,
   type PresetDecl,
-  type SegmentDecl,
+  type UnresolvedSegmentDecl,
   type SegmentNode,
   type DraftSlot,
   type PlacementSlot,
   type SettingDecl,
   type VariableDecl,
+  resolveSegments,
 } from "./dsl-types.js";
 import { isFixedPlacement } from "./door.js";
 import { presetByName, presetNames, presetRoot } from "./presets.js";
@@ -51,7 +52,10 @@ import { controlDeclOf, settingControl } from "./setting-control.js";
 import { SESSION_KEY_TO_EFFECTIVE_VAR } from "./setting-projections.js";
 import { presetRootKey } from "./loader/persist-target.js";
 import { escapedIdent } from "./ident.js";
-import { placementDraftKey } from "./placement-identity.js";
+import {
+  placementSettingKey,
+  placementSettingVariable,
+} from "./placement-identity.js";
 import { GROUP_LABELS, LIBRARY_GROUPS, OTHER_GROUP } from "./segment-groups.js";
 import {
   configureMember,
@@ -200,7 +204,7 @@ const isChromeExempt = isReservedName;
 interface ChromeArtifacts {
   readonly variables: Record<string, VariableDecl>;
   readonly actions: Record<string, ActionDeclType>;
-  readonly segments: Record<string, SegmentDecl>;
+  readonly segments: Record<string, UnresolvedSegmentDecl>;
 }
 
 // [LAW:one-source-of-truth] The domain name every `+` picker ranges, consumed
@@ -335,7 +339,7 @@ function configureRefsIn(nodes: readonly LayoutNode[]): DisclosureRef[] {
   );
 }
 
-export { placementDraftKey } from "./placement-identity.js";
+export { placementSettingKey } from "./placement-identity.js";
 
 // What configure mode adds to one placement: the `🔧` that
 // enters it, the controls it hangs below the placement while it is on, and the
@@ -382,14 +386,16 @@ function configureParts(
   };
   const drafts: Record<string, DraftSlot> = {};
   const controls: LayoutNode[] = Object.entries(decls).map(([name, decl]) => {
-    const key = placementDraftKey(identity, name);
-    // [LAW:one-source-of-truth] The variable is named by its key, as every
-    // state variable is: a template field path, which the identity's lettered
-    // parts keep legal (placement-identity.ts).
-    const variable = key;
+    // [LAW:one-source-of-truth] The session key is the setting's address,
+    // shared by every preset that places it. The variable folds the pick
+    // over this tree's value beneath it, which can differ by preset, so each
+    // preset's placement reads the one key through a variable of its own.
+    const key = placementSettingKey(identity, name);
+    const variable = placementSettingVariable(identity, name);
     const slot: PlacementSlot = {
       preset: ctx.preset,
       id,
+      segment: identity.segment,
       setting: name,
       decl,
       key,
@@ -469,7 +475,7 @@ export function arrangedSegment(name: string): string | undefined {
 // ones.
 function labelChrome(
   child: SegmentNode,
-  decl: SegmentDecl,
+  decl: UnresolvedSegmentDecl,
   ctx: SpliceCtx,
   configure: ConfigureParts,
 ): SegmentNode {
@@ -511,7 +517,7 @@ function labelSegment(
   ctx: SpliceCtx,
   key: string,
   child: SegmentNode,
-  decl: SegmentDecl,
+  decl: UnresolvedSegmentDecl,
   text: string,
 ): string {
   const name = `${LABEL_NS}${key}:${child.name}`;
@@ -1078,7 +1084,7 @@ export function synthesizeEditChrome(config: DslConfig): DslConfig {
     ...config,
     variables: { ...config.variables, ...artifacts.variables },
     actions: { ...config.actions, ...artifacts.actions },
-    segments: { ...config.segments, ...artifacts.segments },
+    segments: { ...config.segments, ...resolveSegments(artifacts.segments) },
     presets,
   };
 }

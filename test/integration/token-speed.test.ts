@@ -49,12 +49,15 @@ import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { transcriptWindows } from "../helpers/transcript-windows";
 
+import { claudeTranscript } from "../helpers/transcript-windows";
+import { CLAUDE_TRANSCRIPT_FORMAT } from "../../src/utils/transcript-line";
 const S_2 = sessionIdOf("S");
 const C_2 = sessionIdOf("C");
 const R_2 = sessionIdOf("R");
 const O_2 = sessionIdOf("O");
 const U_2 = sessionIdOf("U");
 const T_2 = sessionIdOf("T");
+const E_2 = sessionIdOf("E");
 
 // ─── projectTokensPerSecond (pure) ───────────────────────────────────────────
 
@@ -107,7 +110,7 @@ const promptLine = (): string =>
 
 describe("turnOpenAfter — an assistant message's stop", () => {
   const assistant = (stopReason: string | null): ParsedEntry => {
-    const read = lineOf(usageLine("a", 1, 1, stopReason));
+    const read = lineOf(usageLine("a", 1, 1, stopReason), CLAUDE_TRANSCRIPT_FORMAT);
     if (read.kind !== "entry") throw new Error(`expected an entry: ${read.kind}`);
     return read.entry;
   };
@@ -149,10 +152,9 @@ describe("SessionUsageStore speed — the sample ring", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
-      const first = await store.refresh(S_2, t, "change").speed(1_000);
+      const first = await store.refresh(S_2, claudeTranscript(t), "change").speed(1_000);
       if (first.kind !== "ok") throw new Error("no observation");
       // input folds the cache lanes (here zero) onto raw input; total = in + out.
       expect(first.value.samples).toEqual([
@@ -162,7 +164,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
       // Transcript grows by one more turn; bump mtime so the store re-parses.
       writeFileSync(t, usageLine("a", 10, 5, "end_turn") + usageLine("b", 10, 5, "end_turn"));
       utimesSync(t, new Date(2000), new Date(2000));
-      const second = await store.refresh(S_2, t, "change").speed(2_000);
+      const second = await store.refresh(S_2, claudeTranscript(t), "change").speed(2_000);
       if (second.kind !== "ok") throw new Error("no observation");
       expect(second.value.samples).toMatchObject([
         { input: 10, output: 5, atMs: 1_000 },
@@ -183,7 +185,6 @@ describe("SessionUsageStore speed — the sample ring", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const writes = [
@@ -196,7 +197,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
         writeFileSync(t, writes.slice(0, i + 1).join(""));
         const ms = (i + 1) * 1000;
         utimesSync(t, new Date(ms), new Date(ms));
-        const r = await store.refresh(T_2, t, "change").speed(ms);
+        const r = await store.refresh(T_2, claudeTranscript(t), "change").speed(ms);
         if (r.kind !== "ok") throw new Error("no observation");
         open.push(r.value.samples.at(-1)!.turnOpen);
       }
@@ -219,11 +220,10 @@ describe("SessionUsageStore speed — the sample ring", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
-      const first = await store.refresh(U_2, t, "first").speed(1_000);
-      const again = await store.refresh(U_2, t, "period").speed(11_000);
+      const first = await store.refresh(U_2, claudeTranscript(t), "first").speed(1_000);
+      const again = await store.refresh(U_2, claudeTranscript(t), "period").speed(11_000);
       expect(again).toBe(first);
       if (again.kind !== "ok") throw new Error("no observation");
       expect(again.value.samples.map((s) => s.atMs)).toEqual([1_000]);
@@ -242,11 +242,10 @@ describe("SessionUsageStore speed — the sample ring", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       // Establish a baseline (output 5) at the first transcript state.
-      await store.refresh(C_2, t, "change").speed(1_000);
+      await store.refresh(C_2, claudeTranscript(t), "change").speed(1_000);
 
       // Output grows to 25; bump mtime to the new state.
       writeFileSync(t, usageLine("a", 10, 5, "end_turn") + usageLine("b", 10, 20, "end_turn"));
@@ -257,8 +256,8 @@ describe("SessionUsageStore speed — the sample ring", () => {
       // between them would read as a flat interval. Coalesced, both share ONE
       // observation, whose ring holds the baseline (5) and the new state (25).
       const [a, b] = await Promise.all([
-        store.refresh(C_2, t, "change").speed(2_000),
-        store.refresh(C_2, t, "change").speed(2_000),
+        store.refresh(C_2, claudeTranscript(t), "change").speed(2_000),
+        store.refresh(C_2, claudeTranscript(t), "change").speed(2_000),
       ]);
       expect(b).toBe(a);
       if (a.kind !== "ok") throw new Error("no observation");
@@ -276,7 +275,6 @@ describe("SessionUsageStore speed — the sample ring", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       // Three growing transcript states, each a distinct mtime ⇒ a new sample.
@@ -288,7 +286,7 @@ describe("SessionUsageStore speed — the sample ring", () => {
         const ms = (i + 1) * 1000;
         writeFileSync(t, lines);
         utimesSync(t, new Date(ms), new Date(ms));
-        const r = await store.refresh(R_2, t, "change").speed(ms);
+        const r = await store.refresh(R_2, claudeTranscript(t), "change").speed(ms);
         expect(r.kind).toBe("ok");
         if (r.kind !== "ok") return;
         results.push(r.value);
@@ -316,22 +314,56 @@ describe("SessionUsageStore speed — the sample ring", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       writeFileSync(t, usageLine("a", 10, 5, "end_turn"));
       utimesSync(t, new Date(1000), new Date(1000));
-      const first = await store.refresh(O_2, t, "change").speed(3_000); // inserted first, atMs 3000
+      const first = await store.refresh(O_2, claudeTranscript(t), "change").speed(3_000); // inserted first, atMs 3000
       expect(first.kind).toBe("ok");
 
       writeFileSync(t, usageLine("a", 10, 5, "end_turn") + usageLine("b", 10, 5, "end_turn"));
       utimesSync(t, new Date(2000), new Date(2000));
-      const second = await store.refresh(O_2, t, "change").speed(1_000); // inserted second, atMs 1000
+      const second = await store.refresh(O_2, claudeTranscript(t), "change").speed(1_000); // inserted second, atMs 1000
       expect(second.kind).toBe("ok");
       if (second.kind !== "ok") return;
 
       // Sorted by atMs despite reverse insertion order.
       expect(second.value.samples.map((s) => s.atMs)).toEqual([1000, 3000]);
+    } finally {
+      store.close();
+    }
+  });
+
+  // The sample is the baseline the first response's rate is measured from, so
+  // a session with no response yet counts zero where its totals state nothing.
+  test("a session no response is folded for samples zero counts, and its totals state none", async () => {
+    const t = join(dir, "E.jsonl");
+    writeFileSync(t, promptLine());
+    utimesSync(t, new Date(1000), new Date(1000));
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
+      ledger: new RefreshLedger(),
+      timeZone: SAMPLE_REGION.timeZone,
+      prices: settledPrices,
+      clock: systemTimekeeper,
+      host: HOST,
+    });
+    try {
+      const lanes = store.refresh(E_2, claudeTranscript(t), "change");
+      expect(await lanes.speed(1_000)).toEqual({
+        kind: "ok",
+        value: {
+          samples: [{ input: 0, output: 0, total: 0, atMs: 1_000, turnOpen: true }],
+        },
+      });
+      expect(await lanes.usage()).toEqual({
+        kind: "ok",
+        value: {
+          calculatedCost: null,
+          unpriced: 0,
+          tokens: null,
+          tokenBreakdown: null,
+        },
+      });
     } finally {
       store.close();
     }
@@ -427,7 +459,7 @@ function renderSpeed(payload: Record<string, unknown>): Frame {
   // SessionState is required to declare it (matching every other
   // DEFAULT_DSL_CONFIG-based render helper) or it silently fails to declare
   // and speed's own `when` renders an unrelated ⚠ error cell.
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   try {
     const compiled = registerDslConfig(cfg, registry, withoutCheckout("/tmp"));
     return drawPayload(

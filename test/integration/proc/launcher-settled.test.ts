@@ -1,3 +1,4 @@
+import { UNMETERED } from "../../../src/proc/stats-handle";
 // A launcher's `settled`: what a close's value is made of. Each case aborts its
 // owner, as a close does, and reads what that left running.
 
@@ -8,14 +9,15 @@ import path from "node:path";
 
 import { processProbe } from "../../helpers/host";
 import { systemLauncher } from "../../../src/proc/system-launcher";
-import { eventually } from "../../helpers/test-end";
+import { clockOver, systemTimers } from "../../../src/time";
+import { eventually, testAnswer } from "../../helpers/test-end";
 import { systemTimekeeper } from "../../../scripts/lib/system-clock";
 
 const scope = () => {
   const closing = new AbortController();
   const launcher = systemLauncher(
     {
-      inherited: process.env,
+      stats: UNMETERED, inherited: process.env,
       signal: closing.signal,
       observeWarnings: () => {},
     },
@@ -56,6 +58,43 @@ describe("a launcher settles", () => {
       signal: "SIGKILL",
     });
     expect(processProbe.alive(lifeline)).toBe(false);
+  });
+
+  // The lifeline cannot start, so the launcher warns from inside its child's
+  // `error` event, and Node counts a child's close only once every listener of
+  // that event has returned. A real child, since a scripted one has no such
+  // handler for a throw to cut short. The case ends its own launcher: left to
+  // the file's end, one that never settled fails the whole file there, and no
+  // case's result is reported.
+  test("though its warning sink throws, which is its clock's to report", async () => {
+    const closing = new AbortController();
+    const sinkThrow = new Error("the owner's sink threw");
+    const threw: Array<{ task: string; thrown: unknown }> = [];
+    const launcher = systemLauncher(
+      {
+        stats: UNMETERED,
+        // No awk on this path.
+        inherited: { PATH: dir },
+        signal: closing.signal,
+        observeWarnings: () => {
+          throw sinkThrow;
+        },
+      },
+      clockOver(systemTimers, (task, thrown) => threw.push({ task, thrown })),
+    );
+    expect(
+      await launcher.launch({
+        ...OWNER_CONTEXT,
+        bin: "/bin/echo",
+        args: [],
+        category: "user-shell",
+      }),
+    ).toMatchObject({ ok: true });
+    closing.abort();
+    expect(
+      await testAnswer(launcher.settled(), "the launcher settling"),
+    ).toEqual({ unreaped: [] });
+    expect(threw).toEqual([{ task: "lifeline warning", thrown: sinkThrow }]);
   });
 
   test("with what a killed child wrote while the loop was busy", async () => {

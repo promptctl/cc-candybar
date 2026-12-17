@@ -19,6 +19,7 @@ import type { LayerIdentities } from "../config/config-snapshot.js";
 // reads a projection part is one — a body reads its segment's colours, and its
 // lead and trail read whether the body opened.
 
+import type { WebMotion } from "../bar-window/motion.js";
 import { disposeSymbol } from "../utils/dispose-symbol.js";
 import {
   compareStructural,
@@ -45,6 +46,7 @@ import {
 } from "../var-system/sources.js";
 import type { Instant } from "../utils/instant.js";
 import {
+  evaluatePlain,
   hearClockReads,
   requireDrawInput,
   timedAnswer,
@@ -148,11 +150,11 @@ export interface PartsSource {
 
 // [LAW:types-are-the-program] What a slot wears once settled: the member and
 // what it denotes, the `rule` warning a miss or a failure carries, and the
-// variable a pending answer waits on.
+// variable a pending answer reads.
 export interface Settled<T> {
   readonly decided: Decided<T>;
   readonly warning: string | null;
-  readonly waited: PendingRead | null;
+  readonly pending: PendingRead | null;
 }
 
 // [LAW:types-are-the-program] What a selection slot holds in a view: a
@@ -593,11 +595,11 @@ export class ViewParts {
     const unsettled: Settled<SlotValues[S]> = {
       decided: domain.floor,
       warning: null,
-      waited: null,
+      pending: null,
     };
     // [LAW:one-source-of-truth] What each rule last settled on, kept or
     // per-draw alike: the one memory a pending answer reads. Keyed by the
-    // rule, so a rule that waits wears only its own last answer and warning,
+    // rule, so a rule that is pending wears only its own last answer and warning,
     // never another's — a preset's rule after another preset's, or a rule
     // after a pick. It lives as long as the view, across state writes, as
     // the rule it remembers does.
@@ -626,7 +628,7 @@ export class ViewParts {
       if (selection.kind === "decided")
         return {
           kind: "decided",
-          settled: { decided: selection, warning: null, waited: null },
+          settled: { decided: selection, warning: null, pending: null },
         };
       const rule = compiledRule(this.source, slot, selection.source);
       return this.source.instant.has(rule.template)
@@ -729,10 +731,7 @@ export class ViewParts {
           try {
             return {
               kind: "named",
-              name: template
-                .evaluate(this.scope)
-                .map((f) => f.plain)
-                .join(""),
+              name: evaluatePlain(template, this.scope),
             };
           } catch (e) {
             const pending = readPending(e);
@@ -740,7 +739,6 @@ export class ViewParts {
               ? {
                   kind: "pending",
                   variable: pending.variable,
-                  why: pending.why,
                 }
               : {
                   kind: "failed",
@@ -899,14 +897,13 @@ const sameSettled = <T>(a: Settled<T>, b: Settled<T>): boolean =>
   a.decided.name === b.decided.name &&
   a.decided.value === b.decided.value &&
   a.warning === b.warning &&
-  a.waited?.variable === b.waited?.variable &&
-  a.waited?.why === b.waited?.why;
+  a.pending?.variable === b.pending?.variable;
 
 // [LAW:single-enforcer] THE settling of a rule's outcome in its slot's
 // domain, for a kept rule and a per-draw rule alike: the name it wrote,
 // decided there; a failure, the floor with its warning; a pending answer,
 // what the slot wore with that warning still — its floor before anything
-// settled, with nothing to report — waiting on the variable it read.
+// settled, with nothing to report — pending on the variable it read.
 function settleRule<T>(
   domain: SlotDomain<T>,
   where: string,
@@ -917,13 +914,13 @@ function settleRule<T>(
     case "named":
       return {
         ...decideRuleResult(domain, outcome.name, where),
-        waited: null,
+        pending: null,
       };
     case "pending":
-      // Only what the read found: the variable and what it is pending for.
+      // Only what the read found: the variable it is pending on.
       return {
         ...worn,
-        waited: { variable: outcome.variable, why: outcome.why },
+        pending: { variable: outcome.variable },
       };
     case "failed":
       return {
@@ -933,7 +930,7 @@ function settleRule<T>(
           domain,
           `the rule failed — ${outcome.error}`,
         ),
-        waited: null,
+        pending: null,
       };
   }
 }
@@ -1120,6 +1117,7 @@ interface Colours {
 type Dealt = Omit<Colours, "style">;
 
 interface Body {
+  readonly motion?: WebMotion;
   readonly fragments: readonly RichText[];
   readonly drops: readonly Drop[];
   // [LAW:one-source-of-truth] Open is the PRESENCE of something under the
@@ -1129,6 +1127,7 @@ interface Body {
 }
 
 interface Affixes {
+  readonly motion?: WebMotion;
   readonly lead: readonly RichText[];
   readonly trail: readonly RichText[];
   readonly drops: readonly Drop[];
@@ -1200,6 +1199,7 @@ function bodyOf(
     const fragments = template.evaluate(scope);
     return {
       fragments,
+      motion: active.motion,
       drops: active.drops,
       open: active.drops.length > 0 || bodyOpen,
     };
@@ -1220,6 +1220,7 @@ function affixesOf(
     return {
       lead: lead?.evaluate(scope) ?? [],
       trail: trail?.evaluate(scope) ?? [],
+      motion: active.motion,
       drops: active.drops,
     };
   });
@@ -1253,6 +1254,10 @@ function evaluated(
 ): EvaluatedSegment {
   return {
     styles: stylesOf(colours),
+    motion:
+      body.motion && affixes.motion
+        ? { ...body.motion, ...affixes.motion }
+        : (body.motion ?? affixes.motion),
     fragments: body.fragments,
     lead: affixes.lead,
     trail: affixes.trail,

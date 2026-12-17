@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { linksOf } from "../../src/click/read";
-import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_CLOSE_GLYPH, DOOR_GLYPH } from "../../src/config/disclosure";
 import {
   openFrameStream,
   type StreamEnd,
@@ -22,10 +22,7 @@ import { textOf } from "../../src/render/frame";
 import { HANDOFF_BUTTON } from "../../src/renderer/lane-handoff";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { click, linkTo, render, renderUntil } from "../helpers/daemon-e2e";
-import {
-  startDaemon,
-  type InWorkerDaemon,
-} from "../helpers/in-worker-daemon";
+import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
 import { answerRepo } from "../helpers/repo-approval";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { eventually } from "../helpers/test-end";
@@ -131,7 +128,10 @@ const ASKING = `{
 `;
 
 describe("save writes the layer it is asked for", () => {
-  test("settings offers no save or durable reset when the config has no writable layer", async () => {
+  // The user's file cannot be read: the bar names it, never writes over it,
+  // and offers no durable reset of it, while a save to the layers that load
+  // (the project's and the local, which a save creates) stays offered.
+  test("settings offers save to the layers that load, and no reset of a file it cannot read", async () => {
     await withProject(ASKING, async ({ daemon, project, userFile }) => {
       fs.rmSync(userFile);
       fs.mkdirSync(userFile);
@@ -140,14 +140,13 @@ describe("save writes the layer it is asked for", () => {
       const drafted = await render(daemon, SID, project);
       expect(textOf(drafted)).toContain("☐ wrap");
       const labels = linksOf(drafted).map(({ text }) => text);
-      for (const label of ["💾 save 1", "↺", "⟲"]) {
-        expect(labels).not.toContain(label);
-      }
+      expect(labels).toContain("💾 save 1");
+      for (const label of ["↺", "⟲"]) expect(labels).not.toContain(label);
       expect(fs.statSync(userFile).isDirectory()).toBe(true);
     });
   });
 
-  test("a failed reload keeps the draft but withdraws save until a layer loads", async () => {
+  test("a reload that breaks the user's file keeps the draft, names the file, and keeps save to the other layers", async () => {
     await withProject(ASKING, async ({ daemon, project, userFile }) => {
       await draftWrap(daemon, project);
       expect(textOf(await render(daemon, SID, project))).toContain("💾 save 1");
@@ -158,18 +157,18 @@ describe("save writes the layer it is asked for", () => {
         SID,
         project,
         (frame) => textOf(frame).includes("⚠"),
-        "a config load failure over the current draft",
+        "the unreadable file named over the current draft",
       );
       expect(textOf(retained)).toContain("☐ wrap");
-      expect(textOf(retained)).not.toContain("💾 save 1");
+      expect(textOf(retained)).toContain("💾 save 1");
       fs.rmSync(userFile, { recursive: true });
       fs.writeFileSync(userFile, ASKING);
       await renderUntil(
         daemon,
         SID,
         project,
-        (frame) => textOf(frame).includes("💾 save 1"),
-        "save to return with the readable file",
+        (frame) => !textOf(frame).includes("⚠"),
+        "the file named no more once it is readable",
       );
     });
   });
@@ -345,6 +344,190 @@ describe("save writes the layer it is asked for", () => {
       );
       expect(globalsOf(c.userFile)).toEqual({ palette: A });
       expect(globalsOf(c.projectFile)).toEqual({ padding: expect.any(Number) });
+    });
+  });
+});
+
+// [LAW:verifiable-goals] candybar-settings-levels-3ljw.77h's done-when, on the
+// real path: a config asks for its session's bar at each saved level by a
+// level group, and each view draws that level's value with the session's
+// unsaved pick on top, writes no file, keeps every save link, and closing the
+// group draws every level again.
+describe("a level group draws the bar at its level", () => {
+  const [, , , D] = listResolvablePaletteNames().filter((t) => t !== "dusk");
+  const VIEWING = `{
+  globals: { palette: "${A}" },
+  actions: {
+    pickD: { set: "theme", to: "${D}" },
+    keep: { save: true, layer: "ask" },
+  },
+  variables: {
+    project: { kind: "input", path: "layers.project", type: "boolean", default: false },
+    local: { kind: "input", path: "layers.local", type: "boolean", default: false },
+  },
+  segments: {
+    shown: { template: 'THEME={{ .theme.effective }}' },
+    picks: { template: '{{ action "pickD" "D" }}' },
+    saves: {
+      template: '{{ action "keep" "U" "user" }}{{ if .project }} {{ action "keep" "P" "project" }}{{ end }}{{ if .local }} {{ action "keep" "L" "local" }}{{ end }}',
+    },
+    note: { template: 'VIEWING' },
+  },
+  root: {
+    kind: "container", direction: "vertical", children: [
+      { h: ["shown", "picks", "saves"] },
+      { kind: "group", name: "atUser", label: "AT-USER", level: "user", children: [{ kind: "segment", name: "note", id: "noteUser" }] },
+      { kind: "group", name: "atProject", label: "AT-PROJECT", level: "project", children: [{ kind: "segment", name: "note", id: "noteProject" }] },
+      { kind: "group", name: "atLocal", label: "AT-LOCAL", level: "local", children: [{ kind: "segment", name: "note", id: "noteLocal" }] },
+    ],
+  },
+}
+`;
+
+  test("each level draws its own file's value under the session's pick, and writes nothing", async () => {
+    await withProject(VIEWING, async (c) => {
+      const { daemon, project } = c;
+      fs.writeFileSync(c.projectFile, `{ globals: { palette: "${B}" } }`);
+      fs.writeFileSync(c.localFile, `{ globals: { palette: "${C}" } }`);
+      const files = [c.userFile, c.projectFile, c.localFile];
+      const before = files.map((file) => fs.readFileSync(file, "utf8"));
+      const draw = () => render(daemon, SID, project);
+      const shows = async (theme: string) => {
+        const frame = await renderUntil(
+          daemon,
+          SID,
+          project,
+          (f) => textOf(f).includes(`THEME=${theme}`),
+          `the bar drawing ${theme}`,
+        );
+        // Every level the session can write is offered at every level.
+        const text = textOf(frame);
+        for (const save of [" U", " P", " L"]) expect(text).toContain(save);
+        return frame;
+      };
+
+      await shows(C!);
+      await click(daemon, linkTo(await draw(), "AT-USER ▸"));
+      await shows(A!);
+      await click(daemon, linkTo(await draw(), "AT-PROJECT ▸"));
+      await shows(B!);
+      await click(daemon, linkTo(await draw(), "AT-LOCAL ▸"));
+      await shows(C!);
+      // Closing the group lets the view go.
+      await click(daemon, linkTo(await draw(), "AT-USER ▸"));
+      await shows(A!);
+      await click(daemon, linkTo(await draw(), "AT-USER ▾"));
+      await shows(C!);
+
+      // The unsaved pick is drawn over every level.
+      await click(daemon, linkTo(await draw(), "D"));
+      await shows(D!);
+      for (const level of ["AT-USER", "AT-PROJECT"]) {
+        await click(daemon, linkTo(await draw(), `${level} ▸`));
+        await shows(D!);
+      }
+
+      expect(files.map((file) => fs.readFileSync(file, "utf8"))).toEqual(
+        before,
+      );
+    });
+  });
+});
+
+// [LAW:verifiable-goals] candybar-settings-levels-3ljw.t5c's done-when, on the
+// real path through the bundled save menu: choosing a level draws the bar at
+// it and writes nothing; its confirm writes every unsaved change to that
+// level's file alone, without changing the bar, and leaves nothing unsaved;
+// a project that sets its own value takes the bar back once the menu closes.
+describe("the save menu saves to the level it shows", () => {
+  const [, , , D] = listResolvablePaletteNames().filter((t) => t !== "dusk");
+  const PICKING = `{
+  globals: { palette: "${A}" },
+  actions: { pickD: { set: "theme", to: "${D}" } },
+  segments: {
+    shown: { template: 'THEME={{ .theme.effective }}' },
+    picks: { template: '{{ action "pickD" "D" }}' },
+  },
+  root: { h: ["shown", "picks"] },
+}
+`;
+
+  const opened = async (c: Case) => {
+    const { daemon, project } = c;
+    fs.writeFileSync(c.projectFile, `{ globals: { palette: "${B}" } }`);
+    const draw = () => render(daemon, SID, project);
+    const shows = (theme: string) =>
+      renderUntil(
+        daemon,
+        SID,
+        project,
+        (f) => textOf(f).includes(`THEME=${theme}`),
+        `the bar drawing ${theme}`,
+      );
+    await shows(B!);
+    await click(daemon, linkTo(await draw(), "D"));
+    await shows(D!);
+    await click(daemon, linkTo(await draw(), DOOR_GLYPH));
+    await click(daemon, linkTo(await draw(), "💾 save 1"));
+    return { draw, shows };
+  };
+
+  test("a level's confirm writes its file alone, the bar holds, and closing the menu draws the project's value", async () => {
+    await withProject(PICKING, async (c) => {
+      const { daemon } = c;
+      const { draw, shows } = await opened(c);
+      const projectBefore = fs.readFileSync(c.projectFile, "utf8");
+      const userBefore = fs.readFileSync(c.userFile, "utf8");
+
+      // Only the levels the session can write are offered.
+      const menu = await draw();
+      const labels = linksOf(menu).map(({ text }) => text);
+      expect(labels).toEqual(
+        expect.arrayContaining(["user", "project", "local"]),
+      );
+
+      // Choosing a level draws the bar at it, the pick on top, and writes
+      // nothing.
+      await click(daemon, linkTo(menu, "user"));
+      const atUser = await shows(D!);
+      expect(fs.readFileSync(c.userFile, "utf8")).toBe(userBefore);
+      expect(fs.existsSync(c.localFile)).toBe(false);
+
+      await click(daemon, linkTo(atUser, "✓ save to user"));
+      expect(globalsOf(c.userFile)).toEqual({ palette: D });
+      expect(fs.readFileSync(c.projectFile, "utf8")).toBe(projectBefore);
+      expect(fs.existsSync(c.localFile)).toBe(false);
+      // The bar does not change at the confirm, and nothing is unsaved.
+      const confirmed = await draw();
+      expect(textOf(confirmed)).toContain(`THEME=${D}`);
+      expect(textOf(confirmed)).toContain("💾 save 0");
+
+      // Closing the menu draws every level: the project's value is back.
+      await click(daemon, linkTo(confirmed, DOOR_CLOSE_GLYPH));
+      await shows(B!);
+      await click(daemon, linkTo(await draw(), DOOR_GLYPH));
+      expect(textOf(await draw())).not.toContain("💾 save");
+    });
+  });
+
+  test("closing the menu without the confirm writes nothing and keeps the pick", async () => {
+    await withProject(PICKING, async (c) => {
+      const { daemon } = c;
+      const { draw, shows } = await opened(c);
+      const files = [c.userFile, c.projectFile];
+      const before = files.map((file) => fs.readFileSync(file, "utf8"));
+
+      await click(daemon, linkTo(await draw(), "user"));
+      await shows(D!);
+      await click(daemon, linkTo(await draw(), DOOR_CLOSE_GLYPH));
+      // The whole bar, the pick still on top of the project's value.
+      await shows(D!);
+      expect(files.map((file) => fs.readFileSync(file, "utf8"))).toEqual(
+        before,
+      );
+      expect(fs.existsSync(c.localFile)).toBe(false);
+      await click(daemon, linkTo(await draw(), DOOR_GLYPH));
+      expect(textOf(await draw())).toContain("💾 save 1");
     });
   });
 });

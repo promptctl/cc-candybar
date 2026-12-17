@@ -252,11 +252,13 @@ export async function playWindowSession(recording: WindowSession) {
       byWindow.get(child)!.palette.publish();
       const expected = recording.frames[presented++];
       if (!expected) fail("unexpected accepted presentation");
-      same(
-        JSON.parse(JSON.stringify({ step, ...actual })),
-        expected,
-        "frame " + presented,
-      );
+      // [LAW:no-ambient-temporal-coupling] Identify the presentation
+      // before comparing its contents. The bridge can serialize viewport
+      // ahead of step, even within a single recording.
+      const { step: expectedStep, ...view } = expected;
+      const frame = "frame " + presented;
+      same(step, expectedStep, frame + ".step");
+      same(JSON.parse(JSON.stringify(actual)), view, frame);
     },
   };
   observeWindowSession(window, sink);

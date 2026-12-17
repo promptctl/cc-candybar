@@ -63,7 +63,7 @@ export function sessionBar(configSource: string, cols: number): SessionBar {
   // The bar's one session is served, so its renderer was handed it.
   session.take(SID, null, null);
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", session);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: session });
   const compiled = registerDslConfig(config, registry, {
     cwd: "/home/tester/code/project",
     checkout: { root: "/home/tester/code/project", git: true },

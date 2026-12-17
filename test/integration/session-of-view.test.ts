@@ -91,6 +91,7 @@ describe("a view's session", () => {
     );
     const loaded = loadConfigSource(
       "t.json5",
+      "user",
       declared,
       DEFAULT_DSL_CONFIG,
       noProject("/home"),
@@ -141,6 +142,7 @@ describe("a view's session", () => {
     (name) => {
       const loaded = loadConfigSource(
         "t.json5",
+        "user",
         `{ variables: { ${JSON.stringify(name)}: { kind: 'literal', value: 'x' } } }`,
         DEFAULT_DSL_CONFIG,
         noProject("/home"),

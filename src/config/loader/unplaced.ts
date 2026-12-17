@@ -9,7 +9,7 @@
 // the insert cells and the drop alike.
 
 import { isRowsFragment } from "../root.js";
-import { isSettingsAnchor } from "../settings-menu.js";
+import { isFixedPlacement } from "../door.js";
 import type {
   ContainerNode,
   DslConfig,
@@ -43,7 +43,8 @@ export function presenceOf(
     ([ns, definition]) => [ownedBy(ns), definition] as const,
   );
   return (name) => {
-    if (isSettingsAnchor(name) || Object.hasOwn(segments, name))
+    // [LAW:single-enforcer] The bar's own cells are declared on every bar.
+    if (isFixedPlacement(name) || Object.hasOwn(segments, name))
       return { kind: "declared" };
     const owner = owners.find(([owns]) => owns(name));
     if (owner !== undefined) return { kind: "plugin", definition: owner[1] };

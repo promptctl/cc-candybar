@@ -11,7 +11,7 @@ import { qualifiedLook } from "../config/placement-identity";
 import { settingSeed } from "../config/setting-seed";
 import { parseUnavailable, randomOther } from "../render/option-ring";
 import type { Tick } from "../utils/instant";
-import { visibleSettings } from "./setting-drafts";
+import { sessionSettings } from "./setting-drafts";
 
 export interface DealPick extends SettingWrite {
   readonly options: readonly string[];
@@ -27,7 +27,7 @@ export function dealSettings(
   frame: readonly string[],
 ): DealPick[] {
   const table = settingTable(config);
-  const visible = visibleSettings(config, pick);
+  const visible = sessionSettings(config, pick).values();
   const domains = configOptionDomains(config);
   const propose = (
     row: SettingRow,
@@ -35,7 +35,7 @@ export function dealSettings(
     unavailable = "[]",
   ): DealPick => {
     const members = dealOptions(row, domains);
-    if (!members?.length)
+    if (!members.length)
       throw new BadVerbArgs(`deal: ${row.name} has no option list`);
     const blocked = parseUnavailable(unavailable, members);
     if (!blocked.ok)

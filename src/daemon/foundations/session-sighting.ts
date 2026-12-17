@@ -14,66 +14,14 @@ import type {
 } from "../../utils/claude.js";
 import type { JsonValue } from "../../var-system/types.js";
 import { sanitizePid } from "./protocol.js";
+import type {
+  AgentDefinition,
+  ParsedHook,
+  SightingFacts,
+  SightingFactsFailed,
+} from "../../agents/types.js";
 
-// The parse failure of each fact a feeder read and could not use, by the
-// section it came from: the reason, in the feeder's words. A failed fact is
-// a different fact from an absent one (docs/design/contracts.md, "Absence").
-export interface SightingFactsFailed {
-  readonly cost?: string;
-  readonly costMetrics?: string;
-  readonly context?: string;
-  readonly fiveHour?: string;
-  readonly sevenDay?: string;
-}
-
-// [LAW:types-are-the-program] The fact kinds a feeder can ever supply. A
-// kind missing here plus its field's absence means "this agent cannot say",
-// never "measured zero" (docs/design/contracts.md, "Absence").
-export const SIGHTING_FACT_KINDS = [
-  "cost",
-  "context",
-  "rateLimits",
-  "activity",
-  "effort",
-  "sessionName",
-] as const;
-
-export type SightingFactKind = (typeof SIGHTING_FACT_KINDS)[number];
-
-// What clicks may ask of the agent: typed into its pane, bar-owned menu
-// state only, or nothing — a display-only feed.
-export type SightingActions = "none" | "menu" | "pane";
-
-export interface SightingFacts {
-  readonly costUsd?: number;
-  readonly durationMs?: number;
-  readonly apiDurationMs?: number;
-  readonly linesAdded?: number;
-  readonly linesRemoved?: number;
-  readonly context?: {
-    readonly windowSize: number;
-    readonly usedPercentage?: number | null;
-    readonly remainingPercentage?: number | null;
-    readonly currentUsage?: {
-      readonly inputTokens: number;
-      readonly cacheCreationInputTokens: number;
-      readonly cacheReadInputTokens: number;
-    } | null;
-  };
-  readonly rateLimits?: {
-    readonly fiveHour?: {
-      readonly usedPercentage: number;
-      readonly resetsAt: number;
-    } | null;
-    readonly sevenDay?: {
-      readonly usedPercentage: number;
-      readonly resetsAt: number;
-    } | null;
-  };
-  readonly activity?: "busy" | "idle";
-  readonly effortLevel?: string;
-  readonly sessionName?: string;
-}
+export type { SightingFacts, SightingFactsFailed };
 
 export interface SessionSighting {
   readonly v: 1;
@@ -82,9 +30,17 @@ export interface SessionSighting {
   readonly workspace: {
     readonly currentDir: string;
     readonly projectDir: string;
-    readonly addedDirs?: readonly string[];
+    readonly addedDirs: readonly string[];
   };
-  readonly model: { readonly id: string; readonly displayName: string };
+  // Absent while the agent has no model chosen (a tick before any
+  // conversation).
+  readonly model?: { readonly id: string; readonly displayName: string };
+  // Whether the agent has started a conversation, or the session is still
+  // the agent's process awaiting one.
+  readonly conversation: "started" | "pending";
+  // The agent's data directory as the session's environment names it
+  // (AgentDefinition.dataDirOf), absent for the agent's default.
+  readonly dataDir?: string;
   // [LAW:one-source-of-truth] A pane identity is the triple of server
   // socket, server pid and pane id (paneKey, src/tmux-hint.ts): tmux numbers
   // panes afresh in every server, so two fields would name another pane.
@@ -104,26 +60,55 @@ export interface SessionSighting {
   // The agent's own fields, carried unread: templates read them as payload
   // data; the daemon never reasons from them.
   readonly fields?: Readonly<Record<string, JsonValue>>;
-  readonly capabilities: {
-    readonly facts: readonly SightingFactKind[];
-    readonly actions: SightingActions;
-  };
 }
 
-// [LAW:effects-at-boundaries] Pure: the Claude feeder's translation of one
-// checked hook payload into a sighting. The sections arrive already parsed
-// by the one checkpoint (hookSectionsOf); a section that failed to parse is
+// [LAW:one-source-of-truth] Which sighting failure each hook section's
+// failure is: both directions of the translation read this one table. The
+// list and the table are checked against each other and against every
+// section, so neither can miss one.
+const SECTIONS = [
+  "totalCostUsd",
+  "costMetrics",
+  "contextWindow",
+  "fiveHour",
+  "sevenDay",
+] as const;
+const SECTION_FACT: Readonly<
+  Record<(typeof SECTIONS)[number], keyof SightingFactsFailed>
+> = {
+  totalCostUsd: "cost",
+  costMetrics: "costMetrics",
+  contextWindow: "context",
+  fiveHour: "fiveHour",
+  sevenDay: "sevenDay",
+} satisfies Record<keyof HookSections, keyof SightingFactsFailed>;
+
+// The rate windows a sighting carries, each its own hook section.
+const RATE_WINDOWS = ["fiveHour", "sevenDay"] as const;
+
+// [LAW:effects-at-boundaries] Pure: the translation of one checked hook
+// payload into a sighting. The sections and facts arrive already parsed by
+// the agent's profile at the one checkpoint; a section that failed to parse is
 // omitted here and reported by that checkpoint, never read as absent.
 export function sightingOfHook(
   hook: RenderHookData,
-  sessionId: SessionId,
-  sections: HookSections,
+  agent: AgentDefinition,
+  session: {
+    readonly id: SessionId;
+    readonly conversation: SessionSighting["conversation"];
+    readonly dataDir: string | undefined;
+  },
+  {
+    sections,
+    facts: agentFacts,
+    pid: namedPid,
+  }: Pick<ParsedHook, "sections" | "facts" | "pid">,
   pane?: SessionSighting["pane"],
   // The request's cwd: the workspace's current directory when the hook
   // leaves its own out.
   currentDir?: string,
-  // The agent process a client reports beside the hook (the statusline
-  // client's parent, for Claude Code): the feeder's own stated pid wins.
+  // The statusline client's parent process: the agent's own process when
+  // the agent spawns the client. A feeder's stated pid wins.
   reportedPid?: number,
 ): SessionSighting {
   const facts: { -readonly [K in keyof SightingFacts]: SightingFacts[K] } = {};
@@ -159,72 +144,62 @@ export function sightingOfHook(
       }),
     };
   }
-  const fiveHour =
-    sections.fiveHour.kind === "ok"
-      ? {
-          usedPercentage: sections.fiveHour.value.used_percentage,
-          resetsAt: sections.fiveHour.value.resets_at,
-        }
-      : undefined;
-  const sevenDay =
-    sections.sevenDay.kind === "ok"
-      ? {
-          usedPercentage: sections.sevenDay.value.used_percentage,
-          resetsAt: sections.sevenDay.value.resets_at,
-        }
-      : undefined;
-  if (fiveHour !== undefined || sevenDay !== undefined)
-    facts.rateLimits = {
-      ...(fiveHour !== undefined && { fiveHour }),
-      ...(sevenDay !== undefined && { sevenDay }),
-    };
-  if (typeof hook.effort?.level === "string")
-    facts.effortLevel = hook.effort.level;
-  if (typeof hook.session_name === "string")
-    facts.sessionName = hook.session_name;
-  const factsFailed: {
-    -readonly [K in keyof SightingFactsFailed]: SightingFactsFailed[K];
-  } = {};
-  if (sections.totalCostUsd.kind === "failed")
-    factsFailed.cost = sections.totalCostUsd.reason;
-  if (sections.costMetrics.kind === "failed")
-    factsFailed.costMetrics = sections.costMetrics.reason;
-  if (sections.contextWindow.kind === "failed")
-    factsFailed.context = sections.contextWindow.reason;
-  if (sections.fiveHour.kind === "failed")
-    factsFailed.fiveHour = sections.fiveHour.reason;
-  if (sections.sevenDay.kind === "failed")
-    factsFailed.sevenDay = sections.sevenDay.reason;
-  // [LAW:parse-dont-validate] Validate optional agent identity fields off the
-  // raw hook rather than trusting unvalidated JSON past the checkpoint.
-  const rawAgent = hook.agent as { name?: unknown; pid?: unknown } | undefined;
-  const agent =
-    typeof rawAgent?.name === "string" && rawAgent.name !== ""
-      ? rawAgent.name
-      : "claude-code";
-  // [LAW:one-source-of-truth] Only Claude Code's statusline client is spawned
-  // directly by the agent process, so reportedPid (client ppid) names the
-  // agent for Claude Code only; third-party feeders must state agent.pid
-  // explicitly or omit pid so the feeder's own PID never claims a pane.
+  const rateLimits = Object.fromEntries(
+    RATE_WINDOWS.flatMap((window) => {
+      const section = sections[window];
+      return section.kind === "ok"
+        ? [
+            [
+              window,
+              {
+                usedPercentage: section.value.used_percentage,
+                resetsAt: section.value.resets_at,
+              },
+            ],
+          ]
+        : [];
+    }),
+  );
+  if (Object.keys(rateLimits).length > 0) facts.rateLimits = rateLimits;
+  Object.assign(facts, agentFacts);
+  // [LAW:one-source-of-truth] Each section that failed is the failure of the
+  // fact it carries, named by the one table.
+  const factsFailed: SightingFactsFailed = Object.fromEntries(
+    SECTIONS.flatMap((section) => {
+      const read = sections[section];
+      return read.kind === "failed"
+        ? [[SECTION_FACT[section], read.reason]]
+        : [];
+    }),
+  );
+  // [LAW:one-source-of-truth] The client's parent names the agent only when
+  // the agent spawned the client; a feeder's own pid names no session, so a
+  // feeder's session has the process its payload names.
   const pid =
-    sanitizePid(rawAgent?.pid) ??
-    (agent === "claude-code" ? sanitizePid(reportedPid) : undefined);
+    namedPid ??
+    (agent.client.kind === "child" ? sanitizePid(reportedPid) : undefined);
   // [LAW:one-source-of-truth] Carry only extra template fields that are not
   // already modeled on the sighting itself, so identity, transcript, model id/
   // displayName, and workspace directories never exist in two places.
-  const fields = passthroughFieldsOf(hook);
+  const fields = passthroughFieldsOf(hook, agent.hook.privateFields);
   return {
     v: 1,
-    sessionId,
-    agent,
+    sessionId: session.id,
+    agent: agent.id,
+    conversation: session.conversation,
+    ...(session.dataDir !== undefined && { dataDir: session.dataDir }),
     workspace: {
       currentDir: hook.workspace.current_dir ?? currentDir ?? hook.cwd,
       projectDir: hook.workspace.project_dir,
-      ...(hook.workspace.added_dirs !== undefined && {
-        addedDirs: hook.workspace.added_dirs,
-      }),
+      // [LAW:parse-dont-validate] A hook that names no added directory has
+      // none: absence becomes the empty list once, here.
+      addedDirs: hook.workspace.added_dirs ?? [],
     },
-    model: { id: hook.model.id, displayName: hook.model.display_name },
+    // [LAW:parse-dont-validate] The checkpoint's validator admits a null model
+    // as none chosen yet, and checks both strings otherwise.
+    ...(hook.model !== null && {
+      model: { id: hook.model.id, displayName: hook.model.display_name },
+    }),
     ...(pane !== undefined && { pane }),
     ...(pid !== undefined && { pid }),
     ...(hook.transcript_path !== "" && {
@@ -233,20 +208,6 @@ export function sightingOfHook(
     ...(Object.keys(facts).length > 0 && { facts }),
     ...(Object.keys(factsFailed).length > 0 && { factsFailed }),
     ...(fields !== undefined && { fields }),
-    capabilities:
-      agent === "claude-code"
-        ? {
-            // Activity is the transcript fold's to derive, not this feeder's.
-            facts: ["cost", "context", "rateLimits", "effort", "sessionName"],
-            actions: "pane",
-          }
-        : {
-            // Another agent's feeder declares only what it has proven: the
-            // facts it supplies above, and menu actions — typing into its
-            // pane is not declared until that agent's input is understood.
-            facts: ["sessionName"],
-            actions: "menu",
-          },
   };
 }
 
@@ -256,12 +217,21 @@ export function sightingOfHook(
 // any unknown top-level keys for user templates.
 function passthroughFieldsOf(
   hook: RenderHookData,
+  privateFields: ReadonlySet<string>,
 ): Readonly<Record<string, JsonValue>> | undefined {
+  // [LAW:one-source-of-truth] The scalar facts (effort level, session name,
+  // terminal width) are the sighting's, read by each agent's own profile, so
+  // their raw spellings are not carried beside them.
   const {
     session_id: _sid,
     transcript_path: _tp,
+    session_name: _name,
+    terminal_width: _width,
     model: rawModel,
     workspace: rawWorkspace,
+    effort: rawEffort,
+    // A feeder's marker is the sighting's agent and pid.
+    feeder: _feeder,
     ...rest
   } = hook as unknown as Record<string, JsonValue>;
   const extraModel = omitKeys(rawModel, ["id", "display_name"]);
@@ -270,10 +240,14 @@ function passthroughFieldsOf(
     "project_dir",
     "added_dirs",
   ]);
+  const extraEffort = omitKeys(rawEffort, ["level"]);
   const out: Record<string, JsonValue> = {
-    ...rest,
+    ...Object.fromEntries(
+      Object.entries(rest).filter(([key]) => !privateFields.has(key)),
+    ),
     ...(extraModel !== undefined && { model: extraModel }),
     ...(extraWorkspace !== undefined && { workspace: extraWorkspace }),
+    ...(extraEffort !== undefined && { effort: extraEffort }),
   };
   return Object.keys(out).length > 0 ? out : undefined;
 }
@@ -295,7 +269,14 @@ function omitKeys(
 // sighting says of cost, context and rate limits (hookSectionsError reads
 // these, as it read the hook's).
 export function sectionsOfSighting(sighting: SessionSighting): HookSections {
-  const { facts, factsFailed } = sighting;
+  // [LAW:parse-dont-validate] exception: the sighting crosses the renderer
+  // wire, whose parse is generated from this type and spells "claims none"
+  // by leaving a field out; making it required changes the contract for
+  // every pairing of builds. So it is read here, once, as the empty claim.
+  const facts: SightingFacts = sighting.facts ?? {};
+  const factsFailed: SightingFactsFailed = sighting.factsFailed ?? {};
+  const failure = (section: keyof HookSections) =>
+    factsFailed[SECTION_FACT[section]];
   const outcome = <T>(
     value: T | undefined,
     reason: string | undefined,
@@ -305,12 +286,13 @@ export function sectionsOfSighting(sighting: SessionSighting): HookSections {
       : value !== undefined
         ? ok(value)
         : ABSENT;
+  // A window the agent says it has none of (null) is one it does not claim.
   const rateWindow = (
     window: { usedPercentage: number; resetsAt: number } | null | undefined,
     reason: string | undefined,
   ): Outcome<HookRateWindow> =>
     outcome(
-      window === undefined || window === null
+      window == null
         ? undefined
         : {
             used_percentage: window.usedPercentage,
@@ -318,13 +300,15 @@ export function sectionsOfSighting(sighting: SessionSighting): HookSections {
           },
       reason,
     );
+  // [LAW:parse-dont-validate] exception: as above, no rate limits claimed.
+  const rateLimits = facts.rateLimits ?? {};
   return {
-    totalCostUsd: outcome(facts?.costUsd, factsFailed?.cost),
+    totalCostUsd: outcome(facts.costUsd, failure("totalCostUsd")),
     costMetrics: outcome<HookCostMetrics>(
-      facts?.durationMs !== undefined &&
-        facts?.apiDurationMs !== undefined &&
-        facts?.linesAdded !== undefined &&
-        facts?.linesRemoved !== undefined
+      facts.durationMs !== undefined &&
+        facts.apiDurationMs !== undefined &&
+        facts.linesAdded !== undefined &&
+        facts.linesRemoved !== undefined
         ? {
             total_duration_ms: facts.durationMs,
             total_api_duration_ms: facts.apiDurationMs,
@@ -332,10 +316,10 @@ export function sectionsOfSighting(sighting: SessionSighting): HookSections {
             total_lines_removed: facts.linesRemoved,
           }
         : undefined,
-      factsFailed?.costMetrics,
+      failure("costMetrics"),
     ),
     contextWindow: outcome<HookContextWindow>(
-      facts?.context === undefined
+      facts.context === undefined
         ? undefined
         : {
             context_window_size: facts.context.windowSize,
@@ -358,9 +342,9 @@ export function sectionsOfSighting(sighting: SessionSighting): HookSections {
                     },
             }),
           },
-      factsFailed?.context,
+      failure("contextWindow"),
     ),
-    fiveHour: rateWindow(facts?.rateLimits?.fiveHour, factsFailed?.fiveHour),
-    sevenDay: rateWindow(facts?.rateLimits?.sevenDay, factsFailed?.sevenDay),
+    fiveHour: rateWindow(rateLimits.fiveHour, failure("fiveHour")),
+    sevenDay: rateWindow(rateLimits.sevenDay, failure("sevenDay")),
   };
 }

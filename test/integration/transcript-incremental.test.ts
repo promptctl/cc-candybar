@@ -30,7 +30,7 @@ import type { ParsedEntry } from "../../src/utils/transcript-line";
 import {
   FOLD_WINDOW_BYTES,
   readAppended,
-  statStamp,
+  statVersion,
   transcriptReads,
 } from "../../src/utils/transcript-fs";
 import { SessionUsageStore } from "../../src/daemon/cache/session-usage-store";
@@ -45,6 +45,7 @@ import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { mainChain, transcriptRecords } from "../helpers/transcript-records";
 import { transcriptWindows } from "../helpers/transcript-windows";
 
+import { claudeTranscript } from "../helpers/transcript-windows";
 const INC_2 = sessionIdOf("INC");
 const FULL_2 = sessionIdOf("FULL");
 const R_2 = sessionIdOf("R");
@@ -118,7 +119,7 @@ async function foldOf(
   prior?: Folded<readonly ParsedEntry[]>,
   step = collect,
 ) {
-  const r = await foldAppended(windows, path, prior, NONE, step);
+  const r = await foldAppended(windows, claudeTranscript(path), prior, NONE, step);
   if (r.kind !== "ok") throw new Error(`expected ok, got ${r.kind}`);
   return r.value;
 }
@@ -372,7 +373,7 @@ describe("foldAppended — the windowed fold", () => {
       paddedLine(i / 1000, 1024),
     );
     writeFileSync(t, lines.join(""));
-    const firstStamp = statStamp(t);
+    const firstStamp = statVersion(t);
     let windows = 0;
     const { folded } = await foldOf(t, undefined, (state, entries) => {
       if (windows++ < 6) appendFileSync(t, line(new Date(), 9));
@@ -390,7 +391,7 @@ describe("foldAppended — the windowed fold", () => {
 
   test("absent file (fresh session) is the absent outcome, not an error", async () => {
     const res = await foldAppended(transcriptWindows(), 
-      join(dir, "missing.jsonl"),
+      claudeTranscript(join(dir, "missing.jsonl")),
       undefined,
       NONE,
       collect,
@@ -399,7 +400,7 @@ describe("foldAppended — the windowed fold", () => {
   });
 
   test("an unreadable path is failed, with its reason", async () => {
-    const res = await foldAppended(transcriptWindows(), dir, undefined, NONE, collect);
+    const res = await foldAppended(transcriptWindows(), claudeTranscript(dir), undefined, NONE, collect);
     expect(res.kind).toBe("failed");
   });
 
@@ -542,6 +543,22 @@ describe("foldAppended — the windowed fold", () => {
     expect(folded.dropped).toBeNull();
   });
 
+  // A cold store's totals for the transcript at `path`.
+  async function totalsOf(path: string) {
+    const store = new SessionUsageStore({ windows: transcriptWindows(),
+      ledger: new RefreshLedger(),
+      timeZone: SAMPLE_REGION.timeZone,
+      prices: settledPrices,
+      clock: systemTimekeeper,
+      host: HOST,
+    });
+    try {
+      return await usageFold(store, N_2, path);
+    } finally {
+      store.close();
+    }
+  }
+
   test("a message whose usage writes no token count has no usage, so no fold counts it as a response", async () => {
     const t = join(dir, "A.jsonl");
     writeFileSync(
@@ -554,10 +571,39 @@ describe("foldAppended — the windowed fold", () => {
     );
     const { folded } = await foldOf(t);
     expect(folded.value).toHaveLength(1);
-    expect(folded.value[0]!.message).toEqual(
-      expect.objectContaining({ id: "m", usage: undefined }),
-    );
     expect(folded.dropped).toBeNull();
+    // A session of only that message has no totals, which is not totals of
+    // zero.
+    expect(await totalsOf(t)).toEqual({
+      kind: "ok",
+      value: {
+        calculatedCost: null,
+        unpriced: 0,
+        tokens: null,
+        tokenBreakdown: null,
+      },
+    });
+  });
+
+  test("a message whose usage writes a count of zero is a response, and the session's totals are zero", async () => {
+    const t = join(dir, "A.jsonl");
+    writeFileSync(
+      t,
+      JSON.stringify({
+        timestamp: new Date().toISOString(),
+        type: "assistant",
+        message: { id: "m", usage: { input_tokens: 0, output_tokens: 0 } },
+      }) + "\n",
+    );
+    expect(await totalsOf(t)).toEqual({
+      kind: "ok",
+      value: {
+        calculatedCost: 0,
+        unpriced: 0,
+        tokens: 0,
+        tokenBreakdown: { input: 0, output: 0, cacheCreation: 0, cacheRead: 0 },
+      },
+    });
   });
 
   test("a dropped line's number counts every line before it, across windows and bytes that are not UTF-8", async () => {
@@ -621,7 +667,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     let incInfo;
     try {
@@ -643,7 +688,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     let freshInfo;
     try {
@@ -684,7 +728,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       // Prior established.
@@ -715,7 +758,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
         prices: settledPrices,
         clock: systemTimekeeper,
         host: HOST,
-        sweepIntervalMs: 0,
       });
       try {
         const freshInfo = await usageFold(fresh, RF, fullPath);
@@ -747,7 +789,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     // Hold each of the first two folds until released, so the older lands first.
     const internals = store as unknown as {
@@ -806,7 +847,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       logger,
     });
     // Hold both folds until released, so each reads before either lands.
@@ -868,7 +908,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const first = await usageFold(store, sid, mainPath);
@@ -904,7 +943,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
       logger,
     });
     try {
@@ -956,7 +994,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     const cost = async () => {
       const read = await usageFold(store, sid, mainPath);
@@ -1001,15 +1038,15 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
     const cfgRoot = mkdtempSync(join(tmpdir(), "cc-candybar-inc-cfg-"));
     try {
       const t = join(dir, "P.jsonl");
-      // No costUSD → priced by the unknown-model fallback (input $3/M, output
-      // $15/M): 1M input + 1M output ⇒ $3 + $15 = $18.
+      // No costUSD → priced by the table's Sonnet 4.5 rates (input $3/M,
+      // output $15/M): 1M input + 1M output ⇒ $3 + $15 = $18.
       writeFileSync(
         t,
         mainChain.assistant({
           at: new Date(),
           id: "msg-p",
           requestId: "req-p",
-          model: "claude-test-model",
+          model: "claude-sonnet-4-5-20250929",
           usage: { input_tokens: 1_000_000, output_tokens: 1_000_000 },
           stopReason: "end_turn",
           content: [],
@@ -1021,7 +1058,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
         prices: settledPrices,
         clock: systemTimekeeper,
         host: HOST,
-        sweepIntervalMs: 0,
       });
       try {
         const usage = await usageFold(store, P_2, t);
@@ -1058,7 +1094,6 @@ describe("SessionUsageStore — incremental fold equals from-scratch", () => {
       prices: settledPrices,
       clock: systemTimekeeper,
       host: HOST,
-      sweepIntervalMs: 0,
     });
     try {
       const before = await usageFold(store, C_2, t);

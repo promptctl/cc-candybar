@@ -1,5 +1,5 @@
 import { sightingOfHook } from "../../src/daemon/foundations/session-sighting";
-import { hookSectionsOf } from "../../src/daemon/foundations/hook-sections";
+import { agentForHook } from "../../src/agents/registry";
 import { parseSessionId } from "../../src/daemon/foundations/session-id";
 import type { RenderHookData } from "../../src/utils/claude";
 
@@ -20,9 +20,30 @@ function hook(extra: Partial<RenderHookData> = {}): RenderHookData {
   } as RenderHookData;
 }
 
+// The sighting the checkpoint makes of a hook: of the agent the hook is, for
+// a conversation already started.
+function sight(
+  h: RenderHookData,
+  currentDir?: string,
+  reportedPid?: number,
+): ReturnType<typeof sightingOfHook> {
+  const choice = agentForHook(h as unknown as Record<string, unknown>);
+  if (choice.kind !== "chosen") throw new Error(choice.reason);
+  const { agent } = choice;
+  return sightingOfHook(
+    h,
+    agent,
+    { id: sessionId, conversation: "started", dataDir: undefined },
+    agent.hook.parse(h as unknown as Record<string, unknown>, reportedPid),
+    undefined,
+    currentDir,
+    reportedPid,
+  );
+}
+
 describe("sightingOfHook", () => {
   it("carries identity, workspace, model and transcript", () => {
-    const sighting = sightingOfHook(hook(), sessionId, hookSectionsOf(hook()));
+    const sighting = sight(hook());
     expect(sighting).toMatchObject({
       v: 1,
       sessionId,
@@ -30,9 +51,8 @@ describe("sightingOfHook", () => {
       workspace: { currentDir: "/work", projectDir: "/work" },
       model: { id: "claude-sonnet-5", displayName: "Sonnet 5" },
       transcript: { path: "/tmp/transcript.jsonl" },
-      capabilities: { actions: "pane" },
+      conversation: "started",
     });
-    expect(sighting.capabilities.facts).not.toContain("activity");
   });
 
   it("maps cost, context and rate limits from the parsed sections", () => {
@@ -59,7 +79,7 @@ describe("sightingOfHook", () => {
       effort: { level: "high" },
       session_name: "my session",
     });
-    const sighting = sightingOfHook(full, sessionId, hookSectionsOf(full));
+    const sighting = sight(full);
     expect(sighting.facts).toEqual({
       costUsd: 1.5,
       durationMs: 2000,
@@ -83,7 +103,7 @@ describe("sightingOfHook", () => {
 
   it("omits a section that failed to parse instead of reading it as zero", () => {
     const broken = hook({ cost: { total_cost_usd: "lots" } as never });
-    const sighting = sightingOfHook(broken, sessionId, hookSectionsOf(broken));
+    const sighting = sight(broken);
     expect(sighting.facts?.costUsd).toBeUndefined();
   });
 
@@ -91,9 +111,9 @@ describe("sightingOfHook", () => {
     const fresh = hook({
       context_window: { context_window_size: 200000, current_usage: null },
     });
-    const sighting = sightingOfHook(fresh, sessionId, hookSectionsOf(fresh));
+    const sighting = sight(fresh);
     expect(sighting.facts?.context?.currentUsage).toBeNull();
-    const bare = sightingOfHook(hook(), sessionId, hookSectionsOf(hook()));
+    const bare = sight(hook());
     expect(bare.facts?.context).toBeUndefined();
   });
 
@@ -108,7 +128,7 @@ describe("sightingOfHook", () => {
       } as never,
       version: "2.1.0",
     });
-    const sighting = sightingOfHook(rich, sessionId, hookSectionsOf(rich));
+    const sighting = sight(rich);
     expect(sighting.fields).toEqual({
       cwd: "/work",
       version: "2.1.0",
@@ -119,37 +139,34 @@ describe("sightingOfHook", () => {
     expect(sighting.fields).not.toHaveProperty("transcript_path");
   });
 
-  it("ignores malformed agent, pid, effort, and session_name fields from untrusted hooks", () => {
+  it("ignores malformed pid, effort, and session_name fields from untrusted hooks", () => {
     const bad = hook({
-      agent: { name: 42, pid: 0 } as never,
-      effort: { level: 99 } as never,
-      session_name: 123 as never,
-    });
-    const sighting = sightingOfHook(
-      bad,
-      sessionId,
-      hookSectionsOf(bad),
-      undefined,
-      "/work",
-      777,
-    );
+      effort: { level: 99 },
+      session_name: 123,
+    } as never);
+    const sighting = sight(bad, "/work", 777);
     expect(sighting.agent).toBe("claude-code");
     expect(sighting.pid).toBe(777);
     expect(sighting.facts?.effortLevel).toBeUndefined();
     expect(sighting.facts?.sessionName).toBeUndefined();
   });
 
-  it("does not fall back to reportedPid for non-Claude feeders that omit agent.pid", () => {
-    const museHook = hook({ agent: { name: "muse" } as never });
-    const sighting = sightingOfHook(
-      museHook,
-      sessionId,
-      hookSectionsOf(museHook),
-      undefined,
-      "/work",
-      777,
-    );
+  it("does not fall back to reportedPid for non-Claude feeders that omit feeder.pid", () => {
+    const museHook = hook({ feeder: { name: "muse" } } as never);
+    const sighting = sight(museHook, "/work", 777);
     expect(sighting.agent).toBe("muse");
     expect(sighting.pid).toBeUndefined();
+    expect(sighting.fields).not.toHaveProperty("feeder");
+  });
+
+  // Claude Code names the persona a session runs as (`--agent`) in its own
+  // `agent` field: the session stays Claude Code's, with its own process,
+  // and templates still read the persona.
+  it("keeps a Claude Code session started with --agent as Claude Code's", () => {
+    const persona = hook({ agent: { name: "security-reviewer" } } as never);
+    const sighting = sight(persona, "/work", 777);
+    expect(sighting.agent).toBe("claude-code");
+    expect(sighting.pid).toBe(777);
+    expect(sighting.fields).toMatchObject({ agent: { name: "security-reviewer" } });
   });
 });

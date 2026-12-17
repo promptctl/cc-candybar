@@ -24,6 +24,7 @@ import {
   insertValue,
   JSON5_DIALECT,
   setValue,
+  type Path,
 } from "../../src/config/json5-edit";
 import type { Advisory } from "../../src/config/loader/diagnostics";
 import { ConfigError } from "../../src/config/loader/diagnostics";
@@ -33,9 +34,14 @@ import {
   writePreset,
   writeValues,
   writeDrafts,
+  barAt,
   type EditStore,
   type WriteLayer,
 } from "../../src/renderer/config-file-store";
+import { placementDrafts } from "../../src/renderer/setting-drafts";
+import { picksOf, readSessionConfig } from "../../src/config/session-config";
+import { placementSettingKey } from "../../src/config/placement-identity";
+import type { DslConfig } from "../../src/config/dsl-types";
 import { BadVerbArgs } from "../../src/daemon/foundations/verb-error";
 
 const HOME = "/home/u";
@@ -67,6 +73,18 @@ function load(text: string) {
   return { config, warnings };
 }
 
+// The files a load of `text` as the user's leaves out.
+function brokenIn(text: string) {
+  return loadSnapshot(
+    snapshotOf([
+      { role: "user", path: USER, content: contentOfText(text), listed: {} },
+    ]),
+    HOME,
+    DEFAULT_DSL_CONFIG,
+    { warned: () => {} },
+  ).broken;
+}
+
 // A click over a chain of files, lowest first (the user's, then the
 // project's): the layer it writes, and what it recorded writing.
 function click(files: ReadonlyArray<readonly [string, string | null]>) {
@@ -96,10 +114,11 @@ const NO_VALUE = ["", "  \n", "\r\n", "// note\n", "// note", "/* note */\n"];
 
 describe("a file that holds no value", () => {
   test.each(NO_VALUE)(
-    "%j: the loader refuses it in the words the editor refuses it in",
+    "%j: the loader leaves it out in the words the editor refuses it in",
     (text) => {
-      expect(() => load(text)).toThrow(ConfigError);
-      expect(() => load(text)).toThrow(HOLDS_NO_VALUE);
+      const [broken] = brokenIn(text);
+      expect(broken).toBeInstanceOf(ConfigError);
+      expect(broken?.message).toContain(HOLDS_NO_VALUE);
       expect(() =>
         setValue(text, ["globals", "padding"], "3", JSON5_DIALECT),
       ).toThrow(HOLDS_NO_VALUE);
@@ -126,16 +145,15 @@ describe("a file that holds no value", () => {
     },
   );
 
-  test("a save-as-preset under a layer above that holds no value is refused naming that layer", () => {
+  // The layer above is left out of the bar and named on it; a new preset's
+  // name avoids every name its text spells, so the save lands.
+  test("a save-as-preset lands under a layer above that holds no value", () => {
     const { store, recorded, layer } = click([
       [USER, "{}\n"],
       [PROJECT, "  \n"],
     ]);
-    const save = () => writePreset(store, layer(USER), "default", {}, [], []);
-    expect(save).toThrow(BadVerbArgs);
-    expect(save).toThrow(`${PROJECT}, above ${USER}, does not load`);
-    expect(save).toThrow(HOLDS_NO_VALUE);
-    expect(recorded).toEqual([]);
+    writePreset(store, layer(USER), "default", {}, [], []);
+    expect(recorded.map(([file]) => file)).toEqual([USER]);
   });
 });
 
@@ -289,38 +307,87 @@ test("an inherited fixed style must exist in the final catalogue", () => {
       DEFAULT_DSL_CONFIG,
       { warned: () => {} },
     );
-  expect(() => loaded("{}")).toThrow(/paletteStyle.*projectStyle/);
-  expect(() => loaded("{styles:{projectStyle:{}}}")).not.toThrow();
+  expect(
+    loaded("{}").broken.map(({ file, message }) => [file, message]),
+  ).toEqual([[USER, expect.stringMatching(/paletteStyle.*projectStyle/)]]);
+  expect(loaded("{styles:{projectStyle:{}}}").broken).toEqual([]);
 });
 
-test("a user shade is visible under a project theme, and refused under a project shade", () => {
-  const user = "{presets:{default:{}}}";
-  const pin = {
-    preset: "default",
-    id: SETTINGS_ANCHOR,
-    setting: "shade",
-    value: "muted",
+// A save drawn at the user level: nothing a bar draws there is left unsettled.
+const settles = () => [];
+
+// A save drawn at the level it writes returns the bar at that level: what a
+// more specific level sets over it is the whole bar's to draw, never a refusal.
+// A bar cell's setting is a per-segment setting like any other.
+test.each([{ theme: "nord" }, { shade: "deepest" }])(
+  "a save lands a user shade in the user's file under a project preset holding %j",
+  (project) => {
+    const pin = {
+      address: { id: SETTINGS_ANCHOR, segment: SETTINGS_ANCHOR },
+      setting: "shade",
+      value: "muted",
+    };
+    const saved = click([
+      [USER, "{presets:{default:{}}}"],
+      [PROJECT, presetLook(project)],
+    ]);
+    const level = writeDrafts(
+      saved.store,
+      saved.layer(USER),
+      [],
+      [pin],
+      "user",
+      settles,
+    );
+    expect(level.presets.default!.fixedPlacements![SETTINGS_ANCHOR]).toEqual({
+      shade: "muted",
+    });
+    expect(saved.recorded.map(([file]) => file)).toEqual([USER]);
+    // The bar cell's setting is written at its address, beside the preset.
+    expect(JSON5.parse(saved.recorded[0]![1])).toEqual({
+      presets: { default: {} },
+      placements: {
+        [SETTINGS_ANCHOR]: { [SETTINGS_ANCHOR]: { shade: "muted" } },
+      },
+    });
+  },
+);
+
+// The project sets padding 2 over the user's file. A save of padding 3 to
+// the user's file promises the bar it was drawn on draws 3 once it lands:
+// drawn at every level, the project's 2 would still show, so it is refused
+// before anything is recorded; drawn at the user level, it lands.
+describe("a save of a value a level above sets", () => {
+  const saving = (at: "every" | "user") => {
+    const saved = click([
+      [USER, "{}"],
+      [PROJECT, "{globals:{padding:2}}"],
+    ]);
+    const write = () =>
+      writeDrafts(
+        saved.store,
+        saved.layer(USER),
+        [["padding", "3"]],
+        [],
+        at,
+        (bar) => (bar.globals.padding === 3 ? [] : ["padding"]),
+      );
+    return { write, recorded: saved.recorded };
   };
-  const saved = click([
-    [USER, user],
-    [PROJECT, presetLook({ theme: "nord" })],
-  ]);
-  const config = writeDrafts(saved.store, saved.layer(USER), [], [pin]);
-  expect(config.presets.default!.fixedPlacements![SETTINGS_ANCHOR]).toEqual({
-    theme: "nord",
-    shade: "muted",
+
+  test("drawn at every level, is refused before it is recorded", () => {
+    const { write, recorded } = saving("every");
+    expect(write).toThrow(
+      /the bar drawn at every level would still differ from your picks on padding/,
+    );
+    expect(recorded).toEqual([]);
   });
-  expect(JSON5.parse(saved.recorded[0]![1])).toEqual(
-    JSON.parse(presetLook({ shade: "muted" })),
-  );
-  const shadow = click([
-    [USER, user],
-    [PROJECT, presetLook({ shade: "deepest" })],
-  ]);
-  expect(() =>
-    writeDrafts(shadow.store, shadow.layer(USER), [], [pin]),
-  ).toThrow(/sets .*shade/);
-  expect(shadow.recorded).toEqual([]);
+
+  test("drawn at the level it writes, lands and returns that level's bar", () => {
+    const { write, recorded } = saving("user");
+    expect(write().globals.padding).toBe(3);
+    expect(recorded.map(([file]) => file)).toEqual([USER]);
+  });
 });
 
 test.each([
@@ -331,7 +398,7 @@ test.each([
 ])(
   "the first fixed pin in %s undoes independently of later edits",
   (before) => {
-    const at = [
+    const at: Path = [
       "presets",
       "default",
       "fixedPlacements",
@@ -355,7 +422,12 @@ test.each([
       text: before,
     });
     const edit = (text: string, id: string, key: string) =>
-      setValue(text, [...at.slice(0, 3), id, key], '"nord"', JSON5_DIALECT);
+      setValue(
+        text,
+        ["presets", "default", "fixedPlacements", id, key],
+        '"nord"',
+        JSON5_DIALECT,
+      );
     for (const id of [SETTINGS_ANCHOR, FPS_SEG]) {
       const later = edit(saved, id, "theme");
       const undo = applyChanges(later, invertChanges(changes));
@@ -398,12 +470,11 @@ test("saving concert to the user layer copies the project's shown layout and fix
   });
 });
 
-test("a save with global and fixed drafts keeps separate guards for both fixed cells", () => {
+test("a save with global and addressed drafts keeps separate guards for both bar cells", () => {
   const before = "{}";
   const target = click([[USER, before]]);
   const pin = (id: string) => ({
-    preset: "default",
-    id,
+    address: { id, segment: id },
     setting: "shade",
     value: "muted",
   });
@@ -412,27 +483,29 @@ test("a save with global and fixed drafts keeps separate guards for both fixed c
     target.layer(USER),
     [["padding", "3"]],
     [pin(SETTINGS_ANCHOR), pin(FPS_SEG)],
+    "user",
+    settles,
   );
   const saved = target.recorded[0]![1];
   const changes = diffChanges(before, saved);
-  const fixed = ["presets", "default", "fixedPlacements"];
+  const at = (id: string, setting: string): Path => [
+    "placements",
+    id,
+    id,
+    setting,
+  ];
   expect(changes.map((c) => c.at)).toEqual(
     expect.arrayContaining([
-      [...fixed, SETTINGS_ANCHOR, "shade"],
-      [...fixed, FPS_SEG, "shade"],
+      at(SETTINGS_ANCHOR, "shade"),
+      at(FPS_SEG, "shade"),
     ]),
   );
-  const later = setValue(
-    saved,
-    [...fixed, FPS_SEG, "theme"],
-    '"nord"',
-    JSON5_DIALECT,
-  );
+  const later = setValue(saved, at(FPS_SEG, "theme"), '"nord"', JSON5_DIALECT);
   const undo = applyChanges(later, invertChanges(changes));
   if (undo.kind !== "applied" || undo.text === null)
     throw Error(JSON.stringify(undo));
   expect(JSON5.parse(undo.text)).toEqual({
-    presets: { default: { fixedPlacements: { [FPS_SEG]: { theme: "nord" } } } },
+    placements: { [FPS_SEG]: { [FPS_SEG]: { theme: "nord" } } },
   });
 });
 
@@ -450,7 +523,13 @@ test("a preset saved below an inherited project row carries its placement and it
     "concert",
     {},
     [],
-    [{ id: "dir", setting: "theme", value: "nord" }],
+    [
+      {
+        address: { id: "dir", segment: "directory" },
+        setting: "theme",
+        value: "nord",
+      },
+    ],
   );
   const text = recorded[0]![1];
   const config = load(text).config;
@@ -473,9 +552,19 @@ test("a preset saved below an inherited project row carries its placement and it
     fresh.layer(USER),
     [],
     [
-      { preset: name, id: "dir", setting: "shade", value: "deepest" },
-      { preset: name, id: SETTINGS_ANCHOR, setting: "theme", value: "dracula" },
+      {
+        address: { id: "dir", segment: "directory" },
+        setting: "shade",
+        value: "deepest",
+      },
+      {
+        address: { id: SETTINGS_ANCHOR, segment: SETTINGS_ANCHOR },
+        setting: "theme",
+        value: "dracula",
+      },
     ],
+    "user",
+    settles,
   );
   const updated = fresh.recorded[0]![1];
   const reloaded = load(updated).config;
@@ -488,4 +577,76 @@ test("a preset saved below an inherited project row carries its placement and it
     theme: "dracula",
   });
   expect(JSON5.parse(updated).presets.concert).toEqual({});
+});
+
+// ─── Per-segment settings by address ───────────────────────────────────────
+
+const TAGGED = `segments: { tag: { template: "{{ .settings.word }}", settings: { word: { label: "Word", domain: ["a", "b", "c"], default: "a" } } } }`;
+const WORD = placementSettingKey({ id: "t", segment: "tag" }, "word");
+
+// The word each preset's placement `t` draws.
+const wordsOf = (config: DslConfig) =>
+  Object.fromEntries(
+    Object.keys(config.presets).flatMap((preset) =>
+      [...walkNodes(presetRoot(config, preset).node)].flatMap((node) =>
+        node.kind === "segment" && node.id === "t"
+          ? [[preset, node.settings?.word ?? "a"] as const]
+          : [],
+      ),
+    ),
+  );
+
+test("a bar viewed at a level draws each segment's setting from the files up to it", () => {
+  const { store, layer } = click([
+    [
+      USER,
+      `{ ${TAGGED}, root: { h: [{ seg: "tag", id: "t" }] }, placements: { t: { tag: { word: "b" } } } }`,
+    ],
+    [PROJECT, `{ placements: { t: { tag: { word: "c" } } } }`],
+  ]);
+  expect(wordsOf(barAt(store, layer(USER), "user")).default).toBe("b");
+  expect(wordsOf(barAt(store, layer(USER), "every")).default).toBe("c");
+});
+
+test("a save by address writes a file that loads, and every preset placing the address from any level draws it", () => {
+  const { store, recorded, layer } = click([
+    [
+      USER,
+      `{ ${TAGGED}, root: { h: [{ seg: "tag", id: "t" }] }, presets: { mine: { root: { h: [{ seg: "tag", id: "t", settings: { word: "b" } }] } } } }`,
+    ],
+    [
+      PROJECT,
+      `{ presets: { theirs: { root: { h: [{ seg: "tag", id: "t" }] } } } }`,
+    ],
+  ]);
+  const bar = writeDrafts(
+    store,
+    layer(USER),
+    [],
+    [{ address: { id: "t", segment: "tag" }, setting: "word", value: "c" }],
+    "every",
+    (written) =>
+      Object.values(wordsOf(written)).every((w) => w === "c") ? [] : [WORD],
+  );
+  expect(wordsOf(bar)).toEqual({ default: "c", mine: "c", theirs: "c" });
+  expect(recorded.map(([file]) => file)).toEqual([USER]);
+  expect(JSON5.parse(recorded[0]![1]).placements).toEqual({
+    t: { tag: { word: "c" } },
+  });
+  expect(brokenIn(recorded[0]![1])).toEqual([]);
+});
+
+test("a per-segment setting in the session's own file is unsaved until the files draw it", () => {
+  const { config } = load(
+    `{ ${TAGGED}, root: { h: [{ seg: "tag", id: "t" }] } }`,
+  );
+  const picks = picksOf(
+    readSessionConfig(`{ placements: { t: { tag: { word: "b" } } } }`),
+  );
+  const pick = (key: string) => picks.get(key) ?? null;
+  expect(placementDrafts(config, pick).map((d) => d.key)).toEqual([WORD]);
+  const saved = load(
+    `{ ${TAGGED}, root: { h: [{ seg: "tag", id: "t" }] }, placements: { t: { tag: { word: "b" } } } }`,
+  ).config;
+  expect(placementDrafts(saved, pick)).toEqual([]);
 });

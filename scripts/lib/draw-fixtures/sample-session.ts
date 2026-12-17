@@ -119,6 +119,7 @@ export function sampleLanes(at: Instant) {
     }),
     usage: ok<TranscriptUsage>({
       calculatedCost: 0.39,
+      unpriced: 0,
       tokens: 241400,
       tokenBreakdown: null,
     }),

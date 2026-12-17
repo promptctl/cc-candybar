@@ -22,6 +22,7 @@ import {
   JSON5_DIALECT,
   JSON_DIALECT,
   type Dialect,
+  type Path,
   textOf,
   movableTextOf,
 } from "../../src/config/json5-edit";
@@ -29,7 +30,7 @@ import {
 // The cc-candybar config is the JSON5 consumer; every case below edits it.
 const setValue = (
   text: string,
-  path: readonly string[],
+  path: Path,
   valueText: string,
   dialect: Dialect = JSON5_DIALECT,
 ): string => setValueIn(text, path, valueText, dialect);
@@ -489,7 +490,7 @@ describe("insertSegmentRef", () => {
 describe("a bare-segment root is the one-child container it abbreviates", () => {
   const bare = `{ presets: { compact: { root: "sidebar" } } }`;
   const gated = `{ presets: { compact: { root: { seg: "sidebar", when: "{{ .x }}" } } } }`;
-  const path = ["presets", "compact", "root"];
+  const path: Path = ["presets", "compact", "root"];
 
   test("remove of the sole segment leaves an empty container, the root's own span rewritten", () => {
     expect(removeSegmentRef(bare, path, "sidebar")).toBe(

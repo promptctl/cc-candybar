@@ -26,11 +26,7 @@ import os from "node:os";
 import path from "node:path";
 import { SESSION_FILES } from "../../src/daemon/foundations/session-files";
 
-import {
-  effectsUrl,
-  VERB_SET_STATE,
-  VERB_SLASH,
-} from "../../src/click/wire";
+import { effectsUrl, VERB_SET_STATE, VERB_SLASH } from "../../src/click/wire";
 import type { RenderOrigin } from "../../src/config-hint";
 import type { DaemonInputs, ServedDaemon } from "../../src/daemon/daemon";
 import { inProcessRenderer } from "../../src/in-process-renderer";
@@ -49,12 +45,14 @@ import { type Timekeeper } from "../../src/time";
 import { daemonClock } from "../../src/host";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { createLauncher, LIFELINE_PROGRAM } from "../../src/proc/launch";
-import { fakeSpawner, hangs, readsStdin, shell } from "../../src/proc/spawner-fake";
-import { processProbe } from "../helpers/host";
 import {
-  daemonPaths,
-  sessionsDir,
-} from "../../src/daemon/paths";
+  fakeSpawner,
+  hangs,
+  readsStdin,
+  shell,
+} from "../../src/proc/spawner-fake";
+import { processProbe } from "../helpers/host";
+import { daemonPaths, sessionsDir } from "../../src/daemon/paths";
 import {
   classifyInbound,
   PROTOCOL_VERSION,
@@ -76,9 +74,7 @@ import {
 } from "../helpers/in-worker-daemon";
 import type { DaemonLog } from "../../src/daemon/log";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import {
-  plainEnvironment,
-} from "../../src/daemon/foundations/session-env";
+import { plainEnvironment } from "../../src/daemon/foundations/session-env";
 import { tmuxEnvOf } from "../../src/tmux-hint";
 import { heldClock } from "../helpers/held-clock";
 import type { FetchPricing } from "../../src/daemon/cache/pricing";
@@ -293,6 +289,7 @@ describe("the daemon is a value", () => {
     expect(boots.map((boot) => Object.keys(boot).sort())).toEqual([
       [
         "hostClock",
+        "juicedStartup",
         "locations",
         "memoryLimitBytes",
         "region",
@@ -303,6 +300,7 @@ describe("the daemon is a value", () => {
     ]);
     expect(boots).toMatchObject([
       {
+        juicedStartup: true,
         settingsReels: true,
         settingsSchema: 2,
         settingsTransactions: true,
@@ -503,6 +501,7 @@ describe("the daemon is a value", () => {
             snapshot: {
               inMode: false,
               screen: ["─".repeat(30), "❯ ", "─".repeat(30)],
+              styledScreen: ["─".repeat(30), "❯ ", "─".repeat(30)],
             },
           };
         },
@@ -628,6 +627,18 @@ describe("the daemon is a value", () => {
     // Settled as the connection settles every reply: the render's event is
     // judged once its fate is known.
     if (render.kind === "reply") render.settled(TAKEN);
+    // A kind this daemon has no reply for, from a newer client, is told the
+    // daemon is closing, so the client retries against the next one.
+    const unknown = await daemon.handle(
+      classifyInbound({ v: PROTOCOL_VERSION, kind: "from-a-newer-client" }),
+      () => false,
+      daemon.stats.accept(),
+      () => false,
+    );
+    expect(unknown).toMatchObject({
+      kind: "reply",
+      resp: { ok: false, error: "the daemon closed: request refused" },
+    });
     const clickAccepted = daemon.stats.accept();
     const clicked = await daemon.reply(
       click,
@@ -646,6 +657,7 @@ describe("the daemon is a value", () => {
       frame: () => {},
       refused,
       drawing: () => true,
+      display: { kind: "over-session" },
     });
     unsubscribe();
     expect(refused).toHaveBeenCalledTimes(1);
@@ -669,11 +681,13 @@ describe("the daemon is a value", () => {
     expect(event[0]).toContain("[info]");
     expect(event[0]).toContain(" outcome=closing ");
     // The refused click's event is written by the one writer of click
-    // events, so it says what every click's says of how it was asked.
+    // events, so it says what every click's says of how it was asked. The log
+    // is the host's, shared with the file's other daemons, whose request ids
+    // repeat: the refusal's own words pick this one out.
     const clickEvent = lines.filter(
       (line) =>
         line.includes(` click req=${clickAccepted.id} `) &&
-        line.includes(" outcome=closing "),
+        line.includes(' closing="the daemon closed: click refused"'),
     );
     expect(clickEvent).toHaveLength(1);
     expect(clickEvent[0]).toMatch(
@@ -702,9 +716,20 @@ describe("the daemon is a value", () => {
     const live = new Set<number>();
     const resources = createHook({
       init(id, type) {
-        if (["Timeout", "FSEVENTWRAP", "FSEVENT", "PROCESSWRAP", "PIPEWRAP"].includes(type)) live.add(id);
+        if (
+          [
+            "Timeout",
+            "FSEVENTWRAP",
+            "FSEVENT",
+            "PROCESSWRAP",
+            "PIPEWRAP",
+          ].includes(type)
+        )
+          live.add(id);
       },
-      destroy(id) { live.delete(id); },
+      destroy(id) {
+        live.delete(id);
+      },
     }).enable();
     try {
       expect(() => construct({ sessionStorage: unreadable })).toThrow(
@@ -783,25 +808,38 @@ describe("the daemon is a value", () => {
   test("close reaps the launcher's live child and refuses a late launch", async () => {
     const daemon = construct();
     let ready!: () => void;
-    const listening = new Promise<void>((resolve) => { ready = resolve; });
-    const child = daemon.launcher.launchChannel({ ...OWNER_CONTEXT,
-      bin: "/bin/sh", args: ["-c", "echo ready; exec cat"],
+    const listening = new Promise<void>((resolve) => {
+      ready = resolve;
+    });
+    const child = daemon.launcher.launchChannel({
+      ...OWNER_CONTEXT,
+      bin: "/bin/sh",
+      args: ["-c", "echo ready; exec cat"],
       category: "user-shell",
       heard: { stdout: ready, stderr: () => {} },
     });
-    await Promise.race([listening, child.ended.then((r) => {
-      throw new Error("child exited before readiness: " + JSON.stringify(r));
-    })]);
+    await Promise.race([
+      listening,
+      child.ended.then((r) => {
+        throw new Error("child exited before readiness: " + JSON.stringify(r));
+      }),
+    ]);
     expect(child.pid).not.toBeNull();
     expect(processProbe.alive(child.pid!)).toBe(true);
     await close(daemon);
     expect(await child.ended).toMatchObject({ ok: false, reason: "aborted" });
     expect(processProbe.alive(child.pid!)).toBe(false);
-    expect(await daemon.launcher.launch({ ...OWNER_CONTEXT, bin: "/bin/echo", category: "user-shell" }))
-      .toMatchObject({ ok: false, reason: "aborted" });
+    expect(
+      await daemon.launcher.launch({
+        ...OWNER_CONTEXT,
+        bin: "/bin/echo",
+        args: [],
+        category: "user-shell",
+      }),
+    ).toMatchObject({ ok: false, reason: "aborted" });
   });
 
-  test("closing an armed daemon aborts a subscribed shell source and its waiting render; reaping the child starts no work", async () => {
+  test("closing an armed daemon aborts a subscribed shell source; reaping the child starts no work", async () => {
     const session = sessionIdOf("value-close");
     const command = "hold-source";
     writeConfig(`{
@@ -821,16 +859,8 @@ describe("the daemon is a value", () => {
     );
     const source = shell(command);
     spawner.program(source, hangs());
-    const waiting = Promise.withResolvers<void>();
     const daemon = construct({
-      clock: {
-        ...clock,
-        after: (name, ms, fire, options) => {
-          const stop = clock.after(name, ms, fire, options);
-          if (name === `render wait ${session}`) waiting.resolve();
-          return stop;
-        },
-      },
+      clock,
       launcher: (owner) => createLauncher(owner, clock, spawner),
     });
     daemon.arm();
@@ -842,6 +872,7 @@ describe("the daemon is a value", () => {
       frame,
       refused,
       drawing: () => true,
+      display: { kind: "over-session" },
     });
     const render = handedOn(
       daemon.handle(
@@ -851,7 +882,7 @@ describe("the daemon is a value", () => {
         () => false,
       ),
     );
-    await waiting.promise;
+    await clock.settle(0);
     const child = spawner.spawned.find(({ bin, args }) => source(bin, args));
     expect(child).toMatchObject({ ended: null, signals: [] });
     expect(refused).not.toHaveBeenCalled();
@@ -864,10 +895,9 @@ describe("the daemon is a value", () => {
     expect(await settled).toEqual({ unreaped: [] });
     open = null;
     expect(child?.ended).toEqual({ code: null, signal: "SIGTERM" });
-    expect(await render).toMatchObject({
-      kind: "reply",
-      resp: { ok: false, error: expect.stringContaining("the daemon closed") },
-    });
+    // The render drew once, from the world state it held, so it was answered
+    // before the close and nothing of it was left to refuse.
+    expect(await render).toMatchObject({ kind: "reply", resp: { ok: true } });
     // Drain continuations of the source's late result. Even a timer that
     // armed and cleared in this turn would have advanced the activity record.
     await clock.settle(0);

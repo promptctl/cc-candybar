@@ -1,0 +1,151 @@
+import { DEFAULT_TERMINAL_THEME } from "@promptctl/rich-js";
+import { Terminal } from "@xterm/xterm";
+import { UnicodeGraphemesAddon } from "@xterm/addon-unicode-graphemes";
+import { FitAddon } from "@xterm/addon-fit";
+import { hitMap, type HitMap } from "./grid";
+import type { Screen } from "./player";
+import { attachShell } from "./shell";
+
+export function openConsole(
+  host: HTMLElement,
+  run: (command: string) => Promise<void>,
+  interrupt: () => void,
+  resize: (cols: number) => void,
+  present: (map: HitMap | null) => void,
+) {
+  // [LAW:one-source-of-truth] CSS resolves both the responsive default and the visitor’s preference.
+  const fontSize = () => parseFloat(getComputedStyle(host).fontSize);
+  const terminal = new Terminal({
+    allowProposedApi: true,
+    // [LAW:one-source-of-truth] The ANSI slots and panelRows use the same
+    // palette. Bold retains the authored foreground in both renderers.
+    drawBoldTextInBrightColors: false,
+    theme: {
+      ...Object.fromEntries(
+        [
+          "black",
+          "red",
+          "green",
+          "yellow",
+          "blue",
+          "magenta",
+          "cyan",
+          "white",
+          "brightBlack",
+          "brightRed",
+          "brightGreen",
+          "brightYellow",
+          "brightBlue",
+          "brightMagenta",
+          "brightCyan",
+          "brightWhite",
+        ].map((name, i) => [name, DEFAULT_TERMINAL_THEME.ansiColors.get(i).hex]),
+      ),
+      background: "#191923",
+      foreground: "#f1ebff",
+      cursor: "#c9afff",
+      selectionBackground: "#544576",
+    },
+    fontFamily: 'Powerline, Menlo, Consolas, "Liberation Mono", monospace',
+    fontSize: fontSize(),
+    lineHeight: 1.36,
+    cursorBlink: true,
+    cursorStyle: "bar",
+    scrollback: 1500,
+  });
+  const fit = new FitAddon();
+  // [LAW:one-source-of-truth] Keep joined emoji in a single buffer cell
+  // so browser font shaping cannot move a link away from its column.
+  terminal.loadAddon(new UnicodeGraphemesAddon());
+  terminal.loadAddon(fit);
+  terminal.open(host);
+  fit.fit();
+  resize(terminal.cols);
+
+  terminal.attachCustomKeyEventHandler((event) => {
+    // The page owns Tab navigation and Escape, even inside the floating prompt.
+    if (event.key === "Tab" || event.key === "Escape") return false;
+    if (event.key !== "Enter" || !event.shiftKey) return true;
+    if (event.type === "keydown") terminal.input("\x1b\r");
+    return false;
+  });
+
+  const grid = terminal.element!.querySelector<HTMLElement>(".xterm-screen")!;
+  const pane = host.closest<HTMLElement>(".agent-shell")!;
+  // [LAW:effects-at-boundaries] xterm scrolls its own buffer. At large
+  // font sizes the pane can also scroll. Follow the caret on input and
+  // reflow, never on a timer that would interrupt reading the bar.
+  let follow = true;
+  terminal.onData(() => {
+    follow = true;
+  });
+  terminal.onResize(() => {
+    follow = true;
+  });
+  function revealCursor() {
+    const { cursorX, cursorY } = terminal.buffer.active;
+    const box = grid.getBoundingClientRect();
+    const bounds = pane.getBoundingClientRect();
+    const width = box.width / terminal.cols;
+    const height = box.height / terminal.rows;
+    const x = box.left - bounds.left + cursorX * width;
+    const y = box.top - bounds.top + cursorY * height;
+    if (x < 0 || x + width > pane.clientWidth) pane.scrollLeft += x - pane.clientWidth / 2;
+    if (y < 0 || y + height > pane.clientHeight) pane.scrollTop += y - pane.clientHeight * 0.6;
+  }
+  function showPrompt() {
+    terminal.scrollToBottom();
+    revealCursor();
+  }
+  terminal.textarea!.addEventListener("focus", showPrompt);
+  let columns = 0;
+  function measure(screen: Screen | null, openingRows: number) {
+    const font = fontSize();
+    if (terminal.options.fontSize !== font) terminal.options.fontSize = font;
+    const dims = fit.proposeDimensions();
+    const cols = columns || dims?.cols || terminal.cols;
+    const minimum = openingRows + (screen?.width === cols ? screen.display.lines.length : 0);
+    const rowHeight = grid.getBoundingClientRect().height / terminal.rows;
+    host.style.minHeight = Math.ceil(rowHeight * minimum) + "px";
+    return { cols, rows: Math.max(dims?.rows ?? terminal.rows, minimum) };
+  }
+
+  const shell = attachShell(terminal, run, interrupt, measure, resize, (display, first) => {
+    if (display && follow) {
+      follow = false;
+      revealCursor();
+    }
+    present(display ? hitMap(terminal, grid, display, first) : null);
+  });
+  const observer = new ResizeObserver(shell.paint);
+  observer.observe(host);
+  return {
+    get columns() {
+      return terminal.cols;
+    },
+    focus() {
+      terminal.focus();
+    },
+    showPrompt,
+    begin: shell.begin,
+    write: shell.write,
+    draw(next: Screen | null, light: boolean, width: number) {
+      const reflow = columns !== width || terminal.options.fontSize !== fontSize();
+      columns = width;
+      const background = light ? "#fbf9f3" : "#191923";
+      if (terminal.options.theme?.background !== background)
+        terminal.options.theme = {
+          ...terminal.options.theme,
+          background,
+          foreground: light ? "#1e192a" : "#f1ebff",
+          cursor: light ? "#6031c0" : "#c9afff",
+        };
+      shell.draw(next, reflow);
+    },
+    close() {
+      observer.disconnect();
+      terminal.textarea!.removeEventListener("focus", showPrompt);
+      shell.close();
+    },
+  };
+}

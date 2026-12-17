@@ -4,7 +4,11 @@
 // what the bar wears and what the setting can hold, and asking for a pick.
 
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
-import { placementDraftKey } from "../../src/config/edit-chrome";
+import {
+  drawnGlobals,
+  resolveEffectiveGlobals,
+} from "../../src/config/effective-globals";
+import { placementSettingKey } from "../../src/config/edit-chrome";
 import { settingTable, placementFold } from "../../src/config/setting-table";
 import { staleWarnings } from "../../src/dsl/stale-warnings";
 import {
@@ -36,16 +40,47 @@ const CONFIG = parseAndValidate(
   DEFAULT_DSL_CONFIG,
 );
 const TABLE = settingTable(CONFIG);
-const SIZE = placementDraftKey(
-  { preset: "default", id: "probe", segment: "probe" },
-  "size",
-);
+const SIZE = placementSettingKey({ id: "probe", segment: "probe" }, "size");
 
 const sizeRow = () => {
   const row = TABLE.placements.find((p) => p.key === SIZE);
   if (row === undefined) throw new Error(`no row for ${SIZE}`);
   return row;
 };
+
+test("a handoff moves the stale speed warning with the fallback the frame uses", () => {
+  const picks = new Map([
+    ["nativeSpeed", "7x"],
+    ["tmuxSpeed", "9x"],
+    ["padding", "99"],
+  ]);
+  const settings = resolveEffectiveGlobals(
+    CONFIG,
+    (key) => picks.get(key) ?? null,
+    () => false,
+  );
+  const draw = (renderer: "native" | "tmux") => {
+    const { animationSpeed, stalePicks } = drawnGlobals(settings, renderer);
+    return {
+      animationSpeed,
+      warnings: stalePicks.map(({ row, name, raw }) => [row.key, name, raw]),
+    };
+  };
+  expect(draw("native")).toEqual({
+    animationSpeed: "1x",
+    warnings: [
+      ["padding", "padding", "99"],
+      ["nativeSpeed", "animationSpeed", "7x"],
+    ],
+  });
+  expect(draw("tmux")).toEqual({
+    animationSpeed: "5x",
+    warnings: [
+      ["padding", "padding", "99"],
+      ["tmuxSpeed", "animationSpeed", "9x"],
+    ],
+  });
+});
 
 describe("a pick read through its setting's parse", () => {
   test("is unset, held, or stale with the spelling it holds", () => {
@@ -59,7 +94,11 @@ describe("a pick read through its setting's parse", () => {
   // fold may hold: the two must agree, or a menu offers a value the next frame
   // warns it cannot hold.
   test("a placement's theme row admits every member its domain offers", () => {
-    const decl = { label: "theme", domain: "theme", default: "bar" } as const;
+    const decl = {
+      label: "theme",
+      domain: { kind: "theme" },
+      default: "bar",
+    } as const;
     for (const name of placementThemeNames()) {
       expect(parseSettingSpelling(decl, name)).toBe(name);
     }
@@ -67,7 +106,11 @@ describe("a pick read through its setting's parse", () => {
   });
 
   test("a boolean setting spells its members as the session store does", () => {
-    const decl = { label: "wrap", domain: "bool", default: true } as const;
+    const decl = {
+      label: "wrap",
+      domain: { kind: "bool" },
+      default: true,
+    } as const;
     for (const member of BOOLEAN_MEMBERS) {
       expect(String(parseSettingSpelling(decl, member))).toBe(member);
     }

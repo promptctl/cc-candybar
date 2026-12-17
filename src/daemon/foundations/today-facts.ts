@@ -6,6 +6,7 @@ import type { DayUsage, TodayFacts } from "../../facts/world-state";
 
 export const EMPTY_DAY: DayUsage = {
   cost: 0,
+  unpriced: 0,
   input: 0,
   output: 0,
   cacheCreation: 0,
@@ -14,6 +15,7 @@ export const EMPTY_DAY: DayUsage = {
 
 export function addDay(into: DayUsage, d: DayUsage): void {
   into.cost += d.cost;
+  into.unpriced += d.unpriced;
   into.input += d.input;
   into.output += d.output;
   into.cacheCreation += d.cacheCreation;
@@ -37,6 +39,8 @@ export function oneDay(
 // "no usage recorded today" is the `absent` outcome arm, not a bag of nulls.
 export interface TodayInfo {
   cost: number;
+  // Today's responses no price was found for, which `cost` leaves out.
+  unpriced: number;
   tokens: number;
   tokenBreakdown: TokenBreakdown;
   date: string;
@@ -60,6 +64,7 @@ export function projectToday(
   if (own !== undefined) addDay(total, own);
   return ok({
     cost: total.cost,
+    unpriced: total.unpriced,
     tokens: total.input + total.output + total.cacheCreation + total.cacheRead,
     tokenBreakdown: {
       input: total.input,

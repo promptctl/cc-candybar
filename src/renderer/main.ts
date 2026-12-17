@@ -1,7 +1,7 @@
 // The main renderer, in process: today's request answer behind the renderer
 // interface (src/renderer-interface/interface.ts). A `context` turn records
 // the session's context and opens its view there, so its output names what
-// the view reads before the request after it waits. A `config` turn hands in
+// the view reads, and the request's one draw follows it. A `config` turn hands in
 // what discovery found at an origin the renderer names, and resumes waiting
 // work that still needs it. A request draws the bar at the session's current
 // context and returns it as a `present` in the request's own slot. That present's
@@ -26,6 +26,7 @@ import {
   type Delivery,
   type RendererParts,
 } from "./draw-bar.js";
+import type { LocalDisplay } from "../dsl/render.js";
 import { observeTransition } from "./settings-presentation.js";
 import { TurnTime } from "./turn-time.js";
 import { TurnLog } from "./turn-log.js";
@@ -50,7 +51,6 @@ import {
   unknownsIn,
   type UnknownAt,
 } from "../renderer-interface/unknowns-in.js";
-import { createGates } from "../daemon/foundations/gates.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
 import type { ConfigSnapshot } from "../config/config-snapshot.js";
 import type {
@@ -70,6 +70,7 @@ import {
   configLoadedLine,
   RenderCache,
   renderCacheBudget,
+  wholeBarOf,
 } from "./render-cache.js";
 import {
   buildDebugSnapshot,
@@ -201,16 +202,11 @@ export function mainRenderer(
   // [LAW:single-enforcer] Where a config the host offers lands: in the
   // render cache, and in every open edit of its origin, which previews over
   // the latest offer whether the edit opened in this renderer or was handed
-  // to it.
+  // to it. The views drawing either follow as the turn ends (`settleViews`).
   const configured = (origin: RenderOrigin, config: ConfigSnapshot): void =>
     runEach([
       () => parts.renderCache.configure(origin, config),
-      () =>
-        runEach(
-          parts.edits
-            .configured(origin, config)
-            .map((sid) => () => parts.renderCache.refreshEditedView(sid)),
-        ),
+      () => parts.edits.configured(origin, config),
     ]);
 
   // [LAW:single-enforcer] A turn's effects go to the sink its input holds,
@@ -284,14 +280,14 @@ export function mainRenderer(
         return;
       }
       case "context": {
-        const { context, worldState } = event;
+        const { context, worldState, startup } = event;
         const session = context.sighting.sessionId;
         const previous = parts.worldStates.contextOf(session);
         const origin = context.requested;
         // [LAW:one-source-of-truth] A view cannot observe a new context
         // while it is still bound to the previous origin's config.
         runInAction(() => {
-          parts.worldStates.open(context, worldState);
+          parts.worldStates.open(context, worldState, startup);
           // Its facts as this renderer took it.
           contextFacts(parts.worldStates.requestOf(session), record);
           noteFacts(record, { encoding: context.encoding });
@@ -339,8 +335,12 @@ export function mainRenderer(
           throw new Error(
             `config is pending for session ${JSON.stringify(current.sighting.sessionId)}`,
           );
-        const { frame, delivery, displayedEvents, awaiting, trouble } =
-          answerRequest(parts, current, event.context.hints, record);
+        const { frame, delivery, displayedEvents, trouble } = answerRequest(
+          parts,
+          current,
+          event.context.hints,
+          record,
+        );
         // Its answer opened the session's view, so it waits for none.
         opening.delete(current.sighting.sessionId);
         effects.push({
@@ -351,7 +351,6 @@ export function mainRenderer(
           request: event.id,
           frame,
           displayedEvents,
-          awaiting,
           trouble,
         });
         return;
@@ -476,6 +475,9 @@ export function mainRenderer(
         runEach([
           () => time.runDue(),
           () => closeIdleMenus(parts, effects, busy),
+          // A close can let a level view go: the frames drawn next draw the
+          // entry the session is drawn from now.
+          () => parts.renderCache.settleViews(),
           () =>
             feeds.drawDue({ at: time.at, tick: time.tick }, frames, prepare),
         ]);
@@ -578,8 +580,13 @@ export function mainRenderer(
   // [LAW:no-ambient-temporal-coupling] An offered delivery still needs
   // pruning if collection throws and the next turn retains the same origins.
   let pruneOwed = false;
-  const declare = (configOffered: boolean): void => {
-    pruneOwed ||= configOffered;
+  const declare = (event: Event): void => {
+    pruneOwed ||=
+      event.kind === "config" ||
+      (event.kind === "click" && event.coldConfig !== undefined);
+    // [LAW:single-enforcer] The views follow what this turn moved before the
+    // declaration names them, so it names the entries they draw now.
+    parts.renderCache.settleViews();
     let next = declaration.read();
     if (next !== observed && next.unprepared.length > 0) {
       // [LAW:effects-at-boundaries] An edit can outlive eviction of its
@@ -593,6 +600,8 @@ export function mainRenderer(
       parts.renderCache.prune(new Set(next.plan.configs.map(originKey)));
       pruneOwed = false;
     }
+    if (next !== observed || (event.kind === "context" && event.startup))
+      parts.worldStates.selectStartupLanes(next.plan.lanes);
     observed = next;
     subscriptions = next.plan;
   };
@@ -635,12 +644,7 @@ export function mainRenderer(
 
     for (const store of storeOrder)
       collect(store, () => stored.push(...stores[store].drain()));
-    collect("subscriptions", () =>
-      declare(
-        event.kind === "config" ||
-          (event.kind === "click" && event.coldConfig !== undefined),
-      ),
-    );
+    collect("subscriptions", () => declare(event));
     // [LAW:one-source-of-truth] The wake has its own collector. A failed
     // subscription declaration leaves the last one standing and the next
     // due turn still receives the current tick.
@@ -740,15 +744,19 @@ export type WindowReader = (
   readings: Parameters<typeof windowFrame>[2],
   pointer: Parameters<typeof windowFrame>[3],
 ) => ReturnType<typeof windowFrame>;
+export interface AttachedDisplay extends LocalDisplay {
+  readonly attach: (read: WindowReader) => void;
+}
+
 export function mainRendererOf(
   boot: RendererBoot,
-  attached?: (read: WindowReader) => void,
+  display?: AttachedDisplay,
   settingsChanged?: DaemonVerbContext["settingsChanged"],
 ): RendererConstruction {
   try {
     return {
       kind: "built",
-      renderer: build(bootedOf(boot), attached, settingsChanged),
+      renderer: build(bootedOf(boot), display, settingsChanged),
     };
   } catch (thrown) {
     return { kind: "refused", failure: rendererFailureOf(thrown) };
@@ -794,13 +802,11 @@ function bootedOf(boot: RendererBoot): Booted {
 
 function build(
   booted: Booted,
-  attached?: (read: WindowReader) => void,
+  display?: AttachedDisplay,
   settingsChanged?: DaemonVerbContext["settingsChanged"],
 ): Renderer {
   const { store, settingsHistory } = booted;
   const turnLog = new TurnLog();
-  // Configs compiled by this renderer determine which action values it accepts.
-  const gates = createGates();
   // [LAW:effects-at-boundaries] The renderer's one face of time: the readings
   // each input carries, and the work held for a later `due`.
   const time = new TurnTime();
@@ -819,7 +825,7 @@ function build(
     holdClickError(sessionState, session, reason, now());
   const acts = new ActsOnTheirWay(mint, actFailed);
   const navigationHistory = new NavigationHistory(new StoredMoves());
-  const worldStates = new WorldStates();
+  const worldStates = new WorldStates(log);
   const renderCache = new RenderCache<SessionSource, TakenRequest>(
     {
       clock: time.clock,
@@ -829,7 +835,6 @@ function build(
       editRevision: (origin, sid) => edits.revision(origin, sid),
       currentRequest: (session) => worldStates.requestOf(session),
       log,
-      gates,
       // [LAW:single-enforcer] What every session's view draws from: its payload
       // composed over its world state, its request, its picks and its
       // histories' depths.
@@ -837,6 +842,7 @@ function build(
         sessionState: edits.view,
         worldStates,
         home: booted.locations.home,
+        log,
         history: (sessionId) => edits.depth(sessionId, settingsHistory),
         // Measured against the gate of the config the view draws with.
         navigation: (sessionId, config) =>
@@ -844,7 +850,7 @@ function build(
             sessionId,
             sessionState,
             {
-              gate: gates.state.gateFor(config),
+              gate: config.gates.state,
             },
           ),
       }),
@@ -917,6 +923,7 @@ function build(
     periods: FEED_PERIODS,
   });
   const parts: RendererParts = {
+    display,
     time,
     sessionState: edits.view,
     renderCache,
@@ -928,28 +935,28 @@ function build(
     settingsTransactions: booted.settingsTransactions,
     sessionConfigProblems: (session) => store.configProblems(session),
   };
-  attached?.((session, readings, pointer) =>
+  display?.attach((session, readings, pointer) =>
     windowFrame(parts, session, readings, pointer),
   );
   const verbCtx: DaemonVerbContext = {
     tick: () => time.tick,
-    gates,
     sessionState,
     snapshotFor: (origin) => renderCache.snapshotFor(origin),
     locations: booted.locations,
     configWrites,
     settingsChanged,
-    observeSettings: (sid, origin, config, received, animate, ruleSeeds) =>
+    observeSettings: (sid, origin, snapshot, receipt, animate, ruleSeeds) =>
       observeTransition(
         edits.view,
         renderCache.presentations,
         sid,
         origin,
-        config,
-        received,
+        snapshot,
+        receipt,
         { at: time.at, tick: time.tick },
         booted.hostClock,
         animate,
+        log,
         ruleSeeds,
       ),
     settingsTransactions: booted.settingsTransactions,
@@ -963,15 +970,18 @@ function build(
     now,
     history: settingsHistory,
     edits,
-    editViewChanged: (sid) => renderCache.refreshEditedView(sid),
     navigation: navigationHistory,
     // The config of the entry the session's renders draw from, brought up to
     // what was offered to it (`getOrCreate`), so a save compares against the
     // config the bar draws next, never one a newer offer replaced.
     configFor: (origin, sid) =>
       renderCache.getOrCreate(origin, sid).state.config,
+    // The whole bar that entry is a level of, or the entry itself.
+    wholeConfigFor: (origin, sid) =>
+      wholeBarOf(renderCache.getOrCreate(origin, sid)),
     // The storage folders of the same entry `configFor` reads the config of.
-    sourcesFor: (origin) => renderCache.getOrCreate(origin).state.sources,
+    sourcesFor: (origin, sid) =>
+      renderCache.getOrCreate(origin, sid).state.sources,
     diagnosticCopy: (sessionId, by, key) =>
       renderCache.drawnCopy(sessionId, by, key),
   };

@@ -1,7 +1,6 @@
 // The terminal is a real attached tmux PTY. The AppKit fixture supplies its
 // measured screen rectangle. The private daemon and both engines are packaged.
 import fs from "node:fs";
-import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { daemonArgs } from "../../../src/daemon/acquire";
@@ -11,7 +10,8 @@ import { endpointOf } from "../../../scripts/lib/daemon/wire";
 import { frameRequest, renderBody } from "../../helpers/daemon-e2e";
 import { paneSessionRecord } from "../../helpers/pane-session-record";
 import {
-  stagePanel,
+  stagePanelWithCover,
+  testOnHostedMac,
   windowStats,
   type TestTerminalPlacement,
 } from "../../helpers/packaged-webkit";
@@ -38,26 +38,17 @@ interface Geometry {
   terminalTop: number;
 }
 
-(process.platform === "darwin" ? test : test.skip)(
+testOnHostedMac(
   "the fitted window follows its terminal while a separate shell keeps receiving fresh status",
   async () => {
     const root = testDir("ccb-checkpoint-");
     const evidence = process.env.CANDYBAR_CHECKPOINT_DIR ?? root;
     fs.mkdirSync(evidence, { recursive: true });
-    const { bundle, assets, probe } = stagePanel(
+    const { bundle, assets, probe } = stagePanelWithCover(
       root,
       sessionProbe("window-session") +
         "\nCandybarSession.captureWindowSession();",
     );
-    fs.writeFileSync(
-      path.join(assets, "fixture-terminal"),
-      "private AppKit terminal",
-    );
-    execFileSync("swiftc", [
-      "bar-window-native/tests/cover/main.swift",
-      "-o",
-      path.join(root, "bin", "fixture-cover"),
-    ]);
     const config = path.join(root, "window.json"),
       remoteConfig = path.join(root, "remote.json");
     const variables = {
@@ -71,7 +62,7 @@ interface Geometry {
           globals: {
             renderer: nativeEngine === "webkit" ? "web" : "native",
             nativeEngine,
-            transitions: false,
+            webTransitions: false,
           },
           variables,
           actions: { choose: { set: "picked", to: "selected" } },
@@ -216,28 +207,28 @@ interface Geometry {
       );
       return value!;
     };
-    const reservations = () =>
-      term
+    // The panel lies on the statusline rows, which end right above the hint
+    // line on Claude's pane's last row, and the window adds no pane beside
+    // Claude's.
+    const onStatusline = (b: Geometry) => {
+      const panes = term
         .tty(
           "list-panes",
           "-t",
           term.pane,
           "-F",
-          "#{pane_left} #{pane_top} #{pane_width} #{pane_height} #{pane_start_command}",
+          "#{pane_id} #{pane_left} #{pane_top} #{pane_width} #{pane_height}",
         )
-        .split("\n")
-        .filter((line) => line.includes("cc-candybar-window-"))
-        .map((line) => line.split(" ", 4).map(Number));
-    const inReservedCells = (b: Geometry) => {
-      const strips = reservations();
-      if (strips.length !== 1) return false;
-      const [left, top, width, height] = strips[0]!;
+        .split("\n");
+      if (panes.length !== 1 || !panes[0]!.startsWith(term.pane + " "))
+        return false;
+      const [left, top, width, height] = panes[0]!.split(" ").slice(1).map(Number);
       return (
         b.visible &&
         b.x === b.terminalLeft + 8 * left! &&
-        b.y === b.terminalTop - 16 * (top! + height!) &&
+        b.y === b.terminalTop - 16 * (top! + height! - 1) &&
         b.width === width! * 8 &&
-        b.height === height! * 16
+        b.height > 0
       );
     };
     const owner = async (name: string) => {
@@ -247,11 +238,7 @@ interface Geometry {
       if (owner?.kind !== "process") throw Error("Missing renderer " + name);
       return owner.memory.pid;
     };
-    const capture = async (marker: string, label: string) => {
-      const live = await probe(
-        marker,
-        "return opener.recordedSession(" + JSON.stringify(label) + ",window)",
-      );
+    const saveCapture = (label: string, live: unknown) => {
       fs.writeFileSync(
         path.join(evidence, label + ".json.gz"),
         gzipSync(JSON.stringify(live)),
@@ -273,8 +260,8 @@ interface Geometry {
       const generation = await owner("checkpoint~webkit");
       const rest = await box(
         original,
-        (b) => inReservedCells(b) && b.width === 146 * 8,
-        "resting reservation",
+        (b) => onStatusline(b) && b.width === 146 * 8,
+        "resting on the statusline",
       );
       await status("attached", { generation, rest });
       const remotePid = await owner("checkpoint-ssh");
@@ -304,7 +291,7 @@ interface Geometry {
       const moved = await box(
         original,
         (b) => b.x === rest.x + 32 && b.y === rest.y - 16,
-        "translated reservation",
+        "translated with its terminal",
       );
       expect([moved.width, moved.height]).toEqual([rest.width, rest.height]);
       await status("moved", moved);
@@ -313,8 +300,8 @@ interface Geometry {
       await fresh(original);
       const narrow = await box(
         original,
-        (b) => inReservedCells(b) && b.width === 800,
-        "100-column reservation",
+        (b) => onStatusline(b) && b.width === 800,
+        "on a 100-column statusline",
       );
       await status("resized", narrow);
       await place({ state: "covered" });
@@ -339,7 +326,13 @@ interface Geometry {
         (b) => b.visible && !b.covered,
         "uncovered and shown",
       );
-      await capture(original, "before-detach");
+      saveCapture(
+        "before-detach",
+        await probe(
+          original,
+          'return opener.recordedSession("before-detach",window)',
+        ),
+      );
       await term.detach();
       await fresh(original);
       const detached = await box(
@@ -368,14 +361,12 @@ interface Geometry {
           ),
         "successor copies the original session",
       );
-      const beforeQuit = await box(successor, inReservedCells, "successor bar");
+      const beforeQuit = await box(successor, onStatusline, "successor bar");
       await status("clear", beforeQuit);
-      await eventually(() => {
-        return (
-          reservations().length === 1 &&
-          /panel sid="before-clear" detached/.test(hostLog())
-        );
-      }, "only the successor owns the reservation and native panel");
+      await eventually(
+        () => /panel sid="before-clear" detached/.test(hostLog()),
+        "only the successor owns the native panel",
+      );
       // Hold this private executable away while the process is down, so the
       // independent request is known to complete before restart.
       const executable = path.join(root, "bin", "cc-candybar-window");
@@ -393,6 +384,9 @@ interface Geometry {
       }, "bound WebKit reports unavailability");
       await status("GUI unavailable", { generation });
       expect(await owner("checkpoint-ssh")).toBe(remotePid);
+      // [LAW:verifiable-goals] The replacement needs a presentable surface
+      // for its recording. The normal-level cover check is already complete.
+      fs.writeFileSync(path.join(assets, "fixture-terminal-frontmost"), "");
       fs.renameSync(executable + ".held", executable);
       await eventually(async () => {
         try {
@@ -406,7 +400,7 @@ interface Geometry {
       expect(replacement).not.toBe(generation);
       const recovered = await box(
         successor,
-        inReservedCells,
+        onStatusline,
         "recovered panel",
       );
       expect([
@@ -421,9 +415,21 @@ interface Geometry {
         beforeQuit.height,
       ]);
       await status("GUI recovered", { replacement, geometry: recovered });
-      // The independent fixture uses the same visible strip. Capture the
+      // The independent fixture uses the same visible rows. Capture the
       // recovered session's updated child before the sibling panel occludes it.
       await fresh("successor-only");
+      // [LAW:no-ambient-temporal-coupling] A fresh terminal reply can arrive
+      // before WebKit presents it. Wait before another panel can cover it.
+      await eventually(
+        async () =>
+          (await probe(
+            "successor-only",
+            `return opener.recordedSession().frames.some(f =>
+              f.session === "after-clear" &&
+              f.dom.flat().map(run => run.text).join("").includes("successor-only"))`,
+          )) === true,
+        "the recovered session presents its own updated label",
+      );
       const sibling = await windowTerminal(
         testDir("ccb-sibling-"),
         "checkpoint",
@@ -443,70 +449,54 @@ interface Geometry {
       let lastOwnershipObservation: unknown;
       await eventually(
         async () => {
+          // The sibling can become ready before its first paint. Check ownership
+          // and take the checkpoint in one browser task, before visibility changes.
           const observation = (await probe(
             "successor-only",
             `
-        const children=Array.from(opener.testChildWindows.entries()).map(([attachment,child])=>({
-          attachment,
-          session:Array.from(opener.testAttachments.values()).find(panel=>panel.attachment===attachment)?.session,
-          closed:child.closed,
-          body:child.document.body?.textContent?.slice(0,160)
-        }));
-        const frames=opener.recordedSession().frames;
-        const text=f=>f.dom.flat().map(run=>run.text).join("");
-        const panelStates=opener.recordedSession().events
-          .filter(event=>event.kind==="command"&&event.command?.kind==="panelState")
-          .map(event=>event.command);
-        return {
-          children,
-          panelStates,
-          hasSiblingFrame:frames.some(f=>f.session==="sibling" && text(f).includes("sibling-only")),
-          hasSuccessorFrame:frames.some(f=>f.session==="after-clear" && text(f).includes("successor-only")),
-          hasMisroutedSibling:frames.some(f=>f.session==="after-clear" && text(f).includes("sibling-only")),
-          hasMisroutedSuccessor:frames.some(f=>f.session==="sibling" && text(f).includes("successor-only")),
-          frames:frames.slice(-8).map(f=>({session:f.session,text:text(f).slice(0,200)}))
-        };
-      `,
-          )) as {
-            children?: { attachment: string; session?: string; closed: boolean; body?: string }[];
-            panelStates?: { session: string; state: string; reason?: string }[];
-            hasSiblingFrame?: boolean;
-            hasSuccessorFrame?: boolean;
-            hasMisroutedSibling?: boolean;
-            hasMisroutedSuccessor?: boolean;
-            frames?: { session: string; text: string }[];
-          };
-          lastOwnershipObservation = observation;
-          const children = observation.children ?? [];
-          const siblingState = observation.panelStates
-            ?.filter((state) => state.session === "sibling")
-            .at(-1);
-          const siblingHasExpectedContent = children.some(
-            (child) => child.session === "sibling" && child.body?.includes("sibling-only"),
-          );
-          const successorHasExpectedContent = children.some(
-            (child) => child.session === "after-clear" && child.body?.includes("successor-only"),
-          );
-          const siblingPresentabilityHandled =
-            siblingState?.state === "ready"
-              ? observation.hasSiblingFrame === true
-              : siblingState?.state === "hidden" &&
-                siblingState.reason === "Panel is fully obscured" &&
-                observation.hasSiblingFrame === false;
-          return (
-            siblingHasExpectedContent &&
-            successorHasExpectedContent &&
-            siblingPresentabilityHandled &&
-            observation.hasSuccessorFrame === true &&
-            observation.hasMisroutedSibling === false &&
-            observation.hasMisroutedSuccessor === false
-          );
+            const children = Array.from(opener.testChildWindows, ([attachment, child]) => ({
+              attachment,
+              session: Array.from(opener.testAttachments.values()).find(panel => panel.attachment === attachment)?.session,
+              closed: child.closed,
+              body: child.document.body?.textContent?.slice(0, 160)
+            }));
+            const {frames, events} = opener.recordedSession();
+            const text = f => f.dom.flat().map(run => run.text).join("");
+            const displayed = (session, marker) => children.some(child =>
+              child.session === session && !child.closed && child.body?.includes(marker));
+            const painted = (session, marker) => frames.some(f =>
+              f.session === session && text(f).includes(marker));
+            const sibling = events.filter(e => e.kind === "command" &&
+              e.command?.kind === "panelState" && e.command.session === "sibling").at(-1)?.command;
+            const siblingSettled = sibling?.state === "ready"
+              ? painted("sibling", "sibling-only")
+              : sibling?.state === "hidden" && sibling.reason === "Panel is fully obscured" &&
+                !frames.some(f => f.session === "sibling");
+            if (siblingSettled &&
+                displayed("sibling", "sibling-only") &&
+                displayed("after-clear", "successor-only") &&
+                painted("after-clear", "successor-only") &&
+                !painted("after-clear", "sibling-only") &&
+                !painted("sibling", "successor-only")) {
+              return {capture: opener.recordedSession("after-quit", window)};
+            }
+            return {waiting: {
+              children, sibling,
+              frames: frames.slice(-8).map(f => ({session: f.session, text: text(f).slice(0, 200)}))
+            }};
+          `,
+          )) as { capture: unknown } | { waiting: unknown };
+          if ("waiting" in observation) {
+            lastOwnershipObservation = observation.waiting;
+            return false;
+          }
+          saveCapture("after-quit", observation.capture);
+          return true;
         },
         () =>
           "each WebKit child keeps its session content and only presentable panels paint; last observation " +
           JSON.stringify(lastOwnershipObservation),
       );
-      await capture("successor-only", "after-quit");
       select("node");
       await eventually(async () => {
         const frame = await fresh("live-node");

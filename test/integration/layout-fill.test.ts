@@ -70,6 +70,8 @@ const fixed = (text: string): LaidCell => ({
   placement: {
     id: text,
     effect: "bar",
+    preset: "test",
+    segment: "label",
     ground: DEFAULT_TERMINAL_THEME.backgroundColor,
     leftEndcap: "bar",
     rightEndcap: "bar",
@@ -523,10 +525,7 @@ describe("a fill segment fills wherever the walk places it", () => {
       new Set(listResolvablePaletteNames()),
     );
     const store = new VariableStore(systemTimekeeper);
-    const registry = new SourceRegistry(store, SAMPLE_REGION,
-      "",
-      new SessionState(),
-    );
+    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
     const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
     const { frame: out, warnings, segments } = drawPayload(
       config,

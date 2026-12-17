@@ -25,7 +25,6 @@ import path from "node:path";
 import { pluginLoadLine } from "../../src/renderer/render-cache";
 import { SessionState } from "../../src/renderer/session-state";
 import { stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { SourceRuns } from "../../src/daemon/source-runs";
 import { loadDiscovered } from "../helpers/config-host";
@@ -51,7 +50,11 @@ test("every name a clock factory returns makes a template calling it a projectio
 // projections, through the payload inputs its menu reads.
 const DRAWN_REASON = /^reads the draw's "/;
 const own = (projections: ReadonlyMap<string, string>): Map<string, string> =>
-  new Map([...projections].filter(([name, why]) => !SHOWN_INPUTS.has(name) && !DRAWN_REASON.test(why)));
+  new Map(
+    [...projections].filter(
+      ([name, why]) => !SHOWN_INPUTS.has(name) && !DRAWN_REASON.test(why),
+    ),
+  );
 
 test("every input at a path the draw answers is a projection", () => {
   const projections = projectionsOf(
@@ -109,9 +112,14 @@ test("a date function of its arguments alone reads no clock", () => {
   }`);
   expect([...own(projectionsOf(cfg)).keys()]).toEqual([]);
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   try {
-    declareDslVariables(cfg, registry, withoutCheckout(process.cwd()), EVERY_SCOPE);
+    declareDslVariables(
+      cfg,
+      registry,
+      withoutCheckout(process.cwd()),
+      EVERY_SCOPE,
+    );
     // Read with no draw bound: neither reaches the clock.
     expect(store.read("took")).toBe("1m30s");
     expect(store.read("day")).toMatch(/^2023-11-1[45]$/);
@@ -126,9 +134,14 @@ test("a value reaching the instant by a name it does not spell is refused, never
     hidden: { kind: "template", template: '{{ index . "clock" }}' },
   }`);
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   try {
-    declareDslVariables(cfg, registry, withoutCheckout(process.cwd()), EVERY_SCOPE);
+    declareDslVariables(
+      cfg,
+      registry,
+      withoutCheckout(process.cwd()),
+      EVERY_SCOPE,
+    );
     // The fold cannot see the read, so `hidden` keeps its answer.
     expect(store.getNode("hidden").kind).toBe("computed");
     using _draw = drawingAt(new Date(2026, 0, 1, 9, 0, 0));
@@ -146,9 +159,14 @@ test("a value that keeps its answer is told why, drawn or not", () => {
     hidden: { kind: "template", template: '{{ index . "clock" }}' },
   }`);
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   try {
-    declareDslVariables(cfg, registry, withoutCheckout(process.cwd()), EVERY_SCOPE);
+    declareDslVariables(
+      cfg,
+      registry,
+      withoutCheckout(process.cwd()),
+      EVERY_SCOPE,
+    );
     expect(() => store.read("hidden")).toThrow(
       /clock was read by a value that keeps its answer/,
     );
@@ -189,7 +207,7 @@ test("a projection is derived at each draw; a derived template is cached", () =>
     shown: { kind: "template", template: "{{ .label }}" },
   }`);
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   try {
     // The synthesized menu's `state` variables need a SessionState this
     // registry has not got; this test's own variables declare.
@@ -199,7 +217,9 @@ test("a projection is derived at each draw; a derived template is cached", () =>
       withoutCheckout(process.cwd()),
       EVERY_SCOPE,
     );
-    expect(failed.filter((w) => /"(clock|label|shown)"/.test(w.message))).toEqual([]);
+    expect(
+      failed.filter((w) => /"(clock|label|shown)"/.test(w.message)),
+    ).toEqual([]);
     expect(store.getNode("clock").kind).toBe("projection");
     expect(store.getNode("shown").kind).toBe("computed");
     const at = (s: number) => new Date(s * 1000);
@@ -229,7 +249,6 @@ test("the config load line names the load's projections", () => {
       clock: systemTimekeeper,
       stateDir: stateDir(HOST),
       locations: locs(),
-      gates: bareGates(),
       sessionState: new SessionState(),
     });
     expect(loaded.error).toBeNull();
@@ -242,7 +261,10 @@ test("the config load line names the load's projections", () => {
     /: projections=(\S+) /
       .exec(text)![1]!
       .split(",")
-      .filter((name) => !SHOWN_INPUTS.has(name) && !/^(today|feeds|drawing)\./.test(name));
+      .filter(
+        (name) =>
+          !SHOWN_INPUTS.has(name) && !/^(today|feeds|drawing)\./.test(name),
+      );
   try {
     expect(
       named(
@@ -252,8 +274,10 @@ test("the config load line names the load's projections", () => {
       }`),
       ),
     ).toEqual([
-      // What every config declares of the pointer: the gestures its surface
-      // delivers and the action it is on.
+      // The renderer's values are derived afresh at every draw.
+      "animationSpeed.effective",
+      "engine.effective",
+      "transitions.effective",
       "surface",
       "hover",
       // The settings door's indicator reads the draw's diagnostics.
@@ -270,6 +294,9 @@ test("the config load line names the load's projections", () => {
     // The bundled default's: what its stored instants say relative to now
     // (brandon-unfiled-3248.8ro6 step 3).
     expect(named(line("{}"))).toEqual([
+      "animationSpeed.effective",
+      "engine.effective",
+      "transitions.effective",
       "surface",
       "hover",
       "diagnostics.label",
@@ -313,7 +340,8 @@ test("a compile is keyed on the projections alone", () => {
         parseAndValidate(
           "/tmp/test.json5",
           `{ variables: ${variables}, segments: { s: { template: "{{ ${read} }}" } }, root: { h: ["s"] } }`,
-        ), SAMPLE_REGION,
+        ),
+        SAMPLE_REGION,
       ),
     );
   const clock = `clock: { kind: "time", layout: "15:04" }`;

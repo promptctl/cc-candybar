@@ -8,13 +8,17 @@
 // origin, the row effects rich-js has already measured, and the previous
 // placements a transition compares with or replays as it dissolves.
 
+import { signalChanged, type WebMotion } from "../bar-window/motion.js";
+import type { PlacementIdentity } from "../config/placement-identity.js";
 import {
   Animation,
   DEFAULT_TERMINAL_THEME,
+  Oklch,
   EFFECT_CATALOGUE,
   Effected,
   TerminalTheme,
   Timeline,
+  tween,
   confined,
   layered,
   type ColorRgba,
@@ -35,6 +39,7 @@ import {
   type PlacementEndcaps,
 } from "../themes/policy.js";
 import type { AnimationTime, Instant } from "../utils/instant.js";
+import { textHash } from "../utils/seed.js";
 import { CLOSING_FLASH, flashBegins } from "../config/menu-timeout.js";
 import type {
   Drawing,
@@ -49,8 +54,8 @@ import type {
 // (`LaidCell.placement`). Its id keys the clock of the placement's own effect
 // and of its fade; its effect is the bar's (`FOLLOW_BAR`) or its own — `none`
 // included, a still cell on a moving bar; its ground is what it fades in from.
-export interface CellPlacement extends PlacementEndcaps {
-  readonly id: string;
+export interface CellPlacement extends PlacementEndcaps, PlacementIdentity {
+  readonly motion?: WebMotion;
   readonly effect: PlacementEffect;
   // [LAW:one-source-of-truth] The placement's palette's `background`
   // (`groundOf`): the stand-in its `bg: "none"` cells' `{{ bgOf }}` answers
@@ -68,7 +73,7 @@ export interface RowItem {
 }
 
 // What one render asks of its transitions: whether placements pass through
-// them at all (globals.transitions), what the frame is drawn from, the record
+// them at all for this renderer, what the frame is drawn from, the record
 // of the last frame its surface drew from that same source (`recordFrom`, none
 // when the last was drawn from another), how the lines a placement returned
 // divide (`Returned`), and how a placement that leaves replays one of its
@@ -437,12 +442,7 @@ function paintedOn(effect: Effect, owners: readonly object[]): Effect {
 // effect's noise, so two sessions' bars — and two rows of one bar — do not move
 // in lockstep.
 function noiseOffset(text: string): number {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash / 0x1_0000_0000;
+  return textHash(text) / 0x1_0000_0000;
 }
 
 // How far apart in the noise two elements' `z` may land: wide enough that two
@@ -474,6 +474,33 @@ function closingFlash(
   );
   const idle = Animation.sequence(Animation.constant(dark), begins, holds);
   return () => idle;
+}
+
+// [LAW:one-source-of-truth] Fade a changed reading toward its new
+// background. Keep its label visible throughout and stop scheduling at rest.
+function readingFade(since: AnimationTime): Passage {
+  // Like a placement fade this runs on the configured animation clock.
+  const fade = tween(0.28, 0, {
+    seconds: 3.6, // 720 ms at the standard 5x pushed speed.
+    ease: (p) => 1 - (1 - p) ** 2,
+  });
+  const rise = Animation.map(fade, (strength): CellFrame => {
+    return (look, { pair }) => {
+      if (!strength || pair.terminal.bg) return look;
+      const bg = Oklch.fromRgba(look.bg);
+      const pole = Oklch.fromRgba(look.fg).l < bg.l ? 1 : 0;
+      return {
+        ...look,
+        bg: bg.mix(new Oklch(pole, 0, bg.h), strength).toRgba(),
+      };
+    };
+  });
+  return {
+    name: "fade",
+    since,
+    done: (t) => fade.validUntil(t) === Infinity,
+    effect: () => rise,
+  };
 }
 
 // [LAW:types-are-the-program] A session's motion as its last kept frame left
@@ -690,17 +717,20 @@ export class SessionEffects<Line> {
       id: string,
       drawing: Drawing<Line>,
       last: Placed<Line> | undefined,
-    ): Placed<Line> => ({
-      drawing,
-      passage:
-        before === null
-          ? null
-          : last === undefined || last.passage?.name === "dissolve"
-            ? begin("fade", id, drawing)
-            : last.passage !== null && !over(last.passage)
-              ? last.passage
-              : null,
-    });
+    ): Placed<Line> => {
+      if (before === null) return { drawing, passage: null };
+      if (!last || last.passage?.name === "dissolve")
+        return { drawing, passage: begin("fade", id, drawing) };
+      const was = last.drawing.observation;
+      const now = drawing.observation;
+      if (
+        signalChanged(was?.signal, now?.signal) ||
+        (now?.trace && now.trace.id !== was?.trace?.id)
+      )
+        return { drawing, passage: readingFade(at) };
+      const passage = last.passage;
+      return { drawing, passage: passage && !over(passage) ? passage : null };
+    };
     const gone = (
       id: string,
       last: Placed<Line> | undefined,

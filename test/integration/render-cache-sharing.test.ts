@@ -1,4 +1,6 @@
+import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { withoutCheckout } from "../helpers/working-directory";
+import { wholeBar } from "../../src/config/view-level";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { manualDirectoryWatches } from "../../scripts/lib/draw-fixtures/directory-watches";
@@ -45,11 +47,14 @@ import { parseEffects, VERB_DISPATCH } from "../../src/click/wire";
 import { discoveryNow, linkClick } from "../helpers/click";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
+import { LEVEL_KEY } from "../../src/config/view-level";
+import { ASKER_GROUPS, askerOf } from "../helpers/level-groups";
+import { handedIn } from "../helpers/stored-state";
 import { stateDir } from "../../src/daemon/paths";
-import { bareGates } from "../helpers/gates";
 import { configHost, originOf } from "../helpers/config-host";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { SourceRuns } from "../../src/daemon/source-runs";
+import { brokenOf } from "../helpers/discovered-load";
 
 // brandon-unfiled-3248.8yp: the render cache held one 9.3 MB state per
 // directory a session rendered from, and released one only past 256 of them,
@@ -85,19 +90,17 @@ function makeCache(budgetBytes: number, maxEntries?: number) {
   });
   cleanups.push(() => watchers.closeAll());
   const sessionState = new SessionState();
-  const gates = bareGates();
   const cache = new RenderCache(
     {
       region: SAMPLE_REGION,
       editRevision: () => null,
       clock: systemTimekeeper,
       locations: locs(),
-      gates,
       sessionState,
       source: SOURCES_NOTHING,
       log: (_level, line) => lines.push(line),
     },
-    { budgetBytes: byteCountOf(budgetBytes), maxEntries },
+    { observers: QUIET_OBSERVERS, budgetBytes: byteCountOf(budgetBytes), maxEntries },
   );
   // Run first (cleanups run in reverse): every state the cache serves is torn
   // down before the watchers and git close under it.
@@ -110,7 +113,6 @@ function makeCache(budgetBytes: number, maxEntries?: number) {
   cleanups.push(() => configs.close());
   return {
     cache,
-    gates,
     originAt: configs.at,
     configs,
     lines,
@@ -155,6 +157,11 @@ const render = (
     source: SOURCES_NOTHING,
     changed: () => {},
     log: () => {},
+    // Every state drawn here is an entry's whole bar: no view is held.
+    whole: () => ({
+      config: wholeBar(state.config),
+      authoredRoots: state.authoredRoots,
+    }),
   });
   try {
     return drawnBytes(view);
@@ -170,9 +177,12 @@ class ProbeStore extends VariableStore {}
 // Draw one frame of `compiled` from a store and registry of its own, as a
 // render-cache entry would. The caller can hold that store independently
 // of the compile after the registry is disposed.
-const drawAlone = (config: ValidatedConfig, compiled: CompiledConfig): ProbeStore => {
+const drawAlone = (
+  config: ValidatedConfig,
+  compiled: CompiledConfig,
+): ProbeStore => {
   const store = new ProbeStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
   declareDslVariables(config, registry, withoutCheckout(dir), EVERY_SCOPE);
   drawPayload(
     config,
@@ -308,20 +318,25 @@ describe("entries share a compile exactly when their configs compile alike", () 
     expect(cache.stats).toMatchObject({ size: 4, compiles: 1, loads: 1 });
   });
 
-  // A config that fails to load fails alike in every directory, so a restart
-  // with many sessions open over it refuses it once, not once per directory.
-  test("a config that fails to load is resolved once across its entries", () => {
+  // A broken file is left out alike in every directory, so a restart with
+  // many sessions open over it resolves it once, not once per directory.
+  test("a chain with a broken file is resolved once across its entries", () => {
     const { cache, originAt, lines } = makeCache(64 * COMPILE_BYTES);
-    const broken = file("broken.json5", `{ variables: { x: { kind: "bogus" } } }`);
+    const broken = file(
+      "broken.json5",
+      `{ variables: { x: { kind: "bogus" } } }`,
+    );
     const entries = ["a", "b", "c"].map((d) => {
       const cwd = path.join(dir, d);
       fs.mkdirSync(cwd);
       return cache.getOrCreate(originAt(cwd, cwd, broken));
     });
-    for (const e of entries) expect(e.lastError).not.toBeNull();
-    expect(
-      lines.filter((l) => l.startsWith("render-cache load failed ")),
-    ).toHaveLength(1);
+    for (const e of entries) {
+      expect(e.lastError).toBeNull();
+      expect(brokenOf(e.state)).toContain(broken);
+      expect(e.state.load).toBe(entries[0]!.state.load);
+    }
+    expect(cache.stats).toMatchObject({ loads: 1 });
   });
 
   // [LAW:types-are-the-program] The one per-entry fact a compile reads is
@@ -341,38 +356,19 @@ describe("entries share a compile exactly when their configs compile alike", () 
   });
 });
 
-// A load can fail after its compile is built: the gates are derived from the
-// action table last. The table learns a compile only from a state it serves,
-// so the refused load leaves none that nothing could ever reclaim.
-test("a load that fails after compiling leaves no compile behind", () => {
+// An action table that cannot gate is refused by the load itself, so the
+// refused config never reaches a compile and leaves none behind.
+test("a config whose actions conflict leaves no compile behind", () => {
   const { cache, originAt, sessionState } = makeCache(64 * COMPILE_BYTES);
   const clash = file(
     "clash.json5",
     `{ actions: { step: { set: "k", min: 0, max: 3, by: 1 }, flip: { set: "k", cycle: ["x", "y"] } } }`,
   );
   const entry = cache.getOrCreate(originAt(dir, dir, clash));
-  expect(entry.lastError).toMatch(/key "k" is an integer spec/);
-  // The entry draws the bundled default: its compile is the only one held.
-  // The refused config's load stays while the entry names it, so another
-  // directory refuses it without resolving it again.
-  expect(cache.stats).toMatchObject({ size: 1, compiles: 1, loads: 2 });
-});
-
-test("a load reports an action that claims a daemon-held key before its first click", () => {
-  const { cache, gates, originAt } = makeCache(Number.MAX_SAFE_INTEGER);
-  const release = gates.state.register("daemon.example", []);
-  try {
-    const config = file(
-      "held.json5",
-      `{ actions: { page: { set: 'daemon.example', int: true } } }`,
-    );
-    const entry = cache.getOrCreate(originAt(dir, dir, config));
-    expect(entry.lastError).toContain(
-      'key "daemon.example" is written by the daemon\'s own links',
-    );
-  } finally {
-    release();
-  }
+  expect(brokenOf(entry.state)).toMatch(/key "k" is an integer spec/);
+  // The entry draws the bundled default: its load and compile are the only
+  // ones held, since the refused config never loaded.
+  expect(cache.stats).toMatchObject({ size: 1, compiles: 1, loads: 1 });
 });
 
 describe("the cache is bounded by bytes", () => {
@@ -494,7 +490,8 @@ test("a compile's clock is the draw's: read outside one, it refuses", () => {
       parseAndValidate(
         "<test>",
         `{ segments: { clock: { template: '{{ now | date "15:04" }}' } }, root: { h: ["clock"] } }`,
-      ), SAMPLE_REGION,
+      ),
+      SAMPLE_REGION,
     ),
   );
   expect(() => compiled.segments["clock"]!.template.evaluate({})).toThrow(
@@ -513,7 +510,9 @@ class CompileHolder {
 
 test("a compile keeps nothing of a render once it returns", () => {
   const config = parseAndValidate("<test>", carouselConfig("mode", "alpha"));
-  const holder = new CompileHolder(compileDslConfig(compileInputOf(config, SAMPLE_REGION)));
+  const holder = new CompileHolder(
+    compileDslConfig(compileInputOf(config, SAMPLE_REGION)),
+  );
   const drawnStore = drawAlone(config, holder.compiled);
   // The control is the one store strongly reachable from this holder. A
   // second path names precisely how the compile keeps the render's store.
@@ -574,7 +573,10 @@ test("an entry, a compile and a view hold no more than the cache charges for the
     cache.configure(origin, discovery.snapshotOf(origin));
     const session = sessionIdOf(sid);
     {
-      using reference = cache.referenceSession(origin, viewFacts(origin.cwd, session));
+      using reference = cache.referenceSession(
+        origin,
+        viewFacts(origin.cwd, session),
+      );
       drawn(reference.view);
     }
     cache.retireSession(session);
@@ -594,7 +596,10 @@ test("an entry, a compile and a view hold no more than the cache charges for the
   // A further session in a directory already rendered from costs its view.
   const shared = origins[0]!;
   const view = (i: number): SessionView => {
-    using reference = cache.referenceSession(shared, viewFacts(shared.cwd, `v${i}`));
+    using reference = cache.referenceSession(
+      shared,
+      viewFacts(shared.cwd, `v${i}`),
+    );
     drawn(reference.view);
     return reference.view;
   };
@@ -640,6 +645,59 @@ test("an entry, a compile and a view hold no more than the cache charges for the
   const perLoaded = (heapUsed() - beforeLoads) / N;
   expect(cache.stats).toMatchObject({ compiles: 1, loads: N + 2 });
   expect(perLoaded).toBeLessThan(ENTRY_BYTES + LOAD_BYTES);
+
+  // A level view in a directory whose project file it cuts is one more entry,
+  // drawn from the files beneath the cut. The user's file, which places the
+  // level groups, is every directory's; the cut file sets a setting, which no
+  // compile reads, so the views add no compile; and what they read is the
+  // user's file alone, so they share one load. The session keeps its one
+  // view, which moves onto the level entry.
+  const asking = file(
+    "levels.json5",
+    JSON.stringify({ root: { h: ASKER_GROUPS } }),
+  );
+  const projects = Array.from({ length: N + 1 }, (_, i) => {
+    const cwd = path.join(dir, `p${i}`);
+    fs.mkdirSync(cwd);
+    const origin = originOf(cwd, cwd, asking);
+    const found = discovery.snapshotOf(origin);
+    cache.configure(origin, {
+      ...found,
+      chain: [
+        ...found.chain,
+        {
+          role: "project",
+          path: path.join(cwd, ".cc-candybar.json5"),
+          content: { kind: "text", text: "{ globals: { padding: 2 } }" },
+          listed: {},
+        },
+      ],
+    });
+    cache.getOrCreate(origin);
+    return origin;
+  });
+  const levelled = (i: number) => {
+    const origin = projects[i]!;
+    const session = sessionIdOf(`p${i}`);
+    handedIn(sessionState, session);
+    sessionState.set(session, LEVEL_KEY, askerOf("user"));
+    {
+      using reference = cache.referenceSession(
+        origin,
+        viewFacts(origin.cwd, session),
+      );
+      expect(reference.entry.whole).not.toBe(reference.entry);
+      drawn(reference.view);
+    }
+    cache.retireSession(session);
+  };
+  levelled(0);
+  const { size, loads, compiles } = cache.stats;
+  const beforeLevels = heapUsed();
+  for (let i = 1; i <= N; i++) levelled(i);
+  const perLevel = (heapUsed() - beforeLevels) / N;
+  expect(cache.stats).toMatchObject({ size: size + N, compiles, loads });
+  expect(perLevel).toBeLessThan(ENTRY_BYTES);
 });
 
 // A session clicks through MENU_WALK on its view, drawing after each click as

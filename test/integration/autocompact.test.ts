@@ -71,7 +71,7 @@ function runtime(read: Outcome<AutoCompactWindow>, contextWindow = 1_000_000) {
   const sessionState = new SessionState();
   hearRender(sessionState, heardRequest(S1, "/tmp/proj", { tmux: HINT }));
   const store = new VariableStore(systemTimekeeper);
-  const registry = new SourceRegistry(store, SAMPLE_REGION, "", sessionState);
+  const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState });
   const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp/proj"));
   const payload = {
     session_id: "s1",
@@ -97,6 +97,7 @@ function runtime(read: Outcome<AutoCompactWindow>, contextWindow = 1_000_000) {
       snapshot: {
         inMode: false,
         screen: ["─".repeat(30), "❯ ", "─".repeat(30)],
+        styledScreen: ["─".repeat(30), "❯ ", "─".repeat(30)],
       },
     }),
     type: async (_hint, line) => {

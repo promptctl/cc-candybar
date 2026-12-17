@@ -292,7 +292,7 @@ describe("globals.palette as an expression — a theme chosen by data", () => {
     // repaint every compile-only render (`cc-candybar check`, tests).
     const config = parseAndValidate("<theme-default>", src("nord"), ALLOWED);
     const store = new VariableStore(systemTimekeeper);
-    const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
     try {
       const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
       const drawn = drawPayload(
@@ -318,7 +318,7 @@ describe("globals.palette as an expression — a theme chosen by data", () => {
   test("a session with no picks evaluates a RULE too, rather than falling to the floor", () => {
     const config = parseAndValidate("<theme-default-rule>", src(RULE), ALLOWED);
     const store = new VariableStore(systemTimekeeper);
-    const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
     try {
       const compiled = registerDslConfig(config, registry, withoutCheckout(process.cwd()));
       const drawn = drawPayload(
@@ -375,20 +375,13 @@ describe("globals.palette as an expression — loader", () => {
   });
 
   test("a malformed rule fails at LOAD, naming its own slot", () => {
-    const config = parseAndValidate(
-      "<theme-expr-bad>",
-      src("{{ if ge (int .ctx.pct) 50 }}nord"),
-      ALLOWED,
-    );
-    const store = new VariableStore(systemTimekeeper);
-    const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
-    try {
-      expect(() =>
-        registerDslConfig(config, registry, withoutCheckout(process.cwd())),
-      ).toThrow(/globals\.palette is not a valid template/);
-    } finally {
-      registry.dispose();
-    }
+    expect(() =>
+      parseAndValidate(
+        "<theme-expr-bad>",
+        src("{{ if ge (int .ctx.pct) 50 }}nord"),
+        ALLOWED,
+      ),
+    ).toThrow(/Template parse error in globals\.palette/);
   });
 });
 
@@ -497,7 +490,7 @@ describe("a rule inside a preset's globals", () => {
   ): R => {
     const config = parseAndValidate("<theme-expr-preset>", source, ALLOWED);
     const store = new VariableStore(systemTimekeeper);
-    const registry = new SourceRegistry(store, SAMPLE_REGION, "", new SessionState());
+    const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
     try {
       return body(config, registry, store);
     } finally {
@@ -546,14 +539,13 @@ describe("a rule inside a preset's globals", () => {
   });
 
   test("a malformed rule in a preset fails at LOAD, naming the path it was written at", () => {
-    withRegistry(
-      presetSrc("{{ if ge (int .ctx.pct) 50 }}nord"),
-      (config, registry) => {
-        expect(() =>
-          registerDslConfig(config, registry, withoutCheckout(process.cwd())),
-        ).toThrow(/presets\.ruled\.globals\.palette is not a valid template/);
-      },
-    );
+    expect(() =>
+      parseAndValidate(
+        "<theme-expr-preset>",
+        presetSrc("{{ if ge (int .ctx.pct) 50 }}nord"),
+        ALLOWED,
+      ),
+    ).toThrow(/Template parse error in presets\.ruled\.globals\.palette/);
   });
 
   test("a caller picking only a preset renders the ACTIVE preset's rule, not the config's top-level palette", () => {

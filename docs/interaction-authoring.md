@@ -66,7 +66,7 @@ and placement IDs must also be free of colons, the separator between fields
 in a layout operation. Spaces are allowed in these values.
 
 An action declares exactly one of `set` / `persist` / `copy` / `open` /
-`settings` / `deal` / `reset` / `undo` / `redo` / `back` / `rewind` / `save` / `preset` / `themeDefault` / `slash` / `run` / `do`. A `set` or a `persist`
+`settings` / `deal` / `reset` / `undo` / `redo` / `back` / `rewind` / `revert` / `save` / `preset` / `themeDefault` / `slash` / `run` / `do`. A `set` or a `persist`
 declares exactly one value source:
 
 | declaration | click effect |
@@ -83,6 +83,7 @@ declares exactly one value source:
 | `{ redo: true }` | re-apply the most recently undone entry |
 | `{ back: true }` | restore the previous available menu view for this session. Closed edit transactions, removed menus, and changed settings stay as they are |
 | `{ rewind: true }` | discard the current edit draft and leave edit mode. This is edit mode's `↩ cancel` |
+| `{ revert: true }` | drop every setting this session picks, whatever put it there, so the bar draws what your config files give — see below. Writes no config file and moves no other session; one `undo` brings every dropped setting back. This is the settings menu's `↩ revert` |
 | `{ save: true, layer }` | write every setting this session renders differently from your config to the layer `layer` names, in one edit, and drop those picks from the session. `layer` defaults to `"user"`; `"ask"` has each link bind the layer as its value — see below |
 | `{ preset: "save" }` | keep the bar this session renders as a new preset `custom-N` in your config file, and switch the session to it — see below |
 | `{ preset: "delete", name: "template" }` | delete the preset the evaluated template names from your config file; refused for a bundled preset or one the file does not declare |
@@ -232,8 +233,11 @@ the user layer, with approved project and local layers still available.
 A project layer in a session with no approved project is refused. When the
 file does not exist yet, the first write creates it, and a local file it
 creates is added to the repository's `info/exclude` so git never shows it. A
-click whose change a layer above would hide (that file sets the same value) is
-refused, naming the file, rather than writing a value the bar would not show.
+`persist` click whose change a layer above would hide (that file sets the same
+value) is refused, naming the file, rather than writing a value the bar would
+not show. A `save` drawn with that layer above refuses the same way; drawn
+from a level view of the layer it writes, it writes whatever a layer above
+sets (see "Drafts and `save`").
 The payload's `layers.user`, `layers.project` and `layers.local` say which
 layers this session can write. Use these flags to gate layer choices in
 authored menus. If a click needs the session's config before its first render,
@@ -303,11 +307,19 @@ draws for.
 
 A setting the menu offers — theme, style, variation, shade, endcaps, wrap,
 padding, preset — is a **draft** while the bar your session
-renders differs from the bar your config file renders on its own. Nothing
+renders differs from the bar your config files render on their own (while a
+level view is held, the files up to that level). Nothing
 records that: the daemon compares the two on every render and publishes how
 many differ as the payload input `unsaved`. Pick a value and then pick your
 saved one back, and there is nothing to save; a pick the bar ignores (a preset
 or style your config no longer declares) is never a draft.
+
+The session still holds that pick, though, and it keeps the setting pinned
+against later edits to your files. The payload input `picked` counts every
+setting the session picks, drafts or not, and `{ revert: true }` drops them
+all, whatever put them there: a click, or another program writing the
+session's own file. The settings menu's `↩ revert` is exactly this, shown
+while `picked` is above zero.
 
 `{ save: true }` writes every draft to one layer as ONE edit. Each
 lands where the next reload reads it: a field the saved preset's own `globals`
@@ -319,7 +331,7 @@ A save writes the user's own file by default; `layer: "project"` or
 `"local"` fixes another, and `layer: "ask"` has each link bind one as the
 action's value. The
 settings menu's `💾 save N` is exactly this, shown while `unsaved` is above
-zero, with a link per layer the session can write:
+zero, as one link when your own file is the only layer the session can write:
 
 ```json5 check:pass
 {
@@ -346,6 +358,22 @@ zero, with a link per layer the session can write:
 Gate the button with `gt`, which renders `true` or `false`: a `when` hides
 only on the literal text `false`, so a bare `{{ .unsaved }}` would leave an
 empty cell at zero.
+
+A save writes one layer, and judges your picks against the bar it was drawn
+on: a pick that bar already draws is not written, every other pick is, and
+the save promises that bar draws every pick once it lands. Drawn from a level
+view of the layer it writes, that always holds, so the save never moves the
+bar and leaves nothing unsaved, whatever a layer above sets. Drawn with a layer
+above the one it writes, a pick that layer sets over it is refused, naming it,
+since saving it would change nothing you see. A value only a layer above declares
+(a preset the project adds) is no draft at a lower layer's view, and a save
+there leaves it unsaved. In a session that can
+write more than your own file, the settings menu's `💾 save N` opens a choice
+of layer: choosing one draws the bar as that layer would with your picks on
+top, `💾 save N` counts what that layer's save writes, and its `✓ save to
+<layer>` writes there without changing the bar. Closing the menu draws every
+layer again. To offer a save to a fixed layer in such a session, put it inside
+a level group of that layer, so its count and its write judge the same bar.
 
 The click carries nothing but your session id and the layer — which settings are drafts, and
 their values, are read at the moment of the click, so the save writes what the
@@ -875,7 +903,8 @@ a `reset` — back and forth, one click at a time, regardless of which key or
 which config declared the action that made it. Neither carries a key: there is
 nothing to name, since the history itself decides which step moves. The
 bundled settings menu carries `↶` (undo) and `↷` (redo) in its save cell,
-each shown only while it has a step to take.
+each shown only while it has a step to take, beside `↩ revert`, which is
+one step: undo brings back every setting it dropped.
 
 ```json5 check:pass
 {
@@ -930,16 +959,16 @@ truncates rather than staying reachable past a new edit).
 
 ### Apply a look with one undo step
 
-A `settings` action takes a nonempty list of absolute writes. Use a global setting's session key, or identify a placement by its preset, placement ID, segment name and setting. A bare placement uses its segment name as its ID. Values use the same string spellings as the controls.
+A `settings` action takes a nonempty list of absolute writes. Use a global setting's session key, or name a per-segment setting by its placement ID, segment name and setting. The write reaches every preset that places that ID and segment. A bare placement uses its segment name as its ID. A `preset` field is still accepted on such a write, but it no longer limits it to one preset. Values use the same string spellings as the controls.
 
 ```json5 check:pass
 {
-  globals: { transitions: true },
+  globals: { nativeTransitions: true },
   actions: {
     concert: { animate: 'reel', settings: [
       { key: 'shade', value: 'muted' },
-      { preset: 'default', placement: 'clock', segment: 'clock', setting: 'leftEndcap', value: 'prism' },
-      { preset: 'default', placement: 'clock', segment: 'clock', setting: 'rightEndcap', value: 'flame' },
+      { placement: 'clock', segment: 'clock', setting: 'leftEndcap', value: 'prism' },
+      { placement: 'clock', segment: 'clock', setting: 'rightEndcap', value: 'flame' },
     ] },
   },
   segments: {
@@ -961,7 +990,11 @@ An action reads the editable value throughout the spin. For example, when a shad
 
 To label a button with the passing shade and pin the landing, use `{{ action "pin" .shade.shown .shade.effective }}`. The last argument is the value the action writes. If you omit it on an option action, the label supplies the value, so `{{ action "pin" .shade.shown }}` deliberately picks the shade visible when the link was drawn. Literal options and values supplied through variables, helpers or pipelines follow the same binding rule.
 
-Turn on **fade in/out** in **🎨 look**, or set `globals.transitions` to `true`, to see reels. An ordinary setting change follows the speed of the renderer drawing the bar, such as `globals.nativeSpeed` on the polled statusline. On a polled statusline the reel reserves a whole refresh for the starting option and a whole refresh for an intermediate choice, even at a faster speed. With transitions off, the first frame after the click shows the chosen values. In either case, the wrench can edit the landing immediately, Save writes the chosen values, and one Undo restores the previous settings.
+Each renderer has its own **fade in/out** checkbox in **🎨 look**. Check **native statusline fade in/out** or set `globals.nativeTransitions` to `true` to see reels on the polled statusline. Fades start off there and on in the juiced statusline, tmux pane and WebKit window. To change those defaults, set `juicedTransitions`, `tmuxTransitions` or `webTransitions` in `globals`. Replace the old `globals.transitions` key with the settings you want for each renderer. The bar drops an old shared session pick.
+
+Templates can read `.transitions.effective`, `.animationSpeed.effective` and `.engine.effective` for the renderer drawing this frame. If a tmux pane is still starting, these read the native statusline’s settings. Use `.tmuxTransitions.effective` to read the pane’s own choice at any time. A cache key can read that member, but the three frame-dependent values can change between draws.
+
+An ordinary setting change follows the speed of the renderer drawing the bar, such as `globals.nativeSpeed` on the polled statusline. On a polled statusline the reel reserves a whole refresh for the starting option and a whole refresh for an intermediate choice, even at a faster speed. With transitions off, the first frame after the click shows the chosen values. In either case, the wrench can edit the landing immediately, Save writes the chosen values, and one Undo restores the previous settings.
 
 ### Deal an editable look
 
@@ -1323,11 +1356,13 @@ Your own config may declare one too. It names a source by its full name:
   the refusal shows in the bar. So does a link drawn before you edited its
   action: it ran what the old declaration promised.
 - **The program gets the session's environment.** It is the environment
-  Claude Code gave the clicked session's statusline, with every variable
-  that states a session fact set from the session: `CLAUDE_CODE_SESSION_ID`
-  is its id, `CLAUDE_PROJECT_DIR` its project directory, and
-  `CLAUDE_CONFIG_DIR` its Claude Code directory (unset when that is the
-  default). The daemon was started by some other session's shell, so none of
+  the session's agent gave the clicked session's statusline, with every
+  variable that agent uses to state a session fact set from the session. For
+  Claude Code, `CLAUDE_CODE_SESSION_ID` is its id, `CLAUDE_PROJECT_DIR` its
+  project directory, and `CLAUDE_CONFIG_DIR` its Claude Code directory (unset
+  when that is the default). For Antigravity CLI, `ANTIGRAVITY_CONVERSATION_ID`
+  is its id and `ANTIGRAVITY_APP_DATA_DIR` its app data directory. The daemon
+  was started by some other session's shell, so none of
   its own environment reaches the program. `env` is laid over the result. A
   session the daemon has not heard from since it started has no environment
   it knows, so its click runs nothing and the bar says why; its next
@@ -1668,11 +1703,12 @@ theme and style are picked in this session and not yet saved, and the
 theme's `⚙` is open:
 
 ```
-✖ ◁ ▾ 🎨 look •   📚 saves & presets   ⚡ session   ⚙ config   ✎ arrange   💾 save 2 ↶ ⟲
-✕ 🎨 theme ▀▀▀ ↺   ⚙ •   ◀ ✦ endcaps ▶   ✨ effect   ☐ fade in/out
+✖ ◁ ▾ 🎨 look •   📚 saves & presets   ⚡ session   ⚙ config   ✎ arrange   💾 save 2 ↩ revert ↶ ⟲
+✕ 🎨 theme ▀▀▀ ↺   ⚙ •   ◀ ✦ endcaps ▶   ✨ effect
 ✕ ◀ ◐ style ▀▀▀ ▶ ↺   ◀ 🎼 variation ▶   ◀ 🔆 shade ▶   ⤓ default for tokyo-night ▀▀▀
   ◀ 📺 renderer ▶ (?)
   ◀ native statusline speed ▶   ◀ juiced statusline speed ▶   ◀ tmux pane speed ▶   ◀ WebKit window speed ▶
+  ☐ native statusline fade in/out   ☑ juiced statusline fade in/out   ☑ tmux pane fade in/out   ☑ WebKit window fade in/out
 polled   host   directory   gitaculous    ← the bar, less the door
 ```
 
@@ -1697,20 +1733,25 @@ there is nothing to go back to), and the bar's row closes up where the door was.
 - **Every setting in the menu changes this session only**, at once. While any
   of them differs from your config file, `💾 save N` sits at the end of the
   menu's line, counting them; clicking it writes them all to the config file and
-  the part disappears (see "Drafts and `save`" above). Beside it, `↶` and `↷`
+  the part disappears. In a session that can write more than your own file it
+  first offers the layers this session can write, each drawing the bar as that
+  layer would, with `✓ save to <layer>` beneath the one chosen (see "Drafts and
+  `save`" above). `↩ revert`, shown
+  while this session holds any pick at all, drops every one of them, so the
+  bar draws what your files give. Beside them, `↶` and `↷`
   undo and redo every one of those changes, saves included, and `⟲` resets
   every setting to the bundled default — a second click, `⟲ reset all?`,
   confirms. Each part shows only while it has something to do: `⟲` whenever a
   setting holds a draft or your config file holds a value for it.
 - **`🎨 look`** holds, on its first row, the theme picker with its `⚙` (style,
   variation, shade, and `⤓ default for <theme>` while the look differs from
-  the theme's default), the endcaps, the effect and fade in/out; on its
-  second, `📺 renderer`, how the bar is drawn (`globals.renderer`: `native`,
-  `juiced`, `tmux` or `web`), and on its third, each renderer's
+  the theme's default), the endcaps and the effect. On its
+  second row, `📺 renderer` selects how the bar is drawn (`globals.renderer`: `native`,
+  `juiced`, `tmux` or `web`). Its third row sets each renderer's
   animation speed (`globals.nativeSpeed`, `juicedSpeed`, `tmuxSpeed`,
   `webSpeed`: `1x`, `5x`, `10x` or `20x`; the bundled default draws the
   native statusline at `1x`, which its slow polling draws smoothly, and the
-  renderers that push their own frames at `5x`). The bar animates at the speed of
+  renderers that push their own frames at `5x`). The fourth row switches fades and reels on or off for each renderer. The bar animates at the speed of
   the renderer drawing it. A slot-machine deal runs in real seconds. A renderer not drawing the bar keeps its speed for
   when it does. A renderer chosen whose lane is not drawing the session (a
   tmux pane outside tmux, or one still starting) leaves the bar to the native
@@ -2149,7 +2190,7 @@ globals.style rendered "none": the rule failed — not wired yet
 ```
 
 ```error
-globals.style is not a valid template: expected `{{end}}`
+Template parse error in globals.style: expected `{{end}}`
 ```
 
 - **Saving a picked style replaces the expression** with the name you
@@ -2295,7 +2336,7 @@ calm when it comes on, so a rule switching it on mid-session begins gently.
 A group collapses an arbitrary layout subtree behind a synthesized ▸/▾ toggle
 segment. Declared inline in `root`:
 
-`{ kind: "group", name, label, children, open?, direction?, key?, bg?, fg?, when?, distribution? }`
+`{ kind: "group", name, label, children, open?, direction?, key?, level?, bg?, fg?, when?, distribution? }`
 
 - `name` — an identifier (letters/digits/`_`, not starting with a digit, never
   `"closed"`); it names the synthesized `groups.*` artifacts.
@@ -2308,6 +2349,19 @@ segment. Declared inline in `root`:
   parent hides its children, and closing it returns every group and
   `{{ menu }}` inside it to how a fresh session finds them, so it reopens with
   them closed, or open for a group that declares `open: true`.
+- `level` — `"user"`, `"project"` or `"local"`. While the group is open, this
+  session's bar is drawn from the saved levels up to that one (the user's own
+  file; then the repository's file; then the local file beside it), with the
+  session's unsaved changes on top, so it shows what that level would draw
+  once they were saved there. Every level group shares one key, so opening
+  one closes any other: the bar is drawn at one level at a time. Closing the
+  group lets the view go and the bar draws every level again; so do closing
+  whatever encloses it, Back, and the menus' idle close. A view writes no file,
+  changes no other session's bar, and keeps what the session may write: every
+  level it can save to is still offered. A level group names no `key`, is
+  never `open: true`, and sits in a file its level draws: a `"user"` group in
+  the repository's file would be left out of its own view, which hides the
+  toggle that closes it (all three are load errors).
 - `open: true` — initially open; at most one group per shared key.
 - `direction` — how the body container stacks (`vertical` default). Every
   row of the open body leads with a `✕` that closes the group (it writes the
@@ -2332,6 +2386,26 @@ The accordion drawer:
     { h: [
       { kind: "group", name: "details", label: "session details", key: "drawer", children: ["sessionDetails"] },
       { kind: "group", name: "links", label: "links", key: "drawer", children: ["links"] },
+    ] },
+  ] },
+}
+```
+
+Looking at the bar level by level, inside a drawer of its own, so closing the
+drawer draws every level again:
+
+```json5 check:pass
+{
+  segments: {
+    shown: { template: '🎨 {{ .theme.effective }}' },
+    note: { template: 'drawn at this level' },
+  },
+  root: { v: [
+    { h: ["directory", "shown"] },
+    { kind: "group", name: "levels", label: "look by level", children: [
+      { kind: "group", name: "asGlobal", label: "global", level: "user", children: [{ kind: "segment", name: "note", id: "noteGlobal" }] },
+      { kind: "group", name: "asProject", label: "project", level: "project", children: [{ kind: "segment", name: "note", id: "noteProject" }] },
+      { kind: "group", name: "asLocal", label: "local", level: "local", children: [{ kind: "segment", name: "note", id: "noteLocal" }] },
     ] },
   ] },
 }
@@ -2696,7 +2770,8 @@ Give the second its own id and each copy's menu opens on its own:
 
 A `set` on a setting's key (`theme`, `style`, `effect`, `preset`, `endcaps`,
 `variation`, `shade`, `harmonySpread`, `harmonyCount`, `harmonyRun`, `autoWrap`, `padding`, `menuTimeout`,
-`transitions`, `renderer`, `nativeSpeed`, `juicedSpeed`, `tmuxSpeed`, `webSpeed`) may only write members of
+`nativeTransitions`, `juicedTransitions`, `tmuxTransitions`, `webTransitions`,
+`renderer`, `nativeSpeed`, `juicedSpeed`, `tmuxSpeed`, `webSpeed`) may only write members of
 that setting's domain. Anything else would load, be admitted by the click
 gate, and change nothing. The check covers a `to`, a `cycle`'s members, a
 `from`'s options and a stepper's ends, and refuses an `int` cursor, which

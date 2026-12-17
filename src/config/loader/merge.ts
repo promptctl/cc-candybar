@@ -15,12 +15,14 @@
 
 import {
   type DslConfig,
+  resolveSegments,
   type PresetDecl,
   type RawDslConfig,
-  type SegmentDecl,
+  type UnresolvedSegmentDecl,
 } from "../dsl-types.js";
 import { EMPTY_ROWS, mergeRoot } from "../root.js";
 import { PAYLOAD_INPUTS } from "../payload-inputs.js";
+import { NO_ADDRESSED, settleAddressed } from "./addressed.js";
 
 /**
  * Merge a RawDslConfig on top of a default DslConfig. Pure function.
@@ -44,6 +46,20 @@ export function mergeWithDefault(
   raw: RawDslConfig,
   dflt: DslConfig,
 ): DslConfig {
+  // [LAW:single-enforcer] Per-segment settings held by address settle into
+  // the merged trees here, where every other "absent means inherit" is
+  // decided (addressed.ts holds the precedence).
+  return settleAddressed(
+    merged(raw, dflt),
+    dflt.placements,
+    raw.placements ?? NO_ADDRESSED,
+  );
+}
+
+function merged(
+  raw: RawDslConfig,
+  dflt: DslConfig,
+): Omit<DslConfig, "placements"> {
   return {
     globals: { ...dflt.globals, ...(raw.globals ?? {}) },
     // [LAW:single-enforcer] The daemon's payload inputs have the last word
@@ -53,9 +69,11 @@ export function mergeWithDefault(
       ...(raw.variables ?? {}),
       ...PAYLOAD_INPUTS,
     },
-    segments: overlayByName(
-      dflt.segments,
-      segmentDeltas(dflt.segments, raw.segments ?? {}),
+    segments: resolveSegments(
+      overlayByName(
+        dflt.segments,
+        segmentDeltas(dflt.segments, raw.segments ?? {}),
+      ),
     ),
     root: mergeRoot(raw.root ?? EMPTY_ROWS, dflt.root),
     // [LAW:one-source-of-truth] actions merge by name, same cascade — a user
@@ -99,14 +117,14 @@ export function mergeWithDefault(
 // them by name, and a whole-field replace would blank that dispatch with no
 // diagnostic (candybar-templates-zh8b.53s).
 function segmentDeltas(
-  base: Readonly<Record<string, SegmentDecl>>,
-  over: Readonly<Record<string, Partial<SegmentDecl>>>,
-): Readonly<Record<string, Partial<SegmentDecl>>> {
+  base: Readonly<Record<string, UnresolvedSegmentDecl>>,
+  over: Readonly<Record<string, Partial<UnresolvedSegmentDecl>>>,
+): Readonly<Record<string, Partial<UnresolvedSegmentDecl>>> {
   const byName = (
     name: string,
     field: "settings" | "partials",
-    delta: Partial<SegmentDecl>,
-  ): Partial<SegmentDecl> =>
+    delta: Partial<UnresolvedSegmentDecl>,
+  ): Partial<UnresolvedSegmentDecl> =>
     delta[field] === undefined
       ? delta
       : { ...delta, [field]: { ...base[name]?.[field], ...delta[field] } };

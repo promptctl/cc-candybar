@@ -1,5 +1,6 @@
 // The daemon as a value: what it holds, built from its inputs, and its one close.
 
+import { warningOf } from "../proc/launch.js";
 import { attachBundleOf } from "./build-currency.js";
 import { attachRelaunch } from "./attach-relaunch.js";
 import { originKey } from "../config-hint.js";
@@ -17,8 +18,10 @@ import type { ByteCount } from "./foundations/memory-limit.js";
 import type { DaemonParts } from "./daemon-parts.js";
 import {
   BadVerbArgs,
+  badRequest,
   CrossedFailure,
   DaemonClosing,
+  RendererDown,
 } from "./foundations/verb-error.js";
 import { failureOf } from "./foundations/host-failure.js";
 import {
@@ -69,6 +72,7 @@ import {
 } from "./tmux-source-authority.js";
 import { paneHint, paneKey, tmuxPaneOf, type TmuxHint } from "../tmux-hint.js";
 import {
+  span,
   type Launcher,
   whyFailed,
   launcherIn,
@@ -81,6 +85,7 @@ import { clickLaunchVia } from "./foundations/click-launch.js";
 import { Acts } from "./acts.js";
 import { WindowFollowers } from "./window-followers.js";
 import { DeclaredSurfaces } from "./declared-bar-panes.js";
+import { stripBound } from "./strips.js";
 import { linkSignerOver } from "../click/link-signer.js";
 import { authorizeRun } from "./foundations/run-authorization.js";
 import { tryClickViaDaemon } from "./client.js";
@@ -135,21 +140,31 @@ import type {
   Viewers,
 } from "../renderer-interface/interface.js";
 import type { RendererLink, RendererPort } from "./renderer-process.js";
+import type { PanelPorts } from "./webkit-channel.js";
 import type { TranscriptParserPort } from "../utils/transcript-parser.js";
 import { variableOf, type Environment } from "./foundations/session-env.js";
 import {
   joinedEvent,
   recurrence,
   type DaemonEvent,
+  type DaemonEventKind,
 } from "../utils/event-hold.js";
-import { HeldSlot, RecurringEvents } from "./held-slot.js";
+import { HeldSlot, RecurringEvents, type Shown } from "./held-slot.js";
 import { compareStructural, observable, reaction, runInAction } from "mobx";
 import type { DaemonFacts } from "../facts/world-state.js";
 import { fileEventsWarnings } from "./foundations/file-events-warnings.js";
 import { ConfigDiscovery } from "./config-discovery/config-discovery.js";
 import { checkoutObservations } from "./checkout-observations.js";
 import type { CheckoutFiles } from "../utils/git-root.js";
-import { RewriteRecovery, type WriteConfigFile } from "./file-rewrites.js";
+import {
+  RewriteRecovery,
+  unrestoredText,
+  type RestorationStanding,
+  type WriteConfigFile,
+} from "./file-rewrites.js";
+
+// How long `open` may take to hand a URL to the browser.
+const OPEN_URL_BOUND = span(2000);
 
 // How this daemon's node runs the bundle it was loaded from.
 export interface RunningBundle {
@@ -192,7 +207,7 @@ export interface DaemonAdapters {
   // When an interactive Claude Code process started, by its own record, or
   // null for one that keeps none (src/daemon/session-continuity.ts).
   readonly claudeProcessStart: (
-    configDir: string,
+    recordDir: string,
     pid: number,
   ) => string | null;
   // Where the host keeps its book of each session's durable context: the
@@ -228,6 +243,9 @@ export interface DaemonAdapters {
 // What a daemon takes from the process that runs it: where its files are, what
 // it does to the machine, and the numbers it runs by.
 export interface DaemonInputs extends DaemonAdapters {
+  // [LAW:effects-at-boundaries] An embedded view has no follower socket.
+  // Its host owns the session until the view closes.
+  readonly viewing?: (session: SessionId) => boolean;
   readonly turnTrace?: TurnTrace;
   readonly region: RendererBoot["region"];
   // The composition root selects the renderer transport.
@@ -289,6 +307,7 @@ export interface PreparedDaemon extends Pick<
 }
 
 export interface ServedDaemon extends DaemonResources {
+  readonly acknowledgeDisplayed: (events: readonly DaemonEvent[]) => void;
   readonly handle: (
     inbound: Inbound,
     timedOut: () => boolean,
@@ -306,6 +325,7 @@ export interface ServedDaemon extends DaemonResources {
   readonly enroll: DeclaredSurfaces["enroll"];
   // The site resets a simulated file that its watches cannot hear.
   readonly rediscover: () => void;
+  readonly written: (file: string) => void;
   // Only the socket owner arms production watchers and the renderer process.
   arm(): void;
 }
@@ -394,7 +414,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   };
   // [LAW:one-source-of-truth] A pipe event is stamped on the clock every
   // render holds events against: the family stamps each event it shows.
-  const launchPipes = new RecurringEvents<string>(
+  const launchPipes = new RecurringEvents<string, "launch-pipes">(
     clock,
     "launch-pipes",
     (text) => text,
@@ -404,7 +424,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // [LAW:nothing-unseen] What a store found of its file that it does not
   // hold: a file kept aside, what this build dropped. An event, since once the
   // store saves, those bytes are no longer what the file holds.
-  const storeLoads = new RecurringEvents<{ file: string; text: string }>(
+  const storeLoads = new RecurringEvents<
+    { file: string; text: string },
+    "store-load"
+  >(
     clock,
     "store-load",
     ({ file }) => file,
@@ -415,7 +438,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // the severity of, one event per subject. A renderer's line can carry what
   // a launched command printed, and nothing here can tell which do, so each
   // refuses a recording while it shows.
-  const unclassified = new RecurringEvents<{ about: string; text: string }>(
+  const unclassified = new RecurringEvents<
+    { about: string; text: string },
+    "unclassified"
+  >(
     clock,
     "unclassified",
     ({ about }) => about,
@@ -430,7 +456,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // be answered in time, warned on every bar, which the renders that land in
   // time carry. It is said in the log each time it is shown: one line for a
   // stretch of requests, however many came late.
-  const saturated = new RecurringEvents<Saturated>(
+  const saturated = new RecurringEvents<Saturated, "saturated">(
     clock,
     "saturated",
     () => "saturated",
@@ -447,6 +473,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // lands. Its own map beside `unsaved`, each with the one writer that sets
   // and clears its rows.
   const behind = new Map<string, StoreUnsavedWarning>();
+  // [LAW:single-enforcer] A config file a failed settings write left changed
+  // stands until its restoration lands, by the directory entry the write
+  // landed in. Its own map beside them, with the one writer that sets and
+  // clears its rows.
+  const unrestored = new Map<string, StoreUnsavedWarning>();
   // [LAW:single-enforcer] Every store's report on what it read reaches the log
   // and the bar here, whichever store made it and whenever.
   const storeReported = (reports: readonly StoreReport[]): void => {
@@ -465,29 +496,55 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   };
   // [LAW:no-silent-failure] A write a file refuses has no caller to throw
   // into, so its holder tells it here whenever the file's standing changes,
-  // and the file stands behind on every bar until a write lands.
+  // and the file stands on every bar until a write lands.
+  // [LAW:one-type-per-behavior] One row-writer for every such file, and the
+  // one place that asks whether its write failed. `subject` is what makes a
+  // row its file's and `file` how the row spells it; `said` is what a failure
+  // says, on the bar and in the log, and what a landing logs.
   // [LAW:nothing-unseen] Both changes are logged: the bar alone would not say
-  // when a file went behind or caught up.
-  const storeStanding = ({
-    store,
-    file,
-    behind: error,
-  }: StoreStanding): void => {
+  // when a file's row began or ended.
+  const stands = (
+    rows: Map<string, StoreUnsavedWarning>,
+    subject: string,
+    file: string,
+    error: Error | null,
+    said: {
+      readonly failed: (error: Error) => string;
+      readonly landed: string;
+    },
+  ): void => {
     if (error === null) {
-      behind.delete(file);
-      log("info", `${store} (${file}) is current again: a write landed`);
+      rows.delete(subject);
+      log("info", said.landed);
     } else {
-      const message = behindText(store, file, error);
-      behind.set(file, { kind: "store-unsaved", file, message });
+      const message = said.failed(error);
+      rows.set(subject, { kind: "store-unsaved", file, message });
       log("warn", message);
     }
     restateOnceBuilt();
   };
-  const rendererEnded = new HeldSlot(clock, "renderer end hold", restateFaults);
-  const actFailed = new HeldSlot(clock, "act failure hold", restateFaults);
+  // A store's file is its own identity.
+  const storeStanding = ({ store, file, behind: error }: StoreStanding): void =>
+    stands(behind, file, file, error, {
+      failed: (failure) => behindText(store, file, failure),
+      landed: `${store} (${file}) is current again: a write landed`,
+    });
+  // [LAW:one-source-of-truth] A restoration's row is its directory entry's,
+  // as the recovery keeps it, whatever path the row spells the file by.
+  const restorationStanding = ({
+    entry,
+    file,
+    unrestored: error,
+  }: RestorationStanding): void =>
+    stands(unrestored, entry, file, error, {
+      failed: (failure) => unrestoredText(file, failure),
+      landed: `${file} is restored: a failed settings write's change to it is put back`,
+    });
+  const rendererEnded = HeldSlot.single(clock, "renderer-ended", restateFaults);
+  const actFailed = HeldSlot.single(clock, "act-failed", restateFaults);
   // [LAW:one-source-of-truth] Each task's error is the one event its subject
   // holds. It is logged in full whenever it is shown on every bar.
-  const taskThrows = new RecurringEvents<ReportedThrow>(
+  const taskThrows = new RecurringEvents<ReportedThrow, "task-threw">(
     clock,
     "task-threw",
     (reported) => reported.task,
@@ -500,29 +557,38 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     },
     restateFaults,
   );
-  // A kind that holds one event at a time is about itself.
-  const heldBy = (
-    kind: "renderer-ended" | "act-failed",
-    slot: HeldSlot,
-  ): DaemonEvent[] => {
-    const event = slot.event();
-    return event === null ? [] : [{ kind, about: kind, event }];
+  // [LAW:one-source-of-truth] Each kind's one owner: what every bar holds
+  // and what a shown event is answered by. A kind with no owner does not
+  // compile.
+  const owners: {
+    readonly [K in DaemonEventKind]: {
+      held(): Array<Shown<K>>;
+      answer(shown: Shown<K>): boolean;
+    };
+  } = {
+    "launch-pipes": launchPipes,
+    "renderer-ended": rendererEnded,
+    "act-failed": actFailed,
+    "task-threw": taskThrows,
+    "store-load": storeLoads,
+    unclassified,
+    saturated,
   };
+  const answer = <K extends DaemonEventKind>(shown: Shown<K>): boolean =>
+    owners[shown.kind].answer(shown);
   function restateFaults(): void {
     runInAction(() =>
       daemonFaults.set({
         fileEvents: fileEventsWarnings(fileEvents.delivery()),
         launcher: launcher.standing(),
-        unsaved: [...unsaved.values(), ...behind.values()],
-        held: [
-          ...launchPipes.held(),
-          ...heldBy("renderer-ended", rendererEnded),
-          ...heldBy("act-failed", actFailed),
-          ...taskThrows.held(),
-          ...storeLoads.held(),
-          ...unclassified.held(),
-          ...saturated.held(),
+        unsaved: [
+          ...unsaved.values(),
+          ...behind.values(),
+          ...unrestored.values(),
         ],
+        held: Object.values(owners).flatMap((owner): DaemonEvent[] =>
+          owner.held(),
+        ),
       }),
     );
   }
@@ -542,61 +608,22 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         clock.failed("unreleased job termination", change.error);
         return;
       }
-      if (change.kind === "launch-pipes") {
-        log("warn", change.text);
-        launchPipes.occur(change.text);
-        return;
-      }
-      log(
-        change.fault === null ? "info" : "warn",
-        change.fault === null
-          ? "launch lifeline running again"
-          : `launch lifeline ${change.fault}; the next launch starts another`,
-      );
-      restateOnceBuilt();
+      const { level, message } = warningOf(change);
+      log(level, message);
+      if (change.kind === "launch-pipes") launchPipes.occur(change.text);
+      else restateOnceBuilt();
     },
   });
   // [LAW:single-enforcer] Both client writers acknowledge events at the
   // owner of the daemon's latest occurrences, independent of their renderer.
   const acknowledgeDisplayed = (shown: readonly DaemonEvent[]): void => {
-    let changed = false;
-    for (const shownEvent of shown) {
-      switch (shownEvent.kind) {
-        case "launch-pipes":
-          if (launchPipes.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        case "renderer-ended":
-          if (rendererEnded.answer(shownEvent.event)) changed = true;
-          break;
-        case "act-failed":
-          if (actFailed.answer(shownEvent.event)) changed = true;
-          break;
-        case "task-threw":
-          if (taskThrows.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        case "store-load":
-          if (storeLoads.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        case "unclassified":
-          if (unclassified.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        case "saturated":
-          if (saturated.answer(shownEvent.about, shownEvent.event))
-            changed = true;
-          break;
-        default:
-          shownEvent satisfies never;
-      }
-    }
+    // Every shown event is answered, none skipped once one has moved.
+    const moved = shown.map(answer);
     // [LAW:dataflow-not-control-flow] exception: the faults are compared whole,
     // so an unconditional restatement would move nothing. This runs for every
     // frame a client delivers, so it restates only when a confirmation moved
     // an owner.
-    if (changed) restateFaults();
+    if (moved.includes(true)) restateFaults();
   };
   // [LAW:no-silent-failure] What the clock's tasks threw, taken as it comes,
   // those thrown before this daemon was built included. A task's first throw
@@ -793,6 +820,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     host: { bundle: bundle.path, node: bundle.node, socket: paths.socket },
     edge: inputs.barPaneEdge(launcher),
     inPane: (source, act) => acts.inPaneTurn(source, act),
+    geometry: (socket) => paneVisibility.geometry(socket),
     interest: (source) => {
       physical.set(source, (physical.get(source) ?? 0) + 1);
       reconcileTmux(source.socket);
@@ -809,13 +837,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     announce: () => frameFeeds.announce(),
     windows: (desired) => {
       windowFollowers.declare(desired);
-      // A confirmed successor in the same physical pane owns both the
-      // reservation and the attached view. Its predecessor can still answer.
-      for (const [name, runtime] of renderers)
-        if (runtime.engine === "webkit")
-          runtime.link.panels?.(
-            [...desired.keys()].filter((id) => nameOf(id) === name),
-          );
+      // A confirmed successor in the same physical pane owns the attached
+      // view. Its predecessor can still answer.
+      for (const [name, { link }] of renderers)
+        if (link.kind === "window")
+          link.panels([...desired.keys()].filter((id) => nameOf(id) === name));
     },
     clock,
     log,
@@ -881,7 +907,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         declaredSurfaces.observed(socket, view);
         frameFeeds.announce();
       },
-      moved: (socket) => windowFollowers.tmuxMoved(socket),
+      moved: (socket) => {
+        windowFollowers.tmuxMoved(socket);
+        declaredSurfaces.moved(socket);
+      },
     },
     log,
     clock,
@@ -893,8 +922,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     log,
     inputs.nativeWindowSupported,
     paneVisibility,
-    (session, command) =>
-      renderers.get(nameOf(session))?.link.configure?.(session, command),
+    (session, command) => {
+      const link = renderers.get(nameOf(session))?.link;
+      if (link?.kind === "window") link.configure(session, command);
+    },
   );
   // [LAW:single-enforcer] A window follower hears its tmux server only
   // through this host's one observer of it, so the servers followers lay out
@@ -991,21 +1022,49 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // after a request, so the parts exist by then.
   const collector = new Collector<CheckedRenderRequest>({
     owners: payloadProviders,
-    displays: (session) => ({
-      windowIssue: windowFollowers.issue(session),
-      ...(windowFollowers.visible.has(session) && { windowShown: true }),
-    }),
+    displays: (session) => {
+      // [LAW:one-source-of-truth] The strips the session's bar panes stand
+      // in, read against the host's one observer of each tmux server.
+      const stripRows = stripBound(declaredSurfaces.strips(session), (socket) =>
+        paneVisibility.geometry(socket),
+      );
+      return {
+        windowIssue: windowFollowers.issue(session),
+        ...(windowFollowers.visible.has(session) && { windowShown: true }),
+        ...(stripRows !== undefined && { stripRows }),
+      };
+    },
     daemon: () => daemonFaults.get(),
+    destination: nameOf,
     clock,
     watched: (sessionId) =>
-      windowFollowers.visible.has(sessionId) || frameFeeds.isWatched(sessionId),
+      inputs.viewing?.(sessionId) ||
+      windowFollowers.visible.has(sessionId) ||
+      frameFeeds.isWatched(sessionId),
     deliver: (event) => {
-      const session =
-        event.kind === "retire" ? event.session : event.worldState.session;
+      const { session } = event;
+      // [LAW:single-enforcer] A world state goes to the renderer the collector
+      // stamped on it. The renderer's slot reads the document through the
+      // collector's reader; a throw there is the turn's failure, as any maker's is.
+      if (event.kind === "world-state") {
+        // [LAW:no-silent-failure] Renderers are never removed, so one the collector
+        // stamped a delivery for must exist; a missing one is a broken invariant,
+        // not a reason to send the world state somewhere else.
+        const runtime = renderers.get(event.to);
+        if (runtime === undefined)
+          throw new Error(
+            `no renderer ${event.to} to deliver the world state of session ${JSON.stringify(session)} to`,
+          );
+        return runtime.renderer.deliver(
+          () => ({
+            kind: "event",
+            event: { kind: "world-state", worldState: event.document() },
+          }),
+          [],
+        );
+      }
       const route = routes.get(session);
       const runtime = renderers.get(nameOf(session)) ?? primary;
-      if (event.kind === "world-state")
-        return runtime.renderer.deliver(() => ({ kind: "event", event }), []);
       // [LAW:single-enforcer] A retire reaches every renderer that holds the
       // session: a click goes to the renderer that drew its link, which need
       // not be the one its requests go to.
@@ -1026,7 +1085,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   });
 
   const checkouts = checkoutObservations(inputs.checkoutFiles, clock);
-  const recovery = new RewriteRecovery(paths.state, inputs.writeConfigFile);
+  const recovery = new RewriteRecovery(
+    paths.state,
+    inputs.writeConfigFile,
+    restorationStanding,
+  );
   const configDiscovery = new ConfigDiscovery({
     locations: locs,
     stateDir: paths.state,
@@ -1125,6 +1188,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       settingsSchema: CURRENT_SETTINGS_SCHEMA,
       settingsReels: true,
       settingsTransactions: true,
+      juicedStartup: true,
       locations: locs,
       region: inputs.region,
       memoryLimitBytes,
@@ -1133,7 +1197,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       name,
       entry,
       boot,
-      engine,
       recording: () => recordings?.generation(name),
       node: bundle.node,
     });
@@ -1150,62 +1213,62 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     prepared,
   }: ReturnType<typeof prepareRenderer>): RendererRuntime => {
     const clicks = new Map<string, Promise<void>>();
-    const link = prepared.start({
-      panel: {
-        reset(id) {
-          const session = sessionIdOf(id);
-          if (nameOf(session) === name) windowFollowers.reset(session);
-        },
-        geometry(event) {
-          const session = sessionIdOf(event.session);
-          if (nameOf(session) === name)
-            windowFollowers.geometry(session, event);
-        },
-        input(event, current) {
-          if (event.kind !== "panelActivate") return;
-          const session = sessionIdOf(event.session);
-          const previous = clicks.get(event.attachment) ?? Promise.resolve();
-          const done = previous
-            .then(async () => {
-              if (!current() || nameOf(session) !== name) return;
-              const target = lineOf(readDrawnLink)(event.target);
-              const href = publishLink(target, linkSigner, {
-                session,
-                renderer: name,
-              });
-              if (isBarLink(href)) {
-                const result = await tryClickViaDaemon({ host, clock }, href);
-                if (result.kind !== "ok")
-                  throw new Error(describeFailure(result));
-              } else {
-                const url = new URL(href);
-                const result = await launcher.launch({
-                  ...OWNER_CONTEXT,
-                  bin: "/usr/bin/open",
-                  args: ["-u", url.href],
-                  category: "click.open",
-                  timeoutMs: 2000,
-                });
-                if (!result.ok && result.reason !== "rate-limited")
-                  throw new Error(whyFailed(result));
-              }
-              if (current()) windowFollowers.clickIssue(session, "");
-            })
-            .catch((error) => {
-              if (current()) windowFollowers.clickIssue(session, String(error));
-              log(
-                "warn",
-                `window sid=${JSON.stringify(session)} click failed: ${String(error)}`,
-              );
-            });
-          clicks.set(event.attachment, done);
-          clock.detach("window click " + session, async () => {
-            await done;
-            if (clicks.get(event.attachment) === done)
-              clicks.delete(event.attachment);
-          });
-        },
+    const panel: PanelPorts = {
+      reset(id) {
+        const session = sessionIdOf(id);
+        if (nameOf(session) === name) windowFollowers.reset(session);
       },
+      geometry(event) {
+        const session = sessionIdOf(event.session);
+        if (nameOf(session) === name) windowFollowers.geometry(session, event);
+      },
+      input(event, current) {
+        if (event.kind !== "panelActivate") return;
+        const session = sessionIdOf(event.session);
+        const previous = clicks.get(event.attachment) ?? Promise.resolve();
+        const done = previous
+          .then(async () => {
+            if (!current() || nameOf(session) !== name) return;
+            const target = lineOf(readDrawnLink)(event.target);
+            const href = publishLink(target, linkSigner, {
+              session,
+              renderer: name,
+            });
+            if (isBarLink(href)) {
+              const result = await tryClickViaDaemon({ host, clock }, href);
+              if (result.kind !== "ok")
+                throw new Error(describeFailure(result));
+            } else {
+              const url = new URL(href);
+              const result = await launcher.launch({
+                ...OWNER_CONTEXT,
+                bin: "/usr/bin/open",
+                args: ["-u", url.href],
+                category: "click.open",
+                timeoutMs: OPEN_URL_BOUND,
+              });
+              if (!result.ok && result.reason !== "rate-limited")
+                throw new Error(whyFailed(result));
+            }
+            if (current()) windowFollowers.clickIssue(session, "");
+          })
+          .catch((error) => {
+            if (current()) windowFollowers.clickIssue(session, String(error));
+            log(
+              "warn",
+              `window sid=${JSON.stringify(session)} click failed: ${String(error)}`,
+            );
+          });
+        clicks.set(event.attachment, done);
+        clock.detach("window click " + session, async () => {
+          await done;
+          if (clicks.get(event.attachment) === done)
+            clicks.delete(event.attachment);
+        });
+      },
+    };
+    const link = prepared.start({
+      ...(engine === "webkit" ? { engine, panel } : { engine }),
       log,
       clock,
       // [LAW:no-ambient-temporal-coupling] Start heads this renderer's
@@ -1214,7 +1277,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         if (!serving()) return;
         const started = await renderer.start(() => {
           const viewers = frameFeeds.viewers();
-          if (renderers.size === 1) frameFeeds.handedIn(viewers);
+          if (renderers.size === 1) frameFeeds.handed(viewers);
           return {
             kind: "event",
             event: {
@@ -1229,7 +1292,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           };
         }, [["why", "renderer-start"]]);
         if (started.kind === "threw") {
-          frameFeeds.handedIn(null);
+          frameFeeds.unknown();
           throw new CrossedFailure(started.failure);
         }
         // A start reaches only one renderer. A missed delivery to another
@@ -1399,7 +1462,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   }
   function suspendIfUnused(runtime: RendererRuntime) {
     if (serving() && !runtimeNeeded(runtime)) {
-      runtime.link.suspend?.();
+      runtime.link.suspend();
     }
   }
   function retireUnlessRouted(runtime: RendererRuntime, session: SessionId) {
@@ -1425,7 +1488,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     const observer = probe && renderers.get(probe.node);
     if (observer && observer !== previous)
       retireUnlessRouted(observer, session);
-    frameFeeds.handedIn(null);
+    frameFeeds.unknown();
     frameFeeds.announce();
   }
 
@@ -1606,17 +1669,21 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     // [LAW:single-enforcer] Only a render request binds or starts a bundle.
     rendererForClick: (name, session) => {
       const publisher = renderers.get(name);
+      if (publisher === undefined)
+        return failureOf(
+          new RendererDown(
+            `renderer ${name} has no statusline client's bundle`,
+          ),
+        );
       const route = routes.get(session);
-      if (
-        route &&
-        publisher?.bundleName === route.bundle &&
-        name !== route.name
-      )
-        return `session ${session} switched from renderer ${name} to ${route.name}; use the currently displayed bar`;
-      return publisher?.renderer;
+      if (route?.bundle === publisher.bundleName && name !== route.name)
+        return badRequest(
+          `session ${session} switched from renderer ${name} to ${route.name}; use the currently displayed bar`,
+        );
+      return { kind: "host", host: publisher.renderer };
     },
     rendererFor,
-    selectedAfterContext: async (session, first, turn) => {
+    selectedAfterContext: async (session, first, turn, contextNotice) => {
       const previous = renderers.get(first.name);
       const route = routes.get(session);
       if (!previous || !route || route.bundle !== previous.bundleName)
@@ -1673,7 +1740,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         if (!serving()) return failureOf(new DaemonClosing("render"));
         const live = collector.currentSession(session);
         return live && nameOf(session) === host.name
-          ? { kind: "event", event: { kind: "context", ...live } }
+          ? { kind: "event", event: contextNotice(live) }
           : failureOf(new BadVerbArgs("session moved during engine handoff"));
       });
       return { host, configured };
@@ -1707,6 +1774,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const admit = <T>(run: () => T, refuse: () => T): T =>
     serving() ? run() : refuse();
   const served: ServedDaemon = {
+    acknowledgeDisplayed,
     stats,
     launcher,
     log,
@@ -1718,19 +1786,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       admit(
         () => handleRequest(parts, req, timedOut, accepted, clientLeft),
         () =>
-          refuseClosingInbound(parts, req, accepted, {
-            timedOut,
-            clientLeft,
-          }),
+          refuseClosingInbound({ parts, accepted, timedOut, clientLeft }, req),
       ),
     reply: (req, timedOut, accepted, clientLeft) =>
       admit(
-        () => replyTo(parts, req, timedOut, accepted, clientLeft),
+        () => replyTo({ parts, timedOut, accepted, clientLeft }, req),
         () =>
-          refuseClosingReply(parts, req.kind, accepted, {
-            timedOut,
-            clientLeft,
-          }),
+          refuseClosingReply({ parts, accepted, timedOut, clientLeft }, req),
       ),
     subscribe: (sessionId, subscriber) =>
       admit(
@@ -1756,6 +1818,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           return () => {};
         },
       ),
+    written: (file) => watcherRegistry.written(file),
     rediscover: () =>
       admit(
         () => configDiscovery.again("asked"),
@@ -1779,7 +1842,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     const starting: DaemonPhase = { kind: "starting" };
     phase = starting;
     try {
-      storeReported([sessionBook.load()]);
+      // [LAW:no-ambient-temporal-coupling] The recovery's journal is read
+      // here, not at the first click, so a file left unrestored before a
+      // restart stands on the first frame.
+      storeReported([sessionBook.load(), ...recovery.load()]);
       if (currentPhase() !== starting) throw new DaemonClosing("serve");
       primary.link.serve();
       if (currentPhase() !== starting) throw new DaemonClosing("serve");

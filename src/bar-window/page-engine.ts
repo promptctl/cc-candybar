@@ -1,5 +1,6 @@
 import { ALL_GESTURES, HOVER, type Pointer } from "../click/gesture.js";
-import type { PanelEvent, PanelFrame } from "./panel-protocol.js";
+import type { PanelEvent } from "./panel-protocol.js";
+import type { PanelRow } from "../render/picture.js";
 
 // [LAW:one-source-of-truth] The window can deliver every button chord and hover.
 export const WINDOW_GESTURES: Pointer["gestures"] = [...ALL_GESTURES, HOVER];
@@ -17,11 +18,16 @@ export interface PanelPaint {
   // A sampled paint can acknowledge acceptance just as a fitted view can.
   // A sample rejected by the painter never commits.
   commit?(): void;
-  readonly rows: PanelFrame["rows"];
+  readonly rows: readonly PanelRow[];
   readonly nextChangeMs: number;
 }
+// [LAW:types-are-the-program] Whether a view paints on the canvas, decided
+// where it is drawn: a still one is drawn through React alone.
+export type PanelCanvas =
+  | { readonly kind: "sampled"; sample(): PanelPaint | undefined }
+  | { readonly kind: "still" };
 export interface PanelView extends PanelPaint {
-  readonly sample?: () => PanelPaint | undefined;
+  readonly canvas: PanelCanvas;
   commit(reason?: "presentation" | "press"): void;
   target(press: Extract<PanelEvent, { kind: "press" }>): string | undefined;
 }

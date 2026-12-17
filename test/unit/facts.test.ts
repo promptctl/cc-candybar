@@ -1,19 +1,12 @@
-import {
-  parseFact,
-  restamp,
-  FactParseError,
-  type AssertWire,
-  type Fact,
-} from "../../src/facts/fact";
+import { restamp, type AssertWire } from "../../src/facts/fact";
 import type { WorldState } from "../../src/facts/world-state";
 import type {
   EventInput,
   RendererOutput,
 } from "../../src/renderer-interface/interface";
 import type { GitInfo, PullRequest } from "../../src/segments/git";
-import type { Current } from "../../src/utils/reading";
 import { instantOf, type Instant } from "../../src/utils/instant";
-import { ABSENT, failed, ok, pendingOf } from "../../src/utils/outcome";
+import { ABSENT, PENDING, failed, ok, type Reading } from "../../src/utils/outcome";
 
 const at = (seconds: number): Instant => instantOf(new Date(seconds * 1000));
 
@@ -28,19 +21,26 @@ describe("what can cross as JSON", () => {
   const outputCrosses: AssertWire<RendererOutput> = true;
   // @ts-expect-error a Map becomes `{}`
   const mapDoesNot: AssertWire<{ sums: ReadonlyMap<string, number> }> = true;
-  // @ts-expect-error a waiting reading carries a Promise
-  const waitingDoesNot: AssertWire<{ pr: Current<PullRequest> }> = true;
-  // @ts-expect-error a git read with the PR composed onto it is not the git fact
-  const composedGitDoesNot: AssertWire<GitInfo> = true;
+  // A PR not answered yet crosses as the plain pending.
+  const waitingCrosses: AssertWire<{ pr: Reading<PullRequest> }> = true;
+  const composedGitCrosses: AssertWire<GitInfo> = true;
 
   it("holds for the whole facts document", () => {
-    expect([worldStateCross, inputCrosses, outputCrosses]).toEqual([
+    expect([
+      worldStateCross,
+      inputCrosses,
+      outputCrosses,
+      waitingCrosses,
+      composedGitCrosses,
+    ]).toEqual([
+      true,
+      true,
       true,
       true,
       true,
     ]);
-    // The three above only exist to be refused.
-    expect([mapDoesNot, waitingDoesNot, composedGitDoesNot]).toHaveLength(3);
+    // The one above only exists to be refused.
+    expect([mapDoesNot]).toHaveLength(1);
   });
 });
 
@@ -84,69 +84,12 @@ describe("restamp: at is the instant this answer first differed", () => {
   });
 
   it("pending comes out as the plain pending, and an answer after it takes the instant", () => {
-    const waiting = {
-      ...pendingOf("unread"),
-      landed: new Promise<void>(() => {}),
-      land: () => {},
-    };
-    const fact = restamp(undefined, waiting, at(10));
-    expect(fact).toEqual({ kind: "pending", why: "unread" });
-    expect(Object.keys(fact)).toEqual(["kind", "why"]);
+    const fact = restamp(undefined, PENDING, at(10));
+    expect(fact).toEqual({ kind: "pending" });
+    expect(Object.keys(fact)).toEqual(["kind"]);
     expect(restamp(fact, found(1), at(20))).toMatchObject({ at: at(20) });
     expect(
-      restamp(restamp(fact, found(1), at(20)), pendingOf("unread"), at(30)),
-    ).toEqual(pendingOf("unread"));
-  });
-});
-
-describe("parseFact", () => {
-  const through = (fact: unknown) =>
-    parseFact(JSON.parse(JSON.stringify(fact)), "test");
-
-  it.each<[string, Fact<unknown>]>([
-    ["pending, unread", pendingOf("unread")],
-    ["pending, superseded", pendingOf("superseded")],
-    ["ok", { kind: "ok", value: { a: [1, "x", null, true] }, at: at(1) }],
-    ["absent", { kind: "absent", at: at(2) }],
-    [
-      "failed in the read phase",
-      { kind: "failed", reason: "no bytes", failedAt: "read", at: at(3) },
-    ],
-    [
-      "failed in the parse phase",
-      { kind: "failed", reason: "not json", failedAt: "parse", at: at(4) },
-    ],
-  ])("%s survives JSON as itself", (_name, fact) => {
-    expect(through(fact)).toEqual(fact);
-  });
-
-  it.each([
-    ["a string", "pending"],
-    ["an array", []],
-    ["an unknown kind", { kind: "later" }],
-    ["a pending that gives no reason", { kind: "pending" }],
-    ["a pending for a reason of its own", { kind: "pending", why: "asleep" }],
-    ["an ok without an instant", { kind: "ok", value: 1 }],
-    ["an ok whose instant is not finite", { kind: "ok", value: 1, at: null }],
-    ["an ok whose value is not JSON", { kind: "ok", value: { n: NaN }, at: 1 }],
-    ["a failure with no reason", { kind: "failed", failedAt: "read", at: 1 }],
-    [
-      "a failure in no phase",
-      { kind: "failed", reason: "x", failedAt: "later", at: 1 },
-    ],
-  ])("refuses %s, loudly, naming where", (_name, json) => {
-    expect(() => parseFact(json, "builtins.git")).toThrow(FactParseError);
-    expect(() => parseFact(json, "builtins.git")).toThrow(/^builtins\.git: /);
-  });
-
-  // A source's own document can spell a pending. It is the ok arm's value
-  // there, so it is a value, and the reading around it is still an ok.
-  it("a document that spells pending is the value of an ok", () => {
-    const spelled = { kind: "pending", why: "unread" };
-    expect(through({ kind: "ok", value: spelled, at: at(5) })).toEqual({
-      kind: "ok",
-      value: spelled,
-      at: at(5),
-    });
+      restamp(restamp(fact, found(1), at(20)), PENDING, at(30)),
+    ).toEqual(PENDING);
   });
 });
