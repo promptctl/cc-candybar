@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=57a59d0457c3">
+  <link rel="stylesheet" href="../style.css?v=5e7a5c85e6d0">
 <title>Using cc-candybar · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -89,6 +89,7 @@
   <span class="hljs-attr">root</span>: { <span class="hljs-attr">rows</span>: { <span class="hljs-attr">status</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&#x27;model&#x27;</span>, <span class="hljs-string">&#x27;context&#x27;</span>, <span class="hljs-string">&#x27;clock&#x27;</span>] } } },
 }</code></pre></figure>
 <p>Saving the file triggers a hot-reload of every active session.</p>
+<h3 id="slow-down-a-switch"><a href="#slow-down-a-switch">Slow down a switch</a></h3><p>Open the <a href="../motion.html">motion playground</a>. Choose <strong>¼×</strong> or <strong>½×</strong>, then <strong>Play</strong>. Drag back through a collision, or choose <strong>Juiced startup</strong> to try a different glyph effect on the same labels. <a href="./live-sessions.html#replay-a-moment">Replay a moment</a> explains how to share a frame, copy the configuration and play a recording in a terminal.</p>
 <h3 id="floating-window-on-macos"><a href="#floating-window-on-macos">Floating window on macOS</a></h3><p>In a local tmux session, open <strong>🎨 look → 📺 renderer</strong> and choose <strong>WebKit window</strong> (<code>globals.renderer: &quot;web&quot;</code> in a config file). The choice applies to this session immediately. Use <strong>Save</strong> to keep it in the configuration file. Candybar places the window over the rows Claude Code actually printed, leaving the prompt and hint visible. The bar stays above its terminal when you click into it and leaves keyboard focus there. A window raised over the terminal also covers the bar. Choose <strong>native statusline</strong> to close the window.</p>
 <p>To see the switch, choose <strong>juiced statusline</strong> in the same picker, then choose <strong>WebKit window</strong> to go back. Save any draft first. If Claude needs to restart, Candybar resumes the conversation before the animation begins. Once Juiced takes over, the window closes. Enable <strong>fade in/out</strong> for both renderers and turn off Reduce Motion to see the effect.</p>
 <p>If a floating tmux pane covers the statusline, Candybar hides the window until the rows are visible again. A session running inside a floating tmux pane keeps its statusline.</p>
