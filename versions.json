@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1158",
+      "ref": "refs/pull/1158/merge",
+      "sha": "dccb9d6e05a58b19d2192baf59a708b35baf5b59",
+      "timestamp": "2026-12-17T10:04:25.426Z",
+      "commits": [
+        {
+          "sha": "dccb9d6e05a58b19d2192baf59a708b35baf5b59",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T03:03:05-07:00",
+          "message": "Merge 23ea4a80fc1562c17ca60d250ff7b59ce8007881 into dea140086807dbc949483cf783c76de95a894bfd\n"
+        },
+        {
+          "sha": "23ea4a80fc1562c17ca60d250ff7b59ce8007881",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T03:02:39-07:00",
+          "message": "feat(window): compose fitted rupture, landing and Juiced glyph effects\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1157",
       "ref": "refs/pull/1157/merge",
       "sha": "c43a843b57905e1c079ddf1bf3d2bf52edb11ac9",
