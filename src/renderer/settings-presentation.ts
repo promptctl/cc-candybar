@@ -1,5 +1,6 @@
 import type { DaemonLogger } from "../utils/logger.js";
 import { type Animation, Timeline } from "@promptctl/rich-js";
+import { effectiveName } from "../config/globals-fields.js";
 import { SESSION_KEY_TO_SETTING } from "../config/setting-projections.js";
 import { inForce, type EffectiveGlobals } from "../config/effective-globals.js";
 import type { DslConfig } from "../config/dsl-types.js";
@@ -149,7 +150,7 @@ export function shownGlobals(
 ): EffectiveGlobals {
   const keys = [...shown.keys()].flatMap((key) => {
     const name = SESSION_KEY_TO_SETTING.get(key);
-    return name === undefined ? [] : [name];
+    return name === undefined ? [] : [effectiveName(name)];
   });
   if (!keys.length) return settled;
   const sampled = resolve();

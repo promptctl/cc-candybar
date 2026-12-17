@@ -1,7 +1,6 @@
 import { Timeline } from "@promptctl/rich-js";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { fromJuiced, toJuiced } from "../../src/render/impact";
-import type { SignalResponse } from "../../src/bar-window/motion";
+import { switchMotion } from "../../src/render/animation-examples";
 import { inPixels } from "../../src/render/picture";
 import { graphical, mountImpact, settledBodies, type Projection } from "../../src/window-app/impact";
 import { Bar } from "./bar";
@@ -130,9 +129,11 @@ function presentHandoff(links: HTMLElement, player: Player) {
     const after = capture(links, map);
     if (!after) return stop();
     const { before, destination } = active;
+    const choice = switchMotion(map.display.switchAnimation ?? 'letters', map.renderer === 'juiced');
+    if (!choice) return stop();
     const view = { x: pane.scrollLeft, y: pane.scrollTop, w: pane.clientWidth, h: pane.clientHeight };
     const motion = mountImpact(stage, before, after, view, {
-      motion: map.renderer === "juiced" ? toJuiced : fromJuiced,
+      motion: choice,
       seed: win.crypto.getRandomValues(new Uint32Array(1))[0]!,
     });
     stage.style.fontSize = map.style.fontSize + "px";
@@ -174,11 +175,10 @@ function presentHandoff(links: HTMLElement, player: Player) {
   };
 }
 
-export function ConsoleBar({ map, player, speed, responses, children }: {
+export function ConsoleBar({ map, player, speed, children }: {
   map: HitMap | null;
   player: Player;
   speed: number;
-  responses?: readonly SignalResponse[];
   children?: ReactNode;
 }) {
   const links = useRef<HTMLDivElement>(null);
@@ -204,7 +204,7 @@ export function ConsoleBar({ map, player, speed, responses, children }: {
     >
       {children}
       {map && map.visible > 0 && (
-        <Bar key={map.renderer} visible={map.visible} display={map.display} boxes={map.cells?.boxes} player={player} responses={responses} />
+        <Bar key={map.renderer} visible={map.visible} display={map.display} boxes={map.cells?.boxes} player={player} />
       )}
     </div>
   );

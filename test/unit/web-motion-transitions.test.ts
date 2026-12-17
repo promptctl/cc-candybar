@@ -1,4 +1,4 @@
-import { light, recoil } from "../../src/render/response";
+import { COMPONENTS, responseOf, recoil } from "../../src/render/response";
 import { observeSignal, observeTrace, revealSignal } from "../../src/bar-window/motion";
 
 const before = { name: "tests", value: "0" };
@@ -12,19 +12,37 @@ test("a changed reading reveals only when transitions are enabled", () => {
   expect(revealSignal({ name: "other", value: "0" }, { ...after, transitions: true })).toBe(false);
 });
 
-test.each([recoil, light])("a named recovery consumes one change across repeated polls %#", (response) => {
-  const rules = [{ name: "deploy", from: "red", to: "green", response }];
-  const paint = (value: string, name = "deploy") =>
-    ({ transitions: true, key: "status", signal: { name, value } });
+test.each(["production", "staging"])("a named %s recovery consumes one change across repeated polls", (name) => {
+  const paint = (value: string, identity = name) =>
+    ({ transitions: true, key: "status", signal: { name: identity, value,
+      on: { from:"red", to:"green", effects: COMPONENTS } } });
   const red = paint("red"), green = paint("green");
-  expect(observeSignal(undefined, red, 100, rules)).toBeUndefined();
-  const hit = observeSignal({ reading: red }, green, 200, rules);
-  expect(hit).toEqual({ at: 200, kind: "hit", response });
-  expect(observeSignal({ reading: green, change: hit }, green, 400, rules)).toBe(hit);
-  expect(observeSignal({ reading: red }, { ...green, transitions: false }, 200, rules)).toBeUndefined();
-  expect(observeSignal({ reading: green }, red, 300, rules)?.kind).toBe("wash");
-  expect(observeSignal({ reading: paint("red", "tests") }, paint("green","tests"), 200, rules)?.kind).toBe("wash");
-  expect(observeSignal({ reading: green, change: hit }, paint("green","other"), 500, rules)).toBeUndefined();
+  expect(observeSignal(undefined, green, 100)).toBeUndefined();
+  const hit = observeSignal({ reading: red }, green, 200);
+  if (hit?.kind !== "hit") throw Error("Expected a recovery");
+  expect(hit.at).toBe(200);
+  for(const direct of [true, false])
+    expect(hit.response(50, 1, direct)).toEqual(recoil(50, 1, direct));
+  expect(observeSignal({ reading: green, change: hit }, green, 400)).toBe(hit);
+  expect(observeSignal({ reading: green }, green, 2000)).toBeUndefined();
+  expect(observeSignal({ reading: red }, { ...green, transitions: false }, 200)).toBeUndefined();
+  expect(observeSignal({ reading: green }, red, 300)?.kind).toBe("wash");
+  expect(observeSignal({ reading: paint("red", "tests") }, green, 200)).toBeUndefined();
+  const again = observeSignal({ reading: red }, green, 2500);
+  expect(again).toMatchObject({kind:"hit",at:2500});
+});
+
+test("the same landing can illuminate the reading, its neighbours or move the ink independently", () => {
+  const flash = responseOf(["flash"]);
+  const reflected = responseOf(["reflection"]);
+  const bounce = responseOf(["recoil"]);
+  expect(flash.response(0, 0, true)).toEqual({shift:0, light:1});
+  expect(flash.response(0, 1, false).light).toBe(0);
+  expect(reflected.response(0, 1, false).light).toBeGreaterThan(0);
+  expect(reflected.response(0, 0, true).light).toBe(0);
+  expect(bounce.response(0,0,true)).toEqual({shift:0,light:0});
+  expect(bounce.response(50,0,true)).toEqual({shift:1.7,light:0});
+  expect(bounce.duration).toBe(100);
 });
 
 test("enabling transitions does not replay a call observed while they were off", () => {

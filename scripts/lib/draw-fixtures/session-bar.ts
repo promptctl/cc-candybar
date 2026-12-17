@@ -12,7 +12,7 @@ import { unscriptedRuns } from "./fake-launcher";
 import type { RichText } from "@promptctl/rich-js";
 import { DEFAULT_DSL_CONFIG } from "../../../src/config/default-dsl-config";
 import { resolveEffectiveGlobals } from "../../../src/config/effective-globals";
-import { perSetting } from "../../../src/config/setting-projections";
+import { resettableSettings } from "../../../src/config/setting-projections";
 import { samplePayload } from "./sample-payload";
 import { renderOptionsOf } from "../../../src/renderer/render-payload";
 import type { Frame } from "../../../src/render/frame";
@@ -79,7 +79,7 @@ export function sessionBar(configSource: string, cols: number): SessionBar {
       );
       const payload = {
         ...shown(samplePayload(config, effective, null, at)),
-        resettable: perSetting(() => false),
+        resettable: resettableSettings(() => false),
         unsaved: 0,
         history: { undo: 0, redo: 0 },
         session_id: SID,

@@ -124,6 +124,7 @@ import {
   type FamilyName,
   type MemberField,
   type ValuedField,
+  effectiveName,
 } from "../config/globals-fields.js";
 import { isPolled } from "../config/lanes.js";
 import {
@@ -1749,7 +1750,7 @@ export function drawDsl(
       case "preset":
         return preset;
       default:
-        return settingSpelling(selection[name]);
+        return settingSpelling(selection[effectiveName(name)]);
     }
   };
   const stale: StalePick[] = [

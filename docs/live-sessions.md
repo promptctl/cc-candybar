@@ -23,6 +23,8 @@ The floating window opens on **Preview**, a working view of the site served insi
 5. At **¼×**, try a label as soon as it settles. Tab to it, hover over it or use **⌖** to inspect it while the neighboring letters are still moving. The prompt stays live. In WebKit, watch **/health** flash and nudge the labels beside it when it recovers from 503 to 200. Another successful check leaves them still.
 6. To compare color motion without waiting for the model, choose **look → effect → wheel**. Switch back and forth in the renderer picker. Each renderer has its own speed setting. A new visit starts in WebKit.
 
+To change the effect, use **🍫 → 🎨 look → switch** and choose **Shatter & Assemble** or **Off**. Open **startup** to preview the terminal entrances. [Try the settings and a clickable recovery](interaction-authoring.md#choose-an-entrance-and-a-switch).
+
 ## Operate the project from Candybar
 
 Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. Inspect takes over selection until you leave it. Evidence appears above your prompt without disturbing your draft. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.
@@ -96,6 +98,9 @@ A plugin can pair `{{ webSignal "tests" (printf "%v/%v" .passed .failed) }}` at 
 ### Show what changed
 
 The service plugin watches process state, boot warning and error counts, test counts and health status independently. On a changed `webSignal` value a brief sweep reveals the new color. Try stopping the server and starting it again. Then compare the next two health probes. More samples of the same failure leave the bar still. A saved file can fix the route while leaving a missing heading and a degraded health check.
+
+1. Load the [deployment layout](../examples/plugin-deploy.json5) with its [deploy plugin](../examples/plugins/deploy/plugin.json5). Write `{"env":"production","state":"failing","release":"r62"}` to `plugins/deploy/deploy.json`. Change the state to `healthy`, then change just the release. Only the recovery gets the flash, recoil and reflected light. The environment is part of the signal name, so switching to staging starts a new baseline.
+2. In a fresh session, load the [service layout](../examples/plugin-service.json5) with its [service plugin](../examples/plugins/service/plugin.json5). The health reading uses the same three effects when a running service goes from 503 to 200. A second 200 updates the probe count quietly. To change only the effect, keep the two states in the health template and replace the final three arguments with `"recoil"`.
 
 ## Use the monitor in a real terminal
 

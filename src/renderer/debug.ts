@@ -54,6 +54,8 @@ import {
 import { isHarmonyName } from "../themes/harmony.js";
 import {
   supportsHarmonySettings,
+  isAnimationField,
+  supportsAnimationSettings,
   isHarmonySetting,
 } from "../renderer-interface/settings-schema.js";
 import { floorOf } from "../config/globals-fields.js";
@@ -340,16 +342,18 @@ export function extractReferencedVars(
 
 // [LAW:locality-or-seam] Older hosts decode closed globals and variation
 // enums. Project only at the debug wire boundary, across every globals layer.
-function legacyGlobals(globals: Globals): Globals {
+function legacyGlobals(globals: Globals, version?: number): Globals {
   return Object.fromEntries(
     Object.entries(globals).filter(
       ([key, value]) =>
-        !isHarmonySetting(key) &&
-        !(
-          key === "variation" &&
-          typeof value === "string" &&
-          isHarmonyName(value)
-        ),
+        !isAnimationField(key) &&
+        (supportsHarmonySettings(version) ||
+          (!isHarmonySetting(key) &&
+            !(
+              key === "variation" &&
+              typeof value === "string" &&
+              isHarmonyName(value)
+            ))),
     ),
   );
 }
@@ -364,24 +368,30 @@ export function introspectConfig(
   // it, with no wire shape.
   const { gates: _gates, ...merged } = state.config;
   const config = authoredConfig(merged);
-  const projected = supportsHarmonySettings(settingsSchema)
+  const projected = supportsAnimationSettings(settingsSchema)
     ? config
     : {
         ...config,
-        globals: legacyGlobals(config.globals),
+        globals: legacyGlobals(config.globals, settingsSchema),
         presets: Object.fromEntries(
-          Object.entries(config.presets).map(([name, { root, globals }]) => [
-            name,
-            {
-              ...(root && { root }),
-              ...(globals && { globals: legacyGlobals(globals) }),
-            },
-          ]),
+          Object.entries(config.presets).map(
+            ([name, { root, globals, fixedPlacements }]) => [
+              name,
+              {
+                ...(root && { root }),
+                ...(globals && {
+                  globals: legacyGlobals(globals, settingsSchema),
+                }),
+                ...(supportsHarmonySettings(settingsSchema) &&
+                  fixedPlacements && { fixedPlacements }),
+              },
+            ],
+          ),
         ),
         themeDefaults: Object.fromEntries(
           Object.entries(config.themeDefaults).map(([name, look]) => [
             name,
-            legacyGlobals(look),
+            legacyGlobals(look, settingsSchema),
           ]),
         ),
       };

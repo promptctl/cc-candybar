@@ -22,7 +22,7 @@ import {
 } from "./launch.js";
 import { simulate } from "./particles.js";
 import type { Picture, Rect } from "./picture.js";
-import { recoil, responseMs, strongest, type Response } from "./response.js";
+import { recoil, responseOf, strongest, type Response } from "./response.js";
 import {
   changingSections,
   nearestGap,
@@ -139,6 +139,9 @@ const still: Effect = () => ({ launches: [], draw: () => intact });
 // [LAW:composability] Excite one fitted label and its neighbours with
 // one component of a landing. No rupture, replacement or particle launch.
 export function responseOnly(component: "shift" | "light"): Composition {
+  const { response, duration } = responseOf(
+    component === "shift" ? ["recoil"] : ["flash", "reflection"],
+  );
   return {
     exit: still,
     enter: still,
@@ -147,12 +150,10 @@ export function responseOnly(component: "shift" | "light"): Composition {
       const labels = incoming.filter(hasLabel);
       const target = labels[Math.floor(labels.length / 2)] ?? incoming[0];
       return target
-        ? tap(incoming, target, seed, responseMs[component])
+        ? tap(incoming, target, seed, duration)
         : { held: [], cues: [], duration: 0 };
     },
-    response(...args) {
-      return { shift: 0, light: 0, [component]: recoil(...args)[component] };
-    },
+    response,
   };
 }
 
