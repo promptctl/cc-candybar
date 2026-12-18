@@ -1,6 +1,6 @@
 import { actionMembers } from "../src/config/action";
 import { DEFAULT_DSL_CONFIG } from "../src/config/default-dsl-config";
-import { childrenOf, placementId, type LayoutNode, type ValidatedConfig } from "../src/config/dsl-types";
+import { childrenOf, placementId, type LayoutNode, type SegmentDecl, type ValidatedConfig } from "../src/config/dsl-types";
 import { partOf, type FittedRun } from "../src/render/part";
 import type { PlacementIdentity } from "../src/config/placement-identity";
 import { presetRoot } from "../src/config/presets";
@@ -22,6 +22,7 @@ import { compareStructural } from "mobx";
 interface Trace {
   config: ValidatedConfig;
   placement: PlacementIdentity;
+  declaration: SegmentDecl;
   settings: object;
 }
 
@@ -71,7 +72,7 @@ export const traceRuns: NonNullable<LocalDisplay["traceRuns"]> = (config, nodes)
   return (id) => {
     const node = byId.get(id);
     return node && {
-      [origin]: { config, placement: node.placement, settings: { ...node.shownSettings } } satisfies Trace,
+      [origin]: { config, placement: node.placement, declaration: node.declaration, settings: { ...node.shownSettings } } satisfies Trace,
     };
   };
 };
@@ -153,12 +154,11 @@ function find(
 
 const pretty = (value: unknown) => JSON.stringify(value, null, 2);
 function explain(
-  { config, placement, settings }: Trace,
+  { config, placement, declaration: decl, settings }: Trace,
   source: string,
   tree: ReturnType<typeof authoringTree>,
 ): ReturnType<Reading["explain"]> {
   const { segment: name, preset, id } = placement;
-  const decl = config.segments[name]!;
   const parsed = parseJson5Syntax(source);
   if (parsed.kind === "invalid" || !isPlainObject(parsed.value))
     throw new Error("Cannot read the applied config.");

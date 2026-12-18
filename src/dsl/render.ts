@@ -1,5 +1,9 @@
 import { hearClockReads, type ClockReads } from "../template-engine/engine.js";
 import type { LayerIdentities } from "../config/config-snapshot.js";
+import {
+  withDebugSegments,
+  type DebugSamples,
+} from "../config/debug-segments.js";
 import { commitAgeHelpers } from "../config/commit-age.js";
 import {
   sharedHelpers,
@@ -186,7 +190,6 @@ import {
   heldLine,
   nodeType,
   layoutRows,
-  within,
   type Compiled,
   type CompiledNode,
   type CompiledSegment,
@@ -550,8 +553,9 @@ export interface CompileIdentity {
 export function compileIdentityOf(
   config: ValidatedConfig,
   region: RegionalSettings,
+  samples: DebugSamples = "off",
 ): CompileIdentity {
-  const input = compileInputOf(config, region);
+  const input = compileInputOf(config, region, samples);
   return { config, key: compileKey(input), input };
 }
 
@@ -621,8 +625,12 @@ export interface CompileInput {
 export function compileInputOf(
   config: ValidatedConfig,
   region: RegionalSettings,
+  samples: DebugSamples = "off",
 ): CompileInput {
-  const { variables, presets } = config;
+  const { variables } = config;
+  // [LAW:types-are-the-program] Only the compiler consumes the extra
+  // declarations and placements. They can never become a validated load.
+  const { segments, presets } = withDebugSegments(config, samples);
   // [LAW:one-source-of-truth] Each SessionState key → the variable a `set` on
   // it reads back, so an option picker marks its selection by the SAME value
   // the templates read. Entries run lowest precedence first, so a later entry
@@ -647,7 +655,7 @@ export function compileInputOf(
       actions: config.actions,
       helpers: commitAgeHelpers(config),
       root: config.root,
-      segments: config.segments,
+      segments,
       styles: config.styles,
       presets: Object.fromEntries(
         Object.entries(presets).map(([name, { root }]) => [name, { root }]),
@@ -871,12 +879,21 @@ export function compileDslConfig({
   // The synthesized menu and list cells all use the implied settings. Their
   // defaults differ only when their segment pins a palette.
   const implied = new Map<string | undefined, PlacementSettings>();
-  const resolvedSettings = (node: SegmentNode) => {
-    const segment = config.segments[node.name]!;
+  const resolvePlacement = (node: SegmentNode) => {
+    const segment = config.segments[node.name];
+    // [LAW:no-silent-failure] A synthesis pass that places an undeclared
+    // segment broke the loader's guarantee. Name it before reading settings.
+    if (segment === undefined)
+      throw new Error(`Layout segment "${node.name}" has no matching segment`);
     const onlyImplied = !node.drafts && !node.settings && !segment.settings;
     if (onlyImplied) {
       const existing = implied.get(segment.palette);
-      if (existing) return { settings: existing, shownSettings: existing };
+      if (existing)
+        return {
+          declaration: segment,
+          settings: existing,
+          shownSettings: existing,
+        };
     }
     const settings = Object.create(null) as Record<string, SettingValue>;
     // Only editable placements need a live view of the passing options. Static
@@ -927,6 +944,7 @@ export function compileDslConfig({
     if (onlyImplied)
       implied.set(segment.palette, settings as PlacementSettings);
     return {
+      declaration: segment,
       settings: Object.freeze(settings) as PlacementSettings,
       shownSettings: Object.freeze(shown) as PlacementSettings,
     };
@@ -947,7 +965,7 @@ export function compileDslConfig({
         when: node.when === undefined ? undefined : parseShared(node.when),
         parse: parseShared,
         compileChild: compileNode,
-        placementSettings: resolvedSettings,
+        resolvePlacement,
       };
       // [LAW:types-are-the-program] The registry pairs each kind with the
       // compile that returns that kind's own compiled arm (nodeType's
@@ -1112,7 +1130,7 @@ function placementsUnder(node: CompiledNode): string[] {
 }
 
 // Every segment node a layout node holds, its open bodies' included, in order.
-function segmentsUnder(node: CompiledNode): CompiledSegmentNode[] {
+export function segmentsUnder(node: CompiledNode): CompiledSegmentNode[] {
   if (node.kind === "container") return node.children.flatMap(segmentsUnder);
   return [
     node,
@@ -1472,11 +1490,6 @@ export function drawDsl(
     flash,
   );
 
-  // [LAW:no-defensive-null-guards] A segment node names one declared segment
-  // (the loader validates it); a miss is a caller bug the segment render
-  // throws on.
-  const lookupSegment = (name: string) => config.segments[name];
-
   // [LAW:dataflow-not-control-flow] ONE walk renders any node to LINES OF CELLS
   // (serialization deferred to the root). The driver owns the cross-cutting
   // `when`: a node under a parent not shown is hidden, and any other is gated
@@ -1491,10 +1504,7 @@ export function drawDsl(
     placed: Region,
   ): RenderedLines => {
     const region = nodeType(node.kind).region(node, placed, readKnobs);
-    // A hidden parent's child is hidden without its `when` being asked; under
-    // a parent not answered yet it is as `within` says.
-    const evaluated =
-      parent.kind === "hidden" ? parent : within(parent, parts.gate(node));
+    const evaluated = parts.gate(node, parent);
     const gate: NodeGate =
       evaluated.kind === "failed"
         ? {
@@ -1536,7 +1546,6 @@ export function drawDsl(
           body,
           scope,
         ),
-      lookupSegment,
       renderChild: (child, held, step: AddressStep) =>
         renderNode(child, held, descend(region, step)),
       // A disclosure body starts a NEW region: the root of the band its

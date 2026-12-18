@@ -1,6 +1,24 @@
+import { ABOUT_BUTTON, debugSampleLabel } from "../../src/config/about-labels";
+import { debugSampleName } from "../../src/config/reserved-names";
 import { probeGuide } from "../helpers/pages-site";
 
 jest.setTimeout(60_000);
+
+test("Inspect explains a Debug sample from the declaration that drew it", () => {
+  return probeGuide(`
+    use("session", 27);
+    for (const label of ["🍫", "${ABOUT_BUTTON}", "Debug ▸", "+16"]) {
+      const display = await until(label);
+      const item = display.lines.flat().find(c => c.link && c.runs.map(r => r.text).join("").includes(label));
+      assert.ok(item, "no " + label + " on " + text(display));
+      assert.equal(await guide.activate(item.link.url), null);
+    }
+    const frame = await until("${debugSampleLabel(0)}");
+    const sample = frame.fragments.flat().find(part => part.reading?.name === "${debugSampleName(0)}");
+    assert.ok(sample, text(frame));
+    assert.equal(sample.reading.explain().code, "${debugSampleLabel(0)}");
+  `);
+});
 
 test("Inspect traces plain, wrapped and live readings to portable placements independently of links", () => {
   return probeGuide(`
