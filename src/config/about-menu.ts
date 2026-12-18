@@ -77,7 +77,7 @@ const SAMPLES = [
 ];
 const COUNTS = [4, 8, SAMPLES.length];
 
-export const ABOUT_BUTTON = action(ABOUT, "⁈");
+export const ABOUT_BUTTON = action(ABOUT, "􀅴");
 export const OUTSIDE_ABOUT = `{{ not ${disclosureTerm(about)} }}`;
 
 // [LAW:composability] Look and Debug request the same examples. Only

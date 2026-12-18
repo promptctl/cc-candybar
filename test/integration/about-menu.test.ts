@@ -16,17 +16,17 @@ const link = (frame: Frame, label: string) => {
 };
 
 test.each([42, 160])(
-  "⁈ swaps the open menu for About and restores the previous tab at %i columns",
+  "􀅴 swaps the open menu for About and restores the previous tab at %i columns",
   async (width) => {
     const r = settingsMenuRig(TWO_SEGMENT_ROOT, undefined, width);
     const click = (label: string) => r.click(link(r.render(), label));
     try {
-      expect(textOf(r.render())).not.toContain("⁈");
+      expect(textOf(r.render())).not.toContain("􀅴");
       await click("🍫");
-      expect(textOf(r.render())).toContain("✖ ⁈");
+      expect(textOf(r.render())).toContain("✖ 􀅴");
       await showTab(r, "config");
       expect(textOf(r.render())).toContain("padding");
-      await click("⁈");
+      await click("􀅴");
       const about = textOf(r.render());
       expect(about).toContain("About · Candybar");
       expect(about).toContain("native statusline");
@@ -36,12 +36,12 @@ test.each([42, 160])(
       expect(textOf(r.render())).not.toContain("Animations need");
       await click("Animation");
       expect(textOf(r.render())).toContain("Animations need");
-      await click("⁈");
+      await click("􀅴");
       expect(textOf(r.render())).toContain("padding");
-      await click("⁈");
+      await click("􀅴");
       expect(textOf(r.render())).not.toContain("Animations need");
       await click("✖");
-      expect(textOf(r.render())).not.toContain("⁈");
+      expect(textOf(r.render())).not.toContain("􀅴");
       await click("🍫");
       expect(textOf(r.render())).toContain("arrange");
     } finally {
@@ -58,7 +58,7 @@ test.each([42, 180])(
     const bar = () => r.render().rows.filter((row) => row.kind === "bar");
     try {
       await click("🍫");
-      await click("⁈");
+      await click("􀅴");
       await click("Debug");
       const original = bar();
       expect(textOf(r.render())).toContain("[Original]");
@@ -81,8 +81,8 @@ test.each([42, 180])(
       expect(textOf(r.render())).toContain("Animation ▾");
       for (const [exit, ...back] of [
         ["Debug"],
-        ["⁈", "⁈"],
-        ["✖", "🍫", "⁈"],
+        ["􀅴", "􀅴"],
+        ["✖", "🍫", "􀅴"],
       ] as const) {
         await click("+4");
         await click(exit);
@@ -111,7 +111,7 @@ test("previewing a motion leaves a pending draft, its history and its file untou
     const draft = r.sessionState.picked(SID);
     expect(draft.size).toBeGreaterThan(0);
     const history = durable.history(SID);
-    await click("⁈");
+    await click("􀅴");
     await click("Debug");
     expect(textOf(draw())).not.toMatch(/Shatter|Recoil|Scramble|¼×/);
     await click("+4");
@@ -125,14 +125,14 @@ test("previewing a motion leaves a pending draft, its history and its file untou
     await click("Flash");
     expect(textOf(draw())).toContain("Debug ▾");
     expect(textOf(draw())).toContain("Nougat");
-    await click("⁈");
+    await click("􀅴");
     expect(textOf(draw())).toContain("padding");
     await showTab(r, "look");
     await click("switch");
     await click("Shatter → Scramble");
-    expect(textOf(draw())).not.toContain("⁈");
+    expect(textOf(draw())).not.toContain("􀅴");
     await click("🍫");
-    await click("⁈");
+    await click("􀅴");
     await click("Debug");
     await click("Animation");
     expect(textOf(draw())).toContain("[¼×]");
@@ -143,7 +143,7 @@ test("previewing a motion leaves a pending draft, its history and its file untou
     await click("Debug");
     expect(textOf(draw())).toContain("Debug ▸");
     expect(textOf(draw())).not.toContain("Recoil");
-    await click("⁈");
+    await click("􀅴");
     expect(textOf(draw())).toContain("arrange");
     expect(r.sessionState.picked(SID)).toEqual(draft);
     expect(durable.history(SID)).toEqual(history);

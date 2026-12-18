@@ -93,7 +93,7 @@ test("Debug plays the fitted Juiced bar repeatedly, starting on delivery and sca
   bar = await settle();
   expect(body(bar)).toContain("Cranberry");
   await click("🍫");
-  await click("⁈");
+  await click("􀅴");
   expect(textOf(bar)).toContain(`Candybar v${PACKAGE_VERSION}`);
   expect(textOf(bar)).toContain("juiced statusline");
   await click("Debug");
@@ -163,5 +163,5 @@ test("Debug plays the fitted Juiced bar repeatedly, starting on delivery and sca
   await click("Debug");
   expect(textOf(bar)).toContain("Debug ▸");
   expect(body(bar)).not.toMatch(/Nougat|[█▓▒░]/);
-  expect(textOf(await frame(121))).not.toContain("⁈");
+  expect(textOf(await frame(121))).not.toContain("􀅴");
 });

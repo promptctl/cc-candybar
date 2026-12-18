@@ -1127,7 +1127,7 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
     segments: {
       ...ABOUT.segments,
       // [LAW:one-source-of-truth] The door's glyph becomes ✖ when open.
-      // Keep ⁈ beside it in the same segment so any placement moves both.
+      // Keep 􀅴 beside it in the same segment so any placement moves both.
       // Only the close action takes the theme's readable error red.
       [SETTINGS_ANCHOR]: {
         when: OUTSIDE_ARRANGE,
