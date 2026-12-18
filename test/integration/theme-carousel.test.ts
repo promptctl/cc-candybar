@@ -73,7 +73,8 @@ import {
   EDIT_MODE_KEY,
   EDIT_MODE_ARRANGE,
 } from "../../src/config/loader/edit-mode";
-import { EDIT_NS } from "../../src/config/reserved-names";
+import { isReservedName } from "../../src/config/reserved-names";
+import { isFixedPlacement } from "../../src/config/door";
 import { EDIT_LIVE_KEY } from "../../src/config/edit-chrome";
 import { presetNames } from "../../src/config/presets";
 import type { ValidatedConfig } from "../../src/config/dsl-types";
@@ -823,9 +824,12 @@ describe("the preset control's list carries the layout beneath it", () => {
     );
     const registry = new SourceRegistry({ store: new VariableStore(systemTimekeeper), region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: new SessionState() });
     const compiled = registerDslConfig(config, registry, withoutCheckout("/tmp"));
-    // Every segment but edit mode's chrome, which edit mode alone shows.
+    // The preset's content and permanent controls. Arrange and Debug
+    // each supply additional cells while their tools are in use.
     const content = (node: CompiledNode): boolean =>
-      node.kind === "container" || !node.name.startsWith(EDIT_NS);
+      node.kind === "container" ||
+      !isReservedName(node.name) ||
+      isFixedPlacement(node.name);
     const rows = Object.fromEntries(
       [...compiled.roots].map(([name, root]) => [
         name,

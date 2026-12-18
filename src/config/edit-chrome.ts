@@ -73,6 +73,7 @@ import {
   ARRANGE_BACK_SEG,
   ARRANGE_DEAL_SEG,
   ARRANGE_ISSUES_SEG,
+  DEBUG_SAMPLE_ROW,
   HISTORY_SEG,
   MENU_CONTROL_STYLE,
   UNSAVED_VAR,
@@ -883,6 +884,9 @@ function wrapWithPresetRows(
       // The `(?)`'s body drops BELOW the row the trigger rides while the
       // disclosure is open, like every other disclosure body in this codebase.
       withTrailingCell(splicedRoot, tail),
+      // [LAW:locality-or-seam] Keep samples outside the original rows.
+      // Even hidden siblings would change the colours of their neighbours.
+      DEBUG_SAMPLE_ROW,
     ],
   };
 }

@@ -763,6 +763,7 @@ const disarms = (out: ReadonlyArray<(typeof CONFIRMS)[number]>): string[] =>
   out.map((c) => c.step.disarm);
 const DOOR_DISARMS = disarms(CONFIRMS);
 const ABOUT = aboutMenu(DOOR_DISARMS);
+export const DEBUG_SAMPLE_ROW = ABOUT.sampleRow;
 const TAB_DISARMS = disarms(CONFIRMS.filter((c) => c.place !== "door"));
 
 // [LAW:dataflow-not-control-flow] Every control takes one place in the tree,

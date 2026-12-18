@@ -31,30 +31,51 @@ import {
 } from "./disclosure.js";
 import { drawingVar, RENDERERS, RENDERER_NAMES } from "./lanes.js";
 import {
+  ANIMATION_KEY as ANIMATION,
   DEBUG_KEY as DEBUG,
   LOOK_PREVIEW,
   PREVIEW_PICK,
   PREVIEW_RATE,
+  PREVIEW_SEGMENTS,
   SETTINGS_NS,
 } from "./reserved-names.js";
 
 const ABOUT = `${SETTINGS_NS}about`;
 export const ABOUT_TOGGLE = `${ABOUT}.toggle`;
-const about: DisclosureRef = {
-  key: ABOUT,
-  variable: ABOUT,
+const disclosure = (key: string): DisclosureRef => ({
+  key,
+  variable: key,
   member: DISCLOSURE_OPEN,
-};
-const debug: DisclosureRef = {
-  key: DEBUG,
-  variable: DEBUG,
-  member: DISCLOSURE_OPEN,
-};
+});
+const about = disclosure(ABOUT);
+const debug = disclosure(DEBUG);
 const renderer = `.${drawingVar("renderer")}`;
 const animated = `(eq .${drawingVar("by")} "feed")`;
 const windowed = `(eq .${drawingVar("surface")} "window")`;
 const action = (name: string, label: string) =>
   `{{ action "${name}" ${templateLiteral(label)} }}`;
+const choice = (key: string, value: string, name: string, label: string) =>
+  `{{ if eq .${key} "${value}" }}[${label}]{{ else }}${action(name, label)}{{ end }}`;
+
+const SAMPLES = [
+  "Mint",
+  "Nougat",
+  "Toffee",
+  "Caramel",
+  "Fudge",
+  "Truffle",
+  "Honeycomb",
+  "Praline",
+  "Taffy",
+  "Cocoa",
+  "Marshmallow",
+  "Ganache",
+  "Almond",
+  "Hazelnut",
+  "Wafer",
+  "Butterscotch",
+];
+const COUNTS = [4, 8, SAMPLES.length];
 
 export const ABOUT_BUTTON = action(ABOUT, "⁈");
 export const OUTSIDE_ABOUT = `{{ not ${disclosureTerm(about)} }}`;
@@ -112,6 +133,11 @@ export function aboutMenu(disarm: readonly string[]) {
       ...disclosureStateVar(DEBUG, DISCLOSURE_CLOSED),
       within: [about],
     },
+    [ANIMATION]: disclosureStateVar(ANIMATION, DISCLOSURE_CLOSED),
+    [PREVIEW_SEGMENTS]: {
+      ...disclosureStateVar(PREVIEW_SEGMENTS, DISCLOSURE_CLOSED),
+      within: [debug],
+    },
     [LOOK_PREVIEW]: { kind: "state", key: LOOK_PREVIEW, default: "" },
     [PREVIEW_PICK]: { kind: "state", key: PREVIEW_PICK, default: "" },
     [PREVIEW_RATE]: {
@@ -124,10 +150,15 @@ export function aboutMenu(disarm: readonly string[]) {
     [ABOUT]: { do: [ABOUT_TOGGLE, ...disarm] },
     [ABOUT_TOGGLE]: disclosureCycleAction(ABOUT, DISCLOSURE_OPEN),
     [DEBUG]: disclosureCycleAction(DEBUG, DISCLOSURE_OPEN),
+    [ANIMATION]: disclosureCycleAction(ANIMATION, DISCLOSURE_OPEN),
+    [PREVIEW_SEGMENTS]: { set: PREVIEW_SEGMENTS, to: DISCLOSURE_CLOSED },
     [close]: { set: SETTINGS_ANCHOR, to: DISCLOSURE_CLOSED },
   };
   const segments: Record<string, UnresolvedSegmentDecl> = {
     [DEBUG]: { template: disclosureTrigger(DEBUG, "Debug ▸", "Debug ▾") },
+    [ANIMATION]: {
+      template: disclosureTrigger(ANIMATION, "Animation ▸", "Animation ▾"),
+    },
   };
   const cell = (name: string, template: string, when?: string): LayoutNode => {
     const id = `${DEBUG}.${name}`;
@@ -157,7 +188,7 @@ export function aboutMenu(disarm: readonly string[]) {
   const rates = PREVIEW_RATES.map(({ id, label }) => {
     const choose = `${DEBUG}.speed.${id}`;
     actions[choose] = { set: PREVIEW_RATE, to: id };
-    return `{{ if eq .${PREVIEW_RATE} "${id}" }}[${label}]{{ else }}${action(choose, label)}{{ end }}`;
+    return choice(PREVIEW_RATE, id, choose, label);
   });
   const examples: ContainerNode = {
     kind: "container",
@@ -165,7 +196,7 @@ export function aboutMenu(disarm: readonly string[]) {
     children: [
       cell(
         "animations",
-        `Animations · ${rates.join("  ")}${replay.join("")}`,
+        `Speed · ${rates.join("  ")}${replay.join("")}`,
         `{{ ${animated} }}`,
       ),
       ...groups,
@@ -179,6 +210,39 @@ export function aboutMenu(disarm: readonly string[]) {
         "Transitions and effects need WebKit",
         `{{ and ${animated} (not ${windowed}) }}`,
       ),
+    ],
+  };
+  // [LAW:composability] One accordion inside Debug. Its members clear
+  // with Debug and stay put while Animation opens and closes.
+  const counts = [
+    choice(PREVIEW_SEGMENTS, DISCLOSURE_CLOSED, PREVIEW_SEGMENTS, "Original"),
+    ...COUNTS.map((count) => {
+      const name = `${PREVIEW_SEGMENTS}.${count}`;
+      actions[name] = disclosureCycleAction(PREVIEW_SEGMENTS, String(count));
+      return choice(PREVIEW_SEGMENTS, String(count), name, `+${count}`);
+    }),
+  ];
+  // [LAW:one-source-of-truth] Each choice shows a prefix of the same
+  // placements, so the fitter and animation players see ordinary bar cells.
+  const sampleRow: ContainerNode = {
+    kind: "container",
+    direction: "horizontal",
+    when: disclosureGate(debug),
+    children: SAMPLES.map((label, index) => {
+      const sizes = COUNTS.filter((n) => n > index).map((n) => `"${n}"`);
+      return cell(
+        `sample${index}`,
+        label,
+        `{{ eq .${PREVIEW_SEGMENTS} ${sizes.join(" ")} }}`,
+      );
+    }),
+  };
+  const tools: ContainerNode = {
+    kind: "container",
+    direction: "horizontal",
+    children: [
+      disclosureNode(ANIMATION, disclosure(ANIMATION), examples, "drop"),
+      cell("segments", `Segments · ${counts.join("  ")}`),
     ],
   };
   const body: ContainerNode = {
@@ -197,8 +261,8 @@ export function aboutMenu(disarm: readonly string[]) {
             `{{ if eq ${renderer} "${name}" }}${RENDERERS[name].label}{{ end }}`,
         ).join(""),
       ),
-      disclosureNode(DEBUG, debug, examples, "drop"),
+      disclosureNode(DEBUG, debug, tools, "drop"),
     ],
   };
-  return { variables, actions, segments, body };
+  return { variables, actions, segments, body, sampleRow };
 }

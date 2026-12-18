@@ -131,7 +131,7 @@ import {
 import { statuslineBound } from "../render/statusline-geometry.js";
 import { DIAGNOSTICS_VIEWING } from "../config/door.js";
 import { DISCLOSURE_OPEN } from "../config/disclosure.js";
-import { DEBUG_KEY } from "../config/reserved-names.js";
+import { ANIMATION_KEY, DEBUG_KEY } from "../config/reserved-names.js";
 import { type Instant, type Readings } from "../utils/instant.js";
 import {
   drawEvent,
@@ -576,8 +576,7 @@ export function drawRender(
   const { at } = readings;
   // [LAW:one-source-of-truth] When the idle period of the menus the session's
   // last draw showed began, on this draw's wall: what its flash is drawn from.
-  // Debug is a playback control panel. Resume normal menu expiry when
-  // the user leaves it, even if the last preview ran past the timeout.
+  // Debug stays open between tools, even when Animation is collapsed.
   const debugging = sessionState.get(sessionId, DEBUG_KEY) === DISCLOSURE_OPEN;
   const idle = debugging
     ? null
@@ -1098,7 +1097,7 @@ export function drawRender(
           sessionId,
           live,
           renderer,
-          debugging,
+          sessionState.get(sessionId, ANIMATION_KEY) === DISCLOSURE_OPEN,
           readings,
         )
       : undefined;
