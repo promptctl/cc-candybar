@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1172",
+      "ref": "refs/pull/1172/merge",
+      "sha": "6a749321e7df842d995034804db0281010ba290e",
+      "timestamp": "2026-12-18T01:53:54.442Z",
+      "commits": [
+        {
+          "sha": "6a749321e7df842d995034804db0281010ba290e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T18:52:27-07:00",
+          "message": "Merge ee2ea06470f1bf3c4d6191305e831ec55611b7d8 into f092d5d3253d54726e8f9e35275f3eeb49d73164\n"
+        },
+        {
+          "sha": "ee2ea06470f1bf3c4d6191305e831ec55611b7d8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T18:51:40-07:00",
+          "message": "feat(menu): group animation previews and try extra segments in Debug\n\nLet Animation own playback while Debug holds the controls open. Use ordinary gated bar segments to try several lengths without changing the preset, its colours or the session draft.\n\nLit: brandon-menus-sjhy.6ua\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "f092d5d3253d54726e8f9e35275f3eeb49d73164",
