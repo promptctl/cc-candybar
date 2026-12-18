@@ -17,7 +17,7 @@ import type { ZonedCalendar } from "../utils/calendar.js";
 // that mirror this shape; user configs MUST agree (a path that doesn't
 // resolve falls back to the variable's declared default).
 
-import { paneHint } from "../tmux-hint.js";
+import { paneHint, restartKeysOf } from "../tmux-hint.js";
 import type { HistoryDepth } from "./settings-history";
 import type { CheckoutLocation } from "../utils/git-root.js";
 import {
@@ -1062,6 +1062,7 @@ export function composePayload(
       ...facts.displays,
       attached: launcherFollows(hints),
       ...(facts.displays.macKeyboard &&
+        restartKeysOf(hints.tmux).kind !== "refused" &&
         !hints.ssh &&
         !launcherFollows(hints) &&
         relaunchOf(agentOf(sighting.agent)) !== null &&

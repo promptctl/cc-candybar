@@ -134,6 +134,17 @@ export function tmuxPaneOf(tmux: TmuxState): SessionPane {
   return { kind: "pane", hint: tmux };
 }
 
+// Where a Juiced restart's keys reach the agent: its own pane, by id, in
+// tmux, or the Mac keyboard outside it. A `$TMUX` naming no server is
+// refused, never handed to the keyboard: a key the terminal receives goes to
+// tmux's active pane, which the click on the bar pane made the bar pane.
+export type RestartKeys = SessionPane | { readonly kind: "keyboard" };
+
+// [LAW:single-enforcer] The one choice, read both by the bar's offer of the
+// restart and by the restart itself, so the bar never offers one it refuses.
+export const restartKeysOf = (tmux: TmuxState): RestartKeys =>
+  tmux === null ? { kind: "keyboard" } : tmuxPaneOf(tmux);
+
 const SERVER_PID_TEXT = /^[1-9]\d*$/;
 
 // [LAW:single-enforcer] The one parse of a server pid's text, whichever hands

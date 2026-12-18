@@ -3,7 +3,11 @@
 import { warningOf } from "../proc/launch.js";
 import { attachBundleOf } from "./build-currency.js";
 import { installedWindowHelper } from "../install/window-runtime.js";
-import { attachRelaunch, restartTerminalOf } from "./attach-relaunch.js";
+import {
+  attachRelaunch,
+  linkExpired,
+  restartTerminalOf,
+} from "./attach-relaunch.js";
 import { originKey } from "../config-hint.js";
 import { Saturation, saturatedText, type Saturated } from "./saturation.js";
 import { SessionBook } from "./session-book.js";
@@ -1707,17 +1711,19 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     launches,
     relaunchSession: async (sid, pid, active) => {
       const latest = () => frameFeeds.latest(sid);
-      const req = latest();
       const context = sessionBook.programContextOf(sid);
-      if (!req || !context)
+      if (!keyboard || !context)
         throw new BadVerbArgs(
           "The session no longer reports a terminal that can restart Claude",
         );
-      const terminal = restartTerminalOf(req.hints.tmux, keyboard);
+      const req = latest();
+      if (req === null) linkExpired();
+      const terminal = restartTerminalOf(req.hints.tmux, keyboard, () =>
+        inputs.probe.alive(pid),
+      );
       const relaunch = () =>
         attachRelaunch({
           terminal,
-          running: inputs.probe.alive,
           sid,
           pid,
           latest,

@@ -82,4 +82,4 @@ On macOS two tabs can belong to one terminal process and run Claude in the same 
 
 The restarted Claude takes the environment of the shell the restart is typed into, as a typed `claude` would. Replaying the old session's environment carries values that belong to the old process, such as the tmux pane id.
 
-A Juiced restart in tmux sends its keys to Claude's pane by id, through tmux, and never through the Mac keyboard. A key the terminal receives goes to tmux's active pane, and the click that chose Juiced in the bar pane made the bar pane active. The keyboard's Accessibility marker check cannot catch this, because tmux draws Claude's pane into the same terminal text whichever pane is active.
+A key the Mac keyboard sends to a terminal running tmux goes to tmux's active pane, and the click that chose Juiced in the bar pane made the bar pane active. The keyboard's Accessibility marker check cannot catch this, because tmux draws Claude's pane into the same terminal text whichever pane is active. So a restart in tmux addresses Claude's pane by its id.

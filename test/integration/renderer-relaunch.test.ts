@@ -96,11 +96,15 @@ test.each([false, true])(
     // names no pane lands there. Claude exits at its second Ctrl+C, and the
     // shell in its pane runs what is typed there once it has.
     const active = "%2";
-    const panes = new Map<string, string[][]>();
-    let presses = 0;
-    const claudeRuns = () => presses < 2;
-    const typedWhileRunning: string[][] = [];
-    let keyboardUsed = false;
+    // What each pane received, and whether Claude still ran as it did.
+    const panes = new Map<string, { keys: string[]; claudeRan: boolean }[]>();
+    const received = (pane: string) => panes.get(pane) ?? [];
+    const claudeRuns = () =>
+      received(hint.pane).filter(({ keys }) => keys[0] === "C-c").length < 2;
+    const line = new RegExp(
+      `^(/tmp/candybar-resume-\\w{6})/juiced attach-session ${process.pid}$`,
+    );
+    const keyboardRuns: (readonly string[])[] = [];
     async function helperStartsIn(dir: string) {
       expect(fs.readlinkSync(path.join(dir, "juiced"))).toBe(helper);
       peer.listen(path.join(dir, "launch"));
@@ -109,11 +113,7 @@ test.each([false, true])(
     await attachRelaunch({
       sid,
       pid,
-      terminal: restartTerminalOf(original.hints.tmux, keyboard),
-      running: (asked) => {
-        expect(asked).toBe(pid);
-        return claudeRuns();
-      },
+      terminal: restartTerminalOf(original.hints.tmux, keyboard, claudeRuns),
       home,
       bundle: path.join(home, "dist/index.mjs"),
       searchPath: [path.dirname(firstOnPath), path.dirname(executable)].join(
@@ -161,20 +161,19 @@ test.each([false, true])(
                 words[0] === "-t"
                   ? [words[1]!, words.slice(2)]
                   : [active, words];
-              const received = [...(panes.get(pane) ?? []), keys];
-              panes.set(pane, received);
-              if (pane !== hint.pane) continue;
-              if (keys[0] === "C-c") presses += 1;
-              else if (claudeRuns()) typedWhileRunning.push(keys);
-              else if (keys[0] === "Enter")
-                await helperStartsIn(
-                  path.dirname(received.at(-2)!.at(-1)!.split(" ")[0]!),
-                );
+              panes.set(pane, [
+                ...received(pane),
+                { keys, claudeRan: claudeRuns() },
+              ]);
+              // The shell in Claude's pane runs the line it was typed.
+              const typed = received(hint.pane).at(-2)?.keys;
+              if (pane === hint.pane && keys[0] === "Enter" && typed)
+                await helperStartsIn(line.exec(typed.at(-1)!)![1]!);
             }
             return ok("");
           }
           expect(bin).toBe(keyboard);
-          keyboardUsed = true;
+          keyboardRuns.push(args);
           expect(args).toEqual([
             "restart",
             String(pid),
@@ -187,25 +186,18 @@ test.each([false, true])(
         },
       },
     });
-    expect(keyboardUsed).toBe(!inPane);
-    expect(typedWhileRunning).toEqual([]);
-    expect(panes.get(active)).toBeUndefined();
-    expect(panes.get(hint.pane)).toEqual(
+    expect(keyboardRuns).toHaveLength(inPane ? 0 : 1);
+    expect(received(active)).toEqual([]);
+    // Claude exits at its second Ctrl+C, and the line goes in only after.
+    expect(received(hint.pane)).toEqual(
       inPane
         ? [
-            ["C-c"],
-            ["C-c"],
-            [
-              "-l",
-              expect.stringMatching(
-                new RegExp(
-                  `^/tmp/candybar-resume-\\w{6}/juiced attach-session ${process.pid}$`,
-                ),
-              ),
-            ],
-            ["Enter"],
+            { keys: ["C-c"], claudeRan: true },
+            { keys: ["C-c"], claudeRan: true },
+            { keys: ["-l", expect.stringMatching(line)], claudeRan: false },
+            { keys: ["Enter"], claudeRan: false },
           ]
-        : undefined,
+        : [],
     );
     expect(messages).toHaveLength(1);
     const plan = JSON.parse(messages[0]!);

@@ -41,13 +41,7 @@ import {
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import { sleep, type Timekeeper } from "../time.js";
 import { runTmuxAsync, type Commands } from "../proc/tmux.js";
-import type { ProcessProbe } from "../proc/process-fingerprint.js";
-import {
-  isMalformedTmux,
-  malformedTmuxError,
-  type TmuxHint,
-  type TmuxState,
-} from "../tmux-hint.js";
+import { restartKeysOf, type TmuxHint, type TmuxState } from "../tmux-hint.js";
 import { launcherFollows } from "./foundations/protocol.js";
 import type { SessionId } from "./foundations/session-id.js";
 import { BadVerbArgs } from "./foundations/verb-error.js";
@@ -60,39 +54,39 @@ const HELPER_SAYS = {
   spawned: "spawned",
 } as const;
 
-// [LAW:types-are-the-program] Where a restart's keys reach Claude. In tmux,
-// Claude's own pane, addressed by its id: tmux hands a key the terminal
-// receives to whichever pane is active, and the click that chose Juiced in
-// the bar pane made the bar pane active. Outside tmux, the macOS window
-// helper types into the terminal in front.
+// [LAW:types-are-the-program] Where a restart's keys reach Claude: its own
+// tmux pane, addressed by id, along with whether the selected process still
+// runs, or the macOS window helper, which types into the terminal in front.
 export type RestartTerminal =
-  | { readonly kind: "pane"; readonly hint: TmuxHint }
+  | {
+      readonly kind: "pane";
+      readonly hint: TmuxHint;
+      readonly running: () => boolean;
+    }
   | { readonly kind: "keyboard"; readonly helper: string };
 
-// [LAW:single-enforcer] The one choice of how a restart reaches Claude, made
-// from the session's own report of its tmux, never from the daemon's
-// environment or from tmux's active pane.
+// The route for a session's tmux, from the one choice the bar's offer of the
+// restart also reads.
 export function restartTerminalOf(
   tmux: TmuxState,
-  keyboard: string | undefined,
+  keyboard: string,
+  running: () => boolean,
 ): RestartTerminal {
-  if (tmux === null)
-    return keyboard === undefined
-      ? refuse(
-          "The session no longer reports a terminal that can restart Claude",
-        )
-      : { kind: "keyboard", helper: keyboard };
-  if (isMalformedTmux(tmux)) refuse(malformedTmuxError(tmux.malformed));
-  return { kind: "pane", hint: tmux };
+  const keys = restartKeysOf(tmux);
+  switch (keys.kind) {
+    case "keyboard":
+      return { kind: "keyboard", helper: keyboard };
+    case "pane":
+      return { kind: "pane", hint: keys.hint, running };
+    case "refused":
+      return refuse(keys.reason);
+  }
 }
 
 interface Relaunch {
   sid: SessionId;
   pid: number;
   terminal: RestartTerminal;
-  // Whether the selected process still runs. A pane restart interrupts it
-  // until it does not.
-  running: ProcessProbe["alive"];
   latest(): CheckedRenderRequest | null;
   active(): boolean;
   bundle: string;
@@ -111,6 +105,14 @@ interface Relaunch {
 }
 function refuse(reason: string): never {
   throw new BadVerbArgs(reason);
+}
+
+// [LAW:single-enforcer] The one wording for a click whose session no longer
+// reports the process the click was drawn for.
+export function linkExpired(): never {
+  refuse(
+    "This renderer link has expired. Open the renderer picker in the current session.",
+  );
 }
 
 function transcriptExists(file: string): boolean {
@@ -140,19 +142,40 @@ export function reportsRelaunchedSession(
   );
 }
 
-// How often Ctrl+C repeats while the selected process still runs. Claude
-// Code exits on the second press.
+// [LAW:one-source-of-truth] exception: the keyboard's interrupt loop runs in
+// the window helper (bar-window-native/Restart.swift), which posts its own
+// keys, so its cadence and its limit are spelled there again: Ctrl+C every
+// 160 ms, giving up after 8 s. Claude Code exits on the second press.
 const INTERRUPT_EVERY_MS = 160;
+const INTERRUPTS = 50;
 
 // [LAW:no-ambient-temporal-coupling] Ctrl+C repeats only while the selected
-// process runs, and the command goes in once it has exited, so it reaches the
-// shell and never Claude's prompt. Every key names the pane.
-// [LAW:one-source-of-truth] exception: the claude-input edge is the one way a
-// line is typed into an agent's prompt, with its stash key and bracketed
-// paste. This command goes to the shell once the agent has exited, where a
-// stash key would be a stray keystroke.
+// process runs, so a line typed after it reaches the shell and never the
+// agent's prompt. An agent that outlasts every press is refused by name
+// before anything is typed.
+export async function interruptUntilExit(
+  name: string,
+  running: () => boolean,
+  interrupt: () => Promise<void>,
+  wait: () => Promise<void>,
+): Promise<void> {
+  for (let pressed = 0; running(); pressed += 1) {
+    if (pressed === INTERRUPTS) refuse(`${name} did not exit after Ctrl+C`);
+    await interrupt();
+    await wait();
+  }
+}
+
+// Every key names Claude's pane, never tmux's active one.
+// [LAW:one-source-of-truth] exception: the claude-input edge types into an
+// agent's prompt. It reads the pane for a prompt ready to take the line, and
+// limits typing per click. This line goes to the shell once the agent has
+// exited, where no agent prompt is drawn, and a line refused or swallowed
+// there would leave the agent stopped with nothing typed. A shell does not
+// read a paste by its timing, so keys carry the line and its Enter.
 async function restartInPane(
   launcher: Pick<Launcher, "launch">,
+  name: string,
   hint: TmuxHint,
   running: () => boolean,
   command: string,
@@ -163,10 +186,12 @@ async function restartInPane(
     const run = await runTmuxAsync(launcher, hint, "terminal.attach", commands);
     if (run.kind !== "ok") refuse(run.reason);
   };
-  while (running()) {
-    await keys([["send-keys", "-t", hint.pane, "C-c"]]);
-    await sleep(clock, "wait for Claude to exit", INTERRUPT_EVERY_MS, signal);
-  }
+  await interruptUntilExit(
+    name,
+    running,
+    () => keys([["send-keys", "-t", hint.pane, "C-c"]]),
+    () => sleep(clock, "wait for Claude to exit", INTERRUPT_EVERY_MS, signal),
+  );
   await keys([
     ["send-keys", "-t", hint.pane, "-l", command],
     ["send-keys", "-t", hint.pane, "Enter"],
@@ -220,9 +245,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
       req.hints.parentPid !== pid ||
       launcherFollows(req.hints)
     )
-      refuse(
-        "This renderer link has expired. Open the renderer picker in the current session.",
-      );
+      linkExpired();
     const agent = relaunchOf(agentOf(req.sighting.agent));
     if (agent === null) refuse("This session's agent cannot be relaunched");
     const { displayName: name } = agent;
@@ -389,18 +412,21 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     );
     // [LAW:no-ambient-temporal-coupling] Release before the first operation
     // that can stop the old agent. A stale close cannot end the new launch.
-    symlinkSync(helper, path.join(directory, "juiced"));
+    const juiced = path.join(directory, "juiced");
+    symlinkSync(helper, juiced);
     undo = task.release();
     const { terminal } = task;
     // [LAW:one-source-of-truth] exception: the window helper spells this
-    // command again for the keyboard (bar-window-native/Restart.swift),
-    // because it checks the directory and owner it is given before typing.
+    // line again for the keyboard (bar-window-native/Restart.swift). It is
+    // handed the directory and owner, never a line to type, so that it checks
+    // both before typing anything.
     await (terminal.kind === "pane"
       ? restartInPane(
           launcher,
+          name,
           terminal.hint,
-          () => task.running(pid),
-          `${path.join(directory, "juiced")} attach-session ${owner}`,
+          terminal.running,
+          `${juiced} attach-session ${owner}`,
           clock,
           client.signal,
         )
