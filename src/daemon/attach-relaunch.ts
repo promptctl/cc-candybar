@@ -167,12 +167,11 @@ export async function interruptUntilExit(
 }
 
 // Every key names Claude's pane, never tmux's active one.
-// [LAW:one-source-of-truth] exception: the claude-input edge types into an
-// agent's prompt. It reads the pane for a prompt ready to take the line, and
-// limits typing per click. This line goes to the shell once the agent has
-// exited, where no agent prompt is drawn, and a line refused or swallowed
-// there would leave the agent stopped with nothing typed. A shell does not
-// read a paste by its timing, so keys carry the line and its Enter.
+// [LAW:one-source-of-truth] exception: the claude-input edge is the one way
+// a line is typed into an agent's prompt, pasted because an agent reads a
+// fast run of keys as a paste and takes the Enter after it as a newline. This
+// line goes to the shell once the agent has exited, and a shell reads no
+// paste by its timing, so keys carry the line and its Enter.
 async function restartInPane(
   launcher: Pick<Launcher, "launch">,
   name: string,
