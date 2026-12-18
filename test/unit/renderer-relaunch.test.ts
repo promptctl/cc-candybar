@@ -73,6 +73,7 @@ test("resume preserves exact option values without replaying a prompt or forking
     carriedArgs(claude, [
       "claude",
       "--model=sonnet",
+      "--disable-slash-commands",
       "--settings",
       config,
       "--add-dir",
@@ -87,7 +88,7 @@ test("resume preserves exact option values without replaying a prompt or forking
     ]),
   ).toEqual({
     kind: "args",
-    args: ["--model=sonnet", "--settings", config],
+    args: ["--model=sonnet", "--disable-slash-commands", "--settings", config],
   });
   for (const flag of [
     "--unknown",
@@ -118,13 +119,31 @@ test("a restart resumes the saved session, or starts it under its own id, from C
       dir: "/work",
       env,
       program: "claude",
-      args: ["--model", "opus", "--resume", sid, "--add-dir", "/one", "--add-dir", "/two"],
+      args: [
+        "--model",
+        "opus",
+        "--resume",
+        sid,
+        "--add-dir",
+        "/one",
+        "--add-dir",
+        "/two",
+      ],
     },
     start: {
       dir: "/work",
       env,
       program: "claude",
-      args: ["--model", "opus", "--session-id", sid, "--add-dir", "/one", "--add-dir", "/two"],
+      args: [
+        "--model",
+        "opus",
+        "--session-id",
+        sid,
+        "--add-dir",
+        "/one",
+        "--add-dir",
+        "/two",
+      ],
     },
   });
 });
@@ -150,14 +169,8 @@ test("an agent restarts in place by the facts its definition states", () => {
   ).toBeNull();
 });
 
-test("a replacement is confirmed by the new attached process in this pane and conversation", () => {
+test("a replacement is confirmed by the new attached process in this launch and conversation", () => {
   const req = contextOf(session);
-  const pane = {
-    socket: "/tmp/test-socket",
-    pane: "%2",
-    server: 10,
-    truecolor: null,
-  };
   const fresh = {
     ...req,
     sighting: {
@@ -166,35 +179,41 @@ test("a replacement is confirmed by the new attached process in this pane and co
       agent: "claude-code",
       pid: 12,
     },
-    hints: { ...req.hints, tmux: pane, parentPid: 12, attachPid: 12 },
+    hints: {
+      ...req.hints,
+      tmux: null,
+      ssh: false,
+      launchId: "fresh",
+      parentPid: 12,
+      attachPid: 12,
+    },
   };
-  expect(reportsRelaunchedSession(null, session, 11, pane)).toBe(false);
-  expect(reportsRelaunchedSession(fresh, session, 11, pane)).toBe(true);
-  expect(reportsRelaunchedSession(fresh, session, 12, pane)).toBe(false);
+  expect(reportsRelaunchedSession(null, session, 11, "fresh")).toBe(false);
+  expect(reportsRelaunchedSession(fresh, session, 11, "fresh")).toBe(true);
+  expect(reportsRelaunchedSession(fresh, session, 12, "fresh")).toBe(false);
+  expect(reportsRelaunchedSession(fresh, session, 11, "older-launch")).toBe(
+    false,
+  );
   expect(
-    reportsRelaunchedSession(fresh, session, 11, { ...pane, pane: "%3" }),
-  ).toBe(false);
-  expect(
-    reportsRelaunchedSession(fresh, sessionIdOf("another-session"), 11, pane),
+    reportsRelaunchedSession(
+      fresh,
+      sessionIdOf("another-session"),
+      11,
+      "fresh",
+    ),
   ).toBe(false);
   expect(
     reportsRelaunchedSession(
       { ...fresh, hints: { ...fresh.hints, attachPid: 11 } },
       session,
       11,
-      pane,
+      "fresh",
     ),
   ).toBe(false);
 });
 
 test("a live session whose agent has no relaunch driver is refused for that reason", async () => {
   const req = contextOf(session);
-  const hint = {
-    socket: "/tmp/test-socket",
-    pane: "%2",
-    server: 10,
-    truecolor: null,
-  };
   const live = {
     ...req,
     sighting: {
@@ -203,26 +222,30 @@ test("a live session whose agent has no relaunch driver is refused for that reas
       agent: ANTIGRAVITY_AGENT_DEF.id,
       pid: 12,
     },
-    hints: { ...req.hints, tmux: hint, parentPid: 12, attachPid: undefined },
+    hints: {
+      ...req.hints,
+      tmux: null,
+      ssh: false,
+      parentPid: 12,
+      attachPid: undefined,
+    },
   };
   const unreached = () => Promise.reject(new Error("unreached"));
   await expect(
     attachRelaunch({
       sid: session,
       pid: 12,
-      hint,
+      keyboard: "/unused",
       latest: () => live,
       active: () => true,
       bundle: "/nowhere/bundle.js",
       home: "/nowhere/home",
-      environment: {},
+      searchPath: undefined,
       launcher: { launch: unreached },
       release: () => {
         throw new Error("unreached");
       },
       launchId: "launch-2",
-      input: { read: unreached, type: unreached },
-      sources: { inspect: unreached },
       clock: heldClock(new Date(0)),
     }),
   ).rejects.toThrow("This session's agent cannot be relaunched");

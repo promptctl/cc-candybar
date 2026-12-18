@@ -34,6 +34,7 @@ import {
   type BunChildStartup,
   bunWords,
 } from "./attach-launcher.js";
+import { detectLaunchId } from "./agents/launch-hint.js";
 
 export { bunWords, type BunWord } from "./attach-launcher.js";
 import { executableOn } from "./path-search.js";
@@ -188,6 +189,11 @@ export function planExec(facts: PreloadFacts): ExecPlan {
     ["--version", "-v", "--help", "-h"].includes(args[0]!)
   )
     return { kind: "stock", bunOptions: remaining };
+
+  // [LAW:one-source-of-truth] A Juiced click can come from a Claude
+  // invocation that alone knew the terminal's name. Keep links usable
+  // without inventing a terminal identity or overriding a shell preference.
+  if (detectLaunchId(env) && !env.TERM_PROGRAM) env.FORCE_HYPERLINK ??= "1";
 
   const bun = env[ATTACH_BUN];
   const launcher =

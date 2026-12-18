@@ -1061,7 +1061,8 @@ export function composePayload(
     displays: {
       ...facts.displays,
       attached: launcherFollows(hints),
-      ...(tmuxPane &&
+      ...(facts.displays.macKeyboard &&
+        !hints.ssh &&
         !launcherFollows(hints) &&
         relaunchOf(agentOf(sighting.agent)) !== null &&
         hints.parentPid === sighting.pid &&

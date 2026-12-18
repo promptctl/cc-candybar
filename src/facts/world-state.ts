@@ -98,6 +98,8 @@ export interface BuiltinFacts {
 // draw a session's bar, beside its readings: why the session's window cannot
 // draw it, "" while it can or none was asked for.
 export interface DisplayFacts {
+  // The local host can route a renderer click through the macOS helper.
+  readonly macKeyboard?: boolean;
   readonly windowIssue: string;
   // Older recordings omit this physical display observation.
   readonly windowShown?: boolean;

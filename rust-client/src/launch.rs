@@ -151,19 +151,32 @@ pub fn spawn_node_detached_daemon(node_script: &Path) -> bool {
     cmd.spawn().is_ok()
 }
 
-/// Start the restarted agent in the prepared tmux pane from its verified
-/// executable and its session's environment, on this process's terminal.
-/// The original has already saved and exited. `mask` is the signal mask the
-/// agent starts with: the caller blocks the terminal's signals across the
-/// spawn, and the agent must not inherit that block.
+/// Restart the agent in the terminal where the helper was invoked.
+/// Restore `mask` so the child can receive the terminal signals that the
+/// caller blocks across the spawn.
 pub fn spawn_restarted_agent(
     program: &Path,
     argv: &[String],
-    env: std::collections::BTreeMap<String, String>,
+    changes: &[(String, Option<String>)],
+    (variable, option): &(String, String),
     mask: libc::sigset_t,
 ) -> io::Result<std::process::Child> {
     let mut cmd = Command::new(program);
-    cmd.args(argv).env_clear().envs(env);
+    // [LAW:one-source-of-truth] Inherit the destination shell's environment.
+    // tmux assigns each pane its identity when it starts that shell.
+    cmd.args(argv).env("PWD", std::env::current_dir()?);
+    for (name, value) in changes {
+        match value {
+            Some(value) => cmd.env(name, value),
+            None => cmd.env_remove(name),
+        };
+    }
+    let mut options = OsString::from(option);
+    if let Some(existing) = std::env::var_os(variable).filter(|s| !s.is_empty()) {
+        options.push(" ");
+        options.push(existing);
+    }
+    cmd.env(variable, options);
     // SAFETY: pthread_sigmask is async-signal-safe, and the closure touches
     // only its own copy of the mask.
     unsafe {

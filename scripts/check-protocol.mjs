@@ -730,7 +730,7 @@ const CHECKS = [
     ts: lit(TS_PROTOCOL, /export const LAUNCH_HELD = \{ ok: true, \w+: "(\w+)" \}/),
     rust: lit(RS_LIFELINE, /const HELD: &str = "(\w+)";/),
   },
-  // The daemon and the prepared pane's helper agree on the handoff by its
+  // The daemon and the terminal helper agree on the handoff by its
   // name, and on the plan it carries by its keys.
   {
     label: "the relaunch handoff's protocol name",

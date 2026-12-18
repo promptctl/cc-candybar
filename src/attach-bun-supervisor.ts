@@ -5,27 +5,9 @@ import { CHILD_BUN_ENV, type BunChildStartup } from "./attach-launcher.js";
 
 const staged = createRequire(__filename);
 
-// The picker's read-only preflight uses the same vendored statusline adapter
-// as launch. Run this on its own so the host never retains the module graph.
-function checkSupport(binary: string): number {
-  const { readGraphFromFile } = staged("./src/bun-graph.js");
-  const { resolveBreakpoints } = staged("./src/seam-plan.js");
-  const { SEAMS } = staged("./src/seams.js");
-  const graph = readGraphFromFile(binary);
-  if (!graph.ok) return 1;
-  const modules = new Map(
-    graph.modules.map((m: { name: string }) => [m.name, m]),
-  );
-  if (!resolveBreakpoints(modules, SEAMS).ok) return 1;
-  process.stdout.write("supported\n");
-  return 0;
-}
-
 async function main(): Promise<number> {
   const [binary, ...args] = process.argv.slice(2);
   const startup = process.env[CHILD_BUN_ENV];
-  if (startup === undefined && binary === "--check" && args.length === 1)
-    return checkSupport(args[0]!);
   if (!binary || startup === undefined)
     throw new Error(
       "start the Bun supervisor through Candybar's attach preload",

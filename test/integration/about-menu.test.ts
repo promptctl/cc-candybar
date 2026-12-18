@@ -315,7 +315,6 @@ test("Debug offers the same Juiced restart and withholds unavailable renderers",
   try {
     const native = await openDebug(r);
     expect(linksOf(native).map(({ text }) => text)).not.toContain("Tmux Pane");
-    r.tmuxPane = "%1";
     r.displays = {
       attached: false,
       relaunchPid: 314,
@@ -326,7 +325,9 @@ test("Debug offers the same Juiced restart and withholds unavailable renderers",
       { verb: "attach-renderer", args: [SID, "314", expect.any(String)] },
     ]);
     expect(linksOf(hint).map(({ text }) => text)).not.toContain("WebKit");
-    await r.click(link(hint, "Tmux Pane"));
+    expect(linksOf(hint).map(({ text }) => text)).not.toContain("Tmux Pane");
+    r.tmuxPane = "%1";
+    await r.click(link(r.render(), "Tmux Pane"));
     expect(r.sessionState.get(SID, "renderer")).toBe("tmux");
   } finally {
     r.dispose();

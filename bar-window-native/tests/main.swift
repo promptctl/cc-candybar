@@ -5,6 +5,23 @@ func expect(_ condition: @autoclosure () -> Bool, _ explanation: String) {
     if !condition() { fputs("\(explanation)\n", stderr); exit(1) }
 }
 
+// The first interrupt can just clear a draft. Only the observed exit ends
+// the sequence, regardless of how many interrupts the session took.
+var events: [String] = []
+try interruptClaude(running: { events.count < 6 },
+                    interrupt: { events.append("Ctrl+C") },
+                    wait: { events.append("wait") }, expired: { false })
+expect(events == ["Ctrl+C", "wait", "Ctrl+C", "wait", "Ctrl+C", "wait"],
+       "Interrupt immediately, repeat while Claude runs, and stop on exit")
+var interrupts = 0
+do {
+    try interruptClaude(running: { true }, interrupt: { interrupts += 1 },
+                        wait: {}, expired: { interrupts == 2 })
+    expect(false, "An unresponsive session must not proceed to relaunch")
+} catch is LocationFailure {
+    expect(interrupts == 2, "The deadline ends the interrupt loop")
+}
+
 // Exercise the display decision without opening a window.
 expect(!TestDisplay.isEnabled([:]), "Ordinary runs must leave the desktop alone")
 expect(!TestDisplay.isEnabled(["CI": "true", "CANDYBAR_TEST_PANEL_BINARY": "/tmp/panel",
@@ -101,7 +118,7 @@ print("Panel order expectations passed")
 // Each lookup below is held open while events land, so every interleaving is
 // forced in order rather than raced.
 struct Refused: Error {}
-let open = Moment(now: 100, sessionLock: .unlocked)
+private let open = Moment(now: 100, sessionLock: .unlocked)
 func tabNamed(_ name: String) -> Result<String, Error> { .success(name) }
 var tab = TabQuestion<String>()
 func shown() -> String? { try? tab.answer?.get() }

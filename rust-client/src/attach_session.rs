@@ -1,10 +1,7 @@
-// The terminal half of a renderer click. Launch data stays in memory between
-// the daemon and this prepared pane. Only the kernel-confirmed controller
-// can commit the handoff, and only the original agent executable can run. It
-// runs as this process's child, held as a launch (crate::lifeline) until it
-// exits, and this process exits with its status.
+// The terminal half of a Juiced click. macOS types a short invocation
+// of this client in the selected terminal. The controller alone supplies
+// the launch arguments over the private socket.
 use serde::Deserialize;
-use std::collections::BTreeMap;
 use std::env;
 use std::fs;
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -14,7 +11,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-const CAPABILITY: &str = "candybar-attach-session-v3";
+const CAPABILITY: &str = "candybar-attach-session-v6";
 const MAX_BYTES: usize = 4 * 1024 * 1024;
 const LEASE: Duration = Duration::from_secs(20);
 
@@ -89,26 +86,7 @@ fn image(pid: i32) -> io::Result<(PathBuf, Vec<String>)> {
     Ok((path, args))
 }
 
-#[cfg(target_os = "linux")]
-fn image(pid: i32) -> io::Result<(PathBuf, Vec<String>)> {
-    let proc = PathBuf::from(format!("/proc/{pid}"));
-    if fs::metadata(&proc)?.uid() != unsafe { libc::getuid() } {
-        return Err(invalid("Claude is owned by another user"));
-    }
-    let mut bytes = Vec::new();
-    fs::File::open(proc.join("cmdline"))?
-        .take(MAX_BYTES as u64 + 1)
-        .read_to_end(&mut bytes)?;
-    if bytes.len() > MAX_BYTES || bytes.pop() != Some(0) {
-        return Err(invalid("incomplete Claude arguments"));
-    }
-    let args = bytes
-        .split(|&b| b == 0)
-        .map(arg)
-        .collect::<io::Result<_>>()?;
-    Ok((fs::read_link(proc.join("exe"))?, args))
-}
-
+#[cfg(target_os = "macos")]
 fn arg(bytes: &[u8]) -> io::Result<String> {
     String::from_utf8(bytes.to_vec()).map_err(|_| invalid("Claude has a non-UTF-8 launch argument"))
 }
@@ -165,9 +143,12 @@ fn controller(socket: &UnixStream) -> io::Result<i32> {
 #[derive(Deserialize)]
 struct Plan {
     agent: String,
+    program: PathBuf,
     session: String,
     cwd: PathBuf,
-    env: BTreeMap<String, String>,
+    // Same changes as AgentCommand.env. None unsets a variable.
+    env: Vec<(String, Option<String>)>,
+    preload: (String, String),
     transcript: PathBuf,
     had_transcript: bool,
     resume: Vec<String>,
@@ -177,20 +158,15 @@ struct Plan {
     launch_id: String,
 }
 
-// [LAW:one-source-of-truth] Mirror the word src/daemon/attach-relaunch.ts
-// waits for: the restarted agent has spawned, so the restart can no longer
-// be called off.
-const READY: &[u8] = b"ready\n";
-const STARTING: &[u8] = b"starting\n";
 const SPAWNED: &[u8] = b"spawned\n";
 
 // The arguments the restart runs with: the saved session's resume once the
 // agent saved it, else its fresh start.
-fn restart_args(plan: Plan, saved: bool) -> Vec<String> {
+fn restart_args(plan: &Plan, saved: bool) -> &[String] {
     if saved {
-        plan.resume
+        &plan.resume
     } else {
-        plan.start
+        &plan.start
     }
 }
 
@@ -203,9 +179,38 @@ fn line(reader: &mut impl BufRead, max: usize) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-// What became of a restart this process was handed: the agent's exit status,
-// or none, when the controller cancelled it or the running binary changed.
-fn receive(directory: &Path, owner: i32, pid: i32, expected: &Path) -> io::Result<Option<Ended>> {
+#[cfg(target_os = "macos")]
+fn describe(pid: i32) -> io::Result<()> {
+    // The Apple helper checks the same kernel birth time before stopping this
+    // process. Only the controller reads the original argv, never the shell.
+    let mut info: libc::proc_bsdinfo = unsafe { std::mem::zeroed() };
+    let len = std::mem::size_of_val(&info) as i32;
+    if unsafe {
+        libc::proc_pidinfo(
+            pid,
+            libc::PROC_PIDTBSDINFO,
+            0,
+            std::ptr::addr_of_mut!(info).cast(),
+            len,
+        )
+    } != len
+    {
+        return Err(invalid("cannot identify the selected process"));
+    }
+    let (exe, argv) = image(pid)?;
+    serde_json::to_writer(
+        io::stdout(),
+        &serde_json::json!({
+            "protocol": CAPABILITY,
+            "executable": fs::canonicalize(exe)?,
+            "argv": argv,
+            "birth": format!("{}.{}", info.pbi_start_tvsec,info.pbi_start_tvusec),
+        }),
+    )?;
+    Ok(())
+}
+
+fn receive(directory: &Path, owner: i32) -> io::Result<Ended> {
     let dir = fs::symlink_metadata(directory)?;
     if !dir.is_dir() || dir.mode() & 0o077 != 0 || dir.uid() != unsafe { libc::getuid() } {
         return Err(invalid(
@@ -231,86 +236,28 @@ fn receive(directory: &Path, owner: i32, pid: i32, expected: &Path) -> io::Resul
     if controller(&socket)? != owner {
         return Err(invalid("unexpected controller process"));
     }
-    let (exe, argv) = image(pid)?;
-    if fs::canonicalize(&exe)? != expected {
-        socket.write_all(b"{\"error\":\"executable-changed\"}\n")?;
-        return Ok(None);
-    }
-    let original = fs::metadata(&exe)?;
-    let pane = env::var("TMUX_PANE").map_err(|_| invalid("missing tmux pane"))?;
-    serde_json::to_writer(
-        &socket,
-        &serde_json::json!({"protocol":CAPABILITY, "pane":pane, "argv":argv}),
-    )?;
+    serde_json::to_writer(&socket, &serde_json::json!({"protocol":CAPABILITY}))?;
     socket.write_all(b"\n")?;
     let mut reader = BufReader::new(socket.try_clone()?);
-    let mut plan: Plan = serde_json::from_slice(&line(&mut reader, MAX_BYTES)?)?;
+    let plan: Plan = serde_json::from_slice(&line(&mut reader, MAX_BYTES)?)?;
+    let invalid_name = |key: &str| key.is_empty() || key.contains(['=', '\0']);
     if plan
         .resume
         .iter()
         .chain(&plan.start)
         .any(|arg| arg.contains('\0'))
-        || plan
-            .env
-            .iter()
-            .any(|(key, value)| key.is_empty() || key.contains(['=', '\0']) || value.contains('\0'))
+        || plan.env.iter().any(|(key, value)| {
+            invalid_name(key) || value.as_ref().is_some_and(|s| s.contains('\0'))
+        })
+        || invalid_name(&plan.preload.0)
+        || plan.preload.1.contains('\0')
+        || !plan.program.is_absolute()
         || !plan.cwd.is_absolute()
         || !plan.transcript.is_absolute()
     {
         return Err(invalid("invalid agent startup data"));
     }
     env::set_current_dir(&plan.cwd)?;
-    let mut environment = std::mem::take(&mut plan.env);
-    for name in [
-        "TMUX",
-        "TMUX_PANE",
-        "TERM",
-        "TERM_PROGRAM",
-        "TERM_PROGRAM_VERSION",
-    ] {
-        match env::var(name) {
-            Ok(value) => {
-                environment.insert(name.into(), value);
-            }
-            Err(_) => {
-                environment.remove(name);
-            }
-        }
-    }
-    environment.insert(
-        "PWD".into(),
-        env::current_dir()?
-            .to_str()
-            .ok_or_else(|| invalid("invalid working directory"))?
-            .into(),
-    );
-    socket.write_all(READY)?;
-    if line(&mut reader, 32)? != b"arm" {
-        return Err(invalid("resume was not armed"));
-    }
-    socket.write_all(b"armed\n")?;
-    socket.set_nonblocking(true)?;
-    // Keep the handoff if the controller disappears during its exit request.
-    // An explicit cancellation before submission disarms it. If no exit is
-    // submitted the short lease expires without starting a duplicate.
-    let exit_deadline = Instant::now() + LEASE;
-    loop {
-        let mut cancel = [0; 1];
-        if matches!(reader.read(&mut cancel), Ok(1)) {
-            return Ok(None);
-        }
-        if unsafe { libc::kill(pid, 0) } != 0 {
-            if io::Error::last_os_error().raw_os_error() != Some(libc::ESRCH) {
-                return Err(invalid("cannot confirm the agent exited"));
-            }
-            break;
-        }
-        if Instant::now() >= exit_deadline {
-            return Err(invalid("the agent did not exit before the resume deadline"));
-        }
-        std::thread::sleep(Duration::from_millis(40));
-    }
-    socket.set_nonblocking(false)?;
     let saved = match fs::symlink_metadata(&plan.transcript) {
         Ok(meta) if meta.is_file() => meta.len() != 0,
         Err(e) if e.kind() == io::ErrorKind::NotFound => false,
@@ -319,27 +266,22 @@ fn receive(directory: &Path, owner: i32, pid: i32, expected: &Path) -> io::Resul
     if plan.had_transcript && !saved {
         return Err(invalid("the saved transcript disappeared"));
     }
-    let current = fs::metadata(&exe)?;
-    if (original.dev(), original.ino()) != (current.dev(), current.ino()) {
-        return Err(invalid("the agent changed before resume"));
-    }
-    let (agent, session, launch_id) = (
-        plan.agent.clone(),
-        plan.session.clone(),
-        plan.launch_id.clone(),
-    );
-    let args = restart_args(plan, saved);
+    let args = restart_args(&plan, saved);
     // [LAW:no-silent-failure] exception: the daemon can leave after
     // committing, and reporting progress to a departed controller is
     // optional: it reads the loss as the stream's end.
-    let _ = socket.write_all(STARTING);
     // [LAW:no-ambient-temporal-coupling] From before the spawn until this
     // process's dispositions are the agent's, the terminal's signals wait
     // blocked: one sent in between is handled as the agent's, never by the
     // default that would end this process and leave the agent unheld.
     let unblocked = block_terminal_signals();
-    let mut child = match crate::launch::spawn_restarted_agent(&exe, &args, environment, unblocked)
-    {
+    let mut child = match crate::launch::spawn_restarted_agent(
+        &plan.program,
+        args,
+        &plan.env,
+        &plan.preload,
+        unblocked,
+    ) {
         Ok(child) => child,
         Err(error) => {
             restore_mask(&unblocked);
@@ -354,7 +296,7 @@ fn receive(directory: &Path, owner: i32, pid: i32, expected: &Path) -> io::Resul
     drop(reader);
     drop(socket);
     share_terminal_with(child.id() as i32, &unblocked);
-    let lifeline = crate::lifeline::hold(&agent, &launch_id, child.id(), &[session]);
+    let lifeline = crate::lifeline::hold(&plan.agent, &plan.launch_id, child.id(), &[plan.session]);
     let status = child.wait();
     // [LAW:no-ambient-temporal-coupling] The agent is reaped, so its pid is
     // no longer its own: every signal is this process's again before the
@@ -362,10 +304,10 @@ fn receive(directory: &Path, owner: i32, pid: i32, expected: &Path) -> io::Resul
     // pid the kernel may have handed to another process.
     take_terminal_back();
     let status = status?;
-    Ok(Some(Ended {
+    Ok(Ended {
         status: exit_status_of(status),
         said: lifeline.close(),
-    }))
+    })
 }
 
 // How the restarted agent ended: the status this process exits with, and what
@@ -447,17 +389,22 @@ fn take_terminal_back() {
 }
 
 pub fn run(args: &[String]) -> ! {
-    if args == ["--capability"] {
-        println!("{CAPABILITY}");
-        std::process::exit(0);
-    }
     let result = match args {
-        [directory, owner, pid, exe] => match (owner.parse::<i32>(), pid.parse::<i32>()) {
-            (Ok(owner), Ok(pid)) if owner > 0 && pid > 0 => {
-                receive(Path::new(directory), owner, pid, Path::new(exe))
-            }
-            _ => Err(invalid("invalid agent or controller PID")),
+        #[cfg(target_os = "macos")]
+        [inspect, pid] if inspect == "--inspect" => match pid.parse::<i32>() {
+            Ok(pid) if pid > 1 => match describe(pid) {
+                Ok(()) => std::process::exit(0),
+                Err(error) => Err(error),
+            },
+            _ => Err(invalid("invalid agent PID")),
         },
+        [owner] => {
+            let invoked = PathBuf::from(env::args_os().next().unwrap_or_default());
+            match (invoked.parent(), owner.parse::<i32>()) {
+                (Some(dir), Ok(owner)) if owner > 1 => receive(dir, owner),
+                _ => Err(invalid("invalid controller PID")),
+            }
+        }
         _ => Err(invalid("start the relaunch from the renderer picker")),
     };
     match result {
@@ -465,8 +412,7 @@ pub fn run(args: &[String]) -> ! {
             eprintln!("cc-candybar: could not resume the session: {e}");
             std::process::exit(1);
         }
-        Ok(None) => std::process::exit(0),
-        Ok(Some(ended)) => {
+        Ok(ended) => {
             // [LAW:no-silent-failure] Said after the agent exits, so nothing
             // is written over its screen.
             for line in ended.said {
@@ -515,6 +461,7 @@ mod tests {
         assert_eq!(exit_status_of(waited(libc::SIGINT)), 128 + libc::SIGINT);
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn reads_only_the_current_process_arguments() {
         let (exe, argv) = image(std::process::id() as i32).unwrap();
@@ -528,9 +475,11 @@ mod tests {
     fn plan() -> Plan {
         serde_json::from_value(serde_json::json!({
             "agent": "claude-code",
+            "program": "/bin/claude",
             "session": "sid",
             "cwd": "/work",
-            "env": {},
+            "env": [],
+            "preload": ["BUN_OPTIONS", "--preload /test/attach.cjs"],
             "transcript": "/t/sid.jsonl",
             "had_transcript": true,
             "resume": ["--model", "opus", "--resume", "sid"],
@@ -543,11 +492,11 @@ mod tests {
     #[test]
     fn a_saved_session_resumes_and_an_unsaved_one_starts_under_its_id() {
         assert_eq!(
-            restart_args(plan(), true),
+            restart_args(&plan(), true),
             ["--model", "opus", "--resume", "sid"]
         );
         assert_eq!(
-            restart_args(plan(), false),
+            restart_args(&plan(), false),
             ["--model", "opus", "--session-id", "sid"]
         );
     }

@@ -62,7 +62,7 @@ export const { names: LANE_NAMES, record: perLane } = keyedBy(LANES);
 // What a renderer needs before a session can choose it, said once each: the
 // menu says it of the session it draws for, and `--help` of every session.
 const ATTACHED =
-  "an attached Claude session or an interactive Claude session in tmux";
+  "an attached Claude session or a local Claude session on macOS";
 export const RELAUNCH_PID_VAR = "displays.relaunchPid";
 const IN_A_TMUX_PANE = "Claude Code running in a tmux pane";
 // Why a session outside tmux cannot have a display that lives in its pane, or
@@ -109,7 +109,7 @@ export const RENDERERS = {
     lane: "statusline",
     label: "juiced statusline",
     about:
-      "animates the statusline, restarting and resuming this session when needed",
+      "animates the bar, restarting Claude if needed (unsent drafts are lost)",
     needs: ATTACHED,
     unavailable: {
       kind: "template",

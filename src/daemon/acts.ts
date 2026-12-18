@@ -132,17 +132,17 @@ const actLine = (
   `act kind=${act.kind} sid=${valueOf(act.session ?? "-")} id=${act.id} outcome=${outcome} — ${nameOf(act)}: ${said}`;
 
 export class Acts {
-  // [LAW:no-ambient-temporal-coupling] Whatever acts in a pane, one at a
-  // time, in the order asked: a slash line or a bar pane change.
-  private readonly inPane: KeyedSerialQueue<string>;
+  // [LAW:no-ambient-temporal-coupling] Serialize actions that share a
+  // destination, whether a particular pane or the Mac keyboard.
+  private readonly turns: KeyedSerialQueue<string>;
   private readonly performers: {
     readonly [K in HostAct["kind"]]: (act: Of<K>) => Promise<Done>;
   };
 
   constructor(private readonly deps: ActDeps) {
-    this.inPane = new KeyedSerialQueue(
+    this.turns = new KeyedSerialQueue(
       deps.detach,
-      (pane) => `acts in ${pane}`,
+      (target) => `acts in ${target}`,
     );
     this.performers = {
       copy: (act) =>
@@ -179,13 +179,21 @@ export class Acts {
     };
   }
 
+  // All local sessions share the same keyboard, even in separate windows.
+  inKeyboardTurn<Result>(act: () => Promise<Result>): Promise<Result> {
+    return this.turns.run("mac-keyboard", () => {
+      if (this.deps.closing()) throw new DaemonClosing("keyboard act");
+      return act();
+    });
+  }
+
   // [LAW:single-enforcer] A bar-pane split and input typing share the
   // pane's queue. Admission happens when the act reaches the head.
   inPaneTurn<Result>(
     pane: TmuxHint,
     act: () => Promise<Result>,
   ): Promise<Result> {
-    return this.inPane.run(paneKey(pane), () => {
+    return this.turns.run(paneKey(pane), () => {
       if (this.deps.closing()) throw new DaemonClosing("pane act");
       return act();
     });

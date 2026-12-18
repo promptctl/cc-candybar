@@ -106,9 +106,8 @@ describe("the renderer", () => {
     }
   });
 
-  test("an unattached Claude pane offers a process-bound restart only on the juiced row", async () => {
+  test("a local Claude outside tmux offers a process-bound restart only on the juiced row", async () => {
     const { r } = await openRenderer({
-      tmuxPane: "%1",
       displays: { ...NO_DISPLAY_ISSUES, attached: false, relaunchPid: 314 },
     });
     try {
@@ -129,7 +128,7 @@ describe("the renderer", () => {
     try {
       const frame = r.render();
       expect(rowOf(frame, "juiced")).toContain(
-        "needs an attached Claude session or an interactive Claude session in tmux",
+        "needs an attached Claude session or a local Claude session on macOS",
       );
       expect(rowOf(frame, "tmux")).toContain(
         "needs Claude Code running in a tmux pane",

@@ -22,6 +22,15 @@ func writeObservation(_ observation: TerminalObservation) {
 }
 
 let args = CommandLine.arguments
+if args.count == 6, args[1] == "restart", let pid = pid_t(args[2]), pid > 1, let owner = pid_t(args[5]) {
+    do {
+        try restartClaude(pid: pid, birth: args[3], directory: args[4], owner: owner)
+        exit(EXIT_SUCCESS)
+    } catch {
+        fputs("\(error.localizedDescription)\n", stderr)
+        exit(EXIT_FAILURE)
+    }
+}
 if args.count == 5, args[1] == "renderer" {
     do {
         let app = NSApplication.shared

@@ -18,7 +18,7 @@ const ASSETS = [
 
 // A checkout and the stable install have adjacent binaries. An npm bundle
 // finds its native executable through its own platform dependency.
-export function windowHelper(bundle: string): string {
+export function installedWindowHelper(bundle: string): string | undefined {
   const adjacent = path.resolve(path.dirname(bundle), "../bin", HELPER);
   if (fs.existsSync(adjacent)) return adjacent;
   const shipped = platformPackageFile(
@@ -26,7 +26,12 @@ export function windowHelper(bundle: string): string {
     "bin/" + HELPER,
     machinePlatform("darwin"),
   );
-  if (shipped.kind === "found") return shipped.path;
+  return shipped.kind === "found" ? shipped.path : undefined;
+}
+
+export function windowHelper(bundle: string): string {
+  const helper = installedWindowHelper(bundle);
+  if (helper) return helper;
   throw new Error(
     "Missing cc-candybar-window. Run just install-bar-window in a checkout or reinstall the macOS package.",
   );

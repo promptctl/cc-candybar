@@ -2,6 +2,7 @@
 
 import { warningOf } from "../proc/launch.js";
 import { attachBundleOf } from "./build-currency.js";
+import { installedWindowHelper } from "../install/window-runtime.js";
 import { attachRelaunch } from "./attach-relaunch.js";
 import { originKey } from "../config-hint.js";
 import { Saturation, saturatedText, type Saturated } from "./saturation.js";
@@ -358,6 +359,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // the host process. All renderers of this host share this clock identity.
   const hostClock = randomUUID();
   const { bundle, memoryLimitBytes, clock, exit, paths, host } = inputs;
+  const keyboard =
+    process.platform === "darwin" && inputs.nativeWindowSupported
+      ? installedWindowHelper(bundle.path)
+      : undefined;
   // Parsed once, here, and handed to everything that loads a config.
   const locs = locations(host);
   const instant = (): Instant => instantAt(clock);
@@ -1091,6 +1096,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       );
       return {
         windowIssue: windowFollowers.issue(session),
+        ...(keyboard && { macKeyboard: true }),
         ...(windowFollowers.visible.has(session) && { windowShown: true }),
         ...(stripRows !== undefined && { stripRows }),
       };
@@ -1699,18 +1705,18 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     launches,
     relaunchSession: async (sid, pid, active) => {
       const latest = () => frameFeeds.latest(sid);
-      const req = latest();
-      const hint = req && paneHint(req.hints.tmux);
       const context = sessionBook.programContextOf(sid);
-      if (!hint || !context)
-        throw new BadVerbArgs("The session no longer reports a tmux pane");
+      if (!keyboard || !context)
+        throw new BadVerbArgs(
+          "The session no longer reports a terminal that can restart Claude",
+        );
       handoffs.resume(sid, nameOf(sid));
       try {
-        await acts.inPaneTurn(hint, () =>
+        await acts.inKeyboardTurn(() =>
           attachRelaunch({
+            keyboard,
             sid,
             pid,
-            hint,
             latest,
             active: () => serving() && active(),
             bundle: attachBundleOf(
@@ -1718,12 +1724,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
               bundle.path,
             ),
             home: host.home,
-            environment: context.environment,
+            searchPath: context.environment.PATH,
             launcher,
             release: () => launches.release(sid),
             launchId: randomUUID(),
-            input: desktopPrograms.claudeInput,
-            sources: tmuxSourceEdges,
             clock,
           }),
         );
