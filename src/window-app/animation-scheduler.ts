@@ -11,11 +11,11 @@ const MIN_HIDDEN_DOCUMENT_TIMER_MS = 8;
 // [LAW:effects-at-boundaries] Describe the next clock action as data; the
 // WebKit engine owns the timer and animation-frame effects that perform it.
 export function nextAnimationSchedule(
-  panelReady: boolean,
+  running: boolean,
   documentVisibility: DocumentVisibility,
   delayMs: number,
 ): AnimationSchedule {
-  if (!panelReady || !Number.isFinite(delayMs)) return { kind: "stopped" };
+  if (!running || !Number.isFinite(delayMs)) return { kind: "stopped" };
   if (documentVisibility === "hidden")
     return {
       kind: "timer",

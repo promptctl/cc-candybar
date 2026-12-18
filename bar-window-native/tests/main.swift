@@ -81,20 +81,32 @@ if case .measured = snapshot.measure(frame: viewport, columns: 80, rows: 29) {
 }
 print("Geometry expectations passed")
 
-func windowOrder(_ ids: [Int]) -> PanelOrder {
+// The bar covers the bottom row of a 100-point terminal. A window drawn
+// elsewhere is a small square in the corner, clear of the statusline.
+let statusline = CGRect(x: 0, y: 90, width: 100, height: 10)
+func windowOrder(_ ids: [Int], frames: [Int: CGRect] = [:]) -> PanelOrder {
     let rows = ids.map { id -> [String: Any] in
         [kCGWindowNumber as String: CGWindowID(id), kCGWindowLayer as String: id == 9 ? 3 : 0,
-         kCGWindowOwnerPID as String: pid_t(id == 3 ? 300 : 100)]
+         kCGWindowOwnerPID as String: pid_t(id == 3 ? 300 : 100),
+         kCGWindowBounds as String: (frames[id] ?? CGRect(x: 0, y: 0, width: 10, height: 10)).dictionaryRepresentation]
     }
-    return PanelOrder.resolve(windows: rows, terminal: 1, panel: 2) { $0 == 300 }
+    return PanelOrder.resolve(windows: rows, terminal: 1, panel: 2, area: statusline) { $0 == 300 }
 }
+let whole = CGRect(x: -20, y: 0, width: 200, height: 200)
+let left = CGRect(x: 0, y: 80, width: 60, height: 30)
+let right = CGRect(x: 50, y: 80, width: 60, height: 30)
+expect(windowOrder([4, 1], frames: [4: whole]) == .covered, "A window over the whole statusline orders the bar out")
+expect(windowOrder([4, 2, 1], frames: [4: whole]) == .covered, "A bar already under a cover leaves too")
+expect(windowOrder([4, 5, 1], frames: [4: left, 5: right]) == .covered, "Two windows that together hide the statusline cover it")
+expect(windowOrder([4, 1], frames: [4: left]) == .relative(alreadyPlaced: false), "A partly covered statusline keeps its bar")
+expect(windowOrder([3, 9, 1], frames: [3: whole, 9: whole]) == .floating, "Sibling bars and system overlays never cover ours")
 expect(windowOrder([1, 2]) == .floating, "A click that raises the terminal leaves its bar floating")
 expect(windowOrder([9, 3, 2, 1]) == .floating, "Another session's bar and system overlays do not lower ours")
 expect(windowOrder([2, 4, 1]) == .relative(alreadyPlaced: false), "A covering window comes above the bar")
 expect(windowOrder([4, 2, 3, 1]) == .relative(alreadyPlaced: true), "Correctly placed sibling bars stay in order")
 expect(windowOrder([4, 1, 2]) == .relative(alreadyPlaced: false), "Repair a raise behind another app")
 expect(windowOrder([4, 2]) == .hidden, "A terminal that left the screen cannot have a floating panel")
-expect(PanelOrder.resolve(windows: nil, terminal: 1, panel: 2) { _ in false } == .unavailable,
+expect(PanelOrder.resolve(windows: nil, terminal: 1, panel: 2, area: statusline) { _ in false } == .unavailable,
        "A failed WindowServer read reports an error distinct from an off-screen terminal")
 print("Panel order expectations passed")
 

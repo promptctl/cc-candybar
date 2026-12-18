@@ -205,9 +205,10 @@ if (checkpoint) {
     if (sibling) {
       successor.dom = sibling.dom;
     } else {
-      // The native checkpoint verifies both children's text, but a fully
-      // obscured sibling has no accepted DOM to copy. Require that exact
-      // state and inject its marker into the presented window instead.
+      // The native checkpoint verifies both children's text, but a sibling
+      // obscured by another session's panel stays ordered in without a clock,
+      // so it has no presented DOM to copy. Require that exact state and inject
+      // its marker into the presented window instead.
       interface Command {
         kind: string;
         session?: string;
@@ -221,7 +222,7 @@ if (checkpoint) {
         .map((event) => event.command)
         .filter((c) => c?.kind === "panelState" && c.session === "sibling");
       expect(states.at(-1)).toMatchObject({
-        state: "hidden",
+        state: "covered",
         reason: "Panel is fully obscured",
       });
       expect(frames.some((f) => f.session === "sibling")).toBe(false);

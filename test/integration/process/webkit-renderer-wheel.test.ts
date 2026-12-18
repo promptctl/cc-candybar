@@ -911,21 +911,28 @@ testWithVisiblePanels(
       rows: 36,
       state: "covered",
     });
+    // A statusline nobody can see is no place for a panel: native orders it
+    // out, and its page does no display work until it returns.
     await eventually(
       async () =>
-        ((await probe(marker, "", "geometry")) as { covered: boolean }).covered,
-      () => "WindowServer confirms the panel is fully covered",
+        !((await probe(marker, "", "geometry")) as { visible: boolean })
+          .visible &&
+        ((await stats()) as WheelStats).panelState === "hidden",
+      () => "the native owner orders a fully covered panel out",
     );
-    await eventually(
-      async () => ((await stats()) as WheelStats).panelState === "hidden",
-      () => "the native owner stops a fully obscured panel",
-    );
-    const { views, samples } = (await stats()) as WheelStats;
+    const { views, samples, notices } = (await stats()) as WheelStats;
     await frameRequest(daemon.sockPath, {
       ...body,
       client: { kind: "node", bundle, source: null },
     });
-    await delay(180);
+    await eventually(
+      async () => ((await stats()) as WheelStats).notices > notices,
+      () => "the statusline change to reach the covered panel",
+    );
+    // A task posted now runs after the refresh the change owed.
+    await show(
+      "await new Promise(done=>{const c=new MessageChannel();c.port1.onmessage=done;c.port2.postMessage(0)});return true",
+    );
     expect(await stats()).toMatchObject({ panelState: "hidden", views, samples });
     await probe(marker, "", {
       dx: 0,
@@ -944,6 +951,8 @@ testWithVisiblePanels(
       },
       () => "the panel becomes presentable after uncovering",
     );
+    // It returned with the change it missed, drawn before it was shown.
+    expect(((await stats()) as WheelStats).views).toBeGreaterThan(views);
     const samplesAfterUncover = ((await stats()) as WheelStats).samples;
     await expectSamplesAfter(
       samplesAfterUncover,
@@ -957,6 +966,7 @@ testWithVisiblePanels(
 
 interface WheelStats {
   readonly views: number;
+  readonly notices: number;
   readonly samples: number;
   paletteWrites: number;
   readonly paletteInstalls: number;

@@ -6,8 +6,8 @@ TestDisplay.requireOptIn()
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 
-func fixtureWindow() -> NSPanel {
-    let window = NSPanel(contentRect: CGRect(x: 40, y: 40, width: 36, height: 18),
+func fixtureWindow(x: CGFloat = 40) -> NSPanel {
+    let window = NSPanel(contentRect: CGRect(x: x, y: 40, width: 36, height: 18),
                          styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     window.hidesOnDeactivate = false
     window.animationBehavior = .none
@@ -17,10 +17,11 @@ func fixtureWindow() -> NSPanel {
 if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "panel",
    let target = CGWindowID(CommandLine.arguments[2]) {
     let panel = fixtureWindow()
-    // This static panel has content immediately. Waiting for a visible
-    // panel to signal readiness would prevent its first presentation.
-    let stacking = PanelStacking(panel) { _, _ in }
-    stacking.attach(to: target, contentReady: true)
+    // This static panel has no page, so every report is taken at once.
+    let stacking = PanelStacking(panel) { _, _, drawn in drawn() }
+    let top = NSScreen.screens[0].frame.maxY
+    stacking.attach(to: target, area: CGRect(x: panel.frame.minX, y: top - panel.frame.maxY,
+                                             width: panel.frame.width, height: panel.frame.height))
     // The parent owns the write end, including when a test timeout kills it.
     DispatchQueue.global().async {
         _ = FileHandle.standardInput.readDataToEndOfFile()
@@ -34,12 +35,15 @@ struct Failure: Error, CustomStringConvertible { let description: String }
 func checkStacking(helper: URL) throws {
     let target = fixtureWindow()
     let cover = fixtureWindow()
+    let side = fixtureWindow(x: 58)
     let targetID = target.windowNumber
     let coverID = cover.windowNumber
+    let sideID = side.windowNumber
     var helpers = [Process]()
     defer {
         for child in helpers where child.isRunning { child.terminate(); child.waitUntilExit() }
         cover.orderOut(nil)
+        side.orderOut(nil)
         target.orderOut(nil)
     }
     target.orderFrontRegardless()
@@ -67,6 +71,7 @@ func checkStacking(helper: URL) throws {
                 switch row[kCGWindowNumber as String] as? Int {
                 case targetID: return "target"
                 case coverID: return "cover"
+                case sideID: return "side"
                 default:
                     guard let pid = row[kCGWindowOwnerPID as String] as? pid_t, pids.contains(pid) else { return nil }
                     owners.insert(pid)
@@ -83,14 +88,16 @@ func checkStacking(helper: URL) throws {
     try expect(front, .floating, "initial presentation")
     target.orderFrontRegardless()
     try expect(front, .floating, "raise already-frontmost target")
+    side.orderFrontRegardless()
+    try expect(["side", "bar", "bar", "target"], .normal, "raise a window over part of the statusline")
     cover.orderFrontRegardless()
-    try expect(["cover", "bar", "bar", "target"], .normal, "raise overlapping window")
+    try expect(["cover", "side", "target"], .normal, "cover the whole statusline")
     target.orderFrontRegardless()
-    try expect(front + ["cover"], .floating, "raise covered target")
+    try expect(front + ["cover", "side"], .floating, "raise covered target")
     target.orderOut(nil)
-    try expect(["cover"], .normal, "hide target")
+    try expect(["cover", "side"], .normal, "hide target")
     target.orderFrontRegardless()
-    try expect(front + ["cover"], .floating, "restore target")
+    try expect(front + ["cover", "side"], .floating, "restore target")
 }
 
 do {

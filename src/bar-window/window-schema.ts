@@ -92,7 +92,7 @@ export const windowRecords = {
   PanelState: {
     properties: {
       ...source,
-      state: { enum: ["ready", "hidden", "unavailable"] },
+      state: { enum: ["ready", "covered", "hidden", "unavailable"] },
       reason: text,
     },
   },

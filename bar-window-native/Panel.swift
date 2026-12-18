@@ -40,12 +40,25 @@ private final class WatchedViewer {
 
 final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     private let panel: NSPanel
-    private lazy var stacking = PanelStacking(panel) { [weak self] kind, reason in self?.state(kind, reason) }
+    private lazy var stacking = PanelStacking(panel) { [weak self] state, reason, drawn in
+        self?.state(state, reason, drawn: drawn)
+    }
     private let page: URL?
     private let web: WKWebView
     private let observeTerminal: ObserveTerminal
     private var lock: Int32 = -1
-    private var emit: (WindowWire) -> Void = writeWindow
+    private var availability: (WindowAvailability) -> Void = { writeWindow(.availability($0)) }
+    // [LAW:effects-at-boundaries] The standalone page presents each frame as
+    // it arrives, so it has already drawn, and a covered panel reads as hidden
+    // on its own protocol.
+    private var presence: PanelPresence = { state, reason, drawn in
+        switch state {
+        case .ready: writeWindow(.ready(WindowReady()))
+        case .covered, .hidden: writeWindow(.hidden(WindowHidden(reason: reason)))
+        case .unavailable: writeWindow(.unavailable(WindowUnavailable(reason: reason)))
+        }
+        drawn()
+    }
     private var relatedMetrics: ((WindowMetrics, @escaping () -> Void) -> Void)?
     private var fitted = CGSize.zero
     private var viewers = [Viewer: WatchedViewer]()
@@ -87,11 +100,13 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     // The related child already owns its DOM and navigation policy. Both
     // kinds of panel use the same WindowServer ordering and terminal grid.
     init(related web: WKWebView, observeTerminal: @escaping ObserveTerminal,
-         emit: @escaping (WindowWire) -> Void, metrics: @escaping (WindowMetrics, @escaping () -> Void) -> Void) {
+         availability: @escaping (WindowAvailability) -> Void, presence: @escaping PanelPresence,
+         metrics: @escaping (WindowMetrics, @escaping () -> Void) -> Void) {
         self.web = web
         self.page = nil
         self.observeTerminal = observeTerminal
-        self.emit = emit
+        self.availability = availability
+        self.presence = presence
         self.relatedMetrics = metrics
         panel = BarPanel(contentRect: web.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         super.init()
@@ -143,8 +158,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         do {
             let event = try WindowWire(object: message.body)
             switch event {
-            case .presented: stacking.framePresented()
-            case .press, .hover: break
+            case .presented, .press, .hover: break
             default: throw LocationFailure("Unexpected event from window page")
             }
             writeWindow(event)
@@ -153,47 +167,43 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
 
     private func fail(_ reason: String) {
         panel.orderOut(nil)
-        emit(.unavailable(WindowUnavailable(reason: reason)))
+        presence(.unavailable, reason) {}
         exit(EXIT_FAILURE)
     }
 
-    private func state(_ kind: String, _ reason: String = "") {
-        let token = kind + "\n" + reason
-        guard token != lastState else { return }
+    // A repeated report asks nothing new of its receiver.
+    private func state(_ state: WindowPanelStateState, _ reason: String, drawn: @escaping () -> Void = {}) {
+        let token = state.rawValue + "\n" + reason
+        guard token != lastState else { return drawn() }
         lastState = token
-        switch kind {
-        case "ready": emit(.ready(WindowReady()))
-        case "hidden": emit(.hidden(WindowHidden(reason: reason)))
-        case "unavailable": emit(.unavailable(WindowUnavailable(reason: reason)))
-        default: fail("Unknown window state " + kind)
-        }
+        presence(state, reason, drawn)
     }
 
     private func align() {
-        func hide(_ kind: String, _ reason: String) {
+        func hide(_ state: WindowPanelStateState, _ reason: String) {
             stacking.hide()
-            state(kind, reason)
+            self.state(state, reason)
         }
         guard loaded else { return }
         switch observation {
-        case .locating: hide("hidden", "Locating terminal tab")
-        case let .hidden(reason): hide("hidden", reason)
-        case let .unavailable(reason): hide("unavailable", reason)
+        case .locating: hide(.hidden, "Locating terminal tab")
+        case let .hidden(reason): hide(.hidden, reason)
+        case let .unavailable(reason): hide(.unavailable, reason)
         case let .visible(id, _, grid):
             guard case let .inset(x, y, width, height) = placement else {
-                hide("hidden", "Claude's tmux pane is not on screen"); return
+                hide(.hidden, "Claude's tmux pane is not on screen"); return
             }
             let cells: CellGrid
             switch grid {
-            case let .remeasuring(reason): hide("hidden", reason); return
-            case let .unavailable(reason): hide("unavailable", reason); return
+            case let .remeasuring(reason): hide(.hidden, reason); return
+            case let .unavailable(reason): hide(.unavailable, reason); return
             case let .measured(value): cells = value
             }
             guard let frame = cells.frame(column: x, row: y, width: width, height: height) else {
-                hide("hidden", "Reserved pane is outside the terminal viewport"); return
+                hide(.hidden, "Reserved pane is outside the terminal viewport"); return
             }
             let cell = cells.firstCell.size
-            guard let primary = NSScreen.screens.first else { hide("unavailable", "No active display"); return }
+            guard let primary = NSScreen.screens.first else { hide(.unavailable, "No active display"); return }
             // NSPanel rounds its origin to whole points. Enclose the grid
             // so a half-point inset never leaves a strip of ANSI showing.
             let native = CGRect(x: frame.minX, y: primary.frame.maxY - frame.maxY, width: frame.width, height: frame.height).integral
@@ -212,7 +222,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
                 } else { deliver(.metrics(value)) }
             }
             if relatedMetrics != nil && fitted != cell { return }
-            stacking.attach(to: id, contentReady: relatedMetrics != nil)
+            stacking.attach(to: id, area: CGRect(x: native.minX, y: primary.frame.maxY - native.maxY, width: native.width, height: native.height))
         }
     }
 
@@ -255,7 +265,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
                                          reason: reason, columns: columns, rows: rows)
         if watched.announced != message {
             watched.announced = message
-            emit(.availability(message))
+            availability(message)
         }
         if selected == viewer { align() }
     }

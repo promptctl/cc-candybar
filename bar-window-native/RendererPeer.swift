@@ -30,21 +30,13 @@ private final class RelatedPanel {
          observe: @escaping ObserveTerminal, output: WindowControlOutput, toPage: @escaping (WindowWire, @escaping () -> Void) -> Void) {
         self.source = source
         web = WKWebView(frame: NSRect(x: 0, y: 0, width: 640, height: 24), configuration: configuration)
-        placement = WindowPanel(related: web, observeTerminal: observe, emit: { event in
-            let state: WindowPanelStateState
-            let reason: String
-            switch event {
-            case let .availability(value):
-                output.send(.panelAvailability(WindowPanelAvailability(generation: source.generation, attachment: source.attachment, session: source.session, availability: value)))
-                return
-            case .ready: state = .ready; reason = ""
-            case let .hidden(value): state = .hidden; reason = value.reason
-            case let .unavailable(value): state = .unavailable; reason = value.reason
-            default: return
-            }
+        placement = WindowPanel(related: web, observeTerminal: observe, availability: { value in
+            output.send(.panelAvailability(WindowPanelAvailability(generation: source.generation, attachment: source.attachment, session: source.session, availability: value)))
+        }, presence: { state, reason, drawn in
             let message = WindowWire.panelState(WindowPanelState(generation: source.generation, attachment: source.attachment, session: source.session, state: state, reason: reason))
             output.send(message)
-            toPage(message, {})
+            // The page draws for a state before its handler returns.
+            toPage(message, drawn)
         }, metrics: { value, fitted in
             toPage(.panelMetrics(WindowPanelMetrics(generation: source.generation, attachment: source.attachment, session: source.session, metrics: value)), fitted)
         })

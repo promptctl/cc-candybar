@@ -1,9 +1,9 @@
 /* global window, MessageChannel, MessageEvent */
-// Count real renderer reads separately from terminal requests. Hold only
-// tasks posted during the transition under test, so the native panel state
-// can change before a previously posted refresh runs.
+// Count the renderer's view reads and change notices per session. A test can
+// hold the tasks a change posts, so a native state change lands before them.
 const work = {
   views: new Map(),
+  notices: new Map(),
   empty: new Set(),
   /** @type {(() => void)[]} */
   held: [],
@@ -12,18 +12,23 @@ const work = {
     for (const deliver of this.held.splice(0)) deliver();
   },
 };
+const count = (map, session) => map.set(session, (map.get(session) ?? 0) + 1);
 Object.defineProperty(window, "panelWork", { value: work });
 const renderer = window.CandybarRenderer;
 window.CandybarRenderer = {
   ...renderer,
   windowEngineOf(ports) {
-    const engine = renderer.windowEngineOf(ports);
-    Object.assign(work, { changed: ports.changed });
+    const changed = (session, leaving) => {
+      count(work.notices, session);
+      ports.changed(session, leaving);
+    };
+    const engine = renderer.windowEngineOf({ ...ports, changed });
+    Object.assign(work, { changed });
     return {
       ...engine,
       view(session, pointer) {
         const view = engine.view(session, pointer);
-        work.views.set(session, (work.views.get(session) ?? 0) + 1);
+        count(work.views, session);
         return work.empty.has(session) ? { ...view, rows: [] } : view;
       },
     };

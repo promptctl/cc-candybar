@@ -88,6 +88,7 @@ import { eventually, testDir } from "../../helpers/test-end";
         `
         const work = opener.panelWork;
         const views = () => work.views.get(marker);
+        const notices = () => work.notices.get(marker) ?? 0;
         const state = state => opener.receiveWindow({
           ...opener.testAttachments.get(marker), kind:"panelState", state, reason:""
         });
@@ -160,37 +161,41 @@ import { eventually, testDir } from "../../helpers/test-end";
           (await probe(b, "return !!document.querySelector('.row')")) === true,
         "initial rows while the panel is still hidden",
       );
-      // Deliver a pending update after a whole hide/show cycle. The reveal
-      // consumes it, and the next change must still draw.
-      const resumed = await panel(b, `
-        state("ready");
+      // An ordered-out panel with rows reads no view, however many changes
+      // reach it. Native returns it as covered, and the page draws what it
+      // missed before that report returns. A covered panel stays current; a
+      // shown one needs nothing more until the next change.
+      const away = await panel(b, `
         work.holding = true;
-        work.changed(marker);
-        const queued = work.held.length;
-        state("unavailable");
-        const before = views();
-        state("ready");
-        work.flush();
-        const revealed = views()-before;
-        work.changed(marker);
-        work.flush();
-        work.holding = false;
-        return {queued, revealed, total:views()-before};`);
-      expect(resumed).toEqual({ queued: 1, revealed: 1, total: 2 });
-      const suspension = await panel(b, `
-        work.holding = true;
-        work.changed(marker);
-        const before = views();
-        state("hidden");
-        work.flush();
-        work.changed(marker);
-        work.holding = false;
-        return {before, after:views(), posted:work.held.length};`) as {
-        before: number;
-      };
-      expect(suspension).toMatchObject({
-        after: suspension.before,
-        posted: 0,
+        try {
+          const before = views();
+          work.changed(marker);
+          work.changed(marker);
+          work.flush();
+          const hidden = views() - before;
+          state("covered");
+          const returned = views() - before;
+          work.changed(marker);
+          work.flush();
+          const covered = views() - before;
+          state("ready");
+          const shown = views() - before;
+          state("hidden");
+          work.changed(marker);
+          work.flush();
+          return {hidden, returned, covered, shown, gone: views() - before,
+            phase: document.querySelector("main").dataset.phase};
+        } finally {
+          work.holding = false;
+          work.flush();
+        }`);
+      expect(away).toEqual({
+        hidden: 0,
+        returned: 1,
+        covered: 2,
+        shown: 2,
+        gone: 2,
+        phase: "idle",
       });
       const rest = await parity(a);
       await parity(b);
@@ -247,23 +252,23 @@ import { eventually, testDir } from "../../helpers/test-end";
         () => "the modified action to arrive once in the right session",
       );
       expect(textOf(await draw(b))).toContain("untouched clean");
+      const noticed = await panel(b, "return notices()");
       expect(textOf(await draw(b, "returned"))).toContain("returned");
-      // [LAW:no-ambient-temporal-coupling] A press just before reveal must
-      // miss. One in the same task just after it must use the new action.
+      await eventually(
+        async () => (await panel(b, "return notices()")) !== noticed,
+        "the returned marker's change to reach the hidden panel",
+      );
+      // [LAW:no-ambient-temporal-coupling] Native orders a returning panel in
+      // once the page has drawn for it, so the first press after the return
+      // reaches the control it now shows.
       const revealed = await panel(b, `
-        const press = name => document.querySelector('[data-action='+name+']')
-          .dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,button:0}));
         const hidden = views();
-        const ignored = press("choose");
+        state("covered");
         state("ready");
-        const accepted = !press("markModified");
-        return {hidden, ignored, accepted, draws:views()-hidden};`);
-      expect(revealed).toEqual({
-        hidden: suspension.before,
-        ignored: true,
-        accepted: true,
-        draws: 1,
-      });
+        const accepted = !document.querySelector('[data-action=markModified]')
+          .dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,button:0}));
+        return {accepted, draws:views()-hidden};`);
+      expect(revealed).toEqual({ accepted: true, draws: 1 });
       await eventually(
         async () => textOf(await draw(b)).includes("modified clean"),
         "the control displayed immediately on reveal",
