@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1175",
+      "ref": "refs/pull/1175/merge",
+      "sha": "22bdd5efe94fb384c8b15f839b3d5ab3eb72f2fa",
+      "timestamp": "2026-12-18T14:34:58.751Z",
+      "commits": [
+        {
+          "sha": "22bdd5efe94fb384c8b15f839b3d5ab3eb72f2fa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T14:32:09Z",
+          "message": "Merge 30bc87f58334825204bbe53249e83586979021bc into 8de21cb4281f7385444996bef17b1cc3dd412f0c\n"
+        },
+        {
+          "sha": "30bc87f58334825204bbe53249e83586979021bc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T07:31:54-07:00",
+          "message": "fix(webkit): derive panel display work from one phase and return panels drawn\n\nReview of #1175 found hidden-panel suspension enforced as a check pasted into\nabout eight places, and a covered or ordered-out panel shown again before its\npage caught up.\n\nThe engine now holds native presence, the handoff freeze and the sampled view\nas MobX boxes, and one pure function derives the panel's phase (idle, current\nor live). A duty table says whether that phase samples and runs the clock.\nEvery site reads it: one settle function samples, a layout effect owns the\nclock, and the motion layer and preview follow the clock. A change counter\ncompared with the sample's token replaces the pending flag, the height\nsentinel and the per-site guards. Presses are no longer refused.\n\nNative now orders a panel out when normal windows cover its whole statusline,\nas it already did when the terminal left. It orders a panel back in only after\nthe page has drawn for that return, by sending the new covered state and\nwaiting for the page's reply. A covered panel, still ordered in but not\npresenting, keeps its view current without a clock. One Return enum replaces\nthe presented and contentReady flags.\n"
+        },
+        {
+          "sha": "e916784a8117371485483c5757c94564db72ee9a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T06:31:13-07:00",
+          "message": "Merge main into WebKit background draws and recapture the native replay\n\nThe new About button changes the fitted runs. The WebKit scheduler changes which callbacks fire before a panel is ready. Record both from the combined build in a private test terminal.\n"
+        },
+        {
+          "sha": "8b869d6df5339f07bf0b35abc7bb0dfbb80c622a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T02:58:21-07:00",
+          "message": "fix(webkit): stop redrawing hidden panels after initial sizing\n\nKeep terminal rendering independent of panel visibility. Admit display updates until placement has a positive row count, then skip hidden work both when posting a task and when delivering it. Refresh synchronously on native reveal so a click sees current controls.\n\nExercise queued updates, initial placement, covered panels and first presses in WebKit. Recapture the native session for strict browser replay.\n\nLit: brandon-window-apps-tz22.68n\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1176",
       "ref": "refs/pull/1176/merge",
       "sha": "b809d615e889365222a6f3f80be6af11b9f37e5a",
@@ -90,35 +126,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T17:49:53-07:00",
           "message": "feat(menu): select an available renderer from animation hints\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1175",
-      "ref": "refs/pull/1175/merge",
-      "sha": "fc0f55728535e1c4c756c696afec1b4c51b3fe4d",
-      "timestamp": "2026-12-18T13:35:19.820Z",
-      "commits": [
-        {
-          "sha": "fc0f55728535e1c4c756c696afec1b4c51b3fe4d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T06:33:14-07:00",
-          "message": "Merge e916784a8117371485483c5757c94564db72ee9a into 8de21cb4281f7385444996bef17b1cc3dd412f0c\n"
-        },
-        {
-          "sha": "e916784a8117371485483c5757c94564db72ee9a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T06:31:13-07:00",
-          "message": "Merge main into WebKit background draws and recapture the native replay\n\nThe new About button changes the fitted runs. The WebKit scheduler changes which callbacks fire before a panel is ready. Record both from the combined build in a private test terminal.\n"
-        },
-        {
-          "sha": "8b869d6df5339f07bf0b35abc7bb0dfbb80c622a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T02:58:21-07:00",
-          "message": "fix(webkit): stop redrawing hidden panels after initial sizing\n\nKeep terminal rendering independent of panel visibility. Admit display updates until placement has a positive row count, then skip hidden work both when posting a task and when delivering it. Refresh synchronously on native reveal so a click sees current controls.\n\nExercise queued updates, initial placement, covered panels and first presses in WebKit. Recapture the native session for strict browser replay.\n\nLit: brandon-window-apps-tz22.68n\n"
         }
       ]
     },
