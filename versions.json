@@ -4,15 +4,22 @@
     {
       "version": "pr-1176",
       "ref": "refs/pull/1176/merge",
-      "sha": "4cdec0538d30166ea762c840b6a597fbb5e1e1f5",
-      "timestamp": "2026-12-18T14:04:10.681Z",
+      "sha": "473d4b85bbb83a989a159684358058a86b0637ce",
+      "timestamp": "2026-12-18T14:19:03.760Z",
       "commits": [
         {
-          "sha": "4cdec0538d30166ea762c840b6a597fbb5e1e1f5",
+          "sha": "473d4b85bbb83a989a159684358058a86b0637ce",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T14:02:08Z",
-          "message": "Merge f43a78a3fc9612cb2b2010e737da5c43bea9e0d9 into 8de21cb4281f7385444996bef17b1cc3dd412f0c\n"
+          "timestamp": "2026-12-18T14:17:14Z",
+          "message": "Merge fae978110a70e8e4606eb0224ecdf4b437b2b432 into 8de21cb4281f7385444996bef17b1cc3dd412f0c\n"
+        },
+        {
+          "sha": "fae978110a70e8e4606eb0224ecdf4b437b2b432",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T07:17:03-07:00",
+          "message": "fix(juiced): say how to resume whenever a restart fails after Ctrl+C\n\nEvery failure between the first interrupt and the replacement's start\nnow ends with the agent's resume command for the saved session, so a\nrestart that stops halfway leaves the person one command from their\nconversation.\n\nThe daemon now writes the command the keyboard types, beside the link\nand subcommand it already names, and the protocol check pins that\nsubcommand to the Rust client. The window helper makes its own mark,\nreports a text area that will not return its text apart from one\nwithout the mark, and names a changed process apart from a missing\nterminal. Claude's process record no longer needs a field nothing reads.\n"
         },
         {
           "sha": "f43a78a3fc9612cb2b2010e737da5c43bea9e0d9",
