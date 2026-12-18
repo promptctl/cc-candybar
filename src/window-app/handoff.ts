@@ -97,12 +97,13 @@ export function installedHandoff(
   function present() {
     if (!command) return;
     const { metrics, ready, current, transitions, switchAnimation } = read();
-    if (reduce.matches || (current && !transitions))
-      return finish("motion disabled");
+    if (reduce.matches) return finish("motion disabled");
+    if (!current?.rows.length) return;
+    if (!transitions) return finish("motion disabled");
     if (command.direction === "hold" || !command.frame) return;
     const width = bar.clientWidth,
       height = bar.clientHeight;
-    if (!metrics || !current?.rows.length || !width || !height) return;
+    if (!metrics || !width || !height) return;
     try {
       if (playing && (width !== playing.width || height !== playing.height))
         return finish("resized");

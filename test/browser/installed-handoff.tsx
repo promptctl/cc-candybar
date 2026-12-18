@@ -122,7 +122,16 @@ export function installed() {
   )
     throw Error("A queued update replaced the final drawing or replayed it");
   view.ready = false;
+  // A newly attached page can report an empty view before it receives
+  // the session and the user's motion preference.
+  view.current.rows = [];
+  view.transitions = false;
   player.update({ direction: "web", seed: 52, frame: frame(2) });
+  if (outcomes.join() !== "complete" || next || stage())
+    throw Error("An empty view settled the switch before the session arrived");
+  view.current.rows = rows;
+  view.transitions = true;
+  player.present();
   if (next || !stage()?.textContent?.includes("Gate 2"))
     throw Error("Cold panel flashed the destination");
   view.ready = true;

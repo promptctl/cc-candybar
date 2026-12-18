@@ -59,7 +59,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       const root = createRoot(bar);
       let revision = 0;
       let sequence = 0;
-      let height = -1;
+      let height = 0;
       let hover: string | null = null;
       let reportedHover: string | null = null;
       let pointer: { x: number; y: number } | undefined;
