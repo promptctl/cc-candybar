@@ -1,6 +1,5 @@
-rich-powerline.woff2 contains Candybar's own circled information glyph
-(U+100174) and a subset of Symbols Nerd Font Mono. The subset comes
-from two projects under the MIT License. Both notices follow.
+rich-powerline.woff2 is a subset of Symbols Nerd Font Mono. Its glyphs come
+from two projects, both under the MIT License; both notices follow.
 
 -------------------------------------------------------------------------------
 Nerd Fonts and Powerline Extra Symbols (U+E0A3, U+E0B4-U+E0D7)
