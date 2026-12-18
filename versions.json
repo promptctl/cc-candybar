@@ -2,80 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1172",
-      "ref": "refs/pull/1172/merge",
-      "sha": "de4453202b29bb640b5aa12cee229904d9ccc36f",
-      "timestamp": "2026-12-18T13:24:13.192Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "2bb45c5753c75373d4112584510833f6e667b170",
+      "timestamp": "2026-12-18T13:27:21.821Z",
       "commits": [
         {
-          "sha": "de4453202b29bb640b5aa12cee229904d9ccc36f",
+          "sha": "2bb45c5753c75373d4112584510833f6e667b170",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T06:20:14-07:00",
-          "message": "Merge 1769c30cb8c20fc265e1e1bce2b58a8fcc0740b3 into dfe03d21bb540365d1de0cef12fd5653ce6bffa3\n"
-        },
-        {
-          "sha": "1769c30cb8c20fc265e1e1bce2b58a8fcc0740b3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T06:20:05-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/pr-1172-segment-controls\n"
-        },
-        {
-          "sha": "400a5e2d42b576aa9d3312b420305109905e7054",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T06:19:25-07:00",
-          "message": "fix(debug): compile and share preview layouts from authored placements\n\nBuild ordinary sample declarations into the compile input only while Debug requests them. Share and charge variants in the render cache and keep the existing row identity across toggles. The inspector reads the declaration used by that placement.\n\nKeep the checkout launcher separate from the Debug controls.\n"
-        },
-        {
-          "sha": "5ec74fd2bb1b4323ed9c605990c7128b69162e28",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T22:55:36-07:00",
-          "message": "fix(debug): compile sample segments only while requested\n"
-        },
-        {
-          "sha": "45d6ca629809d83abc4d0acc093f02feffaaf5f2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T22:22:46-07:00",
-          "message": "chore(dev): add checkout Claude launch recipe\n"
-        },
-        {
-          "sha": "7a9b61b92798e3b140c3518e87f61e83f175745b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T21:44:07-07:00",
-          "message": "feat(debug): size generated flow cells from visible segments\n"
-        },
-        {
-          "sha": "4cd192b3d56ae48a0f21f3c27d4fd628c904f9ea",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T21:28:59-07:00",
-          "message": "feat(debug): combine segment addition and multiplication\n"
-        },
-        {
-          "sha": "7b03a41e775d969e33469e4bd3dd67d1df299203",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T20:28:36-07:00",
-          "message": "fix(menu): leave About glyph rendering to local fonts\n\nPreserve U+100174, restore the stock Powerline subset and update the recorded About text without changing the replay geometry.\n\nLit: brandon-menus-sjhy.6ua\n"
-        },
-        {
-          "sha": "0a3ea55b653df144e028ffc51650d68570f7888e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T20:20:22-07:00",
-          "message": "fix(menu): draw About with the U+100174 information symbol\n\nGive the private-use character a one-cell outline in the web font so it appears even when the system font has no glyph for it.\n\nLit: brandon-menus-sjhy.6ua\n"
-        },
-        {
-          "sha": "ee2ea06470f1bf3c4d6191305e831ec55611b7d8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T18:51:40-07:00",
-          "message": "feat(menu): group animation previews and try extra segments in Debug\n\nLet Animation own playback while Debug holds the controls open. Use ordinary gated bar segments to try several lengths without changing the preset, its colours or the session draft.\n\nLit: brandon-menus-sjhy.6ua\n"
+          "timestamp": "2026-12-18T06:25:32-07:00",
+          "message": "feat(menu): group animation previews and try extra segments in Debug (#1172)\n\n* feat(menu): group animation previews and try extra segments in Debug\n\nLet Animation own playback while Debug holds the controls open. Use ordinary gated bar segments to try several lengths without changing the preset, its colours or the session draft.\n\nLit: brandon-menus-sjhy.6ua\n\n* fix(menu): draw About with the U+100174 information symbol\n\nGive the private-use character a one-cell outline in the web font so it appears even when the system font has no glyph for it.\n\nLit: brandon-menus-sjhy.6ua\n\n* fix(menu): leave About glyph rendering to local fonts\n\nPreserve U+100174, restore the stock Powerline subset and update the recorded About text without changing the replay geometry.\n\nLit: brandon-menus-sjhy.6ua\n\n* feat(debug): combine segment addition and multiplication\n\n* feat(debug): size generated flow cells from visible segments\n\n* chore(dev): add checkout Claude launch recipe\n\n* fix(debug): compile sample segments only while requested\n\n* fix(debug): compile and share preview layouts from authored placements\n\nBuild ordinary sample declarations into the compile input only while Debug requests them. Share and charge variants in the render cache and keep the existing row identity across toggles. The inspector reads the declaration used by that placement.\n\nKeep the checkout launcher separate from the Debug controls."
         }
       ]
     },
@@ -177,21 +114,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-18T02:58:21-07:00",
           "message": "fix(webkit): stop redrawing hidden panels after initial sizing\n\nKeep terminal rendering independent of panel visibility. Admit display updates until placement has a positive row count, then skip hidden work both when posting a task and when delivering it. Refresh synchronously on native reveal so a click sees current controls.\n\nExercise queued updates, initial placement, covered panels and first presses in WebKit. Recapture the native session for strict browser replay.\n\nLit: brandon-window-apps-tz22.68n\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "dfe03d21bb540365d1de0cef12fd5653ce6bffa3",
-      "timestamp": "2026-12-18T03:38:24.065Z",
-      "commits": [
-        {
-          "sha": "dfe03d21bb540365d1de0cef12fd5653ce6bffa3",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-18T03:35:25Z",
-          "message": "chore(release): set `package.json` to 1.301.0\n\n## [1.301.0](https://github.com/promptctl/cc-candybar/compare/v1.300.1...v1.301.0) (2026-12-18)\n\n### Features\n\n* **site:** choose a Qwen 3.5 model before launching Afterglow ([#1173](https://github.com/promptctl/cc-candybar/issues/1173)) ([c040fa0](https://github.com/promptctl/cc-candybar/commit/c040fa0135e1bd82b7d9f94ee55d460de329d382))\n"
         }
       ]
     }
