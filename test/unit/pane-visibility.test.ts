@@ -235,6 +235,7 @@ function harness() {
     socket: string;
     events: Events;
     close: jest.Mock;
+    readEarly: jest.Mock;
   }> = [];
   const changed = jest.fn();
   const moved = jest.fn();
@@ -243,9 +244,10 @@ function harness() {
   const visibility = new PaneVisibility(
     {
       observe(socket, _format, events) {
-        const close = jest.fn();
-        registrations.push({ socket, events, close });
-        return close;
+        const close = jest.fn(),
+          readEarly = jest.fn();
+        registrations.push({ socket, events, close, readEarly });
+        return { close, readEarly };
       },
     },
     { changed, moved },
@@ -254,6 +256,23 @@ function harness() {
   );
   return { visibility, registrations, changed, moved, log, timers };
 }
+
+test("an early read reaches its server's open client alone, and none once that client is lost or retired", () => {
+  const { visibility, registrations } = harness();
+  visibility.reconcile(new Set(["/a", "/b"]));
+  const [a, b] = registrations;
+  visibility.readEarly("/a");
+  // A server the host does not observe has nothing to read.
+  visibility.readEarly("/c");
+  expect(a!.readEarly).toHaveBeenCalledTimes(1);
+  expect(b!.readEarly).not.toHaveBeenCalled();
+  a!.events.lost({ kind: "failed", reason: "the control client ended" });
+  visibility.readEarly("/a");
+  expect(a!.readEarly).toHaveBeenCalledTimes(1);
+  visibility.reconcile(new Set());
+  visibility.readEarly("/b");
+  expect(b!.readEarly).not.toHaveBeenCalled();
+});
 
 test("an observer belongs to each interested socket until it loses its last consumer", () => {
   const { visibility, registrations, changed } = harness();
@@ -399,7 +418,7 @@ test("synchronous failure at registration retires the returned observer", () => 
     {
       observe(_socket, _format, events) {
         events.snapshot("B 7\n");
-        return close;
+        return { close, readEarly: jest.fn() };
       },
     },
     { changed, moved: jest.fn() },

@@ -29,8 +29,9 @@ function observed() {
     end = jest.fn();
   const snapshots: string[] = [];
   const lost: ObservationLoss[] = [];
-  const close = productionTmuxServerObserver({
-    clock: handTimers().clock,
+  const timers = handTimers();
+  const { close, readEarly } = productionTmuxServerObserver({
+    clock: timers.clock,
     launchChannel: (given) => {
       opts = given;
       return { pid: 41, write, end, ended: exit.promise };
@@ -48,6 +49,8 @@ function observed() {
     snapshots,
     lost,
     close,
+    readEarly,
+    timers,
     say,
     finish: async (result: LaunchResult) => {
       exit.resolve(result);
@@ -55,6 +58,24 @@ function observed() {
     },
   };
 }
+
+test("early reads asked for while one waits are that one read, and a closed observation makes none", () => {
+  const { write, timers, readEarly, close } = observed();
+  readEarly();
+  readEarly();
+  expect(timers.due()).toEqual([50]);
+  expect(write.mock.calls).toEqual([[SUBSCRIBE]]);
+  timers.fire();
+  // The read adds the subscription again, as a focus read does.
+  expect(write.mock.calls).toEqual([[SUBSCRIBE], [EXPAND + SUBSCRIBE]]);
+  readEarly();
+  expect(timers.due()).toEqual([50]);
+  close();
+  expect(timers.due()).toEqual([]);
+  readEarly();
+  expect(timers.due()).toEqual([]);
+  expect(write).toHaveBeenCalledTimes(2);
+});
 
 test("one control client per server, which moves no size, takes no pane output and is no session's nested client, subscribes to the format", () => {
   const { opts, write } = observed();

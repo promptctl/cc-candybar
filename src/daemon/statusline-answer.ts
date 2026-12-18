@@ -3,7 +3,8 @@
 // returned, and answers the client with the one frame presented for it, in the
 // encoding the client asked for.
 
-import { inClaudePane, markStatusline } from "../render/printed-statusline.js";
+import { claudePane, markStatusline } from "../render/printed-statusline.js";
+import type { TmuxHint } from "../tmux-hint.js";
 import { nothing } from "../utils/nothing.js";
 import type {
   Notification,
@@ -239,6 +240,9 @@ export async function answerStatusline(
     // that states no deadline.
     readonly clientEndsAt: number | null;
     readonly gone: () => boolean;
+    // It took an answer `rows` rows tall, which it prints in `pane`. Says
+    // whether the host looks for those rows sooner for hearing it.
+    readonly delivered: (pane: TmuxHint, rows: number) => boolean;
   },
   facts: RequestFacts,
   selectedAfterContext: SelectedAfterContext,
@@ -469,15 +473,25 @@ export async function answerStatusline(
     const presented = ending.answer;
     const encodeFrom = clock.monotonic();
     let resp: Response;
+    // [LAW:dataflow-not-control-flow] What the client's taking this answer
+    // tells the host: nothing, unless its rows are marked in a tmux pane.
+    let taken = nothing;
     try {
       // [LAW:one-source-of-truth] The mailbox that presented this frame is
       // the authority on its publisher, independent of later session moves.
       const frame = publish(presented.frame, { renderer: host.name, session });
-      resp = RENDER_ANSWERS[req.encoding](
-        req.encoding === "ansi" && inClaudePane(req)
-          ? markStatusline(frame, "poll")
-          : frame,
-      );
+      const pane = req.encoding === "ansi" ? claudePane(req) : null;
+      const printed = pane ? markStatusline(frame, "poll") : frame;
+      if (pane)
+        // [LAW:nothing-unseen] Whether it brought the next read of the pane's
+        // server forward, on the request's event beside how its answer fared.
+        taken = () =>
+          noteFacts(facts, {
+            earlyRead: recipient.delivered(pane, printed.rows.length)
+              ? "Y"
+              : "N",
+          });
+      resp = RENDER_ANSWERS[req.encoding](printed);
     } catch (e) {
       const failure = failureOf(e);
       done(presented, `encoding its frame threw: ${failure.message}`);
@@ -494,13 +508,16 @@ export async function answerStatusline(
       // that still draws a value pending is no plain render.
       clean: presented.frame.pending.length === 0,
       stated: { session, checkoutError, trouble: presented.trouble },
-      settled: (delivery) =>
+      settled: (delivery) => {
         done(
           presented,
           delivery.kind === "taken"
             ? null
             : `the client did not take the answer: ${delivery.lost}`,
-        ),
+        );
+        // An answer the client never took prints nothing to look for.
+        if (delivery.kind === "taken") taken();
+      },
     };
   }
 }

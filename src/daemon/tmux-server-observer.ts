@@ -13,9 +13,17 @@ export interface ObservationLoss {
   readonly reason: string;
 }
 
+export interface TmuxObservation {
+  // Reads the format once, soon, for a change the caller expects before the
+  // server's next expansion would report it. Reads asked for before that one
+  // are the same read. The observation hears the change without it, later.
+  readEarly(): void;
+  close(): void;
+}
+
 export interface TmuxServerObserver {
   // Hears `format` as the server at `socket` expands it, each time it may
-  // have changed, until the client ends or the returned close. A closed
+  // have changed, until the client ends or the observation closes. A closed
   // observation reports nothing more.
   observe(
     socket: string,
@@ -24,8 +32,12 @@ export interface TmuxServerObserver {
       snapshot: (raw: string) => void;
       lost: (loss: ObservationLoss) => void;
     },
-  ): () => void;
+  ): TmuxObservation;
 }
+
+// A terminal program repaints within a few display frames of the write that
+// changes it. A read this long after one usually finds the change.
+const EARLY_READ_MS = 50;
 
 // tmux tells a control client of a focus move in any session at once, and of
 // most other changes only in the session it is attached to.
@@ -56,6 +68,12 @@ export function productionTmuxServerObserver(
       const subscribe =
         spelled([["refresh-client", "-B", `ccb::${format}`]]) + "\n";
       const expand = spelled([["display-message", "-p", format]]) + "\n";
+      // [LAW:one-source-of-truth] A read hands over the server between two
+      // ticks, and a change tmux announces to no control client can then
+      // take it back to what the subscription last sent, which the
+      // subscription never sends again. Added again with every read, the
+      // subscription sends what the server then holds.
+      const read = () => channel.write(expand + subscribe);
       let reply: string | undefined;
       let said = "";
       const stdout = lineSplitter((line) => {
@@ -66,12 +84,7 @@ export function productionTmuxServerObserver(
         else if (word === "%end" && reply !== undefined) events.snapshot(reply);
         else if (word === "%error")
           lost({ kind: "failed", reason: reply ?? line });
-        // [LAW:one-source-of-truth] A focus read hands over the server
-        // between two ticks, and a change tmux announces to no control client
-        // can then take it back to what the subscription last sent, which the
-        // subscription never sends again. Added again with every focus read,
-        // the subscription sends what the server then holds.
-        else if (FOCUS.has(word)) channel.write(expand + subscribe);
+        else if (FOCUS.has(word)) read();
         reply = word.startsWith("%") ? undefined : line;
       });
       const channel = launcher.launchChannel({
@@ -101,9 +114,29 @@ export function productionTmuxServerObserver(
             (ended.ok ? "tmux control client ended" : whyFailed(ended)),
         });
       });
-      return () => {
-        open = false;
-        channel.end();
+      // [LAW:no-ambient-temporal-coupling] The observation owns its one early
+      // read: asked for while it waits, it is that read, and it goes with the
+      // observation. The delay only brings a change sooner. A change later
+      // than it is the subscription's to report.
+      let early: (() => void) | undefined;
+      return {
+        readEarly() {
+          if (!open) return;
+          early ??= launcher.clock.after(
+            "tmux early read " + socket,
+            EARLY_READ_MS,
+            () => {
+              early = undefined;
+              read();
+            },
+            { unref: true },
+          );
+        },
+        close() {
+          open = false;
+          early?.();
+          channel.end();
+        },
       };
     },
   };

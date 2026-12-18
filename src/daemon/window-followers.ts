@@ -114,7 +114,7 @@ export class WindowFollowers {
     // and the panes it last read there.
     private readonly servers: Pick<
       PaneVisibility,
-      "loss" | "view" | "geometry"
+      "loss" | "view" | "geometry" | "readEarly"
     >,
     private readonly configure: (
       session: SessionId,
@@ -236,6 +236,26 @@ export class WindowFollowers {
             footer: this.measured(follower.pane),
           }),
         );
+  }
+
+  // Claude's statusline in `pane` took an answer `rows` rows tall, which it
+  // prints within a few display frames. A follower whose panel stands on
+  // other rows there has its server read early, so the panel moves with the
+  // footer and not up to a second behind it. Says whether it asked for one.
+  // [LAW:one-source-of-truth] The rows it stands on are the last read's, the
+  // ones the follower lays out from. A pane no read has found rows in can go
+  // on hiding them, in copy mode or scrolled away, and a read for each answer
+  // meanwhile would find them no sooner than the subscription does.
+  delivered(pane: TmuxHint, rows: number): boolean {
+    const key = paneKey(pane);
+    const followed = [...this.active].some(
+      ([session, follower]) =>
+        this.live(session, follower) && paneKey(follower.pane) === key,
+    );
+    const standing = this.printed(pane)?.rows;
+    const due = followed && standing !== undefined && standing !== rows;
+    if (due) this.servers.readEarly(pane.socket);
+    return due;
   }
 
   // A session parked on its follower's report that Claude's pane closed
