@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { diagnosticMessage } from "../../src/utils/describe-value";
+import { qwenModels, type QwenModel } from "../activity";
 import type { Files, Guide } from "../guide-api";
+import { Icon } from "./icons";
 import { openSession, type View } from "./session";
 import { Target } from "./inspect";
 import { useHomepage, WindowBar } from "./homepage";
@@ -38,6 +40,7 @@ export function Qwen({
   const shell = useRef<ReturnType<typeof openConsole> | null>(null);
   const [folded, fold] = useState(false);
   const host = useRef<HTMLDivElement>(null);
+  const [model, selectModel] = useState<QwenModel>(qwenModels[0]);
   const [launched, launch] = useState(false);
   const session = useRef<ReturnType<typeof openSession> | null>(null);
   const [view, show] = useState<View>();
@@ -52,12 +55,10 @@ export function Qwen({
   });
   useLayoutEffect(() => {
     let disposed = false;
-    let reason = "Checking WebGPU…";
     void modelRequirement().then((result) => {
-      reason = result;
       if (!disposed) report(result);
     });
-    const app = openSession(guide, files, show, (progress) => new Engine(progress, () => reason));
+    const app = openSession(guide, files, show, (progress, choice) => new Engine(progress, choice));
     session.current = app;
     import("./console")
       .then(({ openConsole }) => {
@@ -94,12 +95,13 @@ export function Qwen({
     }
   }, [launched, site.dialog.ref]);
 
-  // [LAW:single-enforcer] The first gesture belongs to the whole workspace.
-  // Only an explicit launch starts the worker. Reset remounts this session.
+  // [LAW:single-enforcer] Only an explicit launch starts the worker.
+  // Reset remounts the session and reopens the picker.
   function start() {
     launch(true);
-    if (!requirement) void session.current!.load();
+    if (!requirement) void session.current!.load(model);
   }
+  const title = launched && !requirement ? `${model.name} · Afterglow` : "Qwen · Afterglow";
   const status = error
     ? "Terminal unavailable"
     : requirement || view?.progress || (view?.loaded ? "Qwen ready" : "Qwen idle");
@@ -134,25 +136,40 @@ export function Qwen({
       data-ready={view?.loaded || undefined}
     >
       {!launched && !error && (
-        <button
-          className="launch"
-          type="button"
-          onClick={start}
-          disabled={!available}
-          aria-labelledby="launch-label"
-          aria-describedby="launch-size"
-        >
-          <span className="launch-copy">
-            <strong id="launch-label">
+        <div className="launch">
+          <div className="launch-copy">
+            {!requirement && (
+              <fieldset>
+                <legend>Choose a Qwen 3.5 model</legend>
+                <div className="model-sizes">
+                  {qwenModels.map((choice) => (
+                    <label key={choice.id}>
+                      <input
+                        type="radio"
+                        name="qwen-model"
+                        value={choice.size}
+                        checked={model === choice}
+                        onChange={() => selectModel(choice)}
+                      />
+                      {choice.size}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            <span id="launch-size" aria-live="polite">
+              {requirement || `WebGPU · ~${model.download} on first launch`}
+            </span>
+            <button type="button" onClick={start} disabled={!available} aria-describedby="launch-size">
+              {available && <Icon name={requirement ? "next" : "download"} />}
               {!available
                 ? "Preparing workspace…"
                 : requirement
                   ? "Explore workspace"
                   : "Download Qwen and Launch"}
-            </strong>
-            <span id="launch-size">{requirement || "WebGPU · ~870 MB on first launch"}</span>
-          </span>
-        </button>
+            </button>
+          </div>
+        </div>
       )}
       <div className="workspace" inert={!launched && !error}>
         <div className="titlebar">
@@ -198,7 +215,7 @@ export function Qwen({
           ) : (
             <>
               {launched && playback}
-              <span className="workspace-name">Qwen · Afterglow</span>
+              <span className="workspace-name">{title}</span>
               <span className="model-note" role="status">
                 {launched && status}
               </span>
@@ -218,7 +235,7 @@ export function Qwen({
             <div className={site.home ? "session-window floating" : "session-window"}>
               {site.home && (
                 <WindowBar name="terminal" fold={fold} folded={folded}>
-                  <span className="floating-name">Qwen · Afterglow</span>
+                  <span className="floating-name">{title}</span>
                   {playback}
                   <span className="model-note" role="status">
                     {status}

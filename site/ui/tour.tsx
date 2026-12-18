@@ -133,8 +133,8 @@ export function useTour(workspace: Workspace) {
           </div>
           {stage === 1 && (
             <p>
-              Use Qwen and Candybar to work on this web app. After the first download (about 870 MB), Qwen
-              runs 100% offline in your browser.
+              Use Qwen and Candybar to work on this web app. After the first download, your chosen model
+              runs locally in your browser.
             </p>
           )}
           {stage === 2 && (

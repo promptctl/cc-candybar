@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { once } from "node:events";
 import { WebSocket } from "ws";
+import { qwenModels } from "../../site/activity";
 import { testDir } from "../helpers/test-end";
 import { ROOT, buildSite, probed, withoutLandscape } from "../helpers/pages-site";
 
@@ -32,6 +33,57 @@ test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a p
   expect(JSON.parse(printed.trim().split("\n").pop()!)).toBe("landscape/");
   for (const bad of ["/landscape", "./landscape", "../landscape", 'x" onclick="y'])
     expect(() => buildSite([out], { LANDSCAPE_DIR: bad })).toThrow(/LANDSCAPE_DIR must be folders/);
+});
+
+test("each Qwen choice loads its WebLLM model and streams clean tool names and HTML", async () => {
+  const out = testDir("ccb-qwen-");
+  buildSite([out]);
+  expect(qwenModels.map(model => model.name)).toEqual(["Qwen3.5 0.8B", "Qwen3.5 2B", "Qwen3.5 4B"]);
+  // [LAW:behavior-not-structure] Keep the shipped worker and check the real
+  // registry. Only GPU inference is replaced in this temporary build.
+  const runtime = path.join(out, "web-llm.js");
+  fs.renameSync(runtime, path.join(out, "registry.js"));
+  fs.writeFileSync(runtime, `
+    export { prebuiltAppConfig } from "./registry.js";
+    export function CreateMLCEngine(model) {
+      async function* create({ extra_body, response_format }) {
+        if (extra_body?.enable_thinking !== false) throw new Error("Thinking must be disabled");
+        const parts = response_format?.type === "grammar"
+          ? ["<think>\\n\\n</think>\\n\\nEDIT"]
+          : ["<p>", model + "</p>"];
+        for (const content of parts) yield { choices: [{ delta: { content } }] };
+        yield { choices: [], usage: { prompt_tokens: 7, completion_tokens: parts.length } };
+      }
+      return { chat: { completions: { create } } };
+    }
+  `);
+  await probed(`
+    import assert from "node:assert/strict";
+    import { prebuiltAppConfig } from ${JSON.stringify(runtime)};
+    globalThis.onmessage = null;
+    const send = data => new Promise((resolve, reject) => {
+      const chunks = [];
+      globalThis.postMessage = ({ type, text, message, content }) => {
+        if (type === "error") reject(new Error(message));
+        if (type === "chunk") chunks.push(text);
+        if (type === "ready") resolve();
+        if (type === "done") resolve({ chunks, content });
+      };
+      onmessage({ data });
+    });
+    for (const { id: model, name } of ${JSON.stringify(qwenModels)}) {
+      assert.ok(prebuiltAppConfig.model_list.some(entry => entry.model_id === model), model);
+      assert.ok(model.startsWith(name.replace(" ", "-") + "-"), name + " loaded " + model);
+      await import(${JSON.stringify(path.join(out, "qwen.js"))} + "?" + model);
+      await send({ type: "load", model });
+      const request = { model, system: "", user: "", max: 64 };
+      const tool = await send({ ...request, grammar: 'root ::= "EDIT"' });
+      assert.deepEqual(tool, { chunks: ["EDIT"], content: "EDIT" });
+      const edit = await send({ ...request, document: true });
+      const html = "<p>" + model + "</p>";
+      assert.deepEqual(edit, { chunks: ["<p>", html], content: html });
+    }
+  `);
 });
 
 // [LAW:verifiable-goals] The Pages site (site/) promises a bar that renders and

@@ -1,7 +1,7 @@
 // [LAW:one-way-deps] The browser view needs the drawn cells and controls, never
 // the host's Node types or the virtual filesystem that supplies them.
 import type { PanelRun } from "../src/render/picture";
-import type { LiveSource, Observation } from "./activity";
+import type { LiveSource, Observation, QwenModel } from "./activity";
 
 type Catalog = typeof import("./catalog.json");
 export type Plugin = keyof Catalog["plugins"];
@@ -116,6 +116,7 @@ export interface Guide {
   installPlugin(name: Plugin, files: Files): void;
   setData(name: Plugin, data: string): void;
   apply(source: string, start?: number | LiveSource): readonly string[];
+  setQwenModel(model: QwenModel): void;
   record(events: readonly Observation[]): void;
   render(size: { width: number; rows: number }): Promise<Display>;
   bindActions(actions: ReadonlyMap<string, () => void>): () => void;

@@ -298,6 +298,8 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     import { tsImport } from "tsx/esm/api";
     const { openSession } = await tsImport("./site/ui/session.ts",import.meta.url);
     const { Engine, modelRequirement } = await tsImport("./site/ui/engine.ts",import.meta.url);
+    const { qwenModels } = await tsImport("./site/activity.ts",import.meta.url);
+    const choice = qwenModels.find(model=>model.size==="4B");
     for (const [name, files] of Object.entries(examples.plugins)) guide.installPlugin(name,files);
     guide.apply(examples.recipes.qwen,"qwen");
     const workers=[];
@@ -319,7 +321,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     };
     let run,stop,view;
     const output=[];
-    const session=openSession(guide,examples.plugins.service,v=>view=v,p=>new Engine(p,()=>requirement));
+    const session=openSession(guide,examples.plugins.service,v=>view=v,(p,m)=>new Engine(p,m));
     session.attach((execute,interrupt)=>{
       run=execute;
       stop=interrupt;
@@ -360,10 +362,12 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.match(exported.config,/"activity"/);
     // [LAW:behavior-not-structure] A cancelled launch can try again
     // without replacing the project being monitored.
-    const loading=session.load();
+    const loading=session.load(choice);
+    assert.equal(workers[0].request.model,"Qwen3.5-4B-q4f16_1-MLC");
     workers[0].send({type:"loading",progress:0.37});
     assert.equal(view.progress,"Loading 37%");
     const loaded=await until("Loading 37%");
+    assert.ok(text(loaded).includes(choice.name),text(loaded));
     assert.deepEqual(motion(loaded,"Loading").light,{kind:"fill",fraction:.37});
     assert.equal(motion(loaded,"Context").light.fraction,0);
     loaded.commit();
@@ -388,7 +392,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.equal(motion(await until("Interrupted"),"Interrupted")?.light,undefined);
     assert.equal(view.loaded,false);
     assert.equal(view.progress,"");
-    const resume=session.load();
+    const resume=session.load(choice);
     assert.equal(workers[1].request.type,"load");
     workers[1].send({type:"ready"});
     await resume;
@@ -411,6 +415,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     await until("≤30 fps");
     await activate("✖");
     const active=await until(/[⠀-⣿] Editing/);
+    assert.ok(active.ansi().includes(choice.name),active.ansi());
     assert.match(text(active),/[⠀-⣿] Editing/);
     const usage=active.current;
     active.commit();
@@ -444,6 +449,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     await activate("WebKit window");
     await activate("✖");
     const follow=run("Try again");
+    assert.equal(workers[2].request.model,choice.id);
     old.done("<html>stale</html>");
     stop();
     await assert.rejects(follow,/Interrupted/);
@@ -469,6 +475,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
   return probeGuide(`
     import { tsImport } from "tsx/esm/api";
     const { openSession } = await tsImport("./site/ui/session.ts",import.meta.url);
+    const { qwenModels } = await tsImport("./site/activity.ts",import.meta.url);
     const { route, Service } = await import("./examples/plugins/service/app.mjs");
     for (const [name, files] of Object.entries(examples.plugins)) guide.installPlugin(name,files);
     guide.apply(examples.recipes.qwen, "qwen");
@@ -479,6 +486,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const output=[];
     const session=openSession(guide,files,next=>view=next,()=>({
       stop() {},
+      async load() { this.ready=true; },
       async infer(request, preview) {
         if (preview) {
           const saved=view.source;
@@ -562,6 +570,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     await action("Start server");
     assert.equal(view.page.body,original);
     await until("/health 503");
+    await session.load(qwenModels[0]);
     proposed='<!doctype html><link rel="stylesheet" href="poster.css"><body><main><h1>Nothing to click</h1></main></body>';
     await run("Remove all links");
     const broken=await until("Server failed");

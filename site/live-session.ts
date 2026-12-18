@@ -1,5 +1,5 @@
 import type { ClaudeHookData } from "../src/utils/claude";
-import { qwen, type LiveSource, type Observation } from "./activity";
+import { qwenContext, type LiveSource, type Observation, type QwenModel } from "./activity";
 import { appendTranscript, observedProject } from "./world";
 
 // [LAW:one-source-of-truth] Bind a live feed to its own workspace and status
@@ -25,10 +25,10 @@ export class LiveSession {
   private context?: ClaudeHookData["context_window"];
 
   constructor(readonly source: LiveSource) {
-    this.model = source === "qwen" ? qwen.name : "Claude Code";
+    this.model = source === "qwen" ? "Qwen" : "Claude Code";
     if (source === "qwen")
       this.context = {
-        context_window_size: qwen.context,
+        context_window_size: qwenContext,
         current_usage: {
           input_tokens: 0,
           cache_creation_input_tokens: 0,
@@ -37,6 +37,10 @@ export class LiveSession {
         used_percentage: 0,
         remaining_percentage: 100,
       };
+  }
+
+  setQwenModel(model: QwenModel) {
+    this.model = model.name;
   }
 
   hook(): ClaudeHookData {
@@ -61,13 +65,13 @@ export class LiveSession {
         cwd,
       };
       if (event.kind === "response") {
-        if (event.model) this.model = event.model;
+        if (this.source === "claude" && event.model) this.model = event.model;
         if (this.source === "qwen" && event.usage) {
           // [LAW:one-source-of-truth] The context meter reports the latest
           // request. Generated tokens contribute to the session total.
-          const percent = (100 * event.usage.input_tokens) / qwen.context;
+          const percent = (100 * event.usage.input_tokens) / qwenContext;
           this.context = {
-            context_window_size: qwen.context,
+            context_window_size: qwenContext,
             used_percentage: percent,
             remaining_percentage: 100 - percent,
             current_usage: event.usage,
@@ -79,7 +83,9 @@ export class LiveSession {
           requestId: event.request,
           message: {
             role: "assistant",
-            model: event.model,
+            // [LAW:one-source-of-truth] Qwen belongs to the workspace.
+            // The connector only reports models named on individual messages.
+            model: this.source === "qwen" ? this.model : event.model,
             id: event.message,
             usage: event.usage,
             stop_reason: event.stop,
