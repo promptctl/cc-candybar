@@ -17,7 +17,7 @@ import type { ZonedCalendar } from "../utils/calendar.js";
 // that mirror this shape; user configs MUST agree (a path that doesn't
 // resolve falls back to the variable's declared default).
 
-import { paneHint, restartKeysOf } from "../tmux-hint.js";
+import { paneHint } from "../tmux-hint.js";
 import type { HistoryDepth } from "./settings-history";
 import type { CheckoutLocation } from "../utils/git-root.js";
 import {
@@ -30,7 +30,8 @@ import {
 } from "../render/strip.js";
 import { applyStatuslineReserve } from "../utils/terminal-width.js";
 import { agentOf } from "../agents/registry.js";
-import { relaunchOf, resumeLineOf } from "../agents/launch.js";
+import { restartTarget, type RestartTarget } from "../agents/restart-target.js";
+import { resumeLineOf } from "../agents/launch.js";
 import { candybarCommandOf } from "../package-layout.js";
 import type { DrawFact } from "../config/payload-inputs.js";
 import type { SettingName } from "../config/setting-projections.js";
@@ -1052,6 +1053,11 @@ export function composePayload(
   const { home, location } = inputs;
   const resumeCommand = resumeLineOf(agentOf(sighting.agent), sighting);
   const bundle = hints.client?.bundle;
+  // [LAW:dataflow-not-control-flow] Without the Mac keyboard no session here
+  // can be restarted, so none is offered.
+  const restart: RestartTarget = facts.displays.macKeyboard
+    ? restartTarget({ hints, sighting })
+    : { kind: "elsewhere" };
 
   const payload: ViewPayload = {
     ...hookFieldsOf(sighting),
@@ -1061,13 +1067,7 @@ export function composePayload(
     displays: {
       ...facts.displays,
       attached: launcherFollows(hints),
-      ...(facts.displays.macKeyboard &&
-        restartKeysOf(hints.tmux).kind !== "refused" &&
-        !hints.ssh &&
-        !launcherFollows(hints) &&
-        relaunchOf(agentOf(sighting.agent)) !== null &&
-        hints.parentPid === sighting.pid &&
-        sighting.pid && { relaunchPid: sighting.pid }),
+      ...(restart.kind === "restartable" && { relaunchPid: restart.pid }),
     },
     ...(tmuxPane !== null && {
       tmux: {

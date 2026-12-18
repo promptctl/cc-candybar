@@ -2,12 +2,8 @@
 
 import { warningOf } from "../proc/launch.js";
 import { attachBundleOf } from "./build-currency.js";
-import { installedWindowHelper } from "../install/window-runtime.js";
-import {
-  attachRelaunch,
-  linkExpired,
-  restartTerminalOf,
-} from "./attach-relaunch.js";
+import { windowHelper } from "../install/window-runtime.js";
+import { attachRelaunch } from "./attach-relaunch.js";
 import { originKey } from "../config-hint.js";
 import { Saturation, saturatedText, type Saturated } from "./saturation.js";
 import { SessionBook } from "./session-book.js";
@@ -363,10 +359,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // the host process. All renderers of this host share this clock identity.
   const hostClock = randomUUID();
   const { bundle, memoryLimitBytes, clock, exit, paths, host } = inputs;
-  const keyboard =
-    process.platform === "darwin" && inputs.nativeWindowSupported
-      ? installedWindowHelper(bundle.path)
-      : undefined;
   // Parsed once, here, and handed to everything that loads a config.
   const locs = locations(host);
   const instant = (): Instant => instantAt(clock);
@@ -1102,7 +1094,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       return {
         windowIssue: windowFollowers.issue(session),
         ...(windowRows > 0 && { windowRows }),
-        ...(keyboard && { macKeyboard: true }),
+        ...(inputs.nativeWindowSupported && { macKeyboard: true }),
         ...(windowFollowers.visible.has(session) && { windowShown: true }),
         ...(stripRows !== undefined && { stripRows }),
       };
@@ -1712,41 +1704,37 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     relaunchSession: async (sid, pid, active) => {
       const latest = () => frameFeeds.latest(sid);
       const context = sessionBook.programContextOf(sid);
-      if (!keyboard || !context)
+      if (!inputs.nativeWindowSupported)
+        throw new BadVerbArgs("Juiced restarts Claude only on macOS");
+      if (!context)
         throw new BadVerbArgs(
           "The session no longer reports a terminal that can restart Claude",
         );
-      const req = latest();
-      if (req === null) linkExpired();
-      const terminal = restartTerminalOf(req.hints.tmux, keyboard, () =>
-        inputs.probe.alive(pid),
-      );
-      const relaunch = () =>
-        attachRelaunch({
-          terminal,
-          sid,
-          pid,
-          latest,
-          active: () => serving() && active(),
-          bundle: attachBundleOf(
-            inputs.rendererEntry ?? bundle.path,
-            bundle.path,
-          ),
-          home: host.home,
-          searchPath: context.environment.PATH,
-          launcher,
-          release: () => launches.release(sid),
-          launchId: randomUUID(),
-          clock,
-        });
+      // [LAW:no-silent-failure] A missing window helper is a broken install,
+      // and its error names the step that installs it.
+      const keyboard = windowHelper(bundle.path);
       handoffs.resume(sid, nameOf(sid));
       try {
-        // [LAW:no-ambient-temporal-coupling] A restart waits its turn with
-        // whatever else acts on the same keys: the pane's own acts, or the
-        // one Mac keyboard every terminal outside tmux shares.
-        await (terminal.kind === "pane"
-          ? acts.inPaneTurn(terminal.hint, relaunch)
-          : acts.inKeyboardTurn(relaunch));
+        await acts.inKeyboardTurn(() =>
+          attachRelaunch({
+            keyboard,
+            sid,
+            pid,
+            latest,
+            active: () => serving() && active(),
+            bundle: attachBundleOf(
+              inputs.rendererEntry ?? bundle.path,
+              bundle.path,
+            ),
+            home: host.home,
+            searchPath: context.environment.PATH,
+            launcher,
+            release: () => launches.release(sid),
+            launchId: randomUUID(),
+            clock,
+            alive: (pid) => inputs.probe.alive(pid),
+          }),
+        );
       } catch (error) {
         handoffs.end(sid, "relaunch failed");
         throw error;

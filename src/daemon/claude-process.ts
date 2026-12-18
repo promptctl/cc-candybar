@@ -9,7 +9,6 @@ interface RecordFact {
   readonly sid: SessionId;
   readonly pid: number;
   readonly start: string;
-  readonly domain: string;
 }
 
 // [LAW:one-source-of-truth] When the interactive Claude Code process `pid`
@@ -80,14 +79,12 @@ function record(file: string): RecordFact | null {
     if (
       !sid.ok ||
       !Number.isSafeInteger(data.pid) ||
-      typeof data.procStart !== "string" ||
-      typeof data.pidDomain !== "string"
+      typeof data.procStart !== "string"
     )
       throw new Error(`invalid identity in Claude record at ${file}`);
     return {
       sid: sid.id,
       pid: data.pid,
-      domain: data.pidDomain,
       start: data.procStart,
     };
   } finally {

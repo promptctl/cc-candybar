@@ -1,5 +1,5 @@
-// A Juiced click sends Ctrl+C in Claude's terminal, then starts the native
-// client there. Only the private socket carries the launch plan.
+// A Juiced click sends Ctrl+C in the selected Mac terminal, then starts
+// the native client there. Only the private socket carries the launch plan.
 import {
   PREPARE_ATTACH_MS,
   RESTART_MS,
@@ -28,9 +28,9 @@ import {
   carriedArgs,
   relaunchCommandsOf,
   relaunchOf,
+  resumeLineOf,
   startsUnder,
 } from "../agents/launch.js";
-import { shellCommandLine } from "../agent-command.js";
 import { programOn, regularFileWith } from "../path-search.js";
 import type { Launcher } from "../proc/launcher.js";
 import {
@@ -40,53 +40,25 @@ import {
 } from "../package-layout.js";
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import { sleep, type Timekeeper } from "../time.js";
-import { runTmuxAsync, type Commands } from "../proc/tmux.js";
-import { restartKeysOf, type TmuxHint, type TmuxState } from "../tmux-hint.js";
 import { launcherFollows } from "./foundations/protocol.js";
 import type { SessionId } from "./foundations/session-id.js";
 import { BadVerbArgs } from "./foundations/verb-error.js";
+import { diagnosticMessage } from "../utils/describe-value.js";
 import type { UndoRelease } from "./launched-sessions.js";
 import { recordNamesSession } from "./claude-process.js";
+import { restartTarget } from "../agents/restart-target.js";
 
 const NATIVE_HANDOFF = "candybar-attach-session-v6";
+const ATTACH_SESSION = "attach-session";
 // Mirrored in rust-client/src/attach_session.rs by check-protocol.
 const HELPER_SAYS = {
   spawned: "spawned",
 } as const;
 
-// [LAW:types-are-the-program] Where a restart's keys reach Claude: its own
-// tmux pane, addressed by id, along with whether the selected process still
-// runs, or the macOS window helper, which types into the terminal in front.
-export type RestartTerminal =
-  | {
-      readonly kind: "pane";
-      readonly hint: TmuxHint;
-      readonly running: () => boolean;
-    }
-  | { readonly kind: "keyboard"; readonly helper: string };
-
-// The route for a session's tmux, from the one choice the bar's offer of the
-// restart also reads.
-export function restartTerminalOf(
-  tmux: TmuxState,
-  keyboard: string,
-  running: () => boolean,
-): RestartTerminal {
-  const keys = restartKeysOf(tmux);
-  switch (keys.kind) {
-    case "keyboard":
-      return { kind: "keyboard", helper: keyboard };
-    case "pane":
-      return { kind: "pane", hint: keys.hint, running };
-    case "refused":
-      return refuse(keys.reason);
-  }
-}
-
 interface Relaunch {
   sid: SessionId;
   pid: number;
-  terminal: RestartTerminal;
+  keyboard: string;
   latest(): CheckedRenderRequest | null;
   active(): boolean;
   bundle: string;
@@ -102,17 +74,11 @@ interface Relaunch {
   // and the helper's hold carries.
   launchId: string;
   clock: Timekeeper;
+  // Whether a process with this pid still exists.
+  alive(pid: number): boolean;
 }
 function refuse(reason: string): never {
   throw new BadVerbArgs(reason);
-}
-
-// [LAW:single-enforcer] The one wording for a click whose session no longer
-// reports the process the click was drawn for.
-export function linkExpired(): never {
-  refuse(
-    "This renderer link has expired. Open the renderer picker in the current session.",
-  );
 }
 
 function transcriptExists(file: string): boolean {
@@ -140,61 +106,6 @@ export function reportsRelaunchedSession(
     req.sighting.pid === req.hints.parentPid &&
     launcherFollows(req.hints)
   );
-}
-
-// [LAW:one-source-of-truth] exception: the keyboard's interrupt loop runs in
-// the window helper (bar-window-native/Restart.swift), which posts its own
-// keys, so its cadence and its limit are spelled there again: Ctrl+C every
-// 160 ms, giving up after 8 s. Claude Code exits on the second press.
-const INTERRUPT_EVERY_MS = 160;
-const INTERRUPTS = 50;
-
-// [LAW:no-ambient-temporal-coupling] Ctrl+C repeats only while the selected
-// process runs, so a line typed after it reaches the shell and never the
-// agent's prompt. An agent that outlasts every press is refused by name
-// before anything is typed.
-export async function interruptUntilExit(
-  name: string,
-  running: () => boolean,
-  interrupt: () => Promise<void>,
-  wait: () => Promise<void>,
-): Promise<void> {
-  for (let pressed = 0; running(); pressed += 1) {
-    if (pressed === INTERRUPTS) refuse(`${name} did not exit after Ctrl+C`);
-    await interrupt();
-    await wait();
-  }
-}
-
-// Every key names Claude's pane, never tmux's active one.
-// [LAW:one-source-of-truth] exception: the claude-input edge is the one way
-// a line is typed into an agent's prompt, pasted because an agent reads a
-// fast run of keys as a paste and takes the Enter after it as a newline. This
-// line goes to the shell once the agent has exited, and a shell reads no
-// paste by its timing, so keys carry the line and its Enter.
-async function restartInPane(
-  launcher: Pick<Launcher, "launch">,
-  name: string,
-  hint: TmuxHint,
-  running: () => boolean,
-  command: string,
-  clock: Timekeeper,
-  signal: AbortSignal,
-): Promise<void> {
-  const keys = async (commands: Commands) => {
-    const run = await runTmuxAsync(launcher, hint, "terminal.attach", commands);
-    if (run.kind !== "ok") refuse(run.reason);
-  };
-  await interruptUntilExit(
-    name,
-    running,
-    () => keys([["send-keys", "-t", hint.pane, "C-c"]]),
-    () => sleep(clock, "wait for Claude to exit", INTERRUPT_EVERY_MS, signal),
-  );
-  await keys([
-    ["send-keys", "-t", hint.pane, "-l", command],
-    ["send-keys", "-t", hint.pane, "Enter"],
-  ]);
 }
 
 // The in-terminal helper verifies the connecting daemon PID.
@@ -234,19 +145,16 @@ async function contact(
 export async function attachRelaunch(task: Relaunch): Promise<void> {
   const { sid, pid, launcher, clock, searchPath } = task;
   function source() {
+    const expired =
+      "This renderer link has expired. Open the renderer picker in the current session.";
     const req = task.latest();
-    if (
-      !task.active() ||
-      req === null ||
-      req.hints.ssh ||
-      req.sighting.sessionId !== sid ||
-      req.sighting.pid !== pid ||
-      req.hints.parentPid !== pid ||
-      launcherFollows(req.hints)
-    )
-      linkExpired();
-    const agent = relaunchOf(agentOf(req.sighting.agent));
-    if (agent === null) refuse("This session's agent cannot be relaunched");
+    if (!task.active() || req === null || req.sighting.sessionId !== sid)
+      refuse(expired);
+    const target = restartTarget(req);
+    if (target.kind === "no-driver")
+      refuse("This session's agent cannot be relaunched");
+    if (target.kind === "elsewhere" || target.pid !== pid) refuse(expired);
+    const { agent } = target;
     const { displayName: name } = agent;
     // The session's own process records, from the data directory its
     // environment named at the checkpoint.
@@ -278,6 +186,11 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
   if (!transcript || !path.isAbsolute(transcript) || !startsUnder(birth, sid))
     refuse(`${name} has not reported a resumable session and transcript`);
   const hadTranscript = transcriptExists(transcript);
+  // [LAW:one-source-of-truth] The line a person types to resume is the one
+  // the bar copies: it starts no launch and names none.
+  const resumeLine = resumeLineOf(agentOf(req.sighting.agent), req.sighting);
+  if (resumeLine === null)
+    refuse(`${name} has no resume command for this session`);
   if (!hadTranscript && req.sighting.facts?.context?.currentUsage !== null)
     refuse(
       "The conversation transcript is unavailable. The current session is still open.",
@@ -316,24 +229,30 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
   );
   let peer: Awaited<ReturnType<typeof contact>> | undefined;
   let undo: UndoRelease | undefined;
+  // [LAW:no-silent-failure] Set once the keyboard has entered the command,
+  // until the replacement starts: every failure in between says how to
+  // resume. A failure before then says so only if Claude has exited.
+  let recovery: string | undefined;
   const owner = String(process.pid);
-  async function native(bin: string, args: string[]) {
-    const r = await launcher.launch({
+  const launch = (bin: string, args: string[], budgetMs: number) =>
+    launcher.launch({
       bin,
       args,
       cwd: "/",
       environment: {},
       category: "terminal.attach",
       signal: client.signal,
-      timeoutMs: span(PREPARE_ATTACH_MS),
+      timeoutMs: span(budgetMs),
     });
+  async function native(bin: string, args: string[]) {
+    const r = await launch(bin, args, PREPARE_ATTACH_MS);
     if (!r.ok) refuse(failureText(r));
     return r.stdout.trim();
   }
 
   try {
     const hello: unknown = JSON.parse(
-      await native(helper, ["attach-session", "--inspect", String(pid)]),
+      await native(helper, [ATTACH_SESSION, "--inspect", String(pid)]),
     );
     if (
       !hello ||
@@ -411,42 +330,38 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     );
     // [LAW:no-ambient-temporal-coupling] Release before the first operation
     // that can stop the old agent. A stale close cannot end the new launch.
-    const juiced = path.join(directory, "juiced");
-    symlinkSync(helper, juiced);
+    symlinkSync(helper, path.join(directory, "juiced"));
     undo = task.release();
-    const { terminal } = task;
-    // [LAW:one-source-of-truth] exception: the window helper spells this
-    // line again for the keyboard (bar-window-native/Restart.swift). It is
-    // handed the directory and owner, never a line to type, so that it checks
-    // both before typing anything.
-    await (terminal.kind === "pane"
-      ? restartInPane(
-          launcher,
-          name,
-          terminal.hint,
-          terminal.running,
-          `${juiced} attach-session ${owner}`,
-          clock,
-          client.signal,
-        )
-      : native(terminal.helper, [
-          "restart",
-          String(pid),
-          hello.birth,
-          directory,
-          owner,
-        ]));
+    // [LAW:one-source-of-truth] The command typed into the terminal is
+    // written here, beside the link and the subcommand the helper runs.
+    // The keyboard owns its own deadlines inside the restart's window.
+    const pressed = await launch(
+      task.keyboard,
+      [
+        "restart",
+        String(pid),
+        hello.birth,
+        owner,
+        `${path.join(directory, "juiced")} ${ATTACH_SESSION} ${owner}`,
+      ],
+      RESTART_MS,
+    );
+    // [LAW:one-source-of-truth] Whether Claude exited is read from the
+    // process table, whichever way the keyboard stopped.
+    if (!pressed.ok)
+      refuse(
+        task.alive(pid)
+          ? failureText(pressed)
+          : `${failureText(pressed)}. ${name} has exited. Clear any partial command in its terminal, then run ${resumeLine}`,
+      );
+    recovery = `Resume the saved session with ${resumeLine}`;
     peer = await contact(address, clock, client.signal);
     const { socket, replies } = peer;
     socket.write(plan + "\n");
-    // [LAW:one-source-of-truth] A start that failed offers the agent's
-    // own resume command for the saved session, so it carries the
-    // session's directory, data directory and added ones.
     if ((await replies.next()).value !== HELPER_SAYS.spawned)
-      refuse(
-        `${name} could not start. Resume the saved session with ${shellCommandLine(commands.resume)}.`,
-      );
+      refuse(`${name} could not start. Its terminal shows why.`);
     undo = undefined;
+    recovery = undefined;
     while (!reportsRelaunchedSession(task.latest(), sid, pid, task.launchId)) {
       if (client.signal.aborted)
         refuse(
@@ -460,11 +375,17 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     }
   } catch (error) {
     undo?.();
-    if (client.signal.aborted && !(error instanceof BadVerbArgs))
-      refuse(
-        `${name} relaunch timed out. Check the session's terminal before trying again.`,
-      );
-    throw error;
+    const failure =
+      client.signal.aborted && !(error instanceof BadVerbArgs)
+        ? new BadVerbArgs(
+            `${name} relaunch timed out. Check the session's terminal before trying again.`,
+          )
+        : error;
+    if (recovery === undefined) throw failure;
+    const said = `${diagnosticMessage(failure)} ${recovery}`;
+    throw failure instanceof BadVerbArgs
+      ? new BadVerbArgs(said)
+      : new Error(said, { cause: failure });
   } finally {
     peer?.close();
     timeout();

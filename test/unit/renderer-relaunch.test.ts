@@ -1,10 +1,7 @@
 import {
   attachRelaunch,
-  interruptUntilExit,
   reportsRelaunchedSession,
-  restartTerminalOf,
 } from "../../src/daemon/attach-relaunch";
-import { malformedTmuxError, restartKeysOf } from "../../src/tmux-hint";
 import { ANTIGRAVITY_AGENT_DEF } from "../../src/agents/antigravity";
 import { heldClock } from "../helpers/held-clock";
 import { contextOf } from "../helpers/main-renderer";
@@ -24,6 +21,7 @@ import { publishLink } from "../../src/daemon/foundations/frame-publication";
 import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { TEST_SIGNER } from "../helpers/link-signer";
+import { restartTarget } from "../../src/agents/restart-target";
 
 const session = sessionIdOf("recorded-session");
 const issuer = { session, renderer: DEFAULT_RENDERER_NAME };
@@ -238,7 +236,7 @@ test("a live session whose agent has no relaunch driver is refused for that reas
     attachRelaunch({
       sid: session,
       pid: 12,
-      terminal: { kind: "keyboard", helper: "/unused" },
+      keyboard: "/unused",
       latest: () => live,
       active: () => true,
       bundle: "/nowhere/bundle.js",
@@ -250,75 +248,30 @@ test("a live session whose agent has no relaunch driver is refused for that reas
       },
       launchId: "launch-2",
       clock: heldClock(new Date(0)),
+      alive: () => true,
     }),
   ).rejects.toThrow("This session's agent cannot be relaunched");
 });
 
-test("a restart reaches Claude through its own tmux pane, and through the Mac keyboard only outside tmux", () => {
-  const hint = { socket: "/tmp/tmux", server: 9, pane: "%1", truecolor: null };
-  const running = () => true;
-  // The keyboard types into tmux's active pane, so a session in a pane never
-  // takes it, even where it is installed.
-  expect(restartTerminalOf(hint, "/bin/window-helper", running)).toEqual({
-    kind: "pane",
-    hint,
-    running,
-  });
-  expect(restartTerminalOf(null, "/bin/window-helper", running)).toEqual({
-    kind: "keyboard",
-    helper: "/bin/window-helper",
-  });
-  expect(() =>
-    restartTerminalOf({ malformed: "nonsense" }, "/bin/window-helper", running),
-  ).toThrow(malformedTmuxError("nonsense"));
-});
-
-test("the bar offers a restart for exactly the sessions a restart can reach", () => {
-  const hint = { socket: "/tmp/tmux", server: 9, pane: "%1", truecolor: null };
-  for (const tmux of [hint, null, { malformed: "nonsense" }]) {
-    const offered = restartKeysOf(tmux).kind !== "refused";
-    const reached = (() => {
-      try {
-        restartTerminalOf(tmux, "/bin/window-helper", () => true);
-        return true;
-      } catch {
-        return false;
-      }
-    })();
-    expect({ tmux, offered }).toEqual({ tmux, offered: reached });
-  }
-  expect(restartKeysOf({ malformed: "nonsense" })).toEqual({
-    kind: "refused",
-    reason: malformedTmuxError("nonsense"),
-  });
-});
-
-test("Ctrl+C repeats until the agent exits, and an agent that outlasts every press is refused before anything is typed", async () => {
-  const interrupted = async (exitsAfter: number) => {
-    const log: string[] = [];
-    let presses = 0;
-    const outcome = await interruptUntilExit(
-      "Claude Code",
-      () => presses < exitsAfter,
-      async () => {
-        presses += 1;
-        log.push("C-c");
-      },
-      async () => {
-        log.push("wait");
-      },
-    ).then(
-      () => "exited",
-      (error: Error) => error.message,
-    );
-    return { outcome, log };
+// The picker offers Juiced, and the click acts, only for a local Claude that
+// is the statusline's own parent and not yet attached.
+test("a restart targets only the local, unattached process that ran the statusline", () => {
+  const req = contextOf(session);
+  const local = {
+    hints: { ...req.hints, ssh: false, parentPid: 12, attachPid: undefined },
+    sighting: { ...req.sighting, agent: CLAUDE_CODE_AGENT.id, pid: 12 },
   };
-  expect(await interrupted(2)).toEqual({
-    outcome: "exited",
-    log: ["C-c", "wait", "C-c", "wait"],
-  });
-  const stuck = await interrupted(Infinity);
-  expect(stuck.outcome).toBe("Claude Code did not exit after Ctrl+C");
-  // 8 s of presses at the window helper's cadence, as its keyboard gives up.
-  expect(stuck.log.filter((key) => key === "C-c")).toHaveLength(50);
+  expect(restartTarget(local)).toMatchObject({ kind: "restartable", pid: 12 });
+  for (const hints of [
+    { ...local.hints, ssh: true },
+    { ...local.hints, attachPid: 12 },
+    { ...local.hints, parentPid: 13 },
+  ])
+    expect(restartTarget({ ...local, hints })).toEqual({ kind: "elsewhere" });
+  expect(
+    restartTarget({
+      ...local,
+      sighting: { ...local.sighting, agent: ANTIGRAVITY_AGENT_DEF.id },
+    }),
+  ).toEqual({ kind: "no-driver" });
 });

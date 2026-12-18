@@ -56,8 +56,7 @@ async function read(
   return { kind: "screen", snapshot };
 }
 
-// [LAW:one-source-of-truth] The one way a line is typed into an agent's
-// prompt in a pane: it goes
+// [LAW:one-source-of-truth] The one way a line is typed into a pane: it goes
 // in as a BRACKETED paste then Enter, in one tmux call. Sent as keys, a long
 // line reads as a paste and swallows the Enter after it as a newline; the
 // paste's end marker makes the Enter a keystroke whatever the timing. The

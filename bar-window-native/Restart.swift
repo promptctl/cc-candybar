@@ -1,9 +1,11 @@
 import AppKit
 import Carbon
 
-// [LAW:effects-at-boundaries] Keep the first focused text area and its app.
-// An OSC 8 URL can be opened from a terminal with many tabs or split views.
-// A fresh mark on Claude's tty identifies the view that opened the link.
+// [LAW:no-ambient-temporal-coupling] Every key re-checks the focused text
+// area and app captured at the start. An OSC 8 URL can be opened from a
+// terminal with many tabs or split views. A fresh mark on Claude's tty
+// identifies the view that shows Claude. Keys go wherever that view sends
+// them; a multiplexer inside it chooses the pane.
 private struct Keyboard {
     let app: AXUIElement
     let text: AXUIElement
@@ -37,7 +39,9 @@ private struct Keyboard {
         }
     }
 
-    func contains(_ token: String) throws -> Bool {
+    // [LAW:parse-dont-validate] nil is a text area that would not return its
+    // text, which is not the same answer as text without the token.
+    func contains(_ token: String) throws -> Bool? {
         try verify()
         // Read only the last part of the terminal. No scrollback leaves this process.
         guard let count = attribute(text, kAXNumberOfCharactersAttribute) as? Int else {
@@ -46,7 +50,7 @@ private struct Keyboard {
         let length = min(count, 4096)
         var range = CFRange(location: count - length, length: length)
         guard let value = AXValueCreate(.cfRange, &range),
-              let tail = parameter(text, kAXStringForRangeParameterizedAttribute, value) as? String else { return false }
+              let tail = parameter(text, kAXStringForRangeParameterizedAttribute, value) as? String else { return nil }
         return tail.filter { !$0.isNewline }.contains(token)
     }
 
@@ -77,48 +81,60 @@ func interruptClaude(running: () throws -> Bool, interrupt: () throws -> Void,
     }
 }
 
-func restartClaude(pid: pid_t, birth: String, directory: String, owner: pid_t) throws {
-    guard directory.range(of: #"^/tmp/candybar-resume-[A-Za-z0-9]{6}\z"#, options: .regularExpression) != nil,
-          owner == getppid() else { throw LocationFailure("Invalid Juiced restart request") }
+// The daemon that started this helper writes the command. The helper only
+// types it once Claude has exited.
+func restartClaude(pid: pid_t, birth: String, owner: pid_t, command: String) throws {
+    guard owner == getppid() else { throw LocationFailure("Invalid Juiced restart request") }
     let keyboard = try Keyboard()
     guard let initial = try runningProcess(pid), initial.kp_proc.p_stat != SZOMB else {
         throw LocationFailure("This Claude session has already ended")
     }
     let stamp = initial.kp_proc.p_starttime
-    guard "\(stamp.tv_sec).\(stamp.tv_usec)" == birth,
-          let name = devname(initial.kp_eproc.e_tdev, S_IFCHR) else {
+    guard "\(stamp.tv_sec).\(stamp.tv_usec)" == birth else {
+        throw LocationFailure("This Claude process changed after the click")
+    }
+    guard let name = devname(initial.kp_eproc.e_tdev, S_IFCHR) else {
         throw LocationFailure("Claude's original terminal is no longer available")
+    }
+    // Ctrl+C reaches the terminal's foreground process group, which must be
+    // Claude's, not a program in front of a suspended Claude.
+    guard initial.kp_eproc.e_tpgid == initial.kp_eproc.e_pgid else {
+        throw LocationFailure("Claude is not in the foreground of its terminal")
     }
     let tty = "/dev/" + String(cString: name)
     let fd = open(tty, O_WRONLY | O_NOCTTY | O_NONBLOCK | O_CLOEXEC)
     guard fd >= 0 else { throw LocationFailure("Cannot identify Claude's terminal") }
     defer { close(fd) }
-    let mark = "Juiced " + directory.suffix(6)
+    let mark = "Juiced " + UUID().uuidString.prefix(6)
     let notice = "\r\n" + mark + "\r\n"
     guard notice.withCString({ write(fd, $0, notice.utf8.count) }) == notice.utf8.count else {
         throw LocationFailure("Cannot mark Claude's terminal")
     }
     func awaitText(_ token: String, failure: String) throws {
         let until = ProcessInfo.processInfo.systemUptime + 1.5
-        while try !keyboard.contains(token) {
-            guard ProcessInfo.processInfo.systemUptime < until else { throw LocationFailure(failure) }
+        var seen = try keyboard.contains(token)
+        while seen != true {
+            guard ProcessInfo.processInfo.systemUptime < until else {
+                throw LocationFailure(seen == nil
+                    ? "The selected terminal did not return its text through Accessibility"
+                    : failure)
+            }
             usleep(25_000)
+            seen = try keyboard.contains(token)
         }
     }
     try awaitText(mark, failure: "Select the terminal running this Claude session and try again")
     let deadline = ProcessInfo.processInfo.systemUptime + 8
     try interruptClaude(running: {
+        // Another process at this pid means Claude has exited.
         guard let current = try runningProcess(pid) else { return false }
         let now = current.kp_proc.p_starttime
-        guard now.tv_sec == stamp.tv_sec, now.tv_usec == stamp.tv_usec else {
-            throw LocationFailure("The selected process changed during restart")
-        }
-        return current.kp_proc.p_stat != SZOMB
+        return now.tv_sec == stamp.tv_sec && now.tv_usec == stamp.tv_usec
+            && current.kp_proc.p_stat != SZOMB
     }, interrupt: {
         try keyboard.key(kVK_ANSI_C, flags: .maskControl)
     }, wait: { usleep(160_000) }, expired: { ProcessInfo.processInfo.systemUptime >= deadline })
 
-    let command = directory + "/juiced attach-session \(owner)"
     for character in command {
         try keyboard.key(kVK_ANSI_A, string: String(character))
     }
