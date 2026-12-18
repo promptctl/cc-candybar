@@ -57,9 +57,9 @@ To replay the session captured by `pnpm test:webkit`, use its recording as input
 CANDYBAR_REPLAY_INPUT="$RESULTS/window-session.json.gz" pnpm test:process --runInBand --testPathPatterns=window-session-replay
 ```
 
-The fixture exercises pending content in a narrow pane, menu fitting, local color changes, a visible pointer trail and two menu presses. The capture preserves callback timestamps for replay. It cannot establish natural presentation cadence.
+The fixture exercises pending content in a narrow pane, a menu laid out behind the one row Claude still prints and then given its rows, local color changes, a visible pointer trail and two menu presses. The capture preserves callback timestamps for replay. It cannot establish natural presentation cadence. The capture names a placeholder host, user and home.
 
-The player checks fitted rows, glyph targets, accepted local paints, native activation messages and requested heights against the recording. Chrome uses its own font advances to check the pending cell. It also checks the final row against the viewport and the published CSS images against the palette canvases. The suite exercises both standard and double display scale.
+The player checks fitted rows, glyph targets, accepted local paints, native activation messages and requested heights against the recording. Chrome uses its own font advances to check the pending cell. At each menu checkpoint it also checks that every row is one terminal cell tall and that a viewport shorter than the menu can scroll to its last row. The staged stylesheet applies the packaged rules to the player’s canvases, so the check reads the images each row and run displays. The suite exercises both standard and double display scale.
 
 ### Follow a live terminal across a window change
 
