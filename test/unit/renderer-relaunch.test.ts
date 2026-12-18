@@ -21,6 +21,7 @@ import { publishLink } from "../../src/daemon/foundations/frame-publication";
 import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { TEST_SIGNER } from "../helpers/link-signer";
+import { restartTarget } from "../../src/agents/restart-target";
 
 const session = sessionIdOf("recorded-session");
 const issuer = { session, renderer: DEFAULT_RENDERER_NAME };
@@ -249,4 +250,27 @@ test("a live session whose agent has no relaunch driver is refused for that reas
       clock: heldClock(new Date(0)),
     }),
   ).rejects.toThrow("This session's agent cannot be relaunched");
+});
+
+// The picker offers Juiced, and the click acts, only for a local Claude that
+// is the statusline's own parent and not yet attached.
+test("a restart targets only the local, unattached process that ran the statusline", () => {
+  const req = contextOf(session);
+  const local = {
+    hints: { ...req.hints, ssh: false, parentPid: 12, attachPid: undefined },
+    sighting: { ...req.sighting, agent: CLAUDE_CODE_AGENT.id, pid: 12 },
+  };
+  expect(restartTarget(local)).toMatchObject({ kind: "restartable", pid: 12 });
+  for (const hints of [
+    { ...local.hints, ssh: true },
+    { ...local.hints, attachPid: 12 },
+    { ...local.hints, parentPid: 13 },
+  ])
+    expect(restartTarget({ ...local, hints })).toEqual({ kind: "elsewhere" });
+  expect(
+    restartTarget({
+      ...local,
+      sighting: { ...local.sighting, agent: ANTIGRAVITY_AGENT_DEF.id },
+    }),
+  ).toEqual({ kind: "no-driver" });
 });

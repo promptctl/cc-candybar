@@ -46,6 +46,7 @@ import { BadVerbArgs } from "./foundations/verb-error.js";
 import { diagnosticMessage } from "../utils/describe-value.js";
 import type { UndoRelease } from "./launched-sessions.js";
 import { recordNamesSession } from "./claude-process.js";
+import { restartTarget } from "../agents/restart-target.js";
 
 const NATIVE_HANDOFF = "candybar-attach-session-v6";
 const ATTACH_SESSION = "attach-session";
@@ -142,21 +143,16 @@ async function contact(
 export async function attachRelaunch(task: Relaunch): Promise<void> {
   const { sid, pid, launcher, clock, searchPath } = task;
   function source() {
+    const expired =
+      "This renderer link has expired. Open the renderer picker in the current session.";
     const req = task.latest();
-    if (
-      !task.active() ||
-      req === null ||
-      req.hints.ssh ||
-      req.sighting.sessionId !== sid ||
-      req.sighting.pid !== pid ||
-      req.hints.parentPid !== pid ||
-      launcherFollows(req.hints)
-    )
-      refuse(
-        "This renderer link has expired. Open the renderer picker in the current session.",
-      );
-    const agent = relaunchOf(agentOf(req.sighting.agent));
-    if (agent === null) refuse("This session's agent cannot be relaunched");
+    if (!task.active() || req === null || req.sighting.sessionId !== sid)
+      refuse(expired);
+    const target = restartTarget(req);
+    if (target.kind === "no-driver")
+      refuse("This session's agent cannot be relaunched");
+    if (target.kind === "elsewhere" || target.pid !== pid) refuse(expired);
+    const { agent } = target;
     const { displayName: name } = agent;
     // The session's own process records, from the data directory its
     // environment named at the checkpoint.

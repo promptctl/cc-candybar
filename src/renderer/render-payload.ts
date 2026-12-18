@@ -30,7 +30,8 @@ import {
 } from "../render/strip.js";
 import { applyStatuslineReserve } from "../utils/terminal-width.js";
 import { agentOf } from "../agents/registry.js";
-import { relaunchOf, resumeLineOf } from "../agents/launch.js";
+import { restartTarget, type RestartTarget } from "../agents/restart-target.js";
+import { resumeLineOf } from "../agents/launch.js";
 import { candybarCommandOf } from "../package-layout.js";
 import type { DrawFact } from "../config/payload-inputs.js";
 import type { SettingName } from "../config/setting-projections.js";
@@ -1052,6 +1053,11 @@ export function composePayload(
   const { home, location } = inputs;
   const resumeCommand = resumeLineOf(agentOf(sighting.agent), sighting);
   const bundle = hints.client?.bundle;
+  // [LAW:dataflow-not-control-flow] Without the Mac keyboard no session here
+  // can be restarted, so none is offered.
+  const restart: RestartTarget = facts.displays.macKeyboard
+    ? restartTarget({ hints, sighting })
+    : { kind: "elsewhere" };
 
   const payload: ViewPayload = {
     ...hookFieldsOf(sighting),
@@ -1061,12 +1067,7 @@ export function composePayload(
     displays: {
       ...facts.displays,
       attached: launcherFollows(hints),
-      ...(facts.displays.macKeyboard &&
-        !hints.ssh &&
-        !launcherFollows(hints) &&
-        relaunchOf(agentOf(sighting.agent)) !== null &&
-        hints.parentPid === sighting.pid &&
-        sighting.pid && { relaunchPid: sighting.pid }),
+      ...(restart.kind === "restartable" && { relaunchPid: restart.pid }),
     },
     ...(tmuxPane !== null && {
       tmux: {
