@@ -50,8 +50,6 @@ import { restartTarget } from "../agents/restart-target.js";
 
 const NATIVE_HANDOFF = "candybar-attach-session-v6";
 const ATTACH_SESSION = "attach-session";
-// The keyboard helper's exit status for a failure after Claude exited.
-const CLAUDE_ENDED_EXIT = 3;
 // Mirrored in rust-client/src/attach_session.rs by check-protocol.
 const HELPER_SAYS = {
   spawned: "spawned",
@@ -76,6 +74,8 @@ interface Relaunch {
   // and the helper's hold carries.
   launchId: string;
   clock: Timekeeper;
+  // Whether a process with this pid still exists.
+  alive(pid: number): boolean;
 }
 function refuse(reason: string): never {
   throw new BadVerbArgs(reason);
@@ -229,12 +229,12 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
   );
   let peer: Awaited<ReturnType<typeof contact>> | undefined;
   let undo: UndoRelease | undefined;
-  // [LAW:no-silent-failure] Set from the keyboard's report that Claude
-  // exited until the replacement starts: every failure in between says how
-  // to resume. A failure before then leaves Claude running, and says so.
+  // [LAW:no-silent-failure] Set once the keyboard has entered the command,
+  // until the replacement starts: every failure in between says how to
+  // resume. A failure before then says so only if Claude has exited.
   let recovery: string | undefined;
   const owner = String(process.pid);
-  const launch = (bin: string, args: string[]) =>
+  const launch = (bin: string, args: string[], budgetMs: number) =>
     launcher.launch({
       bin,
       args,
@@ -242,10 +242,10 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
       environment: {},
       category: "terminal.attach",
       signal: client.signal,
-      timeoutMs: span(PREPARE_ATTACH_MS),
+      timeoutMs: span(budgetMs),
     });
   async function native(bin: string, args: string[]) {
-    const r = await launch(bin, args);
+    const r = await launch(bin, args, PREPARE_ATTACH_MS);
     if (!r.ok) refuse(failureText(r));
     return r.stdout.trim();
   }
@@ -334,18 +334,25 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     undo = task.release();
     // [LAW:one-source-of-truth] The command typed into the terminal is
     // written here, beside the link and the subcommand the helper runs.
-    const pressed = await launch(task.keyboard, [
-      "restart",
-      String(pid),
-      hello.birth,
-      owner,
-      `${path.join(directory, "juiced")} ${ATTACH_SESSION} ${owner}`,
-    ]);
+    // The keyboard owns its own deadlines inside the restart's window.
+    const pressed = await launch(
+      task.keyboard,
+      [
+        "restart",
+        String(pid),
+        hello.birth,
+        owner,
+        `${path.join(directory, "juiced")} ${ATTACH_SESSION} ${owner}`,
+      ],
+      RESTART_MS,
+    );
+    // [LAW:one-source-of-truth] Whether Claude exited is read from the
+    // process table, whichever way the keyboard stopped.
     if (!pressed.ok)
       refuse(
-        pressed.reason === "non-zero" && pressed.exitCode === CLAUDE_ENDED_EXIT
-          ? `${failureText(pressed)}. ${name} has exited. Clear any partial command in its terminal, then run ${resumeLine}`
-          : failureText(pressed),
+        task.alive(pid)
+          ? failureText(pressed)
+          : `${failureText(pressed)}. ${name} has exited. Clear any partial command in its terminal, then run ${resumeLine}`,
       );
     recovery = `Resume the saved session with ${resumeLine}`;
     peer = await contact(address, clock, client.signal);

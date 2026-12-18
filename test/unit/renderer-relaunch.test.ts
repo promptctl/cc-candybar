@@ -248,6 +248,7 @@ test("a live session whose agent has no relaunch driver is refused for that reas
       },
       launchId: "launch-2",
       clock: heldClock(new Date(0)),
+      alive: () => true,
     }),
   ).rejects.toThrow("This session's agent cannot be relaunched");
 });

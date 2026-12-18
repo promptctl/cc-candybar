@@ -1732,6 +1732,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
             release: () => launches.release(sid),
             launchId: randomUUID(),
             clock,
+            alive: (pid) => inputs.probe.alive(pid),
           }),
         );
       } catch (error) {

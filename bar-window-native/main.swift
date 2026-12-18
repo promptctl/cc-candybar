@@ -28,7 +28,7 @@ if args.count == 6, args[1] == "restart", let pid = pid_t(args[2]), pid > 1, let
         exit(EXIT_SUCCESS)
     } catch {
         fputs("\(error.localizedDescription)\n", stderr)
-        exit(error is ClaudeEnded ? CLAUDE_ENDED_EXIT : EXIT_FAILURE)
+        exit(EXIT_FAILURE)
     }
 }
 if args.count == 5, args[1] == "renderer" {

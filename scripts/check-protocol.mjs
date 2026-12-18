@@ -743,11 +743,6 @@ const CHECKS = [
     rust: lit(RS_MAIN, /^\s+\("([\w-]+)", attach_session::run\),$/m),
   },
   {
-    label: "the keyboard helper's exit status once Claude has exited",
-    ts: num(TS_ATTACH_RELAUNCH, /^const CLAUDE_ENDED_EXIT = (\d+);$/m),
-    swift: num("bar-window-native/Restart.swift", /^let CLAUDE_ENDED_EXIT: Int32 = (\d+)$/m),
-  },
-  {
     label: "the relaunch plan's keys",
     ts: memberSet(
       TS_ATTACH_RELAUNCH,
@@ -773,7 +768,7 @@ const MIRRORS = {
   rust: "Rust",
   push: "statusline push",
   launcher: "attach launcher",
-  swift: "Swift",
+  swift: "Swift URL handler",
 };
 const failures = [];
 for (const row of CHECKS) {

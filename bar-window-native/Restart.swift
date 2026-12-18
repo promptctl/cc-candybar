@@ -81,15 +81,6 @@ func interruptClaude(running: () throws -> Bool, interrupt: () throws -> Void,
     }
 }
 
-// The exit status for a failure after Claude exited: the person's
-// conversation then waits on the resume command, so the daemon says so.
-let CLAUDE_ENDED_EXIT: Int32 = 3
-
-struct ClaudeEnded: LocalizedError {
-    let failure: Error
-    var errorDescription: String? { failure.localizedDescription }
-}
-
 // The daemon that started this helper writes the command. The helper only
 // types it once Claude has exited.
 func restartClaude(pid: pid_t, birth: String, owner: pid_t, command: String) throws {
@@ -104,6 +95,11 @@ func restartClaude(pid: pid_t, birth: String, owner: pid_t, command: String) thr
     }
     guard let name = devname(initial.kp_eproc.e_tdev, S_IFCHR) else {
         throw LocationFailure("Claude's original terminal is no longer available")
+    }
+    // Ctrl+C reaches the terminal's foreground process group, which must be
+    // Claude's, not a program in front of a suspended Claude.
+    guard initial.kp_eproc.e_tpgid == initial.kp_eproc.e_pgid else {
+        throw LocationFailure("Claude is not in the foreground of its terminal")
     }
     let tty = "/dev/" + String(cString: name)
     let fd = open(tty, O_WRONLY | O_NOCTTY | O_NONBLOCK | O_CLOEXEC)
@@ -130,23 +126,18 @@ func restartClaude(pid: pid_t, birth: String, owner: pid_t, command: String) thr
     try awaitText(mark, failure: "Select the terminal running this Claude session and try again")
     let deadline = ProcessInfo.processInfo.systemUptime + 8
     try interruptClaude(running: {
+        // Another process at this pid means Claude has exited.
         guard let current = try runningProcess(pid) else { return false }
         let now = current.kp_proc.p_starttime
-        guard now.tv_sec == stamp.tv_sec, now.tv_usec == stamp.tv_usec else {
-            throw LocationFailure("The selected process changed during restart")
-        }
-        return current.kp_proc.p_stat != SZOMB
+        return now.tv_sec == stamp.tv_sec && now.tv_usec == stamp.tv_usec
+            && current.kp_proc.p_stat != SZOMB
     }, interrupt: {
         try keyboard.key(kVK_ANSI_C, flags: .maskControl)
     }, wait: { usleep(160_000) }, expired: { ProcessInfo.processInfo.systemUptime >= deadline })
 
-    do {
-        for character in command {
-            try keyboard.key(kVK_ANSI_A, string: String(character))
-        }
-        try awaitText(command, failure: "Could not confirm the Juiced command in the selected terminal")
-        try keyboard.key(kVK_Return)
-    } catch {
-        throw ClaudeEnded(failure: error)
+    for character in command {
+        try keyboard.key(kVK_ANSI_A, string: String(character))
     }
+    try awaitText(command, failure: "Could not confirm the Juiced command in the selected terminal")
+    try keyboard.key(kVK_Return)
 }

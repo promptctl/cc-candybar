@@ -9,8 +9,9 @@ import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { contextOf } from "../helpers/main-renderer";
 import { atTestEnd, testDir } from "../helpers/test-end";
 
-// The keyboard step succeeds, or fails with the helper's exit status.
-type Step = "spawns" | { readonly exit: number; readonly said: string };
+// The keyboard step succeeds, or fails saying why, with Claude still
+// running or not.
+type Step = "spawns" | { readonly said: string; readonly alive: boolean };
 
 // One staged click: a session record, a busy Claude, the native helper's
 // inspection and the macOS keyboard, with the keyboard step as given.
@@ -95,6 +96,7 @@ function relaunch(inPane: boolean, step: Step) {
     active: () => true,
     release: () => () => {},
     clock: systemTimekeeper,
+    alive: () => step === "spawns" || step.alive,
     latest: () =>
       restarted
         ? {
@@ -135,7 +137,7 @@ function relaunch(inPane: boolean, step: Step) {
             reason: "non-zero" as const,
             stdout: "",
             stderr: step.said,
-            exitCode: step.exit,
+            exitCode: 1,
             signal: null,
           };
         peer.listen(path.join(path.dirname(link!), "launch"));
@@ -177,18 +179,18 @@ test.each([false, true])(
   },
 );
 
-// A keyboard failure says how to resume only when the helper reports that
-// Claude exited. Before that, Claude is still running in its terminal.
+// A keyboard failure says how to resume only when Claude's process has
+// exited. Before that, Claude is still running in its terminal.
 test("a restart that fails before Claude exits leaves no resume advice", async () => {
   const said = "Select the terminal running this Claude session and try again";
-  const { click } = relaunch(false, { exit: 1, said });
+  const { click } = relaunch(false, { said, alive: true });
   await expect(click).rejects.toThrow(said);
   await expect(click).rejects.not.toThrow(/Resume|has exited/);
 });
 
 test("a restart that fails after Claude exits gives the copied resume line", async () => {
   const said = "The selected terminal changed during restart";
-  const { click, sid, typed } = relaunch(false, { exit: 3, said });
+  const { click, sid, typed } = relaunch(false, { said, alive: false });
   await expect(click).rejects.toThrow(
     new RegExp(
       `${said}\\. Claude Code has exited\\. Clear any partial command in its terminal, then run .*--resume ${sid}$`,
