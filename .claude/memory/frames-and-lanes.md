@@ -46,7 +46,7 @@ While the tmux pane is followed, Claude Code's own statusline shows one small ro
 
 While a lane draws the bar, the lane is where it moves, so Claude Code's statusline draws it without running effects: polled between the lane's frames, they would only jump. Such a frame leaves the session's one motion as it stands and never counts as newer than a lane frame, because the host confirms frames in any order: a statusline frame that handed back the motion it read, or that outranked a lane frame drawn before it but confirmed after, would rewind the lane's loops.
 
-WebKit can request rows before its first visible frame. Waiting for `windowShown` or deriving the request from the current rectangle lets a short footer constrain its own replacement. The recording test in `test/integration/process/webkit-renderer-recording.test.ts` prints the ANSI reply into the terminal to catch that cycle. Use `TMPDIR=/tmp` when capturing the fixture. The temporary pipe path is part of its source identity.
+WebKit can request rows before its first visible frame. Waiting until the window shows, or deriving the request from the current rectangle, lets a short footer constrain its own replacement. A window-session capture records its temporary pipe path as part of the source's identity, so captures taken under different temporary directories differ.
 
 ## Strips
 
@@ -76,8 +76,8 @@ The launcher shares the terminal with the agent, so it writes nothing until the 
 
 `--resume` finds no conversation for a session that has no transcript yet, so such a session needs `--session-id` instead. The copied resume command chooses between starting and resuming by whether the agent has started a conversation, and Claude Code's identity counts every session as started, so its copied command passes `--resume` even before the first transcript.
 
-During a Juiced restart the transcript may first appear as Claude exits. The terminal helper in `rust-client/src/attach_session.rs` chooses between `--resume` and `--session-id` after exit. It blocks terminal signals across spawn and restores the child’s mask before exec. Ignoring them before spawn would leave Claude ignoring Ctrl+C too.
+During a Juiced restart the transcript may first appear only as Claude exits, so the helper chooses between resuming and a fresh start under the session's own id after the old process has exited. It blocks the terminal's signals across the spawn and restores the child's mask before exec, and only then ignores them itself: an ignored disposition survives exec, so ignoring them before the spawn would leave Claude ignoring Ctrl+C, while the default disposition between spawn and ignore would kill the helper and leave Claude unheld.
 
-On macOS two tabs can belong to the same terminal process and run Claude in the same project. The statusline subprocess can have no controlling tty. Use Claude’s own tty for the marker in `bar-window-native/Restart.swift`. In a two-session test, switching focus before opening the link left both Claude PIDs unchanged.
+On macOS two tabs can belong to one terminal process and run Claude in the same project, so the restart identifies its terminal by Claude's own tty. The statusline subprocess can have no controlling tty.
 
-To reproduce a stale pane on a Juiced restart, run `TMUX_PANE=%161 claude` in a different pane. The helper in `rust-client/src/attach_session.rs` already has the right ID. Replaying the old environment to fix missing links overwrote it. Test links separately by scoping `TERM_PROGRAM=iTerm.app` to the initial command in a shell where it is unset. After the switch, follow a speed link. A visible label alone passed even when every link was gone.
+The restarted Claude takes the environment of the shell the restart is typed into, as a typed `claude` would. Replaying the old session's environment carries values that belong to the old process, such as the tmux pane id.

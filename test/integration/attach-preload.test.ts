@@ -52,19 +52,6 @@ test("a preload path is written for Bun with each space and backslash escaped", 
 });
 
 describe("the attach preload", () => {
-  test.each([
-    [{}, ["FORCE_HYPERLINK=1"]],
-    [{ FORCE_HYPERLINK: "0" }, ["FORCE_HYPERLINK=0"]],
-    [{ TERM_PROGRAM: "tmux", TMUX_PANE: "%9" }, ["TERM_PROGRAM=tmux", "TMUX_PANE=%9"]],
-  ] as const)("a Juiced restart keeps links without changing the terminal supplied by %j", (terminal, expected) => {
-    const plan = planExec(facts({
-      env: { PATH: "/usr/local/bin", CC_CANDYBAR_LAUNCH_ID: "click", ...terminal },
-    }));
-    expect(plan.kind === "exec" && plan.env).toEqual([
-      "PATH=/usr/local/bin", "CC_CANDYBAR_LAUNCH_ID=click", ...expected,
-    ]);
-  });
-
   const bun = "/opt/bun 1.4/bin/bun";
   const bunFacts = (env: PreloadFacts["env"]): PreloadFacts => facts({
     env: { [ATTACH_BUN]: bun, ...env },

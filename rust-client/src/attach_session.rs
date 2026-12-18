@@ -267,9 +267,6 @@ fn receive(directory: &Path, owner: i32) -> io::Result<Ended> {
         return Err(invalid("the saved transcript disappeared"));
     }
     let args = restart_args(&plan, saved);
-    // [LAW:no-silent-failure] exception: the daemon can leave after
-    // committing, and reporting progress to a departed controller is
-    // optional: it reads the loss as the stream's end.
     // [LAW:no-ambient-temporal-coupling] From before the spawn until this
     // process's dispositions are the agent's, the terminal's signals wait
     // blocked: one sent in between is handled as the agent's, never by the
@@ -285,6 +282,9 @@ fn receive(directory: &Path, owner: i32) -> io::Result<Ended> {
         Ok(child) => child,
         Err(error) => {
             restore_mask(&unblocked);
+            // [LAW:no-silent-failure] exception: the returned error is the
+            // failure's report. This word only spares a controller that is
+            // still listening from waiting out its timeout.
             let _ = socket.write_all(b"failed\n");
             return Err(error);
         }
