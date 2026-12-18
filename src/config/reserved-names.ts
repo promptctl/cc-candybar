@@ -36,6 +36,7 @@ export const DEAL_TRANSITION_KEY = `${SETTINGS_NS}dealTransition`;
 export const DEBUG_KEY = `${SETTINGS_NS}debug`;
 export const ANIMATION_KEY = `${SETTINGS_NS}debugAnimation`;
 export const PREVIEW_SEGMENTS = `${SETTINGS_NS}previewSegments`;
+export const PREVIEW_MULTIPLIER = `${SETTINGS_NS}previewMultiplier`;
 export const PREVIEW_PICK = `${SETTINGS_NS}previewPick`;
 export const PREVIEW_RATE = `${SETTINGS_NS}previewRate`;
 export const LOOK_PREVIEW = `${SETTINGS_NS}lookPreview`;
@@ -43,6 +44,7 @@ export const isPreviewKey = (key: string) =>
   key === PREVIEW_PICK ||
   key === PREVIEW_RATE ||
   key === PREVIEW_SEGMENTS ||
+  key === PREVIEW_MULTIPLIER ||
   key === LOOK_PREVIEW;
 
 // Whether edit mode is open, and the namespace every placement's unsaved

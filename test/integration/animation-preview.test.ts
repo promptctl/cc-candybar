@@ -98,7 +98,7 @@ test("Debug plays the fitted Juiced bar repeatedly, starting on delivery and sca
   expect(textOf(bar)).toContain("juiced statusline");
   await click("Debug");
   expect(textOf(bar)).not.toContain("need WebKit");
-  await click("+4");
+  await click("+16");
   await click("Animation");
   expect(textOf(bar)).toContain("need WebKit");
   expect(textOf(bar)).not.toContain("Shatter");

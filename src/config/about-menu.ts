@@ -35,6 +35,7 @@ import {
   DEBUG_KEY as DEBUG,
   LOOK_PREVIEW,
   PREVIEW_PICK,
+  PREVIEW_MULTIPLIER,
   PREVIEW_RATE,
   PREVIEW_SEGMENTS,
   SETTINGS_NS,
@@ -75,7 +76,8 @@ const SAMPLES = [
   "Wafer",
   "Butterscotch",
 ];
-const COUNTS = [4, 8, SAMPLES.length];
+const SAMPLE_COUNT = SAMPLES.length;
+const MULTIPLIER = 4;
 
 export const ABOUT_BUTTON = action(ABOUT, "􀅴");
 export const OUTSIDE_ABOUT = `{{ not ${disclosureTerm(about)} }}`;
@@ -138,6 +140,10 @@ export function aboutMenu(disarm: readonly string[]) {
       ...disclosureStateVar(PREVIEW_SEGMENTS, DISCLOSURE_CLOSED),
       within: [debug],
     },
+    [PREVIEW_MULTIPLIER]: {
+      ...disclosureStateVar(PREVIEW_MULTIPLIER, DISCLOSURE_CLOSED),
+      within: [debug],
+    },
     [LOOK_PREVIEW]: { kind: "state", key: LOOK_PREVIEW, default: "" },
     [PREVIEW_PICK]: { kind: "state", key: PREVIEW_PICK, default: "" },
     [PREVIEW_RATE]: {
@@ -151,7 +157,14 @@ export function aboutMenu(disarm: readonly string[]) {
     [ABOUT_TOGGLE]: disclosureCycleAction(ABOUT, DISCLOSURE_OPEN),
     [DEBUG]: disclosureCycleAction(DEBUG, DISCLOSURE_OPEN),
     [ANIMATION]: disclosureCycleAction(ANIMATION, DISCLOSURE_OPEN),
-    [PREVIEW_SEGMENTS]: { set: PREVIEW_SEGMENTS, to: DISCLOSURE_CLOSED },
+    [PREVIEW_SEGMENTS]: disclosureCycleAction(
+      PREVIEW_SEGMENTS,
+      DISCLOSURE_OPEN,
+    ),
+    [PREVIEW_MULTIPLIER]: disclosureCycleAction(
+      PREVIEW_MULTIPLIER,
+      DISCLOSURE_OPEN,
+    ),
     [close]: { set: SETTINGS_ANCHOR, to: DISCLOSURE_CLOSED },
   };
   const segments: Record<string, UnresolvedSegmentDecl> = {
@@ -212,28 +225,32 @@ export function aboutMenu(disarm: readonly string[]) {
       ),
     ],
   };
-  // [LAW:composability] One accordion inside Debug. Its members clear
-  // with Debug and stay put while Animation opens and closes.
-  const counts = [
-    choice(PREVIEW_SEGMENTS, DISCLOSURE_CLOSED, PREVIEW_SEGMENTS, "Original"),
-    ...COUNTS.map((count) => {
-      const name = `${PREVIEW_SEGMENTS}.${count}`;
-      actions[name] = disclosureCycleAction(PREVIEW_SEGMENTS, String(count));
-      return choice(PREVIEW_SEGMENTS, String(count), name, `+${count}`);
-    }),
-  ];
-  // [LAW:one-source-of-truth] Each choice shows a prefix of the same
-  // placements, so the fitter and animation players see ordinary bar cells.
+  // Both toggles clear with Debug and stay put while Animation opens and closes.
+  const counts = (
+    [
+      [PREVIEW_SEGMENTS, `+${SAMPLE_COUNT}`],
+      [PREVIEW_MULTIPLIER, `x${MULTIPLIER}`],
+    ] as const
+  ).map(
+    ([key, label]) =>
+      `{{ if eq .${key} "${DISCLOSURE_OPEN}" }}${action(key, `[${label}]`)}{{ else }}${action(key, label)}{{ end }}`,
+  );
+  // The multiplier applies to the added samples after the addition, regardless
+  // of click order. The original rows remain untouched.
   const sampleRow: ContainerNode = {
     kind: "container",
     direction: "horizontal",
     when: disclosureGate(debug),
-    children: SAMPLES.map((label, index) => {
-      const sizes = COUNTS.filter((n) => n > index).map((n) => `"${n}"`);
+    children: Array.from({ length: SAMPLE_COUNT * MULTIPLIER }, (_, index) => {
+      const label = SAMPLES[index % SAMPLE_COUNT]!;
+      const batch = Math.floor(index / SAMPLE_COUNT);
+      const enabled = `eq .${PREVIEW_SEGMENTS} "${DISCLOSURE_OPEN}"`;
       return cell(
         `sample${index}`,
-        label,
-        `{{ eq .${PREVIEW_SEGMENTS} ${sizes.join(" ")} }}`,
+        batch === 0 ? label : `${label} ${batch + 1}`,
+        batch === 0
+          ? `{{ ${enabled} }}`
+          : `{{ and (${enabled}) (eq .${PREVIEW_MULTIPLIER} "${DISCLOSURE_OPEN}") }}`,
       );
     }),
   };

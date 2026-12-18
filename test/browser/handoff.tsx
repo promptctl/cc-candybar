@@ -98,7 +98,7 @@ export async function switchRenderers(guide: Guide) {
     }
     // [LAW:behavior-not-structure] Exercise the menu against a running
     // console. The live menu stays clickable above the inert preview.
-    for (const label of ["🍫", "􀅴", "Debug", "+4", "Animation", "Shatter"]) await pick(label);
+    for (const label of ["🍫", "􀅴", "Debug", "+16", "Animation", "Shatter"]) await pick(label);
     const bar = links.querySelector<HTMLElement>(".bar")!;
     const preview = bar.nextElementSibling as HTMLElement;
     if (!preview?.inert || !preview.textContent?.includes("Oslo") ||

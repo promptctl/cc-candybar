@@ -61,9 +61,8 @@ test.each([42, 180])(
       await click("􀅴");
       await click("Debug");
       const original = bar();
-      expect(textOf(r.render())).toContain("[Original]");
-      for (const count of [4, 16, 8]) {
-        await click("+" + count);
+      expect(textOf(r.render())).toContain("Segments · +16  x4");
+      const expectSamples = (count: number) => {
         const rows = bar();
         // [LAW:verifiable-goals] Extra material leaves the original cells,
         // including their colours and links, in place.
@@ -73,10 +72,23 @@ test.each([42, 180])(
         expect(new Set(runs.map(bodyOf).filter(Boolean)).size).toBe(count);
         expect(runs.some((run) => run.link)).toBe(false);
         if (count === 16) expect(extra.length > 1).toBe(width === 42);
-      }
+      };
+      await click("x4");
+      expect(textOf(r.render())).toContain("[x4]");
+      expect(bar()).toEqual(original);
+      await click("+16");
+      expectSamples(64);
+      await click("x4");
+      expectSamples(16);
+      await click("+16");
+      expect(bar()).toEqual(original);
+      await click("+16");
+      await click("x4");
+      expectSamples(64);
       await click("Animation");
-      expect(textOf(r.render())).toContain("[+8]");
-      await click("Original");
+      expect(textOf(r.render())).toContain("[+16]  [x4]");
+      await click("+16");
+      await click("x4");
       expect(bar()).toEqual(original);
       expect(textOf(r.render())).toContain("Animation ▾");
       for (const [exit, ...back] of [
@@ -84,7 +96,7 @@ test.each([42, 180])(
         ["􀅴", "􀅴"],
         ["✖", "🍫", "􀅴"],
       ] as const) {
-        await click("+4");
+        await click("+16");
         await click(exit);
         expect(textOf(r.render())).not.toContain("Nougat");
         for (const label of back) await click(label);
@@ -114,7 +126,7 @@ test("previewing a motion leaves a pending draft, its history and its file untou
     await click("􀅴");
     await click("Debug");
     expect(textOf(draw())).not.toMatch(/Shatter|Recoil|Scramble|¼×/);
-    await click("+4");
+    await click("+16");
     expect(textOf(draw())).toContain("Nougat");
     expect(JSON.stringify(r.sessionState.drain())).not.toContain("preview");
     await click("Animation");
