@@ -22,9 +22,9 @@ func writeObservation(_ observation: TerminalObservation) {
 }
 
 let args = CommandLine.arguments
-if args.count == 6, args[1] == "restart", let pid = pid_t(args[2]), pid > 1, let owner = pid_t(args[5]) {
+if args.count == 6, args[1] == "restart", let pid = pid_t(args[2]), pid > 1, let owner = pid_t(args[4]) {
     do {
-        try restartClaude(pid: pid, birth: args[3], directory: args[4], owner: owner)
+        try restartClaude(pid: pid, birth: args[3], owner: owner, command: args[5])
         exit(EXIT_SUCCESS)
     } catch {
         fputs("\(error.localizedDescription)\n", stderr)

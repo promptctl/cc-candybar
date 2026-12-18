@@ -738,6 +738,11 @@ const CHECKS = [
     rust: lit(RS_ATTACH_SESSION, /const CAPABILITY: &str = "([^"]+)";/),
   },
   {
+    label: "the relaunch helper's subcommand, which the daemon also types into the terminal",
+    ts: lit(TS_ATTACH_RELAUNCH, /const ATTACH_SESSION = "([^"]+)";/),
+    rust: lit(RS_MAIN, /^\s+\("([\w-]+)", attach_session::run\),$/m),
+  },
+  {
     label: "the relaunch plan's keys",
     ts: memberSet(
       TS_ATTACH_RELAUNCH,

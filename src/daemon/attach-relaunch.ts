@@ -43,10 +43,12 @@ import { sleep, type Timekeeper } from "../time.js";
 import { launcherFollows } from "./foundations/protocol.js";
 import type { SessionId } from "./foundations/session-id.js";
 import { BadVerbArgs } from "./foundations/verb-error.js";
+import { diagnosticMessage } from "../utils/describe-value.js";
 import type { UndoRelease } from "./launched-sessions.js";
 import { recordNamesSession } from "./claude-process.js";
 
 const NATIVE_HANDOFF = "candybar-attach-session-v6";
+const ATTACH_SESSION = "attach-session";
 // Mirrored in rust-client/src/attach_session.rs by check-protocol.
 const HELPER_SAYS = {
   spawned: "spawned",
@@ -224,6 +226,9 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
   );
   let peer: Awaited<ReturnType<typeof contact>> | undefined;
   let undo: UndoRelease | undefined;
+  // [LAW:no-silent-failure] Set once the interrupt may end Claude, until the
+  // replacement has started: every failure in between says how to resume.
+  let resume: string | undefined;
   const owner = String(process.pid);
   async function native(bin: string, args: string[]) {
     const r = await launcher.launch({
@@ -241,7 +246,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
 
   try {
     const hello: unknown = JSON.parse(
-      await native(helper, ["attach-session", "--inspect", String(pid)]),
+      await native(helper, [ATTACH_SESSION, "--inspect", String(pid)]),
     );
     if (
       !hello ||
@@ -321,24 +326,23 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     // that can stop the old agent. A stale close cannot end the new launch.
     symlinkSync(helper, path.join(directory, "juiced"));
     undo = task.release();
+    resume = shellCommandLine(commands.resume);
+    // [LAW:one-source-of-truth] The command typed into the terminal is
+    // written here, beside the link and the subcommand the helper runs.
     await native(task.keyboard, [
       "restart",
       String(pid),
       hello.birth,
-      directory,
       owner,
+      `${path.join(directory, "juiced")} ${ATTACH_SESSION} ${owner}`,
     ]);
     peer = await contact(address, clock, client.signal);
     const { socket, replies } = peer;
     socket.write(plan + "\n");
-    // [LAW:one-source-of-truth] A start that failed offers the agent's
-    // own resume command for the saved session, so it carries the
-    // session's directory, data directory and added ones.
     if ((await replies.next()).value !== HELPER_SAYS.spawned)
-      refuse(
-        `${name} could not start. Resume the saved session with ${shellCommandLine(commands.resume)}.`,
-      );
+      refuse(`${name} could not start.`);
     undo = undefined;
+    resume = undefined;
     while (!reportsRelaunchedSession(task.latest(), sid, pid, task.launchId)) {
       if (client.signal.aborted)
         refuse(
@@ -352,11 +356,19 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     }
   } catch (error) {
     undo?.();
-    if (client.signal.aborted && !(error instanceof BadVerbArgs))
-      refuse(
-        `${name} relaunch timed out. Check the session's terminal before trying again.`,
-      );
-    throw error;
+    const failure =
+      client.signal.aborted && !(error instanceof BadVerbArgs)
+        ? new BadVerbArgs(
+            `${name} relaunch timed out. Check the session's terminal before trying again.`,
+          )
+        : error;
+    if (resume === undefined) throw failure;
+    // [LAW:one-source-of-truth] The agent's own resume command for the
+    // saved session carries its directory, data directory and added ones.
+    const recovery = `${diagnosticMessage(failure)} Resume the saved session with ${resume}.`;
+    throw failure instanceof BadVerbArgs
+      ? new BadVerbArgs(recovery)
+      : new Error(recovery, { cause: failure });
   } finally {
     peer?.close();
     timeout();

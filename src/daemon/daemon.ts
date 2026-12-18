@@ -359,10 +359,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // the host process. All renderers of this host share this clock identity.
   const hostClock = randomUUID();
   const { bundle, memoryLimitBytes, clock, exit, paths, host } = inputs;
-  const keyboard =
-    process.platform === "darwin" && inputs.nativeWindowSupported
-      ? installedWindowHelper(bundle.path)
-      : undefined;
+  const keyboard = inputs.nativeWindowSupported
+    ? installedWindowHelper(bundle.path)
+    : undefined;
   // Parsed once, here, and handed to everything that loads a config.
   const locs = locations(host);
   const instant = (): Instant => instantAt(clock);
