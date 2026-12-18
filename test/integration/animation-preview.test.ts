@@ -97,6 +97,7 @@ test("Debug plays the fitted Juiced bar repeatedly, starting on delivery and sca
   await click("􀅴");
   expect(textOf(bar)).toContain(`Candybar v${PACKAGE_VERSION}`);
   expect(textOf(bar)).toContain("juiced statusline");
+  const original = body(bar);
   await click("Debug");
   expect(textOf(bar)).not.toContain("need WebKit");
   await click("+16");
@@ -163,6 +164,6 @@ test("Debug plays the fitted Juiced bar repeatedly, starting on delivery and sca
   expect(textOf(bar)).toContain("Animation ▸");
   await click("Debug");
   expect(textOf(bar)).toContain("Debug ▸");
-  expect(body(bar)).not.toMatch(/Nougat|[█▓▒░]/);
+  expect(body(bar)).toBe(original);
   expect(textOf(await frame(121))).not.toContain("􀅴");
 });

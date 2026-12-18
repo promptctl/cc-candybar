@@ -47,6 +47,7 @@ import {
 } from "./dsl-types.js";
 import { isFixedPlacement } from "./door.js";
 import { presetByName, presetNames, presetRoot } from "./presets.js";
+import { trailingFlowChild } from "./root.js";
 import { perConfigDomainsFor, type ResolvedDomain } from "./option-domain.js";
 import { controlDeclOf, settingControl } from "./setting-control.js";
 import { SESSION_KEY_TO_EFFECTIVE_VAR } from "./setting-projections.js";
@@ -78,13 +79,6 @@ import {
   UNSAVED_VAR,
   USER_LAYER_WRITABLE,
 } from "./settings-menu.js";
-import { DEBUG_SAMPLES_GATE } from "./about-menu.js";
-import {
-  debugExtra,
-  debugSampleLabel,
-  debugSampleName,
-  isDebugContent,
-} from "./debug-segments.js";
 import {
   FIRST_PAGE,
   menuActionName,
@@ -95,7 +89,6 @@ import {
 } from "./menu-keys.js";
 import {
   DISCLOSURE_CLOSED,
-  DISCLOSURE_OPEN,
   DISCLOSURE_GLYPH_CLOSE,
   escapeTemplateLiteral,
   disclosureCycleAction,
@@ -103,6 +96,7 @@ import {
   disclosureStateVar,
   disclosureTerm,
   disclosureTrigger,
+  openDisclosureRef,
 } from "./disclosure.js";
 
 // [LAW:one-source-of-truth] Edit mode shows the ARRANGEMENT: every content
@@ -128,11 +122,7 @@ export const EDIT_CANCEL_SEG = `${EDIT_NS}cancel`;
 const EDIT_CHANGES_VAR = `${EDIT_NS}changes`;
 const CHANGED = `(gt .${EDIT_CHANGES_VAR} 0)`;
 const TO_KEEP = `(or ${CHANGED} (gt .${UNSAVED_VAR} 0))`;
-const EDIT_LIVE_REF: DisclosureRef = {
-  variable: EDIT_LIVE_KEY,
-  key: EDIT_LIVE_KEY,
-  member: DISCLOSURE_OPEN,
-};
+const EDIT_LIVE_REF = openDisclosureRef(EDIT_LIVE_KEY);
 // Configuring a placement shows the live output too: its settings change what
 // it draws, and a name cannot show that.
 //
@@ -940,12 +930,8 @@ function withTrailingCell(node: LayoutNode, cell: LayoutNode): LayoutNode {
       children: [node, cell],
     };
   }
-  const last = node.children.at(-1);
-  if (
-    node.direction === "vertical" &&
-    last !== undefined &&
-    (last.kind === "segment" || last.when === undefined)
-  ) {
+  const last = trailingFlowChild(node);
+  if (last !== undefined) {
     return {
       ...node,
       children: [...node.children.slice(0, -1), withTrailingCell(last, cell)],
@@ -978,31 +964,11 @@ function spliceEditChromeForPreset(
     configured: [],
   };
   const spliced = spliceContainer(node, ctx);
-  // [LAW:one-source-of-truth] Allocate enough ordinary cells for the largest
-  // preview of this preset. Visibility at draw time uses the current count.
-  const contentCapacity = (n: LayoutNode): number =>
-    n.kind === "segment"
-      ? Number(isDebugContent(n.name))
-      : n.children.reduce((count, child) => count + contentCapacity(child), 0);
-  const samples: ContainerNode = {
-    kind: "container",
-    direction: "horizontal",
-    when: DEBUG_SAMPLES_GATE,
-    children: Array.from(
-      { length: debugExtra(contentCapacity(node), true, true) },
-      (_, index) => {
-        const name = debugSampleName(index);
-        artifacts.segments[name] = { template: debugSampleLabel(index) };
-        return { kind: "segment", name };
-      },
-    ),
-  };
-  const withSamples = withTrailingCell(spliced, samples);
   artifacts.variables[configuringVar(ctx.presetIdent)] = configuringDecl(
     ctx.configured,
   );
   return wrapWithPresetRows(
-    withSamples,
+    spliced,
     ctx.presetIdent,
     ctx.rootKey,
     artifacts,

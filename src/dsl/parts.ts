@@ -75,12 +75,7 @@ import {
 import { closeCell, stateCell } from "../render/band-style.js";
 import { QUALIFIED_LOOK } from "../config/placement-identity.js";
 import { arrangedSegment } from "../config/edit-chrome.js";
-import { debugExtra, isDebugContent } from "../config/debug-segments.js";
-import {
-  PREVIEW_MULTIPLIER,
-  PREVIEW_SEGMENTS,
-} from "../config/reserved-names.js";
-import { DISCLOSURE_OPEN } from "../config/disclosure.js";
+import { isReservedName } from "../config/reserved-names.js";
 import {
   placementPalette,
   placementWear,
@@ -118,13 +113,16 @@ import {
 } from "../themes/decor.js";
 import {
   layoutRows,
+  placementGates,
+  within,
   type CompiledNode,
+  type CompiledSegment,
   type CompiledSegmentNode,
-  type CompiledSegments,
   type EvaluatedSegment,
   type PlacementParts,
   type PlacementSettings,
   type SegmentStyles,
+  type Visibility,
 } from "./node-registry.js";
 import { readPending, type PendingRead } from "../var-system/types.js";
 
@@ -137,8 +135,6 @@ export interface CompiledRule {
 
 // What of a compile its parts are evaluated from.
 export interface PartsSource {
-  readonly segments: CompiledSegments;
-  readonly roots: ReadonlyMap<string, CompiledNode>;
   readonly activeSegment: ActiveSegmentRef;
   // The templates that read the instant, and whether the layout does.
   readonly instant: ReadonlySet<Template<RichText>>;
@@ -200,13 +196,11 @@ const UNDRAWN: DrawFacts = {
   chromeCols: 0,
   padding: 0,
   seamCols: 0,
-  preset: "",
   settingsAnimation: undefined,
   layerIds: undefined,
 };
 
-// The draw's own facts a part may read beside the store: the strip's geometry,
-// and the preset whose rows a layout lays out.
+// The draw's own facts a part may read beside the store.
 export interface DrawFacts {
   readonly settingsAnimation?: boolean;
   readonly layerIds?: LayerIdentities;
@@ -214,7 +208,6 @@ export interface DrawFacts {
   readonly chromeCols: number;
   readonly padding: number;
   readonly seamCols: number;
-  readonly preset: string;
 }
 
 // What a globals rule evaluated to: the name it wrote, not yet — it reads
@@ -294,14 +287,21 @@ export class ViewParts {
     equals: (a, b) => a !== undefined && b !== undefined && sameKnobs(a, b),
   });
   private readonly layout: Derived<PreviewRows>;
+  private readonly layoutRoot = observable.box<CompiledNode | undefined>(
+    undefined,
+    { deep: false },
+  );
   // [LAW:no-ambient-temporal-coupling] A globals rule is evaluated before the
   // draw resolves its look — the look is what the rules decide — so while one
   // is, the binding has neither look nor layout to give: a read is refused by
   // name (renderLook, renderLayout), never answered with the last draw's.
   // Read outside every kept part but the rule's own, which always runs here.
   private readonly phase = { ruling: false };
-  private readonly gates = new Map<CompiledNode, Derived<Gate>>();
-  private readonly placements = new Map<CompiledSegmentNode, Placement>();
+  private readonly gates = new Map<Template<RichText>, Derived<Gate>>();
+  private readonly placements = new WeakMap<
+    CompiledSegmentNode,
+    PlacementParts
+  >();
   private readonly rules = new Map<Template<RichText>, Derived<RuleOutcome>>();
   private readonly slots: {
     readonly [S in ExpressionSlot]: SlotPart<SlotValues[S]>;
@@ -402,10 +402,11 @@ export class ViewParts {
         slotSelections(this.selections())[slot].kind !== "decided",
     };
     this.layout = this.drawPart("layout", source.layoutReadsInstant, () => {
-      // [LAW:no-defensive-null-guards] The draw resolves the preset to a
-      // compiled one before it publishes it, and publishes its look before
-      // the walk, the one place outside a rule the layout is read.
-      const root = source.roots.get(drawn.preset)!;
+      // [LAW:one-source-of-truth] The preview reads the same compiled root
+      // the draw selected, including any samples it placed in the flow.
+      const root = this.layoutRoot.get();
+      if (root === undefined)
+        throw new Error("The draw's layout was read before it was selected");
       return layoutRows(root, (node) => this.shown(node)).map((row) =>
         row.flatMap(({ name: placedName, address, settings }) => {
           const name = arrangedSegment(placedName);
@@ -689,6 +690,7 @@ export class ViewParts {
 
   // The look the draw resolved, before its walk.
   publishLook(
+    root: CompiledNode,
     look: RenderLook,
     knobs: FanSettings,
     theme?: string,
@@ -696,6 +698,7 @@ export class ViewParts {
     effect?: string,
   ): void {
     runInAction(() => {
+      this.layoutRoot.set(root);
       this.look.set(look);
       this.knobs.set(knobs);
       this.ruledNames.theme = theme;
@@ -704,26 +707,31 @@ export class ViewParts {
     });
   }
 
-  // A layout node's own `when`, as the walk asks it.
-  gate(node: CompiledNode): Gate {
+  // A layout node's `when` under its parent's visibility. A gate reads only
+  // the view scope, so reflowed containers can reuse its existing part.
+  gate(node: CompiledNode, parent: Visibility = SHOWN): Gate {
     const { when } = node;
-    if (when === undefined) return gateOf(when, this.scope);
-    let part = this.gates.get(node);
+    if (parent.kind === "hidden" || when === undefined) return parent;
+    let part = this.gates.get(when);
     if (part === undefined) {
       part = this.drawPart("when", this.readsInstant(when), () =>
         outsideSegments(this.source.activeSegment, () =>
           gateOf(when, this.scope),
         ),
       );
-      this.gates.set(node, part);
+      this.gates.set(when, part);
     }
-    return part.read();
+    return within(parent, part.read());
   }
 
   placement(node: CompiledSegmentNode): PlacementParts {
     let parts = this.placements.get(node);
     if (parts === undefined) {
-      parts = new Placement(this, node);
+      const segment = node.segment;
+      parts =
+        "literal" in segment
+          ? literalPlacement(this, node, segment.literal)
+          : new Placement(this, node, segment);
       this.placements.set(node, parts);
     }
     return parts;
@@ -849,20 +857,31 @@ export class ViewParts {
     });
   }
 
-  // [LAW:one-source-of-truth] Count visible content with the layout walk's
-  // own gates. Skip generated cells before asking their gates, so the count
-  // never depends on the samples it controls.
-  previewExtra(root: CompiledNode): number {
-    const count = layoutRows(root, (node) =>
-      node.kind === "segment" && !isDebugContent(node.name)
-        ? false
-        : this.shown(node),
-    ).reduce((total, row) => total + row.length, 0);
-    return debugExtra(
-      count,
-      this.store.read(PREVIEW_SEGMENTS) === DISCLOSURE_OPEN,
-      this.store.read(PREVIEW_MULTIPLIER) === DISCLOSURE_OPEN,
-    );
+  // [LAW:one-source-of-truth] Count the base preset's visible content with
+  // the draw's gates, following open bodies even under a reserved trigger.
+  // Arrange's name label stands for the same content as its live segment.
+  countVisibleContent(root: CompiledNode): number {
+    const count = (node: CompiledNode, parent: Visibility): number => {
+      const gate = this.gate(node, parent);
+      if (gate.kind === "hidden") return 0;
+      if (node.kind === "container") {
+        if (gate.kind === "failed") return 0;
+        return node.children.reduce(
+          (sum, child) => sum + count(child, gate),
+          0,
+        );
+      }
+      const name = arrangedSegment(node.name);
+      const own = Number(name !== undefined && !isReservedName(name));
+      if (gate.kind === "failed") return own;
+      const visible = placementGates(gate, this.placement(node));
+      if (visible.kind === "hidden") return 0;
+      const body = node.opens?.body;
+      return visible.kind === "visible" && visible.body.kind === "shown" && body
+        ? own + count(body, visible.gate)
+        : own;
+    };
+    return count(root, SHOWN);
   }
 
   // [LAW:one-source-of-truth] The walk's visibility less edit chrome, which
@@ -1011,10 +1030,11 @@ class Placement implements PlacementParts {
   private readonly body: Derived<Body>;
   private readonly affixes: Derived<Affixes>;
 
-  constructor(view: ViewParts, node: CompiledSegmentNode) {
-    // [LAW:no-defensive-null-guards] cross-ref proved every placed segment is
-    // declared, and the compile compiled every declared segment.
-    const seg = view.source.segments[node.name]!;
+  constructor(
+    view: ViewParts,
+    node: CompiledSegmentNode,
+    seg: CompiledSegment,
+  ) {
     const ref = view.source.activeSegment;
     // [LAW:one-source-of-truth] Every template of THIS placement — its
     // segment's `when`, `bg:`, `fg:`, body, and edit mode's lead and trail —
@@ -1261,6 +1281,33 @@ function affixesOf(
 }
 
 const NO_AFFIXES: Affixes = { lead: [], trail: [], drops: [] };
+
+// [LAW:carrying-cost] A literal has no template subscriptions to keep. The
+// weak placement cache lets these parts go with the layout that asked for it.
+function literalPlacement(
+  view: ViewParts,
+  node: CompiledSegmentNode,
+  fragments: readonly RichText[],
+): PlacementParts {
+  const body: Body = { fragments, drops: [], open: false };
+  return {
+    gate: () => SHOWN,
+    bodyGate: () => HIDDEN,
+    evaluate: (palette, region) => {
+      const colours = coloursOf(
+        view.source.activeSegment,
+        node,
+        palette,
+        region,
+        view.registry.drawnAt(),
+        undefined,
+        undefined,
+        view.scope,
+      );
+      return evaluated(colours, body, NO_AFFIXES);
+    },
+  };
+}
 
 // Every Style a placement coloured `colours` can wear. A band is read only
 // where one is worn, so a closed cell pays nothing for one.

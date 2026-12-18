@@ -12,7 +12,6 @@ import { keyedBy } from "./keyed-by.js";
 import type { ActionDecl } from "./action.js";
 import type {
   ContainerNode,
-  DisclosureRef,
   LayoutNode,
   UnresolvedSegmentDecl,
   VariableDecl,
@@ -27,6 +26,7 @@ import {
   disclosureStateVar,
   disclosureTerm,
   disclosureTrigger,
+  openDisclosureRef,
   templateLiteral,
 } from "./disclosure.js";
 import { drawingVar, RENDERERS, RENDERER_NAMES } from "./lanes.js";
@@ -44,21 +44,18 @@ import {
 
 const ABOUT = `${SETTINGS_NS}about`;
 export const ABOUT_TOGGLE = `${ABOUT}.toggle`;
-const disclosure = (key: string): DisclosureRef => ({
-  key,
-  variable: key,
-  member: DISCLOSURE_OPEN,
-});
-const about = disclosure(ABOUT);
-const debug = disclosure(DEBUG);
-export const DEBUG_SAMPLES_GATE = `{{ and ${disclosureTerm(debug)} (or (eq .${PREVIEW_SEGMENTS} "${DISCLOSURE_OPEN}") (eq .${PREVIEW_MULTIPLIER} "${DISCLOSURE_OPEN}")) }}`;
+const about = openDisclosureRef(ABOUT);
+const debug = openDisclosureRef(DEBUG);
+const animation = openDisclosureRef(ANIMATION);
+const SAMPLE_TOGGLES = [
+  [PREVIEW_SEGMENTS, `+${DEBUG_ADDITION}`],
+  [PREVIEW_MULTIPLIER, `x${DEBUG_MULTIPLIER}`],
+] as const;
 const renderer = `.${drawingVar("renderer")}`;
 const animated = `(eq .${drawingVar("by")} "feed")`;
 const windowed = `(eq .${drawingVar("surface")} "window")`;
 const action = (name: string, label: string) =>
   `{{ action "${name}" ${templateLiteral(label)} }}`;
-const choice = (key: string, value: string, name: string, label: string) =>
-  `{{ if eq .${key} "${value}" }}[${label}]{{ else }}${action(name, label)}{{ end }}`;
 
 export const ABOUT_BUTTON = action(ABOUT, "􀅴");
 export const OUTSIDE_ABOUT = `{{ not ${disclosureTerm(about)} }}`;
@@ -116,15 +113,6 @@ export function aboutMenu(disarm: readonly string[]) {
       ...disclosureStateVar(DEBUG, DISCLOSURE_CLOSED),
       within: [about],
     },
-    [ANIMATION]: disclosureStateVar(ANIMATION, DISCLOSURE_CLOSED),
-    [PREVIEW_SEGMENTS]: {
-      ...disclosureStateVar(PREVIEW_SEGMENTS, DISCLOSURE_CLOSED),
-      within: [debug],
-    },
-    [PREVIEW_MULTIPLIER]: {
-      ...disclosureStateVar(PREVIEW_MULTIPLIER, DISCLOSURE_CLOSED),
-      within: [debug],
-    },
     [LOOK_PREVIEW]: { kind: "state", key: LOOK_PREVIEW, default: "" },
     [PREVIEW_PICK]: { kind: "state", key: PREVIEW_PICK, default: "" },
     [PREVIEW_RATE]: {
@@ -137,17 +125,17 @@ export function aboutMenu(disarm: readonly string[]) {
     [ABOUT]: { do: [ABOUT_TOGGLE, ...disarm] },
     [ABOUT_TOGGLE]: disclosureCycleAction(ABOUT, DISCLOSURE_OPEN),
     [DEBUG]: disclosureCycleAction(DEBUG, DISCLOSURE_OPEN),
-    [ANIMATION]: disclosureCycleAction(ANIMATION, DISCLOSURE_OPEN),
-    [PREVIEW_SEGMENTS]: disclosureCycleAction(
-      PREVIEW_SEGMENTS,
-      DISCLOSURE_OPEN,
-    ),
-    [PREVIEW_MULTIPLIER]: disclosureCycleAction(
-      PREVIEW_MULTIPLIER,
-      DISCLOSURE_OPEN,
-    ),
     [close]: { set: SETTINGS_ANCHOR, to: DISCLOSURE_CLOSED },
   };
+  // [LAW:one-type-per-behavior] Debug's independent toggles fold together.
+  // The rate and last example remain available for the next visit.
+  for (const key of [ANIMATION, ...SAMPLE_TOGGLES.map(([key]) => key)]) {
+    variables[key] = {
+      ...disclosureStateVar(key, DISCLOSURE_CLOSED),
+      within: [debug],
+    };
+    actions[key] = disclosureCycleAction(key, DISCLOSURE_OPEN);
+  }
   const segments: Record<string, UnresolvedSegmentDecl> = {
     [DEBUG]: { template: disclosureTrigger(DEBUG, "Debug ▸", "Debug ▾") },
     [ANIMATION]: {
@@ -182,7 +170,7 @@ export function aboutMenu(disarm: readonly string[]) {
   const rates = PREVIEW_RATES.map(({ id, label }) => {
     const choose = `${DEBUG}.speed.${id}`;
     actions[choose] = { set: PREVIEW_RATE, to: id };
-    return choice(PREVIEW_RATE, id, choose, label);
+    return `{{ if eq .${PREVIEW_RATE} ${templateLiteral(id)} }}[${label}]{{ else }}${action(choose, label)}{{ end }}`;
   });
   const examples: ContainerNode = {
     kind: "container",
@@ -206,21 +194,14 @@ export function aboutMenu(disarm: readonly string[]) {
       ),
     ],
   };
-  // Both toggles clear with Debug and stay put while Animation opens and closes.
-  const counts = (
-    [
-      [PREVIEW_SEGMENTS, `+${DEBUG_ADDITION}`],
-      [PREVIEW_MULTIPLIER, `x${DEBUG_MULTIPLIER}`],
-    ] as const
-  ).map(
-    ([key, label]) =>
-      `{{ if eq .${key} "${DISCLOSURE_OPEN}" }}${action(key, `[${label}]`)}{{ else }}${action(key, label)}{{ end }}`,
+  const counts = SAMPLE_TOGGLES.map(([key, label]) =>
+    disclosureTrigger(key, label, `[${label}]`),
   );
   const tools: ContainerNode = {
     kind: "container",
     direction: "horizontal",
     children: [
-      disclosureNode(ANIMATION, disclosure(ANIMATION), examples, "drop"),
+      disclosureNode(ANIMATION, animation, examples, "drop"),
       cell("segments", `Segments · ${counts.join("  ")}`),
     ],
   };

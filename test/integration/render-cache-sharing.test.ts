@@ -37,6 +37,7 @@ import {
 } from "../../src/dsl/render";
 import type { ValidatedConfig } from "../../src/config/dsl-types";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
+import { debugSampleLabel } from "../../src/config/debug-segments";
 import { SourceRegistry } from "../../src/var-system/sources";
 import { VariableStore } from "../../src/var-system/store";
 import { instantOf } from "../../src/utils/instant";
@@ -613,14 +614,21 @@ test("an entry, a compile and a view hold no more than the cache charges for the
   // A view keeps the parts of every placement it has drawn until it is
   // disposed (src/dsl/parts.ts), so it is charged for the most the bundled
   // default draws: a session that opened the door, the theme picker, every
-  // list behind the ⚙ and the preset list, and every tab.
+  // list behind the ⚙ and the preset list, every tab, and the fullest Debug
+  // preview it can show. A live preview counts against the view's budget.
   const walked = async (i: number): Promise<SessionView> => {
     const sid = `w${i}`;
     using reference = cache.referenceSession(
       shared,
       viewFacts(shared.cwd, sid),
     );
-    await walkMenu(reference.view, sessionState, reference.state.config);
+    const preview = await walkMenu(
+      reference.view,
+      sessionState,
+      reference.state.config,
+      [...TAB_WALK, "􀅴", "Debug ▸", "+16", "x4"],
+    );
+    expect(textOf(preview)).toContain(debugSampleLabel(0));
     return reference.view;
   };
   views.push(await walked(0));
@@ -706,11 +714,12 @@ const walkMenu = async (
   view: SessionView,
   sessionState: SessionState,
   config: ValidatedConfig,
-): Promise<void> => {
+  labels = [...TAB_WALK, "✖"],
+): Promise<Frame> => {
   recordRender(sessionState, view.sessionId);
   const ctx = testVerbContext(sessionState, undefined, config);
   let last = drawnBytes(view);
-  for (const text of MENU_WALK) {
+  for (const text of labels) {
     const hit = linksOf(last).find((l) => l.text === text);
     if (hit === undefined)
       throw new Error(`no link "${text}" in:\n${textOf(last)}`);
@@ -720,11 +729,12 @@ const walkMenu = async (
     for (const e of effects) await CLICK_VERBS.get(e.verb)!(e.value, ctx);
     last = drawnBytes(view);
   }
+  return last;
 };
 
 // Every tab, with the theme's and the preset's lists and the gear's opened
-// inside theirs, then the door closed.
-const MENU_WALK = [
+// inside theirs.
+const TAB_WALK = [
   "🍫",
   "🎨 look",
   "🎨 theme",
@@ -736,7 +746,6 @@ const MENU_WALK = [
   "▦ preset",
   "⚙ config",
   "⚡ session",
-  "✖",
 ];
 
 // [LAW:verifiable-goals] What a steady daemon holds stays what it held: once

@@ -92,6 +92,22 @@ export function rootNode(root: Root): ContainerNode {
   };
 }
 
+// [LAW:single-enforcer] A trailing cell joins the last flow row it can
+// reach without inheriting a container's gate or entering a disclosure.
+export function trailingFlowChild<
+  T extends { kind: LayoutNode["kind"]; when?: unknown },
+>(node: {
+  direction: ContainerNode["direction"];
+  children: readonly T[];
+}): T | undefined {
+  const last = node.children.at(-1);
+  return node.direction === "vertical" &&
+    last !== undefined &&
+    (last.kind === "segment" || last.when === undefined)
+    ? last
+    : undefined;
+}
+
 // The tree a fragment authors on its own — a whole tree as written, a rows
 // map as the rows it names — for the checks that inspect what an author
 // wrote rather than what renders.

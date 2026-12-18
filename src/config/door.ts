@@ -4,8 +4,7 @@
 // door [LAW:one-way-deps].
 
 import { CLICK_MODE_KEY } from "./click-mode.js";
-import { DISCLOSURE_OPEN } from "./disclosure.js";
-import type { DisclosureRef } from "./dsl-types.js";
+import { DISCLOSURE_OPEN, openDisclosureRef } from "./disclosure.js";
 import { SETTINGS_NS } from "./reserved-names.js";
 
 // [LAW:one-source-of-truth] THE anchor: one string that is simultaneously the
@@ -37,11 +36,7 @@ export const SETTINGS_OPEN = DISCLOSURE_OPEN;
 // string (each tab's is `tabRef`): every gate the menu builds — and every
 // `(?)` nested inside them — derives from a ref, so the toggle that writes a
 // key and the `when` that reads it cannot name different variables.
-export const SETTINGS_REF: DisclosureRef = {
-  variable: SETTINGS_ANCHOR,
-  key: SETTINGS_ANCHOR,
-  member: SETTINGS_OPEN,
-};
+export const SETTINGS_REF = openDisclosureRef(SETTINGS_ANCHOR);
 
 // [LAW:one-source-of-truth] The session key the diagnostics viewer is open
 // under, written by the indicator the door carries (its `set`-int action, so

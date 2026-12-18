@@ -23,8 +23,12 @@ import {
 // the input values (kind discriminators, layout length, palette presence)
 // govern output, not whether operations run.
 
-import { cellParts, HIDDEN, type LaidCell } from "../template-engine/layout.js";
-import { debugSampleIndex } from "../config/debug-segments.js";
+import { cellParts, type LaidCell } from "../template-engine/layout.js";
+import {
+  debugLayouts,
+  requestedDebugSamples,
+  type DebugLayout,
+} from "./debug-layout.js";
 import { type RegionalSettings } from "../utils/region.js";
 import { sha256Text } from "../utils/sha256.js";
 import type { ColorDepth, RichText } from "@promptctl/rich-js";
@@ -37,6 +41,7 @@ import {
   type LayoutNode,
   type ParseDecl,
   type PresetDecl,
+  type SegmentDecl,
   type SegmentNode,
   type SettingValue,
   type SourceDefault,
@@ -187,7 +192,6 @@ import {
   heldLine,
   nodeType,
   layoutRows,
-  within,
   type Compiled,
   type CompiledNode,
   type CompiledSegment,
@@ -228,6 +232,7 @@ export interface CompiledConfig {
   // to the config's own compiled root: the identity element, not a special
   // case.
   readonly roots: ReadonlyMap<string, CompiledNode>;
+  readonly debugLayout: DebugLayout;
   // [LAW:locality-or-seam] The menu runtime the engine's `menu` func closes over.
   readonly menuRuntime: MenuRuntime;
   // [LAW:one-source-of-truth] The compiled template for every RULE the config
@@ -847,6 +852,11 @@ export function compileDslConfig({
     const read = (src: string | undefined) =>
       src === undefined ? undefined : table.segment(segName, src);
     compiled[segName] = {
+      sizing: {
+        width: seg.width,
+        justify: seg.justify,
+        truncate: seg.truncate,
+      },
       when: read(seg.when),
       template: table.segment(segName, seg.template),
       bg: read(seg.bg),
@@ -872,8 +882,10 @@ export function compileDslConfig({
   // The synthesized menu and list cells all use the implied settings. Their
   // defaults differ only when their segment pins a palette.
   const implied = new Map<string | undefined, PlacementSettings>();
-  const resolvedSettings = (node: SegmentNode) => {
-    const segment = config.segments[node.name]!;
+  const resolvedSettings = (
+    node: Pick<SegmentNode, "drafts" | "settings">,
+    segment: Partial<SegmentDecl>,
+  ) => {
     const onlyImplied = !node.drafts && !node.settings && !segment.settings;
     if (onlyImplied) {
       const existing = implied.get(segment.palette);
@@ -948,7 +960,9 @@ export function compileDslConfig({
         when: node.when === undefined ? undefined : parseShared(node.when),
         parse: parseShared,
         compileChild: compileNode,
-        placementSettings: resolvedSettings,
+        placementSettings: (node) =>
+          resolvedSettings(node, config.segments[node.name]!),
+        segment: (name) => compiled[name]!,
       };
       // [LAW:types-are-the-program] The registry pairs each kind with the
       // compile that returns that kind's own compiled arm (nodeType's
@@ -1059,6 +1073,7 @@ export function compileDslConfig({
   return {
     segments: compiled,
     roots,
+    debugLayout: debugLayouts(() => resolvedSettings({}, {})),
     activeSegment,
     menuRuntime,
     globalExpressions,
@@ -1345,7 +1360,6 @@ export function drawDsl(
       chromeCols: stripChromeCols(drawOpts),
       padding: drawOpts.padding,
       seamCols: stripSeamCols(drawOpts),
-      preset: selection.preset,
       settingsAnimation: selection.settingsAnimation,
       layerIds: selection.layerIds,
     },
@@ -1361,6 +1375,17 @@ export function drawDsl(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- held for its disposal
   using _bound = bindRender(compiled.menuRuntime.action, parts.binding);
   const { preset, transitions } = selection;
+  // [LAW:no-defensive-null-guards] Preset resolution guarantees one compiled
+  // root. A miss here names the compiler's broken invariant.
+  const base = compiled.roots.get(preset);
+  if (base === undefined) {
+    throw new Error(
+      `Preset "${preset}" has no compiled layout — the config compiler builds ` +
+        `one per declared preset and effectivePresetName collapses unknown ` +
+        `names to "${PRESET_FLOOR}"; a miss here is merge/policy drift ` +
+        `(have: ${[...compiled.roots.keys()].join(", ")})`,
+    );
+  }
   const { harmonySpread, harmonyCount, harmonyRun } = selection;
   const knobs = { harmonySpread, harmonyCount, harmonyRun };
   const readKnobs = () => knobs;
@@ -1431,9 +1456,17 @@ export function drawDsl(
     basePalette,
     parts.displayed("style", style).value,
   );
-  // The look the walk below draws in, published before it evaluates a template
-  // that reads it (`renderLook`).
+  // [LAW:no-ambient-temporal-coupling] Count against the base tree once the
+  // rules have settled: a gate can read the effect, style or theme worn by
+  // this frame. Publish one tree for the bar and its layout preview before
+  // any segment body is evaluated.
+  const samples = requestedDebugSamples(
+    (key) => registry.held(key),
+    () => parts.countVisibleContent(base),
+  );
+  const root = compiled.debugLayout(base, preset, samples);
   parts.publishLook(
+    root,
     { basePalette, palette, decor },
     knobs,
     rules.has("palette") ? theme.name : undefined,
@@ -1473,11 +1506,6 @@ export function drawDsl(
     flash,
   );
 
-  // [LAW:no-defensive-null-guards] A segment node names one declared segment
-  // (the loader validates it); a miss is a caller bug the segment render
-  // throws on.
-  const lookupSegment = (name: string) => config.segments[name];
-
   // [LAW:dataflow-not-control-flow] ONE walk renders any node to LINES OF CELLS
   // (serialization deferred to the root). The driver owns the cross-cutting
   // `when`: a node under a parent not shown is hidden, and any other is gated
@@ -1486,30 +1514,13 @@ export function drawDsl(
   // dispatches to the node type's render via nodeType() — no kind switch here.
   // The node count, nesting depth, and per-leaf segment count are all data; a
   // deeper tree is more recursion, not more code.
-  let previewExtra: number | undefined;
   const renderNode = (
     node: CompiledNode,
     parent: Visibility,
     placed: Region,
   ): RenderedLines => {
     const region = nodeType(node.kind).region(node, placed, readKnobs);
-    // A hidden parent's child is hidden without its `when` being asked; under
-    // a parent not answered yet it is as `within` says.
-    const visibility =
-      parent.kind === "hidden" ? parent : within(parent, parts.gate(node));
-    // [LAW:dataflow-not-control-flow] Samples are ordinary strip cells. The
-    // visible content count controls how many enter this frame's layout.
-    const sampleIndex =
-      visibility.kind === "shown" && node.kind === "segment"
-        ? debugSampleIndex(node.name)
-        : undefined;
-    const evaluated =
-      visibility.kind === "shown" && sampleIndex !== undefined
-        ? sampleIndex <
-          (previewExtra ??= parts.previewExtra(compiled.roots.get(preset)!))
-          ? visibility
-          : HIDDEN
-        : visibility;
+    const evaluated = parts.gate(node, parent);
     const gate: NodeGate =
       evaluated.kind === "failed"
         ? {
@@ -1551,7 +1562,6 @@ export function drawDsl(
           body,
           scope,
         ),
-      lookupSegment,
       renderChild: (child, held, step: AddressStep) =>
         renderNode(child, held, descend(region, step)),
       // A disclosure body starts a NEW region: the root of the band its
@@ -1600,21 +1610,6 @@ export function drawDsl(
   // through the strip joiner exactly once, here. drawPlacedCells may itself
   // return several lines (FlexStrip width-overflow wrap); each is a Row of the
   // kind its composed line is, the one place that kind is known.
-  // [LAW:no-defensive-null-guards] The active preset's compiled tree. By the
-  // time a name reaches here it must be a member: effectivePresetName collapses
-  // unknown names to the floor, and every merged config declares the floor — so
-  // the throw is the loud failure for a broken invariant (a hand-built config
-  // missing the bundled presets block), never a silent fall back to some other
-  // arrangement than the one the bar's own label claims is active.
-  const root = compiled.roots.get(preset);
-  if (root === undefined) {
-    throw new Error(
-      `Preset "${preset}" has no compiled layout — the config compiler builds ` +
-        `one per declared preset and effectivePresetName collapses unknown ` +
-        `names to "${PRESET_FLOOR}"; a miss here is merge/policy drift ` +
-        `(have: ${[...compiled.roots.keys()].join(", ")})`,
-    );
-  }
   const lines = renderNode(root, SHOWN, barRoot(decor));
   const { display } = selection;
   const trace = display?.traceRuns?.(config, segmentsUnder(root));

@@ -54,6 +54,7 @@ import {
   type PlacementIdentity,
 } from "../config/placement-identity.js";
 import { isEditNamespaced } from "../config/reserved-names.js";
+import { trailingFlowChild } from "../config/root.js";
 import { placementRows, type PlacementRow } from "../config/setting-table.js";
 import { placementWear } from "../themes/palette-resolvers.js";
 import { groundOf } from "../template-engine/colors.js";
@@ -104,6 +105,7 @@ export interface CompiledSegmentNode {
   readonly kind: "segment";
   readonly when?: Template<RichText>;
   readonly name: string;
+  readonly segment: CompiledSegment | CompiledLiteralSegment;
   // [LAW:parse-dont-validate] The placement's identity, resolved once
   // (`placementIdentityOf`): what session state it owns is filed under, and
   // its id is the placement's name wherever the render says which it drew.
@@ -131,7 +133,10 @@ export interface CompiledOpens {
   readonly key: string;
   readonly placement: Placement;
 }
-export interface CompiledContainerNode {
+export interface CompiledContainerNode extends Pick<
+  ContainerNode,
+  "unit" | "distribution"
+> {
   readonly kind: "container";
   readonly direction: Direction;
   readonly when?: Template<RichText>;
@@ -155,13 +160,20 @@ export type Compiled<N extends LayoutNode> = Extract<
   { kind: N["kind"] }
 >;
 
-// Pre-parsed templates for one segment, built once at registration. A `segment` node names one; render looks it up via
-// ctx.lookupSegment.
+type SegmentSizing = Pick<SegmentDecl, "width" | "justify" | "truncate">;
+
+// [LAW:types-are-the-program] The placement carries the sizing and body it
+// draws. A generated literal needs no template or config declaration.
 export interface CompiledSegment {
+  readonly sizing: SegmentSizing;
   readonly when?: Template<RichText>;
   readonly template: Template<RichText>;
   readonly bg?: Template<RichText>;
   readonly fg?: Template<RichText>;
+}
+export interface CompiledLiteralSegment {
+  readonly sizing: SegmentSizing;
+  readonly literal: readonly RichText[];
 }
 export type CompiledSegments = Readonly<Record<string, CompiledSegment>>;
 
@@ -258,6 +270,7 @@ export interface NodeCompileCtx {
   placementSettings(
     node: SegmentNode,
   ): Pick<CompiledSegmentNode, "settings" | "shownSettings">;
+  segment(name: string): CompiledSegment;
 }
 
 // What a placement's templates read as `.settings`: a frozen, null-prototype
@@ -349,9 +362,6 @@ export interface NodeRenderCtx {
     palette: Palette,
     body: Template<RichText>,
   ): EvaluatedSegment;
-  // Resolve a segment name to its declaration (the driver closes over
-  // config.segments).
-  lookupSegment(name: string): SegmentDecl | undefined;
   // Continue the walk into a child node (held = what this node's gate makes
   // of it; step = which child of how many, extending the address).
   renderChild(
@@ -484,6 +494,27 @@ export interface PlacementParts {
   gate(): Gate;
   bodyGate(): Gate;
   evaluate(palette: Palette, region: Region): EvaluatedSegment;
+}
+
+// [LAW:single-enforcer] The placement and its open body are held by the same
+// gates for the visibility count and the draw. A failed body gate becomes
+// the placement's error cell unless the placement is still waiting.
+export function placementGates(
+  parent: Visibility,
+  parts: PlacementParts,
+):
+  | Extract<Gate, { kind: "failed" | "hidden" }>
+  | {
+      readonly kind: "visible";
+      readonly gate: Exclude<Visibility, { kind: "hidden" }>;
+      readonly body: Visibility;
+    } {
+  const gate = within(parent, parts.gate());
+  if (gate.kind === "failed" || gate.kind === "hidden") return gate;
+  const opened = parts.bodyGate();
+  const body =
+    opened.kind === "failed" && gate.kind === "pending" ? gate : opened;
+  return body.kind === "failed" ? body : { kind: "visible", gate, body };
 }
 
 // ─── Composition ───────────────────────────────────────────────────────────────
@@ -661,7 +692,10 @@ interface Laid {
   readonly ownLine: boolean;
 }
 
-function spanOf(node: LayoutNode): Span {
+type FlowNode = LayoutNode | CompiledNode;
+type FlowContainer = ContainerNode | CompiledContainerNode;
+
+function spanOf(node: FlowNode): Span {
   if (node.kind === "segment" || node.unit === true) {
     return { width: 1, reach: 1 };
   }
@@ -673,7 +707,7 @@ function spanOf(node: LayoutNode): Span {
 // horizontal container; all where the container sits in a unit, whose
 // children share one place, and in a vertical one, whose children each start
 // a line.
-function laidOut(node: ContainerNode): Laid[] {
+function laidOut(node: FlowContainer): Laid[] {
   const spans = node.children.map(spanOf);
   const ownLine = (index: number): boolean =>
     node.direction === "vertical" &&
@@ -713,7 +747,7 @@ const reachOf = (laid: readonly Laid[]): number =>
 // edit chrome around one content cell — is the one container that keeps its
 // children on one place, so entering edit mode recolours nothing.
 function placeChildren(
-  node: ContainerNode,
+  node: FlowContainer,
   at: AddressStep | undefined,
 ): AddressStep[] {
   const laid = laidOut(node);
@@ -743,6 +777,55 @@ function placeChildren(
   }));
 }
 
+// [LAW:locality-or-seam] Appending placements changes the flow geometry.
+// Reuse the compiled leaves and disclosure bodies, which have no dependency
+// on their surrounding row's width.
+export function layoutWithTrailingSegments(
+  root: CompiledNode,
+  samples: readonly [CompiledSegmentNode, ...CompiledSegmentNode[]],
+): CompiledNode {
+  const sampleRow: CompiledContainerNode = {
+    kind: "container",
+    direction: "horizontal",
+    children: samples,
+    row: composedRow(samples[0].placement.id),
+    steps: [],
+  };
+  const append = (node: CompiledNode): CompiledContainerNode => {
+    if (node.kind === "segment") {
+      return {
+        kind: "container",
+        direction: "horizontal",
+        children: [node, ...samples],
+        row: composedRow(node.placement.id),
+        steps: [],
+      };
+    }
+    const last = trailingFlowChild(node);
+    return {
+      ...node,
+      row: node.row ?? sampleRow.row,
+      children:
+        last === undefined
+          ? [...node.children, sampleRow]
+          : [...node.children.slice(0, -1), append(last)],
+    };
+  };
+  const place = (
+    node: CompiledNode,
+    at: AddressStep | undefined,
+  ): CompiledNode => {
+    if (node.kind === "segment") return node;
+    const steps = placeChildren(node, at);
+    return {
+      ...node,
+      steps,
+      children: node.children.map((child, index) => place(child, steps[index])),
+    };
+  };
+  return place(append(root), undefined);
+}
+
 const containerType: NodeType<"container"> = {
   region: (_node, placed) => placed,
   compile(node, cctx) {
@@ -750,6 +833,8 @@ const containerType: NodeType<"container"> = {
     return {
       kind: "container",
       direction: node.direction,
+      distribution: node.distribution,
+      unit: node.unit,
       when: cctx.when,
       row: composedRowOf(node),
       steps,
@@ -823,6 +908,7 @@ const segmentType: NodeType<"segment"> = {
       kind: "segment",
       when: cctx.when,
       name: node.name,
+      segment: cctx.segment(node.name),
       placement: placementIdentityOf(cctx.preset, node),
       ...cctx.placementSettings(node),
       slots: node.drafts ? placementRows(node.drafts) : [],
@@ -861,13 +947,6 @@ function drawSegment(
   node: CompiledSegmentNode,
   ctx: NodeRenderCtx,
 ): RenderedLines {
-  const seg = ctx.lookupSegment(node.name);
-  // [LAW:no-defensive-null-guards] The loader validates every segment ref
-  // against the segments map; a miss is a caller bug (drawDsl given a
-  // mismatched config).
-  if (seg === undefined) {
-    throw new Error(`Layout segment "${node.name}" has no matching segment`);
-  }
   if (ctx.gate.kind === "hidden") return [];
   // [LAW:one-source-of-truth] Every template of THIS placement — its
   // segment's `when`, `bg:`, `fg:`, body, and edit mode's lead and trail — reads
@@ -889,25 +968,11 @@ function drawSegment(
   // broken segments show an error cell.
   try {
     const parts = ctx.placement(node);
-    // Its own `when` under the gate over it: one not answered yet waits, and
-    // so does one its own `when` shows under a gate not answered yet.
-    const gate = within(ctx.gate, parts.gate());
-    if (gate.kind === "failed") {
-      return brokenSegment(node, scope, ctx, gate.message);
-    }
-    if (gate.kind === "hidden") return [];
-    // The gate of the body it hangs: one that fails is the placement's
-    // failure; one not answered yet leaves the placement waiting on it, with
-    // nothing hung under it. Under a gate not answered yet, one that fails is
-    // no fault yet, as `within` reads a `when`: it waits on that gate.
-    const ownBodyGate = parts.bodyGate();
-    const bodyGate =
-      ownBodyGate.kind === "failed" && gate.kind === "pending"
-        ? gate
-        : ownBodyGate;
-    if (bodyGate.kind === "failed") {
-      return brokenSegment(node, scope, ctx, bodyGate.message);
-    }
+    const visibility = placementGates(ctx.gate, parts);
+    if (visibility.kind === "failed")
+      return brokenSegment(node, scope, ctx, visibility.message);
+    if (visibility.kind === "hidden") return [];
+    const { gate, body: bodyGate } = visibility;
 
     // [LAW:one-source-of-truth] ONE palette for this segment: its `bg:`, its
     // `fg:`, and every `{{ color }}` in its body resolve from this same
@@ -931,9 +996,7 @@ function drawSegment(
     };
     const layoutOf = (baseStyle: Style, disclosure?: Disclosure) =>
       ({
-        width: seg.width,
-        justify: seg.justify,
-        truncate: seg.truncate,
+        ...node.segment.sizing,
         baseStyle,
         // [LAW:dataflow-not-control-flow] Padding is uniform across every
         // line a segment contributes — inline rows AND dropped menu bands —
