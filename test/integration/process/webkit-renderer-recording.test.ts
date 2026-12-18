@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { gzipSync } from "node:zlib";
 import { sendRender } from "../../../scripts/lib/daemon/requests";
 import { daemonArgs } from "../../../src/daemon/acquire";
-import { frameRequest, renderBody } from "../../helpers/daemon-e2e";
+import { ansiAnswer, frameRequest, renderBody } from "../../helpers/daemon-e2e";
 import { sessionProbe } from "../../helpers/stage-window-replay";
 import { stagePanel, testWithVisiblePanels } from "../../helpers/packaged-webkit";
 import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
@@ -12,7 +12,7 @@ import { eventually, testDir } from "../../helpers/test-end";
 import { windowTerminal } from "../../helpers/window-terminal";
 
 testWithVisiblePanels(
-  "record a live narrow pending cell and a menu shrunk to the statusline's rows",
+  "the fitted menu keeps its cell height before Claude paints and scrolls in a short footer",
   async () => {
     const root = testDir("ccb-replay-");
     const marker = "REPLAY";
@@ -57,8 +57,7 @@ testWithVisiblePanels(
     const { tty, pane } = terminal;
     tty("split-window", "-d", "-h", "-l", "83", "-t", pane, "sleep 900");
     // Claude's pane keeps 21 of the window's 35 rows, a pane tiled below
-    // it, and Claude Code shows five statusline rows in 21, which the panel
-    // lies over: the full Look menu must fit in those five rows’ 80px.
+    // it, and Claude Code shows five statusline rows in 21.
     tty("split-window", "-d", "-v", "-l", "13", "-t", pane, "sleep 900");
     terminal.paintFooter();
     const columns = Number(
@@ -233,15 +232,27 @@ testWithVisiblePanels(
         () => "the menu control " + label,
       );
     }
-    terminal.paintFooter(5);
+    // [LAW:no-ambient-temporal-coupling] Hold back Claude's reply until
+    // WebKit has laid out the wrapped menu in the old one-cell viewport.
+    await eventually(
+      async () => (await show(`return document.querySelector("main").textContent.includes("fade in/out")`)) === true,
+      "Look controls before the next poll",
+    );
+    expect(await show(`
+      const bar = document.querySelector("main");
+      return [window.innerHeight, bar.children.length > 5,
+        bar.clientHeight / bar.children.length,
+        opener.recordedSession().heights.at(-1).rows === bar.children.length];`))
+      .toEqual([16, true, 16, true]);
+    const outputRows = await ansiAnswer(daemon.sockPath, request("pending"));
+    expect(outputRows.trimEnd().split("\n")).toHaveLength(5);
+    terminal.paintAnswer(outputRows);
     await mark(
       "fitted-menu",
-      // [LAW:behavior-not-structure] Wait for Look's final controls and a
-      // compressed menu. Its exact row count varies with wrapping.
       `const bar=document.querySelector("main");
        const rows=bar.children.length;
-       return bar.textContent.includes("fade in/out") && rows>5 && bar.clientHeight===80 &&
-         Math.abs(rows*parseFloat(bar.style.lineHeight)-bar.clientHeight)<0.1;`,
+       return bar.textContent.includes("fade in/out") && rows>5 && window.innerHeight===80 &&
+         bar.clientHeight===rows*16;`,
     );
     // Export while the capture is live. An event recorded before the bridge
     // serializes the returned arrays must belong only to the next export.
@@ -255,6 +266,28 @@ testWithVisiblePanels(
     const output = process.env.CANDYBAR_SESSION_CAPTURE;
     if (output) fs.writeFileSync(output, encoded);
     expect(encoded.length).toBeGreaterThan(0);
+    expect(await show(`
+      const last = Array.from(document.querySelectorAll("[role=button]")).at(-1);
+      last.scrollIntoView({block:"end"});
+      const box = last.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.x+box.width/2,box.y+box.height/2);
+      return document.body.scrollTop > 0 && hit.closest("[role=button]") === last;`)).toBe(true);
+    await show(`
+      const close = Array.from(document.querySelectorAll("[role=button]")).find(el=>el.textContent.trim()==="✖");
+      close.scrollIntoView({block:"start"});
+      close.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,button:0}));
+      return true;`);
+    await eventually(
+      async () => (await show("return document.querySelector('main').children.length")) === 1,
+      "the closed menu drops its extra rows",
+    );
+    const closed = await ansiAnswer(daemon.sockPath, request("pending"));
+    expect(closed.trimEnd().split("\n")).toHaveLength(1);
+    terminal.paintAnswer(closed);
+    await eventually(
+      async () => (await show("return window.innerHeight")) === 16,
+      "the panel returns to a single measured cell",
+    );
   },
   75000,
 );

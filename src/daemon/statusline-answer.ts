@@ -3,7 +3,13 @@
 // returned, and answers the client with the one frame presented for it, in the
 // encoding the client asked for.
 
-import { inClaudePane, markStatusline } from "../render/printed-statusline.js";
+import type { FrameSource } from "../click/link-signer.js";
+import {
+  claudePane,
+  markStatusline,
+  type WindowSpace,
+} from "../render/printed-statusline.js";
+import type { TmuxHint } from "../tmux-hint.js";
 import { nothing } from "../utils/nothing.js";
 import type {
   Notification,
@@ -103,6 +109,12 @@ function failed(
 // Where a directory sits in its repository: the disk's answer for a session
 // on this machine, a fixture's for a faked one.
 export type Locate = (dir: string) => Outcome<CheckoutLocation>;
+
+export type WindowForPoll = (
+  source: FrameSource,
+  pane: TmuxHint,
+  termRows: number | undefined,
+) => (WindowSpace & { delivered(rows: number): void }) | undefined;
 
 const NO_REPOSITORY: CheckoutLocation = {
   main: "",
@@ -239,6 +251,7 @@ export async function answerStatusline(
     // that states no deadline.
     readonly clientEndsAt: number | null;
     readonly gone: () => boolean;
+    readonly windowForPoll?: WindowForPoll;
   },
   facts: RequestFacts,
   selectedAfterContext: SelectedAfterContext,
@@ -469,15 +482,25 @@ export async function answerStatusline(
     const presented = ending.answer;
     const encodeFrom = clock.monotonic();
     let resp: Response;
+    let afterDelivery = nothing;
     try {
       // [LAW:one-source-of-truth] The mailbox that presented this frame is
       // the authority on its publisher, independent of later session moves.
-      const frame = publish(presented.frame, { renderer: host.name, session });
-      resp = RENDER_ANSWERS[req.encoding](
-        req.encoding === "ansi" && inClaudePane(req)
-          ? markStatusline(frame, "poll")
-          : frame,
-      );
+      const source = { renderer: host.name, session };
+      let frame = publish(presented.frame, source);
+      const pane = req.encoding === "ansi" && claudePane(req);
+      if (pane) {
+        // [LAW:no-ambient-temporal-coupling] The fitted view can change
+        // during the draw. Read its demand when publishing the answer.
+        const panel = recipient.windowForPoll?.(
+          source,
+          pane,
+          req.hints.termRows,
+        );
+        frame = markStatusline(frame, "poll", panel);
+        if (panel) afterDelivery = () => panel.delivered(frame.rows.length);
+      }
+      resp = RENDER_ANSWERS[req.encoding](frame);
     } catch (e) {
       const failure = failureOf(e);
       done(presented, `encoding its frame threw: ${failure.message}`);
@@ -494,13 +517,15 @@ export async function answerStatusline(
       // that still draws a value pending is no plain render.
       clean: presented.frame.pending.length === 0,
       stated: { session, checkoutError, trouble: presented.trouble },
-      settled: (delivery) =>
+      settled: (delivery) => {
         done(
           presented,
           delivery.kind === "taken"
             ? null
             : `the client did not take the answer: ${delivery.lost}`,
-        ),
+        );
+        if (delivery.kind === "taken") afterDelivery();
+      },
     };
   }
 }

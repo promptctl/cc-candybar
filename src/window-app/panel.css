@@ -5,7 +5,10 @@
 }
 :root { color-scheme: dark light; }
 * { box-sizing: border-box; }
-html, body, main { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+/* Scroll outside the bar so its paint canvas covers every fitted row. */
+body { overflow-y: auto; }
+main { min-height: 100%; overflow: hidden; }
 main, .handoff {
   background: Canvas; color: CanvasText;
   font-family: "Candybar Powerline", Menlo, monospace;
@@ -13,7 +16,6 @@ main, .handoff {
 }
 .handoff { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
 body[data-switching] > main { opacity: 0; }
-/* A fitted terminal row keeps its fractional height when a tall menu shrinks. */
 .row { height: var(--panel-row-height, auto); overflow: hidden; }
 #prism-wake {
   position: fixed; inset: 0; width: 100%; height: 100%;

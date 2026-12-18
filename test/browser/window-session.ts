@@ -119,7 +119,7 @@ export function panelLayout(panel: Window): Layout {
     (el) => el.textContent?.trim() === "END",
   );
   return {
-    viewportHeight: origin.height,
+    viewportHeight: panel.innerHeight,
     trailPainted: trailVisible(panel.document),
     rowBottoms: Array.from(
       bar.children,
@@ -134,6 +134,21 @@ export function panelLayout(panel: Window): Layout {
     fontSize: parseFloat(bar.style.fontSize),
     text: bar.textContent,
   };
+}
+
+// [LAW:behavior-not-structure] A tall menu keeps the terminal's line
+// height, and its last row must be reachable in the available viewport.
+export function checkMenu(panel: Window, layout: Layout) {
+  const { body } = panel.document;
+  const bottom = layout.rowBottoms.at(-1) ?? 0;
+  if (
+    layout.rows < 2 ||
+    Math.abs(bottom - layout.rows * layout.lineHeight) > 1 ||
+    (bottom > layout.viewportHeight &&
+      (panel.getComputedStyle(body).overflowY !== "auto" ||
+        body.scrollHeight + 1 < bottom))
+  )
+    throw Error("The final menu rows are clipped");
 }
 
 // Installed after the production page scripts and before DOMContentLoaded in
@@ -466,13 +481,7 @@ export function captureWindowSession() {
     recordedSession(label?: string, panel = latest) {
       if (label) {
         const layout = panelLayout(panel);
-        if (
-          label === "fitted-menu" &&
-          (Math.abs((layout.rowBottoms.at(-1) ?? 0) - layout.viewportHeight) >
-            1 ||
-            layout.rows < 2)
-        )
-          throw Error("The final menu rows do not fit the viewport");
+        if (label === "fitted-menu") checkMenu(panel, layout);
         if (label.startsWith("narrow-") && layout.endRunX === null)
           throw Error("The narrow END run is absent");
         write({

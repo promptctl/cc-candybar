@@ -1,4 +1,7 @@
-import type { SelectedAfterContext } from "./statusline-answer.js";
+import type {
+  SelectedAfterContext,
+  WindowForPoll,
+} from "./statusline-answer.js";
 import type { Saturation } from "./saturation.js";
 import type { SessionBook } from "./session-book.js";
 import type { Collector } from "./collector.js";
@@ -99,6 +102,7 @@ export interface DaemonParts {
     session: SessionId,
   ) => ClickTarget;
   readonly selectedAfterContext: SelectedAfterContext;
+  readonly windowForPoll: WindowForPoll;
   // The renderer a statusline request is drawn by: the one its session is
   // routed to, or the one it names.
   readonly rendererFor: (

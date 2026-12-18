@@ -88,7 +88,7 @@ function observe(socket: string, inherited = process.env) {
   const reads: ServerRead[] = [];
   const lost: ObservationLoss[] = [];
   const heard = testChanges();
-  const close = productionTmuxServerObserver(launcher).observe(
+  const { close, afterPaint } = productionTmuxServerObserver(launcher).observe(
     socket,
     SERVER_READ,
     {
@@ -110,6 +110,7 @@ function observe(socket: string, inherited = process.env) {
     reads,
     lost,
     close,
+    afterPaint,
     // The latest read once it holds, or the loss that ends the wait.
     read: async (what: string, holds: (read: ServerRead) => boolean) => {
       await heard.waitFor(
@@ -140,6 +141,7 @@ test("the same pane follows Claude's printed rows through scrolling, wrapping an
   const paint = (
     via: "poll" | "juiced",
     first: number,
+    minimum: number,
     ...labels: string[]
   ) => {
     const frame = markStatusline(
@@ -151,7 +153,9 @@ test("the same pane follows Claude's printed rows through scrolling, wrapping an
         pending: [],
       },
       via,
+      via === "poll" ? { contentRows: minimum, availableRows: 5 } : undefined,
     );
+    observed.afterPaint();
     writeFileSync(
       tty!,
       "\x1b[2J\x1b[" + first + ";1H" + composeBar(frame) + "  hint",
@@ -167,13 +171,19 @@ test("the same pane follows Claude's printed rows through scrolling, wrapping an
       return !!at && isDeepStrictEqual(printedRows(at), expected);
     });
   };
-  paint("poll", 6, "  🍫 Theme");
+  paint("poll", 6, 1, "  🍫 Theme");
   await position("a short classic transcript", {
     top: 5,
     rows: 1,
     via: "poll",
   });
-  paint("juiced", 18, "   Theme", "  🍫 Theme");
+  paint("poll", 16, 3, "  🍫 Theme");
+  await position("two blank cells reserve the full measured footer", {
+    top: 15,
+    rows: 3,
+    via: "poll",
+  });
+  paint("juiced", 18, 0, "   Theme", "  🍫 Theme");
   await position("both wrapped Juiced rows", {
     top: 17,
     rows: 2,

@@ -29,8 +29,9 @@ function observed() {
     end = jest.fn();
   const snapshots: string[] = [];
   const lost: ObservationLoss[] = [];
-  const close = productionTmuxServerObserver({
-    clock: handTimers().clock,
+  const timers = handTimers();
+  const { close, afterPaint } = productionTmuxServerObserver({
+    clock: timers.clock,
     launchChannel: (given) => {
       opts = given;
       return { pid: 41, write, end, ended: exit.promise };
@@ -48,6 +49,8 @@ function observed() {
     snapshots,
     lost,
     close,
+    afterPaint,
+    timers,
     say,
     finish: async (result: LaunchResult) => {
       exit.resolve(result);
@@ -55,6 +58,19 @@ function observed() {
     },
   };
 }
+
+test("a changed reply schedules one early read per server, cancelled on retirement", () => {
+  const { write, timers, afterPaint, close } = observed();
+  afterPaint();
+  afterPaint();
+  expect(timers.due()).toHaveLength(1);
+  expect(write.mock.calls).toEqual([[SUBSCRIBE]]);
+  timers.fire();
+  expect(write.mock.calls).toEqual([[SUBSCRIBE], [EXPAND + SUBSCRIBE]]);
+  afterPaint();
+  close();
+  expect(timers.due()).toEqual([]);
+});
 
 test("one control client per server, which moves no size, takes no pane output and is no session's nested client, subscribes to the format", () => {
   const { opts, write } = observed();

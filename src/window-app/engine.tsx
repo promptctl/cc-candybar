@@ -186,13 +186,6 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         );
         cancelTick = () => child.clearTimeout(timer);
       }
-      const fit = () => {
-        if (!metrics || height < 1 || !bar.clientHeight) return;
-        const scale = Math.min(1, bar.clientHeight / (height * metrics.height));
-        bar.style.lineHeight = metrics.height * scale + "px";
-        bar.style.setProperty("--panel-row-height", bar.style.lineHeight);
-        bar.style.fontSize = (metrics.width / 0.60205) * scale + "px";
-      };
       const reportPointer = () => {
         const hit =
           pointer &&
@@ -216,7 +209,6 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           if (rows !== height) {
             height = rows;
             tell({ ...source, kind: "contentHeight", rows });
-            fit();
           }
           installPalette();
           reportPointer();
@@ -255,8 +247,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       const remeasure = () => {
         // [LAW:no-ambient-temporal-coupling] A collapsed viewport has no
         // geometry to install. Keep its last paint for the visible resize.
-        if (!bar.clientWidth || !bar.clientHeight) return;
-        fit();
+        if (!bar.clientWidth || !doc.body.clientHeight) return;
         if (frozen) return handoff.present();
         // Refit the accepted frame without advancing the clock.
         const previous = paint;
@@ -271,6 +262,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       resize.observe(bar);
       const events = new AbortController();
       const on = { signal: events.signal };
+      doc.body.addEventListener("scroll", reportPointer, on);
       doc.addEventListener(
         "visibilitychange",
         () => {
@@ -392,6 +384,11 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
               });
           } else if (event.kind === "panelMetrics") {
             metrics = event.metrics;
+            // [LAW:one-source-of-truth] The terminal cell sizes every row.
+            // The viewport may still belong to the previous frame.
+            bar.style.lineHeight = metrics.height + "px";
+            bar.style.setProperty("--panel-row-height", bar.style.lineHeight);
+            bar.style.fontSize = metrics.width / 0.60205 + "px";
             remeasure();
           } else if (event.kind === "panelState") {
             const ready = event.state === "ready";

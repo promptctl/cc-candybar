@@ -245,7 +245,7 @@ function harness() {
       observe(socket, _format, events) {
         const close = jest.fn();
         registrations.push({ socket, events, close });
-        return close;
+        return { close, afterPaint() {} };
       },
     },
     { changed, moved },
@@ -399,7 +399,7 @@ test("synchronous failure at registration retires the returned observer", () => 
     {
       observe(_socket, _format, events) {
         events.snapshot("B 7\n");
-        return close;
+        return { close, afterPaint() {} };
       },
     },
     { changed, moved: jest.fn() },

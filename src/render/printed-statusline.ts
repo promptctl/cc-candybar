@@ -5,10 +5,11 @@ import type { CheckedRenderRequest } from "../renderer-interface/request-context
 import { paneHint } from "../tmux-hint.js";
 import type { Frame, Row } from "./frame.js";
 
-export const inClaudePane = ({ sighting, hints }: CheckedRenderRequest) =>
+export const claudePane = ({ sighting, hints }: CheckedRenderRequest) =>
   sighting.agent === CLAUDE_CODE_AGENT_ID &&
-  paneHint(hints.tmux) !== null &&
-  roleOf(hints.client ?? null) === "statusline";
+  roleOf(hints.client ?? null) === "statusline"
+    ? paneHint(hints.tmux)
+    : null;
 
 // [LAW:one-source-of-truth] Claude 2.1.332 removes leading zero-width text,
 // reassigns link IDs and can truncate the right edge. Combining grapheme
@@ -35,11 +36,31 @@ function marked(row: Row<string>, selector: string): Row<string> {
   return { ...row, runs };
 }
 
+export interface WindowSpace {
+  readonly contentRows: number;
+  readonly availableRows: number;
+}
+
 export function markStatusline(
   frame: Frame<string>,
   via: "poll" | "juiced",
+  space?: WindowSpace,
 ): Frame<string> {
-  const rows = [...frame.rows];
+  // [LAW:single-enforcer] Keep all the native controls Claude can display.
+  // A marker beyond the footer would leave the panel without an anchor.
+  const rows = frame.rows.slice(0, space?.availableRows);
+  if (space) {
+    const count = Math.min(space.contentRows, space.availableRows);
+    // Claude trims whitespace and drops empty lines. A braille blank
+    // survives that trim and can carry the top marker.
+    if (count > rows.length)
+      rows.unshift(
+        ...Array<Row<string>>(count - rows.length).fill({
+          kind: "bar",
+          runs: [{ text: "\u2800" }],
+        }),
+      );
+  }
   if (!rows.length) return frame;
   const first = via === "poll" ? poll : pushed;
   const single = via === "poll" ? onePoll : onePush;

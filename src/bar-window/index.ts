@@ -40,7 +40,9 @@ async function follow(world: World, layout: WindowLayout): Promise<number> {
     {},
     { deep: false },
   );
-  const contentRows = observable.box(0);
+  // [LAW:single-enforcer] Only printed rows can move the panel. Once
+  // content exists, a new request for space needs no fresh tmux probe.
+  const contentReady = observable.box(false);
   const tmuxRevision = observable.box(0);
   let printed: ReturnType<typeof printedRows> = null;
   const attachment = observable.box(0);
@@ -80,7 +82,7 @@ async function follow(world: World, layout: WindowLayout): Promise<number> {
       const current = attachment.get();
       const revision = tmuxRevision.get();
       const next = await layout.locate(
-        contentRows.get() ? printed : null,
+        contentReady.get() ? printed : null,
         target,
         new Map(observations),
       );
@@ -125,7 +127,7 @@ async function follow(world: World, layout: WindowLayout): Promise<number> {
     () => [
       tmuxRevision.get(),
       attachment.get(),
-      contentRows.get(),
+      contentReady.get(),
       [...observations],
     ],
     () => reads.wake(),
@@ -145,13 +147,13 @@ async function follow(world: World, layout: WindowLayout): Promise<number> {
             geometry.set(undefined);
             target = undefined;
             observations.clear();
-            contentRows.set(0);
+            contentReady.set(false);
             issues.setSurface("");
             break;
           case "contentHeight":
             if (command.rows < 0)
               throw new Error("Negative panel content height");
-            contentRows.set(command.rows);
+            contentReady.set(command.rows > 0);
             break;
           case "panelAvailability": {
             const value = readAvailability(command.availability);

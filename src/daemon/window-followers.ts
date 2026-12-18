@@ -1,5 +1,6 @@
 import { compareStructural, observable, reaction, runInAction } from "mobx";
-import { printedRows } from "../render/printed-statusline.js";
+import { printedRows, type WindowSpace } from "../render/printed-statusline.js";
+import { statuslineRows } from "../render/statusline-geometry.js";
 import { barWindowArgv } from "../bar-window/args.js";
 import { SOURCE_PANE_CLOSED } from "../bar-window/exit.js";
 import {
@@ -211,6 +212,31 @@ export class WindowFollowers {
 
   printed(pane: TmuxHint) {
     return printedRows(this.measured(pane) ?? "");
+  }
+
+  space(
+    session: SessionId,
+    pane: TmuxHint,
+    termRows: number | undefined,
+  ): WindowSpace | undefined {
+    const follower = this.active.get(session);
+    const height = this.height.get(session);
+    if (
+      !height ||
+      !this.visible.has(session) ||
+      !follower ||
+      !this.live(session, follower) ||
+      paneKey(follower.pane) !== paneKey(pane)
+    )
+      return;
+    // [LAW:one-source-of-truth] A split can be shorter than the terminal
+    // reported by the client. Keep the prompt and hint in Claude's footer.
+    const view = this.servers.geometry(pane.socket);
+    const available = view ? paneIn(view, pane)?.height : termRows;
+    if (available === undefined) return;
+    const availableRows = statuslineRows(available);
+    if (!availableRows) return;
+    return { contentRows: height.rows, availableRows };
   }
 
   // [LAW:single-enforcer] The host's one observer of a tmux server says when

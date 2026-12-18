@@ -1793,6 +1793,24 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       return { kind: "host", host: publisher.renderer };
     },
     rendererFor,
+    windowForPoll: ({ renderer, session }, pane, termRows) => {
+      // [LAW:single-enforcer] A departing panel can still be visible
+      // during a handoff. Only the selected window may claim space.
+      if (
+        nameOf(session) !== renderer ||
+        declared.get(renderer)?.lanes[session]?.lane !== "window"
+      )
+        return;
+      const space = windowFollowers.space(session, pane, termRows);
+      if (!space) return;
+      return {
+        ...space,
+        delivered(rows) {
+          if (windowFollowers.printed(pane)?.rows !== rows)
+            paneVisibility.afterPaint(pane.socket);
+        },
+      };
+    },
     selectedAfterContext: async (session, first, turn, contextNotice) => {
       const previous = renderers.get(first.name);
       const route = routes.get(session);

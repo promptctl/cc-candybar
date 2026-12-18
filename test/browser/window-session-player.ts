@@ -1,4 +1,5 @@
 import {
+  checkMenu,
   observeWindowSession,
   panelLayout,
   type WindowSession,
@@ -50,23 +51,23 @@ function namedCanvases(doc: Document) {
       return canvas.getContext(type);
     },
   });
-  const sheet = doc.createElement("style");
-  sheet.textContent =
-    ".painted [data-run]{ background-image:var(--recorded-paper) } .painted .paint-ink{background-image:var(--recorded-ink)}";
-  doc.head.append(sheet);
   return {
     publish,
     current() {
-      if (!doc.querySelector("main.painted")) return true;
+      const bar = doc.querySelector("main.painted");
+      if (!bar) return true;
+      // Compare the backgrounds actually used to display text. A current
+      // image in an unused CSS variable cannot make the menu legible.
+      const backgrounds = Array.from(
+        bar.querySelectorAll(".row, [data-run], .paint-ink"),
+        (el) => doc.defaultView!.getComputedStyle(el).backgroundImage,
+      );
       return (
         canvases.size === 2 &&
-        [...canvases].every(
-          ([name, canvas]) =>
-            doc.documentElement.style.getPropertyValue(
-              "--recorded-" + name.replace("candybar-", ""),
-            ) ===
-            'url("' + canvas.toDataURL() + '")',
-        )
+        [...canvases.values()].every((canvas) => {
+          const url = canvas.toDataURL();
+          return backgrounds.some((image) => image.includes(url));
+        })
       );
     },
   };
@@ -362,11 +363,7 @@ export async function playWindowSession(recording: WindowSession) {
             Math.abs(layout.endRunX - readyX) > 1 / 32)
         )
           fail("The pending value moved END");
-        if (
-          event.label === "fitted-menu" &&
-          Math.abs((layout.rowBottoms.at(-1) ?? 0) - layout.viewportHeight) > 1
-        )
-          fail("The final menu rows do not fit the viewport");
+        if (event.label === "fitted-menu") checkMenu(panel!, layout);
         // Compare the pending width in each browser's own fonts. Record the
         // absolute position as well; emoji font advances differ by platform.
         if (!surface?.palette.current())

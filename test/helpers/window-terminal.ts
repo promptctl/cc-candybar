@@ -53,13 +53,6 @@ export async function windowTerminal(
       { length: rows },
       (_, i) => "🍫  fixture " + (i + 1),
     );
-    const [ttyName, count] = tty(
-      "display-message",
-      "-p",
-      "-t",
-      match[2]!,
-      "#{pane_tty} #{pane_height}",
-    ).split(" ");
     const bar = markStatusline(
       {
         depth: "none",
@@ -70,11 +63,18 @@ export async function windowTerminal(
       },
       "poll",
     );
-    const start = Number(count) - labels.length;
-    writeFileSync(
-      ttyName!,
-      "\x1b[2J\x1b[" + start + ";1H" + composeBar(bar) + "  hint",
-    );
+    paintAnswer(composeBar(bar));
+  };
+  const paintAnswer = (output: string) => {
+    const [ttyName, count] = tty(
+      "display-message",
+      "-p",
+      "-t",
+      match[2]!,
+      "#{pane_tty} #{pane_height}",
+    ).split(" ");
+    const start = Number(count) - output.trimEnd().split("\n").length;
+    writeFileSync(ttyName!, "\x1b[2J\x1b[" + start + ";1H" + output + "  hint");
   };
   const sized = () =>
     terminals("#{client_width} #{client_height}") === width + " " + height;
@@ -144,6 +144,7 @@ export async function windowTerminal(
   return {
     tty,
     paintFooter,
+    paintAnswer,
     pane,
     hints,
     attach,

@@ -30,6 +30,7 @@ import {
   answerStatusline,
   type Locate,
   type SelectedAfterContext,
+  type WindowForPoll,
 } from "../../src/daemon/statusline-answer";
 import {
   publishingFrames,
@@ -192,6 +193,8 @@ function scripted(
 // What a case's request meets in the host: the client's deadline, and the
 // daemon's close.
 interface Meets {
+  readonly request?: typeof REQ;
+  readonly windowForPoll?: WindowForPoll;
   readonly selectedAfterContext?: SelectedAfterContext;
   // When the client hangs up, on the monotonic clock; nothing for one that
   // states no deadline.
@@ -260,13 +263,14 @@ async function answer(
     CLOCK,
     meets.closing ?? NOT_CLOSING,
     meets.locate ?? locate,
-    REQ,
+    meets.request ?? REQ,
     TEST_ENVIRONMENT,
     REQUEST,
     arrival,
     {
       clientEndsAt: meets.clientEndsAt ?? null,
       gone: meets.gone ?? (() => false),
+      windowForPoll: meets.windowForPoll,
     },
     facts,
     meets.selectedAfterContext ?? keepsHost,
@@ -279,6 +283,61 @@ async function answer(
 const drained = async (): Promise<void> => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 };
+
+test.each([
+  [1, 3, 3, TAKEN],
+  [3, 1, 3, TAKEN],
+  [4, 4, 3, TAKEN],
+  [1, 2, 2, hungUpBefore("gone")],
+] as const)(
+  "Claude's %i native rows and %i fitted rows use %i printable rows on %j",
+  async (native, fitted, count, delivery) => {
+    const pane = {
+      socket: "/tmp/tmux",
+      pane: "%7",
+      server: 9,
+      truecolor: null,
+    };
+    const delivered = jest.fn();
+    const { renderer } = scripted(output([present(1)]));
+    const { answered } = await answer(KNOWN, renderer, [], [], undefined, {
+      request: {
+        ...REQ,
+        encoding: "ansi",
+        hints: { ...REQ.hints, tmux: pane },
+      },
+      publish: () => ({
+        ...FRAME,
+        rows: Array.from({ length: native }, (_, i) => ({
+          kind: "bar" as const,
+          runs: [{ text: "item" + i, link: "https://example.org" }],
+        })),
+      }),
+      windowForPoll: (source, target) => {
+        expect([source.session, target]).toEqual([SESSION, pane]);
+        return { contentRows: fitted, availableRows: 3, delivered };
+      },
+    });
+    const reply = answered.resp;
+    if (!reply.ok || !("output" in reply)) throw Error(JSON.stringify(reply));
+    const rows = reply.output
+      .trimEnd()
+      .split("\n")
+      .map((row) => row.replaceAll("\u034f", ""));
+    expect(rows).toHaveLength(count);
+    const padding = Math.max(0, count - native);
+    expect(rows.slice(0, padding)).toEqual(Array(padding).fill("\u2800"));
+    rows.slice(padding).forEach((row, i) => {
+      expect(row).toContain("item" + i);
+      expect(row).toContain("https://example.org");
+    });
+    expect(delivered).not.toHaveBeenCalled();
+    answered.settled(delivery);
+    expect(delivered.mock.calls).toEqual(
+      delivery.kind === "taken" ? [[count]] : [],
+    );
+  },
+);
 
 test("the request's present answers it, in the request's encoding, with each turn's time, and its settle is its effect-done", async () => {
   const { renderer, heard } = scripted(output([present(1)]));

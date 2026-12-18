@@ -721,6 +721,7 @@ const replyToRender = async (
         sessionArrival,
         {
           clientEndsAt,
+          windowForPoll: parts.windowForPoll,
           // [LAW:no-ambient-temporal-coupling] Loss of the only recipient
           // comes from the connection's phase or its reply deadline.
           gone: () =>

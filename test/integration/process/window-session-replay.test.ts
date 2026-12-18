@@ -145,10 +145,18 @@ describeChrome("Chrome window replay", () => {
   test("a clipped menu fails even when the requested line height matches", async () => {
     const result = await play(
       recordPath,
-      "@media (height:80px){main .row {height:16px !important}}",
+      "@media (height:80px){body {overflow-y:hidden !important}}",
     );
     expect(result.ok).toBe(false);
-    expect(result.error).toMatch(/final menu rows do not fit|rowHeights/);
+    expect(result.error).toContain("final menu rows are clipped");
+  });
+  test("a menu with current canvases but invisible text fails replay", async () => {
+    const result = await play(
+      recordPath,
+      "@media (height:80px){.painted .row, .painted .row * {background-image:none !important}}",
+    );
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("displayed palette differs");
   });
   test("a wrong accepted local color paint cannot pass as a fitted view", async () => {
     const capture = readRecording(recordPath);

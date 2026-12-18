@@ -31,6 +31,15 @@ export function stageWindowReplay(destination: string, recording: string) {
   )
     throw Error("An input recording with accepted window frames is required");
   fs.cpSync("dist/bar-window", destination, { recursive: true });
+  // [LAW:one-source-of-truth] Adapt the two named images where the
+  // packaged stylesheet uses them, including a whole painted row.
+  const css = path.join(destination, "panel.css");
+  fs.writeFileSync(
+    css,
+    fs
+      .readFileSync(css, "utf8")
+      .replace(/-webkit-canvas\(candybar-(ink|paper)\)/g, "var(--recorded-$1)"),
+  );
   fs.writeFileSync(
     path.join(destination, "session-player.js"),
     sessionProbe("window-session-player"),

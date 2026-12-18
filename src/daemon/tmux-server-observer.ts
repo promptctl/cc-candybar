@@ -13,6 +13,11 @@ export interface ObservationLoss {
   readonly reason: string;
 }
 
+export interface TmuxObservation {
+  afterPaint(): void;
+  close(): void;
+}
+
 export interface TmuxServerObserver {
   // Hears `format` as the server at `socket` expands it, each time it may
   // have changed, until the client ends or the returned close. A closed
@@ -24,7 +29,7 @@ export interface TmuxServerObserver {
       snapshot: (raw: string) => void;
       lost: (loss: ObservationLoss) => void;
     },
-  ): () => void;
+  ): TmuxObservation;
 }
 
 // tmux tells a control client of a focus move in any session at once, and of
@@ -56,6 +61,7 @@ export function productionTmuxServerObserver(
       const subscribe =
         spelled([["refresh-client", "-B", `ccb::${format}`]]) + "\n";
       const expand = spelled([["display-message", "-p", format]]) + "\n";
+      const read = () => channel.write(expand + subscribe);
       let reply: string | undefined;
       let said = "";
       const stdout = lineSplitter((line) => {
@@ -71,7 +77,7 @@ export function productionTmuxServerObserver(
         // can then take it back to what the subscription last sent, which the
         // subscription never sends again. Added again with every focus read,
         // the subscription sends what the server then holds.
-        else if (FOCUS.has(word)) channel.write(expand + subscribe);
+        else if (FOCUS.has(word)) read();
         reply = word.startsWith("%") ? undefined : line;
       });
       const channel = launcher.launchChannel({
@@ -101,9 +107,28 @@ export function productionTmuxServerObserver(
             (ended.ok ? "tmux control client ended" : whyFailed(ended)),
         });
       });
-      return () => {
-        open = false;
-        channel.end();
+      let pending: (() => void) | undefined;
+      return {
+        // [LAW:single-enforcer] Give Claude a few frames to paint the reply.
+        // One early read covers every pane on the server. A slower redraw
+        // is still picked up by the ordinary subscription.
+        afterPaint() {
+          if (!open || pending) return;
+          pending = launcher.clock.after(
+            "tmux statusline paint " + socket,
+            50,
+            () => {
+              pending = undefined;
+              read();
+            },
+            { unref: true },
+          );
+        },
+        close() {
+          open = false;
+          pending?.();
+          channel.end();
+        },
       };
     },
   };

@@ -5,6 +5,7 @@ import { backedOffMs, type Every } from "../utils/period.js";
 import { paneIn, parseServerPid, type TmuxHint } from "../tmux-hint.js";
 import type {
   ObservationLoss,
+  TmuxObservation,
   TmuxServerObserver,
 } from "./tmux-server-observer.js";
 import type { DaemonLogger } from "../utils/logger.js";
@@ -263,7 +264,7 @@ interface Observation {
   // Observations of this server lost in a row, this one's included once lost.
   lostInRow: number;
   ended: boolean;
-  close: (() => void) | null;
+  client: TmuxObservation | null;
   // The next observation of a server this one lost.
   retry: { readonly due: number; readonly cancel: () => void } | null;
 }
@@ -318,6 +319,10 @@ export class PaneVisibility {
     return this.geometries.get(socket) ?? null;
   }
 
+  afterPaint(socket: string): void {
+    this.servers.get(socket)?.client?.afterPaint();
+  }
+
   shown(hint: TmuxHint | null): boolean {
     if (!hint) return true;
     const view = this.servers.get(hint.socket)?.view;
@@ -338,7 +343,7 @@ export class PaneVisibility {
         this.geometries.delete(socket);
       });
       observation.retry?.cancel();
-      observation.close?.();
+      observation.client?.close();
       if (observation.view) this.heard.changed(socket, null);
     }
     for (const socket of wanted) {
@@ -389,12 +394,12 @@ export class PaneVisibility {
       unreadable: null,
       lostInRow: prior?.ended ? prior.lostInRow : 0,
       ended: false,
-      close: null,
+      client: null,
       retry: null,
     };
     this.servers.set(socket, held);
     prior?.retry?.cancel();
-    prior?.close?.();
+    prior?.client?.close();
     // Only the observation the host holds, while it lasts, speaks for the server.
     const current = () => this.servers.get(socket) === held && !held.ended;
     const lost = (loss: ObservationLoss) => {
@@ -408,9 +413,9 @@ export class PaneVisibility {
         `visibility socket=${JSON.stringify(socket)} lost=${held.lostInRow} ${loss.kind}: ${loss.reason}`,
       );
       runInAction(() => this.losses.set(socket, loss));
-      const close = held.close;
-      held.close = null;
-      close?.();
+      const client = held.client;
+      held.client = null;
+      client?.close();
       this.heard.changed(socket, null);
       // A loss wakes the followers there once, as it begins, since each may
       // find its server ended. A failed restart continues the same loss.
@@ -422,7 +427,7 @@ export class PaneVisibility {
       );
     };
     try {
-      const close = this.observer.observe(socket, SERVER_READ, {
+      const client = this.observer.observe(socket, SERVER_READ, {
         lost,
         snapshot: (raw) => {
           if (!current()) return;
@@ -472,8 +477,8 @@ export class PaneVisibility {
           if (moved) this.heard.moved(socket);
         },
       });
-      if (current()) held.close = close;
-      else close();
+      if (current()) held.client = client;
+      else client.close();
     } catch (err) {
       // [LAW:no-silent-failure] An observer reports through its events, so
       // one that throws is the host's own defect: logged, and observed again.

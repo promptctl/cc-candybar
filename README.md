@@ -118,7 +118,7 @@ If a floating tmux pane covers the statusline, Candybar hides the window until t
 
 Sweep the pointer across the window to draw a **prism wake**. Three strands of light braid behind the pointer and dissolve when it stops. The window respects the macOS Reduce Motion setting.
 
-The **WebKit window** follows Claude’s tmux pane and draws the bar from the renderer running inside WebKit. It follows the printed rows as the transcript grows and scales taller menus to fit. The helper uses macOS Accessibility to measure terminal cells. When a window cannot be placed, Claude Code keeps its interactive bar and diagnostics show the reason. Existing configs can remove `windowPlacement`.
+The **WebKit window** follows Claude’s tmux pane and draws the bar from the renderer running inside WebKit. Each menu row stays one terminal cell tall. Candybar requests room for the menu on Claude’s next statusline refresh. Scroll over the bar to reach more rows while the window grows or when the menu exceeds the available space. The helper uses macOS Accessibility to measure terminal cells. When a window cannot be placed, Claude Code keeps its interactive bar and diagnostics show the reason. Existing configs can remove `windowPlacement`.
 
 iTerm2 and Terminal.app report cell positions through Accessibility. Kitty uses its authorized local remote-control socket. When Ghostty or WezTerm supplies grid dimensions without a cell origin, Candybar estimates the side margins from the space around the grid. WezTerm also assumes its default half-row of bottom padding. Custom padding can shift the inset. In WezTerm the bar can stay visible during GUI scrollback.
 

@@ -55,6 +55,35 @@ function followers() {
   return { clock, channels, windows, losses, views, log, configure };
 }
 
+test("only the visible panel on the requesting pane can reserve its fitted rows", async () => {
+  const { windows, clock, channels } = followers();
+  const session = sessionIdOf("a");
+  const pane = { socket: "/tmp/tmux", pane: "%7", server: 7, truecolor: null };
+  const source = { session, generation: "gen", attachment: "a-1" };
+  windows.declare(new Map([[session, { target: { kind: "pane", hint: pane } }]]));
+  const rows = () => windows.space(session, pane, 20);
+  windows.geometry(session, { ...source, kind: "contentHeight", rows: 14 });
+  expect(rows()).toBeUndefined();
+  const ready = () => windows.geometry(session, {
+    ...source, kind: "panelState", state: "ready", reason: "",
+  });
+  ready();
+  expect(rows()).toEqual({ contentRows: 14, availableRows: 5 });
+  expect(windows.space(session, { ...pane, server: 8 }, 20)).toBeUndefined();
+  expect(windows.space(session, { ...pane, pane: "%5" }, 20)).toBeUndefined();
+  windows.geometry(session, { ...source, kind: "contentHeight", rows: 2 });
+  expect(rows()?.contentRows).toBe(2);
+  windows.reset(session);
+  ready();
+  expect(rows()).toBeUndefined();
+  windows.geometry(session, { ...source, kind: "contentHeight", rows: 3 });
+  expect(rows()?.contentRows).toBe(3);
+  windows.declare(new Map());
+  expect(rows()).toBeUndefined();
+  channels[0]!.finish();
+  await clock.settle(0);
+});
+
 test("geometry changes reuse a follower and a new session waits for the pane's prior owner to exit", async () => {
   const { clock, channels, windows } = followers();
   const a = sessionIdOf("a"),
