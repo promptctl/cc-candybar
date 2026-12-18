@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=6a749321e7df">
+  <link rel="stylesheet" href="../style.css?v=8c06e0a87cb0">
 <title>Interaction authoring: actions, menus, groups · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -969,7 +969,7 @@ truncates rather than staying reachable past a new edit).</p>
 <p>Templates can read <code>.transitions.effective</code>, <code>.animationSpeed.effective</code> and <code>.engine.effective</code> for the renderer drawing this frame. If a tmux pane is still starting, these read the native statusline’s settings. Use <code>.tmuxTransitions.effective</code> to read the pane’s own choice at any time. A cache key can read that member, but the three frame-dependent values can change between draws.</p>
 <p>An ordinary setting change follows the speed of the renderer drawing the bar, such as <code>globals.nativeSpeed</code> on the polled statusline. On a polled statusline the reel reserves a whole refresh for the starting option and a whole refresh for an intermediate choice, even at a faster speed. With transitions off, the first frame after the click shows the chosen values. In either case, the wrench can edit the landing immediately, Save writes the chosen values, and one Undo restores the previous settings.</p>
 <h3 id="choose-an-entrance-and-a-switch"><a href="#choose-an-entrance-and-a-switch">Choose an entrance and a switch</a></h3><p>Open <strong>🍫 → 🎨 look</strong>. Open <strong>startup</strong> or <strong>switch</strong>, choose a treatment, then use <strong>▶ Preview</strong> or one of the two direction buttons. Preview closes the menu and plays once on your bar. Use <strong>💾 save</strong> to keep the choices. <strong>↶</strong> undoes a change and <strong>↺</strong> resets one setting.</p>
-<p>For repeated playback, open <strong>🍫 → ⁈ → Debug → Animation</strong>, choose a speed (<strong>¼×</strong>, <strong>½×</strong> or <strong>1×</strong>) and pick an example. To compare the same motion on a fuller bar, choose <strong>+4</strong>, <strong>+8</strong> or <strong>+16</strong> beside <strong>Segments</strong>, then <strong>↻ Replay last</strong>. The samples stay until you choose <strong>Original</strong> or leave <strong>Debug</strong>.</p>
+<p>For repeated playback, open <strong>🍫 → About → Debug → Animation</strong>, choose a speed (<strong>¼×</strong>, <strong>½×</strong> or <strong>1×</strong>) and pick an example. To compare the same motion on a fuller bar, choose <strong>+4</strong>, <strong>+8</strong> or <strong>+16</strong> beside <strong>Segments</strong>, then <strong>↻ Replay last</strong>. The samples stay until you choose <strong>Original</strong> or leave <strong>Debug</strong>.</p>
 <div class="scroll-table" tabindex="0"><table>
 <thead>
 <tr>

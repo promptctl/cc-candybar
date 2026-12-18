@@ -4,15 +4,22 @@
     {
       "version": "pr-1172",
       "ref": "refs/pull/1172/merge",
-      "sha": "6a749321e7df842d995034804db0281010ba290e",
-      "timestamp": "2026-12-18T01:53:54.442Z",
+      "sha": "8c06e0a87cb0621d71f803bd15ef1ce6b8d78666",
+      "timestamp": "2026-12-18T03:21:58.504Z",
       "commits": [
         {
-          "sha": "6a749321e7df842d995034804db0281010ba290e",
+          "sha": "8c06e0a87cb0621d71f803bd15ef1ce6b8d78666",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T18:52:27-07:00",
-          "message": "Merge ee2ea06470f1bf3c4d6191305e831ec55611b7d8 into f092d5d3253d54726e8f9e35275f3eeb49d73164\n"
+          "timestamp": "2026-12-18T03:20:35Z",
+          "message": "Merge 0a3ea55b653df144e028ffc51650d68570f7888e into f092d5d3253d54726e8f9e35275f3eeb49d73164\n"
+        },
+        {
+          "sha": "0a3ea55b653df144e028ffc51650d68570f7888e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T20:20:22-07:00",
+          "message": "fix(menu): draw About with the U+100174 information symbol\n\nGive the private-use character a one-cell outline in the web font so it appears even when the system font has no glyph for it.\n\nLit: brandon-menus-sjhy.6ua\n"
         },
         {
           "sha": "ee2ea06470f1bf3c4d6191305e831ec55611b7d8",

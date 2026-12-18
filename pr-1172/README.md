@@ -46,7 +46,7 @@ The installer runs the staged statusline client before committing the upgrade. I
 
 Restart Claude Code. The statusline appears with the bundled default layout — an identity row (host, directory, gitaculous) over a status row (model, context, autocompact, cacheTimer, block, weekly, activity). On macOS, Cmd-clicking clickable cells fires `cc-candybar://` URL verbs that the daemon dispatches (via the URL handler registered in step 2).
 
-**About and Debug.** Open 🍫 and choose **⁈** beside **✖** to see the running version and renderer. **Debug** stays open while you try its tools. Choose **Debug ▾** to collapse it, **⁈** to return to your tab or **✖** to close the menu.
+**About and Debug.** Open 🍫 and choose the **About** button (circled i, U+100174) beside **✖** to see the running version and renderer. **Debug** stays open while you try its tools. Choose **Debug ▾** to collapse it, **About** to return to your tab or **✖** to close the menu.
 
 - **Segments** adds a temporary row of candy names below your bar. Choose **+4**, **+8** or **+16** to try a fuller bar with your current colours and wrapping. Choose **Original** or leave Debug to remove the samples. Your layout and pending edits stay intact.
 - **Animation** previews the current bar, including any extra segments. Pick an example, then try a different speed and choose **↻ Replay last** to see the same motion at 1×, ½× or ¼×. Juiced and Tmux Pane share the ANSI animations. WebKit also previews pixel transitions and effects. Collapse **Animation ▾** to keep testing the same layout with the other tools.

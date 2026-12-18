@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=6a749321e7df">
+  <link rel="stylesheet" href="../style.css?v=8c06e0a87cb0">
 <title>Using cc-candybar · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -51,7 +51,7 @@
 <p>Install creates a missing settings file. If an existing settings file is blank, malformed, or has an invalid statusline declaration, install reports the path and leaves the file intact.</p>
 <p>The installer runs the staged statusline client before committing the upgrade. If the client cannot start or identifies the wrong bundle, the installer restores the previous files and reports any path it could not restore. If the staged client works but a custom statusline command fails verification, the runtime stays installed. The installer prints the command, its settings file, and the error so you can correct it and run install again.</p>
 <p>Restart Claude Code. The statusline appears with the bundled default layout — an identity row (host, directory, gitaculous) over a status row (model, context, autocompact, cacheTimer, block, weekly, activity). On macOS, Cmd-clicking clickable cells fires <code>cc-candybar://</code> URL verbs that the daemon dispatches (via the URL handler registered in step 2).</p>
-<p><strong>About and Debug.</strong> Open 🍫 and choose <strong>⁈</strong> beside <strong>✖</strong> to see the running version and renderer. <strong>Debug</strong> stays open while you try its tools. Choose <strong>Debug ▾</strong> to collapse it, <strong>⁈</strong> to return to your tab or <strong>✖</strong> to close the menu.</p>
+<p><strong>About and Debug.</strong> Open 🍫 and choose the <strong>About</strong> button (circled i, U+100174) beside <strong>✖</strong> to see the running version and renderer. <strong>Debug</strong> stays open while you try its tools. Choose <strong>Debug ▾</strong> to collapse it, <strong>About</strong> to return to your tab or <strong>✖</strong> to close the menu.</p>
 <ul>
 <li><strong>Segments</strong> adds a temporary row of candy names below your bar. Choose <strong>+4</strong>, <strong>+8</strong> or <strong>+16</strong> to try a fuller bar with your current colours and wrapping. Choose <strong>Original</strong> or leave Debug to remove the samples. Your layout and pending edits stay intact.</li>
 <li><strong>Animation</strong> previews the current bar, including any extra segments. Pick an example, then try a different speed and choose <strong>↻ Replay last</strong> to see the same motion at 1×, ½× or ¼×. Juiced and Tmux Pane share the ANSI animations. WebKit also previews pixel transitions and effects. Collapse <strong>Animation ▾</strong> to keep testing the same layout with the other tools.</li>
