@@ -596,7 +596,7 @@ const CHECKS = [
     rust: markers(
       RS_GLYPH,
       [
-        /fn neutralized\(ch: char\) -> bool \{\s*NEUTRALIZED_RANGES\.iter\(\)\.any\(\|&\(lo, hi\)\| \(lo\.\.=hi\)\.contains\(&u32::from\(ch\)\)\)\s*\}/,
+        /fn neutralized\(ch: char\) -> bool \{\s*NEUTRALIZED_RANGES\s*\.iter\(\)\s*\.any\(\|&\(lo, hi\)\| \(lo\.\.=hi\)\.contains\(&u32::from\(ch\)\)\)\s*\}/,
         /let ch = if neutralized\(raw\) \{ ' ' \} else \{ raw \};/,
       ],
       "the fold over NEUTRALIZED_RANGES, mapped to a space",

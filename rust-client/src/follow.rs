@@ -362,7 +362,12 @@ pub fn run(args: &[String]) -> ! {
     match parse_args(args) {
         Ok(args) => {
             exit_with_parent();
-            Follower { args, retry_ms: RECONNECT_FIRST_MS, said: Said::None }.run()
+            Follower {
+                args,
+                retry_ms: RECONNECT_FIRST_MS,
+                said: Said::None,
+            }
+            .run()
         }
         Err(why) => {
             // Exit 2 is the answer; the line goes where it can.
@@ -383,7 +388,10 @@ mod tests {
 
     fn cases(section: &str) -> Vec<Value> {
         let all: Value = serde_json::from_str(CASES).expect("the fixture is JSON");
-        all[section].as_array().expect("a section is a list").clone()
+        all[section]
+            .as_array()
+            .expect("a section is a list")
+            .clone()
     }
 
     fn version_of(v: &Value) -> Option<Value> {
@@ -441,14 +449,15 @@ mod tests {
             let then = &case["then"];
             let why = then["why"].as_str().unwrap_or("");
             let reason = match (after_stream_end(&end), then["kind"].as_str().unwrap()) {
-                (AfterEnd::Reconnect(reason), "reconnect") | (AfterEnd::Exit(reason), "exit") => reason,
+                (AfterEnd::Reconnect(reason), "reconnect") | (AfterEnd::Exit(reason), "exit") => {
+                    reason
+                }
                 (AfterEnd::Off, "off") => String::new(),
                 (got, _) => panic!("{case}: got {got:?}"),
             };
             assert!(reason.starts_with(why), "{case}: said {reason:?}");
         }
     }
-
 
     // The mismatch verdict must survive the parse of the refusal itself:
     // a version that is no positive integer is malformed, never a stream
@@ -469,7 +478,13 @@ mod tests {
                 serde_json::from_value(resp).expect("a refusal parses with any daemonV");
             after_stream_end(&StreamEnd::Refused(head, Vec::new()))
         };
-        for daemon_v in [None, Some(json!(0)), Some(json!(-1)), Some(json!(1.5)), Some(json!("5"))] {
+        for daemon_v in [
+            None,
+            Some(json!(0)),
+            Some(json!(-1)),
+            Some(json!(1.5)),
+            Some(json!("5")),
+        ] {
             match refusal(daemon_v.clone()) {
                 AfterEnd::Exit(reason) => assert!(
                     reason.starts_with("malformed daemon response"),
@@ -478,10 +493,7 @@ mod tests {
                 other => panic!("daemonV {daemon_v:?}: expected Exit, got {other:?}"),
             }
         }
-        assert!(matches!(
-            refusal(Some(json!(4))),
-            AfterEnd::Reconnect(_)
-        ));
+        assert!(matches!(refusal(Some(json!(4))), AfterEnd::Reconnect(_)));
     }
 
     #[test]
@@ -518,7 +530,10 @@ mod tests {
                 argv(&[&format!("--lane={lane}"), "--session=s-1"]),
             ] {
                 let parsed = parse_args(&args).unwrap();
-                assert_eq!((parsed.lane.as_str(), parsed.session.as_str()), (lane, "s-1"));
+                assert_eq!(
+                    (parsed.lane.as_str(), parsed.session.as_str()),
+                    (lane, "s-1")
+                );
             }
         }
     }
@@ -529,9 +544,18 @@ mod tests {
         for (args, why) in [
             (argv(&["--session", "s"]), lanes),
             (argv(&["--lane", "everywhere", "--session", "s"]), lanes),
-            (argv(&["--lane", "statusline"]), "--session needs a session id"),
-            (argv(&["--lane", "statusline", "--session", ""]), "--session needs a session id"),
-            (argv(&["--lane", "statusline", "--session", "s", "--format", "ansi"]), "unknown option \"--format\""),
+            (
+                argv(&["--lane", "statusline"]),
+                "--session needs a session id",
+            ),
+            (
+                argv(&["--lane", "statusline", "--session", ""]),
+                "--session needs a session id",
+            ),
+            (
+                argv(&["--lane", "statusline", "--session", "s", "--format", "ansi"]),
+                "unknown option \"--format\"",
+            ),
         ] {
             assert_eq!(parse_args(&args).err().as_deref(), Some(why), "{args:?}");
         }
@@ -539,6 +563,8 @@ mod tests {
 
     #[test]
     fn usage_names_every_lane() {
-        assert!(usage().starts_with(&format!("{USAGE_HEAD} <statusline|pane|window> --session <id>")));
+        assert!(usage().starts_with(&format!(
+            "{USAGE_HEAD} <statusline|pane|window> --session <id>"
+        )));
     }
 }
