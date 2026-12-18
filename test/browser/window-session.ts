@@ -119,7 +119,9 @@ export function panelLayout(panel: Window): Layout {
     (el) => el.textContent?.trim() === "END",
   );
   return {
-    viewportHeight: origin.height,
+    // The rows Claude printed. The bar's rows are placed from its own top,
+    // which a taller bar scrolls out of this.
+    viewportHeight: panel.innerHeight,
     trailPainted: trailVisible(panel.document),
     rowBottoms: Array.from(
       bar.children,
@@ -134,6 +136,31 @@ export function panelLayout(panel: Window): Layout {
     fontSize: parseFloat(bar.style.fontSize),
     text: bar.textContent,
   };
+}
+
+// [LAW:behavior-not-structure] What is wrong with an open menu as a person
+// meets it, if anything: every row is one terminal cell tall whatever the
+// viewport holds of them, and a viewport shorter than the menu scrolls to
+// its last row.
+export function menuFault(panel: Window, layout: Layout): string | undefined {
+  const { body } = panel.document;
+  const { rowBottoms, lineHeight } = layout;
+  if (layout.rows < 2) return "The menu shows no row beside the bar's";
+  if (
+    rowBottoms.some(
+      (bottom, i) =>
+        i > 0 && Math.abs(bottom - rowBottoms[i - 1]! - lineHeight) > 1 / 32,
+    )
+  )
+    return "A menu row is not one terminal cell tall";
+  const bottom = rowBottoms.at(-1)!;
+  if (
+    bottom > layout.viewportHeight + 1 &&
+    (panel.getComputedStyle(body).overflowY !== "auto" ||
+      body.scrollHeight + 1 < bottom)
+  )
+    return "The final menu rows are clipped";
+  return undefined;
 }
 
 // Installed after the production page scripts and before DOMContentLoaded in
@@ -466,13 +493,8 @@ export function captureWindowSession() {
     recordedSession(label?: string, panel = latest) {
       if (label) {
         const layout = panelLayout(panel);
-        if (
-          label === "fitted-menu" &&
-          (Math.abs((layout.rowBottoms.at(-1) ?? 0) - layout.viewportHeight) >
-            1 ||
-            layout.rows < 2)
-        )
-          throw Error("The final menu rows do not fit the viewport");
+        const fault = label.endsWith("-menu") && menuFault(panel, layout);
+        if (fault) throw Error(fault);
         if (label.startsWith("narrow-") && layout.endRunX === null)
           throw Error("The narrow END run is absent");
         write({

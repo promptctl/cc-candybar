@@ -31,6 +31,18 @@ export function stageWindowReplay(destination: string, recording: string) {
   )
     throw Error("An input recording with accepted window frames is required");
   fs.cpSync("dist/bar-window", destination, { recursive: true });
+  // [LAW:one-source-of-truth] The packaged stylesheet says which rows and
+  // runs display the two named images. Chrome has no named CSS canvas, so
+  // the player's copies of them stand in at those same declarations.
+  const css = path.join(destination, "panel.css");
+  const packaged = fs.readFileSync(css, "utf8");
+  const adapted = packaged.replace(
+    /-webkit-canvas\(candybar-(ink|paper)\)/g,
+    "var(--recorded-$1)",
+  );
+  if (adapted === packaged)
+    throw Error("The packaged stylesheet names no canvas image to replay");
+  fs.writeFileSync(css, adapted);
   fs.writeFileSync(
     path.join(destination, "session-player.js"),
     sessionProbe("window-session-player"),
