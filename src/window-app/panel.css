@@ -1,7 +1,7 @@
 @font-face {
   font-family: Candybar Powerline;
   src: url("rich-powerline.woff2") format("woff2");
-  unicode-range: U+E0A0-E0D7,U+100174;
+  unicode-range: U+E0A0-E0D7;
 }
 :root { color-scheme: dark light; }
 * { box-sizing: border-box; }

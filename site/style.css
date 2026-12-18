@@ -1,5 +1,5 @@
 @font-face{font-family:Space;src:url(./space-grotesk.woff2) format("woff2");font-weight:300 700;font-display:swap}
-@font-face{font-family:Powerline;src:url(./rich-powerline.woff2) format("woff2");unicode-range:U+E0A0-E0D7,U+100174;font-display:swap}
+@font-face{font-family:Powerline;src:url(./rich-powerline.woff2) format("woff2");unicode-range:U+E0A0-E0D7;font-display:swap}
 :root {
   --paper:#fcfaf5;--ink:#231f33;--sub:#5a5666;--line:#dedad4;--purple:#6541d5;--wash:#eee9ff;
   --mono:Powerline,"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
