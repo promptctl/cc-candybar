@@ -73,8 +73,11 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           return { error: String(error) };
         }
       };
-      const model = observable.box(sample(), { deep: false });
-      let panelReady = false;
+      const model = observable.box(
+        { result: sample(), ready: false },
+        { deep: false },
+      );
+      const panelReady = () => model.get().ready;
       let pending = false;
       // [LAW:types-are-the-program] With no measured painter, React owns
       // the display and the next animation tick draws a fitted view.
@@ -113,7 +116,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       function installPalette(current?: PanelPaint) {
         paint?.restore();
         paint =
-          panelReady && displayed ? painterOf(displayed, current) : undefined;
+          panelReady() && displayed ? painterOf(displayed, current) : undefined;
       }
       // One tick is scheduled at a time, by a frame or by a timer.
       let cancelTick = nothing;
@@ -135,7 +138,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       const handoff = installedHandoff(
         bar,
         () => ({
-          ready: panelReady,
+          ready: panelReady(),
           metrics,
           current: paint?.presented() ?? displayed,
           transitions: displayed?.transitions === true,
@@ -144,19 +147,22 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         (seed, reason) =>
           tell({ ...source, kind: "handoffEnded", seed, reason }),
       );
-      function refresh() {
+      function publish(ready: boolean, result = model.get().result) {
+        flushSync(() => runInAction(() => model.set({ result, ready })));
+      }
+      function refresh(ready = panelReady()) {
         if (frozen) return;
+        pending = false;
         paint?.restore();
         paint = undefined;
-        const next = sample();
-        flushSync(() => runInAction(() => model.set(next)));
+        publish(ready, sample());
       }
       function animate(delay: number) {
         if (frozen) return;
         cancelAnimation();
         const tick = () => {
           cancelTick = nothing;
-          if (pending) return;
+          if (pending || !panelReady() || frozen) return;
           const frame = paint?.paintNext();
           if (frame) {
             frame.commit?.();
@@ -169,7 +175,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           cancelTick = () => child.cancelAnimationFrame(frame);
         };
         const schedule = nextAnimationSchedule(
-          panelReady,
+          panelReady(),
           doc.visibilityState,
           delay,
         );
@@ -208,7 +214,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         tell({ ...source, kind: "panelPointer", action });
       };
       const Bar = observer(function Bar() {
-        const result = model.get();
+        const { result, ready } = model.get();
         useLayoutEffect(() => {
           displayed = result.view;
           revision++;
@@ -220,14 +226,14 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           }
           installPalette();
           reportPointer();
-          if (panelReady && displayed) {
+          if (ready && displayed) {
             displayed.commit("presentation");
             handoff.present();
             animate(displayed.nextChangeMs);
           }
         }, [result]);
         useWindowPreview(
-          panelReady ? lifetime.signal : undefined,
+          ready ? lifetime.signal : undefined,
           result.view?.preview,
           () => ({
             bar,
@@ -240,7 +246,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
               rows={result.view.rows}
               paintable={result.view.canvas.kind === "sampled"}
             />
-            {panelReady && (
+            {ready && !frozen && (
               <MotionLayer
                 surface="panel"
                 runs={result.view.rows.flatMap((row) => row.runs)}
@@ -257,7 +263,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         // geometry to install. Keep its last paint for the visible resize.
         if (!bar.clientWidth || !bar.clientHeight) return;
         fit();
-        if (frozen) return handoff.present();
+        if (frozen || !panelReady()) return handoff.present();
         // Refit the accepted frame without advancing the clock.
         const previous = paint;
         installPalette(previous?.presented());
@@ -274,7 +280,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       doc.addEventListener(
         "visibilitychange",
         () => {
-          if (panelReady && displayed) animate(displayed.nextChangeMs);
+          if (panelReady() && displayed) animate(displayed.nextChangeMs);
         },
         on,
       );
@@ -308,6 +314,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       bar.addEventListener(
         "pointerdown",
         (event) => {
+          if (!panelReady()) return;
           // Events belong to the child document. A parent's instanceof check
           // would reject every legitimate child element.
           const item = (event.target as Element | null)?.closest?.<HTMLElement>(
@@ -352,19 +359,22 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         },
         on,
       );
-      // Semantic state must still update a hidden child's content height.
-      // WebKit suspends requestAnimationFrame on a hidden child.
+      // [LAW:single-enforcer] Native placement needs a positive row count
+      // before it can show a panel. After that, the renderer holds the latest
+      // state for us until the panel returns, even if its metrics never change.
+      const needsView = () => !frozen && (panelReady() || height < 1);
       const tasks = new MessageChannel();
       tasks.port1.onmessage = () => {
+        if (!pending) return;
         pending = false;
-        refresh();
+        if (needsView()) refresh();
       };
       const schedule = (leaving?: SwitchAnimation) => {
-        if (leaving && displayed && panelReady) {
+        if (leaving && displayed && panelReady()) {
           departure ??= leaving;
           return freeze();
         }
-        if (frozen || pending) return;
+        if (pending || !needsView()) return;
         pending = true;
         tasks.port2.postMessage(null);
       };
@@ -395,18 +405,20 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             remeasure();
           } else if (event.kind === "panelState") {
             const ready = event.state === "ready";
-            if (panelReady === ready) return;
-            panelReady = ready;
-            if (!panelReady) cancelAnimation();
-            else if (frozen) handoff.present();
-            schedule();
+            if (panelReady() === ready) return;
+            // Publish fresh controls before the next pointer event. Hiding
+            // unmounts motion and preview without sampling another view.
+            if (ready && !frozen) return refresh(true);
+            if (!ready) cancelAnimation();
+            publish(ready);
+            if (ready) handoff.present();
           } else if (event.action !== hover) {
             hover = event.action;
             schedule();
           }
         },
         dispose() {
-          panelReady = false;
+          pending = false;
           cancelAnimation();
           tasks.port1.close();
           tasks.port2.close();

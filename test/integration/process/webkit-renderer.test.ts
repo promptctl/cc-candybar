@@ -24,10 +24,13 @@ import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../../helpers/test-end";
 
 (process.platform === "darwin" ? test : test.skip)(
-  "direct WebKit panels capture the displayed link and update the right session",
+  "direct WebKit panels suspend hidden draws and accept the displayed link in the right session",
   async () => {
     const root = testDir("ccb-direct-panel-");
-    const { bundle, probe } = stagePanel(root);
+    const { bundle, probe } = stagePanel(
+      root,
+      fs.readFileSync("test/fixtures/webkit-background-probe.js", "utf8"),
+    );
     const config = path.join(root, "panel.json");
     fs.writeFileSync(
       config,
@@ -49,7 +52,7 @@ import { eventually, testDir } from "../../helpers/test-end";
         segments: {
           mark: {
             template:
-              '{{ .marker }} {{ action "choose" "choose" }} {{ .picked }} {{ .trap }} {{ .shade.effective }}/{{ .settings.leftEndcap }}/{{ .settings.rightEndcap }} {{ if eq .hover "choose" }}over-item{{ end }}',
+              '{{ .marker }} {{ if eq .marker "returned" }}{{ action "markModified" "latest" }}{{ else }}{{ action "choose" "choose" }}{{ end }} {{ .picked }} {{ .trap }} {{ .shade.effective }}/{{ .settings.leftEndcap }}/{{ .settings.rightEndcap }} {{ if eq .hover "choose" }}over-item{{ end }}',
           },
         },
         root: { h: ["mark"] },
@@ -59,7 +62,7 @@ import { eventually, testDir } from "../../helpers/test-end";
       bin: process.execPath,
       args: daemonArgs(path.resolve("dist/index.mjs"), env),
     }));
-    const draw = (sid: string) => {
+    const draw = (sid: string, label = sid) => {
       const body = renderBody(sid, root, {}, [
         "cc-candybar",
         "--config",
@@ -71,12 +74,25 @@ import { eventually, testDir } from "../../helpers/test-end";
         env: { ...TEST_ENV, CC_CANDYBAR_NAME: "direct" },
         hookData: {
           ...body.hookData,
-          model: { id: "test", display_name: sid },
+          model: { id: "test", display_name: label },
         },
       });
     };
     const a = "alpha-private-bar",
       b = "beta-private-bar";
+    // This fixture has no real terminal to order in. Supply the native
+    // state transitions in the same task as each competing browser event.
+    const panel = (sid: string, script: string) =>
+      probe(
+        sid,
+        `
+        const work = opener.panelWork;
+        const views = () => work.views.get(marker);
+        const state = state => opener.receiveWindow({
+          ...opener.testAttachments.get(marker), kind:"panelState", state, reason:""
+        });
+        ${script}`,
+      );
     // Compare the actual direct DOM to the published window frame used by
     // the legacy page, including styles and gesture roles. Close the
     // reference subscription before dispatching any pointer event.
@@ -131,7 +147,51 @@ import { eventually, testDir } from "../../helpers/test-end";
     };
     try {
       await draw(a);
+      await panel(a, `state("ready"); work.empty.add("${b}"); return true;`);
       await draw(b);
+      // Placement is waiting on the first nonempty measurement.
+      const empty = await panel(b, `
+        work.empty.delete(marker);
+        work.changed(marker);
+        return document.querySelectorAll(".row").length;`);
+      expect(empty).toBe(0);
+      await eventually(
+        async () =>
+          (await probe(b, "return !!document.querySelector('.row')")) === true,
+        "initial rows while the panel is still hidden",
+      );
+      // Deliver a pending update after a whole hide/show cycle. The reveal
+      // consumes it, and the next change must still draw.
+      const resumed = await panel(b, `
+        state("ready");
+        work.holding = true;
+        work.changed(marker);
+        const queued = work.held.length;
+        state("unavailable");
+        const before = views();
+        state("ready");
+        work.flush();
+        const revealed = views()-before;
+        work.changed(marker);
+        work.flush();
+        work.holding = false;
+        return {queued, revealed, total:views()-before};`);
+      expect(resumed).toEqual({ queued: 1, revealed: 1, total: 2 });
+      const suspension = await panel(b, `
+        work.holding = true;
+        work.changed(marker);
+        const before = views();
+        state("hidden");
+        work.flush();
+        work.changed(marker);
+        work.holding = false;
+        return {before, after:views(), posted:work.held.length};`) as {
+        before: number;
+      };
+      expect(suspension).toMatchObject({
+        after: suspension.before,
+        posted: 0,
+      });
       const rest = await parity(a);
       await parity(b);
       expect(
@@ -187,6 +247,27 @@ import { eventually, testDir } from "../../helpers/test-end";
         () => "the modified action to arrive once in the right session",
       );
       expect(textOf(await draw(b))).toContain("untouched clean");
+      expect(textOf(await draw(b, "returned"))).toContain("returned");
+      // [LAW:no-ambient-temporal-coupling] A press just before reveal must
+      // miss. One in the same task just after it must use the new action.
+      const revealed = await panel(b, `
+        const press = name => document.querySelector('[data-action='+name+']')
+          .dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,button:0}));
+        const hidden = views();
+        const ignored = press("choose");
+        state("ready");
+        const accepted = !press("markModified");
+        return {hidden, ignored, accepted, draws:views()-hidden};`);
+      expect(revealed).toEqual({
+        hidden: suspension.before,
+        ignored: true,
+        accepted: true,
+        draws: 1,
+      });
+      await eventually(
+        async () => textOf(await draw(b)).includes("modified clean"),
+        "the control displayed immediately on reveal",
+      );
 
       const scope = (sid: string) =>
         `return opener.testAttachments.get('${sid}').attachment`;
