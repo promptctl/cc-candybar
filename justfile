@@ -36,3 +36,9 @@ install-url-handler:
 # Compile the macOS terminal geometry and panel helper for a checkout.
 install-bar-window:
     ./bar-window-native/build.sh bin/cc-candybar-window
+
+# Launch Claude with this checkout's statusline on the existing daemon.
+# The checkout gets its own renderer name and Claude keeps its global settings.
+claude:
+    pnpm build
+    CC_CANDYBAR_NAME="checkout-$(node -p 'require("node:crypto").createHash("sha256").update(process.cwd()).digest("hex").slice(0,12)')" claude --settings "$(node -p 'JSON.stringify({statusLine:{type:"command",command:JSON.stringify(process.cwd()+"/bin/cc-candybar"),refreshInterval:1}})')"
