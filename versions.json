@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1175",
+      "ref": "refs/pull/1175/merge",
+      "sha": "947a1c0dc3e5df64b5e8ef14fb3bf004c4b02c52",
+      "timestamp": "2026-12-18T10:03:11.996Z",
+      "commits": [
+        {
+          "sha": "947a1c0dc3e5df64b5e8ef14fb3bf004c4b02c52",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T03:01:47-07:00",
+          "message": "Merge 8b869d6df5339f07bf0b35abc7bb0dfbb80c622a into dfe03d21bb540365d1de0cef12fd5653ce6bffa3\n"
+        },
+        {
+          "sha": "8b869d6df5339f07bf0b35abc7bb0dfbb80c622a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T02:58:21-07:00",
+          "message": "fix(webkit): stop redrawing hidden panels after initial sizing\n\nKeep terminal rendering independent of panel visibility. Admit display updates until placement has a positive row count, then skip hidden work both when posting a task and when delivering it. Refresh synchronously on native reveal so a click sees current controls.\n\nExercise queued updates, initial placement, covered panels and first presses in WebKit. Recapture the native session for strict browser replay.\n\nLit: brandon-window-apps-tz22.68n\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1172",
       "ref": "refs/pull/1172/merge",
       "sha": "529472ce240b32cef7ea5263700ccf46f31299db",
