@@ -40,9 +40,27 @@ export const windowRecords = {
   Frame: { properties: { revision: integer, rows: list(ref("Row")) } },
   Metrics: { properties: { height: real, width: real } },
   Clients: { properties: { clients: list(ref("Client")) } },
+  Statusline: {
+    properties: {
+      pid: integer,
+      poll: text,
+      juiced: text,
+      end: text,
+      onePoll: text,
+      oneJuiced: text,
+    },
+  },
+  Printed: {
+    properties: {
+      via: { enum: ["poll", "juiced"] },
+      top: integer,
+      rows: integer,
+    },
+  },
   Layout: {
-    properties: { placement: { enum: ["hidden", "inset"] } },
+    properties: { placement: { enum: ["hidden", "inset", "direct"] } },
     optionalProperties: {
+      statusline: ref("Statusline"),
       ...viewer,
       column: integer,
       row: integer,
@@ -51,7 +69,7 @@ export const windowRecords = {
     },
   },
   Owned: empty,
-  Ready: empty,
+  Ready: { properties: {}, optionalProperties: { printed: ref("Printed") } },
   Hidden: { properties: { reason: text } },
   Unavailable: { properties: { reason: text } },
   Availability: {
@@ -95,6 +113,7 @@ export const windowRecords = {
       state: { enum: ["ready", "hidden", "unavailable"] },
       reason: text,
     },
+    optionalProperties: { printed: ref("Printed") },
   },
   PanelMetrics: { properties: { ...source, metrics: ref("Metrics") } },
   PanelActivate: {

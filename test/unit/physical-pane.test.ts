@@ -75,7 +75,7 @@ function rig(
     host,
     edge,
     log: (_level, msg) => journal.push(msg),
-    paneOf: () => ({ kind: "pane", hint: source }),
+    windowOf: () => ({ kind: "pane", hint: source }),
     windows,
     interest: () => () => {},
     inPane: (_src, act) => act(),

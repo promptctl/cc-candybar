@@ -128,10 +128,13 @@ export class PanelHandoffs {
     } else if (previous === "statusline" && next === "window") {
       const terminal = this.ports.terminal(session);
       const visible = this.ports.printed(session);
+      // A direct panel attaches on selection. Stage the confirmed write
+      // until the native helper locates this process's printed footer.
       if (
         !terminal?.fit.transitions ||
-        visible?.via !== "juiced" ||
-        visible.rows !== terminal.cells.rows.length
+        (!terminal.fit.directPid &&
+          (visible?.via !== "juiced" ||
+            visible.rows !== terminal.cells.rows.length))
       )
         return;
       this.open(session, owner, "web").terminal = terminal;
@@ -223,8 +226,17 @@ export class PanelHandoffs {
     return current === href ? href : undefined;
   }
 
-  lost(session: SessionId) {
+  lost(session: SessionId, state: "hidden" | "unavailable" = "unavailable") {
     const current = this.active.get(session);
+    // The old poll can disappear while Claude installs the attached
+    // controller. Until a matching write is presented, there is no playing
+    // animation to interrupt. The destination still has its arrival timer.
+    if (
+      state === "hidden" &&
+      current?.direction === "juiced" &&
+      current.revision === undefined
+    )
+      return;
     if (
       current &&
       current.direction !== "hold" &&

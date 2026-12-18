@@ -265,6 +265,12 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
     type: "number",
     default: 0,
   },
+  "displays.directWindow": {
+    kind: "input",
+    path: "displays.directWindow",
+    type: "boolean",
+    default: false,
+  },
   "displays.windowIssue": {
     kind: "input",
     path: "displays.windowIssue",

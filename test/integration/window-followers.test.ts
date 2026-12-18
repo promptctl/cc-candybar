@@ -55,6 +55,63 @@ function followers() {
   return { clock, channels, windows, losses, views, log, configure };
 }
 
+test("a direct window measures the printed footer without opening a pane follower", async () => {
+  const { windows, channels, configure } = followers();
+  const sid = sessionIdOf("local");
+  const source = { session: sid, generation: "g", attachment: "a" };
+  const target = { kind: "direct", pid: 317 } as const;
+  windows.declare(new Map([[sid, { target }]]));
+  windows.reset(sid);
+  expect(channels).toHaveLength(0);
+  expect(windows.sockets().size).toBe(0);
+  expect(configure).toHaveBeenLastCalledWith(
+    sid,
+    expect.objectContaining({
+      placement: "direct",
+      statusline: expect.objectContaining({ pid: 317 }),
+    }),
+  );
+  const printed = { via: "juiced", top: 26, rows: 3 } as const;
+  windows.geometry(sid, { ...source, kind: "contentHeight", rows: 8 });
+  windows.geometry(sid, {
+    ...source,
+    kind: "panelState",
+    state: "ready",
+    reason: "",
+    printed,
+  });
+  expect(windows.visible.has(sid)).toBe(true);
+  expect(windows.directRows(sid)).toEqual(printed);
+  expect(windows.rows(sid)).toBe(8);
+  windows.geometry(sid, {
+    ...source,
+    kind: "panelState",
+    state: "hidden",
+    reason: "Other tab",
+  });
+  expect(windows.visible.has(sid)).toBe(false);
+  expect(windows.directRows(sid)).toBeNull();
+  expect(windows.issue(sid)).toBe("");
+  windows.geometry(sid, {
+    ...source,
+    kind: "panelState",
+    state: "unavailable",
+    reason: "Needs Accessibility",
+  });
+  expect(windows.issue(sid)).toBe("Needs Accessibility");
+  windows.declare(new Map([[sid, { target: { ...target, pid: 925 } }]]));
+  expect(configure).toHaveBeenLastCalledWith(
+    sid,
+    expect.objectContaining({
+      statusline: expect.objectContaining({ pid: 925 }),
+    }),
+  );
+  expect(windows.issue(sid)).toBe("");
+  windows.declare(new Map());
+  expect(windows.rows(sid)).toBe(0);
+  await windows.close();
+});
+
 test("geometry changes reuse a follower and a new session waits for the pane's prior owner to exit", async () => {
   const { clock, channels, windows } = followers();
   const a = sessionIdOf("a"),

@@ -344,6 +344,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "digest",
   "digits",
   "dir",
+  "directPid",
   "direction",
   "displayName",
   "displayedEvents",
@@ -460,7 +461,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "locale",
   "location",
   "locations",
-  "macKeyboard",
+  "macTerminal",
   "main",
   "malformed",
   "managedFolders",
@@ -1017,7 +1018,7 @@ const C124 = w.literal("store-load");
 const C125 = w.literal("unclassified");
 const C126 = w.literal("saturated");
 const C127 = new Set([
-  "macKeyboard",
+  "macTerminal",
   "windowIssue",
   "windowShown",
   "windowRows",
@@ -1239,7 +1240,7 @@ const C245 = w.oneOf(
 const C246 = w.oneOf("single", "double", "curly", "dotted", "dashed");
 const C247 = new Set(["name", "gestures"]);
 const C248 = w.oneOf("moves", "can-move", "still");
-const C249 = new Set(["transitions", "parts"]);
+const C249 = new Set(["directPid", "transitions", "parts"]);
 const C250 = new Set(["kind", "key"]);
 const C251 = w.literal("body");
 const C252 = new Set(["kind", "left", "right"]);
@@ -3119,7 +3120,7 @@ function read_StripRows(v: unknown): StripRows {
 function read_DisplayFacts(v: unknown): DisplayFacts {
   const o = w.closedFields(v, C127);
   return {
-    ...w.optional(o, "macKeyboard", w.boolean),
+    ...w.optional(o, "macTerminal", w.boolean),
     windowIssue: w.field(o, "windowIssue", w.string),
     ...w.optional(o, "windowShown", w.boolean),
     ...w.optional(o, "windowRows", w.number),
@@ -4230,6 +4231,7 @@ function read_readonly_readonly_readonly_kind_body_rea(v: unknown) {
 function read_TerminalFit(v: unknown): TerminalFit {
   const o = w.closedFields(v, C249);
   return {
+    ...w.optional(o, "directPid", w.number),
     transitions: w.field(o, "transitions", w.boolean),
     parts: w.field(o, "parts", read_readonly_readonly_readonly_kind_body_rea),
   };

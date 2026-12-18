@@ -82,6 +82,8 @@ test("a resume holds the drawing through pane replacement and starts on the firs
   view.visible = true;
   view.printed = { ...footer, via: "poll" };
   host.arrive(session);
+  host.lost(session, "hidden");
+  expect(host.owner(session)).toBe(web);
   view.printed = { ...footer, rows: 2 };
   host.arrive(session);
   clock.advance(5000);
@@ -174,6 +176,19 @@ test("a cold WebKit panel receives the last visible source once, even if Juiced 
   host.lost(session);
   expect(commands.at(-1)?.direction).toBe("cancel");
   expect(clock.pending()).toBe(0);
+});
+
+test("a direct switch stages the confirmed terminal drawing before the panel locates the footer", () => {
+  const { commands, host, view, back } = rig();
+  const frame = reading();
+  view.terminal = { ...frame, fit: { ...frame.fit, directPid: 214 } };
+  view.visible = false;
+  back();
+  delete view.terminal;
+  expect(commands).toEqual([]);
+  host.arrive(session, "layout");
+  expect(commands.map((c) => c.direction)).toEqual(["web"]);
+  host.close();
 });
 
 test("invisible windows, disabled motion, reversal, missing destinations and shutdown leave no presentation", () => {

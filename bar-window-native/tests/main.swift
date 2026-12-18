@@ -172,3 +172,18 @@ let relaunched = tab.attach(200, at: open)
 expect(relaunched != nil && tab.land(tabNamed("stale"), for: beforeRelaunch, at: open) == .dropped,
        "An answer asked before a detach never lands, even from a process with the same pid")
 print("Tab question expectations passed")
+
+// Ranges reported by Accessibility count UTF-16 units. The two printed
+// endpoints may have any number of menu or reserved rows between them.
+let marks = WindowStatusline(pid: 42, poll: "\u{034f}\u{17b4}", juiced: "\u{034f}\u{17b5}",
+                             end: "\u{034f}\u{034f}", onePoll: "a", oneJuiced: "b")
+let directText = "🍫 ⠀" + marks.poll + "\n👋\n✱" + marks.end
+let direct = marks.printed(in: directText as NSString) { offset in
+    [4: 18, 11: 20][offset]
+}
+expect(direct == WindowPrinted(via: .poll, top: 18, rows: 3), "Use AX rows of the two printed edges")
+expect(marks.printed(in: "✱b", row: { _ in 9 }) == WindowPrinted(via: .juiced, top: 9, rows: 1),
+       "A single printed Juiced row carries both edges")
+expect(marks.printed(in: marks.poll as NSString, row: { _ in 11 }) == nil,
+       "A partial redraw has no placement")
+expect(marks.printed(in: "other window", row: { _ in 11 }) == nil, "Another terminal cannot supply this footer")

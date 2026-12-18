@@ -20,8 +20,8 @@ private func processInfo(_ pid: pid_t) throws -> kinfo_proc {
     return info
 }
 
-// [LAW:single-enforcer] The attaching tmux client owns the terminal. A shell
-// living in Claude's pane can outlive both its original terminal and SSH login.
+// [LAW:single-enforcer] Bind to the process that identifies the session.
+// In tmux this is the attaching client, since the pane can outlive its viewer.
 struct AttachedClient {
     let pid: pid_t
     let tty: String
@@ -29,6 +29,15 @@ struct AttachedClient {
     private let start: timeval
     let terminal: LocalTerminal
     let terminalPID: pid_t
+    let terminalTTY: String
+
+    init(pid: pid_t) throws {
+        let info = try processInfo(pid)
+        guard let name = devname(info.kp_eproc.e_tdev, S_IFCHR) else {
+            throw LocationFailure("Claude has no local terminal")
+        }
+        try self.init(pid: pid, tty: "/dev/" + String(cString: name))
+    }
 
     init(pid: pid_t, tty: String) throws {
         var terminalDevice = stat()
@@ -42,7 +51,7 @@ struct AttachedClient {
         let info = try processInfo(pid)
         self.start = info.kp_proc.p_starttime
         guard info.kp_eproc.e_tdev == device else { throw LocationFailure("Client \(pid) does not own \(tty)") }
-        (self.terminal, self.terminalPID) = try terminalAncestor(pid: pid, tty: tty)
+        (self.terminal, self.terminalPID, self.terminalTTY) = try terminalAncestor(pid: pid, tty: tty)
     }
 
     func verify() throws {
@@ -54,8 +63,9 @@ struct AttachedClient {
     }
 }
 
-private func terminalAncestor(pid: pid_t, tty: String) throws -> (LocalTerminal, pid_t) {
+private func terminalAncestor(pid: pid_t, tty: String) throws -> (LocalTerminal, pid_t, String) {
     var current = pid
+    var terminalTTY = tty
     var visited = Set<pid_t>()
     while current > 1, visited.insert(current).inserted {
         var info = try processInfo(current)
@@ -84,10 +94,15 @@ private func terminalAncestor(pid: pid_t, tty: String) throws -> (LocalTerminal,
                         guard let terminal = LocalTerminal(rawValue: bundle) else {
                             throw LocationFailure("Unsupported terminal: \(URL(fileURLWithPath: path).lastPathComponent) (\(bundle))")
                         }
-                        return (terminal, current)
+                        return (terminal, current, terminalTTY)
                     }
                 }
             }
+        }
+        // The application sizes the tty at its end of the process tree.
+        // The client's own device is used to verify its identity.
+        if let name = devname(info.kp_eproc.e_tdev, S_IFCHR) {
+            terminalTTY = "/dev/" + String(cString: name)
         }
         current = info.kp_eproc.e_ppid
     }

@@ -64,6 +64,7 @@ export const { names: LANE_NAMES, record: perLane } = keyedBy(LANES);
 const ATTACHED =
   "an attached Claude session or a local Claude session on macOS";
 export const RELAUNCH_PID_VAR = "displays.relaunchPid";
+const WINDOW = "a local Claude session on macOS or a tmux pane";
 const IN_A_TMUX_PANE = "Claude Code running in a tmux pane";
 // Why a session outside tmux cannot have a display that lives in its pane, or
 // type a slash line into it.
@@ -128,11 +129,11 @@ export const RENDERERS = {
     label: "WebKit window",
     about:
       "animates the bar over this session's statusline and follows its terminal window",
-    needs: IN_A_TMUX_PANE,
+    needs: WINDOW,
     // The window helper's own reason, once it has tried and cannot.
     unavailable: {
       kind: "template",
-      template: `${NEEDS_TMUX}{{ if ${IN_TMUX} }}{{ .displays.windowIssue }}{{ end }}`,
+      template: `{{ if or (${IN_TMUX}) .displays.directWindow }}{{ .displays.windowIssue }}{{ else }}needs ${WINDOW}{{ end }}`,
     },
   },
 } as const satisfies Readonly<

@@ -50,6 +50,7 @@ import {
 } from "../dsl/render.js";
 import { partOf } from "../render/part.js";
 import {
+  directWindowPid,
   inClaudePane,
   reserveStatusline,
 } from "../render/printed-statusline.js";
@@ -251,7 +252,11 @@ export function renderFrame(
   try {
     using setup = setUpFrame(parts, sessionId, readings, facts);
     if (setup === null) return null;
-    if (setup.view.source.facts().displays.windowShown)
+    const displays = setup.view.source.facts().displays;
+    const directPid = displays.macTerminal
+      ? directWindowPid(setup.req)
+      : undefined;
+    if (displays.windowShown)
       following = new Set([...following, "window" as const]);
     const { drawn, evaluated, cellBreaks, declared, candidate, eventsShown } =
       drawRender(
@@ -283,8 +288,9 @@ export function renderFrame(
         bar,
         handoff,
         ...(declared.lane === "statusline" &&
-          inClaudePane(setup.req) && {
+          (directPid || inClaudePane(setup.req)) && {
             terminal: {
+              ...(directPid && { directPid }),
               transitions: statusline[transitions] === true,
               parts: statusline.rows.map((row) =>
                 row.runs.map((run) => {

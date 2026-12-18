@@ -32,17 +32,18 @@ private final class RelatedPanel {
         web = WKWebView(frame: NSRect(x: 0, y: 0, width: 640, height: 24), configuration: configuration)
         placement = WindowPanel(related: web, observeTerminal: observe, emit: { event in
             let state: WindowPanelStateState
+            var printed: WindowPrinted?
             let reason: String
             switch event {
             case let .availability(value):
                 output.send(.panelAvailability(WindowPanelAvailability(generation: source.generation, attachment: source.attachment, session: source.session, availability: value)))
                 return
-            case .ready: state = .ready; reason = ""
+            case let .ready(value): state = .ready; reason = ""; printed = value.printed
             case let .hidden(value): state = .hidden; reason = value.reason
             case let .unavailable(value): state = .unavailable; reason = value.reason
             default: return
             }
-            let message = WindowWire.panelState(WindowPanelState(generation: source.generation, attachment: source.attachment, session: source.session, state: state, reason: reason))
+            let message = WindowWire.panelState(WindowPanelState(generation: source.generation, attachment: source.attachment, session: source.session, state: state, reason: reason, printed: printed))
             output.send(message)
             toPage(message, {})
         }, metrics: { value, fitted in

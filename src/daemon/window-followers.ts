@@ -1,5 +1,9 @@
 import { compareStructural, observable, reaction, runInAction } from "mobx";
-import { printedRows } from "../render/printed-statusline.js";
+import {
+  directStatusline,
+  printedRows,
+  type PrintedRows,
+} from "../render/printed-statusline.js";
 import { barWindowArgv } from "../bar-window/args.js";
 import { SOURCE_PANE_CLOSED } from "../bar-window/exit.js";
 import {
@@ -34,14 +38,20 @@ import { runsProcess, type PaneVisibility } from "./pane-visibility.js";
 // session has no pane, so the session's ⚠ names the real cause.
 export const WINDOW_SERVER_REPLACED = `The window surface's tmux pane is gone: ${SERVER_REPLACED}.`;
 
+interface Direct {
+  readonly kind: "direct";
+  readonly pid: number;
+}
+
 export interface WindowDemand {
-  readonly target: SessionPane;
+  readonly target: SessionPane | Direct;
 }
 
 // [LAW:single-enforcer] A demand is read once: followed on its pane, or
 // refused for a reason. Both what the host observes and what it starts
 // come from this reading.
 type Resolved =
+  | Direct
   | {
       readonly kind: "follow";
       readonly pane: TmuxHint;
@@ -99,6 +109,7 @@ export class WindowFollowers {
     SessionId,
     Extract<PanelGeometry, { kind: "contentHeight" }>
   >({}, { deep: false });
+  private readonly printedDirect = new Map<SessionId, PrintedRows>();
   readonly visible = observable.set<SessionId>();
   private readonly waiting = new Map<SessionId, Waiting>();
   private readonly stopLogging: () => void;
@@ -145,7 +156,7 @@ export class WindowFollowers {
     const want = this.desired.get(session);
     if (want === undefined) return "";
     if (want.kind === "refuse") return want.reason;
-    const lost = this.servers.loss(want.pane.socket);
+    const lost = want.kind === "follow" && this.servers.loss(want.pane.socket);
     // [LAW:single-enforcer] A bar shows what the person at it can act on; the
     // host's defect in reading the server is its log's alone.
     if (lost && lost.kind !== "defect")
@@ -164,17 +175,35 @@ export class WindowFollowers {
   // The panel can ask for room before it is visible. Its current rectangle
   // only measures what Claude has already printed.
   rows(session: SessionId): number {
-    return this.desired.get(session)?.kind === "follow"
+    const want = this.desired.get(session);
+    return want && want.kind !== "refuse"
       ? (this.height.get(session)?.rows ?? 0)
       : 0;
   }
 
+  // Direct panels locate their own footer. Rebind on a replacement process
+  // and on every new WebKit attachment, even if the PID stayed the same.
+  private locate(session: SessionId, target: Direct) {
+    this.configure(session, {
+      kind: "layout",
+      placement: "direct",
+      statusline: directStatusline(target.pid),
+    });
+  }
+
+  directRows(session: SessionId) {
+    return this.printedDirect.get(session) ?? null;
+  }
+
   reset(session: SessionId): void {
+    this.printedDirect.delete(session);
     runInAction(() => {
       this.clickIssue(session, "");
       this.height.delete(session);
       this.visible.delete(session);
     });
+    const target = this.desired.get(session);
+    if (target?.kind === "direct") return this.locate(session, target);
     const follower = this.active.get(session);
     if (follower && this.live(session, follower))
       follower.channel.write(encodeHostCommand({ kind: "reset" }));
@@ -184,14 +213,26 @@ export class WindowFollowers {
     if (event.kind === "contentHeight")
       runInAction(() => this.height.set(session, event));
     const follower = this.active.get(session);
-    if (!follower || !this.live(session, follower)) return;
-    if (event.kind === "panelState")
-      runInAction(() =>
-        event.state === "ready"
-          ? this.visible.add(session)
-          : this.visible.delete(session),
-      );
-    follower.channel.write(encodeHostCommand(event));
+    const direct = this.desired.get(session)?.kind === "direct";
+    const channel =
+      follower && this.live(session, follower) ? follower.channel : null;
+    if (!direct && !channel) return;
+    if (event.kind === "panelState") {
+      runInAction(() => {
+        if (direct) {
+          if (event.state === "ready" && event.printed)
+            this.printedDirect.set(session, event.printed);
+          else this.printedDirect.delete(session);
+          this.said.set(
+            session,
+            event.state === "unavailable" ? event.reason : "",
+          );
+        }
+        if (event.state === "ready") this.visible.add(session);
+        else this.visible.delete(session);
+      });
+    }
+    channel?.write(encodeHostCommand(event));
   }
 
   private hide(session: SessionId) {
@@ -294,6 +335,7 @@ export class WindowFollowers {
       return { kind: "refuse", reason: want.target.reason };
     if (!this.supported)
       return { kind: "refuse", reason: "The window surface requires macOS." };
+    if (want.target.kind === "direct") return want.target;
     return {
       kind: "follow",
       pane: want.target.hint,
@@ -303,15 +345,25 @@ export class WindowFollowers {
   declare(desired: ReadonlyMap<SessionId, WindowDemand>) {
     // Each session's entry moves only when its own demand does, so a
     // demand elsewhere re-derives no other session's issue.
+    const changed = new Map<SessionId, Direct>();
     runInAction(() => {
       for (const session of [...this.desired.keys()])
         if (!desired.has(session)) {
           this.desired.delete(session);
+          this.printedDirect.delete(session);
+          this.visible.delete(session);
           this.height.delete(session);
         }
       for (const [session, want] of desired) {
         const next = this.resolve(want);
-        if (!compareStructural(this.desired.get(session), next)) {
+        const prior = this.desired.get(session);
+        if (!compareStructural(prior, next)) {
+          if (prior?.kind === "direct") {
+            this.printedDirect.delete(session);
+            this.visible.delete(session);
+            if (next.kind !== "direct") this.hide(session);
+          }
+          if (prior && next.kind === "direct") changed.set(session, next);
           this.desired.set(session, next);
           // A closed pane's diagnostic belongs to that pane. A resumed
           // session can already be drawing in its replacement.
@@ -332,6 +384,7 @@ export class WindowFollowers {
       }
     }
     this.reconcile();
+    for (const [sid, target] of changed) this.locate(sid, target);
   }
 
   private reconcile() {

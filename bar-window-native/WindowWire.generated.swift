@@ -144,18 +144,61 @@ extension WindowClients {
         clients = try fields.decode([WindowClient].self, forKey: .clients)
     }
 }
-enum WindowLayoutPlacement: String, Codable { case hidden, inset }
+struct WindowStatusline: Codable, Equatable {
+    let pid: Int
+    let poll: String
+    let juiced: String
+    let end: String
+    let onePoll: String
+    let oneJuiced: String
+    enum CodingKeys: String, CodingKey { case pid, poll, juiced, end, onePoll, oneJuiced }
+    var webFields: [String: Any] {
+        ["pid": pid, "poll": poll, "juiced": juiced, "end": end, "onePoll": onePoll, "oneJuiced": oneJuiced]
+    }
+}
+extension WindowStatusline {
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        pid = try fields.windowInteger(forKey: .pid)
+        poll = try fields.decode(String.self, forKey: .poll)
+        juiced = try fields.decode(String.self, forKey: .juiced)
+        end = try fields.decode(String.self, forKey: .end)
+        onePoll = try fields.decode(String.self, forKey: .onePoll)
+        oneJuiced = try fields.decode(String.self, forKey: .oneJuiced)
+    }
+}
+enum WindowPrintedVia: String, Codable { case poll, juiced }
+struct WindowPrinted: Codable, Equatable {
+    let via: WindowPrintedVia
+    let top: Int
+    let rows: Int
+    enum CodingKeys: String, CodingKey { case via, top, rows }
+    var webFields: [String: Any] {
+        ["via": via.rawValue, "top": top, "rows": rows]
+    }
+}
+extension WindowPrinted {
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        via = try fields.decode(WindowPrintedVia.self, forKey: .via)
+        top = try fields.windowInteger(forKey: .top)
+        rows = try fields.windowInteger(forKey: .rows)
+    }
+}
+enum WindowLayoutPlacement: String, Codable { case hidden, inset, direct }
 struct WindowLayout: Codable, Equatable {
     let placement: WindowLayoutPlacement
+    let statusline: WindowStatusline?
     let pid: Int?
     let tty: String?
     let column: Int?
     let row: Int?
     let width: Int?
     let height: Int?
-    enum CodingKeys: String, CodingKey { case placement, pid, tty, column, row, width, height }
+    enum CodingKeys: String, CodingKey { case placement, statusline, pid, tty, column, row, width, height }
     var webFields: [String: Any] {
         var fields: [String: Any] = ["placement": placement.rawValue]
+        if let statusline { fields["statusline"] = statusline.webFields }
         if let pid { fields["pid"] = pid }
         if let tty { fields["tty"] = tty }
         if let column { fields["column"] = column }
@@ -169,6 +212,7 @@ extension WindowLayout {
     init(from decoder: Decoder) throws {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
         placement = try fields.decode(WindowLayoutPlacement.self, forKey: .placement)
+        statusline = fields.contains(.statusline) ? try fields.decode(WindowStatusline.self, forKey: .statusline) : nil
         pid = fields.contains(.pid) ? try fields.windowInteger(forKey: .pid) : nil
         tty = fields.contains(.tty) ? try fields.decode(String.self, forKey: .tty) : nil
         column = fields.contains(.column) ? try fields.windowInteger(forKey: .column) : nil
@@ -183,8 +227,18 @@ struct WindowOwned: Codable, Equatable {
     }
 }
 struct WindowReady: Codable, Equatable {
+    let printed: WindowPrinted?
+    enum CodingKeys: String, CodingKey { case printed }
     var webFields: [String: Any] {
-        [:]
+        var fields: [String: Any] = [:]
+        if let printed { fields["printed"] = printed.webFields }
+        return fields
+    }
+}
+extension WindowReady {
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        printed = fields.contains(.printed) ? try fields.decode(WindowPrinted.self, forKey: .printed) : nil
     }
 }
 struct WindowHidden: Codable, Equatable {
@@ -490,9 +544,12 @@ struct WindowPanelState: Codable, Equatable {
     let session: String
     let state: WindowPanelStateState
     let reason: String
-    enum CodingKeys: String, CodingKey { case generation, attachment, session, state, reason }
+    let printed: WindowPrinted?
+    enum CodingKeys: String, CodingKey { case generation, attachment, session, state, reason, printed }
     var webFields: [String: Any] {
-        ["generation": generation, "attachment": attachment, "session": session, "state": state.rawValue, "reason": reason]
+        var fields: [String: Any] = ["generation": generation, "attachment": attachment, "session": session, "state": state.rawValue, "reason": reason]
+        if let printed { fields["printed"] = printed.webFields }
+        return fields
     }
 }
 extension WindowPanelState {
@@ -503,6 +560,7 @@ extension WindowPanelState {
         session = try fields.decode(String.self, forKey: .session)
         state = try fields.decode(WindowPanelStateState.self, forKey: .state)
         reason = try fields.decode(String.self, forKey: .reason)
+        printed = fields.contains(.printed) ? try fields.decode(WindowPrinted.self, forKey: .printed) : nil
     }
 }
 struct WindowPanelMetrics: Codable, Equatable {

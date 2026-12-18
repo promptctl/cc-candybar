@@ -164,7 +164,7 @@ describe("every {{ menu }} the bundled default renders", () => {
 
   // 🎨 look's 📺 renderer opens onto its four choices, each named and
   // explained; picking one is a session draft like every control in the menu.
-  // Outside tmux and with no attach launcher, only the native statusline takes
+  // Without a pane, macOS helper or launcher, only the native statusline takes
   // a click, and the others say what they need. So the renderer's ◀ ▶ are
   // drawn with nowhere to go and take no click, and window placement says it
   // needs the WebKit window.

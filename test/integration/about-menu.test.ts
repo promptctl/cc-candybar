@@ -318,6 +318,7 @@ test("Debug offers the same Juiced restart and withholds unavailable renderers",
     r.displays = {
       attached: false,
       relaunchPid: 314,
+      directWindow: true,
       windowIssue: "needs Accessibility access",
     };
     const hint = r.render();
@@ -326,6 +327,10 @@ test("Debug offers the same Juiced restart and withholds unavailable renderers",
     ]);
     expect(linksOf(hint).map(({ text }) => text)).not.toContain("WebKit");
     expect(linksOf(hint).map(({ text }) => text)).not.toContain("Tmux Pane");
+    r.displays = { ...r.displays, windowIssue: "" };
+    expect(effectsOf(link(r.render(), "WebKit"))).toEqual([
+      { verb: "set-state", args: [SID, "renderer", "web"] },
+    ]);
     r.tmuxPane = "%1";
     await r.click(link(r.render(), "Tmux Pane"));
     expect(r.sessionState.get(SID, "renderer")).toBe("tmux");
