@@ -4,15 +4,22 @@
     {
       "version": "pr-1176",
       "ref": "refs/pull/1176/merge",
-      "sha": "473d4b85bbb83a989a159684358058a86b0637ce",
-      "timestamp": "2026-12-18T14:19:03.760Z",
+      "sha": "b809d615e889365222a6f3f80be6af11b9f37e5a",
+      "timestamp": "2026-12-18T14:22:58.182Z",
       "commits": [
         {
-          "sha": "473d4b85bbb83a989a159684358058a86b0637ce",
+          "sha": "b809d615e889365222a6f3f80be6af11b9f37e5a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T14:17:14Z",
-          "message": "Merge fae978110a70e8e4606eb0224ecdf4b437b2b432 into 8de21cb4281f7385444996bef17b1cc3dd412f0c\n"
+          "timestamp": "2026-12-18T14:21:11Z",
+          "message": "Merge c1d36834d0033d0918a08410970cd99bcebcb3b4 into 8de21cb4281f7385444996bef17b1cc3dd412f0c\n"
+        },
+        {
+          "sha": "c1d36834d0033d0918a08410970cd99bcebcb3b4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T07:21:00-07:00",
+          "message": "refactor(juiced): decide once whether a session can be restarted\n\nThe renderer picker's offer and the click that acts on it each spelled\nthe same five conditions. Both now read one restart target: a local,\nunattached Claude that ran the statusline, an agent without a resume\ndriver, or a session elsewhere.\n"
         },
         {
           "sha": "fae978110a70e8e4606eb0224ecdf4b437b2b432",
