@@ -48,8 +48,10 @@ Restart Claude Code. The statusline appears with the bundled default layout — 
 
 **About and Debug.** Open 🍫 and choose the **About** button (U+100174) beside **✖** to see the running version and renderer. **Debug** stays open while you try its tools. Choose **Debug ▾** to collapse it, **About** to return to your tab or **✖** to close the menu.
 
-- **Segments** adds generated candy names to the normal bar flow. Toggle **+16** to add 16 segments or **x4** to quadruple the visible content count. When both are on, **x4** applies after **+16** in either click order. Toggle both off or leave Debug to restore your bar.
+- **Segments** adds generated candy names to the normal bar flow. Toggle **+16** to add 16 segments or **x4** to quadruple the number of content segments authored in this preset, including hidden segments and those in closed groups. When both are on, **x4** applies after **+16** in either click order. Toggle both off or leave Debug to restore your bar.
 - **Animation** previews the current bar, including any extra segments. Pick an example, then try a different speed and choose **↻ Replay last** to see the same motion at 1×, ½× or ¼×. Juiced and Tmux Pane share the ANSI animations. WebKit also previews pixel transitions and effects. Collapse **Animation ▾** to keep testing the same layout with the other tools.
+
+Preview choices leave your settings and edits alone.
 
 **Choose an animation.** Under **🍫 → 🎨 look**, choose **startup** for ANSI or **switch** for the handoff between WebKit and Juiced. **Auto** scrambles labels in reading order on both Juiced and Tmux Pane. Choose **Type In · reverse** for the previous pane entrance. Preview the choice, pick **Off** to skip that event, or use **💾 save** to keep it. [Try a clickable recovery and see all choices](docs/interaction-authoring.md#choose-an-entrance-and-a-switch).
 
