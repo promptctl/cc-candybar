@@ -4,15 +4,22 @@
     {
       "version": "pr-1172",
       "ref": "refs/pull/1172/merge",
-      "sha": "1873398b62cfc09794fe92b09f27e6e55fe02eed",
-      "timestamp": "2026-12-18T04:30:50.436Z",
+      "sha": "52f6490266469bb42d74faebb0f0ae382b8e6401",
+      "timestamp": "2026-12-18T04:46:03.440Z",
       "commits": [
         {
-          "sha": "1873398b62cfc09794fe92b09f27e6e55fe02eed",
+          "sha": "52f6490266469bb42d74faebb0f0ae382b8e6401",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T21:29:12-07:00",
-          "message": "Merge 4cd192b3d56ae48a0f21f3c27d4fd628c904f9ea into dfe03d21bb540365d1de0cef12fd5653ce6bffa3\n"
+          "timestamp": "2026-12-18T04:44:22Z",
+          "message": "Merge 7a9b61b92798e3b140c3518e87f61e83f175745b into dfe03d21bb540365d1de0cef12fd5653ce6bffa3\n"
+        },
+        {
+          "sha": "7a9b61b92798e3b140c3518e87f61e83f175745b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T21:44:07-07:00",
+          "message": "feat(debug): size generated flow cells from visible segments\n"
         },
         {
           "sha": "4cd192b3d56ae48a0f21f3c27d4fd628c904f9ea",
