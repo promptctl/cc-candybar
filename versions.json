@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1173",
+      "ref": "refs/pull/1173/merge",
+      "sha": "1674e0b139b9ca6b0089af274884129e89465f6b",
+      "timestamp": "2026-12-18T03:25:25.011Z",
+      "commits": [
+        {
+          "sha": "1674e0b139b9ca6b0089af274884129e89465f6b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T20:24:06-07:00",
+          "message": "Merge 98593d8207f333ec0a8f60b6021e9b952f42049b into f092d5d3253d54726e8f9e35275f3eeb49d73164\n"
+        },
+        {
+          "sha": "98593d8207f333ec0a8f60b6021e9b952f42049b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T20:14:46-07:00",
+          "message": "feat(site): choose a Qwen 3.5 model before launching Afterglow\n\nOffer 0.8B, 2B and 4B with their first download estimates. Bind the selected model to the workspace so interrupted turns can restart in a fresh worker and both renderers report the active model.\n\nUse WebLLM's file cache for large shards and strip its empty thinking header before parsing tools or streaming edits.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1172",
       "ref": "refs/pull/1172/merge",
       "sha": "8c06e0a87cb0621d71f803bd15ef1ce6b8d78666",
