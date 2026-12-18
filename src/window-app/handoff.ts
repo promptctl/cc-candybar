@@ -101,8 +101,12 @@ export function installedHandoff(
     if (!current?.rows.length) return;
     if (!transitions) return finish("motion disabled");
     if (command.direction === "hold" || !command.frame) return;
-    const width = bar.clientWidth,
-      height = bar.clientHeight;
+    // [LAW:one-source-of-truth] The stage is fixed over the viewport: the
+    // rows Claude printed, where the terminal's own cells are. The bar can
+    // stand taller than the viewport and scrolled under it, so the switch
+    // plays in the viewport and takes the bar as it shows there.
+    const width = win.innerWidth,
+      height = win.innerHeight;
     if (!metrics || !width || !height) return;
     try {
       if (playing && (width !== playing.width || height !== playing.height))
@@ -121,7 +125,19 @@ export function installedHandoff(
         }
         return;
       }
-      const web = () => graphical(bar, current.rows);
+      const web = () => {
+        const shown = graphical(bar, current.rows, {
+          left: 0,
+          top: 0,
+          right: width,
+          bottom: height,
+        });
+        if (!shown) return;
+        // The copy lays out as the bar does. Stand it where the bar shows.
+        const { left, top } = bar.getBoundingClientRect();
+        shown.element.style.translate = `${left}px ${top}px`;
+        return shown;
+      };
       const destination = intoTerminal ? terminal : web();
       if (!destination) return finish("unmeasured destination");
       if (playing) {
