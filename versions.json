@@ -2,108 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1176",
-      "ref": "refs/pull/1176/merge",
-      "sha": "1bbefd445683a64baff1d18100f568ea66284078",
-      "timestamp": "2026-12-18T14:45:03.025Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "ce9c4ad7cb482589c3649f0fb62632c6ef5be385",
+      "timestamp": "2026-12-18T14:50:27.870Z",
       "commits": [
         {
-          "sha": "1bbefd445683a64baff1d18100f568ea66284078",
+          "sha": "ce9c4ad7cb482589c3649f0fb62632c6ef5be385",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T14:43:42Z",
-          "message": "Merge a401b7e8b190cd209ad782f7b63ffb3d82330802 into 8de21cb4281f7385444996bef17b1cc3dd412f0c\n"
-        },
-        {
-          "sha": "a401b7e8b190cd209ad782f7b63ffb3d82330802",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:43:30-07:00",
-          "message": "fix(juiced): read whether Claude exited from the process table\n\nA keyboard helper killed by its time limit, or one that saw another\nprocess take Claude's pid, could not report that Claude had exited, so\nits failure gave no resume line. The daemon now asks the process table\nafter any keyboard failure, which replaces the helper's exit status and\nits protocol row. The keyboard runs within the restart's window rather\nthan the preparation's, and a Claude that is not its terminal's\nforeground process group is refused before any Ctrl+C.\n"
-        },
-        {
-          "sha": "98cbaa3a67f1505218f09287cd37c023b4ee75f0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:34:10-07:00",
-          "message": "fix(juiced): give resume advice only after Claude has exited\n\nThe keyboard helper now exits with its own status when a failure comes\nafter Claude exited, and the protocol check pins that status in Swift\nand TS. Only then, or after the command was entered, does a failure say\nhow to resume, using the line the bar copies, which names no launch. A\nfailure before that leaves Claude running and says only what went wrong.\n\nOn macOS the picker offers Juiced whether or not the window helper is\ninstalled. A click without it fails with the step that installs it,\ninstead of the offer silently disappearing.\n"
-        },
-        {
-          "sha": "c1d36834d0033d0918a08410970cd99bcebcb3b4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:21:00-07:00",
-          "message": "refactor(juiced): decide once whether a session can be restarted\n\nThe renderer picker's offer and the click that acts on it each spelled\nthe same five conditions. Both now read one restart target: a local,\nunattached Claude that ran the statusline, an agent without a resume\ndriver, or a session elsewhere.\n"
-        },
-        {
-          "sha": "fae978110a70e8e4606eb0224ecdf4b437b2b432",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:17:03-07:00",
-          "message": "fix(juiced): say how to resume whenever a restart fails after Ctrl+C\n\nEvery failure between the first interrupt and the replacement's start\nnow ends with the agent's resume command for the saved session, so a\nrestart that stops halfway leaves the person one command from their\nconversation.\n\nThe daemon now writes the command the keyboard types, beside the link\nand subcommand it already names, and the protocol check pins that\nsubcommand to the Rust client. The window helper makes its own mark,\nreports a text area that will not return its text apart from one\nwithout the mark, and names a changed process apart from a missing\nterminal. Claude's process record no longer needs a field nothing reads.\n"
-        },
-        {
-          "sha": "f43a78a3fc9612cb2b2010e737da5c43bea9e0d9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:01:56-07:00",
-          "message": "fix(juiced): start the restarted Claude exactly as a typed command would\n\nThe attach preload forced hyperlinks on for a launched Claude in a shell\nwithout TERM_PROGRAM. That patched a test shell that set the variable\nonly for the first command, and turned links on in any terminal that\ndoes not name itself. The restart now takes the shell's environment\nunchanged.\n\nAlso move the helper's silent-failure exception onto the write it\nexcuses, and state the memory notes as reasons without file names or\ntest history.\n"
-        },
-        {
-          "sha": "6b329d6c2c1ddafc1d29be7e01d5b37ea47ab735",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:00:27-07:00",
-          "message": "test(webkit): show main's About glyph in the recorded window session\n\nThe recording from this branch reserves rows at terminal size, so it is\nkept. Main's glyph change updated the recorded About text in its own\ncapture, and this applies the same text change here.\n"
-        },
-        {
-          "sha": "527bbfdac806f4325c8bd65c2db622a7ec2ead2b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T06:44:59-07:00",
-          "message": "fix(webkit): place the WebKit window only over a tmux pane\n\nReverts b2dce62ba, which added a second way to place the window:\nreading Claude's printed statusline through macOS Accessibility when\nno tmux pane was reported. It ran beside the tmux pane follower, so\n\"pane or direct\" was decided again in about ten files.\n\nThe on-screen reading should become the only placement mechanism,\ninside tmux or not, and replace the tmux follower. That work is its\nown ticket. Until it lands, WebKit needs Claude running in a tmux pane,\nas it did before this branch. Juiced restart without tmux is unchanged.\n"
-        },
-        {
-          "sha": "74a4e8c66f62e3b0ac9b977b5bd578e60a6693c8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T03:38:44-07:00",
-          "message": "fix(webkit): wait for the first drawing before reading switch preferences\n"
-        },
-        {
-          "sha": "4f9ed392fcb2ce5ac83e782c52971d607e235cf6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T03:32:26-07:00",
-          "message": "feat(webkit): follow Claude's printed statusline directly on macOS\n\nUse Accessibility to locate the marked rows and wait for the requested footprint before revealing the panel. Keep the terminal handoff alive while Claude replaces the polling statusline.\n\nbrandon-window-apps-tz22.33a\n"
-        },
-        {
-          "sha": "5260236e7d51bdce84b3be1c04efbd07ba50658a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T05:52:38-07:00",
-          "message": "chore(rust): format the client and tolerate line breaks in the protocol check\n"
-        },
-        {
-          "sha": "402c634eaa058389939c99c57aba5846bc605902",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T01:48:03-07:00",
-          "message": "fix(webkit): reserve native rows at terminal size while menus are open\n"
-        },
-        {
-          "sha": "1f164b233f9c19fa7f61782995e9f1be7409457c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T05:52:37-07:00",
-          "message": "feat(juiced): resume Claude in the same macOS terminal\n\nUse Accessibility to identify the selected terminal and send interrupts until Claude exits. Let the native client choose whether to start or resume the conversation after exit. Inherit the terminal environment and keep the renderer links active.\n"
-        },
-        {
-          "sha": "5086659f87222ac2987fedf810b53d486cb550a0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T17:49:53-07:00",
-          "message": "feat(menu): select an available renderer from animation hints\n"
+          "timestamp": "2026-12-18T07:48:41-07:00",
+          "message": "feat(renderers): enable Juiced on macOS without tmux (#1176)\n\n* feat(menu): select an available renderer from animation hints\n\n* feat(juiced): resume Claude in the same macOS terminal\n\nUse Accessibility to identify the selected terminal and send interrupts until Claude exits. Let the native client choose whether to start or resume the conversation after exit. Inherit the terminal environment and keep the renderer links active.\n\n* fix(webkit): reserve native rows at terminal size while menus are open\n\n* chore(rust): format the client and tolerate line breaks in the protocol check\n\n* feat(webkit): follow Claude's printed statusline directly on macOS\n\nUse Accessibility to locate the marked rows and wait for the requested footprint before revealing the panel. Keep the terminal handoff alive while Claude replaces the polling statusline.\n\nbrandon-window-apps-tz22.33a\n\n* fix(webkit): wait for the first drawing before reading switch preferences\n\n* fix(webkit): place the WebKit window only over a tmux pane\n\nReverts b2dce62ba, which added a second way to place the window:\nreading Claude's printed statusline through macOS Accessibility when\nno tmux pane was reported. It ran beside the tmux pane follower, so\n\"pane or direct\" was decided again in about ten files.\n\nThe on-screen reading should become the only placement mechanism,\ninside tmux or not, and replace the tmux follower. That work is its\nown ticket. Until it lands, WebKit needs Claude running in a tmux pane,\nas it did before this branch. Juiced restart without tmux is unchanged.\n\n* test(webkit): show main's About glyph in the recorded window session\n\nThe recording from this branch reserves rows at terminal size, so it is\nkept. Main's glyph change updated the recorded About text in its own\ncapture, and this applies the same text change here.\n\n* fix(juiced): start the restarted Claude exactly as a typed command would\n\nThe attach preload forced hyperlinks on for a launched Claude in a shell\nwithout TERM_PROGRAM. That patched a test shell that set the variable\nonly for the first command, and turned links on in any terminal that\ndoes not name itself. The restart now takes the shell's environment\nunchanged.\n\nAlso move the helper's silent-failure exception onto the write it\nexcuses, and state the memory notes as reasons without file names or\ntest history.\n\n* fix(juiced): say how to resume whenever a restart fails after Ctrl+C\n\nEvery failure between the first interrupt and the replacement's start\nnow ends with the agent's resume command for the saved session, so a\nrestart that stops halfway leaves the person one command from their\nconversation.\n\nThe daemon now writes the command the keyboard types, beside the link\nand subcommand it already names, and the protocol check pins that\nsubcommand to the Rust client. The window helper makes its own mark,\nreports a text area that will not return its text apart from one\nwithout the mark, and names a changed process apart from a missing\nterminal. Claude's process record no longer needs a field nothing reads.\n\n* refactor(juiced): decide once whether a session can be restarted\n\nThe renderer picker's offer and the click that acts on it each spelled\nthe same five conditions. Both now read one restart target: a local,\nunattached Claude that ran the statusline, an agent without a resume\ndriver, or a session elsewhere.\n\n* fix(juiced): give resume advice only after Claude has exited\n\nThe keyboard helper now exits with its own status when a failure comes\nafter Claude exited, and the protocol check pins that status in Swift\nand TS. Only then, or after the command was entered, does a failure say\nhow to resume, using the line the bar copies, which names no launch. A\nfailure before that leaves Claude running and says only what went wrong.\n\nOn macOS the picker offers Juiced whether or not the window helper is\ninstalled. A click without it fails with the step that installs it,\ninstead of the offer silently disappearing.\n\n* fix(juiced): read whether Claude exited from the process table\n\nA keyboard helper killed by its time limit, or one that saw another\nprocess take Claude's pid, could not report that Claude had exited, so\nits failure gave no resume line. The daemon now asks the process table\nafter any keyboard failure, which replaces the helper's exit status and\nits protocol row. The keyboard runs within the restart's window rather\nthan the preparation's, and a Claude that is not its terminal's\nforeground process group is refused before any Ctrl+C."
         }
       ]
     },
@@ -147,21 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-18T02:58:21-07:00",
           "message": "fix(webkit): stop redrawing hidden panels after initial sizing\n\nKeep terminal rendering independent of panel visibility. Admit display updates until placement has a positive row count, then skip hidden work both when posting a task and when delivering it. Refresh synchronously on native reveal so a click sees current controls.\n\nExercise queued updates, initial placement, covered panels and first presses in WebKit. Recapture the native session for strict browser replay.\n\nLit: brandon-window-apps-tz22.68n\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "8de21cb4281f7385444996bef17b1cc3dd412f0c",
-      "timestamp": "2026-12-18T13:33:47.820Z",
-      "commits": [
-        {
-          "sha": "8de21cb4281f7385444996bef17b1cc3dd412f0c",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-18T13:30:30Z",
-          "message": "chore(release): set `package.json` to 1.302.0\n\n## [1.302.0](https://github.com/promptctl/cc-candybar/compare/v1.301.0...v1.302.0) (2026-12-18)\n\n### Features\n\n* **menu:** group animation previews and try extra segments in Debug ([#1172](https://github.com/promptctl/cc-candybar/issues/1172)) ([2bb45c5](https://github.com/promptctl/cc-candybar/commit/2bb45c5753c75373d4112584510833f6e667b170))\n"
         }
       ]
     },
