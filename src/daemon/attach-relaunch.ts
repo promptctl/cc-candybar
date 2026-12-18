@@ -4,7 +4,7 @@ import {
   PREPARE_ATTACH_MS,
   RESTART_MS,
 } from "./foundations/request-deadline.js";
-import { failureText, span } from "../proc/launcher.js";
+import { failureText, OWNER_CONTEXT, span } from "../proc/launcher.js";
 import {
   constants,
   lstatSync,
@@ -189,7 +189,7 @@ async function pressInPane(
   launcher: Pick<Launcher, "launch">,
   hint: TmuxHint,
   name: string,
-  agentPs: () => Promise<Read>,
+  pid: number,
   running: () => boolean,
   command: string,
   clock: Timekeeper,
@@ -205,9 +205,16 @@ async function pressInPane(
     ["display", "-p", "-t", hint.pane, "#{pane_tty}"],
   ]);
   if (!paneTty.ok) return paneTty;
-  const ps = await agentPs();
-  if (!ps.ok) return ps;
-  const placed = agentInPane(name, hint.pane, paneTty.out, ps.out);
+  const ps = await launcher.launch({
+    ...OWNER_CONTEXT,
+    bin: "ps",
+    args: ["-o", "tty=,pgid=,tpgid=", "-p", String(pid)],
+    category: "terminal.attach",
+    signal,
+    timeoutMs: span(PREPARE_ATTACH_MS),
+  });
+  if (!ps.ok) return { ok: false, reason: failureText(ps) };
+  const placed = agentInPane(name, hint.pane, paneTty.out, ps.stdout);
   if (!placed.ok) return placed;
   const exited = await interruptUntilExit(
     clock,
@@ -479,16 +486,7 @@ async function relaunchInTurn(task: Relaunch): Promise<void> {
             launcher,
             keys.hint,
             name,
-            async () => {
-              const r = await launch(
-                "ps",
-                ["-o", "tty=,pgid=,tpgid=", "-p", String(pid)],
-                PREPARE_ATTACH_MS,
-              );
-              return r.ok
-                ? { ok: true, out: r.stdout }
-                : { ok: false, reason: failureText(r) };
-            },
+            pid,
             () => task.alive(pid),
             command,
             clock,
