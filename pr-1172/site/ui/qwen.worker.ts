@@ -1,6 +1,7 @@
-import { CreateMLCEngine } from "@mlc-ai/web-llm";
-import { qwen } from "../activity";
-import type { Report, InferenceRequest } from "../repair";
+import { CreateMLCEngine, prebuiltAppConfig } from "@mlc-ai/web-llm";
+import { qwenContext } from "../activity";
+import type { Report } from "../repair";
+import type { WorkerRequest } from "./engine";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 
 function emit(message: Report) {
@@ -11,13 +12,16 @@ function emit(message: Report) {
 // turns. The host awaits each request and terminates the worker on interrupt.
 let engine: Awaited<ReturnType<typeof CreateMLCEngine>> | undefined;
 
-async function run(request: InferenceRequest | { type: "load" }) {
+async function run(request: WorkerRequest) {
   engine ??= await CreateMLCEngine(
-    qwen.id,
+    request.model,
     {
+      // [LAW:effects-at-boundaries] Chrome's Cache API can reject the
+      // 318 MB first shard of 4B. WebLLM can store the same shards as files.
+      appConfig: { ...prebuiltAppConfig, cacheBackend: "opfs", opfsAccessMode: "auto" },
       initProgressCallback: ({ text, progress }) => emit({ type: "loading", text, progress }),
     },
-    { context_window_size: qwen.context },
+    { context_window_size: qwenContext },
   );
   if ("type" in request) return emit({ type: "ready" });
   const { system, user, max, grammar, document } = request;
@@ -27,6 +31,7 @@ async function run(request: InferenceRequest | { type: "load" }) {
       { role: "user", content: user },
     ],
     temperature: 0,
+    extra_body: { enable_thinking: false },
     max_tokens: max,
     ...(grammar ? { response_format: { type: "grammar" as const, grammar } } : {}),
     stream: true,
@@ -39,9 +44,13 @@ async function run(request: InferenceRequest | { type: "load" }) {
     const partial = chunk.choices[0];
     // WebLLM sends token counts after the finish reason, including at the limit.
     if (partial?.finish_reason === "length") truncated = true;
-    if (partial?.delta.content) {
-      content += partial.delta.content;
-      emit({ type: "chunk", text: document ? content : partial.delta.content });
+    const raw = partial?.delta.content;
+    if (raw) {
+      // [LAW:effects-at-boundaries] WebLLM includes its empty thinking
+      // header in the first delta, even for grammar-constrained tool names.
+      const delta = content ? raw : raw.replace(/^<think>\s*<\/think>\s*/, "");
+      content += delta;
+      if (delta) emit({ type: "chunk", text: document ? content : delta });
     }
     if (chunk.usage) usage = chunk.usage;
   }
@@ -55,6 +64,6 @@ async function run(request: InferenceRequest | { type: "load" }) {
   });
 }
 
-onmessage = (event: MessageEvent<InferenceRequest | { type: "load" }>) => {
+onmessage = (event: MessageEvent<WorkerRequest>) => {
   void run(event.data).catch((error) => emit({ type: "error", message: diagnosticMessage(error) }));
 };

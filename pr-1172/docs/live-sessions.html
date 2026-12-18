@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=02f5c9a2df3a">
+  <link rel="stylesheet" href="../style.css?v=1873398b62cf">
 <title>Live sessions · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -35,7 +35,7 @@
     <h1 id="live-sessions">Live sessions</h1><p><a href="../?recipe=qwen#demo">Open Afterglow</a> to investigate a ticket with a local coding agent. <a href="../?recipe=claude#demo">Connect Claude Code</a> to follow a session already running on your computer.</p>
 <h2 id="take-the-on-call-shift"><a href="#take-the-on-call-shift">Take the on-call shift</a></h2><p>The Qwen demo starts with Candybar’s <strong>WebKit window</strong> renderer in the page, including in Chrome. It draws directly in the reserved rows below the prompt. Open <strong>🍫 → 🎨 look → 📺 renderer</strong> to see the active display or select <strong>juiced statusline</strong>. Juiced streams ANSI into the same xterm as your prompt. The bar shows its animation ceiling of 30 fps. The open picker shows the measured feed rate beside a moving spinner. Actions can trigger an immediate draw. You can operate the service without installing Claude Code, tmux or a window helper.</p>
 <p>Choose <strong>🍫 → 🎨 look → 🎰 deal</strong> to spin through themes and segment styles. The <strong>WebKit window transitions</strong> and <strong>juiced statusline transitions</strong> checkboxes control reels and fades independently. Both start on unless you prefer reduced motion. Try <strong>✨ effect → wheel</strong> for continuous color. Color keeps moving between agent messages. Chrome and WebKit sample the same effect on display frames. Switching tabs pauses that work.</p>
-<p>Doors open in an hour. Nobody can get tickets. Hover over the dimmed workspace or focus it with Tab. Choose <strong>Download Qwen and Launch</strong> to start the local model. On touchscreens the invitation is already visible. If your browser lacks WebGPU, choose <strong>Explore workspace</strong> to use the site and Candybar without the model.</p>
+<p>Doors open in an hour. Nobody can get tickets. Choose a <strong>Qwen 3.5</strong> model in the dimmed workspace. The estimated first download updates as you switch between <strong>0.8B</strong>, <strong>2B</strong> and <strong>4B</strong>. Choose <strong>Download Qwen and Launch</strong> to load only the selected model. If your browser lacks WebGPU support, choose <strong>Explore workspace</strong> to use the site and Candybar without the model.</p>
 <p>The yellow light starts or stops a three-step tutorial. The green light maximizes the website and puts the same terminal over it. In that view, yellow offers a hint and green takes you back. You can also press Escape. Drag a floating window by its handle or minimize it to see what’s underneath.</p>
 <p>The floating window opens on <strong>Preview</strong>, a working view of the site served inside this tab. Follow a link, check its address and response code, and use the house icon to return. Select <strong>index.html</strong> to see the read-only source behind <code>GET /</code>. Watch a draft arrive as Qwen writes. Only a complete save replaces the file, restarts the service, runs its checks and refreshes the page. Changed lines appear in green.</p>
 <h2 id="compare-both-renderers-in-one-session"><a href="#compare-both-renderers-in-one-session">Compare both renderers in one session</a></h2><ol>
@@ -94,7 +94,7 @@
 </tr>
 </tbody></table>
 </div><p>A request can involve one model call to choose a tool and another to answer or edit. Each reported call adds its own input and output to the total, even when the proposed edit is rejected. A call&#39;s input may include instructions, recent conversation, source and tool results. The context reading shows just the most recent input. An interrupted call with no report adds nothing.</p>
-<h2 id="use-the-terminal"><a href="#use-the-terminal">Use the terminal</a></h2><p>Launching starts the download without sending a request. Once the toolbar says <strong>Qwen ready</strong>, type in the terminal at the bottom and press Enter. <a href="https://github.com/mlc-ai/web-llm">WebLLM</a> downloads about 870 MB of <a href="https://huggingface.co/mlc-ai/Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC">Qwen2.5 Coder 1.5B weights</a> plus the runtime on first load. It needs WebGPU with half-precision shader support and enough GPU memory. Inference runs locally in a worker with no API key.</p>
+<h2 id="use-the-terminal"><a href="#use-the-terminal">Use the terminal</a></h2><p>Launching starts the download without sending a prompt. The terminal title and Candybar show your model. Once the toolbar says <strong>Qwen ready</strong>, type in the terminal at the bottom and press Enter. <a href="https://webllm.mlc.ai/models/">WebLLM</a> runs the model locally in a worker with no API key. It needs WebGPU with half-precision shader support and enough GPU memory. Start with <strong>0.8B</strong> for the smallest download.</p>
 <div class="scroll-table" tabindex="0"><table>
 <thead>
 <tr>
@@ -127,7 +127,7 @@
 <td>Interrupt the model or clear a draft prompt</td>
 </tr>
 </tbody></table>
-</div><p>The console operates on the sample project. The red light in the workspace stops Qwen and resets the project and conversation. Download your changes before leaving or resetting the session. <strong>Edit Candybar</strong> and <strong>Get service kit</strong> are below the workspace.</p>
+</div><p>Interrupting Qwen keeps your model choice. To switch models, download any changes you want to keep, then click the red <strong>Reset workspace</strong> light. This stops Qwen, resets the project and conversation, and reopens the model picker. <strong>Edit Candybar</strong> and <strong>Get service kit</strong> are below the workspace.</p>
 <h2 id="inspect-a-reading-and-take-it-home"><a href="#inspect-a-reading-and-take-it-home">Inspect a reading and take it home</a></h2><p>Choose <strong>⌖</strong> at the right of the toolbar. Hover or tab through the workspace to see names, then select a segment for details below the terminal. The picker shows its live value, placement, template, inputs and actions. Expand the dependencies to see settings, helpers and variables. A plugin reading also includes its definition and current JSON. The same picker explains the prompt, homepage, source pane and stoplights without activating them. Press Escape to exit.</p>
 <p>Choose <strong>Copy row config</strong> for a self-contained placement. Controls that depend on a larger layout offer the whole configuration. Start with a fresh config or merge the placement and its definitions into your layout. Download the kit for any supporting plugin files.</p>
 <h3 id="give-a-reading-a-live-meter"><a href="#give-a-reading-a-live-meter">Give a reading a live meter</a></h3><p>Here is the context meter in the service kit. Use it inside a segment that has a positive capacity.</p>

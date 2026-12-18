@@ -1,4 +1,4 @@
-import { qwen, type Observation } from "./activity";
+import type { Observation } from "./activity";
 
 export const incident = "Doors open in an hour.\nNobody can get tickets.";
 
@@ -99,7 +99,6 @@ export async function turn(message: string, session: Session, infer: Inference) 
     record({
       at: now(),
       kind: "response",
-      model: qwen.name,
       message: "msg-" + key,
       request: "req-" + key,
       usage: {

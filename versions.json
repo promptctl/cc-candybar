@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "dfe03d21bb540365d1de0cef12fd5653ce6bffa3",
-      "timestamp": "2026-12-18T03:38:24.065Z",
-      "commits": [
-        {
-          "sha": "dfe03d21bb540365d1de0cef12fd5653ce6bffa3",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-18T03:35:25Z",
-          "message": "chore(release): set `package.json` to 1.301.0\n\n## [1.301.0](https://github.com/promptctl/cc-candybar/compare/v1.300.1...v1.301.0) (2026-12-18)\n\n### Features\n\n* **site:** choose a Qwen 3.5 model before launching Afterglow ([#1173](https://github.com/promptctl/cc-candybar/issues/1173)) ([c040fa0](https://github.com/promptctl/cc-candybar/commit/c040fa0135e1bd82b7d9f94ee55d460de329d382))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1172",
       "ref": "refs/pull/1172/merge",
-      "sha": "02f5c9a2df3a97fa4f742b9f77fc49e6ff8bc773",
-      "timestamp": "2026-12-18T03:32:04.778Z",
+      "sha": "1873398b62cfc09794fe92b09f27e6e55fe02eed",
+      "timestamp": "2026-12-18T04:30:50.436Z",
       "commits": [
         {
-          "sha": "02f5c9a2df3a97fa4f742b9f77fc49e6ff8bc773",
+          "sha": "1873398b62cfc09794fe92b09f27e6e55fe02eed",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T20:28:46-07:00",
-          "message": "Merge 7b03a41e775d969e33469e4bd3dd67d1df299203 into f092d5d3253d54726e8f9e35275f3eeb49d73164\n"
+          "timestamp": "2026-12-17T21:29:12-07:00",
+          "message": "Merge 4cd192b3d56ae48a0f21f3c27d4fd628c904f9ea into dfe03d21bb540365d1de0cef12fd5653ce6bffa3\n"
+        },
+        {
+          "sha": "4cd192b3d56ae48a0f21f3c27d4fd628c904f9ea",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T21:28:59-07:00",
+          "message": "feat(debug): combine segment addition and multiplication\n"
         },
         {
           "sha": "7b03a41e775d969e33469e4bd3dd67d1df299203",
@@ -49,6 +41,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T18:51:40-07:00",
           "message": "feat(menu): group animation previews and try extra segments in Debug\n\nLet Animation own playback while Debug holds the controls open. Use ordinary gated bar segments to try several lengths without changing the preset, its colours or the session draft.\n\nLit: brandon-menus-sjhy.6ua\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "dfe03d21bb540365d1de0cef12fd5653ce6bffa3",
+      "timestamp": "2026-12-18T03:38:24.065Z",
+      "commits": [
+        {
+          "sha": "dfe03d21bb540365d1de0cef12fd5653ce6bffa3",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-18T03:35:25Z",
+          "message": "chore(release): set `package.json` to 1.301.0\n\n## [1.301.0](https://github.com/promptctl/cc-candybar/compare/v1.300.1...v1.301.0) (2026-12-18)\n\n### Features\n\n* **site:** choose a Qwen 3.5 model before launching Afterglow ([#1173](https://github.com/promptctl/cc-candybar/issues/1173)) ([c040fa0](https://github.com/promptctl/cc-candybar/commit/c040fa0135e1bd82b7d9f94ee55d460de329d382))\n"
         }
       ]
     }

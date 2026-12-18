@@ -999,7 +999,7 @@ An ordinary setting change follows the speed of the renderer drawing the bar, su
 
 Open **🍫 → 🎨 look**. Open **startup** or **switch**, choose a treatment, then use **▶ Preview** or one of the two direction buttons. Preview closes the menu and plays once on your bar. Use **💾 save** to keep the choices. **↶** undoes a change and **↺** resets one setting.
 
-For repeated playback, open **🍫 → About → Debug → Animation**, choose a speed (**¼×**, **½×** or **1×**) and pick an example. To compare the same motion on a fuller bar, choose **+4**, **+8** or **+16** beside **Segments**, then **↻ Replay last**. The samples stay until you choose **Original** or leave **Debug**.
+For repeated playback, open **🍫 → About → Debug → Animation**, choose a speed (**¼×**, **½×** or **1×**) and pick an example. Beside **Segments**, toggle **+16** to add samples and **x4** to quadruple the added samples. Both can be selected in either order. Choose **↻ Replay last** to compare the same motion. Toggle the controls off or leave **Debug** to remove the samples.
 
 | Field in `globals` | Choices | When it plays |
 | --- | --- | --- |
