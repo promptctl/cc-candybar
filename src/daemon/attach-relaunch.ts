@@ -147,6 +147,10 @@ const INTERRUPT_EVERY_MS = 160;
 // [LAW:no-ambient-temporal-coupling] Ctrl+C repeats only while the selected
 // process runs, and the command goes in once it has exited, so it reaches the
 // shell and never Claude's prompt. Every key names the pane.
+// [LAW:one-source-of-truth] exception: the claude-input edge is the one way a
+// line is typed into an agent's prompt, with its stash key and bracketed
+// paste. This command goes to the shell once the agent has exited, where a
+// stash key would be a stray keystroke.
 async function restartInPane(
   launcher: Pick<Launcher, "launch">,
   hint: TmuxHint,
