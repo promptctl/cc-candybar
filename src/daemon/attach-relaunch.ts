@@ -28,9 +28,9 @@ import {
   carriedArgs,
   relaunchCommandsOf,
   relaunchOf,
+  resumeLineOf,
   startsUnder,
 } from "../agents/launch.js";
-import { shellCommandLine } from "../agent-command.js";
 import { programOn, regularFileWith } from "../path-search.js";
 import type { Launcher } from "../proc/launcher.js";
 import {
@@ -50,6 +50,8 @@ import { restartTarget } from "../agents/restart-target.js";
 
 const NATIVE_HANDOFF = "candybar-attach-session-v6";
 const ATTACH_SESSION = "attach-session";
+// The keyboard helper's exit status for a failure after Claude exited.
+const CLAUDE_ENDED_EXIT = 3;
 // Mirrored in rust-client/src/attach_session.rs by check-protocol.
 const HELPER_SAYS = {
   spawned: "spawned",
@@ -184,6 +186,11 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
   if (!transcript || !path.isAbsolute(transcript) || !startsUnder(birth, sid))
     refuse(`${name} has not reported a resumable session and transcript`);
   const hadTranscript = transcriptExists(transcript);
+  // [LAW:one-source-of-truth] The line a person types to resume is the one
+  // the bar copies: it starts no launch and names none.
+  const resumeLine = resumeLineOf(agentOf(req.sighting.agent), req.sighting);
+  if (resumeLine === null)
+    refuse(`${name} has no resume command for this session`);
   if (!hadTranscript && req.sighting.facts?.context?.currentUsage !== null)
     refuse(
       "The conversation transcript is unavailable. The current session is still open.",
@@ -222,12 +229,13 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
   );
   let peer: Awaited<ReturnType<typeof contact>> | undefined;
   let undo: UndoRelease | undefined;
-  // [LAW:no-silent-failure] Set once the interrupt may end Claude, until the
-  // replacement has started: every failure in between says how to resume.
-  let resume: string | undefined;
+  // [LAW:no-silent-failure] Set from the keyboard's report that Claude
+  // exited until the replacement starts: every failure in between says how
+  // to resume. A failure before then leaves Claude running, and says so.
+  let recovery: string | undefined;
   const owner = String(process.pid);
-  async function native(bin: string, args: string[]) {
-    const r = await launcher.launch({
+  const launch = (bin: string, args: string[]) =>
+    launcher.launch({
       bin,
       args,
       cwd: "/",
@@ -236,6 +244,8 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
       signal: client.signal,
       timeoutMs: span(PREPARE_ATTACH_MS),
     });
+  async function native(bin: string, args: string[]) {
+    const r = await launch(bin, args);
     if (!r.ok) refuse(failureText(r));
     return r.stdout.trim();
   }
@@ -322,23 +332,29 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     // that can stop the old agent. A stale close cannot end the new launch.
     symlinkSync(helper, path.join(directory, "juiced"));
     undo = task.release();
-    resume = shellCommandLine(commands.resume);
     // [LAW:one-source-of-truth] The command typed into the terminal is
     // written here, beside the link and the subcommand the helper runs.
-    await native(task.keyboard, [
+    const pressed = await launch(task.keyboard, [
       "restart",
       String(pid),
       hello.birth,
       owner,
       `${path.join(directory, "juiced")} ${ATTACH_SESSION} ${owner}`,
     ]);
+    if (!pressed.ok)
+      refuse(
+        pressed.reason === "non-zero" && pressed.exitCode === CLAUDE_ENDED_EXIT
+          ? `${failureText(pressed)}. ${name} has exited. Clear any partial command in its terminal, then run ${resumeLine}`
+          : failureText(pressed),
+      );
+    recovery = `Resume the saved session with ${resumeLine}`;
     peer = await contact(address, clock, client.signal);
     const { socket, replies } = peer;
     socket.write(plan + "\n");
     if ((await replies.next()).value !== HELPER_SAYS.spawned)
-      refuse(`${name} could not start.`);
+      refuse(`${name} could not start. Its terminal shows why.`);
     undo = undefined;
-    resume = undefined;
+    recovery = undefined;
     while (!reportsRelaunchedSession(task.latest(), sid, pid, task.launchId)) {
       if (client.signal.aborted)
         refuse(
@@ -358,13 +374,11 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
             `${name} relaunch timed out. Check the session's terminal before trying again.`,
           )
         : error;
-    if (resume === undefined) throw failure;
-    // [LAW:one-source-of-truth] The agent's own resume command for the
-    // saved session carries its directory, data directory and added ones.
-    const recovery = `${diagnosticMessage(failure)} Resume the saved session with ${resume}.`;
+    if (recovery === undefined) throw failure;
+    const said = `${diagnosticMessage(failure)} ${recovery}`;
     throw failure instanceof BadVerbArgs
-      ? new BadVerbArgs(recovery)
-      : new Error(recovery, { cause: failure });
+      ? new BadVerbArgs(said)
+      : new Error(said, { cause: failure });
   } finally {
     peer?.close();
     timeout();

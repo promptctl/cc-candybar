@@ -81,6 +81,15 @@ func interruptClaude(running: () throws -> Bool, interrupt: () throws -> Void,
     }
 }
 
+// The exit status for a failure after Claude exited: the person's
+// conversation then waits on the resume command, so the daemon says so.
+let CLAUDE_ENDED_EXIT: Int32 = 3
+
+struct ClaudeEnded: LocalizedError {
+    let failure: Error
+    var errorDescription: String? { failure.localizedDescription }
+}
+
 // The daemon that started this helper writes the command. The helper only
 // types it once Claude has exited.
 func restartClaude(pid: pid_t, birth: String, owner: pid_t, command: String) throws {
@@ -131,9 +140,13 @@ func restartClaude(pid: pid_t, birth: String, owner: pid_t, command: String) thr
         try keyboard.key(kVK_ANSI_C, flags: .maskControl)
     }, wait: { usleep(160_000) }, expired: { ProcessInfo.processInfo.systemUptime >= deadline })
 
-    for character in command {
-        try keyboard.key(kVK_ANSI_A, string: String(character))
+    do {
+        for character in command {
+            try keyboard.key(kVK_ANSI_A, string: String(character))
+        }
+        try awaitText(command, failure: "Could not confirm the Juiced command in the selected terminal")
+        try keyboard.key(kVK_Return)
+    } catch {
+        throw ClaudeEnded(failure: error)
     }
-    try awaitText(command, failure: "Could not confirm the Juiced command in the selected terminal")
-    try keyboard.key(kVK_Return)
 }

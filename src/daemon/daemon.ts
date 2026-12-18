@@ -2,7 +2,7 @@
 
 import { warningOf } from "../proc/launch.js";
 import { attachBundleOf } from "./build-currency.js";
-import { installedWindowHelper } from "../install/window-runtime.js";
+import { windowHelper } from "../install/window-runtime.js";
 import { attachRelaunch } from "./attach-relaunch.js";
 import { originKey } from "../config-hint.js";
 import { Saturation, saturatedText, type Saturated } from "./saturation.js";
@@ -359,9 +359,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // the host process. All renderers of this host share this clock identity.
   const hostClock = randomUUID();
   const { bundle, memoryLimitBytes, clock, exit, paths, host } = inputs;
-  const keyboard = inputs.nativeWindowSupported
-    ? installedWindowHelper(bundle.path)
-    : undefined;
   // Parsed once, here, and handed to everything that loads a config.
   const locs = locations(host);
   const instant = (): Instant => instantAt(clock);
@@ -1097,7 +1094,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       return {
         windowIssue: windowFollowers.issue(session),
         ...(windowRows > 0 && { windowRows }),
-        ...(keyboard && { macKeyboard: true }),
+        ...(inputs.nativeWindowSupported && { macKeyboard: true }),
         ...(windowFollowers.visible.has(session) && { windowShown: true }),
         ...(stripRows !== undefined && { stripRows }),
       };
@@ -1707,10 +1704,15 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     relaunchSession: async (sid, pid, active) => {
       const latest = () => frameFeeds.latest(sid);
       const context = sessionBook.programContextOf(sid);
-      if (!keyboard || !context)
+      if (!inputs.nativeWindowSupported)
+        throw new BadVerbArgs("Juiced restarts Claude only on macOS");
+      if (!context)
         throw new BadVerbArgs(
           "The session no longer reports a terminal that can restart Claude",
         );
+      // [LAW:no-silent-failure] A missing window helper is a broken install,
+      // and its error names the step that installs it.
+      const keyboard = windowHelper(bundle.path);
       handoffs.resume(sid, nameOf(sid));
       try {
         await acts.inKeyboardTurn(() =>
