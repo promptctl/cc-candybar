@@ -2,7 +2,7 @@ import type { WebMotion } from "../../src/bar-window/motion";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import { Service, pollMs, projectActions, operate } from "../../examples/plugins/service/app.mjs";
 import { parsePage } from "../../examples/plugins/service/html.mjs";
-import { qwen, type Observation } from "../activity";
+import { qwenContext, type Observation, type QwenModel } from "../activity";
 import type { Files, Guide } from "../guide-api";
 import { incident, tools, turn, type ToolStep, type Inspection } from "../repair";
 import type { openConsole } from "./console";
@@ -24,7 +24,7 @@ class Usage {
   }
   explain() {
     const n = (value: number) => value.toLocaleString("en-US");
-    const capacity = n(qwen.context);
+    const capacity = n(qwenContext);
     if (!this.calls)
       return (
         "No usage reported yet. Qwen has a " +
@@ -73,13 +73,15 @@ function launch(guide: Guide, files: Files, html = files["index.html"]!) {
   return service;
 }
 
+type Model = Pick<Engine, "infer" | "stop" | "load" | "ready">;
+
 // [LAW:one-source-of-truth] The editor's saved buffer, GET / and the
 // downloadable project all come from the same running Service instance.
 export function openSession(
   guide: Guide,
   files: Files,
   show: (view: View) => void,
-  connect: (progress: Progress) => Pick<Engine, "infer" | "stop" | "load" | "ready">,
+  connect: (progress: Progress, choice: QwenModel) => Model,
 ) {
   let service = launch(guide, files);
   let page: Page | null = null;
@@ -153,7 +155,7 @@ export function openSession(
     }
   }
   let closed = false;
-  const model = connect(working);
+  let model: Model | undefined;
   let shell: Shell | undefined;
   let unbind: (() => void) | undefined;
 
@@ -165,7 +167,7 @@ export function openSession(
         draft,
         previous,
         progress,
-        loaded: model.ready,
+        loaded: model?.ready ?? false,
       });
   }
   function publish() {
@@ -206,7 +208,7 @@ export function openSession(
     if (latest?.state === "pending") latest = { action: latest.action, state: "interrupted" };
     if (progress) {
       interrupted = true;
-      model.stop();
+      model?.stop();
     }
   }
   function navigate(path: string) {
@@ -282,6 +284,7 @@ export function openSession(
       return;
     }
     if (message.length > 600) return write("Use at most 600 characters per message.", "error");
+    if (!model) return write("Qwen is unavailable. You can still use Candybar and the site.", "error");
     if (progress) return write("Qwen is still loading. Send your request when it’s ready.", "note");
     working(model.ready ? "Thinking…" : "Loading…");
     try {
@@ -346,14 +349,22 @@ export function openSession(
   return {
     navigate,
     interrupt,
-    async load() {
-      if (closed || progress || model.ready) return;
+    async load(choice: QwenModel) {
+      if (closed || progress || model?.ready) return;
+      if (!model) {
+        model = connect(working, choice);
+        guide.setQwenModel(choice);
+      }
       working("Loading…");
       try {
         await model.load();
       } catch (error) {
         settled = interrupted ? "Interrupted" : "Failed";
-        if (!closed) shell?.write(diagnosticMessage(error), "error");
+        if (!closed) {
+          shell?.write(diagnosticMessage(error), "error");
+          if (!interrupted)
+            shell?.write("Send a message to retry or reset the workspace to choose another model.", "note");
+        }
       } finally {
         working("");
       }
@@ -392,7 +403,7 @@ export function openSession(
     close() {
       closed = true;
       globalThis.clearInterval(timer);
-      model.stop();
+      model?.stop();
       unbind?.();
       shell?.close();
     },

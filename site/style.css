@@ -356,19 +356,19 @@ body:has(.lab) #notice:not(:empty){top:64px;bottom:auto}
 .lab .titlebar [data-inspect]:is(:hover,[aria-pressed=true]){color:white;background:#4a4560;text-decoration:none}
 .lab .titlebar [data-inspect][aria-pressed=true]{color:#93f6dd}
 
-/* The scrim is the launch control. Only the invitation is at full brightness. */
-.lab .launch{position:absolute;inset:0;z-index:10;width:100%;height:100%;padding:16px;border:0;border-radius:0;flex-direction:column;gap:10px;background:#09081799;color:white;text-align:center;text-shadow:0 2px 14px #060312}
-@media(min-width:741px) and (min-height:620px){
-  .lab .launch{padding-top:calc(16px + 22dvh)}
-}
-.launch strong{font:700 clamp(23px,3vw,36px)/1.12 var(--font);letter-spacing:-.04em;text-wrap:balance}
-.launch-copy{position:sticky;top:16px;bottom:16px;display:flex;align-items:center;gap:10px;flex-direction:column}
-#launch-size{font:500 14px/1.4 var(--mono);color:#e4dafa}
-.lab .launch:focus-visible{outline-offset:-4px;outline:3px solid #83c4ff}
-@media(hover:hover) and (pointer:fine){
-  .launch:enabled:not(:hover,:focus-visible)>*{opacity:0}
-}
-@media(prefers-reduced-motion:no-preference){.launch>*{transition:opacity .14s ease}}
+.lab .launch{position:absolute;inset:0;z-index:10;display:flex;padding:16px;overflow:auto;background:#09081799;color:white;text-align:center;font-family:var(--font)}
+.launch-copy{display:grid;gap:16px;width:min(100%,400px);margin:auto;padding:clamp(16px,4vw,28px);border-radius:18px;border:1px solid #554e6d;background:#201e2e;box-shadow:0 16px 60px #07051666}
+.launch fieldset{padding:0;border:0;min-width:0}
+.launch legend{margin:auto;padding:0 0 20px;font:700 clamp(20px,4vw,27px)/1.15 var(--font);letter-spacing:-.04em}
+.model-sizes{display:flex;gap:8px}
+.model-sizes label{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;border:1px solid #615b76;border-radius:9px;color:#e4dff1;font-size:16px;font-weight:600;cursor:pointer}
+.model-sizes label:hover{background:#332e48}
+.model-sizes label:has(:checked){color:#f4ebff;border-color:#ceadff;background:#483565}
+.model-sizes label:has(:focus-visible){outline:3px solid #83c4ff;outline-offset:2px}
+.model-sizes input{margin:0;accent-color:#d4baff;cursor:inherit;outline:none}
+#launch-size{font-size:14px;color:#d3cde6}
+.launch button{padding:12px 8px;font-size:16px;background:#d4baff;border:0;color:#241733}
+.launch button:hover{background:#e2cfff}
 .session-layer{display:contents}
 .agent-shell{flex:1;position:relative;overflow:auto;flex-direction:column-reverse}
 .agent-shell [data-area=prompt]{flex:1;min-height:min-content;display:flex;flex-direction:column}
