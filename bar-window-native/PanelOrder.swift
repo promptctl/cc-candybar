@@ -1,7 +1,8 @@
 import AppKit
 
 enum PanelOrder: Equatable {
-    case floating, relative(alreadyPlaced: Bool), covered, hidden, unavailable
+    // `statuslineCovered`: normal windows above the terminal cover all of the statusline.
+    case floating, relative(alreadyPlaced: Bool), statuslineCovered, hidden, unavailable
 
     // WindowServer supplies front-to-back order. A sibling session's panel can
     // sit between us and the terminal without either session needing to move.
@@ -10,31 +11,40 @@ enum PanelOrder: Equatable {
                         isHelper: (pid_t) -> Bool) -> PanelOrder {
         guard let windows else { return .unavailable }
         var sawPanel = false
+        var windowAbove = false
         var windowBetween = false
-        var above = [CGRect]()
+        var covers = [CGRect]()
         for row in windows {
             guard let id = row[kCGWindowNumber as String] as? CGWindowID else { continue }
             if id == terminal {
-                if above.isEmpty { return .floating }
+                if !windowAbove { return .floating }
                 // [LAW:types-are-the-program] Rows nobody can see are no place
                 // for a panel. Ordered out, it costs nothing and shows nothing
                 // stale, so an ordered-in panel is always one the person sees.
-                if area.isHidden(by: above) { return .covered }
+                if area.isHidden(by: covers) { return .statuslineCovered }
                 return .relative(alreadyPlaced: sawPanel && !windowBetween)
             }
             if id == panel { sawPanel = true; continue }
             guard row[kCGWindowLayer as String] as? Int == NSWindow.Level.normal.rawValue,
-                  let pid = row[kCGWindowOwnerPID as String] as? pid_t, !isHelper(pid),
-                  let bounds = row[kCGWindowBounds as String] as? NSDictionary,
-                  let frame = CGRect(dictionaryRepresentation: bounds) else { continue }
-            above.append(frame)
+                  let pid = row[kCGWindowOwnerPID as String] as? pid_t, !isHelper(pid) else { continue }
+            // A window whose bounds can't be read still stands above the
+            // terminal. It orders the panel, but it can't prove a cover.
+            windowAbove = true
             if sawPanel { windowBetween = true }
+            if let bounds = row[kCGWindowBounds as String] as? NSDictionary,
+               let frame = CGRect(dictionaryRepresentation: bounds) { covers.append(frame) }
         }
         return .hidden
     }
 }
 
 extension CGRect {
+    // AppKit puts the origin at the primary display's bottom-left corner and
+    // WindowServer at its top-left. The flip is its own inverse.
+    func flipped(within primary: CGRect) -> CGRect {
+        CGRect(x: minX, y: primary.maxY - maxY, width: width, height: height)
+    }
+
     // Whether the union of `windows` leaves no point of this rectangle showing.
     func isHidden(by windows: [CGRect]) -> Bool {
         windows.reduce([self]) { showing, window in showing.flatMap { $0.outside(window) } }.isEmpty
@@ -117,7 +127,7 @@ final class PanelStacking {
         case .floating: show(.floating, placed: panel.level == .floating) { $0.orderFrontRegardless() }
         case let .relative(alreadyPlaced):
             show(.normal, placed: panel.level == .normal && alreadyPlaced) { $0.order(.above, relativeTo: Int(target)) }
-        case .covered: depart(.hidden, "Claude's statusline is covered by another window")
+        case .statuslineCovered: depart(.hidden, "Claude's statusline is covered by another window")
         case .hidden: depart(.hidden, "Terminal window is off screen")
         case .unavailable: depart(.unavailable, "WindowServer could not read window order")
         }

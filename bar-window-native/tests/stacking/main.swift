@@ -17,14 +17,23 @@ func fixtureWindow(x: CGFloat = 40) -> NSPanel {
 if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "panel",
    let target = CGWindowID(CommandLine.arguments[2]) {
     let panel = fixtureWindow()
-    // This static panel has no page, so every report is taken at once.
-    let stacking = PanelStacking(panel) { _, _, drawn in drawn() }
-    let top = NSScreen.screens[0].frame.maxY
-    stacking.attach(to: target, area: CGRect(x: panel.frame.minX, y: top - panel.frame.maxY,
-                                             width: panel.frame.width, height: panel.frame.height))
+    // This static panel stands in for its page. A covered report while it is
+    // ordered out asks the page to draw for a return, and the reply waits for
+    // the parent. Every other report is taken at once. Each report is told to
+    // the parent, one line per report.
+    var returns = [() -> Void]()
+    let stacking = PanelStacking(panel) { state, _, drawn in
+        let asks = state == .covered && !panel.isVisible
+        FileHandle.standardOutput.write(Data(((asks ? "return" : state.rawValue) + "\n").utf8))
+        if asks { returns.append(drawn) } else { drawn() }
+    }
+    stacking.attach(to: target, area: panel.frame.flipped(within: NSScreen.screens[0].frame))
     // The parent owns the write end, including when a test timeout kills it.
+    // Each line it writes answers the oldest return still waiting.
     DispatchQueue.global().async {
-        _ = FileHandle.standardInput.readDataToEndOfFile()
+        while readLine() != nil {
+            DispatchQueue.main.async { if !returns.isEmpty { returns.removeFirst()() } }
+        }
         exit(0)
     }
     withExtendedLifetime(stacking) { app.run() }
@@ -40,6 +49,9 @@ func checkStacking(helper: URL) throws {
     let coverID = cover.windowNumber
     let sideID = side.windowNumber
     var helpers = [Process]()
+    var pages = [FileHandle]()
+    let told = NSLock()
+    var reports = [[String]]()
     defer {
         for child in helpers where child.isRunning { child.terminate(); child.waitUntilExit() }
         cover.orderOut(nil)
@@ -51,40 +63,102 @@ func checkStacking(helper: URL) throws {
         let child = Process()
         child.executableURL = helper
         child.arguments = ["panel", String(targetID)]
-        child.standardInput = Pipe()
+        let page = Pipe(), said = Pipe()
+        child.standardInput = page
+        child.standardOutput = said
+        let index = helpers.count
+        reports.append([])
+        said.fileHandleForReading.readabilityHandler = { handle in
+            let lines = String(decoding: handle.availableData, as: UTF8.self).split(separator: "\n").map(String.init)
+            told.lock()
+            reports[index] += lines
+            told.unlock()
+        }
         try child.run()
         helpers.append(child)
+        pages.append(page.fileHandleForWriting)
+    }
+    // Each session's page answers its oldest waiting return.
+    func draw() { for page in pages { page.write(Data("\n".utf8)) } }
+    func count(_ report: String) -> [Int] {
+        told.lock()
+        defer { told.unlock() }
+        return reports.map { $0.filter { $0 == report }.count }
+    }
+    // [LAW:no-ambient-temporal-coupling] Native rechecks the order on its own
+    // timer. Wait until every helper has made a report, not for a duration.
+    func reported(_ report: String, since before: [Int], _ action: String) throws {
+        let deadline = ProcessInfo.processInfo.systemUptime + 5
+        while zip(count(report), before).contains(where: { $0 <= $1 }) {
+            if ProcessInfo.processInfo.systemUptime >= deadline {
+                throw Failure(description: "\(action): no \(report) report from every helper")
+            }
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.025))
+        }
     }
 
     // Check the WindowServer output, including the owner of each panel.
     // "bar" twice must come from the two separate session helper processes.
-    func expect(_ order: [String], _ level: NSWindow.Level, _ action: String) throws {
+    func observe(_ level: NSWindow.Level) throws -> (order: [String], owners: Set<pid_t>) {
         let pids = Set(helpers.map(\.processIdentifier))
+        guard let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                                                    kCGNullWindowID) as? [[String: Any]],
+              helpers.allSatisfy(\.isRunning) else { throw Failure(description: "WindowServer or helper unavailable") }
+        var owners = Set<pid_t>()
+        let order = rows.compactMap { row -> String? in
+            switch row[kCGWindowNumber as String] as? Int {
+            case targetID: return "target"
+            case coverID: return "cover"
+            case sideID: return "side"
+            default:
+                guard let pid = row[kCGWindowOwnerPID as String] as? pid_t, pids.contains(pid) else { return nil }
+                owners.insert(pid)
+                return row[kCGWindowLayer as String] as? Int == level.rawValue ? "bar" : "wrong level"
+            }
+        }
+        return (order, owners)
+    }
+    func matches(_ order: [String], _ level: NSWindow.Level) throws -> (Bool, [String]) {
+        let observed = try observe(level)
+        let pids = Set(helpers.map(\.processIdentifier))
+        return (observed.order == order && (order.contains("bar") ? observed.owners == pids : observed.owners.isEmpty),
+                observed.order)
+    }
+    func expect(_ order: [String], _ level: NSWindow.Level, _ action: String) throws {
         let deadline = ProcessInfo.processInfo.systemUptime + 5
         var observed = [String]()
         repeat {
-            guard let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
-                                                        kCGNullWindowID) as? [[String: Any]],
-                  helpers.allSatisfy(\.isRunning) else { throw Failure(description: "WindowServer or helper unavailable") }
-            var owners = Set<pid_t>()
-            observed = rows.compactMap { row in
-                switch row[kCGWindowNumber as String] as? Int {
-                case targetID: return "target"
-                case coverID: return "cover"
-                case sideID: return "side"
-                default:
-                    guard let pid = row[kCGWindowOwnerPID as String] as? pid_t, pids.contains(pid) else { return nil }
-                    owners.insert(pid)
-                    return row[kCGWindowLayer as String] as? Int == level.rawValue ? "bar" : "wrong level"
-                }
-            }
-            if observed == order && (order.contains("bar") ? owners == pids : owners.isEmpty) { return }
+            let (done, now) = try matches(order, level)
+            if done { return }
+            observed = now
             RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.025))
         } while ProcessInfo.processInfo.systemUptime < deadline
         throw Failure(description: "\(action): expected \(order), observed \(observed)")
     }
+    // Native rechecks the order every 150 ms, so a panel that stays out for
+    // several rechecks is waiting on its page.
+    func holds(_ order: [String], _ action: String) throws {
+        let deadline = ProcessInfo.processInfo.systemUptime + 0.6
+        repeat {
+            let (held, now) = try matches(order, .normal)
+            if !held { throw Failure(description: "\(action): expected \(order) to hold, observed \(now)") }
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.025))
+        } while ProcessInfo.processInfo.systemUptime < deadline
+    }
+
+    // Each return is asked of the page before anything is checked, so the
+    // check sees a panel waiting on its page, not one native hasn't reached.
+    func returning(_ order: [String], _ action: String, _ change: () -> Void) throws {
+        let asked = count("return")
+        change()
+        try reported("return", since: asked, action)
+        try holds(order, action)
+    }
 
     let front = ["bar", "bar", "target"]
+    try reported("return", since: helpers.map { _ in 0 }, "a new panel asks its page to draw")
+    try holds(["target"], "a new panel waits for its page to draw")
+    draw()
     try expect(front, .floating, "initial presentation")
     target.orderFrontRegardless()
     try expect(front, .floating, "raise already-frontmost target")
@@ -92,11 +166,27 @@ func checkStacking(helper: URL) throws {
     try expect(["side", "bar", "bar", "target"], .normal, "raise a window over part of the statusline")
     cover.orderFrontRegardless()
     try expect(["cover", "side", "target"], .normal, "cover the whole statusline")
-    target.orderFrontRegardless()
+    try returning(["target", "cover", "side"], "an uncovered panel waits for its page to draw") {
+        target.orderFrontRegardless()
+    }
+    // It is covered again before its page answers, then uncovered. The late
+    // answer is for the return it left, not the one it is waiting on.
+    let left = count("hidden")
+    cover.orderFrontRegardless()
+    try reported("hidden", since: left, "cover the target again")
+    try returning(["target", "cover", "side"], "a second return waits for its own page answer") {
+        target.orderFrontRegardless()
+    }
+    draw()
+    try holds(["target", "cover", "side"], "an answer for an earlier return orders nothing in")
+    draw()
     try expect(front + ["cover", "side"], .floating, "raise covered target")
     target.orderOut(nil)
     try expect(["cover", "side"], .normal, "hide target")
-    target.orderFrontRegardless()
+    try returning(["target", "cover", "side"], "a returning terminal's panel waits for its page to draw") {
+        target.orderFrontRegardless()
+    }
+    draw()
     try expect(front + ["cover", "side"], .floating, "restore target")
 }
 

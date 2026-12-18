@@ -230,7 +230,11 @@ testWithVisiblePanels(
       count: number,
       description: string,
     ) => {
-      if (!(await panelCanPresent())) return;
+      // Paints are checked only on a panel that can present them.
+      await eventually(
+        panelCanPresent,
+        () => `${description}: the panel to become presentable`,
+      );
       await eventually(
         async () => ((await stats()) as WheelStats).samples >= after + count,
         () => description,
@@ -920,6 +924,18 @@ testWithVisiblePanels(
         ((await stats()) as WheelStats).panelState === "hidden",
       () => "the native owner orders a fully covered panel out",
     );
+    // An ordered-out panel can come back at any moment, so its canvas follows
+    // the terminal's cells even with its clock stopped.
+    const installs = ((await stats()) as WheelStats).paletteInstalls;
+    await show(
+      `opener.receiveWindow({...opener.testAttachments.get(${JSON.stringify(marker)}), kind:"panelMetrics", metrics:{height:17, width:8}}); return true`,
+    );
+    expect({
+      installs: ((await stats()) as WheelStats).paletteInstalls - installs,
+      painted: await show(
+        "return document.querySelector('main').classList.contains('painted')",
+      ),
+    }).toEqual({ installs: 1, painted: true });
     const { views, samples, notices } = (await stats()) as WheelStats;
     await frameRequest(daemon.sockPath, {
       ...body,

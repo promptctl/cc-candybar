@@ -141,9 +141,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         paint?.restore();
         paint = displayed ? painterOf(displayed, current) : undefined;
       }
-      // [LAW:single-enforcer] Every input to the phase lands here, and only
-      // here is the view sampled. A frozen bar samples nothing, so its palette
-      // and accepted text stay together until the handoff thaws it.
+      // [LAW:single-enforcer] Every input to the phase lands here, and after
+      // the first sample at attach only here is the view sampled. A frozen bar
+      // samples nothing, so its palette and accepted text stay together until
+      // the handoff thaws it.
       function settle(change: () => void = nothing) {
         flushSync(() =>
           runInAction(() => {
@@ -184,6 +185,8 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       const handoff = installedHandoff(
         bar,
         () => ({
+          // The handoff plays over a frozen bar, so it asks whether the
+          // panel is on screen, which the page's phase does not say.
           ready: presence.get() === "ready",
           metrics,
           current: paint?.presented() ?? displayed,
@@ -246,7 +249,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             .elementFromPoint(pointer.x, pointer.y)
             ?.closest<HTMLElement>("[data-run]");
         const action =
-          freezing.get().kind === "thawed" &&
+          duty().display === "page" &&
           handoff.webControl(hit?.dataset.motion ?? null)
             ? (hit?.dataset.action ?? null)
             : null;
@@ -314,8 +317,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         // geometry to install. Keep its last paint for the visible resize.
         if (!bar.clientWidth || !bar.clientHeight) return;
         fit();
-        // Only a running clock has a painter to refit.
-        if (!duty().clock) return handoff.present();
+        // [LAW:single-enforcer] The phase says who owns the display. A frozen
+        // bar keeps the picture the handoff took. Every other bar refits, so
+        // a panel native orders back in shows its picture at its current size.
+        if (duty().display === "handoff") return handoff.present();
         // Refit the accepted frame without advancing the clock.
         const previous = paint;
         installPalette(previous?.presented());
@@ -372,7 +377,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           // terminal drawing, so a press reaches its terminal controls. A
           // thawed one reaches the view on screen, which native shows only
           // once the page has drawn it.
-          if (freezing.get().kind === "frozen") {
+          if (duty().display === "handoff") {
             const hit = handoff.terminalControl(event.clientX, event.clientY);
             if (hit) tell({ kind: "press", ...hit, ...gesture });
             return;
@@ -410,11 +415,11 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         },
         on,
       );
-      // A live bar leaves with its switch animation, frozen on its last
-      // picture. The change it left for waits until the handoff thaws it.
+      // A bar whose clock runs leaves with its switch animation, frozen on its
+      // last picture. The change it left for waits until the handoff thaws it.
       const changed = (leaving?: SwitchAnimation) => {
         owe();
-        if (leaving && displayed && phase() === "live") freeze(leaving);
+        if (leaving && displayed && duty().clock) freeze(leaving);
       };
       const sessionViews =
         views.get(source.session) ??

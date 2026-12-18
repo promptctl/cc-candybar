@@ -12,19 +12,24 @@ export type PanelFreeze =
     };
 export const THAWED: PanelFreeze = { kind: "thawed" };
 
-// What a panel's page owes the person. An idle page draws nothing. A current
-// page keeps its view up to date, because its pixels can appear without
-// notice. A live page also runs its clock: motion, previews and the painter.
-export type PanelPhase = "idle" | "current" | "live";
+// What a panel's page owes the person. A frozen page holds the picture a
+// handoff took, and the handoff owns its display. Every other page owns its
+// display and keeps its canvas fitted to it. An idle page draws nothing new.
+// A current page keeps its view up to date, because its pixels can appear
+// without notice. A live page also runs its clock: motion, previews and the
+// painter.
+export type PanelPhase = "frozen" | "idle" | "current" | "live";
 
 export interface PanelDuty {
+  readonly display: "page" | "handoff";
   readonly samples: boolean;
   readonly clock: boolean;
 }
 export const PANEL_DUTY: Readonly<Record<PanelPhase, PanelDuty>> = {
-  idle: { samples: false, clock: false },
-  current: { samples: true, clock: false },
-  live: { samples: true, clock: true },
+  frozen: { display: "handoff", samples: false, clock: false },
+  idle: { display: "page", samples: false, clock: false },
+  current: { display: "page", samples: true, clock: false },
+  live: { display: "page", samples: true, clock: true },
 };
 
 // Native places a panel only once its view has rows, so an empty panel keeps
@@ -44,6 +49,6 @@ export function panelPhase(
   freeze: PanelFreeze,
   rows: number,
 ): PanelPhase {
-  if (freeze.kind === "frozen") return "idle";
+  if (freeze.kind === "frozen") return "frozen";
   return BY_PRESENCE[presence][rows === 0 ? "empty" : "filled"];
 }

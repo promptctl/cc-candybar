@@ -48,17 +48,12 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     private let observeTerminal: ObserveTerminal
     private var lock: Int32 = -1
     private var availability: (WindowAvailability) -> Void = { writeWindow(.availability($0)) }
-    // [LAW:effects-at-boundaries] The standalone page presents each frame as
-    // it arrives, so it has already drawn, and a covered panel reads as hidden
-    // on its own protocol.
-    private var presence: PanelPresence = { state, reason, drawn in
-        switch state {
-        case .ready: writeWindow(.ready(WindowReady()))
-        case .covered, .hidden: writeWindow(.hidden(WindowHidden(reason: reason)))
-        case .unavailable: writeWindow(.unavailable(WindowUnavailable(reason: reason)))
-        }
-        drawn()
-    }
+    private var presence: PanelPresence = { _, _, drawn in drawn() }
+    // [LAW:types-are-the-program] The standalone page draws each frame as it
+    // arrives, so once it has presented one it is always current. Until then
+    // a report waits for it.
+    private enum FirstFrame { case awaited([() -> Void]), presented }
+    private var firstFrame = FirstFrame.awaited([])
     private var relatedMetrics: ((WindowMetrics, @escaping () -> Void) -> Void)?
     private var fitted = CGSize.zero
     private var viewers = [Viewer: WatchedViewer]()
@@ -90,6 +85,20 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         panel = BarPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                          backing: .buffered, defer: false)
         super.init()
+        // [LAW:effects-at-boundaries] A covered panel reads as hidden on the
+        // standalone page's own protocol.
+        presence = { [weak self] state, reason, drawn in
+            switch state {
+            case .ready: writeWindow(.ready(WindowReady()))
+            case .covered, .hidden: writeWindow(.hidden(WindowHidden(reason: reason)))
+            case .unavailable: writeWindow(.unavailable(WindowUnavailable(reason: reason)))
+            }
+            guard let self else { return }
+            switch self.firstFrame {
+            case let .awaited(waiting): self.firstFrame = .awaited(waiting + [drawn])
+            case .presented: drawn()
+            }
+        }
         preparePanel()
         web.navigationDelegate = self
         configuration.userContentController.add(self, name: "panel")
@@ -158,7 +167,12 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         do {
             let event = try WindowWire(object: message.body)
             switch event {
-            case .presented, .press, .hover: break
+            case .presented:
+                if case let .awaited(waiting) = firstFrame {
+                    firstFrame = .presented
+                    waiting.forEach { $0() }
+                }
+            case .press, .hover: break
             default: throw LocationFailure("Unexpected event from window page")
             }
             writeWindow(event)
@@ -206,7 +220,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
             guard let primary = NSScreen.screens.first else { hide(.unavailable, "No active display"); return }
             // NSPanel rounds its origin to whole points. Enclose the grid
             // so a half-point inset never leaves a strip of ANSI showing.
-            let native = CGRect(x: frame.minX, y: primary.frame.maxY - frame.maxY, width: frame.width, height: frame.height).integral
+            let native = frame.flipped(within: primary.frame).integral
             if panel.frame != native { panel.setFrame(native, display: true, animate: false) }
             if cell != metrics {
                 metrics = cell
@@ -222,7 +236,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
                 } else { deliver(.metrics(value)) }
             }
             if relatedMetrics != nil && fitted != cell { return }
-            stacking.attach(to: id, area: CGRect(x: native.minX, y: primary.frame.maxY - native.maxY, width: native.width, height: native.height))
+            stacking.attach(to: id, area: native.flipped(within: primary.frame))
         }
     }
 
