@@ -1,11 +1,18 @@
 import type { ParsedEntry, UsageCounts } from "../src/utils/transcript-types";
 import type { ToolCall } from "../src/utils/transcript-activity";
 
-export const qwen = {
-  id: "Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC",
-  name: "Qwen2.5 Coder 1.5B",
-  context: 4096,
-} as const;
+// [LAW:one-source-of-truth] The picker, worker and transcript identify the
+// same WebLLM variant. Download estimates include the tokenizer and WASM.
+function qwen<S extends string>(size: S, download: string) {
+  return { size, download, name: `Qwen3.5 ${size}`, id: `Qwen3.5-${size}-q4f16_1-MLC` } as const;
+}
+export const qwenModels = [
+  qwen("0.8B", "440 MB"),
+  qwen("2B", "1.1 GB"),
+  qwen("4B", "2.4 GB"),
+] as const;
+export type QwenModel = (typeof qwenModels)[number];
+export const qwenContext = 4096;
 export type LiveSource = "claude" | "qwen";
 
 // [LAW:types-are-the-program] Both producers supply observations. No producer

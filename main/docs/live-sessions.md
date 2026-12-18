@@ -8,7 +8,7 @@ The Qwen demo starts with Candybar’s **WebKit window** renderer in the page, i
 
 Choose **🍫 → 🎨 look → 🎰 deal** to spin through themes and segment styles. The **WebKit window transitions** and **juiced statusline transitions** checkboxes control reels and fades independently. Both start on unless you prefer reduced motion. Try **✨ effect → wheel** for continuous color. Color keeps moving between agent messages. Chrome and WebKit sample the same effect on display frames. Switching tabs pauses that work.
 
-Doors open in an hour. Nobody can get tickets. Hover over the dimmed workspace or focus it with Tab. Choose **Download Qwen and Launch** to start the local model. On touchscreens the invitation is already visible. If your browser lacks WebGPU, choose **Explore workspace** to use the site and Candybar without the model.
+Doors open in an hour. Nobody can get tickets. Choose a **Qwen 3.5** model in the dimmed workspace. The estimated first download updates as you switch between **0.8B**, **2B** and **4B**. Choose **Download Qwen and Launch** to load only the selected model. If your browser lacks WebGPU support, choose **Explore workspace** to use the site and Candybar without the model.
 
 The yellow light starts or stops a three-step tutorial. The green light maximizes the website and puts the same terminal over it. In that view, yellow offers a hint and green takes you back. You can also press Escape. Drag a floating window by its handle or minimize it to see what’s underneath.
 
@@ -56,7 +56,7 @@ A request can involve one model call to choose a tool and another to answer or e
 
 ## Use the terminal
 
-Launching starts the download without sending a request. Once the toolbar says **Qwen ready**, type in the terminal at the bottom and press Enter. [WebLLM](https://github.com/mlc-ai/web-llm) downloads about 870 MB of [Qwen2.5 Coder 1.5B weights](https://huggingface.co/mlc-ai/Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC) plus the runtime on first load. It needs WebGPU with half-precision shader support and enough GPU memory. Inference runs locally in a worker with no API key.
+Launching starts the download without sending a prompt. The terminal title and Candybar show your model. Once the toolbar says **Qwen ready**, type in the terminal at the bottom and press Enter. [WebLLM](https://webllm.mlc.ai/models/) runs the model locally in a worker with no API key. It needs WebGPU with half-precision shader support and enough GPU memory. Start with **0.8B** for the smallest download.
 
 | Input | Action |
 |---|---|
@@ -67,7 +67,7 @@ Launching starts the download without sending a request. Once the toolbar says *
 | `Shift+Enter` | Add a line to your draft |
 | `Ctrl+C` | Interrupt the model or clear a draft prompt |
 
-The console operates on the sample project. The red light in the workspace stops Qwen and resets the project and conversation. Download your changes before leaving or resetting the session. **Edit Candybar** and **Get service kit** are below the workspace.
+Interrupting Qwen keeps your model choice. To switch models, download any changes you want to keep, then click the red **Reset workspace** light. This stops Qwen, resets the project and conversation, and reopens the model picker. **Edit Candybar** and **Get service kit** are below the workspace.
 
 ## Inspect a reading and take it home
 

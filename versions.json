@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "c040fa0135e1bd82b7d9f94ee55d460de329d382",
+      "timestamp": "2026-12-18T03:32:12.417Z",
+      "commits": [
+        {
+          "sha": "c040fa0135e1bd82b7d9f94ee55d460de329d382",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T20:28:59-07:00",
+          "message": "feat(site): choose a Qwen 3.5 model before launching Afterglow (#1173)\n\nOffer 0.8B, 2B and 4B with their first download estimates. Bind the selected model to the workspace so interrupted turns can restart in a fresh worker and both renderers report the active model.\n\nUse WebLLM's file cache for large shards and strip its empty thinking header before parsing tools or streaming edits."
+        }
+      ]
+    },
+    {
       "version": "pr-1172",
       "ref": "refs/pull/1172/merge",
       "sha": "02f5c9a2df3a97fa4f742b9f77fc49e6ff8bc773",
@@ -34,21 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T18:51:40-07:00",
           "message": "feat(menu): group animation previews and try extra segments in Debug\n\nLet Animation own playback while Debug holds the controls open. Use ordinary gated bar segments to try several lengths without changing the preset, its colours or the session draft.\n\nLit: brandon-menus-sjhy.6ua\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "f092d5d3253d54726e8f9e35275f3eeb49d73164",
-      "timestamp": "2026-12-17T18:08:10.728Z",
-      "commits": [
-        {
-          "sha": "f092d5d3253d54726e8f9e35275f3eeb49d73164",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-17T18:05:16Z",
-          "message": "chore(release): set `package.json` to 1.300.1\n\n## [1.300.1](https://github.com/promptctl/cc-candybar/compare/v1.300.0...v1.300.1) (2026-12-17)\n\n### Bug Fixes\n\n* **motion:** share ANSI animations across Juiced and Tmux Pane ([#1171](https://github.com/promptctl/cc-candybar/issues/1171)) ([c0d5f18](https://github.com/promptctl/cc-candybar/commit/c0d5f18c3c31eba19fb32b647622d1c8274955f3))\n"
         }
       ]
     }
