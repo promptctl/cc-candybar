@@ -1094,8 +1094,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       const stripRows = stripBound(declaredSurfaces.strips(session), (socket) =>
         paneVisibility.geometry(socket),
       );
+      const windowRows = windowFollowers.rows(session);
       return {
         windowIssue: windowFollowers.issue(session),
+        ...(windowRows > 0 && { windowRows }),
         ...(keyboard && { macKeyboard: true }),
         ...(windowFollowers.visible.has(session) && { windowShown: true }),
         ...(stripRows !== undefined && { stripRows }),

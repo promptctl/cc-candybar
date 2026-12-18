@@ -9,6 +9,7 @@ import { observer } from "mobx-react-lite";
 import { useLayoutEffect } from "react";
 import {
   WINDOW_GESTURES,
+  panelHeight,
   type PanelPaint,
   type PanelView,
 } from "../bar-window/page-engine.js";
@@ -186,13 +187,6 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         );
         cancelTick = () => child.clearTimeout(timer);
       }
-      const fit = () => {
-        if (!metrics || height < 1 || !bar.clientHeight) return;
-        const scale = Math.min(1, bar.clientHeight / (height * metrics.height));
-        bar.style.lineHeight = metrics.height * scale + "px";
-        bar.style.setProperty("--panel-row-height", bar.style.lineHeight);
-        bar.style.fontSize = (metrics.width / 0.60205) * scale + "px";
-      };
       const reportPointer = () => {
         const hit =
           pointer &&
@@ -212,11 +206,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         useLayoutEffect(() => {
           displayed = result.view;
           revision++;
-          const rows = displayed?.rows.length ?? 1;
+          const rows = displayed ? panelHeight(displayed.rows, height) : 1;
           if (rows !== height) {
             height = rows;
             tell({ ...source, kind: "contentHeight", rows });
-            fit();
           }
           installPalette();
           reportPointer();
@@ -256,7 +249,6 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         // [LAW:no-ambient-temporal-coupling] A collapsed viewport has no
         // geometry to install. Keep its last paint for the visible resize.
         if (!bar.clientWidth || !bar.clientHeight) return;
-        fit();
         if (frozen) return handoff.present();
         // Refit the accepted frame without advancing the clock.
         const previous = paint;
@@ -281,6 +273,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       doc.fonts.addEventListener("loadingdone", remeasure, on);
       sheet.addEventListener("load", remeasure, on);
       child.addEventListener("resize", remeasure, on);
+      bar.addEventListener("scroll", remeasure, on);
       child
         .matchMedia("(prefers-color-scheme: dark)")
         .addEventListener("change", remeasure, on);
@@ -392,6 +385,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
               });
           } else if (event.kind === "panelMetrics") {
             metrics = event.metrics;
+            // Size the type once per terminal cell change. The viewport
+            // follows the requested rows on Claude's next statusline draw.
+            bar.style.lineHeight = metrics.height + "px";
+            bar.style.fontSize = metrics.width / 0.60205 + "px";
             remeasure();
           } else if (event.kind === "panelState") {
             const ready = event.state === "ready";

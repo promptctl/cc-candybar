@@ -49,7 +49,10 @@ import {
   type RenderWarning,
 } from "../dsl/render.js";
 import { partOf } from "../render/part.js";
-import { inClaudePane } from "../render/printed-statusline.js";
+import {
+  inClaudePane,
+  reserveStatusline,
+} from "../render/printed-statusline.js";
 import { standIn, transitions, type Frame } from "../render/frame.js";
 import {
   renderOptionsOf,
@@ -668,12 +671,11 @@ export function drawRender(
   // Code shows of a statusline in the client's terminal, or, while the
   // session's strips bound the bar, the rows they leave it, which hold still
   // as a strip grows and shrinks.
-  const rows = viewerRowCap(
-    statuslineBound(
-      terminal === undefined ? view.source.hints().termRows : terminal.termRows,
-      document.displays.stripRows,
-    ),
+  const bound = statuslineBound(
+    terminal === undefined ? view.source.hints().termRows : terminal.termRows,
+    document.displays.stripRows,
   );
+  const rows = viewerRowCap(bound);
   // [LAW:nothing-unseen] The rows the viewer may draw beside its width, and
   // the strips' rows that set them while strips bound the bar, so a viewer
   // cut short reads off its draw.
@@ -1237,6 +1239,10 @@ export function drawRender(
         : undefined,
     drawn: {
       body: { ...body, [transitions]: current.transitions },
+      windowRows:
+        declared.lane === "window" && document.displays.windowRows
+          ? { requested: document.displays.windowRows, available: bound }
+          : undefined,
       preview: preview?.window,
       viewerOpen: viewing !== null,
       diagnostics,
@@ -1441,6 +1447,7 @@ const alone = (warning: StandingWarning): Standing => ({
 // viewer, the draw's one diagnostic list, and the geometry.
 interface DrawnBar {
   readonly body: Frame;
+  readonly windowRows?: { requested: number; available: number };
   readonly preview?: WindowPreview;
   readonly viewerOpen: boolean;
   readonly diagnostics: DiagnosticList;
@@ -1546,7 +1553,12 @@ function statuslineOf(
   elsewhere: Lane | null,
   guarded?: boolean,
 ): Frame {
-  if (elsewhere === null || drawn.viewerOpen) return drawn.body;
+  if (elsewhere === null || drawn.viewerOpen) {
+    const room = drawn.windowRows;
+    return room
+      ? reserveStatusline(drawn.body, room.requested, room.available)
+      : drawn.body;
+  }
 
   // [LAW:one-source-of-truth] What a reset leaves is the whole bar's, as
   // the lane it hands off to is: a view leaves out files a reset keeps.

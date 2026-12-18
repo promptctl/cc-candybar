@@ -28,6 +28,18 @@ export interface PanelPaint {
 export type PanelCanvas =
   | { readonly kind: "sampled"; sample(): PanelPaint | undefined }
   | { readonly kind: "still" };
+
+// Keep the bottom of the bar still across shorter tabs in the same open
+// menu. Closing it returns all borrowed rows in one step.
+export function panelHeight(
+  rows: PanelPaint["rows"],
+  previous: number,
+): number {
+  return rows.length < previous && rows.some((row) => row.role === "menu")
+    ? previous
+    : rows.length;
+}
+
 export interface PanelView extends PanelPaint {
   readonly transitions: boolean;
   readonly switchAnimation?: SwitchAnimation;

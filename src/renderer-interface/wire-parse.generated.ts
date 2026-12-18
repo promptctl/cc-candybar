@@ -725,6 +725,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "window",
   "windowIssue",
   "windowPlacement",
+  "windowRows",
   "windowShown",
   "windowSize",
   "within",
@@ -1019,6 +1020,7 @@ const C127 = new Set([
   "macKeyboard",
   "windowIssue",
   "windowShown",
+  "windowRows",
   "stripRows",
 ]);
 const C128 = new Set(["origin", "config", "retained"]);
@@ -3120,6 +3122,7 @@ function read_DisplayFacts(v: unknown): DisplayFacts {
     ...w.optional(o, "macKeyboard", w.boolean),
     windowIssue: w.field(o, "windowIssue", w.string),
     ...w.optional(o, "windowShown", w.boolean),
+    ...w.optional(o, "windowRows", w.number),
     ...w.optional(o, "stripRows", read_StripRows),
   };
 }

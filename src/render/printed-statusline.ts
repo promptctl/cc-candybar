@@ -35,6 +35,27 @@ function marked(row: Row<string>, selector: string): Row<string> {
   return { ...row, runs };
 }
 
+// Claude trims empty lines. A blank braille cell survives trimming and
+// carries the first edge marker, leaving the real bar anchored at the bottom.
+export function reserveStatusline<Link>(
+  frame: Frame<Link>,
+  minimumRows: number,
+  available = Infinity,
+): Frame<Link> {
+  // Keep both markers inside Claude's footer even if the native menu alone
+  // would overflow it. WebKit retains the full, scrollable menu.
+  if (available < 1) return frame;
+  if (frame.rows.length > available)
+    return { ...frame, rows: frame.rows.slice(-available) };
+  const extra = Math.min(available, minimumRows) - frame.rows.length;
+  if (extra <= 0) return frame;
+  const padding: Array<Row<Link>> = Array.from({ length: extra }, () => ({
+    kind: "bar",
+    runs: [{ text: "\u2800" }],
+  }));
+  return { ...frame, rows: [...padding, ...frame.rows] };
+}
+
 export function markStatusline(
   frame: Frame<string>,
   via: "poll" | "juiced",
