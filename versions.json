@@ -4,15 +4,22 @@
     {
       "version": "pr-1172",
       "ref": "refs/pull/1172/merge",
-      "sha": "2ed20950b305db135e3fe56b5e80d91470dba475",
-      "timestamp": "2026-12-18T13:21:58.185Z",
+      "sha": "de4453202b29bb640b5aa12cee229904d9ccc36f",
+      "timestamp": "2026-12-18T13:24:13.192Z",
       "commits": [
         {
-          "sha": "2ed20950b305db135e3fe56b5e80d91470dba475",
+          "sha": "de4453202b29bb640b5aa12cee229904d9ccc36f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T13:19:34Z",
-          "message": "Merge 400a5e2d42b576aa9d3312b420305109905e7054 into dfe03d21bb540365d1de0cef12fd5653ce6bffa3\n"
+          "timestamp": "2026-12-18T06:20:14-07:00",
+          "message": "Merge 1769c30cb8c20fc265e1e1bce2b58a8fcc0740b3 into dfe03d21bb540365d1de0cef12fd5653ce6bffa3\n"
+        },
+        {
+          "sha": "1769c30cb8c20fc265e1e1bce2b58a8fcc0740b3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T06:20:05-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/pr-1172-segment-controls\n"
         },
         {
           "sha": "400a5e2d42b576aa9d3312b420305109905e7054",
