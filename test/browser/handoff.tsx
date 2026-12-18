@@ -8,6 +8,7 @@ import { ConsoleBar } from "../../site/ui/handoff";
 import { Player } from "../../site/ui/player";
 import { Picker, type Selection } from "../../site/ui/inspect";
 import { presentWindow } from "../../site/ui/presentation";
+import { ABOUT_GLYPH } from "../../src/config/about-glyphs";
 
 const nextFrame = () => new Promise(requestAnimationFrame);
 
@@ -98,7 +99,7 @@ export async function switchRenderers(guide: Guide) {
     }
     // [LAW:behavior-not-structure] Exercise the menu against a running
     // console. The live menu stays clickable above the inert preview.
-    for (const label of ["🍫", "⁈", "Debug", "Shatter"]) await pick(label);
+    for (const label of ["🍫", ABOUT_GLYPH, "Debug", "Shatter"]) await pick(label);
     const bar = links.querySelector<HTMLElement>(".bar")!;
     const preview = bar.nextElementSibling as HTMLElement;
     if (!preview?.inert || !preview.textContent?.includes("Oslo") ||
@@ -121,7 +122,7 @@ export async function switchRenderers(guide: Guide) {
     if (!current.display.window || getComputedStyle(bar).clipPath !== "none" ||
         !bar.textContent?.includes("Runway 22 ready") || !bar.textContent.includes("Debug ▾"))
       throw Error("The live window did not regain its bar after Debug");
-    for (const label of ["⁈", "look", "startup", "Type In · reverse", "▶ Preview"]) await pick(label);
+    for (const label of [ABOUT_GLYPH, "look", "startup", "Type In · reverse", "▶ Preview"]) await pick(label);
     if (!bar.textContent?.includes("█▓") || bar.textContent.includes("startup"))
       throw Error("Look did not type the current bar after closing its menu");
     while (!current.display.lines.flat().some(cell => cell.link?.label.includes("🍫"))) {

@@ -8,6 +8,7 @@ import {
   SWITCHES,
   entranceName,
 } from "./animation-settings.js";
+import { ABOUT_GLYPH, DEBUG_GLYPH } from "./about-glyphs.js";
 import { keyedBy } from "./keyed-by.js";
 import type { ActionDecl } from "./action.js";
 import type {
@@ -56,7 +57,7 @@ const windowed = `(eq .${drawingVar("surface")} "window")`;
 const action = (name: string, label: string) =>
   `{{ action "${name}" ${templateLiteral(label)} }}`;
 
-export const ABOUT_BUTTON = action(ABOUT, "⁈");
+export const ABOUT_BUTTON = action(ABOUT, ABOUT_GLYPH);
 export const OUTSIDE_ABOUT = `{{ not ${disclosureTerm(about)} }}`;
 
 // [LAW:composability] Look and Debug request the same examples. Only
@@ -127,7 +128,13 @@ export function aboutMenu(disarm: readonly string[]) {
     [close]: { set: SETTINGS_ANCHOR, to: DISCLOSURE_CLOSED },
   };
   const segments: Record<string, UnresolvedSegmentDecl> = {
-    [DEBUG]: { template: disclosureTrigger(DEBUG, "Debug ▸", "Debug ▾") },
+    [DEBUG]: {
+      template: disclosureTrigger(
+        DEBUG,
+        `${DEBUG_GLYPH} Debug ▸`,
+        `${DEBUG_GLYPH} Debug ▾`,
+      ),
+    },
   };
   const cell = (name: string, template: string, when?: string): LayoutNode => {
     const id = `${DEBUG}.${name}`;

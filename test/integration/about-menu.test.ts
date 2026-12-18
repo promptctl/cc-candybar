@@ -1,3 +1,4 @@
+import { ABOUT_GLYPH } from "../../src/config/about-glyphs";
 import { linksOf } from "../../src/click/read";
 import { textOf, type Frame } from "../../src/render/frame";
 import { durableConfig } from "../helpers/durable-config";
@@ -15,29 +16,29 @@ const link = (frame: Frame, label: string) => {
 };
 
 test.each([42, 160])(
-  "⁈ swaps the open menu for About and restores the previous tab at %i columns",
+  "the About button swaps the open menu for About and restores the previous tab at %i columns",
   async (width) => {
     const r = settingsMenuRig(TWO_SEGMENT_ROOT, undefined, width);
     const click = (label: string) => r.click(link(r.render(), label));
     try {
-      expect(textOf(r.render())).not.toContain("⁈");
+      expect(textOf(r.render())).not.toContain(ABOUT_GLYPH);
       await click("🍫");
-      expect(textOf(r.render())).toContain("✖ ⁈");
+      expect(textOf(r.render())).toContain(`✖ ${ABOUT_GLYPH}`);
       await showTab(r, "config");
       expect(textOf(r.render())).toContain("padding");
-      await click("⁈");
+      await click(ABOUT_GLYPH);
       const about = textOf(r.render());
       expect(about).toContain("About · Candybar");
       expect(about).toContain("native statusline");
       expect(about).not.toMatch(/padding|arrange|session/);
       await click("Debug");
       expect(textOf(r.render())).toContain("Animations need");
-      await click("⁈");
+      await click(ABOUT_GLYPH);
       expect(textOf(r.render())).toContain("padding");
-      await click("⁈");
+      await click(ABOUT_GLYPH);
       expect(textOf(r.render())).not.toContain("Animations need");
       await click("✖");
-      expect(textOf(r.render())).not.toContain("⁈");
+      expect(textOf(r.render())).not.toContain(ABOUT_GLYPH);
       await click("🍫");
       expect(textOf(r.render())).toContain("arrange");
     } finally {
@@ -59,7 +60,7 @@ test("previewing a motion leaves a pending draft, its history and its file untou
     const draft = r.sessionState.picked(SID);
     expect(draft.size).toBeGreaterThan(0);
     const history = durable.history(SID);
-    await click("⁈");
+    await click(ABOUT_GLYPH);
     await click("Debug");
     expect(textOf(draw())).toContain("Shatter & Assemble");
     expect(textOf(draw())).not.toContain("Replay last");
@@ -67,14 +68,14 @@ test("previewing a motion leaves a pending draft, its history and its file untou
     expect(textOf(draw())).toContain("[¼×]");
     await click("Flash");
     expect(textOf(draw())).toContain("Debug ▾");
-    await click("⁈");
+    await click(ABOUT_GLYPH);
     expect(textOf(draw())).toContain("padding");
     await showTab(r, "look");
     await click("switch");
     await click("Shatter → Scramble");
-    expect(textOf(draw())).not.toContain("⁈");
+    expect(textOf(draw())).not.toContain(ABOUT_GLYPH);
     await click("🍫");
-    await click("⁈");
+    await click(ABOUT_GLYPH);
     await click("Debug");
     expect(textOf(draw())).toContain("[¼×]");
     await click("½×");
@@ -84,7 +85,7 @@ test("previewing a motion leaves a pending draft, its history and its file untou
     await click("Debug");
     expect(textOf(draw())).toContain("Debug ▸");
     expect(textOf(draw())).not.toContain("Recoil");
-    await click("⁈");
+    await click(ABOUT_GLYPH);
     expect(textOf(draw())).toContain("arrange");
     expect(r.sessionState.picked(SID)).toEqual(draft);
     expect(durable.history(SID)).toEqual(history);

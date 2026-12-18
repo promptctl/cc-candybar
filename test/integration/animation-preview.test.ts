@@ -1,3 +1,4 @@
+import { ABOUT_GLYPH } from "../../src/config/about-glyphs";
 import { clickOf, linksOf } from "../../src/click/read";
 import { admitClick } from "../../src/click/wire";
 import { placementSeedOf } from "../../src/config/layout-ops";
@@ -93,7 +94,7 @@ test("Debug plays the fitted Juiced bar repeatedly, starting on delivery and sca
   bar = await settle();
   expect(body(bar)).toContain("Cranberry");
   await click("🍫");
-  await click("⁈");
+  await click(ABOUT_GLYPH);
   expect(textOf(bar)).toContain(`Candybar v${PACKAGE_VERSION}`);
   expect(textOf(bar)).toContain("juiced statusline");
   await click("Debug");
@@ -153,5 +154,5 @@ test("Debug plays the fitted Juiced bar repeatedly, starting on delivery and sca
   await click("Debug");
   expect(textOf(bar)).toContain("Debug ▸");
   expect(body(bar)).not.toMatch(/[█▓▒░]/);
-  expect(textOf(await frame(121))).not.toContain("⁈");
+  expect(textOf(await frame(121))).not.toContain(ABOUT_GLYPH);
 });
