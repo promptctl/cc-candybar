@@ -46,7 +46,12 @@ The installer runs the staged statusline client before committing the upgrade. I
 
 Restart Claude Code. The statusline appears with the bundled default layout — an identity row (host, directory, gitaculous) over a status row (model, context, autocompact, cacheTimer, block, weekly, activity). On macOS, Cmd-clicking clickable cells fires `cc-candybar://` URL verbs that the daemon dispatches (via the URL handler registered in step 2).
 
-**About and animation previews.** Open 🍫 and choose **⁈** beside **✖** to see the running version and renderer. Open **Debug** and pick an animation. The controls stay open while the bar plays it. Pick another animation or change the speed and choose **↻ Replay last** to see the same motion at 1×, ½× or ¼×. Juiced and Tmux Pane use the same ANSI animations. WebKit can preview those entrances and also show pixel transitions and effects. Choose **Debug ▾** to collapse the controls, **⁈** to return to your tab or **✖** to close the menu. Preview choices last for the session and leave your settings and edits alone.
+**About and Debug.** Open 🍫 and choose the **About** button (U+100174) beside **✖** to see the running version and renderer. **Debug** stays open while you try its tools. Choose **Debug ▾** to collapse it, **About** to return to your tab or **✖** to close the menu.
+
+- **Segments** adds generated candy names to the normal bar flow. Toggle **+16** to add 16 segments or **x4** to quadruple the number of content segments authored in this preset, including hidden segments and those in closed groups. When both are on, **x4** applies after **+16** in either click order. Toggle both off or leave Debug to restore your bar.
+- **Animation** previews the current bar, including any extra segments. Pick an example, then try a different speed and choose **↻ Replay last** to see the same motion at 1×, ½× or ¼×. Juiced and Tmux Pane share the ANSI animations. WebKit also previews pixel transitions and effects. Collapse **Animation ▾** to keep testing the same layout with the other tools.
+
+Preview choices leave your settings and edits alone.
 
 **Choose an animation.** Under **🍫 → 🎨 look**, choose **startup** for ANSI or **switch** for the handoff between WebKit and Juiced. **Auto** scrambles labels in reading order on both Juiced and Tmux Pane. Choose **Type In · reverse** for the previous pane entrance. Preview the choice, pick **Off** to skip that event, or use **💾 save** to keep it. [Try a clickable recovery and see all choices](docs/interaction-authoring.md#choose-an-entrance-and-a-switch).
 
@@ -107,7 +112,7 @@ Open the [motion playground](https://promptctl.github.io/cc-candybar/main/motion
 
 ### Floating window on macOS
 
-Open **🎨 look → 📺 renderer** in a local Claude Code session and choose **WebKit window** (`globals.renderer: "web"` in a config file). WebKit keeps Claude running in the same terminal. Use **Save** to keep it in the configuration file. Candybar places the window over the rows Claude Code actually printed, leaving the prompt and hint visible. The bar stays above its terminal when you click into it and leaves keyboard focus there. A window raised over the terminal also covers the bar. Choose **native statusline** to close the window.
+In a local tmux session, open **🎨 look → 📺 renderer** and choose **WebKit window** (`globals.renderer: "web"` in a config file). The choice applies to this session immediately. Use **Save** to keep it in the configuration file. Candybar places the window over the rows Claude Code actually printed, leaving the prompt and hint visible. The bar stays above its terminal when you click into it and leaves keyboard focus there. A window raised over the terminal also covers the bar. Choose **native statusline** to close the window.
 
 To see the switch, choose **juiced statusline** in the same picker, then choose **WebKit window** to go back. Save any draft first. If Claude needs to restart, Candybar resumes the conversation before the animation begins. Once Juiced takes over, the window closes. Enable **fade in/out** for both renderers and turn off Reduce Motion to see the effect.
 
@@ -119,9 +124,7 @@ WebKit uses the terminal’s text size. When a menu needs more space, Candybar r
 
 The **WebKit window** follows Claude’s printed rows as the transcript grows. The helper uses macOS Accessibility to measure terminal cells. When a window cannot be placed, Claude Code keeps its interactive bar and diagnostics show the reason. Existing configs can remove `windowPlacement`.
 
-Outside tmux, the terminal must expose visible text and cell positions through macOS Accessibility. Allow Candybar access under **System Settings → Privacy & Security → Accessibility**. Candybar finds the printed statusline in the selected tab without a terminal scripting API.
-
-Inside tmux, iTerm2 and Terminal.app report cell positions through Accessibility. Kitty uses its authorized local remote-control socket. When Ghostty or WezTerm supplies grid dimensions without a cell origin, Candybar estimates the side margins from the space around the grid. WezTerm also assumes its default half-row of bottom padding. Custom padding can shift the inset. In WezTerm the bar can stay visible during GUI scrollback.
+iTerm2 and Terminal.app report cell positions through Accessibility. Kitty uses its authorized local remote-control socket. When Ghostty or WezTerm supplies grid dimensions without a cell origin, Candybar estimates the side margins from the space around the grid. WezTerm also assumes its default half-row of bottom padding. Custom padding can shift the inset. In WezTerm the bar can stay visible during GUI scrollback.
 
 ## Record and replay a renderer
 
@@ -216,7 +219,7 @@ The DSL config picks a base palette via `globals.palette` (e.g. `textual-dark`, 
 
 ## Installation
 
-Requires Node.js 20.19+ (within the 20.x line) or 22.12+, Claude Code, and Git 2.0+. The tmux pane bar and WebKit placement inside tmux need tmux 3.4 or later. For best display, install a [Nerd Font](https://www.nerdfonts.com/) so the powerline glyphs render correctly.
+Requires Node.js 20.19+ (within the 20.x line) or 22.12+, Claude Code, and Git 2.0+. The tmux pane bar and the WebKit window need tmux 3.4 or later. For best display, install a [Nerd Font](https://www.nerdfonts.com/) so the powerline glyphs render correctly.
 
 ### Manual setup
 
