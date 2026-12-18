@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "c040fa0135e1bd82b7d9f94ee55d460de329d382",
-      "timestamp": "2026-12-18T03:32:12.417Z",
+      "sha": "dfe03d21bb540365d1de0cef12fd5653ce6bffa3",
+      "timestamp": "2026-12-18T03:38:24.065Z",
       "commits": [
         {
-          "sha": "c040fa0135e1bd82b7d9f94ee55d460de329d382",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T20:28:59-07:00",
-          "message": "feat(site): choose a Qwen 3.5 model before launching Afterglow (#1173)\n\nOffer 0.8B, 2B and 4B with their first download estimates. Bind the selected model to the workspace so interrupted turns can restart in a fresh worker and both renderers report the active model.\n\nUse WebLLM's file cache for large shards and strip its empty thinking header before parsing tools or streaming edits."
+          "sha": "dfe03d21bb540365d1de0cef12fd5653ce6bffa3",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-18T03:35:25Z",
+          "message": "chore(release): set `package.json` to 1.301.0\n\n## [1.301.0](https://github.com/promptctl/cc-candybar/compare/v1.300.1...v1.301.0) (2026-12-18)\n\n### Features\n\n* **site:** choose a Qwen 3.5 model before launching Afterglow ([#1173](https://github.com/promptctl/cc-candybar/issues/1173)) ([c040fa0](https://github.com/promptctl/cc-candybar/commit/c040fa0135e1bd82b7d9f94ee55d460de329d382))\n"
         }
       ]
     },
