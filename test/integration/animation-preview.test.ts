@@ -1,3 +1,4 @@
+import { debugSampleLabel } from "../../src/config/debug-segments";
 import { clickOf, linksOf } from "../../src/click/read";
 import { admitClick } from "../../src/click/wire";
 import { placementSeedOf } from "../../src/config/layout-ops";
@@ -103,11 +104,11 @@ test("Debug plays the fitted Juiced bar repeatedly, starting on delivery and sca
   expect(textOf(bar)).toContain("need WebKit");
   expect(textOf(bar)).not.toContain("Shatter");
   const plain = body(bar);
-  expect(plain).toContain("Nougat");
+  expect(plain).toContain(debugSampleLabel(0));
   await click("Scramble", false);
   const rejected = body(bar);
   expect(rejected).not.toContain("Cranberry");
-  expect(rejected).not.toContain("Nougat");
+  expect(rejected).not.toContain(debugSampleLabel(0));
   expect(textOf(bar)).toContain("Debug ▾");
   const first = await frame(0.06);
   expect(body(first)).toBe(rejected);

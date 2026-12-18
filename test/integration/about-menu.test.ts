@@ -1,6 +1,7 @@
 import { linksOf } from "../../src/click/read";
 import { textOf, type Frame } from "../../src/render/frame";
 import { bodyOf } from "../../src/render/part";
+import { debugSampleLabel } from "../../src/config/debug-segments";
 import { durableConfig } from "../helpers/durable-config";
 import {
   settingsMenuRig,
@@ -50,8 +51,41 @@ test.each([42, 160])(
   },
 );
 
+test("the multiplier follows the current visible content count", async () => {
+  const r = settingsMenuRig(`{
+    variables: { demoFlag: { kind: 'state', key: 'demoFlag', default: 'closed' } },
+    actions: { flip: { set: 'demoFlag', cycle: ['closed', 'open'] } },
+    segments: {
+      flagButton: { template: '{{ action "flip" "Toggle extra" }}' },
+      extra: { template: 'Extra', when: '{{ eq .demoFlag "open" }}' },
+    },
+    root: { h: ['directory', 'model', 'flagButton', 'extra'] },
+  }`);
+  const click = (label: string) => r.click(link(r.render(), label));
+  const samples = () =>
+    new Set(
+      r
+        .render()
+        .rows.filter((row) => row.kind === "bar")
+        .flatMap((row) => row.runs.map(bodyOf))
+        .filter((key) => key?.includes("debugSample")),
+    ).size;
+  try {
+    for (const label of ["🍫", "􀅴", "Debug", "x4"]) await click(label);
+    expect(samples()).toBe(9);
+    await click("Toggle extra");
+    expect(samples()).toBe(12);
+    await click("+16");
+    expect(samples()).toBe(76);
+    await click("Toggle extra");
+    expect(samples()).toBe(73);
+  } finally {
+    r.dispose();
+  }
+});
+
 test.each([42, 180])(
-  "Segments adds a temporary strip to the bar at %i columns, independently of Animation",
+  "Segments adds temporary cells to the flow at %i columns, independently of Animation",
   async (width) => {
     const r = settingsMenuRig(TWO_SEGMENT_ROOT, undefined, width);
     const click = (label: string) => r.click(link(r.render(), label));
@@ -64,27 +98,30 @@ test.each([42, 180])(
       expect(textOf(r.render())).toContain("Segments · +16  x4");
       const expectSamples = (count: number) => {
         const rows = bar();
-        // [LAW:verifiable-goals] Extra material leaves the original cells,
-        // including their colours and links, in place.
-        expect(rows.slice(0, original.length)).toEqual(original);
-        const extra = rows.slice(original.length);
-        const runs = extra.flatMap((row) => row.runs);
-        expect(new Set(runs.map(bodyOf).filter(Boolean)).size).toBe(count);
-        expect(runs.some((run) => run.link)).toBe(false);
-        if (count === 16) expect(extra.length > 1).toBe(width === 42);
+        const runs = rows.flatMap((row) => row.runs);
+        const samples = runs.filter((run) =>
+          bodyOf(run)?.includes("debugSample"),
+        );
+        expect(new Set(samples.map(bodyOf)).size).toBe(count);
+        expect(samples.some((run) => run.link)).toBe(false);
+        if (count > 0 && width === 180) {
+          expect(
+            rows[0]!.runs.some((run) => bodyOf(run)?.includes("debugSample")),
+          ).toBe(true);
+        }
       };
       await click("x4");
       expect(textOf(r.render())).toContain("[x4]");
-      expect(bar()).toEqual(original);
+      expectSamples(6);
       await click("+16");
-      expectSamples(64);
+      expectSamples(70);
       await click("x4");
       expectSamples(16);
       await click("+16");
-      expect(bar()).toEqual(original);
+      expectSamples(0);
       await click("+16");
       await click("x4");
-      expectSamples(64);
+      expectSamples(70);
       await click("Animation");
       expect(textOf(r.render())).toContain("[+16]  [x4]");
       await click("+16");
@@ -98,7 +135,7 @@ test.each([42, 180])(
       ] as const) {
         await click("+16");
         await click(exit);
-        expect(textOf(r.render())).not.toContain("Nougat");
+        expect(textOf(r.render())).not.toContain(debugSampleLabel(0));
         for (const label of back) await click(label);
         await click("Debug");
         expect(bar()).toEqual(original);
@@ -127,7 +164,7 @@ test("previewing a motion leaves a pending draft, its history and its file untou
     await click("Debug");
     expect(textOf(draw())).not.toMatch(/Shatter|Recoil|Scramble|¼×/);
     await click("+16");
-    expect(textOf(draw())).toContain("Nougat");
+    expect(textOf(draw())).toContain(debugSampleLabel(0));
     expect(JSON.stringify(r.sessionState.drain())).not.toContain("preview");
     await click("Animation");
     expect(textOf(draw())).toContain("Shatter & Assemble");
@@ -136,7 +173,7 @@ test("previewing a motion leaves a pending draft, its history and its file untou
     expect(textOf(draw())).toContain("[¼×]");
     await click("Flash");
     expect(textOf(draw())).toContain("Debug ▾");
-    expect(textOf(draw())).toContain("Nougat");
+    expect(textOf(draw())).toContain(debugSampleLabel(0));
     await click("􀅴");
     expect(textOf(draw())).toContain("padding");
     await showTab(r, "look");

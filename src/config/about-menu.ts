@@ -30,6 +30,7 @@ import {
   templateLiteral,
 } from "./disclosure.js";
 import { drawingVar, RENDERERS, RENDERER_NAMES } from "./lanes.js";
+import { DEBUG_ADDITION, DEBUG_MULTIPLIER } from "./debug-segments.js";
 import {
   ANIMATION_KEY as ANIMATION,
   DEBUG_KEY as DEBUG,
@@ -50,6 +51,7 @@ const disclosure = (key: string): DisclosureRef => ({
 });
 const about = disclosure(ABOUT);
 const debug = disclosure(DEBUG);
+export const DEBUG_SAMPLES_GATE = `{{ and ${disclosureTerm(debug)} (or (eq .${PREVIEW_SEGMENTS} "${DISCLOSURE_OPEN}") (eq .${PREVIEW_MULTIPLIER} "${DISCLOSURE_OPEN}")) }}`;
 const renderer = `.${drawingVar("renderer")}`;
 const animated = `(eq .${drawingVar("by")} "feed")`;
 const windowed = `(eq .${drawingVar("surface")} "window")`;
@@ -57,27 +59,6 @@ const action = (name: string, label: string) =>
   `{{ action "${name}" ${templateLiteral(label)} }}`;
 const choice = (key: string, value: string, name: string, label: string) =>
   `{{ if eq .${key} "${value}" }}[${label}]{{ else }}${action(name, label)}{{ end }}`;
-
-const SAMPLES = [
-  "Mint",
-  "Nougat",
-  "Toffee",
-  "Caramel",
-  "Fudge",
-  "Truffle",
-  "Honeycomb",
-  "Praline",
-  "Taffy",
-  "Cocoa",
-  "Marshmallow",
-  "Ganache",
-  "Almond",
-  "Hazelnut",
-  "Wafer",
-  "Butterscotch",
-];
-const SAMPLE_COUNT = SAMPLES.length;
-const MULTIPLIER = 4;
 
 export const ABOUT_BUTTON = action(ABOUT, "􀅴");
 export const OUTSIDE_ABOUT = `{{ not ${disclosureTerm(about)} }}`;
@@ -228,32 +209,13 @@ export function aboutMenu(disarm: readonly string[]) {
   // Both toggles clear with Debug and stay put while Animation opens and closes.
   const counts = (
     [
-      [PREVIEW_SEGMENTS, `+${SAMPLE_COUNT}`],
-      [PREVIEW_MULTIPLIER, `x${MULTIPLIER}`],
+      [PREVIEW_SEGMENTS, `+${DEBUG_ADDITION}`],
+      [PREVIEW_MULTIPLIER, `x${DEBUG_MULTIPLIER}`],
     ] as const
   ).map(
     ([key, label]) =>
       `{{ if eq .${key} "${DISCLOSURE_OPEN}" }}${action(key, `[${label}]`)}{{ else }}${action(key, label)}{{ end }}`,
   );
-  // The multiplier applies to the added samples after the addition, regardless
-  // of click order. The original rows remain untouched.
-  const sampleRow: ContainerNode = {
-    kind: "container",
-    direction: "horizontal",
-    when: disclosureGate(debug),
-    children: Array.from({ length: SAMPLE_COUNT * MULTIPLIER }, (_, index) => {
-      const label = SAMPLES[index % SAMPLE_COUNT]!;
-      const batch = Math.floor(index / SAMPLE_COUNT);
-      const enabled = `eq .${PREVIEW_SEGMENTS} "${DISCLOSURE_OPEN}"`;
-      return cell(
-        `sample${index}`,
-        batch === 0 ? label : `${label} ${batch + 1}`,
-        batch === 0
-          ? `{{ ${enabled} }}`
-          : `{{ and (${enabled}) (eq .${PREVIEW_MULTIPLIER} "${DISCLOSURE_OPEN}") }}`,
-      );
-    }),
-  };
   const tools: ContainerNode = {
     kind: "container",
     direction: "horizontal",
@@ -281,5 +243,5 @@ export function aboutMenu(disarm: readonly string[]) {
       disclosureNode(DEBUG, debug, tools, "drop"),
     ],
   };
-  return { variables, actions, segments, body, sampleRow };
+  return { variables, actions, segments, body };
 }

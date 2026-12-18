@@ -73,12 +73,18 @@ import {
   ARRANGE_BACK_SEG,
   ARRANGE_DEAL_SEG,
   ARRANGE_ISSUES_SEG,
-  DEBUG_SAMPLE_ROW,
   HISTORY_SEG,
   MENU_CONTROL_STYLE,
   UNSAVED_VAR,
   USER_LAYER_WRITABLE,
 } from "./settings-menu.js";
+import { DEBUG_SAMPLES_GATE } from "./about-menu.js";
+import {
+  debugExtra,
+  debugSampleLabel,
+  debugSampleName,
+  isDebugContent,
+} from "./debug-segments.js";
 import {
   FIRST_PAGE,
   menuActionName,
@@ -884,9 +890,6 @@ function wrapWithPresetRows(
       // The `(?)`'s body drops BELOW the row the trigger rides while the
       // disclosure is open, like every other disclosure body in this codebase.
       withTrailingCell(splicedRoot, tail),
-      // [LAW:locality-or-seam] Keep samples outside the original rows.
-      // Even hidden siblings would change the colours of their neighbours.
-      DEBUG_SAMPLE_ROW,
     ],
   };
 }
@@ -975,11 +978,31 @@ function spliceEditChromeForPreset(
     configured: [],
   };
   const spliced = spliceContainer(node, ctx);
+  // [LAW:one-source-of-truth] Allocate enough ordinary cells for the largest
+  // preview of this preset. Visibility at draw time uses the current count.
+  const contentCapacity = (n: LayoutNode): number =>
+    n.kind === "segment"
+      ? Number(isDebugContent(n.name))
+      : n.children.reduce((count, child) => count + contentCapacity(child), 0);
+  const samples: ContainerNode = {
+    kind: "container",
+    direction: "horizontal",
+    when: DEBUG_SAMPLES_GATE,
+    children: Array.from(
+      { length: debugExtra(contentCapacity(node), true, true) },
+      (_, index) => {
+        const name = debugSampleName(index);
+        artifacts.segments[name] = { template: debugSampleLabel(index) };
+        return { kind: "segment", name };
+      },
+    ),
+  };
+  const withSamples = withTrailingCell(spliced, samples);
   artifacts.variables[configuringVar(ctx.presetIdent)] = configuringDecl(
     ctx.configured,
   );
   return wrapWithPresetRows(
-    spliced,
+    withSamples,
     ctx.presetIdent,
     ctx.rootKey,
     artifacts,

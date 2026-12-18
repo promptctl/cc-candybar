@@ -23,7 +23,8 @@ import {
 // the input values (kind discriminators, layout length, palette presence)
 // govern output, not whether operations run.
 
-import { cellParts, type LaidCell } from "../template-engine/layout.js";
+import { cellParts, HIDDEN, type LaidCell } from "../template-engine/layout.js";
+import { debugSampleIndex } from "../config/debug-segments.js";
 import { type RegionalSettings } from "../utils/region.js";
 import { sha256Text } from "../utils/sha256.js";
 import type { ColorDepth, RichText } from "@promptctl/rich-js";
@@ -1485,6 +1486,7 @@ export function drawDsl(
   // dispatches to the node type's render via nodeType() — no kind switch here.
   // The node count, nesting depth, and per-leaf segment count are all data; a
   // deeper tree is more recursion, not more code.
+  let previewExtra: number | undefined;
   const renderNode = (
     node: CompiledNode,
     parent: Visibility,
@@ -1493,8 +1495,21 @@ export function drawDsl(
     const region = nodeType(node.kind).region(node, placed, readKnobs);
     // A hidden parent's child is hidden without its `when` being asked; under
     // a parent not answered yet it is as `within` says.
-    const evaluated =
+    const visibility =
       parent.kind === "hidden" ? parent : within(parent, parts.gate(node));
+    // [LAW:dataflow-not-control-flow] Samples are ordinary strip cells. The
+    // visible content count controls how many enter this frame's layout.
+    const sampleIndex =
+      visibility.kind === "shown" && node.kind === "segment"
+        ? debugSampleIndex(node.name)
+        : undefined;
+    const evaluated =
+      visibility.kind === "shown" && sampleIndex !== undefined
+        ? sampleIndex <
+          (previewExtra ??= parts.previewExtra(compiled.roots.get(preset)!))
+          ? visibility
+          : HIDDEN
+        : visibility;
     const gate: NodeGate =
       evaluated.kind === "failed"
         ? {

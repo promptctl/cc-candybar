@@ -1,6 +1,7 @@
 import { Terminal } from "@xterm/xterm";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { debugSampleLabel } from "../../src/config/debug-segments";
 import type { Display, Guide } from "../../site/guide-api";
 import { openConsole } from "../../site/ui/console";
 import type { HitMap } from "../../site/ui/grid";
@@ -102,7 +103,7 @@ export async function switchRenderers(guide: Guide) {
     const bar = links.querySelector<HTMLElement>(".bar")!;
     const preview = bar.nextElementSibling as HTMLElement;
     if (!preview?.inert || !preview.textContent?.includes("Oslo") ||
-        !preview.textContent.includes("Nougat") || preview.textContent.includes("Debug") ||
+        !preview.textContent.includes(debugSampleLabel(0)) || preview.textContent.includes("Debug") ||
         getComputedStyle(bar).opacity !== "1")
       throw Error("The preview should move only the live bar under Debug");
     const replay = Array.from(bar.querySelectorAll("button:enabled"))

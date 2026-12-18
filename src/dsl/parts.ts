@@ -75,6 +75,12 @@ import {
 import { closeCell, stateCell } from "../render/band-style.js";
 import { QUALIFIED_LOOK } from "../config/placement-identity.js";
 import { arrangedSegment } from "../config/edit-chrome.js";
+import { debugExtra, isDebugContent } from "../config/debug-segments.js";
+import {
+  PREVIEW_MULTIPLIER,
+  PREVIEW_SEGMENTS,
+} from "../config/reserved-names.js";
+import { DISCLOSURE_OPEN } from "../config/disclosure.js";
 import {
   placementPalette,
   placementWear,
@@ -841,6 +847,22 @@ export class ViewParts {
         return unwrap(value);
       },
     });
+  }
+
+  // [LAW:one-source-of-truth] Count visible content with the layout walk's
+  // own gates. Skip generated cells before asking their gates, so the count
+  // never depends on the samples it controls.
+  previewExtra(root: CompiledNode): number {
+    const count = layoutRows(root, (node) =>
+      node.kind === "segment" && !isDebugContent(node.name)
+        ? false
+        : this.shown(node),
+    ).reduce((total, row) => total + row.length, 0);
+    return debugExtra(
+      count,
+      this.store.read(PREVIEW_SEGMENTS) === DISCLOSURE_OPEN,
+      this.store.read(PREVIEW_MULTIPLIER) === DISCLOSURE_OPEN,
+    );
   }
 
   // [LAW:one-source-of-truth] The walk's visibility less edit chrome, which
