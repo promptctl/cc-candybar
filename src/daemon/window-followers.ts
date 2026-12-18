@@ -95,10 +95,10 @@ export class WindowFollowers {
   private readonly inputIssues = observable.map<SessionId, string>();
   private readonly said = observable.map<SessionId, string>();
   private readonly active = new Map<SessionId, Following>();
-  private readonly height = new Map<
+  private readonly height = observable.map<
     SessionId,
     Extract<PanelGeometry, { kind: "contentHeight" }>
-  >();
+  >({}, { deep: false });
   readonly visible = observable.set<SessionId>();
   private readonly waiting = new Map<SessionId, Waiting>();
   private readonly stopLogging: () => void;
@@ -161,17 +161,28 @@ export class WindowFollowers {
     );
   }
 
+  // The panel can ask for room before it is visible. Its current rectangle
+  // only measures what Claude has already printed.
+  rows(session: SessionId): number {
+    return this.desired.get(session)?.kind === "follow"
+      ? (this.height.get(session)?.rows ?? 0)
+      : 0;
+  }
+
   reset(session: SessionId): void {
-    this.clickIssue(session, "");
-    this.height.delete(session);
-    runInAction(() => this.visible.delete(session));
+    runInAction(() => {
+      this.clickIssue(session, "");
+      this.height.delete(session);
+      this.visible.delete(session);
+    });
     const follower = this.active.get(session);
     if (follower && this.live(session, follower))
       follower.channel.write(encodeHostCommand({ kind: "reset" }));
   }
 
   geometry(session: SessionId, event: PanelGeometry): void {
-    if (event.kind === "contentHeight") this.height.set(session, event);
+    if (event.kind === "contentHeight")
+      runInAction(() => this.height.set(session, event));
     const follower = this.active.get(session);
     if (!follower || !this.live(session, follower)) return;
     if (event.kind === "panelState")
@@ -294,7 +305,10 @@ export class WindowFollowers {
     // demand elsewhere re-derives no other session's issue.
     runInAction(() => {
       for (const session of [...this.desired.keys()])
-        if (!desired.has(session)) this.desired.delete(session);
+        if (!desired.has(session)) {
+          this.desired.delete(session);
+          this.height.delete(session);
+        }
       for (const [session, want] of desired) {
         const next = this.resolve(want);
         if (!compareStructural(this.desired.get(session), next)) {

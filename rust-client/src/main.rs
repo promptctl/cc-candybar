@@ -23,9 +23,9 @@
 // optimization that prevents N clients from each forking a Node process
 // when one suffices.
 
+mod attach_session;
 mod deadline_stream;
 mod error_glyph;
-mod attach_session;
 mod follow;
 mod launch;
 mod lifeline;
@@ -421,8 +421,10 @@ fn exchange_render(
         )))
     })?;
     let budget = remaining_or_io(deadline).map_err(classify_io_error)?;
-    let sock = connect_with_timeout(socket, CONNECT_TIMEOUT.min(budget)).map_err(classify_io_error)?;
-    let mut sock = deadline_stream::DeadlineStream::new(sock, deadline).map_err(classify_io_error)?;
+    let sock =
+        connect_with_timeout(socket, CONNECT_TIMEOUT.min(budget)).map_err(classify_io_error)?;
+    let mut sock =
+        deadline_stream::DeadlineStream::new(sock, deadline).map_err(classify_io_error)?;
     write_frame(&mut sock, &body).map_err(classify_io_error)?;
     let resp_body = read_frame(&mut sock).map_err(classify_io_error)?;
     serde_json::from_slice(&resp_body).map_err(|e| {
@@ -1362,7 +1364,13 @@ mod tests {
             }
             interpret_response(resp)
         };
-        for daemon_v in [None, Some(json!(0)), Some(json!(-1)), Some(json!(1.5)), Some(json!("5"))] {
+        for daemon_v in [
+            None,
+            Some(json!(0)),
+            Some(json!(-1)),
+            Some(json!(1.5)),
+            Some(json!("5")),
+        ] {
             match mismatch(daemon_v.clone()) {
                 RenderOutcome::Permanent(PermanentCause::MalformedResponse(msg)) => assert_eq!(
                     msg,
@@ -1422,7 +1430,7 @@ mod tests {
 
     #[test]
     fn classify_io_error_default_is_transient_io() {
-        let other = classify_io_error(io::Error::new(io::ErrorKind::Other, "something"));
+        let other = classify_io_error(io::Error::other("something"));
         assert!(matches!(
             other,
             RenderOutcome::Transient(TransientCause::Io(_))

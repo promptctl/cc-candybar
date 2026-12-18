@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { claudeProcessStart } from "../../src/daemon/tmux-source-edge";
+import { claudeProcessStart } from "../../src/daemon/claude-process";
 
 let configDir: string;
 let logged: string[];

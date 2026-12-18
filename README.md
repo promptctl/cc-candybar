@@ -120,7 +120,9 @@ If a floating tmux pane covers the statusline, Candybar hides the window until t
 
 Sweep the pointer across the window to draw a **prism wake**. Three strands of light braid behind the pointer and dissolve when it stops. The window respects the macOS Reduce Motion setting.
 
-The **WebKit window** follows Claude’s tmux pane and draws the bar from the renderer running inside WebKit. It follows the printed rows as the transcript grows and scales taller menus to fit. The helper uses macOS Accessibility to measure terminal cells. When a window cannot be placed, Claude Code keeps its interactive bar and diagnostics show the reason. Existing configs can remove `windowPlacement`.
+WebKit uses the terminal’s text size. When a menu needs more space, Candybar reserves extra rows on Claude’s next statusline refresh. Switching to a shorter tab keeps the same height so the transcript stays put. Closing the menu releases the extra rows. If the menu exceeds Claude’s footer limit, scroll inside the bar to reach the remaining controls.
+
+The **WebKit window** follows Claude’s printed rows as the transcript grows. The helper uses macOS Accessibility to measure terminal cells. When a window cannot be placed, Claude Code keeps its interactive bar and diagnostics show the reason. Existing configs can remove `windowPlacement`.
 
 iTerm2 and Terminal.app report cell positions through Accessibility. Kitty uses its authorized local remote-control socket. When Ghostty or WezTerm supplies grid dimensions without a cell origin, Candybar estimates the side margins from the space around the grid. WezTerm also assumes its default half-row of bottom padding. Custom padding can shift the inset. In WezTerm the bar can stay visible during GUI scrollback.
 
@@ -234,9 +236,13 @@ Run the install once to stage the runtime, then point `~/.claude/settings.json` 
 
 ### Run the attached statusline with standalone Bun
 
-In an interactive Claude Code session in **tmux**, open **🎨 look → 📺 renderer → juiced statusline**. Candybar prepares a replacement pane, asks Claude to exit at an empty prompt, and resumes the conversation in the same place on screen. An empty conversation keeps its session ID too. When Claude was started from a shell, that shell stays available in a separate tmux window. Selecting the renderer in an already attached session takes effect immediately.
+In an interactive Claude Code session, choose **🎨 look → 📺 renderer → juiced statusline** or click **Juiced** in the animation hint. If Claude is already attached, Candybar switches immediately.
 
-Automatic relaunch checks that the running Claude binary matches the executable on the session’s PATH, then uses its launch options, project directory and reported environment. The macOS and Linux platform packages include the native client that performs the handoff. Candybar leaves a busy session, a draft, or a worktree Claude manages on exit open. An unrecognized launch option also leaves the session open so an older Candybar cannot silently drop a newer Claude setting. Outside tmux, use the launch command below.
+On macOS, the first click in an unattached local session **interrupts any active turn and discards unsent drafts**. Keep the terminal selected. Candybar checks a short marker in that terminal, sends Ctrl+C until Claude exits, then types a command to resume the saved conversation right there. An empty conversation keeps its session ID too.
+
+The restart keeps the project, Claude configuration directory and supported launch options. It inherits the current shell’s environment, including the pane ID assigned by tmux. If you set a variable only for the original `claude` command and need it after a restart, export it in the shell before launching Claude.
+
+Allow Candybar in **System Settings → Privacy & Security → Accessibility**. The terminal must expose its text through Accessibility and accept commands after Claude exits. If the terminal loses focus, Candybar stops sending keys. For Linux, SSH, Claude-managed worktrees or launch options Candybar cannot carry over, use the launch command below.
 
 For the **juiced statusline** on a Bun-compiled Claude Code release, select an installed Bun 1.4.5 or newer by its absolute path. For example, if Bun is installed in its usual location:
 

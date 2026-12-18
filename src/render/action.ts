@@ -118,6 +118,7 @@ import { HOVER, type GestureName } from "../click/gesture.js";
 import { HOVER_REGION } from "../config/click-mode.js";
 import {
   actionTarget,
+  type DrawnAction,
   type DrawnEffect,
   type DrawnLink,
 } from "./drawn-link.js";
@@ -927,6 +928,31 @@ export function unavailableMembers(
   return members.filter((_, i) => reasons[i] !== "");
 }
 
+function relaunchPid(store: VariableStore): string | undefined {
+  const pid = readVar(store, RELAUNCH_PID_VAR);
+  return /^[1-9]\d*$/.test(pid) ? pid : undefined;
+}
+
+// [LAW:single-enforcer] An explicit Juiced choice can restart and resume
+// the session. The picker and inline labels must bind that same process.
+export function selectionTarget(
+  name: string,
+  member: string,
+  binding: RenderBinding,
+  selection: DrawnAction,
+): DrawnLink {
+  if (name === controlApply(RENDERER_SETTING) && member === "juiced") {
+    const pid = relaunchPid(binding.store);
+    if (pid)
+      return {
+        kind: "attach-renderer",
+        session: binding.registry.session(),
+        pid,
+      };
+  }
+  return selection;
+}
+
 // [LAW:single-enforcer] What a ring step over an option action offers, for
 // every draw of its steps (a carousel's arrows, a swatches row's ◀ ? ▶): the
 // member in force (none in an empty domain), the members the draw withholds,
@@ -943,12 +969,11 @@ export function ringOffer(
 } {
   const { options } = apply;
   const withheld = unavailableMembers(declared, options, store);
-  // Arrows change a setting immediately. Only the labeled renderer row
-  // offers to restart a running session.
+  // Only an explicit choice offers to restart a running session.
   const unavailable =
     apply.kind === "set-option" &&
     apply.key === RENDERER_SETTING &&
-    Number(readVar(store, RELAUNCH_PID_VAR)) > 0
+    relaunchPid(store) !== undefined
       ? [...withheld, "juiced"]
       : withheld;
   const centre: string | undefined =
@@ -1799,7 +1824,12 @@ export function renderAction(
   // stays, and the template says why with `{{ unavailable }}` once, not once
   // per button.
   const link = linkWhereOffered(clicked, (effects) =>
-    actionTarget(effects, undefined, { name, gestures, hover }),
+    selectionTarget(
+      name,
+      boundValue ?? display.plain,
+      binding,
+      actionTarget(effects, undefined, { name, gestures, hover }),
+    ),
   );
   // [LAW:one-source-of-truth] The region carries what a click means in every
   // mode, and nothing here reads the mode or the surface: those are one

@@ -18,7 +18,7 @@ import type { DaemonAdapters } from "./daemon.js";
 import { fileStorage } from "./file-storage";
 import { productionTmuxServerObserver } from "./tmux-server-observer.js";
 import { createTmuxSourceEdges } from "./tmux-source-authority.js";
-import { claudeProcessStart } from "./tmux-source-edge.js";
+import { claudeProcessStart } from "./claude-process.js";
 import { productionBarPaneEdge } from "./lane-edge.js";
 import { linkKeyFile, linkKeyFromFile } from "./link-key.js";
 import { realLimitsDeps } from "./limits";

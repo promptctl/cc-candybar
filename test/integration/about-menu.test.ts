@@ -1,5 +1,5 @@
 import { ABOUT_BUTTON, debugSampleLabel } from "../../src/config/about-labels";
-import { linksOf } from "../../src/click/read";
+import { effectsOf, linksOf } from "../../src/click/read";
 import { placementOfKeyScope } from "../../src/config/placement-identity";
 import { textOf, type Frame } from "../../src/render/frame";
 import { bodyOf, type FittedRun } from "../../src/render/part";
@@ -265,6 +265,74 @@ test.each([42, 180])(
     }
   },
 );
+
+async function openDebug(r: ReturnType<typeof settingsMenuRig>) {
+  for (const label of ["🍫", ABOUT_BUTTON, "Debug", "Animation"])
+    await r.click(link(r.render(), label));
+  return r.render();
+}
+
+test.each([
+  ["Juiced", "juiced"],
+  ["Tmux Pane", "tmux"],
+  ["WebKit", "web"],
+])(
+  "selecting %s in the hint keeps Debug open on the new renderer",
+  async (label, renderer) => {
+    const r = settingsMenuRig(TWO_SEGMENT_ROOT);
+    r.tmuxPane = "%1";
+    r.displays = { attached: true, windowIssue: "" };
+    try {
+      const hint = await openDebug(r);
+      expect(textOf(hint)).toContain(
+        "Animations need Juiced, Tmux Pane or WebKit",
+      );
+      const pick = linksOf(hint).find(({ text }) => text === label);
+      expect(pick).toBeDefined();
+      await r.click(pick!.url);
+      expect(r.sessionState.get(SID, "renderer")).toBe(renderer);
+      const next = r.render(undefined, undefined, {
+        by: "feed",
+        fps: 30,
+        surface: renderer === "web" ? "window" : undefined,
+      });
+      expect(textOf(next)).toContain("Debug ▾");
+      expect(textOf(next)).toContain("Speed ·");
+      if (renderer === "web")
+        expect(textOf(next)).toContain("Shatter & Assemble");
+      else {
+        await r.click(link(next, "WebKit"));
+        expect(r.sessionState.get(SID, "renderer")).toBe("web");
+      }
+    } finally {
+      r.dispose();
+    }
+  },
+);
+
+test("Debug offers the same Juiced restart and withholds unavailable renderers", async () => {
+  const r = settingsMenuRig(TWO_SEGMENT_ROOT);
+  try {
+    const native = await openDebug(r);
+    expect(linksOf(native).map(({ text }) => text)).not.toContain("Tmux Pane");
+    r.displays = {
+      attached: false,
+      relaunchPid: 314,
+      windowIssue: "needs Accessibility access",
+    };
+    const hint = r.render();
+    expect(effectsOf(link(hint, "Juiced"))).toEqual([
+      { verb: "attach-renderer", args: [SID, "314", expect.any(String)] },
+    ]);
+    expect(linksOf(hint).map(({ text }) => text)).not.toContain("WebKit");
+    expect(linksOf(hint).map(({ text }) => text)).not.toContain("Tmux Pane");
+    r.tmuxPane = "%1";
+    await r.click(link(r.render(), "Tmux Pane"));
+    expect(r.sessionState.get(SID, "renderer")).toBe("tmux");
+  } finally {
+    r.dispose();
+  }
+});
 
 test("previewing a motion leaves a pending draft, its history and its file untouched", async () => {
   const durable = durableConfig("cc-candybar-preview-");
