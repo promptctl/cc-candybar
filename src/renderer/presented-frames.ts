@@ -278,19 +278,30 @@ export class PresentedFrames {
   retireView(
     session: SessionId,
     targets: Readonly<Record<DrawSurface, symbol>>,
-    successor: boolean,
+    successor: "none" | "reload" | Readonly<Record<DrawSurface, symbol>>,
   ): void {
     const prior = this.sessions.get(session);
     if (prior === undefined) return;
     const surfaces = { ...prior.surfaces };
     for (const by of SURFACES) {
       const held = surfaces[by];
-      if (held === undefined || (successor && held.target !== targets[by]))
+      if (
+        held === undefined ||
+        (successor !== "none" && held.target !== targets[by])
+      )
         continue;
+      // [LAW:no-ambient-temporal-coupling] A new view on the same state
+      // inherits fitted rows. Its new targets reject late receipts and its
+      // first draw replaces the scene bound to the retired view.
+      const target = typeof successor === "object" ? successor[by] : undefined;
       surfaces[by] = {
         ...held,
-        layout: null,
-        copies: successor ? held.copies : null,
+        target: target ?? held.target,
+        layout:
+          target && held.layout
+            ? { record: held.layout.record, segments: held.layout.segments }
+            : null,
+        copies: successor === "none" ? null : held.copies,
       };
     }
     this.sessions.set(session, { ...prior, surfaces });

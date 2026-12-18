@@ -5,40 +5,23 @@
 // gates each click by the config it then holds, so a test reads the bar a
 // running daemon would produce.
 //
-// [LAW:one-source-of-truth] exception: this rig assembles parse → store →
-// registry → compile → draw itself. `buildRig` (rig.ts) is the assembly a test
-// that draws and clicks is meant to share, and `sessionBar`
-// (scripts/lib/draw-fixtures/session-bar.ts) the one that draws the bundled bar
-// under picks set straight on the session, with no click path and no config
-// file. What this rig does that `buildRig` does not sits around the assembly:
-// it rebuilds the whole entry from the file when a click's write lands, so the
-// next render is of what the click wrote; it draws under the strip options the
-// session's settings resolve to, on a payload carrying what the daemon
-// publishes beside them (drafts against the file, undo depth, lane feeds, tmux
-// pane, displays, who is drawing); and it keeps the click path's log and each
-// reload. None of that needs an assembly of its own. Its assembly differs from
-// `buildRig`'s today: this store is on the system clock, each load parses and
-// compiles alone, a draw hands in no host readings and the sources read session
-// state past any open edit; `buildRig`'s store is on a held clock, its rigs
-// share one parse and one compile of a source, its draw reads the session's
-// environment and its sources read through the open edit. Rebuilding this rig
-// on `buildRig` moves each of those under every case drawn through it.
-
+// [LAW:one-source-of-truth] The production cache selects the session's
+// compile when a click changes the layout without writing a file.
+import { RenderCache, SOURCES_NOTHING } from "../../src/renderer/render-cache";
+import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
+import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";
+import { originOf } from "./config-host";
+import { snapshotOf } from "./main-renderer";
+import { QUIET_OBSERVERS } from "./quiet-observers";
+import { locs } from "./host";
 import { wholeBar } from "../../src/config/view-level";
-import { withoutCheckout } from "./working-directory";
 import { NO_DISPLAY_ISSUES } from "../../scripts/lib/draw-fixtures/displays";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
-import { NO_PROJECT } from "./no-project";
 import type { Frame } from "../../src/render/frame";
 import { linkUrls } from "./frame";
 import type { DurableConfig } from "./durable-config";
-import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
-import { loadConfigSource } from "../../src/config/dsl-loader";
 import { SessionState } from "../../src/renderer/session-state";
-import { SourceRegistry } from "../../src/var-system/sources";
-import { VariableStore } from "../../src/var-system/store";
-import { registerDslConfig } from "../../src/dsl/render";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import {
   effectiveInputs,
@@ -47,10 +30,7 @@ import {
 } from "../../src/renderer/render-payload";
 import { resolveEffectiveGlobals } from "../../src/config/effective-globals";
 import type { VerbContext } from "../../src/renderer/verbs";
-import {
-  fileHeldSettings,
-  settingCounts,
-} from "../../src/renderer/setting-drafts";
+import { settingCounts } from "../../src/renderer/setting-drafts";
 import {
   linkClick,
   landsAt,
@@ -62,7 +42,6 @@ import {
   recordRender,
   onLanded,
 } from "./click";
-import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import type { ValidatedConfig } from "../../src/config/dsl-types";
 import { instantOf, type Instant } from "../../src/utils/instant";
 import {
@@ -129,41 +108,33 @@ export function settingsMenuRig(
   durable?.write(source);
   if (durable === undefined) recordRender(sessionState, SID);
   else durable.seedOrigin(sessionState, SID);
-  // Everything the daemon's cache entry holds for one config — rebuilt whole
-  // on a reload, the old registry disposed once the new one is built.
-  const load = (text: string) => {
-    const config = parseAndValidate(
-      "<user>",
-      text,
-      ALLOWED,
-      DEFAULT_DSL_CONFIG,
-    );
-    const store = new VariableStore(systemTimekeeper);
-    const registry = new SourceRegistry({
-      store,
+  const origin = originOf("/tmp", "/tmp");
+  const facts = viewFacts(origin.cwd, SID);
+  const cache = new RenderCache(
+    {
+      clock: systemTimekeeper,
       region: SAMPLE_REGION,
-      defaultEmptyValue: "",
+      locations: locs(),
       sessionState,
-    });
-    const compiled = registerDslConfig(
-      config,
-      registry,
-      withoutCheckout("/tmp"),
-    );
-    // What the render cache reads off the file's raw parse (render.ts).
-    const fileHeld = fileHeldSettings(
-      loadConfigSource(
-        "<user>",
-        "user",
-        text,
-        DEFAULT_DSL_CONFIG,
-        NO_PROJECT,
-        ALLOWED,
-      ).raw,
-    );
-    return { config, store, registry, compiled, fileHeld };
+      source: SOURCES_NOTHING,
+      editRevision: () => null,
+    },
+    { budgetBytes: byteCountOf(1024 ** 3), observers: QUIET_OBSERVERS },
+  );
+  const load = (text: string) => {
+    try {
+      cache.configure(origin, snapshotOf(text));
+      const entry = cache.getOrCreate(origin);
+      if (entry.lastError !== null) throw new Error(entry.lastError);
+      const issue = entry.state.broken[0] ?? entry.state.dropped[0];
+      if (issue) throw issue;
+      return entry;
+    } catch (error) {
+      cache.close();
+      throw error;
+    }
   };
-  let entry = load(source);
+  const entry = load(source);
   let tmuxPane = "";
   let candybarBin = "";
   let displays: PayloadDisplays = { ...NO_DISPLAY_ISSUES, attached: false };
@@ -178,7 +149,7 @@ export function settingsMenuRig(
     ),
     {
       log: (_level, msg) => logs.push(msg),
-      configFor: () => entry.config,
+      configFor: () => entry.state.config,
     },
   );
   onLanded(ctx, () => {
@@ -188,13 +159,11 @@ export function settingsMenuRig(
         ["theme", "style", "padding"].map((k) => [k, sessionState.get(SID, k)]),
       ),
     });
-    const next = load(durable!.text()!);
-    entry.registry.dispose();
-    entry = next;
+    load(durable!.text()!);
   });
   return {
     get config() {
-      return entry.config;
+      return entry.state.config;
     },
     get tmuxPane() {
       return tmuxPane;
@@ -222,26 +191,22 @@ export function settingsMenuRig(
       at = instantOf(new Date()),
       drawing: Drawing = { by: "request", client: "statusline" },
     ) => {
-      const { config, compiled, store, registry } = entry;
+      using reference = cache.referenceSession(origin, facts);
+      const { program, store, registry } = reference.view;
+      const { config, fileHeldSettings } = reference.state;
       // [LAW:one-source-of-truth] The daemon's own projection (draw-bar.ts): one
       // `resolveEffectiveGlobals` over the session's picks feeds the payload's
       // `.effective` labels, the render options and the selection, through the
       // same `effectiveInputs`/`renderOptionsOf` and the resolution itself, so a preset
       // that pins a global reaches this bar exactly as it reaches the daemon's.
-      // `.preset.customized` is the one fact not mirrored: the daemon reads it
-      // off the render cache's raw parse, which this rig does not keep, so the
-      // rig answers that the file authors no preset's root, and every bar it
-      // draws carries `false` there.
       const sessionPick = (key: string): string | null =>
         sessionState.get(SID, key);
-      const effective = resolveEffectiveGlobals(
-        config,
-        sessionPick,
-        () => false,
+      const effective = resolveEffectiveGlobals(config, sessionPick, (preset) =>
+        reference.state.authoredRoots.has(preset),
       );
       return drawPayload(
         config,
-        compiled,
+        program.compiled,
         store,
         registry,
         {
@@ -260,7 +225,7 @@ export function settingsMenuRig(
           ...settingCounts(
             wholeBar(config),
             config,
-            entry.fileHeld,
+            fileHeldSettings,
             sessionPick,
           ),
           picked: sessionState.picked(SID).size,
@@ -290,7 +255,7 @@ export function settingsMenuRig(
       if (!handler) throw new Error(`no handler for verb "${verb}"`);
       await handler(value, ctx);
     },
-    dispose: () => entry.registry.dispose(),
+    dispose: () => cache.close(),
   };
 }
 

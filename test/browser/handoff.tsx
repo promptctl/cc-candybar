@@ -1,7 +1,7 @@
+import { ABOUT_BUTTON, debugSampleLabel } from "../../src/config/about-labels";
 import { Terminal } from "@xterm/xterm";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { debugSampleLabel } from "../../src/config/debug-segments";
 import type { Display, Guide } from "../../site/guide-api";
 import { openConsole } from "../../site/ui/console";
 import type { HitMap } from "../../site/ui/grid";
@@ -99,7 +99,7 @@ export async function switchRenderers(guide: Guide) {
     }
     // [LAW:behavior-not-structure] Exercise the menu against a running
     // console. The live menu stays clickable above the inert preview.
-    for (const label of ["🍫", "􀅴", "Debug", "+16", "Animation", "Shatter"]) await pick(label);
+    for (const label of ["🍫", ABOUT_BUTTON, "Debug", "+16", "Animation", "Shatter"]) await pick(label);
     const bar = links.querySelector<HTMLElement>(".bar")!;
     const preview = bar.nextElementSibling as HTMLElement;
     if (!preview?.inert || !preview.textContent?.includes("Oslo") ||
@@ -123,7 +123,7 @@ export async function switchRenderers(guide: Guide) {
     if (!current.display.window || getComputedStyle(bar).clipPath !== "none" ||
         !bar.textContent?.includes("Runway 22 ready") || !bar.textContent.includes("Animation ▾"))
       throw Error("The live window did not regain its bar after Debug");
-    for (const label of ["􀅴", "look", "startup", "Type In · reverse", "▶ Preview"]) await pick(label);
+    for (const label of [ABOUT_BUTTON, "look", "startup", "Type In · reverse", "▶ Preview"]) await pick(label);
     if (!bar.textContent?.includes("█▓") || bar.textContent.includes("startup"))
       throw Error("Look did not type the current bar after closing its menu");
     while (!current.display.lines.flat().some(cell => cell.link?.label.includes("🍫"))) {

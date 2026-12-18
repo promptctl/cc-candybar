@@ -87,6 +87,7 @@ const RETIRED_SWITCH_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 function retiredBecause(key: string, value: string): string | undefined {
+  // [LAW:single-enforcer] Playback ends with the renderer that started it.
   if (isPreviewKey(key))
     return "animation preview state stays with its renderer";
   if (isEditModeKey(key))

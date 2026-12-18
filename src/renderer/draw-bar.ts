@@ -130,8 +130,7 @@ import {
 } from "../render/diagnostics.js";
 import { statuslineBound } from "../render/statusline-geometry.js";
 import { DIAGNOSTICS_VIEWING } from "../config/door.js";
-import { DISCLOSURE_OPEN } from "../config/disclosure.js";
-import { ANIMATION_KEY, DEBUG_KEY } from "../config/reserved-names.js";
+import { debugTools } from "../config/debug-segments.js";
 import { type Instant, type Readings } from "../utils/instant.js";
 import {
   drawEvent,
@@ -577,8 +576,8 @@ export function drawRender(
   // [LAW:one-source-of-truth] When the idle period of the menus the session's
   // last draw showed began, on this draw's wall: what its flash is drawn from.
   // Debug stays open between tools, even when Animation is collapsed.
-  const debugging = sessionState.get(sessionId, DEBUG_KEY) === DISCLOSURE_OPEN;
-  const idle = debugging
+  const debug = debugTools((key) => sessionState.get(sessionId, key));
+  const idle = debug.open
     ? null
     : presentations.menuIdle.period(sessionId, readings);
   const idleSince = idle?.wall ?? null;
@@ -957,7 +956,7 @@ export function drawRender(
   // computation to drift from it.
   const renderOpts = renderOptionsOf(effective, width);
   const layout = presentations.layout(sessionId, drawing.by, target);
-  const viewParts = partsOf(state.compiled, view.store);
+  const viewParts = partsOf(view.program.compiled, view.store);
   // A retained scene can be sampled with only a wall instant. A running
   // deal also needs this draw's monotonic tick after a wall correction.
   const retain = shown?.usesDealClock ? false : retainScene;
@@ -985,7 +984,7 @@ export function drawRender(
   const draw = () =>
     drawDsl(
       state.config,
-      state.compiled,
+      view.program.compiled,
       view.store,
       view.registry,
       projected,
@@ -1097,7 +1096,7 @@ export function drawRender(
           sessionId,
           live,
           renderer,
-          sessionState.get(sessionId, ANIMATION_KEY) === DISCLOSURE_OPEN,
+          debug.animation,
           readings,
         )
       : undefined;
@@ -1278,7 +1277,7 @@ export function drawRender(
           // and a level view held, are open state as a menu is: the same idle
           // period ends them.
           shown:
-            !debugging &&
+            !debug.open &&
             (frame.rows.some((row) => row.kind === "menu") ||
               modeIsOpen(mode) ||
               levelHeld),

@@ -30,6 +30,7 @@ import {
   templateLiteral,
 } from "./disclosure.js";
 import { drawingVar, RENDERERS, RENDERER_NAMES } from "./lanes.js";
+import { ABOUT_BUTTON } from "./about-labels.js";
 import { DEBUG_ADDITION, DEBUG_MULTIPLIER } from "./debug-segments.js";
 import {
   ANIMATION_KEY as ANIMATION,
@@ -57,7 +58,7 @@ const windowed = `(eq .${drawingVar("surface")} "window")`;
 const action = (name: string, label: string) =>
   `{{ action "${name}" ${templateLiteral(label)} }}`;
 
-export const ABOUT_BUTTON = action(ABOUT, "􀅴");
+export const ABOUT_TRIGGER = action(ABOUT, ABOUT_BUTTON);
 export const OUTSIDE_ABOUT = `{{ not ${disclosureTerm(about)} }}`;
 
 // [LAW:composability] Look and Debug request the same examples. Only
@@ -100,8 +101,6 @@ export const SWITCH_PREVIEW = {
     "{{ end }}",
 };
 
-// [LAW:locality-or-seam] The open door carries the switch, so both views
-// keep the same two targets. Its ordinary tabs stay where the user left them.
 export function aboutMenu(disarm: readonly string[]) {
   const close = `${LOOK_PREVIEW}.close`;
   const variables: Record<string, VariableDecl> = {
@@ -127,8 +126,8 @@ export function aboutMenu(disarm: readonly string[]) {
     [DEBUG]: disclosureCycleAction(DEBUG, DISCLOSURE_OPEN),
     [close]: { set: SETTINGS_ANCHOR, to: DISCLOSURE_CLOSED },
   };
-  // [LAW:one-type-per-behavior] Debug's independent toggles fold together.
-  // The rate and last example remain available for the next visit.
+  // [LAW:one-type-per-behavior] All three controls are nested disclosures.
+  // Rate and replay survive the visit.
   for (const key of [ANIMATION, ...SAMPLE_TOGGLES.map(([key]) => key)]) {
     variables[key] = {
       ...disclosureStateVar(key, DISCLOSURE_CLOSED),

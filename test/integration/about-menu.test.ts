@@ -1,24 +1,26 @@
+import { ABOUT_BUTTON, debugSampleLabel } from "../../src/config/about-labels";
 import { linksOf } from "../../src/click/read";
 import { placementOfKeyScope } from "../../src/config/placement-identity";
 import { textOf, type Frame } from "../../src/render/frame";
 import { bodyOf, type FittedRun } from "../../src/render/part";
-import {
-  debugSampleLabel,
-  debugSampleName,
-  isDebugSample,
-} from "../../src/config/debug-segments";
+import { debugTools } from "../../src/config/debug-segments";
 import { EDIT_MODE_ARRANGE } from "../../src/config/loader/edit-mode";
 import { DISCLOSURE_OPEN } from "../../src/config/disclosure";
 import { EDIT_LIVE_KEY } from "../../src/config/edit-chrome";
 import {
+  debugSampleName,
+  isDebugSample,
+  ANIMATION_KEY,
+  DEBUG_KEY,
+  PREVIEW_MULTIPLIER,
+  PREVIEW_SEGMENTS,
   EDIT_MODE_KEY,
   LOOK_PREVIEW,
   PREVIEW_PICK,
   PREVIEW_RATE,
 } from "../../src/config/reserved-names";
-import type { CompiledNode } from "../../src/dsl/node-registry";
+import { segmentsUnder } from "../../src/dsl/render";
 import { blockLabel } from "../../src/render/layout-preview";
-import { instantOf } from "../../src/utils/instant";
 import { durableConfig } from "../helpers/durable-config";
 import { buildRig, DEFAULT_DSL_CONFIG } from "../helpers/rig";
 import {
@@ -49,27 +51,18 @@ const sampleRuns = (frame: Frame) =>
 const sampleCount = (frame: Frame) =>
   new Set(sampleRuns(frame).map(bodyOf)).size;
 
-function* segmentsIn(root: CompiledNode): Iterable<string> {
-  if (root.kind === "container") {
-    for (const child of root.children) yield* segmentsIn(child);
-  } else {
-    yield root.name;
-    if (root.opens !== undefined) yield* segmentsIn(root.opens.body);
-  }
-}
-
 test.each([42, 160])(
-  "􀅴 swaps the open menu for About and restores the previous tab at %i columns",
+  "About replaces the open menu and restores the previous tab at %i columns",
   async (width) => {
     const r = settingsMenuRig(TWO_SEGMENT_ROOT, undefined, width);
     const click = (label: string) => r.click(link(r.render(), label));
     try {
-      expect(textOf(r.render())).not.toContain("􀅴");
+      expect(textOf(r.render())).not.toContain(ABOUT_BUTTON);
       await click("🍫");
-      expect(textOf(r.render())).toContain("✖ 􀅴");
+      expect(textOf(r.render())).toContain(`✖ ${ABOUT_BUTTON}`);
       await showTab(r, "config");
       expect(textOf(r.render())).toContain("padding");
-      await click("􀅴");
+      await click(ABOUT_BUTTON);
       const about = textOf(r.render());
       expect(about).toContain("About · Candybar");
       expect(about).toContain("native statusline");
@@ -79,12 +72,12 @@ test.each([42, 160])(
       expect(textOf(r.render())).not.toContain("Animations need");
       await click("Animation");
       expect(textOf(r.render())).toContain("Animations need");
-      await click("􀅴");
+      await click(ABOUT_BUTTON);
       expect(textOf(r.render())).toContain("padding");
-      await click("􀅴");
+      await click(ABOUT_BUTTON);
       expect(textOf(r.render())).not.toContain("Animations need");
       await click("✖");
-      expect(textOf(r.render())).not.toContain("􀅴");
+      expect(textOf(r.render())).not.toContain(ABOUT_BUTTON);
       await click("🍫");
       expect(textOf(r.render())).toContain("arrange");
     } finally {
@@ -93,7 +86,7 @@ test.each([42, 160])(
   },
 );
 
-test("the multiplier follows the current visible content count", async () => {
+test("x4 counts authored placements through hidden gates and closed groups", async () => {
   const r = settingsMenuRig(`{
     variables: { demoFlag: { kind: 'state', key: 'demoFlag', default: 'closed' } },
     actions: { flip: { set: 'demoFlag', cycle: ['closed', 'open'] } },
@@ -114,28 +107,28 @@ test("the multiplier follows the current visible content count", async () => {
   const click = (label: string) => r.click(link(r.render(), label));
   const samples = () => sampleCount(r.render());
   try {
-    for (const label of ["🍫", "􀅴", "Debug", "x4"]) await click(label);
-    expect(samples()).toBe(9);
+    for (const label of ["🍫", ABOUT_BUTTON, "Debug", "x4"]) await click(label);
+    expect(samples()).toBe(18);
     await click("Outer group");
-    expect(samples()).toBe(12);
     await click("Inner group");
-    expect(samples()).toBe(15);
+    expect(textOf(r.render())).toContain("Inside the nested group");
+    expect(samples()).toBe(18);
     await click("+16");
-    expect(samples()).toBe(79);
+    expect(samples()).toBe(82);
     await click("Toggle extra");
     expect(samples()).toBe(82);
     await click("Outer group");
-    expect(samples()).toBe(73);
+    expect(samples()).toBe(82);
   } finally {
     r.dispose();
   }
 });
 
-test("Arrange counts name labels as their content placements", async () => {
+test("Arrange labels and live content use the same authored count", async () => {
   const r = settingsMenuRig(TWO_SEGMENT_ROOT);
   const click = (label: string) => r.click(link(r.render(), label));
   try {
-    for (const label of ["🍫", "􀅴", "Debug", "x4"]) await click(label);
+    for (const label of ["🍫", ABOUT_BUTTON, "Debug", "x4"]) await click(label);
     r.sessionState.set(SID, EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
     expect(textOf(r.render())).toContain("☐ Live View");
     expect(sampleCount(r.render())).toBe(6);
@@ -147,84 +140,73 @@ test("Arrange counts name labels as their content placements", async () => {
   }
 });
 
-test("x4 follows a gate that reads this frame's effect rule", async () => {
-  const r = buildRig({
-    base: DEFAULT_DSL_CONFIG,
-    source: `{
-      variables: { second: { kind: 'time', layout: '05' } },
-      globals: { effect: '{{ if eq .second "01" }}sparkle{{ else }}pulse{{ end }}' },
-      segments: {
-        steady: { template: 'Steady' },
-        sparkleOnly: { when: '{{ eq .effect.effective "sparkle" }}', template: 'Extra content' },
-      },
-      root: { h: ['steady', 'sparkleOnly'] },
-    }`,
-  });
-  const start = Date.parse("2025-01-01T00:00:00Z");
-  const at = (seconds: number) => instantOf(new Date(start + seconds * 1000));
-  try {
-    for (const label of ["🍫", "􀅴", "Debug", "x4"])
-      await r.click(link(r.draw({ at: at(0) }).frame, label));
-
-    for (const [second, content] of [
-      [0, 1],
-      [1, 2],
-      [2, 1],
-    ] as const) {
-      const { segments } = r.draw({ at: at(second) });
-      expect(segments.has("sparkleOnly")).toBe(content === 2);
-      expect([...segments.keys()].filter(isDebugSample)).toHaveLength(
-        3 * content,
-      );
-    }
-  } finally {
-    r.dispose();
-  }
+test("a closed Debug suppresses stale children restored by navigation", () => {
+  const opened = new Set([ANIMATION_KEY, PREVIEW_SEGMENTS, PREVIEW_MULTIPLIER]);
+  const tools = () =>
+    debugTools((key) => (opened.has(key) ? DISCLOSURE_OPEN : null));
+  expect(tools()).toEqual({ open: false, animation: false, samples: "off" });
+  opened.add(DEBUG_KEY);
+  expect(tools()).toEqual({ open: true, animation: true, samples: "both" });
 });
 
-test("the compiled preset has no samples by default and its preview uses the drawn sample layout", async () => {
-  const r = buildRig({
-    base: DEFAULT_DSL_CONFIG,
-    source: `{
+test.each([
+  ["off", 0, 0],
+  ["add", 16, 16],
+  ["multiply", 6, 3],
+  ["both", 70, 67],
+] as const)(
+  "the %s compile places exactly the requested cells after each preset's content",
+  (choice, normal, compact) => {
+    const r = buildRig({
+      base: DEFAULT_DSL_CONFIG,
+      source: `{
       segments: { previewProbe: { template: '{{ layoutPreview }}' } },
       root: { h: ['directory', 'previewProbe'] },
+      presets: { compact: { root: 'model' } },
     }`,
-  });
-  const draw = () => r.draw({ opts: { width: 400 } });
-  const click = (label: string) => r.click(link(draw().frame, label));
-  const preview = (drawn: ReturnType<typeof draw>) =>
-    drawn.segments
-      .get("previewProbe")!
-      .map((cell) => cell.plain)
-      .join("\n");
-  try {
-    const base = draw();
-    const originalPreview = preview(base);
-    const compiledNames = [...r.compiled.roots.values()].flatMap((root) => [
-      ...segmentsIn(root),
-    ]);
-    expect(compiledNames).toContain("previewProbe");
-    expect(compiledNames.filter(isDebugSample)).toEqual([]);
-
-    for (const label of ["🍫", "􀅴", "Debug", "+16"]) await click(label);
-    const shown = draw();
-    const names = [...shown.segments.keys()].filter(isDebugSample);
-    expect(names).toEqual(
-      Array.from({ length: 16 }, (_, i) => debugSampleName(i)),
-    );
-    expect(preview(shown)).toBe(
-      originalPreview +
-        names.map((name) => " " + blockLabel(name) + " ").join(""),
-    );
-
-    await click("Debug");
-    const restored = draw();
-    expect([...restored.segments.keys()].filter(isDebugSample)).toEqual([]);
-    expect(preview(restored)).toBe(originalPreview);
-  } finally {
-    r.dispose();
-  }
-});
+      samples: choice,
+    });
+    try {
+      const placed = (name: string) => {
+        const root = r.compiled.roots.get(name);
+        if (!root) throw new Error(`Missing layout for ${name}`);
+        return segmentsUnder(root).map((node) => node.name);
+      };
+      const expected = (count: number) =>
+        Array.from({ length: count }, (_, i) => debugSampleName(i));
+      if (choice === "off")
+        expect(Object.keys(r.compiled.segments).filter(isDebugSample)).toEqual(
+          [],
+        );
+      for (const [preset, last, count] of [
+        ["default", "previewProbe", normal],
+        ["compact", "model", compact],
+      ] as const) {
+        const names = placed(preset);
+        expect(names).toContain(last);
+        expect(names.filter(isDebugSample)).toEqual(expected(count));
+        expect(
+          names.slice(names.indexOf(last) + 1).filter(isDebugSample),
+        ).toHaveLength(count);
+      }
+      const { segments } = r.draw();
+      expect([...segments.keys()].filter(isDebugSample)).toEqual(
+        expected(normal),
+      );
+      const preview = segments
+        .get("previewProbe")
+        ?.map((cell) => cell.plain)
+        .join("\n");
+      expect(preview).toContain(
+        ["previewProbe", ...expected(normal)]
+          .map((name) => " " + blockLabel(name) + " ")
+          .join(""),
+      );
+    } finally {
+      r.dispose();
+    }
+  },
+);
 
 test.each([42, 180])(
   "Segments adds temporary cells to the flow at %i columns, independently of Animation",
@@ -234,7 +216,7 @@ test.each([42, 180])(
     const bar = () => r.render().rows.filter((row) => row.kind === "bar");
     try {
       await click("🍫");
-      await click("􀅴");
+      await click(ABOUT_BUTTON);
       await click("Debug");
       const original = bar();
       expect(textOf(r.render())).toContain("Segments · +16  x4");
@@ -267,8 +249,8 @@ test.each([42, 180])(
       expect(textOf(r.render())).toContain("Animation ▾");
       for (const [exit, ...back] of [
         ["Debug"],
-        ["􀅴", "􀅴"],
-        ["✖", "🍫", "􀅴"],
+        [ABOUT_BUTTON, ABOUT_BUTTON],
+        ["✖", "🍫", ABOUT_BUTTON],
       ] as const) {
         await click("+16");
         await click(exit);
@@ -297,7 +279,7 @@ test("previewing a motion leaves a pending draft, its history and its file untou
     const draft = r.sessionState.picked(SID);
     expect(draft.size).toBeGreaterThan(0);
     const history = durable.history(SID);
-    await click("􀅴");
+    await click(ABOUT_BUTTON);
     await click("Debug");
     expect(textOf(draw())).not.toMatch(/Shatter|Recoil|Scramble|¼×/);
     await click("+16");
@@ -310,14 +292,14 @@ test("previewing a motion leaves a pending draft, its history and its file untou
     await click("Flash");
     expect(textOf(draw())).toContain("Debug ▾");
     expect(textOf(draw())).toContain(debugSampleLabel(0));
-    await click("􀅴");
+    await click(ABOUT_BUTTON);
     expect(textOf(draw())).toContain("padding");
     await showTab(r, "look");
     await click("switch");
     await click("Shatter → Scramble");
-    expect(textOf(draw())).not.toContain("􀅴");
+    expect(textOf(draw())).not.toContain(ABOUT_BUTTON);
     await click("🍫");
-    await click("􀅴");
+    await click(ABOUT_BUTTON);
     await click("Debug");
     await click("Animation");
     expect(textOf(draw())).toContain("[¼×]");
@@ -328,7 +310,7 @@ test("previewing a motion leaves a pending draft, its history and its file untou
     await click("Debug");
     expect(textOf(draw())).toContain("Debug ▸");
     expect(textOf(draw())).not.toContain("Recoil");
-    await click("􀅴");
+    await click(ABOUT_BUTTON);
     expect(textOf(draw())).toContain("arrange");
     expect(r.sessionState.picked(SID)).toEqual(draft);
     expect(durable.history(SID)).toEqual(history);

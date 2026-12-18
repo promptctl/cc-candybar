@@ -1,5 +1,8 @@
 import { originKey } from "../../src/config-hint";
-import { SETTINGS_TRANSITION_KEY } from "../../src/config/reserved-names";
+import { sameLayoutSource } from "../../src/render/frame-memory";
+import { EDIT_MODE_ARRANGE } from "../../src/config/loader/edit-mode";
+import { DISCLOSURE_OPEN, DISCLOSURE_CLOSED } from "../../src/config/disclosure";
+import { DEBUG_KEY, EDIT_MODE_KEY, PREVIEW_SEGMENTS, SETTINGS_TRANSITION_KEY, debugSampleName } from "../../src/config/reserved-names";
 import type { SettingsTransition } from "../../src/renderer-interface/settings-transition";
 import { daemonFactsOf } from "../../scripts/lib/draw-fixtures/daemon-facts";
 import fs from "node:fs";
@@ -43,6 +46,41 @@ import {
 } from "../helpers/renderer-turns";
 
 describe("a draw", () => {
+  test("a lone Arrange help row keeps its fit and motion identity through a preview", async () => {
+    const t = renderer();
+    const context = checked(undefined, "config.json5", { termCols: 180 });
+    fs.writeFileSync(path.join(dir, "config.json5"), JSON.stringify({
+      root: { v: [{ h: ["directory", "model"] }, { h: ["context"], when: "{{ false }}" }] },
+    }));
+    const frame = async () => {
+      const present = presentOf(answered(await request(t, READ, context)).effects);
+      answered(await done(t.r, present, true));
+      const layout = presentation(t.rig, "request");
+      if (!layout) throw new Error("No presented layout");
+      return layout.record;
+    };
+    await frame();
+    const { sessionState, cache } = t.rig;
+    sessionState.set(SESSION, EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
+    sessionState.set(SESSION, DEBUG_KEY, DISCLOSURE_OPEN);
+    const before = await frame();
+    const row = (record: typeof before) => [...record.fitted].find(([, fit]) =>
+      fit.cells.some((cell) => cell.placement.id === "edit.help"),
+    )?.[0];
+    expect(row(before)).toBeDefined();
+    let previous = before;
+    for (const pick of [DISCLOSURE_OPEN, DISCLOSURE_CLOSED]) {
+      sessionState.set(SESSION, PREVIEW_SEGMENTS, pick);
+      cache.settleViews();
+      expect(presentation(t.rig, "request")?.record === previous).toBe(true);
+      const after = await frame();
+      expect(after.placements.has(debugSampleName(0))).toBe(pick === DISCLOSURE_OPEN);
+      expect(sameLayoutSource(before.source, after.source)).toBe(true);
+      expect(row(after)).toBe(row(before));
+      previous = after;
+    }
+  });
+
   // [LAW:effects-at-boundaries] What a draw made comes back as values, and
   // only the turn that drew it keeps them.
   test("drawn twice from the same state and instant is the same frame and memory, and leaves the renderer as it found it", async () => {

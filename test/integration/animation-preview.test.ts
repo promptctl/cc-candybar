@@ -1,4 +1,4 @@
-import { debugSampleLabel } from "../../src/config/debug-segments";
+import { ABOUT_BUTTON, debugSampleLabel } from "../../src/config/about-labels";
 import { clickOf, linksOf } from "../../src/click/read";
 import { admitClick } from "../../src/click/wire";
 import { placementSeedOf } from "../../src/config/layout-ops";
@@ -94,7 +94,7 @@ test("Debug plays the fitted Juiced bar repeatedly, starting on delivery and sca
   bar = await settle();
   expect(body(bar)).toContain("Cranberry");
   await click("🍫");
-  await click("􀅴");
+  await click(ABOUT_BUTTON);
   expect(textOf(bar)).toContain(`Candybar v${PACKAGE_VERSION}`);
   expect(textOf(bar)).toContain("juiced statusline");
   const original = body(bar);
@@ -165,5 +165,5 @@ test("Debug plays the fitted Juiced bar repeatedly, starting on delivery and sca
   await click("Debug");
   expect(textOf(bar)).toContain("Debug ▸");
   expect(body(bar)).toBe(original);
-  expect(textOf(await frame(121))).not.toContain("􀅴");
+  expect(textOf(await frame(121))).not.toContain(ABOUT_BUTTON);
 });

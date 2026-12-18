@@ -38,7 +38,7 @@
 
 import { qualifiedLook } from "./placement-identity.js";
 import {
-  ABOUT_BUTTON,
+  ABOUT_TRIGGER,
   OUTSIDE_ABOUT,
   aboutMenu,
   STARTUP_PREVIEW,
@@ -1123,14 +1123,14 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
     segments: {
       ...ABOUT.segments,
       // [LAW:one-source-of-truth] The door's glyph becomes ✖ when open.
-      // Keep 􀅴 beside it in the same segment so any placement moves both.
+      // Keep About beside it in the same segment so any placement moves both.
       // Only the close action takes the theme's readable error red.
       [SETTINGS_ANCHOR]: {
         when: OUTSIDE_ARRANGE,
         template:
           `{{ $door := ${disclosureTriggerCall(SETTINGS_ANCHOR, templateLiteral(doorGlyph), templateLiteral(DOOR_CLOSE_GLYPH))} }}` +
           `{{ if ${disclosureTerm(SETTINGS_REF)} }}` +
-          `{{ fg (errorRedOn (bgOf)) $door }} ${ABOUT_BUTTON}` +
+          `{{ fg (errorRedOn (bgOf)) $door }} ${ABOUT_TRIGGER}` +
           `{{ else }}{{ $door }}{{ end }}` +
           DIAGNOSTICS_INDICATOR,
       },
