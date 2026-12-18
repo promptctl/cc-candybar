@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "2bb45c5753c75373d4112584510833f6e667b170",
-      "timestamp": "2026-12-18T13:27:21.821Z",
+      "sha": "8de21cb4281f7385444996bef17b1cc3dd412f0c",
+      "timestamp": "2026-12-18T13:33:47.820Z",
       "commits": [
         {
-          "sha": "2bb45c5753c75373d4112584510833f6e667b170",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T06:25:32-07:00",
-          "message": "feat(menu): group animation previews and try extra segments in Debug (#1172)\n\n* feat(menu): group animation previews and try extra segments in Debug\n\nLet Animation own playback while Debug holds the controls open. Use ordinary gated bar segments to try several lengths without changing the preset, its colours or the session draft.\n\nLit: brandon-menus-sjhy.6ua\n\n* fix(menu): draw About with the U+100174 information symbol\n\nGive the private-use character a one-cell outline in the web font so it appears even when the system font has no glyph for it.\n\nLit: brandon-menus-sjhy.6ua\n\n* fix(menu): leave About glyph rendering to local fonts\n\nPreserve U+100174, restore the stock Powerline subset and update the recorded About text without changing the replay geometry.\n\nLit: brandon-menus-sjhy.6ua\n\n* feat(debug): combine segment addition and multiplication\n\n* feat(debug): size generated flow cells from visible segments\n\n* chore(dev): add checkout Claude launch recipe\n\n* fix(debug): compile sample segments only while requested\n\n* fix(debug): compile and share preview layouts from authored placements\n\nBuild ordinary sample declarations into the compile input only while Debug requests them. Share and charge variants in the render cache and keep the existing row identity across toggles. The inspector reads the declaration used by that placement.\n\nKeep the checkout launcher separate from the Debug controls."
+          "sha": "8de21cb4281f7385444996bef17b1cc3dd412f0c",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-18T13:30:30Z",
+          "message": "chore(release): set `package.json` to 1.302.0\n\n## [1.302.0](https://github.com/promptctl/cc-candybar/compare/v1.301.0...v1.302.0) (2026-12-18)\n\n### Features\n\n* **menu:** group animation previews and try extra segments in Debug ([#1172](https://github.com/promptctl/cc-candybar/issues/1172)) ([2bb45c5](https://github.com/promptctl/cc-candybar/commit/2bb45c5753c75373d4112584510833f6e667b170))\n"
         }
       ]
     },
