@@ -83,7 +83,7 @@ export class AnimationPreviews {
     session: SessionId,
     frame: Frame,
     renderer: AnimationRenderer,
-    debugging: boolean,
+    animationOpen: boolean,
     readings: Readings,
   ): PreviewDraw | undefined {
     const request = this.active.get(session);
@@ -100,7 +100,7 @@ export class AnimationPreviews {
     );
     const here =
       request.target === "debug"
-        ? debugging
+        ? animationOpen
         : !frame.rows.some((row) => row.kind === "menu");
     if (!here || !barRows.length) return { frame, accept: accept() };
     if (request.kind === "impact")

@@ -47,6 +47,7 @@ import {
 } from "./dsl-types.js";
 import { isFixedPlacement } from "./door.js";
 import { presetByName, presetNames, presetRoot } from "./presets.js";
+import { withTrailingCells } from "./root.js";
 import { perConfigDomainsFor, type ResolvedDomain } from "./option-domain.js";
 import { controlDeclOf, settingControl } from "./setting-control.js";
 import { SESSION_KEY_TO_EFFECTIVE_VAR } from "./setting-projections.js";
@@ -88,7 +89,6 @@ import {
 } from "./menu-keys.js";
 import {
   DISCLOSURE_CLOSED,
-  DISCLOSURE_OPEN,
   DISCLOSURE_GLYPH_CLOSE,
   escapeTemplateLiteral,
   disclosureCycleAction,
@@ -96,6 +96,7 @@ import {
   disclosureStateVar,
   disclosureTerm,
   disclosureTrigger,
+  openDisclosureRef,
 } from "./disclosure.js";
 
 // [LAW:one-source-of-truth] Edit mode shows the ARRANGEMENT: every content
@@ -121,11 +122,7 @@ export const EDIT_CANCEL_SEG = `${EDIT_NS}cancel`;
 const EDIT_CHANGES_VAR = `${EDIT_NS}changes`;
 const CHANGED = `(gt .${EDIT_CHANGES_VAR} 0)`;
 const TO_KEEP = `(or ${CHANGED} (gt .${UNSAVED_VAR} 0))`;
-const EDIT_LIVE_REF: DisclosureRef = {
-  variable: EDIT_LIVE_KEY,
-  key: EDIT_LIVE_KEY,
-  member: DISCLOSURE_OPEN,
-};
+const EDIT_LIVE_REF = openDisclosureRef(EDIT_LIVE_KEY);
 // Configuring a placement shows the live output too: its settings change what
 // it draws, and a name cannot show that.
 //
@@ -834,7 +831,7 @@ function spliceContainer(node: ContainerNode, ctx: SpliceCtx): ContainerNode {
 //
 // candybar-settings-ui-aok.6 hangs edit mode's `(?)` off the same content. Its
 // body hangs on the trigger (`SegmentNode.opens`) and drops below whichever row
-// the trigger rides, so this function places ONE cell; see withTrailingCell.
+// the trigger rides, so this function places ONE cell; see withTrailingCells.
 function wrapWithPresetRows(
   splicedRoot: LayoutNode,
   presetIdent: string,
@@ -882,69 +879,9 @@ function wrapWithPresetRows(
       },
       // The `(?)`'s body drops BELOW the row the trigger rides while the
       // disclosure is open, like every other disclosure body in this codebase.
-      withTrailingCell(splicedRoot, tail),
+      withTrailingCells(splicedRoot, [tail]),
     ],
   };
-}
-
-// [LAW:one-source-of-truth] The `(?)` is a CELL, and its contract is that the
-// caller joins it to a row it ALREADY HAS. Edit mode's rows are the ones
-// spliceContainer just built, so the trigger joins the last of them. Two constraints pin that
-// placement and nothing else satisfies both:
-//
-//  - Closed help must cost no LINE. A trigger given its own vertical slot is a
-//    permanent row for the whole time edit mode is on, since a trigger's `when`
-//    is its host surface's, never its own open state (a trigger you must open in
-//    order to see could never be opened).
-//  - Closed help must not MOVE the content. A cell trailing the last row sits
-//    after every existing leaf, so no authored node's address — the position
-//    its colour derives from — changes; the reset-banner row sits above the
-//    content and is ruled out on that ground.
-//
-// A THIRD requirement decides how far the descent may go, and it outranks the
-// other two: the trigger must be visible exactly when EDIT MODE is, since a
-// trigger you must already have opened something else to reach is not a trigger.
-// A container's `when` reaches every descendant, so descending into a
-// `when`-bearing container would silently make its gate the trigger's gate.
-// Pairing beside a gated SEGMENT is a different act and stays allowed:
-// `{h: [gatedSeg, cell]}` puts the cell beside the gate rather than under it.
-// A disclosure BODY is never descended into either, by shape: it hangs on its
-// trigger segment (`SegmentNode.opens`) rather than sitting in the children
-// list, so a preset root ending in a `kind: "group"` — ordinary authoring the
-// A-grammar endorses — pairs the `(?)` beside the group's toggle, never inside
-// a body most groups default closed.
-//
-// For a root whose last row is gated the three requirements are jointly
-// unsatisfiable, so the priority is stated rather than left to whichever branch
-// the recursion happens to reach: visible (always) > no move (always, since
-// appending is still after every existing leaf) > no extra line (surrendered
-// here, in exactly the configs where riding a row was never possible).
-//
-// [LAW:dataflow-not-control-flow] Total over the node shapes with no guard: a
-// segment is a row of one that cannot hold a second cell, so it pairs into one;
-// a vertical container's rows are its children, so it descends into the last one
-// it may; anything else appends. An empty container has no last child and
-// appends, which is the same answer.
-function withTrailingCell(node: LayoutNode, cell: LayoutNode): LayoutNode {
-  if (node.kind === "segment") {
-    return {
-      kind: "container",
-      direction: "horizontal",
-      children: [node, cell],
-    };
-  }
-  const last = node.children.at(-1);
-  if (
-    node.direction === "vertical" &&
-    last !== undefined &&
-    (last.kind === "segment" || last.when === undefined)
-  ) {
-    return {
-      ...node,
-      children: [...node.children.slice(0, -1), withTrailingCell(last, cell)],
-    };
-  }
-  return { ...node, children: [...node.children, cell] };
 }
 
 // One preset's chrome-spliced root. presetRoot always yields a container —

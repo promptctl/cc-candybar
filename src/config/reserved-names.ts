@@ -32,11 +32,19 @@ export const SETTINGS_TRANSITION_KEY = `${SETTINGS_NS}settingsTransition`;
 // session reel. Their session store carries new presentation keys verbatim.
 export const DEAL_TRANSITION_KEY = `${SETTINGS_NS}dealTransition`;
 
-// [LAW:single-enforcer] Debug playback belongs to the current renderer.
+// Debug and its nested disclosures use the settings menu's lifecycle.
 export const DEBUG_KEY = `${SETTINGS_NS}debug`;
+export const ANIMATION_KEY = `${SETTINGS_NS}debugAnimation`;
+export const PREVIEW_SEGMENTS = `${SETTINGS_NS}previewSegments`;
+export const PREVIEW_MULTIPLIER = `${SETTINGS_NS}previewMultiplier`;
+const SAMPLE_PREFIX = `${SETTINGS_NS}debugSample.`;
+export const debugSampleName = (index: number): string => SAMPLE_PREFIX + index;
+export const isDebugSample = (name: string): boolean =>
+  name.startsWith(SAMPLE_PREFIX);
 export const PREVIEW_PICK = `${SETTINGS_NS}previewPick`;
 export const PREVIEW_RATE = `${SETTINGS_NS}previewRate`;
 export const LOOK_PREVIEW = `${SETTINGS_NS}lookPreview`;
+// [LAW:one-source-of-truth] The record keys owned by the current renderer.
 export const isPreviewKey = (key: string) =>
   key === PREVIEW_PICK || key === PREVIEW_RATE || key === LOOK_PREVIEW;
 

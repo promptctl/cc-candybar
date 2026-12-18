@@ -12,7 +12,6 @@ import { keyedBy } from "./keyed-by.js";
 import type { ActionDecl } from "./action.js";
 import type {
   ContainerNode,
-  DisclosureRef,
   LayoutNode,
   UnresolvedSegmentDecl,
   VariableDecl,
@@ -27,36 +26,39 @@ import {
   disclosureStateVar,
   disclosureTerm,
   disclosureTrigger,
+  openDisclosureRef,
   templateLiteral,
 } from "./disclosure.js";
 import { drawingVar, RENDERERS, RENDERER_NAMES } from "./lanes.js";
+import { ABOUT_BUTTON } from "./about-labels.js";
+import { DEBUG_ADDITION, DEBUG_MULTIPLIER } from "./debug-segments.js";
 import {
+  ANIMATION_KEY as ANIMATION,
   DEBUG_KEY as DEBUG,
   LOOK_PREVIEW,
   PREVIEW_PICK,
+  PREVIEW_MULTIPLIER,
   PREVIEW_RATE,
+  PREVIEW_SEGMENTS,
   SETTINGS_NS,
 } from "./reserved-names.js";
 
 const ABOUT = `${SETTINGS_NS}about`;
 export const ABOUT_TOGGLE = `${ABOUT}.toggle`;
-const about: DisclosureRef = {
-  key: ABOUT,
-  variable: ABOUT,
-  member: DISCLOSURE_OPEN,
-};
-const debug: DisclosureRef = {
-  key: DEBUG,
-  variable: DEBUG,
-  member: DISCLOSURE_OPEN,
-};
+const about = openDisclosureRef(ABOUT);
+const debug = openDisclosureRef(DEBUG);
+const animation = openDisclosureRef(ANIMATION);
+const SAMPLE_TOGGLES = [
+  [PREVIEW_SEGMENTS, `+${DEBUG_ADDITION}`],
+  [PREVIEW_MULTIPLIER, `x${DEBUG_MULTIPLIER}`],
+] as const;
 const renderer = `.${drawingVar("renderer")}`;
 const animated = `(eq .${drawingVar("by")} "feed")`;
 const windowed = `(eq .${drawingVar("surface")} "window")`;
 const action = (name: string, label: string) =>
   `{{ action "${name}" ${templateLiteral(label)} }}`;
 
-export const ABOUT_BUTTON = action(ABOUT, "⁈");
+export const ABOUT_TRIGGER = action(ABOUT, ABOUT_BUTTON);
 export const OUTSIDE_ABOUT = `{{ not ${disclosureTerm(about)} }}`;
 
 // [LAW:composability] Look and Debug request the same examples. Only
@@ -99,8 +101,6 @@ export const SWITCH_PREVIEW = {
     "{{ end }}",
 };
 
-// [LAW:locality-or-seam] The open door carries the switch, so both views
-// keep the same two targets. Its ordinary tabs stay where the user left them.
 export function aboutMenu(disarm: readonly string[]) {
   const close = `${LOOK_PREVIEW}.close`;
   const variables: Record<string, VariableDecl> = {
@@ -126,8 +126,20 @@ export function aboutMenu(disarm: readonly string[]) {
     [DEBUG]: disclosureCycleAction(DEBUG, DISCLOSURE_OPEN),
     [close]: { set: SETTINGS_ANCHOR, to: DISCLOSURE_CLOSED },
   };
+  // [LAW:one-type-per-behavior] All three controls are nested disclosures.
+  // Rate and replay survive the visit.
+  for (const key of [ANIMATION, ...SAMPLE_TOGGLES.map(([key]) => key)]) {
+    variables[key] = {
+      ...disclosureStateVar(key, DISCLOSURE_CLOSED),
+      within: [debug],
+    };
+    actions[key] = disclosureCycleAction(key, DISCLOSURE_OPEN);
+  }
   const segments: Record<string, UnresolvedSegmentDecl> = {
     [DEBUG]: { template: disclosureTrigger(DEBUG, "Debug ▸", "Debug ▾") },
+    [ANIMATION]: {
+      template: disclosureTrigger(ANIMATION, "Animation ▸", "Animation ▾"),
+    },
   };
   const cell = (name: string, template: string, when?: string): LayoutNode => {
     const id = `${DEBUG}.${name}`;
@@ -157,7 +169,7 @@ export function aboutMenu(disarm: readonly string[]) {
   const rates = PREVIEW_RATES.map(({ id, label }) => {
     const choose = `${DEBUG}.speed.${id}`;
     actions[choose] = { set: PREVIEW_RATE, to: id };
-    return `{{ if eq .${PREVIEW_RATE} "${id}" }}[${label}]{{ else }}${action(choose, label)}{{ end }}`;
+    return `{{ if eq .${PREVIEW_RATE} ${templateLiteral(id)} }}[${label}]{{ else }}${action(choose, label)}{{ end }}`;
   });
   const examples: ContainerNode = {
     kind: "container",
@@ -165,7 +177,7 @@ export function aboutMenu(disarm: readonly string[]) {
     children: [
       cell(
         "animations",
-        `Animations · ${rates.join("  ")}${replay.join("")}`,
+        `Speed · ${rates.join("  ")}${replay.join("")}`,
         `{{ ${animated} }}`,
       ),
       ...groups,
@@ -179,6 +191,17 @@ export function aboutMenu(disarm: readonly string[]) {
         "Transitions and effects need WebKit",
         `{{ and ${animated} (not ${windowed}) }}`,
       ),
+    ],
+  };
+  const counts = SAMPLE_TOGGLES.map(([key, label]) =>
+    disclosureTrigger(key, label, `[${label}]`),
+  );
+  const tools: ContainerNode = {
+    kind: "container",
+    direction: "horizontal",
+    children: [
+      disclosureNode(ANIMATION, animation, examples, "drop"),
+      cell("segments", `Segments · ${counts.join("  ")}`),
     ],
   };
   const body: ContainerNode = {
@@ -197,7 +220,7 @@ export function aboutMenu(disarm: readonly string[]) {
             `{{ if eq ${renderer} "${name}" }}${RENDERERS[name].label}{{ end }}`,
         ).join(""),
       ),
-      disclosureNode(DEBUG, debug, examples, "drop"),
+      disclosureNode(DEBUG, debug, tools, "drop"),
     ],
   };
   return { variables, actions, segments, body };

@@ -38,7 +38,7 @@
 
 import { qualifiedLook } from "./placement-identity.js";
 import {
-  ABOUT_BUTTON,
+  ABOUT_TRIGGER,
   OUTSIDE_ABOUT,
   aboutMenu,
   STARTUP_PREVIEW,
@@ -84,6 +84,7 @@ import {
   disclosureTerm,
   disclosureTrigger,
   disclosureTriggerCall,
+  openDisclosureRef,
   templateLiteral,
 } from "./disclosure.js";
 import { LEVEL_KEY, levelMember } from "./view-level.js";
@@ -664,11 +665,7 @@ const HAS_OTHER_LAYER = writableLayers(
 // whose body is the level choices.
 const SAVE_MENU_KEY = `${SETTINGS_NS}saveMenu`;
 const SAVE_MENU_TOGGLE = `${SAVE_MENU_KEY}.toggle`;
-const SAVE_MENU_REF: DisclosureRef = {
-  variable: SAVE_MENU_KEY,
-  key: SAVE_MENU_KEY,
-  member: DISCLOSURE_OPEN,
-};
+const SAVE_MENU_REF = openDisclosureRef(SAVE_MENU_KEY);
 // A level choice asks for its level on the level key, as a level group does;
 // the save cell's name is its asker, which no group name can spell (the loader
 // admits only an identifier as a group name), so no group of the user's opens
@@ -1126,14 +1123,14 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
     segments: {
       ...ABOUT.segments,
       // [LAW:one-source-of-truth] The door's glyph becomes ✖ when open.
-      // Keep ⁈ beside it in the same segment so any placement moves both.
+      // Keep About beside it in the same segment so any placement moves both.
       // Only the close action takes the theme's readable error red.
       [SETTINGS_ANCHOR]: {
         when: OUTSIDE_ARRANGE,
         template:
           `{{ $door := ${disclosureTriggerCall(SETTINGS_ANCHOR, templateLiteral(doorGlyph), templateLiteral(DOOR_CLOSE_GLYPH))} }}` +
           `{{ if ${disclosureTerm(SETTINGS_REF)} }}` +
-          `{{ fg (errorRedOn (bgOf)) $door }} ${ABOUT_BUTTON}` +
+          `{{ fg (errorRedOn (bgOf)) $door }} ${ABOUT_TRIGGER}` +
           `{{ else }}{{ $door }}{{ end }}` +
           DIAGNOSTICS_INDICATOR,
       },

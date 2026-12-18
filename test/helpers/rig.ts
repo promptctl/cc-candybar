@@ -16,6 +16,7 @@
 // Jest gives each test FILE its own module registry, so the sharing below spans
 // the rigs one file builds, never two files.
 
+import type { DebugSamples } from "../../src/config/debug-segments";
 import { withoutCheckout } from "./working-directory";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
@@ -77,6 +78,7 @@ export const RIG_OPTS: BuildLineOptions = {
 };
 
 export interface RigInit {
+  readonly samples?: DebugSamples;
   readonly clock?: HeldClock;
   /** The authored config, JSON5. Empty is a config that declares nothing. */
   readonly source?: string;
@@ -239,7 +241,7 @@ export function buildRig(init: RigInit = {}): Rig {
   const registry = new SourceRegistry({ store, region: SAMPLE_REGION, defaultEmptyValue: "", sessionState: view });
   const readings = readingsIn(init.env ?? {}, instantAt(clock));
   const registered = registerCompiled(
-    compileIdentityOf(drawn, registry.region),
+    compileIdentityOf(drawn, registry.region, init.samples),
     registry,
     withoutCheckout(cwd),
     sharedCompile,

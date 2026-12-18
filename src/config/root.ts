@@ -92,6 +92,35 @@ export function rootNode(root: Root): ContainerNode {
   };
 }
 
+// [LAW:single-enforcer] Arrange help and Debug samples trail the last
+// reachable row. A segment's gate and disclosure belong to that segment,
+// but a container's gate would hide anything appended inside it. In that
+// case start a row of its own, even for a single trailing cell, so adding
+// more cells later never changes a segment row into a composed row.
+export function withTrailingCells(
+  node: LayoutNode,
+  cells: readonly LayoutNode[],
+): ContainerNode {
+  const row = (children: readonly LayoutNode[]): ContainerNode => ({
+    kind: "container",
+    direction: "horizontal",
+    children,
+  });
+  if (node.kind === "segment") return row([node, ...cells]);
+  if (node.direction === "horizontal")
+    return { ...node, children: [...node.children, ...cells] };
+  const last = node.children.at(-1);
+  if (
+    last === undefined ||
+    (last.kind === "container" && last.when !== undefined)
+  )
+    return { ...node, children: [...node.children, row(cells)] };
+  return {
+    ...node,
+    children: [...node.children.slice(0, -1), withTrailingCells(last, cells)],
+  };
+}
+
 // The tree a fragment authors on its own — a whole tree as written, a rows
 // map as the rows it names — for the checks that inspect what an author
 // wrote rather than what renders.

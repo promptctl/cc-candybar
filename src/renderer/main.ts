@@ -1117,7 +1117,7 @@ function debugOf(
           store: view.store,
           registry: view.registry,
           config: view.state.config,
-          compiled: view.state.compiled,
+          compiled: view.program.compiled,
           lastRenderBySegment:
             frame !== undefined
               ? serializeSegmentCells(
