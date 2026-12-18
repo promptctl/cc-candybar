@@ -1,8 +1,9 @@
 import { diagnosticMessage } from "../../src/utils/describe-value";
+import type { QwenModel } from "../activity";
 import type { Completion, Inference, InferenceRequest, Report } from "../repair";
 
 // [LAW:effects-at-boundaries] Some browsers expose WebGPU without a usable
-// adapter. This model needs half precision. Checking downloads no weights.
+// adapter. The q4f16 variants need half precision. Checking downloads no weights.
 export async function modelRequirement() {
   try {
     const adapter = await navigator.gpu?.requestAdapter();
@@ -19,13 +20,15 @@ export type Progress = (
   text: string,
   reading?: { kind: "loading"; fraction: number } | { kind: "output" },
 ) => void;
+export type WorkerRequest = { model: QwenModel["id"] } & (InferenceRequest | { type: "load" });
+
 export class Engine {
   private worker?: Worker;
   private reject?: (err: Error) => void;
   ready = false;
   constructor(
     private progress: Progress,
-    private requirement: () => string,
+    private readonly model: QwenModel,
   ) {}
 
   async load() {
@@ -40,8 +43,6 @@ export class Engine {
   };
 
   private request(request: InferenceRequest | { type: "load" }, stream?: (text: string) => void) {
-    const reason = this.requirement();
-    if (reason) throw new Error(reason + ". You can still use Candybar and the site.");
     if (this.reject) throw new Error("Qwen is already working.");
     const agent = (this.worker ??= new Worker(
       new URL("./qwen.js" + new URL(import.meta.url).search, import.meta.url),
@@ -78,7 +79,9 @@ export class Engine {
             resolve(data);
         }
       };
-      agent.postMessage(request);
+      // [LAW:no-ambient-temporal-coupling] After an interrupt the first
+      // message to a fresh worker can be inference rather than a load.
+      agent.postMessage({ ...request, model: this.model.id } satisfies WorkerRequest);
     });
   }
 

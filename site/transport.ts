@@ -697,6 +697,12 @@ export const guide: Guide = {
   setData(name,text) {
     current.daemon.written(setData(name,text));
   },
+  setQwenModel(model) {
+    if (live?.source !== "qwen") throw new Error("Open Afterglow before choosing a model.");
+    live.setQwenModel(model);
+    serial++;
+    notify();
+  },
   record(events) {
     if (!live) throw new Error("Open a live session before recording activity.");
     live.append(events);
