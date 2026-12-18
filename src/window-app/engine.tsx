@@ -33,8 +33,9 @@ interface Painter {
 }
 
 // [LAW:types-are-the-program] A view is current for the changes counted when
-// it was sampled. A failed read shows its error on one row.
-type Sample = { readonly at: number } & (
+// it was sampled, until the moment its frame says it next changes. A failed
+// read shows its error on one row, which no time changes.
+type Sample = { readonly at: number; readonly until: number } & (
   | { readonly view: PanelView; readonly error?: undefined }
   | { readonly view?: undefined; readonly error: string }
 );
@@ -80,18 +81,18 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       let metrics: { width: number; height: number } | undefined;
       let displayed: PanelView | undefined;
       let changes = 0;
+      const now = () => window.performance.now();
       const sample = (): Sample => {
         const at = changes;
+        const taken = now();
         try {
-          return {
-            at,
-            view: engine.view(source.session, {
-              gestures: WINDOW_GESTURES,
-              hover,
-            }),
-          };
+          const view = engine.view(source.session, {
+            gestures: WINDOW_GESTURES,
+            hover,
+          });
+          return { at, until: taken + view.nextChangeMs, view };
         } catch (error) {
-          return { at, error: String(error) };
+          return { at, until: Infinity, error: String(error) };
         }
       };
       const result = observable.box(sample(), { deep: false });
@@ -102,7 +103,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       const phase = () =>
         panelPhase(presence.get(), freezing.get(), rowsOf(result.get()));
       const duty = () => PANEL_DUTY[phase()];
-      const stale = () => result.get().at !== changes;
+      // A change counted since the sample is owed a redraw by a posted task.
+      // A view also goes stale on its own once its frame's next change is due.
+      const owed = () => result.get().at !== changes;
+      const stale = () => owed() || now() >= result.get().until;
       // [LAW:types-are-the-program] With no measured painter, React owns
       // the display and the next animation tick draws a fitted view.
       let paint: Painter | undefined;
@@ -201,8 +205,9 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         cancelAnimation();
         const tick = () => {
           cancelTick = nothing;
-          // A stale view is redrawn by the task already owed for it.
-          if (stale()) return;
+          // A view with changes owed is redrawn by the task posted for them.
+          // One that time has moved on is the clock's to paint or redraw.
+          if (owed()) return;
           const frame = paint?.paintNext();
           if (frame) {
             frame.commit?.();
@@ -262,7 +267,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       const Bar = observer(function Bar() {
         const current = result.get();
         const now = phase();
-        const { clock } = PANEL_DUTY[now];
+        const { clock, samples } = PANEL_DUTY[now];
         useLayoutEffect(() => {
           bar.dataset.phase = now;
         }, [now]);
@@ -277,11 +282,17 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           }
           reportPointer();
         }, [current]);
+        // [LAW:single-enforcer] A page that keeps its view current paints it
+        // too, so a panel native orders back in shows its painted picture
+        // before its clock starts. An idle page installs nothing until it is
+        // asked to return, and a frozen bar keeps the palette the handoff took.
+        useLayoutEffect(() => {
+          if (samples) installPalette();
+        }, [current, samples]);
         // [LAW:no-ambient-temporal-coupling] The clock runs exactly while this
         // effect stands, for one live view.
         useLayoutEffect(() => {
           if (!clock) return;
-          installPalette();
           displayed?.commit("presentation");
           handoff.present();
           animate(displayed?.nextChangeMs ?? Infinity);
@@ -317,10 +328,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         // geometry to install. Keep its last paint for the visible resize.
         if (!bar.clientWidth || !bar.clientHeight) return;
         fit();
-        // [LAW:single-enforcer] The phase says who owns the display. A frozen
-        // bar keeps the picture the handoff took. Every other bar refits, so
-        // a panel native orders back in shows its picture at its current size.
-        if (duty().display === "handoff") return handoff.present();
+        // [LAW:single-enforcer] Only a page that keeps its view current
+        // refits its painter. An idle page paints afresh when it is asked to
+        // return, and a frozen bar keeps the picture the handoff took.
+        if (!duty().samples) return handoff.present();
         // Refit the accepted frame without advancing the clock.
         const previous = paint;
         installPalette(previous?.presented());

@@ -18,20 +18,22 @@ enum PanelOrder: Equatable {
             guard let id = row[kCGWindowNumber as String] as? CGWindowID else { continue }
             if id == terminal {
                 if !windowAbove { return .floating }
-                // [LAW:types-are-the-program] Rows nobody can see are no place
-                // for a panel. Ordered out, it costs nothing and shows nothing
-                // stale, so an ordered-in panel is always one the person sees.
+                // [LAW:types-are-the-program] Rows that normal windows hide are
+                // no place for a panel. Ordered out, it costs nothing and shows
+                // nothing stale. Anything else that hides an ordered-in panel,
+                // such as a sibling session's panel, is read from its occlusion.
                 if area.isHidden(by: covers) { return .statuslineCovered }
                 return .relative(alreadyPlaced: sawPanel && !windowBetween)
             }
             if id == panel { sawPanel = true; continue }
             guard row[kCGWindowLayer as String] as? Int == NSWindow.Level.normal.rawValue,
                   let pid = row[kCGWindowOwnerPID as String] as? pid_t, !isHelper(pid) else { continue }
-            // A window whose bounds can't be read still stands above the
-            // terminal. It orders the panel, but it can't prove a cover.
+            // Every such window stands above the terminal and orders the panel.
+            // Only one that can be seen, with bounds that can be read, covers.
             windowAbove = true
             if sawPanel { windowBetween = true }
-            if let bounds = row[kCGWindowBounds as String] as? NSDictionary,
+            if let alpha = row[kCGWindowAlpha as String] as? Double, alpha > 0,
+               let bounds = row[kCGWindowBounds as String] as? NSDictionary,
                let frame = CGRect(dictionaryRepresentation: bounds) { covers.append(frame) }
         }
         return .hidden

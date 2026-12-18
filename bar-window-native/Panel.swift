@@ -48,7 +48,8 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     private let observeTerminal: ObserveTerminal
     private var lock: Int32 = -1
     private var availability: (WindowAvailability) -> Void = { writeWindow(.availability($0)) }
-    private var presence: PanelPresence = { _, _, drawn in drawn() }
+    // Each init sets the sink. The standalone one needs `self` to build it.
+    private var presence: PanelPresence!
     // [LAW:types-are-the-program] The standalone page draws each frame as it
     // arrives, so once it has presented one it is always current. Until then
     // a report waits for it.

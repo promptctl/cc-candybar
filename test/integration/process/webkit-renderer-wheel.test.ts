@@ -924,18 +924,39 @@ testWithVisiblePanels(
         ((await stats()) as WheelStats).panelState === "hidden",
       () => "the native owner orders a fully covered panel out",
     );
-    // An ordered-out panel can come back at any moment, so its canvas follows
-    // the terminal's cells even with its clock stopped.
-    const installs = ((await stats()) as WheelStats).paletteInstalls;
-    await show(
-      `opener.receiveWindow({...opener.testAttachments.get(${JSON.stringify(marker)}), kind:"panelMetrics", metrics:{height:17, width:8}}); return true`,
-    );
-    expect({
-      installs: ((await stats()) as WheelStats).paletteInstalls - installs,
-      painted: await show(
-        "return document.querySelector('main').classList.contains('painted')",
-      ),
-    }).toEqual({ installs: 1, painted: true });
+    // An ordered-out panel paints nothing when the terminal's cells change.
+    // Once native asks it to return, and before it answers, it reads its view
+    // again and paints it at the new size. Native still holds this one out,
+    // so it goes back to hidden after each ask. One synchronous script, so no
+    // input can arrive between the steps.
+    const refit = await show(`
+      const source = opener.testAttachments.get(${JSON.stringify(marker)});
+      const tally = () => ({...opener.wheelStats});
+      const state = (state, reason) =>
+        opener.receiveWindow({...source, kind:"panelState", state, reason});
+      const returning = () => state("covered", "Panel is returning");
+      const hidden = () => state("hidden", "Claude's statusline is covered by another window");
+      const resized = tally().paletteInstalls;
+      opener.receiveWindow({...source, kind:"panelMetrics", metrics:{height:17, width:8}});
+      const away = tally().paletteInstalls - resized;
+      // The first ask settles the input that reached the page while away.
+      returning();
+      hidden();
+      // Then an hour passes with no input, so only time moves the view on.
+      const before = tally();
+      const clock = opener.performance, real = clock.now.bind(clock);
+      Object.defineProperty(clock, "now", {configurable: true, value: () => real() + 3600000});
+      try {
+        returning();
+      } finally {
+        delete clock.now;
+      }
+      const after = tally();
+      const painted = document.querySelector("main").classList.contains("painted");
+      hidden();
+      return {away, reread: after.views - before.views,
+        installs: after.paletteInstalls - before.paletteInstalls, painted};`);
+    expect(refit).toEqual({ away: 0, reread: 1, installs: 1, painted: true });
     const { views, samples, notices } = (await stats()) as WheelStats;
     await frameRequest(daemon.sockPath, {
       ...body,
