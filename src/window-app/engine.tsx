@@ -159,7 +159,9 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         changes++;
         settle();
       };
-      // One task per change; the first after a burst settles all of it.
+      // One task per change; the first after a burst settles all of it. A
+      // task, not a frame: WebKit suspends requestAnimationFrame in a hidden
+      // child, and a covered page must still catch up.
       const tasks = new MessageChannel();
       tasks.port1.onmessage = () => settle();
       const owe = () => {
