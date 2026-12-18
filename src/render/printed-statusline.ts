@@ -5,26 +5,10 @@ import type { CheckedRenderRequest } from "../renderer-interface/request-context
 import { paneHint } from "../tmux-hint.js";
 import type { Frame, Row } from "./frame.js";
 
-type Source = Pick<CheckedRenderRequest, "sighting" | "hints">;
-const claudeStatusline = ({ sighting, hints }: Source) =>
+export const inClaudePane = ({ sighting, hints }: CheckedRenderRequest) =>
   sighting.agent === CLAUDE_CODE_AGENT_ID &&
+  paneHint(hints.tmux) !== null &&
   roleOf(hints.client ?? null) === "statusline";
-
-export const inClaudePane = (source: Source) =>
-  claudeStatusline(source) && paneHint(source.hints.tmux) !== null;
-
-// The statusline client reports its own parent. A renderer, the host's
-// environment and a second conversation in the same cwd cannot identify it.
-export function directWindowPid(source: Source): number | undefined {
-  const { sighting, hints } = source;
-  return claudeStatusline(source) &&
-    hints.tmux === null &&
-    !hints.ssh &&
-    sighting.pid &&
-    sighting.pid === hints.parentPid
-    ? sighting.pid
-    : undefined;
-}
 
 // [LAW:one-source-of-truth] Claude 2.1.332 removes leading zero-width text,
 // reassigns link IDs and can truncate the right edge. Combining grapheme
@@ -36,29 +20,6 @@ const poll = joiner.repeat(2),
   end = joiner.repeat(4);
 const onePoll = joiner.repeat(5),
   onePush = joiner.repeat(6);
-
-// [LAW:one-source-of-truth] Accessibility sees all the terminal's windows.
-// Tag each edge with the same process identity as the placement request.
-// The ANSI encoder removes variation selectors. These invisible combining
-// marks survive it and Claude together on one cluster. Twelve base-three
-// digits distinguish five edge roles for each five-digit process ID.
-export function directStatusline(pid: number) {
-  const alphabet = [joiner, "\u17b4", "\u17b5"];
-  const edge = (role: number) =>
-    joiner +
-    Array.from(
-      (pid * 5 + role).toString(3).padStart(12, "0"),
-      (d) => alphabet[Number(d)],
-    ).join("");
-  return {
-    pid,
-    poll: edge(0),
-    juiced: edge(1),
-    end: edge(2),
-    onePoll: edge(3),
-    oneJuiced: edge(4),
-  };
-}
 
 function marked(row: Row<string>, selector: string): Row<string> {
   const at = row.runs.findIndex((run) => /\S/u.test(run.text));
@@ -98,18 +59,13 @@ export function reserveStatusline<Link>(
 export function markStatusline(
   frame: Frame<string>,
   via: "poll" | "juiced",
-  pid?: number,
 ): Frame<string> {
   const rows = [...frame.rows];
   if (!rows.length) return frame;
-  const marks =
-    pid === undefined
-      ? { poll, juiced: pushed, end, onePoll, oneJuiced: onePush }
-      : directStatusline(pid);
-  const first = marks[via];
-  const single = via === "poll" ? marks.onePoll : marks.oneJuiced;
+  const first = via === "poll" ? poll : pushed;
+  const single = via === "poll" ? onePoll : onePush;
   rows[0] = marked(rows[0]!, rows.length === 1 ? single : first);
-  if (rows.length > 1) rows[rows.length - 1] = marked(rows.at(-1)!, marks.end);
+  if (rows.length > 1) rows[rows.length - 1] = marked(rows.at(-1)!, end);
   return { ...frame, rows };
 }
 

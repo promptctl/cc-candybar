@@ -3,16 +3,6 @@
 // `floor(rows / 2) − 1` rows that the prompt box (3 rows) and the hint line
 // (1 row) share with the statusline.
 
-import { RichText } from "@promptctl/rich-js";
-import { contextOf } from "../helpers/main-renderer";
-import { CLAUDE_CODE_AGENT_ID } from "../../src/agents/claude-code";
-import { composeBar } from "../../src/render/frame";
-import {
-  directStatusline,
-  directWindowPid,
-  markStatusline,
-  reserveStatusline,
-} from "../../src/render/printed-statusline";
 import {
   paneSplitOf,
   splitStatuslineRows,
@@ -94,57 +84,3 @@ describe("statuslineBound", () => {
       expect(() => stripRowsOf(rows)).toThrow(RangeError);
   });
 });
-
-test("direct placement belongs to the local statusline client of this Claude process", () => {
-  const request = contextOf("local");
-  const sighting = {
-    ...request.sighting,
-    agent: CLAUDE_CODE_AGENT_ID,
-    pid: 317,
-  };
-  const hints = {
-    ...request.hints,
-    tmux: null,
-    ssh: false,
-    parentPid: 317,
-    client: undefined,
-  };
-  const pid = (override: Partial<typeof request.hints>) =>
-    directWindowPid({ sighting, hints: { ...hints, ...override } });
-  expect(pid({})).toBe(317);
-  expect(pid({ ssh: true })).toBeUndefined();
-  expect(pid({ parentPid: 318 })).toBeUndefined();
-  expect(
-    pid({ tmux: { socket: "/s", pane: "%7", server: 9, truecolor: null } }),
-  ).toBeUndefined();
-});
-
-test.each(["poll", "juiced"] as const)(
-  "direct %s edges survive ANSI encoding without moving the cells",
-  (via) => {
-    const pid = 97834;
-    const tags = directStatusline(pid);
-    const frame = {
-      depth: "none",
-      rows: [{ kind: "bar", runs: [{ text: " \ue0b0 bar" }] }],
-      nextChange: Infinity,
-      motion: "still",
-      pending: [],
-    } as const;
-    const single = composeBar(markStatusline(frame, via, pid));
-    const mark = via === "poll" ? tags.onePoll : tags.oneJuiced;
-    expect(single).toContain(mark);
-    expect(new RichText(single).cellLength).toBe(
-      new RichText(composeBar(frame)).cellLength,
-    );
-
-    const tall = reserveStatusline<string>(frame, 9, 4);
-    const printed = composeBar(markStatusline(tall, via, pid));
-    expect(printed.split("\n")[0]).toContain(tags[via]);
-    expect(printed.split("\n")[3]).toContain(tags.end);
-    expect(printed.replace(tags[via], "").replace(tags.end, "")).toBe(
-      composeBar(tall),
-    );
-    expect(printed).not.toContain(directStatusline(pid + 1).end);
-  },
-);

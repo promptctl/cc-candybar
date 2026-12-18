@@ -222,12 +222,8 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
             break;
           case "panelAvailability":
           case "panelState":
-            if (event.kind === "panelState") {
-              if (event.state === "ready") failures.delete(event.session);
-              options.observed(
-                `panel sid=${JSON.stringify(event.session)} ${event.state} ${event.reason}`.trimEnd(),
-              );
-            }
+            if (event.kind === "panelState" && event.state === "ready")
+              failures.delete(event.session);
             panel.geometry(event);
             break;
           case "attachedPresented":

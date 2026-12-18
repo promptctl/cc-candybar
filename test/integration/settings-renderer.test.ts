@@ -108,12 +108,7 @@ describe("the renderer", () => {
 
   test("a local Claude outside tmux offers a process-bound restart only on the juiced row", async () => {
     const { r } = await openRenderer({
-      displays: {
-        ...NO_DISPLAY_ISSUES,
-        attached: false,
-        relaunchPid: 314,
-        directWindow: true,
-      },
+      displays: { ...NO_DISPLAY_ISSUES, attached: false, relaunchPid: 314 },
     });
     try {
       const frame = r.render();
@@ -123,10 +118,6 @@ describe("the renderer", () => {
       expect(
         effectsOf(linkOf(frame, "native")!.url).map((e) => e.verb),
       ).not.toContain("attach-renderer");
-      expect(
-        effectsOf(linkOf(frame, "web")!.url).map((e) => e.verb),
-      ).not.toContain("attach-renderer");
-      expect(linkOf(frame, "tmux")).toBeUndefined();
     } finally {
       r.dispose();
     }
@@ -143,7 +134,7 @@ describe("the renderer", () => {
         "needs Claude Code running in a tmux pane",
       );
       expect(rowOf(frame, "web")).toContain(
-        "needs a local Claude session on macOS",
+        "needs Claude Code running in a tmux pane",
       );
       for (const name of ["juiced", "tmux", "web"] as const)
         expect(linkOf(frame, name)).toBeUndefined();

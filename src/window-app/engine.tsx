@@ -206,9 +206,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         useLayoutEffect(() => {
           displayed = result.view;
           revision++;
-          // A cold attachment can render before its session arrives. Only
-          // an actual drawing can ask Claude to reserve its footprint.
-          const rows = displayed ? panelHeight(displayed.rows, height) : height;
+          const rows = displayed ? panelHeight(displayed.rows, height) : 1;
           if (rows !== height) {
             height = rows;
             tell({ ...source, kind: "contentHeight", rows });

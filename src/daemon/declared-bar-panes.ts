@@ -3,7 +3,12 @@ import { createAtom } from "mobx";
 import type { DeclaredLane } from "../config/lanes.js";
 import { deliveredWithMouse } from "../bar-pane/pointer.js";
 import type { TmuxHint } from "../tmux-hint.js";
-import { paneKey, SERVER_REPLACED, sighting } from "../tmux-hint.js";
+import {
+  paneKey,
+  SERVER_REPLACED,
+  sighting,
+  type SessionPane,
+} from "../tmux-hint.js";
 import type { Timekeeper } from "../time.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import type { SessionId } from "./foundations/session-id.js";
@@ -38,7 +43,7 @@ const paneChoice = (lanes: Lanes, session: SessionId | null): PaneChoice => {
 };
 
 interface Dependencies {
-  windowOf(sid: SessionId): WindowDemand["target"];
+  paneOf(sid: SessionId): SessionPane;
   host: BarPaneHost;
   edge: BarPaneEdge;
   clock: Pick<Timekeeper, "detach" | "monotonic">;
@@ -227,8 +232,8 @@ export class DeclaredSurfaces {
     for (const [sid, declared] of Object.entries(this.lanes))
       if (declared.lane === "window") sessions.add(sid as SessionId);
     for (const sid of sessions) {
-      const reported = this.deps.windowOf(sid);
-      const target: WindowDemand["target"] =
+      const reported = this.deps.paneOf(sid);
+      const target: SessionPane =
         reported.kind === "pane" &&
         sighting(this.views.get(reported.hint.socket), reported.hint).kind ===
           "replaced"

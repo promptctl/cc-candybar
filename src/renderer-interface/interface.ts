@@ -684,7 +684,6 @@ export type FeedFrame<Body = WireFrame> =
   | { readonly kind: "failed"; readonly message: string };
 
 export interface TerminalFit {
-  readonly directPid?: number;
   readonly transitions: boolean;
   readonly parts: ReadonlyArray<
     ReadonlyArray<

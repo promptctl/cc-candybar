@@ -50,18 +50,14 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     private var fitted = CGSize.zero
     private var viewers = [Viewer: WatchedViewer]()
     private var selected: Viewer?
-    private var direct: DirectStatusline?
-    private var located: DirectPlacement?
     private var observation: TerminalObservation {
-        if let located { return located.observation }
-        guard let selected else { return .hidden("Waiting for terminal placement") }
+        guard let selected else { return .hidden("Claude's tmux pane is not on screen") }
         return viewers[selected]?.observation ?? .locating
     }
     private var placement: Placement = .hidden
     private var loaded = false
     private var revision = 0
     private var lastState = ""
-    private var lastPrinted: WindowPrinted?
     private var metrics = CGSize.zero
     init(page: URL, lockPath: String, configuration: WKWebViewConfiguration = WKWebViewConfiguration(),
          observeTerminal: @escaping ObserveTerminal = { pid, tty, report in
@@ -120,7 +116,6 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     func retire() {
         loaded = false
         stacking.hide()
-        direct = nil
         viewers.removeAll()
         panel.close()
     }
@@ -164,12 +159,10 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
 
     private func state(_ kind: String, _ reason: String = "") {
         let token = kind + "\n" + reason
-        let printed = kind == "ready" ? located?.printed : nil
-        guard token != lastState || printed != lastPrinted else { return }
+        guard token != lastState else { return }
         lastState = token
-        lastPrinted = printed
         switch kind {
-        case "ready": emit(.ready(WindowReady(printed: printed)))
+        case "ready": emit(.ready(WindowReady()))
         case "hidden": emit(.hidden(WindowHidden(reason: reason)))
         case "unavailable": emit(.unavailable(WindowUnavailable(reason: reason)))
         default: fail("Unknown window state " + kind)
@@ -188,7 +181,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         case let .unavailable(reason): hide("unavailable", reason)
         case let .visible(id, _, grid):
             guard case let .inset(x, y, width, height) = placement else {
-                hide("hidden", "Waiting for Claude to print the statusline"); return
+                hide("hidden", "Claude's tmux pane is not on screen"); return
             }
             let cells: CellGrid
             switch grid {
@@ -220,32 +213,6 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
             }
             if relatedMetrics != nil && fitted != cell { return }
             stacking.attach(to: id, contentReady: relatedMetrics != nil)
-        }
-    }
-
-    private func follow(_ statusline: WindowStatusline) {
-        viewers.removeAll()
-        selected = nil
-        placement = .hidden
-        located = DirectPlacement(observation: .locating)
-        align()
-        do {
-            let observer = try DirectStatusline(statusline) { [weak self] measurement in
-                guard let self else { return }
-                self.located = measurement
-                // An incoming panel waits for Claude to print its reservation.
-                // A panel already on screen can follow the return to Juiced.
-                if let printed = measurement.printed, printed.via == .poll || self.fitted != .zero,
-                   case let .visible(_, _, .measured(grid)) = measurement.observation {
-                    self.placement = .inset(column: 0, row: printed.top, width: grid.columns, height: printed.rows)
-                } else { self.placement = .hidden }
-                self.align()
-            }
-            direct = observer
-            observer.start()
-        } catch {
-            located = DirectPlacement(observation: .unavailable(error.localizedDescription))
-            align()
         }
     }
 
@@ -308,17 +275,10 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         case let .clients(value):
             try observe(value.clients.map { try Viewer(pid: $0.pid, tty: $0.tty) })
         case let .layout(value):
-            direct = nil
-            located = nil
+            selected = value.placement == .hidden ? nil : try Viewer(pid: value.pid, tty: value.tty)
             switch value.placement {
-            case .direct:
-                guard let statusline = value.statusline else { throw LocationFailure("Missing direct statusline") }
-                return follow(statusline)
-            case .hidden:
-                selected = nil
-                placement = .hidden
+            case .hidden: placement = .hidden
             case .inset:
-                selected = try Viewer(pid: value.pid, tty: value.tty)
                 guard let x = value.column, let y = value.row, let width = value.width, let height = value.height,
                       x >= 0, y >= 0, width > 0, height > 0 else { throw LocationFailure("Invalid statusline cell bounds") }
                 placement = .inset(column: x, row: y, width: width, height: height)

@@ -7,7 +7,7 @@ func attribute(_ node: AXUIElement, _ name: String) -> CFTypeRef? {
     return result
 }
 
-func unpack<T>(_ value: CFTypeRef?, _ type: AXValueType, into target: inout T) -> Bool {
+private func unpack<T>(_ value: CFTypeRef?, _ type: AXValueType, into target: inout T) -> Bool {
     guard let value, CFGetTypeID(value) == AXValueGetTypeID() else { return false }
     let ax = unsafeBitCast(value, to: AXValue.self)
     guard AXValueGetType(ax) == type else { return false }
@@ -72,7 +72,10 @@ func accessibleWindow(app: AXUIElement, frame: CGRect) -> AXUIElement? {
     return matches.count == 1 ? matches.first : nil
 }
 
-func textViewports(in window: AXUIElement, frame: CGRect) -> [TextViewport] {
+func measureGrid(window: AXUIElement, frame: CGRect, session: TerminalSession, terminal: LocalTerminal, tty: TTYGrid, watchScroll: (AXUIElement) -> Bool) -> GridMeasurement {
+    guard session.nativeSplits == 1 else {
+        return .unavailable("Several native \(terminal.name) splits share this tab; the cell grid is ambiguous")
+    }
     var viewports = [TextViewport]()
     var visited = Set<AXUIElement>()
     func walk(_ node: AXUIElement, clip: CGRect, scrollBar: AXUIElement?) {
@@ -103,14 +106,6 @@ func textViewports(in window: AXUIElement, frame: CGRect) -> [TextViewport] {
         }
     }
     walk(window, clip: frame, scrollBar: nil)
-    return viewports
-}
-
-func measureGrid(window: AXUIElement, frame: CGRect, session: TerminalSession, terminal: LocalTerminal, tty: TTYGrid, watchScroll: (AXUIElement) -> Bool) -> GridMeasurement {
-    guard session.nativeSplits == 1 else {
-        return .unavailable("Several native \(terminal.name) splits share this tab; the cell grid is ambiguous")
-    }
-    let viewports = textViewports(in: window, frame: frame)
     guard viewports.count == 1, let viewport = viewports.first else {
         return .unavailable("\(terminal.name) does not expose a unique terminal text viewport")
     }

@@ -112,7 +112,7 @@ Open the [motion playground](https://promptctl.github.io/cc-candybar/main/motion
 
 ### Floating window on macOS
 
-Open **🎨 look → 📺 renderer** in a local Claude Code session and choose **WebKit window** (`globals.renderer: "web"` in a config file). WebKit keeps Claude running in the same terminal. Use **Save** to keep it in the configuration file. Candybar places the window over the rows Claude Code actually printed, leaving the prompt and hint visible. The bar stays above its terminal when you click into it and leaves keyboard focus there. A window raised over the terminal also covers the bar. Choose **native statusline** to close the window.
+In a local tmux session, open **🎨 look → 📺 renderer** and choose **WebKit window** (`globals.renderer: "web"` in a config file). The choice applies to this session immediately. Use **Save** to keep it in the configuration file. Candybar places the window over the rows Claude Code actually printed, leaving the prompt and hint visible. The bar stays above its terminal when you click into it and leaves keyboard focus there. A window raised over the terminal also covers the bar. Choose **native statusline** to close the window.
 
 To see the switch, choose **juiced statusline** in the same picker, then choose **WebKit window** to go back. Save any draft first. If Claude needs to restart, Candybar resumes the conversation before the animation begins. Once Juiced takes over, the window closes. Enable **fade in/out** for both renderers and turn off Reduce Motion to see the effect.
 
@@ -124,9 +124,7 @@ WebKit uses the terminal’s text size. When a menu needs more space, Candybar r
 
 The **WebKit window** follows Claude’s printed rows as the transcript grows. The helper uses macOS Accessibility to measure terminal cells. When a window cannot be placed, Claude Code keeps its interactive bar and diagnostics show the reason. Existing configs can remove `windowPlacement`.
 
-Outside tmux, the terminal must expose visible text and cell positions through macOS Accessibility. Allow Candybar access under **System Settings → Privacy & Security → Accessibility**. Candybar finds the printed statusline in the selected tab without a terminal scripting API.
-
-Inside tmux, iTerm2 and Terminal.app report cell positions through Accessibility. Kitty uses its authorized local remote-control socket. When Ghostty or WezTerm supplies grid dimensions without a cell origin, Candybar estimates the side margins from the space around the grid. WezTerm also assumes its default half-row of bottom padding. Custom padding can shift the inset. In WezTerm the bar can stay visible during GUI scrollback.
+iTerm2 and Terminal.app report cell positions through Accessibility. Kitty uses its authorized local remote-control socket. When Ghostty or WezTerm supplies grid dimensions without a cell origin, Candybar estimates the side margins from the space around the grid. WezTerm also assumes its default half-row of bottom padding. Custom padding can shift the inset. In WezTerm the bar can stay visible during GUI scrollback.
 
 ## Record and replay a renderer
 
@@ -221,7 +219,7 @@ The DSL config picks a base palette via `globals.palette` (e.g. `textual-dark`, 
 
 ## Installation
 
-Requires Node.js 20.19+ (within the 20.x line) or 22.12+, Claude Code, and Git 2.0+. The tmux pane bar and WebKit placement inside tmux need tmux 3.4 or later. For best display, install a [Nerd Font](https://www.nerdfonts.com/) so the powerline glyphs render correctly.
+Requires Node.js 20.19+ (within the 20.x line) or 22.12+, Claude Code, and Git 2.0+. The tmux pane bar and the WebKit window need tmux 3.4 or later. For best display, install a [Nerd Font](https://www.nerdfonts.com/) so the powerline glyphs render correctly.
 
 ### Manual setup
 

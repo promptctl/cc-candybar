@@ -3,11 +3,7 @@
 // returned, and answers the client with the one frame presented for it, in the
 // encoding the client asked for.
 
-import {
-  directWindowPid,
-  inClaudePane,
-  markStatusline,
-} from "../render/printed-statusline.js";
+import { inClaudePane, markStatusline } from "../render/printed-statusline.js";
 import { nothing } from "../utils/nothing.js";
 import type {
   Notification,
@@ -477,16 +473,9 @@ export async function answerStatusline(
       // [LAW:one-source-of-truth] The mailbox that presented this frame is
       // the authority on its publisher, independent of later session moves.
       const frame = publish(presented.frame, { renderer: host.name, session });
-      // A direct panel waits for its first reservation. Keep marking
-      // polls until it retires, including those before Juiced takes over.
-      const pid = directWindowPid(req);
-      const direct =
-        pid && collector.documentOf(session).displays.windowRows
-          ? pid
-          : undefined;
       resp = RENDER_ANSWERS[req.encoding](
-        req.encoding === "ansi" && (direct || inClaudePane(req))
-          ? markStatusline(frame, "poll", direct)
+        req.encoding === "ansi" && inClaudePane(req)
+          ? markStatusline(frame, "poll")
           : frame,
       );
     } catch (e) {

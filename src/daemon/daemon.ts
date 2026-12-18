@@ -74,7 +74,6 @@ import {
 } from "./tmux-source-authority.js";
 import { LaunchedSessions } from "./launched-sessions.js";
 import type { ProcessProbe } from "../proc/process-fingerprint.js";
-import { directWindowPid } from "../render/printed-statusline.js";
 import { paneHint, paneKey, tmuxPaneOf, type TmuxHint } from "../tmux-hint.js";
 import {
   span,
@@ -130,7 +129,7 @@ import {
 } from "./environment-output.js";
 import { RendererRecordings } from "./renderer-recording.js";
 import type { RecordingFile } from "./recording-file.js";
-import { RENDERERS, type RendererEngine } from "../config/lanes.js";
+import type { RendererEngine } from "../config/lanes.js";
 import {
   engineInstance,
   rendererNameOf,
@@ -360,7 +359,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // the host process. All renderers of this host share this clock identity.
   const hostClock = randomUUID();
   const { bundle, memoryLimitBytes, clock, exit, paths, host } = inputs;
-  const macTerminal =
+  const keyboard =
     process.platform === "darwin" && inputs.nativeWindowSupported
       ? installedWindowHelper(bundle.path)
       : undefined;
@@ -835,9 +834,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     printed: (session) => {
       const req = frameFeeds.latest(session);
       const pane = req && paneHint(req.hints.tmux);
-      return pane
-        ? windowFollowers.printed(pane)
-        : windowFollowers.directRows(session);
+      return pane ? windowFollowers.printed(pane) : null;
     },
     send(session, owner, command) {
       const link = renderers.get(owner)?.link;
@@ -860,18 +857,15 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     handoffs.owner(session) ?? nameOf(session);
   const declaredSurfaces = new DeclaredSurfaces({
     presenting: () => handoffs.sessions(),
-    windowOf: (session) => {
+    paneOf: (session) => {
       const latest = frameFeeds.latest(session);
-      if (!latest)
-        return {
-          kind: "refused",
-          reason: "Waiting for Claude's statusline request",
-        };
-      if (latest.hints.tmux !== null) return tmuxPaneOf(latest.hints.tmux);
-      const pid = macTerminal && directWindowPid(latest);
-      return pid
-        ? { kind: "direct", pid }
-        : { kind: "refused", reason: "WebKit needs " + RENDERERS.web.needs };
+      return latest === null
+        ? {
+            kind: "refused",
+            reason:
+              "the daemon holds no request of this session yet, so its pane is not known",
+          }
+        : tmuxPaneOf(latest.hints.tmux);
     },
     host: { bundle: bundle.path, node: bundle.node, socket: paths.socket },
     edge: inputs.barPaneEdge(launcher),
@@ -995,7 +989,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     (session, command) => {
       const link = renderers.get(panelOf(session))?.link;
       if (link?.kind === "window") {
-        if (command.kind === "layout" && command.placement !== "hidden")
+        if (command.kind === "layout" && command.placement === "inset")
           handoffs.arrive(session, "layout");
         link.configure(session, command);
       }
@@ -1104,7 +1098,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       return {
         windowIssue: windowFollowers.issue(session),
         ...(windowRows > 0 && { windowRows }),
-        ...(macTerminal && { macTerminal: true }),
+        ...(keyboard && { macKeyboard: true }),
         ...(windowFollowers.visible.has(session) && { windowShown: true }),
         ...(stripRows !== undefined && { stripRows }),
       };
@@ -1309,7 +1303,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           (event.state === "unavailable" ||
             (event.state === "hidden" && windowFollowers.visible.has(session)))
         )
-          handoffs.lost(session, event.state);
+          handoffs.lost(session);
         windowFollowers.geometry(session, event);
         if (event.kind === "panelState" && event.state === "ready")
           handoffs.arrive(session);
@@ -1714,7 +1708,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     relaunchSession: async (sid, pid, active) => {
       const latest = () => frameFeeds.latest(sid);
       const context = sessionBook.programContextOf(sid);
-      if (!macTerminal || !context)
+      if (!keyboard || !context)
         throw new BadVerbArgs(
           "The session no longer reports a terminal that can restart Claude",
         );
@@ -1722,7 +1716,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       try {
         await acts.inKeyboardTurn(() =>
           attachRelaunch({
-            keyboard: macTerminal,
+            keyboard,
             sid,
             pid,
             latest,

@@ -271,7 +271,7 @@ function encodeFeed(
           json: JSON.stringify(
             encode[LANES[lane].encoding](
               lane === "statusline" && frame.terminal
-                ? markStatusline(cells, "juiced", frame.terminal.directPid)
+                ? markStatusline(cells, "juiced")
                 : cells,
             ),
           ),

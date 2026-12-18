@@ -95,7 +95,6 @@ import { type Instant } from "../utils/instant.js";
 import type { Fact } from "../facts/fact.js";
 import type { JsonValue } from "../var-system/types.js";
 import type { SourceRun } from "../var-system/sources.js";
-import { directWindowPid } from "../render/printed-statusline.js";
 import type { ViewFacts } from "../renderer-interface/request-context";
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import type { SessionSighting } from "../daemon/foundations/session-sighting.js";
@@ -113,7 +112,6 @@ import type { LayerRole } from "../config/layer-role.js";
 export type PayloadDisplays = DisplayFacts & {
   readonly attached: boolean;
   readonly relaunchPid?: number;
-  readonly directWindow?: boolean;
 };
 
 export function renderOptionsOf(
@@ -1063,9 +1061,7 @@ export function composePayload(
     displays: {
       ...facts.displays,
       attached: launcherFollows(hints),
-      ...(facts.displays.macTerminal &&
-        directWindowPid(inputs) && { directWindow: true }),
-      ...(facts.displays.macTerminal &&
+      ...(facts.displays.macKeyboard &&
         !hints.ssh &&
         !launcherFollows(hints) &&
         relaunchOf(agentOf(sighting.agent)) !== null &&
