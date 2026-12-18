@@ -52,7 +52,7 @@ The window's bar lays out every fitted row at the terminal's cell height, and th
 
 Of a native frame taller than Claude's footer, the statusline keeps the first rows. Claude clips its footer's bottom, so those are the rows it would show on its own, and they are the rows the window shows before any scrolling. Keeping the last rows puts different rows under the panel than in it.
 
-tmux reports a subscription's change at most once a second, so a panel would trail a footer that changed height by up to that long. A statusline answer Claude took, whose rows are not the ones last read in a followed pane, asks that server's one observer for a single early read. It only brings the placement sooner: a read that lands before Claude repaints finds the old rows, and the subscription still reports the new ones. An answer its client never took prints nothing, so it asks for none. Neither does one for a pane where no read has found rows: copy mode or a scrolled transcript can hide them indefinitely, and a read for each answer meanwhile finds them no sooner.
+tmux reports a subscription's change at most once a second, so a panel would trail a footer that changed height by up to that long. An early read of the server closes that gap, and nothing may depend on it: one that lands before Claude repaints finds the old rows, and the subscription still reports the new ones. It is asked for a change in the height of the answers Claude takes, never for each answer and never by comparing an answer with the rows last read. Copy mode or a scrolled transcript can hide a pane's rows indefinitely, so the rows read can differ from the answer's for as long, and a read for each answer meanwhile finds them no sooner.
 
 ## Strips
 

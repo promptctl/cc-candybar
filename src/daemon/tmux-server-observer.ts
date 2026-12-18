@@ -35,8 +35,10 @@ export interface TmuxServerObserver {
   ): TmuxObservation;
 }
 
-// A terminal program repaints within a few display frames of the write that
-// changes it. A read this long after one usually finds the change.
+// [LAW:no-ambient-temporal-coupling] A terminal program repaints within a few
+// display frames of the write that changes it, so a read this long after one
+// usually finds the change. Nothing waits on that: a read that comes too soon
+// finds the rows as they were, and the subscription reports the change.
 const EARLY_READ_MS = 50;
 
 // tmux tells a control client of a focus move in any session at once, and of

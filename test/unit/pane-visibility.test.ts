@@ -257,21 +257,31 @@ function harness() {
   return { visibility, registrations, changed, moved, log, timers };
 }
 
-test("an early read reaches its server's open client alone, and none once that client is lost or retired", () => {
-  const { visibility, registrations } = harness();
+test("an early read reaches its server's open client alone, and each asking is logged with whether a client made it", () => {
+  const { visibility, registrations, log } = harness();
   visibility.reconcile(new Set(["/a", "/b"]));
   const [a, b] = registrations;
-  visibility.readEarly("/a");
+  visibility.readEarly("/a", "pane=%1 rows=3 was=1");
   // A server the host does not observe has nothing to read.
-  visibility.readEarly("/c");
+  visibility.readEarly("/c", "pane=%2 rows=3 was=1");
   expect(a!.readEarly).toHaveBeenCalledTimes(1);
   expect(b!.readEarly).not.toHaveBeenCalled();
   a!.events.lost({ kind: "failed", reason: "the control client ended" });
-  visibility.readEarly("/a");
+  visibility.readEarly("/a", "pane=%1 rows=1 was=3");
   expect(a!.readEarly).toHaveBeenCalledTimes(1);
   visibility.reconcile(new Set());
-  visibility.readEarly("/b");
+  visibility.readEarly("/b", "pane=%3 rows=2 was=-");
   expect(b!.readEarly).not.toHaveBeenCalled();
+  expect(
+    log.mock.calls
+      .map(([, line]) => String(line))
+      .filter((line) => line.includes("early read")),
+  ).toEqual([
+    'visibility socket="/a" early read asked pane=%1 rows=3 was=1',
+    'visibility socket="/c" early read unheard pane=%2 rows=3 was=1',
+    'visibility socket="/a" early read unheard pane=%1 rows=1 was=3',
+    'visibility socket="/b" early read unheard pane=%3 rows=2 was=-',
+  ]);
 });
 
 test("an observer belongs to each interested socket until it loses its last consumer", () => {

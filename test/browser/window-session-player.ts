@@ -364,8 +364,7 @@ export async function playWindowSession(recording: WindowSession) {
             Math.abs(layout.endRunX - readyX) > 1 / 32)
         )
           fail("The pending value moved END");
-        const fault =
-          event.label.endsWith("-menu") && menuFault(panel!, layout);
+        const fault = menuFault(event.label, panel!, layout);
         if (fault) fail(fault);
         // Compare the pending width in each browser's own fonts. Record the
         // absolute position as well; emoji font advances differ by platform.

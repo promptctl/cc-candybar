@@ -727,7 +727,7 @@ const replyToRender = async (
             timedOut() ||
             clientLeft() ||
             (clientEndsAt !== null && clock.monotonic() >= clientEndsAt),
-          delivered: parts.statuslineDelivered,
+          took: parts.statuslineTaken,
         },
         facts,
         parts.selectedAfterContext,

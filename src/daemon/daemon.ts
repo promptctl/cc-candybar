@@ -1801,7 +1801,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       return { kind: "host", host: publisher.renderer };
     },
     rendererFor,
-    statuslineDelivered: (pane, rows) => windowFollowers.delivered(pane, rows),
+    statuslineTaken: (pane, rows) =>
+      windowFollowers.statuslineTaken(pane, rows),
     selectedAfterContext: async (session, first, turn, contextNotice) => {
       const previous = renderers.get(first.name);
       const route = routes.get(session);

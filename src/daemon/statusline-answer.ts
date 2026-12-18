@@ -240,9 +240,9 @@ export async function answerStatusline(
     // that states no deadline.
     readonly clientEndsAt: number | null;
     readonly gone: () => boolean;
-    // It took an answer `rows` rows tall, which it prints in `pane`. Says
-    // whether the host looks for those rows sooner for hearing it.
-    readonly delivered: (pane: TmuxHint, rows: number) => boolean;
+    // Hears that it took an answer `rows` rows tall, which it prints in
+    // `pane`.
+    readonly took: (pane: TmuxHint, rows: number) => void;
   },
   facts: RequestFacts,
   selectedAfterContext: SelectedAfterContext,
@@ -472,25 +472,17 @@ export async function answerStatusline(
       settle(ending.turn, present, reason);
     const presented = ending.answer;
     const encodeFrom = clock.monotonic();
+    // The tmux pane Claude prints this answer's marked rows in. A client that
+    // draws the frame itself has none, and neither has one outside tmux.
+    const pane = req.encoding === "ansi" ? claudePane(req) : null;
     let resp: Response;
-    // [LAW:dataflow-not-control-flow] What the client's taking this answer
-    // tells the host: nothing, unless its rows are marked in a tmux pane.
-    let taken = nothing;
+    let rows: number;
     try {
       // [LAW:one-source-of-truth] The mailbox that presented this frame is
       // the authority on its publisher, independent of later session moves.
       const frame = publish(presented.frame, { renderer: host.name, session });
-      const pane = req.encoding === "ansi" ? claudePane(req) : null;
       const printed = pane ? markStatusline(frame, "poll") : frame;
-      if (pane)
-        // [LAW:nothing-unseen] Whether it brought the next read of the pane's
-        // server forward, on the request's event beside how its answer fared.
-        taken = () =>
-          noteFacts(facts, {
-            earlyRead: recipient.delivered(pane, printed.rows.length)
-              ? "Y"
-              : "N",
-          });
+      rows = printed.rows.length;
       resp = RENDER_ANSWERS[req.encoding](printed);
     } catch (e) {
       const failure = failureOf(e);
@@ -515,8 +507,9 @@ export async function answerStatusline(
             ? null
             : `the client did not take the answer: ${delivery.lost}`,
         );
-        // An answer the client never took prints nothing to look for.
-        if (delivery.kind === "taken") taken();
+        // Claude prints only an answer its client took, and its rows are
+        // marked only in a tmux pane. The host hears of those rows alone.
+        if (pane && delivery.kind === "taken") recipient.took(pane, rows);
       },
     };
   }

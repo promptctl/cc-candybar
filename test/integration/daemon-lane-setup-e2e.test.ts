@@ -160,7 +160,9 @@ describe("tmux panes follow effective display settings", () => {
           s.snapshot = events.snapshot;
           queueMicrotask(() => publish(s));
           return {
-            readEarly: () => publish(s),
+            // No read comes sooner than this server's own publishing, so
+            // nothing here can pass by leaning on an early one.
+            readEarly() {},
             close() {
               if (s.snapshot === events.snapshot) delete s.snapshot;
             },

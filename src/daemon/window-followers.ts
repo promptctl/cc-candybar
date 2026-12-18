@@ -78,6 +78,9 @@ interface Following {
   // The followers in a row on this session that ended before it.
   readonly ended: number;
   found: boolean;
+  // The rows of the last statusline answer Claude took in its pane, once it
+  // has taken one there.
+  answered: number | null;
   readonly gone: Promise<void>;
   stop: () => void;
   stopping: boolean;
@@ -239,23 +242,28 @@ export class WindowFollowers {
   }
 
   // Claude's statusline in `pane` took an answer `rows` rows tall, which it
-  // prints within a few display frames. A follower whose panel stands on
-  // other rows there has its server read early, so the panel moves with the
-  // footer and not up to a second behind it. Says whether it asked for one.
-  // [LAW:one-source-of-truth] The rows it stands on are the last read's, the
-  // ones the follower lays out from. A pane no read has found rows in can go
-  // on hiding them, in copy mode or scrolled away, and a read for each answer
-  // meanwhile would find them no sooner than the subscription does.
-  delivered(pane: TmuxHint, rows: number): boolean {
+  // prints within a few display frames. An answer of another height than the
+  // last moves the rows a panel there stands on, which tmux reports up to a
+  // second later, so the pane's server is read early for it.
+  // [LAW:carrying-cost] Once for a change of height, never for each answer:
+  // the rows a read finds can go on differing from the answer's for as long
+  // as the pane hides them, in copy mode or scrolled away, and a read for
+  // each answer meanwhile would find them no sooner than the subscription.
+  statuslineTaken(pane: TmuxHint, rows: number): void {
     const key = paneKey(pane);
-    const followed = [...this.active].some(
-      ([session, follower]) =>
-        this.live(session, follower) && paneKey(follower.pane) === key,
-    );
-    const standing = this.printed(pane)?.rows;
-    const due = followed && standing !== undefined && standing !== rows;
-    if (due) this.servers.readEarly(pane.socket);
-    return due;
+    for (const [session, follower] of this.active) {
+      if (
+        !this.live(session, follower) ||
+        paneKey(follower.pane) !== key ||
+        follower.answered === rows
+      )
+        continue;
+      this.servers.readEarly(
+        pane.socket,
+        `pane=${pane.pane} rows=${rows} was=${follower.answered ?? "-"}`,
+      );
+      follower.answered = rows;
+    }
   }
 
   // A session parked on its follower's report that Claude's pane closed
@@ -433,6 +441,7 @@ export class WindowFollowers {
       pane,
       ended,
       found: false,
+      answered: null,
       gone: gone.promise,
       stopping: false,
       stop: () => {

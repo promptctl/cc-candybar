@@ -281,9 +281,18 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       doc.fonts.addEventListener("loadingdone", remeasure, on);
       sheet.addEventListener("load", remeasure, on);
       child.addEventListener("resize", resized, on);
-      // Scrolling moves the viewport over the bar, whose paint and motion
-      // stay where they are. Only what lies under the pointer changes.
-      doc.body.addEventListener("scroll", reportPointer, on);
+      // [LAW:one-source-of-truth] Scrolling moves the viewport over the bar,
+      // whose paint and motion stay where they are. What lies under the
+      // pointer changes, and so does where a switch playing in the viewport
+      // finds the bar, which re-measures nothing unless one is playing.
+      doc.body.addEventListener(
+        "scroll",
+        () => {
+          reportPointer();
+          handoff.present();
+        },
+        on,
+      );
       child
         .matchMedia("(prefers-color-scheme: dark)")
         .addEventListener("change", remeasure, on);

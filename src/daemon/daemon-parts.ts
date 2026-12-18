@@ -100,9 +100,8 @@ export interface DaemonParts {
     session: SessionId,
   ) => ClickTarget;
   readonly selectedAfterContext: SelectedAfterContext;
-  // Claude's statusline in `pane` took an answer `rows` rows tall. Says
-  // whether the host reads that pane's server early for it.
-  readonly statuslineDelivered: (pane: TmuxHint, rows: number) => boolean;
+  // Hears that Claude's statusline in `pane` took an answer `rows` rows tall.
+  readonly statuslineTaken: (pane: TmuxHint, rows: number) => void;
   // The renderer a statusline request is drawn by: the one its session is
   // routed to, or the one it names.
   readonly rendererFor: (

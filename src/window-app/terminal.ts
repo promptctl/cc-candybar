@@ -36,7 +36,8 @@ export function terminalDrawing(
     ...row,
     runs: row.runs.map((run) => ({ ...run, [partKey]: placement(run) })),
   }));
-  // A terminal row is one cell tall whatever the viewport holds of them.
+  // [LAW:one-source-of-truth] The terminal's cell is a row's height, whatever
+  // the viewport holds of the rows.
   const drawing = terminalProjection(bar, rows, cell);
   function hit(x: number, y: number, live: ReadonlySet<string | null>) {
     const glyph = drawing.picture.lines[Math.floor(y / cell.height)]?.find(

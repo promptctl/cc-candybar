@@ -5,12 +5,13 @@
 }
 :root { color-scheme: dark light; }
 * { box-sizing: border-box; }
-html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+html, body { width: 100%; height: 100%; margin: 0; }
+html { overflow: hidden; }
 /* [LAW:one-source-of-truth] The body is the viewport: the rows Claude printed.
  * It scrolls over the bar, which is the content: every fitted row at the
  * terminal's cell height, whatever the viewport holds of them. Both anchor
  * what is positioned inside them, so an overlay moves with the rows it covers. */
-body { position: relative; overflow-y: auto; }
+body { position: relative; overflow-x: hidden; overflow-y: auto; }
 main {
   position: relative; display: flex; flex-direction: column;
   width: 100%; min-height: 100%; overflow: hidden;

@@ -322,8 +322,15 @@ export class PaneVisibility {
 
   // [LAW:single-enforcer] The host's one observer of a server makes every
   // read of it, an early one included. A server it does not hear has none.
-  readEarly(socket: string): void {
-    this.servers.get(socket)?.client?.readEarly();
+  // [LAW:nothing-unseen] Each asking is logged here, where the read is made:
+  // what asked for it (`why`), and whether a client was there to make it.
+  readEarly(socket: string, why: string): void {
+    const client = this.servers.get(socket)?.client;
+    client?.readEarly();
+    this.log(
+      "info",
+      `visibility socket=${JSON.stringify(socket)} early read ${client ? "asked" : "unheard"} ${why}`,
+    );
   }
 
   shown(hint: TmuxHint | null): boolean {

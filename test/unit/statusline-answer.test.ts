@@ -195,9 +195,8 @@ function scripted(
 interface Meets {
   // The request answered, where a case's is not the frame-encoded one.
   readonly request?: typeof REQ;
-  // Told the rows of an answer its client took, and the pane they print in.
-  // Says whether the host reads that pane's server early for it.
-  readonly delivered?: (pane: TmuxHint, rows: number) => boolean;
+  // Hears the rows of an answer its client took, and the pane they print in.
+  readonly took?: (pane: TmuxHint, rows: number) => void;
   readonly selectedAfterContext?: SelectedAfterContext;
   // When the client hangs up, on the monotonic clock; nothing for one that
   // states no deadline.
@@ -273,17 +272,12 @@ async function answer(
     {
       clientEndsAt: meets.clientEndsAt ?? null,
       gone: meets.gone ?? (() => false),
-      delivered: meets.delivered ?? (() => false),
+      took: meets.took ?? (() => {}),
     },
     facts,
     meets.selectedAfterContext ?? keepsHost,
   );
-  return {
-    answered,
-    facts: new Map(facts),
-    // The request's facts as they stand now, its settling's included.
-    noted: () => new Map(facts),
-  };
+  return { answered, facts: new Map(facts) };
 }
 
 // The deliveries a settle starts settle on microtasks alone: a fake renderer
@@ -303,16 +297,14 @@ const TWO_ROWS = ["menu", "bar"].map((text) => ({
   runs: [{ text }],
 }));
 
-// How the answer fared, whether the host reads early for it, what the host is
-// told, and what the request's event says of the early read.
+// How the answer fared, and what the host hears of its rows.
 test.each([
-  ["took", TAKEN, true, [[PANE, 2]], "Y"],
-  ["took", TAKEN, false, [[PANE, 2]], "N"],
-  ["never took", hungUpBefore("the client left"), true, [], undefined],
+  ["took", TAKEN, [[PANE, 2]]],
+  ["never took", hungUpBefore("the client left"), []],
 ] as const)(
-  "an ANSI answer Claude's statusline in a tmux pane %s tells the host its rows there once its fate is known (reads early: %s)",
-  async (_what, delivery, early, told, noted) => {
-    const delivered = jest.fn(() => early);
+  "of an ANSI answer Claude's statusline in a tmux pane %s, the host hears the rows only once it is taken",
+  async (_what, delivery, told) => {
+    const took = jest.fn();
     const { renderer } = scripted(output([present(1)]));
     const made = await answer(KNOWN, renderer, [], [], undefined, {
       request: {
@@ -321,14 +313,13 @@ test.each([
         hints: { ...REQ.hints, tmux: PANE },
       },
       publish: () => ({ ...FRAME, rows: TWO_ROWS }),
-      delivered,
+      took,
     });
     expect(made.answered.resp).toMatchObject({ ok: true });
     // Encoding the answer says nothing of whether Claude will print it.
-    expect(delivered).not.toHaveBeenCalled();
+    expect(took).not.toHaveBeenCalled();
     made.answered.settled(delivery);
-    expect(delivered.mock.calls).toEqual(told);
-    expect(made.noted().get("earlyRead")).toBe(noted);
+    expect(took.mock.calls).toEqual(told);
   },
 );
 
@@ -341,16 +332,15 @@ test.each([
 ])(
   "an answer taken %s tells the host of no rows to look for",
   async (_what, request) => {
-    const delivered = jest.fn(() => true);
+    const took = jest.fn();
     const { renderer } = scripted(output([present(1)]));
     const made = await answer(KNOWN, renderer, [], [], undefined, {
       request,
       publish: () => ({ ...FRAME, rows: TWO_ROWS }),
-      delivered,
+      took,
     });
     made.answered.settled(TAKEN);
-    expect(delivered).not.toHaveBeenCalled();
-    expect(made.noted().has("earlyRead")).toBe(false);
+    expect(took).not.toHaveBeenCalled();
   },
 );
 

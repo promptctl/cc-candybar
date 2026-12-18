@@ -141,8 +141,16 @@ export function panelLayout(panel: Window): Layout {
 // [LAW:behavior-not-structure] What is wrong with an open menu as a person
 // meets it, if anything: every row is one terminal cell tall whatever the
 // viewport holds of them, and a viewport shorter than the menu scrolls to
-// its last row.
-export function menuFault(panel: Window, layout: Layout): string | undefined {
+// its last row. Script can scroll a box a person cannot, so whether a person
+// can is read from the box's computed overflow, the browser's own answer.
+// [LAW:single-enforcer] Asked of the checkpoints a menu is open at, by the
+// recording and by its replay alike.
+export function menuFault(
+  label: string,
+  panel: Window,
+  layout: Layout,
+): string | undefined {
+  if (!label.endsWith("-menu")) return undefined;
   const { body } = panel.document;
   const { rowBottoms, lineHeight } = layout;
   if (layout.rows < 2) return "The menu shows no row beside the bar's";
@@ -493,7 +501,7 @@ export function captureWindowSession() {
     recordedSession(label?: string, panel = latest) {
       if (label) {
         const layout = panelLayout(panel);
-        const fault = label.endsWith("-menu") && menuFault(panel, layout);
+        const fault = menuFault(label, panel, layout);
         if (fault) throw Error(fault);
         if (label.startsWith("narrow-") && layout.endRunX === null)
           throw Error("The narrow END run is absent");
