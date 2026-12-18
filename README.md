@@ -238,11 +238,11 @@ Run the install once to stage the runtime, then point `~/.claude/settings.json` 
 
 In an interactive Claude Code session, choose **🎨 look → 📺 renderer → juiced statusline** or click **Juiced** in the animation hint. If Claude is already attached, Candybar switches immediately.
 
-On macOS, the first click in an unattached local session **interrupts any active turn and discards unsent drafts**. Keep the terminal selected. Candybar checks a short marker in that terminal, sends Ctrl+C until Claude exits, then types a command to resume the saved conversation right there. An empty conversation keeps its session ID too.
+On macOS, the first click in an unattached local session **interrupts any active turn and discards unsent drafts**. Candybar sends Ctrl+C until Claude exits, then types a command to resume the saved conversation right there. An empty conversation keeps its session ID too. In tmux, the keys go through tmux to Claude's own pane, whichever pane is active, so Claude must run in the foreground of that pane over a shell. Outside tmux, keep the terminal selected: Candybar checks a short marker in that terminal and types into it.
 
 The restart keeps the project, Claude configuration directory and supported launch options. It inherits the current shell’s environment, including the pane ID assigned by tmux. If you set a variable only for the original `claude` command and need it after a restart, export it in the shell before launching Claude.
 
-Allow Candybar in **System Settings → Privacy & Security → Accessibility**. The terminal must expose its text through Accessibility and accept commands after Claude exits. If the terminal loses focus, Candybar stops sending keys. For Linux, SSH, Claude-managed worktrees or launch options Candybar cannot carry over, use the launch command below.
+Outside tmux, allow Candybar in **System Settings → Privacy & Security → Accessibility**. The terminal must expose its text through Accessibility and accept commands after Claude exits. If the terminal loses focus, Candybar stops sending keys. For Linux, SSH, Claude-managed worktrees or launch options Candybar cannot carry over, use the launch command below.
 
 For the **juiced statusline** on a Bun-compiled Claude Code release, select an installed Bun 1.4.5 or newer by its absolute path. For example, if Bun is installed in its usual location:
 
