@@ -29,7 +29,14 @@ import {
   openDisclosureRef,
   templateLiteral,
 } from "./disclosure.js";
-import { drawingVar, RENDERERS, RENDERER_NAMES } from "./lanes.js";
+import {
+  drawingVar,
+  RENDERERS,
+  RENDERER_NAMES,
+  RENDERER_SETTING,
+  type Renderer,
+} from "./lanes.js";
+import { controlApply } from "./setting-control.js";
 import { ABOUT_BUTTON } from "./about-labels.js";
 import { DEBUG_ADDITION, DEBUG_MULTIPLIER } from "./debug-segments.js";
 import {
@@ -61,6 +68,15 @@ const action = (name: string, label: string) =>
 export const ABOUT_TRIGGER = action(ABOUT, ABOUT_BUTTON);
 export const OUTSIDE_ABOUT = `{{ not ${disclosureTerm(about)} }}`;
 
+// [LAW:composability] A renderer named in a hint is a choice from Look's
+// picker. Only its label is shorter here.
+const rendererChoice = (name: Renderer, label: string) =>
+  `{{ action "${controlApply(RENDERER_SETTING)}" ${templateLiteral(label)} "${name}" }}`;
+const webKit = rendererChoice("web", "WebKit");
+const animatedRenderers =
+  `${rendererChoice("juiced", "Juiced")}, ` +
+  `${rendererChoice("tmux", "Tmux Pane")} or ${webKit}`;
+
 // [LAW:composability] Look and Debug request the same examples. Only
 // Debug remembers its last pick and replay rate.
 const lookPick = (id: string) => `${LOOK_PREVIEW}.${id}`;
@@ -69,7 +85,7 @@ const preview = (id: string, label = "▶ Preview") =>
 export const STARTUP_PREVIEW = {
   template:
     `{{ if eq .startupAnimation.effective "off" }}Startup off` +
-    `{{ else if not ${animated} }}Preview needs Juiced, Tmux Pane or WebKit` +
+    `{{ else if not ${animated} }}Preview needs ${animatedRenderers}` +
     `{{ else if not .transitions.effective }}Enable transitions to preview` +
     keyedBy(STARTUP_CHOICES)
       .names.map((choice) => {
@@ -84,7 +100,7 @@ export const STARTUP_PREVIEW = {
 export const SWITCH_PREVIEW = {
   template:
     `{{ if eq .switchAnimation.effective "off" }}Switch off` +
-    `{{ else if not ${windowed} }}Preview needs WebKit` +
+    `{{ else if not ${windowed} }}Preview needs ${webKit}` +
     `{{ else if not (and .webTransitions.effective .juicedTransitions.effective) }}Enable WebKit and Juiced transitions to preview` +
     Object.entries(SWITCHES)
       .map(([choice, { to }]) => {
@@ -183,12 +199,12 @@ export function aboutMenu(disarm: readonly string[]) {
       ...groups,
       cell(
         "polling",
-        "Animations need Juiced, Tmux Pane or WebKit",
+        `Animations need ${animatedRenderers}`,
         `{{ not ${animated} }}`,
       ),
       cell(
         "pixels",
-        "Transitions and effects need WebKit",
+        `Transitions and effects need ${webKit}`,
         `{{ and ${animated} (not ${windowed}) }}`,
       ),
     ],
