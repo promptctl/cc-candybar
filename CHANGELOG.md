@@ -1,3 +1,9 @@
+## [1.301.0](https://github.com/promptctl/cc-candybar/compare/v1.300.1...v1.301.0) (2026-12-18)
+
+### Features
+
+* **site:** choose a Qwen 3.5 model before launching Afterglow ([#1173](https://github.com/promptctl/cc-candybar/issues/1173)) ([c040fa0](https://github.com/promptctl/cc-candybar/commit/c040fa0135e1bd82b7d9f94ee55d460de329d382))
+
 ## [1.300.1](https://github.com/promptctl/cc-candybar/compare/v1.300.0...v1.300.1) (2026-12-17)
 
 ### Bug Fixes
