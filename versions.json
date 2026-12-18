@@ -2,6 +2,133 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1178",
+      "ref": "refs/pull/1178/merge",
+      "sha": "b4826d4f226cab34848a57ea9f447c66b04931dc",
+      "timestamp": "2026-12-18T15:33:16.378Z",
+      "commits": [
+        {
+          "sha": "b4826d4f226cab34848a57ea9f447c66b04931dc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T15:31:30Z",
+          "message": "Merge 86c8c92a981a4e08f838071508de21df4f4674c2 into ce9c4ad7cb482589c3649f0fb62632c6ef5be385\n"
+        },
+        {
+          "sha": "86c8c92a981a4e08f838071508de21df4f4674c2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T08:31:19-07:00",
+          "message": "fix(juiced): read Claude's terminal with ps from the owner's environment\n"
+        },
+        {
+          "sha": "ab47a88cfe9031b86ea8747b50bbd77b3c0ebe86",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T08:30:11-07:00",
+          "message": "fix(juiced): a restart in tmux types into Claude's pane, not the active one\n\nPorted onto main's restart: the route is part of restartTarget, so the offer,\nthe turn and the keys read one answer, and a $TMUX naming no server is not\noffered. Before its first Ctrl+C the pane route checks that Claude runs on the\npane's tty in its foreground, gives up at the keyboard's 8 s limit, and joins\nmain's resume advice when the keys stop after Claude has exited.\n"
+        },
+        {
+          "sha": "de88cda6feb5b15ca911aa13d1617e7f3fcb669d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T08:21:36-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n\n# Conflicts:\n#\t.claude/memory/frames-and-lanes.md\n#\tREADME.md\n#\tbar-window-native/Restart.swift\n#\tbar-window-native/main.swift\n#\tsrc/daemon/attach-relaunch.ts\n#\tsrc/daemon/claude-process.ts\n#\tsrc/daemon/daemon.ts\n#\tsrc/renderer/render-payload.ts\n#\ttest/integration/renderer-relaunch.test.ts\n#\ttest/unit/renderer-relaunch.test.ts\n"
+        },
+        {
+          "sha": "8e36d403c1f5bef8c7814af492b8739c28e41807",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T07:43:20-07:00",
+          "message": "docs(juiced): name the paste reason the pane restart types with keys\n"
+        },
+        {
+          "sha": "44e458fb7783ba8d7027bd04573168e48e9e6a0b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T07:42:51-07:00",
+          "message": "fix(juiced): offer and route a restart from one choice, and bound the pane's Ctrl+C\n\nThe bar offered Juiced to a session whose $TMUX names no server while the\nrestart refused it; both now read one choice of where the keys go. The pane\nroute carries its own liveness, gives up after the window helper's 8 s of\npresses with the agent's name, and the exception comments state reasons the\ncode bears out.\n"
+        },
+        {
+          "sha": "00a5edf40316965dddbbe866f3dc64eff05aa898",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T07:21:19-07:00",
+          "message": "docs(juiced): say why a pane restart types its command outside the claude-input edge\n"
+        },
+        {
+          "sha": "68841582ff958432f92bc255b028eea96e3a89c6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T07:15:28-07:00",
+          "message": "fix(juiced): a restart in tmux types into Claude's pane, not the active one\n\nThe Juiced restart posted Ctrl+C and the resume command through the macOS keyboard to the terminal in front. Under tmux the terminal hands those keys to the active pane, and the click that chose Juiced in the bar pane had made the bar pane active. The choice of how a restart reaches Claude is now made once from the session's own tmux hint: in a pane, Ctrl+C and the command go through tmux to that pane by id; outside tmux, the Accessibility keyboard types as before; a malformed $TMUX is refused.\n"
+        },
+        {
+          "sha": "f43a78a3fc9612cb2b2010e737da5c43bea9e0d9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T07:01:56-07:00",
+          "message": "fix(juiced): start the restarted Claude exactly as a typed command would\n\nThe attach preload forced hyperlinks on for a launched Claude in a shell\nwithout TERM_PROGRAM. That patched a test shell that set the variable\nonly for the first command, and turned links on in any terminal that\ndoes not name itself. The restart now takes the shell's environment\nunchanged.\n\nAlso move the helper's silent-failure exception onto the write it\nexcuses, and state the memory notes as reasons without file names or\ntest history.\n"
+        },
+        {
+          "sha": "6b329d6c2c1ddafc1d29be7e01d5b37ea47ab735",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T07:00:27-07:00",
+          "message": "test(webkit): show main's About glyph in the recorded window session\n\nThe recording from this branch reserves rows at terminal size, so it is\nkept. Main's glyph change updated the recorded About text in its own\ncapture, and this applies the same text change here.\n"
+        },
+        {
+          "sha": "527bbfdac806f4325c8bd65c2db622a7ec2ead2b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T06:44:59-07:00",
+          "message": "fix(webkit): place the WebKit window only over a tmux pane\n\nReverts b2dce62ba, which added a second way to place the window:\nreading Claude's printed statusline through macOS Accessibility when\nno tmux pane was reported. It ran beside the tmux pane follower, so\n\"pane or direct\" was decided again in about ten files.\n\nThe on-screen reading should become the only placement mechanism,\ninside tmux or not, and replace the tmux follower. That work is its\nown ticket. Until it lands, WebKit needs Claude running in a tmux pane,\nas it did before this branch. Juiced restart without tmux is unchanged.\n"
+        },
+        {
+          "sha": "74a4e8c66f62e3b0ac9b977b5bd578e60a6693c8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T03:38:44-07:00",
+          "message": "fix(webkit): wait for the first drawing before reading switch preferences\n"
+        },
+        {
+          "sha": "4f9ed392fcb2ce5ac83e782c52971d607e235cf6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T03:32:26-07:00",
+          "message": "feat(webkit): follow Claude's printed statusline directly on macOS\n\nUse Accessibility to locate the marked rows and wait for the requested footprint before revealing the panel. Keep the terminal handoff alive while Claude replaces the polling statusline.\n\nbrandon-window-apps-tz22.33a\n"
+        },
+        {
+          "sha": "5260236e7d51bdce84b3be1c04efbd07ba50658a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T05:52:38-07:00",
+          "message": "chore(rust): format the client and tolerate line breaks in the protocol check\n"
+        },
+        {
+          "sha": "402c634eaa058389939c99c57aba5846bc605902",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T01:48:03-07:00",
+          "message": "fix(webkit): reserve native rows at terminal size while menus are open\n"
+        },
+        {
+          "sha": "1f164b233f9c19fa7f61782995e9f1be7409457c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T05:52:37-07:00",
+          "message": "feat(juiced): resume Claude in the same macOS terminal\n\nUse Accessibility to identify the selected terminal and send interrupts until Claude exits. Let the native client choose whether to start or resume the conversation after exit. Inherit the terminal environment and keep the renderer links active.\n"
+        },
+        {
+          "sha": "5086659f87222ac2987fedf810b53d486cb550a0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T17:49:53-07:00",
+          "message": "feat(menu): select an available renderer from animation hints\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1179",
       "ref": "refs/pull/1179/merge",
       "sha": "e02601e09c7891515e5363d97e8dd2f532a04a1e",
