@@ -4,15 +4,22 @@
     {
       "version": "pr-1172",
       "ref": "refs/pull/1172/merge",
-      "sha": "85d8699bcb384c771b8b966c210560665d08bb06",
-      "timestamp": "2026-12-18T05:24:32.775Z",
+      "sha": "529472ce240b32cef7ea5263700ccf46f31299db",
+      "timestamp": "2026-12-18T05:57:20.051Z",
       "commits": [
         {
-          "sha": "85d8699bcb384c771b8b966c210560665d08bb06",
+          "sha": "529472ce240b32cef7ea5263700ccf46f31299db",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T05:23:01Z",
-          "message": "Merge 45d6ca629809d83abc4d0acc093f02feffaaf5f2 into dfe03d21bb540365d1de0cef12fd5653ce6bffa3\n"
+          "timestamp": "2026-12-17T22:55:46-07:00",
+          "message": "Merge 5ec74fd2bb1b4323ed9c605990c7128b69162e28 into dfe03d21bb540365d1de0cef12fd5653ce6bffa3\n"
+        },
+        {
+          "sha": "5ec74fd2bb1b4323ed9c605990c7128b69162e28",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T22:55:36-07:00",
+          "message": "fix(debug): compile sample segments only while requested\n"
         },
         {
           "sha": "45d6ca629809d83abc4d0acc093f02feffaaf5f2",
