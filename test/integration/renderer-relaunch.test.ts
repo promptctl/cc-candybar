@@ -4,13 +4,19 @@ import net from "node:net";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
-import { attachRelaunch } from "../../src/daemon/attach-relaunch";
+import {
+  attachRelaunch,
+  restartTerminalOf,
+} from "../../src/daemon/attach-relaunch";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { contextOf } from "../helpers/main-renderer";
 import { atTestEnd, testDir } from "../helpers/test-end";
+import { tmuxCall } from "../helpers/tmux-guard";
 
-// The macOS keyboard and native helper meet on the host's private socket.
-// A pane in the report must make no difference to how this click works.
+// The restart's keys and the native helper meet on the host's private
+// socket. Outside tmux the macOS keyboard types them into the terminal in
+// front. In tmux they go to Claude's own pane by its id, while the bar pane
+// the click came from is tmux's active pane.
 test.each([false, true])(
   "Juiced restarts a busy Claude through the same terminal (tmux %s)",
   async (inPane) => {
@@ -86,10 +92,28 @@ test.each([false, true])(
       stderr: "",
       exitCode: 0,
     });
+    // tmux as the click leaves it: the bar pane is active, so a key that
+    // names no pane lands there. Claude exits at its second Ctrl+C, and the
+    // shell in its pane runs what is typed there once it has.
+    const active = "%2";
+    const panes = new Map<string, string[][]>();
+    let presses = 0;
+    const claudeRuns = () => presses < 2;
+    const typedWhileRunning: string[][] = [];
+    let keyboardUsed = false;
+    async function helperStartsIn(dir: string) {
+      expect(fs.readlinkSync(path.join(dir, "juiced"))).toBe(helper);
+      peer.listen(path.join(dir, "launch"));
+      await once(peer, "listening");
+    }
     await attachRelaunch({
       sid,
       pid,
-      keyboard,
+      terminal: restartTerminalOf(original.hints.tmux, keyboard),
+      running: (asked) => {
+        expect(asked).toBe(pid);
+        return claudeRuns();
+      },
       home,
       bundle: path.join(home, "dist/index.mjs"),
       searchPath: [path.dirname(firstOnPath), path.dirname(executable)].join(
@@ -125,7 +149,32 @@ test.each([false, true])(
               }),
             );
           }
+          if (bin === "tmux") {
+            const call = tmuxCall(args);
+            expect(call).toMatchObject({
+              socket: hint.socket,
+              server: hint.server,
+            });
+            for (const [name, ...words] of call.commands) {
+              expect(name).toBe("send-keys");
+              const [pane, keys] =
+                words[0] === "-t"
+                  ? [words[1]!, words.slice(2)]
+                  : [active, words];
+              const received = [...(panes.get(pane) ?? []), keys];
+              panes.set(pane, received);
+              if (pane !== hint.pane) continue;
+              if (keys[0] === "C-c") presses += 1;
+              else if (claudeRuns()) typedWhileRunning.push(keys);
+              else if (keys[0] === "Enter")
+                await helperStartsIn(
+                  path.dirname(received.at(-2)!.at(-1)!.split(" ")[0]!),
+                );
+            }
+            return ok("");
+          }
           expect(bin).toBe(keyboard);
+          keyboardUsed = true;
           expect(args).toEqual([
             "restart",
             String(pid),
@@ -133,14 +182,31 @@ test.each([false, true])(
             expect.any(String),
             String(process.pid),
           ]);
-          const dir = args[3]!;
-          expect(fs.readlinkSync(path.join(dir, "juiced"))).toBe(helper);
-          peer.listen(path.join(dir, "launch"));
-          await once(peer, "listening");
+          await helperStartsIn(args[3]!);
           return ok("");
         },
       },
     });
+    expect(keyboardUsed).toBe(!inPane);
+    expect(typedWhileRunning).toEqual([]);
+    expect(panes.get(active)).toBeUndefined();
+    expect(panes.get(hint.pane)).toEqual(
+      inPane
+        ? [
+            ["C-c"],
+            ["C-c"],
+            [
+              "-l",
+              expect.stringMatching(
+                new RegExp(
+                  `^/tmp/candybar-resume-\\w{6}/juiced attach-session ${process.pid}$`,
+                ),
+              ),
+            ],
+            ["Enter"],
+          ]
+        : undefined,
+    );
     expect(messages).toHaveLength(1);
     const plan = JSON.parse(messages[0]!);
     expect(plan).toMatchObject({

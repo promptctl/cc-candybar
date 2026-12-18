@@ -1,7 +1,9 @@
 import {
   attachRelaunch,
   reportsRelaunchedSession,
+  restartTerminalOf,
 } from "../../src/daemon/attach-relaunch";
+import { malformedTmuxError } from "../../src/tmux-hint";
 import { ANTIGRAVITY_AGENT_DEF } from "../../src/agents/antigravity";
 import { heldClock } from "../helpers/held-clock";
 import { contextOf } from "../helpers/main-renderer";
@@ -235,7 +237,10 @@ test("a live session whose agent has no relaunch driver is refused for that reas
     attachRelaunch({
       sid: session,
       pid: 12,
-      keyboard: "/unused",
+      terminal: { kind: "keyboard", helper: "/unused" },
+      running: () => {
+        throw new Error("unreached");
+      },
       latest: () => live,
       active: () => true,
       bundle: "/nowhere/bundle.js",
@@ -249,4 +254,25 @@ test("a live session whose agent has no relaunch driver is refused for that reas
       clock: heldClock(new Date(0)),
     }),
   ).rejects.toThrow("This session's agent cannot be relaunched");
+});
+
+test("a restart reaches Claude through its own tmux pane, and through the Mac keyboard only outside tmux", () => {
+  const hint = { socket: "/tmp/tmux", server: 9, pane: "%1", truecolor: null };
+  // The keyboard types into tmux's active pane, so a session in a pane never
+  // takes it, even where it is installed.
+  expect(restartTerminalOf(hint, "/bin/window-helper")).toEqual({
+    kind: "pane",
+    hint,
+  });
+  expect(restartTerminalOf(hint, undefined)).toEqual({ kind: "pane", hint });
+  expect(restartTerminalOf(null, "/bin/window-helper")).toEqual({
+    kind: "keyboard",
+    helper: "/bin/window-helper",
+  });
+  expect(() => restartTerminalOf(null, undefined)).toThrow(
+    "The session no longer reports a terminal that can restart Claude",
+  );
+  expect(() =>
+    restartTerminalOf({ malformed: "nonsense" }, "/bin/window-helper"),
+  ).toThrow(malformedTmuxError("nonsense"));
 });

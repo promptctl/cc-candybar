@@ -3,7 +3,7 @@
 import { warningOf } from "../proc/launch.js";
 import { attachBundleOf } from "./build-currency.js";
 import { installedWindowHelper } from "../install/window-runtime.js";
-import { attachRelaunch } from "./attach-relaunch.js";
+import { attachRelaunch, restartTerminalOf } from "./attach-relaunch.js";
 import { originKey } from "../config-hint.js";
 import { Saturation, saturatedText, type Saturated } from "./saturation.js";
 import { SessionBook } from "./session-book.js";
@@ -1707,32 +1707,40 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     launches,
     relaunchSession: async (sid, pid, active) => {
       const latest = () => frameFeeds.latest(sid);
+      const req = latest();
       const context = sessionBook.programContextOf(sid);
-      if (!keyboard || !context)
+      if (!req || !context)
         throw new BadVerbArgs(
           "The session no longer reports a terminal that can restart Claude",
         );
+      const terminal = restartTerminalOf(req.hints.tmux, keyboard);
+      const relaunch = () =>
+        attachRelaunch({
+          terminal,
+          running: inputs.probe.alive,
+          sid,
+          pid,
+          latest,
+          active: () => serving() && active(),
+          bundle: attachBundleOf(
+            inputs.rendererEntry ?? bundle.path,
+            bundle.path,
+          ),
+          home: host.home,
+          searchPath: context.environment.PATH,
+          launcher,
+          release: () => launches.release(sid),
+          launchId: randomUUID(),
+          clock,
+        });
       handoffs.resume(sid, nameOf(sid));
       try {
-        await acts.inKeyboardTurn(() =>
-          attachRelaunch({
-            keyboard,
-            sid,
-            pid,
-            latest,
-            active: () => serving() && active(),
-            bundle: attachBundleOf(
-              inputs.rendererEntry ?? bundle.path,
-              bundle.path,
-            ),
-            home: host.home,
-            searchPath: context.environment.PATH,
-            launcher,
-            release: () => launches.release(sid),
-            launchId: randomUUID(),
-            clock,
-          }),
-        );
+        // [LAW:no-ambient-temporal-coupling] A restart waits its turn with
+        // whatever else acts on the same keys: the pane's own acts, or the
+        // one Mac keyboard every terminal outside tmux shares.
+        await (terminal.kind === "pane"
+          ? acts.inPaneTurn(terminal.hint, relaunch)
+          : acts.inKeyboardTurn(relaunch));
       } catch (error) {
         handoffs.end(sid, "relaunch failed");
         throw error;

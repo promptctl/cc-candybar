@@ -1,5 +1,5 @@
-// A Juiced click sends Ctrl+C in the selected Mac terminal, then starts
-// the native client there. Only the private socket carries the launch plan.
+// A Juiced click sends Ctrl+C in Claude's terminal, then starts the native
+// client there. Only the private socket carries the launch plan.
 import {
   PREPARE_ATTACH_MS,
   RESTART_MS,
@@ -40,6 +40,14 @@ import {
 } from "../package-layout.js";
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import { sleep, type Timekeeper } from "../time.js";
+import { runTmuxAsync, type Commands } from "../proc/tmux.js";
+import type { ProcessProbe } from "../proc/process-fingerprint.js";
+import {
+  isMalformedTmux,
+  malformedTmuxError,
+  type TmuxHint,
+  type TmuxState,
+} from "../tmux-hint.js";
 import { launcherFollows } from "./foundations/protocol.js";
 import type { SessionId } from "./foundations/session-id.js";
 import { BadVerbArgs } from "./foundations/verb-error.js";
@@ -52,10 +60,39 @@ const HELPER_SAYS = {
   spawned: "spawned",
 } as const;
 
+// [LAW:types-are-the-program] Where a restart's keys reach Claude. In tmux,
+// Claude's own pane, addressed by its id: tmux hands a key the terminal
+// receives to whichever pane is active, and the click that chose Juiced in
+// the bar pane made the bar pane active. Outside tmux, the macOS window
+// helper types into the terminal in front.
+export type RestartTerminal =
+  | { readonly kind: "pane"; readonly hint: TmuxHint }
+  | { readonly kind: "keyboard"; readonly helper: string };
+
+// [LAW:single-enforcer] The one choice of how a restart reaches Claude, made
+// from the session's own report of its tmux, never from the daemon's
+// environment or from tmux's active pane.
+export function restartTerminalOf(
+  tmux: TmuxState,
+  keyboard: string | undefined,
+): RestartTerminal {
+  if (tmux === null)
+    return keyboard === undefined
+      ? refuse(
+          "The session no longer reports a terminal that can restart Claude",
+        )
+      : { kind: "keyboard", helper: keyboard };
+  if (isMalformedTmux(tmux)) refuse(malformedTmuxError(tmux.malformed));
+  return { kind: "pane", hint: tmux };
+}
+
 interface Relaunch {
   sid: SessionId;
   pid: number;
-  keyboard: string;
+  terminal: RestartTerminal;
+  // Whether the selected process still runs. A pane restart interrupts it
+  // until it does not.
+  running: ProcessProbe["alive"];
   latest(): CheckedRenderRequest | null;
   active(): boolean;
   bundle: string;
@@ -101,6 +138,35 @@ export function reportsRelaunchedSession(
     req.sighting.pid === req.hints.parentPid &&
     launcherFollows(req.hints)
   );
+}
+
+// How often Ctrl+C repeats while the selected process still runs. Claude
+// Code exits on the second press.
+const INTERRUPT_EVERY_MS = 160;
+
+// [LAW:no-ambient-temporal-coupling] Ctrl+C repeats only while the selected
+// process runs, and the command goes in once it has exited, so it reaches the
+// shell and never Claude's prompt. Every key names the pane.
+async function restartInPane(
+  launcher: Pick<Launcher, "launch">,
+  hint: TmuxHint,
+  running: () => boolean,
+  command: string,
+  clock: Timekeeper,
+  signal: AbortSignal,
+): Promise<void> {
+  const keys = async (commands: Commands) => {
+    const run = await runTmuxAsync(launcher, hint, "terminal.attach", commands);
+    if (run.kind !== "ok") refuse(run.reason);
+  };
+  while (running()) {
+    await keys([["send-keys", "-t", hint.pane, "C-c"]]);
+    await sleep(clock, "wait for Claude to exit", INTERRUPT_EVERY_MS, signal);
+  }
+  await keys([
+    ["send-keys", "-t", hint.pane, "-l", command],
+    ["send-keys", "-t", hint.pane, "Enter"],
+  ]);
 }
 
 // The in-terminal helper verifies the connecting daemon PID.
@@ -321,13 +387,26 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     // that can stop the old agent. A stale close cannot end the new launch.
     symlinkSync(helper, path.join(directory, "juiced"));
     undo = task.release();
-    await native(task.keyboard, [
-      "restart",
-      String(pid),
-      hello.birth,
-      directory,
-      owner,
-    ]);
+    const { terminal } = task;
+    // [LAW:one-source-of-truth] exception: the window helper spells this
+    // command again for the keyboard (bar-window-native/Restart.swift),
+    // because it checks the directory and owner it is given before typing.
+    await (terminal.kind === "pane"
+      ? restartInPane(
+          launcher,
+          terminal.hint,
+          () => task.running(pid),
+          `${path.join(directory, "juiced")} attach-session ${owner}`,
+          clock,
+          client.signal,
+        )
+      : native(terminal.helper, [
+          "restart",
+          String(pid),
+          hello.birth,
+          directory,
+          owner,
+        ]));
     peer = await contact(address, clock, client.signal);
     const { socket, replies } = peer;
     socket.write(plan + "\n");
