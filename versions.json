@@ -2,6 +2,63 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1176",
+      "ref": "refs/pull/1176/merge",
+      "sha": "0c6e1e01c0fa944c2fa8344054400665d4671239",
+      "timestamp": "2026-12-18T12:55:41.922Z",
+      "commits": [
+        {
+          "sha": "0c6e1e01c0fa944c2fa8344054400665d4671239",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T05:53:29-07:00",
+          "message": "Merge ffd308fa7fc553e17128debbcf77520e3361b171 into dfe03d21bb540365d1de0cef12fd5653ce6bffa3\n"
+        },
+        {
+          "sha": "ffd308fa7fc553e17128debbcf77520e3361b171",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T03:38:44-07:00",
+          "message": "fix(webkit): wait for the first drawing before reading switch preferences\n"
+        },
+        {
+          "sha": "b2dce62badc6bce1f214268ce16abbb96040cca9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T03:32:26-07:00",
+          "message": "feat(webkit): follow Claude's printed statusline directly on macOS\n\nUse Accessibility to locate the marked rows and wait for the requested footprint before revealing the panel. Keep the terminal handoff alive while Claude replaces the polling statusline.\n\nbrandon-window-apps-tz22.33a\n"
+        },
+        {
+          "sha": "0cec5639fc10a526a7172ba5658a7fcef87df7cb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T05:52:38-07:00",
+          "message": "chore(rust): format the client and tolerate line breaks in the protocol check\n"
+        },
+        {
+          "sha": "7c6d5addfadecbddd447a5abe46d479ef03bd21b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T01:48:03-07:00",
+          "message": "fix(webkit): reserve native rows at terminal size while menus are open\n"
+        },
+        {
+          "sha": "6c65c6ceb8cd737ed64f4ccc285a292750c0d1f9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T05:52:37-07:00",
+          "message": "feat(juiced): resume Claude in the same macOS terminal\n\nUse Accessibility to identify the selected terminal and send interrupts until Claude exits. Let the native client choose whether to start or resume the conversation after exit. Inherit the terminal environment and keep the renderer links active.\n"
+        },
+        {
+          "sha": "9e4a8274ee6f1198c4e9898ae43e439e7256fed7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-17T17:49:53-07:00",
+          "message": "feat(menu): select an available renderer from animation hints\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1175",
       "ref": "refs/pull/1175/merge",
       "sha": "947a1c0dc3e5df64b5e8ef14fb3bf004c4b02c52",
