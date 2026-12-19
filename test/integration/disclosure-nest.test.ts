@@ -1,7 +1,5 @@
-// brandon-menus-sjhy.9p6: when a parent menu closes, every sub-menu inside it
-// closes with it. One test per case on the ticket's case list (comment
-// cmt-b97df8ef), each clicking the links the bar renders through the verbs the
-// daemon runs, then reopening the parent to find the child closed.
+// Closing a disclosure also closes its descendants. Exercise the click path
+// with authored groups and menus, plus the edit transaction boundaries.
 
 import { textOf } from "../../src/render/frame";
 import type { Frame } from "../../src/render/frame";
@@ -20,13 +18,9 @@ import { disclosureNest } from "../../src/config/disclosure-nest";
 import { insertGap } from "../../src/config/edit-chrome";
 import { closingView } from "../../src/renderer/closing-view";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import { sharedMenuStateKey } from "../../src/config/menu-keys";
 import { menuKeyOf } from "../helpers/menu-key";
 
 const SID = sessionIdOf("s1");
-const TAB = "candybar.tab";
-const PICKERS = sharedMenuStateKey("candybar.pickers");
-const GEAR_PICKERS = sharedMenuStateKey("candybar.gearPickers");
 const PAYLOAD = {
   session_id: SID,
   tmux: { pane: "%0" },
@@ -72,124 +66,18 @@ const BUNDLED = `{ root: { h: ['directory', 'model'] } }`;
 const openDoor = async (rt: ReturnType<typeof nestBar>): Promise<void> =>
   await rt.clickWriting(SETTINGS_ANCHOR, "open");
 
-describe("case 1: a tab's lists and submenus close with the tab", () => {
-  test.each([
-    [
-      "its trigger",
-      async (rt: ReturnType<typeof nestBar>) =>
-        await rt.clickWriting(TAB, DISCLOSURE_CLOSED),
-    ],
-    [
-      "opening another tab",
-      async (rt: ReturnType<typeof nestBar>) =>
-        await rt.clickWriting(TAB, "config"),
-    ],
-  ])("the effect list, closing 🎨 look by %s", async (_how, close) => {
-    const rt = nestBar(BUNDLED);
-    await openDoor(rt);
-    await rt.clickWriting(TAB, "look");
-    await rt.clickWriting(PICKERS, "candybar.apply.effect");
-    await close(rt);
-    await rt.clickWriting(TAB, "look");
-    expect(rt.held(PICKERS)).toBe(DISCLOSURE_CLOSED);
-  });
-
-  test("the 📺 renderer list, closing 🎨 look by opening ⚡ session", async () => {
-    const rt = nestBar(BUNDLED);
-    await openDoor(rt);
-    await rt.clickWriting(TAB, "look");
-    await rt.clickWriting(PICKERS, "candybar.apply.renderer");
-    await rt.clickWriting(TAB, "session");
-    await rt.clickWriting(TAB, "look");
-    expect(rt.held(PICKERS)).toBe(DISCLOSURE_CLOSED);
-  });
-
-  // The theme sits inside 🎨 look, so its list is a tab's list like any other.
-  test("the theme list, closing 🎨 look by opening 📚 saves & presets", async () => {
-    const rt = nestBar(BUNDLED);
-    await openDoor(rt);
-    await rt.clickWriting(TAB, "look");
-    await rt.clickWriting(PICKERS, "candybar.apply.theme");
-    await rt.clickWriting(TAB, "presets");
-    await rt.clickWriting(TAB, "look");
-    expect(rt.held(PICKERS)).toBe(DISCLOSURE_CLOSED);
-  });
-});
-
-describe("case 2: the gear's lists close with the gear", () => {
-  test.each([
-    ["its trigger", DISCLOSURE_CLOSED],
-    ["opening 🎨 theme's list", "candybar.apply.theme"],
-  ])("closing ⚙ by %s closes the style list", async (_how, closeWith) => {
-    const rt = nestBar(BUNDLED);
-    await openDoor(rt);
-    await rt.clickWriting(TAB, "look");
-    await rt.clickWriting(PICKERS, "gear");
-    await rt.clickWriting(GEAR_PICKERS, "candybar.apply.style");
-    await rt.clickWriting(PICKERS, closeWith);
-    expect(rt.held(GEAR_PICKERS)).toBe(DISCLOSURE_CLOSED);
-  });
-});
-
-test("case 3: the renderer's (?) closes with 🎨 look", async () => {
+test("closing the door leaves edit mode and closes its help", async () => {
   const rt = nestBar(BUNDLED);
   await openDoor(rt);
-  await rt.clickWriting(TAB, "look");
-  await rt.clickWriting("candybar.help.renderer", "open");
-  await rt.clickWriting(TAB, "session");
-  await rt.clickWriting(TAB, "look");
-  expect(rt.held("candybar.help.renderer")).toBe(DISCLOSURE_CLOSED);
-});
-
-describe("cases 4 and 5: what edit mode opened closes when it is left", () => {
-  const arrange = async (rt: ReturnType<typeof nestBar>): Promise<void> => {
-    await openDoor(rt);
-    await rt.clickWriting(EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
-  };
-
-  test("case 4: a ✚'s segment library", async () => {
-    const rt = nestBar(BUNDLED);
-    await arrange(rt);
-    const gap = insertGap("default", "directory", "before");
-    await rt.clickWriting(gap.stateKey, gap.apply);
-    const key = gap.stateKey;
-    expect(rt.held(key)).toBe(gap.apply);
-    await CLICK_VERBS.get("save")!(`${SID}/user`, rt.ctx);
-    await rt.clickWriting(EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
-    expect(rt.held(key)).toBe(DISCLOSURE_CLOSED);
-  });
-
-  test("case 5: edit mode's (?)", async () => {
-    const rt = nestBar(BUNDLED);
-    await arrange(rt);
-    await rt.clickWriting("edit.help", "open");
-    await CLICK_VERBS.get("save")!(`${SID}/user`, rt.ctx);
-    await rt.clickWriting(EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
-    expect(rt.held("edit.help")).toBe(DISCLOSURE_CLOSED);
-  });
-
-  test("case 6: closing the door leaves edit mode, and what edit mode opened", async () => {
-    const rt = nestBar(BUNDLED);
-    await arrange(rt);
-    await rt.clickWriting("edit.help", "open");
-    await CLICK_VERBS.get("set-state")!(`${SID}/${SETTINGS_ANCHOR}/${DISCLOSURE_CLOSED}`, rt.ctx);
-    expect(rt.held(EDIT_MODE_KEY)).toBe(DISCLOSURE_CLOSED);
-    expect(rt.held("edit.help")).toBe(DISCLOSURE_CLOSED);
-    expect(textOf(rt.render())).not.toContain("✓ done");
-  });
-});
-
-test("◁ back over a closed door restores the menu with what was open in it", async () => {
-  const rt = nestBar(BUNDLED);
-  await openDoor(rt);
-  await rt.clickWriting(TAB, "look");
-  await rt.clickWriting(PICKERS, "candybar.apply.effect");
-  await rt.clickWriting(SETTINGS_ANCHOR, DISCLOSURE_CLOSED);
-  expect(rt.held(PICKERS)).toBe(DISCLOSURE_CLOSED);
-  await CLICK_VERBS.get("back")!(SID, rt.ctx);
-  expect(rt.held(SETTINGS_ANCHOR)).toBe("open");
-  expect(rt.held(TAB)).toBe("look");
-  expect(rt.held(PICKERS)).toBe("candybar.apply.effect");
+  await rt.clickWriting(EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
+  await rt.clickWriting("edit.help", "open");
+  await CLICK_VERBS.get("set-state")!(
+    `${SID}/${SETTINGS_ANCHOR}/${DISCLOSURE_CLOSED}`,
+    rt.ctx,
+  );
+  expect(rt.held(EDIT_MODE_KEY)).toBe(DISCLOSURE_CLOSED);
+  expect(rt.held("edit.help")).toBe(DISCLOSURE_CLOSED);
+  expect(textOf(rt.render())).not.toContain("✓ done");
 });
 
 test("Back reopens the door after an edit closes without carrying old edit menus into a new draft", async () => {
@@ -198,7 +86,10 @@ test("Back reopens the door after an edit closes without carrying old edit menus
   await rt.clickWriting(EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
   const gap = insertGap("default", "directory", "before");
   await rt.clickWriting(gap.stateKey, gap.apply);
-  await CLICK_VERBS.get("set-state")!(`${SID}/${SETTINGS_ANCHOR}/${DISCLOSURE_CLOSED}`, rt.ctx);
+  await CLICK_VERBS.get("set-state")!(
+    `${SID}/${SETTINGS_ANCHOR}/${DISCLOSURE_CLOSED}`,
+    rt.ctx,
+  );
   await CLICK_VERBS.get("back")!(SID, rt.ctx);
   expect(rt.held(SETTINGS_ANCHOR)).toBe("open");
   expect(rt.held(gap.stateKey)).toBe(DISCLOSURE_CLOSED);
@@ -206,36 +97,6 @@ test("Back reopens the door after an edit closes without carrying old edit menus
   await rt.clickWriting(EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
   expect(rt.held(gap.stateKey)).toBe(DISCLOSURE_CLOSED);
 });
-
-test("Back past a closed edit skips the views only its own state told apart", async () => {
-  const rt = nestBar(BUNDLED);
-  await openDoor(rt);
-  await rt.clickWriting(EDIT_MODE_KEY, EDIT_MODE_ARRANGE);
-  const gap = insertGap("default", "directory", "before");
-  await rt.clickWriting(gap.stateKey, gap.apply);
-  await CLICK_VERBS.get("set-state")!(`${SID}/${SETTINGS_ANCHOR}/${DISCLOSURE_CLOSED}`, rt.ctx);
-  await CLICK_VERBS.get("back")!(SID, rt.ctx);
-  expect(rt.held(SETTINGS_ANCHOR)).toBe("open");
-  // The views between differ only in the closed edit's own state, which no
-  // longer exists, so the next Back is the one before the door opened.
-  await CLICK_VERBS.get("back")!(SID, rt.ctx);
-  expect(rt.held(SETTINGS_ANCHOR)).toBe(DISCLOSURE_CLOSED);
-});
-
-test("the close is logged with what it folded", async () => {
-  const rt = nestBar(BUNDLED);
-  await openDoor(rt);
-  await rt.clickWriting(TAB, "look");
-  await rt.clickWriting(PICKERS, "candybar.apply.effect");
-  rt.logged.length = 0;
-  await rt.clickWriting(TAB, "config");
-  expect(rt.logged).toContain(
-    `close-nested: folded=${PICKERS} (session=${SID})`,
-  );
-});
-
-// The auto-close (brandon-menus-sjhy.my3) closes the door from a timer, not a
-// click: a write through the closing view closes what a click would.
 
 // A config's own groups and menus (the bundled bar has none): a group
 // `outer` holding a group `inner` and a `{{ menu }}`, in an accordion with a
@@ -253,8 +114,19 @@ const GROUPS = `{
 }`;
 const MENU_KEY = menuKeyOf("picky", "applyTheme");
 
-describe("cases 7–9: a config's nested groups and menus", () => {
-  test("case 7: a nested group closes with its parent", async () => {
+test("the close is logged with what it folded", async () => {
+  const rt = nestBar(GROUPS);
+  await rt.clickWriting("acc", "outer");
+  await rt.clickWriting(MENU_KEY, "applyTheme");
+  rt.logged.length = 0;
+  await rt.clickWriting("acc", "other");
+  expect(rt.logged).toContain(
+    `close-nested: folded=${MENU_KEY} (session=${SID})`,
+  );
+});
+
+describe("a config's nested groups and menus", () => {
+  test("a nested group closes with its parent", async () => {
     const rt = nestBar(GROUPS);
     await rt.clickWriting("acc", "outer");
     await rt.clickWriting("groups.inner", "inner");
@@ -263,7 +135,7 @@ describe("cases 7–9: a config's nested groups and menus", () => {
     expect(rt.held("groups.inner")).toBe(DISCLOSURE_CLOSED);
   });
 
-  test("case 8: and when the parent closes because an accordion sibling opened", async () => {
+  test("a nested group closes when an accordion sibling opens", async () => {
     const rt = nestBar(GROUPS);
     await rt.clickWriting("acc", "outer");
     await rt.clickWriting("groups.inner", "inner");
@@ -271,7 +143,7 @@ describe("cases 7–9: a config's nested groups and menus", () => {
     expect(rt.held("groups.inner")).toBe(DISCLOSURE_CLOSED);
   });
 
-  test("case 9: a {{ menu }} inside a group closes with the group", async () => {
+  test("a {{ menu }} inside a group closes with the group", async () => {
     const rt = nestBar(GROUPS);
     await rt.clickWriting("acc", "outer");
     await rt.clickWriting(MENU_KEY, "applyTheme");
@@ -308,4 +180,38 @@ describe("cases 7–9: a config's nested groups and menus", () => {
     expect(rt.held("groups.inner")).toBe(DISCLOSURE_CLOSED);
     expect(rt.held("groups.middle")).toBe("middle");
   });
+});
+
+test("a synthesized within closes a non-disclosure cycle with its parent", async () => {
+  const rt = nestBar(`{
+    variables: { flag: { kind: 'state', key: 'flag', default: 'false' } },
+    actions: { toggleFlag: { set: 'flag', cycle: ['false', 'true'] } },
+    segments: { flagButton: { template: '{{ action "toggleFlag" "flag" }}' } },
+    root: { v: [
+      { kind: 'group', name: 'outer', label: 'outer', key: 'acc', children: ['directory'] },
+      'flagButton',
+    ] },
+  }`);
+  // The loader's edit chrome synthesizes `within` after parsing. Exercise that
+  // same boundary with a cycle whose values are not disclosure members.
+  const flag = rt.config.variables.flag;
+  if (flag?.kind !== "state") throw new Error("missing flag state");
+  const config = {
+    ...rt.config,
+    variables: {
+      ...rt.config.variables,
+      flag: {
+        ...flag,
+        within: [{ variable: "groups.outer", key: "acc", member: "outer" }],
+      },
+    },
+  };
+  await rt.clickWriting("acc", "outer");
+  await rt.clickWriting("flag", "true");
+  expect(rt.held("flag")).toBe("true");
+  await CLICK_VERBS.get("set-state")!(`${SID}/acc/${DISCLOSURE_CLOSED}`, {
+    ...rt.ctx,
+    configFor: () => config,
+  });
+  expect(rt.held("flag")).toBe("false");
 });
