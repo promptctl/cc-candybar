@@ -1,13 +1,13 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createViewport, type HitMap, type Viewport } from "./grid";
-import type { Guide, Display } from "../guide-api";
+import type { Guide } from "../guide-api";
 import { storedFontSize, rememberFontSize, fontSizes } from "../../scripts/bar-web/font.js";
 import { useKeys } from "../../src/window-app/rows";
 import { download } from "./download";
 import { Picker, PickLabel, Inspection, Target, type Selection } from "./inspect";
 import { Icon } from "./icons";
 import type { Player, Screen } from "./player";
-import { available, binding, useSettled } from "./controls";
+import { available, binding, pageBar, useSettled, type BarSurface } from "./controls";
 import { Bar } from "./bar";
 
 const elapsed = (n: number) => Math.floor(n / 60) + ":" + String(Math.floor(n) % 60).padStart(2, "0");
@@ -68,7 +68,8 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
   // the source, including withdrawals between two terminal writes.
   const [viewport] = useState(createViewport);
   const map = useSyncExternalStore(viewport.subscribe, viewport.get);
-  const display = embedded ? map?.display : screen?.display;
+  const surface = useMemo(() => embedded ? map : screen && pageBar(screen.display), [embedded, map, screen]);
+  const display = surface?.display;
   const bounds = useRef<HTMLDivElement>(null);
   const { scenario, duration } = guide;
   const time = screen?.time;
@@ -147,7 +148,7 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
               <span className="measure" aria-hidden="true">
                 0000000000
               </span>
-              {screen && <Bar display={screen.display} player={player} />}
+              {surface && <Bar surface={surface} player={player} />}
             </div>
           )}
         </div>
@@ -221,7 +222,7 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
           </button>
         )}
         {selected && <Inspection {...{ selected, guide, copy, display }} />}
-        {inspect && <Inspector owner={embedded ? map : display} {...{ player, light, setLight, font, setFont }} />}
+        {inspect && <Inspector {...{ surface, player, light, setLight, font, setFont }} />}
       </section>
     </div>
   );
@@ -229,19 +230,19 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
 
 function Inspector({
   player,
-  owner,
+  surface,
   light,
   setLight,
   font,
   setFont,
 }: Pick<Props, "player"> & {
-  owner: Display | HitMap | null | undefined;
+  surface: BarSurface | null;
   light: boolean;
   setLight: (next: boolean) => void;
   font?: number;
   setFont: (n: number | undefined) => void;
 }) {
-  const display = owner && "display" in owner ? owner.display : owner;
+  const display = surface?.display;
   const settled = useSettled(player);
   const links = display?.lines.flatMap(line => line.flatMap(cell =>
     cell.link && available(settled, cell) ? [{ key: binding(cell), link: cell.link }] : [])) ?? [];
@@ -295,9 +296,9 @@ function Inspector({
           Each button runs the same action as the bar above. Menu changes stay in this preview. Actions that
           need a local machine show a description.
         </p>
-        {links.map(({link, key}, i) => (
+        {surface && links.map(({link, key}, i) => (
           <div className="destination" key={key + "/" + keys[i]}>
-            <button onClick={() => owner && player.follow(owner, link)}>{link.label || "Space"}</button>
+            <button onClick={() => player.activate(surface, link)}>{link.label || "Space"}</button>
             <span>{link.description}</span>
           </div>
         ))}

@@ -1,14 +1,13 @@
-import { useMemo, useContext, useLayoutEffect, useRef, useState } from "react";
+import { useMemo, useContext, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { mountPrismWake } from "../../src/window-app/prism-wake";
 import { bodyOf } from "../../src/render/part";
 import { MotionLayer } from "../../src/window-app/motion";
 import { useWindowPreview } from "../../src/window-app/preview";
 import { BUTTONS, MODIFIERS, gestureName, PLAIN_CLICK } from "../../src/click/gesture";
 import type { MouseEvent } from "react";
-import type { Cell, Display, Fragment } from "../guide-api";
+import type { Cell, Fragment } from "../guide-api";
 import { styleOf, useKeys } from "../../src/window-app/rows";
-import type { HitMap } from "./grid";
-import { available, binding, useSettled } from "./controls";
+import { available, binding, useSettled, type BarSurface } from "./controls";
 import { Picker } from "./inspect";
 import { presentWindow, windowRows } from "./presentation";
 import type { Player } from "./player";
@@ -21,18 +20,16 @@ function identity(part: Part) {
 }
 
 interface Props {
-  owner: Pick<Display, "current">;
+  surface: BarSurface;
   player: Player;
-  boxes?: NonNullable<HitMap["cells"]>["boxes"];
 }
 
 // [LAW:one-source-of-truth] The same controls handle touch, keyboard and
 // inspection in every workflow. With xterm the glyphs are already painted.
 function Line({
-  owner,
+  surface,
   line,
   player,
-  boxes,
   clipped,
   highlight,
   mark,
@@ -45,6 +42,7 @@ function Line({
   mark: (key: string) => void;
 }) {
   const pick = useContext(Picker);
+  const boxes = surface.cells?.boxes;
   // A held click cannot cross from one action to the next (Stop → Undo).
   // Reuse a positional slot only while it still represents the same action.
   const keys = useKeys(line.map(identity));
@@ -83,7 +81,7 @@ function Line({
               onMouseLeave={() => mark("")}
               onFocus={() => mark(key)}
               onBlur={() => mark("")}
-              onClick={() => owner.current() && pick({ key, name, id })}
+              onClick={() => player.activate(surface, () => pick({ key, name, id }))}
             >
               {content}
             </button>
@@ -106,8 +104,8 @@ function Line({
             const url = link.gestures?.[key];
             if (url) {
               event.preventDefault();
-              player.follow(owner, { ...link, url, internal: true });
-            } else if (key === PLAIN_CLICK) player.follow(owner, link);
+              player.activate(surface, { ...link, url, internal: true });
+            } else if (key === PLAIN_CLICK) player.activate(surface, link);
           }
           return (
             <button
@@ -134,13 +132,8 @@ function Line({
   );
 }
 
-// [LAW:types-are-the-program] A terminal bar gets both its geometry and
-// its input authority from one map. A standalone bar owns its own ink.
-export function Bar(props: { player: Player } & ({ map: HitMap } | { display: Display })) {
-  const { player } = props;
-  const { owner, display, boxes, visible } = "map" in props
-    ? { owner: props.map, display: props.map.display, boxes: props.map.cells?.boxes, visible: props.map.visible }
-    : { owner: props.display, display: props.display, boxes: undefined, visible: Infinity };
+export function Bar({ surface, player }: Props) {
+  const { display, cells, visible } = surface;
   const pick = useContext(Picker);
   const settled = useSettled(player);
   const [highlight, mark] = useState("");
@@ -152,9 +145,9 @@ export function Bar(props: { player: Player } & ({ map: HitMap } | { display: Di
     const button =
       bar.current?.querySelector<HTMLElement>("button[data-action]:enabled:hover:not([inert] *)") ??
       bar.current?.querySelector<HTMLElement>("button[data-action]:enabled:focus-visible:not([inert] *)");
-    player.hover(owner, button?.dataset.action ?? null);
+    player.hover(surface, button?.dataset.action ?? null);
   }
-  useLayoutEffect(hover, [owner, pick, settled]);
+  useLayoutEffect(hover, [surface, pick, settled]);
   const picking = !!pick;
   const trail = !!display.window && !picking;
   useLayoutEffect(() => {
@@ -162,12 +155,14 @@ export function Bar(props: { player: Player } & ({ map: HitMap } | { display: Di
     return mountPrismWake(window, wake.current!, bar.current!);
   }, [trail]);
   useLayoutEffect(() => {
-    if (!boxes && display.current()) display.commit();
-  }, [display, boxes]);
-  useLayoutEffect(() => () => player.hover(display, null), [player, display.lifetime, picking]);
+    if (!cells && display.current()) display.commit();
+  }, [display, cells]);
+  // A reading can change without ending the hover. Release the last one.
+  const leave = useEffectEvent(() => player.hover(surface, null));
+  useLayoutEffect(() => () => leave(), [player, display.lifetime, picking]);
   useLayoutEffect(() => presentWindow(bar.current!, display, player), [display, player, picking]);
   const lines: readonly (readonly Part[])[] = pick ? display.fragments : display.lines;
-  useWindowPreview(trail && !boxes && display.current() ? display.lifetime : undefined, display.window?.preview, () => ({
+  useWindowPreview(trail && !cells && display.current() ? display.lifetime : undefined, display.window?.preview, () => ({
     bar: bar.current!,
     rows: windowRows(display),
   }));
@@ -193,7 +188,7 @@ export function Bar(props: { player: Player } & ({ map: HitMap } | { display: Di
       role="group"
     >
       {lines.map((line, y) => (
-        <Line clipped={y >= visible} key={keys[y]} {...{ owner, line, player, boxes, highlight, mark, settled }} />
+        <Line clipped={y >= visible} key={keys[y]} {...{ surface, line, player, highlight, mark, settled }} />
       ))}
       {trail && <canvas ref={wake} className="prism-wake" aria-hidden="true" />}
       {display.window && <MotionLayer surface="page" runs={runs} lifetime={display.lifetime} />}

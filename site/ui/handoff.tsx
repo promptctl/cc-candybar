@@ -106,7 +106,7 @@ function presentHandoff(links: HTMLElement, player: Player) {
   }
 
   function arrive(map: HitMap) {
-    if (!active || !map.display.current()) return;
+    if (!active || !map.current()) return;
     if (active.destination !== map.display.lifetime || !map.visible ||
         !map.display.transitions || reduce.matches || doc.hidden) return stop();
     if (pane.hasAttribute("data-switching"))
@@ -194,6 +194,8 @@ export function ConsoleBar({ map, player, speed, children }: {
   useLayoutEffect(() => presenter.current!.speed(speed), [speed, player]);
   useLayoutEffect(() => {
     if (!map) return;
+    // Scrolling the last row out of view retires the previous hover target.
+    if (!map.visible) player.hover(map, null);
     return presenter.current!.presented(map);
   }, [map, player]);
   return (
@@ -204,7 +206,7 @@ export function ConsoleBar({ map, player, speed, children }: {
     >
       {children}
       {map && map.visible > 0 && (
-        <Bar key={map.renderer} map={map} player={player} />
+        <Bar key={map.renderer} surface={map} player={player} />
       )}
     </div>
   );

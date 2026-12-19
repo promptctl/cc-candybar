@@ -1,4 +1,4 @@
-import { controls } from "./controls";
+import { controls, type BarSurface } from "./controls";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import type { Cell, Display, Guide, Playback } from "../guide-api";
 import type { LiveSource } from "../activity";
@@ -63,15 +63,20 @@ export class Player {
     return notices;
   }
 
-  hover(owner: Pick<Display, "current">, action: string | null) {
-    if (!owner.current()) return;
+  hover(surface: BarSurface, action: string | null) {
+    if (!surface.current()) return;
     void this.guide.hover(action)?.catch(error => {
-      if (owner.current()) this.failed(error);
+      if (surface.current()) this.failed(error);
     });
   }
 
-  follow(owner: Pick<Display, "current">, { url, internal, label }: NonNullable<Cell["link"]>) {
-    if (!owner.current()) return this.tell("The bar changed. Choose the action again.");
+  // [LAW:single-enforcer] Picking a segment and following a link are
+  // explicit requests. Report a stale target for either. Passive hover
+  // updates can expire as the pointer stays still over a changing bar.
+  activate(surface: BarSurface, target: NonNullable<Cell["link"]> | (() => void)) {
+    if (!surface.current()) return this.tell("The bar changed. Choose the action again.");
+    if (typeof target === "function") return target();
+    const { url, internal, label } = target;
     if (!internal) {
       if (/^https?:/i.test(url)) this.openLink(url);
       else this.tell(`This demo cannot open ${url}`);
@@ -87,7 +92,7 @@ export class Player {
         if (generation !== this.generation) return;
         // A switch can report a destination failure before its click
         // returns. The old display cannot replace that notice with success.
-        if (!refused && owner.current()) this.tell("Activated " + label);
+        if (!refused && surface.current()) this.tell("Activated " + label);
         this.refresh();
       },
       (error) => this.tell("Bar action failed. " + diagnosticMessage(error)),

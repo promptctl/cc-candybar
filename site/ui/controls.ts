@@ -1,8 +1,17 @@
 import { useSyncExternalStore } from "react";
 import { bodyOf } from "../../src/render/part";
-import type { Cell } from "../guide-api";
+import type { Cell, Display } from "../guide-api";
+import type { HitMap } from "./grid";
 import type { Player } from "./player";
 import { snapshot } from "./snapshot";
+
+// [LAW:types-are-the-program] Controls take the drawing together with
+// the surface that owns its input. On a page React paints both together.
+// In the console the published hit map owns them, even for WebKit rows.
+export function pageBar(display: Display) {
+  return { display, visible: display.lines.length, cells: undefined, current: () => display.current() };
+}
+export type BarSurface = HitMap | ReturnType<typeof pageBar>;
 
 function target(cell: Cell) {
   return cell.runs[0] && bodyOf(cell.runs[0]);

@@ -339,8 +339,11 @@ export async function switchRenderers(guide: Guide) {
     await recordResponse();
     clickReading(native(current), count, opened);
     if (!previous.display.current()) throw Error("Expected a change on the same renderer");
-    player.follow(previous, oldLink);
+    player.activate(previous, oldLink);
     if (opened.length || !problem.includes("bar changed")) throw Error("A retired target was not refused");
+    problem = "";
+    player.activate(previous, () => { throw Error("Inspected a retired reading"); });
+    if (!problem.includes("bar changed")) throw Error("A retired Inspect target was dropped silently");
     problem = "";
 
     // [LAW:no-ambient-temporal-coupling] Hold browser paint while two

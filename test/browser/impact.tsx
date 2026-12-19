@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import type { Guide } from "../../site/guide-api";
 import { windowRows } from "../../site/ui/presentation";
 import { Bar } from "../../site/ui/bar";
+import { pageBar } from "../../site/ui/controls";
 import { openConsole } from "../../site/ui/console";
 import { Player } from "../../site/ui/player";
 import { createViewport, type HitMap } from "../../site/ui/grid";
@@ -76,7 +77,7 @@ export async function fitted(
         throw Error(message);
       },
     );
-    flushSync(() => root.render(<Bar display={display} player={player} />));
+    flushSync(() => root.render(<Bar surface={pageBar(display)} player={player} />));
     const live = host.querySelector<HTMLElement>(".bar")!;
     const projection = graphical(live, windowRows(display));
     if (!projection) throw Error("Graphical fit failed");
