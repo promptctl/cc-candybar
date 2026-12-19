@@ -4,15 +4,22 @@
     {
       "version": "pr-1181",
       "ref": "refs/pull/1181/merge",
-      "sha": "058cc6ec5ed57f5992d8f8900ed043291f47c754",
-      "timestamp": "2026-12-19T17:01:59.786Z",
+      "sha": "11a41f1c361d0a6dc4020b977d4fcbe2f995339a",
+      "timestamp": "2026-12-19T17:36:08.869Z",
       "commits": [
         {
-          "sha": "058cc6ec5ed57f5992d8f8900ed043291f47c754",
+          "sha": "11a41f1c361d0a6dc4020b977d4fcbe2f995339a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T10:00:33-07:00",
-          "message": "Merge 8e859473d67187ca968a59580ab7e77b4e5b6e4c into 44dd98eebd8b50bf37fca4216a6a603bfee2eb9c\n"
+          "timestamp": "2026-12-19T17:34:26Z",
+          "message": "Merge c3d28ef2d3a845588b7c80a47259f7288e7b0ca2 into 44dd98eebd8b50bf37fca4216a6a603bfee2eb9c\n"
+        },
+        {
+          "sha": "c3d28ef2d3a845588b7c80a47259f7288e7b0ca2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T10:34:14-07:00",
+          "message": "Update recorded About glyph for window replay\n"
         },
         {
           "sha": "8e859473d67187ca968a59580ab7e77b4e5b6e4c",
