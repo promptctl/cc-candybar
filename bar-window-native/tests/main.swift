@@ -117,12 +117,12 @@ print("Geometry expectations passed")
 // elsewhere is a small square in the corner, clear of the statusline.
 let statusline = CGRect(x: 0, y: 90, width: 100, height: 10)
 // Window 6 is a normal window whose bounds WindowServer did not report, and
-// window 7 one that is fully transparent.
+// windows 7 and 8 are transparent and translucent respectively.
 func windowOrder(_ ids: [Int], frames: [Int: CGRect] = [:]) -> PanelOrder {
     let rows = ids.map { id -> [String: Any] in
         var row: [String: Any] = [kCGWindowNumber as String: CGWindowID(id), kCGWindowLayer as String: id == 9 ? 3 : 0,
                                   kCGWindowOwnerPID as String: pid_t(id == 3 ? 300 : 100),
-                                  kCGWindowAlpha as String: id == 7 ? 0.0 : 1.0]
+                                  kCGWindowAlpha as String: [7: 0.0, 8: 0.4][id] ?? 1.0]
         if id != 6 {
             row[kCGWindowBounds as String] = (frames[id] ?? CGRect(x: 0, y: 0, width: 10, height: 10)).dictionaryRepresentation
         }
@@ -139,6 +139,7 @@ expect(windowOrder([4, 5, 1], frames: [4: left, 5: right]) == .statuslineCovered
 expect(windowOrder([4, 1], frames: [4: left]) == .relative(alreadyPlaced: false), "A partly covered statusline keeps its bar")
 expect(windowOrder([6, 1]) == .relative(alreadyPlaced: false), "A window with unread bounds still comes above the bar")
 expect(windowOrder([7, 1], frames: [7: whole]) == .relative(alreadyPlaced: false), "A transparent window over the statusline is no cover")
+expect(windowOrder([8, 1], frames: [8: whole]) == .relative(alreadyPlaced: false), "A translucent window leaves the statusline showing")
 expect(CGRect(x: 3, y: 10, width: 20, height: 5).flipped(within: CGRect(x: 0, y: 0, width: 100, height: 100))
        == CGRect(x: 3, y: 85, width: 20, height: 5), "The display flip moves the origin to the other corner")
 expect(windowOrder([3, 9, 1], frames: [3: whole, 9: whole]) == .floating, "Sibling bars and system overlays never cover ours")

@@ -17,12 +17,15 @@ func fixtureWindow(x: CGFloat = 40) -> NSPanel {
 if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "panel",
    let target = CGWindowID(CommandLine.arguments[2]) {
     let panel = fixtureWindow()
-    // This static panel stands in for its page. A covered report while it is
-    // ordered out asks the page to draw for a return, and the reply waits for
-    // the parent. Every other report is taken at once. Each report is told to
-    // the parent, one line per report.
+    // The parent can release a grid fit and a return drawing independently.
     var returns = [() -> Void]()
-    let stacking = PanelStacking(panel) { presence in
+    var fits = [() -> Void]()
+    var cell = CGSize(width: 8, height: 16)
+    let fit = PanelFit { _, fitted in
+        fits.append(fitted)
+        FileHandle.standardOutput.write(Data("fit\n".utf8))
+    }
+    let stacking = PanelStacking(panel, fit: fit) { presence in
         let report: String
         if case let .returning(drawn) = presence {
             returns.append(drawn)
@@ -30,12 +33,22 @@ if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "panel",
         } else { report = presence.message.state.rawValue }
         FileHandle.standardOutput.write(Data((report + "\n").utf8))
     }
-    stacking.attach(to: target, area: panel.frame.flipped(within: NSScreen.screens[0].frame))
+    func align() {
+        stacking.attach(to: target, area: panel.frame.flipped(within: NSScreen.screens[0].frame),
+                        cell: cell, realign: align)
+    }
+    align()
     // The parent owns the write end, including when a test timeout kills it.
-    // Each line it writes answers the oldest return still waiting.
     DispatchQueue.global().async {
-        while readLine() != nil {
-            DispatchQueue.main.async { if !returns.isEmpty { returns.removeFirst()() } }
+        while let command = readLine() {
+            DispatchQueue.main.async {
+                switch command {
+                case "resize": cell.width += 1; align()
+                case "fit": fits.removeFirst()()
+                case "draw": returns.removeFirst()()
+                default: exit(2)
+                }
+            }
         }
         exit(0)
     }
@@ -54,7 +67,8 @@ func checkStacking(helper: URL) throws {
     var helpers = [Process]()
     var pages = [FileHandle]()
     let told = NSLock()
-    var reports = [[String]]()
+    let sessions = 0..<2
+    var reports = Array(repeating: [String](), count: sessions.count)
     defer {
         for child in helpers where child.isRunning { child.terminate(); child.waitUntilExit() }
         cover.orderOut(nil)
@@ -62,15 +76,13 @@ func checkStacking(helper: URL) throws {
         target.orderOut(nil)
     }
     target.orderFrontRegardless()
-    for _ in 0..<2 {
+    for index in sessions {
         let child = Process()
         child.executableURL = helper
         child.arguments = ["panel", String(targetID)]
         let page = Pipe(), said = Pipe()
         child.standardInput = page
         child.standardOutput = said
-        let index = helpers.count
-        reports.append([])
         said.fileHandleForReading.readabilityHandler = { handle in
             let lines = String(decoding: handle.availableData, as: UTF8.self).split(separator: "\n").map(String.init)
             told.lock()
@@ -82,7 +94,8 @@ func checkStacking(helper: URL) throws {
         pages.append(page.fileHandleForWriting)
     }
     // Each session's page answers its oldest waiting return.
-    func draw() { for page in pages { page.write(Data("\n".utf8)) } }
+    func send(_ command: String) { for page in pages { page.write(Data((command + "\n").utf8)) } }
+    func draw() { send("draw") }
     func count(_ report: String) -> [Int] {
         told.lock()
         defer { told.unlock() }
@@ -159,8 +172,16 @@ func checkStacking(helper: URL) throws {
     }
 
     let front = ["bar", "bar", "target"]
+    try reported("fit", since: helpers.map { _ in 0 }, "initial grid fit")
+    send("fit")
     try reported("return", since: helpers.map { _ in 0 }, "a new panel asks its page to draw")
     try holds(["target"], "a new panel waits for its page to draw")
+    let fits = count("fit")
+    send("resize")
+    try reported("fit", since: fits, "the replacement grid requests a fit")
+    draw()
+    try holds(["target"], "the old drawing cannot show the replacement grid before it fits")
+    try returning(["target"], "the fitted grid needs its own drawing") { send("fit") }
     draw()
     try expect(front, .floating, "initial presentation")
     target.orderFrontRegardless()

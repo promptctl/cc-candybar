@@ -48,36 +48,9 @@ private final class WatchedViewer {
     var announced: WindowAvailability?
 }
 
-// [LAW:types-are-the-program] A change from A to B and back to A still
-// needs the last fit. Only its reply can release the panel for placement.
-final class PanelFit {
-    typealias Send = (WindowMetrics, @escaping () -> Void) -> Void
-    private enum State: Equatable { case unmeasured, fitting(CGSize, UUID), fitted(CGSize) }
-    private var state = State.unmeasured
-    private let send: Send
-
-    init(_ send: @escaping Send) { self.send = send }
-
-    func ready(_ cell: CGSize, realign: @escaping () -> Void) -> Bool {
-        switch state {
-        case .fitted(cell): return true
-        case .fitting(cell, _): return false
-        default:
-            let request = State.fitting(cell, UUID())
-            state = request
-            send(WindowMetrics(height: cell.height, width: cell.width)) { [weak self] in
-                guard let self, self.state == request else { return }
-                self.state = .fitted(cell)
-                realign()
-            }
-            return false
-        }
-    }
-}
-
 final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     private let panel: NSPanel
-    private lazy var stacking = PanelStacking(panel) { [weak self] in self?.state($0) }
+    private lazy var stacking = PanelStacking(panel, fit: fit) { [weak self] in self?.state($0) }
     private let page: URL?
     private let web: WKWebView
     private let observeTerminal: ObserveTerminal
@@ -245,8 +218,9 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
             let native = frame.flipped(within: primary.frame).integral
             if panel.frame != native { panel.setFrame(native, display: true, animate: false) }
             // Placement may move while WebKit fits the first picture.
-            guard fit.ready(cell, realign: { [weak self] in self?.align() }) else { return }
-            stacking.attach(to: id, area: native.flipped(within: primary.frame))
+            stacking.attach(to: id, area: native.flipped(within: primary.frame), cell: cell) { [weak self] in
+                self?.align()
+            }
         }
     }
 

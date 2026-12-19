@@ -34,10 +34,16 @@ private final class RelatedPanel {
             output.send(.panelAvailability(WindowPanelAvailability(generation: source.generation, attachment: source.attachment, session: source.session, availability: value)))
         }, presence: { report in
             let (state, reason) = report.message
-            let message = WindowWire.panelState(WindowPanelState(generation: source.generation, attachment: source.attachment, session: source.session, state: state, reason: reason))
-            output.send(message)
+            func message(_ state: WindowPanelStateState) -> WindowWire {
+                .panelState(WindowPanelState(generation: source.generation, attachment: source.attachment,
+                                             session: source.session, state: state, reason: reason))
+            }
+            // [LAW:locality-or-seam] Only the paired page needs to know
+            // whether hidden pixels can reappear. A named renderer can be
+            // serving an older daemon with the three-state control protocol.
+            output.send(message(state == .covered ? .hidden : state))
             // The page draws for a state before its handler returns.
-            toPage(message) {
+            toPage(message(state)) {
                 if case let .returning(drawn) = report { drawn() }
             }
         }, metrics: { value, fitted in

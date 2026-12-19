@@ -30,9 +30,9 @@ enum PanelOrder: Equatable {
             guard row[kCGWindowLayer as String] as? Int == NSWindow.Level.normal.rawValue,
                   let pid = row[kCGWindowOwnerPID as String] as? pid_t, !isHelper(pid) else { continue }
             // Every such window stands above the terminal and orders the panel.
-            // Only one that can be seen, with bounds that can be read, covers.
+            // Only opaque windows with known bounds can hide every pixel.
             above += 1
-            if let alpha = row[kCGWindowAlpha as String] as? Double, alpha > 0,
+            if let alpha = row[kCGWindowAlpha as String] as? Double, alpha == 1,
                let bounds = row[kCGWindowBounds as String] as? NSDictionary,
                let frame = CGRect(dictionaryRepresentation: bounds) { covers.append(frame) }
         }
@@ -81,6 +81,33 @@ enum PanelPresence {
     }
 }
 
+// [LAW:types-are-the-program] A change from A to B and back to A still
+// needs the last fit. Only its reply can release the panel for placement.
+final class PanelFit {
+    typealias Send = (WindowMetrics, @escaping () -> Void) -> Void
+    private enum State: Equatable { case unmeasured, fitting(CGSize, UUID), fitted(CGSize) }
+    private var state = State.unmeasured
+    private let send: Send
+
+    init(_ send: @escaping Send) { self.send = send }
+
+    func ready(_ cell: CGSize, realign: @escaping () -> Void) -> Bool {
+        switch state {
+        case .fitted(cell): return true
+        case .fitting(cell, _): return false
+        default:
+            let request = State.fitting(cell, UUID())
+            state = request
+            send(WindowMetrics(height: cell.height, width: cell.width)) { [weak self] in
+                guard let self, self.state == request else { return }
+                self.state = .fitted(cell)
+                realign()
+            }
+            return false
+        }
+    }
+}
+
 final class PanelStacking {
     // [LAW:types-are-the-program] How far the page has come toward the panel's
     // next return. An ordered-out panel still holds the picture it left with,
@@ -88,20 +115,28 @@ final class PanelStacking {
     private enum Return: Equatable { case unasked, drawing(UUID), drawn }
 
     private let panel: NSPanel
+    private let fit: PanelFit
     private let report: (PanelPresence) -> Void
     private let executable = NSRunningApplication.current.executableURL
     private var timer: Timer?
     private var target: (terminal: CGWindowID, area: CGRect)?
     private var comeback = Return.unasked
 
-    init(_ panel: NSPanel, report: @escaping (PanelPresence) -> Void) {
+    init(_ panel: NSPanel, fit: PanelFit, report: @escaping (PanelPresence) -> Void) {
         self.panel = panel
+        self.fit = fit
         self.report = report
     }
     deinit { timer?.invalidate() }
 
     // `area` is where the panel sits, in WindowServer coordinates.
-    func attach(to terminal: CGWindowID, area: CGRect) {
+    func attach(to terminal: CGWindowID, area: CGRect, cell: CGSize, realign: @escaping () -> Void) {
+        // [LAW:no-ambient-temporal-coupling] Neither an earlier drawing
+        // reply nor the ordering timer can show a grid still being fitted.
+        guard fit.ready(cell, realign: realign) else {
+            hide()
+            return report(.hidden("Fitting terminal cells"))
+        }
         if let target, target == (terminal, area) { return }
         target = (terminal, area)
         refresh()
@@ -169,7 +204,7 @@ final class PanelStacking {
             panel.level = level
             order(panel)
         }
-        // An ordered-in panel can be occluded. Its page keeps the pixels
+        // [LAW:effects-at-boundaries] An ordered-in panel can be occluded. Its page keeps the pixels
         // current without running the animation clock.
         report(panel.occlusionState.contains(.visible) ? .ready : .obscured)
     }
