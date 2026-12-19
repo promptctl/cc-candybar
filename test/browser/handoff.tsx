@@ -1,5 +1,6 @@
 import { ABOUT_BUTTON, debugSampleLabel } from "../../src/config/about-labels";
 import { Terminal } from "@xterm/xterm";
+import { useLayoutEffect } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Display, Guide } from "../../site/guide-api";
@@ -9,8 +10,13 @@ import { ConsoleBar } from "../../site/ui/handoff";
 import { Player } from "../../site/ui/player";
 import { Picker, type Selection } from "../../site/ui/inspect";
 import { presentWindow } from "../../site/ui/presentation";
+import { Terminal as Workspace, type WorkspaceOptions } from "../../site/ui/terminal";
 
 const nextFrame = () => new Promise(requestAnimationFrame);
+const origin = "https://example.org/";
+const center = ({ x, y, width, height }: DOMRect) => document.elementFromPoint(x + width / 2, y + height / 2);
+// xterm uses nonbreaking spaces for underlined links. Preserve text offsets.
+const plain = (row: Element) => row.textContent!.replaceAll("\u00a0", " ");
 
 // [LAW:behavior-not-structure] A link can cover several runs. Compare
 // their painted seams, cell colors and position, including repeated labels.
@@ -26,10 +32,12 @@ function ink(rows: Element[]) {
 
 // [LAW:behavior-not-structure] Aim at the first digit in the drawing.
 // Starting at the button would also pass with a misplaced hit region.
-function firstDigit(rows: Element[], label: string) {
+function firstDigit(rows: Element[], count: number) {
   for (const row of rows) {
-    let offset = row.textContent!.replaceAll("\u00a0", " ").indexOf(label);
-    if (offset < 0) continue;
+    const reading = /\b[\d,]+ tokens\b/.exec(plain(row));
+    if (!reading) continue;
+    if (reading[0] !== count + " tokens") throw Error("Unexpected reading " + reading[0]);
+    let offset = reading.index;
     const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const length = node.nodeValue!.length;
@@ -37,32 +45,32 @@ function firstDigit(rows: Element[], label: string) {
         offset -= length;
         continue;
       }
-      node.parentElement!.scrollIntoView({ block: "center", inline: "center" });
       const digit = document.createRange();
       digit.setStart(node, offset);
       digit.setEnd(node, offset + 1);
-      return digit.getBoundingClientRect();
+      return digit;
     }
   }
-  throw Error("Missing painted reading " + label);
+  throw Error("Missing painted reading " + count + " tokens");
 }
 
 function clickReading(rows: Element[], count: number) {
-  const { x, y, width, height } = firstDigit(rows, count + " tokens");
-  const hit = document.elementFromPoint(x + width / 2, y + height / 2);
-  const button = hit?.closest<HTMLButtonElement>("button:enabled");
-  if (!button) throw Error("No control under " + count + " tokens");
-  // [LAW:effects-at-boundaries] Let the real display route the click.
-  // Observe the external URL without leaving the headless test page.
+  const digit = firstDigit(rows, count);
+  digit.startContainer.parentElement!.scrollIntoView({ block: "center", inline: "center" });
+  const hit = center(digit.getBoundingClientRect());
+  if (!(hit instanceof HTMLElement) || !hit.closest("button:enabled"))
+    throw Error("No control under " + count + " tokens");
+  // [LAW:no-shared-mutable-globals] exception: Player opens external
+  // links synchronously. Intercept only this dispatch in the test page.
   const opened: string[] = [];
   const open = window.open;
   try {
     window.open = url => { opened.push(String(url)); return null; };
-    button.click();
+    hit.click();
   } finally {
     window.open = open;
   }
-  if (opened.length !== 1 || opened[0] !== "https://example.org/" + count)
+  if (opened.length !== 1 || opened[0] !== origin + count)
     throw Error("Clicking " + count + " tokens opened " + JSON.stringify(opened));
 }
 
@@ -73,8 +81,8 @@ export async function switchRenderers(guide: Guide) {
     globals: { renderer: "web", palette: "dracula", padding: 1, endcaps: "powerline" },
     segments: {
       station: { template: "Oslo" },
-      status: { template: '{{ webMeter 3 5 }}{{ link "https://example.org/" "Runway 22 ready" }}' },
-      now: { template: '{{ link (printf "https://example.org/%v" .session.tokens) (printf "%v tokens" .session.tokens) }}' },
+      status: { template: `{{ webMeter 3 5 }}{{ link "${origin}" "Runway 22 ready" }}` },
+      now: { template: `{{ link (printf "${origin}%v" .session.tokens) (printf "%v tokens" .session.tokens) }}` },
     },
     root: { h: [{ seg: "station", id: "a" }, "status", "now", { seg: "station", id: "b" }] },
   }), "qwen");
@@ -95,34 +103,48 @@ export async function switchRenderers(guide: Guide) {
   let speed = 0.25;
   let picking = false;
   const picks: Selection[] = [];
-  let shown: HitMap | null = null;
-  function present(map: HitMap | null) {
-    shown = map;
-    render();
-  }
-  function render() {
-    flushSync(() => root.render(
+  let publish!: WorkspaceOptions["present"];
+  function Console({ map, present }: WorkspaceOptions) {
+    useLayoutEffect(() => { publish = present; }, [present]);
+    return (
       <div className="agent-shell" style={{ width: 780, height: 550 }}>
         <div className="shell-host" />
         <Picker.Provider value={picking ? choice => picks.push(choice) : null}>
-          <ConsoleBar map={shown} player={player} speed={speed} />
+          <ConsoleBar map={map} player={player} speed={speed} />
         </Picker.Provider>
-      </div>,
+      </div>
+    );
+  }
+  function render() {
+    flushSync(() => root.render(
+      <Workspace player={player} guide={guide} columns={width} screen={null} setColumns={() => {}} copy={async () => {}}>
+        {options => <Console {...options} />}
+      </Workspace>,
     ));
     if (problem) throw Error(problem);
   }
-  present(null);
+  render();
   const pane = host.querySelector<HTMLElement>(".agent-shell")!;
   const terminal = pane.querySelector<HTMLElement>(".shell-host")!;
   const links = pane.querySelector<HTMLElement>(".grid-links")!;
   const stage = () => pane.querySelector<HTMLElement>(".renderer-switch");
-  const shell = openConsole(terminal, async () => {}, () => {}, () => {}, present);
+  // [LAW:no-ambient-temporal-coupling] Observe xterm's paint receipt.
+  // Waiting another frame or flushing React from the test would conceal
+  // a new reading published over a still-clickable old target.
+  let shown: HitMap | null = null;
+  let painted = Promise.withResolvers<void>();
+  const shell = openConsole(terminal, async () => {}, () => {}, () => {}, map => {
+    publish(map);
+    shown = map;
+    painted.resolve();
+    painted = Promise.withResolvers<void>();
+  });
   const rows = terminal.querySelector(".xterm-rows")!;
   const native = (map: HitMap) => map.cells
     ? Array.from(rows.children).slice(-map.visible)
     : Array.from(links.querySelectorAll(".line"));
   async function displayed(display: Display) {
-    while (shown?.display !== display) await nextFrame();
+    while (shown?.display !== display) await painted.promise;
     return shown;
   }
   async function show() {
@@ -139,6 +161,23 @@ export async function switchRenderers(guide: Guide) {
       await choose(current.display, label);
       current = await show();
     }
+    let turn = 0;
+    let count = 0;
+    async function recordResponse() {
+      turn++;
+      const usage = { input_tokens: 23, output_tokens: 9, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
+      count += usage.input_tokens + usage.output_tokens;
+      guide.record([{ at: Date.now(), kind: "response", usage, calls: [{ id: "t" + turn, name: "Test" }],
+        message: "m" + turn, request: "r" + turn }]);
+      guide.record([{ at: Date.now(), kind: "result", ids: ["t" + turn] }]);
+      const tokens = count + " tokens";
+      const start = performance.now();
+      for (;;) {
+        current = await show();
+        if (current.display.lines.flat().flatMap(c => c.runs).map(r => r.text).join("").includes(tokens)) return tokens;
+        if (performance.now() - start > 1800) throw Error("Missing live " + tokens);
+      }
+    }
     // [LAW:behavior-not-structure] Exercise the menu against a running
     // console. The live menu stays clickable above the inert preview.
     for (const label of ["🍫", ABOUT_BUTTON, "Debug", "+16", "Animation", "Shatter"]) await pick(label);
@@ -151,8 +190,7 @@ export async function switchRenderers(guide: Guide) {
     const replay = Array.from(bar.querySelectorAll("button:enabled"))
       .find(button => button.textContent?.includes("Replay last"));
     if (!replay) throw Error("The replay button disappeared during playback");
-    const box = replay.getBoundingClientRect();
-    if (!replay.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)))
+    if (!replay.contains(center(replay.getBoundingClientRect())))
       throw Error("The preview covered the replay button");
     current = await show();
     if (current.display.window?.preview || !preview.isConnected)
@@ -227,19 +265,8 @@ export async function switchRenderers(guide: Guide) {
       const air = held.querySelector(":scope > div > canvas")!;
       // Change a real session reading during the same event. The moving
       // face and the signed controls have to be drawn from the updated bar.
-      const turn = current.cells ? 1 : 2;
-      const usage = { input_tokens: 23, output_tokens: 9, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
-      guide.record([{ at: Date.now(), kind: "response", usage, calls: [{ id: "t" + turn, name: "Test" }],
-        message: "m" + turn, request: "r" + turn }]);
-      guide.record([{ at: Date.now(), kind: "result", ids: ["t" + turn] }]);
-      const count = turn * 32;
-      const tokens = count + " tokens";
-      for (;;) {
-        current = await show();
-        if (current.display.lines.flat().flatMap(c => c.runs).map(r => r.text).join("").includes(tokens)) break;
-        if (performance.now() - start > 1800) throw Error("Missing live " + tokens);
-      }
-      if (!air.isConnected || !held.textContent?.replaceAll("\u00a0"," ").includes(tokens))
+      const tokens = await recordResponse();
+      if (!air.isConnected || !plain(held).includes(tokens))
         throw Error("An incoming reading missed the original event " + tokens);
       while (pane.hasAttribute("data-switching") && !links.querySelector("button:enabled")) await nextFrame();
       const first = links.querySelector<HTMLButtonElement>("button:enabled");
@@ -262,7 +289,7 @@ export async function switchRenderers(guide: Guide) {
       const box = runway.getBoundingClientRect();
       picking = true;
       render();
-      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      const hit = center(box);
       const inspect = hit?.closest<HTMLButtonElement>("button[data-pick]");
       if (!held.isConnected || !inspect?.matches(":enabled") || !links.contains(inspect))
         throw Error("Missing inspected placement under the sparks at " + [box.x,box.y,innerWidth,innerHeight] + " in " + current.renderer + " on " + hit?.outerHTML.slice(0,140));
@@ -290,8 +317,8 @@ export async function switchRenderers(guide: Guide) {
     closePaint?.();
     if (sampled || web.current()) throw Error("Retired graphical paint ran after the switch");
     if (!stage()) throw Error("A pending graphical tick prevented a switch");
-    const turn = await draw();
-    await choose(turn, "WebKit window  ");
+    const outgoing = await draw();
+    await choose(outgoing, "WebKit window  ");
     current = await show();
     if (!current.display.window || links.inert || stage() || !links.querySelector("button:enabled"))
       throw Error("A reversal before the terminal arrived left the bar covered");
@@ -302,7 +329,11 @@ export async function switchRenderers(guide: Guide) {
     current = await show();
     if (!current.cells || current.display.transitions || stage() || links.inert)
       throw Error("Disabled transitions must hand over directly");
-    clickReading(native(current), 64);
+    clickReading(native(current), count);
+    // The surface stays current across both readings. Its lifetime
+    // alone cannot tell a stale link from the newly painted one.
+    await recordResponse();
+    clickReading(native(current), count);
 
     // [LAW:no-ambient-temporal-coupling] Hold browser paint while two
     // terminal writes finish. Only the last viewport can be presented.

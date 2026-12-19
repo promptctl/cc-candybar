@@ -7,7 +7,7 @@ import { download } from "./download";
 import { Picker, PickLabel, Inspection, Target, type Selection } from "./inspect";
 import { Icon } from "./icons";
 import type { Player, Screen } from "./player";
-import { available, binding, useSettled } from "./controls";
+import { available, binding, useSettled, useViewport } from "./controls";
 import { Bar } from "./bar";
 
 const elapsed = (n: number) => Math.floor(n / 60) + ":" + String(Math.floor(n) % 60).padStart(2, "0");
@@ -32,6 +32,7 @@ interface Props {
   columns: number;
   setColumns: (width: number) => void;
 }
+
 export function Terminal({ player, guide, screen, columns, setColumns, children, title, copy }: Props) {
   const [inspect, inspectBar] = useState(() => new URLSearchParams(location.search).has("inspect"));
   const [picking, pick] = useState(false);
@@ -63,7 +64,7 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
   const [font, setFont] = useState(storedFontSize);
   const [light, setLight] = useState(false);
   const embedded = typeof children === "function";
-  const [map, present] = useState<HitMap | null>(null);
+  const { map, present } = useViewport();
   const display = embedded ? map?.display : screen?.display;
   const bounds = useRef<HTMLDivElement>(null);
   const { scenario, duration } = guide;

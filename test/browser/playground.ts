@@ -17,10 +17,14 @@ async function visit() {
     target.click();
   };
   const text = (selector: string) => document.querySelector<HTMLElement>(selector)?.innerText;
+  const field = (label: string) => {
+    const target = Array.from(document.querySelectorAll("label")).find((l) => l.textContent?.startsWith(label));
+    if (!target) throw Error("Missing field " + label);
+    return target;
+  };
   const select = (label: string, name: string) => {
-    const picker = Array.from(document.querySelectorAll("label"))
-      .find((l) => l.textContent?.startsWith(label))?.querySelector("select");
-    const choice = picker && Array.from(picker.options).find((o) => o.text === name);
+    const picker = field(label).querySelector("select")!;
+    const choice = Array.from(picker.options).find((o) => o.text === name);
     if (!choice) throw Error("Missing " + name + " in " + label);
     picker.value = choice.value;
     picker.dispatchEvent(new Event("change", { bubbles: true }));
@@ -32,8 +36,18 @@ async function visit() {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
   }
+  async function copyMoment() {
+    copied = "";
+    click("Copy moment link");
+    await until("missing moment link", () => !!copied);
+    const url = new URL(copied);
+    if (url.origin !== location.origin || url.pathname !== location.pathname || !url.hash)
+      throw Error("Moment link does not reopen this playground");
+    return url.hash;
+  }
+  const playhead = () => document.querySelector<HTMLInputElement>('input[aria-label="Playhead"]')!;
   const seek = (at: number) => {
-    const slider = document.querySelector<HTMLInputElement>('input[type="range"]')!;
+    const slider = playhead();
     // Dispatch a user's DOM edit through React's input listener.
     slider.valueAsNumber = at;
     slider.dispatchEvent(new Event("input", { bubbles: true }));
@@ -47,9 +61,7 @@ async function visit() {
   seek(1000);
   await until("no contact", () => !!button("Contact at") && !!text("output")?.startsWith("1,000"));
   const readings = text(".readings");
-  click("Copy moment link");
-  await until("missing moment", () => !!copied);
-  const hash = new URL(copied).hash;
+  const hash = await copyMoment();
   if (!hash.includes("event=ansi")) throw Error("Missing ANSI destination in moment");
   seek(0);
   await until("could not rewind", () => !button("Contact at"));
@@ -76,25 +88,29 @@ async function visit() {
   click("🍫");
   await until("no menu", () => !!text(".live-motion")?.includes("look"));
 
-  // [LAW:verifiable-goals] Reopen a wrapped return trip after turning
-  // motion off. The visitor's own readings are the reference for this fit.
-  location.hash = "event=webkit&columns=48&seed=813&at=1000&speed=normal";
-  await until("missing wrapped return", () => !!button("Contact at") && button("ANSI → WebKit")?.ariaPressed === "true");
-  const letters = text(".readings");
-  select("Switch", "Shatter & Assemble");
-  await until("unchanged return flight", () => !!button("Contact at") && text(".readings") !== letters);
-  const shatter = text(".readings");
-  copied = "";
-  click("Copy moment link");
-  await until("missing wrapped moment", () => !!copied);
+  // [LAW:verifiable-goals] A copied moment must restore the selected
+  // switch and fitted flight even after the visitor turns motion off.
+  const width = "48";
+  const time = 1000;
+  const returning = () => button("ANSI → WebKit")?.ariaPressed === "true" &&
+    field("Columns").querySelector("input")?.value === width;
+  location.hash = `event=webkit&columns=${width}&seed=813&speed=normal`;
+  await until("missing wrapped return trip", () => returning() && !!button("Kick swarm"));
+  const effect = "Shatter & Assemble";
+  select("Switch", effect);
+  seek(time);
+  await until("no contact on return", () => !!button("Contact at") && playhead().valueAsNumber === time);
+  const flight = text(".readings");
+  const moment = await copyMoment();
   select("Switch", "Off");
-  await until("switch still playing", () => !!document.querySelector(".play:disabled") && !!text(".stage")?.includes("WebKit"));
-  location.hash = new URL(copied).hash;
-  await until("lost wrapped moment", () =>
-    button("ANSI → WebKit")?.ariaPressed === "true" && text(".readings") === shatter &&
-    document.querySelector<HTMLInputElement>('input[type="number"]')?.value === "48" &&
-    text("output")?.startsWith("1,000") === true,
-  );
+  await until("missing direct WebKit bar", () =>
+    !!document.querySelector(".play:disabled") && playhead().max === "0" && !!text(".stage")?.includes("WebKit"));
+  location.hash = moment;
+  await until("no contact after reopening", () => !!button("Contact at"));
+  if (!returning() || field("Switch").querySelector("option:checked")?.textContent !== effect)
+    throw Error("Reopening lost the switch, direction or width");
+  if (playhead().valueAsNumber !== time || text(".readings") !== flight)
+    throw Error("Reopening changed the playhead or flight readings");
 }
 
 const report = (message: string) => {
