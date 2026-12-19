@@ -2,6 +2,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { installedHandoff } from "../../src/window-app/handoff";
 import { FrameRows } from "../../src/window-app/rows";
+import { MotionLayer } from "../../src/window-app/motion";
 import { partKey } from "../../src/render/part";
 import type { PanelFrame } from "../../src/bar-window/panel-protocol";
 
@@ -13,7 +14,7 @@ export function installed() {
   const win = child.contentWindow!;
   const doc = win.document;
   const bar = doc.createElement("main");
-  bar.style.cssText = "width:240px;height:20px;font:14px/20px monospace";
+  bar.style.cssText = "position:relative;width:240px;height:20px;font:14px/20px monospace";
   doc.body.append(bar);
   const root = createRoot(bar);
   const rows = [
@@ -24,12 +25,24 @@ export function installed() {
           fg: "#f77c23",
           attrs: [],
           clickable: true,
-          [partKey]: { kind: "body" as const, key: "trip" },
+          [partKey]: { kind: "body" as const, key: "trip",
+            motion: {transitions: true, light: {kind:"fill" as const, fraction:0.6}} },
         },
       ],
     },
   ];
-  flushSync(() => root.render(<FrameRows rows={rows} />));
+  const render = (phase: "live" | "frozen") => flushSync(() => root.render(<>
+    <FrameRows rows={rows} />
+    <MotionLayer surface="panel" phase={phase} runs={rows[0]!.runs} />
+  </>));
+  render("live");
+  const meter = bar.querySelector("canvas")!;
+  const pixels = meter.toDataURL();
+  if (!meter.getContext("2d")!.getImageData(0, 0, meter.width, meter.height).data.some(x => x))
+    throw Error("Expected a painted meter before departure");
+  render("frozen");
+  if (bar.querySelector("canvas")?.toDataURL() !== pixels)
+    throw Error("The hold lost the departing meter");
   const frame = (revision: number): PanelFrame => ({
     kind: "frame",
     revision,
@@ -78,6 +91,8 @@ export function installed() {
     (_seed, reason) => outcomes.push(reason),
   );
   const stage = () => doc.querySelector<HTMLElement>(".handoff");
+  // The copies of the departing bar carry their own, still meter canvas.
+  const flight = () => stage()?.querySelector<HTMLCanvasElement>("canvas:not(main canvas)")?.toDataURL();
   function play(wait: number) {
     player.update({ direction: "hold", seed: 44 });
     player.update({ direction: "juiced", seed: 44, frame: frame(1) });
@@ -88,9 +103,11 @@ export function installed() {
     player.present();
     if (!stage() || player.terminalControl(19, 10))
       throw Error("Missing source or early input");
+    if (stage()!.querySelector<HTMLCanvasElement>("main canvas")?.toDataURL() !== pixels)
+      throw Error("The departing drawing lost its meter");
     const samples = [100, 160, 210].map((ms) => {
       tick(ms);
-      return stage()!.querySelector("canvas")!.toDataURL();
+      return flight();
     });
     if (new Set(samples).size < 2)
       throw Error("No airborne material in the panel");
@@ -157,7 +174,7 @@ export function installed() {
   tick(100);
   tick(160);
   tick(210);
-  const other = stage()?.querySelector("canvas")?.toDataURL();
+  const other = flight();
   if(!other || other === fast[2]) throw Error("Shatter reused the lettering flight");
   tick(7000);
   if (next || outcomes.at(-1)!=="complete") throw Error("Shatter never finished");

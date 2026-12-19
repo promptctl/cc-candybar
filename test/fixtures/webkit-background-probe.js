@@ -5,6 +5,7 @@ const work = {
   views: new Map(),
   notices: new Map(),
   empty: new Set(),
+  holds: new Map(),
   /** @type {(() => void)[]} */
   held: [],
   holding: false,
@@ -29,6 +30,8 @@ window.CandybarRenderer = {
       view(session, pointer) {
         const view = engine.view(session, pointer);
         count(work.views, session);
+        const hold = work.holds.get(session);
+        if (hold !== undefined) return { ...view, nextChangeMs: hold };
         return work.empty.has(session) ? { ...view, rows: [] } : view;
       },
     };

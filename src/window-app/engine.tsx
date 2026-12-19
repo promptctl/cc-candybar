@@ -187,8 +187,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       const owe = (leaving?: SwitchAnimation) => {
         const pending = owed();
         changes++;
-        const { clock, samples } = phase();
-        if (leaving && clock && result.get().view) freeze(leaving);
+        const { samples } = phase();
+        // A hold can arrive before the renderer commits its departure.
+        if (leaving && presence.get() === "ready" && result.get().view)
+          freeze(leaving);
         else if (samples && !pending) tasks.port2.postMessage(null);
       };
       const freeze = (leaving?: SwitchAnimation) =>
@@ -216,16 +218,19 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       );
       // [LAW:no-ambient-temporal-coupling] Only a live view owns a clock.
       // Its visibility listener and its one outstanding tick end together.
-      function animate(view: PanelView) {
+      function animate(until: number) {
+        // A return or a visibility change only owes the remaining hold.
+        const start = () => scheduleAnimation(child, until - now(), tick);
         const tick = () => {
           if (owed()) return;
+          const taken = now();
           const frame = paint?.paintNext();
           if (!frame) return redraw();
+          until = taken + frame.nextChangeMs;
           frame.commit?.();
           handoff.present();
-          cancel = scheduleAnimation(child, frame.nextChangeMs, tick);
+          cancel = start();
         };
-        const start = () => scheduleAnimation(child, view.nextChangeMs, tick);
         let cancel = start();
         const restart = () => {
           cancel();
@@ -255,12 +260,13 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       const events = new AbortController();
       const on = { signal: events.signal };
       function Content({
-        view,
-        phase: { samples, clock },
+        sample: { view, until },
+        phase,
       }: {
-        view: PanelView;
+        sample: Extract<Sample, { view: PanelView }>;
         phase: ReturnType<typeof panelPhase>;
       }) {
+        const { samples, clock } = phase;
         // [LAW:single-enforcer] Native waits for a painted picture on return.
         // Keep an idle or frozen page on its last accepted frame.
         useLayoutEffect(() => {
@@ -270,8 +276,8 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           if (!clock) return;
           view.commit("presentation");
           handoff.present();
-          return animate(view);
-        }, [view, clock]);
+          return animate(until);
+        }, [view, clock, until]);
         useWindowPreview(
           clock ? events.signal : undefined,
           view.preview,
@@ -283,9 +289,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
               rows={view.rows}
               paintable={view.canvas.kind === "sampled"}
             />
-            {clock && (
+            {(clock || phase.kind === "frozen") && (
               <MotionLayer
                 surface="panel"
+                phase={phase.kind}
                 runs={view.rows.flatMap((row) => row.runs)}
               />
             )}
@@ -304,7 +311,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         }, [rows]);
         useLayoutEffect(reportPointer, [current]);
         return current.view ? (
-          <Content view={current.view} phase={duty} />
+          <Content sample={current} phase={duty} />
         ) : (
           <div role="alert">{current.error}</div>
         );

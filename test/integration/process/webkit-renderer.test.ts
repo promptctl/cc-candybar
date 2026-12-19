@@ -212,6 +212,33 @@ import { eventually, testDir } from "../../helpers/test-end";
         settled: 4,
         phase: "idle",
       });
+      // Return during an unexpired hold. Neither the return nor a change
+      // in WebKit's document visibility can start a second full hold.
+      const deadlines = await panel(b, `
+        const clock = opener.performance, delays = [];
+        let time = clock.now();
+        Object.defineProperty(clock, "now", {configurable:true, value:()=>time});
+        const timer = window.setTimeout;
+        window.setTimeout = (fn, delay) => { delays.push(delay); return timer(fn, delay); };
+        try {
+          work.holds.set(marker, 10000);
+          work.changed(marker);
+          state("covered");
+          state("hidden");
+          time += 9000;
+          state("covered");
+          state("ready");
+          time += 400;
+          document.dispatchEvent(new Event("visibilitychange"));
+          return delays;
+        } finally {
+          state("hidden");
+          window.setTimeout = timer;
+          delete clock.now;
+          work.holds.delete(marker);
+          work.changed(marker);
+        }`);
+      expect(deadlines).toEqual([1000, 600]);
       const rest = await parity(a);
       await parity(b);
       expect(
