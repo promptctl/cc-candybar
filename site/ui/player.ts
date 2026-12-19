@@ -22,6 +22,7 @@ export class Player {
   private dirty = false;
   private visible = true;
   private drawing = false;
+  private hoverOwner?: BarSurface;
 
   constructor(
     private guide: Guide,
@@ -64,7 +65,13 @@ export class Player {
   }
 
   hover(surface: BarSurface, action: string | null) {
-    if (!surface.current()) return;
+    // [LAW:no-ambient-temporal-coupling] A removed bar still owns its
+    // last hover until another surface takes over. It can release that
+    // hover on unmount, but cannot write to a replacement session.
+    const release = action === null && this.hoverOwner === surface;
+    if (!release && !surface.current()) return;
+    this.hoverOwner = action === null ? undefined : surface;
+    if (release && !surface.display.current()) return;
     void this.guide.hover(action)?.catch(error => {
       if (surface.current()) this.failed(error);
     });

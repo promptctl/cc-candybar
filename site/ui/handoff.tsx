@@ -194,8 +194,6 @@ export function ConsoleBar({ map, player, speed, children }: {
   useLayoutEffect(() => presenter.current!.speed(speed), [speed, player]);
   useLayoutEffect(() => {
     if (!map) return;
-    // Scrolling the last row out of view retires the previous hover target.
-    if (!map.visible) player.hover(map, null);
     return presenter.current!.presented(map);
   }, [map, player]);
   return (

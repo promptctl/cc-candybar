@@ -92,7 +92,14 @@ export async function switchRenderers(guide: Guide) {
   const root = createRoot(host);
   let problem = "";
   const opened: string[] = [];
-  const player = new Player(guide, () => {}, message => { problem = message; }, url => opened.push(url));
+  let hover: string | null = null;
+  const player = new Player({
+    ...guide,
+    hover(action) {
+      hover = action;
+      return guide.hover(action);
+    },
+  }, () => {}, message => { problem = message; }, url => opened.push(url));
   let speed = 0.25;
   let picking = false;
   const picks: Selection[] = [];
@@ -346,6 +353,12 @@ export async function switchRenderers(guide: Guide) {
     if (!problem.includes("bar changed")) throw Error("A retired Inspect target was dropped silently");
     problem = "";
 
+    const menu = links.querySelector<HTMLButtonElement>("button[data-action]:enabled")!;
+    menu.focus({ preventScroll: true });
+    if (!hover || hover !== menu.dataset.action) throw Error("Focus missed the live menu");
+    player.hover(previous, null);
+    if (!hover) throw Error("A retired control cleared the current hover");
+
     // [LAW:no-ambient-temporal-coupling] Hold browser paint while two
     // terminal writes finish. Only the last viewport can be presented.
     const resume = Promise.withResolvers<void>();
@@ -379,6 +392,7 @@ export async function switchRenderers(guide: Guide) {
     while (!rows.textContent!.includes("Gate reopened")) await nextFrame();
     if (links.childElementCount || current.cells.project())
       throw Error("The previous targets outlived a parsed replacement");
+    if (hover !== null) throw Error("The hover outlived its withdrawn control");
     const last = deliver();
     finish();
     await displayed(await last);
