@@ -1,3 +1,4 @@
+import { HELP_GLYPH_CLOSED, DISCLOSURE_GLYPH_CLOSE } from "./glyph-library.js";
 // [LAW:one-type-per-behavior] candybar-settings-ui-aok.6 — the `(?)` affordance.
 // It is NOT a fourth kind of disclosure. A `(?)` is the SAME binary toggle
 // `kind: "group"`, `{{ menu }}`, edit mode's trigger and the global settings menu
@@ -34,28 +35,12 @@ import type {
 import {
   DISCLOSURE_CLOSED,
   DISCLOSURE_OPEN,
-  DISCLOSURE_GLYPH_CLOSE,
   disclosureCycleAction,
   disclosureGate,
   disclosureNode,
   disclosureStateVar,
   disclosureTrigger,
 } from "./disclosure.js";
-
-// [LAW:one-source-of-truth] The trigger's closed text, one spelling for the
-// whole bar so a reader learns the affordance once. Its OPEN text is the shared
-// `DISCLOSURE_GLYPH_CLOSE` — the same ✕ a picker's close cell and edit mode's
-// opened `+` wear, because it is the same meaning: click to close what this
-// opened.
-//
-// [LAW:no-silent-failure] Deliberately per-state rather than one static `(?)`.
-// Several `(?)` triggers can be visible at once (edit mode's and the config
-// menu's, whenever both surfaces are open). An open one does wear its band's
-// state colour (node-registry picks `styles.trigger` whenever a segment has
-// drops, authored bg or not), but colour is a hint the terminal's colour depth
-// may flatten; the trigger's own text is the one place the open state can
-// always be read, exactly as it is for the `+` beside it.
-export const HELP_GLYPH_CLOSED = "(?)";
 
 // [LAW:one-source-of-truth] The declarations a `(?)` contributes, keyed by final
 // name — the same accumulator shape `ChromeArtifacts`/`MenuArtifacts` already

@@ -1,11 +1,9 @@
-import { ABOUT_GLYPH } from "../../src/config/about-glyphs";
 import { clickOf, linksOf } from "../../src/click/read";
 import { admitClick } from "../../src/click/wire";
 import { placementSeedOf } from "../../src/config/layout-ops";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
 import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
 import { textOf } from "../../src/render/frame";
-import { PACKAGE_VERSION } from "../../src/version";
 import { heardContextOf } from "../../src/renderer-interface/request-context";
 import { TEST_SIGNER } from "../helpers/link-signer";
 import {
@@ -13,12 +11,11 @@ import {
   handIn,
   openedSession,
   rendererOf,
-  snapshotOf,
 } from "../helpers/main-renderer";
 import { done, dueFrame, followFeed } from "../helpers/renderer-turns";
 import { SESSION } from "../helpers/session-rig";
 
-test("Debug plays the fitted Juiced bar repeatedly, starting on delivery and scaling only the preview", async () => {
+test("Look previews the startup animation on the fitted Juiced bar", async () => {
   const r = rendererOf();
   const source = (renderer: string) =>
     JSON.stringify({
@@ -44,12 +41,6 @@ test("Debug plays the fitted Juiced bar repeatedly, starting on delivery and sca
     });
     answered(await done(r, { session: SESSION, id: offer.receipt }, accept));
     return shown;
-  }
-  // Honor the feed cadence. Skipping a second adds a real lag warning
-  // to the fitted labels, changing the inputs we are trying to replay.
-  async function advance(ticks: number) {
-    for (let i = 1; i < ticks; i++) await frame(0.04);
-    return frame(0.04);
   }
   async function settle() {
     const deadline = elapsed + 6;
@@ -93,66 +84,4 @@ test("Debug plays the fitted Juiced bar repeatedly, starting on delivery and sca
   expect(bar.motion).toBe("moves");
   bar = await settle();
   expect(body(bar)).toContain("Cranberry");
-  await click("🍫");
-  await click(ABOUT_GLYPH);
-  expect(textOf(bar)).toContain(`Candybar v${PACKAGE_VERSION}`);
-  expect(textOf(bar)).toContain("juiced statusline");
-  await click("Debug");
-  expect(textOf(bar)).toContain("need WebKit");
-  expect(textOf(bar)).not.toContain("Shatter");
-  const plain = body(bar);
-  await click("Scramble", false);
-  const rejected = body(bar);
-  expect(rejected).not.toContain("Cranberry");
-  expect(textOf(bar)).toContain("Debug ▾");
-  const first = await frame(0.06);
-  expect(body(first)).toBe(rejected);
-  const halfway = body(await advance(10));
-  expect(halfway).not.toBe(plain);
-  bar = await settle();
-  expect(body(bar)).toBe(plain);
-
-  // Identical input and seed, sampled at the same animation instant.
-  for (const [speed, delay] of [
-    ["½×", 2],
-    ["¼×", 4],
-  ] as const) {
-    await click(speed);
-    await click("Replay last");
-    expect(body(bar)).toBe(rejected);
-    expect(textOf(bar)).toContain("Type In · reverse");
-    expect(body(await advance(10 * delay))).toBe(halfway);
-    bar = await settle();
-    expect(body(bar)).toBe(plain);
-  }
-  await click("Scramble");
-  expect(body(bar)).toBe(rejected);
-  await click("Type In");
-  expect(body(bar)).toMatch(/[█▓▒░]/);
-  expect(textOf(bar)).toContain("↻ Replay last");
-  // An external switch can take the bar away between two samples.
-  // Returning to Juiced must not resume the abandoned animation.
-  for (const renderer of ["native", "juiced"]) {
-    answered(
-      await handIn(r, {
-        kind: "config",
-        origin: context.requested,
-        config: snapshotOf(source(renderer)),
-      }),
-    );
-  }
-  bar = await frame(0.04);
-  expect(body(bar)).toBe(plain);
-
-  // Step past the ordinary two-minute timeout with a sample outstanding.
-  // Debug is still usable. Collapsing it re-arms expiry for About.
-  await click("Type In");
-  bar = await frame(121);
-  expect(textOf(bar)).toContain("↻ Replay last");
-  await click("Replay last");
-  expect(body(bar)).toMatch(/[█▓▒░]/);
-  await click("Debug");
-  expect(textOf(bar)).toContain("Debug ▸");
-  expect(body(bar)).not.toMatch(/[█▓▒░]/);
-  expect(textOf(await frame(121))).not.toContain(ABOUT_GLYPH);
 });

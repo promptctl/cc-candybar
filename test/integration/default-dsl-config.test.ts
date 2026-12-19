@@ -75,8 +75,7 @@ import {
 import { TEXT_MIN_CONTRAST } from "../../src/themes/decor";
 import { QUIET_MIN_CONTRAST } from "../../src/config/quiet-text";
 import { POLLED } from "../../src/config/settings-menu";
-import { DOOR_GLYPH } from "../../src/config/disclosure";
-import { REMOVE_GLYPH } from "../../src/config/edit-glyphs";
+import { DOOR_GLYPH, REMOVE_GLYPH } from "../../src/config/glyph-library";
 import { type Instant, instantOf } from "../../src/utils/instant";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";

@@ -1,3 +1,9 @@
+import {
+  PRESET_DELETE_GLYPH,
+  DISCLOSURE_GLYPH_OPEN,
+  DOOR_CLOSE_GLYPH,
+  DOOR_GLYPH,
+} from "./glyph-library.js";
 // [LAW:one-source-of-truth] candybar-settings-ui-aok.1 — THE global settings
 // menu: one disclosure that every rendered bar carries, whatever the config
 // says — presets, edit mode, and the value controls are reachable from any
@@ -74,10 +80,7 @@ import {
 } from "./dsl-types.js";
 import {
   DISCLOSURE_CLOSED,
-  DISCLOSURE_GLYPH_OPEN,
   DISCLOSURE_OPEN,
-  DOOR_CLOSE_GLYPH,
-  DOOR_GLYPH,
   disclosureCycleAction,
   disclosureNode,
   disclosureStateVar,
@@ -218,11 +221,6 @@ const SAVE_SEG = `${SETTINGS_NS}save`;
 const PRESET_SAVE = `${SETTINGS_NS}preset.save`;
 const PRESET_SAVE_UNAVAILABLE = `${SETTINGS_NS}preset.saveUnavailable`;
 const PRESET_DELETE = `${SETTINGS_NS}preset.delete`;
-// A default emoji (Emoji_Presentation), so rich-js measures it the two cells a
-// terminal draws: the wastebasket U+1F5D1 is text-default, measured one cell,
-// and its VS16 form is honoured unevenly (kgr; test/glyph-width.test.ts).
-export const PRESET_DELETE_GLYPH = "🚮";
-
 // [LAW:one-source-of-truth] A control's names, derived from its setting's
 // name — the segment that shows it, the action it writes through, and the
 // action its ↺ resets — so a control can never name a segment whose action
@@ -1126,7 +1124,6 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
     segments: {
       ...ABOUT.segments,
       // [LAW:one-source-of-truth] The door's glyph becomes ✖ when open.
-      // Keep the About button beside it in the same segment so any placement moves both.
       // Only the close action takes the theme's readable error red.
       [SETTINGS_ANCHOR]: {
         when: OUTSIDE_ARRANGE,

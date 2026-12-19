@@ -8,7 +8,11 @@ import {
   SWITCHES,
   entranceName,
 } from "./animation-settings.js";
-import { ABOUT_GLYPH, DEBUG_GLYPH } from "./about-glyphs.js";
+import {
+  ABOUT_GLYPH,
+  DEBUG_CLOSED_GLYPH,
+  DEBUG_OPEN_GLYPH,
+} from "./glyph-library.js";
 import { keyedBy } from "./keyed-by.js";
 import type { ActionDecl } from "./action.js";
 import type {
@@ -129,11 +133,7 @@ export function aboutMenu(disarm: readonly string[]) {
   };
   const segments: Record<string, UnresolvedSegmentDecl> = {
     [DEBUG]: {
-      template: disclosureTrigger(
-        DEBUG,
-        `${DEBUG_GLYPH} Debug ▸`,
-        `${DEBUG_GLYPH} Debug ▾`,
-      ),
+      template: disclosureTrigger(DEBUG, DEBUG_CLOSED_GLYPH, DEBUG_OPEN_GLYPH),
     },
   };
   const cell = (name: string, template: string, when?: string): LayoutNode => {

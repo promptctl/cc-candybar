@@ -48,7 +48,7 @@ import {
   type ActionRuntime,
   type CompiledActionDecl,
 } from "./action.js";
-import { DISCLOSURE_GLYPH_CLOSE } from "../config/disclosure.js";
+import { DISCLOSURE_GLYPH_CLOSE } from "../config/glyph-library.js";
 import { PAGE_HOLDING_CURRENT } from "../config/menu-keys.js";
 import { closeOn } from "./band-style.js";
 import { optionPaint, type ItemPaint } from "./option-paint.js";

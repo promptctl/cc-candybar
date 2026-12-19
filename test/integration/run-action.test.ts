@@ -37,7 +37,7 @@ import { SessionState } from "../../src/renderer/session-state";
 import { EMPTY_HISTORY_DEPTH } from "../../src/renderer/settings-history";
 import { drawDsl } from "../../src/dsl/render";
 import { segmentErrorsOf } from "../../scripts/lib/draw-fixtures/draw-payload";
-import { LOADING_GLYPH } from "../../src/dsl/node-registry";
+import { LOADING_GLYPH } from "../../src/config/glyph-library";
 import { UNFOLLOWED_FEEDS, type Drawing } from "../../src/config/lanes";
 import { renderConfig, type ConfigDraw } from "../helpers/config-fixture";
 import { parseDslConfig } from "../../src/config/dsl-loader";

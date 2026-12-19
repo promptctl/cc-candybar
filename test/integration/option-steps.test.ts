@@ -11,8 +11,11 @@ import { CLICK_VERBS } from "../helpers/click";
 import { textOf } from "../../src/render/frame";
 import type { Frame } from "../../src/render/frame";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
-import { CAROUSEL_NEXT, CAROUSEL_PREV } from "../../src/render/carousel";
-import { SWATCHES_RANDOM } from "../../src/render/swatches";
+import {
+  CAROUSEL_NEXT,
+  CAROUSEL_PREV,
+  SWATCHES_RANDOM,
+} from "../../src/config/glyph-library";
 import { buildRig, DEFAULT_DSL_CONFIG } from "../helpers/rig";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 

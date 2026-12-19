@@ -8,8 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-
-import { DOOR_CLOSE_GLYPH, DOOR_GLYPH } from "../../../src/config/disclosure";
+import { DOOR_CLOSE_GLYPH, DOOR_GLYPH } from "../../../src/config/glyph-library";
 import { shellEnvironment } from "../../../scripts/lib/shell";
 import { checkoutAt } from "../../helpers/checkout";
 import { daemonPool } from "../../helpers/spawn-test-daemon";

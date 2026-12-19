@@ -54,7 +54,11 @@ import {
   type FieldSpec,
 } from "./loader/validate-core.js";
 import { findKeyLine } from "./loader/diagnostics.js";
-import { DISCLOSURE_GLYPH_CLOSE, DOOR_CLOSE_GLYPH } from "./disclosure.js";
+import {
+  DISCLOSURE_GLYPH_CLOSE,
+  DOOR_CLOSE_GLYPH,
+  RENDERER_GLYPH,
+} from "./glyph-library.js";
 import {
   DEFAULT_RENDERER,
   PAGE_HOST,
@@ -68,7 +72,6 @@ import {
   type RendererEngine,
   RENDERERS,
   RENDERER_NAMES,
-  RENDERER_GLYPH,
   RENDERER_SETTING,
   type Renderer,
 } from "./lanes.js";

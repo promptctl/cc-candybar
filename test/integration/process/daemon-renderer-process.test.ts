@@ -9,7 +9,6 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-
 import { textOf } from "../../../src/render/frame";
 import { effectsOf, linksOf } from "../../../src/click/read";
 import {
@@ -36,10 +35,8 @@ import { RendererDown } from "../../../src/daemon/foundations/verb-error";
 import { systemLauncher } from "../../../src/proc/system-launcher";
 import { systemTimekeeper } from "../../../scripts/lib/system-clock";
 import { sessionIdOf } from "../../../src/daemon/foundations/session-id";
-import {
-  DISCLOSURE_CLOSED,
-  DISCLOSURE_GLYPH_CLOSE,
-} from "../../../src/config/disclosure";
+import { DISCLOSURE_CLOSED } from "../../../src/config/disclosure";
+import { DISCLOSURE_GLYPH_CLOSE } from "../../../src/config/glyph-library";
 import {
   click,
   drawnLink,
