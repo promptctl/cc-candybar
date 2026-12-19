@@ -240,17 +240,19 @@ testWithVisiblePanels(
       "recovered",
       "return document.querySelector('main').textContent.includes('recovered')",
     );
-    const press = async (label: string) => {
+    // [LAW:behavior-not-structure] The tab's icon and selected label can
+    // change without changing which control opens it.
+    const press = async (action: string) => {
       await eventually(
         async () =>
           (await show(
-            `const el=Array.from(document.querySelectorAll('[role=button]')).find(n=>n.textContent.trim()===${JSON.stringify(label)}); if(!el)return false;el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));return true;`,
+            `const el=document.querySelector('[role=button][data-action="${action}"]'); if(!el)return false;el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));return true;`,
           )) === true,
-        () => "the menu control " + label,
+        () => "the menu control " + action,
       );
     };
-    await press("🍫");
-    await press("🎨 look •");
+    await press("candybar.menu");
+    await press("candybar.tab.look");
     // Use the actual statusline response for the next terminal observation.
     // A fixed-size synthetic footer would miss a broken reservation.
     let menuRows = 0;
@@ -318,7 +320,7 @@ testWithVisiblePanels(
     await print(menuRows);
 
     // A shorter menu keeps the same bottom row and needs no new rectangle.
-    await press("⁈");
+    await press("candybar.about");
     await eventually(
       async () =>
         (await show(`
@@ -329,7 +331,7 @@ testWithVisiblePanels(
       "About anchored below its spare rows",
     );
     await print(menuRows);
-    await press("✖");
+    await press("candybar.menu");
     await eventually(
       async () =>
         (await show(`

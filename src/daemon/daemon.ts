@@ -825,7 +825,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const handoffs: PanelHandoffs = new PanelHandoffs({
     clock,
     seed: () => randomBytes(4).readUInt32LE(),
-    visible: (session) => windowFollowers.visible.has(session),
+    visible: (session) => windowFollowers.visible(session),
     terminal: (session) => frameFeeds.terminal(session),
     printed: (session) => {
       const req = frameFeeds.latest(session);
@@ -1095,7 +1095,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         windowIssue: windowFollowers.issue(session),
         ...(windowRows > 0 && { windowRows }),
         ...(inputs.nativeWindowSupported && { macKeyboard: true }),
-        ...(windowFollowers.visible.has(session) && { windowShown: true }),
+        ...(windowFollowers.visible(session) && { windowShown: true }),
         ...(stripRows !== undefined && { stripRows }),
       };
     },
@@ -1105,7 +1105,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     // A launched agent's session stays while its agent runs, silent or not.
     watched: (sessionId) =>
       inputs.viewing?.(sessionId) ||
-      windowFollowers.visible.has(sessionId) ||
+      windowFollowers.visible(sessionId) ||
       frameFeeds.isWatched(sessionId) ||
       launches.holds(sessionId),
     deliver: (event) => {
@@ -1292,12 +1292,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       geometry(event) {
         const session = sessionIdOf(event.session);
         if (panelOf(session) !== name) return;
-        // A cold panel reports hidden while it locates its first viewer.
-        // Losing a visible panel is different from waiting for that viewer.
+        // A cold panel reports hidden while it locates its first viewer, and
+        // covered while it returns. A visible panel that stops presenting is
+        // lost; one waiting for its viewer is not.
         if (
           event.kind === "panelState" &&
           (event.state === "unavailable" ||
-            (event.state === "hidden" && windowFollowers.visible.has(session)))
+            (event.state !== "ready" && windowFollowers.visible(session)))
         )
           handoffs.lost(session);
         windowFollowers.geometry(session, event);

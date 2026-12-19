@@ -24,10 +24,13 @@ import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../../helpers/test-end";
 
 (process.platform === "darwin" ? test : test.skip)(
-  "direct WebKit panels capture the displayed link and update the right session",
+  "direct WebKit panels suspend hidden draws and accept the displayed link in the right session",
   async () => {
     const root = testDir("ccb-direct-panel-");
-    const { bundle, probe } = stagePanel(root);
+    const { bundle, probe } = stagePanel(
+      root,
+      fs.readFileSync("test/fixtures/webkit-background-probe.js", "utf8"),
+    );
     const config = path.join(root, "panel.json");
     fs.writeFileSync(
       config,
@@ -49,7 +52,7 @@ import { eventually, testDir } from "../../helpers/test-end";
         segments: {
           mark: {
             template:
-              '{{ .marker }} {{ action "choose" "choose" }} {{ .picked }} {{ .trap }} {{ .shade.effective }}/{{ .settings.leftEndcap }}/{{ .settings.rightEndcap }} {{ if eq .hover "choose" }}over-item{{ end }}',
+              '{{ .marker }} {{ if eq .marker "returned" }}{{ action "markModified" "latest" }}{{ else }}{{ action "choose" "choose" }}{{ end }} {{ .picked }} {{ .trap }} {{ .shade.effective }}/{{ .settings.leftEndcap }}/{{ .settings.rightEndcap }} {{ if eq .hover "choose" }}over-item{{ end }}',
           },
         },
         root: { h: ["mark"] },
@@ -59,7 +62,7 @@ import { eventually, testDir } from "../../helpers/test-end";
       bin: process.execPath,
       args: daemonArgs(path.resolve("dist/index.mjs"), env),
     }));
-    const draw = (sid: string) => {
+    const draw = (sid: string, label = sid) => {
       const body = renderBody(sid, root, {}, [
         "cc-candybar",
         "--config",
@@ -71,12 +74,26 @@ import { eventually, testDir } from "../../helpers/test-end";
         env: { ...TEST_ENV, CC_CANDYBAR_NAME: "direct" },
         hookData: {
           ...body.hookData,
-          model: { id: "test", display_name: sid },
+          model: { id: "test", display_name: label },
         },
       });
     };
     const a = "alpha-private-bar",
       b = "beta-private-bar";
+    // This fixture has no real terminal to order in. Supply the native
+    // state transitions in the same task as each competing browser event.
+    const panel = (sid: string, script: string) =>
+      probe(
+        sid,
+        `
+        const work = opener.panelWork;
+        const views = () => work.views.get(marker);
+        const notices = () => work.notices.get(marker) ?? 0;
+        const state = state => opener.receiveWindow({
+          ...opener.testAttachments.get(marker), kind:"panelState", state, reason:""
+        });
+        ${script}`,
+      );
     // Compare the actual direct DOM to the published window frame used by
     // the legacy page, including styles and gesture roles. Close the
     // reference subscription before dispatching any pointer event.
@@ -131,7 +148,97 @@ import { eventually, testDir } from "../../helpers/test-end";
     };
     try {
       await draw(a);
+      await panel(a, `state("ready"); work.empty.add("${b}"); return true;`);
       await draw(b);
+      // Placement is waiting on the first nonempty measurement.
+      const empty = await panel(b, `
+        work.empty.delete(marker);
+        work.changed(marker);
+        return document.querySelectorAll(".row").length;`);
+      expect(empty).toBe(0);
+      await eventually(
+        async () =>
+          (await probe(b, "return !!document.querySelector('.row')")) === true,
+        "initial rows while the panel is still hidden",
+      );
+      // An ordered-out panel with rows reads no view, however many changes
+      // reach it. Native returns it as covered, and the page draws what it
+      // missed before that report returns. A covered panel stays current; a
+      // shown one needs nothing more until the next change.
+      const away = await panel(b, `
+        work.holding = true;
+        try {
+          const before = views();
+          work.changed(marker);
+          work.changed(marker);
+          const pendingHidden = work.held.length;
+          work.flush();
+          const hidden = views() - before;
+          state("covered");
+          const returned = views() - before;
+          work.changed(marker);
+          work.changed(marker);
+          const pendingCovered = work.held.length;
+          work.flush();
+          const covered = views() - before;
+          state("ready");
+          const shown = views() - before;
+          // Hold a live change across hide and return, then deliver it
+          // after a newer change. Only the latter is still owed.
+          work.changed(marker);
+          state("hidden");
+          work.changed(marker);
+          const gone = views() - before;
+          state("covered");
+          const caughtUp = views() - before;
+          work.changed(marker);
+          work.flush();
+          state("hidden");
+          return {pendingHidden, hidden, returned, pendingCovered, covered, shown, gone, caughtUp, settled: views() - before,
+            phase: document.querySelector("main").dataset.phase};
+        } finally {
+          work.holding = false;
+          work.flush();
+        }`);
+      expect(away).toEqual({
+        pendingHidden: 0,
+        hidden: 0,
+        returned: 1,
+        pendingCovered: 1,
+        covered: 2,
+        shown: 2,
+        gone: 2,
+        caughtUp: 3,
+        settled: 4,
+        phase: "idle",
+      });
+      // Return during an unexpired hold. Neither the return nor a change
+      // in WebKit's document visibility can start a second full hold.
+      const deadlines = await panel(b, `
+        const clock = opener.performance, delays = [];
+        let time = clock.now();
+        Object.defineProperty(clock, "now", {configurable:true, value:()=>time});
+        const timer = window.setTimeout;
+        window.setTimeout = (fn, delay) => { delays.push(delay); return timer(fn, delay); };
+        try {
+          work.holds.set(marker, 10000);
+          work.changed(marker);
+          state("covered");
+          state("hidden");
+          time += 9000;
+          state("covered");
+          state("ready");
+          time += 400;
+          document.dispatchEvent(new Event("visibilitychange"));
+          return delays;
+        } finally {
+          state("hidden");
+          window.setTimeout = timer;
+          delete clock.now;
+          work.holds.delete(marker);
+          work.changed(marker);
+        }`);
+      expect(deadlines).toEqual([1000, 600]);
       const rest = await parity(a);
       await parity(b);
       expect(
@@ -187,6 +294,27 @@ import { eventually, testDir } from "../../helpers/test-end";
         () => "the modified action to arrive once in the right session",
       );
       expect(textOf(await draw(b))).toContain("untouched clean");
+      const noticed = await panel(b, "return notices()");
+      expect(textOf(await draw(b, "returned"))).toContain("returned");
+      await eventually(
+        async () => (await panel(b, "return notices()")) !== noticed,
+        "the returned marker's change to reach the hidden panel",
+      );
+      // [LAW:no-ambient-temporal-coupling] Native orders a returning panel in
+      // once the page has drawn for it, so the first press after the return
+      // reaches the control it now shows.
+      const revealed = await panel(b, `
+        const hidden = views();
+        state("covered");
+        state("ready");
+        const accepted = !document.querySelector('[data-action=markModified]')
+          .dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,button:0}));
+        return {accepted, draws:views()-hidden};`);
+      expect(revealed).toEqual({ accepted: true, draws: 1 });
+      await eventually(
+        async () => textOf(await draw(b)).includes("modified clean"),
+        "the control displayed immediately on reveal",
+      );
 
       const scope = (sid: string) =>
         `return opener.testAttachments.get('${sid}').attachment`;

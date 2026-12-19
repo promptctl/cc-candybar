@@ -1,3 +1,5 @@
+import { nothing } from "../utils/nothing.js";
+
 export type DocumentVisibility = "hidden" | "visible";
 
 export type AnimationSchedule =
@@ -8,14 +10,13 @@ export type AnimationSchedule =
 const MAX_TIMER_MS = 2_147_483_647;
 const MIN_HIDDEN_DOCUMENT_TIMER_MS = 8;
 
-// [LAW:effects-at-boundaries] Describe the next clock action as data; the
-// WebKit engine owns the timer and animation-frame effects that perform it.
+// A hidden WebKit document can still own a visible native panel, but
+// WebKit suspends its animation frames. Its timer samples directly.
 export function nextAnimationSchedule(
-  panelReady: boolean,
   documentVisibility: DocumentVisibility,
   delayMs: number,
 ): AnimationSchedule {
-  if (!panelReady || !Number.isFinite(delayMs)) return { kind: "stopped" };
+  if (!Number.isFinite(delayMs)) return { kind: "stopped" };
   if (documentVisibility === "hidden")
     return {
       kind: "timer",
@@ -31,4 +32,43 @@ export function nextAnimationSchedule(
     delayMs: Math.min(delayMs, MAX_TIMER_MS),
     afterDeadline: "frame",
   };
+}
+
+interface AnimationClock {
+  readonly document: { readonly visibilityState: DocumentVisibility };
+  requestAnimationFrame(tick: () => void): number;
+  cancelAnimationFrame(id: number): void;
+  setTimeout(tick: () => void, delayMs: number): number;
+  clearTimeout(id: number): void;
+}
+
+// [LAW:no-ambient-temporal-coupling] One cancellation follows the tick
+// from a long deadline to the frame it requests on the child's display.
+export function scheduleAnimation(
+  win: AnimationClock,
+  delayMs: number,
+  tick: () => void,
+): () => void {
+  const next = nextAnimationSchedule(win.document.visibilityState, delayMs);
+  function frame() {
+    const id = win.requestAnimationFrame(tick);
+    return () => win.cancelAnimationFrame(id);
+  }
+  switch (next.kind) {
+    case "stopped":
+      return nothing;
+    case "frame":
+      return frame();
+    case "timer": {
+      const onDisplay = () => {
+        cancel = frame();
+      };
+      const id = win.setTimeout(
+        next.afterDeadline === "sample" ? tick : onDisplay,
+        next.delayMs,
+      );
+      let cancel = () => win.clearTimeout(id);
+      return () => cancel();
+    }
+  }
 }

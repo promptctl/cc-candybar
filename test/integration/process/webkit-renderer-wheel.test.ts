@@ -207,16 +207,6 @@ testWithVisiblePanels(
         geometry.screenLockStatus === "unlocked"
       );
     };
-    const initiallyPresentable = isPresentable(windowInfo);
-    if (
-      !initiallyPresentable &&
-      !windowInfo.covered &&
-      windowInfo.screenLockStatus !== "locked"
-    ) {
-      throw new Error(
-        `the visible wheel fixture is not presentable for an expected reason: ${JSON.stringify(windowInfo)}`,
-      );
-    }
     const panelCanPresent = async () => {
       const geometry = (await probe(marker, "", "geometry")) as {
         visible: boolean;
@@ -225,6 +215,14 @@ testWithVisiblePanels(
       };
       return isPresentable(geometry);
     };
+    // A covered panel cannot accept the picker presses. Exercise coverage
+    // below, once the visible panel has a running wheel to suspend.
+    await eventually(
+      async () =>
+        (await panelCanPresent()) &&
+        ((await stats()) as WheelStats).panelState === "ready",
+      "the native wheel panel to be ready on an unlocked, uncovered display",
+    );
     const childVisibility = async () =>
       (await show("return document.visibilityState")) as "hidden" | "visible";
     const expectSamplesAfter = async (
@@ -232,7 +230,11 @@ testWithVisiblePanels(
       count: number,
       description: string,
     ) => {
-      if (!(await panelCanPresent())) return;
+      // Paints are checked only on a panel that can present them.
+      await eventually(
+        panelCanPresent,
+        () => `${description}: the panel to become presentable`,
+      );
       await eventually(
         async () => ((await stats()) as WheelStats).samples >= after + count,
         () => description,
@@ -373,7 +375,7 @@ testWithVisiblePanels(
           glyphs,
         }),
       );
-      if (initiallyPresentable && effect === "none") {
+      if (effect === "none") {
         // A live spinner edits text without invalidating either CSS image.
         expect(end).toMatchObject({ textChanges: expect.any(Number) });
         const first = start as { stats: WheelStats };
@@ -399,43 +401,17 @@ testWithVisiblePanels(
       () => "the host's accepted wheel selection",
     );
     await click("✨ effect");
-    if (initiallyPresentable) {
-      await eventually(
-        async () =>
-          (await show("return !!document.querySelector('main.painted')")) ===
-          true,
-        () => "the local color paints",
-      );
-    } else {
-      await eventually(
-        async () => ((await stats()) as WheelStats).panelState === "hidden",
-        () => "the native owner hides the locked or covered panel",
-      );
-      const beforeHidden = ((await stats()) as WheelStats).samples;
-      await new Promise((resolve) => setTimeout(resolve, 180));
-      expect(((await stats()) as WheelStats).samples).toBe(beforeHidden);
-    }
     // Closing the picker resizes the native panel. Start the steady-state
     // interval only after the picker and native presentation state are settled.
     const initialSamples = ((await stats()) as WheelStats).samples;
-    if (initiallyPresentable) {
-      await eventually(
-        async () =>
-          (await show(
-            "return !!document.querySelector('main.painted') && !document.querySelector('main').textContent.includes('☑ 1 wheel')",
-          )) === true &&
-          ((await stats()) as WheelStats).samples >= initialSamples + 3,
-        () => "the closed effect picker and three painted wheel samples",
-      );
-    } else {
-      await eventually(
-        async () =>
-          (await show(
-            "return !document.querySelector('main').textContent.includes('☑ 1 wheel')",
-          )) === true && !(await panelCanPresent()),
-        () => "the closed effect picker while the native panel cannot present",
-      );
-    }
+    await eventually(
+      async () =>
+        (await show(
+          "return !!document.querySelector('main.painted') && !document.querySelector('main').textContent.includes('☑ 1 wheel')",
+        )) === true &&
+        ((await stats()) as WheelStats).samples >= initialSamples + 3,
+      () => "the closed effect picker and three painted wheel samples",
+    );
     const engines = async () => {
       // The host reports a missed 100 ms public stats deadline. The same
       // numbered renderer answer can still reach the relay after that.
@@ -580,11 +556,7 @@ testWithVisiblePanels(
     const observed = await observePaint(350);
     const enginesAfter = await engines();
     expect(observed.presentationSamples.length).toBeGreaterThan(1);
-    expect(
-      observed.presentationSamples.every(
-        (presentable) => presentable === initiallyPresentable,
-      ),
-    ).toBe(true);
+    expect(observed.presentationSamples.every(Boolean)).toBe(true);
     expect(enginesBefore.drawn["wheel~webkit"]).toEqual(expect.any(Number));
     expect(enginesBefore.feeds).toBe(0);
     expect(enginesAfter).toEqual(enginesBefore);
@@ -696,10 +668,7 @@ testWithVisiblePanels(
     const observedSamples = observed.end.samples - observed.start.samples;
     const changedSamples = observed.end.changed - observed.start.changed;
     const observationVisibility = await childVisibility();
-    if (!initiallyPresentable) {
-      expect(observedSamples).toBeLessThanOrEqual(1);
-      expect(changedSamples).toBeLessThanOrEqual(1);
-    } else if (observationVisibility === "hidden") {
+    if (observationVisibility === "hidden") {
       // A related WebKit child can be hidden while its native panel remains on
       // screen. Its timer must keep local paints alive because RAF is paused.
       expect(observedSamples).toBeGreaterThan(2);
@@ -742,13 +711,7 @@ testWithVisiblePanels(
       observed.end.paletteWrites - observed.start.paletteWrites;
     const expectedWheelPaletteWrites =
       2 * (changedSamples + observed.paletteInstalls);
-    if (!initiallyPresentable) {
-      expect(wheelPaletteWrites).toBeLessThanOrEqual(
-        expectedWheelPaletteWrites,
-      );
-    } else {
-      expect(wheelPaletteWrites).toBe(expectedWheelPaletteWrites);
-    }
+    expect(wheelPaletteWrites).toBe(expectedWheelPaletteWrites);
     expect(observed.end.views - observed.start.views).toBe(0);
     expect(observed.end.frames - observed.start.frames).toBe(0);
     expect(observed.end.frameBytes - observed.start.frameBytes).toBe(0);
@@ -813,7 +776,6 @@ testWithVisiblePanels(
     const stackStart = ((await stats()) as WheelStats).samples;
     await eventually(
       async () => {
-        if (!initiallyPresentable) return !(await panelCanPresent());
         return (
           (await show("return !!document.querySelector('main.painted')")) ===
             true && ((await stats()) as WheelStats).samples >= stackStart + 3
@@ -844,19 +806,11 @@ testWithVisiblePanels(
     );
     const allVisibility = await childVisibility();
     expect(all.presentationSamples.length).toBeGreaterThan(1);
-    expect(
-      all.presentationSamples.every(
-        (presentable) => presentable === initiallyPresentable,
-      ),
-    ).toBe(true);
+    expect(all.presentationSamples.every(Boolean)).toBe(true);
     const allSamples = all.end.samples - all.start.samples;
     const allPaletteWrites = all.end.paletteWrites - all.start.paletteWrites;
     const changedPalettes = all.end.changed - all.start.changed;
-    if (!initiallyPresentable) {
-      expect(allSamples).toBeLessThanOrEqual(1);
-      expect(all.end.changed - all.start.changed).toBeLessThanOrEqual(1);
-      expect(allPaletteWrites).toBeLessThanOrEqual(2 * allSamples + 2);
-    } else if (allVisibility === "hidden") {
+    if (allVisibility === "hidden") {
       expect(allSamples).toBeGreaterThan(2);
       expect(
         all.end.samplesInHiddenDocument - all.start.samplesInHiddenDocument,
@@ -961,19 +915,62 @@ testWithVisiblePanels(
       rows: 36,
       state: "covered",
     });
+    // A statusline nobody can see is no place for a panel: native orders it
+    // out, and its page does no display work until it returns.
     await eventually(
       async () =>
-        ((await probe(marker, "", "geometry")) as { covered: boolean }).covered,
-      () => "WindowServer confirms the panel is fully covered",
+        !((await probe(marker, "", "geometry")) as { visible: boolean })
+          .visible &&
+        ((await stats()) as WheelStats).panelState === "hidden",
+      () => "the native owner orders a fully covered panel out",
     );
+    // An ordered-out panel paints nothing when the terminal's cells change.
+    // Once native asks it to return, and before it answers, it reads its view
+    // again and paints it at the new size. Native still holds this one out,
+    // so it goes back to hidden after each ask. One synchronous script, so no
+    // input can arrive between the steps.
+    const refit = await show(`
+      const source = opener.testAttachments.get(${JSON.stringify(marker)});
+      const tally = () => ({...opener.wheelStats});
+      const state = (state, reason) =>
+        opener.receiveWindow({...source, kind:"panelState", state, reason});
+      const returning = () => state("covered", "Panel is returning");
+      const hidden = () => state("hidden", "Claude's statusline is covered by another window");
+      const resized = tally().paletteInstalls;
+      opener.receiveWindow({...source, kind:"panelMetrics", metrics:{height:17, width:8}});
+      const away = tally().paletteInstalls - resized;
+      // The first ask settles the input that reached the page while away.
+      returning();
+      hidden();
+      // Then an hour passes with no input, so only time moves the view on.
+      const before = tally();
+      const clock = opener.performance, real = clock.now.bind(clock);
+      Object.defineProperty(clock, "now", {configurable: true, value: () => real() + 3600000});
+      try {
+        returning();
+      } finally {
+        delete clock.now;
+      }
+      const after = tally();
+      const painted = document.querySelector("main").classList.contains("painted");
+      hidden();
+      return {away, reread: after.views - before.views,
+        installs: after.paletteInstalls - before.paletteInstalls, painted};`);
+    expect(refit).toEqual({ away: 0, reread: 1, installs: 1, painted: true });
+    const { views, samples, notices } = (await stats()) as WheelStats;
+    await frameRequest(daemon.sockPath, {
+      ...body,
+      client: { kind: "node", bundle, source: null },
+    });
     await eventually(
-      async () => ((await stats()) as WheelStats).panelState === "hidden",
-      () => "the native owner stops a fully obscured panel",
+      async () => ((await stats()) as WheelStats).notices > notices,
+      () => "the statusline change to reach the covered panel",
     );
-    const samplesWhileCovered = await show(
-      `const before=opener.wheelStats.samples;await new Promise(resolve=>opener.setTimeout(resolve,180));return opener.wheelStats.samples-before`,
+    // A task posted now runs after the refresh the change owed.
+    await show(
+      "await new Promise(done=>{const c=new MessageChannel();c.port1.onmessage=done;c.port2.postMessage(0)});return true",
     );
-    expect(samplesWhileCovered).toBe(0);
+    expect(await stats()).toMatchObject({ panelState: "hidden", views, samples });
     await probe(marker, "", {
       dx: 0,
       dy: 0,
@@ -991,6 +988,8 @@ testWithVisiblePanels(
       },
       () => "the panel becomes presentable after uncovering",
     );
+    // It returned with the change it missed, drawn before it was shown.
+    expect(((await stats()) as WheelStats).views).toBeGreaterThan(views);
     const samplesAfterUncover = ((await stats()) as WheelStats).samples;
     await expectSamplesAfter(
       samplesAfterUncover,
@@ -1004,6 +1003,7 @@ testWithVisiblePanels(
 
 interface WheelStats {
   readonly views: number;
+  readonly notices: number;
   readonly samples: number;
   paletteWrites: number;
   readonly paletteInstalls: number;

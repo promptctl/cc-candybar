@@ -304,11 +304,13 @@ testWithVisiblePanels(
         "on a 100-column statusline",
       );
       await status("resized", narrow);
+      // A statusline nobody can see is no place for a panel: native orders it
+      // out under a whole cover, as it does when the terminal leaves.
       await place({ state: "covered" });
       const covered = await box(
         original,
-        (b) => b.covered,
-        "cover above the real bar in WindowServer",
+        (b) => !b.visible,
+        "a whole cover orders the panel out",
       );
       await fresh(original);
       await status("covered", covered);
@@ -467,7 +469,7 @@ testWithVisiblePanels(
               e.command?.kind === "panelState" && e.command.session === "sibling").at(-1)?.command;
             const siblingSettled = sibling?.state === "ready"
               ? painted("sibling", "sibling-only")
-              : sibling?.state === "hidden" && sibling.reason === "Panel is fully obscured" &&
+              : sibling?.state === "covered" && sibling.reason === "Panel is fully obscured" &&
                 !frames.some(f => f.session === "sibling");
             if (siblingSettled &&
                 displayed("sibling", "sibling-only") &&

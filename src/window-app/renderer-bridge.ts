@@ -11,13 +11,13 @@ type PageEvent =
   | PanelEvent
   | PanelInput
   | Extract<PeerEvent, { kind: "contentHeight" }>;
-type PanelUpdate = Extract<
-  PageCommand,
-  { kind: "panelMetrics" | "panelPointer" | "panelState" | "panelHandoff" }
+type PanelUpdate = Exclude<
+  Extract<PageCommand, { attachment: string }>,
+  PanelAttachment
 >;
 interface AttachedView {
   dispose(): void;
-  update?(message: PanelUpdate): void;
+  update(message: PanelUpdate): void;
 }
 export interface RendererPage {
   line(text: string): void;
@@ -25,7 +25,7 @@ export interface RendererPage {
     child: Window,
     source: Attach,
     tell: (event: PageEvent) => void,
-  ): AttachedView | (() => void);
+  ): AttachedView;
 }
 
 // The native helper retains the owner even with no attached windows. Its
@@ -34,7 +34,7 @@ export class RendererBridge {
   private renderer?: RendererPage;
   private readonly panels = new Map<
     string,
-    AttachedView & { source: Attach }
+    { source: Attach; child: Window; view: AttachedView }
   >();
 
   get bound(): boolean {
@@ -58,51 +58,34 @@ export class RendererBridge {
       return;
     }
     const current = this.panels.get(message.attachment);
-    if (message.kind === "detachPanel") {
+    // [LAW:single-enforcer] An update and a detach name the same owner.
+    // A retired generation can do neither to a replacement panel.
+    if (message.kind !== "attachPanel") {
       if (
-        current?.source.session === message.session &&
-        current.source.generation === message.generation
-      ) {
-        this.panels.delete(message.attachment);
-        current.dispose();
-      }
-      return;
-    }
-    if (
-      message.kind === "panelHandoff" ||
-      message.kind === "panelMetrics" ||
-      message.kind === "panelPointer" ||
-      message.kind === "panelState"
-    ) {
-      if (
-        current?.source.session === message.session &&
-        current.source.generation === message.generation
+        current?.source.session !== message.session ||
+        current.source.generation !== message.generation
       )
-        current.update?.(message);
+        return;
+      if (message.kind !== "detachPanel") return current.view.update(message);
+      this.panels.delete(message.attachment);
+      try {
+        current.view.dispose();
+      } finally {
+        current.child.close();
+      }
       return;
     }
     if (current) throw new Error("Duplicate panel attachment");
     const child = window.open("about:blank", "_blank");
     if (!child) throw new Error("WebKit refused the related window");
-    let view: AttachedView | (() => void);
     try {
-      view = this.renderer.attach(child, message, (event) =>
+      const view = this.renderer.attach(child, message, (event) =>
         child.webkit.messageHandlers.renderer.postMessage(event),
       );
+      this.panels.set(message.attachment, { source: message, child, view });
     } catch (error) {
       child.close();
       throw error;
     }
-    this.panels.set(message.attachment, {
-      source: message,
-      update: typeof view === "function" ? undefined : view.update,
-      dispose: () => {
-        try {
-          typeof view === "function" ? view() : view.dispose();
-        } finally {
-          child.close();
-        }
-      },
-    });
   }
 }
