@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1180",
+      "ref": "refs/pull/1180/merge",
+      "sha": "b28b4033da666e314c5a7b82497d4706e945055e",
+      "timestamp": "2026-12-19T05:08:30.382Z",
+      "commits": [
+        {
+          "sha": "b28b4033da666e314c5a7b82497d4706e945055e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T22:06:24-07:00",
+          "message": "Merge 2fb79215d38f27b4475bd1c27b3743353d57bcd2 into ce9c4ad7cb482589c3649f0fb62632c6ef5be385\n"
+        },
+        {
+          "sha": "2fb79215d38f27b4475bd1c27b3743353d57bcd2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T22:05:49-07:00",
+          "message": "test(motion): distinguish replay evidence from live Candybar actions\n\nKeep Demo v6 and the supplied cast intact alongside repeatable Builder observations. Reopen a saved wrapped switch and verify that clicking the painted token count reaches exactly the current reading on each renderer.\n\nLit: candybar-motion-toolkit-7uwr.4se\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1175",
       "ref": "refs/pull/1175/merge",
       "sha": "83d5b75e4c92df7481cd95bf96f64a180a3eba39",
