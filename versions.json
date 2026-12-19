@@ -4,15 +4,22 @@
     {
       "version": "pr-1180",
       "ref": "refs/pull/1180/merge",
-      "sha": "29acab6bb6e5c152c0a6cb22f0ae874684788c45",
-      "timestamp": "2026-12-19T05:22:40.759Z",
+      "sha": "1101aec89337bfb8bbd1186e592eca3708eecf6a",
+      "timestamp": "2026-12-19T05:35:37.168Z",
       "commits": [
         {
-          "sha": "29acab6bb6e5c152c0a6cb22f0ae874684788c45",
+          "sha": "1101aec89337bfb8bbd1186e592eca3708eecf6a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T05:20:46Z",
-          "message": "Merge 0990d9a7c939afbc2e6ac87f6e0785544ca69eb6 into ce9c4ad7cb482589c3649f0fb62632c6ef5be385\n"
+          "timestamp": "2026-12-19T05:34:08Z",
+          "message": "Merge 5ddd38c7985752c9d6e18e2a7914793b45b58f85 into ce9c4ad7cb482589c3649f0fb62632c6ef5be385\n"
+        },
+        {
+          "sha": "5ddd38c7985752c9d6e18e2a7914793b45b58f85",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T22:33:56-07:00",
+          "message": "fix(site): bind terminal actions to the displayed grid\n\nUse the console viewport for painting, Inspect, links and withdrawal on close. A handler retained from a previous reading can reject a click independently of React commit timing. Keep projection available for a departing renderer while accepting input only on the live grid.\n\nCheck that a retained target refuses activation, observe URL requests at the player boundary, and fail on missing publications and late player errors.\n\nLit: candybar-motion-toolkit-7uwr.4se\n"
         },
         {
           "sha": "0990d9a7c939afbc2e6ac87f6e0785544ca69eb6",
