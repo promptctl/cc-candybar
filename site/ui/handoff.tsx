@@ -204,7 +204,7 @@ export function ConsoleBar({ map, player, speed, children }: {
     >
       {children}
       {map && map.visible > 0 && (
-        <Bar key={map.renderer} visible={map.visible} display={map.display} boxes={map.cells?.boxes} player={player} />
+        <Bar key={map.renderer} map={map} player={player} />
       )}
     </div>
   );

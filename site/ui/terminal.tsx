@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { HitMap } from "./grid";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createViewport, type HitMap, type Viewport } from "./grid";
 import type { Guide, Display } from "../guide-api";
 import { storedFontSize, rememberFontSize, fontSizes } from "../../scripts/bar-web/font.js";
 import { useKeys } from "../../src/window-app/rows";
@@ -7,7 +7,7 @@ import { download } from "./download";
 import { Picker, PickLabel, Inspection, Target, type Selection } from "./inspect";
 import { Icon } from "./icons";
 import type { Player, Screen } from "./player";
-import { available, binding, useSettled, useViewport } from "./controls";
+import { available, binding, useSettled } from "./controls";
 import { Bar } from "./bar";
 
 const elapsed = (n: number) => Math.floor(n / 60) + ":" + String(Math.floor(n) % 60).padStart(2, "0");
@@ -15,7 +15,7 @@ const elapsed = (n: number) => Math.floor(n / 60) + ":" + String(Math.floor(n) %
 // [LAW:locality-or-seam] Embedded controls share the terminal’s inspector and title bar.
 export interface WorkspaceOptions {
   map: HitMap | null;
-  present: (map: HitMap | null) => void;
+  viewport: Viewport;
   font: number | undefined;
   light: boolean;
   columns: number;
@@ -64,7 +64,10 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
   const [font, setFont] = useState(storedFontSize);
   const [light, setLight] = useState(false);
   const embedded = typeof children === "function";
-  const { map, present } = useViewport();
+  // [LAW:no-ambient-temporal-coupling] Follow xterm's publications at
+  // the source, including withdrawals between two terminal writes.
+  const [viewport] = useState(createViewport);
+  const map = useSyncExternalStore(viewport.subscribe, viewport.get);
   const display = embedded ? map?.display : screen?.display;
   const bounds = useRef<HTMLDivElement>(null);
   const { scenario, duration } = guide;
@@ -126,7 +129,7 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
       <Picker.Provider value={picking ? choose : null}>
         <div className={light ? "canvas light" : "canvas"} style={{ fontSize: font }}>
           {embedded ? (
-            children({ font, light, columns, inspectButton, map, present })
+            children({ font, light, columns, inspectButton, map, viewport })
           ) : children ? (
             <>{children}</>
           ) : (
@@ -218,7 +221,7 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
           </button>
         )}
         {selected && <Inspection {...{ selected, guide, copy, display }} />}
-        {inspect && <Inspector {...{ player, display, light, setLight, font, setFont }} />}
+        {inspect && <Inspector owner={embedded ? map : display} {...{ player, light, setLight, font, setFont }} />}
       </section>
     </div>
   );
@@ -226,18 +229,19 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
 
 function Inspector({
   player,
-  display,
+  owner,
   light,
   setLight,
   font,
   setFont,
 }: Pick<Props, "player"> & {
-  display: Display | undefined;
+  owner: Display | HitMap | null | undefined;
   light: boolean;
   setLight: (next: boolean) => void;
   font?: number;
   setFont: (n: number | undefined) => void;
 }) {
+  const display = owner && "display" in owner ? owner.display : owner;
   const settled = useSettled(player);
   const links = display?.lines.flatMap(line => line.flatMap(cell =>
     cell.link && available(settled, cell) ? [{ key: binding(cell), link: cell.link }] : [])) ?? [];
@@ -293,7 +297,7 @@ function Inspector({
         </p>
         {links.map(({link, key}, i) => (
           <div className="destination" key={key + "/" + keys[i]}>
-            <button onClick={() => display && player.follow(display, link)}>{link.label || "Space"}</button>
+            <button onClick={() => owner && player.follow(owner, link)}>{link.label || "Space"}</button>
             <span>{link.description}</span>
           </div>
         ))}

@@ -1,8 +1,8 @@
-import { useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { bodyOf } from "../../src/render/part";
 import type { Cell } from "../guide-api";
-import type { HitMap } from "./grid";
 import type { Player } from "./player";
+import { snapshot } from "./snapshot";
 
 function target(cell: Cell) {
   return cell.runs[0] && bodyOf(cell.runs[0]);
@@ -12,31 +12,6 @@ function target(cell: Cell) {
 // action, a different placement or an intervening loss of access ends it.
 export function binding(cell: Cell) {
   return JSON.stringify([target(cell), cell.runs[0]?.action, cell.link?.url, cell.link?.gestures]);
-}
-
-// [LAW:one-source-of-truth] Both xterm and the animation publish outside
-// React. Each snapshot stays current until its owner replaces it.
-function snapshot<T>(current: T, same: (a: T, b: T) => boolean = Object.is) {
-  const listeners = new Set<() => void>();
-  return {
-    get: () => current,
-    subscribe(notify: () => void) {
-      listeners.add(notify);
-      return () => { listeners.delete(notify); };
-    },
-    show(next: T) {
-      if (same(current, next)) return;
-      current = next;
-      for (const notify of listeners) notify();
-    },
-  };
-}
-
-// [LAW:no-ambient-temporal-coupling] xterm has already painted when it
-// publishes. Deferring this update leaves the old links over the new cells.
-export function useViewport() {
-  const [{ subscribe, get, show }] = useState(() => snapshot<HitMap | null>(null));
-  return { map: useSyncExternalStore(subscribe, get), present: show };
 }
 
 type Settled = ReadonlySet<string | null> | undefined;

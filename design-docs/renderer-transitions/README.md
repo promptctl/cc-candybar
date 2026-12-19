@@ -51,12 +51,14 @@ Toward ANSI, both [compositions](../../src/render/animations.ts) shatter the out
 
 ### When the reading changes under a link
 
-At `2fb79215d`, the terminal could paint **64 tokens** while a click at the first digit still opened **/32**. Both readings belonged to the same renderer session, so its lifetime check passed. [The terminal](../../site/ui/terminal.tsx) now subscribes to the [painted viewport](../../site/ui/controls.ts) through React's external store API. A later render of the parent no longer determines when the controls catch up.
+Before the fix, the terminal could paint **64 tokens** while activating the first digit still opened **/32**. Both readings belonged to the same renderer session, so the session lifetime check passed. Now the [console](../../site/ui/console.ts) publishes the displayed grid and retires it on close. [The terminal](../../site/ui/terminal.tsx) subscribes to that same viewport. Even a listener holding an earlier [map](../../site/ui/grid.ts) can tell that it no longer owns the cells.
 
-The [console test](../../test/browser/handoff.tsx) mounts the shipped terminal with xterm and WebKit at 66 columns. It locates the first digit independently of the button, hit-tests its center, dispatches a synthetic click on the element there and records synchronous `window.open` calls. This checks the link at the painted coordinates. It does not simulate an entire pointer gesture.
+The [console test](../../test/browser/handoff.tsx) mounts the shipped terminal with xterm and WebKit at 66 columns. It locates the first digit independently of the button, hit-tests its center, dispatches a synthetic click on the element there and records the URL requested by the player. This checks activation at the painted coordinates. It does not simulate an entire pointer gesture.
 
 - During cooling, the first two responses produced **32 → /32** in Juiced and **64 → /64** in WebKit. The direct Juiced switch with transitions disabled also gave **64 → /64**.
-- On that same surface, the next response changed the count to **96**. The test waits for xterm's publication and checks for exactly one **/96** without waiting another frame. Temporarily deferring just that update through React state failed with **96 tokens → /64**.
+- On that same surface, the next response changed the count to **96**. The test checks for exactly one **/96** on publication without waiting another frame. A retained action from **64 tokens** must be refused even though the renderer session is still current.
+
+To isolate the timing, temporarily hold the 64-token map passed to `ConsoleBar` while allowing the console to publish the 96-token map. Click the first digit in the new xterm row. In a separate headless check, Chrome sent a full mouse gesture to that deliberately stale button. The player reported “The bar changed. Choose the action again.” and opened no URL. Closing the console cleared the viewport.
 
 Run both headless checks from the root. The [playground test](../../test/browser/playground.ts) also reopens a kicked flight and a wrapped return after switching motion off. The command defaults to Chrome on macOS. For another installation, set `CHROME_BIN` to the executable first. Setting it explicitly makes a missing browser fail the checks. Expect two suites and two tests passed.
 

@@ -21,7 +21,7 @@ function identity(part: Part) {
 }
 
 interface Props {
-  display: Display;
+  owner: Pick<Display, "current">;
   player: Player;
   boxes?: NonNullable<HitMap["cells"]>["boxes"];
 }
@@ -29,7 +29,7 @@ interface Props {
 // [LAW:one-source-of-truth] The same controls handle touch, keyboard and
 // inspection in every workflow. With xterm the glyphs are already painted.
 function Line({
-  display,
+  owner,
   line,
   player,
   boxes,
@@ -83,7 +83,7 @@ function Line({
               onMouseLeave={() => mark("")}
               onFocus={() => mark(key)}
               onBlur={() => mark("")}
-              onClick={() => display.current() && pick({ key, name, id })}
+              onClick={() => owner.current() && pick({ key, name, id })}
             >
               {content}
             </button>
@@ -106,8 +106,8 @@ function Line({
             const url = link.gestures?.[key];
             if (url) {
               event.preventDefault();
-              player.follow(display, { ...link, url, internal: true });
-            } else if (key === PLAIN_CLICK) player.follow(display, link);
+              player.follow(owner, { ...link, url, internal: true });
+            } else if (key === PLAIN_CLICK) player.follow(owner, link);
           }
           return (
             <button
@@ -134,7 +134,13 @@ function Line({
   );
 }
 
-export function Bar({ display, player, boxes, visible = Infinity }: Props & { visible?: number }) {
+// [LAW:types-are-the-program] A terminal bar gets both its geometry and
+// its input authority from one map. A standalone bar owns its own ink.
+export function Bar(props: { player: Player } & ({ map: HitMap } | { display: Display })) {
+  const { player } = props;
+  const { owner, display, boxes, visible } = "map" in props
+    ? { owner: props.map, display: props.map.display, boxes: props.map.cells?.boxes, visible: props.map.visible }
+    : { owner: props.display, display: props.display, boxes: undefined, visible: Infinity };
   const pick = useContext(Picker);
   const settled = useSettled(player);
   const [highlight, mark] = useState("");
@@ -146,9 +152,9 @@ export function Bar({ display, player, boxes, visible = Infinity }: Props & { vi
     const button =
       bar.current?.querySelector<HTMLElement>("button[data-action]:enabled:hover:not([inert] *)") ??
       bar.current?.querySelector<HTMLElement>("button[data-action]:enabled:focus-visible:not([inert] *)");
-    player.hover(display, button?.dataset.action ?? null);
+    player.hover(owner, button?.dataset.action ?? null);
   }
-  useLayoutEffect(hover, [display, visible, pick, settled]);
+  useLayoutEffect(hover, [owner, pick, settled]);
   const picking = !!pick;
   const trail = !!display.window && !picking;
   useLayoutEffect(() => {
@@ -187,7 +193,7 @@ export function Bar({ display, player, boxes, visible = Infinity }: Props & { vi
       role="group"
     >
       {lines.map((line, y) => (
-        <Line clipped={y >= visible} key={keys[y]} {...{ display, line, player, boxes, highlight, mark, settled }} />
+        <Line clipped={y >= visible} key={keys[y]} {...{ owner, line, player, boxes, highlight, mark, settled }} />
       ))}
       {trail && <canvas ref={wake} className="prism-wake" aria-hidden="true" />}
       {display.window && <MotionLayer surface="page" runs={runs} lifetime={display.lifetime} />}

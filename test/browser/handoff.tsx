@@ -54,24 +54,16 @@ function firstDigit(rows: Element[], count: number) {
   throw Error("Missing painted reading " + count + " tokens");
 }
 
-function clickReading(rows: Element[], count: number) {
+function clickReading(rows: Element[], count: number, opened: string[]) {
   const digit = firstDigit(rows, count);
   digit.startContainer.parentElement!.scrollIntoView({ block: "center", inline: "center" });
   const hit = center(digit.getBoundingClientRect());
   if (!(hit instanceof HTMLElement) || !hit.closest("button:enabled"))
     throw Error("No control under " + count + " tokens");
-  // [LAW:no-shared-mutable-globals] exception: Player opens external
-  // links synchronously. Intercept only this dispatch in the test page.
-  const opened: string[] = [];
-  const open = window.open;
-  try {
-    window.open = url => { opened.push(String(url)); return null; };
-    hit.click();
-  } finally {
-    window.open = open;
-  }
-  if (opened.length !== 1 || opened[0] !== origin + count)
-    throw Error("Clicking " + count + " tokens opened " + JSON.stringify(opened));
+  hit.click();
+  const urls = opened.splice(0);
+  if (urls.length !== 1 || urls[0] !== origin + count)
+    throw Error("Clicking " + count + " tokens opened " + JSON.stringify(urls));
 }
 
 export async function switchRenderers(guide: Guide) {
@@ -99,13 +91,14 @@ export async function switchRenderers(guide: Guide) {
   document.body.append(host);
   const root = createRoot(host);
   let problem = "";
-  const player = new Player(guide, () => {}, message => { problem = message; });
+  const opened: string[] = [];
+  const player = new Player(guide, () => {}, message => { problem = message; }, url => opened.push(url));
   let speed = 0.25;
   let picking = false;
   const picks: Selection[] = [];
-  let publish!: WorkspaceOptions["present"];
-  function Console({ map, present }: WorkspaceOptions) {
-    useLayoutEffect(() => { publish = present; }, [present]);
+  const ready = Promise.withResolvers<WorkspaceOptions["viewport"]>();
+  function Console({ map, viewport }: WorkspaceOptions) {
+    useLayoutEffect(() => { ready.resolve(viewport); }, [viewport]);
     return (
       <div className="agent-shell" style={{ width: 780, height: 550 }}>
         <div className="shell-host" />
@@ -128,24 +121,32 @@ export async function switchRenderers(guide: Guide) {
   const terminal = pane.querySelector<HTMLElement>(".shell-host")!;
   const links = pane.querySelector<HTMLElement>(".grid-links")!;
   const stage = () => pane.querySelector<HTMLElement>(".renderer-switch");
-  // [LAW:no-ambient-temporal-coupling] Observe xterm's paint receipt.
-  // Waiting another frame or flushing React from the test would conceal
-  // a new reading published over a still-clickable old target.
-  let shown: HitMap | null = null;
-  let painted = Promise.withResolvers<void>();
-  const shell = openConsole(terminal, async () => {}, () => {}, () => {}, map => {
-    publish(map);
-    shown = map;
-    painted.resolve();
-    painted = Promise.withResolvers<void>();
-  });
+  const viewport = await ready.promise;
+  const shell = openConsole(terminal, async () => {}, () => {}, () => {}, viewport);
   const rows = terminal.querySelector(".xterm-rows")!;
   const native = (map: HitMap) => map.cells
     ? Array.from(rows.children).slice(-map.visible)
     : Array.from(links.querySelectorAll(".line"));
+  // [LAW:no-ambient-temporal-coupling] Observe the visible viewport at
+  // publication. Waiting another frame or flushing React here would hide
+  // stale controls. The timeout only reports a missing publication.
   async function displayed(display: Display) {
-    while (shown?.display !== display) await painted.promise;
-    return shown;
+    const painted = Promise.withResolvers<HitMap>();
+    function check() {
+      const map = viewport.get();
+      if (map?.display === display && map.visible) painted.resolve(map);
+    }
+    const stop = viewport.subscribe(check);
+    const deadline = setTimeout(() => painted.reject(Error(problem || "No visible terminal reading")), 3000);
+    try {
+      check();
+      const map = await painted.promise;
+      if (problem) throw Error(problem);
+      return map;
+    } finally {
+      clearTimeout(deadline);
+      stop();
+    }
   }
   async function show() {
     const display = await draw();
@@ -281,7 +282,7 @@ export async function switchRenderers(guide: Guide) {
           getComputedStyle(rows).clipPath !== "none" || !ink(native(current)).includes("Oslo") ||
           !links.querySelector('[aria-label="Runway 22 ready"]') || links.querySelector("button:disabled") || performance.now() - start < 2000)
         throw Error("Live readings and controls did not take over under the sparks");
-      clickReading(native(current), count);
+      clickReading(native(current), count, opened);
       // The label's real target and its Inspect fragment refer to the
       // same placement even while the cooling material crosses both.
       const runway = links.querySelector<HTMLButtonElement>('[aria-label="Runway 22 ready"]')!;
@@ -329,11 +330,18 @@ export async function switchRenderers(guide: Guide) {
     current = await show();
     if (!current.cells || current.display.transitions || stage() || links.inert)
       throw Error("Disabled transitions must hand over directly");
-    clickReading(native(current), count);
+    clickReading(native(current), count, opened);
     // The surface stays current across both readings. Its lifetime
     // alone cannot tell a stale link from the newly painted one.
+    const previous = current;
+    const oldLink = previous.display.lines.flat().find(cell => cell.link?.label === count + " tokens")?.link;
+    if (!oldLink) throw Error("Missing outgoing token link");
     await recordResponse();
-    clickReading(native(current), count);
+    clickReading(native(current), count, opened);
+    if (!previous.display.current()) throw Error("Expected a change on the same renderer");
+    player.follow(previous, oldLink);
+    if (opened.length || !problem.includes("bar changed")) throw Error("A retired target was not refused");
+    problem = "";
 
     // [LAW:no-ambient-temporal-coupling] Hold browser paint while two
     // terminal writes finish. Only the last viewport can be presented.

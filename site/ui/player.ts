@@ -27,6 +27,7 @@ export class Player {
     private guide: Guide,
     private show: (screen: Screen) => void,
     private tell: (message: string, persistent?: boolean) => void,
+    private openLink: (url: string) => void = url => window.open(url, "_blank", "noopener"),
   ) {}
 
   listen() {
@@ -62,17 +63,17 @@ export class Player {
     return notices;
   }
 
-  hover(display: Display, action: string | null) {
-    if (!display.current()) return;
+  hover(owner: Pick<Display, "current">, action: string | null) {
+    if (!owner.current()) return;
     void this.guide.hover(action)?.catch(error => {
-      if (display.current()) this.failed(error);
+      if (owner.current()) this.failed(error);
     });
   }
 
-  follow(display: Display, { url, internal, label }: NonNullable<Cell["link"]>) {
-    if (!display.current()) return;
+  follow(owner: Pick<Display, "current">, { url, internal, label }: NonNullable<Cell["link"]>) {
+    if (!owner.current()) return this.tell("The bar changed. Choose the action again.");
     if (!internal) {
-      if (/^https?:/i.test(url)) window.open(url, "_blank", "noopener");
+      if (/^https?:/i.test(url)) this.openLink(url);
       else this.tell(`This demo cannot open ${url}`);
       return;
     }
@@ -86,7 +87,7 @@ export class Player {
         if (generation !== this.generation) return;
         // A switch can report a destination failure before its click
         // returns. The old display cannot replace that notice with success.
-        if (!refused && display.current()) this.tell("Activated " + label);
+        if (!refused && owner.current()) this.tell("Activated " + label);
         this.refresh();
       },
       (error) => this.tell("Bar action failed. " + diagnosticMessage(error)),
