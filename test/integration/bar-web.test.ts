@@ -9,9 +9,8 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-
 import { serveBar, type BarWeb, type View } from "../../scripts/bar-web/server";
-import { DOOR_CLOSE_GLYPH, DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_CLOSE_GLYPH, DOOR_GLYPH } from "../../src/config/glyph-library";
 import { checkoutAt } from "../helpers/checkout";
 import { startBarDaemon } from "../helpers/in-worker-daemon";
 import { WORKER_SHELL } from "../helpers/session-environment";

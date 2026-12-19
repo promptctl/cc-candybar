@@ -114,7 +114,7 @@ import {
   type RootFragment,
 } from "../../src/config/dsl-types";
 import { presetRoot } from "../../src/config/presets";
-import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_GLYPH } from "../../src/config/glyph-library";
 import { durableConfig, type DurableConfig } from "../helpers/durable-config";
 import { ReloadSignal } from "../helpers/reload-signal";
 import { viewFacts } from "../../scripts/lib/draw-fixtures/view-facts";

@@ -33,7 +33,7 @@ import {
   type RenderWarning,
   type DrawnFrame,
 } from "../../src/dsl/render";
-import { LOADING_GLYPH } from "../../src/dsl/node-registry";
+import { LOADING_GLYPH } from "../../src/config/glyph-library";
 import type { ValidatedConfig } from "../../src/config/dsl-types";
 import { paletteForThemeName } from "../../src/themes/palette-resolvers";
 import { THEME_FLOOR } from "../../src/themes/policy";

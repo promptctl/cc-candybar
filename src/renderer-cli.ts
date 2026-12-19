@@ -8,12 +8,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { CliPlan } from "./cli-plan.js";
-import {
-  RENDERER_GLYPH,
-  RENDERER_SETTING,
-  RENDERERS,
-  type Renderer,
-} from "./config/lanes.js";
+import { RENDERER_SETTING, RENDERERS, type Renderer } from "./config/lanes.js";
+import { RENDERER_GLYPH } from "./config/glyph-library.js";
 import {
   readSessionConfig,
   sessionConfigTaking,

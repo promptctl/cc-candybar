@@ -41,13 +41,15 @@ import {
 } from "../../themes/decor.js";
 import {
   DISCLOSURE_CLOSED,
-  DISCLOSURE_GLYPH_CLOSED,
-  DISCLOSURE_GLYPH_OPEN,
   disclosureCycleAction,
   disclosureNode,
   disclosureStateVar,
   disclosureTrigger,
 } from "../disclosure.js";
+import {
+  DISCLOSURE_GLYPH_CLOSED,
+  DISCLOSURE_GLYPH_OPEN,
+} from "../glyph-library.js";
 import { findKeyLine } from "./diagnostics.js";
 import { reservedNamespaceCollisions } from "./reserved-namespace.js";
 import { GROUP_NS, isReservedName } from "../reserved-names.js";

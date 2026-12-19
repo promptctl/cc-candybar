@@ -1,3 +1,4 @@
+import { SWATCH_GLYPH } from "../config/glyph-library.js";
 // [LAW:one-source-of-truth] A theme's SWATCH — the few cells that stand for a
 // theme wherever the bar names one (brandon-theme-swatch-8v9r). Brandon: "The
 // name loses its styling and the swatch carries the colour." So a name is
@@ -17,8 +18,6 @@
 import { ColorSpec, RichText, Style } from "@promptctl/rich-js";
 import type { Palette } from "@promptctl/rich-js";
 import { DECOR_HUES } from "../themes/decor.js";
-
-export const SWATCH_GLYPH = "▀";
 
 /** The cells of `palette`'s swatch, in DECOR_HUES order. */
 export function swatch(palette: Palette): RichText {

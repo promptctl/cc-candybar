@@ -11,7 +11,7 @@ import {
   EDIT_CONFIGURE_KEY,
 } from "../../src/config/loader/edit-mode";
 import { FIXED_PLACEMENTS } from "../../src/config/door";
-import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_GLYPH } from "../../src/config/glyph-library";
 import { textOf, type Frame } from "../../src/render/frame";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import {
@@ -33,11 +33,9 @@ import { startDaemon, startHeldBarDaemon } from "../helpers/in-worker-daemon";
 import { WORKER_SHELL } from "../helpers/session-environment";
 import { effectsOf } from "../helpers/click";
 import { placementSettingKey } from "../../src/config/placement-identity";
-
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { dealSettings } from "../../src/renderer/deal-settings";
 import { tickFromMilliseconds } from "../../src/utils/instant";
-
 import { heldClock } from "../helpers/held-clock";
 import { reportingClock } from "../../src/daemon/task-throws";
 

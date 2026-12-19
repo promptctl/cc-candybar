@@ -25,14 +25,13 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-
 import { click, render, urlWriting } from "../helpers/daemon-e2e";
 import { startDaemon } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { SETTINGS_ANCHOR } from "../../src/config/settings-menu";
 import { encodeLayoutOp } from "../../src/config/layout-ops";
 import { EDIT_MODE_KEY } from "../../src/config/loader/edit-mode";
-import { DOOR_CLOSE_GLYPH, DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_CLOSE_GLYPH, DOOR_GLYPH } from "../../src/config/glyph-library";
 import { effectsOf } from "../helpers/click";
 import { sharedMenuStateKey } from "../../src/config/menu-keys";
 

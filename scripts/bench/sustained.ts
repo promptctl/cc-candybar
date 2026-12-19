@@ -29,7 +29,7 @@ import {
   PROTOCOL_VERSION,
 } from "../../src/daemon/foundations/protocol";
 import { PARENT_PID_ENV } from "../../src/daemon/parent-watchdog";
-import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_GLYPH } from "../../src/config/glyph-library";
 import { TAB_LABEL } from "../../src/config/menu-places";
 import { LOOP_NAMES } from "../../src/themes/policy";
 import { processes } from "./visible-window/resources";

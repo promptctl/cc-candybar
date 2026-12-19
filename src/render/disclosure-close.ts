@@ -13,10 +13,8 @@
 // The host publishes the address and admits the click.
 
 import type { RichText } from "@promptctl/rich-js";
-import {
-  DISCLOSURE_CLOSED,
-  DISCLOSURE_GLYPH_CLOSE,
-} from "../config/disclosure.js";
+import { DISCLOSURE_CLOSED } from "../config/disclosure.js";
+import { DISCLOSURE_GLYPH_CLOSE } from "../config/glyph-library.js";
 import { VERB_SET_STATE } from "../click/wire.js";
 import { linkFragment } from "./action.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";

@@ -16,7 +16,7 @@ import type { Frame } from "../../src/render/frame";
 import { linkUrls } from "../helpers/frame";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { ConfigError } from "../../src/config/dsl-loader";
-import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_GLYPH } from "../../src/config/glyph-library";
 import { buildRig } from "../helpers/rig";
 
 const ALLOWED_PALETTES = new Set(["textual-dark"]);

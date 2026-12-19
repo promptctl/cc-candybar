@@ -10,7 +10,6 @@
 // [LAW:effects-at-boundaries] Pure: (messages, geometry, viewing) → rows.
 
 import { digestOf } from "../utils/plain.js";
-
 import { RichText, Style, asCellCol, chopCells } from "@promptctl/rich-js";
 import {
   VERB_COPY_DIAGNOSTIC,
@@ -19,7 +18,8 @@ import {
 } from "../click/wire.js";
 import type { About } from "../config/about.js";
 import { DIAGNOSTICS_CLOSED, DIAGNOSTICS_VIEWING } from "../config/door.js";
-import { RENDERER_GLYPH, type Drawing } from "../config/lanes.js";
+import { type Drawing } from "../config/lanes.js";
+import { RENDERER_GLYPH } from "../config/glyph-library.js";
 import {
   MANUAL_SCROLL,
   textPanel,

@@ -6,17 +6,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
-
 import { BUNDLE, requireCurrentBundle } from "../environment";
 import { startDaemonWithEnv } from "../../lib/daemon/isolated";
 import { daemonArgs } from "../../../src/daemon/acquire";
 import { PARENT_PID_ENV } from "../../../src/daemon/parent-watchdog";
 import { ALL_GESTURES, HOVER } from "../../../src/click/gesture";
 import { isBarLink } from "../../../src/click/wire";
-import {
-  DOOR_CLOSE_GLYPH,
-  DOOR_GLYPH,
-} from "../../../src/config/disclosure";
+import { DOOR_CLOSE_GLYPH, DOOR_GLYPH } from "../../../src/config/glyph-library";
 import {
   CLOSING_FLASH_SECONDS,
   MENU_TIMEOUT_DEFAULT,

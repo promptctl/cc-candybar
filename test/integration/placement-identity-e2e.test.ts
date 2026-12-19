@@ -18,9 +18,9 @@ import { CLICK_MODE_KEY } from "../../src/config/click-mode";
 import { POLLED } from "../../src/config/settings-menu";
 import { placementSettingKey } from "../../src/config/placement-identity";
 import { runUnder } from "../helpers/frame";
-
 import { textOf, type Frame } from "../../src/render/frame";
-import { DISCLOSURE_OPEN, DOOR_GLYPH } from "../../src/config/disclosure";
+import { DISCLOSURE_OPEN } from "../../src/config/disclosure";
+import { DOOR_GLYPH } from "../../src/config/glyph-library";
 import { EDIT_LIVE_KEY } from "../../src/config/edit-chrome";
 import { EDIT_MODE_KEY } from "../../src/config/reserved-names";
 import { EDIT_MODE_ARRANGE } from "../../src/config/loader/edit-mode";

@@ -27,7 +27,7 @@ import {
   encodeSegments,
   VERB_SET_CONFIG,
 } from "../../src/click/wire";
-import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_GLYPH } from "../../src/config/glyph-library";
 import { parseJson5Syntax } from "../../src/config/loader/diagnostics";
 import { parseClick } from "../../src/daemon/click-reading";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";

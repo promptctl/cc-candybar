@@ -12,8 +12,11 @@ import { effectsUrl, VERB_SET_STATE, VERB_TOGGLE_MEMBER, VERB_TURN_PAGE } from "
 import { plainOf, textOf, type Frame, type Row } from "../../src/render/frame";
 import { instantOf, type Instant } from "../../src/utils/instant";
 import { EFFECT_FLOOR, LOOP_NAMES } from "../../src/themes/policy";
-import { CAROUSEL_NEXT, CAROUSEL_PREV } from "../../src/render/carousel";
-import { SWATCHES_RANDOM } from "../../src/render/swatches";
+import {
+  CAROUSEL_NEXT,
+  CAROUSEL_PREV,
+  SWATCHES_RANDOM,
+} from "../../src/config/glyph-library";
 import { landing, STEP_RANDOM } from "../../src/render/option-ring";
 import { boldUrls } from "../helpers/frame";
 import { clickUrl } from "../helpers/click";
