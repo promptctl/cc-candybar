@@ -6,12 +6,21 @@ interface MeasuredGlyph extends Glyph {
   readonly advance: Pick<Rect, "x" | "w">;
 }
 
+// The box a picture is seen in. Glyphs are placed from its top left, and
+// only what shows inside it is visible material.
+export type Bounds = Pick<DOMRectReadOnly, "left" | "top" | "right" | "bottom">;
+
 // [LAW:one-source-of-truth] Fitted runs can split inside a link or change
 // colour without changing the text. Ranges follow WebKit's font advances
 // across those boundaries, including fallback fonts for wide glyphs.
-export function measureBar(bar: HTMLElement, picture: Picture<"cells">) {
+// The bar's own box bounds what is drawn in the bar, wherever the viewport
+// has scrolled to. What is drawn over the terminal is bounded by the viewport.
+export function measureBar(
+  bar: HTMLElement,
+  picture: Picture<"cells">,
+  base: Bounds = bar.getBoundingClientRect(),
+) {
   const doc = bar.ownerDocument;
-  const base = bar.getBoundingClientRect();
   const range = doc.createRange();
   const lines = bar.querySelectorAll<HTMLElement>("[data-row]");
   // [LAW:parse-dont-validate] A stale DOM cannot supply this picture's

@@ -159,8 +159,11 @@ describe("tmux panes follow effective display settings", () => {
           const s = servers.get(socket)!;
           s.snapshot = events.snapshot;
           queueMicrotask(() => publish(s));
-          return () => {
-            if (s.snapshot === events.snapshot) delete s.snapshot;
+          return {
+            readEarly: () => publish(s),
+            close() {
+              if (s.snapshot === events.snapshot) delete s.snapshot;
+            },
           };
         },
       }),

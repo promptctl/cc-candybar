@@ -7,13 +7,14 @@ import {
   type Glyph,
 } from "../render/picture.js";
 import type { Section } from "../render/sections.js";
-import { measureBar } from "./geometry.js";
+import { measureBar, type Bounds } from "./geometry.js";
 import { motionContext } from "./paint.js";
 import { styleOf } from "./rows.js";
 import { sparks } from "./sparks.js";
 
 // [LAW:effects-at-boundaries] The host supplies the accepted drawing and
-// its measured glyphs together, both relative to the top left of the bar.
+// its measured glyphs together, both placed in the same bounds: the bar's
+// own box, or one the host stands the drawing in.
 export interface Projection {
   readonly picture: Picture<"pixels">;
   readonly element: HTMLElement;
@@ -59,8 +60,9 @@ function copyDrawing(source: HTMLElement) {
 export function graphical(
   bar: HTMLElement,
   rows: Parameters<typeof pictureOf>[0],
+  bounds?: Bounds,
 ): Projection | undefined {
-  const picture = measureBar(bar, pictureOf(rows, palette(bar)));
+  const picture = measureBar(bar, pictureOf(rows, palette(bar)), bounds);
   if (!picture) return;
   return { picture, element: copyDrawing(bar) };
 }

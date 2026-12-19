@@ -9,11 +9,15 @@ import type { PanelFrame } from "../../src/bar-window/panel-protocol";
 // Advance only the child's clock. A slow launch can change no flight time.
 export function installed() {
   const child = document.createElement("iframe");
+  // The panel's viewport is the rows Claude printed, which the switch plays
+  // in. Here the bar fills it, and is as wide as it, as in the panel.
+  child.style.cssText = "width:240px;height:20px;border:0";
   document.body.append(child);
   const win = child.contentWindow!;
   const doc = win.document;
+  doc.body.style.margin = "0";
   const bar = doc.createElement("main");
-  bar.style.cssText = "width:240px;height:20px;font:14px/20px monospace";
+  bar.style.cssText = "width:100%;height:20px;font:14px/20px monospace";
   doc.body.append(bar);
   const root = createRoot(bar);
   const rows = [
@@ -139,7 +143,7 @@ export function installed() {
   if (player.webControl("trip")) throw Error("Early graphical control");
   tick(1450);
   if (!player.webControl("trip")) throw Error("Landed button still disabled");
-  bar.style.width = "210px";
+  child.style.width = "210px";
   player.present();
   if (next || stage() || outcomes.at(-1) !== "resized")
     throw Error("Abandoned resize drawing");
@@ -147,7 +151,7 @@ export function installed() {
   player.update({ direction: "web", seed: 53, frame: frame(2) });
   if (next || stage() || outcomes.at(-1) !== "motion disabled")
     throw Error("Animated disabled switch");
-  bar.style.width = "240px";
+  child.style.width = "240px";
   view.transitions = true;
   view.switchAnimation = "off";
   player.update({direction:"juiced", seed:54, frame:frame(4)});

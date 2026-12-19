@@ -2,13 +2,19 @@ import { graphemes } from "@promptctl/rich-js";
 import { CLAUDE_CODE_AGENT_ID } from "../agents/claude-code.js";
 import { roleOf } from "../daemon/foundations/sighting-roles.js";
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
-import { paneHint } from "../tmux-hint.js";
+import { paneHint, type TmuxHint } from "../tmux-hint.js";
 import type { Frame, Row } from "./frame.js";
 
-export const inClaudePane = ({ sighting, hints }: CheckedRenderRequest) =>
+// [LAW:parse-dont-validate] The tmux pane Claude prints this statusline in,
+// for whoever marks its rows there or looks for them after.
+export const claudePane = ({
+  sighting,
+  hints,
+}: CheckedRenderRequest): TmuxHint | null =>
   sighting.agent === CLAUDE_CODE_AGENT_ID &&
-  paneHint(hints.tmux) !== null &&
-  roleOf(hints.client ?? null) === "statusline";
+  roleOf(hints.client ?? null) === "statusline"
+    ? paneHint(hints.tmux)
+    : null;
 
 // [LAW:one-source-of-truth] Claude 2.1.332 removes leading zero-width text,
 // reassigns link IDs and can truncate the right edge. Combining grapheme
@@ -45,8 +51,11 @@ export function reserveStatusline<Link>(
   // Keep both markers inside Claude's footer even if the native menu alone
   // would overflow it. WebKit retains the full, scrollable menu.
   if (available < 1) return frame;
+  // [LAW:one-source-of-truth] Claude clips its footer's bottom, so these are
+  // the rows it shows of a taller frame on its own, and the ones WebKit shows
+  // of the same menu before any scrolling.
   if (frame.rows.length > available)
-    return { ...frame, rows: frame.rows.slice(-available) };
+    return { ...frame, rows: frame.rows.slice(0, available) };
   const extra = Math.min(available, minimumRows) - frame.rows.length;
   if (extra <= 0) return frame;
   const padding: Array<Row<Link>> = Array.from({ length: extra }, () => ({

@@ -36,10 +36,10 @@ export function terminalDrawing(
     ...row,
     runs: row.runs.map((run) => ({ ...run, [partKey]: placement(run) })),
   }));
-  const height = Math.min(cell.height, bar.clientHeight / rows.length);
-  const drawing = terminalProjection(bar, rows, { ...cell, height });
+  // A terminal row is one cell tall whatever the viewport holds of them.
+  const drawing = terminalProjection(bar, rows, cell);
   function hit(x: number, y: number, live: ReadonlySet<string | null>) {
-    const glyph = drawing.picture.lines[Math.floor(y / height)]?.find(
+    const glyph = drawing.picture.lines[Math.floor(y / cell.height)]?.find(
       ({ box }) => box.x <= x && x < box.x + box.w,
     );
     if (glyph?.run.clickable && live.has(bodyOf(glyph.run) ?? null))

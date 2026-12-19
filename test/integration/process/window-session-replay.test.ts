@@ -86,6 +86,7 @@ describeChrome("Chrome window replay", () => {
       "pointer-trail",
       "narrow-pending",
       "recovered",
+      "overflowing-menu",
       "fitted-menu",
     ]);
     expect(result.activations).toHaveLength(2);
@@ -142,13 +143,31 @@ describeChrome("Chrome window replay", () => {
     expect(result.ok).toBe(false);
     expect(result.error).toContain("frame 1.rows.0.runs.0.fg");
   });
-  test("a clipped menu fails even when the requested line height matches", async () => {
+  // Each mutation applies only while a menu is open: a bar of six rows or more.
+  test("a menu whose rows are not the terminal's cell height fails even when the requested line height matches", async () => {
     const result = await play(
       recordPath,
       "main:has(.row:nth-child(6)) .row {height:1.125lh !important}",
     );
     expect(result.ok).toBe(false);
-    expect(result.error).toMatch(/final menu rows do not fit|rowHeights/);
+    // The first menu frame presented already has the wrong rows.
+    expect(result.error).toMatch(/rowHeights\.\d+ expected 16, received 18/);
+  });
+  test("a menu taller than the rows Claude printed fails once its viewport cannot scroll to the last of them", async () => {
+    const result = await play(
+      recordPath,
+      "body:has(.row:nth-child(6)) {overflow-y:hidden !important}",
+    );
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("final menu rows are clipped");
+  });
+  test("a menu whose canvases are current but which no row or run displays fails", async () => {
+    const result = await play(
+      recordPath,
+      "main:has(.row:nth-child(6)) :is(.row, .row *) {background-image:none !important}",
+    );
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("displayed palette differs");
   });
   test("a wrong accepted local color paint cannot pass as a fitted view", async () => {
     const capture = readRecording(recordPath);

@@ -130,7 +130,7 @@ function productionAnswer(
         TEST_ENVIRONMENT,
         REQUEST,
         { kind: "known" },
-        { clientEndsAt: null, gone: () => false },
+        { clientEndsAt: null, gone: () => false, delivered: () => false },
         [],
         keepsHost,
       ),
@@ -303,7 +303,7 @@ describe("the session's config, ahead of its request", () => {
       TEST_ENVIRONMENT,
       REQUEST,
       { kind: "known" },
-      { clientEndsAt: null, gone: () => false },
+      { clientEndsAt: null, gone: () => false, delivered: () => false },
       facts as never,
       keepsHost,
     );
@@ -704,6 +704,7 @@ describe("two requests of one session at different keys", () => {
         {
           clientEndsAt: null,
           gone: () => false,
+          delivered: () => false,
         },
         [],
         keepsHost,
@@ -790,7 +791,7 @@ test("overlapping requests each draw at their own client's width, then a feed an
       TEST_ENVIRONMENT,
       id as RequestId,
       { kind: "known" },
-      { clientEndsAt: null, gone: () => false },
+      { clientEndsAt: null, gone: () => false, delivered: () => false },
       [],
       keepsHost,
     );

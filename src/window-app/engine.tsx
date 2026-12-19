@@ -24,6 +24,7 @@ interface Painter {
   paintNext(): PanelPaint | undefined;
   presented(): PanelPaint;
   restore(): void;
+  fits(scale: number): boolean;
 }
 
 export function bindWebKitEngine(bridge: RendererBridge): void {
@@ -109,6 +110,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             return frame && palette.paint(frame) ? frame : undefined;
           },
           restore: palette.restore,
+          fits: palette.fits,
         };
       }
       function installPalette(current?: PanelPaint) {
@@ -246,8 +248,8 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       });
       flushSync(() => root.render(<Bar />));
       const remeasure = () => {
-        // [LAW:no-ambient-temporal-coupling] A collapsed viewport has no
-        // geometry to install. Keep its last paint for the visible resize.
+        // [LAW:no-ambient-temporal-coupling] A collapsed viewport leaves the
+        // bar no width to fit. Keep its last paint for the visible resize.
         if (!bar.clientWidth || !bar.clientHeight) return;
         if (frozen) return handoff.present();
         // Refit the accepted frame without advancing the clock.
@@ -259,7 +261,13 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         if (previous && !paint) refresh();
         else handoff.present();
       };
-      const resize = new ResizeObserver(remeasure);
+      // [LAW:one-source-of-truth] A resize is the viewport's or the bar's,
+      // and only the bar's own box moves what is painted in it. A viewport
+      // catching up with the rows Claude prints repaints nothing; the
+      // handoff, which plays in the viewport, still hears of it.
+      const resized = () =>
+        paint?.fits(child.devicePixelRatio) ? handoff.present() : remeasure();
+      const resize = new ResizeObserver(resized);
       resize.observe(bar);
       const events = new AbortController();
       const on = { signal: events.signal };
@@ -272,8 +280,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       );
       doc.fonts.addEventListener("loadingdone", remeasure, on);
       sheet.addEventListener("load", remeasure, on);
-      child.addEventListener("resize", remeasure, on);
-      bar.addEventListener("scroll", remeasure, on);
+      child.addEventListener("resize", resized, on);
+      // Scrolling moves the viewport over the bar, whose paint and motion
+      // stay where they are. Only what lies under the pointer changes.
+      doc.body.addEventListener("scroll", reportPointer, on);
       child
         .matchMedia("(prefers-color-scheme: dark)")
         .addEventListener("change", remeasure, on);
@@ -385,8 +395,9 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
               });
           } else if (event.kind === "panelMetrics") {
             metrics = event.metrics;
-            // Size the type once per terminal cell change. The viewport
-            // follows the requested rows on Claude's next statusline draw.
+            // [LAW:one-source-of-truth] The terminal's cell sizes every row,
+            // once per change of it. The viewport may still hold the rows of
+            // an earlier frame and never sizes the type.
             bar.style.lineHeight = metrics.height + "px";
             bar.style.fontSize = metrics.width / 0.60205 + "px";
             remeasure();

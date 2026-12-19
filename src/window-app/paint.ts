@@ -464,5 +464,10 @@ export function preparePalette(
     },
     presented: (): PanelPaint => published,
     restore,
+    // [LAW:one-source-of-truth] Every painted coordinate is the bar's own,
+    // at one display scale. A viewport that scrolls or resizes over an
+    // unchanged bar moves none of them.
+    fits: (now: number): boolean =>
+      now === scale && bar.clientWidth === width && bar.clientHeight === height,
   };
 }
