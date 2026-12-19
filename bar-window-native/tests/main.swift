@@ -33,6 +33,21 @@ expect(TestDisplay.isEnabled(["CANDYBAR_VISIBLE_PANEL_TESTS": "1"]), "The local 
 let first = CGRect(x: -1000, y: 160, width: 9.5, height: 17)
 let view = CGRect(x: -1005, y: 159, width: 771, height: 410)
 let size = first.size
+do {
+    var replies: [() -> Void] = []
+    var placements = 0
+    let fit = PanelFit { _, done in replies.append(done) }
+    func ready(_ cell: CGSize) -> Bool { fit.ready(cell) { placements += 1 } }
+    let other = CGSize(width: 10, height: 18)
+    expect(!ready(size) && !ready(other) && !ready(size), "Every cell size change requires a fit")
+    expect(!ready(size) && replies.count == 3, "A pending fit is shared by moves on the same grid")
+    replies[1]()
+    replies[0]()
+    expect(!ready(size) && placements == 0, "An earlier fit at the same size cannot place the panel")
+    replies[2]()
+    expect(ready(size) && placements == 1, "Only the current reply releases placement")
+    expect(!ready(other) && !ready(size), "Returning to a previously fitted size needs a fresh reply")
+}
 let onConsole: [String: Any] = [kCGSessionOnConsoleKey: true]
 expect(SessionLockState.parse(session: onConsole) == .unlocked,
        "The public on-console flag identifies an unlocked session when the private lock flag is absent")

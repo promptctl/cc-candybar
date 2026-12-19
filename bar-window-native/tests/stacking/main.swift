@@ -22,10 +22,13 @@ if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "panel",
     // the parent. Every other report is taken at once. Each report is told to
     // the parent, one line per report.
     var returns = [() -> Void]()
-    let stacking = PanelStacking(panel) { state, _, drawn in
-        let asks = state == .covered && !panel.isVisible
-        FileHandle.standardOutput.write(Data(((asks ? "return" : state.rawValue) + "\n").utf8))
-        if asks { returns.append(drawn) } else { drawn() }
+    let stacking = PanelStacking(panel) { presence in
+        let report: String
+        if case let .returning(drawn) = presence {
+            returns.append(drawn)
+            report = "return"
+        } else { report = presence.message.state.rawValue }
+        FileHandle.standardOutput.write(Data((report + "\n").utf8))
     }
     stacking.attach(to: target, area: panel.frame.flipped(within: NSScreen.screens[0].frame))
     // The parent owns the write end, including when a test timeout kills it.
