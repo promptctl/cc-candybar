@@ -24,6 +24,48 @@ function ink(rows: Element[]) {
   ));
 }
 
+// [LAW:behavior-not-structure] Aim at the first digit in the drawing.
+// Starting at the button would also pass with a misplaced hit region.
+function firstDigit(rows: Element[], label: string) {
+  for (const row of rows) {
+    let offset = row.textContent!.replaceAll("\u00a0", " ").indexOf(label);
+    if (offset < 0) continue;
+    const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const length = node.nodeValue!.length;
+      if (offset >= length) {
+        offset -= length;
+        continue;
+      }
+      node.parentElement!.scrollIntoView({ block: "center", inline: "center" });
+      const digit = document.createRange();
+      digit.setStart(node, offset);
+      digit.setEnd(node, offset + 1);
+      return digit.getBoundingClientRect();
+    }
+  }
+  throw Error("Missing painted reading " + label);
+}
+
+function clickReading(rows: Element[], count: number) {
+  const { x, y, width, height } = firstDigit(rows, count + " tokens");
+  const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+  const button = hit?.closest<HTMLButtonElement>("button:enabled");
+  if (!button) throw Error("No control under " + count + " tokens");
+  // [LAW:effects-at-boundaries] Let the real display route the click.
+  // Observe the external URL without leaving the headless test page.
+  const opened: string[] = [];
+  const open = window.open;
+  try {
+    window.open = url => { opened.push(String(url)); return null; };
+    button.click();
+  } finally {
+    window.open = open;
+  }
+  if (opened.length !== 1 || opened[0] !== "https://example.org/" + count)
+    throw Error("Clicking " + count + " tokens opened " + JSON.stringify(opened));
+}
+
 export async function switchRenderers(guide: Guide) {
   const width = 66;
   const draw = () => guide.render({ width, rows: 40 });
@@ -32,7 +74,7 @@ export async function switchRenderers(guide: Guide) {
     segments: {
       station: { template: "Oslo" },
       status: { template: '{{ webMeter 3 5 }}{{ link "https://example.org/" "Runway 22 ready" }}' },
-      now: { template: '{{ printf "%v tokens" .session.tokens }}' },
+      now: { template: '{{ link (printf "https://example.org/%v" .session.tokens) (printf "%v tokens" .session.tokens) }}' },
     },
     root: { h: [{ seg: "station", id: "a" }, "status", "now", { seg: "station", id: "b" }] },
   }), "qwen");
@@ -190,7 +232,8 @@ export async function switchRenderers(guide: Guide) {
       guide.record([{ at: Date.now(), kind: "response", usage, calls: [{ id: "t" + turn, name: "Test" }],
         message: "m" + turn, request: "r" + turn }]);
       guide.record([{ at: Date.now(), kind: "result", ids: ["t" + turn] }]);
-      const tokens = turn * 32 + " tokens";
+      const count = turn * 32;
+      const tokens = count + " tokens";
       for (;;) {
         current = await show();
         if (current.display.lines.flat().flatMap(c => c.runs).map(r => r.text).join("").includes(tokens)) break;
@@ -211,6 +254,7 @@ export async function switchRenderers(guide: Guide) {
           getComputedStyle(rows).clipPath !== "none" || !ink(native(current)).includes("Oslo") ||
           !links.querySelector('[aria-label="Runway 22 ready"]') || links.querySelector("button:disabled") || performance.now() - start < 2000)
         throw Error("Live readings and controls did not take over under the sparks");
+      clickReading(native(current), count);
       // The label's real target and its Inspect fragment refer to the
       // same placement even while the cooling material crosses both.
       const runway = links.querySelector<HTMLButtonElement>('[aria-label="Runway 22 ready"]')!;
@@ -258,6 +302,7 @@ export async function switchRenderers(guide: Guide) {
     current = await show();
     if (!current.cells || current.display.transitions || stage() || links.inert)
       throw Error("Disabled transitions must hand over directly");
+    clickReading(native(current), 64);
 
     // [LAW:no-ambient-temporal-coupling] Hold browser paint while two
     // terminal writes finish. Only the last viewport can be presented.

@@ -1,0 +1,67 @@
+# What does a Candybar switch prove?
+
+Use **Demo v6** to judge timing and weight, the **cast** to inspect the Juiced cells, and the **Motion playground** to revisit a fitted drawing. To find out what a click actually does, exercise **Live bar** and the **console handoff** below. A correct-looking token count can still open the previous reading.
+
+## Replay the visual reference
+
+[Demo v6](renderer-transitions.html) and the [supplied Juiced recording](juiced-scramble-3381761021.cast) are the original files from `9dd38e9cf` on `codex/preserve-motion-demo`. Verify them from this directory without that branch.
+
+```sh
+shasum -a 256 -c <<'EOF'
+5a046112127a26e3b5a7ab18dfd7f967dabae2d486252bfb106e24c32636cced  renderer-transitions.html
+0412ea00b554f8e0f31de92c0cb1b662a3d18c7c50ee5be9a18f9b64a883f219  juiced-scramble-3381761021.cast
+EOF
+```
+
+Open the HTML directly, turn off **Loop both directions** and set **1.00×**. Run WebKit → Juiced, use **Replay this pattern**, then try Juiced → WebKit. Watch the time between the last solid landing and the last spark going cold. A direction button or shuffle picks a new take. Replay preserves the current one at the same fit. Reloading loses it.
+
+- The page bundles its fonts, xterm and canvas painter. I saw no HTTP requests. It fits one of four scripted layouts. The ANSI side samples a 30 Hz grid. The overlay paints at display cadence and waits for xterm to show a clear before taking those cells. With looping off, the animation stops after cooling. Looping keeps requesting frames through a 1.35 s hold.
+- In one 95 × 13 take the rupture and scramble lasted 2.67 s across seven groups. Replay repeated the timing and the **1,317 tokens** finish. The return used six groups and took 2.60 s. The transcript, health reading and test counts are scenery.
+- Run `asciinema play juiced-scramble-3381761021.cast` to replay the fixed ANSI sample. Its v2 header specifies 74 × 11. All 59 events are output. The last bar update at 2.6833 s includes **1,317 tokens**, **Tests 2✓ 2✕** and **/health 503**. The 4.45 s event resets attributes, wrapping and the cursor. The cast contains neither the canvas nor live controls. The playground's **ANSI .cast** exports a startup animation.
+
+## Reopen a product moment
+
+From the repository root, use the lockfile and the same checkout for the build and the tests. The observations below used Candybar 1.302.0 at `ce9c4ad7c`, headless Chrome 159, 1280 × 864 CSS pixels and device scale 1.
+
+```sh
+pnpm install --frozen-lockfile
+out=$(mktemp -d)
+pnpm site:build "$out"
+python3 -m http.server 8000 --bind 127.0.0.1 --directory "$out"
+```
+
+1. Open [84 columns toward ANSI](http://127.0.0.1:8000/motion.html#event=ansi&columns=84&seed=813&at=1000&speed=normal). Start from **Bar builder**, seed 813, 1×, 1,000 ms, no kick, loop off. For each row below start from that URL with the indicated `columns` and destination `event=ansi` or `event=webkit`. Changing direction in the UI rewinds the playhead.
+2. Under **Switch**, try **Letters** and **Shatter & Assemble** separately. **Copy moment link** and open it in a fresh tab. Expect the same version, fit, direction, choice, playhead, section timing and flight readings. If the page reports a different fit, check the version, fonts and input before comparing. The fit fingerprints both drawings and their geometry. It excludes action targets.
+3. Play to rest. Try **Off** for that direction and reopen its link. Expect the destination immediately with the same final text and a disabled 0 ms transport.
+
+Each link reproduced its readings. Both animated choices had 14 cues and ended at 2,560 ms with zero particles. Off had no cues or particles. These are samples for this build. The counts below are **particles / contacts** at 1,000 ms. Contacts sum the counts on particles still present.
+
+| Columns | Fit and stage (CSS px) | Destination | Letters | Shatter & Assemble |
+| ---: | --- | --- | ---: | ---: |
+| 84 | `b540dcfd` · 829 × 49 | ANSI | 853 / 1,870 | 853 / 1,870 |
+| 84 | `b540dcfd` · 829 × 49 | WebKit | 283 / 292 | 889 / 1,815 |
+| 48 | `d1d9580b` · 482 × 97 | ANSI | 1,066 / 1,995 | 1,066 / 1,995 |
+| 48 | `d1d9580b` · 482 × 97 | WebKit | 207 / 323 | 923 / 2,033 |
+
+Toward ANSI, both [compositions](../../src/render/animations.ts) shatter the outgoing WebKit bar. Watch the incoming letters to distinguish scramble from assembly. Toward WebKit, Letters backspaces the ANSI side while Shatter breaks it up. Here the narrower fit wraps onto more rows and can have more material in flight.
+
+## Exercise the controls
+
+**Live bar** opens a separate session from the configuration. The preview direction selects a drawing, while the configuration selects the live renderer. At both widths, with each switch choice including Off, clicking **▸** beside the branch revealed `tidepool 4f2c9e1`. **◂** collapsed the detail and **🍫** opened the menu with **look**. That checks the working bar independently of the inert preview.
+
+The [console test](../../test/browser/handoff.tsx) switches actual xterm and WebKit surfaces at 66 columns. It changes usage during the switch, then locates the first painted digit while sparks are still cooling. Starting at the button's center would miss a misplaced target. One click must open exactly one URL carrying the visible count. I observed **32 → /32** in Juiced, **64 → /64** back in WebKit and **64 → /64** on the direct Juiced switch with transitions disabled. A temporary control run with the URL fixed at `/0` failed on the first click with **32 tokens** still visible.
+
+Run both headless checks from the root. The [playground test](../../test/browser/playground.ts) also reopens a kicked flight and a wrapped return after switching motion off. Set `CHROME_BIN` to the Chrome executable if needed. Check for two Chrome timings and two tests passed, since a missing browser can skip these suites locally.
+
+```sh
+pnpm test:process --runInBand --runTestsByPath \
+  test/integration/process/motion-playground.test.ts \
+  test/integration/process/impact.test.ts
+```
+
+## Where the work goes
+
+- **Load and fit.** [The page](../../site/motion.html) loads the player, transport, examples, styles and fonts. [Fitting](../../site/ui/motion-fit.tsx) pauses the scenario at 27 s, renders Juiced with startup off and then WebKit, and commits each until pending reads settle. It measures a mounted bar and projects the ANSI rows into positioned cells. Both drawings remain available for seeking. Changing width requires a new fit.
+- **Active frames.** The [playhead](../../site/ui/motion-player.ts) samples elapsed time on each animation frame. [Impact](../../src/render/impact.ts) samples the cues and the [simulation](../../src/render/particles.ts) advances active particles on 8 ms steps, skipping empty spans. Only complete steps carry forward. Rewinding reconstructs earlier state. The [painter](../../src/window-app/impact.ts) clips the drawings, updates moving sections and lettering, and paints sparks on canvas. The playground updates the timeline and flight readings from the same sample.
+- **At rest.** Seeking draws once and pauses. With looping off, the later of the last cue and the last cold particle ends playback. To check, trace animation frame requests from Play through Replay in the browser performance panel. In all eight animated runs there was no pending frame at rest and the callback count stayed flat over the next 330 ms. Off requested none. The [guide](../../site/transport.ts) still has a 250 ms timer for the sampled session, even when playback is paused.
+- **During a live switch.** The [console](../../site/ui/handoff.tsx) can refit new readings during the flight. Settled controls become available individually. Once the incoming drawing takes over, the live controls work under the cooling sparks. Completion removes the overlay and cancels its frame request. This is where a stale action would matter.
