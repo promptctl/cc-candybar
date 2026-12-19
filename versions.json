@@ -4,15 +4,22 @@
     {
       "version": "pr-1180",
       "ref": "refs/pull/1180/merge",
-      "sha": "1101aec89337bfb8bbd1186e592eca3708eecf6a",
-      "timestamp": "2026-12-19T05:35:37.168Z",
+      "sha": "41e8c2367e4bd424e8bef630f0f980d62388fefa",
+      "timestamp": "2026-12-19T05:46:24.986Z",
       "commits": [
         {
-          "sha": "1101aec89337bfb8bbd1186e592eca3708eecf6a",
+          "sha": "41e8c2367e4bd424e8bef630f0f980d62388fefa",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T05:34:08Z",
-          "message": "Merge 5ddd38c7985752c9d6e18e2a7914793b45b58f85 into ce9c4ad7cb482589c3649f0fb62632c6ef5be385\n"
+          "timestamp": "2026-12-19T05:44:35Z",
+          "message": "Merge ee27a85c6331fbd0997c9793e05e87f21110a3c4 into ce9c4ad7cb482589c3649f0fb62632c6ef5be385\n"
+        },
+        {
+          "sha": "ee27a85c6331fbd0997c9793e05e87f21110a3c4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T22:44:24-07:00",
+          "message": "fix(site): require the painted surface for bar and Inspector actions\n\nA renderer session spans multiple readings. Pass the same surface to the bar, player and Inspector so a raw display cannot stand in for the current grid. Refuse stale picks and links together. Releasing hover uses the latest surface and clears it on scroll.\n"
         },
         {
           "sha": "5ddd38c7985752c9d6e18e2a7914793b45b58f85",
