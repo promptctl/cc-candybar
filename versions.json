@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "23a04133a356a3327600f1f0182af6b28da7932e",
-      "timestamp": "2026-12-19T06:05:38.197Z",
+      "sha": "bfaabcf9451983ef147c36a5739171c2e169e532",
+      "timestamp": "2026-12-19T06:12:12.639Z",
       "commits": [
         {
-          "sha": "23a04133a356a3327600f1f0182af6b28da7932e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T23:04:14-07:00",
-          "message": "fix(site): keep Candybar actions in sync with painted terminal readings (#1180)\n\nPreserve Demo v6 and the supplied Juiced cast from 9dd38e9cf alongside a guide to replaying the working product. Verify both switch directions, narrow wrapping, disabled motion, and activation at a painted digit.\n\nxterm can publish a new reading while an older button is still mounted in the same renderer session. Share one viewport with React and let the bar and Inspector act only on their own surface. Refuse a retired target even if the overlay is delayed.\n\nLit: candybar-motion-toolkit-7uwr.4se"
+          "sha": "bfaabcf9451983ef147c36a5739171c2e169e532",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-19T06:09:22Z",
+          "message": "chore(release): set `package.json` to 1.303.0\n\n## [1.303.0](https://github.com/promptctl/cc-candybar/compare/v1.302.0...v1.303.0) (2026-12-19)\n\n### Features\n\n* **renderers:** enable Juiced on macOS without tmux ([#1176](https://github.com/promptctl/cc-candybar/issues/1176)) ([ce9c4ad](https://github.com/promptctl/cc-candybar/commit/ce9c4ad7cb482589c3649f0fb62632c6ef5be385))\n\n### Bug Fixes\n\n* **site:** keep Candybar actions in sync with painted terminal readings ([#1180](https://github.com/promptctl/cc-candybar/issues/1180)) ([23a0413](https://github.com/promptctl/cc-candybar/commit/23a04133a356a3327600f1f0182af6b28da7932e))\n"
         }
       ]
     },
@@ -282,28 +282,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-18T07:08:47-07:00",
           "message": "feat(webkit): lay out the whole bar and scroll the viewport over it\n\nKeep every fitted row one terminal cell tall whatever Claude has printed. The body is the viewport and scrolls over the bar, so a menu taller than the footer is reachable and a viewport catching up with the printed rows repaints nothing. Play the renderer switch in the viewport, where the terminal's cells are.\n\nLit: brandon-window-apps-tz22.ugr\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1177",
-      "ref": "refs/pull/1177/merge",
-      "sha": "942147c6e900a1dc8adabc684fad61df14179c38",
-      "timestamp": "2026-12-18T13:01:41.370Z",
-      "commits": [
-        {
-          "sha": "942147c6e900a1dc8adabc684fad61df14179c38",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T05:59:39-07:00",
-          "message": "Merge 5ae7b3640a101f9f46e9cbc1187cb5e099bae8bd into dfe03d21bb540365d1de0cef12fd5653ce6bffa3\n"
-        },
-        {
-          "sha": "5ae7b3640a101f9f46e9cbc1187cb5e099bae8bd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T05:59:21-07:00",
-          "message": "feat(menu): Nerd Font icons for the About and Debug menus\n\nAbout's button draws nf-cod-debug_continue_small (U+EBE0) in place of ⁈,\nand Debug's fold-out reads nf-oct-bug (U+F46F) before its name.\n\nThe glyphs live in a leaf module with no imports, so the browser handoff\ntest can click the About button by the same constant the menu draws\ninstead of retyping the character.\n"
         }
       ]
     }
