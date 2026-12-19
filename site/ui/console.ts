@@ -2,7 +2,7 @@ import { DEFAULT_TERMINAL_THEME } from "@promptctl/rich-js";
 import { Terminal } from "@xterm/xterm";
 import { UnicodeGraphemesAddon } from "@xterm/addon-unicode-graphemes";
 import { FitAddon } from "@xterm/addon-fit";
-import { hitMap, type HitMap } from "./grid";
+import { hitMap, type HitMap, type Viewport } from "./grid";
 import type { Screen } from "./player";
 import { attachShell } from "./shell";
 
@@ -11,7 +11,7 @@ export function openConsole(
   run: (command: string) => Promise<void>,
   interrupt: () => void,
   resize: (cols: number) => void,
-  present: (map: HitMap | null) => void,
+  viewport: Viewport,
 ) {
   // [LAW:one-source-of-truth] CSS resolves both the responsive default and the visitor’s preference.
   const fontSize = () => parseFloat(getComputedStyle(host).fontSize);
@@ -114,16 +114,14 @@ export function openConsole(
   // suspend them offscreen. Keep only the latest committed viewport for
   // its next paint. Input, scroll and write receipts can continue meanwhile.
   let pending: HitMap | undefined;
-  let displayed: HitMap | null = null;
   function publish(map: HitMap | null) {
     pending = undefined;
-    displayed = map;
-    present(map);
+    viewport.show(map);
   }
   const rendered = terminal.onRender(({ start, end }) => {
     if (!shell.committed) {
       pending = undefined;
-      if (displayed?.cells) publish(null);
+      if (viewport.get()?.cells) publish(null);
       return;
     }
     if (!pending || start > pending.top || end < pending.top + pending.visible - 1) return;
@@ -136,7 +134,7 @@ export function openConsole(
       revealCursor();
     }
     if (!display) return publish(null);
-    const map: HitMap = hitMap(terminal, grid, display, first, () => displayed === map);
+    const map: HitMap = hitMap(terminal, grid, display, first, () => viewport.get() === map);
     if (!map.visible) return publish(map);
     pending = map;
     // WebKit needs a painted blank reservation too, when Juiced leaves.
@@ -170,8 +168,7 @@ export function openConsole(
     close() {
       observer.disconnect();
       rendered.dispose();
-      displayed = null;
-      pending = undefined;
+      publish(null);
       terminal.textarea!.removeEventListener("focus", showPrompt);
       shell.close();
     },

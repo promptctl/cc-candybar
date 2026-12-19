@@ -106,7 +106,7 @@ function presentHandoff(links: HTMLElement, player: Player) {
   }
 
   function arrive(map: HitMap) {
-    if (!active || !map.display.current()) return;
+    if (!active || !map.current()) return;
     if (active.destination !== map.display.lifetime || !map.visible ||
         !map.display.transitions || reduce.matches || doc.hidden) return stop();
     if (pane.hasAttribute("data-switching"))
@@ -204,7 +204,7 @@ export function ConsoleBar({ map, player, speed, children }: {
     >
       {children}
       {map && map.visible > 0 && (
-        <Bar key={map.renderer} visible={map.visible} display={map.display} boxes={map.cells?.boxes} player={player} />
+        <Bar key={map.renderer} surface={map} player={player} />
       )}
     </div>
   );

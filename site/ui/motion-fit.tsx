@@ -9,6 +9,7 @@ import { CLAUDE_STATUSLINE_INSET } from "../../src/render/statusline-geometry";
 import type { Display, Guide } from "../guide-api";
 import { Player } from "./player";
 import { Bar } from "./bar";
+import { pageBar } from "./controls";
 import { windowRows } from "./presentation";
 
 // [LAW:one-source-of-truth] A preset can pin a setting. Edit the same
@@ -61,7 +62,7 @@ function webProjection(host: HTMLElement, guide: Guide, display: Display) {
     },
   );
   try {
-    flushSync(() => root.render(<Bar display={display} player={player} />));
+    flushSync(() => root.render(<Bar surface={pageBar(display)} player={player} />));
     const bar = host.querySelector<HTMLElement>(".bar")!;
     const web = graphical(bar, windowRows(display));
     if (!web) throw Error("Could not measure WebKit rows.");
