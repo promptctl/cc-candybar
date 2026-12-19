@@ -2,6 +2,84 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1175",
+      "ref": "refs/pull/1175/merge",
+      "sha": "c5c7ad1817b8e61f353be5ad638c4f13e66c0418",
+      "timestamp": "2026-12-19T04:43:21.796Z",
+      "commits": [
+        {
+          "sha": "c5c7ad1817b8e61f353be5ad638c4f13e66c0418",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T04:41:37Z",
+          "message": "Merge d16aad273bad13977c7afeeba6f4ce6d1b1ab1b0 into ce9c4ad7cb482589c3649f0fb62632c6ef5be385\n"
+        },
+        {
+          "sha": "d16aad273bad13977c7afeeba6f4ce6d1b1ab1b0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T21:41:14-07:00",
+          "message": "fix(webkit): tie placement to the current fit and return request\n\nA placement names its viewer and cell bounds together. Only a returning panel has a drawing acknowledgement, and only the current fit can release placement, including when the grid changes back to a previous size.\n"
+        },
+        {
+          "sha": "d215d838bf707365490205847caf3ffab14c9a1f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T21:41:14-07:00",
+          "message": "refactor(webkit): keep panel events and geometry with their attachment\n\nGive each attachment its own sequence and last height. A new panel in the same session starts fresh, and callbacks retained from a retired panel no longer identify the live one. Use the same owner check for child updates and disposal.\n"
+        },
+        {
+          "sha": "85b017310c60faa547223c15d21d510c8bebfdd9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T21:41:06-07:00",
+          "message": "Merge main into WebKit background draws and preserve native row sizing\n\nKeep the panel phase and row reservation on the same sample. Only a live view runs the shared animation clock. Coalesce view changes while active and settle the latest sample before a hidden panel returns.\n\nCompile the native test helper with all of its sources, measure glyphs in the bottom-anchored viewport, and recapture the WebKit session against the combined renderer.\n"
+        },
+        {
+          "sha": "9ef211421220b8a61e3c329b650106a110fb79bb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T08:33:15-07:00",
+          "message": "fix(webkit): a returning panel reads a view time has moved on and paints it\n\nA sample is current for the input counted when it was taken, until the\nmoment its frame says it next changes. A panel asked to return after time\nalone has moved its view on (a clock, an elapsed timer) reads it again\nbefore it answers, so native never orders it in over an old picture. The\nclock tick still defers only to owed input, because a view that time moved\non is the clock's to paint.\n\nA page that keeps its view current also paints it, so a returning panel\nshows its painted picture before its clock starts. An idle page paints and\nrefits nothing until it is asked to return.\n\nNative: a fully transparent window is no cover. The resolve comment no\nlonger claims an ordered-in panel is always seen. The panel's presence sink\nhas no silent default.\n\nThe wheel check changes cell metrics while the panel is ordered out (no\npaint), then advances the owner's clock an hour with no input and asks the\npanel to return: it reads its view again and paints. Reverting to\ninput-only staleness fails it.\n"
+        },
+        {
+          "sha": "ae5f361b9d10eb9a96b7500ba1f3e1b2b07aa14f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T08:07:34-07:00",
+          "message": "fix(webkit): keep an away panel's canvas fitted and test the return handshake\n\nA frozen panel is now its own phase, whose display the handoff owns. Every\nother phase refits the canvas painter when the bar's geometry changes, so a\npanel native orders back in after a resize or font zoom shows its picture at\nits current size. Hover, press and the departing freeze read the duty table\ninstead of the raw freeze.\n\nNative: the statusline-covered order is named for the statusline, so the\npage's covered state keeps one meaning. A normal window whose bounds can't be\nread still stands above the terminal. The AppKit/WindowServer flip is one\nfunction. The standalone panel waits for its first frame before ordering in,\nas it did before.\n\nThe stacking check now holds each page reply, showing a returning panel stays\nout until its page answers and that an answer for an earlier return orders\nnothing in. The wheel check covers a refit while ordered out, and fails when\nthe panel can't present instead of skipping.\n"
+        },
+        {
+          "sha": "2b9af944b524b4d94c5d49e77c03b85196296828",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T07:32:29-07:00",
+          "message": "docs(webkit): say why the panel refresh is a message task\n"
+        },
+        {
+          "sha": "30bc87f58334825204bbe53249e83586979021bc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T07:31:54-07:00",
+          "message": "fix(webkit): derive panel display work from one phase and return panels drawn\n\nReview of #1175 found hidden-panel suspension enforced as a check pasted into\nabout eight places, and a covered or ordered-out panel shown again before its\npage caught up.\n\nThe engine now holds native presence, the handoff freeze and the sampled view\nas MobX boxes, and one pure function derives the panel's phase (idle, current\nor live). A duty table says whether that phase samples and runs the clock.\nEvery site reads it: one settle function samples, a layout effect owns the\nclock, and the motion layer and preview follow the clock. A change counter\ncompared with the sample's token replaces the pending flag, the height\nsentinel and the per-site guards. Presses are no longer refused.\n\nNative now orders a panel out when normal windows cover its whole statusline,\nas it already did when the terminal left. It orders a panel back in only after\nthe page has drawn for that return, by sending the new covered state and\nwaiting for the page's reply. A covered panel, still ordered in but not\npresenting, keeps its view current without a clock. One Return enum replaces\nthe presented and contentReady flags.\n"
+        },
+        {
+          "sha": "e916784a8117371485483c5757c94564db72ee9a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T06:31:13-07:00",
+          "message": "Merge main into WebKit background draws and recapture the native replay\n\nThe new About button changes the fitted runs. The WebKit scheduler changes which callbacks fire before a panel is ready. Record both from the combined build in a private test terminal.\n"
+        },
+        {
+          "sha": "8b869d6df5339f07bf0b35abc7bb0dfbb80c622a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T02:58:21-07:00",
+          "message": "fix(webkit): stop redrawing hidden panels after initial sizing\n\nKeep terminal rendering independent of panel visibility. Admit display updates until placement has a positive row count, then skip hidden work both when posting a task and when delivering it. Refresh synchronously on native reveal so a click sees current controls.\n\nExercise queued updates, initial placement, covered panels and first presses in WebKit. Recapture the native session for strict browser replay.\n\nLit: brandon-window-apps-tz22.68n\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1178",
       "ref": "refs/pull/1178/merge",
       "sha": "b4826d4f226cab34848a57ea9f447c66b04931dc",
@@ -183,49 +261,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-18T07:48:41-07:00",
           "message": "feat(renderers): enable Juiced on macOS without tmux (#1176)\n\n* feat(menu): select an available renderer from animation hints\n\n* feat(juiced): resume Claude in the same macOS terminal\n\nUse Accessibility to identify the selected terminal and send interrupts until Claude exits. Let the native client choose whether to start or resume the conversation after exit. Inherit the terminal environment and keep the renderer links active.\n\n* fix(webkit): reserve native rows at terminal size while menus are open\n\n* chore(rust): format the client and tolerate line breaks in the protocol check\n\n* feat(webkit): follow Claude's printed statusline directly on macOS\n\nUse Accessibility to locate the marked rows and wait for the requested footprint before revealing the panel. Keep the terminal handoff alive while Claude replaces the polling statusline.\n\nbrandon-window-apps-tz22.33a\n\n* fix(webkit): wait for the first drawing before reading switch preferences\n\n* fix(webkit): place the WebKit window only over a tmux pane\n\nReverts b2dce62ba, which added a second way to place the window:\nreading Claude's printed statusline through macOS Accessibility when\nno tmux pane was reported. It ran beside the tmux pane follower, so\n\"pane or direct\" was decided again in about ten files.\n\nThe on-screen reading should become the only placement mechanism,\ninside tmux or not, and replace the tmux follower. That work is its\nown ticket. Until it lands, WebKit needs Claude running in a tmux pane,\nas it did before this branch. Juiced restart without tmux is unchanged.\n\n* test(webkit): show main's About glyph in the recorded window session\n\nThe recording from this branch reserves rows at terminal size, so it is\nkept. Main's glyph change updated the recorded About text in its own\ncapture, and this applies the same text change here.\n\n* fix(juiced): start the restarted Claude exactly as a typed command would\n\nThe attach preload forced hyperlinks on for a launched Claude in a shell\nwithout TERM_PROGRAM. That patched a test shell that set the variable\nonly for the first command, and turned links on in any terminal that\ndoes not name itself. The restart now takes the shell's environment\nunchanged.\n\nAlso move the helper's silent-failure exception onto the write it\nexcuses, and state the memory notes as reasons without file names or\ntest history.\n\n* fix(juiced): say how to resume whenever a restart fails after Ctrl+C\n\nEvery failure between the first interrupt and the replacement's start\nnow ends with the agent's resume command for the saved session, so a\nrestart that stops halfway leaves the person one command from their\nconversation.\n\nThe daemon now writes the command the keyboard types, beside the link\nand subcommand it already names, and the protocol check pins that\nsubcommand to the Rust client. The window helper makes its own mark,\nreports a text area that will not return its text apart from one\nwithout the mark, and names a changed process apart from a missing\nterminal. Claude's process record no longer needs a field nothing reads.\n\n* refactor(juiced): decide once whether a session can be restarted\n\nThe renderer picker's offer and the click that acts on it each spelled\nthe same five conditions. Both now read one restart target: a local,\nunattached Claude that ran the statusline, an agent without a resume\ndriver, or a session elsewhere.\n\n* fix(juiced): give resume advice only after Claude has exited\n\nThe keyboard helper now exits with its own status when a failure comes\nafter Claude exited, and the protocol check pins that status in Swift\nand TS. Only then, or after the command was entered, does a failure say\nhow to resume, using the line the bar copies, which names no launch. A\nfailure before that leaves Claude running and says only what went wrong.\n\nOn macOS the picker offers Juiced whether or not the window helper is\ninstalled. A click without it fails with the step that installs it,\ninstead of the offer silently disappearing.\n\n* fix(juiced): read whether Claude exited from the process table\n\nA keyboard helper killed by its time limit, or one that saw another\nprocess take Claude's pid, could not report that Claude had exited, so\nits failure gave no resume line. The daemon now asks the process table\nafter any keyboard failure, which replaces the helper's exit status and\nits protocol row. The keyboard runs within the restart's window rather\nthan the preparation's, and a Claude that is not its terminal's\nforeground process group is refused before any Ctrl+C."
-        }
-      ]
-    },
-    {
-      "version": "pr-1175",
-      "ref": "refs/pull/1175/merge",
-      "sha": "e8ff7b2314a833d9d6fc95e5f5fadeb18044dcca",
-      "timestamp": "2026-12-18T14:37:24.912Z",
-      "commits": [
-        {
-          "sha": "e8ff7b2314a833d9d6fc95e5f5fadeb18044dcca",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T14:32:40Z",
-          "message": "Merge 2b9af944b524b4d94c5d49e77c03b85196296828 into 8de21cb4281f7385444996bef17b1cc3dd412f0c\n"
-        },
-        {
-          "sha": "2b9af944b524b4d94c5d49e77c03b85196296828",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:32:29-07:00",
-          "message": "docs(webkit): say why the panel refresh is a message task\n"
-        },
-        {
-          "sha": "30bc87f58334825204bbe53249e83586979021bc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:31:54-07:00",
-          "message": "fix(webkit): derive panel display work from one phase and return panels drawn\n\nReview of #1175 found hidden-panel suspension enforced as a check pasted into\nabout eight places, and a covered or ordered-out panel shown again before its\npage caught up.\n\nThe engine now holds native presence, the handoff freeze and the sampled view\nas MobX boxes, and one pure function derives the panel's phase (idle, current\nor live). A duty table says whether that phase samples and runs the clock.\nEvery site reads it: one settle function samples, a layout effect owns the\nclock, and the motion layer and preview follow the clock. A change counter\ncompared with the sample's token replaces the pending flag, the height\nsentinel and the per-site guards. Presses are no longer refused.\n\nNative now orders a panel out when normal windows cover its whole statusline,\nas it already did when the terminal left. It orders a panel back in only after\nthe page has drawn for that return, by sending the new covered state and\nwaiting for the page's reply. A covered panel, still ordered in but not\npresenting, keeps its view current without a clock. One Return enum replaces\nthe presented and contentReady flags.\n"
-        },
-        {
-          "sha": "e916784a8117371485483c5757c94564db72ee9a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T06:31:13-07:00",
-          "message": "Merge main into WebKit background draws and recapture the native replay\n\nThe new About button changes the fitted runs. The WebKit scheduler changes which callbacks fire before a panel is ready. Record both from the combined build in a private test terminal.\n"
-        },
-        {
-          "sha": "8b869d6df5339f07bf0b35abc7bb0dfbb80c622a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T02:58:21-07:00",
-          "message": "fix(webkit): stop redrawing hidden panels after initial sizing\n\nKeep terminal rendering independent of panel visibility. Admit display updates until placement has a positive row count, then skip hidden work both when posting a task and when delivering it. Refresh synchronously on native reveal so a click sees current controls.\n\nExercise queued updates, initial placement, covered panels and first presses in WebKit. Recapture the native session for strict browser replay.\n\nLit: brandon-window-apps-tz22.68n\n"
         }
       ]
     },
