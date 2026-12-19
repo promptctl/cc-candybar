@@ -2,52 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1180",
-      "ref": "refs/pull/1180/merge",
-      "sha": "bd0593078da7b28d8d86fdff280bffbd90c0d4a8",
-      "timestamp": "2026-12-19T05:55:33.401Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "23a04133a356a3327600f1f0182af6b28da7932e",
+      "timestamp": "2026-12-19T06:05:38.197Z",
       "commits": [
         {
-          "sha": "bd0593078da7b28d8d86fdff280bffbd90c0d4a8",
+          "sha": "23a04133a356a3327600f1f0182af6b28da7932e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T05:53:57Z",
-          "message": "Merge 3b3bec6d37601b8ad776ff89ecf36a0141830606 into ce9c4ad7cb482589c3649f0fb62632c6ef5be385\n"
-        },
-        {
-          "sha": "3b3bec6d37601b8ad776ff89ecf36a0141830606",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T22:53:43-07:00",
-          "message": "fix(site): release hover when its terminal reading disappears\n\nKeep the last hover with its originating surface until release or replacement. A withdrawn surface can release its own hover only in the same renderer session. Cover both an old release under a new target and a render during an incomplete write.\n"
-        },
-        {
-          "sha": "ee27a85c6331fbd0997c9793e05e87f21110a3c4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T22:44:24-07:00",
-          "message": "fix(site): require the painted surface for bar and Inspector actions\n\nA renderer session spans multiple readings. Pass the same surface to the bar, player and Inspector so a raw display cannot stand in for the current grid. Refuse stale picks and links together. Releasing hover uses the latest surface and clears it on scroll.\n"
-        },
-        {
-          "sha": "5ddd38c7985752c9d6e18e2a7914793b45b58f85",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T22:33:56-07:00",
-          "message": "fix(site): bind terminal actions to the displayed grid\n\nUse the console viewport for painting, Inspect, links and withdrawal on close. A handler retained from a previous reading can reject a click independently of React commit timing. Keep projection available for a departing renderer while accepting input only on the live grid.\n\nCheck that a retained target refuses activation, observe URL requests at the player boundary, and fail on missing publications and late player errors.\n\nLit: candybar-motion-toolkit-7uwr.4se\n"
-        },
-        {
-          "sha": "0990d9a7c939afbc2e6ac87f6e0785544ca69eb6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T22:20:29-07:00",
-          "message": "fix(site): keep Candybar actions in sync with painted terminal readings\n\nA fresh reading can belong to the same renderer session as its predecessor. Subscribe to the painted viewport as an external store so the former link cannot survive a React state delay.\n\nExercise the shipped host on xterm publication, including the next reading with motion disabled. In an isolated reproduction the old overlay opened /32 beneath 64 tokens. Deferring just the last update in the test reproduced /64 under 96 tokens.\n\nLit: candybar-motion-toolkit-7uwr.4se\n"
-        },
-        {
-          "sha": "2fb79215d38f27b4475bd1c27b3743353d57bcd2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T22:05:49-07:00",
-          "message": "test(motion): distinguish replay evidence from live Candybar actions\n\nKeep Demo v6 and the supplied cast intact alongside repeatable Builder observations. Reopen a saved wrapped switch and verify that clicking the painted token count reaches exactly the current reading on each renderer.\n\nLit: candybar-motion-toolkit-7uwr.4se\n"
+          "timestamp": "2026-12-18T23:04:14-07:00",
+          "message": "fix(site): keep Candybar actions in sync with painted terminal readings (#1180)\n\nPreserve Demo v6 and the supplied Juiced cast from 9dd38e9cf alongside a guide to replaying the working product. Verify both switch directions, narrow wrapping, disabled motion, and activation at a painted digit.\n\nxterm can publish a new reading while an older button is still mounted in the same renderer session. Share one viewport with React and let the bar and Inspector act only on their own surface. Refuse a retired target even if the overlay is delayed.\n\nLit: candybar-motion-toolkit-7uwr.4se"
         }
       ]
     },
@@ -317,21 +282,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-18T07:08:47-07:00",
           "message": "feat(webkit): lay out the whole bar and scroll the viewport over it\n\nKeep every fitted row one terminal cell tall whatever Claude has printed. The body is the viewport and scrolls over the bar, so a menu taller than the footer is reachable and a viewport catching up with the printed rows repaints nothing. Play the renderer switch in the viewport, where the terminal's cells are.\n\nLit: brandon-window-apps-tz22.ugr\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "ce9c4ad7cb482589c3649f0fb62632c6ef5be385",
-      "timestamp": "2026-12-18T14:50:27.870Z",
-      "commits": [
-        {
-          "sha": "ce9c4ad7cb482589c3649f0fb62632c6ef5be385",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:48:41-07:00",
-          "message": "feat(renderers): enable Juiced on macOS without tmux (#1176)\n\n* feat(menu): select an available renderer from animation hints\n\n* feat(juiced): resume Claude in the same macOS terminal\n\nUse Accessibility to identify the selected terminal and send interrupts until Claude exits. Let the native client choose whether to start or resume the conversation after exit. Inherit the terminal environment and keep the renderer links active.\n\n* fix(webkit): reserve native rows at terminal size while menus are open\n\n* chore(rust): format the client and tolerate line breaks in the protocol check\n\n* feat(webkit): follow Claude's printed statusline directly on macOS\n\nUse Accessibility to locate the marked rows and wait for the requested footprint before revealing the panel. Keep the terminal handoff alive while Claude replaces the polling statusline.\n\nbrandon-window-apps-tz22.33a\n\n* fix(webkit): wait for the first drawing before reading switch preferences\n\n* fix(webkit): place the WebKit window only over a tmux pane\n\nReverts b2dce62ba, which added a second way to place the window:\nreading Claude's printed statusline through macOS Accessibility when\nno tmux pane was reported. It ran beside the tmux pane follower, so\n\"pane or direct\" was decided again in about ten files.\n\nThe on-screen reading should become the only placement mechanism,\ninside tmux or not, and replace the tmux follower. That work is its\nown ticket. Until it lands, WebKit needs Claude running in a tmux pane,\nas it did before this branch. Juiced restart without tmux is unchanged.\n\n* test(webkit): show main's About glyph in the recorded window session\n\nThe recording from this branch reserves rows at terminal size, so it is\nkept. Main's glyph change updated the recorded About text in its own\ncapture, and this applies the same text change here.\n\n* fix(juiced): start the restarted Claude exactly as a typed command would\n\nThe attach preload forced hyperlinks on for a launched Claude in a shell\nwithout TERM_PROGRAM. That patched a test shell that set the variable\nonly for the first command, and turned links on in any terminal that\ndoes not name itself. The restart now takes the shell's environment\nunchanged.\n\nAlso move the helper's silent-failure exception onto the write it\nexcuses, and state the memory notes as reasons without file names or\ntest history.\n\n* fix(juiced): say how to resume whenever a restart fails after Ctrl+C\n\nEvery failure between the first interrupt and the replacement's start\nnow ends with the agent's resume command for the saved session, so a\nrestart that stops halfway leaves the person one command from their\nconversation.\n\nThe daemon now writes the command the keyboard types, beside the link\nand subcommand it already names, and the protocol check pins that\nsubcommand to the Rust client. The window helper makes its own mark,\nreports a text area that will not return its text apart from one\nwithout the mark, and names a changed process apart from a missing\nterminal. Claude's process record no longer needs a field nothing reads.\n\n* refactor(juiced): decide once whether a session can be restarted\n\nThe renderer picker's offer and the click that acts on it each spelled\nthe same five conditions. Both now read one restart target: a local,\nunattached Claude that ran the statusline, an agent without a resume\ndriver, or a session elsewhere.\n\n* fix(juiced): give resume advice only after Claude has exited\n\nThe keyboard helper now exits with its own status when a failure comes\nafter Claude exited, and the protocol check pins that status in Swift\nand TS. Only then, or after the command was entered, does a failure say\nhow to resume, using the line the bar copies, which names no launch. A\nfailure before that leaves Claude running and says only what went wrong.\n\nOn macOS the picker offers Juiced whether or not the window helper is\ninstalled. A click without it fails with the step that installs it,\ninstead of the offer silently disappearing.\n\n* fix(juiced): read whether Claude exited from the process table\n\nA keyboard helper killed by its time limit, or one that saw another\nprocess take Claude's pid, could not report that Claude had exited, so\nits failure gave no resume line. The daemon now asks the process table\nafter any keyboard failure, which replaces the helper's exit status and\nits protocol row. The keyboard runs within the restart's window rather\nthan the preparation's, and a Claude that is not its terminal's\nforeground process group is refused before any Ctrl+C."
         }
       ]
     },
