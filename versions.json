@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1177",
+      "ref": "refs/pull/1177/merge",
+      "sha": "ed988b6f6b558c186d85b7098ff35101fd2092f9",
+      "timestamp": "2026-12-19T06:14:31.213Z",
+      "commits": [
+        {
+          "sha": "ed988b6f6b558c186d85b7098ff35101fd2092f9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T23:09:58-07:00",
+          "message": "Merge 02bf29963cf8cc2be93b536bb7a3e2ee57476028 into bfaabcf9451983ef147c36a5739171c2e169e532\n"
+        },
+        {
+          "sha": "02bf29963cf8cc2be93b536bb7a3e2ee57476028",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T23:09:48-07:00",
+          "message": "Merge latest main and retain browser reading checks\n"
+        },
+        {
+          "sha": "1d256fa0b87fca4d8566fb2efa98d53161e7ba28",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T23:08:41-07:00",
+          "message": "Merge main and preserve current Debug controls\n"
+        },
+        {
+          "sha": "596cd88e90cdc7a4078bc03f55a57016eaff5f5f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T22:47:28-07:00",
+          "message": "Regenerate menu and frame byte snapshots\n"
+        },
+        {
+          "sha": "05e0c2373adc6b3d458712212e4cbd98fe161075",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T21:52:11-07:00",
+          "message": "Centralize shared glyphs and simplify Debug controls\n"
+        },
+        {
+          "sha": "5ae7b3640a101f9f46e9cbc1187cb5e099bae8bd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T05:59:21-07:00",
+          "message": "feat(menu): Nerd Font icons for the About and Debug menus\n\nAbout's button draws nf-cod-debug_continue_small (U+EBE0) in place of ⁈,\nand Debug's fold-out reads nf-oct-bug (U+F46F) before its name.\n\nThe glyphs live in a leaf module with no imports, so the browser handoff\ntest can click the About button by the same constant the menu draws\ninstead of retyping the character.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "bfaabcf9451983ef147c36a5739171c2e169e532",
