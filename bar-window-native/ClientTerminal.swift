@@ -1,18 +1,27 @@
 import AppKit
 import Darwin
 
-// [LAW:single-enforcer] The attaching tmux client owns the terminal. A shell
-// living in Claude's pane can outlive both its original terminal and SSH login.
-private func processInfo(_ pid: pid_t) throws -> kinfo_proc {
+// A process can exit between interrupts. Read presence and identity in the
+// same system call so disappearance cannot masquerade as a lookup failure.
+func runningProcess(_ pid: pid_t) throws -> kinfo_proc? {
     var info = kinfo_proc()
     var size = MemoryLayout.size(ofValue: info)
     var query: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
-    guard sysctl(&query, 4, &info, &size, nil, 0) == 0, size == MemoryLayout.size(ofValue: info) else {
-        throw LocationFailure("Cannot identify the attaching client process \(pid)")
+    let result = sysctl(&query, 4, &info, &size, nil, 0)
+    if result == 0 ? size == 0 : errno == ESRCH { return nil }
+    guard result == 0, size == MemoryLayout.size(ofValue: info) else {
+        throw LocationFailure("Cannot identify process \(pid)")
     }
     return info
 }
 
+private func processInfo(_ pid: pid_t) throws -> kinfo_proc {
+    guard let info = try runningProcess(pid) else { throw LocationFailure("Process \(pid) ended") }
+    return info
+}
+
+// [LAW:single-enforcer] The attaching tmux client owns the terminal. A shell
+// living in Claude's pane can outlive both its original terminal and SSH login.
 struct AttachedClient {
     let pid: pid_t
     let tty: String

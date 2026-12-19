@@ -596,7 +596,7 @@ const CHECKS = [
     rust: markers(
       RS_GLYPH,
       [
-        /fn neutralized\(ch: char\) -> bool \{\s*NEUTRALIZED_RANGES\.iter\(\)\.any\(\|&\(lo, hi\)\| \(lo\.\.=hi\)\.contains\(&u32::from\(ch\)\)\)\s*\}/,
+        /fn neutralized\(ch: char\) -> bool \{\s*NEUTRALIZED_RANGES\s*\.iter\(\)\s*\.any\(\|&\(lo, hi\)\| \(lo\.\.=hi\)\.contains\(&u32::from\(ch\)\)\)\s*\}/,
         /let ch = if neutralized\(raw\) \{ ' ' \} else \{ raw \};/,
       ],
       "the fold over NEUTRALIZED_RANGES, mapped to a space",
@@ -730,12 +730,17 @@ const CHECKS = [
     ts: lit(TS_PROTOCOL, /export const LAUNCH_HELD = \{ ok: true, \w+: "(\w+)" \}/),
     rust: lit(RS_LIFELINE, /const HELD: &str = "(\w+)";/),
   },
-  // The daemon and the prepared pane's helper agree on the handoff by its
+  // The daemon and the terminal helper agree on the handoff by its
   // name, and on the plan it carries by its keys.
   {
     label: "the relaunch handoff's protocol name",
     ts: lit(TS_ATTACH_RELAUNCH, /const NATIVE_HANDOFF = "([^"]+)";/),
     rust: lit(RS_ATTACH_SESSION, /const CAPABILITY: &str = "([^"]+)";/),
+  },
+  {
+    label: "the relaunch helper's subcommand, which the daemon also types into the terminal",
+    ts: lit(TS_ATTACH_RELAUNCH, /const ATTACH_SESSION = "([^"]+)";/),
+    rust: lit(RS_MAIN, /^\s+\("([\w-]+)", attach_session::run\),$/m),
   },
   {
     label: "the relaunch plan's keys",

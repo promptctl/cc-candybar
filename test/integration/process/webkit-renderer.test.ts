@@ -171,30 +171,45 @@ import { eventually, testDir } from "../../helpers/test-end";
           const before = views();
           work.changed(marker);
           work.changed(marker);
+          const pendingHidden = work.held.length;
           work.flush();
           const hidden = views() - before;
           state("covered");
           const returned = views() - before;
           work.changed(marker);
+          work.changed(marker);
+          const pendingCovered = work.held.length;
           work.flush();
           const covered = views() - before;
           state("ready");
           const shown = views() - before;
+          // Hold a live change across hide and return, then deliver it
+          // after a newer change. Only the latter is still owed.
+          work.changed(marker);
           state("hidden");
           work.changed(marker);
+          const gone = views() - before;
+          state("covered");
+          const caughtUp = views() - before;
+          work.changed(marker);
           work.flush();
-          return {hidden, returned, covered, shown, gone: views() - before,
+          state("hidden");
+          return {pendingHidden, hidden, returned, pendingCovered, covered, shown, gone, caughtUp, settled: views() - before,
             phase: document.querySelector("main").dataset.phase};
         } finally {
           work.holding = false;
           work.flush();
         }`);
       expect(away).toEqual({
+        pendingHidden: 0,
         hidden: 0,
         returned: 1,
+        pendingCovered: 1,
         covered: 2,
         shown: 2,
         gone: 2,
+        caughtUp: 3,
+        settled: 4,
         phase: "idle",
       });
       const rest = await parity(a);

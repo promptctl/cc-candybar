@@ -71,7 +71,10 @@ fn describe(cause: &PermanentCause) -> String {
             format!("protocol mismatch (client v{client_v} ≠ daemon v{daemon_v})")
         }
         PermanentCause::BadRequest(msg) => {
-            format!("daemon rejected request: {}", truncate(msg, MAX_MESSAGE_LEN))
+            format!(
+                "daemon rejected request: {}",
+                truncate(msg, MAX_MESSAGE_LEN)
+            )
         }
         PermanentCause::RenderFailed(msg) => {
             format!("render failed: {}", truncate(msg, MAX_MESSAGE_LEN))
@@ -80,7 +83,10 @@ fn describe(cause: &PermanentCause) -> String {
             format!("switched off: {}", truncate(msg, MAX_MESSAGE_LEN))
         }
         PermanentCause::MalformedResponse(msg) => {
-            format!("malformed daemon response: {}", truncate(msg, MAX_MESSAGE_LEN))
+            format!(
+                "malformed daemon response: {}",
+                truncate(msg, MAX_MESSAGE_LEN)
+            )
         }
     }
 }
@@ -127,7 +133,9 @@ const NEUTRALIZED_RANGES: &[(u32, u32)] = &[
 ];
 
 fn neutralized(ch: char) -> bool {
-    NEUTRALIZED_RANGES.iter().any(|&(lo, hi)| (lo..=hi).contains(&u32::from(ch)))
+    NEUTRALIZED_RANGES
+        .iter()
+        .any(|&(lo, hi)| (lo..=hi).contains(&u32::from(ch)))
 }
 
 // Sanitize controls to spaces, collapse whitespace runs to one space, trim
@@ -181,7 +189,9 @@ mod tests {
     fn a_refused_host_start_names_the_install() {
         assert_eq!(
             format_host_bundle_glyph(&HostBundleRefusal::Unrecorded),
-            format!("{OPEN}⚠ cc-candybar: no host bundle recorded — run: cc-candybar install{TAIL}")
+            format!(
+                "{OPEN}⚠ cc-candybar: no host bundle recorded — run: cc-candybar install{TAIL}"
+            )
         );
         assert_eq!(
             format_host_bundle_glyph(&HostBundleRefusal::Unusable("why".into())),
@@ -210,7 +220,8 @@ mod tests {
         // 0x1B = ESC (7-bit CSI introducer); 0x9B = 8-bit CSI (some
         // terminals interpret this directly without ESC). 0x07 (BEL) and
         // 0x7F (DEL) round out coverage across the Cc class.
-        let injection = "verb=danger\u{1B}[0m injected\u{1B}[31m text\u{9B}[0mbypass\u{07}\u{7F} end";
+        let injection =
+            "verb=danger\u{1B}[0m injected\u{1B}[31m text\u{9B}[0mbypass\u{07}\u{7F} end";
         let g = format_permanent_glyph(&PermanentCause::BadRequest(injection.to_string()));
         // OPEN/TAIL envelope intact.
         assert!(g.starts_with(OPEN), "OPEN envelope broken: {g:?}");
@@ -286,7 +297,12 @@ mod tests {
         for case in cases("glyph") {
             let outcome = &case["outcome"];
             let version = |key: &str| outcome[key].as_u64().expect("a version is a count") as u32;
-            let message = || outcome["message"].as_str().expect("message is a string").to_string();
+            let message = || {
+                outcome["message"]
+                    .as_str()
+                    .expect("message is a string")
+                    .to_string()
+            };
             let output = case["output"].as_str().expect("output is a string");
             let cause = match outcome["cause"].as_str().expect("cause is a string") {
                 "version_mismatch" => PermanentCause::VersionMismatch {
@@ -299,7 +315,10 @@ mod tests {
                 "malformed_response" => PermanentCause::MalformedResponse(message()),
                 other => panic!("no permanent cause {other}"),
             };
-            assert_eq!(format_permanent_glyph(&cause), format!("{OPEN}{output}{TAIL}"));
+            assert_eq!(
+                format_permanent_glyph(&cause),
+                format!("{OPEN}{output}{TAIL}")
+            );
         }
     }
 

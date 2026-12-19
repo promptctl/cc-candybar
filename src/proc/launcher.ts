@@ -75,6 +75,8 @@ export const LAUNCH_CATEGORIES = [
   "bar-window.tmux",
   "bar-window.panel",
   "bar-window.follower",
+  // Read the original launch and send the restart keystrokes on a Juiced click.
+  "terminal.attach",
   // The host lifecycle of a tmux bar pane.
   "lane.tmux",
   // A renderer's own process (src/daemon/renderer-process.ts): one channel at

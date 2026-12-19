@@ -9,6 +9,7 @@ deploy:
     pnpm install
     pnpm build
     just install-rust
+    if [ "$(uname -s)" = Darwin ]; then just install-bar-window; fi
     node dist/index.mjs record-host-bundle
 
 # Build the native render-path client and stage it at bin/cc-candybar-native.

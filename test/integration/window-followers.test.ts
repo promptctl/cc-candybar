@@ -75,6 +75,8 @@ test("geometry changes reuse a follower and a new session waits for the pane's p
   expect(channels).toHaveLength(1);
   const source = {session:a, generation:"gen", attachment:"a-1"};
   windows.geometry(a, {kind:"contentHeight", ...source, rows:12});
+  expect(windows.rows(a)).toBe(12);
+  expect(windows.rows(b)).toBe(0);
   expect(JSON.parse(first.write.mock.calls[0]![0])).toEqual({kind:"contentHeight", ...source, rows:12});
   first.opts.heard.stdout('{"kind":"issue","reason":"Needs Accessibility"}\n');
   expect(windows.issue(a)).toBe("Needs Accessibility");
@@ -97,6 +99,8 @@ test("geometry changes reuse a follower and a new session waits for the pane's p
   windows.declare(
     new Map([[b, { target: { kind: "pane", hint: pane } }]]),
   );
+  expect(windows.rows(a)).toBe(0);
+  expect(windows.rows(b)).toBe(0);
   expect(first.end).toHaveBeenCalledTimes(1);
   expect(channels).toHaveLength(1);
   expect(windows.issue(a)).toBe("");

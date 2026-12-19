@@ -2,7 +2,6 @@ import { shellCommandLine, type AgentCommand } from "../agent-command.js";
 import { LAUNCH_ID_VARIABLE } from "./launch-hint.js";
 import { conversationOf } from "../daemon/foundations/session-env.js";
 import type { SessionSighting } from "../daemon/foundations/session-sighting.js";
-import type { PromptDriver } from "../claude-input/prompt-screen.js";
 import type {
   AgentDefinition,
   AgentLaunch,
@@ -187,16 +186,12 @@ const resuming = (
 ): AgentCommand =>
   commandOf(agent, place, dataDir, [...resumeArgs, conversation]);
 
-// [LAW:types-are-the-program] An agent whose running session restarts in
-// place under the attach launcher: one candybar can start that is driven at
-// its pane's prompt, that resumes a conversation by id, and that starts a
-// session under the id candybar chooses, whose birth states how it restarts.
-// Its launch is the definition's own, narrowed: every fact is read from one
-// place.
+// [LAW:types-are-the-program] An agent can restart in place when it can
+// resume a conversation by id and start an empty one under that same id.
+// Its launch definition supplies both commands.
 type CandybarBirth = Extract<SessionBirth, { by: "candybar" }>;
 export interface RelaunchableAgent extends LaunchableAgent {
   readonly displayName: string;
-  readonly driver: PromptDriver;
   readonly launch: AgentLaunch & {
     readonly resumeArgs: readonly string[];
     readonly birth: CandybarBirth & { readonly relaunch: AgentRelaunch };
@@ -207,20 +202,16 @@ export interface RelaunchableAgent extends LaunchableAgent {
 // whose session restarts in place, or null for one whose does not: the facts
 // it states decide, never a flag.
 export function relaunchOf(
-  agent: Pick<
-    AgentDefinition,
-    "displayName" | "sessionVariables" | "launch" | "actions"
-  >,
+  agent: Pick<AgentDefinition, "displayName" | "sessionVariables" | "launch">,
 ): RelaunchableAgent | null {
-  const { launch, actions } = agent;
-  if (launch === null || actions.kind !== "pane") return null;
+  const { launch } = agent;
+  if (launch === null) return null;
   const { birth, resumeArgs } = launch;
   return resumeArgs === null || birth.by !== "candybar" || !birth.relaunch
     ? null
     : {
         displayName: agent.displayName,
         sessionVariables: agent.sessionVariables,
-        driver: actions.driver,
         launch: {
           ...launch,
           resumeArgs,

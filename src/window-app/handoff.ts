@@ -4,7 +4,7 @@ import type { SwitchAnimation } from "../config/animation-settings.js";
 import { switchMotion } from "../render/animations.js";
 import { graphical, mountImpact, settledBodies } from "./impact.js";
 import { terminalDrawing, type CellSize } from "./terminal.js";
-import { nextAnimationSchedule } from "./animation-scheduler.js";
+import { scheduleAnimation } from "./animation-scheduler.js";
 
 interface View {
   ready: boolean;
@@ -81,14 +81,7 @@ export function installedHandoff(
       settled = settledBodies(frame);
       if (frame.done) return finish("complete");
       const tick = () => draw(event, now() - event.start);
-      const next = nextAnimationSchedule(true, doc.visibilityState, 0);
-      if (next.kind === "timer") {
-        const id = win.setTimeout(tick, next.delayMs);
-        cancel = () => win.clearTimeout(id);
-      } else {
-        const id = win.requestAnimationFrame(tick);
-        cancel = () => win.cancelAnimationFrame(id);
-      }
+      cancel = scheduleAnimation(win, 0, tick);
     } catch (error) {
       failed(error);
     }
@@ -97,12 +90,13 @@ export function installedHandoff(
   function present() {
     if (!command) return;
     const { metrics, ready, current, transitions, switchAnimation } = read();
-    if (reduce.matches || (current && !transitions))
-      return finish("motion disabled");
+    if (reduce.matches) return finish("motion disabled");
+    if (!current?.rows.length) return;
+    if (!transitions) return finish("motion disabled");
     if (command.direction === "hold" || !command.frame) return;
     const width = bar.clientWidth,
       height = bar.clientHeight;
-    if (!metrics || !current?.rows.length || !width || !height) return;
+    if (!metrics || !width || !height) return;
     try {
       if (playing && (width !== playing.width || height !== playing.height))
         return finish("resized");

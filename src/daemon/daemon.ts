@@ -2,6 +2,7 @@
 
 import { warningOf } from "../proc/launch.js";
 import { attachBundleOf } from "./build-currency.js";
+import { windowHelper } from "../install/window-runtime.js";
 import { attachRelaunch } from "./attach-relaunch.js";
 import { originKey } from "../config-hint.js";
 import { Saturation, saturatedText, type Saturated } from "./saturation.js";
@@ -1089,8 +1090,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       const stripRows = stripBound(declaredSurfaces.strips(session), (socket) =>
         paneVisibility.geometry(socket),
       );
+      const windowRows = windowFollowers.rows(session);
       return {
         windowIssue: windowFollowers.issue(session),
+        ...(windowRows > 0 && { windowRows }),
+        ...(inputs.nativeWindowSupported && { macKeyboard: true }),
         ...(windowFollowers.visible.has(session) && { windowShown: true }),
         ...(stripRows !== undefined && { stripRows }),
       };
@@ -1700,18 +1704,23 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     launches,
     relaunchSession: async (sid, pid, active) => {
       const latest = () => frameFeeds.latest(sid);
-      const req = latest();
-      const hint = req && paneHint(req.hints.tmux);
       const context = sessionBook.programContextOf(sid);
-      if (!hint || !context)
-        throw new BadVerbArgs("The session no longer reports a tmux pane");
+      if (!inputs.nativeWindowSupported)
+        throw new BadVerbArgs("Juiced restarts Claude only on macOS");
+      if (!context)
+        throw new BadVerbArgs(
+          "The session no longer reports a terminal that can restart Claude",
+        );
+      // [LAW:no-silent-failure] A missing window helper is a broken install,
+      // and its error names the step that installs it.
+      const keyboard = windowHelper(bundle.path);
       handoffs.resume(sid, nameOf(sid));
       try {
-        await acts.inPaneTurn(hint, () =>
+        await acts.inKeyboardTurn(() =>
           attachRelaunch({
+            keyboard,
             sid,
             pid,
-            hint,
             latest,
             active: () => serving() && active(),
             bundle: attachBundleOf(
@@ -1719,13 +1728,12 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
               bundle.path,
             ),
             home: host.home,
-            environment: context.environment,
+            searchPath: context.environment.PATH,
             launcher,
             release: () => launches.release(sid),
             launchId: randomUUID(),
-            input: desktopPrograms.claudeInput,
-            sources: tmuxSourceEdges,
             clock,
+            alive: (pid) => inputs.probe.alive(pid),
           }),
         );
       } catch (error) {

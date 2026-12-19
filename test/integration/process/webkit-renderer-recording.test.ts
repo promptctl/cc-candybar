@@ -6,13 +6,16 @@ import { sendRender } from "../../../scripts/lib/daemon/requests";
 import { daemonArgs } from "../../../src/daemon/acquire";
 import { frameRequest, renderBody } from "../../helpers/daemon-e2e";
 import { sessionProbe } from "../../helpers/stage-window-replay";
-import { stagePanel, testWithVisiblePanels } from "../../helpers/packaged-webkit";
+import {
+  stagePanel,
+  testWithVisiblePanels,
+} from "../../helpers/packaged-webkit";
 import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../../helpers/test-end";
 import { windowTerminal } from "../../helpers/window-terminal";
 
 testWithVisiblePanels(
-  "record a live narrow pending cell and a menu shrunk to the statusline's rows",
+  "record a live narrow pending cell and a statusline that grows to fit the WebKit menu",
   async () => {
     const root = testDir("ccb-replay-");
     const marker = "REPLAY";
@@ -21,9 +24,17 @@ testWithVisiblePanels(
       sessionProbe("window-session") +
         "\nCandybarSession.captureWindowSession();",
     );
+    const termRows = 48;
+    fs.writeFileSync(path.join(assets, "fixture-terminal"), "");
     fs.writeFileSync(
-      path.join(assets, "fixture-terminal"),
-      "146 columns, 36 rows",
+      path.join(assets, "fixture-terminal-pose.json"),
+      JSON.stringify({
+        dx: 0,
+        dy: 0,
+        columns: 146,
+        rows: termRows,
+        state: "visible",
+      }),
     );
     const config = path.join(root, "replay.json");
     const pipe = path.join(root, "source");
@@ -54,12 +65,15 @@ testWithVisiblePanels(
       }),
     );
     const terminal = await windowTerminal(root, "replay");
+    await terminal.resize(146, termRows);
     const { tty, pane } = terminal;
     tty("split-window", "-d", "-h", "-l", "83", "-t", pane, "sleep 900");
-    // Claude's pane keeps 21 of the window's 35 rows, a pane tiled below
-    // it, and Claude Code shows five statusline rows in 21, which the panel
-    // lies over: the full Look menu must fit in those five rows’ 80px.
-    tty("split-window", "-d", "-v", "-l", "13", "-t", pane, "sleep 900");
+    // Leave a pane below Claude so the bottom of its statusline is inside
+    // the terminal. Resize the split later to exercise Claude's footer cap.
+    tty("split-window", "-d", "-v", "-l", "5", "-t", pane, "sleep 900");
+    const paneRows = () =>
+      Number(tty("display-message", "-p", "-t", pane, "#{pane_height}"));
+    const fullHeight = paneRows();
     terminal.paintFooter();
     const columns = Number(
       tty("display-message", "-p", "-t", pane, "#{pane_width}"),
@@ -71,7 +85,7 @@ testWithVisiblePanels(
     const base = renderBody(
       "replay-session",
       root,
-      { termCols: columns, termRows: 36 },
+      { termCols: columns, termRows: fullHeight },
       ["cc-candybar", "--config", config],
     );
     const request = (phase: string) => ({
@@ -120,7 +134,9 @@ testWithVisiblePanels(
           frames: { session: string; kind: string; text: string }[];
         };
         lastReady = { ...observation, nativeGeometry };
-        return observation.readyFrame && observation.text.includes("held-width");
+        return (
+          observation.readyFrame && observation.text.includes("held-width")
+        );
       },
       () => "live checkpoint narrow-ready; last=" + JSON.stringify(lastReady),
     );
@@ -224,24 +240,49 @@ testWithVisiblePanels(
       "recovered",
       "return document.querySelector('main').textContent.includes('recovered')",
     );
-    for (const label of ["🍫", "🎨 look •"]) {
+    // [LAW:behavior-not-structure] The tab's icon and selected label can
+    // change without changing which control opens it.
+    const press = async (action: string) => {
       await eventually(
         async () =>
           (await show(
-            `const el=Array.from(document.querySelectorAll('[role=button]')).find(n=>n.textContent.trim()===${JSON.stringify(label)}); if(!el)return false;el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));return true;`,
+            `const el=document.querySelector('[role=button][data-action="${action}"]'); if(!el)return false;el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));return true;`,
           )) === true,
-        () => "the menu control " + label,
+        () => "the menu control " + action,
       );
-    }
-    terminal.paintFooter(5);
+    };
+    await press("candybar.menu");
+    await press("candybar.tab.look");
+    // Use the actual statusline response for the next terminal observation.
+    // A fixed-size synthetic footer would miss a broken reservation.
+    let menuRows = 0;
+    await eventually(async () => {
+      menuRows = Number(
+        await show(`
+        const bar=document.querySelector("main");
+        return bar.textContent.includes("fade in/out") ? bar.children.length : 0;`),
+      );
+      return menuRows > 5;
+    }, "the open Look menu");
+    const print = async (rows: number) => {
+      const poll = await sendRender(
+        daemon.sockPath,
+        { ...request("pending"), termRows: paneRows() },
+        "ansi",
+      );
+      if (!poll.ok || !("output" in poll))
+        throw Error("missing ANSI statusline");
+      expect(poll.output.trimEnd().split("\n")).toHaveLength(rows);
+      terminal.printStatusline(poll.output);
+    };
+    await print(menuRows);
     await mark(
       "fitted-menu",
-      // [LAW:behavior-not-structure] Wait for Look's final controls and a
-      // compressed menu. Its exact row count varies with wrapping.
       `const bar=document.querySelector("main");
        const rows=bar.children.length;
-       return bar.textContent.includes("fade in/out") && rows>5 && bar.clientHeight===80 &&
-         Math.abs(rows*parseFloat(bar.style.lineHeight)-bar.clientHeight)<0.1;`,
+       return bar.textContent.includes("fade in/out") && rows===${menuRows} &&
+         bar.clientHeight===rows*16 && parseFloat(bar.style.lineHeight)===16 &&
+         Math.abs(parseFloat(bar.style.fontSize)*0.60205-8)<0.01;`,
     );
     // Export while the capture is live. An event recorded before the bridge
     // serializes the returned arrays must belong only to the next export.
@@ -255,6 +296,65 @@ testWithVisiblePanels(
     const output = process.env.CANDYBAR_SESSION_CAPTURE;
     if (output) fs.writeFileSync(output, encoded);
     expect(encoded.length).toBeGreaterThan(0);
+    const requests = await show(
+      "return opener.recordedSession().heights.length",
+    );
+
+    // In 20 rows Claude can print only five. Both ends of the full-size
+    // WebKit menu must remain reachable inside that smaller rectangle.
+    tty("resize-pane", "-y", "20", "-t", pane);
+    await print(5);
+    await eventually(
+      async () =>
+        (await show(`
+      const bar=document.querySelector("main");
+      if (bar.clientHeight!==80 || bar.scrollHeight<${menuRows * 16}) return false;
+      bar.scrollTop=bar.scrollHeight;
+      const bottom=bar.lastElementChild.getBoundingClientRect().bottom;
+      bar.scrollTop=0;
+      return Math.abs(bottom-80)<1 && Math.abs(bar.firstElementChild.getBoundingClientRect().top)<1;`)) ===
+        true,
+      "both ends of the scrollable menu at terminal size",
+    );
+    tty("resize-pane", "-y", String(fullHeight), "-t", pane);
+    await print(menuRows);
+
+    // A shorter menu keeps the same bottom row and needs no new rectangle.
+    await press("candybar.about");
+    await eventually(
+      async () =>
+        (await show(`
+      const bar=document.querySelector("main");
+      return bar.textContent.includes("About") && bar.children.length<${menuRows} &&
+        Math.abs(bar.lastElementChild.getBoundingClientRect().bottom-${menuRows * 16})<1;`)) ===
+        true,
+      "About anchored below its spare rows",
+    );
+    await print(menuRows);
+    await press("candybar.menu");
+    await eventually(
+      async () =>
+        (await show(`
+      const bar=document.querySelector("main");
+      return bar.children.length===1 && opener.recordedSession().heights.at(-1).rows===1;`)) ===
+        true,
+      "the collapsed bar to release the menu rows",
+    );
+    await print(1);
+    await eventually(
+      async () =>
+        (await show(
+          'return document.querySelector("main").clientHeight===16',
+        )) === true,
+      "the panel to return to one terminal row",
+    );
+    // The terminal changed size twice and the user switched tabs. Only
+    // closing the menu should have asked Claude to change its reservation.
+    expect(
+      await show(
+        `return opener.recordedSession().heights.slice(${requests}).map(h=>h.rows);`,
+      ),
+    ).toEqual([1]);
   },
   75000,
 );

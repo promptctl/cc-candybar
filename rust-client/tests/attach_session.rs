@@ -1,10 +1,5 @@
-// The relaunch helper as the daemon drives it: handed a running agent and a
-// plan, it waits for the agent to exit, starts it again as its own child by
-// the plan's arguments (the resume once a transcript is saved, else the fresh
-// start), holds the session on the daemon's socket while it runs, passes a
-// termination on to it, and exits with its status. `sleep` stands in for the
-// agent: the helper starts the same executable the original ran.
-
+// Exercise the actual terminal invocation via the private per-click link.
+// The selected process is already gone. Only this daemon can supply the plan.
 use serde_json::{json, Value};
 use std::fs;
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
@@ -19,13 +14,11 @@ const SLEEP: &str = "/bin/sleep";
 struct Scene {
     root: PathBuf,
     daemon: UnixListener,
-    original: Child,
     helper: Child,
 }
 
 impl Drop for Scene {
     fn drop(&mut self) {
-        let _ = self.original.kill();
         let _ = self.helper.kill();
         let _ = fs::remove_dir_all(&self.root);
     }
@@ -59,23 +52,24 @@ fn until<T>(what: &str, mut ready: impl FnMut() -> Option<T>) -> T {
     }
 }
 
-fn scene() -> Scene {
+fn scene(terminal: &[(&str, &str)]) -> Scene {
     let root = private_dir();
     let daemon = UnixListener::bind(root.join("d")).unwrap();
     daemon.set_nonblocking(true).unwrap();
     let handoff = root.join("h");
     fs::create_dir(&handoff).unwrap();
     fs::set_permissions(&handoff, fs::Permissions::from_mode(0o700)).unwrap();
-    let original = Command::new(SLEEP).arg("60").spawn().unwrap();
-    let helper = Command::new(env!("CARGO_BIN_EXE_cc-candybar"))
-        .args([
-            "attach-session",
-            handoff.to_str().unwrap(),
-            &std::process::id().to_string(),
-            &original.id().to_string(),
-            &fs::canonicalize(SLEEP).unwrap().to_string_lossy(),
-        ])
-        .env("TMUX_PANE", "%9")
+    let link = handoff.join("juiced");
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_cc-candybar"), &link).unwrap();
+    let helper = Command::new(&link)
+        .args(["attach-session", &std::process::id().to_string()])
+        .env("TERM", "xterm-256color")
+        .env("TERM_PROGRAM", "iTerm.app")
+        .env("BUN_OPTIONS", "--smol")
+        .env("CLAUDE_CONFIG_DIR", "/other-account")
+        .env_remove("TMUX")
+        .env_remove("TMUX_PANE")
+        .envs(terminal.iter().copied())
         .env("CC_CANDYBAR_SOCKET", root.join("d"))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -85,7 +79,6 @@ fn scene() -> Scene {
     Scene {
         root,
         daemon,
-        original,
         helper,
     }
 }
@@ -100,19 +93,19 @@ fn hear(reader: &mut impl BufRead) -> String {
     line.trim_end().to_string()
 }
 
-// The daemon's side of a handoff, up to the helper starting the agent again.
-fn hand_off(scene: &mut Scene, transcript: &Path) {
+fn prepare(scene: &Scene, transcript: &Path, program: &Path) -> BufReader<UnixStream> {
     let address = scene.root.join("h/launch");
     let mut socket = until("the handoff socket", || UnixStream::connect(&address).ok());
     let mut reader = BufReader::new(socket.try_clone().unwrap());
     let hello: Value = serde_json::from_str(&hear(&mut reader)).unwrap();
-    assert_eq!(hello["protocol"], "candybar-attach-session-v3");
-    assert_eq!(hello["argv"], json!([SLEEP, "60"]));
+    assert_eq!(hello["protocol"], "candybar-attach-session-v6");
     let plan = json!({
         "agent": "claude-code",
+        "program": program,
         "session": "sid-1",
         "cwd": scene.root,
-        "env": { "PATH": "/bin:/usr/bin" },
+        "env": [["CLAUDE_CONFIG_DIR", null], ["CC_CANDYBAR_LAUNCH_ID", "launch-1"]],
+        "preload": ["BUN_OPTIONS", "--preload /test/attach.cjs"],
         "transcript": transcript,
         "had_transcript": false,
         "resume": ["not-a-duration"],
@@ -120,13 +113,20 @@ fn hand_off(scene: &mut Scene, transcript: &Path) {
         "launch_id": "launch-1",
     });
     say(&mut socket, &plan.to_string());
-    assert_eq!(hear(&mut reader), "ready");
-    say(&mut socket, "arm");
-    assert_eq!(hear(&mut reader), "armed");
-    scene.original.kill().unwrap();
-    scene.original.wait().unwrap();
-    assert_eq!(hear(&mut reader), "starting");
-    assert_eq!(hear(&mut reader), "spawned");
+    reader
+}
+
+#[test]
+fn disconnecting_before_the_plan_exits_without_a_launch() {
+    let mut scene = scene(&[]);
+    let address = scene.root.join("h/launch");
+    let mut socket = BufReader::new(until("the handoff socket", || {
+        UnixStream::connect(&address).ok()
+    }));
+    assert!(hear(&mut socket).contains("candybar-attach-session-v6"));
+    drop(socket);
+    assert_eq!(exit_status(&mut scene), 1);
+    assert!(scene.daemon.accept().is_err());
 }
 
 fn exit_status(scene: &mut Scene) -> i32 {
@@ -146,9 +146,10 @@ fn exit_status(scene: &mut Scene) -> i32 {
 
 #[test]
 fn an_unsaved_session_starts_again_under_its_id_held_until_it_exits() {
-    let mut scene = scene();
+    let mut scene = scene(&[]);
     let transcript = scene.root.join("none.jsonl");
-    hand_off(&mut scene, &transcript);
+    let mut reader = prepare(&scene, &transcript, Path::new(SLEEP));
+    assert_eq!(hear(&mut reader), "spawned");
     let (mut held, _) = until("the helper's hold", || scene.daemon.accept().ok());
     held.set_nonblocking(false).unwrap();
     let mut header = [0u8; 4];
@@ -159,28 +160,76 @@ fn an_unsaved_session_starts_again_under_its_id_held_until_it_exits() {
     assert_eq!(hold["kind"], "launch");
     assert_eq!(hold["agent"], "claude-code");
     assert_eq!(hold["launchId"], "launch-1");
-    assert_eq!(hold["launched"], json!({ "kind": "hold", "sessions": ["sid-1"] }));
+    assert_eq!(
+        hold["launched"],
+        json!({ "kind": "hold", "sessions": ["sid-1"] })
+    );
     // The daemon acknowledges the hold, as it does every launch it holds.
     let ack = br#"{"ok":true,"launch":"held"}"#;
     held.write_all(&(ack.len() as u32).to_be_bytes()).unwrap();
     held.write_all(ack).unwrap();
     let pid = hold["pid"].as_i64().unwrap() as i32;
-    assert_ne!(pid, scene.original.id() as i32);
+    assert_ne!(pid, scene.helper.id() as i32);
     // The fresh start's 60 seconds, not the resume's refusal: the agent runs
     // until the termination this process passes on to it.
     assert_eq!(unsafe { libc::kill(pid, 0) }, 0, "the started agent runs");
-    assert_eq!(unsafe { libc::kill(scene.helper.id() as i32, libc::SIGTERM) }, 0);
+    assert_eq!(
+        unsafe { libc::kill(scene.helper.id() as i32, libc::SIGTERM) },
+        0
+    );
     assert_eq!(exit_status(&mut scene), 128 + libc::SIGTERM);
     // Its exit, already waited for, closed the hold.
     assert_eq!(held.read(&mut header).unwrap(), 0);
 }
 
 #[test]
-fn a_saved_session_resumes_and_its_status_is_the_helpers() {
-    let mut scene = scene();
+fn a_saved_session_inherits_the_pane_that_started_the_helper() {
+    check_resume(
+        &[
+            ("TERM_PROGRAM", "tmux"),
+            ("TMUX", "/tmp/current,53513,23"),
+            ("TMUX_PANE", "%309"),
+        ],
+        "tmux\n/tmp/current,53513,23\n%309\n",
+    );
+}
+
+#[test]
+fn a_plain_terminal_stays_outside_tmux() {
+    check_resume(&[], "iTerm.app\nunset\nunset\n");
+}
+
+fn check_resume(terminal: &[(&str, &str)], expected: &str) {
+    // [LAW:behavior-not-structure] Read the resumed process's own environment
+    // after the real helper crossed the socket and started it.
+    let mut scene = scene(terminal);
     let transcript = scene.root.join("saved.jsonl");
     fs::write(&transcript, "{}\n").unwrap();
-    hand_off(&mut scene, &transcript);
-    // `sleep not-a-duration`: the resume ran, and failed as sleep does.
+    let launcher = scene.root.join("launcher");
+    fs::write(
+        &launcher,
+        r#"#!/bin/sh
+printf '%s' "$1" > launched
+printf '%s\n' "$TERM_PROGRAM" "${TMUX-unset}" "${TMUX_PANE-unset}" > terminal
+printf '%s\n' "$BUN_OPTIONS" "${CLAUDE_CONFIG_DIR-unset}" "$CC_CANDYBAR_LAUNCH_ID" > options
+exec /bin/sleep "$@"
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&launcher, fs::Permissions::from_mode(0o700)).unwrap();
+    let mut reader = prepare(&scene, &transcript, &launcher);
+    assert_eq!(hear(&mut reader), "spawned");
     assert_eq!(exit_status(&mut scene), 1);
+    assert_eq!(
+        fs::read_to_string(scene.root.join("launched")).unwrap(),
+        "not-a-duration"
+    );
+    assert_eq!(
+        fs::read_to_string(scene.root.join("terminal")).unwrap(),
+        expected
+    );
+    assert_eq!(
+        fs::read_to_string(scene.root.join("options")).unwrap(),
+        "--preload /test/attach.cjs --smol\nunset\nlaunch-1\n"
+    );
 }

@@ -4,7 +4,6 @@
 // or keeps a per-agent table of its own.
 
 import type { PromptDriver } from "../claude-input/prompt-screen.js";
-import type { SlashLine } from "../claude-input/slash-line.js";
 import type {
   Environment,
   SessionVariables,
@@ -205,23 +204,12 @@ export interface CarriedFlag {
   readonly carry: "keep" | "drop" | "refuse";
 }
 
-// [LAW:types-are-the-program] The facts restarting a running session under
-// the attach launcher reads from the agent: the variable its runtime reads a
-// preload option from; every option it takes, each spelling a row, with what
-// a restart does with it (an option missing from the table refuses the
-// restart, since nothing says what it does); the arguments that make the
-// program print its version and what that answer looks like, which proves the
-// launcher's preload starts it; the line typed at its prompt that ends it; and
-// the part of a directory's path that marks one the agent removes as it
-// exits, where a session cannot restart.
+// [LAW:types-are-the-program] The agent defines how to preload the attach
+// launcher, which options a restart can carry, and which directories it
+// manages itself. An unknown option has no restart rule.
 export interface AgentRelaunch {
   readonly preloadVariable: string;
   readonly carriedFlags: ReadonlyMap<string, CarriedFlag>;
-  readonly versionProbe: {
-    readonly args: readonly string[];
-    readonly answer: RegExp;
-  };
-  readonly exitLine: SlashLine;
   readonly managedDirMarker: string;
 }
 

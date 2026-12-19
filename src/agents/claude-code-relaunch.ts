@@ -1,6 +1,5 @@
 // Claude Code's restart under the attach launcher, as facts its definition
 // states (src/agents/claude-code.ts).
-import { slashLine } from "../claude-input/slash-line.js";
 import type { AgentRelaunch, CarriedFlag, FlagArity } from "./types.js";
 
 const keep = (arity: FlagArity): CarriedFlag => ({ arity, carry: "keep" });
@@ -39,7 +38,7 @@ const FLAGS: ReadonlyMap<string, CarriedFlag> = new Map(
     "--debug": keep("optional"),
     "--debug-file": keep("one"),
     "--desktop": drop("none"),
-    "--disable-slash-commands": refuse("none"),
+    "--disable-slash-commands": keep("none"),
     "--disallowedTools": keep("variadic"),
     "--disallowed-tools": keep("variadic"),
     "--effort": keep("one"),
@@ -63,6 +62,7 @@ const FLAGS: ReadonlyMap<string, CarriedFlag> = new Map(
     "-n": keep("one"),
     "--name": keep("one"),
     "--no-chrome": keep("none"),
+    // The replacement needs a saved conversation to resume.
     "--no-session-persistence": refuse("none"),
     "--output-format": keep("one"),
     "--permission-mode": keep("one"),
@@ -87,8 +87,7 @@ const FLAGS: ReadonlyMap<string, CarriedFlag> = new Map(
     "--system-prompt-snapshot": keep("one"),
     "--teleport": drop("optional"),
     // `--worktree` makes a directory Claude Code removes as it exits, and
-    // `--tmux` a tmux session for it; a session without persistence or slash
-    // commands cannot be saved or ended by `/exit`.
+    // `--tmux` makes a tmux session for it.
     "--tmux": refuse("none"),
     "--tools": keep("variadic"),
     "--verbose": keep("none"),
@@ -104,10 +103,5 @@ const FLAGS: ReadonlyMap<string, CarriedFlag> = new Map(
 export const CLAUDE_RELAUNCH: AgentRelaunch = {
   preloadVariable: "BUN_OPTIONS",
   carriedFlags: FLAGS,
-  versionProbe: {
-    args: ["--print", "--version"],
-    answer: /^\d+\.\d+\.\d+.*Claude Code/m,
-  },
-  exitLine: slashLine("/exit"),
   managedDirMarker: "/.claude/worktrees/",
 };
