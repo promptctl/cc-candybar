@@ -1,10 +1,10 @@
-// A Juiced click sends Ctrl+C in the selected Mac terminal, then starts
-// the native client there. Only the private socket carries the launch plan.
+// A Juiced click sends Ctrl+C in Claude's terminal, then starts the native
+// client there. Only the private socket carries the launch plan.
 import {
   PREPARE_ATTACH_MS,
   RESTART_MS,
 } from "./foundations/request-deadline.js";
-import { failureText, span } from "../proc/launcher.js";
+import { failureText, OWNER_CONTEXT, span } from "../proc/launcher.js";
 import {
   constants,
   lstatSync,
@@ -39,14 +39,16 @@ import {
   packageRootOf,
 } from "../package-layout.js";
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
-import { sleep, type Timekeeper } from "../time.js";
+import { elapsedMs, sleep, type Timekeeper } from "../time.js";
+import { runTmuxAsync, type Commands } from "../proc/tmux.js";
+import type { TmuxHint } from "../tmux-hint.js";
 import { launcherFollows } from "./foundations/protocol.js";
 import type { SessionId } from "./foundations/session-id.js";
 import { BadVerbArgs } from "./foundations/verb-error.js";
 import { diagnosticMessage } from "../utils/describe-value.js";
 import type { UndoRelease } from "./launched-sessions.js";
 import { recordNamesSession } from "./claude-process.js";
-import { restartTarget } from "../agents/restart-target.js";
+import { restartTarget, type RestartKeys } from "../agents/restart-target.js";
 
 const NATIVE_HANDOFF = "candybar-attach-session-v6";
 const ATTACH_SESSION = "attach-session";
@@ -76,6 +78,10 @@ interface Relaunch {
   clock: Timekeeper;
   // Whether a process with this pid still exists.
   alive(pid: number): boolean;
+  // [LAW:no-ambient-temporal-coupling] Runs the restart in its turn with
+  // whatever else acts on the same keys: the pane's own acts, or the one Mac
+  // keyboard every terminal outside tmux shares.
+  inTurn(keys: RestartKeys, act: () => Promise<void>): Promise<void>;
 }
 function refuse(reason: string): never {
   throw new BadVerbArgs(reason);
@@ -106,6 +112,122 @@ export function reportsRelaunchedSession(
     req.sighting.pid === req.hints.parentPid &&
     launcherFollows(req.hints)
   );
+}
+
+// What pressing a restart's keys came to: the line typed once the agent
+// exited, or why the keys stopped. A read on the way gives its output.
+interface Stopped {
+  readonly ok: false;
+  readonly reason: string;
+}
+type Pressed = { readonly ok: true } | Stopped;
+type Read = { readonly ok: true; readonly out: string } | Stopped;
+const PRESSED: Pressed = { ok: true };
+
+// [LAW:parse-dont-validate] The agent's place in the pane its client named,
+// from the pane's tty as tmux prints it and `ps -o tty=,pgid=,tpgid=` of the
+// agent. A Ctrl+C reaches the pane's foreground process group, so the agent
+// must run on that pane's tty and lead its foreground: a pane hint that is
+// not the agent's, or a suspended agent behind another program, takes no key.
+// The keyboard checks the same two facts from inside the terminal.
+export function agentInPane(
+  name: string,
+  pane: string,
+  paneTty: string,
+  ps: string,
+): Pressed {
+  const [tty, group, foreground] = ps.trim().split(/\s+/);
+  if (`/dev/${tty}` !== paneTty.trim())
+    return { ok: false, reason: `${name} is not running in tmux pane ${pane}` };
+  if (group === undefined || group !== foreground)
+    return {
+      ok: false,
+      reason: `${name} is not in the foreground of tmux pane ${pane}`,
+    };
+  return PRESSED;
+}
+
+// [LAW:one-source-of-truth] exception: the keyboard's interrupt loop runs in
+// the window helper (bar-window-native/Restart.swift), which posts its own
+// keys, so its cadence and its limit are spelled there again.
+const INTERRUPT_EVERY_MS = 160;
+const INTERRUPT_WITHIN_MS = 8_000;
+
+// [LAW:no-ambient-temporal-coupling] Ctrl+C repeats only while the agent
+// runs, so the line typed after it reaches the shell and never the agent's
+// prompt. Claude Code exits on the second press. An agent still running when
+// the limit passes stops the keys before anything is typed.
+export async function interruptUntilExit(
+  clock: Timekeeper,
+  name: string,
+  running: () => boolean,
+  interrupt: () => Promise<Pressed>,
+  signal?: AbortSignal,
+): Promise<Pressed> {
+  const began = clock.monotonic();
+  while (running()) {
+    if (elapsedMs(clock, began) >= INTERRUPT_WITHIN_MS)
+      return { ok: false, reason: `${name} did not exit after Ctrl+C` };
+    const pressed = await interrupt();
+    if (!pressed.ok) return pressed;
+    await sleep(
+      clock,
+      "wait for the agent to exit",
+      INTERRUPT_EVERY_MS,
+      signal,
+    );
+  }
+  return PRESSED;
+}
+
+// Every key names the agent's pane, never tmux's active one. The claude-input
+// edge pastes a line into an agent's prompt because an agent reads a fast run
+// of keys as a paste and takes the Enter after it as a newline. This line goes
+// to the shell once the agent has exited, and a shell reads no paste by its
+// timing, so keys carry the line and its Enter.
+async function pressInPane(
+  launcher: Pick<Launcher, "launch">,
+  hint: TmuxHint,
+  name: string,
+  pid: number,
+  running: () => boolean,
+  command: string,
+  clock: Timekeeper,
+  signal: AbortSignal,
+): Promise<Pressed> {
+  const tmux = async (commands: Commands): Promise<Read> => {
+    const run = await runTmuxAsync(launcher, hint, "terminal.attach", commands);
+    return run.kind === "ok"
+      ? { ok: true, out: run.stdout }
+      : { ok: false, reason: run.reason };
+  };
+  const paneTty = await tmux([
+    ["display", "-p", "-t", hint.pane, "#{pane_tty}"],
+  ]);
+  if (!paneTty.ok) return paneTty;
+  const ps = await launcher.launch({
+    ...OWNER_CONTEXT,
+    bin: "ps",
+    args: ["-o", "tty=,pgid=,tpgid=", "-p", String(pid)],
+    category: "terminal.attach",
+    signal,
+    timeoutMs: span(PREPARE_ATTACH_MS),
+  });
+  if (!ps.ok) return { ok: false, reason: failureText(ps) };
+  const placed = agentInPane(name, hint.pane, paneTty.out, ps.stdout);
+  if (!placed.ok) return placed;
+  const exited = await interruptUntilExit(
+    clock,
+    name,
+    running,
+    () => tmux([["send-keys", "-t", hint.pane, "C-c"]]),
+    signal,
+  );
+  if (!exited.ok) return exited;
+  return tmux([
+    ["send-keys", "-t", hint.pane, "-l", command],
+    ["send-keys", "-t", hint.pane, "Enter"],
+  ]);
 }
 
 // The in-terminal helper verifies the connecting daemon PID.
@@ -142,31 +264,41 @@ async function contact(
   }
 }
 
+// The session behind the click, from its latest report.
+function source(task: Relaunch) {
+  const { sid, pid } = task;
+  const expired =
+    "This renderer link has expired. Open the renderer picker in the current session.";
+  const req = task.latest();
+  if (!task.active() || req === null || req.sighting.sessionId !== sid)
+    refuse(expired);
+  const target = restartTarget(req);
+  if (target.kind === "no-driver")
+    refuse("This session's agent cannot be relaunched");
+  if (target.kind === "unreachable") refuse(target.reason);
+  if (target.kind === "elsewhere" || target.pid !== pid) refuse(expired);
+  const { agent, keys } = target;
+  const { displayName: name } = agent;
+  // The session's own process records, from the data directory its
+  // environment named at the checkpoint.
+  const dir = agentOf(req.sighting.agent).processRecordDir(
+    req.sighting.dataDir,
+    task.home,
+  );
+  if (dir === null || !recordNamesSession(dir, pid, sid))
+    refuse(`${name}'s live session record no longer matches this click`);
+  return { req, agent, keys };
+}
+
+// [LAW:no-ambient-temporal-coupling] The turn is chosen from the session's
+// report, and the restart reads the report again once its turn has come.
 export async function attachRelaunch(task: Relaunch): Promise<void> {
+  await task.inTurn(source(task).keys, () => relaunchInTurn(task));
+}
+
+async function relaunchInTurn(task: Relaunch): Promise<void> {
   const { sid, pid, launcher, clock, searchPath } = task;
-  function source() {
-    const expired =
-      "This renderer link has expired. Open the renderer picker in the current session.";
-    const req = task.latest();
-    if (!task.active() || req === null || req.sighting.sessionId !== sid)
-      refuse(expired);
-    const target = restartTarget(req);
-    if (target.kind === "no-driver")
-      refuse("This session's agent cannot be relaunched");
-    if (target.kind === "elsewhere" || target.pid !== pid) refuse(expired);
-    const { agent } = target;
-    const { displayName: name } = agent;
-    // The session's own process records, from the data directory its
-    // environment named at the checkpoint.
-    const dir = agentOf(req.sighting.agent).processRecordDir(
-      req.sighting.dataDir,
-      task.home,
-    );
-    if (dir === null || !recordNamesSession(dir, pid, sid))
-      refuse(`${name}'s live session record no longer matches this click`);
-    return { req, agent };
-  }
-  const { req, agent } = source();
+  const { req, agent, keys } = source(task);
   const { displayName: name } = agent;
   const { birth } = agent.launch;
   const { relaunch } = birth;
@@ -311,7 +443,7 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     });
     // Reading the process arguments took a round trip. Check that the
     // restart still describes the session behind the link.
-    const current = source().req.sighting;
+    const current = source(task).req.sighting;
     if (
       current.workspace.projectDir !== cwd ||
       current.workspace.currentDir !== req.sighting.workspace.currentDir ||
@@ -330,29 +462,46 @@ export async function attachRelaunch(task: Relaunch): Promise<void> {
     );
     // [LAW:no-ambient-temporal-coupling] Release before the first operation
     // that can stop the old agent. A stale close cannot end the new launch.
-    symlinkSync(helper, path.join(directory, "juiced"));
+    const juiced = path.join(directory, "juiced");
+    symlinkSync(helper, juiced);
     undo = task.release();
     // [LAW:one-source-of-truth] The command typed into the terminal is
     // written here, beside the link and the subcommand the helper runs.
-    // The keyboard owns its own deadlines inside the restart's window.
-    const pressed = await launch(
-      task.keyboard,
-      [
-        "restart",
-        String(pid),
-        hello.birth,
-        owner,
-        `${path.join(directory, "juiced")} ${ATTACH_SESSION} ${owner}`,
-      ],
-      RESTART_MS,
-    );
+    // Each way of pressing keys owns its own deadlines inside the restart's
+    // window.
+    const command = `${juiced} ${ATTACH_SESSION} ${owner}`;
+    const { birth: started } = hello;
+    const press = async (): Promise<Pressed> => {
+      switch (keys.kind) {
+        case "keyboard": {
+          const r = await launch(
+            task.keyboard,
+            ["restart", String(pid), started, owner, command],
+            RESTART_MS,
+          );
+          return r.ok ? PRESSED : { ok: false, reason: failureText(r) };
+        }
+        case "pane":
+          return pressInPane(
+            launcher,
+            keys.hint,
+            name,
+            pid,
+            () => task.alive(pid),
+            command,
+            clock,
+            client.signal,
+          );
+      }
+    };
+    const pressed = await press();
     // [LAW:one-source-of-truth] Whether Claude exited is read from the
-    // process table, whichever way the keyboard stopped.
+    // process table, whichever way the keys stopped.
     if (!pressed.ok)
       refuse(
         task.alive(pid)
-          ? failureText(pressed)
-          : `${failureText(pressed)}. ${name} has exited. Clear any partial command in its terminal, then run ${resumeLine}`,
+          ? pressed.reason
+          : `${pressed.reason}. ${name} has exited. Clear any partial command in its terminal, then run ${resumeLine}`,
       );
     recovery = `Resume the saved session with ${resumeLine}`;
     peer = await contact(address, clock, client.signal);

@@ -1,7 +1,9 @@
 import {
+  agentInPane,
   attachRelaunch,
   reportsRelaunchedSession,
 } from "../../src/daemon/attach-relaunch";
+import { malformedTmuxError } from "../../src/tmux-hint";
 import { ANTIGRAVITY_AGENT_DEF } from "../../src/agents/antigravity";
 import { heldClock } from "../helpers/held-clock";
 import { contextOf } from "../helpers/main-renderer";
@@ -249,6 +251,7 @@ test("a live session whose agent has no relaunch driver is refused for that reas
       launchId: "launch-2",
       clock: heldClock(new Date(0)),
       alive: () => true,
+      inTurn: (_keys, act) => act(),
     }),
   ).rejects.toThrow("This session's agent cannot be relaunched");
 });
@@ -274,4 +277,45 @@ test("a restart targets only the local, unattached process that ran the statusli
       sighting: { ...local.sighting, agent: ANTIGRAVITY_AGENT_DEF.id },
     }),
   ).toEqual({ kind: "no-driver" });
+});
+
+// The keys go to Claude's own pane in tmux, since a key the terminal receives
+// goes to tmux's active pane, and to the Mac keyboard only outside tmux. A
+// `$TMUX` that names no server is neither offered nor clicked.
+test("a restart reaches Claude through its own tmux pane, and through the Mac keyboard only outside tmux", () => {
+  const req = contextOf(session);
+  const local = {
+    hints: { ...req.hints, ssh: false, parentPid: 12, attachPid: undefined },
+    sighting: { ...req.sighting, agent: CLAUDE_CODE_AGENT.id, pid: 12 },
+  };
+  const hint = { socket: "/tmp/tmux", server: 9, pane: "%1", truecolor: null };
+  const keysWith = (tmux: typeof local.hints.tmux) =>
+    restartTarget({ ...local, hints: { ...local.hints, tmux } });
+  expect(keysWith(hint)).toMatchObject({
+    kind: "restartable",
+    keys: { kind: "pane", hint },
+  });
+  expect(keysWith(null)).toMatchObject({
+    kind: "restartable",
+    keys: { kind: "keyboard" },
+  });
+  expect(keysWith({ malformed: "nonsense" })).toEqual({
+    kind: "unreachable",
+    reason: malformedTmuxError("nonsense"),
+  });
+});
+
+test("the pane takes Ctrl+C only where Claude runs on its tty in the foreground", () => {
+  const placed = (ps: string) =>
+    agentInPane("Claude Code", "%1", "/dev/ttys004\n", ps);
+  expect(placed("ttys004  4242  4242\n")).toEqual({ ok: true });
+  expect(placed("ttys007  4242  4242\n")).toEqual({
+    ok: false,
+    reason: "Claude Code is not running in tmux pane %1",
+  });
+  // Suspended behind another program, whose group leads the foreground.
+  expect(placed("ttys004  4242  5151\n")).toEqual({
+    ok: false,
+    reason: "Claude Code is not in the foreground of tmux pane %1",
+  });
 });
