@@ -4,15 +4,22 @@
     {
       "version": "pr-1180",
       "ref": "refs/pull/1180/merge",
-      "sha": "41e8c2367e4bd424e8bef630f0f980d62388fefa",
-      "timestamp": "2026-12-19T05:46:24.986Z",
+      "sha": "bd0593078da7b28d8d86fdff280bffbd90c0d4a8",
+      "timestamp": "2026-12-19T05:55:33.401Z",
       "commits": [
         {
-          "sha": "41e8c2367e4bd424e8bef630f0f980d62388fefa",
+          "sha": "bd0593078da7b28d8d86fdff280bffbd90c0d4a8",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T05:44:35Z",
-          "message": "Merge ee27a85c6331fbd0997c9793e05e87f21110a3c4 into ce9c4ad7cb482589c3649f0fb62632c6ef5be385\n"
+          "timestamp": "2026-12-19T05:53:57Z",
+          "message": "Merge 3b3bec6d37601b8ad776ff89ecf36a0141830606 into ce9c4ad7cb482589c3649f0fb62632c6ef5be385\n"
+        },
+        {
+          "sha": "3b3bec6d37601b8ad776ff89ecf36a0141830606",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T22:53:43-07:00",
+          "message": "fix(site): release hover when its terminal reading disappears\n\nKeep the last hover with its originating surface until release or replacement. A withdrawn surface can release its own hover only in the same renderer session. Cover both an old release under a new target and a render during an incomplete write.\n"
         },
         {
           "sha": "ee27a85c6331fbd0997c9793e05e87f21110a3c4",
