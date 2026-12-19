@@ -48,11 +48,7 @@ export async function windowTerminal(
     tty("list-clients", "-f", "#{!=:#{client_control_mode},1}", "-F", format);
   // [LAW:verifiable-goals] This private pane stands in for Claude. Its
   // printed rows decide where the panel may sit, including after a resize.
-  const paintFooter = (rows = 1) => {
-    const labels = Array.from(
-      { length: rows },
-      (_, i) => "🍫  fixture " + (i + 1),
-    );
+  const printStatusline = (output: string) => {
     const [ttyName, count] = tty(
       "display-message",
       "-p",
@@ -60,6 +56,14 @@ export async function windowTerminal(
       match[2]!,
       "#{pane_tty} #{pane_height}",
     ).split(" ");
+    const start = Number(count) - output.trimEnd().split("\n").length;
+    writeFileSync(ttyName!, "\x1b[2J\x1b[" + start + ";1H" + output + "  hint");
+  };
+  const paintFooter = (rows = 1) => {
+    const labels = Array.from(
+      { length: rows },
+      (_, i) => "🍫  fixture " + (i + 1),
+    );
     const bar = markStatusline(
       {
         depth: "none",
@@ -70,11 +74,7 @@ export async function windowTerminal(
       },
       "poll",
     );
-    const start = Number(count) - labels.length;
-    writeFileSync(
-      ttyName!,
-      "\x1b[2J\x1b[" + start + ";1H" + composeBar(bar) + "  hint",
-    );
+    printStatusline(composeBar(bar));
   };
   const sized = () =>
     terminals("#{client_width} #{client_height}") === width + " " + height;
@@ -144,6 +144,7 @@ export async function windowTerminal(
   return {
     tty,
     paintFooter,
+    printStatusline,
     pane,
     hints,
     attach,

@@ -1,3 +1,8 @@
+import { debugSampleLabel } from "../../src/config/about-labels";
+import { ABOUT_GLYPH as ABOUT_BUTTON, DEBUG_CLOSED_GLYPH } from "../../src/config/glyph-library";
+import type { DebugSamples } from "../../src/config/debug-segments";
+import { DISCLOSURE_OPEN, DISCLOSURE_CLOSED } from "../../src/config/disclosure";
+import { ANIMATION_KEY, DEBUG_KEY, PREVIEW_SEGMENTS, PREVIEW_MULTIPLIER } from "../../src/config/reserved-names";
 import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { withoutCheckout } from "../helpers/working-directory";
 import { wholeBar } from "../../src/config/view-level";
@@ -135,7 +140,7 @@ const drawn = (view: SessionView): string => textOf(drawnBytes(view));
 const drawnBytes = (view: SessionView): Frame =>
   drawPayload(
     view.state.config,
-    view.state.compiled,
+    view.program.compiled,
     view.store,
     view.registry,
     { session_id: view.sessionId, project_dir: dir },
@@ -526,6 +531,55 @@ test("a compile keeps nothing of a render once it returns", () => {
   expect(holder.compiled.menuRuntime.action.bound).toBeUndefined();
 });
 
+test("the compiler names a placement with no declaration", () => {
+  const config = parseAndValidate("<test>", '{root:"model"}', undefined, DEFAULT_DSL_CONFIG);
+  const input = compileInputOf(config, SAMPLE_REGION);
+  const segments = { ...input.config.segments };
+  delete segments.model;
+  expect(() => compileDslConfig({ ...input, config: { ...input.config, segments } }))
+    .toThrow('Layout segment "model" has no matching segment');
+});
+
+test("sessions share a budgeted preview until its last reader leaves", () => {
+  const { cache, sessionState, originAt } = makeCache(4 * COMPILE_BYTES);
+  const origin = originAt(dir, dir, undefined);
+  const a = sessionIdOf("a");
+  const b = sessionIdOf("b");
+  const draw = (sid: typeof a) => {
+    using reference = cache.referenceSession(origin, viewFacts(dir, sid));
+    return drawn(reference.view);
+  };
+  for (const sid of [a, b]) {
+    handedIn(sessionState, sid);
+    sessionState.set(sid, PREVIEW_SEGMENTS, DISCLOSURE_OPEN);
+    expect(draw(sid)).not.toContain(debugSampleLabel(0));
+  }
+  const base = cache.stats.accountedBytes;
+  const preview = { compiles: 2, accountedBytes: base + COMPILE_BYTES };
+  sessionState.set(a, DEBUG_KEY, DISCLOSURE_OPEN);
+  cache.settleViews();
+  expect(draw(a)).toContain(debugSampleLabel(0));
+  expect(draw(b)).not.toContain(debugSampleLabel(0));
+  expect(cache.stats).toMatchObject(preview);
+  sessionState.set(b, DEBUG_KEY, DISCLOSURE_OPEN);
+  expect(draw(b)).toContain(debugSampleLabel(0));
+  expect(cache.stats).toMatchObject(preview);
+  {
+    using held = cache.referenceView(a);
+    if (!held) throw new Error("a has no view");
+    for (const sid of [a, b]) sessionState.set(sid, DEBUG_KEY, DISCLOSURE_CLOSED);
+    cache.settleViews();
+    for (const sid of [a, b]) {
+      using settled = cache.referenceView(sid);
+      if (!settled) throw new Error(`${sid} has no settled view`);
+      expect(drawn(settled.view)).not.toContain(debugSampleLabel(0));
+    }
+    expect(drawn(held.view)).toContain(debugSampleLabel(0));
+    expect(cache.stats).toMatchObject({ compiles: 2, retiredViews: 1 });
+  }
+  expect(cache.stats).toMatchObject({ compiles: 1, retiredViews: 0, accountedBytes: base });
+});
+
 // [LAW:verifiable-goals] ENTRY_BYTES, COMPILE_BYTES and VIEW_BYTES are the
 // cache's map of what an entry, a compile and a session's view hold; this
 // redraws the map from the heap, so a change that grows any fails here rather
@@ -538,24 +592,25 @@ test("an entry, a compile and a view hold no more than the cache charges for the
   // drawn, with that config, store and registry all dropped. The bundled
   // default; the first compile in a process also pays the process's one-time
   // allocations, which are no compile's, so a second is measured.
-  const orphan = (): CompiledConfig => {
+  const orphan = (choice: DebugSamples): CompiledConfig => {
     const config = parseAndValidate(
       "<test>",
       "{}",
       undefined,
       DEFAULT_DSL_CONFIG,
     );
-    const compiled = compileDslConfig(compileInputOf(config, SAMPLE_REGION));
+    const compiled = compileDslConfig(compileInputOf(config, SAMPLE_REGION, choice));
     drawAlone(config, compiled);
     return compiled;
   };
-  const held: Array<CompiledConfig | undefined> = [orphan()];
-  const beforeCompile = heapUsed();
-  held.push(orphan());
-  const compileBytes = heapUsed() - beforeCompile;
-  expect(held).toHaveLength(2);
-  held.length = 0;
-  expect(compileBytes).toBeLessThan(COMPILE_BYTES);
+  for (const choice of ["off", "both"] as const) {
+    const held = [orphan(choice)];
+    const beforeCompile = heapUsed();
+    held.push(orphan(choice));
+    const compileBytes = heapUsed() - beforeCompile;
+    expect(held).toHaveLength(2);
+    expect(compileBytes).toBeLessThan(COMPILE_BYTES);
+  }
 
   const { cache, sessionState } = makeCache(64 * COMPILE_BYTES);
   const discovery = discoveryNow(HOST);
@@ -610,24 +665,34 @@ test("an entry, a compile and a view hold no more than the cache charges for the
   expect(cache.stats).toMatchObject({ size: N + 1, compiles: 1, views: N + 1 });
   expect(perView).toBeLessThan(VIEW_BYTES);
 
-  // A view keeps the parts of every placement it has drawn until it is
-  // disposed (src/dsl/parts.ts), so it is charged for the most the bundled
-  // default draws: a session that opened the door, the theme picker, every
-  // list behind the ⚙ and the preset list, and every tab.
-  const walked = async (i: number): Promise<SessionView> => {
-    const sid = `w${i}`;
-    using reference = cache.referenceSession(
-      shared,
-      viewFacts(shared.cwd, sid),
-    );
-    await walkMenu(reference.view, sessionState, reference.state.config);
+  // [LAW:verifiable-goals] A compile change releases the previous view's
+  // parts. Measure the menu walk and the fullest preview separately, with a
+  // warm first session so the shared compile is outside each view's charge.
+  const walked = async (i: number, preview: boolean): Promise<SessionView> => {
+    const sid = sessionIdOf(`${preview ? "d" : "w"}${i}`);
+    handedIn(sessionState, sid);
+    if (preview)
+      for (const key of [DEBUG_KEY, ANIMATION_KEY, PREVIEW_SEGMENTS, PREVIEW_MULTIPLIER])
+        sessionState.set(sid, key, DISCLOSURE_OPEN);
+    using reference = cache.referenceSession(shared, viewFacts(shared.cwd, sid));
+    if (preview) {
+      const frame = await walkMenu(reference.view, sessionState, reference.state.config, ["🍫", ABOUT_BUTTON]);
+      expect(textOf(frame)).toContain(debugSampleLabel(0));
+      expect(textOf(frame)).toContain("[+16]  [x4]");
+    } else {
+      await walkMenu(reference.view, sessionState, reference.state.config, [...TAB_WALK, ABOUT_BUTTON, DEBUG_CLOSED_GLYPH, "Animation ▸"]);
+    }
     return reference.view;
   };
-  views.push(await walked(0));
-  const beforeWalked = heapUsed();
-  for (let i = 1; i <= N; i++) views.push(await walked(i));
-  const perWalked = (heapUsed() - beforeWalked) / N;
-  expect(perWalked).toBeLessThan(VIEW_BYTES);
+  for (const preview of [false, true]) {
+    const active = [await walked(0, preview)];
+    const beforeWalked = heapUsed();
+    for (let i = 1; i <= N; i++) active.push(await walked(i, preview));
+    const perWalked = (heapUsed() - beforeWalked) / N;
+    expect(perWalked).toBeLessThan(VIEW_BYTES);
+    expect(cache.stats.compiles).toBe(preview ? 2 : 1);
+    for (const view of active) cache.retireSession(view.sessionId);
+  }
 
   // An entry drawn from config files no other entry reads holds its load
   // beside its own heap, and the cache charges it both. Each is a file of its
@@ -706,11 +771,12 @@ const walkMenu = async (
   view: SessionView,
   sessionState: SessionState,
   config: ValidatedConfig,
-): Promise<void> => {
+  labels = [...TAB_WALK, "✖"],
+): Promise<Frame> => {
   recordRender(sessionState, view.sessionId);
   const ctx = testVerbContext(sessionState, undefined, config);
   let last = drawnBytes(view);
-  for (const text of MENU_WALK) {
+  for (const text of labels) {
     const hit = linksOf(last).find((l) => l.text === text);
     if (hit === undefined)
       throw new Error(`no link "${text}" in:\n${textOf(last)}`);
@@ -720,11 +786,12 @@ const walkMenu = async (
     for (const e of effects) await CLICK_VERBS.get(e.verb)!(e.value, ctx);
     last = drawnBytes(view);
   }
+  return last;
 };
 
 // Every tab, with the theme's and the preset's lists and the gear's opened
-// inside theirs, then the door closed.
-const MENU_WALK = [
+// inside theirs.
+const TAB_WALK = [
   "🍫",
   "🎨 look",
   "🎨 theme",
@@ -736,7 +803,6 @@ const MENU_WALK = [
   "▦ preset",
   "⚙ config",
   "⚡ session",
-  "✖",
 ];
 
 // [LAW:verifiable-goals] What a steady daemon holds stays what it held: once

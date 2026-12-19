@@ -49,7 +49,10 @@ import {
   type RenderWarning,
 } from "../dsl/render.js";
 import { partOf } from "../render/part.js";
-import { inClaudePane } from "../render/printed-statusline.js";
+import {
+  inClaudePane,
+  reserveStatusline,
+} from "../render/printed-statusline.js";
 import { standIn, transitions, type Frame } from "../render/frame.js";
 import {
   renderOptionsOf,
@@ -130,8 +133,7 @@ import {
 } from "../render/diagnostics.js";
 import { statuslineBound } from "../render/statusline-geometry.js";
 import { DIAGNOSTICS_VIEWING } from "../config/door.js";
-import { DISCLOSURE_OPEN } from "../config/disclosure.js";
-import { DEBUG_KEY } from "../config/reserved-names.js";
+import { debugTools } from "../config/debug-segments.js";
 import { type Instant, type Readings } from "../utils/instant.js";
 import {
   drawEvent,
@@ -576,10 +578,9 @@ export function drawRender(
   const { at } = readings;
   // [LAW:one-source-of-truth] When the idle period of the menus the session's
   // last draw showed began, on this draw's wall: what its flash is drawn from.
-  // Debug is a playback control panel. Resume normal menu expiry when
-  // the user leaves it, even if the last preview ran past the timeout.
-  const debugging = sessionState.get(sessionId, DEBUG_KEY) === DISCLOSURE_OPEN;
-  const idle = debugging
+  // Debug stays open between tools, even when Animation is collapsed.
+  const debug = debugTools((key) => sessionState.get(sessionId, key));
+  const idle = debug.open
     ? null
     : presentations.menuIdle.period(sessionId, readings);
   const idleSince = idle?.wall ?? null;
@@ -670,12 +671,11 @@ export function drawRender(
   // Code shows of a statusline in the client's terminal, or, while the
   // session's strips bound the bar, the rows they leave it, which hold still
   // as a strip grows and shrinks.
-  const rows = viewerRowCap(
-    statuslineBound(
-      terminal === undefined ? view.source.hints().termRows : terminal.termRows,
-      document.displays.stripRows,
-    ),
+  const bound = statuslineBound(
+    terminal === undefined ? view.source.hints().termRows : terminal.termRows,
+    document.displays.stripRows,
   );
+  const rows = viewerRowCap(bound);
   // [LAW:nothing-unseen] The rows the viewer may draw beside its width, and
   // the strips' rows that set them while strips bound the bar, so a viewer
   // cut short reads off its draw.
@@ -958,7 +958,7 @@ export function drawRender(
   // computation to drift from it.
   const renderOpts = renderOptionsOf(effective, width);
   const layout = presentations.layout(sessionId, drawing.by, target);
-  const viewParts = partsOf(state.compiled, view.store);
+  const viewParts = partsOf(view.program.compiled, view.store);
   // A retained scene can be sampled with only a wall instant. A running
   // deal also needs this draw's monotonic tick after a wall correction.
   const retain = shown?.usesDealClock ? false : retainScene;
@@ -986,7 +986,7 @@ export function drawRender(
   const draw = () =>
     drawDsl(
       state.config,
-      state.compiled,
+      view.program.compiled,
       view.store,
       view.registry,
       projected,
@@ -1098,7 +1098,7 @@ export function drawRender(
           sessionId,
           live,
           renderer,
-          debugging,
+          debug.animation,
           readings,
         )
       : undefined;
@@ -1239,6 +1239,10 @@ export function drawRender(
         : undefined,
     drawn: {
       body: { ...body, [transitions]: current.transitions },
+      windowRows:
+        declared.lane === "window" && document.displays.windowRows
+          ? { requested: document.displays.windowRows, available: bound }
+          : undefined,
       preview: preview?.window,
       viewerOpen: viewing !== null,
       diagnostics,
@@ -1279,7 +1283,7 @@ export function drawRender(
           // and a level view held, are open state as a menu is: the same idle
           // period ends them.
           shown:
-            !debugging &&
+            !debug.open &&
             (frame.rows.some((row) => row.kind === "menu") ||
               modeIsOpen(mode) ||
               levelHeld),
@@ -1443,6 +1447,7 @@ const alone = (warning: StandingWarning): Standing => ({
 // viewer, the draw's one diagnostic list, and the geometry.
 interface DrawnBar {
   readonly body: Frame;
+  readonly windowRows?: { requested: number; available: number };
   readonly preview?: WindowPreview;
   readonly viewerOpen: boolean;
   readonly diagnostics: DiagnosticList;
@@ -1548,7 +1553,12 @@ function statuslineOf(
   elsewhere: Lane | null,
   guarded?: boolean,
 ): Frame {
-  if (elsewhere === null || drawn.viewerOpen) return drawn.body;
+  if (elsewhere === null || drawn.viewerOpen) {
+    const room = drawn.windowRows;
+    return room
+      ? reserveStatusline(drawn.body, room.requested, room.available)
+      : drawn.body;
+  }
 
   // [LAW:one-source-of-truth] What a reset leaves is the whole bar's, as
   // the lane it hands off to is: a view leaves out files a reset keeps.

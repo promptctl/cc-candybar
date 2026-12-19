@@ -8,16 +8,10 @@ import {
   SWITCHES,
   entranceName,
 } from "./animation-settings.js";
-import {
-  ABOUT_GLYPH,
-  DEBUG_CLOSED_GLYPH,
-  DEBUG_OPEN_GLYPH,
-} from "./glyph-library.js";
 import { keyedBy } from "./keyed-by.js";
 import type { ActionDecl } from "./action.js";
 import type {
   ContainerNode,
-  DisclosureRef,
   LayoutNode,
   UnresolvedSegmentDecl,
   VariableDecl,
@@ -32,37 +26,60 @@ import {
   disclosureStateVar,
   disclosureTerm,
   disclosureTrigger,
+  openDisclosureRef,
   templateLiteral,
 } from "./disclosure.js";
-import { drawingVar, RENDERERS, RENDERER_NAMES } from "./lanes.js";
 import {
+  drawingVar,
+  RENDERERS,
+  RENDERER_NAMES,
+  RENDERER_SETTING,
+  type Renderer,
+} from "./lanes.js";
+import { controlApply } from "./setting-control.js";
+import {
+  ABOUT_GLYPH,
+  DEBUG_CLOSED_GLYPH,
+  DEBUG_OPEN_GLYPH,
+} from "./glyph-library.js";
+import { DEBUG_ADDITION, DEBUG_MULTIPLIER } from "./debug-segments.js";
+import {
+  ANIMATION_KEY as ANIMATION,
   DEBUG_KEY as DEBUG,
   LOOK_PREVIEW,
   PREVIEW_PICK,
+  PREVIEW_MULTIPLIER,
   PREVIEW_RATE,
+  PREVIEW_SEGMENTS,
   SETTINGS_NS,
 } from "./reserved-names.js";
 
 const ABOUT = `${SETTINGS_NS}about`;
 export const ABOUT_TOGGLE = `${ABOUT}.toggle`;
-const about: DisclosureRef = {
-  key: ABOUT,
-  variable: ABOUT,
-  member: DISCLOSURE_OPEN,
-};
-const debug: DisclosureRef = {
-  key: DEBUG,
-  variable: DEBUG,
-  member: DISCLOSURE_OPEN,
-};
+const about = openDisclosureRef(ABOUT);
+const debug = openDisclosureRef(DEBUG);
+const animation = openDisclosureRef(ANIMATION);
+const SAMPLE_TOGGLES = [
+  [PREVIEW_SEGMENTS, `+${DEBUG_ADDITION}`],
+  [PREVIEW_MULTIPLIER, `x${DEBUG_MULTIPLIER}`],
+] as const;
 const renderer = `.${drawingVar("renderer")}`;
 const animated = `(eq .${drawingVar("by")} "feed")`;
 const windowed = `(eq .${drawingVar("surface")} "window")`;
 const action = (name: string, label: string) =>
   `{{ action "${name}" ${templateLiteral(label)} }}`;
 
-export const ABOUT_BUTTON = action(ABOUT, ABOUT_GLYPH);
+export const ABOUT_TRIGGER = action(ABOUT, ABOUT_GLYPH);
 export const OUTSIDE_ABOUT = `{{ not ${disclosureTerm(about)} }}`;
+
+// [LAW:composability] A renderer named in a hint is a choice from Look's
+// picker. Only its label is shorter here.
+const rendererChoice = (name: Renderer, label: string) =>
+  `{{ action "${controlApply(RENDERER_SETTING)}" ${templateLiteral(label)} "${name}" }}`;
+const webKit = rendererChoice("web", "WebKit");
+const animatedRenderers =
+  `${rendererChoice("juiced", "Juiced")}, ` +
+  `${rendererChoice("tmux", "Tmux Pane")} or ${webKit}`;
 
 // [LAW:composability] Look and Debug request the same examples. Only
 // Debug remembers its last pick and replay rate.
@@ -72,7 +89,7 @@ const preview = (id: string, label = "▶ Preview") =>
 export const STARTUP_PREVIEW = {
   template:
     `{{ if eq .startupAnimation.effective "off" }}Startup off` +
-    `{{ else if not ${animated} }}Preview needs Juiced, Tmux Pane or WebKit` +
+    `{{ else if not ${animated} }}Preview needs ${animatedRenderers}` +
     `{{ else if not .transitions.effective }}Enable transitions to preview` +
     keyedBy(STARTUP_CHOICES)
       .names.map((choice) => {
@@ -87,7 +104,7 @@ export const STARTUP_PREVIEW = {
 export const SWITCH_PREVIEW = {
   template:
     `{{ if eq .switchAnimation.effective "off" }}Switch off` +
-    `{{ else if not ${windowed} }}Preview needs WebKit` +
+    `{{ else if not ${windowed} }}Preview needs ${webKit}` +
     `{{ else if not (and .webTransitions.effective .juicedTransitions.effective) }}Enable WebKit and Juiced transitions to preview` +
     Object.entries(SWITCHES)
       .map(([choice, { to }]) => {
@@ -104,8 +121,6 @@ export const SWITCH_PREVIEW = {
     "{{ end }}",
 };
 
-// [LAW:locality-or-seam] The open door carries the switch, so both views
-// keep the same two targets. Its ordinary tabs stay where the user left them.
 export function aboutMenu(disarm: readonly string[]) {
   const close = `${LOOK_PREVIEW}.close`;
   const variables: Record<string, VariableDecl> = {
@@ -131,9 +146,21 @@ export function aboutMenu(disarm: readonly string[]) {
     [DEBUG]: disclosureCycleAction(DEBUG, DISCLOSURE_OPEN),
     [close]: { set: SETTINGS_ANCHOR, to: DISCLOSURE_CLOSED },
   };
+  // [LAW:one-type-per-behavior] All three controls are nested disclosures.
+  // Rate and replay survive the visit.
+  for (const key of [ANIMATION, ...SAMPLE_TOGGLES.map(([key]) => key)]) {
+    variables[key] = {
+      ...disclosureStateVar(key, DISCLOSURE_CLOSED),
+      within: [debug],
+    };
+    actions[key] = disclosureCycleAction(key, DISCLOSURE_OPEN);
+  }
   const segments: Record<string, UnresolvedSegmentDecl> = {
     [DEBUG]: {
       template: disclosureTrigger(DEBUG, DEBUG_CLOSED_GLYPH, DEBUG_OPEN_GLYPH),
+    },
+    [ANIMATION]: {
+      template: disclosureTrigger(ANIMATION, "Animation ▸", "Animation ▾"),
     },
   };
   const cell = (name: string, template: string, when?: string): LayoutNode => {
@@ -164,7 +191,7 @@ export function aboutMenu(disarm: readonly string[]) {
   const rates = PREVIEW_RATES.map(({ id, label }) => {
     const choose = `${DEBUG}.speed.${id}`;
     actions[choose] = { set: PREVIEW_RATE, to: id };
-    return `{{ if eq .${PREVIEW_RATE} "${id}" }}[${label}]{{ else }}${action(choose, label)}{{ end }}`;
+    return `{{ if eq .${PREVIEW_RATE} ${templateLiteral(id)} }}[${label}]{{ else }}${action(choose, label)}{{ end }}`;
   });
   const examples: ContainerNode = {
     kind: "container",
@@ -172,20 +199,31 @@ export function aboutMenu(disarm: readonly string[]) {
     children: [
       cell(
         "animations",
-        `Animations · ${rates.join("  ")}${replay.join("")}`,
+        `Speed · ${rates.join("  ")}${replay.join("")}`,
         `{{ ${animated} }}`,
       ),
       ...groups,
       cell(
         "polling",
-        "Animations need Juiced, Tmux Pane or WebKit",
+        `Animations need ${animatedRenderers}`,
         `{{ not ${animated} }}`,
       ),
       cell(
         "pixels",
-        "Transitions and effects need WebKit",
+        `Transitions and effects need ${webKit}`,
         `{{ and ${animated} (not ${windowed}) }}`,
       ),
+    ],
+  };
+  const counts = SAMPLE_TOGGLES.map(([key, label]) =>
+    disclosureTrigger(key, label, `[${label}]`),
+  );
+  const tools: ContainerNode = {
+    kind: "container",
+    direction: "horizontal",
+    children: [
+      disclosureNode(ANIMATION, animation, examples, "drop"),
+      cell("segments", `Segments · ${counts.join("  ")}`),
     ],
   };
   const body: ContainerNode = {
@@ -204,7 +242,7 @@ export function aboutMenu(disarm: readonly string[]) {
             `{{ if eq ${renderer} "${name}" }}${RENDERERS[name].label}{{ end }}`,
         ).join(""),
       ),
-      disclosureNode(DEBUG, debug, examples, "drop"),
+      disclosureNode(DEBUG, debug, tools, "drop"),
     ],
   };
   return { variables, actions, segments, body };

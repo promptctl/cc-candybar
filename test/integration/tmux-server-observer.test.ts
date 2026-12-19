@@ -5,7 +5,11 @@
 
 import { writeFileSync } from "node:fs";
 import { composeBar } from "../../src/render/frame";
-import { markStatusline, printedRows } from "../../src/render/printed-statusline";
+import {
+  markStatusline,
+  printedRows,
+  reserveStatusline,
+} from "../../src/render/printed-statusline";
 import { execFile, spawn } from "node:child_process";
 import { isDeepStrictEqual, promisify } from "node:util";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
@@ -140,16 +144,20 @@ test("the same pane follows Claude's printed rows through scrolling, wrapping an
   const paint = (
     via: "poll" | "juiced",
     first: number,
+    reserved: number,
     ...labels: string[]
   ) => {
     const frame = markStatusline(
-      {
-        depth: "none",
-        rows: labels.map((text) => ({ kind: "bar", runs: [{ text }] })),
-        nextChange: Infinity,
-        motion: "still",
-        pending: [],
-      },
+      reserveStatusline(
+        {
+          depth: "none",
+          rows: labels.map((text) => ({ kind: "bar", runs: [{ text }] })),
+          nextChange: Infinity,
+          motion: "still",
+          pending: [],
+        },
+        reserved,
+      ),
       via,
     );
     writeFileSync(
@@ -167,13 +175,21 @@ test("the same pane follows Claude's printed rows through scrolling, wrapping an
       return !!at && isDeepStrictEqual(printedRows(at), expected);
     });
   };
-  paint("poll", 6, "  🍫 Theme");
+  paint("poll", 6, 0, "  🍫 Theme");
   await position("a short classic transcript", {
     top: 5,
     rows: 1,
     via: "poll",
   });
-  paint("juiced", 18, "   Theme", "  🍫 Theme");
+  for (const via of ["poll", "juiced"] as const) {
+    paint(via, 9, 7, "   Theme", "  🍫 Theme");
+    await position("five reserved rows above two visible rows", {
+      top: 8,
+      rows: 7,
+      via,
+    });
+  }
+  paint("juiced", 18, 1, "   Theme", "  🍫 Theme");
   await position("both wrapped Juiced rows", {
     top: 17,
     rows: 2,

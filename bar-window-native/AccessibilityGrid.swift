@@ -22,7 +22,7 @@ func frameOf(_ node: AXUIElement) -> CGRect? {
     return CGRect(origin: origin, size: size)
 }
 
-private func parameter(_ node: AXUIElement, _ name: String, _ input: CFTypeRef) -> CFTypeRef? {
+func parameter(_ node: AXUIElement, _ name: String, _ input: CFTypeRef) -> CFTypeRef? {
     var result: CFTypeRef?
     guard AXUIElementCopyParameterizedAttributeValue(node, name as CFString, input, &result) == .success
     else { return nil }

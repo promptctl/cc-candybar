@@ -58,6 +58,7 @@ import type {
   RawDslConfig,
   ValidatedConfig,
 } from "../config/dsl-types.js";
+import { debugTools, type DebugSamples } from "../config/debug-segments.js";
 import { DEFAULT_DSL_CONFIG } from "../config/default-dsl-config.js";
 import {
   compileAlone,
@@ -137,11 +138,11 @@ import type { RenderCacheStats } from "../renderer-interface/renderer-stats";
 // 0.2 MB; a user config's directory sources add to it.
 export const ENTRY_BYTES = 1 * 1024 * 1024;
 // A compile includes its retained config and all the per-placement wrench
-// controls. The bundled bar with independently editable looks is about
-// 19 MiB after drawing. Charge headroom for V8 and platform variation.
+// controls. Measured 2026-12-18 after drawing the bundled bar, 18.8 MiB
+// normally and 19.0 MiB with +16 and x4. Leave room for V8 variation.
 export const COMPILE_BYTES = 23 * 1024 * 1024;
-// A view retains the placement and menu parts it has visited. Walking every
-// tested menu in the bundled bar retained about 3 MiB per session.
+// The same measurement held 2.1 MiB per view after a draw and 3.1 MiB
+// after walking the menus or opening the largest Debug preview.
 export const VIEW_BYTES = 3.75 * 1024 * 1024;
 // A load (`Load`): the chain's parsed and merged layers and the validated
 // config, shared by every entry drawn from one set of config files. Measured
@@ -1166,6 +1167,33 @@ export function presetSaveIssue(access: ConfigAccess): string {
   return unread === undefined ? "" : unreadNeighbourWithholds(unread.file);
 }
 
+// [LAW:types-are-the-program] A view binds the program compiled from its
+// own layout. The directory keeps the load and sources even when two
+// sessions there ask for different layouts.
+interface ViewProgram {
+  readonly samples: DebugSamples;
+  readonly key: string;
+  readonly compiled: CompiledConfig;
+}
+
+function programFor(
+  state: DslRenderState,
+  samples: DebugSamples,
+  compile: CompileProvider,
+): ViewProgram {
+  const base = state.load.compile;
+  if (samples === "off")
+    return { samples, key: base.key, compiled: state.compiled };
+  // [LAW:one-source-of-truth] Identity includes the same declarations and
+  // preset trees the compiler reads, with no session or directory in the key.
+  const { key, input } = compileIdentityOf(
+    base.config,
+    base.input.region,
+    samples,
+  );
+  return { samples, key, compiled: compile(key, input) };
+}
+
 // [LAW:one-source-of-truth] A session's view of one entry's state: the
 // session's own values — its inputs, its state reads, its derivations, the
 // sources keyed on them — in a store over the entry's directory store, which
@@ -1184,6 +1212,7 @@ export interface SessionView<
   F extends ViewFacts = ViewFacts,
 > {
   readonly sessionId: SessionId;
+  readonly program: ViewProgram;
   readonly state: DslRenderState;
   readonly store: VariableStore;
   readonly registry: SourceRegistry;
@@ -1295,6 +1324,7 @@ export function openView<S extends ViewSource, F extends ViewFacts>(
     whole,
   }: ViewDeclaring<S>,
   currentRequest?: () => F,
+  program = programFor(state, "off", compileAlone),
 ): SessionView<S, F> {
   // [LAW:one-source-of-truth] The session is the one the request's checkpoint
   // parsed: a later request of the view's names the same one.
@@ -1319,7 +1349,7 @@ export function openView<S extends ViewSource, F extends ViewFacts>(
       whole,
     });
     // [LAW:single-enforcer] Inputs and slots read this source at draw time.
-    bindView(state.compiled, registry.variableStore, registry, source);
+    bindView(program.compiled, registry.variableStore, registry, source);
   } catch (e) {
     registry.dispose();
     throw e;
@@ -1356,6 +1386,7 @@ export function openView<S extends ViewSource, F extends ViewFacts>(
   return {
     sessionId,
     state,
+    program,
     store: registry.variableStore,
     registry,
     configAccess,
@@ -1493,7 +1524,7 @@ export class RenderCache<
   // the whole bar are offered. Held until the host ends the session.
   private readonly aims = new Map<SessionId, string>();
   // [LAW:one-source-of-truth] One compile per compile key, shared by every
-  // state carrying that key, and dropped with the last of them (reclaim).
+  // state and view carrying that key, and dropped with the last of them.
   private readonly compiles = new Map<string, CompiledConfig>();
   // A resolution stays while an entry holds a revision of its digest or a
   // state not yet reclaimed carries its load (`releaseLoads`).
@@ -1574,9 +1605,7 @@ export class RenderCache<
     });
   }
 
-  // The compile a served state carries for `key`, else a new one — which the
-  // table learns only when a state carrying it is served, so a load that fails
-  // after compiling leaves nothing behind.
+  // Enter the compile only once its state or view opens successfully.
   private compileOf(key: string, input: CompileInput): CompiledConfig {
     return this.compiles.get(key) ?? compileDslConfig(input);
   }
@@ -1601,7 +1630,10 @@ export class RenderCache<
   private accountedBytes(): number {
     const entries = [...this.entries.values()];
     const states = entries.map((e) => e.state);
-    const compiles = new Set(states.map((s) => s.load.compile.key));
+    const compiles = new Set([
+      ...states.map((s) => s.load.compile.key),
+      ...[...this.views.values()].map((v) => v.program.key),
+    ]);
     const loads = new Set([
       ...states.map((s) => s.load),
       ...entries.flatMap((e) => this.loads.loadAt(e.revision.load) ?? []),
@@ -1880,20 +1912,27 @@ export class RenderCache<
     // throws is tried again when what the session draws from moves (the
     // whole bar it is offered, or the level key it holds), or by its next
     // request, never by every turn and due draw between.
-    const aim = `${whole.key}\0${whole.offered.digest}\0${this.deps.sessionState.get(sessionId, LEVEL_KEY)}`;
+    const samples = this.samplesFor(sessionId);
+    const aim = `${whole.key}\0${whole.offered.digest}\0${this.deps.sessionState.get(sessionId, LEVEL_KEY)}\0${samples}`;
     if (this.aims.get(sessionId) === aim) return;
     this.aims.set(sessionId, aim);
-    if (this.drawsCurrent(previous.entry, whole, sessionId)) return;
+    const changeSamples =
+      view !== undefined && view.program.samples !== samples;
+    if (!changeSamples && this.drawsCurrent(previous.entry, whole, sessionId))
+      return;
     const { entry, key, at } = this.drawnFrom(origin, sessionId);
-    // drawnFrom reloads an existing entry in place, reopening its views. Only
-    // moving to a different entry needs another opening here.
-    if (entry !== previous.entry) {
+    // A reload already opened its successor. A change of layout on the
+    // same entry also needs fresh parts, owned by a fresh view registry.
+    if (
+      entry !== previous.entry ||
+      (changeSamples && this.views.get(sessionId) === view)
+    ) {
       this.viewOf(entry, entry.state, previous.requestOf(sessionId), "reload");
       // [LAW:nothing-unseen] Which entry a session draws, and at which level,
       // is a line whenever it moves.
       this.log(
         "info",
-        `session view moved sid=${JSON.stringify(sessionId)} level=${at} entry=${JSON.stringify(key)}`,
+        `session view moved sid=${JSON.stringify(sessionId)} level=${at} samples=${samples} entry=${JSON.stringify(key)}`,
       );
     }
     this.dropOwned(sessionId, new Set([entry, entry.whole]));
@@ -2020,6 +2059,11 @@ export class RenderCache<
     };
   }
 
+  private samplesFor(session: SessionId): DebugSamples {
+    return debugTools((key) => this.deps.sessionState.get(session, key))
+      .samples;
+  }
+
   // The session's view of `state`: the one it has, or a new one replacing it.
   private viewOf(
     entry: CacheEntry,
@@ -2029,7 +2073,8 @@ export class RenderCache<
   ): SessionView<S, F> {
     const sessionId = facts.sighting.sessionId;
     const current = this.views.get(sessionId);
-    if (current?.state === state) {
+    const samples = this.samplesFor(sessionId);
+    if (current?.state === state && current.program.samples === samples) {
       // Move to end (most recently used), as getOrCreate does an entry.
       runInAction(() => {
         this.views.delete(sessionId);
@@ -2044,10 +2089,13 @@ export class RenderCache<
     // most recently used, as a kept view moves there. The old view is retired
     // whether or not the new one opens: the session's render resolved to
     // another entry either way.
+    // A request can move the view between settles. Its old aim no
+    // longer describes the view a feed will see on the next turn.
+    if (by === "request") this.aims.delete(sessionId);
     runInAction(() => this.views.delete(sessionId));
     let view: SessionView<S, F>;
     try {
-      view = this.opened(entry, state, facts, by);
+      view = this.opened(entry, state, facts, by, samples);
     } finally {
       if (current !== undefined) this.retireView(current, "moved");
     }
@@ -2064,11 +2112,15 @@ export class RenderCache<
     state: DslRenderState,
     facts: F,
     by: ViewOpening,
+    samples: DebugSamples,
   ): SessionView<S, F> {
     const sessionId = facts.sighting.sessionId;
     const { currentRequest } = this.deps;
     let view: SessionView<S, F>;
     try {
+      const program = programFor(state, samples, (key, input) =>
+        this.compileOf(key, input),
+      );
       view = openView(
         state,
         facts,
@@ -2085,7 +2137,14 @@ export class RenderCache<
         currentRequest === undefined
           ? undefined
           : () => currentRequest(sessionId),
+        program,
       );
+      try {
+        this.serveCompile(program.key, program.compiled);
+      } catch (error) {
+        view.dispose();
+        throw error;
+      }
     } catch (error) {
       this.openFailures.delete(sessionId);
       this.openFailures.set(sessionId, {
@@ -2101,7 +2160,7 @@ export class RenderCache<
     this.viewReferences.set(view, { entry, count: 0, retired: null });
     this.log(
       "info",
-      `session view opened sid=${JSON.stringify(sessionId)} by=${by} cwd=${state.at.cwd} views=${this.views.size}`,
+      `session view opened sid=${JSON.stringify(sessionId)} by=${by} cwd=${state.at.cwd} samples=${samples} compile=${view.program.key.slice(0, 12)} views=${this.views.size}`,
     );
     return view;
   }
@@ -2158,11 +2217,15 @@ export class RenderCache<
   private retireView(view: SessionView<S, F>, reason: ViewClose): void {
     if (this.views.get(view.sessionId) === view)
       runInAction(() => this.views.delete(view.sessionId));
-    const successor = this.views.has(view.sessionId);
+    const successor = this.views.get(view.sessionId);
     this.presentations.retireView(
       view.sessionId,
       view.presentationTargets,
-      successor,
+      successor === undefined
+        ? "none"
+        : successor.state === view.state
+          ? successor.presentationTargets
+          : "reload",
     );
     view.retire();
     const lease = this.leaseOf(view);
@@ -2174,6 +2237,7 @@ export class RenderCache<
   private reclaimView(view: SessionView<S, F>, lease: ViewReferences): void {
     if (lease.retired === null || lease.count > 0) return;
     this.viewReferences.delete(view);
+    this.releaseCompile(view.program.key);
     this.log(
       "info",
       `session view closed sid=${JSON.stringify(view.sessionId)} reason=${lease.retired.reason} released=${view.dispose()} references=${lease.retired.references} views=${this.views.size}`,
@@ -2431,12 +2495,20 @@ export class RenderCache<
   // compile it carries is the table's for its key. Whatever can throw runs
   // before the cache holds it, so a throw leaves nothing entered.
   private serve(state: DslRenderState): void {
-    const { key } = state.load.compile;
+    this.serveCompile(state.load.compile.key, state.compiled);
+    runInAction(() =>
+      this.stateReferences.set(state, { count: 0, retired: null }),
+    );
+  }
+
+  // [LAW:single-enforcer] Directory states and preview views publish into
+  // the same table. No failed load or view opening owns a compile.
+  private serveCompile(key: string, compiled: CompiledConfig): void {
     const held = this.compiles.get(key);
     // [LAW:no-silent-failure] compileOf hands a build the table's compile for
     // its key, so a second compile under one key is a cache bug: overwriting
     // it would leave the first alive and uncounted.
-    if (held !== undefined && held !== state.compiled)
+    if (held !== undefined && held !== compiled)
       throw new Error(
         `render cache: a second compile for key ${key.slice(0, 12)}`,
       );
@@ -2445,10 +2517,17 @@ export class RenderCache<
         "info",
         `render-cache compile built key=${key.slice(0, 12)} compiles=${this.compiles.size + 1}`,
       );
-    runInAction(() =>
-      this.stateReferences.set(state, { count: 0, retired: null }),
-    );
-    this.compiles.set(key, state.compiled);
+    this.compiles.set(key, compiled);
+  }
+
+  private releaseCompile(key: string): void {
+    // [LAW:no-ambient-temporal-coupling] Retired readers still own the
+    // compile until their final reference returns.
+    for (const state of this.stateReferences.keys())
+      if (state.load.compile.key === key) return;
+    for (const view of this.viewReferences.keys())
+      if (view.program.key === key) return;
+    this.compiles.delete(key);
   }
 
   private referencesOf(state: DslRenderState): StateReferences {
@@ -2493,7 +2572,13 @@ export class RenderCache<
     requestOf: (session: SessionId) => F,
   ): void {
     try {
-      this.opened(entry, entry.state, requestOf(session), "reload");
+      this.opened(
+        entry,
+        entry.state,
+        requestOf(session),
+        "reload",
+        this.samplesFor(session),
+      );
     } catch (error) {
       this.log(
         "error",
@@ -2513,13 +2598,7 @@ export class RenderCache<
       "info",
       configDisposeLine(reference.retired, state.registry.dispose()),
     );
-    // [LAW:one-source-of-truth] `stateReferences` lists every state not yet reclaimed,
-    // so a compile no state left there carries has no render to draw it.
-    const { key } = state.load.compile;
-    if (
-      ![...this.stateReferences.keys()].some((s) => s.load.compile.key === key)
-    )
-      this.compiles.delete(key);
+    this.releaseCompile(state.load.compile.key);
     this.releaseLoads();
   }
 

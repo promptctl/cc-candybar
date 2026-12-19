@@ -54,7 +54,7 @@ import {
   QUALIFIED_LOOK,
   type PlacementIdentity,
 } from "../config/placement-identity.js";
-import { isEditNamespaced } from "../config/reserved-names.js";
+import { isDebugSample, isEditNamespaced } from "../config/reserved-names.js";
 import { placementRows, type PlacementRow } from "../config/setting-table.js";
 import { placementWear } from "../themes/palette-resolvers.js";
 import { groundOf } from "../template-engine/colors.js";
@@ -108,6 +108,9 @@ export interface CompiledSegmentNode {
   // (`placementIdentityOf`): what session state it owns is filed under, and
   // its id is the placement's name wherever the render says which it drew.
   readonly placement: PlacementIdentity;
+  // [LAW:one-source-of-truth] The declaration the compiler resolved this
+  // placement against, including cells present only in a preview.
+  readonly declaration: SegmentDecl;
   // Its settings resolved against its segment's declaration — every declared
   // setting present, the placement's value else the default — so the render
   // reads a finished object, never a fallback.
@@ -155,8 +158,7 @@ export type Compiled<N extends LayoutNode> = Extract<
   { kind: N["kind"] }
 >;
 
-// Pre-parsed templates for one segment, built once at registration. A `segment` node names one; render looks it up via
-// ctx.lookupSegment.
+// Pre-parsed templates for one segment, built once at registration.
 export interface CompiledSegment {
   readonly when?: Template<RichText>;
   readonly template: Template<RichText>;
@@ -221,7 +223,10 @@ function composedRowOf(container: ContainerNode): RowName | undefined {
   const placed = [...walkNodes(container)].filter(
     (node): node is SegmentNode => node.kind === "segment",
   );
-  const first = placed.find((s) => !isEditNamespaced(s.name)) ?? placed[0];
+  // Preview cells trail existing chrome. They must not take its row name.
+  const first =
+    placed.find((s) => !isEditNamespaced(s.name) && !isDebugSample(s.name)) ??
+    placed[0];
   return first === undefined ? undefined : composedRow(placementId(first));
 }
 
@@ -255,9 +260,9 @@ export interface NodeCompileCtx {
   ): Compiled<N>;
   // The resolved settings of a segment placement: the driver holds the
   // declarations they resolve against.
-  placementSettings(
+  resolvePlacement(
     node: SegmentNode,
-  ): Pick<CompiledSegmentNode, "settings" | "shownSettings">;
+  ): Pick<CompiledSegmentNode, "declaration" | "settings" | "shownSettings">;
 }
 
 // What a placement's templates read as `.settings`: a frozen, null-prototype
@@ -349,9 +354,6 @@ export interface NodeRenderCtx {
     palette: Palette,
     body: Template<RichText>,
   ): EvaluatedSegment;
-  // Resolve a segment name to its declaration (the driver closes over
-  // config.segments).
-  lookupSegment(name: string): SegmentDecl | undefined;
   // Continue the walk into a child node (held = what this node's gate makes
   // of it; step = which child of how many, extending the address).
   renderChild(
@@ -824,7 +826,7 @@ const segmentType: NodeType<"segment"> = {
       when: cctx.when,
       name: node.name,
       placement: placementIdentityOf(cctx.preset, node),
-      ...cctx.placementSettings(node),
+      ...cctx.resolvePlacement(node),
       slots: node.drafts ? placementRows(node.drafts) : [],
       // [LAW:one-source-of-truth] The body's openness is the ref, spelled as a
       // predicate by the one `disclosureGate` every disclosure reads through.
@@ -861,13 +863,7 @@ function drawSegment(
   node: CompiledSegmentNode,
   ctx: NodeRenderCtx,
 ): RenderedLines {
-  const seg = ctx.lookupSegment(node.name);
-  // [LAW:no-defensive-null-guards] The loader validates every segment ref
-  // against the segments map; a miss is a caller bug (drawDsl given a
-  // mismatched config).
-  if (seg === undefined) {
-    throw new Error(`Layout segment "${node.name}" has no matching segment`);
-  }
+  const seg = node.declaration;
   if (ctx.gate.kind === "hidden") return [];
   // [LAW:one-source-of-truth] Every template of THIS placement — its
   // segment's `when`, `bg:`, `fg:`, body, and edit mode's lead and trail — reads

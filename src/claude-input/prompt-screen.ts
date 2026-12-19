@@ -58,7 +58,6 @@ const RULE = /^─{20,}/;
 
 export interface InputBox {
   readonly hint: string;
-  readonly prompt: string;
   readonly styledPrompt: string;
 }
 
@@ -76,7 +75,6 @@ export function inputBoxWith(
   const bottom = rules.at(-1);
   return {
     hint: lines[top - 1] ?? "",
-    prompt: lines.slice(top + 1, bottom).join("\n"),
     styledPrompt: snapshot.styledScreen.slice(top + 1, bottom).join("\n"),
   };
 }
@@ -129,23 +127,4 @@ export function refusalFor(
   driver: PromptDriver,
 ): string {
   return driver.refusals[kind];
-}
-
-// Whether Claude Code's input box holds a draft: text after the `❯`, including
-// any continuation rows. An empty box draws `❯` and the cursor alone (a
-// no-break space, which `\s` matches). A screen with no input box holds no
-// draft this can see.
-export function draftShown(snapshot: PaneSnapshot): boolean {
-  return /^❯\s*\S/u.test(inputBoxWith(snapshot, CLAUDE_PROMPT)?.prompt ?? "");
-}
-
-// The spinner row Claude Code draws while a turn runs, in column 0 above its
-// input box — a glyph, a verb ending in `…`, then the time it has run.
-// Measured on 2.1.289: `✽ Processing… (26s · ↓ 2.0k tokens · thought for 15s)`.
-const TURN_RUNNING = /^\S+\s+\S[^…]*…\s+\((\d+[hms]\s*)+/u;
-
-// Whether the pane shows a turn in progress — which a command typed now would
-// queue behind (above), and which ending Claude Code would end with it.
-export function turnRunning(snapshot: PaneSnapshot): boolean {
-  return snapshot.screen.some((line) => TURN_RUNNING.test(line));
 }

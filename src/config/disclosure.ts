@@ -193,6 +193,14 @@ export function disclosureStateVar(key: string, def: string): StateVarDecl {
   return { kind: "state", key, default: def };
 }
 
+// [LAW:one-source-of-truth] An independent disclosure reads its own key as
+// a variable. Accordion members use an explicit ref to their shared key.
+export const openDisclosureRef = (key: string): DisclosureRef => ({
+  variable: key,
+  key,
+  member: DISCLOSURE_OPEN,
+});
+
 // [LAW:single-enforcer] THE toggle action a disclosure realizes: a binary `cycle`
 // between the CLOSED sentinel and the member (ordered closed-first, so an unset or
 // sibling-held key counts as the first member — the toggle renders ▸ and a click

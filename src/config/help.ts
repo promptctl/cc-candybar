@@ -40,6 +40,7 @@ import {
   disclosureNode,
   disclosureStateVar,
   disclosureTrigger,
+  openDisclosureRef,
 } from "./disclosure.js";
 
 // [LAW:one-source-of-truth] The declarations a `(?)` contributes, keyed by final
@@ -76,11 +77,7 @@ export function declareHelp(
   within: readonly DisclosureRef[],
   out: HelpArtifacts,
 ): SegmentNode {
-  const self: DisclosureRef = {
-    variable: name,
-    key: name,
-    member: DISCLOSURE_OPEN,
-  };
+  const self = openDisclosureRef(name);
   out.variables[name] = {
     ...disclosureStateVar(name, DISCLOSURE_CLOSED),
     ...(within.length > 0 && { within }),

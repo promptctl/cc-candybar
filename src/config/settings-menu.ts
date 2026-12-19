@@ -1,9 +1,3 @@
-import {
-  PRESET_DELETE_GLYPH,
-  DISCLOSURE_GLYPH_OPEN,
-  DOOR_CLOSE_GLYPH,
-  DOOR_GLYPH,
-} from "./glyph-library.js";
 // [LAW:one-source-of-truth] candybar-settings-ui-aok.1 — THE global settings
 // menu: one disclosure that every rendered bar carries, whatever the config
 // says — presets, edit mode, and the value controls are reachable from any
@@ -44,7 +38,7 @@ import {
 
 import { qualifiedLook } from "./placement-identity.js";
 import {
-  ABOUT_BUTTON,
+  ABOUT_TRIGGER,
   OUTSIDE_ABOUT,
   aboutMenu,
   STARTUP_PREVIEW,
@@ -87,8 +81,14 @@ import {
   disclosureTerm,
   disclosureTrigger,
   disclosureTriggerCall,
+  openDisclosureRef,
   templateLiteral,
 } from "./disclosure.js";
+import {
+  DISCLOSURE_GLYPH_OPEN,
+  DOOR_CLOSE_GLYPH,
+  DOOR_GLYPH,
+} from "./glyph-library.js";
 import { LEVEL_KEY, levelMember } from "./view-level.js";
 import {
   EDIT_MODE_REF,
@@ -221,6 +221,11 @@ const SAVE_SEG = `${SETTINGS_NS}save`;
 const PRESET_SAVE = `${SETTINGS_NS}preset.save`;
 const PRESET_SAVE_UNAVAILABLE = `${SETTINGS_NS}preset.saveUnavailable`;
 const PRESET_DELETE = `${SETTINGS_NS}preset.delete`;
+// A default emoji (Emoji_Presentation), so rich-js measures it the two cells a
+// terminal draws: the wastebasket U+1F5D1 is text-default, measured one cell,
+// and its VS16 form is honoured unevenly (kgr; test/glyph-width.test.ts).
+export const PRESET_DELETE_GLYPH = "🚮";
+
 // [LAW:one-source-of-truth] A control's names, derived from its setting's
 // name — the segment that shows it, the action it writes through, and the
 // action its ↺ resets — so a control can never name a segment whose action
@@ -662,11 +667,7 @@ const HAS_OTHER_LAYER = writableLayers(
 // whose body is the level choices.
 const SAVE_MENU_KEY = `${SETTINGS_NS}saveMenu`;
 const SAVE_MENU_TOGGLE = `${SAVE_MENU_KEY}.toggle`;
-const SAVE_MENU_REF: DisclosureRef = {
-  variable: SAVE_MENU_KEY,
-  key: SAVE_MENU_KEY,
-  member: DISCLOSURE_OPEN,
-};
+const SAVE_MENU_REF = openDisclosureRef(SAVE_MENU_KEY);
 // A level choice asks for its level on the level key, as a level group does;
 // the save cell's name is its asker, which no group name can spell (the loader
 // admits only an identifier as a group name), so no group of the user's opens
@@ -1130,7 +1131,7 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
         template:
           `{{ $door := ${disclosureTriggerCall(SETTINGS_ANCHOR, templateLiteral(doorGlyph), templateLiteral(DOOR_CLOSE_GLYPH))} }}` +
           `{{ if ${disclosureTerm(SETTINGS_REF)} }}` +
-          `{{ fg (errorRedOn (bgOf)) $door }} ${ABOUT_BUTTON}` +
+          `{{ fg (errorRedOn (bgOf)) $door }} ${ABOUT_TRIGGER}` +
           `{{ else }}{{ $door }}{{ end }}` +
           DIAGNOSTICS_INDICATOR,
       },

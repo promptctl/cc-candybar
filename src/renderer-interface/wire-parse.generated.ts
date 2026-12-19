@@ -460,6 +460,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "locale",
   "location",
   "locations",
+  "macKeyboard",
   "main",
   "malformed",
   "managedFolders",
@@ -724,6 +725,7 @@ export const WIRE_FIELDS: ReadonlySet<string> = new Set([
   "window",
   "windowIssue",
   "windowPlacement",
+  "windowRows",
   "windowShown",
   "windowSize",
   "within",
@@ -1014,7 +1016,13 @@ const C123 = w.literal("task-threw");
 const C124 = w.literal("store-load");
 const C125 = w.literal("unclassified");
 const C126 = w.literal("saturated");
-const C127 = new Set(["windowIssue", "windowShown", "stripRows"]);
+const C127 = new Set([
+  "macKeyboard",
+  "windowIssue",
+  "windowShown",
+  "windowRows",
+  "stripRows",
+]);
 const C128 = new Set(["origin", "config", "retained"]);
 const C129 = new Set(["projectDir", "cwd", "target"]);
 const C130 = w.literal("unknown");
@@ -3111,8 +3119,10 @@ function read_StripRows(v: unknown): StripRows {
 function read_DisplayFacts(v: unknown): DisplayFacts {
   const o = w.closedFields(v, C127);
   return {
+    ...w.optional(o, "macKeyboard", w.boolean),
     windowIssue: w.field(o, "windowIssue", w.string),
     ...w.optional(o, "windowShown", w.boolean),
+    ...w.optional(o, "windowRows", w.number),
     ...w.optional(o, "stripRows", read_StripRows),
   };
 }

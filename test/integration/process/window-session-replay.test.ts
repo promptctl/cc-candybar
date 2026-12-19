@@ -145,7 +145,7 @@ describeChrome("Chrome window replay", () => {
   test("a clipped menu fails even when the requested line height matches", async () => {
     const result = await play(
       recordPath,
-      "@media (height:80px){main .row {height:16px !important}}",
+      "main:has(.row:nth-child(6)) .row {height:1.125lh !important}",
     );
     expect(result.ok).toBe(false);
     expect(result.error).toMatch(/final menu rows do not fit|rowHeights/);

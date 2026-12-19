@@ -1,3 +1,9 @@
+## [1.302.0](https://github.com/promptctl/cc-candybar/compare/v1.301.0...v1.302.0) (2026-12-18)
+
+### Features
+
+* **menu:** group animation previews and try extra segments in Debug ([#1172](https://github.com/promptctl/cc-candybar/issues/1172)) ([2bb45c5](https://github.com/promptctl/cc-candybar/commit/2bb45c5753c75373d4112584510833f6e667b170))
+
 ## [1.301.0](https://github.com/promptctl/cc-candybar/compare/v1.300.1...v1.301.0) (2026-12-18)
 
 ### Features

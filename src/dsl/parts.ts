@@ -112,6 +112,8 @@ import {
 } from "../themes/decor.js";
 import {
   layoutRows,
+  within,
+  type Visibility,
   type CompiledNode,
   type CompiledSegmentNode,
   type CompiledSegments,
@@ -698,10 +700,10 @@ export class ViewParts {
     });
   }
 
-  // A layout node's own `when`, as the walk asks it.
-  gate(node: CompiledNode): Gate {
+  // [LAW:single-enforcer] A hidden parent suppresses the read itself.
+  gate(node: CompiledNode, parent: Visibility): Gate {
     const { when } = node;
-    if (when === undefined) return gateOf(when, this.scope);
+    if (parent.kind === "hidden" || when === undefined) return parent;
     let part = this.gates.get(node);
     if (part === undefined) {
       part = this.drawPart("when", this.readsInstant(when), () =>
@@ -711,7 +713,7 @@ export class ViewParts {
       );
       this.gates.set(node, part);
     }
-    return part.read();
+    return within(parent, part.read());
   }
 
   placement(node: CompiledSegmentNode): PlacementParts {
@@ -853,7 +855,7 @@ export class ViewParts {
   // part of it, while a name label stands in for its segment
   // (`arrangedSegment`).
   private shown(node: CompiledNode): boolean {
-    const gate = this.gate(node);
+    const gate = this.gate(node, SHOWN);
     if (node.kind === "container")
       return gate.kind === "shown" || gate.kind === "pending";
     if (arrangedSegment(node.name) === undefined) return false;
