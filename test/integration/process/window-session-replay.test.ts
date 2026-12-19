@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { stageWindowReplay } from "../../helpers/stage-window-replay";
 import { testDir } from "../../helpers/test-end";
 
+// The captured About glyph was updated to the shared glyph in glyph-library.ts.
 const fixturePath = "test/fixtures/window-session.json.gz";
 const recordPath = process.env.CANDYBAR_REPLAY_INPUT ?? fixturePath;
 
