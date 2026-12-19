@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1181",
+      "ref": "refs/pull/1181/merge",
+      "sha": "058cc6ec5ed57f5992d8f8900ed043291f47c754",
+      "timestamp": "2026-12-19T17:01:59.786Z",
+      "commits": [
+        {
+          "sha": "058cc6ec5ed57f5992d8f8900ed043291f47c754",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T10:00:33-07:00",
+          "message": "Merge 8e859473d67187ca968a59580ab7e77b4e5b6e4c into 44dd98eebd8b50bf37fca4216a6a603bfee2eb9c\n"
+        },
+        {
+          "sha": "8e859473d67187ca968a59580ab7e77b4e5b6e4c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T09:59:11-07:00",
+          "message": "Test menu capabilities across state, DSL and rendering\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "44dd98eebd8b50bf37fca4216a6a603bfee2eb9c",
