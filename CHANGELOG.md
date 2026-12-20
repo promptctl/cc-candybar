@@ -1,3 +1,9 @@
+## [1.304.10](https://github.com/promptctl/cc-candybar/compare/v1.304.9...v1.304.10) (2026-12-20)
+
+### Bug Fixes
+
+* **launch:** launched agents side by side each keep a bar true to their own session for its whole life ([#1197](https://github.com/promptctl/cc-candybar/issues/1197)) ([a6c0c80](https://github.com/promptctl/cc-candybar/commit/a6c0c803aad7efb90ffb4a17e2fb64f9df270e65))
+
 ## [1.304.9](https://github.com/promptctl/cc-candybar/compare/v1.304.8...v1.304.9) (2026-12-20)
 
 ### Bug Fixes
