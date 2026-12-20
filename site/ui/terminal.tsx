@@ -7,7 +7,7 @@ import { download } from "./download";
 import { Picker, PickLabel, Inspection, Target, type Selection } from "./inspect";
 import { Icon } from "./icons";
 import type { Player, Screen } from "./player";
-import { available, binding, pageBar, useSettled, type BarSurface } from "./controls";
+import { available, binding, pageBar, usePresses, useSettled, type BarSurface } from "./controls";
 import { Bar } from "./bar";
 
 const elapsed = (n: number) => Math.floor(n / 60) + ":" + String(Math.floor(n) % 60).padStart(2, "0");
@@ -244,6 +244,7 @@ function Inspector({
 }) {
   const display = surface?.display;
   const settled = useSettled(player);
+  usePresses(player);
   const links = display?.lines.flatMap(line => line.flatMap(cell =>
     cell.link && available(settled, cell) ? [{ key: binding(cell), link: cell.link }] : [])) ?? [];
   const keys = useKeys(links.map(({key}) => key));
@@ -298,7 +299,7 @@ function Inspector({
         </p>
         {surface && links.map(({link, key}, i) => (
           <div className="destination" key={key + "/" + keys[i]}>
-            <button onPointerDown={player.pressed} onClick={(event) => player.activate(surface, link, event)}>{link.label || "Space"}</button>
+            <button onClick={(event) => player.activate(surface, link, event)}>{link.label || "Space"}</button>
             <span>{link.description}</span>
           </div>
         ))}

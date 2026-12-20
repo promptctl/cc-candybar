@@ -2,23 +2,19 @@ import { controls, type BarSurface } from "./controls";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import type { Cell, Display, Guide, Playback } from "../guide-api";
 import type { LiveSource } from "../activity";
+import { Presses } from "./presses";
 
 // The click, middle click or context menu that asks for an activation, as
 // the control that received it saw it.
 export type Activation = { currentTarget: Element; nativeEvent: MouseEvent };
-// A pointer going down on a control, as that control received it.
-export type Press = { currentTarget: Element; pointerId: number; pointerType: string; isPrimary: boolean };
 
-// [LAW:parse-dont-validate] Which pointer an activation names: its id, one
-// it leaves unnamed, or none it can be attributed to. Pointer Events name
-// the pointer, and give Enter, assistive technology or click() the id -1.
-// A plain MouseEvent names none: a click with a count came from a pointer,
-// while a key's click or such an engine's context menu cannot be told from
-// a request no pointer made, and passes as one.
-function pointerOf(event: MouseEvent): number | "unnamed" | null {
-  if (event instanceof PointerEvent) return event.pointerId === -1 ? null : event.pointerId;
-  return event.detail > 0 ? "unnamed" : null;
-}
+// Whether a pointer made an activation. Pointer Events give Enter,
+// assistive technology and click() the pointerId -1. A plain MouseEvent
+// from a pointer carries a click count, while a key's click or such an
+// engine's context menu cannot be told from a request no pointer made, and
+// passes as one. Which pointer made it is the pointer stream's to say.
+const byPointer = (event: MouseEvent) =>
+  event instanceof PointerEvent ? event.pointerId !== -1 : event.detail > 0;
 
 export interface Screen {
   time: Playback | null;
@@ -40,10 +36,7 @@ export class Player {
   private visible = true;
   private drawing = false;
   private hoverOwner?: BarSurface;
-  // [LAW:no-ambient-temporal-coupling] The control the primary pointer of
-  // each type last went down on. Only a primary pointer makes a click, and
-  // a type's next primary press comes once every pointer of it is up.
-  private presses = new Map<string, { pointerId: number; control: Element }>();
+  readonly presses = new Presses();
 
   constructor(
     private guide: Guide,
@@ -98,12 +91,6 @@ export class Player {
     });
   }
 
-  // Each control records its own press here, so a bar replaced while a
-  // pointer is down cannot drop it.
-  readonly pressed = ({ currentTarget, pointerId, pointerType, isPrimary }: Press) => {
-    if (isPrimary) this.presses.set(pointerType, { pointerId, control: currentTarget });
-  };
-
   // [LAW:single-enforcer] Picking a segment and following a link are
   // explicit requests. Report a stale target for either: a drawing that is
   // no longer current, or a control that took the place of the one its
@@ -138,16 +125,13 @@ export class Player {
     );
   }
 
-  // Only a pointer's activation has a press to match: the control that
-  // pointer went down on. [LAW:locality-or-seam] Comparing elements finds a
-  // replacement because the bar keys each action button by its binding, so
-  // ↶ Undo never reuses ■ Stop's element.
+  // [LAW:locality-or-seam] A press inside the control finds a replacement
+  // because the bar keys each action button by its binding, so ↶ Undo never
+  // reuses ■ Stop's element.
   private pressedOn({ currentTarget, nativeEvent }: Activation) {
-    const pointer = pointerOf(nativeEvent);
-    if (pointer === null) return true;
-    return [...this.presses.values()].some(
-      (press) => press.control === currentTarget && (pointer === "unnamed" || press.pointerId === pointer),
-    );
+    // [LAW:dataflow-not-control-flow] exception: an activation no pointer
+    // made has no press to answer, and only the event's conventions say so.
+    return !byPointer(nativeEvent) || this.presses.began(currentTarget);
   }
 
   failed(error: unknown) {
