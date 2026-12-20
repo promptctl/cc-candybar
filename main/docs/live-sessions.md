@@ -88,7 +88,7 @@ Here is the context meter in the service kit. Use it inside a segment that has a
 
 `webMeter value capacity` fills up to the observed fraction. Qwen uses the same helper with the worker’s loading fraction and a capacity of 1. The edge holds when loading stalls. For work with no known total use `{{ webFlow .beat }}` while busy. Change the numeric beat on output to brighten the band. Stream chunks do not count as tokens. Only completed usage reports change the totals.
 
-WebKit draws the light over a fitted segment. The browser motion layer sends CSS `oklch()` colors to a Display P3 canvas where supported. The terminal receives RGB at its configured color depth. Keep the text alongside the effects so a still frame tells the same story.
+WebKit draws the light across a fitted segment and behind its text, so a reading keeps its contrast in any palette, even where a stalled meter's edge or a reduced-motion band rests on it. The browser motion layer sends CSS `oklch()` colors to a Display P3 canvas where supported. The terminal receives RGB at its configured color depth. Keep the text alongside the effects so a still frame tells the same story.
 
 ### Animate an ANSI statusline
 
