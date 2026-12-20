@@ -4,15 +4,22 @@
     {
       "version": "pr-1199",
       "ref": "refs/pull/1199/merge",
-      "sha": "213b49d17735f5efc4f08025ea67de40a44473c5",
-      "timestamp": "2026-12-20T17:29:01.805Z",
+      "sha": "10eb4b294c8eb29fbffa4460db06d8a07b19cf58",
+      "timestamp": "2026-12-20T17:34:29.093Z",
       "commits": [
         {
-          "sha": "213b49d17735f5efc4f08025ea67de40a44473c5",
+          "sha": "10eb4b294c8eb29fbffa4460db06d8a07b19cf58",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T17:27:08Z",
-          "message": "Merge 5d3e68f558c99cbb87222624334930e1910fdfa0 into 942ea8ca1d10e0eceffdd70e404c3803d2a0a5e3\n"
+          "timestamp": "2026-12-20T17:32:48Z",
+          "message": "Merge 9090cbbb0c27325dd8be0917fac678e33dc4f27c into 942ea8ca1d10e0eceffdd70e404c3803d2a0a5e3\n"
+        },
+        {
+          "sha": "9090cbbb0c27325dd8be0917fac678e33dc4f27c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T10:32:39-07:00",
+          "message": "test(motion): the page's player listens through reduced motion, so that step sees a change it must not light\n\nStopping the player ends the display's lifetime, so a step after it took\nits change as a first observation and stayed dark with motion allowed.\n"
         },
         {
           "sha": "5d3e68f558c99cbb87222624334930e1910fdfa0",
