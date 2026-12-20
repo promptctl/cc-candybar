@@ -6,8 +6,8 @@
 import { parseArgs } from "node:util";
 import { isAbsolute, resolve } from "node:path";
 import { explicitConfigPath, type UserHome } from "../utils/user-path";
-import { agentForHook, agentOf } from "../agents/registry.js";
-import { birthOf, launchableOf } from "../agents/launch.js";
+import { agentForHook, startableAgentOf } from "../agents/registry.js";
+import { birthOf } from "../agents/launch.js";
 import type { AgentDefinition, LaunchableAgent } from "../agents/types.js";
 import type { LaunchFacts } from "./launched-sessions.js";
 import { environmentHints } from "../client-hints";
@@ -502,12 +502,13 @@ export function checkLaunchRequest(
   lookup: Pick<EnvironmentLookup, "accountHome">,
 ): CheckedLaunch {
   const named: unknown = req.agent;
-  const agent = typeof named === "string" ? agentOf(named) : null;
-  const launchable = agent === null ? null : launchableOf(agent);
-  if (agent === null || launchable === null)
+  const startable =
+    typeof named === "string" ? startableAgentOf(named) : undefined;
+  if (startable === undefined)
     return launchRefused(
       `launch names ${JSON.stringify(named)}, which is no agent candybar can start`,
     );
+  const { definition: agent, launchable } = startable;
   const pid = sanitizePid(req.pid);
   if (pid === undefined)
     return launchRefused(
