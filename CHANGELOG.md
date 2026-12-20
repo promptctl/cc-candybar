@@ -1,3 +1,9 @@
+## [1.304.7](https://github.com/promptctl/cc-candybar/compare/v1.304.6...v1.304.7) (2026-12-20)
+
+### Bug Fixes
+
+* **site:** a pointer's activation runs only on the control that pointer went down on ([#1192](https://github.com/promptctl/cc-candybar/issues/1192)) ([e704377](https://github.com/promptctl/cc-candybar/commit/e704377be00b54b9f330f17f19a8b6ef9461c97d))
+
 ## [1.304.6](https://github.com/promptctl/cc-candybar/compare/v1.304.5...v1.304.6) (2026-12-20)
 
 ### Bug Fixes
