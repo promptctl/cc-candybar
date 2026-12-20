@@ -52,7 +52,13 @@ export async function probeGuide(...scenarios: string[]) {
       const use = (name, time) => {
         assert.deepEqual(guide.apply(example("recipes/" + name + ".json5"), time), []);
       };
-      const motion=(display,label)=>display.fragments.flat().find(part=>part.reading?.value.includes(label))?.reading?.motion;
+      // The reading whose value holds label, failing when none does.
+      const reading=(display,label)=>{
+        const found=display.fragments.flat().find(part=>part.reading?.value.includes(label))?.reading;
+        if(!found) throw new Error("No reading holds " + JSON.stringify(label) + " in " + text(display));
+        return found;
+      };
+      const motion=(display,label)=>reading(display,label).motion;
       const until = async value => {
         console.error("waiting for " + value);
         for (let attempt=0;;attempt++) {
