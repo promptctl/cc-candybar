@@ -52,7 +52,7 @@ import { restartTarget, type RestartKeys } from "../agents/restart-target.js";
 import type { PaneProcess } from "./pane-visibility.js";
 import type { SourceEdges } from "./tmux-source-authority.js";
 
-const NATIVE_HANDOFF = "candybar-attach-session-v6";
+const NATIVE_HANDOFF = "candybar-attach-session-v7";
 const ATTACH_SESSION = "attach-session";
 // Mirrored in rust-client/src/attach_session.rs by check-protocol.
 const HELPER_SAYS = {
@@ -431,7 +431,6 @@ async function relaunchInTurn(task: Relaunch): Promise<void> {
     const plan = JSON.stringify({
       agent: req.sighting.agent,
       program: binary,
-      session: sid,
       cwd: commands.resume.dir,
       env: [
         ...FRESH_AGENT_UNSET.map((name) => [name, null]),

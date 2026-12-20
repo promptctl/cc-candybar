@@ -473,7 +473,7 @@ function surroundingsOf(
 
 // [LAW:types-are-the-program] A launch past its checkpoint: the launch the
 // host holds, and the session its agent is born as, which a birth sights and
-// a hold does not, since the host already heard of its sessions.
+// a hold does not, since a hold says nothing of where its agent is.
 export type CheckedLaunch =
   | {
       readonly ok: true;
@@ -525,24 +525,14 @@ export function checkLaunchRequest(
     return launchRefused(
       `launch 'launched' is a birth or a hold: got ${JSON.stringify(launched)}`,
     );
-  if (kind === "hold") {
-    const { sessions } = launched;
-    const parsed = Array.isArray(sessions)
-      ? sessions.map((id: unknown) =>
-          typeof id === "string" ? parseSessionId(id) : null,
-        )
-      : [];
-    const ids = parsed.flatMap((id) => (id?.ok ? [id.id] : []));
-    return ids.length === 0 || ids.length !== parsed.length
-      ? launchRefused(
-          `launch 'sessions' is a non-empty list of session ids: ${JSON.stringify(sessions)}`,
-        )
-      : {
-          ok: true,
-          launch: { agent: agent.id, pid, launchId, sessions: ids },
-          birth: null,
-        };
-  }
+  // A hold carries only that the launch stands. A launcher of an earlier
+  // build still names sessions in it, which say nothing the host reads.
+  if (kind === "hold")
+    return {
+      ok: true,
+      launch: { agent: agent.id, pid, launchId, born: null },
+      birth: null,
+    };
   const birth = checkBirth(launched, agent, launchable, pid, launchId, lookup);
   return "problem" in birth
     ? launchRefused(birth.problem)
@@ -552,7 +542,7 @@ export function checkLaunchRequest(
           agent: agent.id,
           pid,
           launchId,
-          sessions: [birth.req.sighting.sessionId],
+          born: birth.req.sighting.sessionId,
         },
         birth,
       };

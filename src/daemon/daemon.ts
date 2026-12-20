@@ -1010,7 +1010,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     // another agent's process. A sighting that names no process makes no
     // claim, and a parentPid the checkpoint refused is shown in the bar by
     // the refused-hints report.
-    const claim: SourceClaim | null = launches.claimOf(req.sighting);
+    const claim: SourceClaim | null = launches.claimOf(
+      req.sighting,
+      req.hints.launchId,
+    );
     if (pane && claim && interestedSources.has(paneKey(pane))) {
       clock.detach(`confirm source ${pane.pane}`, () =>
         authority.report(pane, claim),
@@ -1730,7 +1733,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           home: host.home,
           searchPath: context.environment.PATH,
           launcher,
-          release: () => launches.release(sid),
+          release: () =>
+            launches.release(sid, {
+              pid,
+              launchId: latest()?.hints.launchId,
+            }),
           launchId: randomUUID(),
           clock,
           alive: (pid) => inputs.probe.alive(pid),
