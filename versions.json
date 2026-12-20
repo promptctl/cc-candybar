@@ -4,15 +4,22 @@
     {
       "version": "pr-1192",
       "ref": "refs/pull/1192/merge",
-      "sha": "c240ead0dd0372d57d2f119bc0136615eaa7f1ae",
-      "timestamp": "2026-12-20T07:41:57.516Z",
+      "sha": "f64afea3e85d1ce8cd3587f95dd7648ec0e8f7bf",
+      "timestamp": "2026-12-20T07:52:16.180Z",
       "commits": [
         {
-          "sha": "c240ead0dd0372d57d2f119bc0136615eaa7f1ae",
+          "sha": "f64afea3e85d1ce8cd3587f95dd7648ec0e8f7bf",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T07:40:12Z",
-          "message": "Merge b0c7b073c655a05940bd7d2533977b5655c1bd50 into cfdb04fce44ee932229d492f9c9e21275e867db0\n"
+          "timestamp": "2026-12-20T07:50:48Z",
+          "message": "Merge 88307d7ce8bd933634a43bf8260f45664d4e7779 into cfdb04fce44ee932229d492f9c9e21275e867db0\n"
+        },
+        {
+          "sha": "88307d7ce8bd933634a43bf8260f45664d4e7779",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T00:50:36-07:00",
+          "message": "refactor(site): one call starts the player's pointer watch, and the press rules say what decides\n\nlisten() and the test workspace both start the watch through\nwatchPointers(), so the Presses field is private. Only primary pointers'\nevents are read, filtered in one place. A context menu that is a Pointer\nEvent is a pointer's, since the bar's button map already drops the menu\nkey's and a long press's, so the dead pointerId test goes. The\norder-dependence of attribution is marked as the exception it is, with\nits bound.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
         },
         {
           "sha": "b0c7b073c655a05940bd7d2533977b5655c1bd50",
