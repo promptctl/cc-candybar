@@ -1,96 +1,147 @@
-import type { Examples, Guide } from "../../site/guide-api";
-import { mount } from "../../site/ui/index";
-import { middle, nextFrame, type Point } from "./workspace";
+import { click, drag, key, typed, until, type Point } from "./runner";
 
-// [LAW:no-ambient-temporal-coupling] Each wait names what it waits for and
-// ends when the page shows it, so an overrun says which context stalled.
-async function until<T>(what: string, find: () => T | null | undefined | false): Promise<T> {
-  for (let frame = 0; frame < 300; frame++) {
-    const found = find();
-    if (found) return found;
-    await nextFrame();
-  }
-  throw Error("Never saw " + what);
-}
+// The phase runs on the built homepage, which boots itself, so it reads the
+// page only through its DOM and moves it only through the browser's input.
 
-const centre = (element: Element) => middle(element.getBoundingClientRect());
+const centre = (element: Element): Point => {
+  const { x, y, width, height } = element.getBoundingClientRect();
+  return { x: x + width / 2, y: y + height / 2 };
+};
 const named = (element: Element | null) =>
-  element ? `${element.tagName.toLowerCase()}.${element.className} "${element.textContent!.slice(0, 40)}"` : "nothing";
+  element ? `${element.tagName.toLowerCase()}.${element.className} "${element.textContent!.trim().slice(0, 40)}"` : "nothing";
+const whole = (value: number) => Math.abs(value - Math.round(value)) < 0.05;
+const notice = () => document.getElementById("notice")!;
+const fail = (message: string) => Error(`${message} in a ${innerWidth}×${innerHeight} window`);
 
-// A mouse click as Chrome delivers it to whatever is drawn at a point.
-function click(at: Point) {
-  const target = document.elementFromPoint(at.x, at.y);
-  if (!target) throw Error(`Nothing is drawn at ${at.x}, ${at.y}`);
-  const init = { bubbles: true, cancelable: true, composed: true, clientX: at.x, clientY: at.y, pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0 };
-  target.dispatchEvent(new PointerEvent("pointerdown", init));
-  target.dispatchEvent(new PointerEvent("pointerup", init));
-  target.dispatchEvent(new PointerEvent("click", { ...init, detail: 1 }));
+// A visitor's click on a control: they scroll it into view and press its
+// centre. A press that would reach something else fails here, by name,
+// rather than acting on whatever is drawn there.
+async function press(element: Element) {
+  element.scrollIntoView({ block: "nearest", inline: "nearest" });
+  const at = centre(element);
+  const hit = document.elementFromPoint(at.x, at.y);
+  if (!hit || !element.contains(hit)) throw fail(`A press on ${named(element)} would reach ${named(hit)}`);
+  await click(at);
 }
 
 // A choice in a select, as the browser reports it to the page.
 function choose(select: HTMLSelectElement, value: string) {
   select.value = value;
+  if (select.value !== value) throw Error(`The font size has no option ${JSON.stringify(value)}`);
   select.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
 // [LAW:verifiable-goals] The Afterglow page, as a visitor opens it, keeps
-// its bar an instrument through everything around it: the tutorial, Inspect
-// and a font change, maximizing the site and returning by the green light
-// or Escape, moving and minimizing the floating terminal, and minimizing
-// the project. After each, every control the bar shows is visible and is
-// what a press at its centre reaches, a pointer's click and the keyboard
-// each run its action, and it is the same session with the draft the
-// visitor typed. A minimized window leaves nothing to press.
-export async function afterglow(guide: Guide, examples: Examples) {
-  mount(guide, examples, false);
-  const lab = await until("the workspace", () => document.querySelector<HTMLDialogElement>("dialog.lab"));
-  const fail = (message: string) => Error(`${message} in a ${innerWidth}×${innerHeight} window`);
-  const launch = await until("the launch button", () =>
-    Array.from(lab.querySelectorAll<HTMLButtonElement>(".launch button")).find(button => !button.disabled));
-  launch.click();
-  const notice = document.getElementById("notice")!;
-  const controls = () => Array.from(lab.querySelectorAll<HTMLButtonElement>(".grid-links button:enabled"));
-  const health = (context: string) => until("the /health control " + context, () =>
-    controls().find(button => button.textContent!.includes("/health")));
-  await health("after launch");
+// its bar an instrument through everything around it: the tutorial's cards,
+// an Inspect pick and a font change, maximizing the site and returning by
+// the green light or by Escape, dragging the floating terminal by its grip,
+// and minimizing the floating terminal and the project. After each, the bar
+// lies on the rows the terminal reserves for it now, every control it shows
+// is visible and is what a press at its centre reaches, a pointer's click
+// and the keyboard each run its action, and it is the same session with the
+// draft the visitor typed. A minimized window answers a press only on its
+// title strip.
+export async function afterglow() {
+  await until("the workspace", () => !!document.querySelector("dialog.lab"));
+  const lab = document.querySelector<HTMLDialogElement>("dialog.lab")!;
+  const launch = () => lab.querySelector<HTMLButtonElement>(".launch button:enabled");
+  await until("the launch button", () => !!launch());
+  await press(launch()!);
+  await until("the launch screen to give way to the workspace", () => !lab.querySelector(".launch"));
+  const controls = () => Array.from(lab.querySelectorAll<HTMLButtonElement>(".agent-shell > .grid-links button:enabled"));
+  const health = () => controls().find(button => button.textContent!.includes("/health"));
+  await until("the /health control after launch", () => !!health());
+
+  // Everything the page tells the visitor, in order. A local action such as
+  // /health's probe tells its outcome within the task of the click that ran
+  // it, so once a click has been dispatched, what it ran has been told.
+  const told: string[] = [];
+  new MutationObserver(() => told.push(notice().textContent!)).observe(notice(), { subtree: true, childList: true, characterData: true });
+  const ran = (since: number) => told.slice(since).filter(text => text.startsWith("Activated "));
 
   // The visitor's draft waits in the prompt through every context.
   const terminal = lab.querySelector(".xterm")!;
   const draft = "keep this draft";
-  terminal.querySelector("textarea")!.dispatchEvent(new InputEvent("input", { data: draft, inputType: "insertText" }));
+  await until("the prompt to take focus", () => terminal.contains(document.activeElement));
+  await typed(draft);
   await until("the draft in the prompt", () => terminal.querySelector(".xterm-rows")!.textContent!.includes(draft));
 
-  async function activated(what: string, act: () => void) {
-    notice.replaceChildren();
-    act();
-    await until(what + " to run its action", () => notice.textContent!.startsWith("Activated "))
-      .catch(() => { throw fail(`${what} ran nothing; the notice says ${JSON.stringify(notice.textContent)}`); });
+  async function activated(what: string, act: () => Promise<unknown>) {
+    const since = told.length;
+    await act();
+    if (ran(since).length !== 1) throw fail(`${what} ran ${ran(since).length} actions; the page told ${JSON.stringify(told.slice(since))}`);
+  }
+
+  // [LAW:one-source-of-truth] Where the bar belongs is where the terminal
+  // reserves it now: whole rows of its current screen, at its current row
+  // pitch, with no terminal text under them. A bar a layout change left
+  // where it was still lies over the terminal and is still topmost at its
+  // own centre, so only the terminal's own geometry can tell it is stale.
+  // And the terminal is current only once it draws in its pane's font and
+  // fills the pane. The pane follows the page's layout and font at once; the
+  // terminal takes them at its next paint, and the bar after it. Until then
+  // the old terminal and its bar still agree with each other.
+  const shell = lab.querySelector(".agent-shell")!;
+  const host = shell.querySelector<HTMLElement>(".shell-host")!;
+  const rows = () => Array.from(shell.querySelectorAll(".xterm-rows > div"));
+  const screen = () => shell.querySelector(".xterm-screen")!.getBoundingClientRect();
+  // As xterm's fit sizes it: whole rows, less than one row short of the pane.
+  function unfitted() {
+    const drawn = getComputedStyle(shell.querySelector(".xterm-rows")!).fontSize;
+    const font = getComputedStyle(host).fontSize;
+    if (drawn !== font) return `The terminal draws at ${drawn} in a pane set to ${font}`;
+    const { height } = screen();
+    const pitch = height / rows().length;
+    const xterm = getComputedStyle(shell.querySelector(".xterm")!);
+    const pane = parseFloat(getComputedStyle(host).height) - parseFloat(xterm.paddingTop) - parseFloat(xterm.paddingBottom);
+    return height > pane + 0.5 || pane - height >= pitch
+      ? `The terminal's ${rows().length} rows of ${pitch.toFixed(2)} px do not fill its ${pane.toFixed(1)} px pane`
+      : "";
+  }
+  function misplaced() {
+    const bar = shell.querySelector(":scope > .grid-links");
+    if (!bar) return "The terminal shows no bar";
+    const unfit = unfitted();
+    if (unfit) return unfit;
+    const terminalRows = rows();
+    const { top, left, width, height } = screen();
+    const pitch = height / terminalRows.length;
+    const box = bar.getBoundingClientRect();
+    const lineHeight = parseFloat(getComputedStyle(bar).lineHeight);
+    const first = (box.top - top) / pitch;
+    const count = box.height / pitch;
+    if (Math.abs(box.left - left) > 1 || Math.abs(box.width - width) > 1 || Math.abs(lineHeight - pitch) > 0.5 ||
+        !whole(first) || !whole(count) || Math.round(count) < 1 || Math.round(first) < 0 || Math.round(first + count) > terminalRows.length)
+      return `The bar at ${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}×${Math.round(box.height)} in ${lineHeight} px lines ` +
+        `is not on the terminal's ${terminalRows.length} rows of ${pitch.toFixed(2)} px at ${Math.round(left)},${Math.round(top)} ${Math.round(width)} wide`;
+    const ink = terminalRows.slice(Math.round(first), Math.round(first + count)).find(row => row.textContent!.trim());
+    if (ink) return `The bar lies over the terminal's text ${JSON.stringify(ink.textContent!.trim().slice(0, 40))}`;
+    if (!health()) return "The bar shows no /health control";
+    for (const button of controls()) {
+      if (!button.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+        return `${named(button)} is pressable but not visible`;
+      const { x, y } = centre(button);
+      const hit = document.elementFromPoint(x, y);
+      if (hit?.closest("button") !== button) return `${named(button)} is under ${named(hit)}`;
+    }
+    return "";
   }
 
   async function operable(context: string) {
-    // The first frame after a change in layout can still show the bar
-    // where it was; the next publication must put each control back.
-    function misplaced() {
-      for (const button of controls()) {
-        button.scrollIntoView({ block: "nearest", inline: "nearest" });
-        if (!button.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
-          return `${named(button)} is pressable but not visible`;
-        const hit = document.elementFromPoint(centre(button).x, centre(button).y);
-        if (hit?.closest("button") !== button) return `${named(button)} is under ${named(hit)}`;
-      }
-      return controls().some(button => button.textContent!.includes("/health")) ? "" : "The bar shows no /health control";
-    }
+    // The visitor looks at the foot of the terminal, where its bar is.
+    shell.scrollIntoView({ block: "end", inline: "nearest" });
     let miss = "";
-    for (let frame = 0; frame < 30 && (miss = misplaced()); frame++) await nextFrame();
-    if (miss) throw fail(miss + " " + context);
-    const probe = await health(context);
-    probe.scrollIntoView({ block: "nearest", inline: "nearest" });
-    await activated(`A click on /health ${context}`, () => click(centre(probe)));
-    (await health(context)).focus();
-    await activated(`Enter on /health ${context}`, () => (document.activeElement as HTMLButtonElement).click());
+    await until(`the bar on the terminal's rows with every control topmost ${context}`, () => {
+      const now = misplaced();
+      if (now && now !== miss) console.info(now);
+      miss = now;
+      return !now;
+    });
+    await activated(`a click on /health ${context}`, () => press(health()!));
+    health()!.focus();
+    await activated(`Enter on /health ${context}`, () => key("Enter"));
     const terminals = lab.querySelectorAll(".xterm");
-    if (terminals.length !== 1 || terminals[0] !== terminal || lab.querySelector(".launch"))
-      throw fail("The session was replaced " + context);
+    if (terminals.length !== 1 || terminals[0] !== terminal || lab.querySelector(".launch")) throw fail("The session was replaced " + context);
     if (!terminal.querySelector(".xterm-rows")!.textContent!.includes(draft)) throw fail("The draft was lost " + context);
   }
 
@@ -100,73 +151,90 @@ export async function afterglow(guide: Guide, examples: Examples) {
     const contents = Array.from(frame.children).filter(child => !child.matches(".window-bar"));
     const left = [...controls().filter(button => frame.contains(button)), ...contents].map(centre);
     const fold = frame.querySelector<HTMLButtonElement>(".fold-window")!;
-    fold.click();
+    await press(fold);
     await until(context, () => fold.getAttribute("aria-expanded") === "false");
-    for (const at of left) {
-      const hit = document.elementFromPoint(at.x, at.y);
+    for (const { x, y } of left) {
+      const hit = document.elementFromPoint(x, y);
       if (hit && frame.contains(hit) && !hit.closest(".window-bar"))
-        throw fail(`${context} left ${named(hit)} to press at ${Math.round(at.x)}, ${Math.round(at.y)}`);
+        throw fail(`${context} left ${named(hit)} to press at ${Math.round(x)}, ${Math.round(y)}`);
     }
-    fold.click();
-    await until("the restored window", () => fold.getAttribute("aria-expanded") === "true");
+    await press(fold);
+    await until(context + " restored", () => fold.getAttribute("aria-expanded") === "true");
   }
 
   await operable("after launch");
   const stoplight = (colour: string) => lab.querySelector<HTMLButtonElement>(".stoplight." + colour)!;
 
   // The tutorial's three cards, the second with its map over the workspace.
-  stoplight("yellow").click();
-  const next = () => until("the tutorial's next button", () =>
-    lab.querySelector<HTMLButtonElement>('.tour-next:not([aria-disabled="true"])'));
+  const next = () => lab.querySelector<HTMLButtonElement>('.tour-next:not([aria-disabled="true"])');
+  const advance = async () => {
+    await until("the tutorial's next button", () => !!next());
+    await press(next()!);
+  };
+  await press(stoplight("yellow"));
   await operable("on the tutorial's first card");
-  (await next()).click();
+  await advance();
   await until("the tutorial's map", () => lab.hasAttribute("data-map"));
   await operable("on the tutorial's map");
-  (await next()).click();
+  await advance();
   await until("the tutorial's last card", () => !lab.hasAttribute("data-map"));
   await operable("on the tutorial's last card");
-  (await next()).click();
+  await advance();
   await until("the tutorial's end", () => !lab.querySelector(".tour"));
   await operable("after the tutorial");
 
-  // Inspect picks a placement without running it, and its font size
-  // redraws the terminal and the bar.
-  lab.querySelector<HTMLButtonElement>("[data-inspect]")!.click();
-  const pick = await until("a placement to pick", () => lab.querySelector<HTMLButtonElement>(".grid-links button[data-pick]:enabled"));
-  notice.replaceChildren();
-  click(centre(pick));
-  const size = await until("the font size", () => document.querySelector<HTMLSelectElement>("#inspect .tools select"));
-  if (notice.textContent) throw fail("Picking a placement ran " + JSON.stringify(notice.textContent));
-  const host = lab.querySelector<HTMLElement>(".shell-host")!;
+  // Inspect picks /health. The bar Inspect draws carries no actions, so a
+  // pick has nothing to run; gestures.tsx holds the Player to that.
+  await press(lab.querySelector("[data-inspect]")!);
+  const pick = () => Array.from(lab.querySelectorAll(".agent-shell > .grid-links button[data-pick]:enabled"))
+    .find(button => button.textContent!.includes("/health"));
+  await until("/health to be pickable", () => !!pick());
+  await press(pick()!);
+
+  // The inspector's font size redraws the terminal and the bar. The visitor
+  // sets it at the inspector, which can leave the terminal out of view, and
+  // looks back at the terminal once it has taken the new size.
+  const size = () => document.querySelector<HTMLSelectElement>("#inspect .tools select");
+  await until("the font size", () => !!size());
   for (const [value, what] of [["20", "a 20 px font"], ["", "the automatic font"]] as const) {
+    size()!.scrollIntoView({ block: "nearest" });
     const before = getComputedStyle(host).fontSize;
-    choose(size, value);
+    choose(size()!, value);
     await until(what, () => getComputedStyle(host).fontSize !== before);
+    await until(`the terminal to fill its pane at ${what}`, () => !unfitted());
     await operable("at " + what);
   }
-  document.querySelector<HTMLButtonElement>("#inspect .close-inspect")!.click();
+  await press(document.querySelector("#inspect .close-inspect")!);
 
   // The project floats over the workspace beside the terminal.
   await minimized(lab.querySelector(".project-window.floating")!, "Minimizing the project");
   await operable("after the project is restored");
 
-  // Maximizing floats the same terminal over the site. The grip writes the
-  // window's place as two fractions of the free space, and synthetic
-  // pointers cannot take its capture, so the phase writes them as it does.
-  for (const leave of [() => stoplight("green").click(), () => lab.dispatchEvent(new Event("cancel", { cancelable: true }))]) {
-    stoplight("green").click();
-    const floating = await until("the floating terminal", () =>
-      lab.matches(":modal") && lab.querySelector<HTMLElement>(".session-window.floating"));
+  // Maximizing floats the same terminal over the site, and the green light
+  // or Escape returns to the workspace.
+  const ways = [["the green light", () => press(stoplight("green"))], ["Escape", () => key("Escape")]] as const;
+  for (const [way, leave] of ways) {
+    await press(stoplight("green"));
+    await until("the floating terminal", () => lab.matches(":modal") && !!lab.querySelector(".session-window.floating"));
+    const floating = lab.querySelector<HTMLElement>(".session-window.floating")!;
     await operable("over the maximized site");
-    for (const [across, down] of [["0%", "0%"], ["100%", "100%"], ["50%", "40%"]]) {
-      floating.style.setProperty("--across", across);
-      floating.style.setProperty("--down", down);
-      await operable(`with the floating terminal moved to ${across} across and ${down} down`);
+    // The grip carries the window to each corner of the free space and back.
+    for (const [corner, across, down] of [["top left", 0, 0], ["bottom right", 1, 1], ["middle", 0.5, 0.4]] as const) {
+      const area = floating.parentElement!.getBoundingClientRect();
+      const from = floating.getBoundingClientRect();
+      const to = { x: area.left + (area.width - from.width) * across, y: area.top + (area.height - from.height) * down };
+      const grip = centre(floating.querySelector(".window-grip")!);
+      await drag(grip, { x: grip.x + to.x - from.left, y: grip.y + to.y - from.top });
+      await until(`the floating terminal dragged to the ${corner}`, () => {
+        const box = floating.getBoundingClientRect();
+        return Math.abs(box.left - to.x) < 2 && Math.abs(box.top - to.y) < 2;
+      });
+      await operable(`with the floating terminal dragged to the ${corner}`);
     }
     await minimized(floating, "Minimizing the floating terminal");
     await operable("after the floating terminal is restored");
-    leave();
-    await until("the workspace again", () => !lab.matches(":modal"));
-    await operable("after returning from the maximized site");
+    await leave();
+    await until("the workspace again by " + way, () => !lab.matches(":modal"));
+    await operable("after returning by " + way);
   }
 }

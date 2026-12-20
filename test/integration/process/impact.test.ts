@@ -1,34 +1,59 @@
 import { buildSync } from "esbuild";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describeChrome, runChrome, type Page } from "../../helpers/chrome-replay";
 import { buildSite } from "../../helpers/pages-site";
 import { testDir } from "../../helpers/test-end";
 
 const phase = (name: string) => path.resolve("test/browser", name);
+const from = (name: string, module: string) => `import { ${name} } from ${JSON.stringify(module)};`;
 
-// A bare document the phases draw into.
-const PHASES: Page = {
+// A page the phases run on, and the imports that bring its phases in.
+type Stage = Page & { imports: string };
+
+// A bare document the phases draw into, over the guide built beside it.
+const PHASES: Stage = {
   html: () => '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="xterm.css"><body>Waiting for paint<script src="probe.js"></script>',
   query: "",
+  imports: [
+    from("guide", "./transport.js"),
+    from("installed", phase("installed-handoff.tsx")),
+    from("probe", phase("impact.tsx")),
+    from("recovery", phase("recovery.tsx")),
+    from("switchRenderers", phase("handoff.tsx")),
+    from("moving", phase("moving.tsx")),
+    from("gestures", phase("gestures.tsx")),
+  ].join("\n"),
 };
+
+// The built homepage as a visitor opens it on Qwen's recipe. It boots
+// itself, so its phase imports nothing of the site: a second copy of the
+// guide would run a second session beside the page's own. The phase's
+// script is classic, so it runs as the page parses, before the deferred
+// module boot, and sets the landing the runner reads after load.
+const homepage = (size?: Page["size"]): Stage => ({
+  html(site) {
+    const page = readFileSync(path.join(site, "index.html"), "utf8");
+    const boot = '<script type="module">';
+    if (page.split(boot).length !== 2) throw Error("Expected one module boot in the built homepage");
+    return page.replace(boot, '<script src="probe.js"></script>' + boot);
+  },
+  query: "?recipe=qwen",
+  size,
+  imports: from("afterglow", phase("afterglow.tsx")),
+});
 
 // Runs a chain of phases on one page in real time. Each phase announces
 // itself on the page's console, so a failure, or a test's end, names the
 // phase it stopped in, and the landing reports when each phase began.
-async function land(chain: string) {
+async function land(stage: Stage, chain: string) {
   const site = path.join(testDir("ccb-impact-"), "site");
   buildSite([site]);
   buildSync({
     stdin: {
       contents: `
-        import { guide } from "./transport.js";
-        import { land } from ${JSON.stringify(phase("runner.ts"))};
-        import { installed } from ${JSON.stringify(phase("installed-handoff.tsx"))};
-        import { probe } from ${JSON.stringify(phase("impact.tsx"))};
-        import { recovery } from ${JSON.stringify(phase("recovery.tsx"))};
-        import { switchRenderers } from ${JSON.stringify(phase("handoff.tsx"))};
-        import { moving } from ${JSON.stringify(phase("moving.tsx"))};
-        import { gestures } from ${JSON.stringify(phase("gestures.tsx"))};
+        ${from("land", phase("runner.ts"))}
+        ${stage.imports}
         const began = [];
         const enter = (name, run) => value => {
           console.info("phase " + name);
@@ -44,7 +69,7 @@ async function land(chain: string) {
     minify: true,
     outfile: path.join(site, "probe.js"),
   });
-  const landed = await runChrome(site, PHASES);
+  const landed = await runChrome(site, stage);
   console.info(landed);
 }
 
@@ -52,10 +77,18 @@ async function land(chain: string) {
 // in real time holds any number of phases, so none is split off for time.
 describeChrome("Fitted browser transitions", () => {
   test("the fitted compositions hand the terminal back, a moving effect paints its samples, and its controls answer the segment drawn under each gesture", async () => {
-    await land(`.then(enter("probe", () => probe(guide))).then(enter("installed", installed)).then(enter("recovery", recovery)).then(enter("moving", () => moving(guide))).then(enter("gestures", () => gestures(guide)))`);
+    await land(PHASES, `.then(enter("probe", () => probe(guide))).then(enter("installed", installed)).then(enter("recovery", recovery)).then(enter("moving", () => moving(guide))).then(enter("gestures", () => gestures(guide)))`);
   }, 90_000);
 
   test("the live renderer menu hands the terminal back with one bar", async () => {
-    await land(`.then(enter("switchRenderers", () => switchRenderers(guide)))`);
+    await land(PHASES, `.then(enter("switchRenderers", () => switchRenderers(guide)))`);
+  }, 90_000);
+
+  // Chrome's default window, and one under the 640 px layout.
+  test.each([
+    ["Chrome's default window", undefined],
+    ["a 560 px window", { width: 560, height: 900 }],
+  ])("the Afterglow page keeps its bar operable through the tutorial, Inspect, a font change, maximizing and the floating windows in %s", async (_, size) => {
+    await land(homepage(size), `.then(enter("afterglow", afterglow))`);
   }, 90_000);
 });
