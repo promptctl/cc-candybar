@@ -114,7 +114,8 @@ function illuminate(
   return !reduce && (flowing || fraction !== light.fraction);
 }
 
-// How long a changed reading's wash lasts, in ms of the layer's clock.
+// [LAW:one-source-of-truth] How long a changed reading's wash lasts, in ms
+// of the layer's clock. The browser phases time the wash by this value.
 export const WASH_MS = 780;
 
 // Unchanged observations (including another probe with the same outcome)

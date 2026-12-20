@@ -1,3 +1,4 @@
+import type { Display } from "../../site/guide-api";
 import type { AnimationClock } from "../../src/window-app/animation-scheduler";
 import { ANSWER, BINDING, LANDING, type Answer, type Command } from "./runner-wire";
 
@@ -36,6 +37,37 @@ export function send(method: string, params: object): Promise<unknown> {
 }
 
 export type Point = { x: number; y: number };
+export type Box = { left: number; right: number; top: number; bottom: number };
+
+// [LAW:one-source-of-truth] How every phase reads the motion layer's light.
+// A pixel stands at its centre and a box is half-open, as pixels tile: two
+// readings on adjacent rows meet at a fractional edge, and a pixel there is
+// the reading's that holds its centre.
+export const within = (p: Point, box: Box) => p.x >= box.left && p.x < box.right && p.y >= box.top && p.y < box.bottom;
+
+// The bar's motion layer: its one direct canvas besides the prism's wake.
+export function motionLayerOf(bar: HTMLElement) {
+  const layer = bar.querySelector<HTMLCanvasElement>(":scope > canvas:not(.prism-wake)");
+  if (!layer) throw Error("The bar mounted no motion layer");
+  return layer;
+}
+
+// The light layer's painted pixels as centres in CSS px from its corner, and
+// half a pixel's width. The scale is the layer's own transform: its canvas
+// is sized by rounding up, so canvas width over CSS width drifts from it.
+export function litPixels(light: HTMLCanvasElement) {
+  const { width, height } = light;
+  const ctx = light.getContext("2d")!;
+  const scale = ctx.getTransform().a;
+  const pixels = ctx.getImageData(0, 0, width, height).data;
+  const points: Point[] = [];
+  for (let i = 3; i < pixels.length; i += 4)
+    if (pixels[i]! > 0) points.push({ x: (((i >> 2) % width) + 0.5) / scale, y: (Math.floor((i >> 2) / width) + 0.5) / scale });
+  return { points, half: 0.5 / scale };
+}
+
+// The text a guide's display shows, its cells' runs joined.
+export const shownOf = (display: Display) => display.lines.flat().flatMap((cell) => cell.runs.map((run) => run.text)).join("");
 
 // Trusted mouse input, as the browser makes it for a real pointer: hit
 // testing, pointer capture and the click that follows a press all happen

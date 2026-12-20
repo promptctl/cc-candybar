@@ -6,7 +6,7 @@ import { pageBar } from "../../site/ui/controls";
 import { Player } from "../../site/ui/player";
 import type { Result } from "../../src/bar-window/motion";
 import { TRACE_MS, traceCall } from "../../src/window-app/tool-trace";
-import { barHost, handClock, nextFrame, send, until, type Point } from "./runner";
+import { barHost, handClock, litPixels, motionLayerOf, nextFrame, send, shownOf, until, within, type Box, type Point } from "./runner";
 
 type Call = { id: string; result: Result; target: string };
 
@@ -62,7 +62,7 @@ export async function traced(guide: Guide) {
       drawn = await guide.render({ width, rows: 12 });
       if (!drawn.window) throw Error("Expected the WebKit window renderer");
       const held = new Set(drawn.fragments.flat().flatMap((part) => part.reading?.motion?.trace?.id ?? []));
-      return [...held].join() === (call?.id ?? "") && text(drawn).includes("Tests ·");
+      return [...held].join() === (call?.id ?? "") && shownOf(drawn).includes("Tests ·");
     });
     return drawn!;
   };
@@ -82,9 +82,9 @@ export async function traced(guide: Guide) {
     await show(await call({ id: "call-0", result: "pass", target: "tests" }, 100));
     await document.fonts.ready;
     const bar = host.querySelector<HTMLElement>(".bar")!;
-    const light = bar.querySelector<HTMLCanvasElement>(":scope > canvas:not(.prism-wake)");
-    if (!light) throw Error("The bar mounted no motion layer");
-    const lit = litPixels(light);
+    const light = motionLayerOf(bar);
+    // The agent is idle and no reading meters, so every lit pixel is the path's.
+    const lit = () => litPixels(light).points;
     turn(half);
     if (lit().length) throw Error("A call the page opened on drew a path");
 
@@ -135,25 +135,6 @@ export async function traced(guide: Guide) {
     host.remove();
   }
 }
-
-const text = (display: Display) => display.lines.flat(2).flatMap((c) => c.runs.map((r) => r.text)).join("");
-
-// The light layer's painted pixels, in CSS px from its corner. The agent is
-// idle and no reading meters, so every lit pixel is the path's.
-function litPixels(light: HTMLCanvasElement) {
-  return () => {
-    const { width, height } = light;
-    const scale = width / light.getBoundingClientRect().width;
-    const pixels = light.getContext("2d")!.getImageData(0, 0, width, height).data;
-    const points: Point[] = [];
-    for (let i = 3; i < pixels.length; i += 4)
-      if (pixels[i]! > 0) points.push({ x: ((i >> 2) % width) / scale, y: Math.floor((i >> 2) / width) / scale });
-    return points;
-  };
-}
-
-type Box = { left: number; right: number; top: number; bottom: number };
-const within = (p: Point, box: Box) => p.x >= box.left && p.x <= box.right && p.y >= box.top && p.y <= box.bottom;
 
 // The first line of the agent's reading and of the Tests reading, in the
 // light layer's CSS px: every span of the reading on the row it starts on.
