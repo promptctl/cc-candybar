@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1184",
+      "ref": "refs/pull/1184/merge",
+      "sha": "b5b9fc2bf69e1fb31131efb8330c66ec3da382b6",
+      "timestamp": "2026-12-20T02:34:33.348Z",
+      "commits": [
+        {
+          "sha": "b5b9fc2bf69e1fb31131efb8330c66ec3da382b6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T19:32:23-07:00",
+          "message": "Merge e51c9acd74f01fc01cc81b4ef813b49d10a765aa into bf89cd516526322785116cbfddda30ed20916e72\n"
+        },
+        {
+          "sha": "e51c9acd74f01fc01cc81b4ef813b49d10a765aa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T19:31:58-07:00",
+          "message": "test(webkit): delete the tests that open windows on the display\n\nThe wheel, menu and checkpoint tests, the native panel lifetime and\nstacking checks and pnpm test:webkit opened, moved and covered real\nwindows. They could run only on an unlocked Mac nobody was using, so\nCI never ran them, and a session that ran them took over the screen of\nwhoever was at the machine.\n\nRefs candybar-webkit-bar-dq9j.7ad\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1178",
       "ref": "refs/pull/1178/merge",
       "sha": "9b53708ef079875b29216b661409c090ea575c66",
