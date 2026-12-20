@@ -4,15 +4,22 @@
     {
       "version": "pr-1194",
       "ref": "refs/pull/1194/merge",
-      "sha": "8e0a18ef23104c94e5ded9142cda015949536617",
-      "timestamp": "2026-12-20T11:56:18.796Z",
+      "sha": "860cda3ec9c3b99896bcab0806c42805d2edcfcc",
+      "timestamp": "2026-12-20T12:20:14.250Z",
       "commits": [
         {
-          "sha": "8e0a18ef23104c94e5ded9142cda015949536617",
+          "sha": "860cda3ec9c3b99896bcab0806c42805d2edcfcc",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T11:54:43Z",
-          "message": "Merge 8d14d090d8686a17f4d1522f54409e532d2f6894 into be04ee460690265d458fe5e7be50b85072e0d8ed\n"
+          "timestamp": "2026-12-20T12:18:31Z",
+          "message": "Merge 5c7ad79ccc60e3a6bc411bdb4b54eab1424d04d8 into be04ee460690265d458fe5e7be50b85072e0d8ed\n"
+        },
+        {
+          "sha": "5c7ad79ccc60e3a6bc411bdb4b54eab1424d04d8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T05:14:49-07:00",
+          "message": "test(site): the Afterglow phase counts each notice, proves the font change runs while the terminal is out of view, and checks that a pick runs nothing\n\nReview pass 1 on #1194:\n- One told entry per text node the notice gains, so two activations in\n  one task count as two, and the one activation must name /health.\n- The font change waits until the terminal's screen is out of view, the\n  path the xterm patch repairs, at both window sizes.\n- An Inspect pick is judged when it ends: no activation told.\n- The font option must exist, a non-pixel line height fails the pitch\n  check, and a terminal with no rows is not fitted.\n- The header names the two programmatic steps; the probe is appended to\n  the built homepage; the xterm patch's entry marks its exception and\n  when to drop it.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
         },
         {
           "sha": "8d14d090d8686a17f4d1522f54409e532d2f6894",
