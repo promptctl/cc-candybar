@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "e98a1c2c54bf65e7fa6d32d5c04538c659c9765f",
-      "timestamp": "2026-12-20T05:58:23.624Z",
+      "sha": "d11ae0795a6dab9a19b7fe884d8d30b8e08a21be",
+      "timestamp": "2026-12-20T06:03:00.565Z",
       "commits": [
         {
-          "sha": "e98a1c2c54bf65e7fa6d32d5c04538c659c9765f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T22:56:35-07:00",
-          "message": "fix(launch): an agent window starts in the session's environment alone and keeps itself on failure (#1182)\n\n* fix(launch): an agent window starts in the session's environment alone and keeps itself on failure\n\nThe window's program now runs through a constant /bin/sh script that sets\nremain-on-exit on its own pane ($TMUX_PANE) before anything runs, then\nexecs `env -i` with the session's environment as assignments beside the\npane's TMUX and TMUX_PANE. tmux starts a pane in its server's environment\nand cannot clear it, so before this a variable the server held and the\nsession did not (CLAUDECODE, a stale CLAUDE_CONFIG_DIR) reached the agent,\nand the untargeted set-option landed on whichever pane was current.\n\n- One list of what a fresh agent must not inherit (daemon/fresh-agent),\n  used by the click window and the relaunch alike.\n- `cc-candybar launch` exits 69 (EX_UNAVAILABLE) when the agent ended well\n  but the bar lost the launch, apart from the agent's own failures.\n- The launch verb forwards the declared agent, not the clicked string.\n- The tray test runs the window's program for real and clicks through the\n  default menu's own actions; the loader's refusal of an agent candybar\n  cannot start is tested.\n\n* fix(launch): a startable agent is a type, and a launch window runs only once it can keep itself\n\nAn agent candybar can start is now `StartableAgentId`, minted by one parse\nin the agent registry. The loader produces it, the launch-agent act carries\nit, the renderer wire stamps it through BRANDS, and `cc-candybar launch`\nparses its argument the same way, so the config's `launch` no longer\ncrosses the wire as any registered agent (Muse included).\n\nThe window's script sets remain-on-exit on its own pane with `&&`, so no\nlaunch runs in a window that cannot keep its failure on screen, and names\nits server only through the pane's $TMUX. The launch's PWD is the project,\nand the client's OLDPWD stays behind. The window's program is one pure\nbuilder, run for real in the process tier.\n\n* fix(launch): a launch window that cannot keep itself fails the click, and one parse decides a startable agent\n\nThe new pane's remain-on-exit is set again in the daemon's tmux call that\nopens it, so a refusal fails the click on the bar instead of closing the\nwindow unseen. tmux runs one invocation's commands before it reaps any\npane's program, and new-window leaves its pane current, so the option lands\non the new pane before its program can end (probed inside the server guard\nwith a program that exits at once). The window's script is now only\n`exec env -i`, so the pane no longer needs tmux's path.\n\nThe config loader and the daemon's check of a launch's agent parse with\nthe registry's startableAgentOf, so every border shares one rule. The CLI\nhelp names exit 69."
+          "sha": "d11ae0795a6dab9a19b7fe884d8d30b8e08a21be",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-20T06:01:25Z",
+          "message": "chore(release): set `package.json` to 1.304.5\n\n## [1.304.5](https://github.com/promptctl/cc-candybar/compare/v1.304.4...v1.304.5) (2026-12-20)\n\n### Bug Fixes\n\n* **launch:** an agent window starts in the session's environment alone and keeps itself on failure ([#1182](https://github.com/promptctl/cc-candybar/issues/1182)) ([e98a1c2](https://github.com/promptctl/cc-candybar/commit/e98a1c2c54bf65e7fa6d32d5c04538c659c9765f))\n"
         }
       ]
     },
