@@ -7,12 +7,16 @@ import {
 } from "mobx";
 import { parseBarWindowArgv } from "../../src/bar-window/args";
 import { SOURCE_PANE_CLOSED } from "../../src/bar-window/exit";
-import type { TmuxServerView } from "../../src/daemon/pane-visibility";
+import type {
+  ServerGeometry,
+  TmuxServerView,
+} from "../../src/daemon/pane-visibility";
 import type { ObservationLoss } from "../../src/daemon/tmux-server-observer";
 import { WindowFollowers } from "../../src/daemon/window-followers";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import type { ChannelOpts, LaunchResult } from "../../src/proc/launcher";
 import { heldClock } from "../helpers/held-clock";
+import { TmuxWindow, pane as tiled, serverOf } from "../helpers/tmux-window";
 
 const OK: LaunchResult = { ok: true, stdout: "", stderr: "", exitCode: 0 };
 
@@ -22,6 +26,7 @@ function followers() {
   const clock = heldClock(new Date(0));
   const losses = observable.map<string, ObservationLoss>({}, { deep: false });
   const views = new Map<string, TmuxServerView>();
+  const geometries = new Map<string, ServerGeometry>();
   const log = jest.fn();
   const channels: Array<{
     opts: ChannelOpts;
@@ -49,12 +54,22 @@ function followers() {
     true,
     {
       loss: (socket) => losses.get(socket),
-      geometry: () => null,
+      geometry: (socket) => geometries.get(socket) ?? null,
       view: (socket) => views.get(socket) ?? null,
       readEarly,
     }, configure,
   );
-  return { clock, channels, windows, losses, views, log, configure, readEarly };
+  return {
+    clock,
+    channels,
+    windows,
+    losses,
+    views,
+    geometries,
+    log,
+    configure,
+    readEarly,
+  };
 }
 
 test("a session's panel asks for its rows before it shows, and no longer once it is reset, refused or gone", async () => {
@@ -147,6 +162,59 @@ test("an answer Claude took, of another height than its last in a followed pane,
   for (const channel of channels) channel.finish();
   await clock.settle(0);
   await windows.close();
+});
+
+test("the rows the host reads printed in a followed pane are logged once for each change of them, and the follower is told of every read", () => {
+  const { channels, windows, geometries, log } = followers();
+  const a = sessionIdOf("a");
+  const window = new TmuxWindow(tiled("%1", 40));
+  const hint = {
+    socket: "/tmp/one",
+    pane: "%1",
+    server: serverOf(window).serverPid,
+    truecolor: null,
+  };
+  windows.declare(new Map([[a, { target: { kind: "pane", hint } }]]));
+  // The host's read of the pane's server finds `sample` where tmux looks for
+  // the statusline's marks in the pane.
+  const read = (sample: string) => {
+    const server = serverOf(window);
+    geometries.set(hint.socket, {
+      ...server,
+      panes: new Map(
+        [...server.panes].map(([id, place]) => [
+          id,
+          { ...place, footer: sample },
+        ]),
+      ),
+    });
+    windows.tmuxMoved(hint.socket);
+  };
+  // One row at the pane's foot, read twice, then a menu's fourteen.
+  read("40:0:40");
+  read("40:0:40");
+  read("27:0:40");
+  // Copy mode hides the rows, and a server whose layout the host cannot read
+  // leaves none to say.
+  read("-");
+  geometries.clear();
+  windows.tmuxMoved(hint.socket);
+  expect(log.mock.calls).toEqual([
+    ["info", 'window sid="a" pane=%1 printed rows=1 top=39 via=poll'],
+    ["info", 'window sid="a" pane=%1 printed rows=14 top=26 via=poll'],
+    ["info", 'window sid="a" pane=%1 printed none sample=-'],
+    ["info", 'window sid="a" pane=%1 printed none sample=unread'],
+  ]);
+  // The follower lays out from every read, changed or not.
+  expect(
+    channels[0]!.write.mock.calls.map(([line]) => JSON.parse(line)),
+  ).toEqual([
+    { kind: "tmux", footer: "40:0:40" },
+    { kind: "tmux", footer: "40:0:40" },
+    { kind: "tmux", footer: "27:0:40" },
+    { kind: "tmux", footer: "-" },
+    { kind: "tmux" },
+  ]);
 });
 
 test("geometry changes reuse a follower and a new session waits for the pane's prior owner to exit", async () => {

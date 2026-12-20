@@ -24,7 +24,11 @@ import {
   type SessionPane,
   type TmuxHint,
 } from "../tmux-hint.js";
-import type { DaemonLogger } from "../utils/logger.js";
+import {
+  changeLogger,
+  type DaemonLogger,
+  type LogLevel,
+} from "../utils/logger.js";
 import { backedOffMs, type Every } from "../utils/period.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { BarPaneHost } from "./lane-setup.js";
@@ -81,6 +85,9 @@ interface Following {
   // The rows of the last statusline answer Claude took in its pane, once it
   // has taken one there.
   answered: number | null;
+  // Says where the host reads Claude's statusline printed in its pane, once
+  // for each change of that.
+  readonly logPrinted: (entry: [LogLevel, string]) => void;
   readonly gone: Promise<void>;
   stop: () => void;
   stopping: boolean;
@@ -111,7 +118,7 @@ export class WindowFollowers {
     private readonly launcher: Pick<Launcher, "launchChannel">,
     private readonly host: BarPaneHost,
     private readonly clock: Timekeeper,
-    log: DaemonLogger,
+    private readonly log: DaemonLogger,
     private readonly supported: boolean,
     // The host's one observer of each tmux server: why it cannot hear one,
     // and the panes it last read there.
@@ -230,15 +237,24 @@ export class WindowFollowers {
   // [LAW:single-enforcer] The host's one observer of a tmux server says when
   // what a follower lays out from may have moved there. A follower installs
   // nothing on the server to hear it.
+  // [LAW:nothing-unseen] Each change in the rows printed in a follower's pane
+  // is logged where the host learns of it, whichever read or notice found it.
   tmuxMoved(socket: string) {
-    for (const [session, follower] of this.active)
-      if (this.live(session, follower) && follower.pane.socket === socket)
-        follower.channel.write(
-          encodeHostCommand({
-            kind: "tmux",
-            footer: this.measured(follower.pane),
-          }),
-        );
+    for (const [session, follower] of this.active) {
+      if (!this.live(session, follower) || follower.pane.socket !== socket)
+        continue;
+      const footer = this.measured(follower.pane);
+      const printed = printedRows(footer ?? "");
+      follower.logPrinted([
+        "info",
+        `window sid=${JSON.stringify(session)} pane=${follower.pane.pane} printed ${
+          printed
+            ? `rows=${printed.rows} top=${printed.top} via=${printed.via}`
+            : `none sample=${footer ?? "unread"}`
+        }`,
+      ]);
+      follower.channel.write(encodeHostCommand({ kind: "tmux", footer }));
+    }
   }
 
   // Claude's statusline in `pane` took an answer `rows` rows tall, which it
@@ -442,6 +458,7 @@ export class WindowFollowers {
       ended,
       found: false,
       answered: null,
+      logPrinted: changeLogger(this.log),
       gone: gone.promise,
       stopping: false,
       stop: () => {
