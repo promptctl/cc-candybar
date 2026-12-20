@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1196",
+      "ref": "refs/pull/1196/merge",
+      "sha": "ff4823180ae8c9534e96f6de346d8466c682fe9f",
+      "timestamp": "2026-12-20T14:02:23.971Z",
+      "commits": [
+        {
+          "sha": "ff4823180ae8c9534e96f6de346d8466c682fe9f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T14:00:57Z",
+          "message": "Merge a05a9a117556e24eb4c63ad480bebf80f11029ce into bf90b7532285f6f8ca22e194da69df0bd56422a8\n"
+        },
+        {
+          "sha": "a05a9a117556e24eb4c63ad480bebf80f11029ce",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T07:00:47-07:00",
+          "message": "test(site): the renderer-switch phase names which mid-switch condition failed\n\nIts one throw covered six conditions under the message that a control was\nblocked by another label, so a failure on CI could not say whether the\nswitch had ended, every control had already settled, or something was\nremoved. It now lists each unmet condition, the time since the switch\nbegan and whether the switch was still running.\n\nTicket: candybar-browser-motion-5qef.k8j\n"
+        },
+        {
+          "sha": "58841b40d3406a8a3ada0d32586d5499fe1b9884",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T06:53:02-07:00",
+          "message": "fix(site): Qwen's loading label names the stage its progress belongs to, and the light's glyph masks are set once per layout\n\nWebLLM reports each loading stage with its own progress from 0 to 1, and\nnames the stage in the report's text: fetching the weights into the cache\non a cold start, reading them back from the cache, then compiling GPU\nshader modules. The engine kept only the number, so a visitor saw\n\"Loading 100%\" fall back to \"Loading 0%\" when the shaders began. The label\nnow reads Downloading, Loading or Compiling shaders, and keeps the\nloader's own words for a phrase it does not know. The controlled worker\ntest sends the loader's real texts, for a start from the cache and for a\ncold start whose meter follows the shader stage back down.\n\nThe motion layer now rasterises each reading's glyph mask once per layout,\non whole device pixels, and each frame only erases through those masks,\nwhere it had shaped and drawn every reading's text on every animation\nframe. The mask is set without ligatures where the bar sets its cells\nwithout them. The legibility phase also fails a reading that gave it no\ninked pixel to judge.\n\nTicket: candybar-browser-motion-5qef.k8j\n"
+        },
+        {
+          "sha": "6c25b524a490479b7b182756ccd1722c423e3096",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T06:43:50-07:00",
+          "message": "fix(motion): the light passes behind a reading's text, so a resting meter edge or a still band never hides it\n\nThe web motion layer is a canvas over the bar's text, so its light lowered\nthe contrast of every glyph it crossed. A stalled meter rests its luminous\nedge on one glyph for as long as the stall lasts (at 37% of \"Loading 37%\"\nthat glyph is the \"3\"), and reduced motion parks the activity band over\nthe middle of its reading for the whole turn. Measured in Chrome, those\nglyphs fell from 4.5:1 to between 1.0:1 and 2.7:1 in rose-pine,\ncatppuccin-latte and dracula.\n\nThe layer now erases whatever it drew from every reading's glyphs and a\n2 px halo around them, one step after all its effects, so the light runs\nbehind the text in every palette. The Chrome tier proves it by comparing\nthe composited page with and without the layer: each fully inked pixel\nkeeps its contrast against the ground beside it, and each reading still\nshows light. With the step removed, the phase fails at 1.0:1.\n\nThe controlled Qwen worker test also covers an error report during\ngeneration and during a reload: the reading says Failed, carries no\nlight, and stays distinct from Interrupted and Ready.\n\nTicket: candybar-browser-motion-5qef.k8j\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1190",
       "ref": "refs/pull/1190/merge",
       "sha": "8a19b0524704bec6452514947ee2502ceca153fb",
@@ -34,35 +70,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-19T23:05:15-07:00",
           "message": "test(launch): prove launched agents side by side each keep their own bar\n\nTwo agents of different kinds launched at once are proven to live\nindependent lives at every tier the launch crosses:\n\n- the launch registry: each launch holds only what its own agent\n  reported and claims its own pane; one's end ends only its sessions;\n  a launch made while another stands takes none of its sessions.\n- the daemon: Claude Code and Antigravity CLI launched side by side,\n  each in its own pane and project, are each sighted with their own\n  pid, pane and directory from birth on; one's exit retires only its\n  session while the other's ticks go on; a third launch joins as its\n  own.\n- real processes: two cc-candybar launch runs on a private tmux server\n  each open their own bar pane, and interrupting one closes only its\n  bar while the other agent runs on beside its own.\n\nTicket: brandon-agent-launcher-sr1q.8ne\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1196",
-      "ref": "refs/pull/1196/merge",
-      "sha": "acd74b8cf6e71b8a4194c89bbf2f5413b1fbddc8",
-      "timestamp": "2026-12-20T13:55:07.329Z",
-      "commits": [
-        {
-          "sha": "acd74b8cf6e71b8a4194c89bbf2f5413b1fbddc8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T13:53:13Z",
-          "message": "Merge 58841b40d3406a8a3ada0d32586d5499fe1b9884 into bf90b7532285f6f8ca22e194da69df0bd56422a8\n"
-        },
-        {
-          "sha": "58841b40d3406a8a3ada0d32586d5499fe1b9884",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T06:53:02-07:00",
-          "message": "fix(site): Qwen's loading label names the stage its progress belongs to, and the light's glyph masks are set once per layout\n\nWebLLM reports each loading stage with its own progress from 0 to 1, and\nnames the stage in the report's text: fetching the weights into the cache\non a cold start, reading them back from the cache, then compiling GPU\nshader modules. The engine kept only the number, so a visitor saw\n\"Loading 100%\" fall back to \"Loading 0%\" when the shaders began. The label\nnow reads Downloading, Loading or Compiling shaders, and keeps the\nloader's own words for a phrase it does not know. The controlled worker\ntest sends the loader's real texts, for a start from the cache and for a\ncold start whose meter follows the shader stage back down.\n\nThe motion layer now rasterises each reading's glyph mask once per layout,\non whole device pixels, and each frame only erases through those masks,\nwhere it had shaped and drawn every reading's text on every animation\nframe. The mask is set without ligatures where the bar sets its cells\nwithout them. The legibility phase also fails a reading that gave it no\ninked pixel to judge.\n\nTicket: candybar-browser-motion-5qef.k8j\n"
-        },
-        {
-          "sha": "6c25b524a490479b7b182756ccd1722c423e3096",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T06:43:50-07:00",
-          "message": "fix(motion): the light passes behind a reading's text, so a resting meter edge or a still band never hides it\n\nThe web motion layer is a canvas over the bar's text, so its light lowered\nthe contrast of every glyph it crossed. A stalled meter rests its luminous\nedge on one glyph for as long as the stall lasts (at 37% of \"Loading 37%\"\nthat glyph is the \"3\"), and reduced motion parks the activity band over\nthe middle of its reading for the whole turn. Measured in Chrome, those\nglyphs fell from 4.5:1 to between 1.0:1 and 2.7:1 in rose-pine,\ncatppuccin-latte and dracula.\n\nThe layer now erases whatever it drew from every reading's glyphs and a\n2 px halo around them, one step after all its effects, so the light runs\nbehind the text in every palette. The Chrome tier proves it by comparing\nthe composited page with and without the layer: each fully inked pixel\nkeeps its contrast against the ground beside it, and each reading still\nshows light. With the step removed, the phase fails at 1.0:1.\n\nThe controlled Qwen worker test also covers an error report during\ngeneration and during a reload: the reading says Failed, carries no\nlight, and stays distinct from Interrupted and Ready.\n\nTicket: candybar-browser-motion-5qef.k8j\n"
         }
       ]
     },
