@@ -60,6 +60,12 @@ export async function moving(guide: Guide) {
     for (let turn = 0; turn < 4; turn++) {
       // Only the always-settled bar is available, as during a renderer switch.
       if (turn === 2) player.controls.show(new Set([null]));
+      // [LAW:no-ambient-temporal-coupling] The next sample waits on a real
+      // timer the display set for its next change at the held time, which
+      // turning the held clock does not move. Wait that long, then frames.
+      const wait = display.window.nextChangeMs();
+      if (!Number.isFinite(wait)) throw Error("The wheel scheduled no change after turn " + turn);
+      const due = performance.now() + wait;
       time += 60_000;
       const before = inks.at(-1);
       for (let frame = 0; ; frame++) {
@@ -67,7 +73,8 @@ export async function moving(guide: Guide) {
         if (failures.length) throw Error(failures.join("\n"));
         const shown = ink();
         if (bar.classList.contains("sampled") && shown !== before) { inks.push(shown); break; }
-        if (frame === 120) throw Error("The wheel did not move on display frames after turn " + turn);
+        if (frame >= 120 && performance.now() > due)
+          throw Error(`The wheel did not move on display frames ${Math.round(wait)} ms after turn ${turn}`);
       }
       if (turn >= 2 && !bar.querySelector("button[data-action]:disabled"))
         throw Error("The action stayed available after the settled set left it out");
