@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "e204f0aea402701293921b12f3ec8b4b97e1627b",
+      "timestamp": "2026-12-20T03:07:20.493Z",
+      "commits": [
+        {
+          "sha": "e204f0aea402701293921b12f3ec8b4b97e1627b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T20:05:25-07:00",
+          "message": "fix(client): wrap the daemon's whole failure message onto the bar (#1185)\n\n* fix(client): show the daemon's whole failure message on the bar\n\nBoth clients clipped the message to 60 characters. A renderer failure\nnames the renderer and the turn before its reason, so the clip kept the\nnames and cut the reason: the bar read 'renderer main~webkit: its\ncontext turn: renderer main~webki…' while the daemon had said the\nrenderer passed its memory limit.\n\nThe message is still sanitized. The clip, its mirrored constant and its\ncases are gone from both runtimes.\n\nRefs candybar-daemon-health-ajx0.0vh\n\n* fix(client): wrap the failure message to the terminal's width\n\nClaude Code cuts a statusline row at the terminal's edge, so the whole\nmessage on one row still lost its end, where the reason is. The words\nnow wrap onto as many rows as they need, to the width the client read\nless Claude Code's inset, or to 80 columns when it read none.\n\nOne label per cause leaves one place the message is sanitized.\n\nRefs candybar-daemon-health-ajx0.0vh\n\n* fix(client): each surface passes its own width to the failure glyph\n\nThe formatter took the statusline's column math and an 80-column guess.\nIt now takes the columns the caller's surface shows of a row. The\nstatusline client derives that from the one reserve transform and the\nwidth the daemon assumes when the client reads none, mirrored in Rust.\n\nRefs candybar-daemon-health-ajx0.0vh"
+        }
+      ]
+    },
+    {
       "version": "pr-1178",
       "ref": "refs/pull/1178/merge",
       "sha": "2d50d63659906e32948a0a41c5dcba1c4d225fef",
@@ -153,21 +168,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T17:49:53-07:00",
           "message": "feat(menu): select an available renderer from animation hints\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "9dc5841c8e77d543e1fb98849a6c6ea78586f4c6",
-      "timestamp": "2026-12-20T02:39:11.422Z",
-      "commits": [
-        {
-          "sha": "9dc5841c8e77d543e1fb98849a6c6ea78586f4c6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T19:37:33-07:00",
-          "message": "test(webkit): delete the tests that open windows on the display (#1184)\n\nThe wheel, menu and checkpoint tests, the native panel lifetime and\nstacking checks and pnpm test:webkit opened, moved and covered real\nwindows. They could run only on an unlocked Mac nobody was using, so\nCI never ran them, and a session that ran them took over the screen of\nwhoever was at the machine.\n\nRefs candybar-webkit-bar-dq9j.7ad"
         }
       ]
     },
