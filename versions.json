@@ -4,15 +4,22 @@
     {
       "version": "pr-1178",
       "ref": "refs/pull/1178/merge",
-      "sha": "e9913d61376d53b45acb4b7c875e72a3ac59a1bb",
-      "timestamp": "2026-12-20T02:49:52.395Z",
+      "sha": "e538b5941af5f126cfcec35d382063a461334eb7",
+      "timestamp": "2026-12-20T02:58:45.890Z",
       "commits": [
         {
-          "sha": "e9913d61376d53b45acb4b7c875e72a3ac59a1bb",
+          "sha": "e538b5941af5f126cfcec35d382063a461334eb7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T02:46:55Z",
-          "message": "Merge d73a5a7a951c34bca9a2c0e95cd23d8bf04015ef into 9dc5841c8e77d543e1fb98849a6c6ea78586f4c6\n"
+          "timestamp": "2026-12-20T02:56:03Z",
+          "message": "Merge 704545262529283c9d018097512521147f23c7d4 into 9dc5841c8e77d543e1fb98849a6c6ea78586f4c6\n"
+        },
+        {
+          "sha": "704545262529283c9d018097512521147f23c7d4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T19:55:53-07:00",
+          "message": "fix(juiced): say why a tmux pane was not confirmed before Ctrl+C\n\nThe source edge now answers a ps listing it cannot read as unknown with\nits cause instead of throwing, and the restart's refusal carries that\ncause instead of a fixed 'not in the foreground' line.\n"
         },
         {
           "sha": "d73a5a7a951c34bca9a2c0e95cd23d8bf04015ef",
