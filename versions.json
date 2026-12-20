@@ -2,39 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1198",
-      "ref": "refs/pull/1198/merge",
-      "sha": "a467c4bc6007cfd554d4aede7c990447a078cb58",
-      "timestamp": "2026-12-20T15:29:57.009Z",
-      "commits": [
-        {
-          "sha": "a467c4bc6007cfd554d4aede7c990447a078cb58",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T08:28:09-07:00",
-          "message": "Merge 3dfc914a8e51d7cae9055619d22c3039a632a57c into f1a02d93f0a72849cd31bc9b1c9b733cdff0f52e\n"
-        },
-        {
-          "sha": "3dfc914a8e51d7cae9055619d22c3039a632a57c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T08:22:08-07:00",
-          "message": "test(motion): a returned tool call draws its path between the reading that made it and the reading it checked\n\nThe Qwen bar's tool path was built and its evidence tested, but nothing\nheld the drawn path to the ticket. A Chrome phase now runs the real Qwen\nrecipe and service plugin, feeds calls as the session does, and reads\nthe light layer: the path reaches the agent and Tests across rows,\nfollows a reflow mid-flight, and a press where it crosses the agent\nreaches the agent. It draws nothing under reduced motion or toward a\nreading that is not on the bar, while the label keeps the result, and\nis gone once the agent holds no call. A failing return reads red, a\npassing one green.\n\nThe session test now holds that each tool's destination is a reading\nthe bar signals, that an automatic probe and a chat reply leave the last\ncall's evidence alone, that an interrupted call and a failed edit each\nreplace it with none, and that a reset workspace carries none. The unit\ntest holds that a second call restarts the pulse and a reflow keeps it\nin flight.\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1197",
       "ref": "refs/pull/1197/merge",
-      "sha": "cee4fff1cd1736503aef80d769d1c02699872f4c",
-      "timestamp": "2026-12-20T15:20:16.601Z",
+      "sha": "5b768eb944e59f0b6358f9b63d34177b0cbd2552",
+      "timestamp": "2026-12-20T15:31:58.881Z",
       "commits": [
         {
-          "sha": "cee4fff1cd1736503aef80d769d1c02699872f4c",
+          "sha": "5b768eb944e59f0b6358f9b63d34177b0cbd2552",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T15:18:23Z",
-          "message": "Merge e7c22090b5a26c80f77655dfa2783b34b8f0e6d8 into f1a02d93f0a72849cd31bc9b1c9b733cdff0f52e\n"
+          "timestamp": "2026-12-20T15:30:26Z",
+          "message": "Merge 5545c7b4ae21dd0dd45cdd5f317e07cf3d20138c into f1a02d93f0a72849cd31bc9b1c9b733cdff0f52e\n"
+        },
+        {
+          "sha": "5545c7b4ae21dd0dd45cdd5f317e07cf3d20138c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T08:30:16-07:00",
+          "message": "fix(launch): a pane claim and a restart's release act on the launch of the agent they are about, not the session's holder\n\nWith two agents in one session the holder is a different launch from\nthe reporter's or the restarted agent's, so the claim named the wrong\nprocess for a pane and the release freed the wrong launch. A claim from\na launch's agent now names the session that agent is in, and a release\nfinds its launch by the restarted agent's process and launch id. A\ncalled-off release only lifts the release. A session passing to the\nlaunch whose agent came to it next, a report heard too late to place\nits agent, and a session an ended launch retires are now logged.\n"
         },
         {
           "sha": "e7c22090b5a26c80f77655dfa2783b34b8f0e6d8",
@@ -70,6 +55,28 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-19T23:05:15-07:00",
           "message": "test(launch): prove launched agents side by side each keep their own bar\n\nTwo agents of different kinds launched at once are proven to live\nindependent lives at every tier the launch crosses:\n\n- the launch registry: each launch holds only what its own agent\n  reported and claims its own pane; one's end ends only its sessions;\n  a launch made while another stands takes none of its sessions.\n- the daemon: Claude Code and Antigravity CLI launched side by side,\n  each in its own pane and project, are each sighted with their own\n  pid, pane and directory from birth on; one's exit retires only its\n  session while the other's ticks go on; a third launch joins as its\n  own.\n- real processes: two cc-candybar launch runs on a private tmux server\n  each open their own bar pane, and interrupting one closes only its\n  bar while the other agent runs on beside its own.\n\nTicket: brandon-agent-launcher-sr1q.8ne\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1198",
+      "ref": "refs/pull/1198/merge",
+      "sha": "a467c4bc6007cfd554d4aede7c990447a078cb58",
+      "timestamp": "2026-12-20T15:29:57.009Z",
+      "commits": [
+        {
+          "sha": "a467c4bc6007cfd554d4aede7c990447a078cb58",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T08:28:09-07:00",
+          "message": "Merge 3dfc914a8e51d7cae9055619d22c3039a632a57c into f1a02d93f0a72849cd31bc9b1c9b733cdff0f52e\n"
+        },
+        {
+          "sha": "3dfc914a8e51d7cae9055619d22c3039a632a57c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T08:22:08-07:00",
+          "message": "test(motion): a returned tool call draws its path between the reading that made it and the reading it checked\n\nThe Qwen bar's tool path was built and its evidence tested, but nothing\nheld the drawn path to the ticket. A Chrome phase now runs the real Qwen\nrecipe and service plugin, feeds calls as the session does, and reads\nthe light layer: the path reaches the agent and Tests across rows,\nfollows a reflow mid-flight, and a press where it crosses the agent\nreaches the agent. It draws nothing under reduced motion or toward a\nreading that is not on the bar, while the label keeps the result, and\nis gone once the agent holds no call. A failing return reads red, a\npassing one green.\n\nThe session test now holds that each tool's destination is a reading\nthe bar signals, that an automatic probe and a chat reply leave the last\ncall's evidence alone, that an interrupted call and a failed edit each\nreplace it with none, and that a reset workspace carries none. The unit\ntest holds that a second call restarts the pulse and a reflow keeps it\nin flight.\n"
         }
       ]
     },
