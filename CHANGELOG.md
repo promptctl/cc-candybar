@@ -1,3 +1,9 @@
+## [1.304.1](https://github.com/promptctl/cc-candybar/compare/v1.304.0...v1.304.1) (2026-12-20)
+
+### Bug Fixes
+
+* **client:** wrap the daemon's whole failure message onto the bar ([#1185](https://github.com/promptctl/cc-candybar/issues/1185)) ([e204f0a](https://github.com/promptctl/cc-candybar/commit/e204f0aea402701293921b12f3ec8b4b97e1627b))
+
 ## [1.304.0](https://github.com/promptctl/cc-candybar/compare/v1.303.0...v1.304.0) (2026-12-20)
 
 ### Features
