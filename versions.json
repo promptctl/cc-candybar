@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1183",
+      "ref": "refs/pull/1183/merge",
+      "sha": "be1998a75cea58787f4d5a0726d5742ddc77958e",
+      "timestamp": "2026-12-20T01:37:14.452Z",
+      "commits": [
+        {
+          "sha": "be1998a75cea58787f4d5a0726d5742ddc77958e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T18:35:26-07:00",
+          "message": "Merge 80b910de2f81ef882e70c8e99c431f20f355002b into 44dd98eebd8b50bf37fca4216a6a603bfee2eb9c\n"
+        },
+        {
+          "sha": "80b910de2f81ef882e70c8e99c431f20f355002b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T18:34:57-07:00",
+          "message": "fix(motion): failures in the draw and the window say what went wrong\n\n- A NaN next-change fails the draw instead of reaching the window as\n  \"never changes\".\n- A webTrace whose target no webSignal names is a ⚠ warning.\n- Window measurement names the row and the disagreement in its\n  \"cannot paint\" warning, and a short DOM no longer throws.\n- A concealed run draws no underline, so the panel and the motion\n  picture agree.\n- Seeds reduce to a range through one helper, and the choreography\n  plan keeps rest paint as data and drops its unused origin.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1182",
       "ref": "refs/pull/1182/merge",
       "sha": "2cd7063d35f18ebcc68de23f4f89556ee007387c",
