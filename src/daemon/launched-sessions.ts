@@ -510,7 +510,9 @@ export class LaunchedSessions {
       kind: "ended",
       until: this.deps.clock.monotonic() + SESSION_SWEEP_MS,
     };
-    this.deps.ended(new Set(held === null ? [] : [held]));
+    // A session another launch's agent is in too passes to that launch, and
+    // ends only with the last launched agent in it.
+    this.deps.ended(new Set(held !== null && !this.holds(held) ? [held] : []));
   }
 }
 
