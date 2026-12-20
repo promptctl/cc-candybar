@@ -53,6 +53,13 @@ export async function recovered(guide: Guide) {
   // turns the layer's clock by hand.
   const hand = handClock();
   const clock = hand.clock;
+  // The page's own player, listening once a step hides the tab.
+  let unlisten = () => {};
+  const hide = (hidden: boolean) => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (hidden ? "hidden" : "visible") });
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
   const turn = (ms: number) => {
     hand.turn(ms);
     reported();
@@ -225,25 +232,16 @@ export async function recovered(guide: Guide) {
     // A tab hidden as the browser reports one, through the page's own
     // player: hiding ends the display's lifetime and holds every draw until
     // the visitor returns. A recovery saved meanwhile is the returning bar's
-    // first observation, not a change it replays.
-    const unlisten = player.listen();
-    const hide = (hidden: boolean) => {
-      Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
-      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (hidden ? "hidden" : "visible") });
-      document.dispatchEvent(new Event("visibilitychange"));
-    };
-    try {
-      hide(true);
-      report(new Service(repaired, ""));
-      hide(false);
-      await draw("/health 200");
-      turn(peak);
-      expectLit([], "A tab shown again after a recovery it missed");
-    } finally {
-      unlisten();
-      Reflect.deleteProperty(document, "hidden");
-      Reflect.deleteProperty(document, "visibilityState");
-    }
+    // first observation, not a change it replays. The player listens to the
+    // end: stopping it ends the display's lifetime too, and the next change
+    // would be a first observation, whatever it should have shown.
+    unlisten = player.listen();
+    hide(true);
+    report(new Service(repaired, ""));
+    hide(false);
+    await draw("/health 200");
+    turn(peak);
+    expectLit([], "A tab shown again after a recovery it missed");
 
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     try {
@@ -259,6 +257,9 @@ export async function recovered(guide: Guide) {
       await send("Emulation.setEmulatedMedia", { features: [] });
     }
   } finally {
+    unlisten();
+    Reflect.deleteProperty(document, "hidden");
+    Reflect.deleteProperty(document, "visibilityState");
     root.unmount();
     host.remove();
   }
