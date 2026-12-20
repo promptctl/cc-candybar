@@ -4,8 +4,10 @@ import { drag, land, until, type Point } from "./runner";
 // What the Chrome tier gives every phase: the browser's rendering update
 // between tasks, so a page answers a layout change through its observers,
 // and the browser's own pointer input, so a press can take pointer capture.
-// Each wait here ends only at its condition, so a tier that never ran the
-// rendering update would hold the page until its test's end.
+// Each wait here ends only at its condition. On virtual time the
+// ResizeObserver still delivers, but xterm never paints, so a tier that
+// fell back to virtual time holds the page at xterm's first paint until its
+// test's end.
 
 async function observed() {
   const box = document.createElement("div");

@@ -3,7 +3,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
 import { context } from "esbuild";
-import { ANSWER, BINDING, LANDING, type Command } from "../browser/runner-wire";
+import { ANSWER, BINDING, LANDING, type Answer, type Command } from "../browser/runner-wire";
 import { devtoolsPipe, type DevtoolsMessage } from "./devtools-pipe";
 import { quotedInFailure, testDir, untilTestEnds } from "./test-end";
 
@@ -31,12 +31,26 @@ type Remote = { value?: unknown; type: string; description?: string };
 type Exception = { text: string; exception?: Remote };
 type Evaluated = { result: Remote; exceptionDetails?: Exception };
 
+// [LAW:parse-dont-validate] exception: Chrome is the protocol's one writer,
+// so the runner reads its messages in the shapes the protocol documents. A
+// message of another shape fails at the read that uses it, inside the run
+// its test reports.
 // The page's events the runner reads, by their DevTools Protocol names.
 type PageEvent =
   | { method: "Page.lifecycleEvent"; params: { name: string; loaderId: string } }
   | { method: "Runtime.consoleAPICalled"; params: { type: string; args: Remote[] } }
   | { method: "Runtime.exceptionThrown"; params: { exceptionDetails: Exception } }
-  | { method: "Runtime.bindingCalled"; params: { name: string; payload: string; executionContextId: number } };
+  | { method: "Runtime.bindingCalled"; params: { name: string; payload: string; executionContextId: number } }
+  | { method: "Log.entryAdded"; params: { entry: { level: string; source: string; text: string; url?: string } } }
+  | { method: "Inspector.targetCrashed"; params: object };
+
+// [LAW:nothing-unseen] Lines a failing test quotes under `what`: those
+// added since the test registered them.
+function quoted(what: string) {
+  const lines: string[] = [];
+  quotedInFailure(what, { mark: () => lines.length, since: (mark) => lines.slice(mark) });
+  return lines;
+}
 
 // [LAW:single-enforcer] The one Chrome command line the tier runs, and the
 // one place a page is opened and driven. Chrome runs in real time, so a page
@@ -49,14 +63,12 @@ export async function runChrome(site: string, page: Page): Promise<string> {
   const started = Date.now();
   fs.writeFileSync(path.join(site, "page.html"), page.html(site));
   const profile = testDir("ccb-chrome-");
-  // [LAW:nothing-unseen] What the page logged and threw, with the runner's
-  // own steps, and what Chrome said on stderr, each quoted when the test
+  // What the page logged and threw, with the runner's own steps and what
+  // Chrome reported for it, and what Chrome wrote, each quoted when the test
   // fails. A wait names what it waits for in the page's log, so a run its
   // test's end cut off says where it stood.
-  const log: string[] = [];
-  const stderr: string[] = [];
-  quotedInFailure("the Chrome page's console", { mark: () => log.length, since: (mark) => log.slice(mark) });
-  quotedInFailure("Chrome's stderr", { mark: () => stderr.length, since: (mark) => stderr.slice(mark) });
+  const log = quoted("the Chrome page's console");
+  const output = quoted("Chrome's output");
   const server = await context({});
   try {
     const { port } = await server.serve({ servedir: site, host: "127.0.0.1", port: 0 });
@@ -73,15 +85,16 @@ export async function runChrome(site: string, page: Page): Promise<string> {
           ...(page.size ? [`--window-size=${page.size.width},${page.size.height}`] : []),
           "about:blank",
         ],
-        { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"], signal: ended },
+        { stdio: ["ignore", "pipe", "pipe", "pipe", "pipe"], signal: ended },
       );
-      // Chrome's helpers inherit its stderr and can still write into the
+      // Chrome's helpers inherit its output and can still write into the
       // profile after the browser process exits. A stream closes once every
       // process holding it has exited, so Chrome has let go of its profile
       // once its streams close, and a launch that failed closes them too.
       const closed = new Promise((resolve) => browser.on("close", resolve));
-      browser.on("error", (error) => stderr.push(error.message));
-      browser.stderr!.setEncoding("utf8").on("data", (chunk: string) => stderr.push(...chunk.trimEnd().split("\n")));
+      browser.on("error", (error) => output.push(error.message));
+      for (const stream of [browser.stdout!, browser.stderr!])
+        stream.setEncoding("utf8").on("data", (chunk: string) => output.push(...chunk.trimEnd().split("\n")));
       try {
         return await drive(
           devtoolsPipe(browser.stdio[3] as Writable, browser.stdio[4] as Readable),
@@ -100,9 +113,25 @@ export async function runChrome(site: string, page: Page): Promise<string> {
   }
 }
 
+// [LAW:no-ambient-temporal-coupling] The run ends with the session it runs
+// on. Every wait of the page's opening and landing, events included, ends
+// when Chrome's session ends, when the page's renderer crashes, or when an
+// answer cannot reach the page that asked, so the runner's release always
+// follows Chrome's end, never a wait it left behind.
+async function drive(devtools: ReturnType<typeof devtoolsPipe>, url: string, log: string[]): Promise<string> {
+  const broken = Promise.withResolvers<never>();
+  void devtools.ended.then(broken.reject);
+  return Promise.race([broken.promise, open(devtools, url, log, broken.reject)]);
+}
+
 // Opens the page in a tab of its own, answers the commands it sends, and
 // awaits its landing.
-async function drive(devtools: ReturnType<typeof devtoolsPipe>, url: string, log: string[]): Promise<string> {
+async function open(
+  devtools: ReturnType<typeof devtoolsPipe>,
+  url: string,
+  log: string[],
+  broken: (reason: Error) => void,
+): Promise<string> {
   const { targetId } = (await devtools.send("Target.createTarget", { url: "about:blank" })) as { targetId: string };
   const { sessionId } = (await devtools.send("Target.attachToTarget", { targetId, flatten: true })) as { sessionId: string };
   const tab = (method: string, params: object = {}) => devtools.send(method, params, sessionId);
@@ -112,29 +141,41 @@ async function drive(devtools: ReturnType<typeof devtoolsPipe>, url: string, log
   const loads = new Map<string, PromiseWithResolvers<void>>();
   const load = (loaderId: string) => loads.get(loaderId) ?? loads.set(loaderId, Promise.withResolvers()).get(loaderId)!;
   devtools.listen((message: DevtoolsMessage) => {
+    // The browser's own events and other targets' are not this page's.
     if (message.sessionId !== sessionId) return;
     const event = message as PageEvent;
     switch (event.method) {
       case "Page.lifecycleEvent":
         return void (event.params.name === "load" && load(event.params.loaderId).resolve());
       case "Runtime.consoleAPICalled":
-        return void log.push(`${event.params.type}: ` + event.params.args.map((arg) => arg.value ?? arg.description).join(" "));
+        return void log.push(`${event.params.type}: ` + event.params.args.map((arg) => arg.description ?? String(arg.value)).join(" "));
       case "Runtime.exceptionThrown":
         return void log.push("uncaught: " + explained(event.params.exceptionDetails));
+      case "Log.entryAdded":
+        return void log.push(`chrome ${event.params.entry.level} (${event.params.entry.source}): ${event.params.entry.text} ${event.params.entry.url ?? ""}`.trimEnd());
+      case "Inspector.targetCrashed":
+        return broken(Error(`The page at ${url} crashed`));
       case "Runtime.bindingCalled":
-        return void answer(JSON.parse(event.params.payload) as Command, event.params.executionContextId).catch((error: Error) =>
-          log.push("runner: could not answer the page: " + error.message),
-        );
+        return void answer(JSON.parse(event.params.payload) as Command, event.params.executionContextId).catch(broken);
     }
   });
   // A command's answer goes back to the page that asked. A command Chrome
-  // refuses fails in the page, at the phase that sent it.
-  async function answer({ id, method, params }: Command, contextId: number) {
-    const [error, result] = await tab(method, params).then((result) => [null, result], (error: Error) => [error.message, null]);
-    await tab("Runtime.evaluate", { expression: `${ANSWER}(${id}, ${JSON.stringify(error)}, ${JSON.stringify(result)})`, contextId });
+  // refuses fails in the page, at the phase that sent it. An answer that
+  // cannot reach the page fails the run.
+  async function answer({ id, method, params }: Command, executionContextId: number) {
+    const reply: Answer = await tab(method, params).then((result) => [id, null, result], (error: Error) => [id, error.message, null]);
+    const delivered = (await tab("Runtime.callFunctionOn", {
+      functionDeclaration: `function (...answer) { globalThis[${JSON.stringify(ANSWER)}](...answer); }`,
+      executionContextId,
+      arguments: reply.map((value) => ({ value })),
+    })) as Evaluated;
+    if (delivered.exceptionDetails)
+      throw Error(`The page could not take the answer to ${method}: ${explained(delivered.exceptionDetails)}`);
   }
   await tab("Runtime.enable");
   await tab("Page.enable");
+  await tab("Log.enable");
+  await tab("Inspector.enable");
   await tab("Page.setLifecycleEventsEnabled", { enabled: true });
   await tab("Runtime.addBinding", { name: BINDING });
   // The page is the focused window, as a visitor's is, so focus moves and

@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import { partKey } from "../../src/render/part";
 import { COMPONENTS, responseOf, type Component } from "../../src/render/response";
 import { MotionLayer } from "../../src/window-app/motion";
-import { nextFrame, until } from "./runner";
 
 // Drive only observed readings. There is no switch or departing picture.
 export async function recovery() {
@@ -24,6 +23,27 @@ export async function recovery() {
       <MotionLayer surface="page" runs={runs} />
     </>));
   }
+  // [LAW:no-ambient-temporal-coupling] A response's durations are product
+  // time (the recoil lasts 100 ms), so the phase holds the page's clock and
+  // turns it. A landing is stamped, and every frame the layer asks for is
+  // drawn, at the instant the phase chose, on any machine.
+  const real = { now: performance.now, request: window.requestAnimationFrame, cancel: window.cancelAnimationFrame };
+  const frames = new Map<number, FrameRequestCallback>();
+  let requests = 0;
+  let time = performance.now();
+  performance.now = () => time;
+  window.requestAnimationFrame = (frame) => {
+    frames.set(++requests, frame);
+    return requests;
+  };
+  window.cancelAnimationFrame = (request) => void frames.delete(request);
+  // Moves the clock, then draws the frames asked for before the move.
+  function turn(ms: number) {
+    time += ms;
+    const due = [...frames.values()];
+    frames.clear();
+    for (const frame of due) frame(time);
+  }
   try {
     const responses: readonly (readonly Component[])[] = [COMPONENTS, ["flash"], ["recoil"]];
     for (const response of responses) {
@@ -35,40 +55,32 @@ export async function recovery() {
       const baseline = button.getBoundingClientRect().top;
       const lit = () => canvas.getContext("2d")!.getImageData(0,0,canvas.width,canvas.height)
         .data.some((v,i) => i % 4 === 3 && v > 0);
-      // The recoil lasts a few frames, so it is seen on every frame the
-      // layer draws rather than on frames the phase happens to sample.
-      let displaced = false;
-      const drawn = new MutationObserver(() => {
-        displaced ||= status.getBoundingClientRect().top > top;
-      });
-      drawn.observe(status, { attributes: true, attributeFilter: ["style"] });
+      const displaced = () => status.getBoundingClientRect().top > top;
       const flash = response.includes("flash");
       const recoil = response.includes("recoil");
+      // 48 ms into a landing, the recoil is near its peak and the flash is
+      // still bright.
       show("200", response);
-      await until("the healthy reading shows its treatment", () => (!flash || lit()) && (!recoil || displaced));
-      if (lit() !== flash || status.innerText !== "200")
+      turn(48);
+      if (lit() !== flash || displaced() !== recoil || status.innerText !== "200")
         throw Error("A healthy reading must visibly respond with its own treatment");
       if (button.getBoundingClientRect().top !== baseline || !button.isConnected)
         throw Error("The button moved with the ink");
       button.click();
-      await until("the landing settles", () => !lit() && status.getBoundingClientRect().top === top);
-      // Recoil starts and ends at rest, so only the whole landing shows
-      // whether it moved.
-      if (displaced !== recoil) throw Error("A healthy reading must visibly respond with its own treatment");
-      // A replay would show from its first frames. Watch the repeated poll
-      // for as long as the landing itself lasts.
-      displaced = false;
+      turn(responseOf(response).duration);
+      if (lit() || displaced()) throw Error("The landing outlasted its own duration");
+      // A repeated healthy poll is no new landing: where a landing shows its
+      // treatment, it shows nothing.
       show("200", response);
-      const repeated = performance.now();
-      while (performance.now() - repeated < responseOf(response).duration) {
-        await nextFrame();
-        if (lit() || displaced) throw Error("A repeated healthy poll replayed the landing");
-      }
-      drawn.disconnect();
+      turn(48);
+      if (lit() || displaced()) throw Error("A repeated healthy poll replayed the landing");
       button.click();
     }
     if (used !== 6) throw Error("The response blocked the neighboring control");
   } finally {
+    performance.now = real.now;
+    window.requestAnimationFrame = real.request;
+    window.cancelAnimationFrame = real.cancel;
     root.unmount();
     host.remove();
   }

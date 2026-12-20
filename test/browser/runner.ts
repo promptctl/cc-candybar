@@ -1,4 +1,4 @@
-import { ANSWER, BINDING, LANDING, type Command } from "./runner-wire";
+import { ANSWER, BINDING, LANDING, type Answer, type Command } from "./runner-wire";
 
 // The page's side of the Chrome tier's runner (test/helpers/chrome-replay.ts):
 // how a page reports its run, asks for the browser's own input, and waits.
@@ -11,9 +11,12 @@ export function land(run: Promise<string>) {
   page[LANDING] = run;
 }
 
+// [LAW:no-shared-mutable-globals] This module owns the page's commands:
+// only send() adds a pending answer, and only the runner's call to ANSWER
+// settles one.
 const answers = new Map<number, PromiseWithResolvers<unknown>>();
 let ids = 0;
-page[ANSWER] = (id: number, error: string | null, result: unknown) => {
+page[ANSWER] = (...[id, error, result]: Answer) => {
   const answer = answers.get(id)!;
   answers.delete(id);
   if (error === null) answer.resolve(result);
@@ -59,9 +62,9 @@ export const nextFrame = () => new Promise<number>(requestAnimationFrame);
 // [LAW:no-ambient-temporal-coupling] A wait on what the page produces ends
 // when its condition holds, checked at each rendering update, or when its
 // test ends and the runner closes the page: never at a budget of its own.
-// It says what it waits for, so a run its test's end cut off names it.
+// It says what it waits for, so the page's log shows every wait it reached
+// and a run its test's end cut off names the one it stood in.
 export async function until(what: string, ok: () => boolean) {
-  if (ok()) return;
   console.info("waiting until " + what);
   while (!ok()) await nextFrame();
 }

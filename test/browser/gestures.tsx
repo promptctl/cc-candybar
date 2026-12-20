@@ -152,8 +152,8 @@ async function operate(guide: Guide, width: number) {
     // The check samples painted frames until the wheel has moved and ten
     // frames have been checked: the sample, not a budget.
     let moved = false;
-    console.info("checking painted frames until the wheel moves");
-    for (let frame = 0; !(moved && frame > 10); frame++) {
+    console.info(`checking painted frames until the wheel moves at ${width} columns`);
+    for (let frame = 0; !(moved && frame >= 10); frame++) {
       await nextFrame();
       moved ||= inked() !== first;
       for (const button of links.querySelectorAll<HTMLButtonElement>("button:enabled")) {

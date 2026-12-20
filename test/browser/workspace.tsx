@@ -34,6 +34,8 @@ export async function openWorkspace(guide: Guide, width: number) {
     picking: false,
     picks: [] as Selection[],
   };
+  // The waits in progress that end on what the player reports.
+  const reported = new Set<() => void>();
   const player = new Player({
     ...guide,
     hover(action) {
@@ -47,6 +49,7 @@ export async function openWorkspace(guide: Guide, width: number) {
   }, () => {}, message => {
     state.problem = message;
     console.info("the player reported: " + message);
+    for (const heard of reported) heard();
   }, url => state.opened.push(url));
   // The phase draws the session itself, so it starts only the player's
   // pointer watch, not listen().
@@ -80,22 +83,23 @@ export async function openWorkspace(guide: Guide, width: number) {
   const rows = terminal.querySelector(".xterm-rows")!;
   // [LAW:no-ambient-temporal-coupling] Observe the visible viewport at
   // publication. Waiting another frame or flushing React here would hide
-  // stale controls. The wait ends at publication or at its test's end, where
-  // the page's log holds what the player reported.
+  // stale controls. [LAW:no-silent-failure] The wait ends at publication, or
+  // fails with what the player reports, whichever comes first.
   async function displayed(display: Display) {
     const painted = Promise.withResolvers<HitMap>();
     function check() {
       const map = viewport.get();
-      if (map?.display === display && map.visible) painted.resolve(map);
+      if (state.problem) painted.reject(Error(state.problem));
+      else if (map?.display === display && map.visible) painted.resolve(map);
     }
     const stop = viewport.subscribe(check);
+    reported.add(check);
     try {
       check();
-      const map = await painted.promise;
-      if (state.problem) throw Error(state.problem);
-      return map;
+      return await painted.promise;
     } finally {
       stop();
+      reported.delete(check);
     }
   }
   return {

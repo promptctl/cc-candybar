@@ -14,3 +14,7 @@ export const BINDING = "chromeTierCommand";
 export const ANSWER = "chromeTierAnswer";
 
 export type Command = { id: number; method: string; params: object };
+
+// The arguments of the runner's call to ANSWER: the command's id, then
+// Chrome's refusal or null, then the command's result.
+export type Answer = [id: number, error: string | null, result: unknown];
