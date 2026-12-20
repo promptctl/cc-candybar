@@ -7,9 +7,10 @@ export type LoadStage =
   | { kind: "compile" }
   | { kind: "unnamed"; phrase: string };
 
-// [LAW:one-source-of-truth] WebLLM names its stage only in the prose of each
-// progress report, starting with one of these phrases. A test holds them to
-// the installed loader's own.
+// [LAW:one-source-of-truth] exception: WebLLM names its stage only in the
+// prose of each progress report, starting with one of these phrases, and
+// exports none of them, so the page keeps a copy. A test holds each phrase to
+// the installed loader's source.
 export const PHRASES: readonly (readonly [phrase: string, stage: LoadStage])[] = [
   ["Start to fetch params", { kind: "load" }],
   ["Fetching param cache", { kind: "download" }],
@@ -19,10 +20,11 @@ export const PHRASES: readonly (readonly [phrase: string, stage: LoadStage])[] =
 ];
 
 // [LAW:parse-dont-validate] A report's text is read once, where it enters. A
-// phrase not listed is a stage of its own, under the loader's own words.
+// phrase not listed is a stage of its own, under the loader's own words up to
+// its first count, so every report of that stage carries one phrase.
 export function stageOf(text: string): LoadStage {
   const known = PHRASES.find(([phrase]) => text.startsWith(phrase));
-  return known ? known[1] : { kind: "unnamed", phrase: text.split(/[[:]/)[0]!.trim() };
+  return known ? known[1] : { kind: "unnamed", phrase: text.split(/[[:\d]/)[0]!.trim() };
 }
 
 const NAMES = { download: "Downloading", load: "Loading", compile: "Compiling shaders" };

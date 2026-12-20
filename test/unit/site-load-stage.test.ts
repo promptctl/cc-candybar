@@ -18,4 +18,5 @@ test("a report names its stage, or keeps the loader's own words for one the page
   expect(named("Loading GPU shader modules[3/60]: 5% completed, 1 secs elapsed.")).toBe("Compiling shaders");
   expect(named("Finish loading on Apple M2")).toBe("Loading");
   expect(stageOf("Verifying shards[1/2]: 50% completed")).toEqual({ kind: "unnamed", phrase: "Verifying shards" });
+  expect(stageOf("Verifying shards 50% completed")).toEqual({ kind: "unnamed", phrase: "Verifying shards" });
 });
