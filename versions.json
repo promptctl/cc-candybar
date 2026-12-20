@@ -2,59 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1186",
-      "ref": "refs/pull/1186/merge",
-      "sha": "b09ab90fff3d6b8af9551b9f07c7ee7ef38e1957",
-      "timestamp": "2026-12-20T04:48:58.724Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "ab905f3897db86c99da13e5f7621aa15a9a0ce06",
+      "timestamp": "2026-12-20T04:54:44.209Z",
       "commits": [
         {
-          "sha": "b09ab90fff3d6b8af9551b9f07c7ee7ef38e1957",
+          "sha": "ab905f3897db86c99da13e5f7621aa15a9a0ce06",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T04:47:39Z",
-          "message": "Merge 1d935ced458c3cb7811ae5ca83e89c14f0dea8d8 into 18c19169094f8948e80c5019524cf3f219cfa9fc\n"
-        },
-        {
-          "sha": "1d935ced458c3cb7811ae5ca83e89c14f0dea8d8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T21:47:28-07:00",
-          "message": "docs(site): say where a bar's cells come from, not that a type guarantees it\n\nThe citation I added in the last commit claimed a type gives cells only to\na windowless display. Only the hit map's construction does, so the false\n`[LAW:types-are-the-program]` marker goes and the comment names the source.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
-        },
-        {
-          "sha": "22011ccbc1de7d05c60184507e2323ba4d9bf886",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T21:34:43-07:00",
-          "message": "fix(site): the commit paint owns the guide bar's sampled colours for every display\n\nPass 2 dropped the cleanup that cleared `sampled` when the display\nchanged, and the commit paint skipped a display with no window. A switch\nfrom WebKit to Juiced on the same bar then kept the last sample's colours\nforced over Juiced's fitted ones.\n\nThe commit paint now runs for every display a bar draws with ink spans.\nA windowless display paints its fitted runs and clears the mark, and an\nended display repaints its last sample into any spans a commit replaced.\nOnly a surface xterm draws (one with cells) has no spans to paint.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
-        },
-        {
-          "sha": "a3e249a103c1becb73ddd6dba927d63cdec0bd05",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T21:19:39-07:00",
-          "message": "fix(site): paint the guide's bar into the spans each commit leaves\n\nThe painter held the spans it found when its display mounted, while React\nreplaces spans whenever a button's key changes. Re-running it on `settled`\ncovered one input to that key and missed another: scrolling the console\nclips rows and re-keys their buttons, and their new spans froze.\n\nEach commit now hands the spans it left to the painter, which repaints the\nlatest committed sample into them. The motion clock is keyed on the\ndisplay alone. A bar with no committed sample keeps React's fitted colours\nand is not marked sampled.\n\nThe unit fake replaces its spans as a commit does, and a case proves the\nnew spans take the sample at once and on every frame after. The Chrome\nstep hides the tab through the player and checks that the bar stops\npainting and the return asks for a fresh draw. The contract test pins that\nhiding ends the display.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
-        },
-        {
-          "sha": "4ca1f6b287951caed219ad805e574fc206f9e5ea",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T21:00:14-07:00",
-          "message": "fix(site): repaint the guide's bar when a settled change replaces its spans\n\nA linked cell's button is keyed by whether it is available, so a settled\nchange mid-motion replaced its spans while the painter kept writing to the\ndetached ones. Those cells froze in their fitted colour on no background.\nThe painter now re-runs on that change, and the Chrome step disables an\naction mid-motion to prove it.\n\nThe painter no longer watches the tab's visibility. A hidden tab already\nends the display's lifetime and the player draws a new display on return,\nso its listener, its hidden guard and its return refresh duplicated that.\nA frame callback now reports any failure to the bar's warning, every mount\npaints through one path, and every path returns a cleanup.\n\nThe colour mapping gets its own unit test, so the Chrome step can use it as\nits oracle and still ask only whether Chrome shows the painted colours.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
-        },
-        {
-          "sha": "2dc0b4a173cd3035bd92c476824b6e2a308e109e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T20:44:38-07:00",
-          "message": "test(site): hold the browser painter's fakes to the real sampler\n\nA settled view reports no next change and returns no sample. A glyph\ninside an action holds still while a plain spinner turns. The painter's\nunit tests assume both facts, so the real guide checks them.\n\nRefs candybar-browser-motion-5qef.20z\n"
-        },
-        {
-          "sha": "3903507b1b4d0d7b25b9146801da3e58091838fa",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T20:40:58-07:00",
-          "message": "test(site): prove the guide's bar animates between agent events on a page clock\n\nThe guide's WebKit bar already samples the renderer on display callbacks,\nstops once an effect settles and pauses in a hidden tab. Nothing outside a\nbrowser could check that, because the painter read the ambient window and\ndocument.\n\nThe painter now takes the page and the spans it inks as arguments, the\nsame seam the scheduler already gives its clock. Unit tests on a held\nclock cover a retained effect, its expiration, a fresh input\nmid-motion, a glyph that keeps or changes its width, and hide and resume\nwithout replaying missed frames. A Chrome step mounts a moving wheel\nover emoji and powerline edges. It checks that every span keeps its\nfitted text and width, shows the renderer's sampled ink and background,\nand that motion alone asks for no full render.\n\nThe run-to-CSS colour mapping moves beside the run colours it wraps, so a\ntest can import the painter without a React module.\n\nRefs candybar-browser-motion-5qef.20z\n"
+          "timestamp": "2026-12-19T21:53:11-07:00",
+          "message": "fix(site): keep the guide's bar painting the spans React replaces, and prove its motion in Chrome (#1186)\n\n* test(site): prove the guide's bar animates between agent events on a page clock\n\nThe guide's WebKit bar already samples the renderer on display callbacks,\nstops once an effect settles and pauses in a hidden tab. Nothing outside a\nbrowser could check that, because the painter read the ambient window and\ndocument.\n\nThe painter now takes the page and the spans it inks as arguments, the\nsame seam the scheduler already gives its clock. Unit tests on a held\nclock cover a retained effect, its expiration, a fresh input\nmid-motion, a glyph that keeps or changes its width, and hide and resume\nwithout replaying missed frames. A Chrome step mounts a moving wheel\nover emoji and powerline edges. It checks that every span keeps its\nfitted text and width, shows the renderer's sampled ink and background,\nand that motion alone asks for no full render.\n\nThe run-to-CSS colour mapping moves beside the run colours it wraps, so a\ntest can import the painter without a React module.\n\nRefs candybar-browser-motion-5qef.20z\n\n* test(site): hold the browser painter's fakes to the real sampler\n\nA settled view reports no next change and returns no sample. A glyph\ninside an action holds still while a plain spinner turns. The painter's\nunit tests assume both facts, so the real guide checks them.\n\nRefs candybar-browser-motion-5qef.20z\n\n* fix(site): repaint the guide's bar when a settled change replaces its spans\n\nA linked cell's button is keyed by whether it is available, so a settled\nchange mid-motion replaced its spans while the painter kept writing to the\ndetached ones. Those cells froze in their fitted colour on no background.\nThe painter now re-runs on that change, and the Chrome step disables an\naction mid-motion to prove it.\n\nThe painter no longer watches the tab's visibility. A hidden tab already\nends the display's lifetime and the player draws a new display on return,\nso its listener, its hidden guard and its return refresh duplicated that.\nA frame callback now reports any failure to the bar's warning, every mount\npaints through one path, and every path returns a cleanup.\n\nThe colour mapping gets its own unit test, so the Chrome step can use it as\nits oracle and still ask only whether Chrome shows the painted colours.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* fix(site): paint the guide's bar into the spans each commit leaves\n\nThe painter held the spans it found when its display mounted, while React\nreplaces spans whenever a button's key changes. Re-running it on `settled`\ncovered one input to that key and missed another: scrolling the console\nclips rows and re-keys their buttons, and their new spans froze.\n\nEach commit now hands the spans it left to the painter, which repaints the\nlatest committed sample into them. The motion clock is keyed on the\ndisplay alone. A bar with no committed sample keeps React's fitted colours\nand is not marked sampled.\n\nThe unit fake replaces its spans as a commit does, and a case proves the\nnew spans take the sample at once and on every frame after. The Chrome\nstep hides the tab through the player and checks that the bar stops\npainting and the return asks for a fresh draw. The contract test pins that\nhiding ends the display.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* fix(site): the commit paint owns the guide bar's sampled colours for every display\n\nPass 2 dropped the cleanup that cleared `sampled` when the display\nchanged, and the commit paint skipped a display with no window. A switch\nfrom WebKit to Juiced on the same bar then kept the last sample's colours\nforced over Juiced's fitted ones.\n\nThe commit paint now runs for every display a bar draws with ink spans.\nA windowless display paints its fitted runs and clears the mark, and an\nended display repaints its last sample into any spans a commit replaced.\nOnly a surface xterm draws (one with cells) has no spans to paint.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* docs(site): say where a bar's cells come from, not that a type guarantees it\n\nThe citation I added in the last commit claimed a type gives cells only to\na windowless display. Only the hit map's construction does, so the false\n`[LAW:types-are-the-program]` marker goes and the comment names the source.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>"
         }
       ]
     },
@@ -91,21 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-19T18:18:14-07:00",
           "message": "fix(launch): an agent window starts in the session's environment alone and keeps itself on failure\n\nThe window's program now runs through a constant /bin/sh script that sets\nremain-on-exit on its own pane ($TMUX_PANE) before anything runs, then\nexecs `env -i` with the session's environment as assignments beside the\npane's TMUX and TMUX_PANE. tmux starts a pane in its server's environment\nand cannot clear it, so before this a variable the server held and the\nsession did not (CLAUDECODE, a stale CLAUDE_CONFIG_DIR) reached the agent,\nand the untargeted set-option landed on whichever pane was current.\n\n- One list of what a fresh agent must not inherit (daemon/fresh-agent),\n  used by the click window and the relaunch alike.\n- `cc-candybar launch` exits 69 (EX_UNAVAILABLE) when the agent ended well\n  but the bar lost the launch, apart from the agent's own failures.\n- The launch verb forwards the declared agent, not the clicked string.\n- The tray test runs the window's program for real and clicks through the\n  default menu's own actions; the loader's refusal of an agent candybar\n  cannot start is tested.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "18c19169094f8948e80c5019524cf3f219cfa9fc",
-      "timestamp": "2026-12-20T03:21:49.531Z",
-      "commits": [
-        {
-          "sha": "18c19169094f8948e80c5019524cf3f219cfa9fc",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-20T03:18:24Z",
-          "message": "chore(release): set `package.json` to 1.304.2\n\n## [1.304.2](https://github.com/promptctl/cc-candybar/compare/v1.304.1...v1.304.2) (2026-12-20)\n\n### Bug Fixes\n\n* **juiced:** a restart in tmux types into Claude's pane, not the active one ([#1178](https://github.com/promptctl/cc-candybar/issues/1178)) ([3f00669](https://github.com/promptctl/cc-candybar/commit/3f00669f371e2a1f8f6b314c4cf44da3860bd936))\n"
         }
       ]
     },
