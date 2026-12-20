@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1193",
+      "ref": "refs/pull/1193/merge",
+      "sha": "0f41c5844e2e76ea6465a475371c299c9cd11306",
+      "timestamp": "2026-12-20T09:40:22.992Z",
+      "commits": [
+        {
+          "sha": "0f41c5844e2e76ea6465a475371c299c9cd11306",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T02:38:45-07:00",
+          "message": "Merge bd29de0afe12cb7a27465d3e8f91675890e94570 into 07f7fd67788182daa664fa0226960885bb55eeec\n"
+        },
+        {
+          "sha": "bd29de0afe12cb7a27465d3e8f91675890e94570",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T02:37:42-07:00",
+          "message": "test(site): the Chrome tier drives pages in real time, so phases see the rendering update and send trusted input\n\nThe runner drives Chrome over --remote-debugging-pipe instead of\n--virtual-time-budget with --dump-dom. A page lands by settling a promise\nthe runner awaits, sends DevTools commands (trusted mouse input) through one\nbinding, and logs what it waits for, so a test's end names where it stood.\n\nEvery phase wait now ends at its condition or the test's end: the 3000 ms\nand 1800 ms deadlines, the frame caps in gestures and the fixed sleeps in\nrecovery are gone, along with the page-level requestAnimationFrame\nreplacement and the temporal-coupling exception it needed.\n\nA new probe shows a page's ResizeObserver delivering a resize, xterm\nrepainting after its host is hidden and shown, and a trusted drag taking\npointer capture. Under Emulation.setVirtualTimePolicy the probe fails at\nthe xterm repaint wait.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "07f7fd67788182daa664fa0226960885bb55eeec",
