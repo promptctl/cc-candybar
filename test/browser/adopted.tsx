@@ -11,7 +11,7 @@ import { responseMs } from "../../src/render/response";
 import { TEXT_MIN_CONTRAST } from "../../src/themes/decor";
 import { WASH_MS } from "../../src/window-app/motion";
 import { ADOPTED } from "./adoption";
-import { barHost, handClock, litPixels, motionLayerOf, nextFrame, shownOf, until } from "./runner";
+import { barHost, handClock, litPixels, motionLayerOf, nextFrame, shownOf, until, within, type Box } from "./runner";
 
 const read = async (path: string) => {
   const response = await fetch("./" + path);
@@ -41,9 +41,9 @@ async function guideExample() {
 // still on the bar's first observation and on another probe of the same
 // outcome, and a repair that takes it from 503 to 200 plays the bound
 // landing on it: light and a recoil. The guide's minimal example does the
-// same from the inputs it names. In a terminal, Juiced lights the change
-// while every frame still reads the label. The kit's whole layout shows no
-// agent control until a report carries an agent.
+// same from the inputs it names, and so does the kit's own config, which
+// shows no agent control until a report carries an agent. In a terminal,
+// Juiced lights the change while the label stays readable.
 export async function adopted(guide: Guide) {
   const copied = await (await read(ADOPTED.config)).text();
   const kit = unzipSync(new Uint8Array(await (await read(ADOPTED.kit)).arrayBuffer()));
@@ -106,24 +106,57 @@ export async function adopted(guide: Guide) {
     reported();
   };
   const bar = () => host.querySelector<HTMLElement>(".bar")!;
-  const lit = () => litPixels(motionLayerOf(bar())).points.length;
-  const top = () => Math.min(...Array.from(bar().querySelectorAll("[data-motion]"), (s) => s.getBoundingClientRect().top));
+  // Every motion reading on the bar, by its text, with its spans.
+  const readings = () =>
+    Array.from(Map.groupBy(bar().querySelectorAll<HTMLElement>("[data-motion]"), (span) => span.dataset.motion).values(), (spans) => ({
+      text: spans.map((span) => span.textContent).join(""),
+      spans,
+    }));
+  // The spans of the one reading whose label holds /health.
+  const health = () => {
+    const found = readings().filter(({ text }) => text.includes("/health"));
+    if (found.length !== 1) throw Error(`${found.length} readings hold /health on ${bar().textContent}`);
+    return found[0]!.spans;
+  };
+  // The light inside some spans' boxes, where Chrome shows the layer.
+  const litIn = (spans: HTMLElement[]) => {
+    const layer = motionLayerOf(bar());
+    const area = layer.getBoundingClientRect();
+    const boxes: Box[] = spans.map((span) => {
+      const r = span.getBoundingClientRect();
+      return { left: r.left - area.left, right: r.right - area.left, top: r.top - area.top, bottom: r.bottom - area.top };
+    });
+    return litPixels(layer).points.filter((p) => boxes.some((box) => within(p, box))).length;
+  };
+  // Light a change put on the bar: on any reading but the context meter,
+  // whose fill glows for as long as it measures.
+  const changeLit = () => litIn(readings().filter(({ text }) => !text.includes("Context ")).flatMap(({ spans }) => spans));
+  const top = () => Math.min(...health().map((span) => span.getBoundingClientRect().top));
   const half = WASH_MS / 2;
   // A landing's recoil peaks halfway through its shift, its flash still bright.
   const peak = responseMs.shift / 2;
   const still = (when: string) => {
     turn(half);
-    if (lit()) throw Error(`${when}: ${lit()} px lit on ${bar().textContent}`);
+    if (changeLit()) throw Error(`${when}: ${changeLit()} px lit on ${bar().textContent}`);
   };
   const lands = async (when: string, shows: string, publish: () => void) => {
     const resting = top();
     publish();
     await show(shows);
     turn(peak);
-    if (!lit()) throw Error(`${when} left /health dark on ${bar().textContent}`);
+    // A landing is a halo that reaches past its reading, so it is held to
+    // lighting /health, never to lighting only it.
+    if (!litIn(health())) throw Error(`${when} left /health dark on ${bar().textContent}`);
     if (top() === resting) throw Error(`${when} left /health on its line`);
     turn(Math.max(WASH_MS, responseMs.light, responseMs.shift));
-    if (lit()) throw Error(`${when}: still lit once its landing has played`);
+    if (changeLit()) throw Error(`${when}: still lit once its landing has played`);
+  };
+  // Whether the session's usage reads as a control: an agent's usage opens
+  // its explanation, so its text is a link only where an agent reports.
+  const usageLinked = (display: Display) => {
+    const usage = display.lines.flat().filter((cell) => /tokens|Context \d/.test(cell.runs.map((run) => run.text).join("")));
+    if (!usage.length) throw Error(`The kit's layout shows no session usage: ${shownOf(display)}`);
+    return usage.every((cell) => cell.link);
   };
 
   try {
@@ -151,6 +184,25 @@ export async function adopted(guide: Guide) {
     await show("503");
     still("The guide example's first observation");
     await lands("The guide example's recovery", "200", () => guide.setData("service", example.after));
+
+    // The kit's own config: the same repair lands on its /health among the
+    // other readings it moves. Its agent's controls wait for an agent: with
+    // none, no Stop or Undo and usage that is only text; once a report
+    // carries a busy agent, Stop Qwen and usage that opens.
+    flushSync(() => root.render(null));
+    apply(strFromU8(kit["config.json5"]!));
+    const quiet = new Service(saved, "");
+    report(quiet);
+    await show("/health 503");
+    still("The kit layout's first observation");
+    await lands("The repair under the kit's layout", "/health 200", () => report(new Service(repaired, "")));
+    const alone = await drawing("/health 200");
+    for (const control of ["Stop Qwen", "Undo index.html"])
+      if (shownOf(alone).includes(control)) throw Error(`With no agent, the kit's layout shows ${control}: ${shownOf(alone)}`);
+    if (usageLinked(alone)) throw Error(`With no agent, the kit's layout opens usage: ${shownOf(alone)}`);
+    guide.setData("service", JSON.stringify({ ...quiet.snapshot(), agent: { busy: true, beat: 1, undo: false, label: "Editing" } }));
+    const working = await drawing("■ Stop Qwen");
+    if (!usageLinked(working)) throw Error(`With a busy agent, the kit's layout leaves usage closed: ${shownOf(working)}`);
   } finally {
     root.unmount();
     host.remove();
@@ -159,7 +211,8 @@ export async function adopted(guide: Guide) {
 
   // [LAW:verifiable-goals] The copied row in a terminal. The change frame
   // Juiced pushes is lit, which a later frame of the same text drawn
-  // differently proves, and every frame from it on reads the whole label.
+  // differently proves. The lit frame is where the label is most at risk,
+  // and it and every frame read until that later one print the whole label.
   const terminal = JSON.parse(copied) as { globals?: object };
   apply(JSON.stringify({ ...terminal, globals: { ...terminal.globals, renderer: "juiced", juicedTransitions: true } }));
   // The whole label, so the wait outlasts Juiced's entrance, which
@@ -193,19 +246,6 @@ export async function adopted(guide: Guide) {
     readable(next, "While the change plays");
     return shownOf(next) === shownOf(changed) && next.ansi() !== first;
   });
-
-  // The kit's whole layout keeps the agent's controls for where an agent
-  // reports: none without one, and Stop Qwen once a report carries a busy
-  // agent.
-  const layout = strFromU8(kit["config.json5"]!);
-  apply(layout);
-  const quiet = new Service(saved, "");
-  report(quiet);
-  const alone = shownOf(await drawing("/health 503", printed));
-  for (const control of ["Stop Qwen", "Undo index.html"])
-    if (alone.includes(control)) throw Error(`With no agent, the kit's layout shows ${control}: ${alone}`);
-  guide.setData("service", JSON.stringify({ ...quiet.snapshot(), agent: { busy: true, beat: 1, undo: false, label: "Editing" } }));
-  await drawing("■ Stop Qwen", printed);
 }
 
 type Rgb = [number, number, number];

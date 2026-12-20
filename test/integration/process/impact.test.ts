@@ -1,4 +1,5 @@
 import { buildSync } from "esbuild";
+import { strFromU8, unzipSync } from "fflate";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { ADOPTED, type Adoption } from "../../browser/adoption";
@@ -114,7 +115,13 @@ describeChrome("Fitted browser transitions", () => {
     const { config, kit } = (await run(site, homepage(), `.then(enter("adopt", adopt))`)) as Adoption;
     mkdirSync(path.join(site, path.dirname(ADOPTED.config)), { recursive: true });
     writeFileSync(path.join(site, ADOPTED.config), config);
-    writeFileSync(path.join(site, ADOPTED.kit), Buffer.from(kit.slice(kit.indexOf(",") + 1), "base64"));
+    const zip = Buffer.from(kit.slice(kit.indexOf(",") + 1), "base64");
+    writeFileSync(path.join(site, ADOPTED.kit), zip);
+    // The fresh page runs the service it imports from the repository, and
+    // that is the service the kit ships. Its document parser ships bundled
+    // for offline use, so it is no copy to compare.
+    const shipped = strFromU8(unzipSync(zip)["plugins/service/app.mjs"]!);
+    expect(shipped).toBe(readFileSync("examples/plugins/service/app.mjs", "utf8"));
     await run(site, PHASES, `.then(enter("adopted", () => adopted(guide)))`);
   }, 90_000);
 

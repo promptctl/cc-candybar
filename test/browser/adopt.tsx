@@ -61,7 +61,7 @@ export async function adopt(): Promise<Adoption> {
     "WebKit adds the selected effects on that change",
     "Juiced briefly lights the changed reading",
   );
-  expect("Reads", ".state", ".status");
+  expect("Reads", ".plugins.service.data.state", ".plugins.service.data.status");
   // The service probes on its own period, and each probe moves the label's
   // count while its signal holds: the panel follows the label and stays on
   // the placement the author picked. The author watches the label, and
