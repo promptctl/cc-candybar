@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1191",
+      "ref": "refs/pull/1191/merge",
+      "sha": "f7af33f5899d82474abc0fadc9932262d437ff56",
+      "timestamp": "2026-12-20T06:23:10.590Z",
+      "commits": [
+        {
+          "sha": "f7af33f5899d82474abc0fadc9932262d437ff56",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T23:21:17-07:00",
+          "message": "Merge f174bdac88e1356164b616729ae05c6d025b77b1 into e05e0f0a3f07c4263ccbfc474ec5b7fc5559d563\n"
+        },
+        {
+          "sha": "f174bdac88e1356164b616729ae05c6d025b77b1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T23:20:58-07:00",
+          "message": "fix(site): a tap in Safari runs its bar control, whatever pointer its click names\n\nSafari labels a touch's click as the mouse (WebKit bug 282988, fixed, then\nreverted and reopened), so the click need not carry the touch's pointerId.\nMatching the click's id against the recorded press then refused every tap\non every bar control in iOS Safari. The Player keeps only the primary\npress of each pointer type, so the id bought nothing: a pointer's\nactivation now passes when a primary pointer went down on that very\ncontrol, and is refused on the control that replaced it.\n\nThe gestures phase holds a touch through the Stop → Undo change with\nChrome's click, Safari's and a plain MouseEvent's, and taps Undo afresh\nwith each.\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1189",
       "ref": "refs/pull/1189/merge",
       "sha": "8946cc9a095d46def417b7bacaa0845630cb1f55",
