@@ -4,60 +4,60 @@
     {
       "version": "pr-1192",
       "ref": "refs/pull/1192/merge",
-      "sha": "f64afea3e85d1ce8cd3587f95dd7648ec0e8f7bf",
-      "timestamp": "2026-12-20T07:52:16.180Z",
+      "sha": "16e2a0985e2db1690dbdf857c4be9b66c6d7c20a",
+      "timestamp": "2026-12-20T07:58:06.490Z",
       "commits": [
         {
-          "sha": "f64afea3e85d1ce8cd3587f95dd7648ec0e8f7bf",
+          "sha": "16e2a0985e2db1690dbdf857c4be9b66c6d7c20a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T07:50:48Z",
-          "message": "Merge 88307d7ce8bd933634a43bf8260f45664d4e7779 into cfdb04fce44ee932229d492f9c9e21275e867db0\n"
+          "timestamp": "2026-12-20T07:56:13Z",
+          "message": "Merge 1997f06847718f99fc08167eb4022e615ac934cc into cfdb04fce44ee932229d492f9c9e21275e867db0\n"
         },
         {
-          "sha": "88307d7ce8bd933634a43bf8260f45664d4e7779",
+          "sha": "1997f06847718f99fc08167eb4022e615ac934cc",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T00:50:36-07:00",
           "message": "refactor(site): one call starts the player's pointer watch, and the press rules say what decides\n\nlisten() and the test workspace both start the watch through\nwatchPointers(), so the Presses field is private. Only primary pointers'\nevents are read, filtered in one place. A context menu that is a Pointer\nEvent is a pointer's, since the bar's button map already drops the menu\nkey's and a long press's, so the dead pointerId test goes. The\norder-dependence of attribution is marked as the exception it is, with\nits bound.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
         },
         {
-          "sha": "b0c7b073c655a05940bd7d2533977b5655c1bd50",
+          "sha": "a3553ee7fa8dc54df3321423e13e6324a5f43d3a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T00:39:40-07:00",
           "message": "test(site): the moving bar's turns run on a display clock the phase holds\n\nThe earlier wait read the first draw's next change, so after the held\nclock turned it measured nothing, and a turn still raced the real timer\nthe last sample armed. The bar takes its display clock as a prop, and\nthe phase runs each timer and frame the display scheduled, so every turn\nsamples when the phase says.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
         },
         {
-          "sha": "7ff139e90a4076a707e014da76225bf3d3e2f63c",
+          "sha": "e457bc744cf6eb4abeaa7bf9ead1ba62174c249b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T00:39:35-07:00",
           "message": "fix(site): the player watches the pointer stream for its lifetime, and a cancel retires only its own press\n\nThe press watch was tied to mounted surfaces through a ref-counted hook,\nso a surface that forgot the hook refused every pointer activation as a\nbar change. listen() now starts the one watch, the test workspace starts\nthe same watch, and an activation checked while nothing watches fails\nloudly. The latest press carries its pointer, so another pointer's cancel\nleaves it, and only a primary pointer's events move it. A click or middle\nclick counts as a pointer's by its click count, which no engine fills for\nEnter, assistive technology or click().\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
         },
         {
-          "sha": "179fc4964c658deadb0db71d1561e5cd8aaccc98",
+          "sha": "e01838490cb984a2285a97b4ea4759a22686f0ce",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T00:18:54-07:00",
           "message": "test(site): the mouse's bound gestures run nothing on a control that replaced the one they began on\n\nA middle click, a right click whose menu opens before or after the mouse\nlifts, and a ctrl-click begun on ↶ Undo while ■ Stop takes its place run\nnothing, and on ■ Stop itself run its bindings. They run once per width\nwith the mouse's own events, which have one shape in Chrome and WebKit:\nthe page shares a 20 s virtual-time budget and already uses most of it.\nA lift's options travel as one value.\n"
         },
         {
-          "sha": "120123f0609e85491036839b4ed59aa0e27268e6",
+          "sha": "ace661b3a3ef29f4baaf85e95d615e65c869a133",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T00:11:22-07:00",
           "message": "test(site): each gestures case holds its own pointers, and the press begun on no control is checked to be on none\n"
         },
         {
-          "sha": "76cdf4d073b8b345560bcacb460131756aa7a8e0",
+          "sha": "0e99d569d0b30d968d1cc1b30352efef85fb710d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T00:04:22-07:00",
           "message": "fix(site): a pointer's activation runs only on the control that pointer went down on\n\nWhich pointer made an activation now comes from the pointer stream. One\nobserver of pointerdown, pointerup and pointercancel across the document\nholds each pointer's press. An activation belongs to the pointer whose\npointerdown or pointerup came last, and runs only when that pointer went\ndown inside the control. Nothing of the click is read beyond whether a\npointer made it, because WebKit gives a touch's click the mouse's pointer\n(bug 282988), so matching the click's id refused every iOS tap.\n\nControls no longer record their own press. A surface that activates\nwatches the stream while it is mounted, and one set of listeners serves\nhowever many watch. The boolean that says whether a pointer made an\nactivation drops the parse-dont-validate marker the id-returning parser\ncarried; the skip in the press check is marked as its exception instead.\n\nThe gestures phase drives each case with Chrome's, WebKit's and a plain\nMouseEvent click:\n- a finger held through the change;\n- the same while the mouse presses the replacement;\n- a finger begun on no control, or on a replaced action, lifted over a\n  control the mouse still holds;\n- a tap while the mouse holds another control.\nMain's press check fails it at the fresh WebKit tap, and an element-only\ncheck fails it where the mouse presses the replacement.\n"
         },
         {
-          "sha": "c986dfb87dc93d946a88f566e7ed64523ebf62cd",
+          "sha": "1cddd0c51edb8e706d7a10b5a854fccc6dff8702",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T00:04:14-07:00",
