@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1194",
+      "ref": "refs/pull/1194/merge",
+      "sha": "607c2cb6077401efe5353d39e5b38aff33248f6f",
+      "timestamp": "2026-12-20T11:52:09.699Z",
+      "commits": [
+        {
+          "sha": "607c2cb6077401efe5353d39e5b38aff33248f6f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T04:50:18-07:00",
+          "message": "Merge 4079037050a621fa6c0f6729226ed3eb00e0e819 into be04ee460690265d458fe5e7be50b85072e0d8ed\n"
+        },
+        {
+          "sha": "4079037050a621fa6c0f6729226ed3eb00e0e819",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T04:49:47-07:00",
+          "message": "test(site): the Afterglow page keeps its bar operable through every whole-page context\n\nThe built homepage, opened on Qwen's recipe as a visitor opens it, boots\nitself on the real-time Chrome tier, and a phase drives it with trusted\ninput through the tutorial's cards, an Inspect pick, two font sizes,\nminimizing the project, and maximizing twice, leaving once by the green\nlight and once by Escape, with the floating terminal dragged by its grip\nto two corners and minimized. It runs at Chrome's default window and at\n560 px.\n\nAfter each context the bar must sit on the rows the terminal reserves for\nit now: whole rows of the current screen, at its row pitch, with no text\nunder them, in a terminal that draws in its pane's font and fills the\npane. A bar a layout change left where it was, or an old terminal whose\nbar still agrees with it, fails that. Every enabled control must be\nvisible and topmost at its centre. A click and Enter on /health must each\nrun exactly one action, and the session and the visitor's draft must be\nthe ones from before. A minimized window answers a press only on its\ntitle strip.\n\nMutations each fail the phase: the host's resize no longer repaints, the\nfolded-window rule removed, the grip ignoring moves, and xterm unpatched.\nThe page's own boot runs, so the phase imports nothing of the site, and\nthe runner gains click, key and typed beside drag.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
+        },
+        {
+          "sha": "3e445ac21823f02d80d1472ae3f4aa1aa8b3185a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T04:49:38-07:00",
+          "message": "fix(site): a font change made while the terminal is out of view keeps it at its prompt\n\nChanging the font size in the inspector, with the terminal scrolled out of\nview, left the terminal scrolled back by its old row count: the prompt and\nthe bar were gone until the visitor scrolled the terminal down.\n\nxterm pauses rendering while its screen is off-screen and defers the\nrenderer's resize until it is visible again, but its viewport re-syncs at\nonce from the renderer's canvas height, which still holds the old row\ncount. The scroll position clamps against that stale height, and xterm\nreads the clamp as the visitor scrolling back, so it stops following.\n\nA pnpm patch sizes the scroll area as the buffer's rows times the cell\nheight. Whenever the renderer is current that equals its canvas height,\nso the patch changes nothing outside the paused case. xterm 6.0.0 is the\nlatest stable release and the 6.1 betas still read the canvas.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "be04ee460690265d458fe5e7be50b85072e0d8ed",
