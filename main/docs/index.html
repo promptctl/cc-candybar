@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=ec913485b6d2">
+  <link rel="stylesheet" href="../style.css?v=ccc4a87378ee">
 <title>Using cc-candybar · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -120,7 +120,7 @@ cc-candybar replay ./bar.jsonl</code></pre></figure>
                                 │  render cache    │
                                 └──────────────────┘</code></pre></figure>
 <ul>
-<li><strong>Daemon</strong> (<code>src/daemon/</code>) — long-lived background process. One per user. Caches git state via filesystem watchers, usage data, and per-session key/value state. Runs until it exits on a memory backstop — on what the platform charges the process: <code>phys_footprint</code> on macOS, RSS on Linux (default 1024 MB via <code>CC_CANDYBAR_RSS_LIMIT_MB</code>; the V8 heap cap the spawner passes is twice that, a margin wide enough that the graceful backstop fires first under any growth its 60 s poll can see) or the host restarts; there is no idle or age timeout.</li>
+<li><strong>Daemon</strong> (<code>src/daemon/</code>) — long-lived background process. One per user. Caches git state via filesystem watchers, usage data, and per-session key/value state. Runs until it exits on a memory backstop — on what the platform charges the process: <code>phys_footprint</code> on macOS, RSS on Linux (default 2048 MB via <code>CC_CANDYBAR_RSS_LIMIT_MB</code>; the V8 heap cap the spawner passes is twice that, a margin wide enough that the graceful backstop fires first under any growth its 60 s poll can see) or the host restarts; there is no idle or age timeout.</li>
 <li><strong>Client</strong> (<code>rust-client/src/main.rs</code>) — the Rust binary installed as <code>bin/cc-candybar</code>, and the only thing on the per-render path: it connects to the daemon, sends the hook JSON, and prints the ANSI response. A statusline tick starts a missing daemon and can display on the next refresh. Both the installed native client and the Node fallback recover this way. Companion commands such as <code>frames</code>, <code>follow</code>, and the tmux bar pane connect to the same daemon. Every subcommand such as <code>install</code> and <code>daemon</code> execs the Node bundle at <code>dist/index.mjs</code>, which carries a socket relay of its own (<code>src/daemon/client.ts</code>) as the fallback when no native binary is staged.</li>
 <li><strong>Renderer</strong> (<code>src/dsl/render.ts</code>) — <code>drawDsl</code> is the single render path; the daemon and the rendering tests call it. It walks the config&#39;s layout tree, evaluates each segment&#39;s templates against the daemon&#39;s payload, and hands the styled cells to <code>src/render/</code> (strip and joiner selection, pickers and menus, the diagnostics viewer). The payload&#39;s data comes from the providers in <code>src/segments/</code> — git, session, context, metrics, tmux, pricing.</li>
 <li><strong>Themes</strong> (<code>src/themes/</code>) — palette construction plus name policy (which theme, style, variation, endcaps and colour depth names resolve to what). The colour arithmetic itself — blending, contrast, OKLCH transposition — lives in the separate <code>rich-js</code> package; this repo does none of it.</li>

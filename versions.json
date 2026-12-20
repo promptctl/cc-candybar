@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "ec913485b6d24688f4de588324772c91b0764cd1",
-      "timestamp": "2026-12-20T05:00:10.523Z",
+      "sha": "ccc4a87378ee683207b6f797f43d9150b2bcefbe",
+      "timestamp": "2026-12-20T05:18:00.067Z",
       "commits": [
         {
-          "sha": "ec913485b6d24688f4de588324772c91b0764cd1",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-20T04:57:28Z",
-          "message": "chore(release): set `package.json` to 1.304.3\n\n## [1.304.3](https://github.com/promptctl/cc-candybar/compare/v1.304.2...v1.304.3) (2026-12-20)\n\n### Bug Fixes\n\n* **site:** keep the guide's bar painting the spans React replaces, and prove its motion in Chrome ([#1186](https://github.com/promptctl/cc-candybar/issues/1186)) ([ab905f3](https://github.com/promptctl/cc-candybar/commit/ab905f3897db86c99da13e5f7621aa15a9a0ce06))\n"
+          "sha": "ccc4a87378ee683207b6f797f43d9150b2bcefbe",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T22:15:52-07:00",
+          "message": "fix(daemon): double the default memory limit to 2048 MB (#1187)\n\nA WebKit renderer serving about 27 sessions rested near 880 MB of the\n1024 MB limit, so a small growth ended it. The default is twice the\nold value in both runtimes; check-protocol keeps them equal. The heap\ncap, parse worker share and render cache share derive from the limit.\n\nRefs candybar-daemon-health-ajx0.bkg"
         }
       ]
     },
