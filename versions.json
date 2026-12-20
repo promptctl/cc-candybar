@@ -4,15 +4,22 @@
     {
       "version": "pr-1194",
       "ref": "refs/pull/1194/merge",
-      "sha": "860cda3ec9c3b99896bcab0806c42805d2edcfcc",
-      "timestamp": "2026-12-20T12:20:14.250Z",
+      "sha": "095bd70e506f406f9fbbefa52e3ad951f97784b6",
+      "timestamp": "2026-12-20T12:31:59.585Z",
       "commits": [
         {
-          "sha": "860cda3ec9c3b99896bcab0806c42805d2edcfcc",
+          "sha": "095bd70e506f406f9fbbefa52e3ad951f97784b6",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T12:18:31Z",
-          "message": "Merge 5c7ad79ccc60e3a6bc411bdb4b54eab1424d04d8 into be04ee460690265d458fe5e7be50b85072e0d8ed\n"
+          "timestamp": "2026-12-20T12:30:34Z",
+          "message": "Merge da4b5a7fe223a0cfe37448f573f734388329af9f into be04ee460690265d458fe5e7be50b85072e0d8ed\n"
+        },
+        {
+          "sha": "da4b5a7fe223a0cfe37448f573f734388329af9f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T05:30:23-07:00",
+          "message": "test(site): the Afterglow phase counts every activation against every press, and tests a folded window only at points on the screen\n\nReview pass 2 on #1194:\n- One running count: every press is on /health, so the page has run one\n  /health action per press so far, checked after each press, after the\n  Inspect pick and at the phase's end. An activation that lands late,\n  between presses, fails the next count instead of slipping by.\n- A folded window's points are measured with its fold button already in\n  view, and a point off the screen fails instead of passing untested.\n- The two programmatic steps carry their exception where they happen.\n- The xterm patch's exception names the window-size query, which stays off\n  while the site sets no windowOptions, and the ticket that removes it.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
         },
         {
           "sha": "5c7ad79ccc60e3a6bc411bdb4b54eab1424d04d8",
