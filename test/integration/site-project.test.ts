@@ -723,7 +723,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     session.interrupt();
     await assert.rejects(stopped,/Interrupted/);
     hold=false;
-    assert.equal(motion(await until("Edit interrupted"),"Edit interrupted")?.trace,undefined,"an interrupted call returns no evidence");
+    assert.deepEqual(traced(await until("Edit interrupted")),[],"an interrupted call returns no evidence");
     await called("TEST","tests");
     choice="EDIT"; proposed="<main>partial";
     await assert.rejects(run("Make an incomplete edit"), /complete HTML page/);
@@ -735,7 +735,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     proposed=original+'<p class="';
     await assert.rejects(run("Add a paragraph"), /complete HTML page/);
     assert.equal(view.page.body,original);
-    assert.equal(motion(await until("Edit failed"),"Edit failed")?.trace,undefined,"a failed edit returns no evidence");
+    assert.deepEqual(traced(await until("Edit failed")),[],"a failed edit returns no evidence");
     // A call the reset below has to clear.
     await called("TEST","tests");
     session.close();

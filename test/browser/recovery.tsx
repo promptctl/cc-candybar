@@ -2,8 +2,8 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { partKey } from "../../src/render/part";
 import { COMPONENTS, responseOf, type Component } from "../../src/render/response";
-import type { AnimationClock } from "../../src/window-app/animation-scheduler";
 import { MotionLayer } from "../../src/window-app/motion";
+import { handClock } from "./runner";
 
 // Drive only observed readings. There is no switch or departing picture.
 export async function recovery() {
@@ -15,26 +15,8 @@ export async function recovery() {
   // [LAW:no-ambient-temporal-coupling] A response's durations are product
   // time (the recoil lasts 100 ms), so the phase hands the layer a clock and
   // turns it. A landing is stamped, and every frame the layer asks for is
-  // drawn, at the instant the phase chose, on any machine.
-  const frames = new Map<number, () => void>();
-  let requests = 0;
-  let time = performance.now();
-  const later = (frame: () => void) => (frames.set(++requests, frame), requests);
-  const clock: AnimationClock = {
-    document,
-    performance: { now: () => time },
-    requestAnimationFrame: later,
-    setTimeout: later,
-    cancelAnimationFrame: (request) => void frames.delete(request),
-    clearTimeout: (request) => void frames.delete(request),
-  };
-  // Moves the clock, then draws the frames asked for before the move.
-  function turn(ms: number) {
-    time += ms;
-    const due = [...frames.values()];
-    frames.clear();
-    for (const frame of due) frame();
-  }
+  // drawn, at the instant the phase chose.
+  const { clock, turn } = handClock();
   function show(value: string, effects: readonly Component[]) {
     const runs = [{
       text: value, attrs: [], clickable: false,

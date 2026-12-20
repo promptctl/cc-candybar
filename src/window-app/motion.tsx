@@ -297,7 +297,8 @@ function mount(
   let lit = false;
   function draw(now: number) {
     cancel();
-    const paused = doc.hidden && surface === "page";
+    const paused =
+      clock.document.visibilityState === "hidden" && surface === "page";
     ctx.save();
     ctx.resetTransform();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -344,7 +345,8 @@ function mount(
       Array.from(tracks.values()).some((track) => track.reading.light);
     if (!moving) return;
     // [LAW:no-ambient-temporal-coupling] The next display frame, on the
-    // bar's clock. A hidden WebKit child samples on a timer at that rate.
+    // clock of the window the layer draws in. A hidden WebKit child samples
+    // on a timer at that rate.
     cancel = scheduleAnimation(clock, 16, () => draw(clock.performance.now()));
   }
 
@@ -536,12 +538,13 @@ type MotionSource =
   | { surface: "page"; lifetime?: AbortSignal }
   | { surface: "panel"; phase: "live" | "frozen" };
 
-// [LAW:no-ambient-temporal-coupling] The layer draws on the bar's display
-// clock, the window's unless a test hands in one it moves by hand.
+// [LAW:no-ambient-temporal-coupling] The layer draws on the display clock of
+// the window its canvas is in, which only the caller knows: a panel draws in
+// a child window. A test hands in a clock it moves by hand.
 export function MotionLayer(
-  props: MotionSource & { runs: readonly PanelRun[]; clock?: AnimationClock },
+  props: MotionSource & { runs: readonly PanelRun[]; clock: AnimationClock },
 ) {
-  const { runs, surface, clock = window } = props;
+  const { runs, surface, clock } = props;
   const lifetime = props.surface === "page" ? props.lifetime : props.phase;
   const canvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<ReturnType<typeof mount> | null>(null);
@@ -555,7 +558,9 @@ export function MotionLayer(
       layer.current = null;
     };
   }, [active, surface, lifetime, clock]);
-  useLayoutEffect(() => layer.current?.show(runs), [runs, lifetime]);
+  // A layer mounted again, for a new lifetime or clock, is shown the
+  // current readings.
+  useLayoutEffect(() => layer.current?.show(runs), [runs, lifetime, clock]);
   return active ? (
     <canvas
       aria-hidden="true"

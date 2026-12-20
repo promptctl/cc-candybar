@@ -5,9 +5,8 @@ import { Bar, inkedBar } from "../../site/ui/bar";
 import { pageBar } from "../../site/ui/controls";
 import { Player } from "../../site/ui/player";
 import { cssColors } from "../../src/render/picture";
-import type { AnimationClock } from "../../src/window-app/animation-scheduler";
 import { POWERLINE } from "../helpers/powerline";
-import { barHost, nextFrame } from "./runner";
+import { barHost, handClock, nextFrame } from "./runner";
 
 const EDGES = Object.values(POWERLINE);
 
@@ -32,24 +31,12 @@ export async function moving(guide: Guide) {
   // and hold the bar's display clock, so a turn samples when the phase runs
   // what the display scheduled rather than when a real timer fires.
   const wall = Date.now;
-  let time = wall();
-  const scheduled = new Map<number, () => void>();
-  let ids = 0;
-  const later = (tick: () => void) => (scheduled.set(++ids, tick), ids);
-  const clock: AnimationClock = {
-    document,
-    performance: { now: () => time },
-    requestAnimationFrame: later,
-    setTimeout: later,
-    cancelAnimationFrame: (id) => void scheduled.delete(id),
-    clearTimeout: (id) => void scheduled.delete(id),
-  };
-  // Runs each timer and frame the display has scheduled, then lets the
-  // page commit what they changed.
-  async function step() {
-    const ticks = [...scheduled.values()];
-    scheduled.clear();
-    for (const tick of ticks) tick();
+  const hand = handClock(wall());
+  const { clock } = hand;
+  // Moves both clocks, runs each timer and frame the display has scheduled,
+  // then lets the page commit what they changed.
+  async function step(ms = 0) {
+    hand.turn(ms);
     await nextFrame();
     if (failures.length) throw Error(failures.join("\n"));
   }
@@ -63,7 +50,7 @@ export async function moving(guide: Guide) {
   player.refresh = () => void renders++;
   let unlisten = () => {};
   try {
-    Date.now = () => time;
+    Date.now = hand.now;
     const display = await guide.render({ width: 120, rows: 8 });
     if (!display.window) throw Error("Expected the WebKit window renderer");
     flushSync(() => root.render(<Bar surface={pageBar(display)} player={player} clock={clock} />));
@@ -80,14 +67,13 @@ export async function moving(guide: Guide) {
     for (let turn = 0; turn < 4; turn++) {
       // Only the always-settled bar is available, as during a renderer switch.
       if (turn === 2) player.controls.show(new Set([null]));
-      time += 60_000;
       const before = inks.at(-1);
       // A change's timer asks for a display frame, and that frame samples.
       for (let steps = 1; ; steps++) {
-        await step();
+        await step(steps === 1 ? 60_000 : 0);
         const shown = ink();
         if (bar.classList.contains("sampled") && shown !== before) { inks.push(shown); break; }
-        if (steps === 3) throw Error(`The wheel did not move after turn ${turn}, with ${scheduled.size} ticks scheduled`);
+        if (steps === 3) throw Error(`The wheel did not move after turn ${turn}, with ${hand.pending()} ticks scheduled`);
       }
       if (turn >= 2 && !bar.querySelector("button[data-action]:disabled"))
         throw Error("The action stayed available after the settled set left it out");
@@ -129,8 +115,7 @@ export async function moving(guide: Guide) {
     hide(true);
     if (display.current()) throw Error("Hiding the tab left the display current");
     const still = ink();
-    time += 60_000;
-    for (let steps = 0; steps < 3; steps++) await step();
+    for (let steps = 0; steps < 3; steps++) await step(steps === 0 ? 60_000 : 0);
     if (ink() !== still) throw Error("The bar kept painting in a hidden tab");
     const asked = renders;
     hide(false);

@@ -36,8 +36,9 @@ export function nextAnimationSchedule(
   };
 }
 
-// [LAW:locality-or-seam] The display clock both painters schedule on and
-// read the moment of a frame from: the window's and the guide's. A test
+// [LAW:locality-or-seam] The display clock both painters schedule on: the
+// window's and the guide's. Its time is the moment the light layer draws a
+// frame at; scheduling reads only the document and the callbacks. A test
 // hands in one it moves by hand.
 export interface AnimationClock {
   readonly document: { readonly visibilityState: DocumentVisibility };

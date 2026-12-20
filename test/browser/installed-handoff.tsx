@@ -33,7 +33,7 @@ export function installed() {
   ];
   const render = (phase: "live" | "frozen") => flushSync(() => root.render(<>
     <FrameRows rows={rows} />
-    <MotionLayer surface="panel" phase={phase} runs={rows[0]!.runs} />
+    <MotionLayer surface="panel" phase={phase} runs={rows[0]!.runs} clock={window} />
   </>));
   render("live");
   const meter = bar.querySelector("canvas")!;

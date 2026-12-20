@@ -5,9 +5,8 @@ import { Bar } from "../../site/ui/bar";
 import { pageBar } from "../../site/ui/controls";
 import { Player } from "../../site/ui/player";
 import type { Result } from "../../src/bar-window/motion";
-import type { AnimationClock } from "../../src/window-app/animation-scheduler";
 import { TRACE_MS, traceCall } from "../../src/window-app/tool-trace";
-import { barHost, nextFrame, send, until, type Point } from "./runner";
+import { barHost, handClock, nextFrame, send, until, type Point } from "./runner";
 
 type Call = { id: string; result: Result; target: string };
 
@@ -50,25 +49,10 @@ export async function traced(guide: Guide) {
   const player = new Player(guide, () => {}, (message) => void failures.push(message));
   // [LAW:no-ambient-temporal-coupling] A flight is product time, so the phase
   // hands the bar a clock and turns it: each check reads the path at the age
-  // it names, on any machine. The guide renders on the page's own time.
-  let time = performance.now();
-  const scheduled = new Map<number, () => void>();
-  let ids = 0;
-  const later = (tick: () => void) => (scheduled.set(++ids, tick), ids);
-  const clock: AnimationClock = {
-    document,
-    performance: { now: () => time },
-    requestAnimationFrame: later,
-    setTimeout: later,
-    cancelAnimationFrame: (id) => void scheduled.delete(id),
-    clearTimeout: (id) => void scheduled.delete(id),
-  };
-  // Moves the clock, then runs what the bar scheduled before the move.
+  // it names. The guide renders on the page's own time.
+  const { clock, turn: run } = handClock();
   const turn = (ms: number) => {
-    time += ms;
-    const ticks = [...scheduled.values()];
-    scheduled.clear();
-    for (const tick of ticks) tick();
+    run(ms);
     reported();
   };
   // The session's frame at a width, once the guide has drawn the call.
