@@ -4,15 +4,22 @@
     {
       "version": "pr-1193",
       "ref": "refs/pull/1193/merge",
-      "sha": "efaed1aebafed3d035f0266c31e7798b3f49c9bf",
-      "timestamp": "2026-12-20T09:52:05.175Z",
+      "sha": "920120feec158227856c52963e6f6c151a12d451",
+      "timestamp": "2026-12-20T09:57:51.373Z",
       "commits": [
         {
-          "sha": "efaed1aebafed3d035f0266c31e7798b3f49c9bf",
+          "sha": "920120feec158227856c52963e6f6c151a12d451",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T09:50:21Z",
-          "message": "Merge 6ce4a97fa69a54cb00e135ad31f9053fa31caaa2 into 07f7fd67788182daa664fa0226960885bb55eeec\n"
+          "timestamp": "2026-12-20T09:56:24Z",
+          "message": "Merge f0d6853edd2e7a1dc068ea3b802600bb2acfc729 into 07f7fd67788182daa664fa0226960885bb55eeec\n"
+        },
+        {
+          "sha": "f0d6853edd2e7a1dc068ea3b802600bb2acfc729",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T02:56:13-07:00",
+          "message": "fix(test): a Muse bar pane test waits for the pane running node, not for two panes\n\nThe test waited until the session had two panes, then read each pane's\ncommand once. A pane just split runs its shell until node takes over, so\non CI the read once found [\"%0\",\"sleep\"],[\"%1\",\"sh\"] and failed. The wait\nis now for the condition the test needs: a pane other than the session's\nown running node.\n"
         },
         {
           "sha": "6ce4a97fa69a54cb00e135ad31f9053fa31caaa2",
