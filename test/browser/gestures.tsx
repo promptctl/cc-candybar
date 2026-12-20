@@ -197,6 +197,7 @@ async function operate(guide: Guide, width: number) {
       state.problem = "";
     }
     const plain = middleOf(rows);
+    if (under(plain).closest("button")) throw fail("The terminal's middle is a control");
     const mark = binding(display, "mark").url;
     for (const click of CLICKS) {
       const as = ` with ${click.engine}'s click`;
@@ -204,7 +205,7 @@ async function operate(guide: Guide, width: number) {
       // A finger held on the action while it is replaced, lifted where it
       // went down, runs nothing. A fresh tap there runs the replacement.
       const at = middleOf(control(shown()));
-      let held = touch(at);
+      const held = touch(at);
       await change();
       const replacement = shown();
       if (held("click", {}, click).closest("button")?.dataset.action !== replacement)
@@ -216,11 +217,11 @@ async function operate(guide: Guide, width: number) {
 
       // The same, while the mouse goes down on the replacement: the
       // finger's lift runs nothing, and the mouse's own click runs it.
-      held = touch(middleOf(control(shown())));
+      const finger = touch(middleOf(control(shown())));
       await change();
       const pressed = shown();
       const mouse = press(middleOf(control(pressed)), "mouse");
-      held("click", {}, click);
+      finger("click", {}, click);
       refused("A touch held through the change, after the mouse pressed the replacement," + as);
       mouse("click", {}, click);
       await took(binding(display, pressed).url, "The mouse's click on the replacement" + as);
@@ -233,10 +234,10 @@ async function operate(guide: Guide, width: number) {
       const onMark = press(middleOf(marker), "mouse");
       touch(plain)("click", {}, click, middleOf(marker));
       refused("A touch begun on no control and lifted over ✎ Mark" + as);
-      held = touch(middleOf(control(shown())));
+      const replaced = touch(middleOf(control(shown())));
       await change();
       if (control("mark") !== marker) throw fail("✎ Mark became a new control when the action changed");
-      held("click", {}, click, middleOf(marker));
+      replaced("click", {}, click, middleOf(marker));
       refused("A touch begun on a replaced action and lifted over ✎ Mark" + as);
       onMark("click", {}, click);
       await took(mark, "The mouse's click on ✎ Mark" + as);
