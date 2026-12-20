@@ -4,15 +4,22 @@
     {
       "version": "pr-1199",
       "ref": "refs/pull/1199/merge",
-      "sha": "fa70c815d1d0423179c9078ee6b55e1c1f654ec2",
-      "timestamp": "2026-12-20T17:09:40.285Z",
+      "sha": "213b49d17735f5efc4f08025ea67de40a44473c5",
+      "timestamp": "2026-12-20T17:29:01.805Z",
       "commits": [
         {
-          "sha": "fa70c815d1d0423179c9078ee6b55e1c1f654ec2",
+          "sha": "213b49d17735f5efc4f08025ea67de40a44473c5",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T17:07:48Z",
-          "message": "Merge e9e23a7fd9f3cc6b879f81faeacc8e30dbb35ca1 into 942ea8ca1d10e0eceffdd70e404c3803d2a0a5e3\n"
+          "timestamp": "2026-12-20T17:27:08Z",
+          "message": "Merge 5d3e68f558c99cbb87222624334930e1910fdfa0 into 942ea8ca1d10e0eceffdd70e404c3803d2a0a5e3\n"
+        },
+        {
+          "sha": "5d3e68f558c99cbb87222624334930e1910fdfa0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T10:26:58-07:00",
+          "message": "test(motion): light is measured where Chrome shows it, and a tab restored after a missed recovery stays quiet\n\nThe phases read the light layer at the scale Chrome fits its canvas to,\nnot the scale the layer drew at. The layer draws up to one pixel toward its\ncorner from there (candybar-browser-motion-5qef.wyz), and the stray-light\nallowance says so.\n\nEvery motion reading on the bar now counts: a wash must leave the readings\nit did not change dark, named or not.\n\nThe hidden-tab step hides the page as the browser does, through the\nPlayer, so the display's lifetime ends and the returning bar observes\nafresh. A layer that kept its readings across that return now fails it.\n\nrecovery.tsx reads light and the landing's peak through the same helpers.\n"
         },
         {
           "sha": "e9e23a7fd9f3cc6b879f81faeacc8e30dbb35ca1",
