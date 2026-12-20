@@ -4,14 +4,14 @@
 //
 // [LAW:effects-at-boundaries] The window is opened here, at the tmux edge,
 // on the server the session's pane hint names (src/proc/tmux.ts), and the
-// agent starts in the session's environment as its client reported it, never
-// the tmux server's or the daemon's own.
+// agent starts in the session's environment, never the tmux server's or the
+// daemon's own, less what places the clicked session, in the project.
 
 import { constants } from "node:fs";
 import { FRESH_AGENT_UNSET } from "./fresh-agent.js";
 import { regularFileWith } from "../path-search.js";
 import type { Launcher } from "../proc/launcher.js";
-import { runTmuxAsync, tmuxExecutable, type Commands } from "../proc/tmux.js";
+import { runTmuxAsync, type Commands } from "../proc/tmux.js";
 import type { Act } from "../renderer-interface/interface.js";
 import { TMUX_ENV } from "../tmux-hint.js";
 import type {
@@ -40,21 +40,15 @@ const NOT_GIVEN: ReadonlySet<string> = new Set([
   "OLDPWD",
 ]);
 
-// [LAW:no-ambient-temporal-coupling] The pane keeps itself when its program
-// fails, set by the pane on itself, on the server its $TMUX names, before
-// that program runs: no other pane can take the option, no exit can come
-// before it, and the program runs only once it is set.
 // [LAW:one-source-of-truth] tmux starts the pane in its server's environment
 // and cannot clear it, so the program starts from `env -i` with the session's
 // environment alone, beside tmux's own for this pane. Every variable word is
 // a positional argument; the script itself is constant.
-const WINDOW_SCRIPT = `"$1" set-option -pt "$${TMUX_ENV.pane}" remain-on-exit failed && shift && exec /usr/bin/env -i ${TMUX_ENV.socket}="$${TMUX_ENV.socket}" ${TMUX_ENV.pane}="$${TMUX_ENV.pane}" "$@"`;
+const WINDOW_SCRIPT = `exec /usr/bin/env -i ${TMUX_ENV.socket}="$${TMUX_ENV.socket}" ${TMUX_ENV.pane}="$${TMUX_ENV.pane}" "$@"`;
 
-// The program a launch window runs, given the tmux it calls back: the
-// client's `cc-candybar launch` in the session's environment, whose working
-// directory is the project's.
+// The program a launch window runs: the client's `cc-candybar launch` in the
+// session's environment, whose working directory is the project's.
 export const windowProgram = (
-  tmux: string,
   environment: Environment,
   act: Pick<LaunchAgentAct, "command" | "agent" | "dir">,
 ): string[] => [
@@ -62,7 +56,6 @@ export const windowProgram = (
   "-c",
   WINDOW_SCRIPT,
   "sh",
-  tmux,
   ...Object.entries({ ...environment, PWD: act.dir }).flatMap(
     ([name, value]) => (NOT_GIVEN.has(name) ? [] : [`${name}=${value}`]),
   ),
@@ -98,11 +91,14 @@ export async function openAgentWindow(
   ]);
   if (!/^@\d+$/.test(window))
     throw new Error(`tmux named the window of ${act.pane.pane} ${window}`);
-  const binary = await tmuxExecutable(deps.launcher, "agent-window.read");
   // [LAW:no-silent-failure] `launch` refuses a directory that is gone rather
   // than start the agent wherever tmux falls back to. A launch that fails
   // keeps its window, so its reason stays on screen; one that ends well
-  // closes it.
+  // closes it. A window that cannot keep itself fails the click.
+  // [LAW:no-ambient-temporal-coupling] tmux's command queue orders the two:
+  // one invocation's commands run in turn before the server reaps any pane's
+  // program, and the pane new-window opens is the current one for the next
+  // command, so the option lands on the new pane before its program can end.
   const pane = await tmux("agent-window.open", [
     [
       "new-window",
@@ -115,8 +111,9 @@ export async function openAgentWindow(
       "-F",
       "#{pane_id}",
       "--",
-      ...windowProgram(binary, environment.value, act),
+      ...windowProgram(environment.value, act),
     ],
+    ["set-option", "-p", "remain-on-exit", "failed"],
   ]);
   return {
     outcome: { kind: "ok" },

@@ -32,13 +32,13 @@ import {
   SID,
   writesTo,
 } from "../helpers/settings-menu-rig";
-import { STARTABLE_AGENTS, startableAgentOf } from "../../src/agents/registry";
+import { STARTABLE_AGENTS } from "../../src/agents/registry";
 import { fixtureFakeLauncher } from "../helpers/scripted-launcher";
 import { heldClock } from "../helpers/held-clock";
 import { tmuxCall } from "../helpers/tmux-guard";
 import { exits } from "../../src/proc/spawner-fake";
 import { lastClickError } from "../../src/daemon/foundations/click-error";
-import { openAgentWindow, windowProgram } from "../../src/daemon/agent-window";
+import { openAgentWindow } from "../../src/daemon/agent-window";
 import type { TmuxHint } from "../../src/tmux-hint";
 
 const NEEDS_TMUX = "needs Claude Code running in a tmux pane";
@@ -107,7 +107,6 @@ describe("the settings menu's agent buttons", () => {
 // The session the menu rig draws for.
 const S1 = SID;
 const PROJECT = "/work/app;";
-const TMUX_BINARY = "/opt/tmux/bin/tmux";
 const HINT: TmuxHint = {
   socket: "/fixture/tmux.sock",
   pane: "%7",
@@ -138,18 +137,9 @@ beforeEach(() => {
     mode: 0o755,
   });
   programs.spawner.program(
-    (bin, args) => bin === "/bin/sh" && args.join(" ") === "-c command -v tmux",
-    exits(0, `${TMUX_BINARY}\n`),
-  );
-  programs.spawner.program(
     (bin, args) =>
       bin === "tmux" && tmuxCall(args).commands[0]![0] === "display-message",
     exits(0, "@3\n"),
-  );
-  programs.spawner.program(
-    (bin, args) =>
-      bin === "tmux" && tmuxCall(args).commands[0]![0] === "new-window",
-    exits(0, "%9\n"),
   );
 });
 afterEach(() => fs.rmSync(install, { recursive: true, force: true }));
@@ -163,9 +153,16 @@ const tmuxInvocations = () =>
 // A session heard in `HINT`'s pane whose client runs the bundle of `install`,
 // under the bundled default config, whose settings menu declares a launch
 // action per startable agent; and the link the menu draws on ▶ Claude Code.
+// `opened` is how tmux answers the window's opening.
 async function runtime(
   command = () => path.join(install, "dist", "index.mjs"),
+  opened = exits(0, "%9\n"),
 ) {
+  programs.spawner.program(
+    (bin, args) =>
+      bin === "tmux" && tmuxCall(args).commands[0]![0] === "new-window",
+    opened,
+  );
   const config = parseAndValidate(
     "<user>",
     "{ globals: {} }",
@@ -223,9 +220,11 @@ describe("a launch click", () => {
     expect(calls[0]!.commands).toEqual([
       ["display-message", "-p", "-t", "%7", "#{window_id}"],
     ]);
-    expect(calls[1]!.commands).toHaveLength(1);
-    const open = calls[1]!.commands[0]!;
-    expect(open.slice(0, 6)).toEqual([
+    const [open, keep, ...more] = calls[1]!.commands;
+    expect(more).toEqual([]);
+    // The new pane keeps itself when the launch fails, in the same call.
+    expect(keep).toEqual(["set-option", "-p", "remain-on-exit", "failed"]);
+    expect(open!.slice(0, 6)).toEqual([
       "new-window",
       "-a",
       "-t",
@@ -233,14 +232,23 @@ describe("a launch click", () => {
       "-c",
       PROJECT,
     ]);
-    // The window runs the client's launch in the session's environment, as
-    // the process tier shows it running.
-    expect(open.slice(open.indexOf("--") + 1)).toEqual(
-      windowProgram(TMUX_BINARY, SESSION_ENV, {
-        command: path.join(install, "bin", "cc-candybar"),
-        agent: startableAgentOf("claude-code")!.id,
-        dir: PROJECT,
-      }),
+    // The window runs the client's launch of the clicked agent in the
+    // project. What placed the clicked session is not given; what the
+    // program does with the rest is the process tier's
+    // (test/integration/process/agent-window.test.ts).
+    expect(open!.slice(-4)).toEqual([
+      path.join(install, "bin", "cc-candybar"),
+      "launch",
+      "claude-code",
+      PROJECT,
+    ]);
+    const given = open!.filter((word) => /^[A-Z_]+=/.test(word));
+    expect(given.sort()).toEqual(
+      [
+        "PATH=/usr/bin:/bin",
+        "CLAUDE_CONFIG_DIR=/home/me/.claude-work",
+        `PWD=${PROJECT}`,
+      ].sort(),
     );
     expect(rt.logged).toContainEqual(
       expect.stringMatching(
@@ -248,6 +256,22 @@ describe("a launch click", () => {
           `^act kind=launch-agent sid=${S1} id=\\d+ outcome=ok — launch claude-code: opened %9 beside %7 in /work/app;$`,
         ),
       ),
+    );
+  });
+
+  test("a window that cannot keep itself fails the click on the bar", async () => {
+    const rt = await runtime(
+      undefined,
+      exits(1, "%9\n", "invalid option: remain-on-exit"),
+    );
+    expect(await clickActing(rt.url, rt.ctx, rt.host)).toEqual([
+      {
+        kind: "refused",
+        reason: expect.stringMatching(/invalid option: remain-on-exit/),
+      },
+    ]);
+    expect(lastClickError(rt.sessionState, S1)?.text ?? null).toMatch(
+      /invalid option: remain-on-exit/,
     );
   });
 
