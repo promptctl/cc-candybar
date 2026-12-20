@@ -4,15 +4,22 @@
     {
       "version": "pr-1201",
       "ref": "refs/pull/1201/merge",
-      "sha": "506015caca4f44b8efc2334acbe2b0f83efb1bd0",
-      "timestamp": "2026-12-20T23:28:37.676Z",
+      "sha": "9a457b96fd8638dce200414408a6a60784a4281b",
+      "timestamp": "2026-12-20T23:40:59.862Z",
       "commits": [
         {
-          "sha": "506015caca4f44b8efc2334acbe2b0f83efb1bd0",
+          "sha": "9a457b96fd8638dce200414408a6a60784a4281b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T23:25:55Z",
-          "message": "Merge b8bff255793867547d397411d98b49fc166a1dd0 into f0b60da44e3eaec33d10f14488aa94f56a65e758\n"
+          "timestamp": "2026-12-20T23:39:11Z",
+          "message": "Merge c2493b42040ce3478eb48f3583764118d4070f61 into f0b60da44e3eaec33d10f14488aa94f56a65e758\n"
+        },
+        {
+          "sha": "c2493b42040ce3478eb48f3583764118d4070f61",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T16:38:59-07:00",
+          "message": "fix(muse-feed): a log that cannot be read is skipped without hiding a parse fault, and an ended session's log is held only as over\n\nLaw review pass 3 found two regressions in the feeder's parse cache.\nOnly the stat and read of a log are allowed to fail quietly; a parse fault\nnow surfaces instead of silently dropping its session on every tick. A\nsession found over keeps only that marker, and each tick keeps only the\nlogs it found, so the cache no longer holds every old session's parse for\nthe feeder's life. A resume writes the log again, which brings the session\nback.\n"
         },
         {
           "sha": "b8bff255793867547d397411d98b49fc166a1dd0",
