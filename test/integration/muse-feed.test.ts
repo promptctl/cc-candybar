@@ -156,6 +156,35 @@ test("relays what a session's log says once it is written again", async () => {
   }
 });
 
+// A session's log that said it ended is not read again until it is written
+// again, as `muse resume` writes it when it opens the session once more.
+test("relays an ended session again once its log says it was resumed", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-muse-feed-unit-"));
+  try {
+    const { write, clock, fake, run } = feeder(root);
+    write("current", sessionLog("current", "/work/after", true));
+    void run(false);
+    await turns();
+    await clock.settle(2_000);
+    expect(fake.started()).toHaveLength(0);
+    write(
+      "current",
+      [
+        sessionLog("current", "/work/after", true),
+        line("session.opened.observed", {
+          kind: "session_opened",
+          record: { session_id: "current", resume: true },
+        }),
+      ].join("\n"),
+    );
+    await clock.settle(1_000);
+    await turns();
+    expect(fake.started()).toHaveLength(1);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 // [LAW:no-silent-failure] A completion whose usage the feeder cannot read is
 // missing from the bar's counts, so the feeder's log says which, and why,
 // once however many times it reads the log.

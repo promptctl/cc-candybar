@@ -78,6 +78,16 @@ interface Tracked {
   usageWritten: number; // usage entries already in the translated transcript
 }
 
+// A session whose log says it ended or whose process has exited.
+const OVER = "over";
+
+// What a log said when it was read, by when it was last written.
+interface Reading {
+  readonly size: number;
+  readonly mtimeMs: number;
+  readonly state: MuseSessionState | typeof OVER;
+}
+
 const sessionsRootOf = (host: Host): string =>
   path.join(
     host.env.XDG_DATA_HOME ?? path.join(host.home, ".local", "share"),
@@ -164,31 +174,48 @@ export async function runMuseFeed(
   // Each unread usage the log has said, by its session and its reason, which
   // names its completion.
   const unreadSaid = new Set<string>();
-  // [LAW:carrying-cost] Each log's parse, by the size and time it was last
-  // written: a log unchanged since it was read says nothing new, so the
-  // history under the root is read once, not on every tick.
-  const parsed = new Map<
-    string,
-    { size: number; mtimeMs: number; state: MuseSessionState }
-  >();
+  // [LAW:carrying-cost] What each log under the root said when it was last
+  // read, by its size and the time it was last written: a log unchanged
+  // since says nothing new, so it is not read again. A session found over
+  // keeps only that it is, so the history under the root costs neither a
+  // read per tick nor its parse held for the feeder's life. Each tick keeps
+  // only the logs it found.
+  let readings = new Map<string, Reading>();
   let ticking = false;
   const tick = async (): Promise<void> => {
     if (ticking) return; // a slow pass finishes before the next begins
     ticking = true;
     try {
+      const read = new Map<string, Reading>();
       for (const file of sessionFiles(opts.sessionsRoot)) {
         const sessionId = path.basename(path.dirname(file));
-        let state: MuseSessionState;
+        let written: Pick<Reading, "size" | "mtimeMs">;
         try {
           const { size, mtimeMs } = fs.statSync(file);
-          const known = parsed.get(file);
-          state =
-            known?.size === size && known.mtimeMs === mtimeMs
-              ? known.state
-              : parseMuseSession(fs.readFileSync(file, "utf8").split("\n"));
-          parsed.set(file, { size, mtimeMs, state });
+          written = { size, mtimeMs };
         } catch {
+          continue; // removed since it was listed
+        }
+        const known = readings.get(file);
+        // What the log said when it was last read, if it is unwritten since.
+        const kept =
+          known?.size === written.size && known.mtimeMs === written.mtimeMs
+            ? known.state
+            : undefined;
+        if (kept === OVER) {
+          read.set(file, { ...written, state: OVER });
           continue;
+        }
+        let state: MuseSessionState;
+        if (kept !== undefined) state = kept;
+        else {
+          let text: string;
+          try {
+            text = fs.readFileSync(file, "utf8");
+          } catch {
+            continue; // removed since it was listed
+          }
+          state = parseMuseSession(text.split("\n"));
         }
         const held = tracked.get(sessionId);
         // A session is relayed while it is the one its process is in: not
@@ -200,6 +227,7 @@ export async function runMuseFeed(
           : state.pid !== undefined && !world.probe.alive(state.pid)
             ? `its process ${state.pid} has exited`
             : null;
+        read.set(file, { ...written, state: over === null ? state : OVER });
         if (over !== null) {
           if (held !== undefined) {
             tracked.delete(sessionId);
@@ -270,6 +298,7 @@ export async function runMuseFeed(
             `muse-feed: sighted Muse session ${sessionId} (${state.name ?? "unnamed"}) in ${state.workspaceRoot ?? state.cwd ?? "?"}`,
           );
       }
+      readings = read;
     } finally {
       ticking = false;
     }
