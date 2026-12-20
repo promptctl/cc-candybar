@@ -217,7 +217,7 @@ test("tells each client of its config by the absolute path the feeder was told",
     "--config-only",
     "/home/me/bar.json5",
   ]);
-  expect(options(["--config="]).configArgs).toEqual([]);
+  expect(options(["--config-only="]).configArgs).toEqual(["--config-only", ""]);
   expect(options(["--once"])).toMatchObject({ configArgs: [], once: true });
   expect(options([], { CC_CANDYBAR_CONFIG: "bar.json5" }).configEnv).toBe(
     "/home/me/cfg/bar.json5",

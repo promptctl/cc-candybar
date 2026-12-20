@@ -308,11 +308,18 @@ export const museFeedOptions = (
   });
   return {
     sessionsRoot: values["sessions-root"] ?? sessionsRootOf(host),
-    configArgs: tokens.flatMap((token) => {
-      if (token.kind !== "option" || !isConfigFlag(token.name)) return [];
-      const named = explicitConfigPath(cwd, token.value, host.home);
-      return named === undefined ? [] : [token.rawName, named];
-    }),
+    // A flag that names no file passes on as it was given, for the client's
+    // own reading to judge.
+    configArgs: tokens.flatMap((token) =>
+      token.kind === "option" && isConfigFlag(token.name)
+        ? [
+            token.rawName,
+            explicitConfigPath(cwd, token.value, host.home) ??
+              token.value ??
+              "",
+          ]
+        : [],
+    ),
     configEnv: detectConfigEnv(host, cwd),
     clientEntry,
     clientBin,
