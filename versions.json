@@ -4,15 +4,22 @@
     {
       "version": "pr-1192",
       "ref": "refs/pull/1192/merge",
-      "sha": "4bc545605fd3b9b06ade0e03d7ece0a0fd1ccf99",
-      "timestamp": "2026-12-20T08:47:51.556Z",
+      "sha": "73f9dc1a1b4102dfdaa932ebe240c70ee52cea14",
+      "timestamp": "2026-12-20T08:54:04.589Z",
       "commits": [
         {
-          "sha": "4bc545605fd3b9b06ade0e03d7ece0a0fd1ccf99",
+          "sha": "73f9dc1a1b4102dfdaa932ebe240c70ee52cea14",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T08:46:09Z",
-          "message": "Merge 1dae4bcb6c39c9b4fe17a37bf2f772d4dc04fae3 into cfdb04fce44ee932229d492f9c9e21275e867db0\n"
+          "timestamp": "2026-12-20T08:52:14Z",
+          "message": "Merge ee764d7a1ecd4e8745b2e91c686edefae8ec893a into cfdb04fce44ee932229d492f9c9e21275e867db0\n"
+        },
+        {
+          "sha": "ee764d7a1ecd4e8745b2e91c686edefae8ec893a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T01:51:58-07:00",
+          "message": "test(site): the Chrome tier's page split is marked as the timing exception it is\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
         },
         {
           "sha": "1dae4bcb6c39c9b4fe17a37bf2f772d4dc04fae3",
