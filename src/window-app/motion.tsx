@@ -219,7 +219,8 @@ function glyphsOf(
 
 // [LAW:effects-at-boundaries] A text rewritten in place keeps the box, font and
 // device pixel its layout measured, so its mask is set again from the new
-// text alone, with no measurement on a paint tick.
+// text alone, with no DOM measurement on a paint tick. A mask may be shared
+// with another layout's cache entry, so it is set on a new canvas.
 function retype(glyph: Glyphs) {
   glyph.setting = { ...glyph.setting, text: glyph.span.textContent! };
   glyph.mask = maskOf(glyph.span.ownerDocument, glyph.setting);
@@ -284,12 +285,10 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
   let glyphs: Glyphs[] = [];
   const masked = new Map<Node, Glyphs>();
   let masks: Masks = new Map();
-  // Whether the canvas holds light, and whether a frame is already owed.
+  // Whether the canvas holds light.
   let lit = false;
-  let looping = false;
   function draw(now: number) {
     cancel();
-    looping = false;
     const paused = doc.hidden && surface === "page";
     ctx.save();
     ctx.resetTransform();
@@ -333,7 +332,6 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
     lit =
       moving ||
       Array.from(tracks.values()).some((track) => track.reading.light);
-    looping = moving;
     if (!moving) return;
     // Ready native panels can run in a hidden WebKit child. Its display
     // callbacks are suspended even while the parent is showing the panel.
@@ -451,7 +449,9 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
       while (node && !masked.has(node)) node = node.parentNode;
       if (node) masked.get(node)!.stale = true;
     }
-    if (lit && !looping) draw(win.performance.now());
+    // A frame already owed is drawn now instead, so the rewritten glyph
+    // never shows a frame under its old mask.
+    if (lit) draw(win.performance.now());
   });
   // A face that arrives sets the same text under the same font name, so the
   // masks set before it are set again.

@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Guide } from "../../site/guide-api";
 import { Bar } from "../../site/ui/bar";
+import { TEXT_MIN_CONTRAST } from "../../src/themes/decor";
 import { pageBar } from "../../site/ui/controls";
 import { Player } from "../../site/ui/player";
 import { nextFrame, send, until } from "./runner";
@@ -140,7 +141,7 @@ async function judge(bar: HTMLElement, light: HTMLCanvasElement, texts: readonly
           if (coverage(unlit(x + dx, y + dy)) > 0.1) continue;
           // The ground under a reading is not one colour (an effect can
           // shade it), so each pair answers to its own unlit contrast.
-          const floor = Math.min(4.5, contrast(unlit(x, y), unlit(x + dx, y + dy)));
+          const floor = Math.min(TEXT_MIN_CONTRAST, contrast(unlit(x, y), unlit(x + dx, y + dy)));
           const ratio = contrast(lit(x, y), lit(x + dx, y + dy));
           pairs++;
           if (ratio < floor && !(worst && worst.ratio <= ratio))
