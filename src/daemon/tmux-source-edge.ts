@@ -2,7 +2,6 @@ import { OWNER_CONTEXT, type Launcher } from "../proc/launcher.js";
 import type { PaneProcess } from "./pane-visibility.js";
 import type { SourceEdges, SourceProof } from "./tmux-source-authority.js";
 import { PROCESS_START_ENV, PS_BOUND } from "../proc/process-fingerprint.js";
-import { failureOf } from "./foundations/host-failure.js";
 
 interface Member {
   readonly pid: number;
@@ -34,18 +33,24 @@ function rooted(
 
 // [LAW:parse-dont-validate] ps -t reads one controlling terminal. Both the
 // terminal and the ancestry back to tmux's exact pane root must agree.
+// [LAW:no-silent-failure] A listing that names no foreground is a state of
+// the pane, returned with its cause; a throw from here is a defect.
+export type Foreground =
+  | { readonly ok: true; readonly members: readonly Member[] }
+  | { readonly ok: false; readonly reason: string };
 export function foregroundMembers(
   pane: PaneProcess,
   listing: string,
-): Member[] {
+): Foreground {
   const lines = listing.trim().split("\n");
   if (lines.length > MAX_TTY_PROCESSES)
-    throw new Error("too many processes on the source tty");
+    return { ok: false, reason: "too many processes on the source tty" };
   const members = new Map<number, Member>();
   for (const line of lines) {
     const match =
       /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(-?\d+)\s+(\S+)\s+(.+?)\s*$/.exec(line);
-    if (!match) throw new Error("invalid source tty process metadata");
+    if (!match)
+      return { ok: false, reason: "invalid source tty process metadata" };
     const [, id, parent, group, foreground, tty, start] = match;
     members.set(Number(id), {
       pid: Number(id),
@@ -58,14 +63,20 @@ export function foregroundMembers(
   }
   const root = members.get(pane.pid);
   if (!root || root.tty !== pane.tty || root.foreground < 1)
-    throw new Error("source pane root has no matching foreground tty");
-  return [...members.values()].filter(
-    (p) =>
-      p.tty === pane.tty &&
-      p.group === root.foreground &&
-      p.foreground === root.foreground &&
-      rooted(p.pid, pane.pid, members),
-  );
+    return {
+      ok: false,
+      reason: "source pane root has no matching foreground tty",
+    };
+  return {
+    ok: true,
+    members: [...members.values()].filter(
+      (p) =>
+        p.tty === pane.tty &&
+        p.group === root.foreground &&
+        p.foreground === root.foreground &&
+        rooted(p.pid, pane.pid, members),
+    ),
+  };
 }
 
 export function createTmuxSourceEdges(
@@ -90,15 +101,9 @@ export function createTmuxSourceEdges(
       });
       if (!result.ok)
         return unknown(`source tty lookup failed: ${result.reason}`);
-      // [LAW:no-silent-failure] A listing that cannot be read is a proof
-      // of nothing, and its reason is what every caller reports.
-      let members: Member[];
-      try {
-        members = foregroundMembers(pane, result.stdout);
-      } catch (error) {
-        return unknown(failureOf(error).message);
-      }
-      const table = new Map(members.map((p) => [p.pid, p]));
+      const foreground = foregroundMembers(pane, result.stdout);
+      if (!foreground.ok) return unknown(foreground.reason);
+      const table = new Map(foreground.members.map((p) => [p.pid, p]));
       // [LAW:one-source-of-truth] The one bar, for every agent: the agent
       // process a claim names confirms its session by standing in the
       // pane's foreground. No record outranks it and no agent is held to
