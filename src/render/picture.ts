@@ -33,6 +33,13 @@ export function runColors(run: PaintedRun, palette?: Palette) {
     : { color: ink, backgroundColor: run.bg };
 }
 
+// [LAW:effects-at-boundaries] Clear the previous background explicitly in
+// both the fitted DOM and a later paint of the same span.
+export function cssColors(run: PaintedRun) {
+  const { color, backgroundColor } = runColors(run);
+  return { color, backgroundColor: backgroundColor ?? "transparent" };
+}
+
 // The decorations CSS draws in currentColor.
 const CURRENT_COLOR_ATTRS: ReadonlySet<PanelRun["attrs"][number]> = new Set([
   "strike",

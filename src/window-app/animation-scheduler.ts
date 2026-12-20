@@ -36,7 +36,7 @@ export function nextAnimationSchedule(
   };
 }
 
-interface AnimationClock {
+export interface AnimationClock {
   readonly document: { readonly visibilityState: DocumentVisibility };
   requestAnimationFrame(tick: () => void): number;
   cancelAnimationFrame(id: number): void;

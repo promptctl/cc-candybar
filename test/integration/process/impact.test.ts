@@ -7,7 +7,7 @@ import { buildSite } from "../../helpers/pages-site";
 import { testDir } from "../../helpers/test-end";
 
 describeChrome("Fitted browser transitions", () => {
-  test("the fitted compositions and live renderer menu hand the terminal back with one bar", async () => {
+  test("the fitted compositions and live renderer menu hand the terminal back with one bar, and a moving effect paints its samples", async () => {
     const root = testDir("ccb-impact-");
     const site = path.join(root, "site");
     buildSite([site]);
@@ -22,10 +22,11 @@ describeChrome("Fitted browser transitions", () => {
           import { probe } from ${JSON.stringify(path.resolve("test/browser/impact.tsx"))};
           import { recovery } from ${JSON.stringify(path.resolve("test/browser/recovery.tsx"))};
           import { switchRenderers } from ${JSON.stringify(path.resolve("test/browser/handoff.tsx"))};
+          import { moving } from ${JSON.stringify(path.resolve("test/browser/moving.tsx"))};
           window.requestAnimationFrame = f => window.setTimeout(() => f(performance.now()), 16);
           window.cancelAnimationFrame = id => window.clearTimeout(id);
           const report = result => {document.body.textContent=result};
-          probe(guide).then(installed).then(recovery).then(()=>switchRenderers(guide)).then(()=>report("landed"),error=>report(String(error)));
+          probe(guide).then(installed).then(recovery).then(()=>switchRenderers(guide)).then(()=>moving(guide)).then(()=>report("landed"),error=>report(String(error)));
         `,
         resolveDir: site,
       },

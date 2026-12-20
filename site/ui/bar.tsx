@@ -9,10 +9,16 @@ import type { Cell, Fragment } from "../guide-api";
 import { styleOf, useKeys } from "../../src/window-app/rows";
 import { available, binding, useSettled, type BarSurface } from "./controls";
 import { Picker } from "./inspect";
-import { presentWindow, windowRows } from "./presentation";
+import { presentWindow, windowRows, type InkedBar } from "./presentation";
 import type { Player } from "./player";
 
 type Part = Cell & Fragment;
+
+// [LAW:locality-or-seam] The bar renders one `data-ink` span per fitted run.
+export function inkedBar(bar: HTMLElement): InkedBar {
+  return { spans: Array.from(bar.querySelectorAll<HTMLElement>("[data-ink]")), classList: bar.classList };
+}
+
 function identity(part: Part) {
   return (
     part.reading?.key ?? part.runs[0]?.action ?? part.link?.url ?? part.runs.map((run) => run.text).join("")
@@ -160,7 +166,7 @@ export function Bar({ surface, player }: Props) {
   // A reading can change without ending the hover. Release the last one.
   const leave = useEffectEvent(() => player.hover(surface, null));
   useLayoutEffect(() => () => leave(), [player, display.lifetime, picking]);
-  useLayoutEffect(() => presentWindow(bar.current!, display, player), [display, player, picking]);
+  useLayoutEffect(() => presentWindow(window, inkedBar(bar.current!), display, player), [display, player, picking]);
   const lines: readonly (readonly Part[])[] = pick ? display.fragments : display.lines;
   useWindowPreview(trail && !cells && display.current() ? display.lifetime : undefined, display.window?.preview, () => ({
     bar: bar.current!,

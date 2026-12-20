@@ -1,15 +1,8 @@
 import { bodyOf } from "../render/part.js";
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { glyphs } from "./paint.js";
-import { isUnderlined, runColors, type PanelRun } from "../render/picture.js";
+import { cssColors, isUnderlined, type PanelRun } from "../render/picture.js";
 import type { PanelPaint } from "../bar-window/page-engine.js";
-
-// [LAW:effects-at-boundaries] Clear the previous background explicitly in
-// both the fitted DOM and a later paint of the same span.
-export function cssColors(run: PanelRun) {
-  const { color, backgroundColor } = runColors(run);
-  return { color, backgroundColor: backgroundColor ?? "transparent" };
-}
 
 export function styleOf(run: PanelRun): CSSProperties {
   const { attrs } = run;

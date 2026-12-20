@@ -8,6 +8,7 @@ import type { HitMap } from "../../site/ui/grid";
 import { ConsoleBar } from "../../site/ui/handoff";
 import { Player } from "../../site/ui/player";
 import { Picker, type Selection } from "../../site/ui/inspect";
+import { inkedBar } from "../../site/ui/bar";
 import { presentWindow } from "../../site/ui/presentation";
 import { Terminal as Workspace, type WorkspaceOptions } from "../../site/ui/terminal";
 
@@ -290,7 +291,7 @@ export async function switchRenderers(guide: Guide) {
     let late!: FrameRequestCallback;
     let sampled = 0;
     window.requestAnimationFrame = callback => { late = callback; return 0; };
-    const closePaint = presentWindow(links, {
+    const closePaint = presentWindow(window, inkedBar(links), {
       ...web,
       window: { painted: web.window!.painted, nextChangeMs: () => 0, sample: () => { sampled++; return undefined; } },
     }, player);
