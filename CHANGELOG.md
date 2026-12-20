@@ -1,3 +1,9 @@
+## [1.304.6](https://github.com/promptctl/cc-candybar/compare/v1.304.5...v1.304.6) (2026-12-20)
+
+### Bug Fixes
+
+* **site:** a press begun on one bar control never activates the control that replaced it ([#1188](https://github.com/promptctl/cc-candybar/issues/1188)) ([e05e0f0](https://github.com/promptctl/cc-candybar/commit/e05e0f0a3f07c4263ccbfc474ec5b7fc5559d563))
+
 ## [1.304.5](https://github.com/promptctl/cc-candybar/compare/v1.304.4...v1.304.5) (2026-12-20)
 
 ### Bug Fixes
