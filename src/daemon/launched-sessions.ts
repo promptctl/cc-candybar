@@ -39,7 +39,7 @@ const ADMITTED: Admission = { kind: "admitted" };
 
 // A launch the host holds, by the id its launcher gave it: the process it
 // started, that process's start time as read when the launch was held, the
-// sessions it owns now (the one it came to last at the end), what it found of
+// sessions it owns now and the one of them its agent is in, what it found of
 // each process whose reports named it, and where it stands. A session a
 // restart released stays out of it, though its old agent's last reports
 // still name the launch.
@@ -52,6 +52,11 @@ interface Launch {
   // its end judges the agent by the read whenever it settles.
   readonly start: Promise<StartTimeRead>;
   sessions: readonly SessionId[];
+  // [LAW:one-source-of-truth] The session its agent is in: the one it was
+  // born as, until its agent reports another, or one it left and came back
+  // to; none once a restart took it. Only the agent's own word moves it,
+  // never the order its sessions came to the launch in.
+  current: SessionId | null;
   released: ReadonlySet<SessionId>;
   // Whether each process that named this launch is its agent (Verdict). Read
   // once per process.
@@ -62,6 +67,12 @@ interface Launch {
   lifeline: number;
   phase: Phase;
 }
+
+// [LAW:types-are-the-program] How a session comes to a launch: named as the
+// launch's, by its launcher's hold or a restart's undo, which says it belongs
+// to the launch and nothing of where its agent is; or reported, by the
+// launch's agent, which says the agent is in it now.
+type Coming = "named" | "reported";
 
 // [LAW:types-are-the-program] Where a launch stands, as one value: held on
 // its launcher's connection; let go, its agent running on without its
@@ -157,6 +168,7 @@ export class LaunchedSessions {
         id: facts.launchId,
         start: this.deps.probe.startTime(facts.pid),
         sessions: [],
+        current: null,
         released: new Set(),
         agents: new Map([[facts.pid, AGENT]]),
         lifeline: 0,
@@ -164,7 +176,7 @@ export class LaunchedSessions {
       });
     launch.lifeline += 1;
     const lifeline = launch.lifeline;
-    for (const session of facts.sessions) this.join(launch, session);
+    for (const session of facts.sessions) this.join(launch, session, "named");
     const read = await launch.start;
     // [LAW:no-silent-failure] A start time that could not be read leaves the
     // launch's end to judge its agent by its pid alone, and says so here.
@@ -216,25 +228,25 @@ export class LaunchedSessions {
 
   // [LAW:one-source-of-truth] The claim a session's report makes on its pane:
   // a launched session's is its launch's, the process known to stand in the
-  // pane, whatever process reported, with the session the launch came to
-  // last, so a launch makes one claim however many sessions it holds. A
-  // session nobody launched claims through the process its sighting names.
+  // pane, whatever process reported, with the session its agent is in, so a
+  // launch makes one claim however many sessions it holds. A session nobody
+  // launched claims through the process its sighting names.
   claimOf(
     sighting: Pick<SessionSighting, "sessionId" | "pid">,
   ): SourceClaim | null {
     const launch = this.holding(sighting.sessionId);
-    const current = launch?.sessions.at(-1);
-    return launch !== undefined && current !== undefined
+    const current = launch?.current ?? null;
+    return launch !== undefined && current !== null
       ? { sid: current, pid: launch.pid }
       : sighting.pid === undefined
         ? null
         : { sid: sighting.sessionId, pid: sighting.pid };
   }
 
-  // Whether a launch holds this session as the one it came to last, which
+  // Whether a launch holds this session as the one its agent is in, which
   // stays while its agent runs, however long it is silent.
   holds(session: SessionId): boolean {
-    return this.holding(session)?.sessions.at(-1) === session;
+    return this.holding(session)?.current === session;
   }
 
   // Takes a session from whichever launch holds it, leaving it to none, and
@@ -252,7 +264,7 @@ export class LaunchedSessions {
     launch.released = new Set([...launch.released, session]);
     return () => {
       launch.released = without(launch.released, session);
-      this.join(launch, session);
+      this.join(launch, session, "named");
     };
   }
 
@@ -292,7 +304,7 @@ export class LaunchedSessions {
     const verdict = launch.agents.get(pid);
     switch (verdict?.kind) {
       case "agent":
-        this.join(launch, session);
+        this.join(launch, session, "reported");
         return;
       case "elsewhere":
         return;
@@ -321,7 +333,7 @@ export class LaunchedSessions {
     const descent = await runsUnder(pid, launch.pid, this.deps.probe);
     if (descent.kind === "under") {
       launch.agents.set(pid, AGENT);
-      for (const session of waiting) this.join(launch, session);
+      for (const session of waiting) this.join(launch, session, "reported");
       return;
     }
     launch.agents.set(pid, { kind: descent.kind });
@@ -337,36 +349,37 @@ export class LaunchedSessions {
 
   private leave(launch: Launch, session: SessionId): void {
     launch.sessions = launch.sessions.filter((s) => s !== session);
+    if (launch.current === session) launch.current = null;
   }
 
   // [LAW:single-enforcer] The one way a session comes to a launch, whether
   // its launcher's hold names it, its agent reports it, or a restart gives it
   // back. A launch never takes one a restart took from it, nor one another
-  // launch's agent is in, the one that launch came to last: a hold from an
-  // agent that has already exited cannot take a session a live agent is in,
-  // and end it. One another launch's agent has moved on from comes to this
-  // launch, since an agent resuming it is the one in it now, and the end of
-  // the launch that left it must not retire it under the agent that resumed
-  // it. Otherwise the launch's phase decides: a standing launch holds it, an
-  // ended one ends it now as it ended its others, and one let go leaves it to
-  // its silence as it left its others.
+  // launch's agent is in: a hold from an agent that has already exited
+  // cannot take a session a live agent is in, and end it. Only its agent's
+  // report, while it stands, takes one another launch's agent has moved on
+  // from, since the agent resuming it is the one in it now, and the end of
+  // the launch that left it must not retire it under that agent. Otherwise
+  // the launch's phase decides: a standing launch holds it, an ended one ends
+  // it now as it ended its others, and one let go leaves it to its silence as
+  // it left its others. A standing launch's agent is in what it reports, and
+  // in what a launch with none is named: its birth, or a restart given back.
   // [LAW:nothing-unseen] A session a launch left out, or took from another,
   // is said, with why.
-  private join(launch: Launch, session: SessionId): void {
+  private join(launch: Launch, session: SessionId, coming: Coming): void {
     const holder = this.holding(session);
-    if (holder === launch) return;
     if (launch.released.has(session))
       return this.leftOut(launch, session, "a restart released it");
-    if (holder?.sessions.at(-1) === session)
-      return this.leftOut(
-        launch,
-        session,
-        `launch ${holder.id}'s agent is in it`,
-      );
-    if (holder !== undefined) this.taken(holder, launch, session);
+    if (holder !== undefined && holder !== launch) {
+      const kept = keptBy(holder, session, coming, launch.phase);
+      if (kept !== null) return this.leftOut(launch, session, kept);
+      this.taken(holder, launch, session);
+    }
     switch (launch.phase.kind) {
       case "standing":
-        launch.sessions = [...launch.sessions, session];
+        if (holder !== launch) launch.sessions = [...launch.sessions, session];
+        launch.current =
+          coming === "reported" ? session : (launch.current ?? session);
         return;
       case "ended":
         this.deps.ended(new Set([session]));
@@ -388,7 +401,7 @@ export class LaunchedSessions {
         ["sid", session],
         ["launch", by.id],
         ["from", from.id],
-        ["why", `launch ${from.id}'s agent moved on from it`],
+        ["from-agent-in", from.current ?? "none"],
       ]),
     );
   }
@@ -437,6 +450,21 @@ export class LaunchedSessions {
     this.deps.ended(new Set(launch.sessions));
   }
 }
+
+// Why a launch keeps a session another launch comes to, or null when it
+// gives it up: only the report of a standing launch's agent moves a session,
+// and only one the holder's agent has moved on from.
+const keptBy = (
+  holder: Launch,
+  session: SessionId,
+  coming: Coming,
+  phase: Phase,
+): string | null =>
+  holder.current === session
+    ? `launch ${holder.id}'s agent is in it`
+    : coming === "named" || phase.kind !== "standing"
+      ? `launch ${holder.id} holds it, and only a standing launch's agent takes it`
+      : null;
 
 // [LAW:types-are-the-program] Whether a process runs under another: it is
 // that process, or its parents lead to it; or they lead elsewhere; or a

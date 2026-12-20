@@ -18,7 +18,13 @@ import {
   STARTABLE_AGENTS,
   startableAgentOf,
 } from "../../../src/agents/registry";
-import { windowProgram } from "../../../src/daemon/agent-window";
+import { systemTimekeeper } from "../../../scripts/lib/system-clock";
+import { openAgentWindow } from "../../../src/daemon/agent-window";
+import type { SessionId } from "../../../src/daemon/foundations/session-id";
+import { UNMETERED } from "../../../src/proc/stats-handle";
+import { systemLauncher } from "../../../src/proc/system-launcher";
+import type { EffectId } from "../../../src/renderer-interface/interface";
+import type { TmuxHint } from "../../../src/tmux-hint";
 import {
   prepareIsolatedDaemonEnv,
   spawnDaemonWithEnv,
@@ -129,22 +135,45 @@ async function proofSession() {
   atTestEnd("the proof tmux client", async () => {
     client.kill("SIGKILL");
   });
-  const clicked = await tmux("display-message", "-p", "-t", "proof", "#{window_id}");
+  // The session whose ▶ button is clicked: the private server's one pane.
+  const clicked: TmuxHint = {
+    socket: await tmux("display-message", "-p", "#{socket_path}"),
+    server: Number(await tmux("display-message", "-p", "#{pid}")),
+    pane: await tmux("display-message", "-p", "-t", "proof", "#{pane_id}"),
+    truecolor: null,
+  };
+  const ending = new AbortController();
+  atTestEnd("the launcher the ▶ button opens windows with", () => ending.abort());
+  const button = {
+    launcher: systemLauncher(
+      { inherited: process.env, signal: ending.signal, stats: UNMETERED, observeWarnings: () => {} },
+      systemTimekeeper,
+    ),
+    environmentOf: () => ({ kind: "ok", value: sessionEnv }) as const,
+  };
+  const windows = async () => (await tmux("list-windows", "-a", "-F", "#{window_id}")).split("\n");
   return {
-    // `agent` launched from the clicked session's bar: the window opened
-    // beside the clicked session's as the ▶ button opens it (src/daemon/agent-window.ts), which becomes the
-    // one the client shows, and its pane, the agent's.
-    launch: (agent: string) =>
-      tmux(
-        "new-window", "-a", "-t", clicked, "-c", workspace, "-P", "-F", "#{pane_id}",
-        "--",
-        ...windowProgram(sessionEnv, {
-          command,
-          agent: startableAgentOf(agent)!.id,
-          dir: workspace,
-        }),
-        ";", "set-option", "-p", "remain-on-exit", "failed",
-      ),
+    // `agent` launched from the clicked session's ▶ button, through the
+    // button's own opener: the window it opens beside the clicked session's,
+    // which becomes the one the client shows, and the agent's pane, the first
+    // of it (tmux numbers panes as it opens them, and the bar pane opens
+    // after).
+    launch: async (agent: string): Promise<string> => {
+      const before = await windows();
+      const opened = await openAgentWindow(button, {
+        id: 1 as EffectId,
+        kind: "launch-agent",
+        session: "clicked" as SessionId,
+        agent: startableAgentOf(agent)!.id,
+        pane: clicked,
+        dir: workspace,
+        command,
+      });
+      expect(opened.outcome).toEqual({ kind: "ok" });
+      const [window] = (await windows()).filter((w) => !before.includes(w));
+      const panes = await panesOf("-t", window!);
+      return panes.sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))[0]!;
+    },
     // [LAW:no-ambient-temporal-coupling] The daemon writes its line on its
     // own turn, so a test waits for it.
     logged: (line: RegExp) =>

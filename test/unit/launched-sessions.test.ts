@@ -410,7 +410,7 @@ describe("launches standing side by side", () => {
     const probe = machine();
     probe.start(BESIDE.pid, null);
     probe.start(BESIDE_AGENT, null, BESIDE.pid);
-    return launches(probe);
+    return { ...launches(probe), probe };
   };
 
   // Each launch, the session its agent came to after its birth, the
@@ -513,10 +513,83 @@ describe("launches standing side by side", () => {
       sid: "moved-on",
       pid: LAUNCHED_PID,
     });
-    expect(lines.some((l) => l.startsWith("launch took session"))).toBe(true);
+    expect(lines.filter((l) => l.startsWith("launch took session"))).toEqual([
+      `launch took session sid=${left} launch=L5 from=L1 from-agent-in=moved-on`,
+    ]);
     close();
     await Promise.all(detached);
     expect(ended).toEqual([["born", "moved-on"]]);
     expect(owner.holds(left)).toBe(true);
+  });
+
+  // [LAW:verifiable-goals] Where an agent is comes from its own reports
+  // alone: not from the order its sessions came to its launch, and not from
+  // its launcher's hold, which names only the session it was born as.
+  test("an agent back in a session it left keeps it from the other's report", async () => {
+    const { owner, ended, detached, report, probe } = sideBySide();
+    await owner.hold(CLAUDE_SIDE.facts);
+    const closeAgy = await owner.hold(AGY_SIDE.facts);
+    await report("elsewhere", "L1");
+    await report("born", "L1");
+    await report("born", "L5", BESIDE_AGENT);
+    probe.end(BESIDE.pid);
+    expect(owner.holds(sid("born"))).toBe(true);
+    expect(
+      owner.claimOf({ sessionId: sid("born"), pid: BESIDE_AGENT }),
+    ).toEqual({ sid: "born", pid: LAUNCHED_PID });
+    closeAgy();
+    await Promise.all(detached);
+    expect(ended).toEqual([[...AGY_SIDE.facts.sessions]]);
+    expect(owner.holds(sid("born"))).toBe(true);
+  });
+
+  test("a launcher's reconnecting hold takes back no session the other's agent resumed, and leaves its agent where it is", async () => {
+    const { owner, report } = sideBySide();
+    await owner.hold(CLAUDE_SIDE.facts);
+    await owner.hold(AGY_SIDE.facts);
+    await report("second", "L1");
+    await report("born", "L5", BESIDE_AGENT);
+    await report("third", "L5", BESIDE_AGENT);
+    // Claude Code's launcher reconnects, naming the session it was born as.
+    await owner.hold(CLAUDE_SIDE.facts);
+    expect(owner.holds(sid("second"))).toBe(true);
+    expect(owner.claimOf({ sessionId: sid("second"), pid: AGENT })).toEqual({
+      sid: "second",
+      pid: LAUNCHED_PID,
+    });
+    expect(owner.claimOf({ sessionId: sid("born"), pid: AGENT })).toEqual({
+      sid: "third",
+      pid: BESIDE.pid,
+    });
+  });
+
+  test("a report that lands after its launch was let go takes nothing from the other", async () => {
+    let parent: (pid: number) => void = () => {};
+    const running = machine();
+    running.start(BESIDE.pid, null);
+    const probe: ProcessProbe = {
+      ...running,
+      parentOf: () =>
+        new Promise(
+          (resolve) => (parent = (pid) => resolve({ kind: "parent", pid })),
+        ),
+    };
+    const { owner, ended, detached, lines, report } = launches(probe);
+    await owner.hold(CLAUDE_SIDE.facts);
+    const closeAgy = await owner.hold(AGY_SIDE.facts);
+    // From the launched process itself, so no read waits on its parents.
+    await report("elsewhere", "L1", LAUNCHED_PID);
+    // Antigravity CLI's agent reports what Claude Code left, and is read.
+    owner.admit({ sessionId: sid("born"), pid: BESIDE_AGENT }, "L5");
+    closeAgy();
+    await detached.at(-1);
+    parent(BESIDE.pid);
+    await Promise.all(detached);
+    expect(ended).toEqual([]);
+    expect(owner.claimOf({ sessionId: sid("born"), pid: AGENT })).toEqual({
+      sid: "elsewhere",
+      pid: LAUNCHED_PID,
+    });
+    expect(lines.some((l) => l.startsWith("launch took session"))).toBe(false);
   });
 });
