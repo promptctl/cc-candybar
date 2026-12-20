@@ -2,7 +2,7 @@ import { buildSync } from "esbuild";
 import { strFromU8, unzipSync } from "fflate";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { ADOPTED, type Adoption } from "../../browser/adoption";
+import { ADOPTED, adoptionOf, fileOf } from "../../browser/adoption";
 import { describeChrome, runChrome, type Page } from "../../helpers/chrome-replay";
 import { buildSite } from "../../helpers/pages-site";
 import { testDir } from "../../helpers/test-end";
@@ -108,19 +108,20 @@ describeChrome("Fitted browser transitions", () => {
     await land(PHASES, `.then(enter("recovered", () => recovered(guide)))`);
   }, 90_000);
 
-  // [LAW:one-source-of-truth] The fresh project gets only what the Qwen
-  // page's buttons handed over, written where an author unzips it.
+  // [LAW:one-source-of-truth] The fresh project's config and plugin files
+  // are only what the Qwen page's buttons handed over, written where an
+  // author unzips them. The service that reports on it is the repository's,
+  // which is the one the kit ships.
   test("an author inspects /health on the Qwen page, copies it with the service kit, and it moves on a real repair in a fresh project and a terminal", async () => {
     const site = built();
-    const { config, kit } = (await run(site, homepage(), `.then(enter("adopt", adopt))`)) as Adoption;
+    const { config, kitBase64 } = adoptionOf(await run(site, homepage(), `.then(enter("adopt", adopt))`));
     mkdirSync(path.join(site, path.dirname(ADOPTED.config)), { recursive: true });
     writeFileSync(path.join(site, ADOPTED.config), config);
-    const zip = Buffer.from(kit.slice(kit.indexOf(",") + 1), "base64");
+    const zip = Buffer.from(kitBase64, "base64");
     writeFileSync(path.join(site, ADOPTED.kit), zip);
-    // The fresh page runs the service it imports from the repository, and
-    // that is the service the kit ships. Its document parser ships bundled
-    // for offline use, so it is no copy to compare.
-    const shipped = strFromU8(unzipSync(zip)["plugins/service/app.mjs"]!);
+    // The kit's document parser ships bundled for offline use, so it is no
+    // copy of the repository's to compare.
+    const shipped = strFromU8(fileOf(unzipSync(zip), "plugins/service/app.mjs"));
     expect(shipped).toBe(readFileSync("examples/plugins/service/app.mjs", "utf8"));
     await run(site, PHASES, `.then(enter("adopted", () => adopted(guide)))`);
   }, 90_000);

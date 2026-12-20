@@ -1,12 +1,8 @@
-import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
 import type { Display, Examples, Guide } from "../../site/guide-api";
-import { Bar } from "../../site/ui/bar";
-import { pageBar } from "../../site/ui/controls";
-import { Player } from "../../site/ui/player";
 import type { Result } from "../../src/bar-window/motion";
 import { TRACE_MS, traceCall } from "../../src/window-app/tool-trace";
-import { barHost, handClock, litPixels, motionLayerOf, nextFrame, send, shownOf, until, within, type Box, type Point } from "./runner";
+import { litPixels, motionLayerOf, send, shownOf, until, within, type Box, type Point } from "./runner";
+import { openStage } from "./stage";
 
 type Call = { id: string; result: Result; target: string };
 
@@ -38,23 +34,8 @@ export async function traced(guide: Guide) {
   // a call reaches the bar as the session's data, not as a new config.
   const notices = guide.apply(examples.recipes.qwen, "qwen");
   if (notices.length) throw Error(notices.join("\n"));
-  const host = barHost();
-  const root = createRoot(host);
-  // [LAW:no-silent-failure] The painter reports a failed frame from inside a
-  // frame callback, where a throw would reach no one. Each step reads it.
-  const failures: string[] = [];
-  const reported = () => {
-    if (failures.length) throw Error(failures.join("\n"));
-  };
-  const player = new Player(guide, () => {}, (message) => void failures.push(message));
-  // [LAW:no-ambient-temporal-coupling] A flight is product time, so the phase
-  // hands the bar a clock and turns it: each check reads the path at the age
-  // it names. The guide renders on the page's own time.
-  const { clock, turn: run } = handClock();
-  const turn = (ms: number) => {
-    run(ms);
-    reported();
-  };
+  const stage = openStage(guide);
+  const { turn, show } = stage;
   // The session's frame at a width, once the guide has drawn the call.
   const frame = async (call: Call | undefined, width: number) => {
     let drawn: Display | undefined;
@@ -70,18 +51,11 @@ export async function traced(guide: Guide) {
     guide.setData("service", project(next));
     return frame(next, width);
   };
-  // The layer measures a bar that reflowed at the page's next rendering
-  // update, and draws it at the clock's present moment.
-  const show = async (drawn: Display) => {
-    flushSync(() => root.render(<Bar surface={pageBar(drawn)} player={player} clock={clock} />));
-    await nextFrame();
-    reported();
-  };
   const half = TRACE_MS / 2;
   try {
     await show(await call({ id: "call-0", result: "pass", target: "tests" }, 100));
     await document.fonts.ready;
-    const bar = host.querySelector<HTMLElement>(".bar")!;
+    const bar = stage.bar();
     const light = motionLayerOf(bar);
     // The agent is idle and no reading meters, so every lit pixel is the path's.
     const lit = () => litPixels(light).points;
@@ -131,8 +105,7 @@ export async function traced(guide: Guide) {
     await show(await call(undefined, 40));
     if (lit().length) throw Error("The path stayed after the agent held no call");
   } finally {
-    root.unmount();
-    host.remove();
+    stage.close();
   }
 }
 

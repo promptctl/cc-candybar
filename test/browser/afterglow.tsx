@@ -1,4 +1,4 @@
-import { aimAt, centre, click, drag, key, named, press, typed, until, type Point } from "./runner";
+import { aimAt, centre, click, drag, fail, key, named, pickOnBar, press, typed, until, type Point } from "./runner";
 
 // The phase runs on the built homepage, which boots itself, so it reads the
 // page only through its DOM and moves it through the browser's trusted
@@ -6,7 +6,6 @@ import { aimAt, centre, click, drag, key, named, press, typed, until, type Point
 
 const whole = (value: number) => Math.abs(value - Math.round(value)) < 0.05;
 const notice = () => document.getElementById("notice")!;
-const fail = (message: string) => Error(`${message} in a ${innerWidth}×${innerHeight} window`);
 
 const covers = (element: Element, { x, y }: Point) => {
   const box = element.getBoundingClientRect();
@@ -277,10 +276,7 @@ export async function afterglow() {
   // actions: when the pick ends, the inspector opens and the page has told
   // no activation beyond the presses', and a late one fails a later count.
   await press(lab.querySelector("[data-inspect]")!);
-  const pick = () => Array.from(lab.querySelectorAll(".agent-shell > .grid-links button[data-pick]:enabled"))
-    .find(button => button.textContent!.includes("/health"));
-  await until("/health to be pickable", () => !!pick());
-  await press(pick()!);
+  await pickOnBar(lab, "/health");
   await until("the pick to end", () => !document.querySelector<HTMLElement>("#inspect")!.inert);
   accounted("After an Inspect pick");
   await operable("after an Inspect pick");
