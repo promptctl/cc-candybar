@@ -1,20 +1,10 @@
 import { Terminal } from "@xterm/xterm";
-import { useLayoutEffect } from "react";
-import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
 import type { Display, Guide } from "../../site/guide-api";
-import { openConsole } from "../../site/ui/console";
-import type { HitMap } from "../../site/ui/grid";
-import { ConsoleBar } from "../../site/ui/handoff";
-import { Player } from "../../site/ui/player";
-import { Picker, type Selection } from "../../site/ui/inspect";
 import { inkedBar } from "../../site/ui/bar";
 import { animateWindow } from "../../site/ui/presentation";
-import { Terminal as Workspace, type WorkspaceOptions } from "../../site/ui/terminal";
+import { center, nextFrame, openWorkspace } from "./workspace";
 
-const nextFrame = () => new Promise(requestAnimationFrame);
 const origin = "https://example.org/";
-const center = ({ x, y, width, height }: DOMRect) => document.elementFromPoint(x + width / 2, y + height / 2);
 // xterm uses nonbreaking spaces for underlined links. Preserve text offsets.
 const plain = (row: Element) => row.textContent!.replaceAll("\u00a0", " ");
 
@@ -86,80 +76,9 @@ export async function switchRenderers(guide: Guide) {
     if (refusal) throw Error(refusal);
   }
 
-  const host = document.createElement("div");
-  host.className = "lab";
-  document.body.append(host);
-  const root = createRoot(host);
-  let problem = "";
-  const opened: string[] = [];
-  let hover: string | null = null;
-  const player = new Player({
-    ...guide,
-    hover(action) {
-      hover = action;
-      return guide.hover(action);
-    },
-  }, () => {}, message => { problem = message; }, url => opened.push(url));
-  let speed = 0.25;
-  let picking = false;
-  const picks: Selection[] = [];
-  const ready = Promise.withResolvers<WorkspaceOptions["viewport"]>();
-  function Console({ map, viewport }: WorkspaceOptions) {
-    useLayoutEffect(() => { ready.resolve(viewport); }, [viewport]);
-    return (
-      <div className="agent-shell" style={{ width: 780, height: 550 }}>
-        <div className="shell-host" />
-        <Picker.Provider value={picking ? choice => picks.push(choice) : null}>
-          <ConsoleBar map={map} player={player} speed={speed} />
-        </Picker.Provider>
-      </div>
-    );
-  }
-  function render() {
-    flushSync(() => root.render(
-      <Workspace player={player} guide={guide} columns={width} screen={null} setColumns={() => {}} copy={async () => {}}>
-        {options => <Console {...options} />}
-      </Workspace>,
-    ));
-    if (problem) throw Error(problem);
-  }
-  render();
-  const pane = host.querySelector<HTMLElement>(".agent-shell")!;
-  const terminal = pane.querySelector<HTMLElement>(".shell-host")!;
-  const links = pane.querySelector<HTMLElement>(".grid-links")!;
-  const stage = () => pane.querySelector<HTMLElement>(".renderer-switch");
-  const viewport = await ready.promise;
-  const shell = openConsole(terminal, async () => {}, () => {}, () => {}, viewport);
-  const rows = terminal.querySelector(".xterm-rows")!;
-  const native = (map: HitMap) => map.cells
-    ? Array.from(rows.children).slice(-map.visible)
-    : Array.from(links.querySelectorAll(".line"));
-  // [LAW:no-ambient-temporal-coupling] Observe the visible viewport at
-  // publication. Waiting another frame or flushing React here would hide
-  // stale controls. The timeout only reports a missing publication.
-  async function displayed(display: Display) {
-    const painted = Promise.withResolvers<HitMap>();
-    function check() {
-      const map = viewport.get();
-      if (map?.display === display && map.visible) painted.resolve(map);
-    }
-    const stop = viewport.subscribe(check);
-    const deadline = setTimeout(() => painted.reject(Error(problem || "No visible terminal reading")), 3000);
-    try {
-      check();
-      const map = await painted.promise;
-      if (problem) throw Error(problem);
-      return map;
-    } finally {
-      clearTimeout(deadline);
-      stop();
-    }
-  }
-  async function show() {
-    const display = await draw();
-    shell.draw({ display, time: null, width }, false, width);
-    return displayed(display);
-  }
+  const { state, player, pane, links, rows, shell, render, displayed, stage, native, ...workspace } =
+    await openWorkspace(guide, width);
+  const show = async () => workspace.show(await draw());
 
   try {
     shell.write("Arrival board\n" + "completed\n".repeat(30));
@@ -236,14 +155,14 @@ export async function switchRenderers(guide: Guide) {
         throw Error("Expected one drawing below the prompt");
       // Speed changes keep the same event. Half a second of quarter-speed
       // playback must not restart or finish it.
-      if (speed === 0.25) {
+      if (state.speed === 0.25) {
         while (performance.now() - start < 500) await nextFrame();
         // A write can replace the presentation without changing the
         // display. Changing rate must use that latest mounted viewport.
         shell.write("Results received");
         while (!rows.textContent!.includes("Results received")) await nextFrame();
         if (current.cells?.project()) throw Error("The old viewport survived a new write");
-        speed = 0.5;
+        state.speed = 0.5;
         render();
       }
       const air = held.querySelector(":scope > div > canvas")!;
@@ -265,24 +184,24 @@ export async function switchRenderers(guide: Guide) {
           getComputedStyle(rows).clipPath !== "none" || !ink(native(current)).includes("Oslo") ||
           !links.querySelector('[aria-label="Runway 22 ready"]') || links.querySelector("button:disabled") || performance.now() - start < 2000)
         throw Error("Live readings and controls did not take over under the sparks");
-      clickReading(native(current), count, opened);
+      clickReading(native(current), count, state.opened);
       // The label's real target and its Inspect fragment refer to the
       // same placement even while the cooling material crosses both.
       const runway = links.querySelector<HTMLButtonElement>('[aria-label="Runway 22 ready"]')!;
       runway.scrollIntoView({ block: "center", inline: "center" });
       const box = runway.getBoundingClientRect();
-      picking = true;
+      state.picking = true;
       render();
       const hit = center(box);
       const inspect = hit?.closest<HTMLButtonElement>("button[data-pick]");
       if (!held.isConnected || !inspect?.matches(":enabled") || !links.contains(inspect))
         throw Error("Missing inspected placement under the sparks at " + [box.x,box.y,innerWidth,innerHeight] + " in " + current.renderer + " on " + hit?.outerHTML.slice(0,140));
       inspect.click();
-      if (picks.at(-1)?.name !== "status") throw Error("Inspected a neighboring placement");
-      picking = false;
+      if (state.picks.at(-1)?.name !== "status") throw Error("Inspected a neighboring placement");
+      state.picking = false;
       render();
       while (stage()) await nextFrame();
-      if (problem) throw Error(problem);
+      if (state.problem) throw Error(state.problem);
     }
     // Hold the graphical painter after it has requested a tick. The
     // renderer changes before React has replaced the original controls.
@@ -313,27 +232,29 @@ export async function switchRenderers(guide: Guide) {
     current = await show();
     if (!current.cells || current.display.transitions || stage() || links.inert)
       throw Error("Disabled transitions must hand over directly");
-    clickReading(native(current), count, opened);
+    clickReading(native(current), count, state.opened);
     // The surface stays current across both readings. Its lifetime
     // alone cannot tell a stale link from the newly painted one.
     const previous = current;
     const oldLink = previous.display.lines.flat().find(cell => cell.link?.label === count + " tokens")?.link;
     if (!oldLink) throw Error("Missing outgoing token link");
     await recordResponse();
-    clickReading(native(current), count, opened);
+    clickReading(native(current), count, state.opened);
     if (!previous.display.current()) throw Error("Expected a change on the same renderer");
-    player.activate(previous, oldLink);
-    if (opened.length || !problem.includes("bar changed")) throw Error("A retired target was not refused");
-    problem = "";
-    player.activate(previous, () => { throw Error("Inspected a retired reading"); });
-    if (!problem.includes("bar changed")) throw Error("A retired Inspect target was dropped silently");
-    problem = "";
+    // A request no pointer made, so only the retired drawing can refuse it.
+    const typed = { currentTarget: document.body, nativeEvent: new MouseEvent("click") };
+    player.activate(previous, oldLink, typed);
+    if (state.opened.length || !state.problem.includes("bar changed")) throw Error("A retired target was not refused");
+    state.problem = "";
+    player.activate(previous, () => { throw Error("Inspected a retired reading"); }, typed);
+    if (!state.problem.includes("bar changed")) throw Error("A retired Inspect target was dropped silently");
+    state.problem = "";
 
     const menu = links.querySelector<HTMLButtonElement>("button[data-action]:enabled")!;
     menu.focus({ preventScroll: true });
-    if (!hover || hover !== menu.dataset.action) throw Error("Focus missed the live menu");
+    if (!state.hover || state.hover !== menu.dataset.action) throw Error("Focus missed the live menu");
     player.hover(previous, null);
-    if (!hover) throw Error("A retired control cleared the current hover");
+    if (!state.hover) throw Error("A retired control cleared the current hover");
 
     // [LAW:no-ambient-temporal-coupling] Hold browser paint while two
     // terminal writes finish. Only the last viewport can be presented.
@@ -368,15 +289,13 @@ export async function switchRenderers(guide: Guide) {
     while (!rows.textContent!.includes("Gate reopened")) await nextFrame();
     if (links.childElementCount || current.cells.project())
       throw Error("The previous targets outlived a parsed replacement");
-    if (hover !== null) throw Error("The hover outlived its withdrawn control");
+    if (state.hover !== null) throw Error("The hover outlived its withdrawn control");
     const last = deliver();
     finish();
     await displayed(await last);
     if (!rows.textContent!.includes("Gate reopened") || current.cells.project())
       throw Error("Late paint lost the transcript or left the old capture active");
   } finally {
-    shell.close();
-    root.unmount();
-    host.remove();
+    workspace.close();
   }
 }

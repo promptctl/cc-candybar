@@ -87,7 +87,7 @@ function Line({
               onMouseLeave={() => mark("")}
               onFocus={() => mark(key)}
               onBlur={() => mark("")}
-              onClick={() => player.activate(surface, () => pick({ key, name, id }))}
+              onClick={(event) => player.activate(surface, () => pick({ key, name, id }), event)}
             >
               {content}
             </button>
@@ -95,7 +95,7 @@ function Line({
         }
         if (!pick && link) {
           const action = runs[0]?.action ?? null;
-          function follow(event: MouseEvent) {
+          function follow(event: MouseEvent<HTMLButtonElement>) {
             const button = BUTTONS[event.button];
             if (!button || !link) return;
             const held = {
@@ -110,8 +110,8 @@ function Line({
             const url = link.gestures?.[key];
             if (url) {
               event.preventDefault();
-              player.activate(surface, { ...link, url, internal: true });
-            } else if (key === PLAIN_CLICK) player.activate(surface, link);
+              player.activate(surface, { ...link, url, internal: true }, event);
+            } else if (key === PLAIN_CLICK) player.activate(surface, link, event);
           }
           return (
             <button

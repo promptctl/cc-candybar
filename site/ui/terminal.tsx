@@ -298,7 +298,7 @@ function Inspector({
         </p>
         {surface && links.map(({link, key}, i) => (
           <div className="destination" key={key + "/" + keys[i]}>
-            <button onClick={() => player.activate(surface, link)}>{link.label || "Space"}</button>
+            <button onClick={(event) => player.activate(surface, link, event)}>{link.label || "Space"}</button>
             <span>{link.description}</span>
           </div>
         ))}
