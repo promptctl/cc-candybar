@@ -10,7 +10,13 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { renderRequestOf } from "../../scripts/lib/daemon/requests";
+import {
+  renderRequestOf,
+  type RenderAsk,
+} from "../../scripts/lib/daemon/requests";
+import { sessionOfProcess } from "../../src/agents/launch";
+import { startableAgentOf } from "../../src/agents/registry";
+import type { TmuxHint } from "../../src/tmux-hint";
 import {
   classifyInbound,
   LAUNCH_HELD,
@@ -27,7 +33,7 @@ import { TAKEN } from "../../src/daemon/foundations/delivery";
 import { renderBody } from "../helpers/daemon-e2e";
 import { startDaemon, statsOf } from "../helpers/in-worker-daemon";
 import { hearingEvents } from "../helpers/renderers";
-import { TEST_ENV } from "../helpers/session-environment";
+import { TEST_ENV, inPane } from "../helpers/session-environment";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { eventually } from "../helpers/test-end";
 import { heldClock } from "../helpers/held-clock";
@@ -403,5 +409,195 @@ describe("a launched agent's session", () => {
       ),
     ).toContain("names launch another");
     expect(await sessions()).toBe(0);
+  });
+
+  // [LAW:verifiable-goals] Agents of different kinds launched from the bar
+  // at once, each in its own pane and project: each bar sights its own
+  // session from birth, each agent's reports reach only its own, and one
+  // agent's exit retires only its own while another launch can still join.
+  describe("beside another launched agent's", () => {
+    const AGY_PID = 5353;
+    const pane = (id: string): TmuxHint => ({
+      socket: "/tmp/tmux-side/default",
+      server: 777,
+      pane: id,
+      truecolor: null,
+    });
+    let otherDir: string;
+    beforeEach(() => {
+      otherDir = mkdtempSync(path.join(os.tmpdir(), "cc-candybar-beside-"));
+    });
+    afterEach(() => rmSync(otherDir, { recursive: true, force: true }));
+
+    // Each agent's side: its launch, its process, the project it started
+    // in and the pane its window opened.
+    interface Side {
+      readonly agent: string;
+      readonly pid: number;
+      readonly launchId: string;
+      readonly session: string;
+      readonly dir: string;
+      readonly pane: TmuxHint;
+    }
+    const envIn = (side: Side) => inPane(side.pane, envOf(side.launchId));
+    const bornAs = (side: Side): LaunchRequest => {
+      const env = envIn(side);
+      return {
+        v: PROTOCOL_VERSION,
+        kind: "launch",
+        agent: side.agent,
+        pid: side.pid,
+        launchId: side.launchId,
+        launched: {
+          kind: "birth",
+          sessionId: side.session,
+          cwd: side.dir,
+          addedDirs: [],
+          env,
+          envKey: environmentKey(env),
+        },
+      };
+    };
+    // Antigravity CLI names the session its process until a conversation
+    // starts, so its tick before one carries no id of its own.
+    const agyBirth = startableAgentOf("antigravity")!.launchable.launch.birth;
+    if (agyBirth.by !== "process")
+      throw new Error("Antigravity CLI is no longer born as its process");
+    const agyHook = (dir: string) =>
+      ({
+        product: "antigravity",
+        session_id: "",
+        transcript_path: "",
+        model: { id: "gemini-test", display_name: "Gemini Test" },
+        cwd: dir,
+        workspace: { current_dir: dir, project_dir: dir, added_dirs: [] },
+      }) as unknown as RenderAsk["hookData"];
+    const tick = async (side: Side): Promise<Response> => {
+      const answered = await handled(
+        renderRequestOf(
+          side.agent === "antigravity"
+            ? {
+                hookData: agyHook(side.dir),
+                args: [],
+                cwd: side.dir,
+                env: envIn(side),
+                parentPid: side.pid,
+              }
+            : renderBody(side.session, side.dir, {
+                parentPid: side.pid,
+                env: envOf(side.launchId),
+                tmux: side.pane,
+              }),
+        ),
+      );
+      if (answered.kind !== "reply") throw new Error("expected a reply");
+      answered.settled(TAKEN);
+      return answered.resp;
+    };
+    // What each bar was given of its session: the facts every one of its
+    // sightings carried, which must be its own and no other's.
+    const sighted = (side: Side) =>
+      new Set(
+        contexts
+          .filter(({ context }) => context.sighting.sessionId === side.session)
+          .map(({ context: { sighting } }) =>
+            JSON.stringify({
+              agent: sighting.agent,
+              pid: sighting.pid,
+              pane: sighting.pane?.paneId,
+              dir: sighting.workspace.projectDir,
+            }),
+          ),
+      );
+    const own = (side: Side) =>
+      new Set([
+        JSON.stringify({
+          agent: side.agent,
+          pid: side.pid,
+          pane: side.pane.pane,
+          dir: side.dir,
+        }),
+      ]);
+
+    let claude: Side;
+    let agy: Side;
+    beforeEach(() => {
+      claude = {
+        agent: "claude-code",
+        pid: AGENT_PID,
+        launchId: "launch-claude",
+        session: sid("claude-beside"),
+        dir: projectDir,
+        pane: pane("%1"),
+      };
+      agy = {
+        agent: "antigravity",
+        pid: AGY_PID,
+        launchId: "launch-agy",
+        session: sessionOfProcess(agyBirth.prefix, AGY_PID),
+        dir: otherDir,
+        pane: pane("%2"),
+      };
+      probe.start(AGENT_PID, "Mon Dec 14 10:00:00 2026");
+      probe.start(AGY_PID, "Mon Dec 14 10:00:01 2026");
+    });
+
+    const sideBySide = async () => {
+      const start = detached.length;
+      const closeClaude = await launch(bornAs(claude));
+      await launch(bornAs(agy));
+      await Promise.all(detached.slice(start));
+      expect((await tick(claude)).ok).toBe(true);
+      expect((await tick(agy)).ok).toBe(true);
+      return closeClaude;
+    };
+
+    test("each bar sights its own agent's process, pane and project, from birth on", async () => {
+      await sideBySide();
+      const stats = await statsOf(daemon.daemon);
+      expect(stats.launches).toBe(2);
+      expect(stats.collector.sessions).toBe(2);
+      expect(sighted(claude)).toEqual(own(claude));
+      expect(sighted(agy)).toEqual(own(agy));
+    });
+
+    test("one agent's exit retires only its own session, and the other's bar goes on as it was", async () => {
+      const closeClaude = await sideBySide();
+      probe.end(AGENT_PID);
+      closeClaude();
+      await eventually(
+        async () => (await sessions()) === 1,
+        "the exited agent's session retired",
+      );
+      expect((await statsOf(daemon.daemon)).launches).toBe(1);
+      expect(JSON.stringify(await tick(claude))).toContain(
+        "whose agent has exited",
+      );
+      expect((await tick(agy)).ok).toBe(true);
+      expect(await sessions()).toBe(1);
+      expect(sighted(agy)).toEqual(own(agy));
+    });
+
+    test("another launch made while they run is sighted as its own, and disturbs neither", async () => {
+      await sideBySide();
+      const third: Side = {
+        ...claude,
+        pid: AGENT_PID + 100,
+        launchId: "launch-third",
+        session: sid("third-beside"),
+        pane: pane("%3"),
+      };
+      probe.start(third.pid, "Mon Dec 14 10:00:02 2026");
+      const start = detached.length;
+      await launch(bornAs(third));
+      await Promise.all(detached.slice(start));
+      expect((await tick(third)).ok).toBe(true);
+      const stats = await statsOf(daemon.daemon);
+      expect(stats.launches).toBe(3);
+      expect(stats.collector.sessions).toBe(3);
+      expect(sighted(third)).toEqual(own(third));
+      expect(sighted(claude)).toEqual(own(claude));
+      expect(sighted(agy)).toEqual(own(agy));
+    });
   });
 });

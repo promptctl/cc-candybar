@@ -49,21 +49,26 @@ const launchCommand = [
   "launch",
 ];
 
-// A `claude` that answers each typed line with the line and the terminal's
-// size, until it is interrupted.
+// Agents that answer each typed line with the line and the terminal's size,
+// until they are interrupted: a `claude` and an `agy`.
 function stubAgent(root: string): string {
   const bin = path.join(root, "bin");
   fs.mkdirSync(bin, { recursive: true });
-  const claude = path.join(bin, "claude");
-  fs.writeFileSync(
-    claude,
-    '#!/bin/sh\nwhile read line; do echo "got:$line size:$(stty size)"; done\n',
-  );
-  fs.chmodSync(claude, 0o755);
+  for (const name of ["claude", "agy"]) {
+    const agent = path.join(bin, name);
+    fs.writeFileSync(
+      agent,
+      '#!/bin/sh\nwhile read line; do echo "got:$line size:$(stty size)"; done\n',
+    );
+    fs.chmodSync(agent, 0o755);
+  }
   return bin;
 }
 
-test("a launched agent has the terminal, its bar pane opens at once, and both end together", async () => {
+// A private tmux server's one session over an isolated daemon of the built
+// bundle, whose bar draws as a tmux pane beside each launched agent, shown
+// to a client.
+async function proofSession() {
   const root = testDir("ccb-launch-");
   const daemonEnv = prepareIsolatedDaemonEnv("ccb-launch-");
   const { daemonAt } = await import("../../../scripts/lib/daemon/process");
@@ -86,7 +91,7 @@ test("a launched agent has the terminal, its bar pane opens at once, and both en
   // The server's environment is the pane's: the isolated daemon's.
   await run(
     "tmux",
-    ["-L", TMUX_SERVER, "new-session", "-d", "-s", "proof", "-x", "100", "-y", "30", "-c", workspace],
+    ["-L", TMUX_SERVER, "new-session", "-d", "-s", "proof", "-x", "160", "-y", "30", "-c", workspace],
     { env },
   );
   // A client on the session, so its window is shown: the bar paints only
@@ -97,55 +102,99 @@ test("a launched agent has the terminal, its bar pane opens at once, and both en
   atTestEnd("the proof tmux client", async () => {
     client.kill("SIGKILL");
   });
-  const paneId = await tmux("list-panes", "-t", "proof", "-F", "#{pane_id}");
   const quoted = launchCommand.map((word) => `'${word}'`).join(" ");
-  // The stub first on the PATH the command runs with, since the pane's shell
-  // builds its own PATH as it starts and would find a real Claude Code.
-  await tmux(
-    "send-keys",
-    "-t",
-    paneId,
-    `PATH='${stubs}':"$PATH" ${quoted} claude-code; echo exit=$?`,
-    "Enter",
-  );
-
-  const panes = async () =>
-    (await tmux("list-panes", "-t", "proof", "-F", "#{pane_id}")).split("\n").filter(Boolean);
   const daemonLog = () => {
     const logPath = path.join(daemonEnv.stateDir, "daemon.log");
     return fs.existsSync(logPath) ? fs.readFileSync(logPath, "utf8") : "";
   };
   const explained = (e: Error) =>
     new Error(`${e.message}; daemon said:\n${daemonLog().split("\n").slice(-30).join("\n")}`);
+  return {
+    firstPane: await tmux("list-panes", "-t", "proof", "-F", "#{pane_id}"),
+    panes: async () =>
+      (await tmux("list-panes", "-t", "proof", "-F", "#{pane_id}")).split("\n").filter(Boolean),
+    // The stub first on the PATH the command runs with, since the pane's
+    // shell builds its own PATH as it starts and would find a real agent.
+    launchIn: (paneId: string, agent: string) =>
+      tmux(
+        "send-keys",
+        "-t",
+        paneId,
+        `PATH='${stubs}':"$PATH" ${quoted} ${agent}; echo exit=$?`,
+        "Enter",
+      ),
+    daemonLog,
+    // Waits for `check`, saying what the daemon logged when it never holds.
+    until: (what: string, check: () => Promise<boolean>) =>
+      until(what, check).catch((e: Error) => {
+        throw explained(e);
+      }),
+  };
+}
 
-  // No statusline report is ever sent: the stub agent has none.
-  await until("the bar pane to open", async () => (await panes()).length === 2).catch(
-    (e: Error) => {
-      throw explained(e);
-    },
-  );
-  expect(daemonLog()).toMatch(/session launched sid=\S+ agent=claude-code/);
-
-  await tmux("send-keys", "-t", paneId, "hello", "Enter");
+// Whether the agent in `paneId` answers what is typed to it, as the stub
+// does while it runs.
+async function answers(paneId: string, line: string): Promise<void> {
+  await tmux("send-keys", "-t", paneId, line, "Enter");
   const [rows, cols] = (await tmux("display-message", "-p", "-t", paneId, "#{pane_height} #{pane_width}")).split(" ");
   await until("the agent to answer what was typed", async () =>
-    (await tmux("capture-pane", "-p", "-t", paneId)).includes(`got:hello size:${rows} ${cols}`),
+    (await tmux("capture-pane", "-p", "-t", paneId)).includes(`got:${line} size:${rows} ${cols}`),
   ).catch(async (e: Error) => {
     throw new Error(
       `${e.message}; the pane shows: ${JSON.stringify(await tmux("capture-pane", "-p", "-t", paneId))}`,
     );
   });
+}
+
+const exitsWith = (paneId: string, status: number) =>
+  until(`the launch in ${paneId} to exit with ${status}`, async () =>
+    (await tmux("capture-pane", "-p", "-t", paneId)).includes(`exit=${status}`),
+  );
+
+test("a launched agent has the terminal, its bar pane opens at once, and both end together", async () => {
+  const proof = await proofSession();
+  const paneId = proof.firstPane;
+  await proof.launchIn(paneId, "claude-code");
+
+  // No statusline report is ever sent: the stub agent has none.
+  await proof.until("the bar pane to open", async () => (await proof.panes()).length === 2);
+  expect(proof.daemonLog()).toMatch(/session launched sid=\S+ agent=claude-code/);
+
+  await answers(paneId, "hello");
 
   await tmux("send-keys", "-t", paneId, "C-c");
-  await until("the launch to exit with the interrupted agent's status", async () =>
-    (await tmux("capture-pane", "-p", "-t", paneId)).includes("exit=130"),
-  );
-  await until("the bar pane to close", async () => (await panes()).length === 1).catch(
-    (e: Error) => {
-      throw explained(e);
-    },
-  );
-  expect(daemonLog()).toMatch(/launch ended agent=claude-code/);
+  await exitsWith(paneId, 130);
+  await proof.until("the bar pane to close", async () => (await proof.panes()).length === 1);
+  expect(proof.daemonLog()).toMatch(/launch ended agent=claude-code/);
+}, 120_000);
+
+// [LAW:verifiable-goals] Two agents of different kinds launched at once each
+// live their own life under the bar: each gets its own bar pane, and one
+// exiting closes only its own while the other runs on with its bar.
+test("agents launched side by side each have their own bar, and one's exit leaves the other's", async () => {
+  const proof = await proofSession();
+  const claudePane = proof.firstPane;
+  const agyPane = await tmux("split-window", "-h", "-t", claudePane, "-P", "-F", "#{pane_id}");
+  await proof.launchIn(claudePane, "claude-code");
+  await proof.launchIn(agyPane, "antigravity");
+
+  await proof.until("both bar panes to open", async () => (await proof.panes()).length === 4);
+  expect(proof.daemonLog()).toMatch(/session launched sid=\S+ agent=claude-code/);
+  expect(proof.daemonLog()).toMatch(/session launched sid=\S+ agent=antigravity/);
+
+  await tmux("send-keys", "-t", claudePane, "C-c");
+  await exitsWith(claudePane, 130);
+  await proof.until("the exited agent's bar pane to close", async () => (await proof.panes()).length === 3);
+  expect(proof.daemonLog()).toMatch(/launch ended agent=claude-code/);
+  expect(proof.daemonLog()).not.toMatch(/launch (ended|let go) agent=antigravity/);
+  // The other agent runs on, its bar pane still beside it.
+  await answers(agyPane, "still-here");
+  expect(await proof.panes()).toHaveLength(3);
+
+  await tmux("send-keys", "-t", agyPane, "C-c");
+  await exitsWith(agyPane, 130);
+  await proof.until("the last bar pane to close", async () => (await proof.panes()).length === 2);
+  expect(proof.daemonLog()).toMatch(/launch ended agent=antigravity/);
 }, 120_000);
 
 test("an agent that is not there is said at once, with a shell's status", () => {

@@ -395,3 +395,72 @@ describe("a restart called off", () => {
     expect(ended).toEqual([]);
   });
 });
+
+describe("launches standing side by side", () => {
+  // A second agent of another kind, launched beside the first: its process,
+  // still running, and the agent's own process under it.
+  const BESIDE: LaunchFacts = {
+    agent: "antigravity",
+    pid: 500,
+    launchId: "L5",
+    sessions: [sid("agy-born")],
+  };
+  const BESIDE_AGENT = 601;
+  const sideBySide = () => {
+    const probe = machine();
+    probe.start(BESIDE.pid, null);
+    probe.start(BESIDE_AGENT, null, BESIDE.pid);
+    return launches(probe);
+  };
+
+  test("each hold only what its own agent reported, and each claims its own pane", async () => {
+    const { owner, report } = sideBySide();
+    await owner.hold(LAUNCHED);
+    await owner.hold(BESIDE);
+    await report("cleared", "L1");
+    await report("agy-conversation", "L5", BESIDE_AGENT);
+    expect(owner.size).toBe(2);
+    expect(owner.claimOf({ sessionId: sid("cleared"), pid: AGENT })).toEqual({
+      sid: "cleared",
+      pid: LAUNCHED_PID,
+    });
+    expect(
+      owner.claimOf({ sessionId: sid("agy-conversation"), pid: BESIDE_AGENT }),
+    ).toEqual({ sid: "agy-conversation", pid: BESIDE.pid });
+  });
+
+  test("one's end ends only its own sessions, and leaves the other standing and taking its agent's reports", async () => {
+    const { owner, ended, detached, report } = sideBySide();
+    const close = await owner.hold(LAUNCHED);
+    await owner.hold(BESIDE);
+    await report("cleared", "L1");
+    await report("agy-conversation", "L5", BESIDE_AGENT);
+    close();
+    await Promise.all(detached);
+    expect(ended).toEqual([["born", "cleared"]]);
+    expect(owner.size).toBe(1);
+    expect((await report("cleared", "L1")).kind).toBe("refused");
+    expect((await report("agy-conversation", "L5", BESIDE_AGENT)).kind).toBe(
+      "admitted",
+    );
+    expect(owner.holds(sid("agy-conversation"))).toBe(true);
+    expect(
+      owner.claimOf({ sessionId: sid("agy-conversation"), pid: BESIDE_AGENT }),
+    ).toEqual({ sid: "agy-conversation", pid: BESIDE.pid });
+  });
+
+  test("a launch made while another stands holds its own sessions and takes none of the other's", async () => {
+    const { owner, report } = sideBySide();
+    await owner.hold(BESIDE);
+    await report("agy-conversation", "L5", BESIDE_AGENT);
+    await owner.hold(LAUNCHED);
+    await report("cleared", "L1");
+    expect(owner.size).toBe(2);
+    expect(owner.holds(sid("agy-conversation"))).toBe(true);
+    expect(owner.holds(sid("cleared"))).toBe(true);
+    expect(owner.claimOf({ sessionId: sid("born"), pid: AGENT })).toEqual({
+      sid: "cleared",
+      pid: LAUNCHED_PID,
+    });
+  });
+});
