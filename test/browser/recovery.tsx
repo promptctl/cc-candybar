@@ -1,9 +1,9 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { partKey } from "../../src/render/part";
-import { COMPONENTS, responseOf, type Component } from "../../src/render/response";
+import { COMPONENTS, responseMs, responseOf, type Component } from "../../src/render/response";
 import { MotionLayer } from "../../src/window-app/motion";
-import { handClock } from "./runner";
+import { handClock, litPixels } from "./runner";
 
 // Drive only observed readings. There is no switch or departing picture.
 export async function recovery() {
@@ -38,15 +38,15 @@ export async function recovery() {
       const status = host.querySelector<HTMLElement>("[data-motion=check]")!;
       const top = status.getBoundingClientRect().top;
       const baseline = button.getBoundingClientRect().top;
-      const lit = () => canvas.getContext("2d")!.getImageData(0,0,canvas.width,canvas.height)
-        .data.some((v,i) => i % 4 === 3 && v > 0);
+      const lit = () => litPixels(canvas).points.length > 0;
       const displaced = () => status.getBoundingClientRect().top > top;
       const flash = response.includes("flash");
       const recoil = response.includes("recoil");
-      // 48 ms into a landing, the recoil is near its peak and the flash is
-      // still bright.
+      // Halfway through its shift, a landing's recoil is at its peak and its
+      // flash is still bright.
+      const peak = responseMs.shift / 2;
       show("200", response);
-      turn(48);
+      turn(peak);
       if (lit() !== flash || displaced() !== recoil || status.innerText !== "200")
         throw Error("A healthy reading must visibly respond with its own treatment");
       if (button.getBoundingClientRect().top !== baseline || !button.isConnected)
@@ -57,7 +57,7 @@ export async function recovery() {
       // A repeated healthy poll is no new landing: where a landing shows its
       // treatment, it shows nothing.
       show("200", response);
-      turn(48);
+      turn(peak);
       if (lit() || displaced()) throw Error("A repeated healthy poll replayed the landing");
       button.click();
     }

@@ -39,7 +39,7 @@ export function send(method: string, params: object): Promise<unknown> {
 export type Point = { x: number; y: number };
 export type Box = { left: number; right: number; top: number; bottom: number };
 
-// [LAW:one-source-of-truth] How every phase reads the motion layer's light.
+// [LAW:one-source-of-truth] How the phases read the motion layer's light.
 // A pixel stands at its centre and a box is half-open, as pixels tile: two
 // readings on adjacent rows meet at a fractional edge, and a pixel there is
 // the reading's that holds its centre.
@@ -52,18 +52,18 @@ export function motionLayerOf(bar: HTMLElement) {
   return layer;
 }
 
-// The light layer's painted pixels as centres in CSS px from its corner, and
-// half a pixel's width. The scale is the layer's own transform: its canvas
-// is sized by rounding up, so canvas width over CSS width drifts from it.
+// The light layer's painted pixels where Chrome shows them: centres in CSS
+// px from the layer's corner, and the size of one of its pixels there. Chrome
+// fits the canvas's pixels to its CSS box, whatever scale the layer drew at.
 export function litPixels(light: HTMLCanvasElement) {
   const { width, height } = light;
-  const ctx = light.getContext("2d")!;
-  const scale = ctx.getTransform().a;
-  const pixels = ctx.getImageData(0, 0, width, height).data;
+  const area = light.getBoundingClientRect();
+  const pixel = { w: area.width / width, h: area.height / height };
+  const pixels = light.getContext("2d")!.getImageData(0, 0, width, height).data;
   const points: Point[] = [];
   for (let i = 3; i < pixels.length; i += 4)
-    if (pixels[i]! > 0) points.push({ x: (((i >> 2) % width) + 0.5) / scale, y: (Math.floor((i >> 2) / width) + 0.5) / scale });
-  return { points, half: 0.5 / scale };
+    if (pixels[i]! > 0) points.push({ x: (((i >> 2) % width) + 0.5) * pixel.w, y: (Math.floor((i >> 2) / width) + 0.5) * pixel.h });
+  return { points, pixel };
 }
 
 // The text a guide's display shows, its cells' runs joined.

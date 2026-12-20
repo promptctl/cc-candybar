@@ -50,14 +50,9 @@ export async function recovered(guide: Guide) {
   };
   const player = new Player(guide, () => {}, (message) => void failures.push(message));
   // [LAW:no-ambient-temporal-coupling] A wash is product time, so the phase
-  // turns the layer's clock by hand. The layer reads whether its page is
-  // shown from the same clock, so the phase hides it there too.
+  // turns the layer's clock by hand.
   const hand = handClock();
-  let hidden = false;
-  const page: Document = Object.create(document, {
-    visibilityState: { get: () => (hidden ? "hidden" : "visible") },
-  });
-  const clock = { ...hand.clock, document: page };
+  const clock = hand.clock;
   const turn = (ms: number) => {
     hand.turn(ms);
     reported();
@@ -68,10 +63,11 @@ export async function recovered(guide: Guide) {
     await nextFrame();
     reported();
   };
-  // Publishes the service's report as an idle session does, and waits for
-  // the guide to draw it.
-  const publish = async (service: Service, shows: string) => {
+  // The service's report, as an idle session publishes it.
+  const report = (service: Service) =>
     guide.setData("service", JSON.stringify({ ...service.snapshot(), agent: { busy: false, undo: false, label: "Ready" } }));
+  // Waits for the guide to draw what the bar `shows`, and shows it.
+  const draw = async (shows: string) => {
     await until(`the bar shows ${shows}`, async () => {
       drawn = await guide.render({ width: 100, rows: 12 });
       if (!drawn.window) throw Error("Expected the WebKit window renderer");
@@ -79,28 +75,41 @@ export async function recovered(guide: Guide) {
     });
     await show();
   };
+  const publish = async (service: Service, shows: string) => {
+    report(service);
+    await draw(shows);
+  };
   const half = WASH_MS / 2;
   // A landing's recoil peaks halfway through its shift, while its flash is
   // still bright.
   const peak = responseMs.shift / 2;
   const bar = () => host.querySelector<HTMLElement>(".bar")!;
-  // The readings whose own boxes hold light, and the light outside them all.
-  // A clip whose edge falls inside a pixel paints that pixel, so light is
-  // elsewhere only where its pixel touches no reading's box.
+  // Every reading on the bar whose own boxes hold light, and the light
+  // outside them all. A clip whose edge falls inside a pixel paints that
+  // pixel, so light is elsewhere only where its pixel touches no reading's
+  // box. The layer draws up to one of its pixels toward its corner from where
+  // Chrome shows its canvas (candybar-browser-motion-5qef.wyz), so a box
+  // reaches one pixel further that way.
   const light = () => {
     const layer = motionLayerOf(bar());
-    const { points, half } = litPixels(layer);
-    const readings = READINGS.map((name) => {
-      const boxes = boxesOf(bar(), layer, name);
-      return { name, boxes, points: points.filter((p) => boxes.some((box) => within(p, box))) };
+    const { points, pixel } = litPixels(layer);
+    const readings = readingsOf(bar(), layer).map(({ name, boxes }) => ({
+      name,
+      boxes,
+      points: points.filter((p) => boxes.some((box) => within(p, box))),
+    }));
+    const touches = (box: Box) => ({
+      left: box.left - 1.5 * pixel.w,
+      right: box.right + pixel.w / 2,
+      top: box.top - 1.5 * pixel.h,
+      bottom: box.bottom + pixel.h / 2,
     });
-    const touches = (box: Box) => ({ left: box.left - half, right: box.right + half, top: box.top - half, bottom: box.bottom + half });
     const elsewhere = points.filter((p) => !readings.some(({ boxes }) => boxes.some((box) => within(p, touches(box)))));
     return { readings, elsewhere, lit: readings.filter((reading) => reading.points.length).map((reading) => reading.name) };
   };
   const expectLit = (want: readonly Reading[], when: string) => {
     const { readings, elsewhere, lit } = light();
-    if (lit.join() === want.join() && !elsewhere.length) return;
+    if ([...lit].sort().join() === [...want].sort().join() && !elsewhere.length) return;
     const span = (v: number[]) => (v.length ? `${Math.round(Math.min(...v))}–${Math.round(Math.max(...v))}` : "-");
     const where = readings.map(({ name, boxes, points }) => {
       const at = boxes.map((b) => `${Math.round(b.left)},${Math.round(b.top)}–${Math.round(b.right)},${Math.round(b.bottom)}`).join(" ");
@@ -142,9 +151,10 @@ export async function recovered(guide: Guide) {
     turn(half);
     expectLit(["Boot", "Tests"], "A save that fixed only the link");
     settle();
-    // A full recovery lands on /health with its bound response, whose
-    // reflection lights its neighbours too, so a lit Server here is the
-    // reflection.
+    // A full recovery lands on /health with its bound response. A landing's
+    // light is a halo around each reading it reaches, fading with distance,
+    // not a wash masked to the reading, so here the phase asks only that
+    // what changed is lit and /health recoils.
     const resting = healthTop();
     await publish(new Service(repaired, ""), "/health 200");
     turn(peak);
@@ -152,14 +162,14 @@ export async function recovered(guide: Guide) {
     for (const name of ["Boot", "Tests", "/health"] as const)
       if (!landed.includes(name)) throw Error(`The full recovery left ${name} dark: ${landed.join(", ")}`);
     if (healthTop() === resting) throw Error("The full recovery's landing left /health on its line");
-    // An undo at the landing's peak takes over from it: /health is back on
-    // its line at once, and only the undo's own changes light, with none of
-    // the landing's reflection.
+    // A save that reverts the repair at the landing's peak takes over from
+    // it: /health is back on its line at once, and only the save's own
+    // changes light, with none of the landing's reflection.
     await publish(partial(), "2 pass · 2 fail");
     turn(1);
-    if (healthTop() !== resting) throw Error("An undo at the landing's peak left /health displaced by the landing");
+    if (healthTop() !== resting) throw Error("A save at the landing's peak left /health displaced by the landing");
     turn(half);
-    expectLit(["Boot", "Tests", "/health"], "An undo at the landing's peak");
+    expectLit(["Boot", "Tests", "/health"], "A save that reverts the repair at the landing's peak");
     settle();
     // The recovery again, then another healthy probe, which replays nothing.
     const healthy = new Service(repaired, "");
@@ -212,17 +222,28 @@ export async function recovered(guide: Guide) {
     await publish(new Service(original, ""), "Server running");
     turn(half);
     expectLit([], "A remounted bar's first observation");
-    // A change observed while the page is hidden is not played when it
-    // shows again.
-    hidden = true;
-    document.dispatchEvent(new Event("visibilitychange"));
-    await publish(new Service(repaired, ""), "/health 200");
-    turn(peak);
-    expectLit([], "While the page is hidden");
-    hidden = false;
-    document.dispatchEvent(new Event("visibilitychange"));
-    turn(peak);
-    expectLit([], "Once the hidden page shows again");
+    // A tab hidden as the browser reports one, through the page's own
+    // player: hiding ends the display's lifetime and holds every draw until
+    // the visitor returns. A recovery saved meanwhile is the returning bar's
+    // first observation, not a change it replays.
+    const unlisten = player.listen();
+    const hide = (hidden: boolean) => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (hidden ? "hidden" : "visible") });
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    try {
+      hide(true);
+      report(new Service(repaired, ""));
+      hide(false);
+      await draw("/health 200");
+      turn(peak);
+      expectLit([], "A tab shown again after a recovery it missed");
+    } finally {
+      unlisten();
+      Reflect.deleteProperty(document, "hidden");
+      Reflect.deleteProperty(document, "visibilityState");
+    }
 
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     try {
@@ -245,20 +266,28 @@ export async function recovered(guide: Guide) {
   reported();
 }
 
-// Every span of the reading whose label is `name`'s.
+// Every span of the one reading whose label is `name`'s.
 function spansOf(bar: HTMLElement, name: Reading) {
   const spans = Array.from(bar.querySelectorAll<HTMLElement>("[data-motion]"));
-  const first = spans.find((s) => s.textContent!.includes(LABELS[name]));
-  if (!first) throw Error(`${name} was not drawn as a reading`);
-  return spans.filter((s) => s.dataset.motion === first.dataset.motion);
+  const keys = new Set(spans.filter((s) => s.textContent!.includes(LABELS[name])).map((s) => s.dataset.motion));
+  if (keys.size !== 1) throw Error(`${keys.size} readings read ${JSON.stringify(LABELS[name])}, not one ${name}`);
+  const [key] = keys;
+  return spans.filter((s) => s.dataset.motion === key);
 }
 
-// A reading's spans, in the light layer's CSS px, measured apart from the
-// layer's own boxes so a mistake in how the layer finds them shows here.
-function boxesOf(bar: HTMLElement, light: HTMLCanvasElement, name: Reading): Box[] {
+// Every motion reading on the bar, named by its label where the phase names
+// it and by its text where it does not, with its spans' boxes in the light
+// layer's CSS px. Measured apart from the layer's own boxes, so a mistake in
+// how the layer finds them shows here.
+function readingsOf(bar: HTMLElement, light: HTMLCanvasElement) {
   const area = light.getBoundingClientRect();
-  return spansOf(bar, name).map((s) => {
-    const r = s.getBoundingClientRect();
-    return { left: r.left - area.left, right: r.right - area.left, top: r.top - area.top, bottom: r.bottom - area.top };
+  const byKey = Map.groupBy(bar.querySelectorAll<HTMLElement>("[data-motion]"), (span) => span.dataset.motion);
+  return Array.from(byKey.values(), (spans) => {
+    const text = spans.map((span) => span.textContent).join("");
+    const boxes: Box[] = spans.map((span) => {
+      const r = span.getBoundingClientRect();
+      return { left: r.left - area.left, right: r.right - area.left, top: r.top - area.top, bottom: r.bottom - area.top };
+    });
+    return { name: READINGS.find((name) => text.includes(LABELS[name])) ?? text.trim(), boxes };
   });
 }
