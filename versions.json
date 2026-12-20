@@ -2,61 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1185",
-      "ref": "refs/pull/1185/merge",
-      "sha": "18ff136ff423465f1ebb3ef3f4db5df32be0ad32",
-      "timestamp": "2026-12-20T02:49:25.937Z",
-      "commits": [
-        {
-          "sha": "18ff136ff423465f1ebb3ef3f4db5df32be0ad32",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T02:46:19Z",
-          "message": "Merge fcd1fef3a7a791df3c97a55f488305f62c78b72d into 9dc5841c8e77d543e1fb98849a6c6ea78586f4c6\n"
-        },
-        {
-          "sha": "fcd1fef3a7a791df3c97a55f488305f62c78b72d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T19:46:08-07:00",
-          "message": "fix(client): wrap the failure message to the terminal's width\n\nClaude Code cuts a statusline row at the terminal's edge, so the whole\nmessage on one row still lost its end, where the reason is. The words\nnow wrap onto as many rows as they need, to the width the client read\nless Claude Code's inset, or to 80 columns when it read none.\n\nOne label per cause leaves one place the message is sanitized.\n\nRefs candybar-daemon-health-ajx0.0vh\n"
-        },
-        {
-          "sha": "2550fb1e380aeb84b9552439bb2449b9cbd41824",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T19:34:38-07:00",
-          "message": "fix(client): show the daemon's whole failure message on the bar\n\nBoth clients clipped the message to 60 characters. A renderer failure\nnames the renderer and the turn before its reason, so the clip kept the\nnames and cut the reason: the bar read 'renderer main~webkit: its\ncontext turn: renderer main~webki…' while the daemon had said the\nrenderer passed its memory limit.\n\nThe message is still sanitized. The clip, its mirrored constant and its\ncases are gone from both runtimes.\n\nRefs candybar-daemon-health-ajx0.0vh\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "9dc5841c8e77d543e1fb98849a6c6ea78586f4c6",
-      "timestamp": "2026-12-20T02:39:11.422Z",
-      "commits": [
-        {
-          "sha": "9dc5841c8e77d543e1fb98849a6c6ea78586f4c6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T19:37:33-07:00",
-          "message": "test(webkit): delete the tests that open windows on the display (#1184)\n\nThe wheel, menu and checkpoint tests, the native panel lifetime and\nstacking checks and pnpm test:webkit opened, moved and covered real\nwindows. They could run only on an unlocked Mac nobody was using, so\nCI never ran them, and a session that ran them took over the screen of\nwhoever was at the machine.\n\nRefs candybar-webkit-bar-dq9j.7ad"
-        }
-      ]
-    },
-    {
       "version": "pr-1178",
       "ref": "refs/pull/1178/merge",
-      "sha": "9b53708ef079875b29216b661409c090ea575c66",
-      "timestamp": "2026-12-20T02:33:03.079Z",
+      "sha": "e9913d61376d53b45acb4b7c875e72a3ac59a1bb",
+      "timestamp": "2026-12-20T02:49:52.395Z",
       "commits": [
         {
-          "sha": "9b53708ef079875b29216b661409c090ea575c66",
+          "sha": "e9913d61376d53b45acb4b7c875e72a3ac59a1bb",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T02:31:05Z",
-          "message": "Merge 2bb4a6f0c37f1ac699d59472e744d3df25b5bef8 into bf89cd516526322785116cbfddda30ed20916e72\n"
+          "timestamp": "2026-12-20T02:46:55Z",
+          "message": "Merge d73a5a7a951c34bca9a2c0e95cd23d8bf04015ef into 9dc5841c8e77d543e1fb98849a6c6ea78586f4c6\n"
+        },
+        {
+          "sha": "d73a5a7a951c34bca9a2c0e95cd23d8bf04015ef",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T19:46:44-07:00",
+          "message": "fix(juiced): ask the daemon's foreground check before Ctrl+C into a pane\n\nThe restart judged whether Claude stood in its pane's foreground with its\nown ps reading. The daemon already decides that for every agent when it\nconfirms a pane's session, and its check also requires Claude to descend\nfrom the pane's root and reads ps strictly. The restart now reads the\npane's root process and tty in one tmux display and asks that check, so a\nchange to it reaches the restart too.\n"
         },
         {
           "sha": "2bb4a6f0c37f1ac699d59472e744d3df25b5bef8",
@@ -176,6 +139,50 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T17:49:53-07:00",
           "message": "feat(menu): select an available renderer from animation hints\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1185",
+      "ref": "refs/pull/1185/merge",
+      "sha": "18ff136ff423465f1ebb3ef3f4db5df32be0ad32",
+      "timestamp": "2026-12-20T02:49:25.937Z",
+      "commits": [
+        {
+          "sha": "18ff136ff423465f1ebb3ef3f4db5df32be0ad32",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T02:46:19Z",
+          "message": "Merge fcd1fef3a7a791df3c97a55f488305f62c78b72d into 9dc5841c8e77d543e1fb98849a6c6ea78586f4c6\n"
+        },
+        {
+          "sha": "fcd1fef3a7a791df3c97a55f488305f62c78b72d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T19:46:08-07:00",
+          "message": "fix(client): wrap the failure message to the terminal's width\n\nClaude Code cuts a statusline row at the terminal's edge, so the whole\nmessage on one row still lost its end, where the reason is. The words\nnow wrap onto as many rows as they need, to the width the client read\nless Claude Code's inset, or to 80 columns when it read none.\n\nOne label per cause leaves one place the message is sanitized.\n\nRefs candybar-daemon-health-ajx0.0vh\n"
+        },
+        {
+          "sha": "2550fb1e380aeb84b9552439bb2449b9cbd41824",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T19:34:38-07:00",
+          "message": "fix(client): show the daemon's whole failure message on the bar\n\nBoth clients clipped the message to 60 characters. A renderer failure\nnames the renderer and the turn before its reason, so the clip kept the\nnames and cut the reason: the bar read 'renderer main~webkit: its\ncontext turn: renderer main~webki…' while the daemon had said the\nrenderer passed its memory limit.\n\nThe message is still sanitized. The clip, its mirrored constant and its\ncases are gone from both runtimes.\n\nRefs candybar-daemon-health-ajx0.0vh\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "9dc5841c8e77d543e1fb98849a6c6ea78586f4c6",
+      "timestamp": "2026-12-20T02:39:11.422Z",
+      "commits": [
+        {
+          "sha": "9dc5841c8e77d543e1fb98849a6c6ea78586f4c6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T19:37:33-07:00",
+          "message": "test(webkit): delete the tests that open windows on the display (#1184)\n\nThe wheel, menu and checkpoint tests, the native panel lifetime and\nstacking checks and pnpm test:webkit opened, moved and covered real\nwindows. They could run only on an unlocked Mac nobody was using, so\nCI never ran them, and a session that ran them took over the screen of\nwhoever was at the machine.\n\nRefs candybar-webkit-bar-dq9j.7ad"
         }
       ]
     },
