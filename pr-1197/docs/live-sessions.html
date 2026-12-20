@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=a588b2a7fb9a">
+  <link rel="stylesheet" href="../style.css?v=cee4fff1cd17">
 <title>Live sessions · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -138,7 +138,7 @@
   <span class="hljs-attr">template</span>: <span class="hljs-string">&#x27;{{ webMeter .context.totalTokens .context.maxTokens }}Context {{ .context.totalTokens }}/{{ .context.maxTokens }}&#x27;</span>,
 }</code></pre></figure>
 <p><code>webMeter value capacity</code> fills up to the observed fraction. Qwen uses the same helper with the worker’s loading fraction and a capacity of 1. The edge holds when loading stalls. For work with no known total use <code>{{ webFlow .beat }}</code> while busy. Change the numeric beat on output to brighten the band. Stream chunks do not count as tokens. Only completed usage reports change the totals.</p>
-<p>WebKit draws the light over a fitted segment. The browser motion layer sends CSS <code>oklch()</code> colors to a Display P3 canvas where supported. The terminal receives RGB at its configured color depth. Keep the text alongside the effects so a still frame tells the same story.</p>
+<p>WebKit draws the light across a fitted segment and behind its text, so a reading keeps its contrast in any palette, even where a stalled meter&#39;s edge or a reduced-motion band rests on it. The browser motion layer sends CSS <code>oklch()</code> colors to a Display P3 canvas where supported. The terminal receives RGB at its configured color depth. Keep the text alongside the effects so a still frame tells the same story.</p>
 <h3 id="animate-an-ansi-statusline"><a href="#animate-an-ansi-statusline">Animate an ANSI statusline</a></h3><p>This segment expects a service plugin that reports a label, a busy flag and an optional loading fraction between 0 and 1. The gauge shows measured progress. The spinner runs only during work without a known total on a pushed terminal. Both keep a fixed number of columns as the values change.</p>
 <figure class="sample ">
     <figcaption>json5<button type="button" hidden data-copy>Copy</button></figcaption>

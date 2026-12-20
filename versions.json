@@ -2,32 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "f1a02d93f0a72849cd31bc9b1c9b733cdff0f52e",
-      "timestamp": "2026-12-20T15:17:04.138Z",
-      "commits": [
-        {
-          "sha": "f1a02d93f0a72849cd31bc9b1c9b733cdff0f52e",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-20T15:14:22Z",
-          "message": "chore(release): set `package.json` to 1.304.9\n\n## [1.304.9](https://github.com/promptctl/cc-candybar/compare/v1.304.8...v1.304.9) (2026-12-20)\n\n### Bug Fixes\n\n* **motion:** the light passes behind a reading's text, and Qwen's loading label names its stage ([#1196](https://github.com/promptctl/cc-candybar/issues/1196)) ([95cbaff](https://github.com/promptctl/cc-candybar/commit/95cbaff1556ebbaa1b9016b1ee719c8ecaf24616))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1197",
       "ref": "refs/pull/1197/merge",
-      "sha": "a588b2a7fb9a97086a750a54804342434b358890",
-      "timestamp": "2026-12-20T14:49:36.337Z",
+      "sha": "cee4fff1cd1736503aef80d769d1c02699872f4c",
+      "timestamp": "2026-12-20T15:20:16.601Z",
       "commits": [
         {
-          "sha": "a588b2a7fb9a97086a750a54804342434b358890",
+          "sha": "cee4fff1cd1736503aef80d769d1c02699872f4c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T07:47:56-07:00",
-          "message": "Merge ad377f22b401ada1913fbb0e774fbc836d8a4a87 into bf90b7532285f6f8ca22e194da69df0bd56422a8\n"
+          "timestamp": "2026-12-20T15:18:23Z",
+          "message": "Merge e7c22090b5a26c80f77655dfa2783b34b8f0e6d8 into f1a02d93f0a72849cd31bc9b1c9b733cdff0f52e\n"
+        },
+        {
+          "sha": "e7c22090b5a26c80f77655dfa2783b34b8f0e6d8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T08:18:08-07:00",
+          "message": "fix(launch): a session two launched agents are in passes to the one still running when the other ends, rather than ending under it\n"
+        },
+        {
+          "sha": "1f22917ecf73b7e1316dd448e18fa7e0d0c5c47c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T08:11:37-07:00",
+          "message": "fix(launch): which session a launch holds is read off where its agent is, so a refused or late report never leaves it on a session its agent left\n\nA launch keeps one fact, where its agent is and since when, placed by\nreports in the order the host heard them. Which launch holds a session\nis derived: the standing launch whose agent came to it first, unless a\nrestart took it. A report of a session another launch came to first\nleaves the reporter holding nothing, and a process read that settles\nlate cannot put the agent back where it was.\n\nA launch a hold opens now waits for its agent's next report instead of\nreading the request cache, which judged a report a second way. A pane\nclaim asks the session's holder first, then the report's own launch by\nits id. The attach handshake moves to v7, since the plan no longer\ncarries the session.\n"
         },
         {
           "sha": "ad377f22b401ada1913fbb0e774fbc836d8a4a87",
@@ -49,6 +48,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-19T23:05:15-07:00",
           "message": "test(launch): prove launched agents side by side each keep their own bar\n\nTwo agents of different kinds launched at once are proven to live\nindependent lives at every tier the launch crosses:\n\n- the launch registry: each launch holds only what its own agent\n  reported and claims its own pane; one's end ends only its sessions;\n  a launch made while another stands takes none of its sessions.\n- the daemon: Claude Code and Antigravity CLI launched side by side,\n  each in its own pane and project, are each sighted with their own\n  pid, pane and directory from birth on; one's exit retires only its\n  session while the other's ticks go on; a third launch joins as its\n  own.\n- real processes: two cc-candybar launch runs on a private tmux server\n  each open their own bar pane, and interrupting one closes only its\n  bar while the other agent runs on beside its own.\n\nTicket: brandon-agent-launcher-sr1q.8ne\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "f1a02d93f0a72849cd31bc9b1c9b733cdff0f52e",
+      "timestamp": "2026-12-20T15:17:04.138Z",
+      "commits": [
+        {
+          "sha": "f1a02d93f0a72849cd31bc9b1c9b733cdff0f52e",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-20T15:14:22Z",
+          "message": "chore(release): set `package.json` to 1.304.9\n\n## [1.304.9](https://github.com/promptctl/cc-candybar/compare/v1.304.8...v1.304.9) (2026-12-20)\n\n### Bug Fixes\n\n* **motion:** the light passes behind a reading's text, and Qwen's loading label names its stage ([#1196](https://github.com/promptctl/cc-candybar/issues/1196)) ([95cbaff](https://github.com/promptctl/cc-candybar/commit/95cbaff1556ebbaa1b9016b1ee719c8ecaf24616))\n"
         }
       ]
     },
