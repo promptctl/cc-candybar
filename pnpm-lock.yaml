@@ -8,6 +8,9 @@ patchedDependencies:
   '@formatjs/intl-datetimeformat@8.2.2':
     hash: d3eeb5749e10a6c3569bb549c912b7461565764d13d64c1c7d3fdff3ca8d4dd2
     path: patches/@formatjs__intl-datetimeformat@8.2.2.patch
+  '@xterm/xterm@6.0.0':
+    hash: e85644669bf278f8adaeb007cbf82872fe2ec4c9454c6c5302b006a484bb02f7
+    path: patches/@xterm__xterm@6.0.0.patch
   hdr-histogram-js@3.0.1:
     hash: 8421c871f8720a94cbde7f91c4998e87f5d1fa5f499a1be5fc40a5913d649ca5
     path: patches/hdr-histogram-js@3.0.1.patch
@@ -93,7 +96,7 @@ importers:
         version: 0.4.0
       '@xterm/xterm':
         specifier: 6.0.0
-        version: 6.0.0
+        version: 6.0.0(patch_hash=e85644669bf278f8adaeb007cbf82872fe2ec4c9454c6c5302b006a484bb02f7)
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -198,7 +201,7 @@ importers:
         version: 8.23.2
       xterm-readline:
         specifier: 2.0.0
-        version: 2.0.0(@xterm/xterm@6.0.0)
+        version: 2.0.0(@xterm/xterm@6.0.0(patch_hash=e85644669bf278f8adaeb007cbf82872fe2ec4c9454c6c5302b006a484bb02f7))
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
@@ -5159,7 +5162,7 @@ snapshots:
 
   '@xterm/addon-unicode-graphemes@0.4.0': {}
 
-  '@xterm/xterm@6.0.0': {}
+  '@xterm/xterm@6.0.0(patch_hash=e85644669bf278f8adaeb007cbf82872fe2ec4c9454c6c5302b006a484bb02f7)': {}
 
   abort-controller@3.0.0:
     dependencies:
@@ -7412,9 +7415,9 @@ snapshots:
 
   xtend@4.0.2: {}
 
-  xterm-readline@2.0.0(@xterm/xterm@6.0.0):
+  xterm-readline@2.0.0(@xterm/xterm@6.0.0(patch_hash=e85644669bf278f8adaeb007cbf82872fe2ec4c9454c6c5302b006a484bb02f7)):
     dependencies:
-      '@xterm/xterm': 6.0.0
+      '@xterm/xterm': 6.0.0(patch_hash=e85644669bf278f8adaeb007cbf82872fe2ec4c9454c6c5302b006a484bb02f7)
       string-width: 4.2.3
 
   y18n@5.0.8: {}

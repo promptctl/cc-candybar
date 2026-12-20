@@ -57,6 +57,27 @@ export async function drag(from: Point, to: Point) {
   await mouse({ type: "mouseReleased", ...to, button: "left", buttons: 0, clickCount: 1 });
 }
 
+// A left click: the same press and release, with no travel between them.
+export const click = (at: Point) => drag(at, at);
+
+// The keys a phase presses, with the fields Input.dispatchKeyEvent needs to
+// make the browser's own key events: Enter's text is what activates a
+// focused button, and Escape is what cancels a modal dialog.
+const KEYS = {
+  Enter: { code: "Enter", windowsVirtualKeyCode: 13, text: "\r" },
+  Escape: { code: "Escape", windowsVirtualKeyCode: 27 },
+} as const;
+
+// A trusted press and release of one key, delivered to the focused element.
+export async function key(name: keyof typeof KEYS) {
+  await send("Input.dispatchKeyEvent", { type: "keyDown", key: name, ...KEYS[name] });
+  const { code, windowsVirtualKeyCode } = KEYS[name];
+  await send("Input.dispatchKeyEvent", { type: "keyUp", key: name, code, windowsVirtualKeyCode });
+}
+
+// Text typed into the focused element, as a keyboard's input method commits it.
+export const typed = (text: string) => send("Input.insertText", { text });
+
 // The page's next rendering update.
 export const nextFrame = () => new Promise<number>(requestAnimationFrame);
 
