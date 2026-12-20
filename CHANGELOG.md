@@ -1,3 +1,9 @@
+## [1.304.8](https://github.com/promptctl/cc-candybar/compare/v1.304.7...v1.304.8) (2026-12-20)
+
+### Bug Fixes
+
+* **site:** a font change made while the terminal is out of view keeps it at its prompt, proven through every whole-page context ([#1194](https://github.com/promptctl/cc-candybar/issues/1194)) ([21cf692](https://github.com/promptctl/cc-candybar/commit/21cf692af4972045f58949d771c25a035dfcb923))
+
 ## [1.304.7](https://github.com/promptctl/cc-candybar/compare/v1.304.6...v1.304.7) (2026-12-20)
 
 ### Bug Fixes
