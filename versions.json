@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1195",
+      "ref": "refs/pull/1195/merge",
+      "sha": "eb0881278561f8ab83185c6b9f864e5f3ad98242",
+      "timestamp": "2026-12-20T12:47:42.358Z",
+      "commits": [
+        {
+          "sha": "eb0881278561f8ab83185c6b9f864e5f3ad98242",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T05:46:04-07:00",
+          "message": "Merge 55f6e3ab51b511b8a40d77f8e71e35eecb2f4b6f into 21cf692af4972045f58949d771c25a035dfcb923\n"
+        },
+        {
+          "sha": "55f6e3ab51b511b8a40d77f8e71e35eecb2f4b6f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T05:45:45-07:00",
+          "message": "test(site): the Afterglow phase judges each press by the bar control its click reached\n\nOn main's release run the click aimed at /health after the tutorial ran\nContext. /health's label changes with every poll, which shifts the controls\naround it, so a bar that redraws between the phase's aim and Chrome's press\nputs a neighbour under the pointer, and the page is right to run the\nneighbour's action. The phase required every activation to name /health.\n\nIt now reads, at each click as the page receives it, which bar control the\nclick reached, and requires one click on a control per press and one\n\"Activated <label>\" per click, in order. A press forced onto Context passes;\na double, a late or a mislabelled activation and a pick that tells one fail.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "21cf692af4972045f58949d771c25a035dfcb923",
