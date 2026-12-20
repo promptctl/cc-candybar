@@ -4,15 +4,22 @@
     {
       "version": "pr-1197",
       "ref": "refs/pull/1197/merge",
-      "sha": "5b768eb944e59f0b6358f9b63d34177b0cbd2552",
-      "timestamp": "2026-12-20T15:31:58.881Z",
+      "sha": "5457f4c57d9875551bdbc2ad5442a2545ed31da9",
+      "timestamp": "2026-12-20T15:43:16.635Z",
       "commits": [
         {
-          "sha": "5b768eb944e59f0b6358f9b63d34177b0cbd2552",
+          "sha": "5457f4c57d9875551bdbc2ad5442a2545ed31da9",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T15:30:26Z",
-          "message": "Merge 5545c7b4ae21dd0dd45cdd5f317e07cf3d20138c into f1a02d93f0a72849cd31bc9b1c9b733cdff0f52e\n"
+          "timestamp": "2026-12-20T15:40:02Z",
+          "message": "Merge d5a501f931abe46eafdc24023d284395925f98c4 into f1a02d93f0a72849cd31bc9b1c9b733cdff0f52e\n"
+        },
+        {
+          "sha": "d5a501f931abe46eafdc24023d284395925f98c4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T08:39:52-07:00",
+          "message": "fix(launch): a restart that finds no launch to release says so, and a hand-over is logged only when the session changed hands\n"
         },
         {
           "sha": "5545c7b4ae21dd0dd45cdd5f317e07cf3d20138c",
