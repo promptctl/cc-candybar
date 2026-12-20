@@ -322,8 +322,9 @@ export class PaneVisibility {
 
   // [LAW:single-enforcer] The host's one observer of a server makes every
   // read of it, an early one included. A server it does not hear has none.
-  // [LAW:nothing-unseen] Each asking is logged here, where the read is made:
-  // what asked for it (`why`), and whether a client was there to make it.
+  // [LAW:nothing-unseen] Each asking is logged here: what asked for it (`why`),
+  // and whether a client was there to make it. The read the observer makes for
+  // it is logged where its timer fires.
   readEarly(socket: string, why: string): void {
     const client = this.servers.get(socket)?.client;
     client?.readEarly();

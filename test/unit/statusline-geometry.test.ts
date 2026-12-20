@@ -133,6 +133,35 @@ test.each([
   },
 );
 
+// [LAW:no-silent-failure] A blank row at either edge still carries its marker,
+// so tmux finds both edges. The footer's cut lands on an interior row, which
+// can be blank, and an unmarked edge hides the window with no warning.
+test("a blank row at either edge carries its marker", () => {
+  const row = (text: string) => ({ kind: "bar" as const, runs: [{ text }] });
+  const frame = (rows: ReturnType<typeof row>[]) =>
+    ({
+      depth: "none",
+      rows,
+      nextChange: Infinity,
+      motion: "still",
+      pending: [],
+    }) as const;
+  // The footer keeps the first two of three rows, and the second is the blank cut.
+  const cut = reserveStatusline<string>(
+    frame([row("menu"), row("   "), row("more")]),
+    2,
+    2,
+  );
+  expect(
+    printedEdges(composeBar(markStatusline(cut, "poll")).trimEnd().split("\n")),
+  ).toEqual([0, 1]);
+  // A menu whose first row is blank, with room for every row.
+  const top = reserveStatusline<string>(frame([row("   "), row("menu")]), 0, Infinity);
+  expect(
+    printedEdges(composeBar(markStatusline(top, "poll")).trimEnd().split("\n")),
+  ).toEqual([0, 1]);
+});
+
 test("a footer with no room for a statusline leaves the frame to Claude", () => {
   const frame = {
     depth: "none",

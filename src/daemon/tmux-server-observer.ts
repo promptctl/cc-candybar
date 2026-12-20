@@ -1,6 +1,7 @@
 import { OWNER_CONTEXT, whyFailed, type Launcher } from "../proc/launcher.js";
 import { saysServerAbsent, spelled } from "../proc/tmux.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
+import type { DaemonLogger } from "../utils/logger.js";
 
 // [LAW:types-are-the-program] Why the host stopped hearing a server, by what
 // can be done about it. `gone`: tmux said no server runs at the socket, so a
@@ -57,6 +58,7 @@ const FOCUS = new Set([
 // session's environment.
 export function productionTmuxServerObserver(
   launcher: Pick<Launcher, "launchChannel" | "clock">,
+  log: DaemonLogger,
 ): TmuxServerObserver {
   return {
     observe(socket, format, events) {
@@ -121,6 +123,9 @@ export function productionTmuxServerObserver(
       // observation. The delay only brings a change sooner. A change later
       // than it is the subscription's to report.
       let early: (() => void) | undefined;
+      // [LAW:nothing-unseen] The read is logged where the timer makes it, so a
+      // read that ran is told from one that was dropped with its observation.
+      const label = `visibility socket=${JSON.stringify(socket)} early read`;
       return {
         readEarly() {
           if (!open) return;
@@ -129,6 +134,7 @@ export function productionTmuxServerObserver(
             EARLY_READ_MS,
             () => {
               early = undefined;
+              log("info", `${label} ran`);
               read();
             },
             { unref: true },
@@ -136,7 +142,11 @@ export function productionTmuxServerObserver(
         },
         close() {
           open = false;
-          early?.();
+          if (early) {
+            early();
+            early = undefined;
+            log("info", `${label} dropped with its observation`);
+          }
           channel.end();
         },
       };

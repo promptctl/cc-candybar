@@ -27,7 +27,6 @@ interface Painter {
   paintNext(): PanelPaint | undefined;
   presented(): PanelPaint;
   restore(): void;
-  fits(scale: number): boolean;
 }
 
 // [LAW:types-are-the-program] A view is current for the changes counted when
@@ -153,7 +152,6 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             return frame && palette.paint(frame) ? frame : undefined;
           },
           restore: palette.restore,
-          fits: palette.fits,
         };
       }
       function installPalette(view: PanelView, current?: PanelPaint) {
@@ -334,17 +332,32 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         if (previous && !paint) redraw();
         else handoff.present();
       };
-      // [LAW:one-source-of-truth] A resize is the viewport's or the bar's,
-      // and only the bar's own box moves what is painted in it. A viewport
-      // catching up with the rows Claude prints repaints nothing; the
-      // handoff, which plays in the viewport, still hears of it.
-      const resized = () =>
-        paint?.fits(child.devicePixelRatio) ? handoff.present() : remeasure();
-      const resize = new ResizeObserver(resized);
+      // [LAW:one-source-of-truth] The bar's own box is its rows at the cell
+      // height, so only its rows and its width move what is painted. The
+      // ResizeObserver hears of those; a viewport resize moves only the stage,
+      // which a switch playing in the viewport follows.
+      const resize = new ResizeObserver(remeasure);
       resize.observe(bar);
+      child.addEventListener("resize", () => handoff.present(), on);
+      // [LAW:one-source-of-truth] The canvases are drawn at the display's
+      // scale. A move to a display of another scale changes that and nothing
+      // in the bar's box, so the scale has its own query, re-armed for the
+      // next change.
+      const watchScale = (): void => {
+        child
+          .matchMedia(`(resolution: ${child.devicePixelRatio}dppx)`)
+          .addEventListener(
+            "change",
+            () => {
+              remeasure();
+              watchScale();
+            },
+            { ...on, once: true },
+          );
+      };
+      watchScale();
       doc.fonts.addEventListener("loadingdone", remeasure, on);
       sheet.addEventListener("load", remeasure, on);
-      child.addEventListener("resize", resized, on);
       // [LAW:one-source-of-truth] Scrolling moves the viewport over the bar,
       // whose paint and motion stay where they are. What lies under the
       // pointer changes, and so does where a switch playing in the viewport

@@ -27,16 +27,37 @@ const poll = joiner.repeat(2),
 const onePoll = joiner.repeat(5),
   onePush = joiner.repeat(6);
 
+// A blank braille cell is the one visible cell Claude keeps when it trims an
+// empty line, so it stands for a row that prints no text.
+const BLANK = "⠀";
+
+// [LAW:one-source-of-truth] Every edge row carries its marker the same way.
+// The marker follows the row's first visible cell, because Claude drops leading
+// zero-width text. A row with no visible cell has its first cell written as
+// the braille blank, which keeps the row's width and its run styles. Without
+// that, a blank row at the footer's cut would carry no marker and tmux would
+// find no end for the rows.
 function marked(row: Row<string>, selector: string): Row<string> {
-  const at = row.runs.findIndex((run) => /\S/u.test(run.text));
-  if (at < 0) return row;
   const runs = [...row.runs];
-  const run = runs[at]!;
-  const offset = run.text.search(/\S/u);
-  const cut = offset + graphemes(run.text.slice(offset))[0]!.length;
-  runs[at] = {
+  const at = runs.findIndex((run) => /\S/u.test(run.text));
+  if (at >= 0) {
+    const run = runs[at]!;
+    const offset = run.text.search(/\S/u);
+    const cut = offset + graphemes(run.text.slice(offset))[0]!.length;
+    runs[at] = {
+      ...run,
+      text: run.text.slice(0, cut) + selector + run.text.slice(cut),
+    };
+    return { ...row, runs };
+  }
+  const first = runs.findIndex((run) => run.text.length > 0);
+  // A row with no cell at all gets the blank as a run of its own.
+  if (first < 0) return { ...row, runs: [{ text: BLANK + selector }, ...runs] };
+  const run = runs[first]!;
+  const head = graphemes(run.text)[0]!;
+  runs[first] = {
     ...run,
-    text: run.text.slice(0, cut) + selector + run.text.slice(cut),
+    text: BLANK + selector + run.text.slice(head.length),
   };
   return { ...row, runs };
 }
@@ -60,7 +81,7 @@ export function reserveStatusline<Link>(
   if (extra <= 0) return frame;
   const padding: Array<Row<Link>> = Array.from({ length: extra }, () => ({
     kind: "bar",
-    runs: [{ text: "\u2800" }],
+    runs: [{ text: BLANK }],
   }));
   return { ...frame, rows: [...padding, ...frame.rows] };
 }

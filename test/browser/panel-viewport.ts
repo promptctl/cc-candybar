@@ -26,9 +26,14 @@ function measure() {
   const tall = fit(bar, 12);
   const tallHeight = bar.getBoundingClientRect().height;
   const scrollRange = body.scrollHeight - body.clientHeight;
-  const before = [bar.offsetTop, bar.offsetHeight].join();
+  // Where the bar stands in the scrolling content, and how tall it is. A scroll
+  // moves the viewport over the bar and leaves its place in the content alone.
+  // offsetTop cannot show that, since layout does not move with a scroll.
+  const content = () =>
+    [bar.getBoundingClientRect().top + body.scrollTop, bar.getBoundingClientRect().height].join();
+  const before = content();
   body.scrollTop = body.scrollHeight;
-  const after = [bar.offsetTop, bar.offsetHeight].join();
+  const after = content();
   const lastRowVisible = tall.at(-1)!.getBoundingClientRect().bottom <= innerHeight;
   const cellHeights = tall.every((row) => row.getBoundingClientRect().height === CELL);
   // Two fitted rows in the same viewport: spare space lies above the bar, so

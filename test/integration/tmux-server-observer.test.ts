@@ -91,8 +91,12 @@ function observe(socket: string, inherited = process.env) {
   });
   const reads: ServerRead[] = [];
   const lost: ObservationLoss[] = [];
+  const logged: string[] = [];
   const heard = testChanges();
-  const { close, readEarly } = productionTmuxServerObserver(launcher).observe(
+  const observer = productionTmuxServerObserver(launcher, (_level, line) => {
+    logged.push(line);
+  });
+  const { close, readEarly } = observer.observe(
     socket,
     SERVER_READ,
     {
@@ -113,6 +117,7 @@ function observe(socket: string, inherited = process.env) {
   return {
     reads,
     lost,
+    logged,
     close,
     readEarly,
     // The latest read once it holds, or the loss that ends the wait.
@@ -393,14 +398,13 @@ test("a client the user detaches fails its observation, and the next client find
 test("an early read is answered by the server as it stands, with nothing changed there to report", async () => {
   const s = await server();
   const o = observe(s.socket);
-  await o.read("a first read", () => true);
-  const before = o.reads.length;
+  const first = await o.read("a first read", () => true);
   o.readEarly();
-  await eventually(
-    async () => o.reads.length > before,
-    "the early read's answer",
+  // The answer is a read the observation had not seen when it asked.
+  await o.read("the early read's answer", (read) => read !== first);
+  expect(o.logged).toContain(
+    `visibility socket=${JSON.stringify(s.socket)} early read ran`,
   );
-  expect(o.lost).toEqual([]);
 });
 
 test("closing the observation ends its client and loses nothing", async () => {

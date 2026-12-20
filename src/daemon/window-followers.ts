@@ -87,7 +87,7 @@ interface Following {
   found: boolean;
   // The rows of the last statusline answer Claude took in its pane, once it
   // has taken one there.
-  answered: number | null;
+  takenRows: number | null;
   // Says where the host reads Claude's statusline printed in its pane, once
   // for each change of that.
   readonly logPrinted: (entry: [LogLevel, string]) => void;
@@ -271,24 +271,25 @@ export class WindowFollowers {
   // prints within a few display frames. An answer of another height than the
   // last moves the rows a panel there stands on, which tmux reports up to a
   // second later, so the pane's server is read early for it.
-  // [LAW:carrying-cost] Once for a change of height, never for each answer:
-  // the rows a read finds can go on differing from the answer's for as long
-  // as the pane hides them, in copy mode or scrolled away, and a read for
-  // each answer meanwhile would find them no sooner than the subscription.
+  // [LAW:dataflow-not-control-flow] exception: the early read is an effect, and
+  // it runs once for a change of height, never for each answer. The rows a read
+  // finds can go on differing from the answer's for as long as the pane hides
+  // them, in copy mode or scrolled away, so a read for each answer would find
+  // them no sooner than the subscription does.
   statuslineTaken(pane: TmuxHint, rows: number): void {
     const key = paneKey(pane);
     for (const [session, follower] of this.active) {
       if (
         !this.live(session, follower) ||
         paneKey(follower.pane) !== key ||
-        follower.answered === rows
+        follower.takenRows === rows
       )
         continue;
       this.servers.readEarly(
         pane.socket,
-        `pane=${pane.pane} rows=${rows} was=${follower.answered ?? "-"}`,
+        `pane=${pane.pane} rows=${rows} was=${follower.takenRows ?? "-"}`,
       );
-      follower.answered = rows;
+      follower.takenRows = rows;
     }
   }
 
@@ -467,7 +468,7 @@ export class WindowFollowers {
       pane,
       ended,
       found: false,
-      answered: null,
+      takenRows: null,
       logPrinted: changeLogger(this.log),
       gone: gone.promise,
       stopping: false,

@@ -2,6 +2,7 @@ import type { PanelHandoff } from "../bar-window/panel-protocol.js";
 import type { PanelPaint } from "../bar-window/page-engine.js";
 import type { SwitchAnimation } from "../config/animation-settings.js";
 import { switchMotion } from "../render/animations.js";
+import type { Bounds } from "./geometry.js";
 import { graphical, mountImpact, settledBodies } from "./impact.js";
 import { terminalDrawing, type CellSize } from "./terminal.js";
 import { scheduleAnimation } from "./animation-scheduler.js";
@@ -97,9 +98,16 @@ export function installedHandoff(
     // [LAW:one-source-of-truth] The stage is fixed over the viewport: the
     // rows Claude printed, where the terminal's own cells are. The bar can
     // stand taller than the viewport and scrolled under it, so the switch
-    // plays in the viewport and takes the bar as it shows there.
-    const width = win.innerWidth,
-      height = win.innerHeight;
+    // plays in the viewport and takes the bar as it shows there. This box is
+    // the one statement of that; every measure below is taken from it.
+    const viewport: Bounds = {
+      left: 0,
+      top: 0,
+      right: win.innerWidth,
+      bottom: win.innerHeight,
+    };
+    const width = viewport.right - viewport.left,
+      height = viewport.bottom - viewport.top;
     if (!metrics || !width || !height) return;
     try {
       if (playing && (width !== playing.width || height !== playing.height))
@@ -119,16 +127,12 @@ export function installedHandoff(
         return;
       }
       const web = () => {
-        const shown = graphical(bar, current.rows, {
-          left: 0,
-          top: 0,
-          right: width,
-          bottom: height,
-        });
+        const shown = graphical(bar, current.rows, viewport);
         if (!shown) return;
-        // The copy lays out as the bar does. Stand it where the bar shows.
+        // The copy lays out as the bar does. Stand it where the bar shows,
+        // measured from the same origin the box is measured from.
         const { left, top } = bar.getBoundingClientRect();
-        shown.element.style.translate = `${left}px ${top}px`;
+        shown.element.style.translate = `${left - viewport.left}px ${top - viewport.top}px`;
         return shown;
       };
       const destination = intoTerminal ? terminal : web();
@@ -155,7 +159,12 @@ export function installedHandoff(
         stage,
         before,
         destination,
-        { x: 0, y: 0, w: width, h: height },
+        {
+          x: viewport.left,
+          y: viewport.top,
+          w: width,
+          h: height,
+        },
         {
           motion: selected,
           seed: command.seed,
