@@ -8,6 +8,13 @@ import { testDir } from "../../helpers/test-end";
 type Span = [before: number, after: number];
 // [before, after] of the bar's box, in client pixels.
 type Box = [width: number, height: number];
+// [left, top] of a box, in client pixels.
+type Point = [left: number, top: number];
+// Where a switch's copy stands and where the bar shows, from the viewport's origin.
+interface Placement {
+  copy: Point;
+  bar: Point;
+}
 
 // One move to another display ratio: the ratio it moved to, the canvas requests it
 // made, and the bar's ink canvas after it, in device pixels.
@@ -26,6 +33,7 @@ interface Report {
   content: { requests: Span; text: string | null };
   // The ink canvas before any move, then the two moves: to ratio 2, then to 3.
   ratio: { before: Box; moves: [toTwo: Move, toThree: Move] };
+  placed: { scrolled: Placement; bottom: Placement };
 }
 
 // [LAW:one-source-of-truth] The bar's own box is its rows at the cell height, so
@@ -34,7 +42,7 @@ interface Report {
 // ratio. The engine runs for real in a child window of headless Chrome, and the
 // probe counts its canvas requests.
 describeChrome("The window page's engine", () => {
-  test("a scroll paints nothing and reports the control under the pointer, a viewport resize paints nothing, a change to the bar's rows repaints it, and each move to another display ratio repaints the bar at that ratio", async () => {
+  test("a scroll paints nothing and reports the control under the pointer, a viewport resize paints nothing, a change to the bar's rows repaints it, a switch's copy stands where the bar shows, and each move to another display ratio repaints the bar at that ratio", async () => {
     const site = testDir("ccb-engine-viewport-");
     buildSync({
       entryPoints: [path.resolve("test/browser/engine-viewport.ts")],
@@ -66,6 +74,12 @@ describeChrome("The window page's engine", () => {
     // A change to the bar's rows asks for its canvases again.
     expect(report.content.text).toBe("row 3 changed");
     expect(report.content.requests[1]).toBeGreaterThan(report.content.requests[0]);
+    // A switch's copy stands where the bar shows, whether the bar is scrolled under
+    // the viewport (its top above the origin) or pushed to the bottom edge.
+    expect(report.placed.scrolled.bar[1]).toBeLessThan(0);
+    expect(report.placed.scrolled.copy).toEqual(report.placed.scrolled.bar);
+    expect(report.placed.bottom.bar[1]).toBeGreaterThan(0);
+    expect(report.placed.bottom.copy).toEqual(report.placed.bottom.bar);
     // A move to another display ratio repaints the bar at that ratio. The second
     // move repaints too, so the query was re-armed for the ratio the first set.
     // Doubled and tripled sizes say nothing unless the bar had ink to scale.

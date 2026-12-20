@@ -1,4 +1,5 @@
 import { bindWebKitEngine } from "../../src/window-app/engine.js";
+import { graphical } from "../../src/window-app/impact.js";
 import type { PanelRow } from "../../src/render/picture.js";
 import type { CanvasDocument } from "../../src/window-app/paint.js";
 import type { RendererBridge, RendererPage } from "../../src/window-app/renderer-bridge.js";
@@ -37,6 +38,12 @@ const CHANGED_ROW = 3;
 const SESSION = "session";
 
 type Told = Parameters<Parameters<RendererPage["attach"]>[2]>[0];
+
+// [left, top] of a box, in client pixels, for the copy a switch lands on and the bar.
+interface Placement {
+  copy: [left: number, top: number];
+  bar: [left: number, top: number];
+}
 
 // [LAW:no-silent-failure] A probe that cannot find what it must measure fails by name.
 function need<T>(value: T | null | undefined, what: string): T {
@@ -217,6 +224,21 @@ async function measure(): Promise<string> {
   bar.dispatchEvent(new PointerEvent("pointermove", pointAt(rowRun(POINTER_ROW))));
   const hovered = reports();
 
+  // [LAW:one-source-of-truth] A switch's copy is measured from the viewport and
+  // must stand where the bar shows, so both are read from the same origin here.
+  const placed = (): Placement => {
+    const viewport = { left: 0, top: 0, right: child.innerWidth, bottom: child.innerHeight };
+    const shown = need(graphical(bar, rows, viewport), "switch copy");
+    const stage = doc.createElement("div");
+    stage.className = "handoff";
+    stage.append(shown.element);
+    doc.body.append(stage);
+    const copy = shown.element.getBoundingClientRect();
+    stage.remove();
+    const real = bar.getBoundingClientRect();
+    return { copy: [copy.left, copy.top], bar: [real.left, real.top] };
+  };
+
   // A scroll of the body moves the viewport over the bar and nothing the bar paints.
   const body = doc.body;
   const requestsBeforeScroll = requests.length;
@@ -231,6 +253,8 @@ async function measure(): Promise<string> {
     requests: [requestsBeforeScroll, requests.length],
     reported: reports(),
   };
+  // Scrolled, the bar's top lies above the viewport's origin.
+  const scrolledPlacement = placed();
 
   // A viewport resize over an unchanged bar asks for no canvas.
   const requestsBeforeResize = requests.length;
@@ -257,6 +281,14 @@ async function measure(): Promise<string> {
     text: need(doc.querySelector(`[data-row="${CHANGED_ROW}"]`), "changed row").textContent,
   };
 
+  // A bar shorter than the viewport is pushed to its bottom edge, off the origin.
+  rows = rows.slice(0, 2);
+  const requestsBeforeShort = requests.length;
+  need(seen.ports, "engine ports").changed(SESSION);
+  await until("the bar to repaint at two rows", () => requests.length > requestsBeforeShort);
+  await nextFrame();
+  const bottomPlacement = placed();
+
   // [LAW:dataflow-not-control-flow] Each move runs the same steps; only the ratio it
   // moves to differs. The second move repaints only if the first re-armed the query.
   const inkSize = (): [number, number] => {
@@ -280,6 +312,7 @@ async function measure(): Promise<string> {
     scroll,
     resize,
     content,
+    placed: { scrolled: scrolledPlacement, bottom: bottomPlacement },
     ratio: { before: inkBefore, moves },
   });
 }

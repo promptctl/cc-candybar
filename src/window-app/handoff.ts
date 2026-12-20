@@ -126,15 +126,7 @@ export function installedHandoff(
         }
         return;
       }
-      const web = () => {
-        const shown = graphical(bar, current.rows, viewport);
-        if (!shown) return;
-        // The copy lays out as the bar does. Stand it where the bar shows,
-        // measured from the same origin the box is measured from.
-        const { left, top } = bar.getBoundingClientRect();
-        shown.element.style.translate = `${left - viewport.left}px ${top - viewport.top}px`;
-        return shown;
-      };
+      const web = () => graphical(bar, current.rows, viewport);
       const destination = intoTerminal ? terminal : web();
       if (!destination) return finish("unmeasured destination");
       if (playing) {

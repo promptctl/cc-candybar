@@ -13,8 +13,8 @@ import { styleOf } from "./rows.js";
 import { sparks } from "./sparks.js";
 
 // [LAW:effects-at-boundaries] The host supplies the accepted drawing and
-// its measured glyphs together, both placed in the same bounds: the bar's
-// own box, or one the host stands the drawing in.
+// its measured glyphs together, both placed from the same bounds: the bar's
+// own box, or the bounds the host passes to graphical.
 export interface Projection {
   readonly picture: Picture<"pixels">;
   readonly element: HTMLElement;
@@ -57,14 +57,21 @@ function copyDrawing(source: HTMLElement) {
   return copy;
 }
 
+// [LAW:one-source-of-truth] The glyphs are measured from `base`, so the copy
+// stands in `base` at the bar's place. Without bounds, base is the bar's own
+// box, and the copy needs no offset.
 export function graphical(
   bar: HTMLElement,
   rows: Parameters<typeof pictureOf>[0],
   bounds?: Bounds,
 ): Projection | undefined {
-  const picture = measureBar(bar, pictureOf(rows, palette(bar)), bounds);
+  const base = bounds ?? bar.getBoundingClientRect();
+  const picture = measureBar(bar, pictureOf(rows, palette(bar)), base);
   if (!picture) return;
-  return { picture, element: copyDrawing(bar) };
+  const { left, top } = bar.getBoundingClientRect();
+  const element = copyDrawing(bar);
+  element.style.translate = `${left - base.left}px ${top - base.top}px`;
+  return { picture, element };
 }
 
 // [LAW:single-enforcer] A moving join can already share a key with a
