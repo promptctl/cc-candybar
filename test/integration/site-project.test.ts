@@ -467,6 +467,26 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     await activate("150 tokens");
     assert.match(output.at(-1),/43 . 4,096.*150 tokens.*3 reported calls.*129 input . 21 output/s);
     assert.equal(workers.length,4);
+    // A worker that reports an error, while generating and then while
+    // loading again, leaves a failed reading without light, apart from an
+    // interruption and from readiness.
+    const broken=run("Change the page");
+    workers.at(-1).send({type:"error",message:"GPU device lost"});
+    await assert.rejects(broken,/GPU device lost/);
+    assert.equal(motion(await until("Failed"),"Failed")?.light,undefined);
+    assert.doesNotMatch(text(await draw()),/Interrupted|Ready/);
+    assert.equal(view.loaded,false);
+    const reload=session.load(choice);
+    assert.equal(workers.at(-1).request.type,"load");
+    workers.at(-1).send({type:"loading",progress:0.12});
+    assert.equal(motion(await until("Loading 12%"),"Loading").light.fraction,.12);
+    workers.at(-1).send({type:"error",message:"Could not fetch the shard"});
+    await reload;
+    assert.match(output.at(-1)+output.at(-2),/Could not fetch the shard/);
+    assert.equal(motion(await until("Failed"),"Failed")?.light,undefined);
+    assert.equal(view.loaded,false);
+    assert.equal(view.progress,"");
+    assert.equal(workers.length,5);
     session.close();
   `);
 });

@@ -49,8 +49,9 @@ function fillAt(track: Track, now: number) {
   return light.fraction + (track.from - light.fraction) * rest ** 3;
 }
 
-// A highlight can straddle a glyph. The text, focus ring and hit regions
-// remain browser elements under one transparent, non-interactive surface.
+// A highlight can straddle a glyph, and the layer then uncovers the glyph.
+// The text, focus ring and hit regions remain browser elements under one
+// transparent, non-interactive surface.
 function illuminate(
   ctx: CanvasRenderingContext2D,
   track: Track,
@@ -139,6 +140,54 @@ function reveal(ctx: CanvasRenderingContext2D, track: Track, now: number) {
   return true;
 }
 
+// A reading's text, set in the canvas where the page sets it.
+interface Glyphs {
+  span: HTMLElement;
+  text: string;
+  font: string;
+  x: number;
+  baseline: number;
+}
+
+function glyphsOf(
+  ctx: CanvasRenderingContext2D,
+  span: HTMLElement,
+  area: DOMRect,
+): Glyphs {
+  const style = span.ownerDocument.defaultView!.getComputedStyle(span);
+  const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const text = span.textContent!;
+  ctx.font = font;
+  const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } =
+    ctx.measureText(text);
+  const box = span.getBoundingClientRect();
+  // CSS centres the font's ascent and descent in the line box.
+  const baseline =
+    box.top - area.top + (box.height - ascent - descent) / 2 + ascent;
+  return { span, text, font, x: box.left - area.left, baseline };
+}
+
+// [LAW:single-enforcer] The light passes behind the text. Whatever the layer
+// drew, it is erased from every reading's glyphs and a thin halo around
+// them, so each glyph keeps its own contrast against the ground beside it
+// in every palette, still or moving. A recoil moves a span's ink, and its
+// glyphs follow.
+function uncover(ctx: CanvasRenderingContext2D, glyphs: readonly Glyphs[]) {
+  ctx.save();
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.lineJoin = "round";
+  // A 2 px halo: Chrome sets canvas text and the page's own text a
+  // fraction of a pixel apart, and a thinner one leaves light on the edge.
+  ctx.lineWidth = 4;
+  for (const { span, text, font, x, baseline } of glyphs) {
+    const y = baseline + Number(span.style.top.replace("px", ""));
+    ctx.font = font;
+    ctx.fillText(text, x, y);
+    ctx.strokeText(text, x, y);
+  }
+  ctx.restore();
+}
+
 type Surface = "page" | "panel";
 function mount(canvas: HTMLCanvasElement, surface: Surface) {
   const doc = canvas.ownerDocument;
@@ -160,6 +209,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
   // of visible origins. A menu can evict and then reveal the same placement.
   const returned = new Map<string, string>();
   let observed = false;
+  let glyphs: Glyphs[] = [];
   function draw(now: number) {
     cancel();
     const paused = doc.hidden && surface === "page";
@@ -197,6 +247,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
           moving = true;
       }
     }
+    uncover(ctx, glyphs);
     if (!moving) return;
     // Ready native panels can run in a hidden WebKit child. Its display
     // callbacks are suspended even while the parent is showing the panel.
@@ -221,7 +272,9 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
     if (canvas.height !== height) canvas.height = height;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     const labels = new Map<string, { boxes: Rect[]; spans: HTMLElement[] }>();
+    glyphs = [];
     for (const el of host.querySelectorAll<HTMLElement>("[data-motion]")) {
+      glyphs.push(glyphsOf(ctx, el, area));
       const key = el.dataset.motion!;
       let label = labels.get(key);
       if (!label) {

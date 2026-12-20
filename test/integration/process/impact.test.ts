@@ -23,6 +23,7 @@ const PHASES: Stage = {
     from("switchRenderers", phase("handoff.tsx")),
     from("moving", phase("moving.tsx")),
     from("gestures", phase("gestures.tsx")),
+    from("legible", phase("legible.tsx")),
   ].join("\n"),
 };
 
@@ -77,6 +78,10 @@ describeChrome("Fitted browser transitions", () => {
 
   test("the live renderer menu hands the terminal back with one bar", async () => {
     await land(PHASES, `.then(enter("switchRenderers", () => switchRenderers(guide)))`);
+  }, 90_000);
+
+  test("a reading the light crosses stays legible in a dark and a light palette", async () => {
+    await land(PHASES, `.then(enter("legible", () => legible(guide)))`);
   }, 90_000);
 
   // Chrome's default window, and one under the 640 px layout.
