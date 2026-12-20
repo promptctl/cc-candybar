@@ -69,7 +69,6 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
   const [viewport] = useState(createViewport);
   const map = useSyncExternalStore(viewport.subscribe, viewport.get);
   const surface = useMemo(() => embedded ? map : screen && pageBar(screen.display), [embedded, map, screen]);
-  const display = surface?.display;
   const bounds = useRef<HTMLDivElement>(null);
   const { scenario, duration } = guide;
   const time = screen?.time;
@@ -221,7 +220,10 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
             Close
           </button>
         )}
-        {selected && <Inspection {...{ selected, guide, copy, display }} />}
+        {/* [LAW:one-source-of-truth] The inspector explains the player's
+            latest frame. The painted viewport lags it while xterm pauses
+            offscreen, and only pointer targets must wait for paint. */}
+        {selected && <Inspection {...{ selected, guide, copy, display: screen?.display }} />}
         {inspect && <Inspector {...{ surface, player, light, setLight, font, setFont }} />}
       </section>
     </div>

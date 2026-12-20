@@ -64,10 +64,20 @@ export async function adopt(): Promise<Adoption> {
   expect("Reads", ".plugins.service.data.state", ".plugins.service.data.status");
   // The service probes on its own period, and each probe moves the label's
   // count while its signal holds: the panel follows the label and stays on
-  // the placement the author picked. The author watches the label, and
-  // xterm draws only while its screen is in view.
+  // the placement the author picked. The author reads the panel below the
+  // workspace, with the terminal scrolled out of view, where xterm pauses
+  // its drawing: Live still moves.
   const first = expect("Live", "/health 503");
-  lab.querySelector(".agent-shell > .grid-links")!.scrollIntoView({ block: "nearest" });
+  panel.scrollIntoView({ block: "start" });
+  const terminal = lab.querySelector(".xterm")!;
+  const seen = await new Promise<boolean>((resolve) => {
+    const observer = new IntersectionObserver(([entry]) => {
+      observer.disconnect();
+      resolve(entry!.isIntersecting);
+    });
+    observer.observe(terminal);
+  });
+  if (seen) throw Error("Reading the inspector leaves the terminal in view");
   await until("the next probe to move /health's label", () => fact("Live") !== first);
   if (heading() !== reading || fact("Placement") !== placement)
     throw Error(`After its label moved, the inspector shows ${heading()} at ${fact("Placement")}, not ${reading} at ${placement}`);
