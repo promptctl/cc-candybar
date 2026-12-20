@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1190",
+      "ref": "refs/pull/1190/merge",
+      "sha": "d99cc36448d992dbc332ee64cf847714b3992ba6",
+      "timestamp": "2026-12-20T06:08:55.113Z",
+      "commits": [
+        {
+          "sha": "d99cc36448d992dbc332ee64cf847714b3992ba6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T23:05:46-07:00",
+          "message": "Merge f5c96d5f1079cf8c71e7c78b0d2016c91492fdbd into d11ae0795a6dab9a19b7fe884d8d30b8e08a21be\n"
+        },
+        {
+          "sha": "f5c96d5f1079cf8c71e7c78b0d2016c91492fdbd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T23:05:15-07:00",
+          "message": "test(launch): prove launched agents side by side each keep their own bar\n\nTwo agents of different kinds launched at once are proven to live\nindependent lives at every tier the launch crosses:\n\n- the launch registry: each launch holds only what its own agent\n  reported and claims its own pane; one's end ends only its sessions;\n  a launch made while another stands takes none of its sessions.\n- the daemon: Claude Code and Antigravity CLI launched side by side,\n  each in its own pane and project, are each sighted with their own\n  pid, pane and directory from birth on; one's exit retires only its\n  session while the other's ticks go on; a third launch joins as its\n  own.\n- real processes: two cc-candybar launch runs on a private tmux server\n  each open their own bar pane, and interrupting one closes only its\n  bar while the other agent runs on beside its own.\n\nTicket: brandon-agent-launcher-sr1q.8ne\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1189",
       "ref": "refs/pull/1189/merge",
       "sha": "ae56590fb39f62016d2c6a9f64401e5a5fd871fc",
