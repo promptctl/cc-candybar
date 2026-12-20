@@ -4,15 +4,22 @@
     {
       "version": "pr-1193",
       "ref": "refs/pull/1193/merge",
-      "sha": "0f41c5844e2e76ea6465a475371c299c9cd11306",
-      "timestamp": "2026-12-20T09:40:22.992Z",
+      "sha": "efaed1aebafed3d035f0266c31e7798b3f49c9bf",
+      "timestamp": "2026-12-20T09:52:05.175Z",
       "commits": [
         {
-          "sha": "0f41c5844e2e76ea6465a475371c299c9cd11306",
+          "sha": "efaed1aebafed3d035f0266c31e7798b3f49c9bf",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T02:38:45-07:00",
-          "message": "Merge bd29de0afe12cb7a27465d3e8f91675890e94570 into 07f7fd67788182daa664fa0226960885bb55eeec\n"
+          "timestamp": "2026-12-20T09:50:21Z",
+          "message": "Merge 6ce4a97fa69a54cb00e135ad31f9053fa31caaa2 into 07f7fd67788182daa664fa0226960885bb55eeec\n"
+        },
+        {
+          "sha": "6ce4a97fa69a54cb00e135ad31f9053fa31caaa2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T02:50:10-07:00",
+          "message": "fix(site): the Chrome tier releases a profile only once every Chrome process has let go of it\n\nOn Linux, Chrome's helpers still write into the profile after the browser\nprocess exits, so removing it at the test's end failed with ENOTEMPTY on CI.\nThe runner awaits Chrome's streams closing again, which happens only once\nevery process holding them has exited.\n\nThe runner opens its page in a tab it creates and awaits that navigation's\nown load, by loader id, so neither the blank tab's load nor a frame's stands\nin for it. The probe runs at a stated window size and reports the width it got.\n\nRecovery's flash-only case asserts the absence of recoil over the whole\nlanding, where the sticky observation can show it. Handoff's lone frame\nbefore reading the live meter is gone: the meter is mounted when the menu\nchoice is published.\n"
         },
         {
           "sha": "bd29de0afe12cb7a27465d3e8f91675890e94570",
