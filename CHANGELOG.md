@@ -1,3 +1,9 @@
+## [1.305.0](https://github.com/promptctl/cc-candybar/compare/v1.304.11...v1.305.0) (2026-12-20)
+
+### Features
+
+* **launch:** launch Muse from the bar, its session held from its first report and ended when it exits ([#1201](https://github.com/promptctl/cc-candybar/issues/1201)) ([7f01e43](https://github.com/promptctl/cc-candybar/commit/7f01e43276ad7e98df46606b3fce4c51812cd7e3))
+
 ## [1.304.11](https://github.com/promptctl/cc-candybar/compare/v1.304.10...v1.304.11) (2026-12-20)
 
 ### Bug Fixes
