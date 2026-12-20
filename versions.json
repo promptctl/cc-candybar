@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "b134ece48b845a45c082f67117d56361f851002d",
-      "timestamp": "2026-12-20T13:21:12.239Z",
+      "sha": "bf90b7532285f6f8ca22e194da69df0bd56422a8",
+      "timestamp": "2026-12-20T13:27:19.157Z",
       "commits": [
         {
-          "sha": "b134ece48b845a45c082f67117d56361f851002d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T06:19:34-07:00",
-          "message": "test(site): the Afterglow phase excuses a click from its aimed control only when the bar moved the control off the aim (#1195)\n\n* test(site): the Afterglow phase excuses a click from its aimed control only when the bar moved the control off the aim\n\nOn main's release run, at CI's 780×493 window, the click aimed at /health\nafter the tutorial ran Context. A probe at that window named the motion:\n/health's label went from \"9/9 failed\" to \"10/10 failed\", the wider label\nwrapped the bar onto one more line, and the bar, anchored at its foot,\nmoved /health up a row. A click aimed just before that redraw reached the\ncontrol drawn at the aim, and the page was right to run it.\n\nEvery click is now read as the page receives it. A pointer's click must\nland on its aim, and it may reach something other than the control aimed\nat only when that control no longer covered the aim as it arrived; the\nphase counts what it reached and aims again until a click reaches /health.\nThe page must have told one \"Activated <label>\" for every click on a bar\naction, in order. After launch, a committed step scrolls the terminal's\nrow above the bar under the aim between the aim and the click, so the\ndisplaced branch runs on every pass. Enter is judged on the control that\nholds focus, and focus that does not arrive fails by name.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* test(site): the Afterglow phase waits for every activation owed, knows /health by what it is, and gives focus again when a redraw takes it\n\nReview pass 2 on #1195 (no major findings):\n- A click's outcome wait ends when the page has told every activation\n  owed, the same fact the accounting asserts, so another notice arriving\n  first no longer ends it early.\n- A re-wrap can remount /health where it was, so a click or Enter is\n  judged on reaching /health, not on reaching one element.\n- Enter waits for its click or for focus to leave the control; a redraw\n  that took the focus gives it again instead of waiting out the test.\n- The totals' temporal-coupling marker is back on the counting.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>"
+          "sha": "bf90b7532285f6f8ca22e194da69df0bd56422a8",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-20T13:24:58Z",
+          "message": "chore(release): set `package.json` to 1.304.8\n\n## [1.304.8](https://github.com/promptctl/cc-candybar/compare/v1.304.7...v1.304.8) (2026-12-20)\n\n### Bug Fixes\n\n* **site:** a font change made while the terminal is out of view keeps it at its prompt, proven through every whole-page context ([#1194](https://github.com/promptctl/cc-candybar/issues/1194)) ([21cf692](https://github.com/promptctl/cc-candybar/commit/21cf692af4972045f58949d771c25a035dfcb923))\n"
         }
       ]
     },
