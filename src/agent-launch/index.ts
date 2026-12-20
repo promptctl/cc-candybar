@@ -11,7 +11,11 @@ import { randomUUID } from "node:crypto";
 import { constants } from "node:os";
 import { resolve } from "node:path";
 
-import { freshLaunchOf } from "../agents/launch.js";
+import {
+  freshLaunchOf,
+  type BornSession,
+  type LaunchPlace,
+} from "../agents/launch.js";
 import { notStartable, startableAgentOf } from "../agents/registry.js";
 import { environmentHints } from "../client-hints.js";
 import {
@@ -176,19 +180,7 @@ export async function runLaunch(
     agent: agent.id,
     pid: started.pid,
     launchId,
-    // [LAW:dataflow-not-control-flow] The session the agent is born as
-    // decides the first frame: a birth that sights it, or, for an agent
-    // that names its own, the hold that says only that the launch stands.
-    birth:
-      fresh.session.kind === "known"
-        ? {
-            sessionId: fresh.session.of(started.pid),
-            cwd: projectDir,
-            addedDirs: place.addedDirs,
-            env: agentEnv,
-            envKey: environmentKey(agentEnv),
-          }
-        : null,
+    opening: openingOf(fresh.session, started.pid, place, agentEnv),
   });
   const ended = await started.ended;
   handBack();
@@ -204,13 +196,36 @@ export async function runLaunch(
   return status === 0 && untold.length > 0 ? BAR_LOST : status;
 }
 
-type Birth = Omit<
-  Extract<LaunchRequest["launched"], { kind: "birth" }>,
-  "kind"
->;
+type Launched = LaunchRequest["launched"];
+const HOLD: Launched = { kind: "hold" };
+
 interface LaunchFrames extends Omit<LaunchRequest, "launched"> {
-  // Null for an agent whose session only its own reports name.
-  readonly birth: Birth | null;
+  // What the launch's first frame says of it.
+  readonly opening: Launched;
+}
+
+// [LAW:dataflow-not-control-flow] The session the agent is born as decides
+// the launch's first frame: a birth that sights it, or, for an agent that
+// names its own, the hold that says only that the launch stands.
+function openingOf(
+  session: BornSession,
+  pid: number,
+  place: LaunchPlace,
+  env: Readonly<Record<string, string>>,
+): Launched {
+  switch (session.kind) {
+    case "known":
+      return {
+        kind: "birth",
+        sessionId: session.of(pid),
+        cwd: place.projectDir,
+        addedDirs: [...place.addedDirs],
+        env,
+        envKey: environmentKey(env),
+      };
+    case "reported":
+      return HOLD;
+  }
 }
 
 // [LAW:no-silent-failure] sysexits' EX_UNAVAILABLE: the service the launch
@@ -234,17 +249,9 @@ function holdLifeline(
   world: Pick<LaunchWorld, "connect" | "clock">,
   frames: LaunchFrames,
 ): { close(): Promise<readonly string[]> } {
-  const { birth: born, ...launch } = frames;
-  const holdFrame: LaunchRequest = {
-    ...launch,
-    launched: { kind: "hold" },
-  };
-  // The frame that opens the launch: its birth, or the hold for an agent
-  // whose session no birth can name.
-  const openingFrame: LaunchRequest =
-    born === null
-      ? holdFrame
-      : { ...launch, launched: { kind: "birth", ...born } };
+  const { opening, ...launch } = frames;
+  const holdFrame: LaunchRequest = { ...launch, launched: HOLD };
+  const openingFrame: LaunchRequest = { ...launch, launched: opening };
   // Whether a daemon has held the launch, on its birth or on the one hold
   // that tells it the agent ended. Until one has, every connection carries
   // the birth, since a daemon can go down after the connect and before it

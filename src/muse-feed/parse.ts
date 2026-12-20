@@ -7,6 +7,12 @@
 // `payload_type` names the record and whose `payload` carries it.
 
 import { FEEDER_MARKER, MUSE_AGENT_ID } from "../agents/muse.js";
+import {
+  MALFORMED_USAGE,
+  modelOf,
+  tokenCountsOf,
+  type UsageCounts,
+} from "../utils/transcript-types.js";
 
 export interface MusePaneFacts {
   readonly socketPath: string;
@@ -15,17 +21,14 @@ export interface MusePaneFacts {
 }
 
 // One completed model's usage, as Muse records it (a model_completed
-// event), split as Claude Code's transcripts split a prompt. The id is the
-// log's own sequence number: the daemon's usage fold dedupes by response id,
-// and the sequence is unique per completion.
+// event), split as Claude Code's transcripts split a prompt: its input is
+// the prompt tokens no cache read or wrote. The id is the log's own sequence
+// number: the daemon's usage fold dedupes by response id, and the sequence
+// is unique per completion.
 export interface MuseUsageEntry {
   readonly id: string;
   readonly timestampMs: number;
-  // The prompt tokens no cache read or wrote.
-  readonly inputTokens: number;
-  readonly outputTokens: number;
-  readonly cacheCreationTokens: number;
-  readonly cacheReadTokens: number;
+  readonly usage: UsageCounts;
 }
 
 export interface MuseSessionState {
@@ -45,6 +48,9 @@ export interface MuseSessionState {
   // the ended session's log naming its pid. A resume opens it again.
   readonly ended: boolean;
   readonly usage: readonly MuseUsageEntry[];
+  // Why each completed model whose usage could not be read was left out of
+  // `usage`, in the order the log wrote them.
+  readonly unreadUsage: readonly string[];
 }
 
 const EMPTY: MuseSessionState = {
@@ -58,6 +64,7 @@ const EMPTY: MuseSessionState = {
   busy: false,
   ended: false,
   usage: [],
+  unreadUsage: [],
 };
 
 type Record_ = Readonly<Record<string, unknown>>;
@@ -70,13 +77,54 @@ const record = (value: unknown): Record_ | undefined =>
 const text = (value: unknown): string | undefined =>
   typeof value === "string" && value !== "" ? value : undefined;
 
-// The model a record names, by its id and the label Muse shows for it.
-const modelOf = (facts: Record_ | undefined): MuseSessionState["model"] => {
-  const id = text(facts?.model_id);
-  return id === undefined
+// The model a Muse record names, by its id and the label Muse shows for it.
+const museModelOf = (facts: Record_ | undefined): MuseSessionState["model"] => {
+  const id = modelOf(facts?.model_id);
+  return id === null
     ? undefined
     : { id, displayName: text(facts?.display_label) ?? id };
 };
+
+// Muse's spelling of each count Claude Code's transcripts write.
+const MUSE_COUNTS: { readonly [Count in keyof UsageCounts]: string } = {
+  input_tokens: "input_tokens",
+  output_tokens: "output_tokens",
+  cache_creation_input_tokens: "cache_write_tokens",
+  cache_read_input_tokens: "cache_read_tokens",
+};
+
+// [LAW:parse-dont-validate] A completed model's usage, read by the one
+// reading of token counts every dialect shares, and split as Claude Code
+// splits a prompt: Muse counts the whole prompt as its input, the cached
+// part included, where Claude Code counts only what no cache served. Or why
+// it cannot be read: a count that is no number, or cache counts above the
+// input that holds them, which says Muse counted this input another way.
+function usageOf(
+  counts: Record_,
+  sequence: number,
+  recordedAt: unknown,
+): MuseUsageEntry | string {
+  const read = tokenCountsOf((count) => counts[MUSE_COUNTS[count]]);
+  if (read === MALFORMED_USAGE)
+    return `model completion ${sequence} has usage whose counts are not numbers`;
+  const cached =
+    read.cache_creation_input_tokens + read.cache_read_input_tokens;
+  if (read.input_tokens < cached)
+    return `model completion ${sequence} counts ${read.input_tokens} input tokens, fewer than the ${cached} its cache read and wrote`;
+  return {
+    id: `muse-${sequence}`,
+    // Muse stamps records in microseconds since the epoch.
+    timestampMs: Math.floor(
+      (typeof recordedAt === "number" ? recordedAt : 0) / 1000,
+    ),
+    usage: {
+      input_tokens: read.input_tokens - cached,
+      output_tokens: read.output_tokens,
+      cache_creation_input_tokens: read.cache_creation_input_tokens,
+      cache_read_input_tokens: read.cache_read_input_tokens,
+    },
+  };
+}
 
 // [LAW:dataflow-not-control-flow] One fold over the log's lines: each record
 // kind updates the state it names, in the order the log wrote them.
@@ -85,6 +133,7 @@ export function parseMuseSession(lines: Iterable<string>): MuseSessionState {
     -readonly [K in keyof MuseSessionState]: MuseSessionState[K];
   } = { ...EMPTY };
   const usage: MuseUsageEntry[] = [];
+  const unreadUsage: string[] = [];
   const openRuns = new Set<string>();
   for (const line of lines) {
     if (line.trim() === "") continue;
@@ -104,15 +153,15 @@ export function parseMuseSession(lines: Iterable<string>): MuseSessionState {
       // reconfigure, and configured by a run in Muse builds before 1.5.
       case "runtime.session.metadata": {
         state.workspaceRoot = text(inner.workspace_root) ?? state.workspaceRoot;
-        state.model = modelOf(inner) ?? state.model;
+        state.model = museModelOf(inner) ?? state.model;
         break;
       }
       case "runtime.model_reconfigure.completed": {
-        state.model = modelOf(record(inner.effective)) ?? state.model;
+        state.model = museModelOf(record(inner.effective)) ?? state.model;
         break;
       }
       case "run.model.configured": {
-        state.model = modelOf(inner) ?? state.model;
+        state.model = museModelOf(inner) ?? state.model;
         break;
       }
       case "runtime.session.route_facts": {
@@ -151,29 +200,9 @@ export function parseMuseSession(lines: Iterable<string>): MuseSessionState {
           const counts = record(event.usage);
           const sequence = envelope.sequence;
           if (counts !== undefined && typeof sequence === "number") {
-            const count = (v: unknown): number =>
-              typeof v === "number" && Number.isFinite(v) ? v : 0;
-            const cacheCreationTokens = count(counts.cache_write_tokens);
-            const cacheReadTokens = count(counts.cache_read_tokens);
-            usage.push({
-              id: `muse-${sequence}`,
-              // Muse stamps records in microseconds since the epoch.
-              timestampMs: Math.floor(
-                (typeof envelope.recorded_at === "number"
-                  ? envelope.recorded_at
-                  : 0) / 1000,
-              ),
-              // Muse counts the whole prompt as its input, the cached part
-              // included; Claude Code's transcripts count only what no
-              // cache served, so the context the folds sum is the prompt.
-              inputTokens:
-                count(counts.input_tokens) -
-                cacheCreationTokens -
-                cacheReadTokens,
-              outputTokens: count(counts.output_tokens),
-              cacheCreationTokens,
-              cacheReadTokens,
-            });
+            const read = usageOf(counts, sequence, envelope.recorded_at);
+            if (typeof read === "string") unreadUsage.push(read);
+            else usage.push(read);
           }
         }
         if (payload.kind === "run") {
@@ -188,6 +217,7 @@ export function parseMuseSession(lines: Iterable<string>): MuseSessionState {
   }
   state.busy = openRuns.size > 0;
   state.usage = usage;
+  state.unreadUsage = unreadUsage;
   return state;
 }
 
@@ -205,12 +235,7 @@ export function translatedTranscript(state: MuseSessionState): string {
         message: {
           id: entry.id,
           ...(state.model !== undefined && { model: state.model.id }),
-          usage: {
-            input_tokens: entry.inputTokens,
-            output_tokens: entry.outputTokens,
-            cache_creation_input_tokens: entry.cacheCreationTokens,
-            cache_read_input_tokens: entry.cacheReadTokens,
-          },
+          usage: entry.usage,
         },
       }),
     )
@@ -238,15 +263,27 @@ export const tmuxEnvValue = (
     : undefined;
 };
 
-// The delivery payload for a session, in the shape the statusline client
-// speaks (src/utils/claude.ts) with the feeder's marker naming Muse, so the
-// checkpoint chooses Muse's definition (src/agents/registry.ts). Null while the log has
-// not yet said where the session works or what runs it: a sighting without
-// a workspace or a model would draw a bar that lies.
-// A delivery's payload, with the directory the session works in, which the
-// client that delivers it runs in too.
-export type MuseHook = Record<string, unknown> & { readonly cwd: string };
+// [LAW:types-are-the-program] A delivery's payload, in the shape the
+// statusline client speaks (src/utils/claude.ts) with the feeder's marker
+// naming Muse, so the checkpoint chooses Muse's definition
+// (src/agents/registry.ts). Its `cwd` is the directory the session works in,
+// which the client that delivers it runs in too.
+export interface MuseHook {
+  readonly session_id: string;
+  readonly transcript_path: string;
+  readonly cwd: string;
+  readonly model: { readonly id: string; readonly display_name: string };
+  readonly workspace: {
+    readonly current_dir: string;
+    readonly project_dir: string;
+  };
+  readonly session_name?: string;
+  readonly [FEEDER_MARKER]: { readonly name: string; readonly pid?: number };
+}
 
+// The delivery payload for a session. Null while the log has not yet said
+// where the session works or what runs it: a sighting without a workspace or
+// a model would draw a bar that lies.
 export function hookOf(
   state: MuseSessionState,
   sessionId: string,

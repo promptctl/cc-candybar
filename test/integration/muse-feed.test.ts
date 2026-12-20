@@ -16,12 +16,10 @@ import {
 import { exits, program } from "../../src/proc/spawner-fake";
 import { fakeProbe } from "../../src/proc/process-probe-fake";
 import { OWNER_CONTEXT } from "../../src/proc/launcher";
-import { runMuseFeed } from "../../src/muse-feed";
+import { museFeedOptions, runMuseFeed } from "../../src/muse-feed";
+import { museRecord as line } from "../helpers/muse-log";
 
 const MUSE_PID = 99840;
-
-const line = (payload_type: string, payload: unknown): string =>
-  JSON.stringify({ payload_type, payload });
 
 // A Muse session's log, in 1.5's records, as the process MUSE_PID wrote it
 // from `dir`.
@@ -53,32 +51,31 @@ const sessionLog = (id: string, dir: string, ended: boolean): string =>
       : []),
   ].join("\n");
 
-test("relays only the session its process is in now, from that session's directory", async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-muse-feed-unit-"));
-  try {
-    const sessions = path.join(root, "sessions");
-    const write = (id: string, dir: string, ended: boolean) => {
-      fs.mkdirSync(path.join(sessions, "2026", "12", "20", id), {
-        recursive: true,
-      });
-      fs.writeFileSync(
-        path.join(sessions, "2026", "12", "20", id, "session.jsonl"),
-        sessionLog(id, dir, ended),
-      );
-    };
-    write("left", "/work/before", true);
-    write("current", "/work/after", false);
-
-    const clock = heldClock(new Date(0));
-    const fake = fakeLauncher(clock, {
-      ...PROCESS_MAIN,
-      inherited: { PATH: "/bin" },
-      signal: new AbortController().signal,
+// A feeder over the sessions under `root`, whose Muse process MUSE_PID runs,
+// on a clock the case moves.
+function feeder(root: string) {
+  const sessions = path.join(root, "sessions");
+  const write = (id: string, log: string) => {
+    fs.mkdirSync(path.join(sessions, "2026", "12", "20", id), {
+      recursive: true,
     });
-    fake.spawner.program(program("node"), exits(0));
-    const probe = fakeProbe();
-    probe.start(MUSE_PID, null);
-    await runMuseFeed(
+    fs.writeFileSync(
+      path.join(sessions, "2026", "12", "20", id, "session.jsonl"),
+      log,
+    );
+  };
+  const clock = heldClock(new Date(0));
+  const fake = fakeLauncher(clock, {
+    ...PROCESS_MAIN,
+    inherited: { PATH: "/bin" },
+    signal: new AbortController().signal,
+  });
+  fake.spawner.program(program("node"), exits(0));
+  const probe = fakeProbe();
+  probe.start(MUSE_PID, null);
+  const logged: string[] = [];
+  const run = (once: boolean): Promise<void> =>
+    runMuseFeed(
       {
         host: {
           env: { XDG_CACHE_HOME: path.join(root, "cache") },
@@ -94,12 +91,22 @@ test("relays only the session its process is in now, from that session's directo
         clientEntry: "client.mjs",
         clientBin: "node",
         clientPreArgs: [],
-        once: true,
+        once,
         tmuxEnvForPane: async () => undefined,
         launchContext: OWNER_CONTEXT,
-        log: () => {},
+        log: (level, message) => void logged.push(`${level} ${message}`),
       },
     );
+  return { write, clock, fake, logged, run };
+}
+
+test("relays only the session its process is in now, from that session's directory", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-muse-feed-unit-"));
+  try {
+    const { write, fake, run } = feeder(root);
+    write("left", sessionLog("left", "/work/before", true));
+    write("current", sessionLog("current", "/work/after", false));
+    await run(true);
     await turns();
     const delivered = fake.started();
     expect(delivered).toHaveLength(1);
@@ -112,4 +119,58 @@ test("relays only the session its process is in now, from that session's directo
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+// [LAW:no-silent-failure] A completion whose usage the feeder cannot read is
+// missing from the bar's counts, so the feeder's log says which, and why,
+// once however many times it reads the log.
+test("says once that a completion's usage could not be read", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-muse-feed-unit-"));
+  try {
+    const { write, clock, logged, run } = feeder(root);
+    write(
+      "current",
+      [
+        sessionLog("current", "/work/after", false),
+        line(
+          "runtime.session",
+          {
+            kind: "run",
+            run_id: "r1",
+            event: {
+              kind: "model_completed",
+              usage: { input_tokens: 293, cache_read_tokens: 44916 },
+            },
+          },
+          { sequence: 9, recorded_at: 1796805880563785 },
+        ),
+      ].join("\n"),
+    );
+    void run(false);
+    await turns();
+    await clock.settle(3_000);
+    expect(logged.filter((entry) => entry.startsWith("warn"))).toEqual([
+      "warn muse-feed: session current: model completion 9 counts 293 input tokens, fewer than the 44916 its cache read and wrote; its tokens are not counted",
+    ]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("names a config given relative to where the feeder started by its absolute path", () => {
+  const options = (args: readonly string[]) =>
+    museFeedOptions(
+      args,
+      "/home/me/cfg",
+      { env: {}, home: "/home/me", tmp: "/tmp" },
+      "client.mjs",
+      "node",
+      [],
+      async () => undefined,
+      OWNER_CONTEXT,
+      () => {},
+    ).configPath;
+  expect(options(["--config", "bar.json5"])).toBe("/home/me/cfg/bar.json5");
+  expect(options(["--config=/etc/bar.json5"])).toBe("/etc/bar.json5");
+  expect(options([])).toBeUndefined();
 });

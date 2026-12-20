@@ -5,9 +5,7 @@ import {
   tmuxEnvValue,
   translatedTranscript,
 } from "../../src/muse-feed/parse";
-
-const line = (payload_type: string, payload: unknown): string =>
-  JSON.stringify({ payload_type, payload });
+import { museRecord as line } from "../helpers/muse-log";
 
 const LOG = [
   line("runtime.session.metadata", {
@@ -129,27 +127,26 @@ describe("hookOf", () => {
 });
 
 describe("usage translation", () => {
-  const completed = JSON.stringify({
-    payload_type: "runtime.session",
-    sequence: 68,
-    recorded_at: 1796805880563785,
-    payload: {
-      kind: "run",
-      run_id: "r1",
-      event: {
-        kind: "model_completed",
-        // In the shape muse-wonder-1.0 reports a turn: the input counts the
-        // whole prompt, the cache's share included.
-        usage: {
-          input_tokens: 45219,
-          output_tokens: 12,
-          cached_tokens: 44916,
-          cache_write_tokens: 10,
-          cache_read_tokens: 44916,
-          reasoning_tokens: 4,
-        },
+  // A completed model's record, with its usage in Muse's spelling.
+  const completedWith = (sequence: number, usage: unknown): string =>
+    line(
+      "runtime.session",
+      {
+        kind: "run",
+        run_id: "r1",
+        event: { kind: "model_completed", usage },
       },
-    },
+      { sequence, recorded_at: 1796805880563785 },
+    );
+  // In the shape muse-wonder-1.0 reports a turn: the input counts the whole
+  // prompt, the cache's share included.
+  const completed = completedWith(68, {
+    input_tokens: 45219,
+    output_tokens: 12,
+    cached_tokens: 44916,
+    cache_write_tokens: 10,
+    cache_read_tokens: 44916,
+    reasoning_tokens: 4,
   });
 
   it("splits the prompt as Claude Code's transcripts do, the cache's share out of the input", () => {
@@ -158,11 +155,36 @@ describe("usage translation", () => {
       {
         id: "muse-68",
         timestampMs: 1796805880563,
-        inputTokens: 293,
-        outputTokens: 12,
-        cacheCreationTokens: 10,
-        cacheReadTokens: 44916,
+        usage: {
+          input_tokens: 293,
+          output_tokens: 12,
+          cache_creation_input_tokens: 10,
+          cache_read_input_tokens: 44916,
+        },
       },
+    ]);
+    expect(state.unreadUsage).toEqual([]);
+  });
+
+  it("leaves out a usage it cannot read, and says why", () => {
+    const state = parseMuseSession([
+      ...LOG,
+      // No input written: the cache's share cannot come out of it.
+      completedWith(70, { output_tokens: 3, cache_read_tokens: 44916 }),
+      // An input counted without its cache, by some other provider or build.
+      completedWith(71, {
+        input_tokens: 293,
+        output_tokens: 3,
+        cache_read_tokens: 44916,
+      }),
+      completedWith(72, { input_tokens: "293", output_tokens: 3 }),
+      completed,
+    ]);
+    expect(state.usage.map((entry) => entry.id)).toEqual(["muse-68"]);
+    expect(state.unreadUsage).toEqual([
+      "model completion 70 counts 0 input tokens, fewer than the 44916 its cache read and wrote",
+      "model completion 71 counts 293 input tokens, fewer than the 44916 its cache read and wrote",
+      "model completion 72 has usage whose counts are not numbers",
     ]);
   });
 

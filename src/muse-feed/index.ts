@@ -36,7 +36,8 @@ export interface MuseFeedOptions {
   readonly clientPreArgs: readonly string[];
   // A config the deliveries name (`--config` to the client), so a Muse
   // session can be drawn on the pane lane whatever the user's own
-  // statusline config selects.
+  // statusline config selects. Absolute, since each delivery runs in its
+  // own session's directory.
   readonly configPath?: string;
   readonly once?: boolean;
   // The TMUX environment value for a session's pane, asked of the tmux
@@ -149,6 +150,8 @@ export async function runMuseFeed(
   const transcriptDir = transcriptDirOf(world.host);
   fs.mkdirSync(transcriptDir, { recursive: true });
   const tracked = new Map<string, Tracked>();
+  // How many of each relayed session's unread usages the log has said.
+  const unreadSaid = new Map<string, number>();
   let ticking = false;
   const tick = async (): Promise<void> => {
     if (ticking) return; // a slow pass finishes before the next begins
@@ -168,19 +171,32 @@ export async function runMuseFeed(
         // once its log says it ended (its process may run on in the next
         // session, whose reports must be the only ones naming it), nor once
         // its process has exited. A pid not yet known takes the log's word.
-        if (
-          state.ended ||
-          (state.pid !== undefined && !world.probe.alive(state.pid))
-        ) {
+        const over = state.ended
+          ? "its log says it ended"
+          : state.pid !== undefined && !world.probe.alive(state.pid)
+            ? `its process ${state.pid} has exited`
+            : null;
+        if (over !== null) {
+          unreadSaid.delete(sessionId);
           if (held !== undefined) {
             tracked.delete(sessionId);
             opts.log(
               "info",
-              `muse-feed: session ${sessionId} ended; its bar retires with the daemon's sweep`,
+              `muse-feed: session ${sessionId} ended (${over}); its bar retires with the daemon's sweep`,
             );
           }
           continue;
         }
+        // [LAW:no-silent-failure] A completion whose usage could not be read
+        // is missing from the bar's counts, and the log says why, once.
+        for (const reason of state.unreadUsage.slice(
+          unreadSaid.get(sessionId) ?? 0,
+        ))
+          opts.log(
+            "warn",
+            `muse-feed: session ${sessionId}: ${reason}; its tokens are not counted`,
+          );
+        unreadSaid.set(sessionId, state.unreadUsage.length);
         // Keep the translated transcript current before delivering, so the
         // daemon's folds read this delivery's usage with the delivery.
         const transcriptPath = path.join(transcriptDir, `${sessionId}.jsonl`);
@@ -241,8 +257,27 @@ export async function runMuseFeed(
   await new Promise<void>(() => {});
 }
 
+// [LAW:parse-dont-validate] The config the deliveries name, as an absolute
+// path: a delivery's client runs in its session's directory, and the daemon
+// reads a relative `--config` against the client's, so a path the person
+// gave relative to where they started the feeder is resolved against that
+// once, here.
+const configPathOf = (
+  args: readonly string[],
+  cwd: string,
+): string | undefined => {
+  const given =
+    args.find((a) => a.startsWith("--config="))?.slice("--config=".length) ??
+    (args.indexOf("--config") === -1
+      ? undefined
+      : args[args.indexOf("--config") + 1]);
+  return given === undefined ? undefined : path.resolve(cwd, given);
+};
+
 export const museFeedOptions = (
   args: readonly string[],
+  // The directory the feeder was started in.
+  cwd: string,
   host: Host,
   clientEntry: string,
   clientBin: string,
@@ -255,11 +290,7 @@ export const museFeedOptions = (
     args
       .find((a) => a.startsWith("--sessions-root="))
       ?.slice("--sessions-root=".length) ?? sessionsRootOf(host),
-  configPath:
-    args.find((a) => a.startsWith("--config="))?.slice("--config=".length) ??
-    (args.indexOf("--config") === -1
-      ? undefined
-      : args[args.indexOf("--config") + 1]),
+  configPath: configPathOf(args, cwd),
   clientEntry,
   clientBin,
   clientPreArgs,

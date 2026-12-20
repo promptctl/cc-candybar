@@ -355,23 +355,30 @@ export class LaunchedSessions {
     launchId: string | undefined,
     pid: number | undefined,
   ): Launch | undefined {
+    this.forget();
     return (
       (pid === undefined ? undefined : this.launchedAs(pid)) ??
-      (launchId === undefined ? undefined : this.current(launchId))
+      (launchId === undefined ? undefined : this.launches.get(launchId))
     );
   }
 
-  // The launch whose launched process is this one. An ended launch's agent
-  // has exited, so a process running under its pid now is another's, and not
-  // the launch's to refuse.
+  // The launch whose launched process this is now. Launches are held in the
+  // order they were heard, so of two standing launches of one pid the newer
+  // is the one whose agent runs under it: the older's agent exited before
+  // the pid could be started again. An ended launch's agent has exited too,
+  // so a process running under its pid now is another's, and is not found
+  // here by its pid.
   private launchedAs(pid: number): Launch | undefined {
-    this.forget();
     const launched = [...this.launches.values()].filter(
       (launch) => launch.pid === pid,
     );
+    const standing = launched.findLast(
+      (launch) => launch.phase.kind === "standing",
+    );
+    const ended = launched.findLast((launch) => launch.phase.kind === "ended");
     return (
-      launched.find((launch) => launch.phase.kind !== "ended") ??
-      launched.find(() => !this.deps.probe.alive(pid))
+      standing ??
+      (ended !== undefined && !this.deps.probe.alive(pid) ? ended : undefined)
     );
   }
 

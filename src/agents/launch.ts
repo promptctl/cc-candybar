@@ -98,7 +98,8 @@ export interface Birth {
 // is passed nothing and is born as its process's id; one that names its own
 // is passed nothing and is born as a session its reports name. Null when the
 // agent cannot start under the offered id. A launch's command and the host's
-// check of a birth both read it here, so neither branches on the kind.
+// check of a birth both read it here, so neither reads the birth's kind:
+// each reads only whether the session is known at birth.
 export function birthOf(birth: SessionBirth, offered: string): Birth | null {
   switch (birth.by) {
     case "candybar":

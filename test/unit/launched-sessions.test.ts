@@ -116,12 +116,7 @@ describe("a launch's claim on its pane", () => {
 // name the agent's process and no launch: the feeder's environment is its
 // own, and may even name a launch it was started under.
 describe("a launch whose agent's reports a feeder relays", () => {
-  const MUSE: LaunchFacts = {
-    agent: "muse",
-    pid: LAUNCHED_PID,
-    launchId: "L1",
-    born: null,
-  };
+  const MUSE: LaunchFacts = { ...HELD, agent: "muse" };
 
   test("holds the session its agent's first relayed report names, and claims its pane through the launched process", async () => {
     const probe = machine();
@@ -170,6 +165,22 @@ describe("a launch whose agent's reports a feeder relays", () => {
       "admitted",
     );
     expect(owner.holds(sid("elsewhere"))).toBe(false);
+  });
+
+  test("gives the reports of a pid launched again to the newer launch, while the older's end is still unjudged", async () => {
+    const probe = machine();
+    probe.start(LAUNCHED_PID, null);
+    const { owner, report } = launches(probe);
+    await owner.hold(MUSE);
+    await report("first", undefined, LAUNCHED_PID);
+    // The first agent exited, and before its launcher's close was judged a
+    // new launch's agent started under the same pid.
+    await owner.hold({ ...MUSE, launchId: "L2" });
+    await report("second", undefined, LAUNCHED_PID);
+    // The newer launch holds its agent's session, and the older keeps the
+    // one its own agent was in, for its end to end.
+    expect(owner.holds(sid("second"))).toBe(true);
+    expect(owner.holds(sid("first"))).toBe(true);
   });
 
   test("leaves a relayed report from a process no launch started as its own", async () => {
