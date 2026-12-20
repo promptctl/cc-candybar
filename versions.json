@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1189",
+      "ref": "refs/pull/1189/merge",
+      "sha": "ae56590fb39f62016d2c6a9f64401e5a5fd871fc",
+      "timestamp": "2026-12-20T06:08:06.458Z",
+      "commits": [
+        {
+          "sha": "ae56590fb39f62016d2c6a9f64401e5a5fd871fc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T06:04:40Z",
+          "message": "Merge d66be8b3985817e96195ceca4b9331790b02a258 into d11ae0795a6dab9a19b7fe884d8d30b8e08a21be\n"
+        },
+        {
+          "sha": "d66be8b3985817e96195ceca4b9331790b02a258",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T23:04:29-07:00",
+          "message": "fix(client): a saved frame that drew nothing gives way to the backup statusline\n\nA blank saved frame printed an empty row above the timeout line and kept the\nbackup row from showing. It is no bar to keep, so it no longer counts as\nsaved rows. The READMEs say what an unanswered tick now draws.\n\nTicket: candybar-daemon-health-ajx0.33z\n"
+        },
+        {
+          "sha": "3467d2b4b9e59210f84a1125cd068aedcc957b05",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T23:01:03-07:00",
+          "message": "feat(client): draw a backup statusline from the hook when the daemon gives no frame\n\nA tick the daemon does not answer showed only the failure's line, or on the\nnative client a saved earlier frame. Each client now draws one backup row\nitself, from that tick's hook alone (the directory's name, the model, the\ncontext used), above the failure's line. The failure's line stays whole.\n\nBoth runtimes draw the same bytes: one case table both suites assert, and\ncheck-protocol rows for the two literals. Hook text passes the diagnostic\nsanitizer before it reaches the terminal, and a hook holding none of the\npieces draws no row.\n\nThe native client's saved frame keeps its place where a host is starting or\nlate; the backup row fills it when no frame is saved, and on a refused start\nor a permanent failure. The setup preview reads the waiting and timeout\nlines at the end of an answer, under those rows.\n\nTicket: candybar-daemon-health-ajx0.33z\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1188",
       "ref": "refs/pull/1188/merge",
       "sha": "c0ee8201af4980ef8fb5b67763db6026e72d3d6b",
@@ -34,28 +63,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-19T22:26:06-07:00",
           "message": "fix(site): a press begun on one bar control never activates the control that replaced it\n\nA touch's click and a long press's menu land on whatever is under the\nfinger at release, so a tap started on ■ Stop could run the ↶ Undo that\ntook its place. The player now records where each pointer press began\nand refuses a pointer activation on any other control, through the same\nstale-target refusal the bar, Inspect and the clickable-areas list share.\nKeyboard, assistive technology and click() carry no pointer and pass.\n\nA Chrome phase drives the moving bar on Qwen's console surface at a\ndesktop width and at one that wraps the action: motion never covers a\ncontrol or takes the prompt's focus, middle, right and ctrl gestures\nreach each wrapped fragment's own binding, Enter runs the focused\naction, a touch held through Stop → Undo runs nothing, and Inspect picks\nwithout moving the bar or acting. The console mount the renderer-switch\nphase used is shared with it.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1189",
-      "ref": "refs/pull/1189/merge",
-      "sha": "7b049a640bee20c4d6d9c60933a121e83e7a75a4",
-      "timestamp": "2026-12-20T06:05:06.792Z",
-      "commits": [
-        {
-          "sha": "7b049a640bee20c4d6d9c60933a121e83e7a75a4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T23:01:22-07:00",
-          "message": "Merge 3467d2b4b9e59210f84a1125cd068aedcc957b05 into e98a1c2c54bf65e7fa6d32d5c04538c659c9765f\n"
-        },
-        {
-          "sha": "3467d2b4b9e59210f84a1125cd068aedcc957b05",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T23:01:03-07:00",
-          "message": "feat(client): draw a backup statusline from the hook when the daemon gives no frame\n\nA tick the daemon does not answer showed only the failure's line, or on the\nnative client a saved earlier frame. Each client now draws one backup row\nitself, from that tick's hook alone (the directory's name, the model, the\ncontext used), above the failure's line. The failure's line stays whole.\n\nBoth runtimes draw the same bytes: one case table both suites assert, and\ncheck-protocol rows for the two literals. Hook text passes the diagnostic\nsanitizer before it reaches the terminal, and a hook holding none of the\npieces draws no row.\n\nThe native client's saved frame keeps its place where a host is starting or\nlate; the backup row fills it when no frame is saved, and on a refused start\nor a permanent failure. The setup preview reads the waiting and timeout\nlines at the end of an answer, under those rows.\n\nTicket: candybar-daemon-health-ajx0.33z\n"
         }
       ]
     },
