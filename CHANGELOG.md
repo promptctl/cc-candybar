@@ -1,3 +1,9 @@
+## [1.304.9](https://github.com/promptctl/cc-candybar/compare/v1.304.8...v1.304.9) (2026-12-20)
+
+### Bug Fixes
+
+* **motion:** the light passes behind a reading's text, and Qwen's loading label names its stage ([#1196](https://github.com/promptctl/cc-candybar/issues/1196)) ([95cbaff](https://github.com/promptctl/cc-candybar/commit/95cbaff1556ebbaa1b9016b1ee719c8ecaf24616))
+
 ## [1.304.8](https://github.com/promptctl/cc-candybar/compare/v1.304.7...v1.304.8) (2026-12-20)
 
 ### Bug Fixes
