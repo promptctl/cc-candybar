@@ -24,7 +24,6 @@
     "test:unit": "jest --config jest.unit.config.js",
     "test:worker": "jest --config jest.worker.config.js",
     "test:process": "jest --config jest.process.config.js",
-    "test:webkit": "sh scripts/test-webkit.sh",
     "test:report": "node scripts/test-report.mjs",
     "test:weights": "node scripts/test-weights.mjs",
     "test:watch": "jest --config jest.unit.config.js --watch",
