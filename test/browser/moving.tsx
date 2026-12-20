@@ -7,7 +7,7 @@ import { Player } from "../../site/ui/player";
 import { cssColors } from "../../src/render/picture";
 import type { AnimationClock } from "../../src/window-app/animation-scheduler";
 import { POWERLINE } from "../helpers/powerline";
-import { nextFrame } from "./runner";
+import { barHost, nextFrame } from "./runner";
 
 const EDGES = Object.values(POWERLINE);
 
@@ -38,6 +38,7 @@ export async function moving(guide: Guide) {
   const later = (tick: () => void) => (scheduled.set(++ids, tick), ids);
   const clock: AnimationClock = {
     document,
+    performance: { now: () => time },
     requestAnimationFrame: later,
     setTimeout: later,
     cancelAnimationFrame: (id) => void scheduled.delete(id),
@@ -52,10 +53,7 @@ export async function moving(guide: Guide) {
     await nextFrame();
     if (failures.length) throw Error(failures.join("\n"));
   }
-  const host = document.createElement("div");
-  host.className = "grid-links web-bar";
-  host.style.cssText = "position:absolute;left:0;top:0;width:1080px;white-space:pre;font:17px/24px Powerline,Menlo,Consolas,monospace;font-variant-ligatures:none";
-  document.body.append(host);
+  const host = barHost();
   const root = createRoot(host);
   let renders = 0;
   // [LAW:no-silent-failure] The painter reports a failed frame from inside a

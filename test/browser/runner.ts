@@ -86,9 +86,18 @@ export const nextFrame = () => new Promise<number>(requestAnimationFrame);
 // test ends and the runner closes the page: never at a budget of its own.
 // Every wait says what it waits for, so the page's log shows every wait it
 // reached and a run its test's end cut off names the one it stood in.
-export async function until(what: string, ok: () => boolean) {
+export async function until(what: string, ok: () => boolean | Promise<boolean>) {
   announce(what);
-  while (!ok()) await nextFrame();
+  while (!(await ok())) await nextFrame();
+}
+
+// [LAW:one-source-of-truth] A host for the guide's bar, at the width, font
+// and line height every phase that measures the bar lays it out at.
+export function barHost() {
+  const host = document.createElement("div");
+  host.className = "grid-links web-bar";
+  host.style.cssText = "position:absolute;left:0;top:0;width:1080px;white-space:pre;font:17px/24px Powerline,Menlo,Consolas,monospace;font-variant-ligatures:none";
+  return document.body.appendChild(host);
 }
 
 // A wait on a promise the page settles, named as `until` names its wait.

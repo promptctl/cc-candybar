@@ -12,6 +12,10 @@ import type { PanelRun, Rect } from "../render/picture.js";
 import { strongest } from "../render/response.js";
 import { nearestGap } from "../render/sections.js";
 import { glowBrush } from "./sparks.js";
+import {
+  scheduleAnimation,
+  type AnimationClock,
+} from "./animation-scheduler.js";
 import { TRACE_MS, traceCall } from "./tool-trace.js";
 
 const meter = ramp(
@@ -262,7 +266,11 @@ function uncover(ctx: CanvasRenderingContext2D, glyphs: readonly Glyphs[]) {
 }
 
 type Surface = "page" | "panel";
-function mount(canvas: HTMLCanvasElement, surface: Surface) {
+function mount(
+  canvas: HTMLCanvasElement,
+  surface: Surface,
+  clock: AnimationClock,
+) {
   const doc = canvas.ownerDocument;
   const host = canvas.parentElement!;
   const win = doc.defaultView!;
@@ -294,6 +302,8 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
     ctx.resetTransform();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.restore();
+    // [LAW:single-enforcer] Reduced motion ends every response, wash and
+    // tool path here, so a draw past this point has none to play.
     if (paused || media.matches) {
       still();
       for (const track of tracks.values()) {
@@ -316,10 +326,10 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
     }
     for (const track of tracks.values()) {
       if (illuminate(ctx, track, now, media.matches)) moving = true;
-      if (!media.matches && reveal(ctx, track, now)) moving = true;
+      if (reveal(ctx, track, now)) moving = true;
       const call = track.reading.trace;
       const origin = track.boxes[0];
-      if (!media.matches && origin && call && now - track.sent < TRACE_MS) {
+      if (origin && call && now - track.sent < TRACE_MS) {
         const to = Array.from(tracks.values()).find(
           (t) => t.reading.signal?.name === call.target,
         )?.boxes[0];
@@ -333,15 +343,9 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
       moving ||
       Array.from(tracks.values()).some((track) => track.reading.light);
     if (!moving) return;
-    // Ready native panels can run in a hidden WebKit child. Its display
-    // callbacks are suspended even while the parent is showing the panel.
-    if (doc.hidden) {
-      const handle = win.setTimeout(() => draw(win.performance.now()), 16);
-      cancel = () => win.clearTimeout(handle);
-    } else {
-      const handle = win.requestAnimationFrame(draw);
-      cancel = () => win.cancelAnimationFrame(handle);
-    }
+    // [LAW:no-ambient-temporal-coupling] The next display frame, on the
+    // bar's clock. A hidden WebKit child samples on a timer at that rate.
+    cancel = scheduleAnimation(clock, 16, () => draw(clock.performance.now()));
   }
 
   // Read geometry once after a commit or reflow. Even an animated rich-js
@@ -436,7 +440,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
         return playing;
       };
     }
-    draw(win.performance.now());
+    draw(clock.performance.now());
   }
   const resize = new win.ResizeObserver(layout);
   resize.observe(host);
@@ -451,7 +455,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
     }
     // A frame already owed is drawn now instead, so the rewritten glyph
     // never shows a frame under its old mask.
-    if (lit) draw(win.performance.now());
+    if (lit) draw(clock.performance.now());
   });
   // A face that arrives sets the same text under the same font name, so the
   // masks set before it are set again.
@@ -465,7 +469,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
   doc.addEventListener("visibilitychange", layout);
   return {
     show(runs: readonly PanelRun[]) {
-      const now = win.performance.now();
+      const now = clock.performance.now();
       const next = new Map<string, Track>();
       for (const run of runs) {
         const signal = motionOf(run);
@@ -532,23 +536,25 @@ type MotionSource =
   | { surface: "page"; lifetime?: AbortSignal }
   | { surface: "panel"; phase: "live" | "frozen" };
 
+// [LAW:no-ambient-temporal-coupling] The layer draws on the bar's display
+// clock, the window's unless a test hands in one it moves by hand.
 export function MotionLayer(
-  props: MotionSource & { runs: readonly PanelRun[] },
+  props: MotionSource & { runs: readonly PanelRun[]; clock?: AnimationClock },
 ) {
-  const { runs, surface } = props;
+  const { runs, surface, clock = window } = props;
   const lifetime = props.surface === "page" ? props.lifetime : props.phase;
   const canvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<ReturnType<typeof mount> | null>(null);
   const active = runs.some((run) => motionOf(run));
   useLayoutEffect(() => {
     if (!active || lifetime === "frozen") return;
-    const mounted = mount(canvas.current!, surface);
+    const mounted = mount(canvas.current!, surface, clock);
     layer.current = mounted;
     return () => {
       mounted.close();
       layer.current = null;
     };
-  }, [active, surface, lifetime]);
+  }, [active, surface, lifetime, clock]);
   useLayoutEffect(() => layer.current?.show(runs), [runs, lifetime]);
   return active ? (
     <canvas

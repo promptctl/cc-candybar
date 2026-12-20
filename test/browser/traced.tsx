@@ -5,13 +5,15 @@ import { Bar } from "../../site/ui/bar";
 import { pageBar } from "../../site/ui/controls";
 import { Player } from "../../site/ui/player";
 import type { Result } from "../../src/bar-window/motion";
+import type { AnimationClock } from "../../src/window-app/animation-scheduler";
 import { TRACE_MS, traceCall } from "../../src/window-app/tool-trace";
-import { nextFrame, send } from "./runner";
+import { barHost, nextFrame, send, until, type Point } from "./runner";
 
-type Call = { id: string; result: Result; target?: string };
+type Call = { id: string; result: Result; target: string };
 
 // The project as the Qwen session publishes it, with its latest returned
-// call, a test run, or none.
+// call or none. What the session publishes for each tool is the session
+// test's to prove; this phase draws it.
 const project = (call?: Call) =>
   JSON.stringify({
     state: "running", warnings: 1, errors: 0, passed: 2, failed: 2, status: 503, probes: 7, failures: 2, detail: "",
@@ -19,16 +21,16 @@ const project = (call?: Call) =>
       busy: false,
       undo: false,
       label: call ? "Ready · ✓ Test · " + call.result : "Ready",
-      ...(call && { call: { id: call.id, target: call.target ?? "tests", result: call.result } }),
+      ...(call && { call }),
     },
   });
 
 // [LAW:verifiable-goals] A returned call draws its path between the reading
 // that made it and the reading it checked, as Chrome paints the Qwen bar:
 // across its rows, on the bar as it is laid out now through a reflow
-// mid-flight, under the pointer without taking it, never under reduced
-// motion, and gone once the agent holds no call. Its return reads a failure
-// apart from a pass.
+// mid-flight, for the flight that began before the reflow, under the pointer
+// without taking it, never under reduced motion, and gone once the agent
+// holds no call. Its return reads a failure apart from a pass.
 export async function traced(guide: Guide) {
   returns();
   const examples = (await (await fetch("./examples.json")).json()) as Examples;
@@ -37,87 +39,113 @@ export async function traced(guide: Guide) {
   // a call reaches the bar as the session's data, not as a new config.
   const notices = guide.apply(examples.recipes.qwen, "qwen");
   if (notices.length) throw Error(notices.join("\n"));
-  const host = document.createElement("div");
-  host.className = "grid-links web-bar";
-  host.style.cssText = "position:absolute;left:0;top:0;width:1080px;white-space:pre;font:17px/24px Powerline,Menlo,Consolas,monospace;font-variant-ligatures:none";
-  document.body.append(host);
+  const host = barHost();
   const root = createRoot(host);
+  // [LAW:no-silent-failure] The painter reports a failed frame from inside a
+  // frame callback, where a throw would reach no one. Each step reads it.
   const failures: string[] = [];
+  const reported = () => {
+    if (failures.length) throw Error(failures.join("\n"));
+  };
   const player = new Player(guide, () => {}, (message) => void failures.push(message));
-  // A frame of the session's data at a width, drawn before the moment it is
-  // shown, so each step is one commit and a frame, well inside a flight.
+  // [LAW:no-ambient-temporal-coupling] A flight is product time, so the phase
+  // hands the bar a clock and turns it: each check reads the path at the age
+  // it names, on any machine. The guide renders on the page's own time.
+  let time = performance.now();
+  const scheduled = new Map<number, () => void>();
+  let ids = 0;
+  const later = (tick: () => void) => (scheduled.set(++ids, tick), ids);
+  const clock: AnimationClock = {
+    document,
+    performance: { now: () => time },
+    requestAnimationFrame: later,
+    setTimeout: later,
+    cancelAnimationFrame: (id) => void scheduled.delete(id),
+    clearTimeout: (id) => void scheduled.delete(id),
+  };
+  // Moves the clock, then runs what the bar scheduled before the move.
+  const turn = (ms: number) => {
+    time += ms;
+    const ticks = [...scheduled.values()];
+    scheduled.clear();
+    for (const tick of ticks) tick();
+    reported();
+  };
+  // The session's frame at a width, once the guide has drawn the call.
   const frame = async (call: Call | undefined, width: number) => {
-    for (let attempt = 0; ; attempt++) {
-      const drawn = await guide.render({ width, rows: 12 });
+    let drawn: Display | undefined;
+    await until(`the bar at ${width} columns holds ${call?.id ?? "no call"}`, async () => {
+      drawn = await guide.render({ width, rows: 12 });
       if (!drawn.window) throw Error("Expected the WebKit window renderer");
-      const held = drawn.fragments.flat().flatMap((part) => part.reading?.motion?.trace?.id ?? []);
-      if (held.join() === (call?.id ?? "") && text(drawn).includes("Tests ·")) return drawn;
-      if (attempt === 120) throw Error(`No frame held ${call?.id ?? "no call"}: ${held.join() || "none"} in ${text(drawn)}`);
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
+      const held = new Set(drawn.fragments.flat().flatMap((part) => part.reading?.motion?.trace?.id ?? []));
+      return [...held].join() === (call?.id ?? "") && text(drawn).includes("Tests ·");
+    });
+    return drawn!;
   };
   const call = async (next: Call | undefined, width: number) => {
     guide.setData("service", project(next));
     return frame(next, width);
   };
-  // When the call on show returned, as the layer saw it: a flight is
-  // TRACE_MS long, so a check that comes later says how late it read.
-  let shown = 0;
+  // The layer measures a bar that reflowed at the page's next rendering
+  // update, and draws it at the clock's present moment.
   const show = async (drawn: Display) => {
-    flushSync(() => root.render(<Bar surface={pageBar(drawn)} player={player} />));
-    shown = performance.now();
+    flushSync(() => root.render(<Bar surface={pageBar(drawn)} player={player} clock={clock} />));
     await nextFrame();
-    await nextFrame();
+    reported();
   };
-  const late = () => `read ${Math.round(performance.now() - shown)} ms into a ${TRACE_MS} ms flight`;
+  const half = TRACE_MS / 2;
   try {
-    await show(await call({ id: "call-0", result: "pass" }, 100));
+    await show(await call({ id: "call-0", result: "pass", target: "tests" }, 100));
     await document.fonts.ready;
     const bar = host.querySelector<HTMLElement>(".bar")!;
     const light = bar.querySelector<HTMLCanvasElement>(":scope > canvas:not(.prism-wake)");
     if (!light) throw Error("The bar mounted no motion layer");
     const lit = litPixels(light);
+    turn(half);
     if (lit().length) throw Error("A call the page opened on drew a path");
 
-    const wide = await call({ id: "call-1", result: "fail" }, 100);
-    const narrow = await frame({ id: "call-1", result: "fail" }, 40);
-    await show(wide);
+    const failing: Call = { id: "call-1", result: "fail", target: "tests" };
+    await show(await call(failing, 100));
     const across = ends(bar);
     if (across.caller.top <= across.target.top) throw Error("The agent was expected on a row below Tests: " + JSON.stringify(across));
+    turn(half);
     const points = lit();
-    joins(points, across, `Across the bar's rows, ${late()}`);
+    joins(points, across, "Halfway through its flight across the bar's rows");
     // Where the path lies over the agent, a press reaches the agent.
     const area = light.getBoundingClientRect();
     const over = points.find((p) => within(p, across.caller))!;
     const pressed = document.elementFromPoint(area.left + over.x, area.top + over.y)?.closest<HTMLElement>("[data-motion]");
     if (pressed?.dataset.motion !== across.caller.key) throw Error(`A press on the path over the agent reached ${pressed?.textContent ?? "nothing"}`);
 
-    await show(narrow);
+    // The same call, reflowed halfway through its flight, follows the bar as
+    // it is laid out now, and ends when the flight it began ends.
+    await show(await frame(failing, 40));
     const wrapped = ends(bar);
     if (wrapped.caller.top === across.caller.top && wrapped.caller.left === across.caller.left)
       throw Error("The narrow bar was expected to move the agent: " + JSON.stringify(wrapped));
-    joins(lit(), wrapped, `After a reflow mid-flight, ${late()}`);
+    joins(lit(), wrapped, "After a reflow halfway through its flight");
+    turn(half + 1);
+    if (lit().length) throw Error("The reflow restarted the call's flight: its path outlived the flight that began before it");
 
-    // A call whose destination is not on the bar has no path, and its
-    // label still carries the result.
+    // A call whose destination is not on the bar has no path.
     await show(await call({ id: "call-nowhere", result: "warn", target: "deploy" }, 40));
+    turn(half);
     if (lit().length) throw Error("A call to a reading not on the bar drew a path");
-    if (!bar.textContent!.includes("✓ Test · warn")) throw Error(`A call with no visible destination shows no result: ${bar.textContent}`);
 
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     try {
-      await show(await call({ id: "call-2", result: "fail" }, 40));
+      await show(await call({ id: "call-2", result: "fail", target: "tests" }, 40));
+      turn(half);
       if (lit().length) throw Error("Reduced motion drew a path");
-      if (!bar.textContent!.includes("✓ Test · fail")) throw Error(`Under reduced motion the agent shows no result: ${bar.textContent}`);
     } finally {
       await send("Emulation.setEmulatedMedia", { features: [] });
     }
 
-    await show(await call({ id: "call-3", result: "pass" }, 40));
-    if (!lit().length) throw Error(`A call that returned with motion allowed drew no path, ${late()}`);
+    await show(await call({ id: "call-3", result: "pass", target: "tests" }, 40));
+    turn(half);
+    if (!lit().length) throw Error("A call that returned with motion allowed drew no path halfway through its flight");
     await show(await call(undefined, 40));
     if (lit().length) throw Error("The path stayed after the agent held no call");
-    if (failures.length) throw Error(failures.join("\n"));
   } finally {
     root.unmount();
     host.remove();
@@ -126,9 +154,8 @@ export async function traced(guide: Guide) {
 
 const text = (display: Display) => display.lines.flat(2).flatMap((c) => c.runs.map((r) => r.text)).join("");
 
-type Point = { x: number; y: number };
-
-// The light layer's painted pixels, in CSS px from its corner.
+// The light layer's painted pixels, in CSS px from its corner. The agent is
+// idle and no reading meters, so every lit pixel is the path's.
 function litPixels(light: HTMLCanvasElement) {
   return () => {
     const { width, height } = light;
@@ -146,6 +173,8 @@ const within = (p: Point, box: Box) => p.x >= box.left && p.x <= box.right && p.
 
 // The first line of the agent's reading and of the Tests reading, in the
 // light layer's CSS px: every span of the reading on the row it starts on.
+// Measured from the spans, apart from the layer's own boxes, so a mistake in
+// how the layer finds its endpoints shows here.
 function ends(bar: HTMLElement) {
   const area = bar.getBoundingClientRect();
   const spans = Array.from(bar.querySelectorAll<HTMLElement>("[data-motion]"));
@@ -188,7 +217,9 @@ function joins(points: readonly Point[], { caller, target }: ReturnType<typeof e
 }
 
 // [LAW:behavior-not-structure] On the way back, a failure and a pass read
-// as different colours, and a finished call draws nothing.
+// as different colours, and a finished call draws nothing. A pixel counts
+// toward a hue only where it is near opaque and one channel leads the other
+// by a clear margin, so the stroke's antialiased edge decides nothing.
 function returns() {
   const source = { x: 10, y: 40, w: 60, h: 24 };
   const target = { x: 300, y: 40, w: 120, h: 24 };

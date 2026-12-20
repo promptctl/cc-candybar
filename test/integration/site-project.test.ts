@@ -442,7 +442,6 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.equal(view.page.body,first);
     await activate("Edit interrupted");
     assert.match(output.at(-1),/interrupted before a result/);
-    assert.equal(motion(await draw(),"Edit interrupted")?.trace,undefined,"an interrupted call returns no evidence");
     assert.ok(usage(),"recording activity at the same width keeps the feed");
     await activate("🍫");
     await activate("look");
@@ -516,15 +515,16 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const files=examples.plugins.service;
     const original=files["index.html"];
     const repaired=original.replace('/book','./tickets?seat=4#pay');
-    let proposed, view, run, choice="EDIT", held;
-    // An edit asked to hold waits for Stop, as a worker generating one does.
-    const HOLD=Symbol("hold");
+    let proposed, view, run, choice="EDIT";
+    // While hold is set, an edit waits for Stop, as a worker generating one
+    // does. A Stop with no edit waiting stops nothing.
+    let hold=false, generating;
     const output=[];
     const session=openSession(guide,files,next=>view=next,()=>({
-      stop() { held?.(new Error("Interrupted")); },
+      stop() { generating?.(new Error("Interrupted")); generating=undefined; },
       async load() { this.ready=true; },
       async infer(request, preview) {
-        if (!request.grammar && proposed===HOLD) return new Promise((_,reject)=>held=reject);
+        if (!request.grammar && hold) return new Promise((_,reject)=>generating=reject);
         if (preview) {
           const saved=view.source;
           preview("<main>partial");
@@ -685,8 +685,10 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.equal(motion(failedTool,"Tests ·").signal.name,evidence.target);
     await action("/health");
     assert.deepEqual(motion(await draw(),"✓ Test").trace,evidence,"manual checks don't originate calls");
-    const probes=Number(text(await draw()).match(/[0-9]+\\/([0-9]+) failed/)[1]);
-    const polled=await until(new RegExp("[0-9]+/"+(probes+1)+" failed"));
+    // How many probes the /health reading has counted.
+    const probed=frame=>Number(text(frame).match(/[0-9]+\\/([0-9]+) failed/)[1]);
+    const probes=probed(await draw());
+    const polled=await until(frame=>probed(frame)>probes,"a probe after "+probes);
     assert.deepEqual(motion(polled,"✓ Test").trace,evidence,"the automatic probe originates no call");
     choice="CHAT"; proposed="The ticket link fails its test.";
     await run("What failed?");
@@ -700,35 +702,27 @@ test("the project serves the saved editor, probes before xterm loads and exports
       const before=traced(await draw())[0]?.id;
       choice=action; proposed="Noted.";
       await run("Use "+action);
-      for (let attempt=0;;attempt++) {
-        const frame=await draw();
-        const [trace]=traced(frame);
-        if (trace && trace.id!==before) {
-          assert.equal(trace.target,target,action);
-          assert.ok(target in signals(frame),action+" names "+target+", which no reading on the bar signals");
-          return trace;
-        }
-        if (attempt===120) throw new Error(action+" left no new call on "+text(frame));
-        await new Promise(resolve=>setTimeout(resolve,50));
-      }
+      const frame=await until(frame=>traced(frame).some(trace=>trace.id!==before),"a new call from "+action);
+      const [trace]=traced(frame);
+      assert.equal(trace.target,target,action);
+      assert.ok(target in signals(frame),action+" names "+target+", which no reading on the bar signals");
     };
     choice="SOURCE"; proposed="This is a homepage.";
     await run("Read the file");
     assert.equal(motion(await until("✓ Read"),"✓ Read")?.trace,undefined);
     await action("✓ Read");
     assert.match(output.at(-1),/Read index.html.*returned.*Afterglow/s);
-    await called("HEALTH","health");
-    await called("LOGS","boot");
-    await called("ROUTES","server");
-    await called("ACCESS","server");
+    for (const [action,target] of [["HEALTH","health"],["LOGS","boot"],["ROUTES","server"],["ACCESS","server"]])
+      await called(action,target);
     // An interrupted call and a failed edit each replace the last call's
     // evidence: neither returned, so neither has a result to send back.
     await called("TEST","tests");
-    choice="EDIT"; proposed=HOLD;
+    choice="EDIT"; hold=true;
     const stopped=run("Change the page");
     await until("Editing");
     session.interrupt();
     await assert.rejects(stopped,/Interrupted/);
+    hold=false;
     assert.equal(motion(await until("Edit interrupted"),"Edit interrupted")?.trace,undefined,"an interrupted call returns no evidence");
     await called("TEST","tests");
     choice="EDIT"; proposed="<main>partial";
@@ -742,6 +736,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     await assert.rejects(run("Add a paragraph"), /complete HTML page/);
     assert.equal(view.page.body,original);
     assert.equal(motion(await until("Edit failed"),"Edit failed")?.trace,undefined,"a failed edit returns no evidence");
+    // A call the reset below has to clear.
     await called("TEST","tests");
     session.close();
     guide.apply(examples.recipes.qwen,"qwen");

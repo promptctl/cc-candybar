@@ -62,7 +62,7 @@ test("enabling transitions does not replay a call observed while they were off",
   expect(observe(true, 500, "call-2")).toBe(-Infinity);
 });
 
-test("a reading's first sight starts no pulse, a second call restarts it at its own return, and a reflow keeps it in flight", () => {
+test("a call the page opened on starts no pulse, a call that returns later starts one, a second call restarts it at its own return, and the same call drawn again keeps its start", () => {
   const returned = new Map<string, string>();
   const at = (id: string, previous: number, now: number, observed = true) =>
     observeTrace(

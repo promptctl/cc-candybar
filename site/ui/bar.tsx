@@ -142,8 +142,8 @@ function Line({
   );
 }
 
-// [LAW:locality-or-seam] The window's effect samples on the page's display
-// clock, or on one a test moves by hand.
+// [LAW:locality-or-seam] The window's effect and the motion layer's light
+// run on the page's display clock, or on one a test moves by hand.
 export function Bar({ surface, player, clock = window }: Props & { clock?: AnimationClock }) {
   const { display, cells, visible } = surface;
   const pick = useContext(Picker);
@@ -214,7 +214,7 @@ export function Bar({ surface, player, clock = window }: Props & { clock?: Anima
         <Line clipped={y >= visible} key={keys[y]} {...{ surface, line, player, highlight, mark, settled }} />
       ))}
       {trail && <canvas ref={wake} className="prism-wake" aria-hidden="true" />}
-      {display.window && <MotionLayer surface="page" runs={runs} lifetime={display.lifetime} />}
+      {display.window && <MotionLayer surface="page" runs={runs} lifetime={display.lifetime} clock={clock} />}
     </div>
   );
 }
