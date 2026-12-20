@@ -2,60 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1201",
-      "ref": "refs/pull/1201/merge",
-      "sha": "a84d1a1d82786cc394b6939a37b650c351a85421",
-      "timestamp": "2026-12-20T23:23:48.722Z",
-      "commits": [
-        {
-          "sha": "a84d1a1d82786cc394b6939a37b650c351a85421",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T23:21:53Z",
-          "message": "Merge 43c181f38c30e3744a3586a8fee251713f769f36 into f0b60da44e3eaec33d10f14488aa94f56a65e758\n"
-        },
-        {
-          "sha": "43c181f38c30e3744a3586a8fee251713f769f36",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T16:21:39-07:00",
-          "message": "fix(muse-feed): each Muse completion is read whole and priced by its own model, and the feeder's config reaches each client absolute\n\nLaw review pass 2 of the Muse launch.\n\n- A model completion is parsed whole: its sequence, its moment, its stated\n  counts and the model in effect when it ran. A completion that lacks any of\n  these is left out and named once in the feeder's log. Each translated line\n  names its own completion's model, so a reconfigure no longer reprices the\n  earlier completions.\n- The feeder reads its flags with the config flags every client takes.\n  `--config`, `--config-only` and CC_CANDYBAR_CONFIG reach each delivery's\n  client absolute (with `~` expanded) against the directory the feeder\n  started in, since each delivery runs in its session's directory.\n- The route_facts pid goes through the shared pid check.\n- A log is parsed again only once its size or modification time changes,\n  so the feeder's work per tick no longer grows with the session history.\n"
-        },
-        {
-          "sha": "77645d8112aa302e40c8f46dc5c3d21c677a717f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T16:05:24-07:00",
-          "message": "fix(launch): Muse usage the feeder cannot read is logged and left out, and a pid launched again joins its newer launch\n\nLaw review pass 1 of the Muse launch.\n\n- The feeder reads a completion's counts through the shared token-count\n  reading. A count that is not a number, or cache counts above the input that\n  holds them, leave that completion out and say so once in the feeder's log,\n  where a negative input count used to reach the folds.\n- `--config` resolves against the feeder's own directory, since each delivery\n  now runs in its session's directory.\n- Of two standing launches of one pid, the newer holds that pid's reports.\n- The launch's first frame comes from the born session in one exhaustive\n  projection, and the birth check shares one refusal prefix.\n- Muse's launch facts are a parameter of the feeder definition, the delivery\n  payload has its full type, and the tests build Muse log lines in one helper.\n"
-        },
-        {
-          "sha": "955b14d32a52dc0b49f8315235201561553ba7d6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T15:44:38-07:00",
-          "message": "fix(schema): the config's launch enum names Muse, now that candybar can start it\n"
-        },
-        {
-          "sha": "57b90f163a46740c05ded8b553cc3fd8d481f985",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T15:39:54-07:00",
-          "message": "feat(launch): launch Muse from the bar, its session held from its first report and ended when it exits\n\nMuse becomes a launchable agent through its one definition: `muse` starts\nits TUI, `muse resume <uuid>` continues a session, and it takes no added\ndirectories. Muse mints its own session id, so a new birth kind says the\nagent names its session itself: its launcher opens the launch with a hold,\nand the host refuses a birth that names a session for it. A birth's session\nis now a value (known at birth, or reported) rather than a function every\nkind had to answer.\n\nA report joins the launch whose launched process sent it, as well as the\nlaunch its environment names. A feeder relays its agent's reports from a\nprocess of its own, so they never carry the launch id, but they name the\nagent's process. An ended launch's agent has exited, so a process running\nagain under its pid is another's and is not refused.\n\nThe Muse feeder is brought up to Muse 1.5.1, whose logs the old parser read\nas no bar at all:\n- the model comes from the session metadata and a reconfigure's effective\n  choice (1.5.1 writes no run.model.configured);\n- the prompt is split as Claude Code's transcripts split it: Muse's input\n  counts the cached tokens too, which the bar counted twice as context;\n- a session whose log ends with session.end (after /new, in a process that\n  runs on) is relayed no more, so each process reports only the session it\n  is in;\n- each delivery's client runs in the session's own directory, so the bar's\n  directory and git are the session's, not wherever the feeder started.\n\nChecked live against muse 1.5.1 on a private tmux server with an isolated\ndaemon and feeder: `cc-candybar launch muse` held the launch, took the\nsession from the feeder's first report two seconds later, drew\n`~/c/cc-candybar ⎇ main … ✱ muse-wonder-1.0`, and on Ctrl-C ended the\nlaunch and retired the session in the same millisecond.\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1179",
       "ref": "refs/pull/1179/merge",
-      "sha": "6a74ee49fc4a18a520815eb7a656094b5addd2e8",
-      "timestamp": "2026-12-20T23:14:26.646Z",
+      "sha": "90dadd18f8d05d94fa7db371157ce529bc13cbe7",
+      "timestamp": "2026-12-20T23:26:10.731Z",
       "commits": [
         {
-          "sha": "6a74ee49fc4a18a520815eb7a656094b5addd2e8",
+          "sha": "90dadd18f8d05d94fa7db371157ce529bc13cbe7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T23:12:31Z",
-          "message": "Merge 53d8667ad4eed3e2dac0426b7ea9f3bae7431846 into f0b60da44e3eaec33d10f14488aa94f56a65e758\n"
+          "timestamp": "2026-12-20T23:24:41Z",
+          "message": "Merge a31bb9086c1f5b347a381b57341077d5e4109e1d into f0b60da44e3eaec33d10f14488aa94f56a65e758\n"
+        },
+        {
+          "sha": "a31bb9086c1f5b347a381b57341077d5e4109e1d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T16:24:29-07:00",
+          "message": "test(window): a move to another display ratio repaints the bar at it\n\nThe window engine re-measures when the display's ratio changes, and arms the\nresolution query for the next change from inside that delivery. The probe\nnow moves the child's ratio and fires the query armed for the old one, twice.\nThe second move repaints only if the first re-armed the query.\n"
         },
         {
           "sha": "53d8667ad4eed3e2dac0426b7ea9f3bae7431846",
@@ -119,6 +83,49 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-18T07:08:47-07:00",
           "message": "feat(webkit): lay out the whole bar and scroll the viewport over it\n\nKeep every fitted row one terminal cell tall whatever Claude has printed. The body is the viewport and scrolls over the bar, so a menu taller than the footer is reachable and a viewport catching up with the printed rows repaints nothing. Play the renderer switch in the viewport, where the terminal's cells are.\n\nLit: brandon-window-apps-tz22.ugr\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1201",
+      "ref": "refs/pull/1201/merge",
+      "sha": "a84d1a1d82786cc394b6939a37b650c351a85421",
+      "timestamp": "2026-12-20T23:23:48.722Z",
+      "commits": [
+        {
+          "sha": "a84d1a1d82786cc394b6939a37b650c351a85421",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T23:21:53Z",
+          "message": "Merge 43c181f38c30e3744a3586a8fee251713f769f36 into f0b60da44e3eaec33d10f14488aa94f56a65e758\n"
+        },
+        {
+          "sha": "43c181f38c30e3744a3586a8fee251713f769f36",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T16:21:39-07:00",
+          "message": "fix(muse-feed): each Muse completion is read whole and priced by its own model, and the feeder's config reaches each client absolute\n\nLaw review pass 2 of the Muse launch.\n\n- A model completion is parsed whole: its sequence, its moment, its stated\n  counts and the model in effect when it ran. A completion that lacks any of\n  these is left out and named once in the feeder's log. Each translated line\n  names its own completion's model, so a reconfigure no longer reprices the\n  earlier completions.\n- The feeder reads its flags with the config flags every client takes.\n  `--config`, `--config-only` and CC_CANDYBAR_CONFIG reach each delivery's\n  client absolute (with `~` expanded) against the directory the feeder\n  started in, since each delivery runs in its session's directory.\n- The route_facts pid goes through the shared pid check.\n- A log is parsed again only once its size or modification time changes,\n  so the feeder's work per tick no longer grows with the session history.\n"
+        },
+        {
+          "sha": "77645d8112aa302e40c8f46dc5c3d21c677a717f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T16:05:24-07:00",
+          "message": "fix(launch): Muse usage the feeder cannot read is logged and left out, and a pid launched again joins its newer launch\n\nLaw review pass 1 of the Muse launch.\n\n- The feeder reads a completion's counts through the shared token-count\n  reading. A count that is not a number, or cache counts above the input that\n  holds them, leave that completion out and say so once in the feeder's log,\n  where a negative input count used to reach the folds.\n- `--config` resolves against the feeder's own directory, since each delivery\n  now runs in its session's directory.\n- Of two standing launches of one pid, the newer holds that pid's reports.\n- The launch's first frame comes from the born session in one exhaustive\n  projection, and the birth check shares one refusal prefix.\n- Muse's launch facts are a parameter of the feeder definition, the delivery\n  payload has its full type, and the tests build Muse log lines in one helper.\n"
+        },
+        {
+          "sha": "955b14d32a52dc0b49f8315235201561553ba7d6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T15:44:38-07:00",
+          "message": "fix(schema): the config's launch enum names Muse, now that candybar can start it\n"
+        },
+        {
+          "sha": "57b90f163a46740c05ded8b553cc3fd8d481f985",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T15:39:54-07:00",
+          "message": "feat(launch): launch Muse from the bar, its session held from its first report and ended when it exits\n\nMuse becomes a launchable agent through its one definition: `muse` starts\nits TUI, `muse resume <uuid>` continues a session, and it takes no added\ndirectories. Muse mints its own session id, so a new birth kind says the\nagent names its session itself: its launcher opens the launch with a hold,\nand the host refuses a birth that names a session for it. A birth's session\nis now a value (known at birth, or reported) rather than a function every\nkind had to answer.\n\nA report joins the launch whose launched process sent it, as well as the\nlaunch its environment names. A feeder relays its agent's reports from a\nprocess of its own, so they never carry the launch id, but they name the\nagent's process. An ended launch's agent has exited, so a process running\nagain under its pid is another's and is not refused.\n\nThe Muse feeder is brought up to Muse 1.5.1, whose logs the old parser read\nas no bar at all:\n- the model comes from the session metadata and a reconfigure's effective\n  choice (1.5.1 writes no run.model.configured);\n- the prompt is split as Claude Code's transcripts split it: Muse's input\n  counts the cached tokens too, which the bar counted twice as context;\n- a session whose log ends with session.end (after /new, in a process that\n  runs on) is relayed no more, so each process reports only the session it\n  is in;\n- each delivery's client runs in the session's own directory, so the bar's\n  directory and git are the session's, not wherever the feeder started.\n\nChecked live against muse 1.5.1 on a private tmux server with an isolated\ndaemon and feeder: `cc-candybar launch muse` held the launch, took the\nsession from the feeder's first report two seconds later, drew\n`~/c/cc-candybar ⎇ main … ✱ muse-wonder-1.0`, and on Ctrl-C ended the\nlaunch and retired the session in the same millisecond.\n"
         }
       ]
     },
