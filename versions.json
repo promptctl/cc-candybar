@@ -4,15 +4,22 @@
     {
       "version": "pr-1192",
       "ref": "refs/pull/1192/merge",
-      "sha": "16e2a0985e2db1690dbdf857c4be9b66c6d7c20a",
-      "timestamp": "2026-12-20T07:58:06.490Z",
+      "sha": "4bc545605fd3b9b06ade0e03d7ece0a0fd1ccf99",
+      "timestamp": "2026-12-20T08:47:51.556Z",
       "commits": [
         {
-          "sha": "16e2a0985e2db1690dbdf857c4be9b66c6d7c20a",
+          "sha": "4bc545605fd3b9b06ade0e03d7ece0a0fd1ccf99",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T07:56:13Z",
-          "message": "Merge 1997f06847718f99fc08167eb4022e615ac934cc into cfdb04fce44ee932229d492f9c9e21275e867db0\n"
+          "timestamp": "2026-12-20T08:46:09Z",
+          "message": "Merge 1dae4bcb6c39c9b4fe17a37bf2f772d4dc04fae3 into cfdb04fce44ee932229d492f9c9e21275e867db0\n"
+        },
+        {
+          "sha": "1dae4bcb6c39c9b4fe17a37bf2f772d4dc04fae3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T01:45:54-07:00",
+          "message": "test(site): the Chrome tier's phases run on two pages, each reporting its virtual time\n\nEvery phase ran in one page under a 20 s virtual-time budget, and\ntogether they needed about 20.4 s, so a run landed only when its waits\non real work happened to be short. CI's process tier overran inside the\ngestures phase. The renderer switch, about 13 s on its own, now has a\npage of its own, and the other phases share the second, about 7 s. Each\npage reports the virtual time each phase began at, and an overrun names\nthe phase it ended in rather than showing only a DOM dump.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
         },
         {
           "sha": "1997f06847718f99fc08167eb4022e615ac934cc",
