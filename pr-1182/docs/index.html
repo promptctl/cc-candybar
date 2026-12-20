@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=c061ff0b3938">
+  <link rel="stylesheet" href="../style.css?v=5df6cecbafd2">
 <title>Using cc-candybar · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -292,9 +292,9 @@ cc-candybar replay ./bar.jsonl</code></pre></figure>
   }
 }</code></pre></figure>
 <h3 id="run-the-attached-statusline-with-standalone-bun"><a href="#run-the-attached-statusline-with-standalone-bun">Run the attached statusline with standalone Bun</a></h3><p>In an interactive Claude Code session, choose <strong>🎨 look → 📺 renderer → juiced statusline</strong> or click <strong>Juiced</strong> in the animation hint. If Claude is already attached, Candybar switches immediately.</p>
-<p>On macOS, the first click in an unattached local session <strong>interrupts any active turn and discards unsent drafts</strong>. Keep the terminal selected. Candybar checks a short marker in that terminal, sends Ctrl+C until Claude exits, then types a command to resume the saved conversation right there. An empty conversation keeps its session ID too.</p>
+<p>On macOS, the first click in an unattached local session <strong>interrupts any active turn and discards unsent drafts</strong>. Candybar sends Ctrl+C until Claude exits, then types a command to resume the saved conversation right there. An empty conversation keeps its session ID too. In tmux, the keys go through tmux to Claude&#39;s own pane, whichever pane is active, so Claude must run in the foreground of that pane over a shell. Outside tmux, keep the terminal selected: Candybar checks a short marker in that terminal and types into it.</p>
 <p>The restart keeps the project, Claude configuration directory and supported launch options. It inherits the current shell’s environment, including the pane ID assigned by tmux. If you set a variable only for the original <code>claude</code> command and need it after a restart, export it in the shell before launching Claude.</p>
-<p>Allow Candybar in <strong>System Settings → Privacy &amp; Security → Accessibility</strong>. The terminal must expose its text through Accessibility and accept commands after Claude exits. If the terminal loses focus, Candybar stops sending keys. For Linux, SSH, Claude-managed worktrees or launch options Candybar cannot carry over, use the launch command below.</p>
+<p>Outside tmux, allow Candybar in <strong>System Settings → Privacy &amp; Security → Accessibility</strong>. The terminal must expose its text through Accessibility and accept commands after Claude exits. If the terminal loses focus, Candybar stops sending keys. For Linux, SSH, Claude-managed worktrees or launch options Candybar cannot carry over, use the launch command below.</p>
 <p>For the <strong>juiced statusline</strong> on a Bun-compiled Claude Code release, select an installed Bun 1.4.5 or newer by its absolute path. For example, if Bun is installed in its usual location:</p>
 <figure class="sample ">
     <figcaption>sh<button type="button" hidden data-copy>Copy</button></figcaption>

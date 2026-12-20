@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "18c19169094f8948e80c5019524cf3f219cfa9fc",
-      "timestamp": "2026-12-20T03:21:49.531Z",
-      "commits": [
-        {
-          "sha": "18c19169094f8948e80c5019524cf3f219cfa9fc",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-20T03:18:24Z",
-          "message": "chore(release): set `package.json` to 1.304.2\n\n## [1.304.2](https://github.com/promptctl/cc-candybar/compare/v1.304.1...v1.304.2) (2026-12-20)\n\n### Bug Fixes\n\n* **juiced:** a restart in tmux types into Claude's pane, not the active one ([#1178](https://github.com/promptctl/cc-candybar/issues/1178)) ([3f00669](https://github.com/promptctl/cc-candybar/commit/3f00669f371e2a1f8f6b314c4cf44da3860bd936))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1182",
       "ref": "refs/pull/1182/merge",
-      "sha": "c061ff0b393889a4c94103ad7f1bcb38091859ba",
-      "timestamp": "2026-12-20T03:10:11.992Z",
+      "sha": "5df6cecbafd2e8406d614310a471f716183fe769",
+      "timestamp": "2026-12-20T03:22:45.271Z",
       "commits": [
         {
-          "sha": "c061ff0b393889a4c94103ad7f1bcb38091859ba",
+          "sha": "5df6cecbafd2e8406d614310a471f716183fe769",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T03:08:15Z",
-          "message": "Merge fba8e1d3abcc509649638a253f208498f67482f8 into e204f0aea402701293921b12f3ec8b4b97e1627b\n"
+          "timestamp": "2026-12-20T03:20:57Z",
+          "message": "Merge 5645e32694dd445b13a1f900013ba0dd5573efff into 18c19169094f8948e80c5019524cf3f219cfa9fc\n"
+        },
+        {
+          "sha": "5645e32694dd445b13a1f900013ba0dd5573efff",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T20:20:40-07:00",
+          "message": "fix(launch): a launch window that cannot keep itself fails the click, and one parse decides a startable agent\n\nThe new pane's remain-on-exit is set again in the daemon's tmux call that\nopens it, so a refusal fails the click on the bar instead of closing the\nwindow unseen. tmux runs one invocation's commands before it reaps any\npane's program, and new-window leaves its pane current, so the option lands\non the new pane before its program can end (probed inside the server guard\nwith a program that exits at once). The window's script is now only\n`exec env -i`, so the pane no longer needs tmux's path.\n\nThe config loader and the daemon's check of a launch's agent parse with\nthe registry's startableAgentOf, so every border shares one rule. The CLI\nhelp names exit 69.\n"
         },
         {
           "sha": "fba8e1d3abcc509649638a253f208498f67482f8",
@@ -42,6 +34,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-19T18:18:14-07:00",
           "message": "fix(launch): an agent window starts in the session's environment alone and keeps itself on failure\n\nThe window's program now runs through a constant /bin/sh script that sets\nremain-on-exit on its own pane ($TMUX_PANE) before anything runs, then\nexecs `env -i` with the session's environment as assignments beside the\npane's TMUX and TMUX_PANE. tmux starts a pane in its server's environment\nand cannot clear it, so before this a variable the server held and the\nsession did not (CLAUDECODE, a stale CLAUDE_CONFIG_DIR) reached the agent,\nand the untargeted set-option landed on whichever pane was current.\n\n- One list of what a fresh agent must not inherit (daemon/fresh-agent),\n  used by the click window and the relaunch alike.\n- `cc-candybar launch` exits 69 (EX_UNAVAILABLE) when the agent ended well\n  but the bar lost the launch, apart from the agent's own failures.\n- The launch verb forwards the declared agent, not the clicked string.\n- The tray test runs the window's program for real and clicks through the\n  default menu's own actions; the loader's refusal of an agent candybar\n  cannot start is tested.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "18c19169094f8948e80c5019524cf3f219cfa9fc",
+      "timestamp": "2026-12-20T03:21:49.531Z",
+      "commits": [
+        {
+          "sha": "18c19169094f8948e80c5019524cf3f219cfa9fc",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-20T03:18:24Z",
+          "message": "chore(release): set `package.json` to 1.304.2\n\n## [1.304.2](https://github.com/promptctl/cc-candybar/compare/v1.304.1...v1.304.2) (2026-12-20)\n\n### Bug Fixes\n\n* **juiced:** a restart in tmux types into Claude's pane, not the active one ([#1178](https://github.com/promptctl/cc-candybar/issues/1178)) ([3f00669](https://github.com/promptctl/cc-candybar/commit/3f00669f371e2a1f8f6b314c4cf44da3860bd936))\n"
         }
       ]
     },
