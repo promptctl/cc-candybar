@@ -1,4 +1,4 @@
-import { controls } from "./controls";
+import { controls, type BarSurface } from "./controls";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import type { Cell, Display, Guide, Playback } from "../guide-api";
 import type { LiveSource } from "../activity";
@@ -22,11 +22,13 @@ export class Player {
   private dirty = false;
   private visible = true;
   private drawing = false;
+  private hoverOwner?: BarSurface;
 
   constructor(
     private guide: Guide,
     private show: (screen: Screen) => void,
     private tell: (message: string, persistent?: boolean) => void,
+    private openLink: (url: string) => void = url => window.open(url, "_blank", "noopener"),
   ) {}
 
   listen() {
@@ -62,17 +64,28 @@ export class Player {
     return notices;
   }
 
-  hover(display: Display, action: string | null) {
-    if (!display.current()) return;
+  hover(surface: BarSurface, action: string | null) {
+    // [LAW:no-ambient-temporal-coupling] A removed bar still owns its
+    // last hover until another surface takes over. It can release that
+    // hover on unmount, but cannot write to a replacement session.
+    const release = action === null && this.hoverOwner === surface;
+    if (!release && !surface.current()) return;
+    this.hoverOwner = action === null ? undefined : surface;
+    if (release && !surface.display.current()) return;
     void this.guide.hover(action)?.catch(error => {
-      if (display.current()) this.failed(error);
+      if (surface.current()) this.failed(error);
     });
   }
 
-  follow(display: Display, { url, internal, label }: NonNullable<Cell["link"]>) {
-    if (!display.current()) return;
+  // [LAW:single-enforcer] Picking a segment and following a link are
+  // explicit requests. Report a stale target for either. Passive hover
+  // updates can expire as the pointer stays still over a changing bar.
+  activate(surface: BarSurface, target: NonNullable<Cell["link"]> | (() => void)) {
+    if (!surface.current()) return this.tell("The bar changed. Choose the action again.");
+    if (typeof target === "function") return target();
+    const { url, internal, label } = target;
     if (!internal) {
-      if (/^https?:/i.test(url)) window.open(url, "_blank", "noopener");
+      if (/^https?:/i.test(url)) this.openLink(url);
       else this.tell(`This demo cannot open ${url}`);
       return;
     }
@@ -86,7 +99,7 @@ export class Player {
         if (generation !== this.generation) return;
         // A switch can report a destination failure before its click
         // returns. The old display cannot replace that notice with success.
-        if (!refused && display.current()) this.tell("Activated " + label);
+        if (!refused && surface.current()) this.tell("Activated " + label);
         this.refresh();
       },
       (error) => this.tell("Bar action failed. " + diagnosticMessage(error)),

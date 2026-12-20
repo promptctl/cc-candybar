@@ -7,8 +7,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-
-import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_GLYPH } from "../../src/config/glyph-library";
 import { ABOUT_TOGGLE } from "../../src/config/about-menu";
 import { TABS } from "../../src/config/menu-places";
 import { EDIT_TOGGLE_ACTION } from "../../src/config/loader/edit-mode";

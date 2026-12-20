@@ -10,13 +10,9 @@
 // out while it ran. A tick that was fast because it drew nothing is a failure.
 
 import fs from "node:fs";
-
 import { linksOf } from "../../../src/click/read.js";
 import { TAB_LABEL } from "../../../src/config/menu-places.js";
-import {
-  DOOR_CLOSE_GLYPH,
-  DOOR_GLYPH,
-} from "../../../src/config/disclosure.js";
+import { DOOR_CLOSE_GLYPH, DOOR_GLYPH } from "../../../src/config/glyph-library.js";
 import { describeFailure } from "../../../src/daemon/client-transport.js";
 import {
   rendererStatsOf,

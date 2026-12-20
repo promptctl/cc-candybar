@@ -1,3 +1,8 @@
+import {
+  SWATCHES_RANDOM,
+  CAROUSEL_NEXT,
+  CAROUSEL_PREV,
+} from "../config/glyph-library.js";
 // [LAW:one-type-per-behavior] The theme picker's row and the swatch it is made
 // of (brandon-theme-swatch-8v9r), as two template functions over the SAME
 // thing every picker shape ranges: one option-domain action, its resolved
@@ -42,7 +47,6 @@ import {
   type ActiveSegmentRef,
 } from "./active-segment.js";
 import { closeOn } from "./band-style.js";
-import { CAROUSEL_NEXT, CAROUSEL_PREV } from "./carousel.js";
 import { STEP_RANDOM, stepOffset, type OptionStep } from "./option-ring.js";
 import { swatchPaint } from "./option-paint.js";
 import {
@@ -54,8 +58,6 @@ import {
 } from "./picker.js";
 import { swatch } from "./swatch.js";
 import { refuseSurplus } from "../template-engine/optional-tail.js";
-
-export const SWATCHES_RANDOM = "?";
 
 // [LAW:no-silent-failure] Every reader of an option's palette — these two and
 // `{{ themePreview "applyAction" }}` — draws the palette an option would put

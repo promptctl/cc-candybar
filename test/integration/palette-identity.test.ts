@@ -20,14 +20,13 @@ import {
   getThemePalette,
   listThemePalettes,
 } from "@promptctl/rich-js";
-import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_GLYPH, SWATCH_GLYPH } from "../../src/config/glyph-library";
 import { TABS, type TabName } from "../../src/config/menu-places";
 import { sharedMenuStateKey } from "../../src/config/menu-keys";
 import { POLLED, SETTINGS_ANCHOR, SETTINGS_OPEN } from "../../src/config/settings-menu";
 import type { Frame } from "../../src/render/frame";
 import { runUnder } from "../helpers/frame";
 import { SETTINGS_NS } from "../../src/config/reserved-names";
-import { SWATCH_GLYPH } from "../../src/render/swatch";
 import { DECOR_HUES, SHADES, shadeRole, type RoleShade, type ShadeName } from "../../src/themes/decor";
 import { instantOf } from "../../src/utils/instant";
 import { doorClose } from "../helpers/door-close";

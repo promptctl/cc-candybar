@@ -1,6 +1,10 @@
-import { DOOR_GLYPH } from "./config/disclosure";
-import { HELP_GLYPH_CLOSED } from "./config/help";
-import { ADD_GLYPH, CONFIGURE_GLYPH, REMOVE_GLYPH } from "./config/edit-glyphs";
+import {
+  DOOR_GLYPH,
+  HELP_GLYPH_CLOSED,
+  ADD_GLYPH,
+  CONFIGURE_GLYPH,
+  REMOVE_GLYPH,
+} from "./config/glyph-library";
 import { NODE_FLAGS } from "./cli-flags";
 import { STARTABLE_AGENT_IDS } from "./agents/registry";
 import {

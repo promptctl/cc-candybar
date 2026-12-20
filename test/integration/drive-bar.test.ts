@@ -10,9 +10,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-
 import { cellLen } from "@promptctl/rich-js";
-
 import {
   describeLink,
   linksOf,
@@ -20,7 +18,7 @@ import {
   type Bar,
 } from "../../scripts/lib/drive-bar";
 import { scriptedPrograms } from "../../scripts/lib/draw-fixtures/fake-launcher";
-import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_GLYPH } from "../../src/config/glyph-library";
 import { reportingClock } from "../../src/daemon/task-throws";
 import { textOf } from "../../src/render/frame";
 import { checkoutAt } from "../helpers/checkout";

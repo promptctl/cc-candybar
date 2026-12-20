@@ -39,30 +39,6 @@ export const DISCLOSURE_CLOSED = "closed";
 // The member of a disclosure that has only one: the key reads open or closed.
 export const DISCLOSURE_OPEN = "open";
 
-// [LAW:one-type-per-behavior] The disclosure glyph vocabulary — one pair for the whole
-// bar so every disclosure reads the same (trailing the label/content it gates,
-// per pdu.8): collapsed ▸, expanded ▾.
-//
-// [LAW:one-source-of-truth] These are the AUTHORED default, never an emission.
-// Every disclosure splices them into the template it synthesizes — group sugar
-// (loader/layout.ts), the settings menu (settings-menu.ts) — and a
-// hand-authored config writes whichever glyph it likes, because the trigger's
-// text is a display bound at the call site like any other. Until
-// candybar-settings-ui-aok.4 `{{ menu }}` was the exception, appending ▸/▾ from
-// its own runtime where no author could see or decline it, which is how edit
-// mode's `+` came to render `+▸`.
-export const DISCLOSURE_GLYPH_CLOSED = "▸";
-export const DISCLOSURE_GLYPH_OPEN = "▾";
-
-// [LAW:one-source-of-truth] The glyph that CLOSES an open disclosure. The
-// picker body's ✕ has always been this; it lives here now because a trigger can
-// wear it too — edit mode's `+` does, since a `+` whose only open-state cue was
-// the ▸ this change removed would otherwise be indistinguishable from its
-// siblings (three insertion points render byte-identically when one is open,
-// and their dropped bodies are identical too, so row 0 is the only place the
-// answer can live). Two affordances, one meaning, one glyph.
-export const DISCLOSURE_GLYPH_CLOSE = "✕";
-
 // [LAW:one-source-of-truth] The theme role a body's or a picker's ✕ TEXT
 // wears, beside the glyph it colours: `warning`, since it closes one panel. A
 // ✕ keeps the role's hue and moves only its lightness, until it reads on the
@@ -70,24 +46,6 @@ export const DISCLOSURE_GLYPH_CLOSE = "✕";
 // dismisses the whole menu and is red, the theme's own error red wherever
 // one reads (`errorRedOn`, render/segment-color.ts).
 export const DISCLOSURE_CLOSE_ROLE: SemanticRole = "warning";
-
-// [LAW:one-source-of-truth] The global settings menu's own glyph — its whole
-// closed display by default, since the door binds a glyph / `✖` rather than a
-// label plus an arrow: one symbol per state, so the landmark never renders as
-// two. Open, the door rises to lead its own body's first row, so its close is
-// one column wide like the ✕ every other body leads with — the rows beneath
-// lead with that width's blank and stay aligned — and heavier, so the close
-// that dismisses the whole menu reads apart from a body's ✕.
-//
-// It lives HERE, beside the vocabulary it completes, rather than in
-// settings-menu.ts where the rest of that menu's spellings live, because the
-// CLI text that tells a user what to click (help-text.ts, install's success
-// message) must spell the same glyph the bar renders,
-// and settings-menu.ts already imports help-text.ts — homing it there would be
-// a cycle [LAW:one-way-deps]. Every consumer already imports this module for
-// the arrows, so this is downhill from all of them.
-export const DOOR_GLYPH = "🍫";
-export const DOOR_CLOSE_GLYPH = "✖";
 
 // [LAW:single-enforcer] THE display rule every multi-state trigger obeys: bind
 // one display per member, or ONE static display that shows in every state. It

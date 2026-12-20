@@ -29,21 +29,19 @@ import {
   EDIT_MODE_ARRANGE,
 } from "../../src/config/loader/edit-mode";
 import { SETTINGS_ANCHOR } from "../../src/config/settings-menu";
-import { HELP_GLYPH_CLOSED } from "../../src/config/help";
 import {
-  DISCLOSURE_CLOSED,
+  HELP_GLYPH_CLOSED,
   DISCLOSURE_GLYPH_CLOSE,
-} from "../../src/config/disclosure";
+  ADD_GLYPH,
+  CONFIGURE_GLYPH,
+  REMOVE_GLYPH,
+} from "../../src/config/glyph-library";
+import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
 import { EDIT_MODE_HELP, HELP_TEXT, RENDERER_HELP } from "../../src/help-text";
 import { effectsOf, landsAt } from "../helpers/click";
 import { buildRig } from "../helpers/rig";
 import type { DslConfig } from "../../src/config/dsl-types";
 import { EDIT_LIVE_DISPLAY } from "../../src/config/edit-chrome";
-import {
-  ADD_GLYPH,
-  CONFIGURE_GLYPH,
-  REMOVE_GLYPH,
-} from "../../src/config/edit-glyphs";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 
 const SID = sessionIdOf("s-help");

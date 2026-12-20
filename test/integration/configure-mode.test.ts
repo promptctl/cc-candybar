@@ -50,11 +50,7 @@ import {
   EDIT_CONFIGURE_KEY,
 } from "../../src/config/loader/edit-mode";
 import { placementSettingKey } from "../../src/config/edit-chrome";
-import {
-  ADD_GLYPH,
-  CONFIGURE_GLYPH,
-  REMOVE_GLYPH,
-} from "../../src/config/edit-glyphs";
+import { ADD_GLYPH, CONFIGURE_GLYPH, REMOVE_GLYPH } from "../../src/config/glyph-library";
 import {
   placementId,
   walkNodes,

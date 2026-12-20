@@ -11,9 +11,8 @@ import fs from "node:fs";
 import JSON5 from "json5";
 import os from "node:os";
 import path from "node:path";
-
 import { linksOf } from "../../src/click/read";
-import { DOOR_CLOSE_GLYPH, DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_CLOSE_GLYPH, DOOR_GLYPH } from "../../src/config/glyph-library";
 import {
   openFrameStream,
   type StreamEnd,

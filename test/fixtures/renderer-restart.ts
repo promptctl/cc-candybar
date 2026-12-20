@@ -1,4 +1,4 @@
-import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_GLYPH } from "../../src/config/glyph-library";
 
 // A segment with a setting and an author's menu, placed by its name.
 export const RESTART_CONFIG = `{

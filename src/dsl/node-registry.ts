@@ -1,3 +1,4 @@
+import { LOADING_GLYPH } from "../config/glyph-library.js";
 // [LAW:single-enforcer] THE node-type registry: the one place each layout node
 // kind's render-time behavior (compile + render) is defined, dispatched through a
 // single typed lookup. The walk is ONE uniform dispatch:
@@ -63,7 +64,6 @@ import {
   type PlacementEndcaps,
   type PlacementSeam,
 } from "../themes/policy.js";
-
 import { disclosureGate } from "../config/disclosure.js";
 import { splitCellsIntoLines } from "../render/split-lines.js";
 import type { Drop } from "../render/active-segment.js";
@@ -1153,10 +1153,6 @@ function drawnRows(
     })),
   };
 }
-
-// The glyph a placement whose value is not answered yet draws: the marker a
-// truncated cell already ends in.
-export const LOADING_GLYPH = "…";
 
 // [LAW:no-silent-failure] A placement whose value is not answered yet draws
 // where it stood in the view's last frame drawn from this source, so in a view

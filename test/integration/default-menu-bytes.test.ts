@@ -26,15 +26,14 @@ import { ansiOf, textOf } from "../../src/render/frame";
 import type { Frame } from "../../src/render/frame";
 import { linksOf, type DrawnLink } from "../../src/click/read";
 import { createEngine } from "@promptctl/go-template-js";
-
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
-import { ADD_GLYPH } from "../../src/config/edit-glyphs";
-import { EDIT_MODE_KEY } from "../../src/config/loader/edit-mode";
-import { EDIT_NS } from "../../src/config/reserved-names";
 import {
+  ADD_GLYPH,
   DISCLOSURE_GLYPH_CLOSED,
   DISCLOSURE_GLYPH_OPEN,
-} from "../../src/config/disclosure";
+} from "../../src/config/glyph-library";
+import { EDIT_MODE_KEY } from "../../src/config/loader/edit-mode";
+import { EDIT_NS } from "../../src/config/reserved-names";
 import { effectsOf, menuTriggerOf } from "../helpers/click";
 import { sharedMenuStateKey } from "../../src/config/menu-keys";
 import { buildRig } from "../helpers/rig";

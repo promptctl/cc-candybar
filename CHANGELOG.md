@@ -1,3 +1,13 @@
+## [1.303.0](https://github.com/promptctl/cc-candybar/compare/v1.302.0...v1.303.0) (2026-12-19)
+
+### Features
+
+* **renderers:** enable Juiced on macOS without tmux ([#1176](https://github.com/promptctl/cc-candybar/issues/1176)) ([ce9c4ad](https://github.com/promptctl/cc-candybar/commit/ce9c4ad7cb482589c3649f0fb62632c6ef5be385))
+
+### Bug Fixes
+
+* **site:** keep Candybar actions in sync with painted terminal readings ([#1180](https://github.com/promptctl/cc-candybar/issues/1180)) ([23a0413](https://github.com/promptctl/cc-candybar/commit/23a04133a356a3327600f1f0182af6b28da7932e))
+
 ## [1.302.0](https://github.com/promptctl/cc-candybar/compare/v1.301.0...v1.302.0) (2026-12-18)
 
 ### Features

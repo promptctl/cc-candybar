@@ -74,10 +74,7 @@ import {
 } from "./dsl-types.js";
 import {
   DISCLOSURE_CLOSED,
-  DISCLOSURE_GLYPH_OPEN,
   DISCLOSURE_OPEN,
-  DOOR_CLOSE_GLYPH,
-  DOOR_GLYPH,
   disclosureCycleAction,
   disclosureNode,
   disclosureStateVar,
@@ -87,6 +84,11 @@ import {
   openDisclosureRef,
   templateLiteral,
 } from "./disclosure.js";
+import {
+  DISCLOSURE_GLYPH_OPEN,
+  DOOR_CLOSE_GLYPH,
+  DOOR_GLYPH,
+} from "./glyph-library.js";
 import { LEVEL_KEY, levelMember } from "./view-level.js";
 import {
   EDIT_MODE_REF,
@@ -1123,7 +1125,6 @@ function settingsArtifacts(doorGlyph: string): MenuArtifacts {
     segments: {
       ...ABOUT.segments,
       // [LAW:one-source-of-truth] The door's glyph becomes ✖ when open.
-      // Keep About beside it in the same segment so any placement moves both.
       // Only the close action takes the theme's readable error red.
       [SETTINGS_ANCHOR]: {
         when: OUTSIDE_ARRANGE,
