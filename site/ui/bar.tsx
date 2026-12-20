@@ -166,7 +166,10 @@ export function Bar({ surface, player }: Props) {
   // A reading can change without ending the hover. Release the last one.
   const leave = useEffectEvent(() => player.hover(surface, null));
   useLayoutEffect(() => () => leave(), [player, display.lifetime, picking]);
-  useLayoutEffect(() => presentWindow(window, inkedBar(bar.current!), display, player), [display, player, picking]);
+  // [LAW:one-source-of-truth] A linked cell's button key carries whether it
+  // is available, so a settled change replaces its spans. Paint the spans
+  // React now holds, not the ones the last display mounted.
+  useLayoutEffect(() => presentWindow(window, inkedBar(bar.current!), display, player), [display, player, picking, settled]);
   const lines: readonly (readonly Part[])[] = pick ? display.fragments : display.lines;
   useWindowPreview(trail && !cells && display.current() ? display.lifetime : undefined, display.window?.preview, () => ({
     bar: bar.current!,

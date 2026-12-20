@@ -298,7 +298,7 @@ export async function switchRenderers(guide: Guide) {
     window.requestAnimationFrame = schedulePaint;
     await choose(web, "juiced statusline  ");
     late(performance.now());
-    closePaint?.();
+    closePaint();
     if (sampled || web.current()) throw Error("Retired graphical paint ran after the switch");
     if (!stage()) throw Error("A pending graphical tick prevented a switch");
     const outgoing = await draw();

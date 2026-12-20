@@ -1,26 +1,18 @@
-import type { DocumentVisibility } from "../../src/window-app/animation-scheduler";
-import { presentWindow, type InkedBar, type PresentationPage } from "../../site/ui/presentation";
-import type { Display } from "../../site/guide-api";
+import type { AnimationClock } from "../../src/window-app/animation-scheduler";
+import type { PanelRun } from "../../src/render/picture";
+import { presentWindow, type InkedBar } from "../../site/ui/presentation";
 
 // [LAW:behavior-not-structure] The guide's bar between full renders, on a
 // clock the test owns: what the visitor sees in each span, how often the
 // renderer is sampled, and when the page asks for a full render.
-
-interface Run { text: string; fg: string; bg?: string; clickable?: boolean }
 
 function page() {
   let now = 0;
   let ids = 0;
   const frames = new Map<number, () => void>();
   const timers = new Map<number, { at: number; tick: () => void }>();
-  const listeners = new Set<() => void>();
-  const document = {
-    visibilityState: "visible" as DocumentVisibility,
-    addEventListener: (_: string, listener: unknown) => listeners.add(listener as () => void),
-    removeEventListener: (_: string, listener: unknown) => listeners.delete(listener as () => void),
-  };
-  const win: PresentationPage = {
-    document,
+  const win: AnimationClock = {
+    document: { visibilityState: "visible" },
     requestAnimationFrame: (tick) => (frames.set(++ids, tick), ids),
     cancelAnimationFrame: (id) => frames.delete(id),
     setTimeout: (tick, delayMs) => (timers.set(++ids, { at: now + delayMs, tick }), ids),
@@ -37,10 +29,6 @@ function page() {
       const due = [...frames.values()];
       frames.clear();
       due.forEach(tick => tick());
-    },
-    show(visibility: DocumentVisibility) {
-      document.visibilityState = visibility;
-      listeners.forEach(listener => listener());
     },
     waiting: () => frames.size + timers.size,
   };
@@ -60,28 +48,34 @@ function bar(count: number) {
 }
 
 // A renderer view whose effect moves until `until`, then expires as the
-// drawn frame's sampler does: no sample past the end of its motion.
-function display(fitted: Run[], at: () => number, motion: { until: number; text?: (ms: number, i: number) => string }) {
+// drawn frame's sampler does: no sample past the end of its motion. Its
+// lifetime ends as the guide ends it, for a hidden tab or a newer draw.
+function display(
+  fitted: readonly PanelRun[],
+  at: () => number,
+  motion: { until: number; text?: (ms: number, i: number) => string; commit?: () => void },
+) {
   const samples: number[] = [];
-  const view = {
-    painted: undefined,
-    nextChangeMs: () => (motion.until > at() ? 0 : Infinity),
-    sample() {
-      const ms = at();
-      samples.push(ms);
-      if (ms >= motion.until) return undefined;
-      return {
-        rows: [{ runs: fitted.map((run, i) => ({ ...run, text: motion.text?.(ms, i) ?? run.text, fg: `hsl(${ms % 360} 80% 60%)` })) }],
-        nextChangeMs: 0,
-      };
+  let live = true;
+  const shown: Parameters<typeof presentWindow>[2] = {
+    window: {
+      painted: undefined,
+      nextChangeMs: () => (motion.until > at() ? 0 : Infinity),
+      sample() {
+        const ms = at();
+        samples.push(ms);
+        if (ms >= motion.until) return undefined;
+        return {
+          rows: [{ runs: fitted.map((run, i) => ({ ...run, text: motion.text?.(ms, i) ?? run.text, fg: `hsl(${ms % 360} 80% 60%)` })) }],
+          nextChangeMs: 0,
+          commit: motion.commit,
+        };
+      },
     },
-  };
-  const shown = {
-    window: view,
-    current: () => true,
+    current: () => live,
     lines: [fitted.map(run => ({ runs: [run] }))],
-  } as unknown as Display;
-  return { shown, samples };
+  };
+  return { shown, samples, end: () => void (live = false) };
 }
 
 function player() {
@@ -89,10 +83,10 @@ function player() {
   return { calls, player: { refresh: () => void calls.refresh++, failed: () => void calls.failed++ } };
 }
 
-const runs: Run[] = [
-  { text: " ✦ Opus ", fg: "#fff", bg: "#335" },
-  { text: "", fg: "#335" },
-  { text: " 🍫 ", fg: "#fff", bg: "#533", clickable: true },
+const runs: PanelRun[] = [
+  { text: " ✦ Opus ", fg: "#fff", bg: "#335", clickable: false, attrs: [] },
+  { text: "", fg: "#335", clickable: false, attrs: [] },
+  { text: " 🍫 ", fg: "#fff", bg: "#533", clickable: true, attrs: [] },
 ];
 
 test("a retained effect repaints each display frame from samples alone", () => {
@@ -137,7 +131,7 @@ test("a fresh input replaces the moving view at once and motion carries on from 
   const target = bar(runs.length);
   const before = display(runs, clock.now, { until: Infinity });
   const { calls, player: p } = player();
-  const close = presentWindow(clock.win, target.element, before.shown, p)!;
+  const close = presentWindow(clock.win, target.element, before.shown, p);
   clock.refresh();
   clock.refresh();
 
@@ -159,7 +153,7 @@ test("a glyph that keeps its width paints in place; one that changes width needs
   const glyph = display(runs, clock.now, { until: Infinity, text: (ms, i) => (i ? runs[i]!.text : ` ${spinner[(ms / 16) % 3]} Opus `) });
   const target = bar(runs.length);
   const { calls, player: p } = player();
-  const close = presentWindow(clock.win, target.element, glyph.shown, p)!;
+  const close = presentWindow(clock.win, target.element, glyph.shown, p);
   clock.refresh();
   clock.refresh();
   expect(target.spans[0]!.textContent).toBe(" ⠹ Opus ");
@@ -173,22 +167,20 @@ test("a glyph that keeps its width paints in place; one that changes width needs
   expect(clock.waiting()).toBe(0);
 });
 
-test("a hidden bar does no animation work and returns at the current moment without replaying missed frames", () => {
+test("a hidden tab stops motion, and the return paints the current moment without replaying missed frames", () => {
   const clock = page();
   const target = bar(runs.length);
   const moving = display(runs, clock.now, { until: Infinity });
   const { calls, player: p } = player();
-  const close = presentWindow(clock.win, target.element, moving.shown, p)!;
+  const close = presentWindow(clock.win, target.element, moving.shown, p);
   clock.refresh();
-  clock.show("hidden");
-  expect(clock.waiting()).toBe(0);
+  moving.end();
   for (let i = 0; i < 600; i++) clock.refresh();
   expect(moving.samples).toEqual([16]);
-  expect(calls.refresh).toBe(0);
+  expect(clock.waiting()).toBe(0);
+  expect(calls).toEqual({ refresh: 0, failed: 0 });
 
-  clock.show("visible");
-  expect(calls.refresh).toBe(1);
-  // The full render that answers the return draws at the current time.
+  // The player draws a new display for the returning visitor.
   const returned = display(runs, clock.now, { until: Infinity });
   close();
   presentWindow(clock.win, target.element, returned.shown, p);
@@ -197,15 +189,25 @@ test("a hidden bar does no animation work and returns at the current moment with
   expect(moving.samples).toEqual([16]);
 });
 
-test("a render that lands after the tab is hidden waits for the visitor to return", () => {
+test("a display whose lifetime ended before it mounted does no animation work", () => {
   const clock = page();
-  clock.show("hidden");
   const late = display(runs, clock.now, { until: Infinity });
+  late.end();
   const { calls, player: p } = player();
   presentWindow(clock.win, bar(runs.length).element, late.shown, p);
   for (let i = 0; i < 60; i++) clock.refresh();
   expect(clock.waiting()).toBe(0);
   expect(late.samples).toEqual([]);
-  clock.show("visible");
-  expect(calls.refresh).toBe(1);
+  expect(calls).toEqual({ refresh: 0, failed: 0 });
+});
+
+test("a frame that fails after sampling reaches the bar's warning and stops", () => {
+  const clock = page();
+  const broken = display(runs, clock.now, { until: Infinity, commit: () => { throw Error("commit failed"); } });
+  const { calls, player: p } = player();
+  presentWindow(clock.win, bar(runs.length).element, broken.shown, p);
+  clock.refresh();
+  clock.refresh();
+  expect(calls).toEqual({ refresh: 0, failed: 1 });
+  expect(clock.waiting()).toBe(0);
 });

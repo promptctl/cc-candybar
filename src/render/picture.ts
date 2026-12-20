@@ -33,8 +33,9 @@ export function runColors(run: PaintedRun, palette?: Palette) {
     : { color: ink, backgroundColor: run.bg };
 }
 
-// [LAW:effects-at-boundaries] Clear the previous background explicitly in
-// both the fitted DOM and a later paint of the same span.
+// [LAW:one-source-of-truth] One mapping colours a span for both the fitted
+// DOM and a later sampled paint of it. It always names a background, so a
+// paint clears the one before it.
 export function cssColors(run: PaintedRun) {
   const { color, backgroundColor } = runColors(run);
   return { color, backgroundColor: backgroundColor ?? "transparent" };
