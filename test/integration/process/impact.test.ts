@@ -8,9 +8,10 @@ import { testDir } from "../../helpers/test-end";
 
 const phase = (name: string) => path.resolve("test/browser", name);
 
-// [LAW:no-ambient-temporal-coupling] Each page runs its phases inside one
-// virtual-time budget, and a phase's waits on real work spend more of it on
-// a slower machine. So the phases are split across pages, and each page
+// [LAW:no-ambient-temporal-coupling] exception: each page runs its phases
+// inside one virtual-time budget, and a phase's waits on real work spend
+// more of it on a slower machine, so landing still depends on the machine.
+// The phases are split across pages to leave headroom, and each page
 // reports which phase it is in and how much virtual time it took, so an
 // overrun names its phase and every run shows its headroom.
 async function land(chain: string) {
