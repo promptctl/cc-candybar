@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1189",
+      "ref": "refs/pull/1189/merge",
+      "sha": "7b049a640bee20c4d6d9c60933a121e83e7a75a4",
+      "timestamp": "2026-12-20T06:05:06.792Z",
+      "commits": [
+        {
+          "sha": "7b049a640bee20c4d6d9c60933a121e83e7a75a4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T23:01:22-07:00",
+          "message": "Merge 3467d2b4b9e59210f84a1125cd068aedcc957b05 into e98a1c2c54bf65e7fa6d32d5c04538c659c9765f\n"
+        },
+        {
+          "sha": "3467d2b4b9e59210f84a1125cd068aedcc957b05",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T23:01:03-07:00",
+          "message": "feat(client): draw a backup statusline from the hook when the daemon gives no frame\n\nA tick the daemon does not answer showed only the failure's line, or on the\nnative client a saved earlier frame. Each client now draws one backup row\nitself, from that tick's hook alone (the directory's name, the model, the\ncontext used), above the failure's line. The failure's line stays whole.\n\nBoth runtimes draw the same bytes: one case table both suites assert, and\ncheck-protocol rows for the two literals. Hook text passes the diagnostic\nsanitizer before it reaches the terminal, and a hook holding none of the\npieces draws no row.\n\nThe native client's saved frame keeps its place where a host is starting or\nlate; the backup row fills it when no frame is saved, and on a refused start\nor a permanent failure. The setup preview reads the waiting and timeout\nlines at the end of an answer, under those rows.\n\nTicket: candybar-daemon-health-ajx0.33z\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "d11ae0795a6dab9a19b7fe884d8d30b8e08a21be",
