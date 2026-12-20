@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1186",
+      "ref": "refs/pull/1186/merge",
+      "sha": "10a589b1cc974d7bdef67bb41c101e79bab36f25",
+      "timestamp": "2026-12-20T03:46:44.756Z",
+      "commits": [
+        {
+          "sha": "10a589b1cc974d7bdef67bb41c101e79bab36f25",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T20:45:09-07:00",
+          "message": "Merge 2dc0b4a173cd3035bd92c476824b6e2a308e109e into 18c19169094f8948e80c5019524cf3f219cfa9fc\n"
+        },
+        {
+          "sha": "2dc0b4a173cd3035bd92c476824b6e2a308e109e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T20:44:38-07:00",
+          "message": "test(site): hold the browser painter's fakes to the real sampler\n\nA settled view reports no next change and returns no sample. A glyph\ninside an action holds still while a plain spinner turns. The painter's\nunit tests assume both facts, so the real guide checks them.\n\nRefs candybar-browser-motion-5qef.20z\n"
+        },
+        {
+          "sha": "3903507b1b4d0d7b25b9146801da3e58091838fa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T20:40:58-07:00",
+          "message": "test(site): prove the guide's bar animates between agent events on a page clock\n\nThe guide's WebKit bar already samples the renderer on display callbacks,\nstops once an effect settles and pauses in a hidden tab. Nothing outside a\nbrowser could check that, because the painter read the ambient window and\ndocument.\n\nThe painter now takes the page and the spans it inks as arguments, the\nsame seam the scheduler already gives its clock. Unit tests on a held\nclock cover a retained effect, its expiration, a fresh input\nmid-motion, a glyph that keeps or changes its width, and hide and resume\nwithout replaying missed frames. A Chrome step mounts a moving wheel\nover emoji and powerline edges. It checks that every span keeps its\nfitted text and width, shows the renderer's sampled ink and background,\nand that motion alone asks for no full render.\n\nThe run-to-CSS colour mapping moves beside the run colours it wraps, so a\ntest can import the painter without a React module.\n\nRefs candybar-browser-motion-5qef.20z\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1182",
       "ref": "refs/pull/1182/merge",
       "sha": "5df6cecbafd2e8406d614310a471f716183fe769",
