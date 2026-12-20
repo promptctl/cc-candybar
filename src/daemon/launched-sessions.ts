@@ -254,27 +254,24 @@ export class LaunchedSessions {
     return ADMITTED;
   }
 
-  // [LAW:one-source-of-truth] The claim a report makes on its pane. A session
-  // a launch holds is claimed by the launched process, the one known to stand
-  // in the pane. A report from a process of a launch's agent claims the
-  // session that launch holds, or nothing, whichever session it named: the
-  // host replays requests from sessions the agent has left. A session nobody
-  // launched claims through the process its sighting names.
+  // [LAW:one-source-of-truth] The claim a report makes on its pane, judged
+  // by the agent that sent it, since a pane shows the agent standing in it
+  // whoever holds the session. A report from a process of a launch's agent
+  // claims the session that agent is in, through the launched process, the
+  // one known to stand in the pane, whichever session it named: the host
+  // replays requests from sessions the agent has left. Any other report
+  // claims through the process its sighting names.
   claimOf(
     sighting: Pick<SessionSighting, "sessionId" | "pid">,
     launchId: string | undefined,
   ): SourceClaim | null {
-    const holder = this.holding(sighting.sessionId);
-    if (holder !== undefined)
-      return { sid: sighting.sessionId, pid: holder.pid };
     const own = this.agentsLaunch(launchId, sighting.pid);
-    if (own !== undefined) {
-      const session = this.heldBy(own);
-      return session === null ? null : { sid: session, pid: own.pid };
-    }
-    return sighting.pid === undefined
-      ? null
-      : { sid: sighting.sessionId, pid: sighting.pid };
+    const at = own?.at ?? null;
+    return own !== undefined && at !== null
+      ? { sid: at.session, pid: own.pid }
+      : sighting.pid === undefined
+        ? null
+        : { sid: sighting.sessionId, pid: sighting.pid };
   }
 
   // Whether a launch holds this session, which stays while its agent runs,
@@ -283,25 +280,26 @@ export class LaunchedSessions {
     return this.holding(session) !== undefined;
   }
 
-  // Takes a session from whichever launch holds it, leaving it to none, and
-  // returns what calls that off. A restart does this before it ends the
-  // session's agent, so the old launch's end, which comes as that agent
-  // exits, cannot end the session the restart starts again and holds next,
-  // and the old agent's last reports cannot bring it back into the old
-  // launch. A restart called off before its new agent started gives the
-  // session back to its launch if its agent is still in it, as though the
-  // agent came to it now: the launch holds it again unless another launch
-  // came to it meanwhile, and ends it at once if its agent has ended.
-  release(session: SessionId): UndoRelease {
-    const launch = this.holding(session);
-    if (launch === undefined) return NOTHING_RELEASED;
+  // Takes a session from the launch of the agent a restart is about to end,
+  // and returns what calls that off. A restart does this before it ends the
+  // agent, so the old launch's end, which comes as that agent exits, cannot
+  // end the session the restart starts again and holds next, and the old
+  // agent's last reports cannot bring it back into the old launch. A restart
+  // called off before its new agent started gives the session back to that
+  // launch if its agent is still in it, which ends it at once if its agent
+  // has ended meanwhile.
+  release(
+    session: SessionId,
+    agent: { readonly pid: number; readonly launchId: string | undefined },
+  ): UndoRelease {
+    const launch = this.agentsLaunch(agent.launchId, agent.pid);
+    if (launch?.at?.session !== session) return NOTHING_RELEASED;
     launch.released = new Set([...launch.released, session]);
     return () => {
       launch.released = without(launch.released, session);
-      const at = launch.at;
-      if (at?.session !== session) return;
-      launch.at = { ...at, since: ++this.order };
-      this.arrived(launch, session);
+      return launch.at?.session === session
+        ? this.arrived(launch, session)
+        : this.leftOut(launch, session, "its agent has gone elsewhere");
     };
   }
 
@@ -427,10 +425,30 @@ export class LaunchedSessions {
   // launch already placed its agent by says nothing new of where it is.
   private placed(launch: Launch, { session, heard }: Sighted): void {
     const at = launch.at;
-    if (at !== null && heard <= at.heard) return;
+    if (at !== null && heard <= at.heard)
+      return this.leftOut(launch, session, "its agent reported since");
     const since = at !== null && at.session === session ? at.since : heard;
     launch.at = { session, heard, since };
-    if (since === heard) this.arrived(launch, session);
+    if (since !== heard) return;
+    this.arrived(launch, session);
+    if (at !== null) this.passedOn(at.session, launch);
+  }
+
+  // [LAW:nothing-unseen] A session a launch's agent left or ended in passes
+  // to the standing launch whose agent came to it next, if one did, and the
+  // log says so.
+  private passedOn(session: SessionId, from: Launch): Launch | undefined {
+    const heir = this.holding(session);
+    if (heir !== undefined)
+      this.deps.log(
+        "info",
+        eventLine("launch took session", [
+          ["sid", session],
+          ["launch", heir.id],
+          ["from", from.id],
+        ]),
+      );
+    return heir;
   }
 
   // What a session the launch's agent came to does to it. A session a
@@ -457,6 +475,7 @@ export class LaunchedSessions {
         );
         return;
       case "ended":
+        this.leftOut(launch, session, "its agent has ended");
         this.deps.ended(new Set([session]));
         return;
       case "let-go":
@@ -504,15 +523,19 @@ export class LaunchedSessions {
     if (verdict.live) {
       launch.phase = { kind: "let-go" };
       this.launches.delete(launch.id);
-      return;
-    }
-    launch.phase = {
-      kind: "ended",
-      until: this.deps.clock.monotonic() + SESSION_SWEEP_MS,
-    };
-    // A session another launch's agent is in too passes to that launch, and
-    // ends only with the last launched agent in it.
-    this.deps.ended(new Set(held !== null && !this.holds(held) ? [held] : []));
+    } else
+      launch.phase = {
+        kind: "ended",
+        until: this.deps.clock.monotonic() + SESSION_SWEEP_MS,
+      };
+    // A session another standing launch's agent is in too passes to that
+    // launch. Otherwise an ended launch's session ends with it, and a let-go
+    // launch's by its silence.
+    const heir = held === null ? undefined : this.passedOn(held, launch);
+    if (!verdict.live)
+      this.deps.ended(
+        new Set(held !== null && heir === undefined ? [held] : []),
+      );
   }
 }
 

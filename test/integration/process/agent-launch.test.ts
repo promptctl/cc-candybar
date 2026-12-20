@@ -14,6 +14,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
+import { logLines } from "../../../scripts/lib/daemon/log";
 import { systemTimekeeper } from "../../../scripts/lib/system-clock";
 import {
   STARTABLE_AGENTS,
@@ -89,14 +90,11 @@ async function proofSession() {
     daemonEnv.env,
     daemonAt(path.join(process.cwd(), "dist", "index.mjs")),
   );
-  const logPath = path.join(daemonEnv.stateDir, "daemon.log");
-  const daemonLog = () =>
-    fs.existsSync(logPath) ? fs.readFileSync(logPath, "utf8") : "";
   // [LAW:nothing-unseen] Whatever wait fails, the failure says what the
   // daemon logged meanwhile.
-  quotedInFailure(`what the daemon logged to ${logPath}`, {
-    mark: () => daemonLog().split("\n").length - 1,
-    since: (mark) => daemonLog().split("\n").slice(mark),
+  quotedInFailure("what the daemon logged", {
+    mark: () => logLines(daemonEnv.env).length,
+    since: (mark) => logLines(daemonEnv.env).slice(mark),
   });
   const workspace = path.join(root, "workspace");
   fs.mkdirSync(workspace, { recursive: true });
@@ -108,7 +106,10 @@ async function proofSession() {
   const command = path.join(stubs, "cc-candybar");
   fs.writeFileSync(
     command,
-    `#!/bin/sh\nexec ${launchCommand.slice(0, -1).map((word) => `'${word}'`).join(" ")} "$@"\n`,
+    `#!/bin/sh\nexec ${launchCommand
+      .slice(0, -1)
+      .map((word) => `'${word}'`)
+      .join(" ")} "$@"\n`,
     { mode: 0o755 },
   );
   // The clicked session's environment, the stubs first on its PATH.
@@ -124,14 +125,33 @@ async function proofSession() {
   // that died, say) acts on the panes the launches open and close.
   await run(
     "tmux",
-    ["-L", TMUX_SERVER, "-f", "/dev/null", "new-session", "-d", "-s", "proof", "-x", "100", "-y", "30", "-c", workspace],
+    [
+      "-L",
+      TMUX_SERVER,
+      "-f",
+      "/dev/null",
+      "new-session",
+      "-d",
+      "-s",
+      "proof",
+      "-x",
+      "100",
+      "-y",
+      "30",
+      "-c",
+      workspace,
+    ],
     { env },
   );
   // A client on the session, so its window is shown: the bar paints only
   // for panes a person could see.
-  const client = spawn("tmux", ["-L", TMUX_SERVER, "-C", "attach-session", "-t", "proof"], {
-    stdio: ["pipe", "pipe", "pipe"],
-  });
+  const client = spawn(
+    "tmux",
+    ["-L", TMUX_SERVER, "-C", "attach-session", "-t", "proof"],
+    {
+      stdio: ["pipe", "pipe", "pipe"],
+    },
+  );
   atTestEnd("the proof tmux client", async () => {
     client.kill("SIGKILL");
   });
@@ -143,15 +163,23 @@ async function proofSession() {
     truecolor: null,
   };
   const ending = new AbortController();
-  atTestEnd("the launcher the ▶ button opens windows with", () => ending.abort());
+  atTestEnd("the launcher the ▶ button opens windows with", () =>
+    ending.abort(),
+  );
   const button = {
     launcher: systemLauncher(
-      { inherited: process.env, signal: ending.signal, stats: UNMETERED, observeWarnings: () => {} },
+      {
+        inherited: process.env,
+        signal: ending.signal,
+        stats: UNMETERED,
+        observeWarnings: () => {},
+      },
       systemTimekeeper,
     ),
     environmentOf: () => ({ kind: "ok", value: sessionEnv }) as const,
   };
-  const windows = async () => (await tmux("list-windows", "-a", "-F", "#{window_id}")).split("\n");
+  const windows = async () =>
+    (await tmux("list-windows", "-a", "-F", "#{window_id}")).split("\n");
   return {
     // `agent` launched from the clicked session's ▶ button, through the
     // button's own opener: the window it opens beside the clicked session's,
@@ -177,7 +205,10 @@ async function proofSession() {
     // [LAW:no-ambient-temporal-coupling] The daemon writes its line on its
     // own turn, so a test waits for it.
     logged: (line: RegExp) =>
-      eventually(async () => line.test(daemonLog()), `the daemon to log ${line}`),
+      eventually(
+        async () => logLines(daemonEnv.env).some((l) => line.test(l)),
+        `the daemon to log ${line}`,
+      ),
   };
 }
 
@@ -186,7 +217,8 @@ async function barBeside(paneId: string): Promise<string> {
   let panes: string[] = [];
   await eventually(
     async () => (panes = await windowOf(paneId)).length === 2,
-    () => `the bar pane to open beside ${paneId}; its window holds ${panes.join(" ")}`,
+    () =>
+      `the bar pane to open beside ${paneId}; its window holds ${panes.join(" ")}`,
   );
   return panes.find((pane) => pane !== paneId)!;
 }
@@ -195,12 +227,23 @@ async function barBeside(paneId: string): Promise<string> {
 // does while it runs.
 async function answers(paneId: string, line: string): Promise<void> {
   await tmux("send-keys", "-t", paneId, line, "Enter");
-  const [rows, cols] = (await tmux("display-message", "-p", "-t", paneId, "#{pane_height} #{pane_width}")).split(" ");
+  const [rows, cols] = (
+    await tmux(
+      "display-message",
+      "-p",
+      "-t",
+      paneId,
+      "#{pane_height} #{pane_width}",
+    )
+  ).split(" ");
   let shown = "";
   await eventually(
     async () =>
-      (shown = await tmux("capture-pane", "-p", "-t", paneId)).includes(`got:${line} size:${rows} ${cols}`),
-    () => `the agent in ${paneId} to answer what was typed; the pane shows: ${JSON.stringify(shown)}`,
+      (shown = await tmux("capture-pane", "-p", "-t", paneId)).includes(
+        `got:${line} size:${rows} ${cols}`,
+      ),
+    () =>
+      `the agent in ${paneId} to answer what was typed; the pane shows: ${JSON.stringify(shown)}`,
   );
 }
 
@@ -212,13 +255,21 @@ async function interrupted(paneId: string, bar: string): Promise<void> {
   let status = "";
   await eventually(
     async () =>
-      (status = await tmux("display-message", "-p", "-t", paneId, "#{pane_dead} #{pane_dead_status}")) === "1 130",
-    () => `the launch in ${paneId} to exit with 130; tmux says dead and status: ${status}`,
+      (status = await tmux(
+        "display-message",
+        "-p",
+        "-t",
+        paneId,
+        "#{pane_dead} #{pane_dead_status}",
+      )) === "1 130",
+    () =>
+      `the launch in ${paneId} to exit with 130; tmux says dead and status: ${status}`,
   );
   let panes: string[] = [];
   await eventually(
     async () => !(panes = await panesOf("-a")).includes(bar),
-    () => `the bar pane ${bar} beside ${paneId} to close; the server holds ${panes.join(" ")}`,
+    () =>
+      `the bar pane ${bar} beside ${paneId} to close; the server holds ${panes.join(" ")}`,
   );
 }
 
@@ -249,11 +300,15 @@ test("an agent that is not there is said at once, with a shell's status", () => 
   const root = testDir("ccb-launch-missing-");
   const empty = path.join(root, "bin");
   fs.mkdirSync(empty);
-  const ran = spawnSync(launchCommand[0]!, [...launchCommand.slice(1), "claude-code"], {
-    env: { ...process.env, PATH: empty },
-    cwd: root,
-    encoding: "utf8",
-  });
+  const ran = spawnSync(
+    launchCommand[0]!,
+    [...launchCommand.slice(1), "claude-code"],
+    {
+      env: { ...process.env, PATH: empty },
+      cwd: root,
+      encoding: "utf8",
+    },
+  );
   expect(ran.status).toBe(127);
   expect(ran.stderr).toContain(
     "cc-candybar launch: could not start Claude Code: claude is not on PATH",
@@ -266,11 +321,15 @@ test("a program found that cannot run is said at once, with a shell's status", (
   fs.mkdirSync(bin);
   // There, and not executable.
   fs.writeFileSync(path.join(bin, "claude"), "#!/bin/sh\n", { mode: 0o644 });
-  const ran = spawnSync(launchCommand[0]!, [...launchCommand.slice(1), "claude-code"], {
-    env: { ...process.env, PATH: bin },
-    cwd: root,
-    encoding: "utf8",
-  });
+  const ran = spawnSync(
+    launchCommand[0]!,
+    [...launchCommand.slice(1), "claude-code"],
+    {
+      env: { ...process.env, PATH: bin },
+      cwd: root,
+      encoding: "utf8",
+    },
+  );
   expect(ran.status).toBe(126);
   expect(ran.stderr).toContain(
     "cc-candybar launch: could not start Claude Code: claude cannot be run (EACCES)",
@@ -283,7 +342,11 @@ test("a directory that is not there is said at once, blaming the directory and n
   const ran = spawnSync(
     launchCommand[0]!,
     [...launchCommand.slice(1), "claude-code", missing],
-    { env: { ...process.env, PATH: stubAgent(root) }, cwd: root, encoding: "utf8" },
+    {
+      env: { ...process.env, PATH: stubAgent(root) },
+      cwd: root,
+      encoding: "utf8",
+    },
   );
   expect(ran.status).toBe(1);
   expect(ran.stderr).toContain(

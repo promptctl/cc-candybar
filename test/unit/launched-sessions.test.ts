@@ -72,9 +72,12 @@ const LAUNCHED: LaunchFacts = {
 };
 const HELD: LaunchFacts = { ...LAUNCHED, born: null };
 const RELAUNCHED: LaunchFacts = { ...LAUNCHED, pid: 200, launchId: "L2" };
+// The agent a restart ends: the launched process, as its last request names
+// it.
+const RESTARTED = { pid: LAUNCHED_PID, launchId: "L1" };
 
 describe("a launch's claim on its pane", () => {
-  test("is the launched process's, under the session it came to last, whichever of its agent's processes reported", async () => {
+  test("is the launched process's, under the session its agent is in, whichever of its agent's processes reported", async () => {
     const { owner, report } = launches();
     await owner.hold(LAUNCHED);
     await report("born", "L1");
@@ -195,7 +198,7 @@ describe("a launch's end", () => {
   test("leaves a session a restart released, even when its old agent reports it after", async () => {
     const { owner, ended, detached, report } = launches();
     const close = await owner.hold(LAUNCHED);
-    owner.release(sid("born"));
+    owner.release(sid("born"), RESTARTED);
     await report("born", "L1");
     expect(owner.holds(sid("born"))).toBe(false);
     close();
@@ -208,13 +211,13 @@ describe("a launch's end", () => {
   test("counts the launch while it stands, though a restart took its only session", async () => {
     const { owner } = launches();
     await owner.hold(LAUNCHED);
-    owner.release(sid("born"));
+    owner.release(sid("born"), RESTARTED);
     expect(owner.size).toBe(1);
   });
 });
 
 describe("a process of the launch's agent it has not seen", () => {
-  test("is answered at once, and the last session it reported while being read joins after", async () => {
+  test("is answered at once, and the last session it reported while being read places its agent after", async () => {
     let parent: (pid: number) => void = () => {};
     const probe: ProcessProbe = {
       ...machine(),
@@ -225,7 +228,7 @@ describe("a process of the launch's agent it has not seen", () => {
     };
     const { owner, detached } = launches(probe);
     await owner.hold(LAUNCHED);
-    owner.release(sid("born"));
+    owner.release(sid("born"), RESTARTED);
     expect(owner.admit({ sessionId: sid("a"), pid: AGENT }, "L1").kind).toBe(
       "admitted",
     );
@@ -266,11 +269,11 @@ describe("a process of the launch's agent it has not seen", () => {
 });
 
 describe("a process whose parents cannot be read", () => {
-  test("is said, and read again at its next report, joining once it can be told", async () => {
+  test("is said, and read again at its next report, placing its agent once it can be told", async () => {
     const probe = fakeProbe();
     const { owner, lines, report } = launches(probe);
     await owner.hold(LAUNCHED);
-    owner.release(sid("born"));
+    owner.release(sid("born"), RESTARTED);
     await report("cleared", "L1");
     expect(owner.holds(sid("cleared"))).toBe(false);
     expect(
@@ -312,12 +315,7 @@ describe("a hold", () => {
     close();
     await Promise.all(detached);
     expect(ended.flat()).toEqual([]);
-    expect(owner.claimOf({ sessionId: sid("born"), pid: AGENT }, "L1")).toEqual(
-      {
-        sid: "born",
-        pid: 200,
-      },
-    );
+    expect(owner.holds(sid("born"))).toBe(true);
   });
 
   test("says nothing of where its agent is: a launch it opens holds nothing until its agent reports", async () => {
@@ -358,7 +356,7 @@ describe("a hold", () => {
     expect(ended).toEqual([["cleared"]]);
   });
 
-  test("stands before its process's start time is read, so a report meanwhile joins it", async () => {
+  test("stands before its process's start time is read, so a report meanwhile places its agent", async () => {
     let read: (r: StartTimeRead) => void = () => {};
     const probe: ProcessProbe = {
       ...machine(),
@@ -379,7 +377,7 @@ describe("a restart called off", () => {
     probe.start(LAUNCHED_PID, null);
     const { owner, ended, detached } = launches(probe);
     const close = await owner.hold(LAUNCHED);
-    const undo = owner.release(sid("born"));
+    const undo = owner.release(sid("born"), RESTARTED);
     undo();
     expect(owner.holds(sid("born"))).toBe(true);
     probe.end(LAUNCHED_PID);
@@ -391,8 +389,8 @@ describe("a restart called off", () => {
   test("is not undone by its launcher reconnecting: the hold leaves the session out, and the launch's end leaves it alone", async () => {
     const { owner, ended, detached } = launches();
     const first = await owner.hold(LAUNCHED);
-    owner.release(sid("born"));
-    // The old launcher reconnects and names the session it was born as.
+    owner.release(sid("born"), RESTARTED);
+    // The old launcher reconnects.
     const second = await owner.hold(LAUNCHED);
     expect(owner.holds(sid("born"))).toBe(false);
     first();
@@ -404,7 +402,7 @@ describe("a restart called off", () => {
   test("after its launcher reconnected gives the session back to the one launch", async () => {
     const { owner, report } = launches();
     await owner.hold(LAUNCHED);
-    const undo = owner.release(sid("born"));
+    const undo = owner.release(sid("born"), RESTARTED);
     await owner.hold(LAUNCHED);
     undo();
     expect(owner.holds(sid("born"))).toBe(true);
@@ -415,7 +413,7 @@ describe("a restart called off", () => {
   test("after its old agent exited ends the session then", async () => {
     const { owner, ended, detached, report } = launches();
     const close = await owner.hold(LAUNCHED);
-    const undo = owner.release(sid("born"));
+    const undo = owner.release(sid("born"), RESTARTED);
     close();
     await Promise.all(detached);
     expect(ended.flat()).toEqual([]);
@@ -430,7 +428,7 @@ describe("a restart called off", () => {
     probe.start(LAUNCHED_PID, null);
     const { owner, ended, detached, lines } = launches(probe);
     const close = await owner.hold(LAUNCHED);
-    const undo = owner.release(sid("born"));
+    const undo = owner.release(sid("born"), RESTARTED);
     close();
     await Promise.all(detached);
     undo();
@@ -443,19 +441,26 @@ describe("a restart called off", () => {
     ).toBe(true);
   });
 
-  test("after another launch took the session leaves it with that launch", async () => {
-    const { owner, ended } = launches();
+  // Two live agents in one session leave it with the launch whose agent came
+  // to it first, a restart called off or not.
+  test("after another launch's agent came to the session gives it back to the launch whose agent came first", async () => {
+    const { owner, ended, detached } = launches();
     await owner.hold(LAUNCHED);
-    const undo = owner.release(sid("born"));
-    await owner.hold(RELAUNCHED);
+    const undo = owner.release(sid("born"), RESTARTED);
+    const closeOther = await owner.hold(RELAUNCHED);
     undo();
-    expect(owner.claimOf({ sessionId: sid("born"), pid: AGENT }, "L1")).toEqual(
-      {
-        sid: "born",
-        pid: 200,
-      },
-    );
-    expect(ended).toEqual([]);
+    // The other launch's agent ends: the session stays with the first.
+    closeOther();
+    await Promise.all(detached);
+    expect(ended.flat()).toEqual([]);
+    expect(owner.holds(sid("born"))).toBe(true);
+  });
+
+  test("of an agent no launch knows takes nothing from the launch that holds the session", async () => {
+    const { owner } = launches();
+    await owner.hold(LAUNCHED);
+    owner.release(sid("born"), { pid: 777, launchId: undefined });
+    expect(owner.holds(sid("born"))).toBe(true);
   });
 });
 
@@ -593,13 +598,12 @@ describe("launches standing side by side", () => {
       `launch left session out sid=born launch=L5 why="launch L1's agent is in it"`,
     ]);
     expect(owner.holds(sid("agy-born"))).toBe(false);
-    expect(
-      owner.claimOf({ sessionId: sid("born"), pid: BESIDE_AGENT }, "L5"),
-    ).toEqual({ sid: "born", pid: LAUNCHED_PID });
-    // The host replays the request of the session it left.
-    expect(
-      owner.claimOf({ sessionId: sid("agy-born"), pid: BESIDE_AGENT }, "L5"),
-    ).toBeNull();
+    // Its pane shows its own agent, in the session it went to, whichever
+    // session the request named: the host replays the one it left.
+    for (const named of ["born", "agy-born"])
+      expect(
+        owner.claimOf({ sessionId: sid(named), pid: BESIDE_AGENT }, "L5"),
+      ).toEqual({ sid: "born", pid: BESIDE.pid });
     probe.end(BESIDE.pid);
     closeAgy();
     await Promise.all(detached);
@@ -607,37 +611,37 @@ describe("launches standing side by side", () => {
     expect(owner.holds(sid("born"))).toBe(true);
   });
 
-  test("an agent that came second to a session holds it once the first one's agent leaves", async () => {
-    const { owner, ended, detached, report, probe } = sideBySide();
+  test("an agent that came second to a session holds it once the first one's agent leaves, and the log says so", async () => {
+    const { owner, ended, detached, lines, report, probe } = sideBySide();
     const close = await owner.hold(LAUNCHED);
-    await owner.hold(BESIDE);
+    const closeAgy = await owner.hold(BESIDE);
     await report("born", "L5", BESIDE_AGENT);
-    expect(
-      owner.claimOf({ sessionId: sid("born"), pid: BESIDE_AGENT }, "L5"),
-    ).toEqual({ sid: "born", pid: LAUNCHED_PID });
     await report("away", "L1");
-    expect(
-      owner.claimOf({ sessionId: sid("born"), pid: BESIDE_AGENT }, "L5"),
-    ).toEqual({ sid: "born", pid: BESIDE.pid });
+    expect(lines).toContain("launch took session sid=born launch=L5 from=L1");
     probe.end(LAUNCHED_PID);
     close();
     await Promise.all(detached);
     expect(ended).toEqual([["away"]]);
-    expect(owner.holds(sid("born"))).toBe(true);
+    probe.end(BESIDE.pid);
+    closeAgy();
+    await Promise.all(detached);
+    expect(ended).toEqual([["away"], ["born"]]);
   });
 
-  test("a session two agents are in passes to the second when the first one's agent ends, and does not end", async () => {
-    const { owner, ended, detached, report, probe } = sideBySide();
+  test("a session two agents are in passes to the second when the first one's agent ends, and ends with the second", async () => {
+    const { owner, ended, detached, lines, report, probe } = sideBySide();
     const close = await owner.hold(LAUNCHED);
-    await owner.hold(BESIDE);
+    const closeAgy = await owner.hold(BESIDE);
     await report("born", "L5", BESIDE_AGENT);
     probe.end(LAUNCHED_PID);
     close();
     await Promise.all(detached);
     expect(ended.flat()).toEqual([]);
-    expect(
-      owner.claimOf({ sessionId: sid("born"), pid: BESIDE_AGENT }, "L5"),
-    ).toEqual({ sid: "born", pid: BESIDE.pid });
+    expect(lines).toContain("launch took session sid=born launch=L5 from=L1");
+    probe.end(BESIDE.pid);
+    closeAgy();
+    await Promise.all(detached);
+    expect(ended.flat()).toEqual(["born"]);
   });
 
   test("a request its agent sent from a session it has left claims the launch's pane for the session its agent is in", async () => {

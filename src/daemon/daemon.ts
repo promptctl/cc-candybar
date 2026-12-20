@@ -1733,7 +1733,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           home: host.home,
           searchPath: context.environment.PATH,
           launcher,
-          release: () => launches.release(sid),
+          release: () =>
+            launches.release(sid, {
+              pid,
+              launchId: latest()?.hints.launchId,
+            }),
           launchId: randomUUID(),
           clock,
           alive: (pid) => inputs.probe.alive(pid),
