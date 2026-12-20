@@ -72,7 +72,7 @@ import {
   type SourceClaim,
   type createTmuxSourceEdges,
 } from "./tmux-source-authority.js";
-import { LaunchedSessions } from "./launched-sessions.js";
+import { LaunchedSessions, type HeardReport } from "./launched-sessions.js";
 import type { ProcessProbe } from "../proc/process-fingerprint.js";
 import { paneHint, paneKey, tmuxPaneOf, type TmuxHint } from "../tmux-hint.js";
 import {
@@ -917,6 +917,15 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     ended: (sessions) => {
       authority.sessionsEnded(sessions);
       for (const session of sessions) collector.ended(session);
+    },
+    // The requests are kept in the order each session last reported, so the
+    // last one naming the launch is its latest.
+    lastReport: (launchId) => {
+      let heard: HeardReport | null = null;
+      for (const { sighting, hints } of frameFeeds.knownRequests())
+        if (hints.launchId === launchId && sighting.pid !== undefined)
+          heard = { sessionId: sighting.sessionId, pid: sighting.pid };
+      return heard;
     },
     log,
   });

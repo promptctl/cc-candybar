@@ -564,7 +564,7 @@ export interface LaunchRequest {
         env: Record<string, string>;
         envKey: string;
       }
-    | { kind: "hold"; sessions: string[] };
+    | { kind: "hold" };
 }
 
 export type Request =

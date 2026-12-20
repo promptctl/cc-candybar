@@ -234,7 +234,7 @@ function holdLifeline(
   };
   const holdFrame: LaunchRequest = {
     ...launch,
-    launched: { kind: "hold", sessions: [born.sessionId] },
+    launched: { kind: "hold" },
   };
   // Whether a daemon has held the launch, on its birth or on the one hold
   // that tells it the agent ended. Until one has, every connection carries

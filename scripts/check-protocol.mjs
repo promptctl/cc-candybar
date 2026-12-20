@@ -710,7 +710,7 @@ const CHECKS = [
   },
   {
     label: "a hold's kind, as the relaunch helper sends one",
-    ts: lit(TS_PROTOCOL, /\| \{ kind: "(\w+)"; sessions: string\[\] \}/),
+    ts: lit(TS_PROTOCOL, /\n {4}\| \{ kind: "(\w+)" \};/),
     rust: lit(RS_LIFELINE, /const HOLD_KIND: &str = "(\w+)";/),
   },
   {
@@ -726,7 +726,7 @@ const CHECKS = [
     label: "a hold's keys, as the relaunch helper sends one",
     ts: memberSet(
       TS_PROTOCOL,
-      /\| \{ kind: "\w+"; sessions: string\[\] \}/,
+      /\n {4}\| \{ kind: "\w+" \};/,
       /(\w+):/g,
     ),
     rust: memberSet(RS_LIFELINE, /(?<="launched": )\{[^}]+\}/, /"(\w+)":/g),

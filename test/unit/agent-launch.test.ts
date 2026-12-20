@@ -240,7 +240,7 @@ describe("cc-candybar launch", () => {
       agent: "claude-code",
       pid: born.pid,
       launchId: LAUNCH,
-      launched: { kind: "hold", sessions: [SESSION] },
+      launched: { kind: "hold" },
     });
     l.connections[1]!.ack();
     l.signals.get("SIGTERM")!();
@@ -306,10 +306,7 @@ describe("cc-candybar launch", () => {
     await l.advance();
     await l.advance(RECONNECT_FIRST_MS);
     const last = l.connections[1]!;
-    expect(last.reach().launched).toEqual({
-      kind: "hold",
-      sessions: [SESSION],
-    });
+    expect(last.reach().launched).toEqual({ kind: "hold" });
     expect(last.closed).toBe(false);
     last.ack();
     expect(last.closed).toBe(true);

@@ -3,6 +3,13 @@
 // is known from its agent's spawn, before the agent says anything, and ends
 // the moment its agent does, where a session nobody launched ends only by
 // its silence (src/daemon/collector.ts).
+//
+// [LAW:one-source-of-truth] A launch holds one session: the one its agent is
+// in. Any agent, launched or not, can resume a session another agent has
+// left, and the host cannot see who is in a session no launch holds, so a
+// launch that kept the sessions its agent left would claim and end sessions
+// other agents are in. A session its agent leaves belongs to no launch and
+// ends by its silence, as one nobody launched does.
 
 import type { AgentDefinition } from "../agents/types.js";
 import {
@@ -20,13 +27,22 @@ import type { SourceClaim } from "./tmux-source-authority.js";
 
 // What a launcher says of the agent it started: the agent, its process, the
 // id it gave the launch, which the agent's environment names
-// (src/agents/launch-hint.ts), and the sessions it holds, the one it was born as
-// last.
+// (src/agents/launch-hint.ts), and the session its agent is born as, which
+// only a birth says. A hold says the launch stands and nothing of where its
+// agent is: every reconnecting hold repeats what was true when its launcher
+// started, and the agent may have moved since.
 export interface LaunchFacts {
   readonly agent: AgentDefinition["id"];
   readonly pid: number;
   readonly launchId: string;
-  readonly sessions: readonly SessionId[];
+  readonly born: SessionId | null;
+}
+
+// A report the host already heard, naming a launch: its session and the
+// process that sent it.
+export interface HeardReport {
+  readonly sessionId: SessionId;
+  readonly pid: number;
 }
 
 // [LAW:types-are-the-program] Whether a report is taken. Only a report from
@@ -39,10 +55,10 @@ const ADMITTED: Admission = { kind: "admitted" };
 
 // A launch the host holds, by the id its launcher gave it: the process it
 // started, that process's start time as read when the launch was held, the
-// sessions it owns now (the one it came to last at the end), what it found of
-// each process whose reports named it, and where it stands. A session a
-// restart released stays out of it, though its old agent's last reports
-// still name the launch.
+// session its agent is in (none until its birth or its agent's report says,
+// and none once a restart took it), what it found of each process whose
+// reports named it, and where it stands. A session a restart released stays
+// out of it, though its old agent's last reports still name the launch.
 interface Launch {
   readonly agent: AgentDefinition["id"];
   readonly pid: number;
@@ -51,7 +67,7 @@ interface Launch {
   // the launch stands before the read settles, so no report waits on it, and
   // its end judges the agent by the read whenever it settles.
   readonly start: Promise<StartTimeRead>;
-  sessions: readonly SessionId[];
+  session: SessionId | null;
   released: ReadonlySet<SessionId>;
   // Whether each process that named this launch is its agent (Verdict). Read
   // once per process.
@@ -106,11 +122,16 @@ export interface LaunchedSessionsDeps {
   readonly clock: Pick<Timekeeper, "monotonic" | "detach">;
   // The sessions a launch held when its agent ended, which end now.
   readonly ended: (sessions: ReadonlySet<SessionId>) => void;
+  // [LAW:one-source-of-truth] The latest report the host heard naming the
+  // launch, read from the host's one record of each session's latest
+  // request, or null when it heard none.
+  readonly lastReport: (launchId: string) => HeardReport | null;
   readonly log: DaemonLogger;
 }
 
 // What calls a release off: the session goes back to its launch as a
-// session of the launch's arrives, unless another launch has taken it since.
+// session of the launch's arrives, unless its agent has reported another
+// since.
 export type UndoRelease = () => void;
 const NOTHING_RELEASED: UndoRelease = () => {};
 
@@ -118,7 +139,8 @@ const without = <T>(xs: ReadonlySet<T>, x: T): ReadonlySet<T> =>
   new Set([...xs].filter((y) => y !== x));
 
 // [LAW:no-shared-mutable-globals] The one owner of which launch holds which
-// session. A session belongs to at most one launch.
+// session. A session belongs to at most one launch, and a launch holds at
+// most one session.
 // [LAW:one-source-of-truth] A launch is one record by its id, however many
 // connections its launcher holds it on, until it is let go or its sweep after
 // its end has passed. Which launch holds a session is read off the standing
@@ -133,9 +155,13 @@ export class LaunchedSessions {
   // if the agent runs on without its launcher, its sessions then ending by
   // silence like any other. A hold of a launch that has already ended (its
   // launcher's last word, sent after the host judged its agent gone) changes
-  // nothing.
+  // nothing. A new launch's agent is in the session it was born as, or in
+  // what its latest report already heard says, whichever came to the host
+  // last; a launch a hold opens knows nothing of its agent until a report.
   // [LAW:no-ambient-temporal-coupling] The launch stands before the first
-  // await, so a report that arrives meanwhile joins it.
+  // await, so a report that arrives meanwhile joins it, and one that arrived
+  // before the hold is read now: report and hold come in either order after
+  // the host restarts, and the order must not decide what the launch knows.
   async hold(facts: LaunchFacts): Promise<() => void> {
     const known = this.current(facts.launchId);
     if (known?.phase.kind === "ended") {
@@ -156,7 +182,7 @@ export class LaunchedSessions {
         pid: facts.pid,
         id: facts.launchId,
         start: this.deps.probe.startTime(facts.pid),
-        sessions: [],
+        session: null,
         released: new Set(),
         agents: new Map([[facts.pid, AGENT]]),
         lifeline: 0,
@@ -164,7 +190,7 @@ export class LaunchedSessions {
       });
     launch.lifeline += 1;
     const lifeline = launch.lifeline;
-    for (const session of facts.sessions) this.join(launch, session);
+    if (known === undefined) this.learn(launch, facts.born);
     const read = await launch.start;
     // [LAW:no-silent-failure] A start time that could not be read leaves the
     // launch's end to judge its agent by its pid alone, and says so here.
@@ -174,7 +200,7 @@ export class LaunchedSessions {
         ["agent", facts.agent],
         ["pid", String(facts.pid)],
         ["launch", facts.launchId],
-        ["sids", launch.sessions.join(",")],
+        ["sid", launch.session ?? "none"],
         ...(read.kind === "start"
           ? []
           : [["start", `unread: ${read.detail}`] as const]),
@@ -215,26 +241,28 @@ export class LaunchedSessions {
   }
 
   // [LAW:one-source-of-truth] The claim a session's report makes on its pane:
-  // a launched session's is its launch's, the process known to stand in the
-  // pane, whatever process reported, with the session the launch came to
-  // last, so a launch makes one claim however many sessions it holds. A
-  // session nobody launched claims through the process its sighting names.
+  // a launch's, the process known to stand in the pane with the session its
+  // agent is in, for a report from one of its agent's processes, whichever
+  // session that report named (a request the host replays can be one its
+  // agent has since left), or for a report of its session; a session nobody
+  // launched claims through the process its sighting names.
   claimOf(
     sighting: Pick<SessionSighting, "sessionId" | "pid">,
   ): SourceClaim | null {
-    const launch = this.holding(sighting.sessionId);
-    const current = launch?.sessions.at(-1);
-    return launch !== undefined && current !== undefined
-      ? { sid: current, pid: launch.pid }
+    const launch =
+      this.standingFor(sighting.pid) ?? this.holding(sighting.sessionId);
+    const session = launch?.session ?? null;
+    return launch !== undefined && session !== null
+      ? { sid: session, pid: launch.pid }
       : sighting.pid === undefined
         ? null
         : { sid: sighting.sessionId, pid: sighting.pid };
   }
 
-  // Whether a launch holds this session as the one it came to last, which
-  // stays while its agent runs, however long it is silent.
+  // Whether a launch holds this session, which stays while its agent runs,
+  // however long it is silent.
   holds(session: SessionId): boolean {
-    return this.holding(session)?.sessions.at(-1) === session;
+    return this.holding(session) !== undefined;
   }
 
   // Takes a session from whichever launch holds it, leaving it to none, and
@@ -244,15 +272,16 @@ export class LaunchedSessions {
   // and the old agent's last reports cannot bring it back into the old
   // launch. A restart called off before its new agent started gives the
   // session back to its launch, which ends it at once if its agent has ended
-  // meanwhile.
+  // meanwhile. One whose agent has reported another session since keeps
+  // that one.
   release(session: SessionId): UndoRelease {
     const launch = this.holding(session);
     if (launch === undefined) return NOTHING_RELEASED;
-    this.leave(launch, session);
+    launch.session = null;
     launch.released = new Set([...launch.released, session]);
     return () => {
       launch.released = without(launch.released, session);
-      this.join(launch, session);
+      if (launch.session === null) this.join(launch, session);
     };
   }
 
@@ -280,9 +309,30 @@ export class LaunchedSessions {
 
   private holding(session: SessionId): Launch | undefined {
     for (const launch of this.launches.values())
-      if (launch.phase.kind === "standing" && launch.sessions.includes(session))
+      if (launch.phase.kind === "standing" && launch.session === session)
         return launch;
     return undefined;
+  }
+
+  // The standing launch whose agent `pid` is known to be.
+  private standingFor(pid: number | undefined): Launch | undefined {
+    for (const launch of this.launches.values())
+      if (
+        launch.phase.kind === "standing" &&
+        pid !== undefined &&
+        launch.agents.get(pid)?.kind === "agent"
+      )
+        return launch;
+    return undefined;
+  }
+
+  // What a new launch knows of where its agent is: the session it was born
+  // as, then the latest report the host already heard naming it, judged as
+  // any report of its agent is.
+  private learn(launch: Launch, born: SessionId | null): void {
+    if (born !== null) this.join(launch, born);
+    const heard = this.deps.lastReport(launch.id);
+    if (heard !== null) this.reported(launch, heard.pid, heard.sessionId);
   }
 
   // A session one of the launch's processes reported: it joins at once from
@@ -335,19 +385,15 @@ export class LaunchedSessions {
     );
   }
 
-  private leave(launch: Launch, session: SessionId): void {
-    launch.sessions = launch.sessions.filter((s) => s !== session);
-  }
-
   // [LAW:single-enforcer] The one way a session comes to a launch, whether
-  // its launcher's hold names it, its agent reports it, or a restart gives it
-  // back. A launch never takes one a restart took from it, nor one another
-  // launch holds: a session belongs to the launch it came to first until
-  // that launch lets it go, so a hold from an agent that has already exited
-  // cannot take a session a live agent's launch holds, and end it. Otherwise
-  // the launch's phase decides: a standing launch holds it, an ended one ends
-  // it now as it ended its others, and one let go leaves it to its silence as
-  // it left its others.
+  // its birth names it, its agent reports it, or a restart gives it back: the
+  // launch's agent is in it now. A launch never takes one a restart took from
+  // it, nor one another launch's agent is in: two live agents in one session
+  // leave it with the launch that came to it first, until that launch's agent
+  // reports another. Otherwise the launch's phase decides: a standing launch
+  // holds it in place of the one its agent left, which then belongs to no
+  // launch; an ended one ends it now as it ended its own; and one let go
+  // leaves it to its silence as it left its own.
   // [LAW:nothing-unseen] A session a launch left out is said, with why.
   private join(launch: Launch, session: SessionId): void {
     const holder = this.holding(session);
@@ -355,10 +401,14 @@ export class LaunchedSessions {
     if (launch.released.has(session))
       return this.leftOut(launch, session, "a restart released it");
     if (holder !== undefined)
-      return this.leftOut(launch, session, `launch ${holder.id} holds it`);
+      return this.leftOut(
+        launch,
+        session,
+        `launch ${holder.id}'s agent is in it`,
+      );
     switch (launch.phase.kind) {
       case "standing":
-        launch.sessions = [...launch.sessions, session];
+        launch.session = session;
         return;
       case "ended":
         this.deps.ended(new Set([session]));
@@ -400,7 +450,7 @@ export class LaunchedSessions {
         ["agent", launch.agent],
         ["pid", String(launch.pid)],
         ["launch", launch.id],
-        ["sids", launch.sessions.join(",")],
+        ["sid", launch.session ?? "none"],
         ["why", `its agent ${verdict.why}`],
       ]),
     );
@@ -413,7 +463,7 @@ export class LaunchedSessions {
       kind: "ended",
       until: this.deps.clock.monotonic() + SESSION_SWEEP_MS,
     };
-    this.deps.ended(new Set(launch.sessions));
+    this.deps.ended(new Set(launch.session === null ? [] : [launch.session]));
   }
 }
 

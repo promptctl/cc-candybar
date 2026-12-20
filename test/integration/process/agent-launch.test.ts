@@ -2,9 +2,9 @@
 // has the terminal as if started alone (what is typed reaches it, and it
 // reads the pane's size), its bar pane opens before it reports anything, and
 // the moment it exits the bar pane closes and the launch exits with its
-// status. Agents launched side by side, each in its own window as the ▶
-// buttons open them, each live their own life: one exiting closes its own
-// bar pane and no other. A program that is not there, one that cannot run,
+// status. Agents launched side by side, each in a window the ▶ button's own
+// opener opens, each live their own life: one exiting closes its own bar
+// pane and no other. A program that is not there, one that cannot run,
 // and a directory that is not there each say why at once, with a shell's
 // status.
 
@@ -14,7 +14,17 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
-import { STARTABLE_AGENTS } from "../../../src/agents/registry";
+import { systemTimekeeper } from "../../../scripts/lib/system-clock";
+import {
+  STARTABLE_AGENTS,
+  startableAgentOf,
+} from "../../../src/agents/registry";
+import { openAgentWindow } from "../../../src/daemon/agent-window";
+import type { SessionId } from "../../../src/daemon/foundations/session-id";
+import { UNMETERED } from "../../../src/proc/stats-handle";
+import { systemLauncher } from "../../../src/proc/system-launcher";
+import type { EffectId } from "../../../src/renderer-interface/interface";
+import type { TmuxHint } from "../../../src/tmux-hint";
 import {
   prepareIsolatedDaemonEnv,
   spawnDaemonWithEnv,
@@ -62,12 +72,11 @@ function stubAgent(root: string): string {
   return bin;
 }
 
-// The panes of the window `paneId` is in, in order.
-const windowOf = async (paneId: string): Promise<string[]> =>
-  (await tmux("list-panes", "-t", paneId, "-F", "#{pane_id}"))
-    .split("\n")
-    .filter(Boolean)
-    .sort();
+// The panes of the window `paneId` is in, or of the whole server, as a set
+// sorted for comparison.
+const panesOf = async (...scope: string[]): Promise<string[]> =>
+  (await tmux("list-panes", ...scope, "-F", "#{pane_id}")).split("\n").sort();
+const windowOf = (paneId: string) => panesOf("-t", paneId);
 
 // A private tmux server's one session over an isolated daemon of the built
 // bundle, whose bar draws as a tmux pane beside each launched agent, shown
@@ -95,16 +104,27 @@ async function proofSession() {
   fs.writeFileSync(configPath, '{ globals: { renderer: "tmux" } }\n');
   const stubs = stubAgent(root);
   const env = { ...daemonEnv.env, CC_CANDYBAR_CONFIG: configPath };
+  // The installed command a ▶ button names, here the source's.
+  const command = path.join(stubs, "cc-candybar");
+  fs.writeFileSync(
+    command,
+    `#!/bin/sh\nexec ${launchCommand.slice(0, -1).map((word) => `'${word}'`).join(" ")} "$@"\n`,
+    { mode: 0o755 },
+  );
+  // The clicked session's environment, the stubs first on its PATH.
+  const sessionEnv = { ...env, PATH: `${stubs}:${process.env.PATH}` };
 
   // The private server's one session: its end is the server's.
   await tmux("kill-session", "-t", "proof").catch(() => {});
   atTestEnd("the proof tmux server", async () => {
     await tmux("kill-session", "-t", "proof").catch(() => {});
   });
-  // The server's environment is the pane's: the isolated daemon's.
+  // The server's environment is the pane's: the isolated daemon's. It reads
+  // no tmux config, so no hook of the machine's (one that respawns a pane
+  // that died, say) acts on the panes the launches open and close.
   await run(
     "tmux",
-    ["-L", TMUX_SERVER, "new-session", "-d", "-s", "proof", "-x", "100", "-y", "30", "-c", workspace],
+    ["-L", TMUX_SERVER, "-f", "/dev/null", "new-session", "-d", "-s", "proof", "-x", "100", "-y", "30", "-c", workspace],
     { env },
   );
   // A client on the session, so its window is shown: the bar paints only
@@ -115,24 +135,49 @@ async function proofSession() {
   atTestEnd("the proof tmux client", async () => {
     client.kill("SIGKILL");
   });
-  const quoted = launchCommand.map((word) => `'${word}'`).join(" ");
+  // The session whose ▶ button is clicked: the private server's one pane.
+  const clicked: TmuxHint = {
+    socket: await tmux("display-message", "-p", "#{socket_path}"),
+    server: Number(await tmux("display-message", "-p", "#{pid}")),
+    pane: await tmux("display-message", "-p", "-t", "proof", "#{pane_id}"),
+    truecolor: null,
+  };
+  const ending = new AbortController();
+  atTestEnd("the launcher the ▶ button opens windows with", () => ending.abort());
+  const button = {
+    launcher: systemLauncher(
+      { inherited: process.env, signal: ending.signal, stats: UNMETERED, observeWarnings: () => {} },
+      systemTimekeeper,
+    ),
+    environmentOf: () => ({ kind: "ok", value: sessionEnv }) as const,
+  };
+  const windows = async () => (await tmux("list-windows", "-a", "-F", "#{window_id}")).split("\n");
   return {
-    firstPane: await tmux("list-panes", "-t", "proof", "-F", "#{pane_id}"),
-    // A window of its own, as a ▶ button opens one, which becomes the one
-    // the client shows.
-    newWindow: () =>
-      tmux("new-window", "-t", "proof", "-c", workspace, "-P", "-F", "#{pane_id}"),
-    // The stub first on the PATH the command runs with, since the pane's
-    // shell builds its own PATH as it starts and would find a real agent.
-    launchIn: (paneId: string, agent: string) =>
-      tmux(
-        "send-keys",
-        "-t",
-        paneId,
-        `PATH='${stubs}':"$PATH" ${quoted} ${agent}; echo exit=$?`,
-        "Enter",
-      ),
-    daemonLog,
+    // `agent` launched from the clicked session's ▶ button, through the
+    // button's own opener: the window it opens beside the clicked session's,
+    // which becomes the one the client shows, and the agent's pane, the first
+    // of it (tmux numbers panes as it opens them, and the bar pane opens
+    // after).
+    launch: async (agent: string): Promise<string> => {
+      const before = await windows();
+      const opened = await openAgentWindow(button, {
+        id: 1 as EffectId,
+        kind: "launch-agent",
+        session: "clicked" as SessionId,
+        agent: startableAgentOf(agent)!.id,
+        pane: clicked,
+        dir: workspace,
+        command,
+      });
+      expect(opened.outcome).toEqual({ kind: "ok" });
+      const [window] = (await windows()).filter((w) => !before.includes(w));
+      const panes = await panesOf("-t", window!);
+      return panes.sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))[0]!;
+    },
+    // [LAW:no-ambient-temporal-coupling] The daemon writes its line on its
+    // own turn, so a test waits for it.
+    logged: (line: RegExp) =>
+      eventually(async () => line.test(daemonLog()), `the daemon to log ${line}`),
   };
 }
 
@@ -159,44 +204,45 @@ async function answers(paneId: string, line: string): Promise<void> {
   );
 }
 
-// The agent in `paneId` interrupted, its launch exited with a shell's
-// status, and its window left holding only the pane it was launched from.
-async function interrupted(paneId: string): Promise<void> {
+// The agent in `paneId` interrupted: its launch exited with a shell's
+// status, kept on screen as a failed launch's window keeps it, and its bar
+// pane is gone from the server.
+async function interrupted(paneId: string, bar: string): Promise<void> {
   await tmux("send-keys", "-t", paneId, "C-c");
+  let status = "";
   await eventually(
-    async () => (await tmux("capture-pane", "-p", "-t", paneId)).includes("exit=130"),
-    `the launch in ${paneId} to exit with 130`,
+    async () =>
+      (status = await tmux("display-message", "-p", "-t", paneId, "#{pane_dead} #{pane_dead_status}")) === "1 130",
+    () => `the launch in ${paneId} to exit with 130; tmux says dead and status: ${status}`,
   );
   let panes: string[] = [];
   await eventually(
-    async () => (panes = await windowOf(paneId)).join(" ") === paneId,
-    () => `the bar pane beside ${paneId} to close; its window holds ${panes.join(" ")}`,
+    async () => !(panes = await panesOf("-a")).includes(bar),
+    () => `the bar pane ${bar} beside ${paneId} to close; the server holds ${panes.join(" ")}`,
   );
 }
 
 test("agents launched side by side each have the terminal and a bar pane of their own, and each exit closes only its own", async () => {
   const proof = await proofSession();
   // No statusline report is ever sent: the stub agents have none.
-  const claude = proof.firstPane;
-  await proof.launchIn(claude, "claude-code");
+  const claude = await proof.launch("claude-code");
   const claudeBar = await barBeside(claude);
-  expect(proof.daemonLog()).toMatch(/session launched sid=\S+ agent=claude-code/);
+  await proof.logged(/session launched sid=\S+ agent=claude-code/);
   await answers(claude, "hello");
 
-  const agy = await proof.newWindow();
-  await proof.launchIn(agy, "antigravity");
+  const agy = await proof.launch("antigravity");
   const agyBar = await barBeside(agy);
-  expect(proof.daemonLog()).toMatch(/session launched sid=\S+ agent=antigravity/);
+  await proof.logged(/session launched sid=\S+ agent=antigravity/);
   expect(await windowOf(claude)).toEqual([claude, claudeBar].sort());
 
-  await interrupted(claude);
-  expect(proof.daemonLog()).toMatch(/launch ended agent=claude-code/);
+  await interrupted(claude, claudeBar);
+  await proof.logged(/launch ended agent=claude-code/);
   // The other agent runs on, its own bar pane still beside it.
   await answers(agy, "still-here");
   expect(await windowOf(agy)).toEqual([agy, agyBar].sort());
 
-  await interrupted(agy);
-  expect(proof.daemonLog()).toMatch(/launch ended agent=antigravity/);
+  await interrupted(agy, agyBar);
+  await proof.logged(/launch ended agent=antigravity/);
 }, 120_000);
 
 test("an agent that is not there is said at once, with a shell's status", () => {

@@ -136,7 +136,7 @@ fn controller(socket: &UnixStream) -> io::Result<i32> {
 }
 
 // [LAW:one-source-of-truth] Mirrors the plan src/daemon/attach-relaunch.ts
-// writes: the agent and its session, where and with what variables it starts,
+// writes: the agent, where and with what variables it starts,
 // and the arguments that resume the saved session or, with nothing saved,
 // start it afresh under its id. The daemon builds both from the agent's
 // definition, so this process spells no agent's arguments.
@@ -144,7 +144,6 @@ fn controller(socket: &UnixStream) -> io::Result<i32> {
 struct Plan {
     agent: String,
     program: PathBuf,
-    session: String,
     cwd: PathBuf,
     // Same changes as AgentCommand.env. None unsets a variable.
     env: Vec<(String, Option<String>)>,
@@ -296,7 +295,7 @@ fn receive(directory: &Path, owner: i32) -> io::Result<Ended> {
     drop(reader);
     drop(socket);
     share_terminal_with(child.id() as i32, &unblocked);
-    let lifeline = crate::lifeline::hold(&plan.agent, &plan.launch_id, child.id(), &[plan.session]);
+    let lifeline = crate::lifeline::hold(&plan.agent, &plan.launch_id, child.id());
     let status = child.wait();
     // [LAW:no-ambient-temporal-coupling] The agent is reaped, so its pid is
     // no longer its own: every signal is this process's again before the
@@ -476,7 +475,6 @@ mod tests {
         serde_json::from_value(serde_json::json!({
             "agent": "claude-code",
             "program": "/bin/claude",
-            "session": "sid",
             "cwd": "/work",
             "env": [],
             "preload": ["BUN_OPTIONS", "--preload /test/attach.cjs"],

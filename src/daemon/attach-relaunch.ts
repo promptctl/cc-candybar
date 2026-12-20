@@ -431,7 +431,6 @@ async function relaunchInTurn(task: Relaunch): Promise<void> {
     const plan = JSON.stringify({
       agent: req.sighting.agent,
       program: binary,
-      session: sid,
       cwd: commands.resume.dir,
       env: [
         ...FRESH_AGENT_UNSET.map((name) => [name, null]),

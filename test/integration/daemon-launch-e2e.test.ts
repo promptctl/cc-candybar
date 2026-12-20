@@ -299,7 +299,7 @@ describe("a launched agent's session", () => {
     expect((await report(sid("brief"), AGENT_PID + 1, null)).ok).toBe(true);
   });
 
-  test("ends the session its agent came to after its birth, from a process other than the one launched", async () => {
+  test("ends the session its agent came to after its birth, from a process other than the one launched, and leaves the one it left to its silence", async () => {
     probe.start(AGENT_PID, "Mon Dec 14 10:00:00 2026");
     const close = await launch(birth(sid("first")));
     // A wrapper's child reports the born session, then a cleared one.
@@ -310,8 +310,17 @@ describe("a launched agent's session", () => {
     probe.end(AGENT_PID);
     close();
     await eventually(
+      async () => (await statsOf(daemon.daemon)).launches === 0,
+      "the launch ended",
+    );
+    await eventually(
+      async () => (await sessions()) === 1,
+      "the session its agent was in retired",
+    );
+    await clock.settle(3 * SESSION_SWEEP_MS);
+    await eventually(
       async () => (await sessions()) === 0,
-      "both sessions retired",
+      "the session it left retired by silence",
     );
   });
 
@@ -673,5 +682,64 @@ describe("a launched agent's session", () => {
       expect(sighted(third)).toStrictEqual(own(third, { startup: true }, {}));
       expect([sighted(claude), sighted(agy)]).toStrictEqual(before);
     });
+
+    // [LAW:verifiable-goals] A session an agent has left belongs to no
+    // launch: the agent that resumes it, launched or not, is the one in it,
+    // and the exit of the agent that left it does not retire it.
+    test.each([
+      ["a launched Claude Code", true],
+      ["a Claude Code nobody launched", false],
+    ])(
+      "a session Claude Code left, resumed by %s, outlives Claude Code's exit",
+      async (_resumer, launched) => {
+        const releases = await sideBySide();
+        const resumer = sideOf({
+          agent: startableAgentOf("claude-code")!,
+          pid: AGENT_PID + 100,
+          launchId: "launch-third",
+          cwd: path.join(elsewhere, "third"),
+          pane: "%3",
+          hookOf: hookData,
+        });
+        probe.start(resumer.pid, "Mon Dec 14 10:00:02 2026");
+        if (launched) await born(resumer);
+        const cleared = sid("claude-cleared");
+        expect(
+          (
+            await tick({
+              ...claude,
+              session: cleared,
+              hook: hookData(cleared, claude.cwd),
+            })
+          ).ok,
+        ).toBe(true);
+        const resumed: Side = {
+          ...resumer,
+          session: claude.session,
+          hook: hookData(claude.session, resumer.cwd),
+          env: launched ? resumer.env : inPane(resumer.pane, envOf(undefined)),
+        };
+        expect((await tick(resumed)).ok).toBe(true);
+        const before = sighted(resumed);
+        const standing = await sessions();
+        probe.end(claude.pid);
+        releases.claude();
+        await eventually(
+          async () =>
+            (await statsOf(daemon.daemon)).launches === (launched ? 2 : 1),
+          "Claude Code's launch ended",
+        );
+        await eventually(
+          async () => (await sessions()) === standing - 1,
+          "the session Claude Code was in retired",
+        );
+        expect((await tick(resumed)).ok).toBe(true);
+        expect(await sessions()).toBe(standing - 1);
+        expect(sighted(resumed)).toStrictEqual([
+          ...before,
+          ...own(resumed, {}),
+        ]);
+      },
+    );
   });
 });

@@ -297,7 +297,6 @@ test.each([{ kind: "keyboard", step: "spawns" } as const, CLAUDE_PANE])(
     expect(messages).toHaveLength(1);
     const plan = JSON.parse(messages[0]!);
     expect(plan).toMatchObject({
-      session: sid,
       program: firstOnPath,
       resume: ["--model", "opus", "--resume", sid],
       preload: ["BUN_OPTIONS", `--preload ${preload}`],
