@@ -40,7 +40,7 @@ For a new entrance, choose **ANSI startup**, **Forward** and **Type In**. Change
 
 ## Operate the project from Candybar
 
-Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. Inspect takes over selection until you leave it. Evidence appears above your prompt without disturbing your draft. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.
+Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. A press acts on the control it began on: if the bar replaces that control before you let go, such as ■ Stop becoming ↶ Undo, nothing runs, and you choose the action again. Inspect takes over selection until you leave it. Evidence appears above your prompt without disturbing your draft. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.
 
 | Reading | What opens |
 |---|---|
@@ -88,7 +88,7 @@ Here is the context meter in the service kit. Use it inside a segment that has a
 
 `webMeter value capacity` fills up to the observed fraction. Qwen uses the same helper with the worker’s loading fraction and a capacity of 1. The edge holds when loading stalls. For work with no known total use `{{ webFlow .beat }}` while busy. Change the numeric beat on output to brighten the band. Stream chunks do not count as tokens. Only completed usage reports change the totals.
 
-WebKit draws the light over a fitted segment. The browser motion layer sends CSS `oklch()` colors to a Display P3 canvas where supported. The terminal receives RGB at its configured color depth. Keep the text alongside the effects so a still frame tells the same story.
+WebKit draws the light across a fitted segment and behind its text, so a reading keeps its contrast in any palette, even where a stalled meter's edge or a reduced-motion band rests on it. The browser motion layer sends CSS `oklch()` colors to a Display P3 canvas where supported. The terminal receives RGB at its configured color depth. Keep the text alongside the effects so a still frame tells the same story.
 
 ### Animate an ANSI statusline
 

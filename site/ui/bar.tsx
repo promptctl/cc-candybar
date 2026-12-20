@@ -1,5 +1,6 @@
 import { useMemo, useContext, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { mountPrismWake } from "../../src/window-app/prism-wake";
+import type { AnimationClock } from "../../src/window-app/animation-scheduler";
 import { bodyOf } from "../../src/render/part";
 import { MotionLayer } from "../../src/window-app/motion";
 import { useWindowPreview } from "../../src/window-app/preview";
@@ -87,7 +88,7 @@ function Line({
               onMouseLeave={() => mark("")}
               onFocus={() => mark(key)}
               onBlur={() => mark("")}
-              onClick={() => player.activate(surface, () => pick({ key, name, id }))}
+              onClick={(event) => player.activate(surface, () => pick({ key, name, id }), event)}
             >
               {content}
             </button>
@@ -95,7 +96,7 @@ function Line({
         }
         if (!pick && link) {
           const action = runs[0]?.action ?? null;
-          function follow(event: MouseEvent) {
+          function follow(event: MouseEvent<HTMLButtonElement>) {
             const button = BUTTONS[event.button];
             if (!button || !link) return;
             const held = {
@@ -110,9 +111,12 @@ function Line({
             const url = link.gestures?.[key];
             if (url) {
               event.preventDefault();
-              player.activate(surface, { ...link, url, internal: true });
-            } else if (key === PLAIN_CLICK) player.activate(surface, link);
+              player.activate(surface, { ...link, url, internal: true }, event);
+            } else if (key === PLAIN_CLICK) player.activate(surface, link, event);
           }
+          // [LAW:locality-or-seam] The binding in the key gives a changed
+          // action a new element, which is how the player refuses a press
+          // that went down on the action it replaced.
           return (
             <button
               key={JSON.stringify(["action", keys[x], binding(part), enabled])}
@@ -138,7 +142,9 @@ function Line({
   );
 }
 
-export function Bar({ surface, player }: Props) {
+// [LAW:locality-or-seam] The window's effect samples on the page's display
+// clock, or on one a test moves by hand.
+export function Bar({ surface, player, clock = window }: Props & { clock?: AnimationClock }) {
   const { display, cells, visible } = surface;
   const pick = useContext(Picker);
   const settled = useSettled(player);
@@ -177,7 +183,7 @@ export function Bar({ surface, player }: Props) {
     inked.current = inkedBar(bar.current!);
     paintWindow(inked.current, display, player);
   });
-  useLayoutEffect(() => animateWindow(window, () => inked.current!, display, player), [display, player]);
+  useLayoutEffect(() => animateWindow(clock, () => inked.current!, display, player), [clock, display, player]);
   const lines: readonly (readonly Part[])[] = pick ? display.fragments : display.lines;
   useWindowPreview(trail && !cells && display.current() ? display.lifetime : undefined, display.window?.preview, () => ({
     bar: bar.current!,

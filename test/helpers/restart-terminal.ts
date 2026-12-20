@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import type { Readable } from "node:stream";
 import { shellWord } from "../../src/shell-word";
 import { statusHook } from "../../scripts/lib/hook-data";
+import { nulFrames } from "./nul-frames";
 import { testAnswer } from "./test-end";
 
 // One persistent shell, with a fresh real statusline invocation per hook. The
@@ -16,19 +16,6 @@ while IFS= read -r hook; do
   printf '%s\\n' "$hook" | "$@"
   printf '\\000'
 done`;
-
-async function* answers(output: Readable) {
-  let pending = "";
-  for await (const chunk of output.setEncoding("utf8")) {
-    pending += chunk;
-    let end: number;
-    while ((end = pending.indexOf("\0")) !== -1) {
-      yield pending.slice(0, end);
-      pending = pending.slice(end + 1);
-    }
-  }
-  if (pending) throw new Error("terminal ended midway through a statusline");
-}
 
 export function restartTerminal(
   cwd: string,
@@ -81,7 +68,7 @@ export function restartTerminal(
       });
   const ended = once(shell, "close");
   void ended.catch(() => {});
-  const lines = answers(shell.stdout);
+  const lines = nulFrames(shell.stdout, "terminal ended midway through a statusline");
   let errors = "";
   shell.stderr.setEncoding("utf8").on("data", (text) => {
     errors += text;

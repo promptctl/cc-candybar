@@ -1,3 +1,33 @@
+## [1.304.9](https://github.com/promptctl/cc-candybar/compare/v1.304.8...v1.304.9) (2026-12-20)
+
+### Bug Fixes
+
+* **motion:** the light passes behind a reading's text, and Qwen's loading label names its stage ([#1196](https://github.com/promptctl/cc-candybar/issues/1196)) ([95cbaff](https://github.com/promptctl/cc-candybar/commit/95cbaff1556ebbaa1b9016b1ee719c8ecaf24616))
+
+## [1.304.8](https://github.com/promptctl/cc-candybar/compare/v1.304.7...v1.304.8) (2026-12-20)
+
+### Bug Fixes
+
+* **site:** a font change made while the terminal is out of view keeps it at its prompt, proven through every whole-page context ([#1194](https://github.com/promptctl/cc-candybar/issues/1194)) ([21cf692](https://github.com/promptctl/cc-candybar/commit/21cf692af4972045f58949d771c25a035dfcb923))
+
+## [1.304.7](https://github.com/promptctl/cc-candybar/compare/v1.304.6...v1.304.7) (2026-12-20)
+
+### Bug Fixes
+
+* **site:** a pointer's activation runs only on the control that pointer went down on ([#1192](https://github.com/promptctl/cc-candybar/issues/1192)) ([e704377](https://github.com/promptctl/cc-candybar/commit/e704377be00b54b9f330f17f19a8b6ef9461c97d))
+
+## [1.304.6](https://github.com/promptctl/cc-candybar/compare/v1.304.5...v1.304.6) (2026-12-20)
+
+### Bug Fixes
+
+* **site:** a press begun on one bar control never activates the control that replaced it ([#1188](https://github.com/promptctl/cc-candybar/issues/1188)) ([e05e0f0](https://github.com/promptctl/cc-candybar/commit/e05e0f0a3f07c4263ccbfc474ec5b7fc5559d563))
+
+## [1.304.5](https://github.com/promptctl/cc-candybar/compare/v1.304.4...v1.304.5) (2026-12-20)
+
+### Bug Fixes
+
+* **launch:** an agent window starts in the session's environment alone and keeps itself on failure ([#1182](https://github.com/promptctl/cc-candybar/issues/1182)) ([e98a1c2](https://github.com/promptctl/cc-candybar/commit/e98a1c2c54bf65e7fa6d32d5c04538c659c9765f))
+
 ## [1.304.4](https://github.com/promptctl/cc-candybar/compare/v1.304.3...v1.304.4) (2026-12-20)
 
 ### Bug Fixes
