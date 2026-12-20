@@ -40,7 +40,7 @@ For a new entrance, choose **ANSI startup**, **Forward** and **Type In**. Change
 
 ## Operate the project from Candybar
 
-Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. Inspect takes over selection until you leave it. Evidence appears above your prompt without disturbing your draft. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.
+Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. A press acts on the control it began on: if the bar replaces that control before you let go, such as ■ Stop becoming ↶ Undo, nothing runs, and you choose the action again. Inspect takes over selection until you leave it. Evidence appears above your prompt without disturbing your draft. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.
 
 | Reading | What opens |
 |---|---|

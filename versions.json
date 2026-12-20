@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1189",
+      "ref": "refs/pull/1189/merge",
+      "sha": "8946cc9a095d46def417b7bacaa0845630cb1f55",
+      "timestamp": "2026-12-20T06:20:44.854Z",
+      "commits": [
+        {
+          "sha": "8946cc9a095d46def417b7bacaa0845630cb1f55",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T06:18:53Z",
+          "message": "Merge d9132e8fa42ac69e553527947824eea4e8f3907a into e05e0f0a3f07c4263ccbfc474ec5b7fc5559d563\n"
+        },
+        {
+          "sha": "d9132e8fa42ac69e553527947824eea4e8f3907a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T23:18:42-07:00",
+          "message": "fix(client): one write joins a failure's line to its backup row, and the row says context used\n\nThe Node client's plan no longer carries the backup row: the statusline's one\nstdout write draws it on a tick with no frame, so an answered tick formats\nnothing and the bar pane hands the plan no row it could not have.\n\nThe native client's failure line is the row under the last one its rows drew,\nhowever many newlines a saved frame ended with, and a saved frame that drew\nnothing reads as none saved at the one place frames are read.\n\nThe row reads \"42% context used\", since the bar's own figure is the share left.\n"
+        },
+        {
+          "sha": "d66be8b3985817e96195ceca4b9331790b02a258",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T23:04:29-07:00",
+          "message": "fix(client): a saved frame that drew nothing gives way to the backup statusline\n\nA blank saved frame printed an empty row above the timeout line and kept the\nbackup row from showing. It is no bar to keep, so it no longer counts as\nsaved rows. The READMEs say what an unanswered tick now draws.\n\nTicket: candybar-daemon-health-ajx0.33z\n"
+        },
+        {
+          "sha": "3467d2b4b9e59210f84a1125cd068aedcc957b05",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T23:01:03-07:00",
+          "message": "feat(client): draw a backup statusline from the hook when the daemon gives no frame\n\nA tick the daemon does not answer showed only the failure's line, or on the\nnative client a saved earlier frame. Each client now draws one backup row\nitself, from that tick's hook alone (the directory's name, the model, the\ncontext used), above the failure's line. The failure's line stays whole.\n\nBoth runtimes draw the same bytes: one case table both suites assert, and\ncheck-protocol rows for the two literals. Hook text passes the diagnostic\nsanitizer before it reaches the terminal, and a hook holding none of the\npieces draws no row.\n\nThe native client's saved frame keeps its place where a host is starting or\nlate; the backup row fills it when no frame is saved, and on a refused start\nor a permanent failure. The setup preview reads the waiting and timeout\nlines at the end of an answer, under those rows.\n\nTicket: candybar-daemon-health-ajx0.33z\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "e05e0f0a3f07c4263ccbfc474ec5b7fc5559d563",
@@ -35,35 +71,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-19T23:05:15-07:00",
           "message": "test(launch): prove launched agents side by side each keep their own bar\n\nTwo agents of different kinds launched at once are proven to live\nindependent lives at every tier the launch crosses:\n\n- the launch registry: each launch holds only what its own agent\n  reported and claims its own pane; one's end ends only its sessions;\n  a launch made while another stands takes none of its sessions.\n- the daemon: Claude Code and Antigravity CLI launched side by side,\n  each in its own pane and project, are each sighted with their own\n  pid, pane and directory from birth on; one's exit retires only its\n  session while the other's ticks go on; a third launch joins as its\n  own.\n- real processes: two cc-candybar launch runs on a private tmux server\n  each open their own bar pane, and interrupting one closes only its\n  bar while the other agent runs on beside its own.\n\nTicket: brandon-agent-launcher-sr1q.8ne\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1189",
-      "ref": "refs/pull/1189/merge",
-      "sha": "ae56590fb39f62016d2c6a9f64401e5a5fd871fc",
-      "timestamp": "2026-12-20T06:08:06.458Z",
-      "commits": [
-        {
-          "sha": "ae56590fb39f62016d2c6a9f64401e5a5fd871fc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T06:04:40Z",
-          "message": "Merge d66be8b3985817e96195ceca4b9331790b02a258 into d11ae0795a6dab9a19b7fe884d8d30b8e08a21be\n"
-        },
-        {
-          "sha": "d66be8b3985817e96195ceca4b9331790b02a258",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T23:04:29-07:00",
-          "message": "fix(client): a saved frame that drew nothing gives way to the backup statusline\n\nA blank saved frame printed an empty row above the timeout line and kept the\nbackup row from showing. It is no bar to keep, so it no longer counts as\nsaved rows. The READMEs say what an unanswered tick now draws.\n\nTicket: candybar-daemon-health-ajx0.33z\n"
-        },
-        {
-          "sha": "3467d2b4b9e59210f84a1125cd068aedcc957b05",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T23:01:03-07:00",
-          "message": "feat(client): draw a backup statusline from the hook when the daemon gives no frame\n\nA tick the daemon does not answer showed only the failure's line, or on the\nnative client a saved earlier frame. Each client now draws one backup row\nitself, from that tick's hook alone (the directory's name, the model, the\ncontext used), above the failure's line. The failure's line stays whole.\n\nBoth runtimes draw the same bytes: one case table both suites assert, and\ncheck-protocol rows for the two literals. Hook text passes the diagnostic\nsanitizer before it reaches the terminal, and a hook holding none of the\npieces draws no row.\n\nThe native client's saved frame keeps its place where a host is starting or\nlate; the backup row fills it when no frame is saved, and on a refused start\nor a permanent failure. The setup preview reads the waiting and timeout\nlines at the end of an answer, under those rows.\n\nTicket: candybar-daemon-health-ajx0.33z\n"
         }
       ]
     },
