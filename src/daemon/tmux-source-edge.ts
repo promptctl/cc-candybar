@@ -2,6 +2,7 @@ import { OWNER_CONTEXT, type Launcher } from "../proc/launcher.js";
 import type { PaneProcess } from "./pane-visibility.js";
 import type { SourceEdges, SourceProof } from "./tmux-source-authority.js";
 import { PROCESS_START_ENV, PS_BOUND } from "../proc/process-fingerprint.js";
+import { failureOf } from "./foundations/host-failure.js";
 
 interface Member {
   readonly pid: number;
@@ -89,7 +90,14 @@ export function createTmuxSourceEdges(
       });
       if (!result.ok)
         return unknown(`source tty lookup failed: ${result.reason}`);
-      const members = foregroundMembers(pane, result.stdout);
+      // [LAW:no-silent-failure] A listing that cannot be read is a proof
+      // of nothing, and its reason is what every caller reports.
+      let members: Member[];
+      try {
+        members = foregroundMembers(pane, result.stdout);
+      } catch (error) {
+        return unknown(failureOf(error).message);
+      }
       const table = new Map(members.map((p) => [p.pid, p]));
       // [LAW:one-source-of-truth] The one bar, for every agent: the agent
       // process a claim names confirms its session by standing in the

@@ -350,7 +350,7 @@ test("a pane where Claude is not in front takes no key", async () => {
     closesOnExit: false,
   });
   await expect(click).rejects.toThrow(
-    "Claude Code is not in the foreground of tmux pane %1",
+    "Claude Code was not confirmed in the foreground of tmux pane %1: no reported process in front",
   );
   await expect(click).rejects.not.toThrow(/Resume|has exited/);
   expect([received("%1"), received(active)]).toEqual([[], []]);

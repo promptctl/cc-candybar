@@ -205,11 +205,17 @@ async function pressInPane(
   // group, so the agent must stand in that foreground. The daemon's one bar
   // for that decides: a pane hint that is not the agent's, or an agent
   // suspended behind another program, takes no key.
+  // [LAW:no-silent-failure] The edge's reason is the refusal's cause.
   const proof = await edges.inspect(pane, [{ sid, pid }]);
-  if (proof.kind !== "confirmed" || proof.sid !== sid)
+  if (proof.kind === "unknown")
     return {
       ok: false,
-      reason: `${name} is not in the foreground of tmux pane ${hint.pane}`,
+      reason: `${name} was not confirmed in the foreground of tmux pane ${hint.pane}: ${proof.reason}`,
+    };
+  if (proof.sid !== sid)
+    return {
+      ok: false,
+      reason: `tmux pane ${hint.pane} shows another session's ${name}`,
     };
   const exited = await interruptUntilExit(
     clock,
