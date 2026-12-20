@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1200",
-      "ref": "refs/pull/1200/merge",
-      "sha": "b2a7c658c65304eee1d6cc00781d2ce5b0205522",
-      "timestamp": "2026-12-20T18:56:11.289Z",
-      "commits": [
-        {
-          "sha": "b2a7c658c65304eee1d6cc00781d2ce5b0205522",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T18:54:24Z",
-          "message": "Merge e9c052d8393586af2af0d2995b70cae898e2164a into 9dd5c63c5945172eac81ab3db36c2ed2a3d1d7cb\n"
-        },
-        {
-          "sha": "e9c052d8393586af2af0d2995b70cae898e2164a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T11:54:13-07:00",
-          "message": "fix(inspect): Save ANSI saves the frame the inspector explains while the terminal is out of view\n\nReview pass 2 on #1200. Save ANSI read the painted bar, so with the terminal\nscrolled away it saved an older frame than the Live value beside it. It now\nsaves the player's latest frame; the clickable areas still act on the bar as\npainted. The adoption phase presses Save ANSI offscreen and holds the file\nto Live. The phase passes each shown frame to its checks as a value, the\nclipboard and downloads refuse a second owner, and two comments now claim\nonly what their code does.\n"
-        },
-        {
-          "sha": "e36f89c4c7bddc35f718136e9ceebe248516674d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T11:42:23-07:00",
-          "message": "test(motion): one bar stage for the Chrome phases, and the adoption proof checks what it claims\n\nReview pass 1 on #1200. The Qwen-bar phases mount one stage (bar, player,\nhand clock, light with the layer's one-pixel reach), so the adoption phase\nalso checks light outside every reading. Each fresh-project bar runs the\nsame observations: first, the same outcome again, the recovery's landing,\nand the recovered outcome again, which covers the guide's \"writing 200\nagain changes nothing\". Meters are left out by their reading's kind, not\ntheir label. The agent controls are checked on the repaired service, each\nwith a positive control. Juiced is read from the frame's runs: the label\nwaits for the reading's own value and the change frame is proven lit by\nits fade. The clipboard and downloads have one owner in the runner, the\nkit is read from the link the page clicks, and the homepage's landing is\nparsed. llms.txt names the buttons where they are.\n"
-        },
-        {
-          "sha": "d56e5040c98f992c172e8089cc070ce5836d3b32",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T11:21:59-07:00",
-          "message": "fix(inspect): Live follows the player's latest frame while the terminal is scrolled out of view\n\nThe embedded inspector read its reading from the painted hit map, which\nwaits for xterm to paint and so freezes while the terminal is offscreen.\nA visitor reading the panel below the workspace saw a stale count. The\ninspector now explains the player's latest frame in both layouts; only\npointer targets wait for paint. The adoption phase reads the panel with\nthe terminal out of view, checked by the same intersection xterm pauses on.\n"
-        },
-        {
-          "sha": "fa755b4bd165a6df1776f26aea5c16999af6df2d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T11:06:31-07:00",
-          "message": "test(motion): the kit's own layout lands the repair on /health, and usage opens only for an agent\n\nThe kit's config.json5 now gets the same proof as the copied row: a still\nfirst observation, then a repair that lights /health and makes it recoil\namong the other readings it moves. Light is measured on /health's own\nspans, and the context meter's steady fill is left out of the stays-dark\ncheck by name. Without an agent, the session usage is text only; a busy\nagent makes it a control, so a layout that linked usage unconditionally\nnow fails. Reads pins the service paths. The test checks that the kit's\napp.mjs is the repository's, since the fresh page imports that copy.\n"
-        },
-        {
-          "sha": "b13e88b0a503d5e13fbbd35013ba322cc1f441b1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T11:00:06-07:00",
-          "message": "test(motion): an author copies /health from the Qwen page and it moves on a real repair in a fresh project and a terminal\n\nOn the built homepage, Inspect on /health shows its placement, live value,\nsignal, bound edge and effects, what WebKit adds and what Juiced shows,\nand what it reads. The panel stays on the placement while probes move\nits label. Copy row config and Get service kit hand over the artifacts.\nA second page, a fresh guide, loads only those. It publishes the kit's\nown Service reports with no agent: the first observation and a repeated\nprobe stay dark, and a repair lands light and a recoil on /health. The\nsame holds for the new minimal example in docs/live-sessions.md, which\nthe page reads from the built site. Under Juiced, every frame of the\nchange prints the whole label at the text contrast floor. The kit's\nlayout shows no agent controls until a report carries an agent.\n\nThe runner gains the visitor press helpers afterglow used, and a page's\nlanding now carries its last phase's value so one page can feed the next.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "9dd5c63c5945172eac81ab3db36c2ed2a3d1d7cb",
-      "timestamp": "2026-12-20T17:40:10.540Z",
+      "sha": "29863d931e7e11722f94213a14a72d9418f4bac2",
+      "timestamp": "2026-12-20T19:01:34.035Z",
       "commits": [
         {
-          "sha": "9dd5c63c5945172eac81ab3db36c2ed2a3d1d7cb",
+          "sha": "29863d931e7e11722f94213a14a72d9418f4bac2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T10:38:29-07:00",
-          "message": "test(motion): a saved edit lights only the readings whose outcome it changed, proven in Chrome on the Qwen bar (#1199)\n\n* test(motion): a saved edit lights only the readings whose outcome it changed, proven in Chrome on the Qwen bar\n\nThe service's readings already carry one signal each, and the light layer\nalready washes a reading whose value changed. Nothing proved it on the built\npage. A Chrome phase now publishes the real service's report on each document\nand measures light inside each reading's own boxes: a broken edit, a partial\nand a full recovery, a green /health beside failing tests, a regression and a\nfailed start each light exactly what moved. A first observation, another\nprobe of the same outcome, a repaint, a remounted bar and a page that was\nhidden replay nothing; newer evidence takes over a wash in flight; under\nreduced motion nothing lights and every reading keeps its counts and control.\n\nThe wash's duration is exported, so the phase reads product time from it.\nThe unit test adds that newer evidence restarts a change in flight.\n\n* test(motion): stopping and starting the service light its process and health, and a restart that changed nothing stays dark\n\n* test(motion): every recovery on the built page is the service's own report, and a landing yields to newer evidence\n\nThe regression now runs from the healthy service, so Boot, Tests and\n/health wash together. The step that overrode the report to draw a green\n/health beside failing tests is gone: the example service cannot report\nthat pair, since a missing heading degrades /health by design.\n\nAn undo at a landing's peak puts /health back on its line at once and\nleaves none of the landing's reflection. Light outside the readings now\nfails every exact step, which catches an unclipped wash at the first save.\n\nThe phases share one reading of the light layer. Its scale is the layer's\nown transform: canvas width over CSS width drifted from it by a pixel\nacross the bar. Timings derive from the response's own durations.\n\n* test(motion): light is measured where Chrome shows it, and a tab restored after a missed recovery stays quiet\n\nThe phases read the light layer at the scale Chrome fits its canvas to,\nnot the scale the layer drew at. The layer draws up to one pixel toward its\ncorner from there (candybar-browser-motion-5qef.wyz), and the stray-light\nallowance says so.\n\nEvery motion reading on the bar now counts: a wash must leave the readings\nit did not change dark, named or not.\n\nThe hidden-tab step hides the page as the browser does, through the\nPlayer, so the display's lifetime ends and the returning bar observes\nafresh. A layer that kept its readings across that return now fails it.\n\nrecovery.tsx reads light and the landing's peak through the same helpers.\n\n* test(motion): the page's player listens through reduced motion, so that step sees a change it must not light\n\nStopping the player ends the display's lifetime, so a step after it took\nits change as a first observation and stayed dark with motion allowed."
+          "timestamp": "2026-12-20T11:59:41-07:00",
+          "message": "fix(inspect): Live follows the latest frame offscreen, and an author copies a moving /health from the Qwen page and it moves in a fresh project and a terminal (#1200)\n\n* test(motion): an author copies /health from the Qwen page and it moves on a real repair in a fresh project and a terminal\n\nOn the built homepage, Inspect on /health shows its placement, live value,\nsignal, bound edge and effects, what WebKit adds and what Juiced shows,\nand what it reads. The panel stays on the placement while probes move\nits label. Copy row config and Get service kit hand over the artifacts.\nA second page, a fresh guide, loads only those. It publishes the kit's\nown Service reports with no agent: the first observation and a repeated\nprobe stay dark, and a repair lands light and a recoil on /health. The\nsame holds for the new minimal example in docs/live-sessions.md, which\nthe page reads from the built site. Under Juiced, every frame of the\nchange prints the whole label at the text contrast floor. The kit's\nlayout shows no agent controls until a report carries an agent.\n\nThe runner gains the visitor press helpers afterglow used, and a page's\nlanding now carries its last phase's value so one page can feed the next.\n\n* test(motion): the kit's own layout lands the repair on /health, and usage opens only for an agent\n\nThe kit's config.json5 now gets the same proof as the copied row: a still\nfirst observation, then a repair that lights /health and makes it recoil\namong the other readings it moves. Light is measured on /health's own\nspans, and the context meter's steady fill is left out of the stays-dark\ncheck by name. Without an agent, the session usage is text only; a busy\nagent makes it a control, so a layout that linked usage unconditionally\nnow fails. Reads pins the service paths. The test checks that the kit's\napp.mjs is the repository's, since the fresh page imports that copy.\n\n* fix(inspect): Live follows the player's latest frame while the terminal is scrolled out of view\n\nThe embedded inspector read its reading from the painted hit map, which\nwaits for xterm to paint and so freezes while the terminal is offscreen.\nA visitor reading the panel below the workspace saw a stale count. The\ninspector now explains the player's latest frame in both layouts; only\npointer targets wait for paint. The adoption phase reads the panel with\nthe terminal out of view, checked by the same intersection xterm pauses on.\n\n* test(motion): one bar stage for the Chrome phases, and the adoption proof checks what it claims\n\nReview pass 1 on #1200. The Qwen-bar phases mount one stage (bar, player,\nhand clock, light with the layer's one-pixel reach), so the adoption phase\nalso checks light outside every reading. Each fresh-project bar runs the\nsame observations: first, the same outcome again, the recovery's landing,\nand the recovered outcome again, which covers the guide's \"writing 200\nagain changes nothing\". Meters are left out by their reading's kind, not\ntheir label. The agent controls are checked on the repaired service, each\nwith a positive control. Juiced is read from the frame's runs: the label\nwaits for the reading's own value and the change frame is proven lit by\nits fade. The clipboard and downloads have one owner in the runner, the\nkit is read from the link the page clicks, and the homepage's landing is\nparsed. llms.txt names the buttons where they are.\n\n* fix(inspect): Save ANSI saves the frame the inspector explains while the terminal is out of view\n\nReview pass 2 on #1200. Save ANSI read the painted bar, so with the terminal\nscrolled away it saved an older frame than the Live value beside it. It now\nsaves the player's latest frame; the clickable areas still act on the bar as\npainted. The adoption phase presses Save ANSI offscreen and holds the file\nto Live. The phase passes each shown frame to its checks as a value, the\nclipboard and downloads refuse a second owner, and two comments now claim\nonly what their code does."
         }
       ]
     },
