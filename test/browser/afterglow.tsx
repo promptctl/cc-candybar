@@ -52,9 +52,9 @@ export async function afterglow() {
   const health = () => controls().find(button => button.textContent!.includes("/health"));
   await until("the /health control after launch", () => !!health());
 
-  // Everything the page tells the visitor, in order. A local action such as
-  // /health's probe tells its outcome within the task of the click that ran
-  // it, so once a click has been dispatched, what it ran has been told.
+  // Everything the page tells the visitor, in order. An activation tells its
+  // outcome there, a refusal included, and a notice that clears itself
+  // tells nothing, so a press is judged by what it told after it.
   const told: string[] = [];
   new MutationObserver(() => told.push(notice().textContent!)).observe(notice(), { subtree: true, childList: true, characterData: true });
   const ran = (since: number) => told.slice(since).filter(text => text.startsWith("Activated "));
@@ -69,6 +69,7 @@ export async function afterglow() {
   async function activated(what: string, act: () => Promise<unknown>) {
     const since = told.length;
     await act();
+    await until(what + " to tell its outcome", () => told.slice(since).some(Boolean));
     if (ran(since).length !== 1) throw fail(`${what} ran ${ran(since).length} actions; the page told ${JSON.stringify(told.slice(since))}`);
   }
 
@@ -147,7 +148,8 @@ export async function afterglow() {
 
   // A minimized window answers a press only on its title strip: where its
   // contents and its bar's controls were, a press reaches what lies beneath.
-  async function minimized(frame: Element, context: string) {
+  // What stays in view while it is folded is checked by `folded`.
+  async function minimized(frame: Element, context: string, folded: () => Promise<void>) {
     const contents = Array.from(frame.children).filter(child => !child.matches(".window-bar"));
     const left = [...controls().filter(button => frame.contains(button)), ...contents].map(centre);
     const fold = frame.querySelector<HTMLButtonElement>(".fold-window")!;
@@ -158,6 +160,7 @@ export async function afterglow() {
       if (hit && frame.contains(hit) && !hit.closest(".window-bar"))
         throw fail(`${context} left ${named(hit)} to press at ${Math.round(x)}, ${Math.round(y)}`);
     }
+    await folded();
     await press(fold);
     await until(context + " restored", () => fold.getAttribute("aria-expanded") === "true");
   }
@@ -190,6 +193,7 @@ export async function afterglow() {
     .find(button => button.textContent!.includes("/health"));
   await until("/health to be pickable", () => !!pick());
   await press(pick()!);
+  await operable("after an Inspect pick");
 
   // The inspector's font size redraws the terminal and the bar. The visitor
   // sets it at the inspector, which can leave the terminal out of view, and
@@ -207,7 +211,8 @@ export async function afterglow() {
   await press(document.querySelector("#inspect .close-inspect")!);
 
   // The project floats over the workspace beside the terminal.
-  await minimized(lab.querySelector(".project-window.floating")!, "Minimizing the project");
+  await minimized(lab.querySelector(".project-window.floating")!, "Minimizing the project",
+    () => operable("while the project is minimized"));
   await operable("after the project is restored");
 
   // Maximizing floats the same terminal over the site, and the green light
@@ -231,7 +236,8 @@ export async function afterglow() {
       });
       await operable(`with the floating terminal dragged to the ${corner}`);
     }
-    await minimized(floating, "Minimizing the floating terminal");
+    // Folded, the terminal shows no bar, so only its title strip remains.
+    await minimized(floating, "Minimizing the floating terminal", async () => {});
     await operable("after the floating terminal is restored");
     await leave();
     await until("the workspace again by " + way, () => !lab.matches(":modal"));
