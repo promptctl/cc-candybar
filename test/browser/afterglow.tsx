@@ -60,7 +60,8 @@ export async function afterglow() {
   await press(launch()!);
   await until("the launch screen to give way to the workspace", () => !lab.querySelector(".launch"));
   const controls = () => Array.from(lab.querySelectorAll<HTMLButtonElement>(".agent-shell > .grid-links button:enabled"));
-  const health = () => controls().find(button => button.textContent!.includes("/health"));
+  const isHealth = (control: Element) => control.textContent!.includes("/health");
+  const health = () => controls().find(isHealth);
   await until("the /health control after launch", () => !!health());
 
   // Everything the page tells the visitor, in order. An activation tells its
@@ -85,7 +86,8 @@ export async function afterglow() {
   // Every click as the page receives it: where it landed, the bar action it
   // reached, if any, and whether the control the phase aimed at still
   // covered the aim. The page must have told one "Activated <label>" for
-  // every click on a bar action, in order. Counting totals, not one press's
+  // every click on a bar action, in order.
+  // [LAW:no-ambient-temporal-coupling] Counting totals, not one press's
   // window, charges an activation that lands late to the next count.
   type Landing = { at: Point; reached: Element | null; covered: boolean };
   let aim: { control: Element; at: Point } | undefined;
@@ -101,14 +103,17 @@ export async function afterglow() {
     if (ran.length !== expected.length || ran.some((text, i) => text !== expected[i]))
       throw fail(`${when}, clicks on ${JSON.stringify(expected.slice(-3))} ran ${JSON.stringify(ran.slice(-3))}; the page last told ${JSON.stringify(told.slice(-4))}`);
   }
-  async function landed(what: string, act: () => Promise<unknown>) {
-    const since = told.length;
+  // One click, as the page receives it, and every outcome owed so far. The
+  // wait ends early when `gone` says the click can no longer come.
+  // TypeScript cannot see the listener assign `landing` across an await.
+  const received = (): Landing | undefined => landing;
+  async function landed(what: string, act: () => Promise<unknown>, gone = () => false) {
     landing = undefined;
     await act();
-    await until(`${what} to reach the page`, () => !!landing);
-    if (landing!.reached) await until(`${what} to tell its outcome`, () => told.length > since);
+    await until(`${what} to reach the page`, () => !!landing || gone());
+    await until(`${what} to tell its outcome`, () => activations().length >= expected.length);
     accounted("After " + what);
-    return landing!;
+    return received();
   }
 
   // [LAW:no-ambient-temporal-coupling] The bar moves while it is pressed:
@@ -118,29 +123,42 @@ export async function afterglow() {
   // So a pointer's click must land on its aim, and may reach something other
   // than the control aimed at only when that control no longer covered the
   // aim as the click arrived; the phase then aims again, until a click
-  // reaches the control. `between` runs once, after the first aim, so a step
-  // can move the bar there. Returns how many clicks the motion displaced.
-  async function clicked(what: string, control: () => Element, between = () => {}) {
+  // reaches the control. A re-wrap can remount the control where it was, so
+  // the control is known by what it is, not by its element. `between` runs
+  // once, after the first aim, so a step can move the bar there. Returns how
+  // many clicks the motion displaced.
+  async function clicked(what: string, is: (control: Element) => boolean, between = () => {}) {
     for (let displaced = 0; ; displaced++) {
-      const aimed = control();
+      const aimed = controls().find(is)!;
       const at = aimAt(aimed);
       aim = { control: aimed, at };
       if (!displaced) between();
-      const { at: arrived, reached, covered } = await landed(what, () => click(at));
+      const { at: arrived, reached, covered } = (await landed(what, () => click(at)))!;
       aim = undefined;
       if (!near(arrived, at)) throw fail(`${what} aimed at ${spot(at)} and landed at ${spot(arrived)}`);
-      if (reached === aimed) return displaced;
+      if (reached && is(reached)) return displaced;
       if (covered) throw fail(`${what} reached ${named(reached)} while ${named(aimed)} covered its aim`);
       console.info(`${what} reached ${named(reached)}: the bar moved ${named(aimed)} off its aim`);
     }
   }
-  async function entered(what: string, control: HTMLElement) {
-    // [LAW:verifiable-goals] exception: focus is given, not reached by Tab,
-    // since the terminal keeps Tab; the trusted Enter is what is proven.
-    control.focus();
-    if (document.activeElement !== control) throw fail(`${what}: focus did not reach ${named(control)}`);
-    const { reached } = await landed(what, () => key("Enter"));
-    if (reached !== control) throw fail(`${what} reached ${named(reached)}`);
+  // The keyboard's twin: Enter on the control holding focus. A redraw that
+  // remounts the control drops its focus, and Enter then reaches no control,
+  // so the phase gives focus again.
+  async function entered(what: string, is: (control: Element) => boolean) {
+    for (;;) {
+      const control = controls().find(is)!;
+      // [LAW:verifiable-goals] exception: focus is given, not reached by Tab,
+      // since the terminal keeps Tab; the trusted Enter is what is proven.
+      control.focus();
+      if (document.activeElement !== control) throw fail(`${what}: focus did not reach ${named(control)}`);
+      const reached = await landed(what, () => key("Enter"), () => document.activeElement !== control);
+      if (!reached) {
+        console.info(`${what}: the bar remounted ${named(control)} and took its focus`);
+        continue;
+      }
+      if (!reached.reached || !is(reached.reached)) throw fail(`${what} reached ${named(reached.reached)}`);
+      return;
+    }
   }
 
   // [LAW:one-source-of-truth] Where the bar belongs is where the terminal
@@ -209,8 +227,8 @@ export async function afterglow() {
       miss = now;
       return !now;
     });
-    await clicked(`a click on /health ${context}`, () => health()!);
-    await entered(`Enter on /health ${context}`, health()!);
+    await clicked(`a click on /health ${context}`, isHealth);
+    await entered(`Enter on /health ${context}`, isHealth);
     const terminals = lab.querySelectorAll(".xterm");
     if (terminals.length !== 1 || terminals[0] !== terminal || lab.querySelector(".launch")) throw fail("The session was replaced " + context);
     if (!terminal.querySelector(".xterm-rows")!.textContent!.includes(draft)) throw fail("The draft was lost " + context);
@@ -244,7 +262,7 @@ export async function afterglow() {
   // The bar moves under a press: between the aim and the click the page
   // scrolls the terminal's row above the bar under the aim, as a wrap moves
   // the bar, so the click reaches no bar action and the phase must aim again.
-  const moved = await clicked("a click on /health as the page scrolls under it", () => health()!, () => {
+  const moved = await clicked("a click on /health as the page scrolls under it", isHealth, () => {
     const row = screen().height / rows().length;
     const lift = centre(health()!).y - (shell.querySelector(":scope > .grid-links")!.getBoundingClientRect().top - row / 2);
     const before = scrollY;
