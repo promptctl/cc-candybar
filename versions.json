@@ -4,39 +4,39 @@
     {
       "version": "pr-1198",
       "ref": "refs/pull/1198/merge",
-      "sha": "2e69b4f4d7f351d9bf4d84b206b708506ef493f6",
-      "timestamp": "2026-12-20T16:13:17.758Z",
+      "sha": "116640bae3c063ac4a4a04f4cb11fd8dbda3d3b1",
+      "timestamp": "2026-12-20T16:20:35.024Z",
       "commits": [
         {
-          "sha": "2e69b4f4d7f351d9bf4d84b206b708506ef493f6",
+          "sha": "116640bae3c063ac4a4a04f4cb11fd8dbda3d3b1",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T16:11:24Z",
-          "message": "Merge e91223759f2baa6c1a18989bcad0249a86aab9ff into c6459fb2de9af2b0577ff70c8a07d4bc8cf08f1f\n"
+          "timestamp": "2026-12-20T16:18:54Z",
+          "message": "Merge b9e0b05bd8ce401ac7a7344906a142ebd7763504 into c6459fb2de9af2b0577ff70c8a07d4bc8cf08f1f\n"
         },
         {
-          "sha": "e91223759f2baa6c1a18989bcad0249a86aab9ff",
+          "sha": "b9e0b05bd8ce401ac7a7344906a142ebd7763504",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T09:11:11-07:00",
           "message": "refactor(motion): the light layer takes its clock from the window its canvas is in\n\nThe layer observes, measures and listens in its canvas's window, so it draws on that window's clock too, as on main. A clock handed in is a test's, turned by hand in the same window; no production caller names one, so a layer on one window's canvas and another window's clock is no longer something a host writes.\n\nLaw review pass 3 on #1198.\n"
         },
         {
-          "sha": "4474ca169f02cc925ae5ce993016d3a98f084b2e",
+          "sha": "9e506bcf86b1ef0783817f149ccf0e95d94947b3",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T09:00:38-07:00",
           "message": "fix(motion): the native panel's light runs on its own window's clock\n\nMotionLayer defaulted its clock to the global window, so the panel the engine renders into a child window took the hidden owner page's clock. The clock is now required: the engine hands the layer the child, as its own animation already schedules on it, and the layer reads visibility from the clock's document. A layer mounted again for a new clock is shown the current readings.\n\nThe phases that turn a clock by hand share handClock beside barHost. The interrupted and failed edits assert that no reading holds a call, as the reset does.\n\nLaw review pass 2 on #1198.\n"
         },
         {
-          "sha": "20bdc44778d6b4799dddadd03cb6f3b90990a508",
+          "sha": "87c09ef69d2d3412158d5f835b8a3237243de0a3",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T08:48:40-07:00",
           "message": "refactor(motion): the light layer draws on the bar's display clock, and reduced motion ends its motion in one place\n\nThe motion layer read the window's clock directly while the bar beside it\ntook an AnimationClock, so a test of a tool path had to race a real\n1250 ms flight and the recovery phase patched the page's globals. The\nclock now carries its time, the bar hands it to the layer, and the layer\nschedules through scheduleAnimation at the same rate it did by hand.\n\nReduced motion was checked at the draw's reset and again before the wash\nand the tool path; the reset alone ends both, so the inner checks are gone\nand removing the reset fails the Chrome phase.\n\nThe traced phase turns the clock to the age it reads: halfway through a\nflight, and past the end of the flight a reflow kept, which a restarted\nflight would still be drawing. Its waits go through the runner's until,\nand the session test's waits through the harness's until.\n\nLaw review pass 1 on #1198.\n"
         },
         {
-          "sha": "3dfc914a8e51d7cae9055619d22c3039a632a57c",
+          "sha": "670783a6392ddd3d41be5fa0861c27f950c41d46",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T08:22:08-07:00",
