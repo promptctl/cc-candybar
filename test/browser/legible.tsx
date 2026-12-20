@@ -6,7 +6,7 @@ import { Bar } from "../../site/ui/bar";
 import { TEXT_MIN_CONTRAST } from "../../src/themes/decor";
 import { pageBar } from "../../site/ui/controls";
 import { Player } from "../../site/ui/player";
-import { nextFrame, send, until } from "./runner";
+import { barHost, nextFrame, send, until } from "./runner";
 
 type Rgb = readonly [number, number, number];
 const contrast = (a: Rgb, b: Rgb) => contrastRatio(new ColorRgba(...a), new ColorRgba(...b));
@@ -70,10 +70,7 @@ async function readings(guide: Guide, palette: string) {
     root: { h: Object.keys(READINGS) },
   }), 0);
   if (notices.length) throw Error(notices.join("\n"));
-  const host = document.createElement("div");
-  host.className = "grid-links web-bar";
-  host.style.cssText = "position:absolute;left:0;top:0;width:1080px;white-space:pre;font:17px/24px Powerline,Menlo,Consolas,monospace;font-variant-ligatures:none";
-  document.body.append(host);
+  const host = barHost();
   const root = createRoot(host);
   const failures: string[] = [];
   const player = new Player(guide, () => {}, (message) => void failures.push(message));

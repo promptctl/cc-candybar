@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { partKey } from "../../src/render/part";
 import { COMPONENTS, responseOf, type Component } from "../../src/render/response";
 import { MotionLayer } from "../../src/window-app/motion";
+import { handClock } from "./runner";
 
 // Drive only observed readings. There is no switch or departing picture.
 export async function recovery() {
@@ -11,6 +12,11 @@ export async function recovery() {
   document.body.append(host);
   const root = createRoot(host);
   let used = 0;
+  // [LAW:no-ambient-temporal-coupling] A response's durations are product
+  // time (the recoil lasts 100 ms), so the phase hands the layer a clock and
+  // turns it. A landing is stamped, and every frame the layer asks for is
+  // drawn, at the instant the phase chose.
+  const { clock, turn } = handClock();
   function show(value: string, effects: readonly Component[]) {
     const runs = [{
       text: value, attrs: [], clickable: false,
@@ -20,29 +26,8 @@ export async function recovery() {
     flushSync(() => root.render(<>
       <span data-motion="check">{value}</span>
       <button type="button" onClick={() => used++}><span data-motion="next">Logs</span></button>
-      <MotionLayer surface="page" runs={runs} />
+      <MotionLayer surface="page" runs={runs} clock={clock} />
     </>));
-  }
-  // [LAW:no-ambient-temporal-coupling] A response's durations are product
-  // time (the recoil lasts 100 ms), so the phase holds the page's clock and
-  // turns it. A landing is stamped, and every frame the layer asks for is
-  // drawn, at the instant the phase chose, on any machine.
-  const real = { now: performance.now, request: window.requestAnimationFrame, cancel: window.cancelAnimationFrame };
-  const frames = new Map<number, FrameRequestCallback>();
-  let requests = 0;
-  let time = performance.now();
-  performance.now = () => time;
-  window.requestAnimationFrame = (frame) => {
-    frames.set(++requests, frame);
-    return requests;
-  };
-  window.cancelAnimationFrame = (request) => void frames.delete(request);
-  // Moves the clock, then draws the frames asked for before the move.
-  function turn(ms: number) {
-    time += ms;
-    const due = [...frames.values()];
-    frames.clear();
-    for (const frame of due) frame(time);
   }
   try {
     const responses: readonly (readonly Component[])[] = [COMPONENTS, ["flash"], ["recoil"]];
@@ -81,8 +66,5 @@ export async function recovery() {
     // The layer closes on the phase's clock, cancelling a frame it asked of it.
     root.unmount();
     host.remove();
-    performance.now = real.now;
-    window.requestAnimationFrame = real.request;
-    window.cancelAnimationFrame = real.cancel;
   }
 }

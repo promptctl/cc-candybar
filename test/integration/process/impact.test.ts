@@ -24,6 +24,7 @@ const PHASES: Stage = {
     from("moving", phase("moving.tsx")),
     from("gestures", phase("gestures.tsx")),
     from("legible", phase("legible.tsx")),
+    from("traced", phase("traced.tsx")),
   ].join("\n"),
 };
 
@@ -82,6 +83,10 @@ describeChrome("Fitted browser transitions", () => {
 
   test("a reading the light crosses stays legible in a dark and a light palette", async () => {
     await land(PHASES, `.then(enter("legible", () => legible(guide)))`);
+  }, 90_000);
+
+  test("a returned tool call draws its path between the reading that made it and the reading it checked", async () => {
+    await land(PHASES, `.then(enter("traced", () => traced(guide)))`);
   }, 90_000);
 
   // Chrome's default window, and one under the 640 px layout.

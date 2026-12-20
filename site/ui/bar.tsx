@@ -142,9 +142,9 @@ function Line({
   );
 }
 
-// [LAW:locality-or-seam] The window's effect samples on the page's display
-// clock, or on one a test moves by hand.
-export function Bar({ surface, player, clock = window }: Props & { clock?: AnimationClock }) {
+// [LAW:locality-or-seam] The window's effect and the motion layer's light
+// run on the page's display clock, or on one a test moves by hand.
+export function Bar({ surface, player, clock }: Props & { clock?: AnimationClock }) {
   const { display, cells, visible } = surface;
   const pick = useContext(Picker);
   const settled = useSettled(player);
@@ -183,7 +183,7 @@ export function Bar({ surface, player, clock = window }: Props & { clock?: Anima
     inked.current = inkedBar(bar.current!);
     paintWindow(inked.current, display, player);
   });
-  useLayoutEffect(() => animateWindow(clock, () => inked.current!, display, player), [clock, display, player]);
+  useLayoutEffect(() => animateWindow(clock ?? window, () => inked.current!, display, player), [clock, display, player]);
   const lines: readonly (readonly Part[])[] = pick ? display.fragments : display.lines;
   useWindowPreview(trail && !cells && display.current() ? display.lifetime : undefined, display.window?.preview, () => ({
     bar: bar.current!,
@@ -214,7 +214,7 @@ export function Bar({ surface, player, clock = window }: Props & { clock?: Anima
         <Line clipped={y >= visible} key={keys[y]} {...{ surface, line, player, highlight, mark, settled }} />
       ))}
       {trail && <canvas ref={wake} className="prism-wake" aria-hidden="true" />}
-      {display.window && <MotionLayer surface="page" runs={runs} lifetime={display.lifetime} />}
+      {display.window && <MotionLayer surface="page" runs={runs} lifetime={display.lifetime} clock={clock} />}
     </div>
   );
 }

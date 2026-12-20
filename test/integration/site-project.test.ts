@@ -516,11 +516,15 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const original=files["index.html"];
     const repaired=original.replace('/book','./tickets?seat=4#pay');
     let proposed, view, run, choice="EDIT";
+    // While hold is set, an edit waits for Stop, as a worker generating one
+    // does. A Stop with no edit waiting stops nothing.
+    let hold=false, generating;
     const output=[];
     const session=openSession(guide,files,next=>view=next,()=>({
-      stop() {},
+      stop() { generating?.(new Error("Interrupted")); generating=undefined; },
       async load() { this.ready=true; },
       async infer(request, preview) {
+        if (!request.grammar && hold) return new Promise((_,reject)=>generating=reject);
         if (preview) {
           const saved=view.source;
           preview("<main>partial");
@@ -681,13 +685,46 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.equal(motion(failedTool,"Tests ·").signal.name,evidence.target);
     await action("/health");
     assert.deepEqual(motion(await draw(),"✓ Test").trace,evidence,"manual checks don't originate calls");
+    // How many probes the /health reading has counted.
+    const probed=frame=>Number(text(frame).match(/[0-9]+\\/([0-9]+) failed/)[1]);
+    const probes=probed(await draw());
+    const polled=await until(frame=>probed(frame)>probes,"a probe after "+probes);
+    assert.deepEqual(motion(polled,"✓ Test").trace,evidence,"the automatic probe originates no call");
+    choice="CHAT"; proposed="The ticket link fails its test.";
+    await run("What failed?");
+    assert.deepEqual(motion(await draw(),"✓ Test").trace,evidence,"a chat reply originates no call");
     await action("✓ Test");
     assert.match(output.at(-1),/Test index.html.*returned.*FAIL  Ticket link/s);
+    // Each tool that names a destination names one a reading on the bar
+    // signals, so its path has somewhere to land.
+    const traced=frame=>frame.fragments.flat().map(part=>part.reading?.motion?.trace).filter(Boolean);
+    const called=async(action,target)=>{
+      const before=traced(await draw())[0]?.id;
+      choice=action; proposed="Noted.";
+      await run("Use "+action);
+      const frame=await until(frame=>traced(frame).some(trace=>trace.id!==before),"a new call from "+action);
+      const [trace]=traced(frame);
+      assert.equal(trace.target,target,action);
+      assert.ok(target in signals(frame),action+" names "+target+", which no reading on the bar signals");
+    };
     choice="SOURCE"; proposed="This is a homepage.";
     await run("Read the file");
     assert.equal(motion(await until("✓ Read"),"✓ Read")?.trace,undefined);
     await action("✓ Read");
     assert.match(output.at(-1),/Read index.html.*returned.*Afterglow/s);
+    for (const [action,target] of [["HEALTH","health"],["LOGS","boot"],["ROUTES","server"],["ACCESS","server"]])
+      await called(action,target);
+    // An interrupted call and a failed edit each replace the last call's
+    // evidence: neither returned, so neither has a result to send back.
+    await called("TEST","tests");
+    choice="EDIT"; hold=true;
+    const stopped=run("Change the page");
+    await until("Editing");
+    session.interrupt();
+    await assert.rejects(stopped,/Interrupted/);
+    hold=false;
+    assert.deepEqual(traced(await until("Edit interrupted")),[],"an interrupted call returns no evidence");
+    await called("TEST","tests");
     choice="EDIT"; proposed="<main>partial";
     await assert.rejects(run("Make an incomplete edit"), /complete HTML page/);
     assert.equal(view.source,original);
@@ -698,11 +735,16 @@ test("the project serves the saved editor, probes before xterm loads and exports
     proposed=original+'<p class="';
     await assert.rejects(run("Add a paragraph"), /complete HTML page/);
     assert.equal(view.page.body,original);
+    assert.deepEqual(traced(await until("Edit failed")),[],"a failed edit returns no evidence");
+    // A call the reset below has to clear.
+    await called("TEST","tests");
     session.close();
     guide.apply(examples.recipes.qwen,"qwen");
     const fresh = openSession(guide,files,next=>view=next,()=>({stop(){}}));
     assert.ok(await guide.activate(logs.url));
-    assert.doesNotMatch(text(await until("/health 503")),/Undo index.html/);
+    const reset=await until("/health 503");
+    assert.doesNotMatch(text(reset),/Undo index.html/);
+    assert.deepEqual(traced(reset),[],"a reset workspace carries no call");
     fresh.close();
 
     const decoy=new Service(original.replace('<a ', '<a data-href="/tickets" '),'');

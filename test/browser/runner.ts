@@ -1,3 +1,4 @@
+import type { AnimationClock } from "../../src/window-app/animation-scheduler";
 import { ANSWER, BINDING, LANDING, type Answer, type Command } from "./runner-wire";
 
 // The page's side of the Chrome tier's runner (test/helpers/chrome-replay.ts):
@@ -86,9 +87,49 @@ export const nextFrame = () => new Promise<number>(requestAnimationFrame);
 // test ends and the runner closes the page: never at a budget of its own.
 // Every wait says what it waits for, so the page's log shows every wait it
 // reached and a run its test's end cut off names the one it stood in.
-export async function until(what: string, ok: () => boolean) {
+export async function until(what: string, ok: () => boolean | Promise<boolean>) {
   announce(what);
-  while (!ok()) await nextFrame();
+  while (!(await ok())) await nextFrame();
+}
+
+// [LAW:no-ambient-temporal-coupling] A display clock a phase turns by hand.
+// Its time moves only when the phase turns it, and each turn runs every
+// timer and frame asked for before it, whatever the timer's delay: product
+// durations are read at the instant the phase chose, on any machine.
+export function handClock(time = performance.now()) {
+  const scheduled = new Map<number, () => void>();
+  let ids = 0;
+  const later = (tick: () => void) => (scheduled.set(++ids, tick), ids);
+  const forget = (id: number) => void scheduled.delete(id);
+  const clock: AnimationClock = {
+    document,
+    performance: { now: () => time },
+    requestAnimationFrame: later,
+    setTimeout: later,
+    cancelAnimationFrame: forget,
+    clearTimeout: forget,
+  };
+  return {
+    clock,
+    now: () => time,
+    // How many timers and frames wait for the next turn.
+    pending: () => scheduled.size,
+    turn(ms: number) {
+      time += ms;
+      const due = [...scheduled.values()];
+      scheduled.clear();
+      for (const tick of due) tick();
+    },
+  };
+}
+
+// [LAW:one-source-of-truth] A host for the guide's bar, at the page's width,
+// font and line height.
+export function barHost() {
+  const host = document.createElement("div");
+  host.className = "grid-links web-bar";
+  host.style.cssText = "position:absolute;left:0;top:0;width:1080px;white-space:pre;font:17px/24px Powerline,Menlo,Consolas,monospace;font-variant-ligatures:none";
+  return document.body.appendChild(host);
 }
 
 // A wait on a promise the page settles, named as `until` names its wait.

@@ -37,9 +37,12 @@ export function nextAnimationSchedule(
 }
 
 // [LAW:locality-or-seam] The display clock both painters schedule on: the
-// window's and the guide's. A test hands in one it moves by hand.
+// window's and the guide's. Its time is the moment the light layer draws a
+// frame at; scheduling reads only the document and the callbacks. A test
+// hands in one it moves by hand.
 export interface AnimationClock {
   readonly document: { readonly visibilityState: DocumentVisibility };
+  readonly performance: { now(): number };
   requestAnimationFrame(tick: () => void): number;
   cancelAnimationFrame(id: number): void;
   setTimeout(tick: () => void, delayMs: number): number;
@@ -49,7 +52,7 @@ export interface AnimationClock {
 // [LAW:no-ambient-temporal-coupling] One cancellation follows the tick
 // from a long deadline to the frame it requests on the child's display.
 export function scheduleAnimation(
-  win: AnimationClock,
+  win: Omit<AnimationClock, "performance">,
   delayMs: number,
   tick: () => void,
 ): () => void {
