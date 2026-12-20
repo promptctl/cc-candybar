@@ -1,16 +1,10 @@
-import { land, until } from "./runner";
+import { land, takeClipboard, until } from "./runner";
 
 // [LAW:behavior-not-structure] Drive the published page with its real
 // bundles and fonts. Only clipboard access belongs to the test.
 async function visit() {
-  let copied = "";
-  Object.defineProperty(navigator, "clipboard", {
-    value: {
-      writeText: async (value: string) => {
-        copied = value;
-      },
-    },
-  });
+  const copies = takeClipboard();
+  const copied = () => copies.at(-1) ?? "";
   const button = (label: string) =>
     Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.includes(label));
   const click = (label: string) => {
@@ -32,10 +26,10 @@ async function visit() {
     picker.dispatchEvent(new Event("change", { bubbles: true }));
   };
   async function copyMoment() {
-    copied = "";
+    const before = copies.length;
     click("Copy moment link");
-    await until("the moment link is copied", () => !!copied);
-    const url = new URL(copied);
+    await until("the moment link is copied", () => copies.length > before);
+    const url = new URL(copied());
     if (url.origin !== location.origin || url.pathname !== location.pathname || !url.hash)
       throw Error("Moment link does not reopen this playground");
     return url.hash;
@@ -77,7 +71,7 @@ async function visit() {
     () => !!text(".stage")?.includes("█") && !!text("output")?.startsWith("260") && text(".cues") === schedule,
   );
   click("Copy config");
-  await until("the copied config holds the composition", () => copied.includes("forwardTypeIn"));
+  await until("the copied config holds the composition", () => copied().includes("forwardTypeIn"));
   click("● Live bar");
   await until("the live bar offers an enabled 🍫", () => !!text(".live-motion")?.includes("🍫") && button("🍫")?.disabled === false);
   click("🍫");

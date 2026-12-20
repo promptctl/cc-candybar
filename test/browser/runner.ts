@@ -93,6 +93,77 @@ export async function drag(from: Point, to: Point) {
 // A left click: the same press and release, with no travel between them.
 export const click = (at: Point) => drag(at, at);
 
+export const centre = (element: Element): Point => {
+  const { x, y, width, height } = element.getBoundingClientRect();
+  return { x: x + width / 2, y: y + height / 2 };
+};
+export const named = (element: Element | null) =>
+  element ? `${element.tagName.toLowerCase()}.${element.className} "${element.textContent!.trim().slice(0, 40)}"` : "nothing";
+
+// A failure on the page, with the window it happened in.
+export const fail = (message: string) => Error(`${message} in a ${innerWidth}×${innerHeight} window`);
+
+// [LAW:single-enforcer] A visitor's click on a control: they scroll it into
+// view and press its centre. A press that would reach something else fails
+// here, by name, rather than acting on whatever is drawn there.
+export function aimAt(element: Element) {
+  element.scrollIntoView({ block: "nearest", inline: "nearest" });
+  const at = centre(element);
+  const hit = document.elementFromPoint(at.x, at.y);
+  if (!hit || !element.contains(hit)) throw fail(`A press on ${named(element)} would reach ${named(hit)}`);
+  return at;
+}
+export const press = (element: Element) => click(aimAt(element));
+
+// [LAW:single-enforcer] A visitor's Inspect pick of the Qwen bar's reading
+// whose label holds `label`: the pick button over it, once it is drawn.
+export async function pickOnBar(lab: Element, label: string) {
+  const pick = () =>
+    Array.from(lab.querySelectorAll(".agent-shell > .grid-links button[data-pick]:enabled")).find((button) => button.textContent!.includes(label));
+  await until(`${label} to be pickable`, () => !!pick());
+  await press(pick()!);
+}
+
+// [LAW:single-enforcer] A page's boundary the test stands in for has one
+// owner: a second taker would leave the first waiting on what it no longer
+// receives.
+const owners = new Set<string>();
+function owned(boundary: string) {
+  if (owners.has(boundary)) throw Error(`The test already owns this page's ${boundary}`);
+  owners.add(boundary);
+}
+
+// [LAW:no-shared-mutable-globals] exception: headless Chrome grants no
+// clipboard, so the test stands in for the page's: this is its one owner,
+// for the life of the page, and it keeps every text written, in order.
+export function takeClipboard() {
+  owned("clipboard");
+  const written: string[] = [];
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: async (text: string) => void written.push(text) },
+  });
+  return written;
+}
+
+// [LAW:no-shared-mutable-globals] exception: a download leaves the page, so
+// the test keeps each one the page starts, by the link it clicks, for the
+// life of the page. The link is still clicked. Its bytes are read at once,
+// before the page revokes its URL.
+export function takeDownloads() {
+  owned("downloads");
+  const taken: Promise<{ filename: string; bytes: Uint8Array }>[] = [];
+  const click = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+    if (this.download) {
+      const { download: filename, href } = this;
+      taken.push(fetch(href).then(async (response) => ({ filename, bytes: new Uint8Array(await response.arrayBuffer()) })));
+    }
+    click.call(this);
+  };
+  return taken;
+}
+
 // The keys a phase presses, with the fields Input.dispatchKeyEvent needs to
 // make the browser's own key events: Enter's text is what activates a
 // focused button, and Escape is what cancels a modal dialog.

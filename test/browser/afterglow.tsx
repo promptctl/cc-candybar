@@ -1,30 +1,12 @@
-import { click, drag, key, typed, until, type Point } from "./runner";
+import { aimAt, centre, click, drag, fail, key, named, pickOnBar, press, typed, until, type Point } from "./runner";
 
 // The phase runs on the built homepage, which boots itself, so it reads the
 // page only through its DOM and moves it through the browser's trusted
 // input, except for the two steps marked as exceptions where they happen.
 
-const centre = (element: Element): Point => {
-  const { x, y, width, height } = element.getBoundingClientRect();
-  return { x: x + width / 2, y: y + height / 2 };
-};
-const named = (element: Element | null) =>
-  element ? `${element.tagName.toLowerCase()}.${element.className} "${element.textContent!.trim().slice(0, 40)}"` : "nothing";
 const whole = (value: number) => Math.abs(value - Math.round(value)) < 0.05;
 const notice = () => document.getElementById("notice")!;
-const fail = (message: string) => Error(`${message} in a ${innerWidth}×${innerHeight} window`);
 
-// A visitor's click on a control: they scroll it into view and press its
-// centre. A press that would reach something else fails here, by name,
-// rather than acting on whatever is drawn there.
-function aimAt(element: Element) {
-  element.scrollIntoView({ block: "nearest", inline: "nearest" });
-  const at = centre(element);
-  const hit = document.elementFromPoint(at.x, at.y);
-  if (!hit || !element.contains(hit)) throw fail(`A press on ${named(element)} would reach ${named(hit)}`);
-  return at;
-}
-const press = (element: Element) => click(aimAt(element));
 const covers = (element: Element, { x, y }: Point) => {
   const box = element.getBoundingClientRect();
   return element.isConnected && box.left <= x && x <= box.right && box.top <= y && y <= box.bottom;
@@ -294,10 +276,7 @@ export async function afterglow() {
   // actions: when the pick ends, the inspector opens and the page has told
   // no activation beyond the presses', and a late one fails a later count.
   await press(lab.querySelector("[data-inspect]")!);
-  const pick = () => Array.from(lab.querySelectorAll(".agent-shell > .grid-links button[data-pick]:enabled"))
-    .find(button => button.textContent!.includes("/health"));
-  await until("/health to be pickable", () => !!pick());
-  await press(pick()!);
+  await pickOnBar(lab, "/health");
   await until("the pick to end", () => !document.querySelector<HTMLElement>("#inspect")!.inert);
   accounted("After an Inspect pick");
   await operable("after an Inspect pick");
