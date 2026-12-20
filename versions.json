@@ -4,53 +4,53 @@
     {
       "version": "pr-1201",
       "ref": "refs/pull/1201/merge",
-      "sha": "9a457b96fd8638dce200414408a6a60784a4281b",
-      "timestamp": "2026-12-20T23:40:59.862Z",
+      "sha": "f1eb2e5cef2947dcdfffc767cccebb4bf2d5dcd0",
+      "timestamp": "2026-12-20T23:46:39.977Z",
       "commits": [
         {
-          "sha": "9a457b96fd8638dce200414408a6a60784a4281b",
+          "sha": "f1eb2e5cef2947dcdfffc767cccebb4bf2d5dcd0",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T23:39:11Z",
-          "message": "Merge c2493b42040ce3478eb48f3583764118d4070f61 into f0b60da44e3eaec33d10f14488aa94f56a65e758\n"
+          "timestamp": "2026-12-20T23:44:28Z",
+          "message": "Merge c9275050f864e00122003fcf65232648c4036808 into f0b60da44e3eaec33d10f14488aa94f56a65e758\n"
         },
         {
-          "sha": "c2493b42040ce3478eb48f3583764118d4070f61",
+          "sha": "c9275050f864e00122003fcf65232648c4036808",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T16:38:59-07:00",
           "message": "fix(muse-feed): a log that cannot be read is skipped without hiding a parse fault, and an ended session's log is held only as over\n\nLaw review pass 3 found two regressions in the feeder's parse cache.\nOnly the stat and read of a log are allowed to fail quietly; a parse fault\nnow surfaces instead of silently dropping its session on every tick. A\nsession found over keeps only that marker, and each tick keeps only the\nlogs it found, so the cache no longer holds every old session's parse for\nthe feeder's life. A resume writes the log again, which brings the session\nback.\n"
         },
         {
-          "sha": "b8bff255793867547d397411d98b49fc166a1dd0",
+          "sha": "1ff25344780396eccda52a86c54fb1654cf137a6",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T16:25:39-07:00",
           "message": "fix(muse-feed): a config flag that names no file reaches the client as given, and feeder authors hand both config spellings absolute\n"
         },
         {
-          "sha": "43c181f38c30e3744a3586a8fee251713f769f36",
+          "sha": "563027f4dea9e8df5c17c62ca4e6aa5f852fa950",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T16:21:39-07:00",
           "message": "fix(muse-feed): each Muse completion is read whole and priced by its own model, and the feeder's config reaches each client absolute\n\nLaw review pass 2 of the Muse launch.\n\n- A model completion is parsed whole: its sequence, its moment, its stated\n  counts and the model in effect when it ran. A completion that lacks any of\n  these is left out and named once in the feeder's log. Each translated line\n  names its own completion's model, so a reconfigure no longer reprices the\n  earlier completions.\n- The feeder reads its flags with the config flags every client takes.\n  `--config`, `--config-only` and CC_CANDYBAR_CONFIG reach each delivery's\n  client absolute (with `~` expanded) against the directory the feeder\n  started in, since each delivery runs in its session's directory.\n- The route_facts pid goes through the shared pid check.\n- A log is parsed again only once its size or modification time changes,\n  so the feeder's work per tick no longer grows with the session history.\n"
         },
         {
-          "sha": "77645d8112aa302e40c8f46dc5c3d21c677a717f",
+          "sha": "ffbd9d1c094b08995bcdebcc8790d2210be96051",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T16:05:24-07:00",
           "message": "fix(launch): Muse usage the feeder cannot read is logged and left out, and a pid launched again joins its newer launch\n\nLaw review pass 1 of the Muse launch.\n\n- The feeder reads a completion's counts through the shared token-count\n  reading. A count that is not a number, or cache counts above the input that\n  holds them, leave that completion out and say so once in the feeder's log,\n  where a negative input count used to reach the folds.\n- `--config` resolves against the feeder's own directory, since each delivery\n  now runs in its session's directory.\n- Of two standing launches of one pid, the newer holds that pid's reports.\n- The launch's first frame comes from the born session in one exhaustive\n  projection, and the birth check shares one refusal prefix.\n- Muse's launch facts are a parameter of the feeder definition, the delivery\n  payload has its full type, and the tests build Muse log lines in one helper.\n"
         },
         {
-          "sha": "955b14d32a52dc0b49f8315235201561553ba7d6",
+          "sha": "6c21635be068953ff64b05f16ec4f695d63a283b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T15:44:38-07:00",
           "message": "fix(schema): the config's launch enum names Muse, now that candybar can start it\n"
         },
         {
-          "sha": "57b90f163a46740c05ded8b553cc3fd8d481f985",
+          "sha": "789f1efbe9face689456618654a75c6149581816",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T15:39:54-07:00",
