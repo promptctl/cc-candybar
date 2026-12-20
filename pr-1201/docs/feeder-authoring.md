@@ -200,9 +200,11 @@ each has exactly one owner:
 2. The session's config selects the `tmux` renderer (the pane lane). A
    feeder usually delivers with its own `--config` naming one, as
    `muse-feed --config <file>` does, so the user's window-lane preference
-   for their other agent is untouched. Name it by its absolute path: each
+   for their other agent is untouched. Hand each client its config by an
+   absolute path, in `--config` and in `CC_CANDYBAR_CONFIG` alike: each
    delivery runs in its session's directory, which a relative path would
-   be read against.
+   be read against. `muse-feed` resolves the ones it was given against the
+   directory it was started in.
 3. Your sighting names the pane and the agent's pid, so the daemon can
    confirm that pane is really your session's (it will not split a bar over
    a stranger's pane on a feeder's say-so).

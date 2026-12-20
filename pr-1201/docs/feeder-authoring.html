@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=a84d1a1d8278">
+  <link rel="stylesheet" href="../style.css?v=506015caca4f">
 <title>Feeder authoring: bring a coding agent to the bar · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -210,9 +210,11 @@ sights the session <em>in</em> that pane.</li>
 <li>The session&#39;s config selects the <code>tmux</code> renderer (the pane lane). A
 feeder usually delivers with its own <code>--config</code> naming one, as
 <code>muse-feed --config &lt;file&gt;</code> does, so the user&#39;s window-lane preference
-for their other agent is untouched. Name it by its absolute path: each
+for their other agent is untouched. Hand each client its config by an
+absolute path, in <code>--config</code> and in <code>CC_CANDYBAR_CONFIG</code> alike: each
 delivery runs in its session&#39;s directory, which a relative path would
-be read against.</li>
+be read against. <code>muse-feed</code> resolves the ones it was given against the
+directory it was started in.</li>
 <li>Your sighting names the pane and the agent&#39;s pid, so the daemon can
 confirm that pane is really your session&#39;s (it will not split a bar over
 a stranger&#39;s pane on a feeder&#39;s say-so).</li>
