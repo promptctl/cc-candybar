@@ -153,7 +153,27 @@ interface Glyphs {
   at: Rect;
 }
 
-function glyphsOf(span: HTMLElement, area: DOMRect, scale: number): Glyphs {
+// A mask depends only on what it sets and where within a device pixel, so a
+// layout that changes nothing about a reading reuses its mask.
+type Masks = Map<string, HTMLCanvasElement>;
+interface Setting {
+  text: string;
+  font: string;
+  rendering: CanvasTextRendering;
+  dx: number;
+  dy: number;
+  w: number;
+  h: number;
+  scale: number;
+}
+
+function glyphsOf(
+  span: HTMLElement,
+  area: DOMRect,
+  scale: number,
+  previous: Masks,
+  kept: Masks,
+): Glyphs {
   const doc = span.ownerDocument;
   const style = doc.defaultView!.getComputedStyle(span);
   const box = span.getBoundingClientRect();
@@ -163,26 +183,45 @@ function glyphsOf(span: HTMLElement, area: DOMRect, scale: number): Glyphs {
   // and the text keeps its own fraction of a pixel inside it.
   const x = Math.floor((left - HALO) * scale) / scale;
   const y = Math.floor((top - HALO) * scale) / scale;
+  const setting: Setting = {
+    text: span.textContent!,
+    font: `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`,
+    // The bar sets its cells without ligatures, and so must its mask.
+    rendering: style.fontVariantLigatures === "none" ? "optimizeSpeed" : "auto",
+    dx: left - x,
+    dy: top - y,
+    w: box.width,
+    h: box.height,
+    scale,
+  };
+  const key = JSON.stringify(setting);
+  const mask = previous.get(key) ?? maskOf(doc, setting);
+  kept.set(key, mask);
+  return {
+    span,
+    mask,
+    at: { x, y, w: mask.width / scale, h: mask.height / scale },
+  };
+}
+
+function maskOf(doc: Document, setting: Setting) {
+  const { text, font, rendering, dx, dy, w, h, scale } = setting;
   const mask = doc.createElement("canvas");
-  mask.width = Math.ceil((left + box.width + HALO - x) * scale);
-  mask.height = Math.ceil((top + box.height + HALO - y) * scale);
-  const at = { x, y, w: mask.width / scale, h: mask.height / scale };
+  mask.width = Math.ceil((dx + w + HALO) * scale);
+  mask.height = Math.ceil((dy + h + HALO) * scale);
   const pen = mask.getContext("2d")!;
   pen.scale(scale, scale);
-  pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-  // The bar sets its cells without ligatures, and so must its mask.
-  pen.textRendering =
-    style.fontVariantLigatures === "none" ? "optimizeSpeed" : "auto";
-  const text = span.textContent!;
+  pen.font = font;
+  pen.textRendering = rendering;
   const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } =
     pen.measureText(text);
   // CSS centres the font's ascent and descent in the line box.
-  const baseline = top - y + (box.height - ascent - descent) / 2 + ascent;
+  const baseline = dy + (h - ascent - descent) / 2 + ascent;
   pen.lineJoin = "round";
   pen.lineWidth = 2 * HALO;
-  pen.fillText(text, left - x, baseline);
-  pen.strokeText(text, left - x, baseline);
-  return { span, mask, at };
+  pen.fillText(text, dx, baseline);
+  pen.strokeText(text, dx, baseline);
+  return mask;
 }
 
 // [LAW:single-enforcer] The light passes behind the text. Whatever the layer
@@ -226,6 +265,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
   const returned = new Map<string, string>();
   let observed = false;
   let glyphs: Glyphs[] = [];
+  let masks: Masks = new Map();
   function draw(now: number) {
     cancel();
     const paused = doc.hidden && surface === "page";
@@ -289,8 +329,9 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     const labels = new Map<string, { boxes: Rect[]; spans: HTMLElement[] }>();
     glyphs = [];
+    const kept: Masks = new Map();
     for (const el of host.querySelectorAll<HTMLElement>("[data-motion]")) {
-      glyphs.push(glyphsOf(el, area, scale));
+      glyphs.push(glyphsOf(el, area, scale, masks, kept));
       const key = el.dataset.motion!;
       let label = labels.get(key);
       if (!label) {
@@ -306,6 +347,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
         prev.w = rect.right - area.left - prev.x;
       else label.boxes.push({ x, y, w: rect.width, h: rect.height });
     }
+    masks = kept;
     const hits = Array.from(tracks).flatMap(([key, track]) => {
       track.boxes = labels.get(key)?.boxes ?? [];
       return track.change?.kind === "hit" && track.boxes.length
