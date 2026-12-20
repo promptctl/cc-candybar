@@ -4,15 +4,22 @@
     {
       "version": "pr-1196",
       "ref": "refs/pull/1196/merge",
-      "sha": "44109f6be9ff35881d120e0f31cc6624096d2622",
-      "timestamp": "2026-12-20T14:55:25.178Z",
+      "sha": "3a188b334aef6f18256dfda190c49eeb7be03e83",
+      "timestamp": "2026-12-20T15:04:37.687Z",
       "commits": [
         {
-          "sha": "44109f6be9ff35881d120e0f31cc6624096d2622",
+          "sha": "3a188b334aef6f18256dfda190c49eeb7be03e83",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T14:53:41Z",
-          "message": "Merge 2e8b1b42707b6dc61bb6599216520bbfe9731518 into bf90b7532285f6f8ca22e194da69df0bd56422a8\n"
+          "timestamp": "2026-12-20T15:03:01Z",
+          "message": "Merge f9d5287c5b8154b405819c03383b50b40930267e into bf90b7532285f6f8ca22e194da69df0bd56422a8\n"
+        },
+        {
+          "sha": "f9d5287c5b8154b405819c03383b50b40930267e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T08:02:50-07:00",
+          "message": "fix(motion): a rewritten reading under moving light draws its new mask at once\n\nA rewrite skipped its redraw while a frame was owed, so a painter whose frame\nran after the layer's showed the new glyph under its old mask for a frame. A\ncanvas that holds light now draws at once, and the owed frame is drawn\ninstead of waited for. The legibility floor is the project's text contrast\nminimum.\n"
         },
         {
           "sha": "2e8b1b42707b6dc61bb6599216520bbfe9731518",

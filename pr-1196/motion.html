@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="./icon.svg">
   <link rel="preload" as="font" href="./space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=44109f6be9ff">
-<title>Motion playground · cc-candybar</title><link rel="stylesheet" href="./motion-style.css?v=44109f6be9ff">
+  <link rel="stylesheet" href="./style.css?v=3a188b334aef">
+<title>Motion playground · cc-candybar</title><link rel="stylesheet" href="./motion-style.css?v=3a188b334aef">
 </head>
 <body>
 <a class="skip" href="#demo">Skip to main content</a>
@@ -29,9 +29,9 @@
   <p>Fitting the bar…</p>
 </main>
 <script type="module">
-  import { boot } from "./motion-player.js?v=44109f6be9ff";
+  import { boot } from "./motion-player.js?v=3a188b334aef";
   const host = document.getElementById("demo");
-  Promise.all([import("./transport.js?v=44109f6be9ff"), fetch("./examples.json?v=44109f6be9ff").then(r => r.json())])
+  Promise.all([import("./transport.js?v=3a188b334aef"), fetch("./examples.json?v=3a188b334aef").then(r => r.json())])
     .then(([{guide}, examples]) => boot(host, guide, examples))
     .catch(error => { host.textContent = "Could not open the playground. " + error.message; });
 </script>
