@@ -2,105 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1183",
-      "ref": "refs/pull/1183/merge",
-      "sha": "be1998a75cea58787f4d5a0726d5742ddc77958e",
-      "timestamp": "2026-12-20T01:37:14.452Z",
-      "commits": [
-        {
-          "sha": "be1998a75cea58787f4d5a0726d5742ddc77958e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T18:35:26-07:00",
-          "message": "Merge 80b910de2f81ef882e70c8e99c431f20f355002b into 44dd98eebd8b50bf37fca4216a6a603bfee2eb9c\n"
-        },
-        {
-          "sha": "80b910de2f81ef882e70c8e99c431f20f355002b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T18:34:57-07:00",
-          "message": "fix(motion): failures in the draw and the window say what went wrong\n\n- A NaN next-change fails the draw instead of reaching the window as\n  \"never changes\".\n- A webTrace whose target no webSignal names is a ⚠ warning.\n- Window measurement names the row and the disagreement in its\n  \"cannot paint\" warning, and a short DOM no longer throws.\n- A concealed run draws no underline, so the panel and the motion\n  picture agree.\n- Seeds reduce to a range through one helper, and the choreography\n  plan keeps rest paint as data and drops its unused origin.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1182",
-      "ref": "refs/pull/1182/merge",
-      "sha": "2cd7063d35f18ebcc68de23f4f89556ee007387c",
-      "timestamp": "2026-12-20T01:19:57.253Z",
-      "commits": [
-        {
-          "sha": "2cd7063d35f18ebcc68de23f4f89556ee007387c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T18:18:28-07:00",
-          "message": "Merge 3aad3a844059ab2e49a9d6f81332bfc98112bf19 into 44dd98eebd8b50bf37fca4216a6a603bfee2eb9c\n"
-        },
-        {
-          "sha": "3aad3a844059ab2e49a9d6f81332bfc98112bf19",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T18:18:14-07:00",
-          "message": "fix(launch): an agent window starts in the session's environment alone and keeps itself on failure\n\nThe window's program now runs through a constant /bin/sh script that sets\nremain-on-exit on its own pane ($TMUX_PANE) before anything runs, then\nexecs `env -i` with the session's environment as assignments beside the\npane's TMUX and TMUX_PANE. tmux starts a pane in its server's environment\nand cannot clear it, so before this a variable the server held and the\nsession did not (CLAUDECODE, a stale CLAUDE_CONFIG_DIR) reached the agent,\nand the untargeted set-option landed on whichever pane was current.\n\n- One list of what a fresh agent must not inherit (daemon/fresh-agent),\n  used by the click window and the relaunch alike.\n- `cc-candybar launch` exits 69 (EX_UNAVAILABLE) when the agent ended well\n  but the bar lost the launch, apart from the agent's own failures.\n- The launch verb forwards the declared agent, not the clicked string.\n- The tray test runs the window's program for real and clicks through the\n  default menu's own actions; the loader's refusal of an agent candybar\n  cannot start is tested.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1181",
-      "ref": "refs/pull/1181/merge",
-      "sha": "11a41f1c361d0a6dc4020b977d4fcbe2f995339a",
-      "timestamp": "2026-12-19T17:36:08.869Z",
-      "commits": [
-        {
-          "sha": "11a41f1c361d0a6dc4020b977d4fcbe2f995339a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T17:34:26Z",
-          "message": "Merge c3d28ef2d3a845588b7c80a47259f7288e7b0ca2 into 44dd98eebd8b50bf37fca4216a6a603bfee2eb9c\n"
-        },
-        {
-          "sha": "c3d28ef2d3a845588b7c80a47259f7288e7b0ca2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T10:34:14-07:00",
-          "message": "Update recorded About glyph for window replay\n"
-        },
-        {
-          "sha": "8e859473d67187ca968a59580ab7e77b4e5b6e4c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T09:59:11-07:00",
-          "message": "Test menu capabilities across state, DSL and rendering\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "44dd98eebd8b50bf37fca4216a6a603bfee2eb9c",
-      "timestamp": "2026-12-19T06:15:12.200Z",
-      "commits": [
-        {
-          "sha": "44dd98eebd8b50bf37fca4216a6a603bfee2eb9c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T23:10:14-07:00",
-          "message": "feat(menu): Nerd Font icons for the About and Debug menus (#1177)\n\n* feat(menu): Nerd Font icons for the About and Debug menus\n\nAbout's button draws nf-cod-debug_continue_small (U+EBE0) in place of ⁈,\nand Debug's fold-out reads nf-oct-bug (U+F46F) before its name.\n\nThe glyphs live in a leaf module with no imports, so the browser handoff\ntest can click the About button by the same constant the menu draws\ninstead of retyping the character.\n\n* Centralize shared glyphs and simplify Debug controls\n\n* Regenerate menu and frame byte snapshots"
-        }
-      ]
-    },
-    {
       "version": "pr-1175",
       "ref": "refs/pull/1175/merge",
-      "sha": "83d5b75e4c92df7481cd95bf96f64a180a3eba39",
-      "timestamp": "2026-12-19T04:55:52.869Z",
+      "sha": "b43fa4154579e2ddbe488d094fc9d4bbf5d035c3",
+      "timestamp": "2026-12-20T01:57:48.791Z",
       "commits": [
         {
-          "sha": "83d5b75e4c92df7481cd95bf96f64a180a3eba39",
+          "sha": "b43fa4154579e2ddbe488d094fc9d4bbf5d035c3",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T04:54:04Z",
-          "message": "Merge 83e26e674d59c85171f928ca06c556fb8f485526 into ce9c4ad7cb482589c3649f0fb62632c6ef5be385\n"
+          "timestamp": "2026-12-20T01:56:20Z",
+          "message": "Merge 3656bdb3111a8b102590be6b3ca93a2342c92678 into 44dd98eebd8b50bf37fca4216a6a603bfee2eb9c\n"
+        },
+        {
+          "sha": "3656bdb3111a8b102590be6b3ca93a2342c92678",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T18:54:51-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into webkit-background-draws\n"
+        },
+        {
+          "sha": "647cd88df6f73f9de5514b423660bdc8d1a5553f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T18:54:50-07:00",
+          "message": "fix(webkit): say what the daemon hears of a returning panel\n\nNative keeps covered between itself and its page, so the daemon hears a\nreturning panel as hidden. Its row reservation and its comment no longer\nname a state it is never told, and the schedule's law marker is back.\n"
         },
         {
           "sha": "83e26e674d59c85171f928ca06c556fb8f485526",
@@ -185,6 +111,94 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-18T02:58:21-07:00",
           "message": "fix(webkit): stop redrawing hidden panels after initial sizing\n\nKeep terminal rendering independent of panel visibility. Admit display updates until placement has a positive row count, then skip hidden work both when posting a task and when delivering it. Refresh synchronously on native reveal so a click sees current controls.\n\nExercise queued updates, initial placement, covered panels and first presses in WebKit. Recapture the native session for strict browser replay.\n\nLit: brandon-window-apps-tz22.68n\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1183",
+      "ref": "refs/pull/1183/merge",
+      "sha": "be1998a75cea58787f4d5a0726d5742ddc77958e",
+      "timestamp": "2026-12-20T01:37:14.452Z",
+      "commits": [
+        {
+          "sha": "be1998a75cea58787f4d5a0726d5742ddc77958e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T18:35:26-07:00",
+          "message": "Merge 80b910de2f81ef882e70c8e99c431f20f355002b into 44dd98eebd8b50bf37fca4216a6a603bfee2eb9c\n"
+        },
+        {
+          "sha": "80b910de2f81ef882e70c8e99c431f20f355002b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T18:34:57-07:00",
+          "message": "fix(motion): failures in the draw and the window say what went wrong\n\n- A NaN next-change fails the draw instead of reaching the window as\n  \"never changes\".\n- A webTrace whose target no webSignal names is a ⚠ warning.\n- Window measurement names the row and the disagreement in its\n  \"cannot paint\" warning, and a short DOM no longer throws.\n- A concealed run draws no underline, so the panel and the motion\n  picture agree.\n- Seeds reduce to a range through one helper, and the choreography\n  plan keeps rest paint as data and drops its unused origin.\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1182",
+      "ref": "refs/pull/1182/merge",
+      "sha": "2cd7063d35f18ebcc68de23f4f89556ee007387c",
+      "timestamp": "2026-12-20T01:19:57.253Z",
+      "commits": [
+        {
+          "sha": "2cd7063d35f18ebcc68de23f4f89556ee007387c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T18:18:28-07:00",
+          "message": "Merge 3aad3a844059ab2e49a9d6f81332bfc98112bf19 into 44dd98eebd8b50bf37fca4216a6a603bfee2eb9c\n"
+        },
+        {
+          "sha": "3aad3a844059ab2e49a9d6f81332bfc98112bf19",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T18:18:14-07:00",
+          "message": "fix(launch): an agent window starts in the session's environment alone and keeps itself on failure\n\nThe window's program now runs through a constant /bin/sh script that sets\nremain-on-exit on its own pane ($TMUX_PANE) before anything runs, then\nexecs `env -i` with the session's environment as assignments beside the\npane's TMUX and TMUX_PANE. tmux starts a pane in its server's environment\nand cannot clear it, so before this a variable the server held and the\nsession did not (CLAUDECODE, a stale CLAUDE_CONFIG_DIR) reached the agent,\nand the untargeted set-option landed on whichever pane was current.\n\n- One list of what a fresh agent must not inherit (daemon/fresh-agent),\n  used by the click window and the relaunch alike.\n- `cc-candybar launch` exits 69 (EX_UNAVAILABLE) when the agent ended well\n  but the bar lost the launch, apart from the agent's own failures.\n- The launch verb forwards the declared agent, not the clicked string.\n- The tray test runs the window's program for real and clicks through the\n  default menu's own actions; the loader's refusal of an agent candybar\n  cannot start is tested.\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1181",
+      "ref": "refs/pull/1181/merge",
+      "sha": "11a41f1c361d0a6dc4020b977d4fcbe2f995339a",
+      "timestamp": "2026-12-19T17:36:08.869Z",
+      "commits": [
+        {
+          "sha": "11a41f1c361d0a6dc4020b977d4fcbe2f995339a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T17:34:26Z",
+          "message": "Merge c3d28ef2d3a845588b7c80a47259f7288e7b0ca2 into 44dd98eebd8b50bf37fca4216a6a603bfee2eb9c\n"
+        },
+        {
+          "sha": "c3d28ef2d3a845588b7c80a47259f7288e7b0ca2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T10:34:14-07:00",
+          "message": "Update recorded About glyph for window replay\n"
+        },
+        {
+          "sha": "8e859473d67187ca968a59580ab7e77b4e5b6e4c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T09:59:11-07:00",
+          "message": "Test menu capabilities across state, DSL and rendering\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "44dd98eebd8b50bf37fca4216a6a603bfee2eb9c",
+      "timestamp": "2026-12-19T06:15:12.200Z",
+      "commits": [
+        {
+          "sha": "44dd98eebd8b50bf37fca4216a6a603bfee2eb9c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T23:10:14-07:00",
+          "message": "feat(menu): Nerd Font icons for the About and Debug menus (#1177)\n\n* feat(menu): Nerd Font icons for the About and Debug menus\n\nAbout's button draws nf-cod-debug_continue_small (U+EBE0) in place of ⁈,\nand Debug's fold-out reads nf-oct-bug (U+F46F) before its name.\n\nThe glyphs live in a leaf module with no imports, so the browser handoff\ntest can click the About button by the same constant the menu draws\ninstead of retyping the character.\n\n* Centralize shared glyphs and simplify Debug controls\n\n* Regenerate menu and frame byte snapshots"
         }
       ]
     },
