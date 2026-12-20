@@ -9,8 +9,7 @@ import { Player } from "../../site/ui/player";
 import { Picker, type Selection } from "../../site/ui/inspect";
 import { Terminal as Workspace, type WorkspaceOptions } from "../../site/ui/terminal";
 
-export const nextFrame = () => new Promise(requestAnimationFrame);
-export type Point = { x: number; y: number };
+import { awaited, type Point } from "./runner";
 export const middle = ({ x, y, width, height }: DOMRect): Point => ({ x: x + width / 2, y: y + height / 2 });
 export const center = (box: DOMRect) => {
   const { x, y } = middle(box);
@@ -35,6 +34,8 @@ export async function openWorkspace(guide: Guide, width: number) {
     picking: false,
     picks: [] as Selection[],
   };
+  // The waits in progress that end on what the player reports.
+  const reported = new Set<() => void>();
   const player = new Player({
     ...guide,
     hover(action) {
@@ -45,7 +46,11 @@ export async function openWorkspace(guide: Guide, width: number) {
       state.activated.push(url);
       return guide.activate(url);
     },
-  }, () => {}, message => { state.problem = message; }, url => state.opened.push(url));
+  }, () => {}, message => {
+    state.problem = message;
+    console.info("the player reported: " + message);
+    for (const heard of reported) heard();
+  }, url => state.opened.push(url));
   // The phase draws the session itself, so it starts only the player's
   // pointer watch, not listen().
   const unwatch = player.watchPointers();
@@ -78,23 +83,23 @@ export async function openWorkspace(guide: Guide, width: number) {
   const rows = terminal.querySelector(".xterm-rows")!;
   // [LAW:no-ambient-temporal-coupling] Observe the visible viewport at
   // publication. Waiting another frame or flushing React here would hide
-  // stale controls. The timeout only reports a missing publication.
+  // stale controls. [LAW:no-silent-failure] The wait ends at publication, or
+  // fails with what the player reports, whichever comes first.
   async function displayed(display: Display) {
     const painted = Promise.withResolvers<HitMap>();
     function check() {
       const map = viewport.get();
-      if (map?.display === display && map.visible) painted.resolve(map);
+      if (state.problem) painted.reject(Error(state.problem));
+      else if (map?.display === display && map.visible) painted.resolve(map);
     }
     const stop = viewport.subscribe(check);
-    const deadline = setTimeout(() => painted.reject(Error(state.problem || "No visible terminal reading")), 3000);
+    reported.add(check);
     try {
       check();
-      const map = await painted.promise;
-      if (state.problem) throw Error(state.problem);
-      return map;
+      return await awaited("the viewport publishes the display", painted.promise);
     } finally {
-      clearTimeout(deadline);
       stop();
+      reported.delete(check);
     }
   }
   return {

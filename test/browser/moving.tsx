@@ -7,7 +7,7 @@ import { Player } from "../../site/ui/player";
 import { cssColors } from "../../src/render/picture";
 import type { AnimationClock } from "../../src/window-app/animation-scheduler";
 import { POWERLINE } from "../helpers/powerline";
-import { nextFrame } from "./workspace";
+import { nextFrame } from "./runner";
 
 const EDGES = Object.values(POWERLINE);
 

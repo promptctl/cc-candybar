@@ -2,7 +2,8 @@ import { Terminal } from "@xterm/xterm";
 import type { Display, Guide } from "../../site/guide-api";
 import { inkedBar } from "../../site/ui/bar";
 import { animateWindow } from "../../site/ui/presentation";
-import { center, nextFrame, openWorkspace } from "./workspace";
+import { awaited, nextFrame, until } from "./runner";
+import { center, openWorkspace } from "./workspace";
 
 const origin = "https://example.org/";
 // xterm uses nonbreaking spaces for underlined links. Preserve text offsets.
@@ -98,17 +99,17 @@ export async function switchRenderers(guide: Guide) {
         message: "m" + turn, request: "r" + turn }]);
       guide.record([{ at: Date.now(), kind: "result", ids: ["t" + turn] }]);
       const tokens = count + " tokens";
-      const start = performance.now();
+      console.info("waiting until the live bar draws " + tokens);
       for (;;) {
         current = await show();
         if (current.display.lines.flat().flatMap(c => c.runs).map(r => r.text).join("").includes(tokens)) return tokens;
-        if (performance.now() - start > 1800) throw Error("Missing live " + tokens);
       }
     }
     const bar = links.querySelector<HTMLElement>(".bar")!;
     for (const label of ["🍫", "look", "startup", "Type In · reverse", "▶ Preview"]) await pick(label);
     if (!bar.textContent?.includes("█▓") || bar.textContent.includes("startup"))
       throw Error("Look did not type the current bar after closing its menu");
+    console.info("waiting until the live bar draws the 🍫 menu again");
     while (!current.display.lines.flat().some(cell => cell.link?.label.includes("🍫"))) {
       await nextFrame();
       current = await show();
@@ -125,7 +126,6 @@ export async function switchRenderers(guide: Guide) {
     if (current.display.switchAnimation !== "letters")
       throw Error("The next handoff retained the earlier choice");
     if (!current.display.window || current.visible < 3) throw Error("Expected a wrapped WebKit menu");
-    await nextFrame();
     for (const name of ["juiced statusline  ", "WebKit window  "]) {
       const before = ink(native(current));
       const meter = links.querySelector<HTMLCanvasElement>("canvas:not(.prism-wake)");
@@ -135,7 +135,7 @@ export async function switchRenderers(guide: Guide) {
       // [LAW:no-ambient-temporal-coupling] Deliver output in the gap between
       // the choice and the first read from the new renderer.
       shell.write("Completed before " + name.trim());
-      while (!rows.textContent!.includes("Completed before " + name.trim())) await nextFrame();
+      await until("the terminal shows the output written before " + name.trim(), () => rows.textContent!.includes("Completed before " + name.trim()));
       const held = stage();
       if (!held?.inert || !links.inert) throw Error("Failed to retain the departing " + current.renderer);
       if (!before.includes("Oslo")) throw Error("Station missing from the live " + current.renderer);
@@ -160,7 +160,7 @@ export async function switchRenderers(guide: Guide) {
         // A write can replace the presentation without changing the
         // display. Changing rate must use that latest mounted viewport.
         shell.write("Results received");
-        while (!rows.textContent!.includes("Results received")) await nextFrame();
+        await until("the terminal shows Results received", () => rows.textContent!.includes("Results received"));
         if (current.cells?.project()) throw Error("The old viewport survived a new write");
         state.speed = 0.5;
         render();
@@ -171,7 +171,7 @@ export async function switchRenderers(guide: Guide) {
       const tokens = await recordResponse();
       if (!air.isConnected || !plain(held).includes(tokens))
         throw Error("An incoming reading missed the original event " + tokens);
-      while (pane.hasAttribute("data-switching") && !links.querySelector("button:enabled")) await nextFrame();
+      await until("a control settles or the switch ends", () => !pane.hasAttribute("data-switching") || !!links.querySelector("button:enabled"));
       const first = links.querySelector<HTMLButtonElement>("button:enabled");
       if (!first || !links.querySelector("button:disabled") || !held.isConnected ||
           !air.isConnected || links.inert || getComputedStyle(first).visibility !== "visible")
@@ -179,7 +179,7 @@ export async function switchRenderers(guide: Guide) {
       first.focus({preventScroll:true});
       if (document.activeElement !== first) throw Error("Settled button did not receive keyboard focus");
       first.blur();
-      while (pane.hasAttribute("data-switching")) await nextFrame();
+      await until("the switch ends", () => !pane.hasAttribute("data-switching"));
       if (!held.isConnected || !held.querySelector("canvas") || held.querySelector(".grid-links") ||
           getComputedStyle(rows).clipPath !== "none" || !ink(native(current)).includes("Oslo") ||
           !links.querySelector('[aria-label="Runway 22 ready"]') || links.querySelector("button:disabled") || performance.now() - start < 2000)
@@ -200,7 +200,7 @@ export async function switchRenderers(guide: Guide) {
       if (state.picks.at(-1)?.name !== "status") throw Error("Inspected a neighboring placement");
       state.picking = false;
       render();
-      while (stage()) await nextFrame();
+      await until("the departing bar is removed", () => !stage());
       if (state.problem) throw Error(state.problem);
     }
     // Hold the graphical painter after it has requested a tick. The
@@ -267,7 +267,7 @@ export async function switchRenderers(guide: Guide) {
       const written = Promise.withResolvers<void>();
       const display = { ...current.display, commit: () => written.resolve() };
       shell.draw({ display, time: null, width }, false, width);
-      await written.promise;
+      await awaited("xterm commits the held write", written.promise);
       return display;
     }
     await deliver();
@@ -283,10 +283,10 @@ export async function switchRenderers(guide: Guide) {
       } else write.call(this, bytes, done);
     };
     shell.write("Gate reopened");
-    const finish = await caret.promise;
+    const finish = await awaited("xterm yields after parsing the footer", caret.promise);
     window.requestAnimationFrame = schedule;
     resume.resolve();
-    while (!rows.textContent!.includes("Gate reopened")) await nextFrame();
+    await until("the terminal shows Gate reopened", () => rows.textContent!.includes("Gate reopened"));
     if (links.childElementCount || current.cells.project())
       throw Error("The previous targets outlived a parsed replacement");
     if (state.hover !== null) throw Error("The hover outlived its withdrawn control");

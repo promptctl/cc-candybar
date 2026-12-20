@@ -13,26 +13,14 @@ import {
   prepareIsolatedDaemonEnv,
   spawnDaemonWithEnv,
 } from "../../helpers/spawn-isolated-daemon";
-import { atTestEnd, testDir } from "../../helpers/test-end";
+import { logLines } from "../../../scripts/lib/daemon/log";
+import { atTestEnd, eventually, testDir } from "../../helpers/test-end";
 
 const run = promisify(execFile);
 const TMUX_SERVER = `ccbmuse${process.pid}`;
 
 const tmux = (...args: string[]) =>
   run("tmux", ["-L", TMUX_SERVER, ...args]).then((r) => r.stdout.trim());
-
-const until = async (
-  what: string,
-  check: () => Promise<boolean>,
-  timeoutMs = 75_000,
-): Promise<void> => {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if (await check()) return;
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  throw new Error(`timed out waiting for ${what}`);
-};
 
 test("a Muse session's bar pane opens over its tmux pane", async () => {
   const root = testDir("ccb-muse-feed-");
@@ -128,59 +116,45 @@ test("a Muse session's bar pane opens over its tmux pane", async () => {
   let feederErr = "";
   feeder.stderr?.on("data", (c) => (feederErr += c));
 
-  await until("the bar pane to open", async () => {
-    const panes = await tmux("list-panes", "-t", "proof", "-F", "#{pane_id}");
-    return panes.split("\n").filter(Boolean).length === 2;
-  }).catch(async (e) => {
-    const logPath = path.join(daemonEnv.stateDir, "daemon.log");
-    const log = fs.existsSync(logPath)
-      ? fs.readFileSync(logPath, "utf8").split("\n").slice(-40).join("\n")
-      : "(no daemon log)";
-
-    throw new Error(`${e.message}; feeder said: ${feederErr.slice(-400)}; daemon said:\n${log}`);
-  });
-
   // The bar pane is the one running node; the daemon also splits short-lived
-  // bridge panes (nc) beside it, which are not the bar.
-  const paneRows = (
-    await tmux("list-panes", "-t", "proof", "-F", "#{pane_id} #{pane_current_command}")
-  )
-    .split("\n")
-    .filter(Boolean)
-    .map((row) => row.split(" "));
-  const barPane = paneRows.find(
-    ([id, command]) => id !== paneId && command === "node",
-  )?.[0];
-  if (barPane === undefined)
-    throw new Error(`no node bar pane among ${JSON.stringify(paneRows)}`);
+  // bridge panes (nc) beside it, which are not the bar. A pane just split
+  // runs its shell until node takes over, so the wait is for node itself.
+  const paneRows = async () =>
+    (await tmux("list-panes", "-t", "proof", "-F", "#{pane_id} #{pane_current_command}"))
+      .split("\n")
+      .filter(Boolean)
+      .map((row) => row.split(" "));
+  // The daemon's last lines that `keep` picks, for a wait that never held.
+  const daemonSaid = (keep: (line: string) => boolean, count: number) =>
+    logLines(daemonEnv.env).filter(keep).slice(-count).join("\n");
+  let panes: string[][] = [];
+  let barPane = "";
+  await eventually(
+    async () => {
+      panes = await paneRows();
+      barPane = panes.find(([id, command]) => id !== paneId && command === "node")?.[0] ?? "";
+      return barPane !== "";
+    },
+    () =>
+      `the bar pane to run node; the panes were ${JSON.stringify(panes)}; feeder said: ${feederErr.slice(-400)}; daemon said:\n${daemonSaid(() => true, 40)}`,
+  );
+
   // [LAW:no-ambient-temporal-coupling] An attached terminal can finish
   // typing before the next capture. Check the delivered decisions so a
   // direct first paint cannot satisfy the settled-text assertion alone.
   const paneEvents = () =>
-    fs.readFileSync(path.join(daemonEnv.stateDir, "daemon.log"), "utf8")
-      .split("\n")
+    logLines(daemonEnv.env)
       .filter((line) => line.includes("terminal startup ") && line.includes("lane=pane "))
       .map((line) => line.split(" ").at(-1))
       .filter((event) => event === "started" || event === "settled");
-  await until("the bar to draw the Muse session's model", async () => {
-    const text = await tmux("capture-pane", "-p", "-t", barPane);
-    return text.includes("Wonder") && paneEvents().includes("settled");
-  }).catch(async (e) => {
-    const text = await tmux("capture-pane", "-p", "-t", barPane).catch(
-      () => "(capture failed)",
-    );
-    const logPath = path.join(daemonEnv.stateDir, "daemon.log");
-    const log = fs.existsSync(logPath)
-      ? fs
-          .readFileSync(logPath, "utf8")
-          .split("\n")
-          .filter((l) => /feed|pane|enroll|split/i.test(l))
-          .slice(-10)
-          .join("\n")
-      : "(no daemon log)";
-    throw new Error(
-      `${e.message}; bar pane shows: ${JSON.stringify(text.slice(0, 400))}; daemon said:\n${log}`,
-    );
-  });
+  let shown = "";
+  await eventually(
+    async () => {
+      shown = await tmux("capture-pane", "-p", "-t", barPane);
+      return shown.includes("Wonder") && paneEvents().includes("settled");
+    },
+    () =>
+      `the bar to draw the Muse session's model; the bar pane showed ${JSON.stringify(shown.slice(0, 400))}; daemon said:\n${daemonSaid((line) => /feed|pane|enroll|split/i.test(line), 10)}`,
+  );
   expect(paneEvents()).toEqual(["started", "settled"]);
 }, 120_000);
