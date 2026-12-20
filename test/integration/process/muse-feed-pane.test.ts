@@ -15,6 +15,7 @@ import {
 } from "../../helpers/spawn-isolated-daemon";
 import { logLines } from "../../../scripts/lib/daemon/log";
 import { atTestEnd, eventually, testDir } from "../../helpers/test-end";
+import { museRecord as line } from "../../helpers/muse-log";
 
 const run = promisify(execFile);
 const TMUX_SERVER = `ccbmuse${process.pid}`;
@@ -64,8 +65,6 @@ test("a Muse session's bar pane opens over its tmux pane", async () => {
   const museId = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
   const logDir = path.join(root, "sessions", "2026", "12", "09", museId);
   fs.mkdirSync(logDir, { recursive: true });
-  const line = (payload_type: string, payload: unknown) =>
-    JSON.stringify({ payload_type, payload });
   fs.writeFileSync(
     path.join(logDir, "session.jsonl"),
     [

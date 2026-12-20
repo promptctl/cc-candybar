@@ -277,9 +277,9 @@ describe("a launch click", () => {
 
   test("an agent the config does not launch is refused before tmux is asked", async () => {
     const rt = await runtime();
-    const forged = effectsUrl([{ verb: VERB_LAUNCH, args: [S1, "muse"] }]);
+    const forged = effectsUrl([{ verb: VERB_LAUNCH, args: [S1, "codex"] }]);
     await expect(clickActing(forged, rt.ctx, rt.host)).rejects.toThrow(
-      /"muse" is not an agent this config launches/,
+      /"codex" is not an agent this config launches/,
     );
     expect(programs.started()).toEqual([]);
   });

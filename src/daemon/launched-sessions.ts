@@ -226,10 +226,10 @@ export class LaunchedSessions {
   }
 
   // [LAW:single-enforcer] The one judge of a report against the launches:
-  // one the standing launch its environment names finds is its agent's says
-  // where that agent is, and one from an ended launch's agent is refused. A
-  // report from a process that only inherited the launch's id is any other
-  // session's.
+  // one the standing launch it belongs to (launchOf) finds is its agent's
+  // says where that agent is, and one from an ended launch's agent is
+  // refused. A report from a process that only inherited the launch's id is
+  // any other session's.
   // [LAW:no-ambient-temporal-coupling] A report never waits on the launch's
   // reading of its process: it is answered now, and places the agent once
   // the process is known to be the agent's.
@@ -238,7 +238,7 @@ export class LaunchedSessions {
     launchId: string | undefined,
   ): Admission {
     const { sessionId, pid } = sighting;
-    const launch = launchId === undefined ? undefined : this.current(launchId);
+    const launch = this.launchOf(launchId, pid);
     const found = pid === undefined ? undefined : launch?.agents.get(pid);
     if (
       launch?.phase.kind === "ended" &&
@@ -334,11 +334,52 @@ export class LaunchedSessions {
   // The launch by its id, once every ended launch whose sweep has passed is
   // forgotten.
   private current(id: string): Launch | undefined {
+    this.forget();
+    return this.launches.get(id);
+  }
+
+  private forget(): void {
     const now = this.deps.clock.monotonic();
     for (const [key, launch] of this.launches)
       if (launch.phase.kind === "ended" && launch.phase.until <= now)
         this.launches.delete(key);
-    return this.launches.get(id);
+  }
+
+  // [LAW:one-source-of-truth] The launch a report belongs to: the one whose
+  // own process sent it, or else the one its environment names, whose sender
+  // is its agent only if it runs under the launched process. A feeder relays
+  // its agent's reports from a process of its own, so they name the agent's
+  // process and never the launch; a launched process is that launch's agent
+  // whatever its environment says.
+  private launchOf(
+    launchId: string | undefined,
+    pid: number | undefined,
+  ): Launch | undefined {
+    this.forget();
+    return (
+      (pid === undefined ? undefined : this.launchedAs(pid)) ??
+      (launchId === undefined ? undefined : this.launches.get(launchId))
+    );
+  }
+
+  // The launch whose launched process this is now. Launches are held in the
+  // order they were heard, so of two standing launches of one pid the newer
+  // is the one whose agent runs under it: the older's agent exited before
+  // the pid could be started again. An ended launch's agent has exited too,
+  // so a process running under its pid now is another's, and is not found
+  // here by its pid.
+  private launchedAs(pid: number): Launch | undefined {
+    const launched = [...this.launches.values()].filter(
+      (launch) => launch.pid === pid,
+    );
+    const standing = launched.findLast(
+      (launch) => launch.phase.kind === "standing",
+    );
+    const ended = launched.findLast((launch) => launch.phase.kind === "ended");
+    return (
+      standing ??
+      (ended !== undefined && !this.deps.probe.alive(pid) ? ended : undefined)
+    );
   }
 
   // The launch that holds a session: of the standing launches whose agents
@@ -368,13 +409,13 @@ export class LaunchedSessions {
       : null;
   }
 
-  // The standing launch a report's environment names, when the process that
-  // sent it is known to be that launch's agent.
+  // The standing launch a report belongs to, when the process that sent it
+  // is known to be that launch's agent.
   private agentsLaunch(
     launchId: string | undefined,
     pid: number | undefined,
   ): Launch | undefined {
-    const launch = launchId === undefined ? undefined : this.current(launchId);
+    const launch = this.launchOf(launchId, pid);
     return launch?.phase.kind === "standing" &&
       pid !== undefined &&
       launch.agents.get(pid)?.kind === "agent"

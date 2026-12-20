@@ -14,7 +14,7 @@ import {
   KNOWN_CLAUDE_TOP_LEVEL,
   parseClaudeHook,
 } from "./claude-code.js";
-import type { AgentDefinition } from "./types.js";
+import type { AgentDefinition, AgentLaunch } from "./types.js";
 
 export const MUSE_AGENT_ID = "muse";
 
@@ -39,9 +39,12 @@ export function feederOf(raw: Record<string, unknown>): {
   return { name: marker?.name, pid: marker?.pid };
 }
 
+// An agent whose sessions reach the bar through a feeder, and how candybar
+// starts it: null for a feeder whose agent no definition says how to start.
 export function externalFeederDefinition<Id extends string>(
   id: Id,
   displayName: string = id,
+  launch: AgentLaunch | null = null,
 ): AgentDefinition<Id> {
   return {
     id,
@@ -74,8 +77,20 @@ export function externalFeederDefinition<Id extends string>(
     autoCompactSettings: () => null,
     processRecordDir: () => null,
     contextWindow: null,
-    launch: null,
+    launch,
   };
 }
 
-export const MUSE_AGENT_DEF = externalFeederDefinition(MUSE_AGENT_ID, "Muse");
+// [LAW:locality-or-seam] Muse is an external feeder whose launch facts are
+// stated here, in its one definition. `muse` with no arguments opens its
+// TUI, and `muse resume <session-uuid>` continues a session. It takes no
+// added directories and no session id at start: it mints its session's id
+// itself, so its session is the one its reports name.
+export const MUSE_AGENT_DEF = externalFeederDefinition(MUSE_AGENT_ID, "Muse", {
+  program: "muse",
+  env: [],
+  startArgs: [],
+  resumeArgs: ["resume"],
+  addDirFlag: null,
+  birth: { by: "agent" },
+});

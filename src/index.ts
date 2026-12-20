@@ -248,6 +248,7 @@ const SUBCOMMANDS = commandTable(
         world,
         museFeedOptions(
           args,
+          process.cwd(),
           world.host,
           RUNNING_BUNDLE,
           process.execPath,
