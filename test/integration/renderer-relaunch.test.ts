@@ -19,20 +19,20 @@ import { tmuxCall } from "../helpers/tmux-guard";
 type Step = "spawns" | { readonly said: string; readonly alive: boolean };
 
 // Where the click finds Claude. Outside tmux, the macOS keyboard ends as
-// its step says. In tmux, Claude runs in pane %1 on ttys004 and exits at
-// its second Ctrl+C. `ps` is what `ps` says of Claude's tty, process group
-// and its terminal's foreground group. A pane whose own command is Claude
-// closes as Claude exits.
+// its step says. In tmux, pane %1's root process 4321 runs on ttys004,
+// Claude exits at its second Ctrl+C, and `foreground` is whether the
+// daemon's source edge finds Claude in that pane's foreground. A pane whose
+// own command is Claude closes as Claude exits.
 type Terminal =
   | { readonly kind: "keyboard"; readonly step: Step }
   | {
       readonly kind: "pane";
-      readonly ps: string;
+      readonly foreground: boolean;
       readonly closesOnExit: boolean;
     };
 const CLAUDE_PANE: Terminal = {
   kind: "pane",
-  ps: "ttys004  1234  1234\n",
+  foreground: true,
   closesOnExit: false,
 };
 
@@ -152,6 +152,16 @@ function relaunch(terminal: Terminal) {
       expect(asked).toBe(pid);
       return claudeRuns();
     },
+    sourceEdges: {
+      async inspect(pane, claims) {
+        expect(terminal.kind).toBe("pane");
+        expect(pane).toEqual({ pid: 4321, tty: "/dev/ttys004" });
+        expect(claims).toEqual([{ sid, pid }]);
+        return terminal.kind === "pane" && terminal.foreground
+          ? { kind: "confirmed", sid }
+          : { kind: "unknown", reason: "no reported process in front" };
+      },
+    },
     inTurn: (keys, act) => {
       turns.push(keys.kind === "pane" ? keys.hint.pane : keys.kind);
       return act();
@@ -183,10 +193,6 @@ function relaunch(terminal: Terminal) {
           );
         }
         if (terminal.kind === "pane") {
-          if (bin === "ps") {
-            expect(args).toEqual(["-o", "tty=,pgid=,tpgid=", "-p", "1234"]);
-            return ok(terminal.ps);
-          }
           expect(bin).toBe("tmux");
           const call = tmuxCall(args);
           expect(call).toMatchObject({
@@ -195,8 +201,13 @@ function relaunch(terminal: Terminal) {
           });
           for (const [name, ...words] of call.commands) {
             if (name === "display") {
-              expect(words).toEqual(["-p", "-t", hint.pane, "#{pane_tty}"]);
-              return ok("/dev/ttys004\n");
+              expect(words).toEqual([
+                "-p",
+                "-t",
+                hint.pane,
+                "#{pane_pid} #{pane_tty}",
+              ]);
+              return ok("4321 /dev/ttys004\n");
             }
             expect(name).toBe("send-keys");
             const [pane, keys] =
@@ -332,32 +343,25 @@ test("a restart that fails after Claude exits gives the copied resume line", asy
 
 // A pane hint that is not Claude's terminal, or a Claude suspended behind
 // another program, would send its Ctrl+C to some other program.
-test.each([
-  ["ttys009  1234  1234\n", "Claude Code is not running in tmux pane %1"],
-  [
-    "ttys004  1234  4321\n",
+test("a pane where Claude is not in front takes no key", async () => {
+  const { click, received, active } = relaunch({
+    kind: "pane",
+    foreground: false,
+    closesOnExit: false,
+  });
+  await expect(click).rejects.toThrow(
     "Claude Code is not in the foreground of tmux pane %1",
-  ],
-])(
-  "a pane where Claude is not in front takes no key (ps: %j)",
-  async (ps, said) => {
-    const { click, received, active } = relaunch({
-      kind: "pane",
-      ps,
-      closesOnExit: false,
-    });
-    await expect(click).rejects.toThrow(said);
-    await expect(click).rejects.not.toThrow(/Resume|has exited/);
-    expect([received("%1"), received(active)]).toEqual([[], []]);
-  },
-);
+  );
+  await expect(click).rejects.not.toThrow(/Resume|has exited/);
+  expect([received("%1"), received(active)]).toEqual([[], []]);
+});
 
 // Claude as the pane's own command closes the pane as it exits, so the line
 // has nowhere to go once Claude is gone.
 test("a pane that closes as Claude exits gives the copied resume line", async () => {
   const { click, sid, typed } = relaunch({
     kind: "pane",
-    ps: "ttys004  1234  1234\n",
+    foreground: true,
     closesOnExit: true,
   });
   await expect(click).rejects.toThrow(

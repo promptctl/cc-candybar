@@ -1734,6 +1734,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           launchId: randomUUID(),
           clock,
           alive: (pid) => inputs.probe.alive(pid),
+          sourceEdges: tmuxSourceEdges,
           inTurn: (keys, act) => {
             switch (keys.kind) {
               case "pane":

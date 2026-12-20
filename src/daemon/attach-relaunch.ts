@@ -4,7 +4,7 @@ import {
   PREPARE_ATTACH_MS,
   RESTART_MS,
 } from "./foundations/request-deadline.js";
-import { failureText, OWNER_CONTEXT, span } from "../proc/launcher.js";
+import { failureText, span } from "../proc/launcher.js";
 import {
   constants,
   lstatSync,
@@ -49,6 +49,8 @@ import { diagnosticMessage } from "../utils/describe-value.js";
 import type { UndoRelease } from "./launched-sessions.js";
 import { recordNamesSession } from "./claude-process.js";
 import { restartTarget, type RestartKeys } from "../agents/restart-target.js";
+import type { PaneProcess } from "./pane-visibility.js";
+import type { SourceEdges } from "./tmux-source-authority.js";
 
 const NATIVE_HANDOFF = "candybar-attach-session-v6";
 const ATTACH_SESSION = "attach-session";
@@ -78,6 +80,8 @@ interface Relaunch {
   clock: Timekeeper;
   // Whether a process with this pid still exists.
   alive(pid: number): boolean;
+  // Whether a session's agent stands in a tmux pane's foreground.
+  sourceEdges: SourceEdges;
   // [LAW:no-ambient-temporal-coupling] Runs the restart in its turn with
   // whatever else acts on the same keys: the pane's own acts, or the one Mac
   // keyboard every terminal outside tmux shares.
@@ -124,27 +128,11 @@ type Pressed = { readonly ok: true } | Stopped;
 type Read = { readonly ok: true; readonly out: string } | Stopped;
 const PRESSED: Pressed = { ok: true };
 
-// [LAW:parse-dont-validate] The agent's place in the pane its client named,
-// from the pane's tty as tmux prints it and `ps -o tty=,pgid=,tpgid=` of the
-// agent. A Ctrl+C reaches the pane's foreground process group, so the agent
-// must run on that pane's tty and lead its foreground: a pane hint that is
-// not the agent's, or a suspended agent behind another program, takes no key.
-// The keyboard checks the same two facts from inside the terminal.
-export function agentInPane(
-  name: string,
-  pane: string,
-  paneTty: string,
-  ps: string,
-): Pressed {
-  const [tty, group, foreground] = ps.trim().split(/\s+/);
-  if (`/dev/${tty}` !== paneTty.trim())
-    return { ok: false, reason: `${name} is not running in tmux pane ${pane}` };
-  if (group === undefined || group !== foreground)
-    return {
-      ok: false,
-      reason: `${name} is not in the foreground of tmux pane ${pane}`,
-    };
-  return PRESSED;
+// [LAW:parse-dont-validate] The process tmux runs as a pane's root, from
+// `#{pane_pid} #{pane_tty}`.
+function paneProcessOf(display: string): PaneProcess | null {
+  const match = /^(\d+) (\/dev\/\S+)$/.exec(display.trim());
+  return match ? { pid: Number(match[1]), tty: match[2]! } : null;
 }
 
 // [LAW:one-source-of-truth] exception: the keyboard's interrupt loop runs in
@@ -187,8 +175,10 @@ export async function interruptUntilExit(
 // timing, so keys carry the line and its Enter.
 async function pressInPane(
   launcher: Pick<Launcher, "launch">,
+  edges: SourceEdges,
   hint: TmuxHint,
   name: string,
+  sid: SessionId,
   pid: number,
   running: () => boolean,
   command: string,
@@ -201,21 +191,26 @@ async function pressInPane(
       ? { ok: true, out: run.stdout }
       : { ok: false, reason: run.reason };
   };
-  const paneTty = await tmux([
-    ["display", "-p", "-t", hint.pane, "#{pane_tty}"],
+  const display = await tmux([
+    ["display", "-p", "-t", hint.pane, "#{pane_pid} #{pane_tty}"],
   ]);
-  if (!paneTty.ok) return paneTty;
-  const ps = await launcher.launch({
-    ...OWNER_CONTEXT,
-    bin: "ps",
-    args: ["-o", "tty=,pgid=,tpgid=", "-p", String(pid)],
-    category: "terminal.attach",
-    signal,
-    timeoutMs: span(PREPARE_ATTACH_MS),
-  });
-  if (!ps.ok) return { ok: false, reason: failureText(ps) };
-  const placed = agentInPane(name, hint.pane, paneTty.out, ps.stdout);
-  if (!placed.ok) return placed;
+  if (!display.ok) return display;
+  const pane = paneProcessOf(display.out);
+  if (pane === null)
+    return {
+      ok: false,
+      reason: `tmux reported no process in pane ${hint.pane}`,
+    };
+  // [LAW:single-enforcer] A Ctrl+C reaches the pane's foreground process
+  // group, so the agent must stand in that foreground. The daemon's one bar
+  // for that decides: a pane hint that is not the agent's, or an agent
+  // suspended behind another program, takes no key.
+  const proof = await edges.inspect(pane, [{ sid, pid }]);
+  if (proof.kind !== "confirmed" || proof.sid !== sid)
+    return {
+      ok: false,
+      reason: `${name} is not in the foreground of tmux pane ${hint.pane}`,
+    };
   const exited = await interruptUntilExit(
     clock,
     name,
@@ -484,8 +479,10 @@ async function relaunchInTurn(task: Relaunch): Promise<void> {
         case "pane":
           return pressInPane(
             launcher,
+            task.sourceEdges,
             keys.hint,
             name,
+            sid,
             pid,
             () => task.alive(pid),
             command,

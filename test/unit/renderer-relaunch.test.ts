@@ -1,5 +1,4 @@
 import {
-  agentInPane,
   attachRelaunch,
   reportsRelaunchedSession,
 } from "../../src/daemon/attach-relaunch";
@@ -251,6 +250,11 @@ test("a live session whose agent has no relaunch driver is refused for that reas
       launchId: "launch-2",
       clock: heldClock(new Date(0)),
       alive: () => true,
+      sourceEdges: {
+        inspect: () => {
+          throw new Error("unreached");
+        },
+      },
       inTurn: (_keys, act) => act(),
     }),
   ).rejects.toThrow("This session's agent cannot be relaunched");
@@ -302,20 +306,5 @@ test("a restart reaches Claude through its own tmux pane, and through the Mac ke
   expect(keysWith({ malformed: "nonsense" })).toEqual({
     kind: "unreachable",
     reason: malformedTmuxError("nonsense"),
-  });
-});
-
-test("the pane takes Ctrl+C only where Claude runs on its tty in the foreground", () => {
-  const placed = (ps: string) =>
-    agentInPane("Claude Code", "%1", "/dev/ttys004\n", ps);
-  expect(placed("ttys004  4242  4242\n")).toEqual({ ok: true });
-  expect(placed("ttys007  4242  4242\n")).toEqual({
-    ok: false,
-    reason: "Claude Code is not running in tmux pane %1",
-  });
-  // Suspended behind another program, whose group leads the foreground.
-  expect(placed("ttys004  4242  5151\n")).toEqual({
-    ok: false,
-    reason: "Claude Code is not in the foreground of tmux pane %1",
   });
 });
