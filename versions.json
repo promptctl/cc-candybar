@@ -2,60 +2,45 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1190",
-      "ref": "refs/pull/1190/merge",
-      "sha": "eef84b78e72e76781d9969f697f989877e17f9a2",
-      "timestamp": "2026-12-20T14:13:09.652Z",
-      "commits": [
-        {
-          "sha": "eef84b78e72e76781d9969f697f989877e17f9a2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T14:11:14Z",
-          "message": "Merge c47962252c1e7f30a2bd6983140af9abc00a65e9 into bf90b7532285f6f8ca22e194da69df0bd56422a8\n"
-        },
-        {
-          "sha": "c47962252c1e7f30a2bd6983140af9abc00a65e9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T07:11:04-07:00",
-          "message": "fix(launch): where a launched agent is comes from its own reports, and only they move a session between launches\n\nThe session a launch's agent is in was read as the last session to join\nthe launch, which goes stale when the agent returns to a session it left,\nand a launcher's hold could take a session like an agent's report. So an\nagent back in its birth session could lose it to another launch, and a\nreconnecting hold took back a birth session another agent had resumed,\nmoving its own claim off the session its agent was in.\n\nA launch now carries the session its agent is in, set by its birth and by\nits agent's reports, cleared when a restart takes it. A hold or a restart's\nundo names a session as the launch's and takes none from another launch;\nonly a standing launch's agent's report takes one, and only one the\nholder's agent has moved on from. The take is logged with where the\nholder's agent is.\n\nThe process tier opens each agent's window through the ▶ button's own\nopener instead of a copy of its tmux commands.\n"
-        },
-        {
-          "sha": "3b363b22684d5be3b394cba5de9f9233c3e222fe",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T06:54:20-07:00",
-          "message": "fix(launch): a conversation one launched agent left is the resuming agent's, and outlives the end of the one that left it\n\nA launch kept every session its agent passed through and refused any of\nthem to another launch. So an agent resuming a conversation a running\nlaunch's agent had moved on from was left out of its own launch: its claim\nnamed the other launch's pane and session, and the other launch's exit\nretired the conversation while the resuming agent was still in it.\n\nA launch now refuses only a session another launch's agent is in, the one\nthat launch came to last; a session an agent has moved on from goes to the\nlaunch whose agent comes to it, and the move is logged. The late hold of an\nagent that exited between daemons still cannot take a session a live agent\nis in.\n\nThe process tier now opens each agent's window as a ▶ button does, the\nlaunch as the window's own program under its session's environment, on a\nprivate tmux server that reads no tmux config. Daemon log lines are waited\nfor, a let-go launch's bars are compared after their ticks, and the unit\ntier checks a report naming the other launch joins neither.\n"
-        },
-        {
-          "sha": "2a2b399f43f22ac6a762fc974871e85cbb17886a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T06:30:04-07:00",
-          "message": "test(launch): side-by-side launches hold under either order, a launcher's death, and a conversation change\n\nEach bar's sightings are compared in full and in order, not as a set, so a\nrepeated or foreign sighting fails. Either agent exiting first retires only\nits own session; a launcher dying while its agent runs lets go of only its\nown launch; Antigravity CLI moving to a conversation makes that its launch's\nsession while the other bar goes on. The process tier opens each agent in a\nwindow of its own, as the ▶ buttons do, and stubs every startable agent's\nprogram from the registry.\n"
-        },
-        {
-          "sha": "f5c96d5f1079cf8c71e7c78b0d2016c91492fdbd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T23:05:15-07:00",
-          "message": "test(launch): prove launched agents side by side each keep their own bar\n\nTwo agents of different kinds launched at once are proven to live\nindependent lives at every tier the launch crosses:\n\n- the launch registry: each launch holds only what its own agent\n  reported and claims its own pane; one's end ends only its sessions;\n  a launch made while another stands takes none of its sessions.\n- the daemon: Claude Code and Antigravity CLI launched side by side,\n  each in its own pane and project, are each sighted with their own\n  pid, pane and directory from birth on; one's exit retires only its\n  session while the other's ticks go on; a third launch joins as its\n  own.\n- real processes: two cc-candybar launch runs on a private tmux server\n  each open their own bar pane, and interrupting one closes only its\n  bar while the other agent runs on beside its own.\n\nTicket: brandon-agent-launcher-sr1q.8ne\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1196",
       "ref": "refs/pull/1196/merge",
-      "sha": "284cb4bf621bbc539417591476670ce0b620f4e6",
-      "timestamp": "2026-12-20T14:10:22.403Z",
+      "sha": "d3c3547c49e3ce84fbc7665a05a76344ebdbf14e",
+      "timestamp": "2026-12-20T14:40:25.730Z",
       "commits": [
         {
-          "sha": "284cb4bf621bbc539417591476670ce0b620f4e6",
+          "sha": "d3c3547c49e3ce84fbc7665a05a76344ebdbf14e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T14:08:56Z",
-          "message": "Merge bef59b676ba0c8a1c0dbf4dbe352aa160c184c87 into bf90b7532285f6f8ca22e194da69df0bd56422a8\n"
+          "timestamp": "2026-12-20T14:38:48Z",
+          "message": "Merge 2c02607b7f12b00598f0315d7296f8a176e097eb into bf90b7532285f6f8ca22e194da69df0bd56422a8\n"
+        },
+        {
+          "sha": "2c02607b7f12b00598f0315d7296f8a176e097eb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T07:38:35-07:00",
+          "message": "fix(site): the Qwen worker reads the loader's stage once, where its report enters\n\nThe worker parses WebLLM's report text into a typed stage, and the wire\ncarries the stage, so the label names it from one table. A phrase the page\ndoes not name shows in the loader's words and is logged once. A unit test\nholds every named phrase to the installed loader's source, and the\ncontrolled cold start follows the loader's real order, including reading\nthe weights back from the cache. A reading the test looks for must exist,\nso a missing Failed reading no longer passes as one without light.\n"
+        },
+        {
+          "sha": "b3f839ee3611dbe2a789c3c26590f87b5ff9470c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T07:38:34-07:00",
+          "message": "test(motion): the legibility phase judges each reading it sets\n\nOne table sets the readings and names the spans judged, so a reading that\nis not drawn as one span fails rather than being skipped. Contrast comes\nfrom rich-js, a run without an opaque ground or inked in its ground's\ncolour fails loudly, the player's failures report beside the contrast\nlines, and the pass floor carries no slack: none is needed.\n"
+        },
+        {
+          "sha": "13732dd2591ec70b47798afc4de2ed540f600936",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T07:38:33-07:00",
+          "message": "fix(motion): a reading's mask follows its text, its font and its recoil\n\nA painter that rewrites a reading's text in place, with no new layout, sets\nits mask again; a face that arrives sets every mask again; a recoil's shift\nreaches the mask as the value the recoil computed rather than read back\nfrom the span's style. A concealed run paints no glyph and gets no mask.\nEach span is measured once per layout.\n"
+        },
+        {
+          "sha": "731fa98bdc306e1b95013969693752044536af99",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T07:38:32-07:00",
+          "message": "test(site): the renderer-switch phase owns the switch's clock across its mid-switch moment\n\nThe switch read the wall clock, so the phase raced it: a slow page carried\nthe switch past the moment the phase checks, with some controls settled and\nsome not. The presenter now plays on a host clock its host hands it. The\npage hands it its own clock, and the phase hands it one it holds while a\nreading changes and steps a frame at a time to the first settled control.\nWith a 3 s stall forced after the reading changes, the phase passes; the\nearlier wait fails under the same stall.\n"
         },
         {
           "sha": "bef59b676ba0c8a1c0dbf4dbe352aa160c184c87",
