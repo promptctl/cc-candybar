@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1191",
+      "ref": "refs/pull/1191/merge",
+      "sha": "35157c428328d097b7bdb6c201ff24b164114501",
+      "timestamp": "2026-12-20T06:41:20.852Z",
+      "commits": [
+        {
+          "sha": "35157c428328d097b7bdb6c201ff24b164114501",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T06:39:27Z",
+          "message": "Merge c6ade901b31dd46400f1afa5a9e906a8e355c573 into 9a5da93c3a351134b50f80dbe9769d1a4cad5fe5\n"
+        },
+        {
+          "sha": "c6ade901b31dd46400f1afa5a9e906a8e355c573",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T23:39:17-07:00",
+          "message": "fix(site): a click runs only through the latest press, so an older press of another pointer never admits it\n\nThe press check now holds one record: the control the latest primary\npress went down on. Keyed by pointer type, a stale mouse press on a\ncontrol admitted a touch's click lifted over it after the bar moved.\n\nThe gestures phase leaves a mouse press on ✎ Mark, holds a touch on\n■ Stop through the change and lifts it over ✎ Mark with each engine's\nclick shape; the previous player.ts runs ✎ Mark there.\n"
+        },
+        {
+          "sha": "f174bdac88e1356164b616729ae05c6d025b77b1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T23:20:58-07:00",
+          "message": "fix(site): a tap in Safari runs its bar control, whatever pointer its click names\n\nSafari labels a touch's click as the mouse (WebKit bug 282988, fixed, then\nreverted and reopened), so the click need not carry the touch's pointerId.\nMatching the click's id against the recorded press then refused every tap\non every bar control in iOS Safari. The Player keeps only the primary\npress of each pointer type, so the id bought nothing: a pointer's\nactivation now passes when a primary pointer went down on that very\ncontrol, and is refused on the control that replaced it.\n\nThe gestures phase holds a touch through the Stop → Undo change with\nChrome's click, Safari's and a plain MouseEvent's, and taps Undo afresh\nwith each.\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "9a5da93c3a351134b50f80dbe9769d1a4cad5fe5",
@@ -13,28 +42,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-20T06:21:33Z",
           "message": "chore(release): set `package.json` to 1.304.6\n\n## [1.304.6](https://github.com/promptctl/cc-candybar/compare/v1.304.5...v1.304.6) (2026-12-20)\n\n### Bug Fixes\n\n* **site:** a press begun on one bar control never activates the control that replaced it ([#1188](https://github.com/promptctl/cc-candybar/issues/1188)) ([e05e0f0](https://github.com/promptctl/cc-candybar/commit/e05e0f0a3f07c4263ccbfc474ec5b7fc5559d563))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1191",
-      "ref": "refs/pull/1191/merge",
-      "sha": "f7af33f5899d82474abc0fadc9932262d437ff56",
-      "timestamp": "2026-12-20T06:23:10.590Z",
-      "commits": [
-        {
-          "sha": "f7af33f5899d82474abc0fadc9932262d437ff56",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T23:21:17-07:00",
-          "message": "Merge f174bdac88e1356164b616729ae05c6d025b77b1 into e05e0f0a3f07c4263ccbfc474ec5b7fc5559d563\n"
-        },
-        {
-          "sha": "f174bdac88e1356164b616729ae05c6d025b77b1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T23:20:58-07:00",
-          "message": "fix(site): a tap in Safari runs its bar control, whatever pointer its click names\n\nSafari labels a touch's click as the mouse (WebKit bug 282988, fixed, then\nreverted and reopened), so the click need not carry the touch's pointerId.\nMatching the click's id against the recorded press then refused every tap\non every bar control in iOS Safari. The Player keeps only the primary\npress of each pointer type, so the id bought nothing: a pointer's\nactivation now passes when a primary pointer went down on that very\ncontrol, and is refused on the control that replaced it.\n\nThe gestures phase holds a touch through the Stop → Undo change with\nChrome's click, Safari's and a plain MouseEvent's, and taps Undo afresh\nwith each.\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n"
         }
       ]
     },
