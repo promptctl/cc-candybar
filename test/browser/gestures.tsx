@@ -39,27 +39,28 @@ function under({ x, y }: Point) {
 // DevTools Input): the press goes to whatever is drawn at a point, and the
 // pointer lifts where it ends, by default where it went down. Its click or
 // middle click follows the pointerup there; a right click's menu opens
-// before it lifts, as on macOS. Each carries the press's pointerId and
-// button. The mouse is pointer 1; each touch is a new one, and a touch is
-// one finger, because Chrome makes no click from a gesture with two fingers
-// down. A click can take another engine's shape instead. The browser's own
-// click targeting is not exercised; the bar's is.
+// before it lifts on macOS and after it on Windows. Each carries the
+// press's pointerId and button. The mouse is pointer 1; each touch is a new
+// one, and a touch is one finger, because Chrome makes no click from a
+// gesture with two fingers down. A click can take another engine's shape
+// instead. The browser's own click targeting is not exercised; the bar's is.
 const MOUSE = 1;
+type Lift = { init?: PointerEventInit; click?: Click; to?: Point; menuFirst?: boolean };
 function pointers() {
   let touches = 40;
   return (at: Point, pointerType: "mouse" | "touch", button = 0) => {
     const pointerId = pointerType === "mouse" ? MOUSE : ++touches;
     const base = { bubbles: true, cancelable: true, composed: true, clientX: at.x, clientY: at.y, pointerId, pointerType, isPrimary: true, button };
     under(at).dispatchEvent(new PointerEvent("pointerdown", base));
-    return (type: "click" | "auxclick" | "contextmenu", init: PointerEventInit = {}, click = CHROME, to = at) => {
+    return (type: "click" | "auxclick" | "contextmenu", lift: Lift = {}) => {
+      const { init = {}, click = CHROME, to = at, menuFirst = type === "contextmenu" } = lift;
       const target = under(to);
       const ending = { ...base, clientX: to.x, clientY: to.y };
-      const menu = type === "contextmenu";
       const events = [
         new PointerEvent("pointerup", ending),
-        new click.Event(type, { ...ending, detail: menu ? 0 : 1, ...click.init, ...init }),
+        new click.Event(type, { ...ending, detail: type === "contextmenu" ? 0 : 1, ...click.init, ...init }),
       ];
-      for (const event of menu ? events.reverse() : events) target.dispatchEvent(event);
+      for (const event of menuFirst ? events.reverse() : events) target.dispatchEvent(event);
       return target;
     };
   };
@@ -76,6 +77,14 @@ const CLICKS: readonly Click[] = [
   { engine: "WebKit", init: { pointerId: MOUSE, pointerType: "mouse" }, Event: PointerEvent },
   { engine: "a MouseEvent engine", init: {}, Event: MouseEvent },
 ];
+
+// ■ Stop's bound gestures, as the mouse makes them.
+const GESTURES = [
+  { what: "middle click", name: "middle", type: "auxclick", button: 1, lift: {} },
+  { what: "right click whose menu opens first", name: "right", type: "contextmenu", button: 2, lift: { menuFirst: true } },
+  { what: "right click whose menu follows the lift", name: "right", type: "contextmenu", button: 2, lift: { menuFirst: false } },
+  { what: "ctrl-click", name: "ctrl+left", type: "click", button: 0, lift: { init: { ctrlKey: true } } },
+] as const;
 
 // [LAW:verifiable-goals] The moving bar stays an instrument on the surface
 // Qwen uses, at a desktop width and at one narrow enough to wrap its action:
@@ -164,7 +173,7 @@ async function operate(guide: Guide, width: number) {
       await took(gesture("middle"), `Middle click on fragment ${i}`);
       press(at, "mouse", 2)("contextmenu");
       await took(gesture("right"), `Right click on fragment ${i}`);
-      press(at, "mouse")("click", { ctrlKey: true });
+      press(at, "mouse")("click", { init: { ctrlKey: true } });
       await took(gesture("ctrl+left"), `Ctrl-click on fragment ${i}`);
     }
 
@@ -208,10 +217,10 @@ async function operate(guide: Guide, width: number) {
       const held = touch(at);
       await change();
       const replacement = shown();
-      if (held("click", {}, click).closest("button")?.dataset.action !== replacement)
+      if (held("click", { click }).closest("button")?.dataset.action !== replacement)
         throw fail("The replacement did not take the action's place");
       refused("A touch held through the change" + as);
-      touch(at)("click", {}, click);
+      touch(at)("click", { click });
       await took(binding(display, replacement).url, "A fresh tap on the replacement" + as);
       display = await show();
 
@@ -221,9 +230,9 @@ async function operate(guide: Guide, width: number) {
       await change();
       const pressed = shown();
       const mouse = press(middleOf(control(pressed)), "mouse");
-      finger("click", {}, click);
+      finger("click", { click });
       refused("A touch held through the change, after the mouse pressed the replacement," + as);
-      mouse("click", {}, click);
+      mouse("click", { click });
       await took(binding(display, pressed).url, "The mouse's click on the replacement" + as);
       display = await show();
 
@@ -232,14 +241,14 @@ async function operate(guide: Guide, width: number) {
       // it lifts over ✎ Mark. The mouse's own click still runs ✎ Mark.
       const marker = control("mark");
       const onMark = press(middleOf(marker), "mouse");
-      touch(plain)("click", {}, click, middleOf(marker));
+      touch(plain)("click", { click, to: middleOf(marker) });
       refused("A touch begun on no control and lifted over ✎ Mark" + as);
       const replaced = touch(middleOf(control(shown())));
       await change();
       if (control("mark") !== marker) throw fail("✎ Mark became a new control when the action changed");
-      replaced("click", {}, click, middleOf(marker));
+      replaced("click", { click, to: middleOf(marker) });
       refused("A touch begun on a replaced action and lifted over ✎ Mark" + as);
-      onMark("click", {}, click);
+      onMark("click", { click });
       await took(mark, "The mouse's click on ✎ Mark" + as);
       display = await show();
 
@@ -247,11 +256,27 @@ async function operate(guide: Guide, width: number) {
       // it, and the mouse's click then runs ✎ Mark.
       const holding = press(middleOf(control("mark")), "mouse");
       const tapped = shown();
-      touch(middleOf(control(tapped)))("click", {}, click);
+      touch(middleOf(control(tapped)))("click", { click });
       await took(binding(display, tapped).url, "A tap while the mouse holds ✎ Mark" + as);
       display = await show();
-      holding("click", {}, click);
+      holding("click", { click });
       await took(mark, "The mouse's click on ✎ Mark after a tap" + as);
+      display = await show();
+    }
+
+    // Each bound gesture begun on ↶ Undo while ■ Stop takes its place runs
+    // nothing, and on ■ Stop itself runs ■ Stop's binding. The mouse makes
+    // them, and its events have the same shape in Chrome and WebKit.
+    for (const { what, name, type, button, lift } of GESTURES) {
+      await change();
+      const begun = press(middleOf(control("undo")), "mouse", button);
+      await change();
+      begun(type, lift);
+      refused(`A ${what} begun on ↶ Undo and ended on ■ Stop`);
+      press(middleOf(control("stop")), "mouse", button)(type, lift);
+      const url = binding(display, "stop").gestures?.[name];
+      if (!url) throw fail("■ Stop has no " + name + " gesture");
+      await took(url, `A ${what} on ■ Stop`);
       display = await show();
     }
 
