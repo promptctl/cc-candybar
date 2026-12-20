@@ -6,21 +6,39 @@ interface MeasuredGlyph extends Glyph {
   readonly advance: Pick<Rect, "x" | "w">;
 }
 
+interface MeasuredPicture {
+  readonly units: "pixels";
+  readonly lines: MeasuredGlyph[][];
+}
+
+// [LAW:no-silent-failure] Why a bar's DOM could not supply its picture's
+// coordinates, so the painter's host can say which row disagreed.
+export interface Unmeasured {
+  readonly unmeasured: string;
+}
+
 // [LAW:one-source-of-truth] Fitted runs can split inside a link or change
 // colour without changing the text. Ranges follow WebKit's font advances
 // across those boundaries, including fallback fonts for wide glyphs.
-export function measureBar(bar: HTMLElement, picture: Picture<"cells">) {
+export function measureBar(
+  bar: HTMLElement,
+  picture: Picture<"cells">,
+): MeasuredPicture | Unmeasured {
   const doc = bar.ownerDocument;
   const base = bar.getBoundingClientRect();
   const range = doc.createRange();
   const lines = bar.querySelectorAll<HTMLElement>("[data-row]");
   // [LAW:parse-dont-validate] A stale DOM cannot supply this picture's
   // coordinates. The painter reports an unmeasured palette to its host.
-  if (lines.length !== picture.lines.length) return;
+  if (lines.length !== picture.lines.length)
+    return {
+      unmeasured: `the DOM has ${lines.length} rows, the picture ${picture.lines.length}`,
+    };
   const rows: MeasuredGlyph[][] = [];
   for (const [y, glyphs] of picture.lines.entries()) {
     const line = lines[y]!;
-    if (line.textContent !== glyphs.map((g) => g.text).join("")) return;
+    if (line.textContent !== glyphs.map((g) => g.text).join(""))
+      return { unmeasured: `row ${y}'s DOM text differs from its picture` };
     const row = line.getBoundingClientRect();
     // [LAW:effects-at-boundaries] A range includes text hidden by overflow.
     // Preserve each slot, but only the visible part can block an arrival.
@@ -31,22 +49,25 @@ export function measureBar(bar: HTMLElement, picture: Picture<"cells">) {
     const walker = doc.createTreeWalker(line, NodeFilter.SHOW_TEXT);
     let node = walker.nextNode() as Text | null;
     let start = 0;
-    function boundary(at: number): [Text, number] {
+    function boundary(at: number): readonly [Text, number] | null {
       while (node && start + node.length <= at) {
         start += node.length;
         node = walker.nextNode() as Text | null;
       }
-      if (!node)
-        throw new Error("The displayed bar ended before its fitted glyphs");
-      return [node, at - start];
+      return node && ([node, at - start] as const);
     }
     const measured: MeasuredGlyph[] = [];
     // The walker advances in text order, including across styled spans.
     for (const glyph of glyphs) {
-      range.setStart(...boundary(glyph.offset));
+      const first = boundary(glyph.offset);
       // The final code unit belongs to this glyph even at a span boundary.
-      const [last, index] = boundary(glyph.offset + glyph.text.length - 1);
-      range.setEnd(last, index + 1);
+      const last = boundary(glyph.offset + glyph.text.length - 1);
+      if (!first || !last)
+        return {
+          unmeasured: `row ${y}'s DOM ends before column ${glyph.from}`,
+        };
+      range.setStart(...first);
+      range.setEnd(last[0], last[1] + 1);
       const box = range.getBoundingClientRect();
       const x = Math.min(right, Math.max(left, box.left));
       measured.push({
@@ -62,5 +83,5 @@ export function measureBar(bar: HTMLElement, picture: Picture<"cells">) {
     }
     rows.push(measured);
   }
-  return { units: "pixels", lines: rows } as const;
+  return { units: "pixels", lines: rows };
 }

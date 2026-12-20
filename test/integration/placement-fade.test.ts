@@ -108,12 +108,16 @@ function renderer(
     session,
     // The palette the latest render wore.
     palette: () => drawn().look!.palette,
-    render: (
+    render: (...args: Parameters<typeof draw>): DrawnFrame => draw(...args).frame,
+    warnings: (...args: Parameters<typeof draw>) => draw(...args).warnings,
+    dispose: () => registry.dispose(),
+  };
+  function draw(
       { shown, when }: Frame,
       effects: SessionEffects<RenderedLine>,
       selection: { transitions?: boolean; bar?: EffectName; drawingRenderer?: Renderer } = {},
-    ): DrawnFrame =>
-      drawPayload(
+    ) {
+    return drawPayload(
         cfg,
         compiled,
         store,
@@ -129,9 +133,8 @@ function renderer(
             [PER_RENDERER.transitions.key(selection.drawingRenderer ?? LANELESS)]: selection.transitions,
           }),
         }),
-      ).frame,
-    dispose: () => registry.dispose(),
-  };
+      );
+  }
 }
 
 // Each screen cell of a line: its glyph and the look it is drawn in.
@@ -573,6 +576,24 @@ test.each([
     expect(settled.nextChange).toBe(Infinity);
     expect(draw(3, true).rows).toEqual(settled.rows);
     expect(composeBar(draw(4, false, false))).toBe(composeBar(base));
+  } finally {
+    view.dispose();
+  }
+});
+
+test.each([
+  ['{{ webTrace "7" "tests" "pass" }}', ["tests"]],
+  ['{{ webTrace "7" "tests" "pass" }}{{ webSignal "tests" "1" }}', []],
+])("a webTrace whose target no webSignal names is a warning — %s", (mark, missing) => {
+  const cfg = parseAndValidate("<reading>", `{
+    variables: { shown: { kind: "input", path: "shown", type: "boolean", default: false } },
+    segments: { result: { template: '${mark}Tests ✓' } },
+    root: "result",
+  }`, undefined, DEFAULT_DSL_CONFIG);
+  const view = renderer(cfg);
+  try {
+    const warnings = view.warnings({ shown: true, when: at(0) }, new SessionEffects<RenderedLine>("s"), { drawingRenderer: "juiced" });
+    expect(warnings.flatMap((w) => (w.kind === "trace" ? [w.target] : []))).toEqual(missing);
   } finally {
     view.dispose();
   }

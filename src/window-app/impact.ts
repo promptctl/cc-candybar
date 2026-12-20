@@ -61,7 +61,8 @@ export function graphical(
   rows: Parameters<typeof pictureOf>[0],
 ): Projection | undefined {
   const picture = measureBar(bar, pictureOf(rows, palette(bar)));
-  if (!picture) return;
+  // A handoff whose destination is unmeasured ends and says so.
+  if ("unmeasured" in picture) return;
   return { picture, element: copyDrawing(bar) };
 }
 

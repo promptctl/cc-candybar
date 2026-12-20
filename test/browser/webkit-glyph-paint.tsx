@@ -115,7 +115,8 @@ function mountRows(
   // [LAW:verifiable-goals] Check the painter's text ranges against the
   // independent element boxes WebKit laid out for each glyph.
   const measured = measureBar(bar, pictureOf(initial.rows));
-  if (!measured) throw Error("Cannot measure the fitted panel");
+  if ("unmeasured" in measured)
+    throw Error(`Cannot measure the fitted panel: ${measured.unmeasured}`);
   const glyphs = measured.lines.flat();
   const slots = bar.querySelectorAll(".paint-glyph");
   if (slots.length !== glyphs.length) throw Error("Missing glyph bounds");
@@ -138,7 +139,7 @@ function mountRows(
   const clipped = measureBar(bar, pictureOf(initial.rows));
   const edge = bar.getBoundingClientRect().width;
   if (
-    !clipped ||
+    "unmeasured" in clipped ||
     Math.abs(clipped.lines[0]![0]!.box.w - edge) > 1 ||
     clipped.lines[0]!.slice(1).some((glyph) => glyph.box.w > 0)
   )

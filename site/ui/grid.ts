@@ -72,8 +72,9 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
       const i = start === undefined ? undefined : owners[start];
       if (i === undefined)
         throw new Error(`No fitted run for xterm row ${y}, column ${from}`);
-      // [LAW:one-source-of-truth] SGR 39 and 49 select the active terminal
-      // theme. The panel has already resolved them against its own palette.
+      // [LAW:one-source-of-truth] A cell xterm painted in its default colour
+      // (SGR 39 or 49) took that colour from the active theme, so the run's
+      // colour is left unset and the measured picture reads the theme too.
       const source = runs[i]!;
       const fg = cell.isFgDefault() ? undefined : source.fg;
       const bg = cell.isBgDefault() ? undefined : source.bg;

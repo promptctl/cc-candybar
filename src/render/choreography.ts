@@ -1,5 +1,5 @@
 import { EASES } from "@promptctl/rich-js";
-import { keyedSeed, mixSeed } from "../utils/seed.js";
+import { keyedSeed, mixSeed, seedIndex } from "../utils/seed.js";
 import {
   center,
   type Picture,
@@ -33,17 +33,19 @@ export interface Cue extends Beat {
   readonly toRate: number;
 }
 
+// [LAW:one-source-of-truth] Each cue carries the strike's origin; an empty
+// plan has no strike and no cue to carry one.
 export interface Choreography {
   readonly duration: number;
-  readonly origin?: Point;
   readonly held: readonly Section[];
   readonly cues: readonly Cue[];
 }
 
 // [LAW:no-ambient-temporal-coupling] Each choice is a function of the
-// event, the placement and its purpose. Branches never consume randomness.
+// event, the placement and its purpose, so whether one draw is taken never
+// shifts another.
 function pick(seed: number, purpose: string, low: number, high: number) {
-  return low + (mixSeed(keyedSeed(seed, purpose)) % (high - low + 1));
+  return low + seedIndex(keyedSeed(seed, purpose), high - low + 1);
 }
 function sectionSeed(seed: number, section: Section) {
   return mixSeed(section.key === null ? seed : keyedSeed(seed, section.key));
@@ -70,11 +72,34 @@ if (tail < 0)
 const gapAfter = (seed: number) => pick(seed, "gap", gapMin, gapMax);
 
 // [LAW:one-type-per-behavior] Both directions use the same integrated
-// speed ramp. Only their easing and the presence of solid paint differ.
-const motion = {
-  exit: { from: 0.7, to: 1, ease: EASES["ease-in"], rest: "waiting" },
-  enter: { from: 1, to: 0.7, ease: EASES["ease-out"], rest: "settled" },
-} as const;
+// speed ramp, mirrored: an exit accelerates and eases in, an entrance
+// decelerates and eases out. An exit's solid paint shows before its cue,
+// an entrance's after it.
+const motion: Record<
+  Cue["kind"],
+  {
+    readonly from: number;
+    readonly to: number;
+    readonly ease: (t: number) => number;
+    readonly before: ReadonlyArray<"waiting">;
+    readonly after: ReadonlyArray<"settled">;
+  }
+> = {
+  exit: {
+    from: 0.7,
+    to: 1,
+    ease: EASES["ease-in"],
+    before: ["waiting"],
+    after: [],
+  },
+  enter: {
+    from: 1,
+    to: 0.7,
+    ease: EASES["ease-out"],
+    before: [],
+    after: ["settled"],
+  },
+};
 
 function distance({ x, y }: Point, section: Section) {
   return nearestGap([{ x, y, w: 0, h: 0 }], section);
@@ -363,9 +388,10 @@ export function choreograph<U extends Units>(
     for (const section of group.members)
       entrances.set(section, { start, impact, end });
   }
+  // Entrances (here and in their wave) draw from the complement of the seed,
+  // so an arrival's jitter is not a copy of the exit it replaces.
   return {
     duration,
-    origin,
     held,
     cues: [
       ...cues("exit", exits, seed, origin),
@@ -449,16 +475,17 @@ export function sample(plan: Choreography, elapsed: number) {
   for (const cue of plan.cues) {
     if (elapsed >= cue.impact && elapsed < plan.duration)
       aftermath.push({ cue, age: elapsed - cue.impact });
+    const { section } = cue;
     if (elapsed < cue.start) {
       nextSolid = Math.min(nextSolid, cue.start);
-      if (motion[cue.kind].rest === "waiting")
-        solids.push({ phase: "waiting", section: cue.section });
+      for (const phase of motion[cue.kind].before)
+        solids.push({ phase, section });
     } else if (elapsed < cue.end) {
       nextSolid = elapsed;
       solids.push(moving(cue, elapsed));
-    } else if (motion[cue.kind].rest === "settled") {
-      solids.push({ phase: "settled", section: cue.section });
-    }
+    } else
+      for (const phase of motion[cue.kind].after)
+        solids.push({ phase, section });
   }
   return { solids, aftermath, nextSolid };
 }

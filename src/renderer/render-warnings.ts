@@ -29,6 +29,7 @@ export function describeWarning(warning: RenderWarning): DescribedWarning {
       subject = warning.variable;
       break;
     case "segment":
+    case "trace":
       subject = warning.placement;
       break;
     case "when":

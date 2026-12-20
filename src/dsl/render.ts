@@ -1253,6 +1253,14 @@ export type RenderWarning =
       readonly error: string;
       readonly message: string;
     }
+  // A placement's webTrace whose target names no webSignal in the frame, so
+  // the window has nowhere to draw the trace to.
+  | {
+      readonly kind: "trace";
+      readonly placement: string;
+      readonly target: string;
+      readonly message: string;
+    }
   // A session's pick its setting cannot hold, which decided what the frame
   // wears, so the bar wears what lies beneath it (src/dsl/stale-warnings.ts).
   | StaleWarning;
@@ -1659,6 +1667,24 @@ export function drawDsl(
         cellBreaks: items.length - line.cells.length,
       };
     });
+  // [LAW:no-silent-failure] A trace finds its target by signal name in the
+  // window; a name no placement in this frame signals would draw nothing.
+  const placements = lines.flatMap((line) =>
+    line.cells.map((cell) => cell.placement),
+  );
+  const signals = new Set(
+    placements.flatMap((p) => p.motion?.signal?.name ?? []),
+  );
+  for (const p of new Set(placements)) {
+    const target = p.motion?.trace?.target;
+    if (target !== undefined && !signals.has(target))
+      warn({
+        kind: "trace",
+        placement: p.id,
+        target,
+        message: `webTrace in "${p.id}" targets "${target}", which no webSignal in the bar names`,
+      });
+  }
   const left = motion.memory();
   // [LAW:no-ambient-temporal-coupling] An effect may outlive the text
   // it was placed on. Re-enter the template walk when that text expires.
@@ -1741,6 +1767,10 @@ export function drawDsl(
     drawClock.heard(),
     ...rendered.map((row) => row.nextChange),
   );
+  // [LAW:no-silent-failure] JSON writes NaN as null and the receiving edge
+  // reads null as "never changes", so a NaN would freeze the bar unseen.
+  if (Number.isNaN(nextChange))
+    throw new Error("the frame's next change is NaN");
   const frameMotion: DrawnMotion = Number.isFinite(nextChange)
     ? "moves"
     : armed()

@@ -204,7 +204,7 @@ test.each([
   (old, next, seed) => {
     const plan = choreograph(bar(old), bar(next), seed);
     const fromOrigin = (cue: Cue) =>
-      Math.abs(cue.section.boxes[0]!.x + 0.5 - plan.origin!.x);
+      Math.abs(cue.section.boxes[0]!.x + 0.5 - cue.origin.x);
     const ordered = exits(plan).sort((a, b) => fromOrigin(a) - fromOrigin(b));
     const impacts = ordered.map((c) => c.impact);
     expect(impacts).toEqual([...impacts].sort((a, b) => a - b));

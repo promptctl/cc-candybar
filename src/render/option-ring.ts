@@ -1,4 +1,4 @@
-import { mixSeed } from "../utils/seed.js";
+import { seedIndex } from "../utils/seed.js";
 
 // [LAW:one-source-of-truth] What a stepper means over an option domain, shared
 // by the draw that shows it and the click that lands it. A ◀ ▶ ? or page arrow
@@ -136,12 +136,11 @@ export function randomOther(
   count: number,
   centre: number,
 ): number {
-  const h = mixSeed(seed);
   // An inherited choice has no index on the concrete strip. Mix the
   // whole keyed seed before drawing there too: the low bits of a key that
   // contains the same placement and segment name can cancel each other.
-  if (centre < 0) return h % count;
-  return (centre + 1 + (h % Math.max(count - 1, 1))) % count;
+  if (centre < 0) return seedIndex(seed, count);
+  return (centre + 1 + seedIndex(seed, Math.max(count - 1, 1))) % count;
 }
 
 // The option `step` lands on from the value the key holds, at `instant`.

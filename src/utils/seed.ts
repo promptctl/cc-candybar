@@ -1,6 +1,8 @@
-// [LAW:one-source-of-truth] Keep the established sequences reproducible.
-// Settings mix one code point at a time. Noise phases and the site's
-// cache keys have always mixed UTF-16 units, including both surrogate halves.
+// [LAW:one-source-of-truth] exception: two FNV-1a walks over one step, kept
+// so established sequences stay reproducible. Settings mix one code point at a
+// time (keyedSeed); noise phases and the site's cache keys mix UTF-16 units,
+// both surrogate halves included (textHash). A key with an astral character
+// seeds differently under each, so a caller keeps the walk it started with.
 const fnvStep = (hash: number, unit: number) =>
   Math.imul(hash ^ unit, 0x01000193);
 
@@ -24,6 +26,14 @@ export function mixSeed(seed: number): number {
 
 // Rich's effects use a unit fraction of the unsigned 32-bit seed.
 export const seedFraction = (seed: number): number => seed / 2 ** 32;
+
+// [LAW:one-source-of-truth] The one reduction of a mixed seed to an index in
+// [0, count): any fix to its distribution lands at every draw.
+export function seedIndex(seed: number, count: number): number {
+  if (!(Number.isInteger(count) && count > 0))
+    throw new RangeError(`seedIndex needs a positive count, got ${count}`);
+  return mixSeed(seed) % count;
+}
 
 // [LAW:no-ambient-temporal-coupling] A piece's launch and approach
 // can ask for named draws in any order.

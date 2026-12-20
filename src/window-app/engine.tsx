@@ -97,9 +97,13 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         );
         if (palette.kind === "passing") return undefined;
         if (palette.kind === "lasting") {
-          if (!warned.has(palette.why))
-            warn(`the window bar cannot paint on its canvas: ${palette.why}`);
-          warned.add(palette.why);
+          const why =
+            palette.why === "unmeasured"
+              ? `unmeasured (${palette.detail})`
+              : palette.why;
+          if (!warned.has(why))
+            warn(`the window bar cannot paint on its canvas: ${why}`);
+          warned.add(why);
           return undefined;
         }
         return {
