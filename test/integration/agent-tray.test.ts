@@ -4,18 +4,14 @@
 // directory and its environment, running `cc-candybar launch <agent> <dir>`
 // through the cc-candybar beside the bundle its client reported. The menu is
 // drawn by the shared settings-menu rig; the click goes through the real verb,
-// act and tmux edge, with tmux scripted.
+// act and tmux edge, with tmux scripted, and the program the window is given
+// is run.
 
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { withoutCheckout } from "../helpers/working-directory";
-import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
-import { drawPayload } from "../../scripts/lib/draw-fixtures/draw-payload";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
-import { VariableStore } from "../../src/var-system/store";
-import { SourceRegistry } from "../../src/var-system/sources";
-import { registerDslConfig } from "../../src/dsl/render";
 import { SessionState } from "../../src/renderer/session-state";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
@@ -42,7 +38,6 @@ import { fixtureFakeLauncher } from "../helpers/scripted-launcher";
 import { heldClock } from "../helpers/held-clock";
 import { tmuxCall } from "../helpers/tmux-guard";
 import { exits } from "../../src/proc/spawner-fake";
-import { instantAt } from "../../src/utils/instant";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { lastClickError } from "../../src/daemon/foundations/click-error";
 import { openAgentWindow } from "../../src/daemon/agent-window";
@@ -135,9 +130,26 @@ beforeEach(() => {
   programs = fixtureFakeLauncher(clock, {});
   install = fs.mkdtempSync(path.join(os.tmpdir(), "agent-tray-"));
   fs.mkdirSync(path.join(install, "bin"));
-  fs.writeFileSync(path.join(install, "bin", "cc-candybar"), "", {
-    mode: 0o755,
-  });
+  // The launch the window runs reports what it was given, then fails. macOS
+  // gives every process it starts its text encoding, so that is not given.
+  fs.writeFileSync(
+    path.join(install, "bin", "cc-candybar"),
+    `#!${process.execPath}\n` +
+      "const { __CF_USER_TEXT_ENCODING, ...env } = process.env;\n" +
+      `require("fs").writeFileSync(${JSON.stringify(path.join(install, "ran.json"))}, JSON.stringify({ env, args: process.argv.slice(2) }));\n` +
+      "process.exit(3);\n",
+    { mode: 0o755 },
+  );
+  // The tmux the pane calls back records what it was asked.
+  fs.writeFileSync(
+    path.join(install, "tmux"),
+    `#!/bin/sh\nprintf '%s\\n' "$@" > ${JSON.stringify(path.join(install, "tmux-asked"))}\n`,
+    { mode: 0o755 },
+  );
+  programs.spawner.program(
+    (bin, args) => bin === "/bin/sh" && args.join(" ") === "-c command -v tmux",
+    exits(0, `${path.join(install, "tmux")}\n`),
+  );
   programs.spawner.program(
     (bin, args) =>
       bin === "tmux" && tmuxCall(args).commands[0]![0] === "display-message",
@@ -151,20 +163,19 @@ beforeEach(() => {
 });
 afterEach(() => fs.rmSync(install, { recursive: true, force: true }));
 
-const invocations = () =>
-  programs.started().map((spawn) => tmuxCall(spawn.args));
+const tmuxInvocations = () =>
+  programs
+    .started()
+    .filter((spawn) => spawn.bin === "tmux")
+    .map((spawn) => tmuxCall(spawn.args));
 
 // A session heard in `HINT`'s pane whose client runs the bundle of `install`,
-// with a config declaring a launch of Claude Code, and its button's link.
+// under the bundled default config, whose settings menu declares a launch
+// action per startable agent; and the link of the menu's ▶ Claude Code.
 function runtime(command = () => path.join(install, "dist", "index.mjs")) {
   const config = parseAndValidate(
     "<user>",
-    `{
-      actions: { start: { launch: "claude-code" } },
-      segments: { go: { template: '{{ action "start" "▶" }}' } },
-      globals: {},
-      root: { h: ['go'] },
-    }`,
+    "{ globals: {} }",
     new Set(listResolvablePaletteNames()),
     DEFAULT_DSL_CONFIG,
   );
@@ -176,38 +187,6 @@ function runtime(command = () => path.join(install, "dist", "index.mjs")) {
       client: { kind: "native", bundle: command(), source: null },
     }),
   );
-  const store = new VariableStore(clock);
-  const registry = new SourceRegistry({
-    store,
-    region: SAMPLE_REGION,
-    defaultEmptyValue: "",
-    sessionState,
-  });
-  const compiled = registerDslConfig(
-    config,
-    registry,
-    withoutCheckout(PROJECT),
-  );
-  const frame = drawPayload(
-    config,
-    compiled,
-    store,
-    registry,
-    {
-      session_id: "s1",
-      tmux: { pane: HINT.pane },
-      candybarBin: "drawn",
-    },
-    instantAt(clock),
-    {
-      endcaps: "powerline",
-      colorCompatibility: "truecolor",
-      wrap: true,
-      padding: 0,
-      width: Number.POSITIVE_INFINITY,
-    },
-  ).frame;
-  registry.dispose();
   const logged: string[] = [];
   const ctx = verbContextWith(
     testVerbContext(sessionState, undefined, config),
@@ -215,9 +194,8 @@ function runtime(command = () => path.join(install, "dist", "index.mjs")) {
       log: (_level: string, msg: string) => logged.push(msg),
     },
   );
-  const url = linkUrls(frame).find((u) =>
-    effectsOf(u).some((e) => e.verb === VERB_LAUNCH),
-  )!;
+  // The link the menu draws on the button (the menu test above).
+  const url = effectsUrl([{ verb: VERB_LAUNCH, args: ["s1", "claude-code"] }]);
   const host = {
     launchAgent: openAgentWindow.bind(null, {
       launcher: {
@@ -233,13 +211,39 @@ function runtime(command = () => path.join(install, "dist", "index.mjs")) {
   return { url, ctx, sessionState, logged, host };
 }
 
+// Runs the program tmux was asked to start in the new pane, as tmux would:
+// in the server's environment, with the pane's TMUX and TMUX_PANE.
+function runWindow(open: readonly string[]) {
+  const [program, ...args] = open.slice(open.indexOf("--") + 1);
+  const ran = spawnSync(program!, args, {
+    env: {
+      PATH: "/usr/bin:/bin",
+      CLAUDECODE: "1",
+      CLAUDE_CONFIG_DIR: "/server-shell/.claude",
+      TMUX: "/fixture/tmux.sock,1,0",
+      TMUX_PANE: "%9",
+    },
+  });
+  return {
+    status: ran.status,
+    tmuxAsked: fs
+      .readFileSync(path.join(install, "tmux-asked"), "utf8")
+      .trimEnd()
+      .split("\n"),
+    ...(JSON.parse(fs.readFileSync(path.join(install, "ran.json"), "utf8")) as {
+      env: Record<string, string>;
+      args: string[];
+    }),
+  };
+}
+
 describe("a launch click", () => {
-  test("opens a window beside the session's pane running the client's cc-candybar launch in the project, in the session's environment", async () => {
+  test("opens a window beside the session's pane, in the project, running the client's cc-candybar launch in the session's environment alone", async () => {
     const rt = runtime();
     expect(await clickActing(rt.url, rt.ctx, rt.host)).toEqual([
       { kind: "ok" },
     ]);
-    const calls = invocations();
+    const calls = tmuxInvocations();
     // Both on the socket and server the session's hint names.
     expect(calls.map(({ socket, server }) => ({ socket, server }))).toEqual(
       Array(2).fill({ socket: HINT.socket, server: HINT.server }),
@@ -247,28 +251,9 @@ describe("a launch click", () => {
     expect(calls[0]!.commands).toEqual([
       ["display-message", "-p", "-t", "%7", "#{window_id}"],
     ]);
-    const [open, keep] = calls[1]!.commands;
-    expect(keep).toEqual(["set-option", "-p", "remain-on-exit", "failed"]);
-    // The command unsets what placed the clicked session, whether the session
-    // or the tmux server carried it.
-    const tail = open!.slice(open!.indexOf("--"));
-    expect(tail.slice(0, 2)).toEqual(["--", "/usr/bin/env"]);
-    expect(
-      tail.flatMap((word, i) => (tail[i - 1] === "-u" ? [word] : [])),
-    ).toEqual(
-      expect.arrayContaining([
-        "CLAUDECODE",
-        "CLAUDE_PROJECT_DIR",
-        "CLAUDE_CODE_SESSION_ID",
-      ]),
-    );
-    expect(tail.slice(tail.lastIndexOf("-u") + 2)).toEqual([
-      path.join(install, "bin", "cc-candybar"),
-      "launch",
-      "claude-code",
-      PROJECT,
-    ]);
-    expect(open!.slice(0, 6)).toEqual([
+    expect(calls[1]!.commands).toHaveLength(1);
+    const open = calls[1]!.commands[0]!;
+    expect(open.slice(0, 6)).toEqual([
       "new-window",
       "-a",
       "-t",
@@ -276,14 +261,28 @@ describe("a launch click", () => {
       "-c",
       PROJECT,
     ]);
-    // The person's variables reach the agent; what placed the clicked session
-    // does not, and tmux sets its own for the new pane.
-    const given = open!.flatMap((word, i) =>
-      open![i - 1] === "-e" ? [word] : [],
-    );
-    expect(given.sort()).toEqual(
-      ["CLAUDE_CONFIG_DIR=/home/me/.claude-work", "PATH=/usr/bin:/bin"].sort(),
-    );
+    const window = runWindow(open);
+    // The person's variables reach the agent, and tmux's own for its pane.
+    // Neither what placed the clicked session nor what the tmux server
+    // carries does.
+    expect(window.env).toEqual({
+      PATH: "/usr/bin:/bin",
+      CLAUDE_CONFIG_DIR: "/home/me/.claude-work",
+      TMUX: "/fixture/tmux.sock,1,0",
+      TMUX_PANE: "%9",
+    });
+    expect(window.args).toEqual(["launch", "claude-code", PROJECT]);
+    // The pane kept itself for a failed launch before the launch ran.
+    expect(window.tmuxAsked).toEqual([
+      "-S",
+      HINT.socket,
+      "set-option",
+      "-pt",
+      "%9",
+      "remain-on-exit",
+      "failed",
+    ]);
+    expect(window.status).toBe(3);
     expect(rt.logged).toContainEqual(
       expect.stringMatching(
         /^act kind=launch-agent sid=s1 id=\d+ outcome=ok — launch claude-code: opened %9 beside %7 in \/work\/app;$/,
@@ -297,7 +296,7 @@ describe("a launch click", () => {
     await expect(clickActing(forged, rt.ctx, rt.host)).rejects.toThrow(
       /"muse" is not an agent this config launches/,
     );
-    expect(invocations()).toEqual([]);
+    expect(programs.started()).toEqual([]);
   });
 
   test("a client whose install has no cc-candybar is refused on the bar, and no window opens", async () => {
@@ -313,6 +312,19 @@ describe("a launch click", () => {
     expect(lastClickError(rt.sessionState, S1)?.text ?? null).toMatch(
       /\/nowhere\/bin\/cc-candybar is not a program/,
     );
-    expect(invocations()).toEqual([]);
+    expect(programs.started()).toEqual([]);
+  });
+});
+
+describe("a launch action", () => {
+  test("naming an agent candybar cannot start is refused by the loader", () => {
+    expect(() =>
+      parseAndValidate(
+        "<user>",
+        `{ actions: { start: { launch: "muse" } } }`,
+        new Set(listResolvablePaletteNames()),
+        DEFAULT_DSL_CONFIG,
+      ),
+    ).toThrow(/must name an agent candybar can start: .*got "muse"/);
   });
 });

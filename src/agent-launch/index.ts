@@ -3,7 +3,9 @@
 // daemon knows its session from the spawn, through a connection this process
 // holds for the agent's whole life, and ends the session the moment the agent
 // exits (src/daemon/launched-sessions.ts). This process says nothing while
-// the agent has the terminal, and exits with the agent's status.
+// the agent has the terminal, and exits with the agent's status, or with
+// BAR_LOST when the agent ended well but the bar never held it or never heard
+// it end.
 
 import { randomUUID } from "node:crypto";
 import { constants } from "node:os";
@@ -190,10 +192,11 @@ export async function runLaunch(
   const untold = await lifeline.close();
   for (const line of untold) say(line);
   // A launch is for an agent under the bar, so one the bar never saw or never
-  // heard end failed, however well the agent ended: its status says so, and a
-  // window that keeps a failed launch keeps these lines on screen.
+  // heard end failed, however well the agent ended: its own status says so,
+  // apart from the agent's failures, and a window that keeps a failed launch
+  // keeps these lines on screen.
   const status = statusOf(ended);
-  return status === 0 && untold.length > 0 ? 1 : status;
+  return status === 0 && untold.length > 0 ? BAR_LOST : status;
 }
 
 type Birth = Omit<
@@ -203,6 +206,10 @@ type Birth = Omit<
 interface LaunchFrames extends Omit<LaunchRequest, "launched"> {
   readonly birth: Birth;
 }
+
+// [LAW:no-silent-failure] sysexits' EX_UNAVAILABLE: the service the launch
+// is for, the bar, was not there for it.
+export const BAR_LOST = 69;
 
 const NEVER_REACHED =
   "the daemon never took the launch, so the bar knew this session only from its own reports";

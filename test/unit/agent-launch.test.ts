@@ -10,6 +10,7 @@ import { PROCESS_MAIN } from "../helpers/process-main";
 // connection stands as it exits.
 
 import {
+  BAR_LOST,
   LAUNCH_USAGE,
   runLaunch,
   TELL_END_MS,
@@ -184,7 +185,7 @@ describe("cc-candybar launch", () => {
     expect(l.signals.size).toBe(0);
     await l.advance(TELL_END_MS);
     // No daemon ever held the launch, so it failed.
-    expect(await exited).toBe(1);
+    expect(await exited).toBe(BAR_LOST);
   });
 
   test("an agent candybar cannot start is refused, naming those it can", async () => {
@@ -371,7 +372,7 @@ describe("cc-candybar launch", () => {
     await never.advance();
     await never.advance(TELL_END_MS);
     // The agent ended well and the bar never had it: the launch failed.
-    expect(await quiet).toBe(1);
+    expect(await quiet).toBe(BAR_LOST);
     expect(never.said).toEqual([
       "cc-candybar launch: the daemon never took the launch, so the bar knew this session only from its own reports",
       "cc-candybar launch: the daemon could not be told the agent ended, so the bar may keep its session until it goes silent",

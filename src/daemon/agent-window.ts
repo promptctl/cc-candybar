@@ -4,15 +4,14 @@
 //
 // [LAW:effects-at-boundaries] The window is opened here, at the tmux edge,
 // on the server the session's pane hint names (src/proc/tmux.ts), and the
-// agent inherits the session's environment as its client reported it, never
+// agent starts in the session's environment as its client reported it, never
 // the tmux server's or the daemon's own.
 
 import { constants } from "node:fs";
-import { AGENT_SPAWN_VARIABLES } from "../agents/registry.js";
-import { ATTACHED_PID_VARIABLE } from "../attach-launcher.js";
+import { FRESH_AGENT_UNSET } from "./fresh-agent.js";
 import { regularFileWith } from "../path-search.js";
 import type { Launcher } from "../proc/launcher.js";
-import { runTmuxAsync, type Commands } from "../proc/tmux.js";
+import { runTmuxAsync, tmuxExecutable, type Commands } from "../proc/tmux.js";
 import type { Act } from "../renderer-interface/interface.js";
 import { TMUX_ENV } from "../tmux-hint.js";
 import type {
@@ -32,22 +31,28 @@ export interface AgentWindowDeps {
 
 // [LAW:one-source-of-truth] The variables that place the clicked session
 // and must not reach the agent: what any agent leaves in what it spawns, and
-// the attach launcher's mark. tmux starts a window in its server's
-// environment with `-e` laid over it, and `-e` cannot unset, so the window's
-// command unsets them, whichever of the two carried them.
-const UNINHERITED: readonly string[] = [
-  ...AGENT_SPAWN_VARIABLES,
-  ATTACHED_PID_VARIABLE,
-];
-// tmux's own variables, which it sets afresh for the pane it opens.
-const TMUX_OWN: readonly string[] = [TMUX_ENV.socket, TMUX_ENV.pane];
-const NOT_GIVEN: ReadonlySet<string> = new Set([...UNINHERITED, ...TMUX_OWN]);
+// the attach launcher's mark. tmux's own, it sets afresh for the pane it opens.
+const NOT_GIVEN: ReadonlySet<string> = new Set([
+  ...FRESH_AGENT_UNSET,
+  TMUX_ENV.socket,
+  TMUX_ENV.pane,
+]);
 
-// The session's environment as `new-window -e` flags.
-const environmentFlags = (environment: Environment): string[] =>
+// The session's environment as `env` assignments.
+const assignments = (environment: Environment): string[] =>
   Object.entries(environment).flatMap(([name, value]) =>
-    NOT_GIVEN.has(name) ? [] : ["-e", `${name}=${value}`],
+    NOT_GIVEN.has(name) ? [] : [`${name}=${value}`],
   );
+
+// [LAW:no-ambient-temporal-coupling] The pane keeps itself when its program
+// fails, set by the pane before that program runs, so no other pane can take
+// the option and no exit can come before it. [LAW:one-source-of-truth] tmux
+// starts the pane in its server's environment and cannot clear it, so the
+// program starts from `env -i` with the session's environment alone, beside
+// the TMUX and TMUX_PANE tmux set for this pane. Every variable word is a
+// positional argument; the script itself is constant.
+const WINDOW_SCRIPT =
+  '"$1" -S "$2" set-option -pt "$TMUX_PANE" remain-on-exit failed; shift 2; exec /usr/bin/env -i TMUX="$TMUX" TMUX_PANE="$TMUX_PANE" "$@"';
 
 export async function openAgentWindow(
   deps: AgentWindowDeps,
@@ -75,11 +80,11 @@ export async function openAgentWindow(
   ]);
   if (!/^@\d+$/.test(window))
     throw new Error(`tmux named the window of ${act.pane.pane} ${window}`);
+  const binary = await tmuxExecutable(deps.launcher, "agent-window.read");
   // [LAW:no-silent-failure] `launch` refuses a directory that is gone rather
   // than start the agent wherever tmux falls back to. A launch that fails
   // keeps its window, so its reason stays on screen; one that ends well
-  // closes it. Both commands run on one tmux queue, so the option lands on
-  // the new pane before its program can exit.
+  // closes it.
   const pane = await tmux("agent-window.open", [
     [
       "new-window",
@@ -88,19 +93,22 @@ export async function openAgentWindow(
       window,
       "-c",
       act.dir,
-      ...environmentFlags(environment.value),
       "-P",
       "-F",
       "#{pane_id}",
       "--",
-      "/usr/bin/env",
-      ...UNINHERITED.flatMap((name) => ["-u", name]),
+      "/bin/sh",
+      "-c",
+      WINDOW_SCRIPT,
+      "sh",
+      binary,
+      act.pane.socket,
+      ...assignments(environment.value),
       act.command,
       "launch",
       act.agent,
       act.dir,
     ],
-    ["set-option", "-p", "remain-on-exit", "failed"],
   ]);
   return {
     outcome: { kind: "ok" },
