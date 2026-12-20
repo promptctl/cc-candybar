@@ -4,15 +4,22 @@
     {
       "version": "pr-1201",
       "ref": "refs/pull/1201/merge",
-      "sha": "056a084d6946e271a3e7618e0697eeadf1a35a23",
-      "timestamp": "2026-12-20T22:42:28.835Z",
+      "sha": "effc480b297b674e91b5a3ea6c96b98e2a9d2a23",
+      "timestamp": "2026-12-20T22:46:23.516Z",
       "commits": [
         {
-          "sha": "056a084d6946e271a3e7618e0697eeadf1a35a23",
+          "sha": "effc480b297b674e91b5a3ea6c96b98e2a9d2a23",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T15:40:36-07:00",
-          "message": "Merge 57b90f163a46740c05ded8b553cc3fd8d481f985 into f0b60da44e3eaec33d10f14488aa94f56a65e758\n"
+          "timestamp": "2026-12-20T22:44:49Z",
+          "message": "Merge 955b14d32a52dc0b49f8315235201561553ba7d6 into f0b60da44e3eaec33d10f14488aa94f56a65e758\n"
+        },
+        {
+          "sha": "955b14d32a52dc0b49f8315235201561553ba7d6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T15:44:38-07:00",
+          "message": "fix(schema): the config's launch enum names Muse, now that candybar can start it\n"
         },
         {
           "sha": "57b90f163a46740c05ded8b553cc3fd8d481f985",
