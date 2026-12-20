@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "9dc5841c8e77d543e1fb98849a6c6ea78586f4c6",
+      "timestamp": "2026-12-20T02:39:11.422Z",
+      "commits": [
+        {
+          "sha": "9dc5841c8e77d543e1fb98849a6c6ea78586f4c6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T19:37:33-07:00",
+          "message": "test(webkit): delete the tests that open windows on the display (#1184)\n\nThe wheel, menu and checkpoint tests, the native panel lifetime and\nstacking checks and pnpm test:webkit opened, moved and covered real\nwindows. They could run only on an unlocked Mac nobody was using, so\nCI never ran them, and a session that ran them took over the screen of\nwhoever was at the machine.\n\nRefs candybar-webkit-bar-dq9j.7ad"
+        }
+      ]
+    },
+    {
       "version": "pr-1185",
       "ref": "refs/pull/1185/merge",
       "sha": "fe90ddf07e999f7f2885bf417bb542ab94225183",
@@ -20,28 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-19T19:34:38-07:00",
           "message": "fix(client): show the daemon's whole failure message on the bar\n\nBoth clients clipped the message to 60 characters. A renderer failure\nnames the renderer and the turn before its reason, so the clip kept the\nnames and cut the reason: the bar read 'renderer main~webkit: its\ncontext turn: renderer main~webki…' while the daemon had said the\nrenderer passed its memory limit.\n\nThe message is still sanitized. The clip, its mirrored constant and its\ncases are gone from both runtimes.\n\nRefs candybar-daemon-health-ajx0.0vh\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1184",
-      "ref": "refs/pull/1184/merge",
-      "sha": "b5b9fc2bf69e1fb31131efb8330c66ec3da382b6",
-      "timestamp": "2026-12-20T02:34:33.348Z",
-      "commits": [
-        {
-          "sha": "b5b9fc2bf69e1fb31131efb8330c66ec3da382b6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T19:32:23-07:00",
-          "message": "Merge e51c9acd74f01fc01cc81b4ef813b49d10a765aa into bf89cd516526322785116cbfddda30ed20916e72\n"
-        },
-        {
-          "sha": "e51c9acd74f01fc01cc81b4ef813b49d10a765aa",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T19:31:58-07:00",
-          "message": "test(webkit): delete the tests that open windows on the display\n\nThe wheel, menu and checkpoint tests, the native panel lifetime and\nstacking checks and pnpm test:webkit opened, moved and covered real\nwindows. They could run only on an unlocked Mac nobody was using, so\nCI never ran them, and a session that ran them took over the screen of\nwhoever was at the machine.\n\nRefs candybar-webkit-bar-dq9j.7ad\n"
         }
       ]
     },
@@ -176,21 +169,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T17:49:53-07:00",
           "message": "feat(menu): select an available renderer from animation hints\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "bf89cd516526322785116cbfddda30ed20916e72",
-      "timestamp": "2026-12-20T02:25:39.609Z",
-      "commits": [
-        {
-          "sha": "bf89cd516526322785116cbfddda30ed20916e72",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-20T02:23:17Z",
-          "message": "chore(release): set `package.json` to 1.304.0\n\n## [1.304.0](https://github.com/promptctl/cc-candybar/compare/v1.303.0...v1.304.0) (2026-12-20)\n\n### Features\n\n* **menu:** Nerd Font icons for the About and Debug menus ([#1177](https://github.com/promptctl/cc-candybar/issues/1177)) ([44dd98e](https://github.com/promptctl/cc-candybar/commit/44dd98eebd8b50bf37fca4216a6a603bfee2eb9c))\n\n### Bug Fixes\n\n* **webkit:** stop redrawing hidden panels after initial sizing ([#1175](https://github.com/promptctl/cc-candybar/issues/1175)) ([612cf13](https://github.com/promptctl/cc-candybar/commit/612cf1316861f46363d9a4451ce1c507879f88dc))\n"
         }
       ]
     },
