@@ -36,7 +36,9 @@ export function nextAnimationSchedule(
   };
 }
 
-interface AnimationClock {
+// [LAW:locality-or-seam] The display clock both painters schedule on: the
+// window's and the guide's. A test hands in one it moves by hand.
+export interface AnimationClock {
   readonly document: { readonly visibilityState: DocumentVisibility };
   requestAnimationFrame(tick: () => void): number;
   cancelAnimationFrame(id: number): void;

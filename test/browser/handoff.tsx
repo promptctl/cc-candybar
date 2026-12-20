@@ -8,7 +8,8 @@ import type { HitMap } from "../../site/ui/grid";
 import { ConsoleBar } from "../../site/ui/handoff";
 import { Player } from "../../site/ui/player";
 import { Picker, type Selection } from "../../site/ui/inspect";
-import { presentWindow } from "../../site/ui/presentation";
+import { inkedBar } from "../../site/ui/bar";
+import { animateWindow } from "../../site/ui/presentation";
 import { Terminal as Workspace, type WorkspaceOptions } from "../../site/ui/terminal";
 
 const nextFrame = () => new Promise(requestAnimationFrame);
@@ -290,14 +291,14 @@ export async function switchRenderers(guide: Guide) {
     let late!: FrameRequestCallback;
     let sampled = 0;
     window.requestAnimationFrame = callback => { late = callback; return 0; };
-    const closePaint = presentWindow(links, {
+    const closePaint = animateWindow(window, () => inkedBar(links), {
       ...web,
       window: { painted: web.window!.painted, nextChangeMs: () => 0, sample: () => { sampled++; return undefined; } },
     }, player);
     window.requestAnimationFrame = schedulePaint;
     await choose(web, "juiced statusline  ");
     late(performance.now());
-    closePaint?.();
+    closePaint();
     if (sampled || web.current()) throw Error("Retired graphical paint ran after the switch");
     if (!stage()) throw Error("A pending graphical tick prevented a switch");
     const outgoing = await draw();
