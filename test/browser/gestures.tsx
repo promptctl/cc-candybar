@@ -31,21 +31,21 @@ function under({ x, y }: Point) {
   return element;
 }
 
-// [LAW:behavior-not-structure] Headless Chrome takes no trusted input, so
-// each gesture is modelled as a touch: the press goes to whatever is drawn
-// at a point, and the release to whatever is drawn there when it ends. A
-// finger that lands while another is down is not the primary pointer. The
-// browser's own click targeting is not exercised; the bar's is.
-function fingers() {
-  let last = 40;
-  const down = new Set<number>();
-  return (at: Point) => {
-    const pointerId = ++last;
-    const base = { bubbles: true, cancelable: true, composed: true, clientX: at.x, clientY: at.y, pointerId, pointerType: "touch", isPrimary: !down.size };
-    down.add(pointerId);
+// [LAW:behavior-not-structure] The page's harness takes no trusted input,
+// so each gesture is modelled as Chrome 159 delivers it (probed through
+// DevTools Input): the press goes to whatever is drawn at a point, and the
+// click, middle click or right click to whatever is drawn there when it
+// ends, carrying the press's pointerId and button. The mouse is pointer 1;
+// each touch is a new one, and a touch is one finger, because Chrome makes
+// no click from a gesture with two fingers down. The browser's own click
+// targeting is not exercised; the bar's is.
+function pointers() {
+  let touches = 40;
+  return (at: Point, pointerType: "mouse" | "touch", button = 0) => {
+    const pointerId = pointerType === "mouse" ? 1 : ++touches;
+    const base = { bubbles: true, cancelable: true, composed: true, clientX: at.x, clientY: at.y, pointerId, pointerType, isPrimary: true, button };
     under(at).dispatchEvent(new PointerEvent("pointerdown", base));
     return (type: "click" | "auxclick" | "contextmenu", init: PointerEventInit = {}) => {
-      down.delete(pointerId);
       const target = under(at);
       target.dispatchEvent(new PointerEvent(type, { ...base, detail: type === "contextmenu" ? 0 : 1, ...init }));
       return target;
@@ -57,9 +57,8 @@ function fingers() {
 // Qwen uses, at a desktop width and at one narrow enough to wrap its action:
 // motion never covers a control or takes the prompt's focus, each gesture
 // reaches the segment drawn under it with that segment's own binding, a
-// touch begun on Stop and lifted after Undo took its place runs nothing
-// even when another finger has since pressed Undo, and Inspect picks the
-// placement without shifting the bar or acting.
+// touch begun on Stop and lifted after Undo took its place runs nothing,
+// and Inspect picks the placement without shifting the bar or acting.
 export async function gestures(guide: Guide) {
   for (const width of [66, 22]) await operate(guide, width);
 }
@@ -70,7 +69,8 @@ async function operate(guide: Guide, width: number) {
   const { state, player, links, rows, shell, render, ...workspace } = await openWorkspace(guide, width);
   // The player redraws the session at its own width after every activation.
   player.resize(width);
-  const touch = fingers();
+  const press = pointers();
+  const touch = (at: Point) => press(at, "touch");
   const fail = (message: string) => Error(`${message} at ${width} columns`);
   const draw = () => guide.render({ width, rows: 40 });
   const binding = (display: Display, action: string) => {
@@ -136,11 +136,11 @@ async function operate(guide: Guide, width: number) {
     };
     for (const [i, button] of stops.entries()) {
       const at = middleOf(button);
-      touch(at)("auxclick", { button: 1 });
+      press(at, "mouse", 1)("auxclick");
       await took(gesture("middle"), `Middle click on fragment ${i}`);
-      touch(at)("contextmenu", { button: 2 });
-      await took(gesture("right"), `Long press on fragment ${i}`);
-      touch(at)("click", { ctrlKey: true });
+      press(at, "mouse", 2)("contextmenu");
+      await took(gesture("right"), `Right click on fragment ${i}`);
+      press(at, "mouse")("click", { ctrlKey: true });
       await took(gesture("ctrl+left"), `Ctrl-click on fragment ${i}`);
     }
 
@@ -158,22 +158,20 @@ async function operate(guide: Guide, width: number) {
     display = await show();
 
     // [LAW:no-ambient-temporal-coupling] Hold a touch on ■ Stop while the
-    // session moves on to ↶ Undo, and land a second finger on ↶ Undo. The
-    // first lifts where it went down and runs nothing; the second's tap
-    // runs ↶ Undo.
+    // session moves on to ↶ Undo, then lift it where it went down: nothing
+    // runs. A fresh tap on ↶ Undo runs it.
     const stop = binding(display, "stop");
     const at = middleOf(control("stop"));
     const held = touch(at);
     const refusal = await guide.activate(stop.url);
     if (refusal) throw fail(refusal);
     display = await show();
-    const second = touch(at);
     if (held("click").closest("button")?.dataset.action !== "undo") throw fail("↶ Undo did not take ■ Stop's place");
     if (state.activated.length || !state.problem.includes("bar changed"))
       throw fail("A touch held through the change ran " + JSON.stringify(state.activated));
     state.problem = "";
-    second("click");
-    await took(binding(display, "undo").url, "A second finger's tap on ↶ Undo");
+    touch(at)("click");
+    await took(binding(display, "undo").url, "A fresh tap on ↶ Undo");
     await show();
 
     // Inspect: hovering highlights the placement and picking names it, with

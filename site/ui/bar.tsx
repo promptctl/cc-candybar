@@ -114,6 +114,9 @@ function Line({
               player.activate(surface, { ...link, url, internal: true }, event);
             } else if (key === PLAIN_CLICK) player.activate(surface, link, event);
           }
+          // [LAW:locality-or-seam] The binding in the key gives a changed
+          // action a new element, which is how the player refuses a press
+          // that went down on the action it replaced.
           return (
             <button
               key={JSON.stringify(["action", keys[x], binding(part), enabled])}
