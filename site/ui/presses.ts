@@ -1,10 +1,13 @@
-// [LAW:no-ambient-temporal-coupling] Which pointer made an activation is a
-// fact of the pointer stream, not of the click: WebKit gives a touch's
-// click the mouse's pointer (WebKit bug 282988). A pointer's click follows
+// Which pointer made an activation is a fact of the pointer stream, not of
+// the click: WebKit gives a touch's click the mouse's pointer (WebKit bug
+// 282988). Only a primary pointer makes a click. A pointer's click follows
 // its pointerup, and a right click's menu its pointerdown or its pointerup,
 // so an activation belongs to the primary pointer whose pointerdown or
-// pointerup came last, and began where that pointer went down. Only a
-// primary pointer makes a click.
+// pointerup came last, and began where that pointer went down.
+// [LAW:no-ambient-temporal-coupling] exception: the stream names no
+// activation, so attribution rests on that order. Another primary
+// pointer's pointerdown or pointerup landing between a pointerup and its
+// click takes the click.
 type Press = { pointerId: number; path: readonly EventTarget[] };
 
 // The fields of a pointer event the order of presses depends on.
@@ -13,20 +16,21 @@ interface PointerEventFields {
   readonly isPrimary: boolean;
   composedPath(): readonly EventTarget[];
 }
+type PointerListener = (event: PointerEventFields) => void;
 
 // The document, as far as watching its pointers goes.
 export interface PointerStream {
   addEventListener(
     type: "pointerdown" | "pointerup" | "pointercancel",
-    listener: (event: PointerEventFields) => void,
+    listener: PointerListener,
     options: { capture: boolean; signal: AbortSignal },
   ): void;
 }
 
-const ended = () => {
-  const watch = new AbortController();
-  watch.abort();
-  return watch;
+// [LAW:single-enforcer] The one place a pointer that is not primary is
+// left out.
+const primary = (listener: PointerListener): PointerListener => (event) => {
+  if (event.isPrimary) listener(event);
 };
 
 export class Presses {
@@ -36,30 +40,30 @@ export class Presses {
   // A pointer that went down before the watch began has no path, so its
   // activation is refused. A cancelled pointer makes no activation.
   private latest?: Press;
-  private watching = ended();
+  private watching = AbortSignal.abort();
 
-  private readonly pressed = (event: PointerEventFields) => {
+  private readonly pressed = primary((event) => {
     const path = event.composedPath();
     this.down.set(event.pointerId, path);
-    if (event.isPrimary) this.latest = { pointerId: event.pointerId, path };
-  };
-  private readonly lifted = (event: PointerEventFields) => {
-    const path = this.down.get(event.pointerId) ?? [];
+    this.latest = { pointerId: event.pointerId, path };
+  });
+  private readonly lifted = primary((event) => {
+    this.latest = { pointerId: event.pointerId, path: this.down.get(event.pointerId) ?? [] };
     this.down.delete(event.pointerId);
-    if (event.isPrimary) this.latest = { pointerId: event.pointerId, path };
-  };
-  private readonly cancelled = (event: PointerEventFields) => {
+  });
+  private readonly cancelled = primary((event) => {
     this.down.delete(event.pointerId);
     if (this.latest?.pointerId === event.pointerId) this.latest = undefined;
-  };
+  });
 
   // [LAW:single-enforcer] One watch for the Player's lifetime, however many
   // surfaces it mounts, reading each pointer event in the capture phase,
   // before any control or replacement can see it. Ending it is idempotent
   // and ends only its own watch.
   watch(stream: PointerStream) {
-    if (!this.watching.signal.aborted) throw Error("The pointer stream is already watched.");
-    const watch = (this.watching = new AbortController());
+    if (!this.watching.aborted) throw Error("The pointer stream is already watched.");
+    const watch = new AbortController();
+    this.watching = watch.signal;
     this.down.clear();
     this.latest = undefined;
     const options = { capture: true, signal: watch.signal };
@@ -73,7 +77,7 @@ export class Presses {
   // this control. [LAW:no-silent-failure] Unwatched, no press was seen, so
   // there is nothing to answer with.
   began(control: EventTarget) {
-    if (this.watching.signal.aborted) throw Error("No pointer watch: the player is not listening.");
+    if (this.watching.aborted) throw Error("No pointer watch: the player is not listening.");
     return this.latest?.path.includes(control) ?? false;
   }
 }

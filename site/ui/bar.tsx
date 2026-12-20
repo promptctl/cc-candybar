@@ -142,8 +142,8 @@ function Line({
   );
 }
 
-// [LAW:locality-or-seam] Motion samples on the page's display clock, or on
-// one a test moves by hand.
+// [LAW:locality-or-seam] The window's effect samples on the page's display
+// clock, or on one a test moves by hand.
 export function Bar({ surface, player, clock = window }: Props & { clock?: AnimationClock }) {
   const { display, cells, visible } = surface;
   const pick = useContext(Picker);

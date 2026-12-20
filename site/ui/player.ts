@@ -8,15 +8,16 @@ import { Presses } from "./presses";
 // the control that received it saw it.
 export type Activation = { currentTarget: Element; nativeEvent: MouseEvent };
 
-// Whether a pointer made an activation. A pointer's click or middle click
-// counts its clicks, while Enter, assistive technology and click() give a
-// count of 0 in every engine, whatever pointerId it is labelled with. A
-// context menu counts nothing: Pointer Events give a keyboard's menu the
-// pointerId -1, and a plain MouseEvent engine's menu cannot be told from a
-// request no pointer made, and passes as one. Which pointer made it is the
-// pointer stream's to say.
+// [LAW:single-enforcer] Whether a pointer made an activation; which
+// pointer is the pointer stream's to say. A pointer's click or middle
+// click counts its clicks, while Enter, assistive technology and click()
+// leave the count at 0, whatever pointerId an engine labels the click with.
+// A context menu counts nothing. The bar's button map has already dropped
+// a keyboard's or long press's menu (button -1), so a Pointer Event menu
+// here is a pointer's, and a plain MouseEvent engine's menu cannot be told
+// from the menu key's and passes unchecked.
 const byPointer = (event: MouseEvent) =>
-  event.type === "contextmenu" ? event instanceof PointerEvent && event.pointerId !== -1 : event.detail > 0;
+  event.type === "contextmenu" ? event instanceof PointerEvent : event.detail > 0;
 
 export interface Screen {
   time: Playback | null;
@@ -38,7 +39,7 @@ export class Player {
   private visible = true;
   private drawing = false;
   private hoverOwner?: BarSurface;
-  readonly presses = new Presses();
+  private presses = new Presses();
 
   constructor(
     private guide: Guide,
@@ -47,11 +48,18 @@ export class Player {
     private openLink: (url: string) => void = url => window.open(url, "_blank", "noopener"),
   ) {}
 
-  // [LAW:no-ambient-temporal-coupling] The Player's lifetime on the page:
-  // visibility, the scenario, and the pointer stream its activations are
-  // judged by.
+  // [LAW:no-ambient-temporal-coupling] The pointer stream this Player's
+  // activations are judged by, watched for as long as it is on the page.
+  // listen() starts it, and a host that draws the session itself starts
+  // only this.
+  watchPointers() {
+    return this.presses.watch(document);
+  }
+
+  // The Player's lifetime on the page: its pointers, visibility, and the
+  // scenario.
   listen() {
-    const unwatch = this.presses.watch(document);
+    const unwatch = this.watchPointers();
     const visibility = () => {
       this.visible = !document.hidden;
       this.guide.showing(this.visible);

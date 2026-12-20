@@ -1,8 +1,8 @@
 import { Presses, type PointerStream } from "../../site/ui/presses";
 
 // [LAW:behavior-not-structure] Which control an activation's pointer went
-// down on, as the pointer stream says, whatever order other pointers'
-// events arrive in. The browser tier proves the same rule on the bar.
+// down on, as the pointer stream says, while other pointers go down, lift
+// or cancel around it. The browser tier proves the same rule on the bar.
 
 // Two of the bar's controls, and the terminal around them.
 const [stop, mark, terminal] = [new EventTarget(), new EventTarget(), new EventTarget()];
