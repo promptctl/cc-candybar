@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1187",
-      "ref": "refs/pull/1187/merge",
-      "sha": "08d1bdcfb2d0762c5c915f05ae84e6707c2d9b05",
-      "timestamp": "2026-12-20T05:18:42.100Z",
-      "commits": [
-        {
-          "sha": "08d1bdcfb2d0762c5c915f05ae84e6707c2d9b05",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T22:15:27-07:00",
-          "message": "Merge c614577d057660c33525a31ad8be57f0dc583056 into ec913485b6d24688f4de588324772c91b0764cd1\n"
-        },
-        {
-          "sha": "c614577d057660c33525a31ad8be57f0dc583056",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T22:14:56-07:00",
-          "message": "fix(daemon): double the default memory limit to 2048 MB\n\nA WebKit renderer serving about 27 sessions rested near 880 MB of the\n1024 MB limit, so a small growth ended it. The default is twice the\nold value in both runtimes; check-protocol keeps them equal. The heap\ncap, parse worker share and render cache share derive from the limit.\n\nRefs candybar-daemon-health-ajx0.bkg\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "ccc4a87378ee683207b6f797f43d9150b2bcefbe",
-      "timestamp": "2026-12-20T05:18:00.067Z",
+      "sha": "85eb835d7c43daca63a37ea0aff7597f6389af52",
+      "timestamp": "2026-12-20T05:25:49.848Z",
       "commits": [
         {
-          "sha": "ccc4a87378ee683207b6f797f43d9150b2bcefbe",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T22:15:52-07:00",
-          "message": "fix(daemon): double the default memory limit to 2048 MB (#1187)\n\nA WebKit renderer serving about 27 sessions rested near 880 MB of the\n1024 MB limit, so a small growth ended it. The default is twice the\nold value in both runtimes; check-protocol keeps them equal. The heap\ncap, parse worker share and render cache share derive from the limit.\n\nRefs candybar-daemon-health-ajx0.bkg"
+          "sha": "85eb835d7c43daca63a37ea0aff7597f6389af52",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-20T05:22:23Z",
+          "message": "chore(release): set `package.json` to 1.304.4\n\n## [1.304.4](https://github.com/promptctl/cc-candybar/compare/v1.304.3...v1.304.4) (2026-12-20)\n\n### Bug Fixes\n\n* **daemon:** double the default memory limit to 2048 MB ([#1187](https://github.com/promptctl/cc-candybar/issues/1187)) ([ccc4a87](https://github.com/promptctl/cc-candybar/commit/ccc4a87378ee683207b6f797f43d9150b2bcefbe))\n"
         }
       ]
     },
