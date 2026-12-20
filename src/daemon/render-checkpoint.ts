@@ -580,14 +580,21 @@ function checkBirth(
     return {
       problem: `launch 'sessionId' is not a string: ${JSON.stringify(offered)}`,
     };
-  const born =
-    birthOf(launchable.launch.birth, offered)?.sessionOf(pid) ?? null;
+  const session = birthOf(launchable.launch.birth, offered)?.session;
+  if (session === undefined)
+    return {
+      problem: `launch names session ${JSON.stringify(offered)}, which ${agent.displayName} cannot start under`,
+    };
+  // [LAW:types-are-the-program] A session the agent names itself is not
+  // known at its birth, so its launcher holds the launch and never births it.
+  if (session.kind === "reported")
+    return {
+      problem: `launch names session ${JSON.stringify(offered)}, but ${agent.displayName} names its own session, which only its reports say`,
+    };
+  const born = session.of(pid);
   if (born !== offered)
     return {
-      problem:
-        born === null
-          ? `launch names session ${JSON.stringify(offered)}, which ${agent.displayName} cannot start under`
-          : `launch names session ${JSON.stringify(offered)}, but ${agent.displayName} started as process ${pid} names ${JSON.stringify(born)}`,
+      problem: `launch names session ${JSON.stringify(offered)}, but ${agent.displayName} started as process ${pid} names ${JSON.stringify(born)}`,
     };
   const sessionId = parseSessionId(born);
   if (!sessionId.ok)

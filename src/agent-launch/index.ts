@@ -176,13 +176,19 @@ export async function runLaunch(
     agent: agent.id,
     pid: started.pid,
     launchId,
-    birth: {
-      sessionId: fresh.sessionOf(started.pid),
-      cwd: projectDir,
-      addedDirs: place.addedDirs,
-      env: agentEnv,
-      envKey: environmentKey(agentEnv),
-    },
+    // [LAW:dataflow-not-control-flow] The session the agent is born as
+    // decides the first frame: a birth that sights it, or, for an agent
+    // that names its own, the hold that says only that the launch stands.
+    birth:
+      fresh.session.kind === "known"
+        ? {
+            sessionId: fresh.session.of(started.pid),
+            cwd: projectDir,
+            addedDirs: place.addedDirs,
+            env: agentEnv,
+            envKey: environmentKey(agentEnv),
+          }
+        : null,
   });
   const ended = await started.ended;
   handBack();
@@ -203,7 +209,8 @@ type Birth = Omit<
   "kind"
 >;
 interface LaunchFrames extends Omit<LaunchRequest, "launched"> {
-  readonly birth: Birth;
+  // Null for an agent whose session only its own reports name.
+  readonly birth: Birth | null;
 }
 
 // [LAW:no-silent-failure] sysexits' EX_UNAVAILABLE: the service the launch
@@ -228,14 +235,16 @@ function holdLifeline(
   frames: LaunchFrames,
 ): { close(): Promise<readonly string[]> } {
   const { birth: born, ...launch } = frames;
-  const birthFrame: LaunchRequest = {
-    ...launch,
-    launched: { kind: "birth", ...born },
-  };
   const holdFrame: LaunchRequest = {
     ...launch,
     launched: { kind: "hold" },
   };
+  // The frame that opens the launch: its birth, or the hold for an agent
+  // whose session no birth can name.
+  const openingFrame: LaunchRequest =
+    born === null
+      ? holdFrame
+      : { ...launch, launched: { kind: "birth", ...born } };
   // Whether a daemon has held the launch, on its birth or on the one hold
   // that tells it the agent ended. Until one has, every connection carries
   // the birth, since a daemon can go down after the connect and before it
@@ -258,7 +267,7 @@ function holdLifeline(
     standing = false;
     const stream = world.connect(
       () => {
-        return told !== null || held ? holdFrame : birthFrame;
+        return told !== null || held ? holdFrame : openingFrame;
       },
       {
         held: () => {

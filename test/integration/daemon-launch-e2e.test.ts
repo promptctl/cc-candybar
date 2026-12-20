@@ -324,6 +324,51 @@ describe("a launched agent's session", () => {
     );
   });
 
+  // [LAW:verifiable-goals] Muse names its own session and its reports come
+  // through its feeder, from a process of the feeder's own that names no
+  // launch: the launch stands on a hold, holds the session the first relayed
+  // report names, and ends it the moment Muse exits.
+  test("of an agent whose feeder relays its reports is held from its first report and ends when the agent exits", async () => {
+    const FEEDER_PID = 7070;
+    probe.start(AGENT_PID, "Mon Dec 14 10:00:00 2026");
+    const close = await launch({
+      v: PROTOCOL_VERSION,
+      kind: "launch",
+      agent: "muse",
+      pid: AGENT_PID,
+      launchId: LAUNCH,
+      launched: { kind: "hold" },
+    });
+    expect(await sessions()).toBe(0);
+    const minted = "01a29583-c087-7732-8e71-433199afc8b0";
+    // The hook as the feeder delivers it: Claude Code's shape, with the
+    // feeder's marker naming Muse and its process.
+    const museHook = {
+      ...hookData(minted, projectDir),
+      feeder: { name: "muse", pid: AGENT_PID },
+    };
+    const relayed = (): Promise<Response> =>
+      answer({
+        hookData: museHook,
+        args: [],
+        cwd: projectDir,
+        env: envOf(undefined),
+        parentPid: FEEDER_PID,
+      });
+    expect((await relayed()).ok).toBe(true);
+    await Promise.all(detached);
+    expect(await sessions()).toBe(1);
+    probe.end(AGENT_PID);
+    close();
+    await eventually(
+      async () => (await sessions()) === 0,
+      "the session ended with its agent, before any sweep",
+    );
+    const late = await relayed();
+    expect(JSON.stringify(late)).toContain("whose agent has exited");
+    expect(await sessions()).toBe(0);
+  });
+
   test("leaves a session whose agent only inherited the launch's id to live on after the launch ends", async () => {
     probe.start(AGENT_PID, "Mon Dec 14 10:00:00 2026");
     // A Claude Code in a pane of a tmux server started from inside the
@@ -449,6 +494,10 @@ describe("a launched agent's session", () => {
         await refusal(birth("not-its-name", { agent: "antigravity" })),
       ),
     ).toContain("names session");
+    // Muse names its own session, so no birth can name one for it.
+    expect(
+      JSON.stringify(await refusal(birth(sid("m"), { agent: "muse" }))),
+    ).toContain("names its own session");
     // Its agent's environment names another launch, so its reports would
     // never reach it.
     expect(
@@ -498,10 +547,10 @@ describe("a launched agent's session", () => {
       const { agent, pid, launchId, cwd, hookOf } = stated;
       // [LAW:one-source-of-truth] The session the agent is born as, by the
       // projection the launch's command and the host's birth check both read.
-      const session = birthOf(
-        agent.launchable.launch.birth,
-        sid(launchId),
-      )!.sessionOf(pid);
+      const born = birthOf(agent.launchable.launch.birth, sid(launchId))!;
+      if (born.session.kind !== "known")
+        throw new Error("a side's agent is born as a session it names");
+      const session = born.session.of(pid);
       const pane: TmuxHint = {
         socket: "/tmp/tmux-side/default",
         server: 777,

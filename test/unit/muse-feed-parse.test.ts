@@ -60,6 +60,50 @@ describe("parseMuseSession", () => {
     expect(parseMuseSession([...LOG, started, terminal]).busy).toBe(false);
   });
 
+  // Muse 1.5's own records: the model rides the session's metadata, written
+  // again once a login names it, and a reconfigure's effective choice.
+  it("reads the model from the metadata and the latest reconfigure", () => {
+    const metadata = (model_id: string) =>
+      line("runtime.session.metadata", {
+        kind: "metadata",
+        record: { workspace_root: "/work/proj", provider_id: "meta", model_id },
+      });
+    const reconfigured = line("runtime.model_reconfigure.completed", {
+      kind: "model_reconfigure",
+      record: {
+        apply_outcome: "completed",
+        previous: { model_id: "muse-wonder-1.0", display_label: "" },
+        effective: { model_id: "muse-spark-2.0", display_label: "Spark" },
+      },
+    });
+    const started = LOG.slice(1, 2);
+    expect(parseMuseSession([...started, metadata("")]).model).toBeUndefined();
+    expect(
+      parseMuseSession([...started, metadata(""), metadata("muse-wonder-1.0")])
+        .model,
+    ).toEqual({ id: "muse-wonder-1.0", displayName: "muse-wonder-1.0" });
+    expect(
+      parseMuseSession([...started, metadata("muse-wonder-1.0"), reconfigured])
+        .model,
+    ).toEqual({ id: "muse-spark-2.0", displayName: "Spark" });
+  });
+
+  // `/new` ends the session and opens the next in the same process; a resume
+  // opens the ended one again.
+  it("has ended once its log says so, until it is opened again", () => {
+    const end = line("session.end", {
+      kind: "session_end",
+      record: { session_id: "s-1", exit_reason: "clean" },
+    });
+    const reopened = line("session.opened.observed", {
+      kind: "session_opened",
+      record: { session_id: "s-1", resume: true },
+    });
+    expect(parseMuseSession(LOG).ended).toBe(false);
+    expect(parseMuseSession([...LOG, end]).ended).toBe(true);
+    expect(parseMuseSession([...LOG, end, reopened]).ended).toBe(false);
+  });
+
   it("skips a half-written trailing line", () => {
     const state = parseMuseSession([...LOG, '{"payload_type":"run.model']);
     expect(state.model?.id).toBe("muse-wonder-1.0");
@@ -94,26 +138,30 @@ describe("usage translation", () => {
       run_id: "r1",
       event: {
         kind: "model_completed",
+        // In the shape muse-wonder-1.0 reports a turn: the input counts the
+        // whole prompt, the cache's share included.
         usage: {
-          input_tokens: 57374,
-          output_tokens: 234,
+          input_tokens: 45219,
+          output_tokens: 12,
+          cached_tokens: 44916,
           cache_write_tokens: 10,
-          cache_read_tokens: 13172,
+          cache_read_tokens: 44916,
+          reasoning_tokens: 4,
         },
       },
     },
   });
 
-  it("collects usage with Muse's own key spellings", () => {
+  it("splits the prompt as Claude Code's transcripts do, the cache's share out of the input", () => {
     const state = parseMuseSession([...LOG, completed]);
     expect(state.usage).toEqual([
       {
         id: "muse-68",
         timestampMs: 1796805880563,
-        inputTokens: 57374,
-        outputTokens: 234,
+        inputTokens: 293,
+        outputTokens: 12,
         cacheCreationTokens: 10,
-        cacheReadTokens: 13172,
+        cacheReadTokens: 44916,
       },
     ]);
   });
@@ -128,10 +176,10 @@ describe("usage translation", () => {
         id: "muse-68",
         model: "muse-wonder-1.0",
         usage: {
-          input_tokens: 57374,
-          output_tokens: 234,
+          input_tokens: 293,
+          output_tokens: 12,
           cache_creation_input_tokens: 10,
-          cache_read_input_tokens: 13172,
+          cache_read_input_tokens: 44916,
         },
       },
     });

@@ -112,6 +112,79 @@ describe("a launch's claim on its pane", () => {
   });
 });
 
+// A feeder relays its agent's reports from a process of its own, so they
+// name the agent's process and no launch: the feeder's environment is its
+// own, and may even name a launch it was started under.
+describe("a launch whose agent's reports a feeder relays", () => {
+  const MUSE: LaunchFacts = {
+    agent: "muse",
+    pid: LAUNCHED_PID,
+    launchId: "L1",
+    born: null,
+  };
+
+  test("holds the session its agent's first relayed report names, and claims its pane through the launched process", async () => {
+    const probe = machine();
+    probe.start(LAUNCHED_PID, null);
+    const { owner, report } = launches(probe);
+    await owner.hold(MUSE);
+    expect(owner.holds(sid("minted"))).toBe(false);
+    expect((await report("minted", undefined, LAUNCHED_PID)).kind).toBe(
+      "admitted",
+    );
+    expect(owner.holds(sid("minted"))).toBe(true);
+    await report("next", "L9", LAUNCHED_PID);
+    expect(owner.holds(sid("next"))).toBe(true);
+    expect(owner.holds(sid("minted"))).toBe(false);
+    expect(
+      owner.claimOf({ sessionId: sid("next"), pid: LAUNCHED_PID }, undefined),
+    ).toEqual({ sid: "next", pid: LAUNCHED_PID });
+  });
+
+  test("ends that session the moment its agent exits, and refuses the agent's late reports", async () => {
+    const probe = machine();
+    probe.start(LAUNCHED_PID, null);
+    const { owner, ended, detached, report } = launches(probe);
+    const close = await owner.hold(MUSE);
+    await report("minted", undefined, LAUNCHED_PID);
+    probe.end(LAUNCHED_PID);
+    close();
+    await Promise.all(detached);
+    expect(ended).toEqual([["minted"]]);
+    expect((await report("minted", undefined, LAUNCHED_PID)).kind).toBe(
+      "refused",
+    );
+  });
+
+  test("takes the reports of a process that runs again under its exited agent's pid as another's", async () => {
+    const probe = machine();
+    probe.start(LAUNCHED_PID, null);
+    const { owner, detached, report } = launches(probe);
+    const close = await owner.hold(MUSE);
+    await report("minted", undefined, LAUNCHED_PID);
+    probe.end(LAUNCHED_PID);
+    close();
+    await Promise.all(detached);
+    probe.start(LAUNCHED_PID, null);
+    expect((await report("elsewhere", undefined, LAUNCHED_PID)).kind).toBe(
+      "admitted",
+    );
+    expect(owner.holds(sid("elsewhere"))).toBe(false);
+  });
+
+  test("leaves a relayed report from a process no launch started as its own", async () => {
+    const probe = machine();
+    probe.start(LAUNCHED_PID, null);
+    const { owner, report } = launches(probe);
+    await owner.hold(MUSE);
+    expect((await report("unlaunched", undefined, 300)).kind).toBe("admitted");
+    expect(owner.holds(sid("unlaunched"))).toBe(false);
+    expect(
+      owner.claimOf({ sessionId: sid("unlaunched"), pid: 300 }, undefined),
+    ).toEqual({ sid: "unlaunched", pid: 300 });
+  });
+});
+
 describe("a launch's end", () => {
   test("ends the session its agent is in, and none it left or others reported", async () => {
     const { owner, ended, detached, report } = launches();

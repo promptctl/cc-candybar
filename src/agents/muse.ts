@@ -78,4 +78,19 @@ export function externalFeederDefinition<Id extends string>(
   };
 }
 
-export const MUSE_AGENT_DEF = externalFeederDefinition(MUSE_AGENT_ID, "Muse");
+// [LAW:locality-or-seam] Muse is an external feeder whose launch facts are
+// stated here, in its one definition. `muse` with no arguments opens its
+// TUI, and `muse resume <session-uuid>` continues a session. It takes no
+// added directories and no session id at start: it mints its session's id
+// itself, so its session is the one its reports name.
+export const MUSE_AGENT_DEF: AgentDefinition<typeof MUSE_AGENT_ID> = {
+  ...externalFeederDefinition(MUSE_AGENT_ID, "Muse"),
+  launch: {
+    program: "muse",
+    env: [],
+    startArgs: [],
+    resumeArgs: ["resume"],
+    addDirFlag: null,
+    birth: { by: "agent" },
+  },
+};

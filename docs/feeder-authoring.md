@@ -33,9 +33,14 @@ A feeder does three things, in a loop:
    same machinery every agent gets.
 
 Deliver on every change you can see, plus a heartbeat at least every 30
-seconds. When the session ends, stop delivering; the daemon retires the
+seconds, and run each delivery's client in the directory the session works
+in: the daemon reads the session's directory, and its git state, from the
+client's working directory, as it does for Claude Code's own client. When the
+session ends, stop delivering; the daemon retires the
 session and its bar by silence, within its sweep. If your agent tells you
-the session ended, stopping early is the whole retirement protocol. An agent
+the session ended, stopping early is the whole retirement protocol, and it
+matters most when the agent's process runs on into another session: deliver
+only the session each process is in now. An agent
 started with `cc-candybar launch` needs none of this to end: its session
 retires the moment its process exits.
 
@@ -119,6 +124,9 @@ states how to start it, as values:
   `{ by: "process", prefix }` is for an agent that names a session with no
   conversation yet by its own process: `prefix` then the process id, exactly
   as its hook names it.
+  `{ by: "agent" }` is for an agent that chooses its session's id itself and
+  takes none: the bar sees its launch stand from the start, and holds the
+  session its first report names.
 
 `launch` is `null` for an agent candybar cannot start.
 
@@ -143,9 +151,11 @@ adds no reporting path. candybar names the launch in the agent's environment
 (`CC_CANDYBAR_LAUNCH_ID`), and a report that carries the agent's environment,
 as a hook or statusline command the agent runs does, says which launch its
 session belongs to, as long as the process it names is the one candybar
-started or runs under it. That is how the bar ends the session the moment the
-agent exits. A report that doesn't carry it still lands, and its session
-ends by silence like any other.
+started or runs under it. A feeder's report doesn't carry the agent's
+environment, since the feeder runs in its own, but one that names the process
+candybar started as its `pid` belongs to that launch too. That is how the bar
+ends the session the moment the agent exits. A report that does neither still
+lands, and its session ends by silence like any other.
 
 Here are the launch facts of `tern`, an imaginary agent that starts with
 `tern chat`, keeps its data under the directory `TERN_HOME` names, cannot

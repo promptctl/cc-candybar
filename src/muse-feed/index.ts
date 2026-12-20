@@ -17,6 +17,7 @@ import {
   musePaneId,
   parseMuseSession,
   translatedTranscript,
+  type MuseHook,
   type MuseSessionState,
 } from "./parse.js";
 
@@ -101,13 +102,17 @@ function sessionFiles(root: string): string[] {
 function deliver(
   world: World,
   opts: MuseFeedOptions,
-  hook: Record<string, unknown>,
+  hook: MuseHook,
   tmuxEnv: string | undefined,
   paneId: string | undefined,
 ): void {
   void world.launcher
     .launch({
       ...opts.launchContext,
+      // [LAW:one-source-of-truth] The client runs in the session's own
+      // directory, as Claude Code's client runs in Claude Code's: the
+      // daemon reads the session's directory, and its git, from the client.
+      cwd: hook.cwd,
       bin: opts.clientBin,
       args: [
         ...opts.clientPreArgs,
@@ -159,8 +164,14 @@ export async function runMuseFeed(
         }
         const state = parseMuseSession(text.split("\n"));
         const held = tracked.get(sessionId);
-        // Not yet known (undefined pid): give it the log's word.
-        if (state.pid !== undefined && !world.probe.alive(state.pid)) {
+        // A session is relayed while it is the one its process is in: not
+        // once its log says it ended (its process may run on in the next
+        // session, whose reports must be the only ones naming it), nor once
+        // its process has exited. A pid not yet known takes the log's word.
+        if (
+          state.ended ||
+          (state.pid !== undefined && !world.probe.alive(state.pid))
+        ) {
           if (held !== undefined) {
             tracked.delete(sessionId);
             opts.log(
