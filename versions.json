@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1198",
+      "ref": "refs/pull/1198/merge",
+      "sha": "54f64260f2862c1ac136902011c6c8de44b01478",
+      "timestamp": "2026-12-20T15:50:14.099Z",
+      "commits": [
+        {
+          "sha": "54f64260f2862c1ac136902011c6c8de44b01478",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T15:48:50Z",
+          "message": "Merge 20bdc44778d6b4799dddadd03cb6f3b90990a508 into a6c0c803aad7efb90ffb4a17e2fb64f9df270e65\n"
+        },
+        {
+          "sha": "20bdc44778d6b4799dddadd03cb6f3b90990a508",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T08:48:40-07:00",
+          "message": "refactor(motion): the light layer draws on the bar's display clock, and reduced motion ends its motion in one place\n\nThe motion layer read the window's clock directly while the bar beside it\ntook an AnimationClock, so a test of a tool path had to race a real\n1250 ms flight and the recovery phase patched the page's globals. The\nclock now carries its time, the bar hands it to the layer, and the layer\nschedules through scheduleAnimation at the same rate it did by hand.\n\nReduced motion was checked at the draw's reset and again before the wash\nand the tool path; the reset alone ends both, so the inner checks are gone\nand removing the reset fails the Chrome phase.\n\nThe traced phase turns the clock to the age it reads: halfway through a\nflight, and past the end of the flight a reflow kept, which a restarted\nflight would still be drawing. Its waits go through the runner's until,\nand the session test's waits through the harness's until.\n\nLaw review pass 1 on #1198.\n"
+        },
+        {
+          "sha": "3dfc914a8e51d7cae9055619d22c3039a632a57c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T08:22:08-07:00",
+          "message": "test(motion): a returned tool call draws its path between the reading that made it and the reading it checked\n\nThe Qwen bar's tool path was built and its evidence tested, but nothing\nheld the drawn path to the ticket. A Chrome phase now runs the real Qwen\nrecipe and service plugin, feeds calls as the session does, and reads\nthe light layer: the path reaches the agent and Tests across rows,\nfollows a reflow mid-flight, and a press where it crosses the agent\nreaches the agent. It draws nothing under reduced motion or toward a\nreading that is not on the bar, while the label keeps the result, and\nis gone once the agent holds no call. A failing return reads red, a\npassing one green.\n\nThe session test now holds that each tool's destination is a reading\nthe bar signals, that an automatic probe and a chat reply leave the last\ncall's evidence alone, that an interrupted call and a failed edit each\nreplace it with none, and that a reset workspace carries none. The unit\ntest holds that a second call restarts the pulse and a reflow keeps it\nin flight.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "a6c0c803aad7efb90ffb4a17e2fb64f9df270e65",
@@ -13,28 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T08:46:19-07:00",
           "message": "fix(launch): launched agents side by side each keep a bar true to their own session for its whole life (#1197)\n\n* test(launch): prove launched agents side by side each keep their own bar\n\nTwo agents of different kinds launched at once are proven to live\nindependent lives at every tier the launch crosses:\n\n- the launch registry: each launch holds only what its own agent\n  reported and claims its own pane; one's end ends only its sessions;\n  a launch made while another stands takes none of its sessions.\n- the daemon: Claude Code and Antigravity CLI launched side by side,\n  each in its own pane and project, are each sighted with their own\n  pid, pane and directory from birth on; one's exit retires only its\n  session while the other's ticks go on; a third launch joins as its\n  own.\n- real processes: two cc-candybar launch runs on a private tmux server\n  each open their own bar pane, and interrupting one closes only its\n  bar while the other agent runs on beside its own.\n\nTicket: brandon-agent-launcher-sr1q.8ne\n\n* test(launch): side-by-side launches hold under either order, a launcher's death, and a conversation change\n\nEach bar's sightings are compared in full and in order, not as a set, so a\nrepeated or foreign sighting fails. Either agent exiting first retires only\nits own session; a launcher dying while its agent runs lets go of only its\nown launch; Antigravity CLI moving to a conversation makes that its launch's\nsession while the other bar goes on. The process tier opens each agent in a\nwindow of its own, as the ▶ buttons do, and stubs every startable agent's\nprogram from the registry.\n\n* fix(launch): a launch holds only the session its agent is in, so a session it left is free to whoever resumes it\n\nA launch owned every session its agent had passed through and ended them\nall with its agent. Any agent, launched or not, can resume a session\nanother agent left, and the host cannot see who is in a session no launch\nholds; so the launch that left it went on claiming the resumer's pane for\nitself and retired the session at its exit under the agent still in it.\n\nA launch now holds one session, the one its agent is in: its birth sets\nit, and after that only its agent's own reports. A session its agent\nleaves belongs to no launch and retires by silence. A hold says the launch\nstands and nothing of where its agent is (a reconnect repeats the birth,\nand the attach launcher's hold is its only frame), so the hold frame no\nlonger names sessions, in either runtime. After the host restarts, a\nlaunch a hold opens takes up the latest report the host already heard\nnaming it, judged as a live report is. A claim from a launch's own agent\nprocess names the session that agent is in, whichever request carried it.\n\nThe process tier opens each agent's window through the ▶ button's own\nopener, on a private tmux server that reads no tmux config.\n\n* fix(launch): which session a launch holds is read off where its agent is, so a refused or late report never leaves it on a session its agent left\n\nA launch keeps one fact, where its agent is and since when, placed by\nreports in the order the host heard them. Which launch holds a session\nis derived: the standing launch whose agent came to it first, unless a\nrestart took it. A report of a session another launch came to first\nleaves the reporter holding nothing, and a process read that settles\nlate cannot put the agent back where it was.\n\nA launch a hold opens now waits for its agent's next report instead of\nreading the request cache, which judged a report a second way. A pane\nclaim asks the session's holder first, then the report's own launch by\nits id. The attach handshake moves to v7, since the plan no longer\ncarries the session.\n\n* fix(launch): a session two launched agents are in passes to the one still running when the other ends, rather than ending under it\n\n* fix(launch): a pane claim and a restart's release act on the launch of the agent they are about, not the session's holder\n\nWith two agents in one session the holder is a different launch from\nthe reporter's or the restarted agent's, so the claim named the wrong\nprocess for a pane and the release freed the wrong launch. A claim from\na launch's agent now names the session that agent is in, and a release\nfinds its launch by the restarted agent's process and launch id. A\ncalled-off release only lifts the release. A session passing to the\nlaunch whose agent came to it next, a report heard too late to place\nits agent, and a session an ended launch retires are now logged.\n\n* fix(launch): a restart that finds no launch to release says so, and a hand-over is logged only when the session changed hands"
-        }
-      ]
-    },
-    {
-      "version": "pr-1198",
-      "ref": "refs/pull/1198/merge",
-      "sha": "a467c4bc6007cfd554d4aede7c990447a078cb58",
-      "timestamp": "2026-12-20T15:29:57.009Z",
-      "commits": [
-        {
-          "sha": "a467c4bc6007cfd554d4aede7c990447a078cb58",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T08:28:09-07:00",
-          "message": "Merge 3dfc914a8e51d7cae9055619d22c3039a632a57c into f1a02d93f0a72849cd31bc9b1c9b733cdff0f52e\n"
-        },
-        {
-          "sha": "3dfc914a8e51d7cae9055619d22c3039a632a57c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T08:22:08-07:00",
-          "message": "test(motion): a returned tool call draws its path between the reading that made it and the reading it checked\n\nThe Qwen bar's tool path was built and its evidence tested, but nothing\nheld the drawn path to the ticket. A Chrome phase now runs the real Qwen\nrecipe and service plugin, feeds calls as the session does, and reads\nthe light layer: the path reaches the agent and Tests across rows,\nfollows a reflow mid-flight, and a press where it crosses the agent\nreaches the agent. It draws nothing under reduced motion or toward a\nreading that is not on the bar, while the label keeps the result, and\nis gone once the agent holds no call. A failing return reads red, a\npassing one green.\n\nThe session test now holds that each tool's destination is a reading\nthe bar signals, that an automatic probe and a chat reply leave the last\ncall's evidence alone, that an interrupted call and a failed edit each\nreplace it with none, and that a reset workspace carries none. The unit\ntest holds that a second call restarts the pulse and a reflow keeps it\nin flight.\n"
         }
       ]
     },
