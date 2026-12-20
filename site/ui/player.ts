@@ -7,14 +7,16 @@ import type { LiveSource } from "../activity";
 // the control that received it saw it.
 export type Activation = { currentTarget: Element; nativeEvent: MouseEvent };
 // A pointer going down on a control, as that control received it.
-export type Press = { currentTarget: Element; pointerType: string; isPrimary: boolean };
+export type Press = { currentTarget: Element; isPrimary: boolean };
 
-// Whether a pointer made an activation. Pointer Events give Enter,
-// assistive technology and click() the pointerId -1. A plain MouseEvent
-// from a pointer carries a click count, while a key's click or such an
-// engine's context menu cannot be told from a request no pointer made.
-// The click's own pointer is not trusted beyond that: Safari labels a
-// touch's click as the mouse.
+// [LAW:parse-dont-validate] Whether a pointer made an activation. Pointer
+// Events give Enter, assistive technology and click() the pointerId -1. A
+// plain MouseEvent from a pointer carries a click count, while a key's
+// click or such an engine's context menu cannot be told from a request no
+// pointer made. [LAW:dataflow-not-control-flow] exception: an activation no
+// pointer made has no press to match, and only these conventions say so.
+// Nothing else of the click is read: WebKit labels a touch's click as the
+// mouse, pointer 1 (WebKit bug 282988).
 const byPointer = (event: MouseEvent) =>
   event instanceof PointerEvent ? event.pointerId !== -1 : event.detail > 0;
 
@@ -38,10 +40,11 @@ export class Player {
   private visible = true;
   private drawing = false;
   private hoverOwner?: BarSurface;
-  // [LAW:no-ambient-temporal-coupling] The control the primary pointer of
-  // each type last went down on. Only a primary pointer makes a click, and
-  // a type's next primary press comes once every pointer of it is up.
-  private presses = new Map<string, Element>();
+  // [LAW:no-ambient-temporal-coupling] The control the latest primary
+  // press went down on. A pointer's click follows its own press, so a newer
+  // press retires an older one: with a finger and the mouse both down, the
+  // first to lift is refused rather than run through the other's press.
+  private press?: Element;
 
   constructor(
     private guide: Guide,
@@ -98,8 +101,8 @@ export class Player {
 
   // Each control records its own press here, so a bar replaced while a
   // pointer is down cannot drop it.
-  readonly pressed = ({ currentTarget, pointerType, isPrimary }: Press) => {
-    if (isPrimary) this.presses.set(pointerType, currentTarget);
+  readonly pressed = ({ currentTarget, isPrimary }: Press) => {
+    if (isPrimary) this.press = currentTarget;
   };
 
   // [LAW:single-enforcer] Picking a segment and following a link are
@@ -136,12 +139,12 @@ export class Player {
     );
   }
 
-  // Only a pointer's activation has a press to match: a primary pointer
-  // went down on this very control. [LAW:locality-or-seam] Comparing
+  // Only a pointer's activation has a press to match: the latest primary
+  // press went down on this very control. [LAW:locality-or-seam] Comparing
   // elements finds a replacement because the bar keys each action button
   // by its binding, so ↶ Undo never reuses ■ Stop's element.
   private pressedOn({ currentTarget, nativeEvent }: Activation) {
-    return !byPointer(nativeEvent) || [...this.presses.values()].includes(currentTarget);
+    return !byPointer(nativeEvent) || this.press === currentTarget;
   }
 
   failed(error: unknown) {

@@ -2,7 +2,8 @@ import type { Display, Guide } from "../../site/guide-api";
 import { middle, nextFrame, openWorkspace, type Point } from "./workspace";
 
 // Qwen's activity slot draws ■ Stop while it generates and ↶ Undo once it
-// has edited, in the same place. Here a session value picks which.
+// has edited, in the same place. Here a session value picks which, and
+// ✎ Mark stays the same control while they change.
 const CONFIG = JSON.stringify({
   globals: { renderer: "web", effect: "wheel", webTransitions: false, endcaps: "powerline", palette: "tokyo-night" },
   variables: {
@@ -15,13 +16,15 @@ const CONFIG = JSON.stringify({
     middle: { set: "note", to: "middle" },
     right: { set: "note", to: "right" },
     ctrl: { set: "note", to: "ctrl" },
+    mark: { set: "note", to: "mark" },
   },
   segments: {
     work: {
       template: '{{ if eq .verb "undo" }}{{ action "undo" "↶ Undo the index.html edit" }}{{ else }}{{ action "stop" "■ Stop Qwen while it generates" }}{{ end }}',
     },
+    mark: { template: '{{ action "mark" "✎ Mark" }}' },
   },
-  root: { h: ["model", "work"] },
+  root: { h: ["model", "work", "mark"] },
 });
 
 const middleOf = (element: Element) => middle(element.getBoundingClientRect());
@@ -34,34 +37,38 @@ function under({ x, y }: Point) {
 // [LAW:behavior-not-structure] The page's harness takes no trusted input,
 // so each gesture is modelled as Chrome 159 delivers it (probed through
 // DevTools Input): the press goes to whatever is drawn at a point, and the
-// click, middle click or right click to whatever is drawn there when it
-// ends, carrying the press's pointerId and button. The mouse is pointer 1;
-// each touch is a new one, and a touch is one finger, because Chrome makes
-// no click from a gesture with two fingers down. A release can take another
-// engine's shape instead. The browser's own click targeting is not
-// exercised; the bar's is.
+// click, middle click or right click to whatever is drawn where it ends,
+// by default where it went down, carrying the press's pointerId and
+// button. The mouse is pointer 1; each touch is a new one, and a touch is
+// one finger, because Chrome makes no click from a gesture with two fingers
+// down. A click can take another engine's shape instead. The browser's own
+// click targeting is not exercised; the bar's is.
+const MOUSE = 1;
 function pointers() {
   let touches = 40;
   return (at: Point, pointerType: "mouse" | "touch", button = 0) => {
-    const pointerId = pointerType === "mouse" ? 1 : ++touches;
+    const pointerId = pointerType === "mouse" ? MOUSE : ++touches;
     const base = { bubbles: true, cancelable: true, composed: true, clientX: at.x, clientY: at.y, pointerId, pointerType, isPrimary: true, button };
     under(at).dispatchEvent(new PointerEvent("pointerdown", base));
-    return (type: "click" | "auxclick" | "contextmenu", init: PointerEventInit = {}, Release: typeof MouseEvent = PointerEvent) => {
-      const target = under(at);
-      target.dispatchEvent(new Release(type, { ...base, detail: type === "contextmenu" ? 0 : 1, ...init }));
+    return (type: "click" | "auxclick" | "contextmenu", init: PointerEventInit = {}, click = CHROME, to = at) => {
+      const target = under(to);
+      target.dispatchEvent(new click.Event(type, { ...base, detail: type === "contextmenu" ? 0 : 1, ...click.init, ...init }));
       return target;
     };
   };
 }
 
 // How a touch's click reaches the page. Chrome gives it the touch's own
-// pointer. Safari labels it the mouse (WebKit bug 282988, reopened). An
-// engine whose clicks are not yet Pointer Events sends a plain MouseEvent
-// with a click count.
-const RELEASES: readonly [string, PointerEventInit, typeof MouseEvent][] = [
-  ["Chrome", {}, PointerEvent],
-  ["Safari", { pointerId: 1, pointerType: "mouse" }, PointerEvent],
-  ["a MouseEvent engine", {}, MouseEvent],
+// pointer. WebKit labels it the mouse, the pointer its clicks default to
+// (bug 282988, reopened): modelled from WebKit's source, not observed on a
+// device. An engine whose clicks are not yet Pointer Events sends a plain
+// MouseEvent with a click count.
+type Click = { engine: string; init: PointerEventInit; Event: typeof MouseEvent };
+const CHROME: Click = { engine: "Chrome", init: {}, Event: PointerEvent };
+const CLICKS: readonly Click[] = [
+  CHROME,
+  { engine: "Safari", init: { pointerId: MOUSE, pointerType: "mouse" }, Event: PointerEvent },
+  { engine: "a MouseEvent engine", init: {}, Event: MouseEvent },
 ];
 
 // [LAW:verifiable-goals] The moving bar stays an instrument on the surface
@@ -69,7 +76,7 @@ const RELEASES: readonly [string, PointerEventInit, typeof MouseEvent][] = [
 // motion never covers a control or takes the prompt's focus, each gesture
 // reaches the segment drawn under it with that segment's own binding, a
 // touch begun on Stop and lifted after Undo took its place runs nothing,
-// and Inspect picks the placement without shifting the bar or acting.
+// whichever control it lifts over, and Inspect picks the placement without shifting the bar or acting.
 export async function gestures(guide: Guide) {
   for (const width of [66, 22]) await operate(guide, width);
 }
@@ -171,20 +178,40 @@ async function operate(guide: Guide, width: number) {
     // [LAW:no-ambient-temporal-coupling] Hold a touch on ■ Stop while the
     // session moves on to ↶ Undo, then lift it where it went down: nothing
     // runs. A fresh tap on ↶ Undo runs it. Each engine's click does both.
-    for (const [engine, release, Release] of RELEASES) {
+    for (const click of CLICKS) {
       const stop = binding(display, "stop");
       const at = middleOf(control("stop"));
       const held = touch(at);
       const refusal = await guide.activate(stop.url);
       if (refusal) throw fail(refusal);
       display = await show();
-      if (held("click", release, Release).closest("button")?.dataset.action !== "undo")
+      if (held("click", {}, click).closest("button")?.dataset.action !== "undo")
         throw fail("↶ Undo did not take ■ Stop's place");
       if (state.activated.length || !state.problem.includes("bar changed"))
-        throw fail(`A touch held through the change ran ${JSON.stringify(state.activated)} with ${engine}'s click`);
+        throw fail(`A touch held through the change ran ${JSON.stringify(state.activated)} with ${click.engine}'s click`);
       state.problem = "";
-      touch(at)("click", release, Release);
-      await took(binding(display, "undo").url, `A fresh tap on ↶ Undo with ${engine}'s click`);
+      touch(at)("click", {}, click);
+      await took(binding(display, "undo").url, `A fresh tap on ↶ Undo with ${click.engine}'s click`);
+      display = await show();
+    }
+
+    // A press retires every press before it. The mouse goes down on ✎ Mark
+    // and slides off; a finger then holds ■ Stop through the change and,
+    // the bar having moved under it, lifts over ✎ Mark: nothing runs.
+    for (const click of CLICKS) {
+      const mark = control("mark");
+      press(middleOf(mark), "mouse");
+      const held = touch(middleOf(control("stop")));
+      const refusal = await guide.activate(binding(display, "stop").url);
+      if (refusal) throw fail(refusal);
+      display = await show();
+      if (control("mark") !== mark) throw fail("✎ Mark became a new control when ■ Stop changed");
+      held("click", {}, click, middleOf(mark));
+      if (state.activated.length || !state.problem.includes("bar changed"))
+        throw fail(`A touch on ■ Stop lifted over ✎ Mark ran ${JSON.stringify(state.activated)} with ${click.engine}'s click`);
+      state.problem = "";
+      touch(middleOf(control("undo")))("click", {}, click);
+      await took(binding(display, "undo").url, `A tap on ↶ Undo with ${click.engine}'s click`);
       display = await show();
     }
 
