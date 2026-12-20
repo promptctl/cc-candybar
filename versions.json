@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1201",
+      "ref": "refs/pull/1201/merge",
+      "sha": "056a084d6946e271a3e7618e0697eeadf1a35a23",
+      "timestamp": "2026-12-20T22:42:28.835Z",
+      "commits": [
+        {
+          "sha": "056a084d6946e271a3e7618e0697eeadf1a35a23",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T15:40:36-07:00",
+          "message": "Merge 57b90f163a46740c05ded8b553cc3fd8d481f985 into f0b60da44e3eaec33d10f14488aa94f56a65e758\n"
+        },
+        {
+          "sha": "57b90f163a46740c05ded8b553cc3fd8d481f985",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T15:39:54-07:00",
+          "message": "feat(launch): launch Muse from the bar, its session held from its first report and ended when it exits\n\nMuse becomes a launchable agent through its one definition: `muse` starts\nits TUI, `muse resume <uuid>` continues a session, and it takes no added\ndirectories. Muse mints its own session id, so a new birth kind says the\nagent names its session itself: its launcher opens the launch with a hold,\nand the host refuses a birth that names a session for it. A birth's session\nis now a value (known at birth, or reported) rather than a function every\nkind had to answer.\n\nA report joins the launch whose launched process sent it, as well as the\nlaunch its environment names. A feeder relays its agent's reports from a\nprocess of its own, so they never carry the launch id, but they name the\nagent's process. An ended launch's agent has exited, so a process running\nagain under its pid is another's and is not refused.\n\nThe Muse feeder is brought up to Muse 1.5.1, whose logs the old parser read\nas no bar at all:\n- the model comes from the session metadata and a reconfigure's effective\n  choice (1.5.1 writes no run.model.configured);\n- the prompt is split as Claude Code's transcripts split it: Muse's input\n  counts the cached tokens too, which the bar counted twice as context;\n- a session whose log ends with session.end (after /new, in a process that\n  runs on) is relayed no more, so each process reports only the session it\n  is in;\n- each delivery's client runs in the session's own directory, so the bar's\n  directory and git are the session's, not wherever the feeder started.\n\nChecked live against muse 1.5.1 on a private tmux server with an isolated\ndaemon and feeder: `cc-candybar launch muse` held the launch, took the\nsession from the feeder's first report two seconds later, drew\n`~/c/cc-candybar ⎇ main … ✱ muse-wonder-1.0`, and on Ctrl-C ended the\nlaunch and retired the session in the same millisecond.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1179",
       "ref": "refs/pull/1179/merge",
       "sha": "f82edcaf14c56ba9b571a72b3c1134ab7952099c",
