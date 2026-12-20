@@ -7,7 +7,7 @@ import { BUTTONS, MODIFIERS, gestureName, PLAIN_CLICK } from "../../src/click/ge
 import type { MouseEvent } from "react";
 import type { Cell, Fragment } from "../guide-api";
 import { styleOf, useKeys } from "../../src/window-app/rows";
-import { available, binding, usePresses, useSettled, type BarSurface } from "./controls";
+import { available, binding, useSettled, type BarSurface } from "./controls";
 import { Picker } from "./inspect";
 import { animateWindow, paintWindow, windowRows, type InkedBar } from "./presentation";
 import type { Player } from "./player";
@@ -145,7 +145,6 @@ export function Bar({ surface, player }: Props) {
   const { display, cells, visible } = surface;
   const pick = useContext(Picker);
   const settled = useSettled(player);
-  usePresses(player);
   const [highlight, mark] = useState("");
   const bar = useRef<HTMLDivElement>(null);
   const wake = useRef<HTMLCanvasElement>(null);

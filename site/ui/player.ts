@@ -8,13 +8,15 @@ import { Presses } from "./presses";
 // the control that received it saw it.
 export type Activation = { currentTarget: Element; nativeEvent: MouseEvent };
 
-// Whether a pointer made an activation. Pointer Events give Enter,
-// assistive technology and click() the pointerId -1. A plain MouseEvent
-// from a pointer carries a click count, while a key's click or such an
-// engine's context menu cannot be told from a request no pointer made, and
-// passes as one. Which pointer made it is the pointer stream's to say.
+// Whether a pointer made an activation. A pointer's click or middle click
+// counts its clicks, while Enter, assistive technology and click() give a
+// count of 0 in every engine, whatever pointerId it is labelled with. A
+// context menu counts nothing: Pointer Events give a keyboard's menu the
+// pointerId -1, and a plain MouseEvent engine's menu cannot be told from a
+// request no pointer made, and passes as one. Which pointer made it is the
+// pointer stream's to say.
 const byPointer = (event: MouseEvent) =>
-  event instanceof PointerEvent ? event.pointerId !== -1 : event.detail > 0;
+  event.type === "contextmenu" ? event instanceof PointerEvent && event.pointerId !== -1 : event.detail > 0;
 
 export interface Screen {
   time: Playback | null;
@@ -45,7 +47,11 @@ export class Player {
     private openLink: (url: string) => void = url => window.open(url, "_blank", "noopener"),
   ) {}
 
+  // [LAW:no-ambient-temporal-coupling] The Player's lifetime on the page:
+  // visibility, the scenario, and the pointer stream its activations are
+  // judged by.
   listen() {
+    const unwatch = this.presses.watch(document);
     const visibility = () => {
       this.visible = !document.hidden;
       this.guide.showing(this.visible);
@@ -59,6 +65,7 @@ export class Player {
     });
     return () => {
       this.visible = false;
+      unwatch();
       stop();
       document.removeEventListener("visibilitychange", visibility);
       this.guide.showing(false);

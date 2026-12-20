@@ -1,4 +1,4 @@
-import { useLayoutEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { bodyOf } from "../../src/render/part";
 import type { Cell, Display } from "../guide-api";
 import type { HitMap } from "./grid";
@@ -35,12 +35,6 @@ export function controls() {
 export function useSettled(player: Player) {
   const { subscribe, get } = player.controls;
   return useSyncExternalStore(subscribe, get);
-}
-
-// A surface whose controls activate watches the pointer stream while it is
-// mounted, so the press each activation answers was seen.
-export function usePresses(player: Player) {
-  useLayoutEffect(() => player.presses.watch(document), [player]);
 }
 
 export function available(settled: Settled, cell: Cell) {

@@ -46,6 +46,9 @@ export async function openWorkspace(guide: Guide, width: number) {
       return guide.activate(url);
     },
   }, () => {}, message => { state.problem = message; }, url => state.opened.push(url));
+  // The phase draws the session itself, so of what listen() starts on the
+  // page it takes only the pointer watch the player judges activations by.
+  const unwatch = player.presses.watch(document);
   const ready = Promise.withResolvers<WorkspaceOptions["viewport"]>();
   function Console({ map, viewport }: WorkspaceOptions) {
     useLayoutEffect(() => { ready.resolve(viewport); }, [viewport]);
@@ -112,6 +115,7 @@ export async function openWorkspace(guide: Guide, width: number) {
       return displayed(display);
     },
     close() {
+      unwatch();
       shell.close();
       root.unmount();
       host.remove();

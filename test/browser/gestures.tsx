@@ -194,7 +194,11 @@ async function operate(guide: Guide, width: number) {
     // the control that pointer went down on, whatever other pointers do and
     // whatever its click says. The slot shows ■ Stop or ↶ Undo; the session
     // moving on replaces the one shown with the other.
-    const shown = () => (controls("stop").length ? "stop" : "undo");
+    function shown() {
+      const [action, other] = ["stop", "undo"].filter(action => controls(action).length);
+      if (!action || other) throw fail("The slot does not show exactly one of ■ Stop and ↶ Undo");
+      return action;
+    }
     async function change() {
       const refusal = await guide.activate(binding(display, shown()).url);
       if (refusal) throw fail(refusal);
