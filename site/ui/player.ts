@@ -2,23 +2,22 @@ import { controls, type BarSurface } from "./controls";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import type { Cell, Display, Guide, Playback } from "../guide-api";
 import type { LiveSource } from "../activity";
+import { Presses } from "./presses";
 
 // The click, middle click or context menu that asks for an activation, as
 // the control that received it saw it.
 export type Activation = { currentTarget: Element; nativeEvent: MouseEvent };
-// A pointer going down on a control, as that control received it.
-export type Press = { currentTarget: Element; pointerId: number; pointerType: string; isPrimary: boolean };
 
-// [LAW:parse-dont-validate] Which pointer an activation names: its id, one
-// it leaves unnamed, or none it can be attributed to. Pointer Events name
-// the pointer, and give Enter, assistive technology or click() the id -1.
-// A plain MouseEvent names none: a click with a count came from a pointer,
-// while a key's click or such an engine's context menu cannot be told from
-// a request no pointer made, and passes as one.
-function pointerOf(event: MouseEvent): number | "unnamed" | null {
-  if (event instanceof PointerEvent) return event.pointerId === -1 ? null : event.pointerId;
-  return event.detail > 0 ? "unnamed" : null;
-}
+// [LAW:single-enforcer] Whether a pointer made an activation; which
+// pointer is the pointer stream's to say. A pointer's click or middle
+// click counts its clicks, while Enter, assistive technology and click()
+// leave the count at 0, whatever pointerId an engine labels the click with.
+// A context menu counts nothing. The bar's button map has already dropped
+// a keyboard's or long press's menu (button -1), so a Pointer Event menu
+// here is a pointer's, and a plain MouseEvent engine's menu cannot be told
+// from the menu key's and passes unchecked.
+const byPointer = (event: MouseEvent) =>
+  event.type === "contextmenu" ? event instanceof PointerEvent : event.detail > 0;
 
 export interface Screen {
   time: Playback | null;
@@ -40,10 +39,7 @@ export class Player {
   private visible = true;
   private drawing = false;
   private hoverOwner?: BarSurface;
-  // [LAW:no-ambient-temporal-coupling] The control the primary pointer of
-  // each type last went down on. Only a primary pointer makes a click, and
-  // a type's next primary press comes once every pointer of it is up.
-  private presses = new Map<string, { pointerId: number; control: Element }>();
+  private presses = new Presses();
 
   constructor(
     private guide: Guide,
@@ -52,7 +48,18 @@ export class Player {
     private openLink: (url: string) => void = url => window.open(url, "_blank", "noopener"),
   ) {}
 
+  // [LAW:no-ambient-temporal-coupling] The pointer stream this Player's
+  // activations are judged by, watched for as long as it is on the page.
+  // listen() starts it, and a host that draws the session itself starts
+  // only this.
+  watchPointers() {
+    return this.presses.watch(document);
+  }
+
+  // The Player's lifetime on the page: its pointers, visibility, and the
+  // scenario.
   listen() {
+    const unwatch = this.watchPointers();
     const visibility = () => {
       this.visible = !document.hidden;
       this.guide.showing(this.visible);
@@ -66,6 +73,7 @@ export class Player {
     });
     return () => {
       this.visible = false;
+      unwatch();
       stop();
       document.removeEventListener("visibilitychange", visibility);
       this.guide.showing(false);
@@ -97,12 +105,6 @@ export class Player {
       if (surface.current()) this.failed(error);
     });
   }
-
-  // Each control records its own press here, so a bar replaced while a
-  // pointer is down cannot drop it.
-  readonly pressed = ({ currentTarget, pointerId, pointerType, isPrimary }: Press) => {
-    if (isPrimary) this.presses.set(pointerType, { pointerId, control: currentTarget });
-  };
 
   // [LAW:single-enforcer] Picking a segment and following a link are
   // explicit requests. Report a stale target for either: a drawing that is
@@ -138,16 +140,13 @@ export class Player {
     );
   }
 
-  // Only a pointer's activation has a press to match: the control that
-  // pointer went down on. [LAW:locality-or-seam] Comparing elements finds a
-  // replacement because the bar keys each action button by its binding, so
-  // ↶ Undo never reuses ■ Stop's element.
+  // [LAW:locality-or-seam] A press inside the control finds a replacement
+  // because the bar keys each action button by its binding, so ↶ Undo never
+  // reuses ■ Stop's element.
   private pressedOn({ currentTarget, nativeEvent }: Activation) {
-    const pointer = pointerOf(nativeEvent);
-    if (pointer === null) return true;
-    return [...this.presses.values()].some(
-      (press) => press.control === currentTarget && (pointer === "unnamed" || press.pointerId === pointer),
-    );
+    // [LAW:dataflow-not-control-flow] exception: an activation no pointer
+    // made has no press to answer, and only the event's conventions say so.
+    return !byPointer(nativeEvent) || this.presses.began(currentTarget);
   }
 
   failed(error: unknown) {
