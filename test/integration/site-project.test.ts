@@ -364,7 +364,8 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     // without replacing the project being monitored.
     const loading=session.load(choice);
     assert.equal(workers[0].request.model,"Qwen3.5-4B-q4f16_1-MLC");
-    workers[0].send({type:"loading",progress:0.37});
+    // A start from the cache reads the weights back, then compiles shaders.
+    workers[0].send({type:"loading",progress:0.37,stage:{kind:"load"}});
     assert.equal(view.progress,"Loading 37%");
     const loaded=await until("Loading 37%");
     assert.ok(text(loaded).includes(choice.name),text(loaded));
@@ -467,6 +468,38 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     await activate("150 tokens");
     assert.match(output.at(-1),/43 . 4,096.*150 tokens.*3 reported calls.*129 input . 21 output/s);
     assert.equal(workers.length,4);
+    // A worker that reports an error, while generating and then while
+    // loading again, leaves a failed reading without light, apart from an
+    // interruption and from readiness.
+    const broken=run("Change the page");
+    workers.at(-1).send({type:"error",message:"GPU device lost"});
+    await assert.rejects(broken,/GPU device lost/);
+    assert.equal(motion(await until("Failed"),"Failed")?.light,undefined);
+    assert.doesNotMatch(text(await draw()),/Interrupted|Ready/);
+    assert.equal(view.loaded,false);
+    const reload=session.load(choice);
+    assert.equal(workers.at(-1).request.type,"load");
+    // A cold start, in the loader's order: it downloads, reads the weights
+    // back from the cache, then compiles shaders. Each stage reports its own
+    // progress, so the meter follows each new stage back down rather than
+    // holding the last.
+    workers.at(-1).send({type:"loading",progress:0,stage:{kind:"load"}});
+    workers.at(-1).send({type:"loading",progress:0.12,stage:{kind:"download"}});
+    assert.equal(motion(await until("Downloading 12%"),"Downloading").light.fraction,.12);
+    workers.at(-1).send({type:"loading",progress:0.4,stage:{kind:"load"}});
+    assert.equal(motion(await until("Loading 40%"),"Loading").light.fraction,.4);
+    workers.at(-1).send({type:"loading",progress:0.05,stage:{kind:"compile"}});
+    assert.equal(motion(await until("Compiling shaders 5%"),"Compiling").light.fraction,.05);
+    // A stage the page does not name shows in the loader's own words.
+    workers.at(-1).send({type:"loading",progress:0.5,stage:{kind:"unnamed",phrase:"Verifying shards"}});
+    await until("Verifying shards 50%");
+    workers.at(-1).send({type:"error",message:"Could not fetch the shard"});
+    await reload;
+    assert.match(output.at(-1)+output.at(-2),/Could not fetch the shard/);
+    assert.equal(motion(await until("Failed"),"Failed")?.light,undefined);
+    assert.equal(view.loaded,false);
+    assert.equal(view.progress,"");
+    assert.equal(workers.length,5);
     session.close();
   `);
 });

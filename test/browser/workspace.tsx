@@ -34,6 +34,26 @@ export async function openWorkspace(guide: Guide, width: number) {
     picking: false,
     picks: [] as Selection[],
   };
+  // [LAW:no-ambient-temporal-coupling] The renderer switch plays on this
+  // clock. It follows the page's until a phase holds it, and then moves only
+  // when the phase steps it, so a moment in the middle of a switch belongs to
+  // the phase however slowly the page draws.
+  const time = { held: undefined as number | undefined, lost: 0 };
+  const hostTime = () => time.held ?? performance.now() - time.lost;
+  const switchClock = {
+    hold() {
+      time.held = hostTime();
+    },
+    step(ms: number) {
+      if (time.held === undefined) throw Error("Stepped a switch clock that was not held");
+      time.held += ms;
+    },
+    release() {
+      if (time.held === undefined) throw Error("Released a switch clock that was not held");
+      time.lost = performance.now() - time.held;
+      time.held = undefined;
+    },
+  };
   // The waits in progress that end on what the player reports.
   const reported = new Set<() => void>();
   const player = new Player({
@@ -61,7 +81,7 @@ export async function openWorkspace(guide: Guide, width: number) {
       <div className="agent-shell" style={{ width: 780, height: 550 }}>
         <div className="shell-host" />
         <Picker.Provider value={state.picking ? choice => state.picks.push(choice) : null}>
-          <ConsoleBar map={map} player={player} speed={state.speed} />
+          <ConsoleBar map={map} player={player} speed={state.speed} hostTime={hostTime} />
         </Picker.Provider>
       </div>
     );
@@ -111,6 +131,7 @@ export async function openWorkspace(guide: Guide, width: number) {
     shell,
     render,
     displayed,
+    switchClock,
     stage: () => pane.querySelector<HTMLElement>(".renderer-switch"),
     native: (map: HitMap) => map.cells
       ? Array.from(rows.children).slice(-map.visible)

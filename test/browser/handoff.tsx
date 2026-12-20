@@ -77,7 +77,7 @@ export async function switchRenderers(guide: Guide) {
     if (refusal) throw Error(refusal);
   }
 
-  const { state, player, pane, links, rows, shell, render, displayed, stage, native, ...workspace } =
+  const { state, player, pane, links, rows, shell, render, displayed, stage, native, switchClock, ...workspace } =
     await openWorkspace(guide, width);
   const show = async () => workspace.show(await draw());
 
@@ -150,13 +150,24 @@ export async function switchRenderers(guide: Guide) {
         throw Error("The frozen bar lost its live meter");
       current = await show();
       const start = performance.now();
+      // [LAW:no-ambient-temporal-coupling] Until the first control settles
+      // the phase owns the switch's clock. It steps it a frame at a time and
+      // holds it while a reading changes, so however slowly this page draws,
+      // the switch cannot pass the mid-switch moment the phase reads.
+      switchClock.hold();
+      const play = async (ms: number) => {
+        for (let played = 0; played < ms; played += 16) {
+          switchClock.step(16);
+          await nextFrame();
+        }
+      };
       if (!links.inert || !held.isConnected || getComputedStyle(links).visibility !== "hidden" ||
           getComputedStyle(rows).clipPath === "none" || !rows.textContent!.includes("❯"))
         throw Error("Expected one drawing below the prompt");
       // Speed changes keep the same event. Half a second of quarter-speed
       // playback must not restart or finish it.
       if (state.speed === 0.25) {
-        while (performance.now() - start < 500) await nextFrame();
+        await play(500);
         // A write can replace the presentation without changing the
         // display. Changing rate must use that latest mounted viewport.
         shell.write("Results received");
@@ -171,14 +182,23 @@ export async function switchRenderers(guide: Guide) {
       const tokens = await recordResponse();
       if (!air.isConnected || !plain(held).includes(tokens))
         throw Error("An incoming reading missed the original event " + tokens);
-      await until("a control settles or the switch ends", () => !pane.hasAttribute("data-switching") || !!links.querySelector("button:enabled"));
-      const first = links.querySelector<HTMLButtonElement>("button:enabled");
-      if (!first || !links.querySelector("button:disabled") || !held.isConnected ||
-          !air.isConnected || links.inert || getComputedStyle(first).visibility !== "visible")
-        throw Error("The first settled control was blocked by another label");
+      let first: HTMLButtonElement | null;
+      while (!(first = links.querySelector<HTMLButtonElement>("button:enabled"))) {
+        if (!pane.hasAttribute("data-switching")) throw Error("The switch ended before any control settled");
+        await play(16);
+      }
+      const unmet = Object.entries({
+        "every control had settled": !links.querySelector("button:disabled"),
+        "the departing bar was removed": !held.isConnected,
+        "its motion layer was removed": !air.isConnected,
+        "the live controls were inert": links.inert,
+        "the first settled control was hidden": getComputedStyle(first).visibility !== "visible",
+      }).filter(([, failed]) => failed).map(([reason]) => reason);
+      if (unmet.length) throw Error("Mid-switch, at the first settled control: " + unmet.join("; "));
       first.focus({preventScroll:true});
       if (document.activeElement !== first) throw Error("Settled button did not receive keyboard focus");
       first.blur();
+      switchClock.release();
       await until("the switch ends", () => !pane.hasAttribute("data-switching"));
       if (!held.isConnected || !held.querySelector("canvas") || held.querySelector(".grid-links") ||
           getComputedStyle(rows).clipPath !== "none" || !ink(native(current)).includes("Oslo") ||
