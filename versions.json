@@ -4,15 +4,22 @@
     {
       "version": "pr-1188",
       "ref": "refs/pull/1188/merge",
-      "sha": "56ec33bf87ee164c7b4cb2fe03530e86addf8d42",
-      "timestamp": "2026-12-20T05:33:37.279Z",
+      "sha": "18118c37ae626a8a69e7e61498a94dbcb723360d",
+      "timestamp": "2026-12-20T05:52:36.176Z",
       "commits": [
         {
-          "sha": "56ec33bf87ee164c7b4cb2fe03530e86addf8d42",
+          "sha": "18118c37ae626a8a69e7e61498a94dbcb723360d",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T22:32:13-07:00",
-          "message": "Merge 8afb18e257f6707da45c6048fa51ec9ae3bef2ab into 85eb835d7c43daca63a37ea0aff7597f6389af52\n"
+          "timestamp": "2026-12-20T05:50:26Z",
+          "message": "Merge bfc6960b1e7ef7d7d50ed380f48daa698d5fd493 into 85eb835d7c43daca63a37ea0aff7597f6389af52\n"
+        },
+        {
+          "sha": "bfc6960b1e7ef7d7d50ed380f48daa698d5fd493",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T22:50:15-07:00",
+          "message": "fix(site): match a press to the pointer that made it, on the control it went down on\n\nEach bar control records its own pointerdown in the Player, keyed by\npointerId, and an activation is matched against its own pointer's press.\nThe record no longer depends on listen() having run, so a motion page whose\nedit fails to apply keeps its bar working. A second finger pressing the\nreplacement no longer lets the first finger's lift run it, and a press on a\nspan that is redrawn inside an unchanged control still counts.\n\nThe gestures phase lands a second finger on Undo while the first is held,\nbounds its wait for each confirmation, and names every lookup it fails on.\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n"
         },
         {
           "sha": "8afb18e257f6707da45c6048fa51ec9ae3bef2ab",
