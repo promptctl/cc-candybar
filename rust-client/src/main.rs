@@ -107,7 +107,8 @@ fn main() {
             error_glyph::format_timeout_glyph(frame.as_deref(), xdg_state_home.as_deref())
         }
         RenderOutcome::Permanent(cause) => {
-            error_glyph::format_permanent_glyph(&cause, detect_term_extents().0)
+            let width = error_glyph::statusline_row_width(detect_term_extents().0);
+            error_glyph::format_permanent_glyph(&cause, width)
         }
     };
     let _ = io::stdout().write_all(output.as_bytes());

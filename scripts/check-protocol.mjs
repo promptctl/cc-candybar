@@ -603,9 +603,12 @@ const CHECKS = [
     ),
   },
   {
-    label: "glyph width when the terminal's is unknown",
-    ts: num(TS_GLYPH, /const UNKNOWN_TERM_COLS = ([\d\s*]+);/),
-    rust: num(RS_GLYPH, /const UNKNOWN_TERM_COLS: u32 = ([\d\s*]+);/),
+    label: "the terminal width assumed when the client read none",
+    ts: num(
+      "src/render/strip.ts",
+      /export const DEFAULT_TERMINAL_WIDTH = ([\d\s*]+);/,
+    ),
+    rust: num(RS_GLYPH, /const DEFAULT_TERMINAL_WIDTH: u32 = ([\d\s*]+);/),
   },
   {
     label: "Claude Code's statusline inset",

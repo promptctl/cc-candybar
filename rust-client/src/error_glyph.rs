@@ -56,21 +56,27 @@ pub fn format_host_bundle_glyph(refusal: &HostBundleRefusal) -> String {
     format!("{BG}{FG}{PREFIX}{words}{RESET}\n")
 }
 
-// [LAW:one-source-of-truth] Mirrored by src/render/error-glyph.ts and
+// [LAW:one-source-of-truth] Mirrored by DEFAULT_TERMINAL_WIDTH in
+// src/render/strip.ts and CLAUDE_STATUSLINE_INSET in
 // src/render/statusline-geometry.ts; check-protocol diffs both.
-const UNKNOWN_TERM_COLS: u32 = 80;
+const DEFAULT_TERMINAL_WIDTH: u32 = 120;
 const CLAUDE_STATUSLINE_INSET: u32 = 2;
 
-// [LAW:no-silent-failure] Claude Code cuts a statusline row at the terminal's
-// edge, and a failure names its renderer and turn before its reason, so one
-// long row loses the reason. The words wrap onto as many rows as they need,
-// each inside its own style envelope.
-pub fn format_permanent_glyph(cause: &PermanentCause, term_cols: Option<u32>) -> String {
-    let width = term_cols
-        .unwrap_or(UNKNOWN_TERM_COLS)
+// The columns Claude Code shows of a statusline row: the terminal's, or the
+// width assumed when the client read none, less the inset on both sides.
+pub fn statusline_row_width(term_cols: Option<u32>) -> usize {
+    term_cols
+        .unwrap_or(DEFAULT_TERMINAL_WIDTH)
         .saturating_sub(2 * CLAUDE_STATUSLINE_INSET)
-        .max(1) as usize;
-    wrap_words(&format!("{PREFIX}{}", describe(cause)), width)
+        .max(1) as usize
+}
+
+// [LAW:no-silent-failure] A surface cuts a row at its edge, and a failure
+// names its renderer and turn before its reason, so one long row loses the
+// reason. The words wrap onto as many rows as they need, each inside its own
+// style envelope. `width` is the columns the caller's surface shows of a row.
+pub fn format_permanent_glyph(cause: &PermanentCause, width: usize) -> String {
+    wrap_words(&format!("{PREFIX}{}", describe(cause)), width.max(1))
         .iter()
         .map(|row| format!("{BG}{FG}{row}{RESET}\n"))
         .collect()
@@ -227,10 +233,7 @@ mod tests {
         // 0x7F (DEL) round out coverage across the Cc class.
         let injection =
             "verb=danger\u{1B}[0m injected\u{1B}[31m text\u{9B}[0mbypass\u{07}\u{7F} end";
-        let g = format_permanent_glyph(
-            &PermanentCause::BadRequest(injection.to_string()),
-            Some(400),
-        );
+        let g = format_permanent_glyph(&PermanentCause::BadRequest(injection.to_string()), 400);
         // OPEN/TAIL envelope intact.
         assert!(g.starts_with(OPEN), "OPEN envelope broken: {g:?}");
         assert!(g.ends_with(TAIL), "TAIL envelope broken: {g:?}");
@@ -296,7 +299,7 @@ mod tests {
                     .expect("message is a string")
                     .to_string()
             };
-            let term_cols = case["termCols"].as_u64().map(|cols| cols as u32);
+            let width = case["width"].as_u64().expect("width is a count") as usize;
             let rows: String = case["rows"]
                 .as_array()
                 .expect("rows is a list")
@@ -314,7 +317,7 @@ mod tests {
                 "malformed_response" => PermanentCause::MalformedResponse(message()),
                 other => panic!("no permanent cause {other}"),
             };
-            assert_eq!(format_permanent_glyph(&cause, term_cols), rows);
+            assert_eq!(format_permanent_glyph(&cause, width), rows);
         }
     }
 
@@ -334,7 +337,7 @@ mod tests {
             PermanentCause::SwitchedOff(msg()),
             PermanentCause::MalformedResponse(msg()),
         ] {
-            let g = format_permanent_glyph(&cause, Some(400));
+            let g = format_permanent_glyph(&cause, 400);
             // Exactly one trailing newline; no embedded newlines mid-string.
             assert_eq!(g.matches('\n').count(), 1, "{g:?}");
             assert_eq!(g.matches('\r').count(), 0, "{g:?}");
@@ -353,7 +356,7 @@ mod tests {
             PermanentCause::RenderFailed("x".into()),
             PermanentCause::MalformedResponse("x".into()),
         ] {
-            let g = format_permanent_glyph(&cause, Some(400));
+            let g = format_permanent_glyph(&cause, 400);
             assert!(
                 g.starts_with(&format!("{OPEN}⚠ cc-candybar: ")),
                 "missing prefix on {cause:?}: {g:?}"

@@ -21,7 +21,7 @@ import { formatPermanentGlyph } from "../../../src/render/error-glyph";
 interface Cases {
   readonly glyph: readonly {
     readonly outcome: PermanentOutcome;
-    readonly termCols: number | null;
+    readonly width: number;
     readonly rows: readonly string[];
   }[];
   readonly sanitize: readonly {
@@ -48,9 +48,9 @@ const escaped = (s: string): string =>
   );
 
 test.each(
-  CASES.glyph.map((c) => [escaped(c.rows.join(" / ")), c.termCols, c] as const),
-)('formatPermanentGlyph "%s" at %s columns', (_, __, { outcome, termCols, rows }) => {
-  expect(formatPermanentGlyph(outcome, termCols ?? undefined)).toBe(
+  CASES.glyph.map((c) => [escaped(c.rows.join(" / ")), c.width, c] as const),
+)('formatPermanentGlyph "%s" at %s columns', (_, __, { outcome, width, rows }) => {
+  expect(formatPermanentGlyph(outcome, width)).toBe(
     rows
       .map(
         (row) =>

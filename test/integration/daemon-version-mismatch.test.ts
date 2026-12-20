@@ -416,7 +416,7 @@ describe("planOutcome decides kick vs. no-kick per variant (kz8.5 chunk 1+4)", (
     const plan = planOutcome(
       { kind: "ok", value: "rendered statusline\n" },
       undefined,
-      undefined,
+      120,
     );
     expect(plan.kick).toBe(false);
     expect(plan.output).toBe("rendered statusline\n");
@@ -433,7 +433,7 @@ describe("planOutcome decides kick vs. no-kick per variant (kz8.5 chunk 1+4)", (
       const plan = planOutcome(
         { kind: "transient", cause, message: "anything" },
         undefined,
-        undefined,
+        120,
       );
       expect(plan.kick).toBe(true);
       expect(plan.output).toBe("\x1b[1mCandybar · waiting for daemon…\x1b[0m\n");
@@ -454,7 +454,7 @@ describe("planOutcome decides kick vs. no-kick per variant (kz8.5 chunk 1+4)", (
     const plan = planOutcome(
       { kind: "busy", phase: "deadline", message: "request exceeded its budget" },
       stateHome,
-      undefined,
+      120,
     );
     expect(plan).toMatchObject({
       kick: false,
@@ -471,7 +471,7 @@ describe("planOutcome decides kick vs. no-kick per variant (kz8.5 chunk 1+4)", (
       { kind: "permanent", cause: "malformed_response", message: "x" },
     ];
     for (const outcome of permanentOutcomes) {
-      const plan = planOutcome(outcome, undefined, undefined);
+      const plan = planOutcome(outcome, undefined, 120);
       expect(plan.kick).toBe(false);
       // The output carries the diagnostic glyph rather than a blank line —
       // the user sees what went wrong directly in the statusline.

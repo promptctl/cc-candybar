@@ -27,32 +27,24 @@ import {
   DIAGNOSTIC_ERROR_FG,
 } from "./diagnostic-style";
 import { sanitizeText } from "./diagnostic-text";
-import { CLAUDE_STATUSLINE_INSET } from "./statusline-geometry";
 
 const OPEN = `${DIAGNOSTIC_ERROR_BG}${DIAGNOSTIC_ERROR_FG}`;
 const PREFIX = "⚠ cc-candybar: ";
-
-// The width a glyph wraps to when its client could not read the terminal's.
-const UNKNOWN_TERM_COLS = 80;
 
 // The glyph's words, which a Frame carries where the daemon draws a failure.
 export function permanentGlyphText(outcome: PermanentOutcome): string {
   return `${PREFIX}${describe(outcome)}`;
 }
 
-// [LAW:no-silent-failure] Claude Code cuts a statusline row at the terminal's
-// edge, and a failure names its renderer and turn before its reason, so one
-// long row loses the reason. The words wrap onto as many rows as they need,
-// each inside its own style envelope.
+// [LAW:no-silent-failure] A surface cuts a row at its edge, and a failure
+// names its renderer and turn before its reason, so one long row loses the
+// reason. The words wrap onto as many rows as they need, each inside its own
+// style envelope. `width` is the columns the caller's surface shows of a row.
 export function formatPermanentGlyph(
   outcome: PermanentOutcome,
-  termCols: number | undefined,
+  width: number,
 ): string {
-  const width = Math.max(
-    1,
-    (termCols ?? UNKNOWN_TERM_COLS) - 2 * CLAUDE_STATUSLINE_INSET,
-  );
-  return wrapWords(permanentGlyphText(outcome), width)
+  return wrapWords(permanentGlyphText(outcome), Math.max(1, width))
     .map((row) => `${OPEN}${row}${ANSI_RESET}\n`)
     .join("");
 }

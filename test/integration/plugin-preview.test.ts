@@ -119,8 +119,8 @@ test("a cold retry shares its payload and each compared config gets its own sess
 });
 
 test.each([
-  ["waiting", planOutcome({ kind: "transient", cause: "unreachable", message: "" }, undefined, undefined).output],
-  ["busy", planOutcome({ kind: "busy", phase: "backstop", message: "" }, "/state", undefined).output],
+  ["waiting", planOutcome({ kind: "transient", cause: "unreachable", message: "" }, undefined, 120).output],
+  ["busy", planOutcome({ kind: "busy", phase: "backstop", message: "" }, "/state", 120).output],
 ])("the preview waits for the requested bar after a %s response", (_, feedback) => {
   withPreview((run) => {
     const result = run([`--config-only=${FILE}`]);

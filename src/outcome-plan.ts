@@ -61,7 +61,7 @@ export function planAfterKick(
 export function planOutcome(
   outcome: ClientOutcome,
   xdgStateHome: string | undefined,
-  termCols: number | undefined,
+  rowWidth: number,
 ): OutcomePlan {
   switch (outcome.kind) {
     case "ok":
@@ -87,7 +87,7 @@ export function planOutcome(
     }
     case "permanent":
       return {
-        output: formatPermanentGlyph(outcome, termCols),
+        output: formatPermanentGlyph(outcome, rowWidth),
         kick: false,
         debug: `daemon refused request (permanent: ${outcome.cause}) — not kicking`,
       };

@@ -30,6 +30,8 @@ import {
   detectAntigravityAppDataDir,
 } from "./agents/antigravity";
 import { CLAUDE_CODE_AGENT } from "./agents/claude-code";
+import { DEFAULT_TERMINAL_WIDTH } from "./render/strip";
+import { applyStatuslineReserve } from "./utils/terminal-width";
 import { startCommandOf } from "./agents/launch";
 import { logOfDaemon, runDaemon } from "./daemon/server";
 import { runRenderer } from "./renderer-process.js";
@@ -396,7 +398,12 @@ echo '{"session_id":"test-session","workspace":{"project_dir":"/path/to/project"
     const asked = planOutcome(
       outcome,
       host.env.XDG_STATE_HOME,
-      terminal.termCols,
+      // [LAW:single-enforcer] The statusline's usable columns, by the one
+      // transform and the one width assumed when the client read none.
+      applyStatuslineReserve(
+        terminal.termCols ?? DEFAULT_TERMINAL_WIDTH,
+        CLAUDE_CODE_AGENT,
+      ),
     );
     // [LAW:no-silent-failure] A kick the install's record refuses reaches the
     // bar: the frame is delivered after the kick's outcome is known.
