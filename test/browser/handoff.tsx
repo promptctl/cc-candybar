@@ -173,9 +173,16 @@ export async function switchRenderers(guide: Guide) {
         throw Error("An incoming reading missed the original event " + tokens);
       await until("a control settles or the switch ends", () => !pane.hasAttribute("data-switching") || !!links.querySelector("button:enabled"));
       const first = links.querySelector<HTMLButtonElement>("button:enabled");
-      if (!first || !links.querySelector("button:disabled") || !held.isConnected ||
-          !air.isConnected || links.inert || getComputedStyle(first).visibility !== "visible")
-        throw Error("The first settled control was blocked by another label");
+      const unmet = Object.entries({
+        "no control settled": !first,
+        "every control had settled": !links.querySelector("button:disabled"),
+        "the departing bar was removed": !held.isConnected,
+        "its motion layer was removed": !air.isConnected,
+        "the live controls were inert": links.inert,
+        "the first settled control was hidden": !!first && getComputedStyle(first).visibility !== "visible",
+      }).filter(([, failed]) => failed).map(([reason]) => reason);
+      if (unmet.length || !first)
+        throw Error(`Mid-switch after ${Math.round(performance.now() - start)} ms, with the switch ${pane.hasAttribute("data-switching") ? "running" : "ended"}: ${unmet.join("; ")}`);
       first.focus({preventScroll:true});
       if (document.activeElement !== first) throw Error("Settled button did not receive keyboard focus");
       first.blur();
