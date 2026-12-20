@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1200",
+      "ref": "refs/pull/1200/merge",
+      "sha": "427170bc186261cc35c1e043bc61faf87242a327",
+      "timestamp": "2026-12-20T18:09:03.936Z",
+      "commits": [
+        {
+          "sha": "427170bc186261cc35c1e043bc61faf87242a327",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T11:06:58-07:00",
+          "message": "Merge fa755b4bd165a6df1776f26aea5c16999af6df2d into 9dd5c63c5945172eac81ab3db36c2ed2a3d1d7cb\n"
+        },
+        {
+          "sha": "fa755b4bd165a6df1776f26aea5c16999af6df2d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T11:06:31-07:00",
+          "message": "test(motion): the kit's own layout lands the repair on /health, and usage opens only for an agent\n\nThe kit's config.json5 now gets the same proof as the copied row: a still\nfirst observation, then a repair that lights /health and makes it recoil\namong the other readings it moves. Light is measured on /health's own\nspans, and the context meter's steady fill is left out of the stays-dark\ncheck by name. Without an agent, the session usage is text only; a busy\nagent makes it a control, so a layout that linked usage unconditionally\nnow fails. Reads pins the service paths. The test checks that the kit's\napp.mjs is the repository's, since the fresh page imports that copy.\n"
+        },
+        {
+          "sha": "b13e88b0a503d5e13fbbd35013ba322cc1f441b1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T11:00:06-07:00",
+          "message": "test(motion): an author copies /health from the Qwen page and it moves on a real repair in a fresh project and a terminal\n\nOn the built homepage, Inspect on /health shows its placement, live value,\nsignal, bound edge and effects, what WebKit adds and what Juiced shows,\nand what it reads. The panel stays on the placement while probes move\nits label. Copy row config and Get service kit hand over the artifacts.\nA second page, a fresh guide, loads only those. It publishes the kit's\nown Service reports with no agent: the first observation and a repeated\nprobe stay dark, and a repair lands light and a recoil on /health. The\nsame holds for the new minimal example in docs/live-sessions.md, which\nthe page reads from the built site. Under Juiced, every frame of the\nchange prints the whole label at the text contrast floor. The kit's\nlayout shows no agent controls until a report carries an agent.\n\nThe runner gains the visitor press helpers afterglow used, and a page's\nlanding now carries its last phase's value so one page can feed the next.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "9dd5c63c5945172eac81ab3db36c2ed2a3d1d7cb",
