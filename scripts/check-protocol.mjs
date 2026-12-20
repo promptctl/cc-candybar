@@ -602,6 +602,19 @@ const CHECKS = [
       "the fold over NEUTRALIZED_RANGES, mapped to a space",
     ),
   },
+  {
+    label: "glyph width when the terminal's is unknown",
+    ts: num(TS_GLYPH, /const UNKNOWN_TERM_COLS = ([\d\s*]+);/),
+    rust: num(RS_GLYPH, /const UNKNOWN_TERM_COLS: u32 = ([\d\s*]+);/),
+  },
+  {
+    label: "Claude Code's statusline inset",
+    ts: num(
+      "src/render/statusline-geometry.ts",
+      /export const CLAUDE_STATUSLINE_INSET = ([\d\s*]+);/,
+    ),
+    rust: num(RS_GLYPH, /const CLAUDE_STATUSLINE_INSET: u32 = ([\d\s*]+);/),
+  },
   // The budget grammar's test vectors: each side's test drives its own parser
   // from its own list, so the lists themselves are the mirrored fact.
   {

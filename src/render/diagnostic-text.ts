@@ -1,12 +1,8 @@
 // [LAW:one-source-of-truth] The single sanitizing primitive for
 // any diagnostic text we embed inside a single-line, ANSI-styled envelope.
-// Two callers today:
-//   - src/render/error-glyph.ts (permanent client-side glyph)
-//   - src/render/diagnostics.ts (the diagnostics viewer, carrying the actual
-//     config error/warning message; sanitize only — it wraps)
-// A third copy in the daemon would duplicate the security-critical
-// control-char neutralization rules; sharing the primitive guarantees the
-// rules cannot drift between callers.
+// A second copy would duplicate the security-critical control-char
+// neutralization rules; sharing the primitive guarantees the rules cannot
+// drift between callers.
 //
 // [LAW:types-are-the-program] Pure functions over strings. The contract is
 // exactly: "make this text safe to splice into an ANSI-styled cell" —
@@ -57,10 +53,7 @@ export function isControlChar(code: number): boolean {
 
 // Sanitize control characters (→ single space) and collapse whitespace runs
 // to one space so multi-line indented messages don't display as awkwardly-
-// spaced single lines. The envelope-safety half of the contract, on its own:
-// the diagnostics viewer (src/render/diagnostics.ts) wraps to the
-// terminal instead of clipping, so it needs the neutralization without the
-// cap.
+// spaced single lines.
 export function sanitizeText(text: string): string {
   let sanitized = "";
   for (const ch of text) {
@@ -68,12 +61,3 @@ export function sanitizeText(text: string): string {
   }
   return sanitized.replace(/\s+/g, " ").trim();
 }
-
-// Sanitize, then clip to maxLen visible code points, ending with an ellipsis
-// if the input was longer.
-//
-// [LAW:dataflow-not-control-flow] One pass over the input; the trailing
-// `.replace(/.$/u, ELLIPSIS)` is the only branch and only fires when we
-// hit the cap. The cap-then-ellipsis is the same pattern error-glyph used
-// pre-extraction (preserved byte-for-byte: visible length stays at maxLen
-// when truncation happens).

@@ -56,31 +56,61 @@ pub fn format_host_bundle_glyph(refusal: &HostBundleRefusal) -> String {
     format!("{BG}{FG}{PREFIX}{words}{RESET}\n")
 }
 
-pub fn format_permanent_glyph(cause: &PermanentCause) -> String {
-    format!("{BG}{FG}{PREFIX}{}{RESET}\n", describe(cause))
+// [LAW:one-source-of-truth] Mirrored by src/render/error-glyph.ts and
+// src/render/statusline-geometry.ts; check-protocol diffs both.
+const UNKNOWN_TERM_COLS: u32 = 80;
+const CLAUDE_STATUSLINE_INSET: u32 = 2;
+
+// [LAW:no-silent-failure] Claude Code cuts a statusline row at the terminal's
+// edge, and a failure names its renderer and turn before its reason, so one
+// long row loses the reason. The words wrap onto as many rows as they need,
+// each inside its own style envelope.
+pub fn format_permanent_glyph(cause: &PermanentCause, term_cols: Option<u32>) -> String {
+    let width = term_cols
+        .unwrap_or(UNKNOWN_TERM_COLS)
+        .saturating_sub(2 * CLAUDE_STATUSLINE_INSET)
+        .max(1) as usize;
+    wrap_words(&format!("{PREFIX}{}", describe(cause)), width)
+        .iter()
+        .map(|row| format!("{BG}{FG}{row}{RESET}\n"))
+        .collect()
 }
 
-// [LAW:no-silent-failure] The daemon's message is carried whole. Its reason
-// comes after the names of the renderer and the turn, so a clip to any fixed
-// length keeps the names and drops the reason.
-fn describe(cause: &PermanentCause) -> String {
-    match cause {
-        PermanentCause::VersionMismatch { client_v, daemon_v } => {
-            format!("protocol mismatch (client v{client_v} ≠ daemon v{daemon_v})")
-        }
-        PermanentCause::BadRequest(msg) => {
-            format!("daemon rejected request: {}", sanitize(msg))
-        }
-        PermanentCause::RenderFailed(msg) => {
-            format!("render failed: {}", sanitize(msg))
-        }
-        PermanentCause::SwitchedOff(msg) => {
-            format!("switched off: {}", sanitize(msg))
-        }
-        PermanentCause::MalformedResponse(msg) => {
-            format!("malformed daemon response: {}", sanitize(msg))
+// Greedy word wrap over code points, the unit the TS mirror counts. A word
+// longer than a row is divided at the row's width.
+fn wrap_words(text: &str, width: usize) -> Vec<String> {
+    let mut rows = Vec::new();
+    let mut row: Vec<String> = Vec::new();
+    let mut used = 0;
+    for word in text.split(' ') {
+        let points: Vec<char> = word.chars().collect();
+        for piece in points.chunks(width) {
+            if !row.is_empty() && used + 1 + piece.len() > width {
+                rows.push(row.join(" "));
+                row.clear();
+                used = 0;
+            }
+            used += usize::from(!row.is_empty()) + piece.len();
+            row.push(piece.iter().collect());
         }
     }
+    rows.push(row.join(" "));
+    rows
+}
+
+// [LAW:single-enforcer] The one place a daemon's message enters the glyph, so
+// the one place it is sanitized.
+fn describe(cause: &PermanentCause) -> String {
+    let (label, message) = match cause {
+        PermanentCause::VersionMismatch { client_v, daemon_v } => {
+            return format!("protocol mismatch (client v{client_v} ≠ daemon v{daemon_v})");
+        }
+        PermanentCause::BadRequest(message) => ("daemon rejected request", message),
+        PermanentCause::RenderFailed(message) => ("render failed", message),
+        PermanentCause::SwitchedOff(message) => ("switched off", message),
+        PermanentCause::MalformedResponse(message) => ("malformed daemon response", message),
+    };
+    format!("{label}: {}", sanitize(message))
 }
 
 // [LAW:single-enforcer] One sanitizing boundary. Daemon error
@@ -197,7 +227,10 @@ mod tests {
         // 0x7F (DEL) round out coverage across the Cc class.
         let injection =
             "verb=danger\u{1B}[0m injected\u{1B}[31m text\u{9B}[0mbypass\u{07}\u{7F} end";
-        let g = format_permanent_glyph(&PermanentCause::BadRequest(injection.to_string()));
+        let g = format_permanent_glyph(
+            &PermanentCause::BadRequest(injection.to_string()),
+            Some(400),
+        );
         // OPEN/TAIL envelope intact.
         assert!(g.starts_with(OPEN), "OPEN envelope broken: {g:?}");
         assert!(g.ends_with(TAIL), "TAIL envelope broken: {g:?}");
@@ -263,7 +296,13 @@ mod tests {
                     .expect("message is a string")
                     .to_string()
             };
-            let output = case["output"].as_str().expect("output is a string");
+            let term_cols = case["termCols"].as_u64().map(|cols| cols as u32);
+            let rows: String = case["rows"]
+                .as_array()
+                .expect("rows is a list")
+                .iter()
+                .map(|row| format!("{OPEN}{}{TAIL}", row.as_str().expect("a row is a string")))
+                .collect();
             let cause = match outcome["cause"].as_str().expect("cause is a string") {
                 "version_mismatch" => PermanentCause::VersionMismatch {
                     client_v: version("clientV"),
@@ -275,10 +314,7 @@ mod tests {
                 "malformed_response" => PermanentCause::MalformedResponse(message()),
                 other => panic!("no permanent cause {other}"),
             };
-            assert_eq!(
-                format_permanent_glyph(&cause),
-                format!("{OPEN}{output}{TAIL}")
-            );
+            assert_eq!(format_permanent_glyph(&cause, term_cols), rows);
         }
     }
 
@@ -298,7 +334,7 @@ mod tests {
             PermanentCause::SwitchedOff(msg()),
             PermanentCause::MalformedResponse(msg()),
         ] {
-            let g = format_permanent_glyph(&cause);
+            let g = format_permanent_glyph(&cause, Some(400));
             // Exactly one trailing newline; no embedded newlines mid-string.
             assert_eq!(g.matches('\n').count(), 1, "{g:?}");
             assert_eq!(g.matches('\r').count(), 0, "{g:?}");
@@ -317,7 +353,7 @@ mod tests {
             PermanentCause::RenderFailed("x".into()),
             PermanentCause::MalformedResponse("x".into()),
         ] {
-            let g = format_permanent_glyph(&cause);
+            let g = format_permanent_glyph(&cause, Some(400));
             assert!(
                 g.starts_with(&format!("{OPEN}⚠ cc-candybar: ")),
                 "missing prefix on {cause:?}: {g:?}"

@@ -4,7 +4,7 @@ import { daemonArgs } from "../../../src/daemon/acquire";
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { RENDER_TIMED_OUT } from "../../../src/outcome-plan";
 import { textOf } from "../../../src/render/frame";
-import { formatPermanentGlyph } from "../../../src/render/error-glyph";
+import { permanentGlyphText } from "../../../src/render/error-glyph";
 import {
   atBarStop,
   startBar,
@@ -284,10 +284,16 @@ test.each(["shared", "independent"] as const)(
           true,
         );
         // A context or config failure carries its stage in the statusline.
-        // The diagnostic formatter can clip the signal name in either form.
+        // The failure wraps to the terminal, so compare its words.
+        const words = (printed: string) =>
+          printed
+            .replace(/\x1b\[[0-9;]*m/g, "")
+            .split(/\s+/)
+            .filter(Boolean)
+            .join(" ");
         const interrupted = ["its context turn: ", "its config turn: "].map(
           (stage) =>
-            formatPermanentGlyph({
+            permanentGlyphText({
               kind: "permanent",
               cause: "render_failed",
               message: `renderer main: ${stage}renderer main killed by SIGKILL`,
@@ -299,9 +305,9 @@ test.each(["shared", "independent"] as const)(
           // supervisor's exact exit reason. A later one sees the down phase.
           if (
             !reply.output.includes(RENDER_TIMED_OUT) &&
-            !interrupted.includes(reply.output)
+            !interrupted.includes(words(reply.output))
           )
-            expect(reply.output).toMatch(
+            expect(words(reply.output)).toMatch(
               /renderer main (?:is down|ended|killed by SIGKILL)/,
             );
         }

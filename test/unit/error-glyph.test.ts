@@ -38,12 +38,13 @@ describe("formatPermanentGlyph (kz8.5 ch.2)", () => {
     },
     { kind: "permanent", cause: "bad_request", message: "nope" },
     { kind: "permanent", cause: "render_failed", message: "boom" },
+    { kind: "permanent", cause: "switched_off", message: "paused" },
     { kind: "permanent", cause: "malformed_response", message: "garbage" },
   ];
 
   test("every cause produces a single-line ANSI-decorated string", () => {
     for (const outcome of allCauses) {
-      const glyph = formatPermanentGlyph(outcome);
+      const glyph = formatPermanentGlyph(outcome, 400);
       expect(glyph.startsWith(`${OPEN}${PREFIX}`)).toBe(true);
       expect(glyph.endsWith(TAIL)).toBe(true);
       // Exactly one \n — the trailing one. No embedded newlines mid-string.
@@ -76,7 +77,7 @@ describe("formatPermanentGlyph (kz8.5 ch.2)", () => {
       kind: "permanent",
       cause: "bad_request",
       message: escapeInjection,
-    });
+    }, 400);
     const body = glyph.slice(OPEN.length, -TAIL.length);
     for (let i = 0; i < body.length; i++) {
       const code = body.charCodeAt(i);
@@ -114,7 +115,7 @@ describe("formatPermanentGlyph (kz8.5 ch.2)", () => {
         kind: "permanent",
         cause: "render_failed",
         message,
-      });
+      }, 400);
       // Exactly one \n total — the trailing one from the ANSI reset tail.
       expect(glyph.split("\n").length).toBe(2);
       expect(glyph.endsWith(TAIL)).toBe(true);
@@ -199,7 +200,7 @@ describe("VERSION_MISMATCH wire → permanent outcome → glyph", () => {
     expect(outcome.clientV).toBe(PROTOCOL_VERSION);
     expect(outcome.daemonV).toBe(daemonV);
 
-    const glyph = formatPermanentGlyph(outcome);
+    const glyph = formatPermanentGlyph(outcome, 400);
     expect(glyph).toContain(`client v${PROTOCOL_VERSION}`);
     expect(glyph).toContain(`daemon v${daemonV}`);
     expect(glyph.startsWith(OPEN)).toBe(true);

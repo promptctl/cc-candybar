@@ -21,7 +21,8 @@ import { formatPermanentGlyph } from "../../../src/render/error-glyph";
 interface Cases {
   readonly glyph: readonly {
     readonly outcome: PermanentOutcome;
-    readonly output: string;
+    readonly termCols: number | null;
+    readonly rows: readonly string[];
   }[];
   readonly sanitize: readonly {
     readonly input: string;
@@ -46,14 +47,18 @@ const escaped = (s: string): string =>
     (ch) => `\\u${ch.codePointAt(0)!.toString(16).padStart(4, "0")}`,
   );
 
-test.each(CASES.glyph.map((c) => [escaped(c.output), c] as const))(
-  'formatPermanentGlyph "%s"',
-  (_, { outcome, output }) => {
-    expect(formatPermanentGlyph(outcome)).toBe(
-      `${DIAGNOSTIC_ERROR_BG}${DIAGNOSTIC_ERROR_FG}${output}${ANSI_RESET}\n`,
-    );
-  },
-);
+test.each(
+  CASES.glyph.map((c) => [escaped(c.rows.join(" / ")), c.termCols, c] as const),
+)('formatPermanentGlyph "%s" at %s columns', (_, __, { outcome, termCols, rows }) => {
+  expect(formatPermanentGlyph(outcome, termCols ?? undefined)).toBe(
+    rows
+      .map(
+        (row) =>
+          `${DIAGNOSTIC_ERROR_BG}${DIAGNOSTIC_ERROR_FG}${row}${ANSI_RESET}\n`,
+      )
+      .join(""),
+  );
+});
 
 test.each(CASES.sanitize.map((c) => [escaped(c.input), c] as const))(
   'sanitizeText "%s"',

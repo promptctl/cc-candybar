@@ -314,8 +314,8 @@ describe("wire trust boundary: unknown error codes (kz8.5 followup)", () => {
   // type. The trust boundary in interpretResponse() narrows each field
   // explicitly; these tests pin that narrowing's behavior against adversarial
   // shapes that would otherwise propagate `undefined` or wrong-typed values
-  // into ClientOutcome and crash downstream code (e.g. truncate() iterating
-  // a non-string message).
+  // into ClientOutcome and crash downstream code (e.g. the glyph's sanitizer
+  // iterating a non-string message).
 
   test("non-string error field is replaced with a safe fallback message", () => {
     const outcome = outcomeOf({
@@ -413,7 +413,11 @@ describe("planOutcome decides kick vs. no-kick per variant (kz8.5 chunk 1+4)", (
   // identically and the spiral repeats.
 
   test("ok outcome returns the daemon output, no kick, no debug message", () => {
-    const plan = planOutcome({ kind: "ok", value: "rendered statusline\n" }, undefined);
+    const plan = planOutcome(
+      { kind: "ok", value: "rendered statusline\n" },
+      undefined,
+      undefined,
+    );
     expect(plan.kick).toBe(false);
     expect(plan.output).toBe("rendered statusline\n");
     // The happy path carries no debug message — nothing for the caller to log.
@@ -428,6 +432,7 @@ describe("planOutcome decides kick vs. no-kick per variant (kz8.5 chunk 1+4)", (
     for (const cause of transientCauses) {
       const plan = planOutcome(
         { kind: "transient", cause, message: "anything" },
+        undefined,
         undefined,
       );
       expect(plan.kick).toBe(true);
@@ -449,6 +454,7 @@ describe("planOutcome decides kick vs. no-kick per variant (kz8.5 chunk 1+4)", (
     const plan = planOutcome(
       { kind: "busy", phase: "deadline", message: "request exceeded its budget" },
       stateHome,
+      undefined,
     );
     expect(plan).toMatchObject({
       kick: false,
@@ -465,7 +471,7 @@ describe("planOutcome decides kick vs. no-kick per variant (kz8.5 chunk 1+4)", (
       { kind: "permanent", cause: "malformed_response", message: "x" },
     ];
     for (const outcome of permanentOutcomes) {
-      const plan = planOutcome(outcome, undefined);
+      const plan = planOutcome(outcome, undefined, undefined);
       expect(plan.kick).toBe(false);
       // The output carries the diagnostic glyph rather than a blank line —
       // the user sees what went wrong directly in the statusline.
