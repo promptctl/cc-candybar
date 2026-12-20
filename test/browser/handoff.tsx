@@ -2,7 +2,7 @@ import { Terminal } from "@xterm/xterm";
 import type { Display, Guide } from "../../site/guide-api";
 import { inkedBar } from "../../site/ui/bar";
 import { animateWindow } from "../../site/ui/presentation";
-import { nextFrame, until } from "./runner";
+import { awaited, nextFrame, until } from "./runner";
 import { center, openWorkspace } from "./workspace";
 
 const origin = "https://example.org/";
@@ -267,7 +267,7 @@ export async function switchRenderers(guide: Guide) {
       const written = Promise.withResolvers<void>();
       const display = { ...current.display, commit: () => written.resolve() };
       shell.draw({ display, time: null, width }, false, width);
-      await written.promise;
+      await awaited("xterm commits the held write", written.promise);
       return display;
     }
     await deliver();
@@ -283,7 +283,7 @@ export async function switchRenderers(guide: Guide) {
       } else write.call(this, bytes, done);
     };
     shell.write("Gate reopened");
-    const finish = await caret.promise;
+    const finish = await awaited("xterm yields after parsing the footer", caret.promise);
     window.requestAnimationFrame = schedule;
     resume.resolve();
     await until("the terminal shows Gate reopened", () => rows.textContent!.includes("Gate reopened"));

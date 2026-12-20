@@ -78,10 +78,11 @@ export async function recovery() {
     }
     if (used !== 6) throw Error("The response blocked the neighboring control");
   } finally {
+    // The layer closes on the phase's clock, cancelling a frame it asked of it.
+    root.unmount();
+    host.remove();
     performance.now = real.now;
     window.requestAnimationFrame = real.request;
     window.cancelAnimationFrame = real.cancel;
-    root.unmount();
-    host.remove();
   }
 }

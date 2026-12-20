@@ -9,7 +9,7 @@ import { Player } from "../../site/ui/player";
 import { Picker, type Selection } from "../../site/ui/inspect";
 import { Terminal as Workspace, type WorkspaceOptions } from "../../site/ui/terminal";
 
-import type { Point } from "./runner";
+import { awaited, type Point } from "./runner";
 export const middle = ({ x, y, width, height }: DOMRect): Point => ({ x: x + width / 2, y: y + height / 2 });
 export const center = (box: DOMRect) => {
   const { x, y } = middle(box);
@@ -96,7 +96,7 @@ export async function openWorkspace(guide: Guide, width: number) {
     reported.add(check);
     try {
       check();
-      return await painted.promise;
+      return await awaited("the viewport publishes the display", painted.promise);
     } finally {
       stop();
       reported.delete(check);

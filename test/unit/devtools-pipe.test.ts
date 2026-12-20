@@ -1,5 +1,5 @@
 import { PassThrough, Writable } from "node:stream";
-import { devtoolsPipe, type DevtoolsMessage } from "../../test/helpers/devtools-pipe";
+import { devtoolsPipe, type DevtoolsEvent } from "../../test/helpers/devtools-pipe";
 
 // [LAW:behavior-not-structure] The DevTools Protocol as the Chrome tier's
 // runner speaks it over Chrome's pipe: commands answered by id however
@@ -35,7 +35,7 @@ test("answers reach their commands by id, however Chrome chunks them", async () 
 
 test("an event reaches the listeners, and a refused command fails with Chrome's reason", async () => {
   const { devtools, say, frame } = chrome();
-  const events: DevtoolsMessage[] = [];
+  const events: DevtoolsEvent[] = [];
   devtools.listen((event) => events.push(event));
   const refused = devtools.send("Page.navigate", { url: "x" });
   say(frame({ method: "Page.lifecycleEvent", params: { name: "load" }, sessionId: "tab" }), frame({ id: 1, error: { message: "Invalid URL" } }));
@@ -78,4 +78,13 @@ test("a message the protocol cannot hold ends the session with what it was", asy
   const pending = stray.devtools.send("Page.enable");
   stray.say(stray.frame({ id: 9, result: {} }));
   await expect(pending).rejects.toThrow('Chrome answered a command it was not sent: {"id":9');
+});
+
+test("the session's user can end it with a reason, as a crashed page does", async () => {
+  const { devtools } = chrome();
+  const waiting = devtools.send("Runtime.evaluate", { expression: "landing", awaitPromise: true });
+  devtools.end(Error("The page crashed"));
+  await expect(waiting).rejects.toThrow("The page crashed");
+  await expect(devtools.ended).resolves.toThrow("The page crashed");
+  await expect(devtools.send("Page.enable")).rejects.toThrow("The page crashed");
 });

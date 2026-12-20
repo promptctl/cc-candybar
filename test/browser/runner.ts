@@ -5,8 +5,9 @@ import { ANSWER, BINDING, LANDING, type Answer, type Command } from "./runner-wi
 
 const page = window as unknown as Record<string, unknown>;
 
-// The page's run. The runner awaits it once the page has loaded, reports
-// the text it settles to, and fails with the error it rejects with.
+// The page's run, set as the page's script runs: the runner reads it once the
+// page has loaded, reports the text it settles to, and fails with the error
+// it rejects with.
 export function land(run: Promise<string>) {
   page[LANDING] = run;
 }
@@ -62,9 +63,17 @@ export const nextFrame = () => new Promise<number>(requestAnimationFrame);
 // [LAW:no-ambient-temporal-coupling] A wait on what the page produces ends
 // when its condition holds, checked at each rendering update, or when its
 // test ends and the runner closes the page: never at a budget of its own.
-// It says what it waits for, so the page's log shows every wait it reached
-// and a run its test's end cut off names the one it stood in.
+// Every wait says what it waits for, so the page's log shows every wait it
+// reached and a run its test's end cut off names the one it stood in.
 export async function until(what: string, ok: () => boolean) {
-  console.info("waiting until " + what);
+  announce(what);
   while (!ok()) await nextFrame();
 }
+
+// A wait on a promise the page settles, named as `until` names its wait.
+export function awaited<T>(what: string, promise: Promise<T>): Promise<T> {
+  announce(what);
+  return promise;
+}
+
+const announce = (what: string) => console.info("waiting until " + what);

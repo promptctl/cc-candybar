@@ -149,11 +149,11 @@ async function operate(guide: Guide, width: number) {
     prompt.focus();
     const inked = () => Array.from(links.querySelectorAll<HTMLElement>("[data-ink]"), span => getComputedStyle(span).color).join();
     const first = inked();
-    // The check samples painted frames until the wheel has moved and ten
-    // frames have been checked: the sample, not a budget.
+    // The check samples painted frames until the wheel has moved, then ten
+    // frames of it moving: the sample, not a budget.
     let moved = false;
     console.info(`checking painted frames until the wheel moves at ${width} columns`);
-    for (let frame = 0; !(moved && frame >= 10); frame++) {
+    for (let sampled = 0; sampled < 10; sampled += moved ? 1 : 0) {
       await nextFrame();
       moved ||= inked() !== first;
       for (const button of links.querySelectorAll<HTMLButtonElement>("button:enabled")) {

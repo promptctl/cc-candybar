@@ -13,6 +13,7 @@ import {
   prepareIsolatedDaemonEnv,
   spawnDaemonWithEnv,
 } from "../../helpers/spawn-isolated-daemon";
+import { logLines } from "../../../scripts/lib/daemon/log";
 import { atTestEnd, eventually, testDir } from "../../helpers/test-end";
 
 const run = promisify(execFile);
@@ -124,12 +125,8 @@ test("a Muse session's bar pane opens over its tmux pane", async () => {
       .filter(Boolean)
       .map((row) => row.split(" "));
   // The daemon's last lines that `keep` picks, for a wait that never held.
-  const daemonSaid = (keep: (line: string) => boolean, count: number) => {
-    const logPath = path.join(daemonEnv.stateDir, "daemon.log");
-    return fs.existsSync(logPath)
-      ? fs.readFileSync(logPath, "utf8").split("\n").filter(keep).slice(-count).join("\n")
-      : "(no daemon log)";
-  };
+  const daemonSaid = (keep: (line: string) => boolean, count: number) =>
+    logLines(daemonEnv.env).filter(keep).slice(-count).join("\n");
   let panes: string[][] = [];
   let barPane = "";
   await eventually(
@@ -146,8 +143,7 @@ test("a Muse session's bar pane opens over its tmux pane", async () => {
   // typing before the next capture. Check the delivered decisions so a
   // direct first paint cannot satisfy the settled-text assertion alone.
   const paneEvents = () =>
-    fs.readFileSync(path.join(daemonEnv.stateDir, "daemon.log"), "utf8")
-      .split("\n")
+    logLines(daemonEnv.env)
       .filter((line) => line.includes("terminal startup ") && line.includes("lane=pane "))
       .map((line) => line.split(" ").at(-1))
       .filter((event) => event === "started" || event === "settled");

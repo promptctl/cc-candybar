@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
 import { context } from "esbuild";
 import { ANSWER, BINDING, LANDING, type Answer, type Command } from "../browser/runner-wire";
-import { devtoolsPipe, type DevtoolsMessage } from "./devtools-pipe";
+import { devtoolsPipe, type DevtoolsEvent } from "./devtools-pipe";
 import { quotedInFailure, testDir, untilTestEnds } from "./test-end";
 
 const chrome =
@@ -32,9 +32,9 @@ type Exception = { text: string; exception?: Remote };
 type Evaluated = { result: Remote; exceptionDetails?: Exception };
 
 // [LAW:parse-dont-validate] exception: Chrome is the protocol's one writer,
-// so the runner reads its messages in the shapes the protocol documents. A
-// message of another shape fails at the read that uses it, inside the run
-// its test reports.
+// so the runner reads its answers and events in the shapes the protocol
+// documents. One of another shape fails at the read that uses it, inside
+// the run its test reports.
 // The page's events the runner reads, by their DevTools Protocol names.
 type PageEvent =
   | { method: "Page.lifecycleEvent"; params: { name: string; loaderId: string } }
@@ -115,13 +115,14 @@ export async function runChrome(site: string, page: Page): Promise<string> {
 
 // [LAW:no-ambient-temporal-coupling] The run ends with the session it runs
 // on. Every wait of the page's opening and landing, events included, ends
-// when Chrome's session ends, when the page's renderer crashes, or when an
-// answer cannot reach the page that asked, so the runner's release always
-// follows Chrome's end, never a wait it left behind.
+// when Chrome's session ends, and a renderer that crashes or an answer that
+// cannot reach the page that asked ends the session. So the runner's release
+// always follows Chrome's end, never a wait it left behind.
 async function drive(devtools: ReturnType<typeof devtoolsPipe>, url: string, log: string[]): Promise<string> {
-  const broken = Promise.withResolvers<never>();
-  void devtools.ended.then(broken.reject);
-  return Promise.race([broken.promise, open(devtools, url, log, broken.reject)]);
+  const ended = devtools.ended.then((reason): never => {
+    throw reason;
+  });
+  return Promise.race([ended, open(devtools, url, log)]);
 }
 
 // Opens the page in a tab of its own, answers the commands it sends, and
@@ -130,7 +131,6 @@ async function open(
   devtools: ReturnType<typeof devtoolsPipe>,
   url: string,
   log: string[],
-  broken: (reason: Error) => void,
 ): Promise<string> {
   const { targetId } = (await devtools.send("Target.createTarget", { url: "about:blank" })) as { targetId: string };
   const { sessionId } = (await devtools.send("Target.attachToTarget", { targetId, flatten: true })) as { sessionId: string };
@@ -140,7 +140,7 @@ async function open(
   // frame's stands in for the page's, whichever order they arrive in.
   const loads = new Map<string, PromiseWithResolvers<void>>();
   const load = (loaderId: string) => loads.get(loaderId) ?? loads.set(loaderId, Promise.withResolvers()).get(loaderId)!;
-  devtools.listen((message: DevtoolsMessage) => {
+  devtools.listen((message: DevtoolsEvent) => {
     // The browser's own events and other targets' are not this page's.
     if (message.sessionId !== sessionId) return;
     const event = message as PageEvent;
@@ -154,9 +154,9 @@ async function open(
       case "Log.entryAdded":
         return void log.push(`chrome ${event.params.entry.level} (${event.params.entry.source}): ${event.params.entry.text} ${event.params.entry.url ?? ""}`.trimEnd());
       case "Inspector.targetCrashed":
-        return broken(Error(`The page at ${url} crashed`));
+        return devtools.end(Error(`The page at ${url} crashed`));
       case "Runtime.bindingCalled":
-        return void answer(JSON.parse(event.params.payload) as Command, event.params.executionContextId).catch(broken);
+        return void answer(JSON.parse(event.params.payload) as Command, event.params.executionContextId).catch(devtools.end);
     }
   });
   // A command's answer goes back to the page that asked. A command Chrome
