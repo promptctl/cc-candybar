@@ -4,15 +4,22 @@
     {
       "version": "pr-1199",
       "ref": "refs/pull/1199/merge",
-      "sha": "e3b645152bbeee6ea4864ee55aaff8b18f3f024f",
-      "timestamp": "2026-12-20T16:41:54.684Z",
+      "sha": "fa70c815d1d0423179c9078ee6b55e1c1f654ec2",
+      "timestamp": "2026-12-20T17:09:40.285Z",
       "commits": [
         {
-          "sha": "e3b645152bbeee6ea4864ee55aaff8b18f3f024f",
+          "sha": "fa70c815d1d0423179c9078ee6b55e1c1f654ec2",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T16:40:27Z",
-          "message": "Merge ebc58e7b02ec106e199ceb36f334df9d36e3d033 into 942ea8ca1d10e0eceffdd70e404c3803d2a0a5e3\n"
+          "timestamp": "2026-12-20T17:07:48Z",
+          "message": "Merge e9e23a7fd9f3cc6b879f81faeacc8e30dbb35ca1 into 942ea8ca1d10e0eceffdd70e404c3803d2a0a5e3\n"
+        },
+        {
+          "sha": "e9e23a7fd9f3cc6b879f81faeacc8e30dbb35ca1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T10:07:37-07:00",
+          "message": "test(motion): every recovery on the built page is the service's own report, and a landing yields to newer evidence\n\nThe regression now runs from the healthy service, so Boot, Tests and\n/health wash together. The step that overrode the report to draw a green\n/health beside failing tests is gone: the example service cannot report\nthat pair, since a missing heading degrades /health by design.\n\nAn undo at a landing's peak puts /health back on its line at once and\nleaves none of the landing's reflection. Light outside the readings now\nfails every exact step, which catches an unclipped wash at the first save.\n\nThe phases share one reading of the light layer. Its scale is the layer's\nown transform: canvas width over CSS width drifted from it by a pixel\nacross the bar. Timings derive from the response's own durations.\n"
         },
         {
           "sha": "ebc58e7b02ec106e199ceb36f334df9d36e3d033",
