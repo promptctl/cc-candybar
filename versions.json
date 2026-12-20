@@ -2,122 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1175",
-      "ref": "refs/pull/1175/merge",
-      "sha": "21698dc8c5f7b8b7322ab6efc99f49d92e0823ae",
-      "timestamp": "2026-12-20T02:16:24.845Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "612cf1316861f46363d9a4451ce1c507879f88dc",
+      "timestamp": "2026-12-20T02:20:29.477Z",
       "commits": [
         {
-          "sha": "21698dc8c5f7b8b7322ab6efc99f49d92e0823ae",
+          "sha": "612cf1316861f46363d9a4451ce1c507879f88dc",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T02:14:35Z",
-          "message": "Merge dbc6affe28e4ecdd35abf4b3f4b1722add643fe8 into 44dd98eebd8b50bf37fca4216a6a603bfee2eb9c\n"
-        },
-        {
-          "sha": "dbc6affe28e4ecdd35abf4b3f4b1722add643fe8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T19:14:22-07:00",
-          "message": "test(webkit): delete the recorded window session replay\n\nThe replay compared headless Chrome with a checked-in recording of a\nnative panel session. The recording was a second copy of the menu's\ncontents, so any change to the menu left it stale and only a visible\nrun on an unlocked Mac could record it again.\n\nThe live WebKit tests keep their assertions and no longer write\nrecordings to disk.\n"
-        },
-        {
-          "sha": "3656bdb3111a8b102590be6b3ca93a2342c92678",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T18:54:51-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into webkit-background-draws\n"
-        },
-        {
-          "sha": "647cd88df6f73f9de5514b423660bdc8d1a5553f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T18:54:50-07:00",
-          "message": "fix(webkit): say what the daemon hears of a returning panel\n\nNative keeps covered between itself and its page, so the daemon hears a\nreturning panel as hidden. Its row reservation and its comment no longer\nname a state it is never told, and the schedule's law marker is back.\n"
-        },
-        {
-          "sha": "83e26e674d59c85171f928ca06c556fb8f485526",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T21:53:51-07:00",
-          "message": "fix(webkit): retire the previous placement while fitting a new grid\n\nGive stacking both fit and return ownership. Hold both replies in the WindowServer test and release the old drawing while the replacement grid is still pending. Only an opaque cover can hide all the pixels.\n\nKeep covered local to the paired page so the control stream also works with existing daemons. Recapture the session with the new fitting sequence.\n"
-        },
-        {
-          "sha": "ed9c1d45cff4e547e7cc65dd41360fdb83d80122",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T21:53:51-07:00",
-          "message": "fix(webkit): release terminal rows while a panel is idle\n\nDerive row demand and visibility from the follower’s presence. Keep the measurement for a replacement follower without padding terminal replies during a hidden interval or a restart.\n"
-        },
-        {
-          "sha": "e6e9f4730925d57f4bacfe55486e1ce80549a1a5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T21:53:50-07:00",
-          "message": "fix(webkit): keep the remaining hold and the departing meter\n\nSchedule the next frame at its existing deadline through cover and document visibility changes. Preserve the motion bitmap while stopping its clock, and let the renderer supply its departure choice after a hold.\n"
-        },
-        {
-          "sha": "d16aad273bad13977c7afeeba6f4ce6d1b1ab1b0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T21:41:14-07:00",
-          "message": "fix(webkit): tie placement to the current fit and return request\n\nA placement names its viewer and cell bounds together. Only a returning panel has a drawing acknowledgement, and only the current fit can release placement, including when the grid changes back to a previous size.\n"
-        },
-        {
-          "sha": "d215d838bf707365490205847caf3ffab14c9a1f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T21:41:14-07:00",
-          "message": "refactor(webkit): keep panel events and geometry with their attachment\n\nGive each attachment its own sequence and last height. A new panel in the same session starts fresh, and callbacks retained from a retired panel no longer identify the live one. Use the same owner check for child updates and disposal.\n"
-        },
-        {
-          "sha": "85b017310c60faa547223c15d21d510c8bebfdd9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T21:41:06-07:00",
-          "message": "Merge main into WebKit background draws and preserve native row sizing\n\nKeep the panel phase and row reservation on the same sample. Only a live view runs the shared animation clock. Coalesce view changes while active and settle the latest sample before a hidden panel returns.\n\nCompile the native test helper with all of its sources, measure glyphs in the bottom-anchored viewport, and recapture the WebKit session against the combined renderer.\n"
-        },
-        {
-          "sha": "9ef211421220b8a61e3c329b650106a110fb79bb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T08:33:15-07:00",
-          "message": "fix(webkit): a returning panel reads a view time has moved on and paints it\n\nA sample is current for the input counted when it was taken, until the\nmoment its frame says it next changes. A panel asked to return after time\nalone has moved its view on (a clock, an elapsed timer) reads it again\nbefore it answers, so native never orders it in over an old picture. The\nclock tick still defers only to owed input, because a view that time moved\non is the clock's to paint.\n\nA page that keeps its view current also paints it, so a returning panel\nshows its painted picture before its clock starts. An idle page paints and\nrefits nothing until it is asked to return.\n\nNative: a fully transparent window is no cover. The resolve comment no\nlonger claims an ordered-in panel is always seen. The panel's presence sink\nhas no silent default.\n\nThe wheel check changes cell metrics while the panel is ordered out (no\npaint), then advances the owner's clock an hour with no input and asks the\npanel to return: it reads its view again and paints. Reverting to\ninput-only staleness fails it.\n"
-        },
-        {
-          "sha": "ae5f361b9d10eb9a96b7500ba1f3e1b2b07aa14f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T08:07:34-07:00",
-          "message": "fix(webkit): keep an away panel's canvas fitted and test the return handshake\n\nA frozen panel is now its own phase, whose display the handoff owns. Every\nother phase refits the canvas painter when the bar's geometry changes, so a\npanel native orders back in after a resize or font zoom shows its picture at\nits current size. Hover, press and the departing freeze read the duty table\ninstead of the raw freeze.\n\nNative: the statusline-covered order is named for the statusline, so the\npage's covered state keeps one meaning. A normal window whose bounds can't be\nread still stands above the terminal. The AppKit/WindowServer flip is one\nfunction. The standalone panel waits for its first frame before ordering in,\nas it did before.\n\nThe stacking check now holds each page reply, showing a returning panel stays\nout until its page answers and that an answer for an earlier return orders\nnothing in. The wheel check covers a refit while ordered out, and fails when\nthe panel can't present instead of skipping.\n"
-        },
-        {
-          "sha": "2b9af944b524b4d94c5d49e77c03b85196296828",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:32:29-07:00",
-          "message": "docs(webkit): say why the panel refresh is a message task\n"
-        },
-        {
-          "sha": "30bc87f58334825204bbe53249e83586979021bc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:31:54-07:00",
-          "message": "fix(webkit): derive panel display work from one phase and return panels drawn\n\nReview of #1175 found hidden-panel suspension enforced as a check pasted into\nabout eight places, and a covered or ordered-out panel shown again before its\npage caught up.\n\nThe engine now holds native presence, the handoff freeze and the sampled view\nas MobX boxes, and one pure function derives the panel's phase (idle, current\nor live). A duty table says whether that phase samples and runs the clock.\nEvery site reads it: one settle function samples, a layout effect owns the\nclock, and the motion layer and preview follow the clock. A change counter\ncompared with the sample's token replaces the pending flag, the height\nsentinel and the per-site guards. Presses are no longer refused.\n\nNative now orders a panel out when normal windows cover its whole statusline,\nas it already did when the terminal left. It orders a panel back in only after\nthe page has drawn for that return, by sending the new covered state and\nwaiting for the page's reply. A covered panel, still ordered in but not\npresenting, keeps its view current without a clock. One Return enum replaces\nthe presented and contentReady flags.\n"
-        },
-        {
-          "sha": "e916784a8117371485483c5757c94564db72ee9a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T06:31:13-07:00",
-          "message": "Merge main into WebKit background draws and recapture the native replay\n\nThe new About button changes the fitted runs. The WebKit scheduler changes which callbacks fire before a panel is ready. Record both from the combined build in a private test terminal.\n"
-        },
-        {
-          "sha": "8b869d6df5339f07bf0b35abc7bb0dfbb80c622a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T02:58:21-07:00",
-          "message": "fix(webkit): stop redrawing hidden panels after initial sizing\n\nKeep terminal rendering independent of panel visibility. Admit display updates until placement has a positive row count, then skip hidden work both when posting a task and when delivering it. Refresh synchronously on native reveal so a click sees current controls.\n\nExercise queued updates, initial placement, covered panels and first presses in WebKit. Recapture the native session for strict browser replay.\n\nLit: brandon-window-apps-tz22.68n\n"
+          "timestamp": "2026-12-19T19:18:37-07:00",
+          "message": "fix(webkit): stop redrawing hidden panels after initial sizing (#1175)\n\n* fix(webkit): stop redrawing hidden panels after initial sizing\n\nKeep terminal rendering independent of panel visibility. Admit display updates until placement has a positive row count, then skip hidden work both when posting a task and when delivering it. Refresh synchronously on native reveal so a click sees current controls.\n\nExercise queued updates, initial placement, covered panels and first presses in WebKit. Recapture the native session for strict browser replay.\n\nLit: brandon-window-apps-tz22.68n\n\n* fix(webkit): derive panel display work from one phase and return panels drawn\n\nReview of #1175 found hidden-panel suspension enforced as a check pasted into\nabout eight places, and a covered or ordered-out panel shown again before its\npage caught up.\n\nThe engine now holds native presence, the handoff freeze and the sampled view\nas MobX boxes, and one pure function derives the panel's phase (idle, current\nor live). A duty table says whether that phase samples and runs the clock.\nEvery site reads it: one settle function samples, a layout effect owns the\nclock, and the motion layer and preview follow the clock. A change counter\ncompared with the sample's token replaces the pending flag, the height\nsentinel and the per-site guards. Presses are no longer refused.\n\nNative now orders a panel out when normal windows cover its whole statusline,\nas it already did when the terminal left. It orders a panel back in only after\nthe page has drawn for that return, by sending the new covered state and\nwaiting for the page's reply. A covered panel, still ordered in but not\npresenting, keeps its view current without a clock. One Return enum replaces\nthe presented and contentReady flags.\n\n* docs(webkit): say why the panel refresh is a message task\n\n* fix(webkit): keep an away panel's canvas fitted and test the return handshake\n\nA frozen panel is now its own phase, whose display the handoff owns. Every\nother phase refits the canvas painter when the bar's geometry changes, so a\npanel native orders back in after a resize or font zoom shows its picture at\nits current size. Hover, press and the departing freeze read the duty table\ninstead of the raw freeze.\n\nNative: the statusline-covered order is named for the statusline, so the\npage's covered state keeps one meaning. A normal window whose bounds can't be\nread still stands above the terminal. The AppKit/WindowServer flip is one\nfunction. The standalone panel waits for its first frame before ordering in,\nas it did before.\n\nThe stacking check now holds each page reply, showing a returning panel stays\nout until its page answers and that an answer for an earlier return orders\nnothing in. The wheel check covers a refit while ordered out, and fails when\nthe panel can't present instead of skipping.\n\n* fix(webkit): a returning panel reads a view time has moved on and paints it\n\nA sample is current for the input counted when it was taken, until the\nmoment its frame says it next changes. A panel asked to return after time\nalone has moved its view on (a clock, an elapsed timer) reads it again\nbefore it answers, so native never orders it in over an old picture. The\nclock tick still defers only to owed input, because a view that time moved\non is the clock's to paint.\n\nA page that keeps its view current also paints it, so a returning panel\nshows its painted picture before its clock starts. An idle page paints and\nrefits nothing until it is asked to return.\n\nNative: a fully transparent window is no cover. The resolve comment no\nlonger claims an ordered-in panel is always seen. The panel's presence sink\nhas no silent default.\n\nThe wheel check changes cell metrics while the panel is ordered out (no\npaint), then advances the owner's clock an hour with no input and asks the\npanel to return: it reads its view again and paints. Reverting to\ninput-only staleness fails it.\n\n* refactor(webkit): keep panel events and geometry with their attachment\n\nGive each attachment its own sequence and last height. A new panel in the same session starts fresh, and callbacks retained from a retired panel no longer identify the live one. Use the same owner check for child updates and disposal.\n\n* fix(webkit): tie placement to the current fit and return request\n\nA placement names its viewer and cell bounds together. Only a returning panel has a drawing acknowledgement, and only the current fit can release placement, including when the grid changes back to a previous size.\n\n* fix(webkit): keep the remaining hold and the departing meter\n\nSchedule the next frame at its existing deadline through cover and document visibility changes. Preserve the motion bitmap while stopping its clock, and let the renderer supply its departure choice after a hold.\n\n* fix(webkit): release terminal rows while a panel is idle\n\nDerive row demand and visibility from the follower’s presence. Keep the measurement for a replacement follower without padding terminal replies during a hidden interval or a restart.\n\n* fix(webkit): retire the previous placement while fitting a new grid\n\nGive stacking both fit and return ownership. Hold both replies in the WindowServer test and release the old drawing while the replacement grid is still pending. Only an opaque cover can hide all the pixels.\n\nKeep covered local to the paired page so the control stream also works with existing daemons. Recapture the session with the new fitting sequence.\n\n* fix(webkit): say what the daemon hears of a returning panel\n\nNative keeps covered between itself and its page, so the daemon hears a\nreturning panel as hidden. Its row reservation and its comment no longer\nname a state it is never told, and the schedule's law marker is back.\n\n* test(webkit): delete the recorded window session replay\n\nThe replay compared headless Chrome with a checked-in recording of a\nnative panel session. The recording was a second copy of the menu's\ncontents, so any change to the menu left it stale and only a visible\nrun on an unlocked Mac could record it again.\n\nThe live WebKit tests keep their assertions and no longer write\nrecordings to disk."
         }
       ]
     },
@@ -191,21 +86,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-19T09:59:11-07:00",
           "message": "Test menu capabilities across state, DSL and rendering\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "44dd98eebd8b50bf37fca4216a6a603bfee2eb9c",
-      "timestamp": "2026-12-19T06:15:12.200Z",
-      "commits": [
-        {
-          "sha": "44dd98eebd8b50bf37fca4216a6a603bfee2eb9c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T23:10:14-07:00",
-          "message": "feat(menu): Nerd Font icons for the About and Debug menus (#1177)\n\n* feat(menu): Nerd Font icons for the About and Debug menus\n\nAbout's button draws nf-cod-debug_continue_small (U+EBE0) in place of ⁈,\nand Debug's fold-out reads nf-oct-bug (U+F46F) before its name.\n\nThe glyphs live in a leaf module with no imports, so the browser handoff\ntest can click the About button by the same constant the menu draws\ninstead of retyping the character.\n\n* Centralize shared glyphs and simplify Debug controls\n\n* Regenerate menu and frame byte snapshots"
         }
       ]
     },
