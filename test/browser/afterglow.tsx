@@ -2,10 +2,7 @@ import { click, drag, key, typed, until, type Point } from "./runner";
 
 // The phase runs on the built homepage, which boots itself, so it reads the
 // page only through its DOM and moves it through the browser's trusted
-// input, with two exceptions that stand outside what it proves: the font
-// size is chosen by setting the select and announcing its change, since a
-// native select's keys differ between platforms, and /health takes focus
-// programmatically before the trusted Enter, since the terminal keeps Tab.
+// input, except for the two steps marked as exceptions where they happen.
 
 const centre = (element: Element): Point => {
   const { x, y, width, height } = element.getBoundingClientRect();
@@ -29,6 +26,9 @@ async function press(element: Element) {
 }
 
 // A choice in a select, as the browser reports it to the page.
+// [LAW:verifiable-goals] exception: set and announced, not chosen by trusted
+// keys, since a native select's keys differ between platforms; the font
+// change is a context here, and what it leaves the bar is what is proven.
 function choose(select: HTMLSelectElement, value: string) {
   select.value = value;
   if (select.selectedOptions[0]?.value !== value) throw Error(`The font size has no option ${JSON.stringify(value)}`);
@@ -66,7 +66,7 @@ export async function afterglow() {
     for (const node of records.flatMap(record => Array.from(record.addedNodes)))
       if (node.nodeType === Node.TEXT_NODE) told.push(node.textContent!);
   }).observe(notice(), { childList: true });
-  const ran = (since: number) => told.slice(since).filter(text => text.startsWith("Activated "));
+  const activations = () => told.filter(text => text.startsWith("Activated "));
 
   // The visitor's draft waits in the prompt through every context.
   const terminal = lab.querySelector(".xterm")!;
@@ -75,13 +75,22 @@ export async function afterglow() {
   await typed(draft);
   await until("the draft in the prompt", () => terminal.querySelector(".xterm-rows")!.textContent!.includes(draft));
 
+  // [LAW:no-ambient-temporal-coupling] Every press is on /health, so the
+  // page has run exactly one /health action per press so far. Counting the
+  // totals, not one press's window, charges an activation that lands late,
+  // between presses, to the next count instead of letting it slip by.
+  let presses = 0;
+  function accounted(when: string) {
+    const ran = activations();
+    if (ran.length !== presses || ran.some(text => !text.includes("/health")))
+      throw fail(`${when}, ${presses} presses on /health had run ${ran.length} actions; the page last told ${JSON.stringify(told.slice(-4))}`);
+  }
   async function activated(what: string, act: () => Promise<unknown>) {
     const since = told.length;
+    presses += 1;
     await act();
     await until(what + " to tell its outcome", () => told.length > since);
-    const actions = ran(since);
-    if (actions.length !== 1 || !actions[0]!.includes("/health"))
-      throw fail(`${what} ran ${JSON.stringify(actions)}; the page told ${JSON.stringify(told.slice(since))}`);
+    accounted("After " + what);
   }
 
   // [LAW:one-source-of-truth] Where the bar belongs is where the terminal
@@ -151,6 +160,8 @@ export async function afterglow() {
       return !now;
     });
     await activated(`a click on /health ${context}`, () => press(health()!));
+    // [LAW:verifiable-goals] exception: focus is given, not reached by Tab,
+    // since the terminal keeps Tab; the trusted Enter is what is proven.
     health()!.focus();
     await activated(`Enter on /health ${context}`, () => key("Enter"));
     const terminals = lab.querySelectorAll(".xterm");
@@ -161,15 +172,20 @@ export async function afterglow() {
   // A minimized window answers a press only on its title strip: where its
   // contents and its bar's controls were, a press reaches what lies beneath.
   // What stays in view while it is folded is checked by `folded`.
+  // [LAW:no-silent-failure] The points are measured with the fold button
+  // already in view, so pressing it scrolls nothing, and a point off the
+  // screen fails: it would test nothing.
   async function minimized(frame: Element, context: string, folded: () => Promise<void>) {
+    const fold = frame.querySelector<HTMLButtonElement>(".fold-window")!;
+    fold.scrollIntoView({ block: "nearest", inline: "nearest" });
     const contents = Array.from(frame.children).filter(child => !child.matches(".window-bar"));
     const left = [...controls().filter(button => frame.contains(button)), ...contents].map(centre);
-    const fold = frame.querySelector<HTMLButtonElement>(".fold-window")!;
     await press(fold);
     await until(context, () => fold.getAttribute("aria-expanded") === "false");
     for (const { x, y } of left) {
       const hit = document.elementFromPoint(x, y);
-      if (hit && frame.contains(hit) && !hit.closest(".window-bar"))
+      if (!hit) throw fail(`${context} left a point to test off the screen at ${Math.round(x)}, ${Math.round(y)}`);
+      if (frame.contains(hit) && !hit.closest(".window-bar"))
         throw fail(`${context} left ${named(hit)} to press at ${Math.round(x)}, ${Math.round(y)}`);
     }
     await folded();
@@ -200,15 +216,14 @@ export async function afterglow() {
 
   // Inspect picks /health. A pick selects the segment and runs none of its
   // actions: when the pick ends, the inspector opens and the page has told
-  // no activation, and a late one would fail the next press's count.
+  // no activation beyond the presses', and a late one fails a later count.
   await press(lab.querySelector("[data-inspect]")!);
   const pick = () => Array.from(lab.querySelectorAll(".agent-shell > .grid-links button[data-pick]:enabled"))
     .find(button => button.textContent!.includes("/health"));
   await until("/health to be pickable", () => !!pick());
-  const picked = told.length;
   await press(pick()!);
   await until("the pick to end", () => !document.querySelector<HTMLElement>("#inspect")!.inert);
-  if (ran(picked).length) throw fail(`An Inspect pick ran ${JSON.stringify(ran(picked))}`);
+  accounted("After an Inspect pick");
   await operable("after an Inspect pick");
 
   // The inspector's font size redraws the terminal and the bar. The visitor
@@ -266,4 +281,5 @@ export async function afterglow() {
     await until("the workspace again by " + way, () => !lab.matches(":modal"));
     await operable("after returning by " + way);
   }
+  accounted("At the phase's end");
 }
