@@ -7,37 +7,28 @@
 // repository, no file), and is drawn above the failure's own line, never in
 // its place.
 //
-// [LAW:one-type-per-behavior] Mirrors src/render/backup-statusline.ts byte for
-// byte. scripts/check-protocol.mjs diffs the two literals, and both suites
-// assert the one case table at test/fixtures/backup-statusline-cases.json.
+// [LAW:one-type-per-behavior] Mirrors src/render/backup-statusline.ts: the
+// same row for every hook in the one case table both suites assert
+// (test/fixtures/backup-statusline-cases.json), and
+// scripts/check-protocol.mjs compares the row's two fixed strings.
 
 use crate::error_glyph::sanitize;
 use serde_json::Value;
 
 const BACKUP_SEPARATOR: &str = " · ";
-const BACKUP_CONTEXT_SUFFIX: &str = "% context";
+const BACKUP_CONTEXT_SUFFIX: &str = "% context used";
 
 // [LAW:single-enforcer] The one place hook text enters the row, so the one
 // place it is sanitized: a directory can be named with an escape sequence.
-fn words(value: Option<&Value>) -> Option<String> {
-    value
-        .and_then(Value::as_str)
-        .map(sanitize)
-        .filter(|text| !text.is_empty())
+fn words(text: Option<&str>) -> Option<String> {
+    text.map(sanitize).filter(|word| !word.is_empty())
 }
 
 // A path's last segment, or the path itself when it has none (the root).
-fn last_segment(path: &Value) -> Value {
-    path.as_str().map_or_else(
-        || path.clone(),
-        |text| {
-            Value::from(
-                text.split('/')
-                    .rfind(|segment| !segment.is_empty())
-                    .unwrap_or(text),
-            )
-        },
-    )
+fn last_segment(path: &str) -> &str {
+    path.split('/')
+        .rfind(|segment| !segment.is_empty())
+        .unwrap_or(path)
 }
 
 // Claude Code's own figure, to the nearest whole percent. A number outside
@@ -49,18 +40,20 @@ fn percent(value: Option<&Value>) -> Option<String> {
         .map(|used| format!("{}{BACKUP_CONTEXT_SUFFIX}", (used + 0.5).floor() as u32))
 }
 
-// [LAW:parse-dont-validate] The hook is whatever arrived on stdin, so each
-// reading answers with the piece it found or none. The row is their join, and
-// a hook that holds none of them draws no row.
+// The hook is whatever arrived on stdin, so each reading answers with the
+// piece it found or none. The row is their join, and a hook that holds none
+// of them draws no row.
 pub fn format_backup_statusline(hook: &Value) -> String {
     let directory = hook
         .pointer("/workspace/current_dir")
         .filter(|value| !value.is_null())
         .or_else(|| hook.get("cwd"))
+        .and_then(Value::as_str)
         .map(last_segment);
+    let model = hook.pointer("/model/display_name").and_then(Value::as_str);
     let pieces: Vec<String> = [
-        words(directory.as_ref()),
-        words(hook.pointer("/model/display_name")),
+        words(directory),
+        words(model),
         percent(hook.pointer("/context_window/used_percentage")),
     ]
     .into_iter()

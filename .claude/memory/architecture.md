@@ -19,7 +19,7 @@ A request is answered by the frame its renderer presents. A request or feed keep
 
 The native statusline client can recover a cold host. It shows the session’s last good frame or a waiting indicator while the host starts. A timeout includes a command for inspecting the failure.
 
-A tick that gets no frame still draws a bar: each client draws a backup row itself, above the failure's line. The row reads only that tick's hook, because anything more (a config, a repository, a file) is the daemon's reading, and a client that gathered it would be a second renderer to keep in step. A saved frame keeps its place over the backup row where a host is starting or late, since restarts are routine and the bar should hold its shape across one. Anything that reads a client's stdout for a failure's line finds it last, under those rows.
+The backup row a client draws above a failure's line reads only that tick's hook, because anything more (a config, a repository, a file) is the daemon's reading, and a client that gathered it would be a second renderer to keep in step. A saved frame keeps its place over the backup row where a host is starting or late, since restarts are routine and the bar should hold its shape across one. Anything that reads a client's stdout for a failure's line finds it last, under those rows.
 
 A one-shot Node subcommand folds its outcome into a plan (what goes to each stream, the exit code) and ends through one delivery that waits for both streams' write callbacks before exiting. A piped stdout flushes asynchronously on macOS, so an exit right after the write drops everything past the first 64 KiB the pipe buffered, and the loss is invisible on Linux, where pipes are synchronous. [LAW:single-enforcer]
 

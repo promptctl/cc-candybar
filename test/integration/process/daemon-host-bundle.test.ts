@@ -103,8 +103,12 @@ describe("a client that finds no host starts the one the install recorded", () =
 
     const result = tick(worktree);
 
-    expect(result.stdout).toContain("no host bundle recorded");
-    expect(result.stdout).toContain("cc-candybar install");
+    // The backup statusline of the tick's hook, which names only its
+    // directory, then the failure's line under it.
+    const [backup, line] = result.stdout.split("\n");
+    expect(backup).toBe(path.basename(bundles));
+    expect(line).toContain("no host bundle recorded");
+    expect(line).toContain("cc-candybar install");
     expect(fs.existsSync(spawnCooldownPath(hostOf(prepared.env)))).toBe(false);
   });
 });

@@ -33,10 +33,6 @@ const DEFAULT_LOG_COMMAND = "tail -n 40 ~/.local/state/cc-candybar/daemon.log";
 const XDG_LOG_COMMAND = 'tail -n 40 "$XDG_STATE_HOME/cc-candybar/daemon.log"';
 
 export interface OutcomePlan {
-  // The backup statusline this tick draws above `output`
-  // (src/render/backup-statusline.ts); empty on an answered tick, whose
-  // output is the bar.
-  backup: string;
   output: string;
   kick: boolean;
   // Debug message the caller should log, or null when there is nothing
@@ -55,7 +51,6 @@ export function planAfterKick(
 ): OutcomePlan {
   return kick?.kind === "refused"
     ? {
-        backup: plan.backup,
         output: formatHostBundleGlyph(kick.record.kind),
         kick: false,
         debug: `${plan.debug ?? ""} — but nothing was spawned:${whyUnusable(kick.record)}`,
@@ -63,24 +58,16 @@ export function planAfterKick(
     : plan;
 }
 
-// [LAW:single-enforcer] What a tick writes to stdout: the one place a plan's
-// rows are joined, so no failure's line is written without its backup row.
-export function planStdout(plan: OutcomePlan): string {
-  return `${plan.backup}${plan.output}`;
-}
-
 export function planOutcome(
   outcome: ClientOutcome,
   xdgStateHome: string | undefined,
   rowWidth: number,
-  backup: string,
 ): OutcomePlan {
   switch (outcome.kind) {
     case "ok":
-      return { backup: "", output: outcome.value, kick: false, debug: null };
+      return { output: outcome.value, kick: false, debug: null };
     case "transient":
       return {
-        backup,
         output: `${BOLD}${WAITING_FOR_DAEMON}${ANSI_RESET}\n`,
         kick: true,
         debug: `daemon unavailable (transient: ${outcome.cause}: ${outcome.message}) — kicking daemon`,
@@ -93,7 +80,6 @@ export function planOutcome(
     case "busy": {
       const command = xdgStateHome ? XDG_LOG_COMMAND : DEFAULT_LOG_COMMAND;
       return {
-        backup,
         output: `${BOLD}${RENDER_TIMED_OUT}${ANSI_RESET} · ${command}\n`,
         kick: false,
         debug: `daemon busy (${outcome.message}) — not kicking`,
@@ -101,7 +87,6 @@ export function planOutcome(
     }
     case "permanent":
       return {
-        backup,
         output: formatPermanentGlyph(outcome, rowWidth),
         kick: false,
         debug: `daemon refused request (permanent: ${outcome.cause}) — not kicking`,

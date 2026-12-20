@@ -83,20 +83,14 @@ fn main() {
     // Ok may write the good-frame cache. Busy must report the timeout even
     // when a cached frame is available. A kick would race the live listener.
     //
-    // [LAW:dataflow-not-control-flow] Every unanswered tick is the rows it
-    // has to show and its failure's line, joined once below. The rows are the
-    // session's saved frame where a host is starting or late, since a restart
-    // is routine and the bar keeps its shape across one, and otherwise the
-    // backup statusline drawn from this tick's hook.
+    // Every failure's line is written under rows: the session's saved frame
+    // where a host is starting or late, since a restart is routine and the
+    // bar keeps its shape across one, and otherwise the backup statusline
+    // drawn from this tick's hook. Both are read only by the arm that shows
+    // them, so an answered tick pays for neither.
     let backup = || backup_statusline::format_backup_statusline(&parsed.hook_data);
-    // A frame that drew nothing is no bar to keep showing, so it is not saved
-    // rows: the backup statusline stands in for it.
-    let saved = || {
-        session_id
-            .and_then(read_last_render)
-            .filter(|frame| !frame.trim().is_empty())
-    };
-    let (rows, line) = match render(&argv, &parsed.hook_data) {
+    let saved = || session_id.and_then(read_last_render);
+    let output = match render(&argv, &parsed.hook_data) {
         RenderOutcome::Ok(output) => {
             let _ = io::stdout().write_all(output.as_bytes());
             if let Some(sid) = session_id {
@@ -105,33 +99,35 @@ fn main() {
             std::process::exit(0);
         }
         RenderOutcome::Transient(_cause) => match obtain_daemon_kick() {
-            // A saved frame stands in for the starting host's own, so it
-            // carries no line; with none saved the bar says it is waiting.
-            KickOutcome::Kicked => saved().map_or_else(
-                || (backup(), error_glyph::format_waiting_glyph()),
-                |frame| (frame, String::new()),
-            ),
+            // A saved frame stands in for the starting host's own, so it is
+            // written as it was saved, with no line; with none saved the bar
+            // says it is waiting.
+            KickOutcome::Kicked => saved().unwrap_or_else(|| {
+                error_glyph::under_rows(&backup(), &error_glyph::format_waiting_glyph())
+            }),
             // [LAW:no-silent-failure] Nothing is starting, so the waiting
             // indicator or a cached frame would promise a host that never
             // comes: the bar says what to run, and stderr says why.
             KickOutcome::Refused(refusal) => {
                 eprintln!("cc-candybar: host not started: {refusal}");
-                (backup(), error_glyph::format_host_bundle_glyph(&refusal))
+                error_glyph::under_rows(&backup(), &error_glyph::format_host_bundle_glyph(&refusal))
             }
         },
         RenderOutcome::Busy => {
             let xdg_state_home = env::var_os("XDG_STATE_HOME");
-            (
-                saved().unwrap_or_else(backup),
-                error_glyph::format_timeout_glyph(xdg_state_home.as_deref()),
+            error_glyph::under_rows(
+                &saved().unwrap_or_else(backup),
+                &error_glyph::format_timeout_glyph(xdg_state_home.as_deref()),
             )
         }
         RenderOutcome::Permanent(cause) => {
             let width = error_glyph::statusline_row_width(detect_term_extents().0);
-            (backup(), error_glyph::format_permanent_glyph(&cause, width))
+            error_glyph::under_rows(
+                &backup(),
+                &error_glyph::format_permanent_glyph(&cause, width),
+            )
         }
     };
-    let output = error_glyph::under_rows(&rows, &line);
     let _ = io::stdout().write_all(output.as_bytes());
 }
 
@@ -687,10 +683,14 @@ fn write_last_render(sid: &str, output: &str) -> io::Result<()> {
     Ok(())
 }
 
+// [LAW:single-enforcer] The one reading of a saved frame, so the one place a
+// frame that drew nothing is no bar to keep showing: it reads as none saved.
 fn read_last_render(sid: &str) -> Option<String> {
     let safe = safe_session_id(sid)?;
     let path = last_render_dir().join(&safe);
-    std::fs::read_to_string(&path).ok()
+    std::fs::read_to_string(&path)
+        .ok()
+        .filter(|frame| !frame.trim().is_empty())
 }
 
 // --- framing -------------------------------------------------------------

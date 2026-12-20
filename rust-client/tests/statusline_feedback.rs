@@ -234,7 +234,9 @@ fn timeouts_show_a_copyable_hint_and_keep_only_successful_frames() {
     assert!(!client.state().exists());
     assert!(!untrusted.exists());
 
-    for frame in ["first row\nsecond row", "new row\n"] {
+    // The hint is the row under the frame's last drawn one, however the
+    // frame ended.
+    for frame in ["first row\nsecond row", "new row\n", "open row\n\n"] {
         assert_eq!(
             client.tick(Some(json!({"ok": true, "output": frame})), None),
             frame
@@ -251,6 +253,28 @@ fn timeouts_show_a_copyable_hint_and_keep_only_successful_frames() {
     );
     assert_eq!(client.tick(timeout(), None), backed(DEFAULT_TIMEOUT));
     assert!(!client.state().join("spawn.cooldown").exists());
+}
+
+// A render the host refuses is no bar to wait for: the backup statusline
+// stands above the refusal's line, even with a frame saved.
+#[test]
+fn a_refused_render_shows_its_reason_under_the_backup_statusline() {
+    let client = Client::new();
+    let frame = "saved row\n";
+    assert_eq!(
+        client.tick(Some(json!({"ok": true, "output": frame})), None),
+        frame
+    );
+    let refused = json!({"ok": false, "code": "BAD_REQUEST", "error": "fixture"});
+    let shown = client.tick(Some(refused), None);
+    let line = shown
+        .strip_prefix(&client.backup())
+        .unwrap_or_else(|| panic!("no backup row first: {shown:?}"));
+    assert!(
+        line.contains("cc-candybar") && line.contains("fixture"),
+        "{line:?}"
+    );
+    assert!(!shown.contains("saved row"), "{shown:?}");
 }
 
 // An install asks the statusline's client which bundle it runs. The shipped

@@ -58,7 +58,7 @@ Preview choices leave your settings and edits alone.
 
 **Cmd-click over SSH on macOS.** A Cmd-click opens on the Mac the terminal is on. On the SSH host run `cc-candybar ssh-config ALIAS`, where ALIAS is the `Host` your Mac uses, and add the lines it prints to the Mac's `~/.ssh/config`. Run `cc-candybar install` on the Mac to set up the URL handler and forward directory. Copy links use the Mac’s clipboard. Open-in-editor links open the remote path in VS Code on the Mac through Remote - SSH. If your forward's socket filename contains only the key ID, regenerate its stanza and reconnect so the filename includes the SSH host alias.
 
-While Candybar starts, the statusline shows **Candybar · waiting for daemon…**. If a render times out, the bar shows a `tail` command you can run in your terminal to read the daemon log. The command works even while the daemon is unresponsive. The next successful render replaces the message. When the daemon gives no bar at all, Candybar draws a one-line backup above the message with the directory, the model and the context used.
+While Candybar starts, the statusline shows **Candybar · waiting for daemon…**. If a render times out, the bar shows a `tail` command you can run in your terminal to read the daemon log. The command works even while the daemon is unresponsive. The next successful render replaces the message. When the daemon gives no bar and none is saved from earlier in the session, Candybar draws a one-line backup above the message with the directory, the model and the context used.
 
 ## Customization
 

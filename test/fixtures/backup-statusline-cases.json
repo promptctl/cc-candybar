@@ -4,7 +4,7 @@
     {
       "name": "all three pieces",
       "hook": {"cwd": "/elsewhere", "workspace": {"current_dir": "/Users/someone/code/cc-candybar"}, "model": {"id": "m", "display_name": "Opus 4.5"}, "context_window": {"context_window_size": 200000, "used_percentage": 42}},
-      "row": "cc-candybar · Opus 4.5 · 42% context\n"
+      "row": "cc-candybar · Opus 4.5 · 42% context used\n"
     },
     {
       "name": "the hook's own directory when the workspace names none",
@@ -19,6 +19,11 @@
     {
       "name": "a workspace directory of the wrong kind draws no directory",
       "hook": {"cwd": "/a/b", "workspace": {"current_dir": 7}, "model": {"display_name": "Haiku"}},
+      "row": "Haiku\n"
+    },
+    {
+      "name": "an empty workspace directory draws no directory",
+      "hook": {"cwd": "/a/b", "workspace": {"current_dir": ""}, "model": {"display_name": "Haiku"}},
       "row": "Haiku\n"
     },
     {
@@ -39,22 +44,22 @@
     {
       "name": "text that sanitizes to nothing is left out",
       "hook": {"cwd": "/tmp/\n", "model": {"display_name": " \t "}, "context_window": {"used_percentage": 0}},
-      "row": "0% context\n"
+      "row": "0% context used\n"
     },
     {
       "name": "a half rounds up",
       "hook": {"context_window": {"used_percentage": 12.5}},
-      "row": "13% context\n"
+      "row": "13% context used\n"
     },
     {
       "name": "under a half rounds down",
       "hook": {"context_window": {"used_percentage": 99.49}},
-      "row": "99% context\n"
+      "row": "99% context used\n"
     },
     {
       "name": "the whole window",
       "hook": {"context_window": {"used_percentage": 100}},
-      "row": "100% context\n"
+      "row": "100% context used\n"
     },
     {
       "name": "a percentage past the window draws nothing",

@@ -40,15 +40,15 @@ pub fn format_timeout_glyph(xdg_state_home: Option<&OsStr>) -> String {
     format!("{BOLD}{RENDER_TIMED_OUT}{RESET} · {command}\n")
 }
 
-// [LAW:single-enforcer] What an unanswered tick writes: the rows it has to
-// show (the session's saved frame or the backup statusline), then the
-// failure's line. The one join, so no failure's line is written without them.
-// Either side can be empty, and a saved frame ends with or without a newline,
-// so the line starts a row of its own only where the rows left one open.
+// [LAW:single-enforcer] A failure's line under the rows the tick has to show
+// (the session's saved frame or the backup statusline): the one join, so no
+// failure's line is written without them. The rows end at the last one they
+// drew, however many newlines follow it, so the line is the next row down;
+// with no rows it stands alone.
 pub fn under_rows(rows: &str, line: &str) -> String {
-    let open = !rows.is_empty() && !rows.ends_with('\n') && !line.is_empty();
-    let separator = if open { "\n" } else { "" };
-    format!("{rows}{separator}{line}")
+    let drawn = rows.trim_end_matches('\n');
+    let separator = if drawn.is_empty() { "" } else { "\n" };
+    format!("{drawn}{separator}{line}")
 }
 
 // [LAW:one-type-per-behavior] Mirrors formatHostBundleGlyph in
@@ -203,6 +203,15 @@ mod tests {
 
     const OPEN: &str = "\x1b[48;2;200;40;40m\x1b[38;2;255;255;255m";
     const TAIL: &str = "\x1b[0m\n";
+
+    #[test]
+    fn a_line_is_the_row_under_the_last_drawn_one() {
+        for rows in ["row", "row\n", "row\n\n"] {
+            assert_eq!(under_rows(rows, "line\n"), "row\nline\n", "{rows:?}");
+        }
+        assert_eq!(under_rows("a\nb\n", "line\n"), "a\nb\nline\n");
+        assert_eq!(under_rows("", "line\n"), "line\n");
+    }
 
     // The bytes test/integration/host-bundle-record.test.ts holds the Node client to.
     #[test]

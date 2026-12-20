@@ -31,7 +31,7 @@ import {
   printedBundle,
 } from "../../src/cli-flags";
 import { shellWord, singleQuoted } from "../../src/shell-word";
-import { planAfterKick, planStdout } from "../../src/outcome-plan";
+import { planAfterKick } from "../../src/outcome-plan";
 import { formatHostBundleGlyph } from "../../src/render/error-glyph";
 import { ABSENT, failed } from "../../src/utils/outcome";
 
@@ -617,12 +617,7 @@ describe("the question a cc-candybar entry answers", () => {
 });
 
 describe("what a refused kick shows on the bar", () => {
-  const asked = {
-    backup: "backup\n",
-    output: "waiting\n",
-    kick: true,
-    debug: "transient",
-  };
+  const asked = { output: "waiting\n", kick: true, debug: "transient" };
 
   test("a kick that ran leaves the plan as it was", () => {
     expect(planAfterKick(asked, { kind: "kicked" })).toBe(asked);
@@ -645,8 +640,6 @@ describe("what a refused kick shows on the bar", () => {
       expect(plan.output).toBe(formatHostBundleGlyph(record.kind));
       expect(plan.output).toContain(words);
       expect(plan.output).not.toContain("waiting");
-      // The refusal replaces the waiting line and keeps the backup row.
-      expect(planStdout(plan)).toBe(`backup\n${plan.output}`);
       expect(plan.debug).toContain(whyUnusable(record));
       // A refused kick starts nothing, so the plan no longer says it kicks.
       expect(plan.kick).toBe(false);

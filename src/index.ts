@@ -44,7 +44,7 @@ import { sshConfigFacts, sshConfigPlan } from "./ssh-cli";
 import { shellWord, singleQuoted } from "./shell-word.js";
 import { runPlugin } from "./plugin-install";
 import { obtainDaemonKick } from "./daemon/acquire";
-import { planAfterKick, planOutcome, planStdout } from "./outcome-plan";
+import { planAfterKick, planOutcome } from "./outcome-plan";
 import { formatBackupStatusline } from "./render/backup-statusline";
 import { HELP_TEXT } from "./help-text";
 import {
@@ -406,7 +406,6 @@ echo '{"session_id":"test-session","workspace":{"project_dir":"/path/to/project"
         terminal.termCols ?? DEFAULT_TERMINAL_WIDTH,
         CLAUDE_CODE_AGENT,
       ),
-      formatBackupStatusline(hookData),
     );
     // [LAW:no-silent-failure] A kick the install's record refuses reaches the
     // bar: the frame is delivered after the kick's outcome is known.
@@ -417,7 +416,13 @@ echo '{"session_id":"test-session","workspace":{"project_dir":"/path/to/project"
     if (plan.debug !== null) {
       debug(plan.debug);
     }
-    await exitWith({ stdout: planStdout(plan), stderr: "", code: 0 });
+    // [LAW:single-enforcer] The one place a failure's line meets its backup
+    // row. An answered tick writes the bar alone, so it draws no row.
+    const stdout =
+      outcome.kind === "ok"
+        ? plan.output
+        : `${formatBackupStatusline(hookData)}${plan.output}`;
+    await exitWith({ stdout, stderr: "", code: 0 });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     // [LAW:no-silent-failure] Named for what was running: a subcommand whose
