@@ -54,8 +54,8 @@ export async function adopted(guide: Guide) {
   const saved = fileOf(files, "index.html");
   if (!saved.includes("/book")) throw Error("The kit's saved site no longer links /book, the route its repair fixes");
   const repaired = saved.replace("/book", "./tickets?seat=4#pay");
-  // [LAW:one-source-of-truth] The service's own report, as serve.mjs writes
-  // service.json. No agent is in it: this project runs no Qwen.
+  // [LAW:one-source-of-truth] The service's own snapshot, which serve.mjs
+  // writes into service.json. No agent is in it: this project runs no Qwen.
   const report = (service: Service) => guide.setData("service", JSON.stringify(service.snapshot()));
   // What the bar shows of the service's /health, read from its report.
   const healthOf = (service: Service) => [`/health ${service.status}`, `${service.failures}/${service.probes} failed`];
@@ -89,65 +89,69 @@ export async function adopted(guide: Guide) {
     return drawn!;
   };
   const render = () => guide.render({ width: 100, rows: 12 });
-  let drawn: Display | undefined;
+  // Publishes a step's report and shows the frame that draws it, which every
+  // check of that observation reads.
   const publish = async (step: Step) => {
-    drawn = await drawing(step(), render);
-    if (!drawn.window) throw Error("Expected the WebKit window renderer");
-    await stage.show(drawn);
+    const frame = await drawing(step(), render);
+    if (!frame.window) throw Error("Expected the WebKit window renderer");
+    await stage.show(frame);
+    return frame;
   };
   // [LAW:dataflow-not-control-flow] A meter's fill glows for as long as it
   // measures, so a change's light is on every other reading, as the frame
   // tells them apart.
-  const changeLight = () => {
-    const meters = new Set(drawn!.fragments.flat().flatMap((part) => (part.reading?.motion?.light?.kind === "fill" ? [part.reading.key] : [])));
+  const changeLight = (frame: Display) => {
+    const meters = new Set(frame.fragments.flat().flatMap((part) => (part.reading?.motion?.light?.kind === "fill" ? [part.reading.key] : [])));
     const { readings, elsewhere } = lightOn(bar());
     return { readings: readings.filter((reading) => !meters.has(reading.key)), elsewhere };
   };
-  const dark = (when: string) => {
-    const { readings, elsewhere } = changeLight();
+  const dark = (frame: Display, when: string) => {
+    const { readings, elsewhere } = changeLight(frame);
     const lit = readings.filter((reading) => reading.points.length);
     if (lit.length || elsewhere.length)
-      throw Error(`${when}: ${lit.map((r) => `${r.text.trim()} ${r.points.length} px`).join(", ") || "no reading"} lit, ${elsewhere.length} px elsewhere, on ${shownOf(drawn!)}`);
+      throw Error(`${when}: ${lit.map((r) => `${r.text.trim()} ${r.points.length} px`).join(", ") || "no reading"} lit, ${elsewhere.length} px elsewhere, on ${shownOf(frame)}`);
   };
-  // The one reading whose label holds /health.
-  const health = () => {
-    const found = changeLight().readings.filter(({ text }) => text.includes("/health"));
-    if (found.length !== 1) throw Error(`${found.length} readings hold /health on ${bar().textContent}`);
+  // The one reading whose label holds /health, the label the visitor reads.
+  const health = (frame: Display) => {
+    const found = changeLight(frame).readings.filter(({ text }) => text.includes("/health"));
+    if (found.length !== 1) throw Error(`${found.length} readings hold /health on ${shownOf(frame)}`);
     return found[0]!;
   };
-  const top = () => Math.min(...health().spans.map((span) => span.getBoundingClientRect().top));
+  const top = (frame: Display) => Math.min(...health(frame).spans.map((span) => span.getBoundingClientRect().top));
   const half = WASH_MS / 2;
   // A landing's recoil peaks halfway through its shift, its flash still bright.
   const peak = responseMs.shift / 2;
   const longest = Math.max(WASH_MS, responseMs.light, responseMs.shift);
 
   // [LAW:one-type-per-behavior] One fresh bar under a config, through the
-  // same observations whichever config it is.
+  // same observations whichever config it is. It ends on the frame of the
+  // recovered outcome.
   const adopts = async (name: string, config: string, [first, again]: [Step, Step], [recovery, recovered]: [Step, Step]) => {
     stage.unmount();
     apply(config);
-    await publish(first);
+    let frame = await publish(first);
     await document.fonts.ready;
     turn(half);
-    dark(`${name}: the bar's first observation`);
+    dark(frame, `${name}: the bar's first observation`);
     // [LAW:verifiable-goals] The same bar draws this over the same display,
     // so it is the reading's second observation, not a new baseline: a bar
     // that lit every observation lights here.
-    await publish(again);
+    frame = await publish(again);
     turn(half);
-    dark(`${name}: another observation of the same outcome`);
+    dark(frame, `${name}: another observation of the same outcome`);
     // A landing is a halo that reaches past its reading, so it is held to
     // lighting /health, never to lighting only it.
-    const resting = top();
-    await publish(recovery);
+    const resting = top(frame);
+    frame = await publish(recovery);
     turn(peak);
-    if (!health().points.length) throw Error(`${name}: the recovery left /health dark on ${shownOf(drawn!)}`);
-    if (top() === resting) throw Error(`${name}: the recovery left /health on its line`);
+    if (!health(frame).points.length) throw Error(`${name}: the recovery left /health dark on ${shownOf(frame)}`);
+    if (top(frame) === resting) throw Error(`${name}: the recovery left /health on its line`);
     turn(longest);
-    dark(`${name}: once the recovery's landing has played`);
-    await publish(recovered);
+    dark(frame, `${name}: once the recovery's landing has played`);
+    frame = await publish(recovered);
     turn(peak);
-    dark(`${name}: another observation of the recovered outcome`);
+    dark(frame, `${name}: another observation of the recovered outcome`);
+    return frame;
   };
 
   try {
@@ -158,7 +162,7 @@ export async function adopted(guide: Guide) {
     await adopts("The guide example", example.config, [writing(example.before), writing(example.before)], [writing(example.after), writing(example.after)]);
 
     const healthy = new Service(repaired, "");
-    await adopts("The kit's own layout", strFromU8(fileOf(kit, "config.json5")), probing(saved), [
+    const alone = await adopts("The kit's own layout", strFromU8(fileOf(kit, "config.json5")), probing(saved), [
       () => (report(healthy), healthOf(healthy)),
       () => (healthy.probe(), report(healthy), healthOf(healthy)),
     ]);
@@ -168,8 +172,8 @@ export async function adopted(guide: Guide) {
     // an idle agent with an edit, Undo.
     const [stop, undo] = ["■ Stop Qwen", "↶ Undo index.html"];
     for (const control of [stop, undo])
-      if (shownOf(drawn!).includes(control)) throw Error(`With no agent, the kit's layout shows ${control}: ${shownOf(drawn!)}`);
-    if (usageLinks(drawn!).some(Boolean)) throw Error(`With no agent, the kit's layout opens usage: ${shownOf(drawn!)}`);
+      if (shownOf(alone).includes(control)) throw Error(`With no agent, the kit's layout shows ${control}: ${shownOf(alone)}`);
+    if (usageLinks(alone).some(Boolean)) throw Error(`With no agent, the kit's layout opens usage: ${shownOf(alone)}`);
     const agent = (busy: boolean, undo: boolean) =>
       guide.setData("service", JSON.stringify({ ...healthy.snapshot(), agent: { busy, beat: 1, undo, label: busy ? "Editing" : "Ready" } }));
     agent(true, false);

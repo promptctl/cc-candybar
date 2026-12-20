@@ -119,8 +119,10 @@ describeChrome("Fitted browser transitions", () => {
     writeFileSync(path.join(site, ADOPTED.config), config);
     const zip = Buffer.from(kitBase64, "base64");
     writeFileSync(path.join(site, ADOPTED.kit), zip);
-    // The kit's document parser ships bundled for offline use, so it is no
-    // copy of the repository's to compare.
+    // The fresh page drives the repository's Service while its guide runs
+    // the kit's files, so the kit's app.mjs must be the repository's. Its
+    // html.mjs is the document parser bundled for offline use, with no
+    // repository copy to compare.
     const shipped = strFromU8(fileOf(unzipSync(zip), "plugins/service/app.mjs"));
     expect(shipped).toBe(readFileSync("examples/plugins/service/app.mjs", "utf8"));
     await run(site, PHASES, `.then(enter("adopted", () => adopted(guide)))`);

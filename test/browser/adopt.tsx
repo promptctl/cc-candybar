@@ -1,3 +1,4 @@
+import { decodeAnsi } from "@promptctl/rich-js";
 import type { Adoption } from "./adoption";
 import { pickOnBar, press, takeClipboard, takeDownloads, until } from "./runner";
 
@@ -76,6 +77,16 @@ export async function adopt(): Promise<Adoption> {
   if (heading() !== reading || fact("Placement") !== placement)
     throw Error(`After its label moved, the inspector shows ${heading()} at ${fact("Placement")}, not ${reading} at ${placement}`);
   expect("Live", "/health 503");
+  // Save ANSI saves the frame the panel explains, still with the terminal
+  // out of view: what Live read as it was pressed, or a probe later.
+  const save = button(panel, "Save ANSI");
+  if (!save) throw Error(`The inspector offers no Save ANSI: ${panel.innerText}`);
+  const pressed = fact("Live");
+  await press(save);
+  await until("the bar's ANSI to download", () => downloads.length === 1);
+  const ansi = decodeAnsi(new TextDecoder().decode((await downloads[0]!).bytes)).plain;
+  const live = [pressed, fact("Live")];
+  if (!live.some((value) => ansi.includes(value))) throw Error(`Save ANSI saved ${JSON.stringify(ansi)}, beside Live ${JSON.stringify(live)}`);
 
   const copy = button(panel, "Copy row config");
   if (!copy) throw Error(`The inspector offers no row of its own for /health: ${panel.innerText}`);
@@ -84,8 +95,8 @@ export async function adopt(): Promise<Adoption> {
   const kit = Array.from(document.querySelectorAll<HTMLButtonElement>(".file-buttons button")).find((b) => b.title === "Get service kit");
   if (!kit) throw Error("The page offers no Get service kit");
   await press(kit);
-  await until("the service kit to download", () => downloads.length === 1);
-  const { filename, bytes } = await downloads[0]!;
+  await until("the service kit to download", () => downloads.length === 2);
+  const { filename, bytes } = await downloads[1]!;
   if (!filename.endsWith(".zip")) throw Error(`Get service kit downloaded ${filename}`);
   return { config: copies[0]!, kitBase64: base64(bytes) };
 }

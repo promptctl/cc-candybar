@@ -124,10 +124,20 @@ export async function pickOnBar(lab: Element, label: string) {
   await press(pick()!);
 }
 
+// [LAW:single-enforcer] A page's boundary the test stands in for has one
+// owner: a second taker would leave the first waiting on what it no longer
+// receives.
+const owners = new Set<string>();
+function owned(boundary: string) {
+  if (owners.has(boundary)) throw Error(`The test already owns this page's ${boundary}`);
+  owners.add(boundary);
+}
+
 // [LAW:no-shared-mutable-globals] exception: headless Chrome grants no
 // clipboard, so the test stands in for the page's: this is its one owner,
 // for the life of the page, and it keeps every text written, in order.
 export function takeClipboard() {
+  owned("clipboard");
   const written: string[] = [];
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
@@ -141,6 +151,7 @@ export function takeClipboard() {
 // life of the page. The link is still clicked. Its bytes are read at once,
 // before the page revokes its URL.
 export function takeDownloads() {
+  owned("downloads");
   const taken: Promise<{ filename: string; bytes: Uint8Array }>[] = [];
   const click = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
