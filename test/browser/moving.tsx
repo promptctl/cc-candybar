@@ -1,7 +1,7 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Guide } from "../../site/guide-api";
-import { Bar } from "../../site/ui/bar";
+import { Bar, inkedBar } from "../../site/ui/bar";
 import { pageBar } from "../../site/ui/controls";
 import { Player } from "../../site/ui/player";
 import { cssColors } from "../../src/render/picture";
@@ -14,7 +14,7 @@ const EDGES = Object.values(POWERLINE);
 // paints it between full renders: the fitted emoji and powerline glyphs
 // keep their text and widths, every span shows the renderer's sampled ink
 // and background, a linked cell that becomes unavailable mid-motion keeps
-// moving, and motion alone asks for no full render.
+// moving, motion alone asks for no full render, and a hidden tab stops it.
 export async function moving(guide: Guide) {
   const notices = guide.apply(JSON.stringify({
     globals: { renderer: "web", effect: "wheel", webTransitions: false, endcaps: "powerline", palette: "tokyo-night" },
@@ -30,7 +30,6 @@ export async function moving(guide: Guide) {
   // Hold the guide's wall clock and turn it far enough to change each ink.
   const wall = Date.now;
   let time = wall();
-  Date.now = () => time;
   const host = document.createElement("div");
   host.className = "grid-links web-bar";
   host.style.cssText = "position:absolute;left:0;top:0;width:1080px;white-space:pre;font:17px/24px Powerline,Menlo,Consolas,monospace;font-variant-ligatures:none";
@@ -42,14 +41,17 @@ export async function moving(guide: Guide) {
   const failures: string[] = [];
   const player = new Player(guide, () => {}, message => void failures.push(message));
   player.refresh = () => void renders++;
+  let unlisten = () => {};
   try {
+    Date.now = () => time;
     const display = await guide.render({ width: 120, rows: 8 });
     if (!display.window) throw Error("Expected the WebKit window renderer");
     flushSync(() => root.render(<Bar surface={pageBar(display)} player={player} />));
     await document.fonts.ready;
     const bar = host.querySelector<HTMLElement>(".bar")!;
     // A linked cell that changes availability replaces its button's spans.
-    const spans = () => Array.from(bar.querySelectorAll<HTMLElement>("[data-ink]"));
+    const spans = () => inkedBar(bar).spans;
+    const ink = () => spans().map(span => getComputedStyle(span).color).join();
     const fitted = spans().map(span => [span.textContent, span.getBoundingClientRect().width] as const);
     const shows = (glyphs: readonly string[]) => fitted.some(([text]) => glyphs.some(glyph => text?.includes(glyph)));
     if (!shows(["🍫"]) || !shows(EDGES) || !bar.querySelector("button[data-action]:enabled"))
@@ -63,8 +65,8 @@ export async function moving(guide: Guide) {
       for (let frame = 0; ; frame++) {
         await nextFrame();
         if (failures.length) throw Error(failures.join("\n"));
-        const ink = spans().map(span => getComputedStyle(span).color).join();
-        if (bar.classList.contains("sampled") && ink !== before) { inks.push(ink); break; }
+        const shown = ink();
+        if (bar.classList.contains("sampled") && shown !== before) { inks.push(shown); break; }
         if (frame === 120) throw Error("The wheel did not move on display frames after turn " + turn);
       }
       if (turn >= 2 && !bar.querySelector("button[data-action]:disabled"))
@@ -93,7 +95,31 @@ export async function moving(guide: Guide) {
       }
     }
     if (renders) throw Error(`Motion alone asked for ${renders} full renders`);
+
+    // A hidden tab, as the browser reports one. The player ends the
+    // display's lifetime, so the bar stops moving, and the visitor's return
+    // asks for a fresh draw at the current moment. (A request while hidden
+    // draws nothing: the player holds it until the tab shows.)
+    unlisten = player.listen();
+    const hide = (hidden: boolean) => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (hidden ? "hidden" : "visible") });
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    hide(true);
+    if (display.current()) throw Error("Hiding the tab left the display current");
+    const still = ink();
+    time += 60_000;
+    for (let frame = 0; frame < 10; frame++) await nextFrame();
+    if (ink() !== still) throw Error("The bar kept painting in a hidden tab");
+    const asked = renders;
+    hide(false);
+    if (renders === asked) throw Error("The visitor's return asked for no fresh draw");
+    if (failures.length) throw Error(failures.join("\n"));
   } finally {
+    unlisten();
+    Reflect.deleteProperty(document, "hidden");
+    Reflect.deleteProperty(document, "visibilityState");
     Date.now = wall;
     root.unmount();
     host.remove();

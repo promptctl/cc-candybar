@@ -9,14 +9,14 @@ import type { Cell, Fragment } from "../guide-api";
 import { styleOf, useKeys } from "../../src/window-app/rows";
 import { available, binding, useSettled, type BarSurface } from "./controls";
 import { Picker } from "./inspect";
-import { presentWindow, windowRows, type InkedBar } from "./presentation";
+import { animateWindow, paintWindow, windowRows, type InkedBar } from "./presentation";
 import type { Player } from "./player";
 
 type Part = Cell & Fragment;
 
 // [LAW:locality-or-seam] The bar renders one `data-ink` span per fitted run.
-export function inkedBar(bar: HTMLElement): InkedBar {
-  return { spans: Array.from(bar.querySelectorAll<HTMLElement>("[data-ink]")), classList: bar.classList };
+export function inkedBar(bar: HTMLElement) {
+  return { spans: Array.from(bar.querySelectorAll<HTMLElement>("[data-ink]")), classList: bar.classList } satisfies InkedBar;
 }
 
 function identity(part: Part) {
@@ -166,10 +166,15 @@ export function Bar({ surface, player }: Props) {
   // A reading can change without ending the hover. Release the last one.
   const leave = useEffectEvent(() => player.hover(surface, null));
   useLayoutEffect(() => () => leave(), [player, display.lifetime, picking]);
-  // [LAW:one-source-of-truth] A linked cell's button key carries whether it
-  // is available, so a settled change replaces its spans. Paint the spans
-  // React now holds, not the ones the last display mounted.
-  useLayoutEffect(() => presentWindow(window, inkedBar(bar.current!), display, player), [display, player, picking, settled]);
+  // [LAW:one-source-of-truth] Spans change only when React commits, and any
+  // commit can replace some (a button's key carries its availability). So
+  // every commit hands the spans it left to the painter and the clock.
+  const inked = useRef<InkedBar>(null);
+  useLayoutEffect(() => {
+    inked.current = inkedBar(bar.current!);
+    paintWindow(inked.current, display, player);
+  });
+  useLayoutEffect(() => animateWindow(window, () => inked.current!, display, player), [display, player]);
   const lines: readonly (readonly Part[])[] = pick ? display.fragments : display.lines;
   useWindowPreview(trail && !cells && display.current() ? display.lifetime : undefined, display.window?.preview, () => ({
     bar: bar.current!,

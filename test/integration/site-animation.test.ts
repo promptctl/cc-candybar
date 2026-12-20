@@ -97,10 +97,11 @@ test("an ANSI recording keeps the fit and timing of its entrance and leaves live
   `));
 
 // [LAW:behavior-not-structure] The browser painter's unit tests stand on
-// two facts about the real sampler: a settled view asks for no next change,
-// and a glyph inside an action holds still while a plain one moves, so motion
-// never changes a clickable run and never forces a fitted render.
-test("the guide's sampler settles to no deadline and keeps actions still while glyphs move", () =>
+// three facts about the real guide: a settled view asks for no next change, a
+// glyph inside an action holds still while a plain one moves, so motion never
+// changes a clickable run or forces a fitted render, and hiding the tab ends
+// the display, which is what stops its motion.
+test("the guide's sampler settles to no deadline, keeps actions still while glyphs move, and a hidden tab ends the display", () =>
   probeGuide(`
     const now = Date.now;
     let time = 1_800_000_000_000;
@@ -134,5 +135,9 @@ test("the guide's sampler settles to no deadline and keeps actions still while g
       glyphs.add(runs[plain].text);
     }
     assert.ok(glyphs.size > 1, "the plain spinner never moved");
+    // The browser painter stops in a hidden tab because hiding ends this.
+    guide.showing(false);
+    assert.equal(spinning.current(), false);
+    guide.showing(true);
     Date.now = now;
   `));
