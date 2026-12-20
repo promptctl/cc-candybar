@@ -4,15 +4,22 @@
     {
       "version": "pr-1195",
       "ref": "refs/pull/1195/merge",
-      "sha": "5986ff8a456aea4e7ea6a5bb86190fa431947264",
-      "timestamp": "2026-12-20T13:07:33.961Z",
+      "sha": "9dc8d24285c97afa7759b023b2bf2d56a0382b05",
+      "timestamp": "2026-12-20T13:15:32.770Z",
       "commits": [
         {
-          "sha": "5986ff8a456aea4e7ea6a5bb86190fa431947264",
+          "sha": "9dc8d24285c97afa7759b023b2bf2d56a0382b05",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T13:05:29Z",
-          "message": "Merge d3658a5af98218ffcbb07e878b81a633d12ab58f into 21cf692af4972045f58949d771c25a035dfcb923\n"
+          "timestamp": "2026-12-20T13:13:46Z",
+          "message": "Merge bd8a022b07210d6650257f89f3fb059363dd54fd into 21cf692af4972045f58949d771c25a035dfcb923\n"
+        },
+        {
+          "sha": "bd8a022b07210d6650257f89f3fb059363dd54fd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T06:13:35-07:00",
+          "message": "test(site): the Afterglow phase waits for every activation owed, knows /health by what it is, and gives focus again when a redraw takes it\n\nReview pass 2 on #1195 (no major findings):\n- A click's outcome wait ends when the page has told every activation\n  owed, the same fact the accounting asserts, so another notice arriving\n  first no longer ends it early.\n- A re-wrap can remount /health where it was, so a click or Enter is\n  judged on reaching /health, not on reaching one element.\n- Enter waits for its click or for focus to leave the control; a redraw\n  that took the focus gives it again instead of waiting out the test.\n- The totals' temporal-coupling marker is back on the counting.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
         },
         {
           "sha": "d3658a5af98218ffcbb07e878b81a633d12ab58f",
