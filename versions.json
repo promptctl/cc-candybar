@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "f2fb30674b551d98ff7af4e8e83b37f36c64f836",
+      "timestamp": "2026-12-20T03:13:45.519Z",
+      "commits": [
+        {
+          "sha": "f2fb30674b551d98ff7af4e8e83b37f36c64f836",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-20T03:10:55Z",
+          "message": "chore(release): set `package.json` to 1.304.1\n\n## [1.304.1](https://github.com/promptctl/cc-candybar/compare/v1.304.0...v1.304.1) (2026-12-20)\n\n### Bug Fixes\n\n* **client:** wrap the daemon's whole failure message onto the bar ([#1185](https://github.com/promptctl/cc-candybar/issues/1185)) ([e204f0a](https://github.com/promptctl/cc-candybar/commit/e204f0aea402701293921b12f3ec8b4b97e1627b))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1182",
       "ref": "refs/pull/1182/merge",
       "sha": "c061ff0b393889a4c94103ad7f1bcb38091859ba",
@@ -27,176 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-19T18:18:14-07:00",
           "message": "fix(launch): an agent window starts in the session's environment alone and keeps itself on failure\n\nThe window's program now runs through a constant /bin/sh script that sets\nremain-on-exit on its own pane ($TMUX_PANE) before anything runs, then\nexecs `env -i` with the session's environment as assignments beside the\npane's TMUX and TMUX_PANE. tmux starts a pane in its server's environment\nand cannot clear it, so before this a variable the server held and the\nsession did not (CLAUDECODE, a stale CLAUDE_CONFIG_DIR) reached the agent,\nand the untargeted set-option landed on whichever pane was current.\n\n- One list of what a fresh agent must not inherit (daemon/fresh-agent),\n  used by the click window and the relaunch alike.\n- `cc-candybar launch` exits 69 (EX_UNAVAILABLE) when the agent ended well\n  but the bar lost the launch, apart from the agent's own failures.\n- The launch verb forwards the declared agent, not the clicked string.\n- The tray test runs the window's program for real and clicks through the\n  default menu's own actions; the loader's refusal of an agent candybar\n  cannot start is tested.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "e204f0aea402701293921b12f3ec8b4b97e1627b",
-      "timestamp": "2026-12-20T03:07:20.493Z",
-      "commits": [
-        {
-          "sha": "e204f0aea402701293921b12f3ec8b4b97e1627b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T20:05:25-07:00",
-          "message": "fix(client): wrap the daemon's whole failure message onto the bar (#1185)\n\n* fix(client): show the daemon's whole failure message on the bar\n\nBoth clients clipped the message to 60 characters. A renderer failure\nnames the renderer and the turn before its reason, so the clip kept the\nnames and cut the reason: the bar read 'renderer main~webkit: its\ncontext turn: renderer main~webki…' while the daemon had said the\nrenderer passed its memory limit.\n\nThe message is still sanitized. The clip, its mirrored constant and its\ncases are gone from both runtimes.\n\nRefs candybar-daemon-health-ajx0.0vh\n\n* fix(client): wrap the failure message to the terminal's width\n\nClaude Code cuts a statusline row at the terminal's edge, so the whole\nmessage on one row still lost its end, where the reason is. The words\nnow wrap onto as many rows as they need, to the width the client read\nless Claude Code's inset, or to 80 columns when it read none.\n\nOne label per cause leaves one place the message is sanitized.\n\nRefs candybar-daemon-health-ajx0.0vh\n\n* fix(client): each surface passes its own width to the failure glyph\n\nThe formatter took the statusline's column math and an 80-column guess.\nIt now takes the columns the caller's surface shows of a row. The\nstatusline client derives that from the one reserve transform and the\nwidth the daemon assumes when the client reads none, mirrored in Rust.\n\nRefs candybar-daemon-health-ajx0.0vh"
-        }
-      ]
-    },
-    {
-      "version": "pr-1178",
-      "ref": "refs/pull/1178/merge",
-      "sha": "2d50d63659906e32948a0a41c5dcba1c4d225fef",
-      "timestamp": "2026-12-20T03:06:19.611Z",
-      "commits": [
-        {
-          "sha": "2d50d63659906e32948a0a41c5dcba1c4d225fef",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T03:04:17Z",
-          "message": "Merge 32f3f2885ac9b764ed9fc98f09c7d87de90ff632 into 9dc5841c8e77d543e1fb98849a6c6ea78586f4c6\n"
-        },
-        {
-          "sha": "32f3f2885ac9b764ed9fc98f09c7d87de90ff632",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T20:04:07-07:00",
-          "message": "fix(tmux): a foreground listing returns its failure, and a retry logs it\n\nThe foreground parser returns a pane it cannot place as a typed failure\ninstead of throwing, so the edge needs no catch that would also take a\ndefect for a pane state. A split retry left unconfirmed logs the edge's\ncause, as the held check already does.\n"
-        },
-        {
-          "sha": "704545262529283c9d018097512521147f23c7d4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T19:55:53-07:00",
-          "message": "fix(juiced): say why a tmux pane was not confirmed before Ctrl+C\n\nThe source edge now answers a ps listing it cannot read as unknown with\nits cause instead of throwing, and the restart's refusal carries that\ncause instead of a fixed 'not in the foreground' line.\n"
-        },
-        {
-          "sha": "d73a5a7a951c34bca9a2c0e95cd23d8bf04015ef",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T19:46:44-07:00",
-          "message": "fix(juiced): ask the daemon's foreground check before Ctrl+C into a pane\n\nThe restart judged whether Claude stood in its pane's foreground with its\nown ps reading. The daemon already decides that for every agent when it\nconfirms a pane's session, and its check also requires Claude to descend\nfrom the pane's root and reads ps strictly. The restart now reads the\npane's root process and tty in one tmux display and asks that check, so a\nchange to it reaches the restart too.\n"
-        },
-        {
-          "sha": "2bb4a6f0c37f1ac699d59472e744d3df25b5bef8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T19:25:00-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n"
-        },
-        {
-          "sha": "86c8c92a981a4e08f838071508de21df4f4674c2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T08:31:19-07:00",
-          "message": "fix(juiced): read Claude's terminal with ps from the owner's environment\n"
-        },
-        {
-          "sha": "ab47a88cfe9031b86ea8747b50bbd77b3c0ebe86",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T08:30:11-07:00",
-          "message": "fix(juiced): a restart in tmux types into Claude's pane, not the active one\n\nPorted onto main's restart: the route is part of restartTarget, so the offer,\nthe turn and the keys read one answer, and a $TMUX naming no server is not\noffered. Before its first Ctrl+C the pane route checks that Claude runs on the\npane's tty in its foreground, gives up at the keyboard's 8 s limit, and joins\nmain's resume advice when the keys stop after Claude has exited.\n"
-        },
-        {
-          "sha": "de88cda6feb5b15ca911aa13d1617e7f3fcb669d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T08:21:36-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into HEAD\n\n# Conflicts:\n#\t.claude/memory/frames-and-lanes.md\n#\tREADME.md\n#\tbar-window-native/Restart.swift\n#\tbar-window-native/main.swift\n#\tsrc/daemon/attach-relaunch.ts\n#\tsrc/daemon/claude-process.ts\n#\tsrc/daemon/daemon.ts\n#\tsrc/renderer/render-payload.ts\n#\ttest/integration/renderer-relaunch.test.ts\n#\ttest/unit/renderer-relaunch.test.ts\n"
-        },
-        {
-          "sha": "8e36d403c1f5bef8c7814af492b8739c28e41807",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:43:20-07:00",
-          "message": "docs(juiced): name the paste reason the pane restart types with keys\n"
-        },
-        {
-          "sha": "44e458fb7783ba8d7027bd04573168e48e9e6a0b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:42:51-07:00",
-          "message": "fix(juiced): offer and route a restart from one choice, and bound the pane's Ctrl+C\n\nThe bar offered Juiced to a session whose $TMUX names no server while the\nrestart refused it; both now read one choice of where the keys go. The pane\nroute carries its own liveness, gives up after the window helper's 8 s of\npresses with the agent's name, and the exception comments state reasons the\ncode bears out.\n"
-        },
-        {
-          "sha": "00a5edf40316965dddbbe866f3dc64eff05aa898",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:21:19-07:00",
-          "message": "docs(juiced): say why a pane restart types its command outside the claude-input edge\n"
-        },
-        {
-          "sha": "68841582ff958432f92bc255b028eea96e3a89c6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:15:28-07:00",
-          "message": "fix(juiced): a restart in tmux types into Claude's pane, not the active one\n\nThe Juiced restart posted Ctrl+C and the resume command through the macOS keyboard to the terminal in front. Under tmux the terminal hands those keys to the active pane, and the click that chose Juiced in the bar pane had made the bar pane active. The choice of how a restart reaches Claude is now made once from the session's own tmux hint: in a pane, Ctrl+C and the command go through tmux to that pane by id; outside tmux, the Accessibility keyboard types as before; a malformed $TMUX is refused.\n"
-        },
-        {
-          "sha": "f43a78a3fc9612cb2b2010e737da5c43bea9e0d9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:01:56-07:00",
-          "message": "fix(juiced): start the restarted Claude exactly as a typed command would\n\nThe attach preload forced hyperlinks on for a launched Claude in a shell\nwithout TERM_PROGRAM. That patched a test shell that set the variable\nonly for the first command, and turned links on in any terminal that\ndoes not name itself. The restart now takes the shell's environment\nunchanged.\n\nAlso move the helper's silent-failure exception onto the write it\nexcuses, and state the memory notes as reasons without file names or\ntest history.\n"
-        },
-        {
-          "sha": "6b329d6c2c1ddafc1d29be7e01d5b37ea47ab735",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:00:27-07:00",
-          "message": "test(webkit): show main's About glyph in the recorded window session\n\nThe recording from this branch reserves rows at terminal size, so it is\nkept. Main's glyph change updated the recorded About text in its own\ncapture, and this applies the same text change here.\n"
-        },
-        {
-          "sha": "527bbfdac806f4325c8bd65c2db622a7ec2ead2b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T06:44:59-07:00",
-          "message": "fix(webkit): place the WebKit window only over a tmux pane\n\nReverts b2dce62ba, which added a second way to place the window:\nreading Claude's printed statusline through macOS Accessibility when\nno tmux pane was reported. It ran beside the tmux pane follower, so\n\"pane or direct\" was decided again in about ten files.\n\nThe on-screen reading should become the only placement mechanism,\ninside tmux or not, and replace the tmux follower. That work is its\nown ticket. Until it lands, WebKit needs Claude running in a tmux pane,\nas it did before this branch. Juiced restart without tmux is unchanged.\n"
-        },
-        {
-          "sha": "74a4e8c66f62e3b0ac9b977b5bd578e60a6693c8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T03:38:44-07:00",
-          "message": "fix(webkit): wait for the first drawing before reading switch preferences\n"
-        },
-        {
-          "sha": "4f9ed392fcb2ce5ac83e782c52971d607e235cf6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T03:32:26-07:00",
-          "message": "feat(webkit): follow Claude's printed statusline directly on macOS\n\nUse Accessibility to locate the marked rows and wait for the requested footprint before revealing the panel. Keep the terminal handoff alive while Claude replaces the polling statusline.\n\nbrandon-window-apps-tz22.33a\n"
-        },
-        {
-          "sha": "5260236e7d51bdce84b3be1c04efbd07ba50658a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T05:52:38-07:00",
-          "message": "chore(rust): format the client and tolerate line breaks in the protocol check\n"
-        },
-        {
-          "sha": "402c634eaa058389939c99c57aba5846bc605902",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T01:48:03-07:00",
-          "message": "fix(webkit): reserve native rows at terminal size while menus are open\n"
-        },
-        {
-          "sha": "1f164b233f9c19fa7f61782995e9f1be7409457c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T05:52:37-07:00",
-          "message": "feat(juiced): resume Claude in the same macOS terminal\n\nUse Accessibility to identify the selected terminal and send interrupts until Claude exits. Let the native client choose whether to start or resume the conversation after exit. Inherit the terminal environment and keep the renderer links active.\n"
-        },
-        {
-          "sha": "5086659f87222ac2987fedf810b53d486cb550a0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-17T17:49:53-07:00",
-          "message": "feat(menu): select an available renderer from animation hints\n"
         }
       ]
     },
