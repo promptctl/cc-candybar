@@ -84,7 +84,8 @@ function mountRows(
   render(wide, true);
   const full = bar.querySelector(".paint-glyph")!.getBoundingClientRect();
   bar.style.width = full.width * 0.75 + "px";
-  const cut = preparePalette(bar, wide, 2);
+  const scale = 2;
+  const cut = preparePalette(bar, wide, scale);
   if (
     cut.kind !== "painter" ||
     !cut.paint({
@@ -96,13 +97,16 @@ function mountRows(
   const paper = doc.getCSSCanvasContext!(
     "2d",
     "candybar-paper",
-    bar.clientWidth * 2,
-    bar.clientHeight * 2,
+    bar.clientWidth * scale,
+    bar.clientHeight * scale,
   )!;
-  const middle = Math.round(full.width);
+  // The bar anchors its rows at the bottom of the reserved viewport.
+  // Sample across the glyph's full advance in canvas coordinates.
+  const origin = bar.getBoundingClientRect();
+  const middle = Math.round((full.left - origin.left + full.width / 2) * scale);
   const pixels = paper.getImageData(
     middle - 1,
-    Math.floor(full.height),
+    Math.floor((full.top - origin.top + full.height / 2) * scale),
     2,
     1,
   ).data;

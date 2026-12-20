@@ -34,6 +34,13 @@ export interface WindowChannel extends Channel {
   configure(session: string, command: GeometryCommand | PanelHandoff): void;
   panels(sessions: readonly string[]): void;
 }
+// [LAW:types-are-the-program] A replacement panel can start at the same
+// height and sequence as its predecessor. Both belong to the attachment.
+interface Attachment {
+  readonly id: string;
+  sequence: number;
+  height?: number;
+}
 interface LaunchPeer {
   clock: Pick<Timekeeper, "after">;
   launcher: Pick<Launcher, "launchChannel">;
@@ -69,9 +76,9 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
   let ready = false;
   let outgoing = "";
   let desired: readonly string[] = [];
-  const attachments = new Map<string, string>();
-  const sequences = new Map<string, number>();
-  const heights = new Map<string, number>();
+  const attachments = new Map<string, Attachment>();
+  const live = (session: string) =>
+    finished || closing ? undefined : attachments.get(session);
   const retries = new Map<string, () => void>();
   const failures = new Map<string, number>();
   function cancelRetries() {
@@ -126,18 +133,16 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     }
     for (const session of failures.keys())
       if (!selected.has(session)) failures.delete(session);
-    for (const [session, attachment] of attachments) {
+    for (const [session, { id: attachment }] of attachments) {
       if (selected.has(session)) continue;
       attachments.delete(session);
-      heights.delete(session);
-      sequences.delete(session);
       panel.reset(session);
       control({ kind: "detachPanel", generation, session, attachment });
     }
     for (const session of selected) {
       if (attachments.has(session) || retries.has(session)) continue;
       const attachment = randomUUID();
-      attachments.set(session, attachment);
+      attachments.set(session, { id: attachment, sequence: 0 });
       control({ kind: "attachPanel", generation, session, attachment });
       panel.reset(session);
     }
@@ -174,17 +179,13 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
       } else if (event.kind === "panelDetached") {
         options.observed(`panel sid=${JSON.stringify(event.session)} detached`);
       } else {
-        const current = () =>
-          !finished &&
-          !closing &&
-          attachments.get(event.session) === event.attachment;
-        if (!current()) return;
+        const attached = live(event.session);
+        if (attached?.id !== event.attachment) return;
+        const current = () => live(event.session) === attached;
         switch (event.kind) {
           case "panelLost": {
             const { session, attachment, reason } = event;
             attachments.delete(session);
-            heights.delete(session);
-            sequences.delete(session);
             panel.reset(session);
             panel.geometry({
               ...event,
@@ -212,9 +213,8 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
             break;
           }
           case "contentHeight":
-            if (event.rows < 0 || heights.get(event.session) === event.rows)
-              return;
-            heights.set(event.session, event.rows);
+            if (event.rows < 0 || attached.height === event.rows) return;
+            attached.height = event.rows;
             options.observed(
               `panel sid=${JSON.stringify(event.session)} content rows=${event.rows}`,
             );
@@ -232,12 +232,9 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
             panel.input(event, current);
             break;
           case "panelActivate":
-            if (
-              event.revision < 1 ||
-              event.sequence <= (sequences.get(event.session) ?? 0)
-            )
+            if (event.revision < 1 || event.sequence <= attached.sequence)
               return;
-            sequences.set(event.session, event.sequence);
+            attached.sequence = event.sequence;
             panel.input(event, current);
             break;
           case "panelPointer":
@@ -327,8 +324,8 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
       reconcile();
     },
     configure(session, command) {
-      const attachment = attachments.get(session);
-      if (!attachment || closing || finished) return;
+      const attachment = live(session)?.id;
+      if (!attachment) return;
       const source = { generation, session, attachment };
       if ("direction" in command)
         return control({ ...source, kind: "panelHandoff", handoff: command });

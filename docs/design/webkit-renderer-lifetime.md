@@ -44,9 +44,9 @@ pnpm install --frozen-lockfile
 pnpm test:webkit
 ```
 
-The command builds the bundle and helpers, checks panel lifetime, stacking and relay recovery, then runs the packaged renderer tests and replays their recordings in headless Chrome. Pull requests and the regular test commands leave the visible suite out.
+The command builds the bundle and helpers, checks panel lifetime, stacking and relay recovery, then runs the packaged renderer tests. Pull requests and the regular test commands leave the visible suite out.
 
-The command prints a fresh results directory before building. It keeps `lifetime/report.json` and `lifetime/trace.jsonl` there, alongside the [wheel metrics, window recording and live checkpoints](../../scripts/bench/visible-window/README.md#trace-the-production-wheel). Copy the results out of temporary storage to keep them between runs.
+The command prints a fresh results directory before building. It keeps `lifetime/report.json` and `lifetime/trace.jsonl` there, alongside the [wheel metrics and live checkpoint report](../../scripts/bench/visible-window/README.md#trace-the-production-wheel). Copy the results out of temporary storage to keep them between runs.
 
 The report contains power source, OS, commit, native and JavaScript identities, request latency, timer and animation counts. The trace retains individual requests and replies. Each case measures visible, fully covered, ordered out, detached/closed and reopened states. The covering panel is opaque and contains the target in WindowServer order. Reopening attaches the retained view to a fresh window. Each case then kills the peer and initializes a replacement. A host-side read of the native process suppression flag samples the GUI peer while idle, before the first terminal request wakes it. This flag describes the GUI process. WebContent has its own scheduler.
 

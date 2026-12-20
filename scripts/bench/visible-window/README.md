@@ -47,28 +47,10 @@ Each case records local sample times, writes to both palette images, relay frame
 
 These are observations, with no machine-load pass threshold. Local sampling and palette publication cannot establish the fraction of physical refreshes presented or the CPU cost per presented frame.
 
-### Replay the native window in Chrome
-
-Run `pnpm build`, then `pnpm test:process --runInBand --testPathPatterns=window-session-replay`. To inspect the same recording in DevTools, run `pnpm exec tsx test/helpers/stage-window-replay.ts test/fixtures/window-session.json.gz NEW_DIRECTORY` and open the resulting HTML. It contains the packaged page, renderer and recorded inputs. It runs with the daemon and terminal stopped.
-
-To replay the session captured by `pnpm test:webkit`, use its recording as input.
-
-```sh
-CANDYBAR_REPLAY_INPUT="$RESULTS/window-session.json.gz" pnpm test:process --runInBand --testPathPatterns=window-session-replay
-```
-
-The fixture exercises pending content in a narrow pane, menu fitting, local color changes, a visible pointer trail and two menu presses. The capture preserves callback timestamps for replay. It cannot establish natural presentation cadence.
-
-The player checks fitted rows, glyph targets, accepted local paints, native activation messages and requested heights against the recording. Chrome uses its own font advances to check the pending cell. It also checks the final row against the viewport and the published CSS images against the palette canvases. The suite exercises both standard and double display scale.
-
 ### Follow a live terminal across a window change
 
-The `live-checkpoint/` directory contains both native captures and the report. To replay these captures again in headless Chrome, run the following command.
-
-```sh
-CANDYBAR_CHECKPOINT_DIR="$RESULTS/live-checkpoint" pnpm test:process --runInBand --testPathPatterns=window-session-replay
-```
+The `live-checkpoint/` directory contains the report.
 
 The test creates a private daemon and a tmux server with its own attached PTY. The private AppKit window supplies the terminal's screen location and 8 × 16 point cells. It checks that the production panel lies over the statusline rows of Claude's pane and that the window adds no pane beside it, moves it, resizes the attached PTY from 146 to 100 columns, covers it with a separate normal-level application window, hides it, and detaches and reattaches tmux. An interactive process record models the conversation change on `/clear`. The successor inherits the clicked setting and owns the single panel. The test terminates the GUI, observes the selected engine become unavailable, restores it under the same config at the pre-quit screen rectangle, and switches the terminal to Node. The independent shell requests a different marker at every stage.
 
-By default, the fixture uses a controlled shell with SSH environment hints. The report names the transport and records the host, renderer processes, measured rectangles, screen-lock state, request times and replies. Chrome replays the captures from before detach and after GUI recovery. The second capture includes two simultaneously attached sessions with distinct marker text. Each view, timer and pointer event belongs to its own window. A physical Space switch and visible high-refresh timing require separate display observations.
+By default, the fixture uses a controlled shell with SSH environment hints. The report names the transport and records the host, renderer processes, measured rectangles, screen-lock state, request times and replies. After GUI recovery the test attaches two sessions at once with distinct marker text. Each view, timer and pointer event belongs to its own window. A physical Space switch and visible high-refresh timing require separate display observations.

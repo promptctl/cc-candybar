@@ -1,5 +1,5 @@
 import { cellLen } from "@promptctl/rich-js";
-import { nextAnimationSchedule } from "../../src/window-app/animation-scheduler";
+import { scheduleAnimation } from "../../src/window-app/animation-scheduler";
 import { cssColors } from "../../src/window-app/rows";
 import type { Player } from "./player";
 import type { Display } from "../guide-api";
@@ -56,17 +56,9 @@ export function presentWindow(bar: HTMLElement, display: Display, player: Player
     schedule(frame.nextChangeMs);
   }
   function schedule(delay: number) {
-    const when = nextAnimationSchedule(!document.hidden, document.visibilityState, delay);
-    function request() {
-      if (!mounted || !display.current()) return;
-      const id = requestAnimationFrame(tick);
-      cancel = () => cancelAnimationFrame(id);
-    }
-    if (when.kind === "frame") request();
-    if (when.kind === "timer") {
-      const timer = window.setTimeout(request, when.delayMs);
-      cancel = () => clearTimeout(timer);
-    }
+    // The guide has no native panel that can remain visible over a hidden page.
+    if (document.hidden) return;
+    cancel = scheduleAnimation(window, delay, tick);
   }
   function visible() {
     cancel();
