@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1196",
+      "ref": "refs/pull/1196/merge",
+      "sha": "52c82a8647e2868dc1c4eb78cf94f8e76678d207",
+      "timestamp": "2026-12-20T13:45:31.528Z",
+      "commits": [
+        {
+          "sha": "52c82a8647e2868dc1c4eb78cf94f8e76678d207",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T06:44:14-07:00",
+          "message": "Merge 6c25b524a490479b7b182756ccd1722c423e3096 into bf90b7532285f6f8ca22e194da69df0bd56422a8\n"
+        },
+        {
+          "sha": "6c25b524a490479b7b182756ccd1722c423e3096",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T06:43:50-07:00",
+          "message": "fix(motion): the light passes behind a reading's text, so a resting meter edge or a still band never hides it\n\nThe web motion layer is a canvas over the bar's text, so its light lowered\nthe contrast of every glyph it crossed. A stalled meter rests its luminous\nedge on one glyph for as long as the stall lasts (at 37% of \"Loading 37%\"\nthat glyph is the \"3\"), and reduced motion parks the activity band over\nthe middle of its reading for the whole turn. Measured in Chrome, those\nglyphs fell from 4.5:1 to between 1.0:1 and 2.7:1 in rose-pine,\ncatppuccin-latte and dracula.\n\nThe layer now erases whatever it drew from every reading's glyphs and a\n2 px halo around them, one step after all its effects, so the light runs\nbehind the text in every palette. The Chrome tier proves it by comparing\nthe composited page with and without the layer: each fully inked pixel\nkeeps its contrast against the ground beside it, and each reading still\nshows light. With the step removed, the phase fails at 1.0:1.\n\nThe controlled Qwen worker test also covers an error report during\ngeneration and during a reload: the reading says Failed, carries no\nlight, and stays distinct from Interrupted and Ready.\n\nTicket: candybar-browser-motion-5qef.k8j\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1190",
       "ref": "refs/pull/1190/merge",
       "sha": "7f55154a3b710027f9a71da661af29ded6284e88",
