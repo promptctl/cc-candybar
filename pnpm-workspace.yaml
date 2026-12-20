@@ -26,5 +26,8 @@ minimumReleaseAgeExclude:
 # Pin the renderer adapters and data to the same implementation in every engine.
 patchedDependencies:
   '@formatjs/intl-datetimeformat@8.2.2': patches/@formatjs__intl-datetimeformat@8.2.2.patch
+  # xterm measures its scroll area from a canvas that a resize made while the
+  # terminal is off-screen leaves at the old row count, which scrolls it back.
+  '@xterm/xterm@6.0.0': patches/@xterm__xterm@6.0.0.patch
   hdr-histogram-js@3.0.1: patches/hdr-histogram-js@3.0.1.patch
   path-browserify@1.0.1: patches/path-browserify@1.0.1.patch
