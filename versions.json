@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1185",
+      "ref": "refs/pull/1185/merge",
+      "sha": "31f02ed4bfe8bde1207043d3a40cf4d2d2c56658",
+      "timestamp": "2026-12-20T02:59:12.631Z",
+      "commits": [
+        {
+          "sha": "31f02ed4bfe8bde1207043d3a40cf4d2d2c56658",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T02:55:30Z",
+          "message": "Merge 954f9be2dcc9ce343537b6f0af9635d36134a57b into 9dc5841c8e77d543e1fb98849a6c6ea78586f4c6\n"
+        },
+        {
+          "sha": "954f9be2dcc9ce343537b6f0af9635d36134a57b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T19:55:18-07:00",
+          "message": "fix(client): each surface passes its own width to the failure glyph\n\nThe formatter took the statusline's column math and an 80-column guess.\nIt now takes the columns the caller's surface shows of a row. The\nstatusline client derives that from the one reserve transform and the\nwidth the daemon assumes when the client reads none, mirrored in Rust.\n\nRefs candybar-daemon-health-ajx0.0vh\n"
+        },
+        {
+          "sha": "fcd1fef3a7a791df3c97a55f488305f62c78b72d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T19:46:08-07:00",
+          "message": "fix(client): wrap the failure message to the terminal's width\n\nClaude Code cuts a statusline row at the terminal's edge, so the whole\nmessage on one row still lost its end, where the reason is. The words\nnow wrap onto as many rows as they need, to the width the client read\nless Claude Code's inset, or to 80 columns when it read none.\n\nOne label per cause leaves one place the message is sanitized.\n\nRefs candybar-daemon-health-ajx0.0vh\n"
+        },
+        {
+          "sha": "2550fb1e380aeb84b9552439bb2449b9cbd41824",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T19:34:38-07:00",
+          "message": "fix(client): show the daemon's whole failure message on the bar\n\nBoth clients clipped the message to 60 characters. A renderer failure\nnames the renderer and the turn before its reason, so the clip kept the\nnames and cut the reason: the bar read 'renderer main~webkit: its\ncontext turn: renderer main~webki…' while the daemon had said the\nrenderer passed its memory limit.\n\nThe message is still sanitized. The clip, its mirrored constant and its\ncases are gone from both runtimes.\n\nRefs candybar-daemon-health-ajx0.0vh\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1178",
       "ref": "refs/pull/1178/merge",
       "sha": "e538b5941af5f126cfcec35d382063a461334eb7",
@@ -146,35 +182,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-17T17:49:53-07:00",
           "message": "feat(menu): select an available renderer from animation hints\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1185",
-      "ref": "refs/pull/1185/merge",
-      "sha": "18ff136ff423465f1ebb3ef3f4db5df32be0ad32",
-      "timestamp": "2026-12-20T02:49:25.937Z",
-      "commits": [
-        {
-          "sha": "18ff136ff423465f1ebb3ef3f4db5df32be0ad32",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T02:46:19Z",
-          "message": "Merge fcd1fef3a7a791df3c97a55f488305f62c78b72d into 9dc5841c8e77d543e1fb98849a6c6ea78586f4c6\n"
-        },
-        {
-          "sha": "fcd1fef3a7a791df3c97a55f488305f62c78b72d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T19:46:08-07:00",
-          "message": "fix(client): wrap the failure message to the terminal's width\n\nClaude Code cuts a statusline row at the terminal's edge, so the whole\nmessage on one row still lost its end, where the reason is. The words\nnow wrap onto as many rows as they need, to the width the client read\nless Claude Code's inset, or to 80 columns when it read none.\n\nOne label per cause leaves one place the message is sanitized.\n\nRefs candybar-daemon-health-ajx0.0vh\n"
-        },
-        {
-          "sha": "2550fb1e380aeb84b9552439bb2449b9cbd41824",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T19:34:38-07:00",
-          "message": "fix(client): show the daemon's whole failure message on the bar\n\nBoth clients clipped the message to 60 characters. A renderer failure\nnames the renderer and the turn before its reason, so the clip kept the\nnames and cut the reason: the bar read 'renderer main~webkit: its\ncontext turn: renderer main~webki…' while the daemon had said the\nrenderer passed its memory limit.\n\nThe message is still sanitized. The clip, its mirrored constant and its\ncases are gone from both runtimes.\n\nRefs candybar-daemon-health-ajx0.0vh\n"
         }
       ]
     },
