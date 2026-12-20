@@ -293,7 +293,19 @@ export class LaunchedSessions {
     agent: { readonly pid: number; readonly launchId: string | undefined },
   ): UndoRelease {
     const launch = this.agentsLaunch(agent.launchId, agent.pid);
-    if (launch?.at?.session !== session) return NOTHING_RELEASED;
+    // [LAW:nothing-unseen] A restart of an agent no launch knows to be in the
+    // session leaves the session where it is, and says so.
+    if (launch?.at?.session !== session) {
+      this.deps.log(
+        "info",
+        eventLine("restart released nothing", [
+          ["sid", session],
+          ["pid", String(agent.pid)],
+          ["launch", agent.launchId ?? "none"],
+        ]),
+      );
+      return NOTHING_RELEASED;
+    }
     launch.released = new Set([...launch.released, session]);
     return () => {
       launch.released = without(launch.released, session);
@@ -428,10 +440,11 @@ export class LaunchedSessions {
     if (at !== null && heard <= at.heard)
       return this.leftOut(launch, session, "its agent reported since");
     const since = at !== null && at.session === session ? at.since : heard;
+    const held = this.heldBy(launch);
     launch.at = { session, heard, since };
     if (since !== heard) return;
     this.arrived(launch, session);
-    if (at !== null) this.passedOn(at.session, launch);
+    if (held !== null) this.passedOn(held, launch);
   }
 
   // [LAW:nothing-unseen] A session a launch's agent left or ended in passes

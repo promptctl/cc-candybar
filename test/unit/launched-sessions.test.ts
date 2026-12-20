@@ -457,10 +457,13 @@ describe("a restart called off", () => {
   });
 
   test("of an agent no launch knows takes nothing from the launch that holds the session", async () => {
-    const { owner } = launches();
+    const { owner, lines } = launches();
     await owner.hold(LAUNCHED);
     owner.release(sid("born"), { pid: 777, launchId: undefined });
     expect(owner.holds(sid("born"))).toBe(true);
+    expect(lines).toContain(
+      "restart released nothing sid=born pid=777 launch=none",
+    );
   });
 });
 
@@ -592,6 +595,7 @@ describe("launches standing side by side", () => {
     await report("elsewhere", "L1");
     await report("born", "L1");
     await report("born", "L5", BESIDE_AGENT);
+
     expect(
       lines.filter((l) => l.startsWith("launch left session out")),
     ).toEqual([
@@ -604,10 +608,14 @@ describe("launches standing side by side", () => {
       expect(
         owner.claimOf({ sessionId: sid(named), pid: BESIDE_AGENT }, "L5"),
       ).toEqual({ sid: "born", pid: BESIDE.pid });
+    // It goes elsewhere from the session it was left out of, which stays
+    // with the launch that held it: no hand-over to say.
+    await report("agy-later", "L5", BESIDE_AGENT);
+    expect(lines.filter((l) => l.endsWith("from=L5"))).toEqual([]);
     probe.end(BESIDE.pid);
     closeAgy();
     await Promise.all(detached);
-    expect(ended.flat()).toEqual([]);
+    expect(ended.flat()).toEqual(["agy-later"]);
     expect(owner.holds(sid("born"))).toBe(true);
   });
 
