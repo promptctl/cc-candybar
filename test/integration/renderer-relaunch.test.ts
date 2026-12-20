@@ -87,7 +87,7 @@ function relaunch(terminal: Terminal) {
       transcript: { path: stage("saved.jsonl", "{}\n") },
     },
   };
-  const protocol = "candybar-attach-session-v6";
+  const protocol = "candybar-attach-session-v7";
   let restarted = false;
   const messages: string[] = [];
   const typed: string[] = [];

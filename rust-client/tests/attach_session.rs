@@ -98,7 +98,7 @@ fn prepare(scene: &Scene, transcript: &Path, program: &Path) -> BufReader<UnixSt
     let mut socket = until("the handoff socket", || UnixStream::connect(&address).ok());
     let mut reader = BufReader::new(socket.try_clone().unwrap());
     let hello: Value = serde_json::from_str(&hear(&mut reader)).unwrap();
-    assert_eq!(hello["protocol"], "candybar-attach-session-v6");
+    assert_eq!(hello["protocol"], "candybar-attach-session-v7");
     let plan = json!({
         "agent": "claude-code",
         "program": program,
@@ -122,7 +122,7 @@ fn disconnecting_before_the_plan_exits_without_a_launch() {
     let mut socket = BufReader::new(until("the handoff socket", || {
         UnixStream::connect(&address).ok()
     }));
-    assert!(hear(&mut socket).contains("candybar-attach-session-v6"));
+    assert!(hear(&mut socket).contains("candybar-attach-session-v7"));
     drop(socket);
     assert_eq!(exit_status(&mut scene), 1);
     assert!(scene.daemon.accept().is_err());

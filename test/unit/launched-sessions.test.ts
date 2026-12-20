@@ -10,7 +10,6 @@
 import type { SessionId } from "../../src/daemon/foundations/session-id";
 import {
   LaunchedSessions,
-  type HeardReport,
   type LaunchFacts,
 } from "../../src/daemon/launched-sessions";
 import type {
@@ -41,9 +40,6 @@ function launches(probe: ProcessProbe = machine()) {
   const lines: string[] = [];
   // What a detached task left running, which a case awaits.
   const detached: unknown[] = [];
-  // The latest report the host heard naming each launch, as its record of
-  // each session's latest request holds it.
-  const heard = new Map<string, HeardReport>();
   const owner = new LaunchedSessions({
     probe,
     clock: {
@@ -51,7 +47,6 @@ function launches(probe: ProcessProbe = machine()) {
       detach: (_task, fire) => void detached.push(fire()),
     },
     ended: (sessions) => void ended.push([...sessions]),
-    lastReport: (launchId) => heard.get(launchId) ?? null,
     log: (_level, line) => void lines.push(line),
   });
   // A report, once what the launch reads of its process has settled.
@@ -61,8 +56,6 @@ function launches(probe: ProcessProbe = machine()) {
     pid = AGENT,
   ) => {
     const admission = owner.admit({ sessionId: sid(session), pid }, launchId);
-    if (admission.kind === "admitted" && launchId !== undefined)
-      heard.set(launchId, { sessionId: sid(session), pid });
     await Promise.all(detached);
     return admission;
   };
@@ -86,11 +79,11 @@ describe("a launch's claim on its pane", () => {
     await owner.hold(LAUNCHED);
     await report("born", "L1");
     await report("cleared", "L1");
-    expect(owner.claimOf({ sessionId: sid("born"), pid: AGENT })).toEqual({
+    expect(owner.claimOf({ sessionId: sid("born"), pid: AGENT }, "L1")).toEqual({
       sid: "cleared",
       pid: LAUNCHED_PID,
     });
-    expect(owner.claimOf({ sessionId: sid("cleared"), pid: AGENT })).toEqual({
+    expect(owner.claimOf({ sessionId: sid("cleared"), pid: AGENT }, "L1")).toEqual({
       sid: "cleared",
       pid: LAUNCHED_PID,
     });
@@ -100,11 +93,11 @@ describe("a launch's claim on its pane", () => {
 
   test("of a session nobody launched is its own process's, and none without one", () => {
     const { owner } = launches();
-    expect(owner.claimOf({ sessionId: sid("own"), pid: 300 })).toEqual({
+    expect(owner.claimOf({ sessionId: sid("own"), pid: 300 }, undefined)).toEqual({
       sid: "own",
       pid: 300,
     });
-    expect(owner.claimOf({ sessionId: sid("own"), pid: undefined })).toBeNull();
+    expect(owner.claimOf({ sessionId: sid("own"), pid: undefined }, undefined)).toBeNull();
   });
 });
 
@@ -164,12 +157,14 @@ describe("a launch's end", () => {
     };
     const { owner, ended, detached } = launches(probe);
     const close = await owner.hold(LAUNCHED);
+    owner.admit({ sessionId: sid("left"), pid: AGENT }, "L1");
     owner.admit({ sessionId: sid("cleared"), pid: AGENT }, "L1");
     close();
     await detached.at(-1);
     expect(ended).toEqual([["born"]]);
     parent(LAUNCHED_PID);
     await Promise.all(detached);
+    // Its agent had left the first session it reported for the second.
     expect(ended).toEqual([["born"], ["cleared"]]);
   });
 
@@ -211,7 +206,7 @@ describe("a launch's end", () => {
 });
 
 describe("a process of the launch's agent it has not seen", () => {
-  test("is answered at once, and every session it reported while being read joins after", async () => {
+  test("is answered at once, and the last session it reported while being read joins after", async () => {
     let parent: (pid: number) => void = () => {};
     const probe: ProcessProbe = {
       ...machine(),
@@ -230,10 +225,35 @@ describe("a process of the launch's agent it has not seen", () => {
     expect(owner.holds(sid("b"))).toBe(false);
     parent(LAUNCHED_PID);
     await Promise.all(detached);
-    expect(owner.claimOf({ sessionId: sid("a"), pid: AGENT })).toEqual({
+    expect(owner.claimOf({ sessionId: sid("a"), pid: AGENT }, "L1")).toEqual({
       sid: "b",
       pid: LAUNCHED_PID,
     });
+    expect(owner.holds(sid("a"))).toBe(false);
+  });
+
+  // [LAW:no-ambient-temporal-coupling] A read settles whenever it settles,
+  // so what it lets through is placed by when it was heard.
+  test("whose read settles after a later report of the launched process leaves the launch where that report put it", async () => {
+    let parent: (pid: number) => void = () => {};
+    const probe: ProcessProbe = {
+      ...machine(),
+      parentOf: () =>
+        new Promise(
+          (resolve) => (parent = (pid) => resolve({ kind: "parent", pid })),
+        ),
+    };
+    const { owner, ended, detached } = launches(probe);
+    const close = await owner.hold(LAUNCHED);
+    owner.admit({ sessionId: sid("older"), pid: AGENT }, "L1");
+    owner.admit({ sessionId: sid("newer"), pid: LAUNCHED_PID }, "L1");
+    parent(LAUNCHED_PID);
+    await Promise.all(detached);
+    expect(owner.holds(sid("newer"))).toBe(true);
+    expect(owner.holds(sid("older"))).toBe(false);
+    close();
+    await Promise.all(detached);
+    expect(ended).toEqual([["newer"]]);
   });
 });
 
@@ -260,7 +280,7 @@ describe("a process that inherited a launch's id without being its agent", () =>
     const close = await owner.hold(LAUNCHED);
     await report("nested", "L1", INHERITED);
     expect(owner.holds(sid("born"))).toBe(true);
-    expect(owner.claimOf({ sessionId: sid("nested"), pid: INHERITED })).toEqual(
+    expect(owner.claimOf({ sessionId: sid("nested"), pid: INHERITED }, "L1")).toEqual(
       { sid: "nested", pid: INHERITED },
     );
     expect(
@@ -284,7 +304,7 @@ describe("a hold", () => {
     close();
     await Promise.all(detached);
     expect(ended.flat()).toEqual([]);
-    expect(owner.claimOf({ sessionId: sid("born"), pid: AGENT })).toEqual({
+    expect(owner.claimOf({ sessionId: sid("born"), pid: AGENT }, "L1")).toEqual({
       sid: "born",
       pid: 200,
     });
@@ -302,17 +322,14 @@ describe("a hold", () => {
     expect(owner.holds(sid("resumed"))).toBe(true);
   });
 
-  test("of a launch whose agent's report the host already heard takes up that report, as one judged now", async () => {
+  test("of a launch whose agent reported before it was held holds nothing until its agent's next report", async () => {
     const { owner, report } = launches();
     // The host restarted: the agent's report came before its launcher's hold.
-    await report("moved", "L1");
-    await report("nested", "L1", INHERITED);
+    expect((await report("moved", "L1")).kind).toBe("admitted");
     await owner.hold(HELD);
-    expect(owner.holds(sid("nested"))).toBe(false);
-    const { owner: other, report: reported } = launches();
-    await reported("moved", "L1");
-    await other.hold(HELD);
-    expect(other.holds(sid("moved"))).toBe(true);
+    expect(owner.holds(sid("moved"))).toBe(false);
+    await report("moved", "L1");
+    expect(owner.holds(sid("moved"))).toBe(true);
   });
 
   test("of a launch that still stands is the same launch, and the earlier connection's close judges nothing", async () => {
@@ -422,7 +439,7 @@ describe("a restart called off", () => {
     const undo = owner.release(sid("born"));
     await owner.hold(RELAUNCHED);
     undo();
-    expect(owner.claimOf({ sessionId: sid("born"), pid: AGENT })).toEqual({
+    expect(owner.claimOf({ sessionId: sid("born"), pid: AGENT }, "L1")).toEqual({
       sid: "born",
       pid: 200,
     });
@@ -477,10 +494,13 @@ describe("launches standing side by side", () => {
       for (const side of order) {
         expect(owner.holds(sid(side.session))).toBe(true);
         expect(
-          owner.claimOf({ sessionId: sid(side.session), pid: side.reporter }),
+          owner.claimOf(
+            { sessionId: sid(side.session), pid: side.reporter },
+            side.facts.launchId,
+          ),
         ).toEqual({ sid: side.session, pid: side.claimant });
       }
-      expect(owner.claimOf({ sessionId: sid("born"), pid: AGENT })).toEqual({
+      expect(owner.claimOf({ sessionId: sid("born"), pid: AGENT }, "L1")).toEqual({
         sid: "cleared",
         pid: LAUNCHED_PID,
       });
@@ -503,7 +523,10 @@ describe("launches standing side by side", () => {
     );
     expect(owner.holds(sid("agy-conversation"))).toBe(true);
     expect(
-      owner.claimOf({ sessionId: sid("agy-conversation"), pid: BESIDE_AGENT }),
+      owner.claimOf(
+        { sessionId: sid("agy-conversation"), pid: BESIDE_AGENT },
+        "L5",
+      ),
     ).toEqual({ sid: "agy-conversation", pid: BESIDE.pid });
   });
 
@@ -522,11 +545,11 @@ describe("launches standing side by side", () => {
       await owner.hold(BESIDE);
       await report("cleared", "L1");
       await report("born", launchId, reporter);
-      expect(owner.claimOf({ sessionId: sid("born"), pid: reporter })).toEqual({
+      expect(owner.claimOf({ sessionId: sid("born"), pid: reporter }, launchId)).toEqual({
         sid: "born",
         pid: claimant,
       });
-      expect(owner.claimOf({ sessionId: sid("cleared"), pid: AGENT })).toEqual({
+      expect(owner.claimOf({ sessionId: sid("cleared"), pid: AGENT }, "L1")).toEqual({
         sid: "cleared",
         pid: LAUNCHED_PID,
       });
@@ -536,7 +559,10 @@ describe("launches standing side by side", () => {
     },
   );
 
-  test("an agent back in a session it left keeps it from the other's report", async () => {
+  // [LAW:one-source-of-truth] A launch holds only the session its agent is
+  // in, so an agent that goes to a session another launch's agent came to
+  // first has left its own, and holds nothing until the other leaves.
+  test("an agent that came second to a session leaves its own, holds nothing, and its end ends nothing", async () => {
     const { owner, ended, detached, lines, report, probe } = sideBySide();
     await owner.hold(LAUNCHED);
     const closeAgy = await owner.hold(BESIDE);
@@ -548,14 +574,37 @@ describe("launches standing side by side", () => {
     ).toEqual([
       `launch left session out sid=born launch=L5 why="launch L1's agent is in it"`,
     ]);
-    expect(owner.claimOf({ sessionId: sid("born"), pid: AGENT })).toEqual({
-      sid: "born",
-      pid: LAUNCHED_PID,
-    });
+    expect(owner.holds(sid("agy-born"))).toBe(false);
+    expect(
+      owner.claimOf({ sessionId: sid("born"), pid: BESIDE_AGENT }, "L5"),
+    ).toEqual({ sid: "born", pid: LAUNCHED_PID });
+    // The host replays the request of the session it left.
+    expect(
+      owner.claimOf({ sessionId: sid("agy-born"), pid: BESIDE_AGENT }, "L5"),
+    ).toBeNull();
     probe.end(BESIDE.pid);
     closeAgy();
     await Promise.all(detached);
-    expect(ended).toEqual([["agy-born"]]);
+    expect(ended.flat()).toEqual([]);
+    expect(owner.holds(sid("born"))).toBe(true);
+  });
+
+  test("an agent that came second to a session holds it once the first one's agent leaves", async () => {
+    const { owner, ended, detached, report, probe } = sideBySide();
+    const close = await owner.hold(LAUNCHED);
+    await owner.hold(BESIDE);
+    await report("born", "L5", BESIDE_AGENT);
+    expect(
+      owner.claimOf({ sessionId: sid("born"), pid: BESIDE_AGENT }, "L5"),
+    ).toEqual({ sid: "born", pid: LAUNCHED_PID });
+    await report("away", "L1");
+    expect(
+      owner.claimOf({ sessionId: sid("born"), pid: BESIDE_AGENT }, "L5"),
+    ).toEqual({ sid: "born", pid: BESIDE.pid });
+    probe.end(LAUNCHED_PID);
+    close();
+    await Promise.all(detached);
+    expect(ended).toEqual([["away"]]);
     expect(owner.holds(sid("born"))).toBe(true);
   });
 
@@ -565,7 +614,7 @@ describe("launches standing side by side", () => {
     await report("left", "L1");
     await report("born", "L1");
     // The host replays the left session's cached request.
-    expect(owner.claimOf({ sessionId: sid("left"), pid: AGENT })).toEqual({
+    expect(owner.claimOf({ sessionId: sid("left"), pid: AGENT }, "L1")).toEqual({
       sid: "born",
       pid: LAUNCHED_PID,
     });

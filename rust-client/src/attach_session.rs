@@ -11,7 +11,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-const CAPABILITY: &str = "candybar-attach-session-v6";
+const CAPABILITY: &str = "candybar-attach-session-v7";
 const MAX_BYTES: usize = 4 * 1024 * 1024;
 const LEASE: Duration = Duration::from_secs(20);
 

@@ -401,6 +401,7 @@ describe("a launched agent's session", () => {
   test("held again by its reconnecting launcher is not ended by its first connection's close", async () => {
     probe.start(AGENT_PID, "Mon Dec 14 10:00:00 2026");
     const first = await launch(birth(sid("resumed")));
+    // A launcher of an earlier build still names sessions in its hold.
     const again = await handled({
       v: PROTOCOL_VERSION,
       kind: "launch",

@@ -52,7 +52,7 @@ import { restartTarget, type RestartKeys } from "../agents/restart-target.js";
 import type { PaneProcess } from "./pane-visibility.js";
 import type { SourceEdges } from "./tmux-source-authority.js";
 
-const NATIVE_HANDOFF = "candybar-attach-session-v6";
+const NATIVE_HANDOFF = "candybar-attach-session-v7";
 const ATTACH_SESSION = "attach-session";
 // Mirrored in rust-client/src/attach_session.rs by check-protocol.
 const HELPER_SAYS = {
