@@ -78,6 +78,8 @@ The launcher shares the terminal with the agent, so it writes nothing until the 
 
 During a Juiced restart the transcript may first appear only as Claude exits, so the helper chooses between resuming and a fresh start under the session's own id after the old process has exited. It blocks the terminal's signals across the spawn and restores the child's mask before exec, and only then ignores them itself: an ignored disposition survives exec, so ignoring them before the spawn would leave Claude ignoring Ctrl+C, while the default disposition between spawn and ignore would kill the helper and leave Claude unheld.
 
-On macOS two tabs can belong to one terminal process and run Claude in the same project, so the restart identifies its terminal by Claude's own tty. The statusline subprocess can have no controlling tty.
+On macOS two tabs can belong to one terminal process and run Claude in the same project, so a restart outside tmux identifies its terminal by Claude's own tty. The statusline subprocess can have no controlling tty.
+
+A key the Mac keyboard sends to a terminal running tmux goes to tmux's active pane, and the click on the bar pane makes the bar pane active. The keyboard's marker check cannot catch this, because tmux draws Claude's pane into the same terminal text whichever pane is active. So a restart in tmux addresses Claude's pane by its id, and first asks the same foreground check that confirms a pane's session whether Claude stands in that pane's foreground, since a pane id inherited from elsewhere, or a program in front of a suspended Claude, would take the Ctrl+C.
 
 The restarted Claude takes the environment of the shell the restart is typed into, as a typed `claude` would. Replaying the old session's environment carries values that belong to the old process, such as the tmux pane id.

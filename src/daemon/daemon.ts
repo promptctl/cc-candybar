@@ -1717,26 +1717,33 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       const keyboard = windowHelper(bundle.path);
       handoffs.resume(sid, nameOf(sid));
       try {
-        await acts.inKeyboardTurn(() =>
-          attachRelaunch({
-            keyboard,
-            sid,
-            pid,
-            latest,
-            active: () => serving() && active(),
-            bundle: attachBundleOf(
-              inputs.rendererEntry ?? bundle.path,
-              bundle.path,
-            ),
-            home: host.home,
-            searchPath: context.environment.PATH,
-            launcher,
-            release: () => launches.release(sid),
-            launchId: randomUUID(),
-            clock,
-            alive: (pid) => inputs.probe.alive(pid),
-          }),
-        );
+        await attachRelaunch({
+          keyboard,
+          sid,
+          pid,
+          latest,
+          active: () => serving() && active(),
+          bundle: attachBundleOf(
+            inputs.rendererEntry ?? bundle.path,
+            bundle.path,
+          ),
+          home: host.home,
+          searchPath: context.environment.PATH,
+          launcher,
+          release: () => launches.release(sid),
+          launchId: randomUUID(),
+          clock,
+          alive: (pid) => inputs.probe.alive(pid),
+          sourceEdges: tmuxSourceEdges,
+          inTurn: (keys, act) => {
+            switch (keys.kind) {
+              case "pane":
+                return acts.inPaneTurn(keys.hint, act);
+              case "keyboard":
+                return acts.inKeyboardTurn(act);
+            }
+          },
+        });
       } catch (error) {
         handoffs.end(sid, "relaunch failed");
         throw error;

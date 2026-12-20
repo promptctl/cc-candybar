@@ -121,12 +121,27 @@ test("only foreground descendants on the full source tty can own the pane", () =
     row(65, 62, 62, "pts/18"),
     row(66, 1, 62),
   ].join("\n");
-  expect(foregroundMembers(process, listing).map((x) => x.pid)).toEqual([
-    62, 63,
-  ]);
-  expect(() =>
-    foregroundMembers({ pid: 51, tty: "/dev/pts/18" }, listing),
-  ).toThrow("no matching foreground tty");
+  const found = foregroundMembers(process, listing);
+  expect(found.ok && found.members.map((x) => x.pid)).toEqual([62, 63]);
+  expect(foregroundMembers({ pid: 51, tty: "/dev/pts/18" }, listing)).toEqual({
+    ok: false,
+    reason: "source pane root has no matching foreground tty",
+  });
+});
+
+test("a listing that cannot be read answers with its cause", () => {
+  expect(foregroundMembers(process, "51 1 51 not-a-row")).toEqual({
+    ok: false,
+    reason: "invalid source tty process metadata",
+  });
+  const crowded = Array.from(
+    { length: 129 },
+    (_, i) => `${51 + i} 51 51 51 pts/8 Fri Nov 27 03:53:47 2026`,
+  );
+  expect(foregroundMembers(process, crowded.join("\n"))).toEqual({
+    ok: false,
+    reason: "too many processes on the source tty",
+  });
 });
 
 test("a pane that runs no process holds no Claude, so nothing is inspected and its interest ends", async () => {
@@ -157,13 +172,18 @@ test("candidate interest survives unknown topology but ends on positive removal 
 });
 
 test("a retry checks its own claim even when another invocation already established the same session", async () => {
-  const { authority: a, inspected } = fixture();
+  const { authority: a, inspected, log } = fixture();
   a.observed(source.socket, view(1));
   const claim: SourceClaim = { sid: A, pid: process.pid };
   await a.report(source, claim);
   expect(a.session(source)).toBe(A);
   expect(await a.verifies(source, { ...claim, pid: 99 })).toBe(false);
   expect(inspected.at(-1)).toEqual([{ ...claim, pid: 99 }]);
+  // The retry's cause reaches the daemon log.
+  expect(log).toHaveBeenLastCalledWith(
+    "warn",
+    expect.stringContaining("no matching candidate"),
+  );
   expect(await a.verifies(source, claim)).toBe(true);
   a.release(source);
   expect(await a.verifies(source, claim)).toBe(false);
