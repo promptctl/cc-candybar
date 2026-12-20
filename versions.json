@@ -2,60 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1185",
-      "ref": "refs/pull/1185/merge",
-      "sha": "5d483c0ee0694ce8e4ecdbe142bfd61639ff714c",
-      "timestamp": "2026-12-20T03:02:23.447Z",
-      "commits": [
-        {
-          "sha": "5d483c0ee0694ce8e4ecdbe142bfd61639ff714c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T20:00:42-07:00",
-          "message": "Merge 213ecfd9aa5b3191880fcbbdc53edf78a4450645 into 9dc5841c8e77d543e1fb98849a6c6ea78586f4c6\n"
-        },
-        {
-          "sha": "213ecfd9aa5b3191880fcbbdc53edf78a4450645",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T19:59:57-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into glyph-full-message\n"
-        },
-        {
-          "sha": "954f9be2dcc9ce343537b6f0af9635d36134a57b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T19:55:18-07:00",
-          "message": "fix(client): each surface passes its own width to the failure glyph\n\nThe formatter took the statusline's column math and an 80-column guess.\nIt now takes the columns the caller's surface shows of a row. The\nstatusline client derives that from the one reserve transform and the\nwidth the daemon assumes when the client reads none, mirrored in Rust.\n\nRefs candybar-daemon-health-ajx0.0vh\n"
-        },
-        {
-          "sha": "fcd1fef3a7a791df3c97a55f488305f62c78b72d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T19:46:08-07:00",
-          "message": "fix(client): wrap the failure message to the terminal's width\n\nClaude Code cuts a statusline row at the terminal's edge, so the whole\nmessage on one row still lost its end, where the reason is. The words\nnow wrap onto as many rows as they need, to the width the client read\nless Claude Code's inset, or to 80 columns when it read none.\n\nOne label per cause leaves one place the message is sanitized.\n\nRefs candybar-daemon-health-ajx0.0vh\n"
-        },
-        {
-          "sha": "2550fb1e380aeb84b9552439bb2449b9cbd41824",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T19:34:38-07:00",
-          "message": "fix(client): show the daemon's whole failure message on the bar\n\nBoth clients clipped the message to 60 characters. A renderer failure\nnames the renderer and the turn before its reason, so the clip kept the\nnames and cut the reason: the bar read 'renderer main~webkit: its\ncontext turn: renderer main~webki…' while the daemon had said the\nrenderer passed its memory limit.\n\nThe message is still sanitized. The clip, its mirrored constant and its\ncases are gone from both runtimes.\n\nRefs candybar-daemon-health-ajx0.0vh\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1178",
       "ref": "refs/pull/1178/merge",
-      "sha": "e538b5941af5f126cfcec35d382063a461334eb7",
-      "timestamp": "2026-12-20T02:58:45.890Z",
+      "sha": "2d50d63659906e32948a0a41c5dcba1c4d225fef",
+      "timestamp": "2026-12-20T03:06:19.611Z",
       "commits": [
         {
-          "sha": "e538b5941af5f126cfcec35d382063a461334eb7",
+          "sha": "2d50d63659906e32948a0a41c5dcba1c4d225fef",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T02:56:03Z",
-          "message": "Merge 704545262529283c9d018097512521147f23c7d4 into 9dc5841c8e77d543e1fb98849a6c6ea78586f4c6\n"
+          "timestamp": "2026-12-20T03:04:17Z",
+          "message": "Merge 32f3f2885ac9b764ed9fc98f09c7d87de90ff632 into 9dc5841c8e77d543e1fb98849a6c6ea78586f4c6\n"
+        },
+        {
+          "sha": "32f3f2885ac9b764ed9fc98f09c7d87de90ff632",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T20:04:07-07:00",
+          "message": "fix(tmux): a foreground listing returns its failure, and a retry logs it\n\nThe foreground parser returns a pane it cannot place as a typed failure\ninstead of throwing, so the edge needs no catch that would also take a\ndefect for a pane state. A split retry left unconfirmed logs the edge's\ncause, as the held check already does.\n"
         },
         {
           "sha": "704545262529283c9d018097512521147f23c7d4",
