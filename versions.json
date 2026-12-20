@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1199",
+      "ref": "refs/pull/1199/merge",
+      "sha": "f43510d421c79cab0bb82a44db4f53b1c1ee1b05",
+      "timestamp": "2026-12-20T16:37:58.628Z",
+      "commits": [
+        {
+          "sha": "f43510d421c79cab0bb82a44db4f53b1c1ee1b05",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T09:36:22-07:00",
+          "message": "Merge 827ec53a9b7072325eaf525f9d4755bfc947c6dc into 942ea8ca1d10e0eceffdd70e404c3803d2a0a5e3\n"
+        },
+        {
+          "sha": "827ec53a9b7072325eaf525f9d4755bfc947c6dc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T09:35:53-07:00",
+          "message": "test(motion): a saved edit lights only the readings whose outcome it changed, proven in Chrome on the Qwen bar\n\nThe service's readings already carry one signal each, and the light layer\nalready washes a reading whose value changed. Nothing proved it on the built\npage. A Chrome phase now publishes the real service's report on each document\nand measures light inside each reading's own boxes: a broken edit, a partial\nand a full recovery, a green /health beside failing tests, a regression and a\nfailed start each light exactly what moved. A first observation, another\nprobe of the same outcome, a repaint, a remounted bar and a page that was\nhidden replay nothing; newer evidence takes over a wash in flight; under\nreduced motion nothing lights and every reading keeps its counts and control.\n\nThe wash's duration is exported, so the phase reads product time from it.\nThe unit test adds that newer evidence restarts a change in flight.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "942ea8ca1d10e0eceffdd70e404c3803d2a0a5e3",
