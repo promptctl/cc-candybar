@@ -1,6 +1,6 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { Service } from "../../examples/plugins/service/app.mjs";
+import { operate, Service } from "../../examples/plugins/service/app.mjs";
 import type { Display, Examples, Guide } from "../../site/guide-api";
 import { Bar } from "../../site/ui/bar";
 import { pageBar } from "../../site/ui/controls";
@@ -14,9 +14,10 @@ const READINGS: readonly Reading[] = ["Server", "Boot", "Tests", "/health"];
 
 // [LAW:verifiable-goals] What a saved edit changed lights on the Qwen bar as
 // Chrome paints it, and nothing else does: a broken edit, a partial and a
-// full recovery and a regression each light exactly the readings whose
-// outcome moved. A first observation, another probe of the same outcome, a
-// repaint, a remounted bar and a page that was hidden replay nothing. Newer
+// full recovery, a regression, a stop and a start each light exactly the
+// readings whose outcome moved. A first observation, another probe of the
+// same outcome, a restart that changed nothing, a repaint, a remounted bar
+// and a page that was hidden replay nothing. Newer
 // evidence takes over a change in flight. Under reduced motion nothing
 // lights, and every reading still says its counts and opens its control.
 export async function recovered(guide: Guide) {
@@ -26,9 +27,10 @@ export async function recovered(guide: Guide) {
   const notices = guide.apply(examples.recipes.qwen, "qwen");
   if (notices.length) throw Error(notices.join("\n"));
   // [LAW:one-source-of-truth] Each outcome is the service's own report on a
-  // document, as the session publishes it. That the session publishes it
-  // after a save, an undo, a test run or a restart is the session test's to
-  // prove; this phase draws it.
+  // document, or after its own controls, as the session publishes it. That
+  // the session publishes it after a save, an undo, a test run or a restart
+  // is the session test's to prove; this phase draws it. One step alone
+  // overrides the report, to draw a pair this service never reports.
   const original = files["index.html"]!;
   const repaired = original.replace("/book", "./tickets?seat=4#pay");
   const unnamed = (html: string) => html.replace("<h1>Afterglow</h1>", "");
@@ -156,6 +158,26 @@ export async function recovered(guide: Guide) {
     turn(half + 1);
     expect(["Boot", "Tests"], "A save landing halfway through the regression's wash");
     settle();
+    // The server's own controls: stopping and starting light the process and
+    // its health. A restart that changed nothing changes no reading: only
+    // the new process's probe count starts again.
+    const boot = () => new Service(unnamed(original), "");
+    let process = operate(boot(), "stop", boot).service;
+    await publish(report(process), "Server stopped");
+    turn(half);
+    expect(["Server", "/health"], "Stopping the server");
+    settle();
+    process = operate(process, "start", boot).service;
+    await publish(report(process), "Server running");
+    turn(half);
+    expect(["Server", "/health"], "Starting it again");
+    settle();
+    process.probe();
+    await publish(report(process), `${process.failures}/${process.probes} failed`);
+    process = operate(process, "restart", boot).service;
+    await publish(report(process), `${process.failures}/${process.probes} failed`);
+    turn(half);
+    expect([], "A restart on the same document");
     // A server that fails to start lights every reading it changed. Its
     // tests read 1 of 4 passing, as they already did.
     await publish(report(new Service('<!doctype html><link rel="stylesheet" href="poster.css"><body><main><h1>Nothing to click</h1></main></body>', "")), "Server failed");
