@@ -6,8 +6,8 @@ import { pageBar } from "../../site/ui/controls";
 import { Player } from "../../site/ui/player";
 import { cssColors } from "../../src/render/picture";
 import { POWERLINE } from "../helpers/powerline";
+import { nextFrame } from "./workspace";
 
-const nextFrame = () => new Promise(requestAnimationFrame);
 const EDGES = Object.values(POWERLINE);
 
 // [LAW:verifiable-goals] A moving effect on the guide's bar, as Chrome

@@ -10,12 +10,17 @@ import { Picker, type Selection } from "../../site/ui/inspect";
 import { Terminal as Workspace, type WorkspaceOptions } from "../../site/ui/terminal";
 
 export const nextFrame = () => new Promise(requestAnimationFrame);
-export const center = ({ x, y, width, height }: DOMRect) => document.elementFromPoint(x + width / 2, y + height / 2);
+export type Point = { x: number; y: number };
+export const middle = ({ x, y, width, height }: DOMRect): Point => ({ x: x + width / 2, y: y + height / 2 });
+export const center = (box: DOMRect) => {
+  const { x, y } = middle(box);
+  return document.elementFromPoint(x, y);
+};
 
-// [LAW:one-source-of-truth] Qwen's terminal as a visitor gets it: xterm,
-// the hit map it publishes and the live bar drawn over it, inside the
-// workspace controls. What the player told, opened, hovered and activated
-// is kept for the phase to read.
+// The workspace controls around a stand-in for Qwen's agent pane: xterm,
+// the hit map it publishes and the live bar drawn over it, with picks
+// going to the phase rather than the page's Inspect panel. What the player
+// told, opened, hovered and activated is kept for the phase to read.
 export async function openWorkspace(guide: Guide, width: number) {
   const host = document.createElement("div");
   host.className = "lab";

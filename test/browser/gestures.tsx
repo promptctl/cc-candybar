@@ -1,5 +1,5 @@
 import type { Display, Guide } from "../../site/guide-api";
-import { nextFrame, openWorkspace } from "./workspace";
+import { middle, nextFrame, openWorkspace, type Point } from "./workspace";
 
 // Qwen's activity slot draws ■ Stop while it generates and ↶ Undo once it
 // has edited, in the same place. Here a session value picks which.
@@ -24,25 +24,32 @@ const CONFIG = JSON.stringify({
   root: { h: ["model", "work"] },
 });
 
-type Point = { x: number; y: number };
-const middleOf = (element: Element): Point => {
-  const { x, y, width, height } = element.getBoundingClientRect();
-  return { x: x + width / 2, y: y + height / 2 };
-};
+const middleOf = (element: Element) => middle(element.getBoundingClientRect());
+function under({ x, y }: Point) {
+  const element = document.elementFromPoint(x, y);
+  if (!element) throw Error(`Nothing is drawn at ${x}, ${y}`);
+  return element;
+}
 
 // [LAW:behavior-not-structure] Headless Chrome takes no trusted input, so
 // each gesture is modelled as a touch: the press goes to whatever is drawn
-// at a point, and the release to whatever is drawn there when it ends. The
+// at a point, and the release to whatever is drawn there when it ends. A
+// finger that lands while another is down is not the primary pointer. The
 // browser's own click targeting is not exercised; the bar's is.
-let pointer = 40;
-function touch(at: Point) {
-  const pointerId = ++pointer;
-  const base = { bubbles: true, cancelable: true, composed: true, clientX: at.x, clientY: at.y, pointerId, pointerType: "touch", isPrimary: true };
-  document.elementFromPoint(at.x, at.y)!.dispatchEvent(new PointerEvent("pointerdown", base));
-  return (type: "click" | "auxclick" | "contextmenu", init: PointerEventInit = {}) => {
-    const target = document.elementFromPoint(at.x, at.y)!;
-    target.dispatchEvent(new PointerEvent(type, { ...base, detail: type === "contextmenu" ? 0 : 1, ...init }));
-    return target;
+function fingers() {
+  let last = 40;
+  const down = new Set<number>();
+  return (at: Point) => {
+    const pointerId = ++last;
+    const base = { bubbles: true, cancelable: true, composed: true, clientX: at.x, clientY: at.y, pointerId, pointerType: "touch", isPrimary: !down.size };
+    down.add(pointerId);
+    under(at).dispatchEvent(new PointerEvent("pointerdown", base));
+    return (type: "click" | "auxclick" | "contextmenu", init: PointerEventInit = {}) => {
+      down.delete(pointerId);
+      const target = under(at);
+      target.dispatchEvent(new PointerEvent(type, { ...base, detail: type === "contextmenu" ? 0 : 1, ...init }));
+      return target;
+    };
   };
 }
 
@@ -50,8 +57,9 @@ function touch(at: Point) {
 // Qwen uses, at a desktop width and at one narrow enough to wrap its action:
 // motion never covers a control or takes the prompt's focus, each gesture
 // reaches the segment drawn under it with that segment's own binding, a
-// touch begun on Stop and lifted after Undo took its place runs nothing,
-// and Inspect picks the placement without shifting the bar or acting.
+// touch begun on Stop and lifted after Undo took its place runs nothing
+// even when another finger has since pressed Undo, and Inspect picks the
+// placement without shifting the bar or acting.
 export async function gestures(guide: Guide) {
   for (const width of [66, 22]) await operate(guide, width);
 }
@@ -62,7 +70,7 @@ async function operate(guide: Guide, width: number) {
   const { state, player, links, rows, shell, render, ...workspace } = await openWorkspace(guide, width);
   // The player redraws the session at its own width after every activation.
   player.resize(width);
-  const unlisten = player.listen();
+  const touch = fingers();
   const fail = (message: string) => Error(`${message} at ${width} columns`);
   const draw = () => guide.render({ width, rows: 40 });
   const binding = (display: Display, action: string) => {
@@ -71,12 +79,17 @@ async function operate(guide: Guide, width: number) {
     return link;
   };
   const controls = (action: string) => Array.from(links.querySelectorAll<HTMLButtonElement>(`button[data-action="${action}"]:enabled`));
+  function control(action: string) {
+    const [first] = controls(action);
+    if (!first) throw fail("No enabled " + action + " button");
+    return first;
+  }
   // The player confirms an activation once the guide has run it.
   async function took(url: string, what: string) {
     const urls = state.activated.splice(0);
     if (urls.length !== 1 || urls[0] !== url) throw fail(what + " ran " + JSON.stringify(urls));
-    while (!state.problem) await nextFrame();
-    if (!state.problem.startsWith("Activated ")) throw fail(what + ": " + state.problem);
+    for (let frame = 0; frame < 120 && !state.problem; frame++) await nextFrame();
+    if (!state.problem.startsWith("Activated ")) throw fail(what + " was not confirmed: " + JSON.stringify(state.problem));
     state.problem = "";
   }
   async function show() {
@@ -97,7 +110,8 @@ async function operate(guide: Guide, width: number) {
 
     // Motion paints between commits. On each painted frame every control
     // is still the element at its own centre, and the prompt keeps focus.
-    const prompt = rows.closest(".xterm")!.querySelector<HTMLTextAreaElement>("textarea")!;
+    const prompt = rows.closest(".xterm")?.querySelector("textarea");
+    if (!prompt) throw fail("The terminal has no prompt");
     prompt.focus();
     const inked = () => Array.from(links.querySelectorAll<HTMLElement>("[data-ink]"), span => getComputedStyle(span).color).join();
     const first = inked();
@@ -106,8 +120,7 @@ async function operate(guide: Guide, width: number) {
       await nextFrame();
       moved ||= inked() !== first;
       for (const button of links.querySelectorAll<HTMLButtonElement>("button:enabled")) {
-        const { x, y } = middleOf(button);
-        if (document.elementFromPoint(x, y)?.closest("button") !== button)
+        if (under(middleOf(button)).closest("button") !== button)
           throw fail("Motion covered " + JSON.stringify(button.textContent));
       }
       if (document.activeElement !== prompt) throw fail("Motion took focus from the prompt");
@@ -116,47 +129,52 @@ async function operate(guide: Guide, width: number) {
 
     // Every fragment of a wrapped segment is the same control.
     const link = binding(display, "stop");
+    const gesture = (name: string) => {
+      const url = link.gestures?.[name];
+      if (!url) throw fail("■ Stop has no " + name + " gesture");
+      return url;
+    };
     for (const [i, button] of stops.entries()) {
       const at = middleOf(button);
       touch(at)("auxclick", { button: 1 });
-      await took(link.gestures!.middle!, `Middle click on fragment ${i}`);
+      await took(gesture("middle"), `Middle click on fragment ${i}`);
       touch(at)("contextmenu", { button: 2 });
-      await took(link.gestures!.right!, `Long press on fragment ${i}`);
+      await took(gesture("right"), `Long press on fragment ${i}`);
       touch(at)("click", { ctrlKey: true });
-      await took(link.gestures!["ctrl+left"]!, `Ctrl-click on fragment ${i}`);
+      await took(gesture("ctrl+left"), `Ctrl-click on fragment ${i}`);
     }
 
-    // Keyboard focus is hover for the focused action, and Enter (a click
-    // no pointer made) runs it.
+    // Keyboard focus is hover for the focused action, and a click no
+    // pointer made, as Enter or assistive technology makes, runs it.
     const keyed = stops.at(-1)!;
     keyed.focus();
     if (state.hover !== "stop") throw fail("Focus reported hover " + state.hover);
     keyed.click();
-    await took(link.url, "Enter on ■ Stop");
+    await took(link.url, "A click with no pointer on ■ Stop");
     prompt.focus();
     display = await show();
-    const undo = binding(display, "undo");
-    const pressed = middleOf(controls("undo")[0]!);
-    touch(pressed)("click");
-    await took(undo.url, "A tap on ↶ Undo");
+    touch(middleOf(control("undo")))("click");
+    await took(binding(display, "undo").url, "A tap on ↶ Undo");
     display = await show();
 
     // [LAW:no-ambient-temporal-coupling] Hold a touch on ■ Stop while the
-    // session moves on to ↶ Undo, then lift it where it went down.
+    // session moves on to ↶ Undo, and land a second finger on ↶ Undo. The
+    // first lifts where it went down and runs nothing; the second's tap
+    // runs ↶ Undo.
     const stop = binding(display, "stop");
-    const at = middleOf(controls("stop")[0]!);
-    const lift = touch(at);
+    const at = middleOf(control("stop"));
+    const held = touch(at);
     const refusal = await guide.activate(stop.url);
     if (refusal) throw fail(refusal);
     display = await show();
-    const under = lift("click");
-    if (under.closest("button")?.dataset.action !== "undo") throw fail("↶ Undo did not take ■ Stop's place");
+    const second = touch(at);
+    if (held("click").closest("button")?.dataset.action !== "undo") throw fail("↶ Undo did not take ■ Stop's place");
     if (state.activated.length || !state.problem.includes("bar changed"))
       throw fail("A touch held through the change ran " + JSON.stringify(state.activated));
     state.problem = "";
-    touch(at)("click");
-    await took(binding(display, "undo").url, "A fresh tap on ↶ Undo");
-    display = await show();
+    second("click");
+    await took(binding(display, "undo").url, "A second finger's tap on ↶ Undo");
+    await show();
 
     // Inspect: hovering highlights the placement and picking names it, with
     // no span moving and no action run.
@@ -183,7 +201,6 @@ async function operate(guide: Guide, width: number) {
     render();
     if (state.problem) throw fail(state.problem);
   } finally {
-    unlisten();
     workspace.close();
   }
 }

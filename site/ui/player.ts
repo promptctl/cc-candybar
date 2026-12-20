@@ -1,4 +1,3 @@
-import type { MouseEvent } from "react";
 import { controls, type BarSurface } from "./controls";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import type { Cell, Display, Guide, Playback } from "../guide-api";
@@ -6,7 +5,19 @@ import type { LiveSource } from "../activity";
 
 // The click, middle click or context menu that asks for an activation, as
 // the control that received it saw it.
-export type Activation = Pick<MouseEvent<Element>, "currentTarget" | "nativeEvent">;
+export type Activation = { currentTarget: Element; nativeEvent: MouseEvent };
+// A pointer going down on a control, as that control received it.
+export type Press = { currentTarget: Element; pointerId: number; isPrimary: boolean };
+
+// [LAW:parse-dont-validate] Which pointer made an activation: its id, a
+// pointer the engine leaves unnamed, or none. Pointer Events name the
+// pointer, and give a keyboard, assistive technology or click() the id -1.
+// An engine that sends a plain MouseEvent names none: a click with a count
+// came from a pointer, and a key or that engine's context menu did not.
+function pointerOf(event: MouseEvent): number | "unnamed" | null {
+  if (event instanceof PointerEvent) return event.pointerId === -1 ? null : event.pointerId;
+  return event.detail > 0 ? "unnamed" : null;
+}
 
 export interface Screen {
   time: Playback | null;
@@ -28,8 +39,8 @@ export class Player {
   private visible = true;
   private drawing = false;
   private hoverOwner?: BarSurface;
-  // Where the latest pointer press began, anywhere in the document.
-  private press: EventTarget | null = null;
+  // The control each pointer of the current gesture went down on.
+  private presses = new Map<number, Element>();
 
   constructor(
     private guide: Guide,
@@ -44,12 +55,6 @@ export class Player {
       this.guide.showing(this.visible);
       if (this.visible) this.refresh();
     };
-    // [LAW:no-ambient-temporal-coupling] The press is held here rather than
-    // by a bar, because a bar can be replaced while a pointer is down.
-    const press = (event: PointerEvent) => {
-      this.press = event.target;
-    };
-    document.addEventListener("pointerdown", press, true);
     document.addEventListener("visibilitychange", visibility);
     visibility();
     const stop = this.guide.scenario.subscribe((time) => {
@@ -59,7 +64,6 @@ export class Player {
     return () => {
       this.visible = false;
       stop();
-      document.removeEventListener("pointerdown", press, true);
       document.removeEventListener("visibilitychange", visibility);
       this.guide.showing(false);
     };
@@ -91,12 +95,21 @@ export class Player {
     });
   }
 
+  // [LAW:no-ambient-temporal-coupling] Each control records its own press
+  // here, so a bar replaced while a pointer is down cannot drop it. A
+  // primary press begins a new gesture, which ends every earlier press.
+  readonly pressed = ({ currentTarget, pointerId, isPrimary }: Press) => {
+    if (isPrimary) this.presses.clear();
+    this.presses.set(pointerId, currentTarget);
+  };
+
   // [LAW:single-enforcer] Picking a segment and following a link are
   // explicit requests. Report a stale target for either: a drawing that is
-  // no longer current, or a control that took the place of the one a press
-  // began on (Stop → Undo). A touch's click and a long press's menu land on
-  // whatever is under the finger at release. Passive hover updates can
-  // expire as the pointer stays still over a changing bar.
+  // no longer current, or a control that took the place of the one its
+  // pointer went down on (Stop → Undo). A touch's click lands on whatever
+  // is under the finger at release, and a long press's menu on whatever is
+  // under it when the menu opens. Passive hover updates can expire as the
+  // pointer stays still over a changing bar.
   activate(surface: BarSurface, target: NonNullable<Cell["link"]> | (() => void), request: Activation) {
     if (!surface.current() || !this.pressedOn(request))
       return this.tell("The bar changed. Choose the action again.");
@@ -124,13 +137,13 @@ export class Player {
     );
   }
 
-  // [LAW:parse-dont-validate] The event says whether a pointer caused it.
-  // Pointer Events give a keyboard, assistive technology or click() the
-  // pointerId -1, and an engine whose clicks are plain MouseEvents gives
-  // them detail 0. Only a pointer's activation has a press to match.
+  // Only a pointer's activation has a press to match: the control that
+  // pointer went down on.
   private pressedOn({ currentTarget, nativeEvent }: Activation) {
-    const pointer = "pointerId" in nativeEvent ? nativeEvent.pointerId !== -1 : nativeEvent.detail > 0;
-    return !pointer || (this.press instanceof Node && currentTarget.contains(this.press));
+    const pointer = pointerOf(nativeEvent);
+    if (pointer === null) return true;
+    if (pointer === "unnamed") return [...this.presses.values()].includes(currentTarget);
+    return this.presses.get(pointer) === currentTarget;
   }
 
   failed(error: unknown) {

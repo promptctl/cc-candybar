@@ -87,6 +87,7 @@ function Line({
               onMouseLeave={() => mark("")}
               onFocus={() => mark(key)}
               onBlur={() => mark("")}
+              onPointerDown={player.pressed}
               onClick={(event) => player.activate(surface, () => pick({ key, name, id }), event)}
             >
               {content}
@@ -122,6 +123,7 @@ function Line({
               title={link.description}
               aria-label={link.label || link.description}
               data-action={action ?? undefined}
+              onPointerDown={player.pressed}
               onClick={follow}
               onAuxClick={(event) => {
                 if (event.button === 1) follow(event);
