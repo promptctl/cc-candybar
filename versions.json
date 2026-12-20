@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1188",
+      "ref": "refs/pull/1188/merge",
+      "sha": "56ec33bf87ee164c7b4cb2fe03530e86addf8d42",
+      "timestamp": "2026-12-20T05:33:37.279Z",
+      "commits": [
+        {
+          "sha": "56ec33bf87ee164c7b4cb2fe03530e86addf8d42",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T22:32:13-07:00",
+          "message": "Merge 8afb18e257f6707da45c6048fa51ec9ae3bef2ab into 85eb835d7c43daca63a37ea0aff7597f6389af52\n"
+        },
+        {
+          "sha": "8afb18e257f6707da45c6048fa51ec9ae3bef2ab",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T22:26:06-07:00",
+          "message": "fix(site): a press begun on one bar control never activates the control that replaced it\n\nA touch's click and a long press's menu land on whatever is under the\nfinger at release, so a tap started on ■ Stop could run the ↶ Undo that\ntook its place. The player now records where each pointer press began\nand refuses a pointer activation on any other control, through the same\nstale-target refusal the bar, Inspect and the clickable-areas list share.\nKeyboard, assistive technology and click() carry no pointer and pass.\n\nA Chrome phase drives the moving bar on Qwen's console surface at a\ndesktop width and at one that wraps the action: motion never covers a\ncontrol or takes the prompt's focus, middle, right and ctrl gestures\nreach each wrapped fragment's own binding, Enter runs the focused\naction, a touch held through Stop → Undo runs nothing, and Inspect picks\nwithout moving the bar or acting. The console mount the renderer-switch\nphase used is shared with it.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "85eb835d7c43daca63a37ea0aff7597f6389af52",
