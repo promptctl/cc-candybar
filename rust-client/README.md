@@ -14,6 +14,8 @@ and the binary is staged to `bin/cc-candybar` by `scripts/postinstall.mjs`.
   good frame or `Candybar · waiting for daemon…`. On timeout, it prints
   `Candybar timed out` and a command for reading the daemon log, below the
   last good frame if available. The next successful response replaces both.
+  A tick with no response and no last good frame draws a backup row from the
+  hook itself (directory, model, context used) above the failure's line.
 - **Subcommands** (`install`, `daemon`, `daemon-stats`, `url-handle`,
   `install-url-handler`, `--help`): `execvp`s `node <bin>/../dist/index.mjs`
   and forwards argv. The binary stays minimal; complex logic lives in TS.

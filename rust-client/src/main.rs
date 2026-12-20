@@ -89,7 +89,13 @@ fn main() {
     // is routine and the bar keeps its shape across one, and otherwise the
     // backup statusline drawn from this tick's hook.
     let backup = || backup_statusline::format_backup_statusline(&parsed.hook_data);
-    let saved = || session_id.and_then(read_last_render);
+    // A frame that drew nothing is no bar to keep showing, so it is not saved
+    // rows: the backup statusline stands in for it.
+    let saved = || {
+        session_id
+            .and_then(read_last_render)
+            .filter(|frame| !frame.trim().is_empty())
+    };
     let (rows, line) = match render(&argv, &parsed.hook_data) {
         RenderOutcome::Ok(output) => {
             let _ = io::stdout().write_all(output.as_bytes());

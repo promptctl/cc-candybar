@@ -243,6 +243,13 @@ fn timeouts_show_a_copyable_hint_and_keep_only_successful_frames() {
         assert_eq!(client.tick(timeout(), None), expected);
         assert_eq!(fs::read_to_string(client.cache()).unwrap(), frame);
     }
+    // A saved frame that drew nothing is no bar to keep: the backup
+    // statusline stands above the hint, as with no frame saved.
+    assert_eq!(
+        client.tick(Some(json!({"ok": true, "output": "\n"})), None),
+        "\n"
+    );
+    assert_eq!(client.tick(timeout(), None), backed(DEFAULT_TIMEOUT));
     assert!(!client.state().join("spawn.cooldown").exists());
 }
 
