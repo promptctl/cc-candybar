@@ -1,5 +1,6 @@
 import type { Display, Guide } from "../../site/guide-api";
-import { middle, nextFrame, openWorkspace, type Point } from "./workspace";
+import { nextFrame, until, type Point } from "./runner";
+import { middle, openWorkspace } from "./workspace";
 
 // Qwen's activity slot draws ■ Stop while it generates and ↶ Undo once it
 // has edited, in the same place. Here a session value picks which, and
@@ -121,7 +122,7 @@ async function operate(guide: Guide, width: number) {
   async function took(url: string, what: string) {
     const urls = state.activated.splice(0);
     if (urls.length !== 1 || urls[0] !== url) throw fail(what + " ran " + JSON.stringify(urls));
-    for (let frame = 0; frame < 120 && !state.problem; frame++) await nextFrame();
+    await until(what + " to be confirmed", () => !!state.problem);
     if (!state.problem.startsWith("Activated ")) throw fail(what + " was not confirmed: " + JSON.stringify(state.problem));
     state.problem = "";
   }
@@ -148,8 +149,11 @@ async function operate(guide: Guide, width: number) {
     prompt.focus();
     const inked = () => Array.from(links.querySelectorAll<HTMLElement>("[data-ink]"), span => getComputedStyle(span).color).join();
     const first = inked();
+    // The check samples painted frames until the wheel has moved and ten
+    // frames have been checked: the sample, not a budget.
     let moved = false;
-    for (let frame = 0; frame < 90 && !(moved && frame > 10); frame++) {
+    console.info("checking painted frames until the wheel moves");
+    for (let frame = 0; !(moved && frame > 10); frame++) {
       await nextFrame();
       moved ||= inked() !== first;
       for (const button of links.querySelectorAll<HTMLButtonElement>("button:enabled")) {
@@ -158,7 +162,6 @@ async function operate(guide: Guide, width: number) {
       }
       if (document.activeElement !== prompt) throw fail("Motion took focus from the prompt");
     }
-    if (!moved) throw fail("The wheel did not move");
 
     // Every fragment of a wrapped segment is the same control.
     const link = binding(display, "stop");
@@ -298,8 +301,7 @@ async function operate(guide: Guide, width: number) {
     // A pointer entering from outside the page. React commits hover at
     // continuous priority, after the event returns.
     pick.dispatchEvent(new MouseEvent("mouseover", { bubbles: true, relatedTarget: null }));
-    for (let frame = 0; frame < 5 && !pick.classList.contains("highlight"); frame++) await nextFrame();
-    if (!pick.classList.contains("highlight")) throw fail("Hovering in Inspect did not highlight the placement");
+    await until("hovering in Inspect highlights the placement", () => pick.classList.contains("highlight"));
     if (boxes() !== before) throw fail("Hovering in Inspect moved the bar");
     touch(middleOf(pick))("click");
     if (state.picks.at(-1)?.name !== "work" || state.activated.length)

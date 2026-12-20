@@ -9,8 +9,7 @@ import { Player } from "../../site/ui/player";
 import { Picker, type Selection } from "../../site/ui/inspect";
 import { Terminal as Workspace, type WorkspaceOptions } from "../../site/ui/terminal";
 
-export const nextFrame = () => new Promise(requestAnimationFrame);
-export type Point = { x: number; y: number };
+import type { Point } from "./runner";
 export const middle = ({ x, y, width, height }: DOMRect): Point => ({ x: x + width / 2, y: y + height / 2 });
 export const center = (box: DOMRect) => {
   const { x, y } = middle(box);
@@ -45,7 +44,10 @@ export async function openWorkspace(guide: Guide, width: number) {
       state.activated.push(url);
       return guide.activate(url);
     },
-  }, () => {}, message => { state.problem = message; }, url => state.opened.push(url));
+  }, () => {}, message => {
+    state.problem = message;
+    console.info("the player reported: " + message);
+  }, url => state.opened.push(url));
   // The phase draws the session itself, so it starts only the player's
   // pointer watch, not listen().
   const unwatch = player.watchPointers();
@@ -78,7 +80,8 @@ export async function openWorkspace(guide: Guide, width: number) {
   const rows = terminal.querySelector(".xterm-rows")!;
   // [LAW:no-ambient-temporal-coupling] Observe the visible viewport at
   // publication. Waiting another frame or flushing React here would hide
-  // stale controls. The timeout only reports a missing publication.
+  // stale controls. The wait ends at publication or at its test's end, where
+  // the page's log holds what the player reported.
   async function displayed(display: Display) {
     const painted = Promise.withResolvers<HitMap>();
     function check() {
@@ -86,14 +89,12 @@ export async function openWorkspace(guide: Guide, width: number) {
       if (map?.display === display && map.visible) painted.resolve(map);
     }
     const stop = viewport.subscribe(check);
-    const deadline = setTimeout(() => painted.reject(Error(state.problem || "No visible terminal reading")), 3000);
     try {
       check();
       const map = await painted.promise;
       if (state.problem) throw Error(state.problem);
       return map;
     } finally {
-      clearTimeout(deadline);
       stop();
     }
   }

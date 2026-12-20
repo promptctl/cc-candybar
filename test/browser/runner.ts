@@ -1,0 +1,67 @@
+import { ANSWER, BINDING, LANDING, type Command } from "./runner-wire";
+
+// The page's side of the Chrome tier's runner (test/helpers/chrome-replay.ts):
+// how a page reports its run, asks for the browser's own input, and waits.
+
+const page = window as unknown as Record<string, unknown>;
+
+// The page's run. The runner awaits it once the page has loaded, reports
+// the text it settles to, and fails with the error it rejects with.
+export function land(run: Promise<string>) {
+  page[LANDING] = run;
+}
+
+const answers = new Map<number, PromiseWithResolvers<unknown>>();
+let ids = 0;
+page[ANSWER] = (id: number, error: string | null, result: unknown) => {
+  const answer = answers.get(id)!;
+  answers.delete(id);
+  if (error === null) answer.resolve(result);
+  else answer.reject(Error(error));
+};
+
+// A DevTools command the runner sends on the page's behalf, answered with
+// its result or failing with Chrome's error.
+export function send(method: string, params: object): Promise<unknown> {
+  const command: Command = { id: ++ids, method, params };
+  const answer = Promise.withResolvers<unknown>();
+  answers.set(command.id, answer);
+  (page[BINDING] as (payload: string) => void)(JSON.stringify(command));
+  return answer.promise;
+}
+
+export type Point = { x: number; y: number };
+
+// Trusted mouse input, as the browser makes it for a real pointer: hit
+// testing, pointer capture and the click that follows a press all happen
+// in the browser. Its fields are Input.dispatchMouseEvent's.
+export const mouse = (event: {
+  type: "mousePressed" | "mouseReleased" | "mouseMoved";
+  x: number;
+  y: number;
+  button?: "none" | "left" | "middle" | "right";
+  buttons?: number;
+  clickCount?: number;
+  modifiers?: number;
+}) => send("Input.dispatchMouseEvent", event);
+
+// A left-button drag from one point to another, as a person makes it.
+export async function drag(from: Point, to: Point) {
+  await mouse({ type: "mouseMoved", ...from });
+  await mouse({ type: "mousePressed", ...from, button: "left", buttons: 1, clickCount: 1 });
+  await mouse({ type: "mouseMoved", ...to, button: "left", buttons: 1 });
+  await mouse({ type: "mouseReleased", ...to, button: "left", buttons: 0, clickCount: 1 });
+}
+
+// The page's next rendering update.
+export const nextFrame = () => new Promise<number>(requestAnimationFrame);
+
+// [LAW:no-ambient-temporal-coupling] A wait on what the page produces ends
+// when its condition holds, checked at each rendering update, or when its
+// test ends and the runner closes the page: never at a budget of its own.
+// It says what it waits for, so a run its test's end cut off names it.
+export async function until(what: string, ok: () => boolean) {
+  if (ok()) return;
+  console.info("waiting until " + what);
+  while (!ok()) await nextFrame();
+}

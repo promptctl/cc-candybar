@@ -1,8 +1,9 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { partKey } from "../../src/render/part";
-import { COMPONENTS, type Component } from "../../src/render/response";
+import { COMPONENTS, responseOf, type Component } from "../../src/render/response";
 import { MotionLayer } from "../../src/window-app/motion";
+import { nextFrame, until } from "./runner";
 
 // Drive only observed readings. There is no switch or departing picture.
 export async function recovery() {
@@ -10,7 +11,6 @@ export async function recovery() {
   host.style.cssText = "position:relative;display:flex;width:400px;line-height:22px";
   document.body.append(host);
   const root = createRoot(host);
-  const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
   let used = 0;
   function show(value: string, effects: readonly Component[]) {
     const runs = [{
@@ -25,7 +25,8 @@ export async function recovery() {
     </>));
   }
   try {
-    for (const response of [COMPONENTS, ["flash"], ["recoil"]] as const) {
+    const responses: readonly (readonly Component[])[] = [COMPONENTS, ["flash"], ["recoil"]];
+    for (const response of responses) {
       show("503", response);
       const button = host.querySelector("button")!;
       const canvas = host.querySelector("canvas")!;
@@ -34,19 +35,33 @@ export async function recovery() {
       const baseline = button.getBoundingClientRect().top;
       const lit = () => canvas.getContext("2d")!.getImageData(0,0,canvas.width,canvas.height)
         .data.some((v,i) => i % 4 === 3 && v > 0);
+      // The recoil lasts a few frames, so it is seen on every frame the
+      // layer draws rather than on frames the phase happens to sample.
+      let displaced = false;
+      const drawn = new MutationObserver(() => {
+        displaced ||= status.getBoundingClientRect().top > top;
+      });
+      drawn.observe(status, { attributes: true, attributeFilter: ["style"] });
+      const flash = response.includes("flash");
+      const recoil = response.includes("recoil");
       show("200", response);
-      await wait(48);
-      if (lit() !== response.some(c=>c==="flash") || status.innerText !== "200" ||
-          (status.getBoundingClientRect().top > top) !== response.some(c=>c==="recoil"))
+      await until("the healthy reading shows its treatment", () => (!flash || lit()) && (!recoil || displaced));
+      if (lit() !== flash || displaced !== recoil || status.innerText !== "200")
         throw Error("A healthy reading must visibly respond with its own treatment");
       if (button.getBoundingClientRect().top !== baseline || !button.isConnected)
         throw Error("The button moved with the ink");
       button.click();
-      await wait(300);
+      await until("the landing settles", () => !lit() && status.getBoundingClientRect().top === top);
+      // A replay would show from its first frames. Watch the repeated poll
+      // for as long as the landing itself lasts.
+      displaced = false;
       show("200", response);
-      await wait(560);
-      if (lit() || status.getBoundingClientRect().top !== top)
-        throw Error("A repeated healthy poll replayed the landing");
+      const repeated = performance.now();
+      while (performance.now() - repeated < responseOf(response).duration) {
+        await nextFrame();
+        if (lit() || displaced) throw Error("A repeated healthy poll replayed the landing");
+      }
+      drawn.disconnect();
       button.click();
     }
     if (used !== 6) throw Error("The response blocked the neighboring control");
