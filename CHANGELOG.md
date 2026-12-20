@@ -1,3 +1,9 @@
+## [1.304.4](https://github.com/promptctl/cc-candybar/compare/v1.304.3...v1.304.4) (2026-12-20)
+
+### Bug Fixes
+
+* **daemon:** double the default memory limit to 2048 MB ([#1187](https://github.com/promptctl/cc-candybar/issues/1187)) ([ccc4a87](https://github.com/promptctl/cc-candybar/commit/ccc4a87378ee683207b6f797f43d9150b2bcefbe))
+
 ## [1.304.3](https://github.com/promptctl/cc-candybar/compare/v1.304.2...v1.304.3) (2026-12-20)
 
 ### Bug Fixes
