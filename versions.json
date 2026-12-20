@@ -4,15 +4,22 @@
     {
       "version": "pr-1198",
       "ref": "refs/pull/1198/merge",
-      "sha": "14611cf9e6f57ff6ea90d5e863d24f16053e4fc8",
-      "timestamp": "2026-12-20T16:02:56.395Z",
+      "sha": "2e69b4f4d7f351d9bf4d84b206b708506ef493f6",
+      "timestamp": "2026-12-20T16:13:17.758Z",
       "commits": [
         {
-          "sha": "14611cf9e6f57ff6ea90d5e863d24f16053e4fc8",
+          "sha": "2e69b4f4d7f351d9bf4d84b206b708506ef493f6",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T16:00:48Z",
-          "message": "Merge 4474ca169f02cc925ae5ce993016d3a98f084b2e into c6459fb2de9af2b0577ff70c8a07d4bc8cf08f1f\n"
+          "timestamp": "2026-12-20T16:11:24Z",
+          "message": "Merge e91223759f2baa6c1a18989bcad0249a86aab9ff into c6459fb2de9af2b0577ff70c8a07d4bc8cf08f1f\n"
+        },
+        {
+          "sha": "e91223759f2baa6c1a18989bcad0249a86aab9ff",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T09:11:11-07:00",
+          "message": "refactor(motion): the light layer takes its clock from the window its canvas is in\n\nThe layer observes, measures and listens in its canvas's window, so it draws on that window's clock too, as on main. A clock handed in is a test's, turned by hand in the same window; no production caller names one, so a layer on one window's canvas and another window's clock is no longer something a host writes.\n\nLaw review pass 3 on #1198.\n"
         },
         {
           "sha": "4474ca169f02cc925ae5ce993016d3a98f084b2e",
