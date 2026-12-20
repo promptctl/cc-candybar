@@ -6,7 +6,7 @@
 // session to end by silence like any other.
 
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -14,8 +14,11 @@ import {
   renderRequestOf,
   type RenderAsk,
 } from "../../scripts/lib/daemon/requests";
-import { sessionOfProcess } from "../../src/agents/launch";
-import { startableAgentOf } from "../../src/agents/registry";
+import { birthOf } from "../../src/agents/launch";
+import {
+  startableAgentOf,
+  type StartableAgent,
+} from "../../src/agents/registry";
 import type { TmuxHint } from "../../src/tmux-hint";
 import {
   classifyInbound,
@@ -24,13 +27,16 @@ import {
   type LaunchRequest,
   type Response,
 } from "../../src/daemon/foundations/protocol";
-import { environmentKey } from "../../src/daemon/foundations/session-env";
+import {
+  environmentKey,
+  type Environment,
+} from "../../src/daemon/foundations/session-env";
 import type { HandledRequest } from "../../src/daemon/reply";
 import { inProcessRenderer } from "../../src/in-process-renderer";
 import type { Notification } from "../../src/renderer-interface/interface";
 import { fakeProbe, type FakeProbe } from "../../src/proc/process-probe-fake";
 import { TAKEN } from "../../src/daemon/foundations/delivery";
-import { renderBody } from "../helpers/daemon-e2e";
+import { hookData, renderBody } from "../helpers/daemon-e2e";
 import { startDaemon, statsOf } from "../helpers/in-worker-daemon";
 import { hearingEvents } from "../helpers/renderers";
 import { TEST_ENV, inPane } from "../helpers/session-environment";
@@ -62,6 +68,9 @@ const sid = (name: string): string => {
 
 describe("a launched agent's session", () => {
   let projectDir: string;
+  // Where agents launched beside the first started: made, as the project is,
+  // before the daemon that reads them, and removed after it.
+  let elsewhere: string;
   let probe: FakeProbe;
   let daemon: ReturnType<typeof startDaemon>;
   let clock: ReturnType<typeof caseClock>;
@@ -72,6 +81,9 @@ describe("a launched agent's session", () => {
   beforeEach(() => {
     const isolated = prepareIsolatedDaemonEnv("cc-candybar-launch");
     projectDir = mkdtempSync(path.join(os.tmpdir(), "cc-candybar-launch-"));
+    elsewhere = mkdtempSync(path.join(os.tmpdir(), "cc-candybar-beside-"));
+    mkdirSync(path.join(elsewhere, "agy"));
+    mkdirSync(path.join(elsewhere, "third"));
     probe = fakeProbe();
     clock = caseClock();
     contexts = [];
@@ -100,6 +112,7 @@ describe("a launched agent's session", () => {
   afterEach(async () => {
     await daemon.stop();
     rmSync(projectDir, { recursive: true, force: true });
+    rmSync(elsewhere, { recursive: true, force: true });
   });
 
   const handled = (req: unknown): Promise<HandledRequest> =>
@@ -110,26 +123,45 @@ describe("a launched agent's session", () => {
       () => false,
     );
 
+  // A launch as its frame states it: the agent it starts, the process that
+  // agent started as, its id, the directory it started in, and the
+  // environment its agent's every report carries. Unstated, Claude Code
+  // launched as LAUNCH in the project.
+  interface Launched {
+    readonly agent: string;
+    readonly pid: number;
+    readonly launchId: string;
+    readonly cwd: string;
+    readonly env: Environment;
+  }
   const birth = (
     sessionId: string,
-    pid = AGENT_PID,
-    agent = "claude-code",
-    env = envOf(LAUNCH),
-  ): LaunchRequest => ({
-    v: PROTOCOL_VERSION,
-    kind: "launch",
-    agent,
-    pid,
-    launchId: LAUNCH,
-    launched: {
-      kind: "birth",
-      sessionId,
+    stated: Partial<Launched> = {},
+  ): LaunchRequest => {
+    const { agent, pid, launchId, cwd, env }: Launched = {
+      agent: "claude-code",
+      pid: AGENT_PID,
+      launchId: LAUNCH,
       cwd: projectDir,
-      addedDirs: [],
-      env,
-      envKey: environmentKey(env),
-    },
-  });
+      env: envOf(LAUNCH),
+      ...stated,
+    };
+    return {
+      v: PROTOCOL_VERSION,
+      kind: "launch",
+      agent,
+      pid,
+      launchId,
+      launched: {
+        kind: "birth",
+        sessionId,
+        cwd,
+        addedDirs: [],
+        env,
+        envKey: environmentKey(env),
+      },
+    };
+  };
 
   // A launch the daemon holds, and the close of its launcher's connection.
   const launch = async (req: LaunchRequest): Promise<() => void> => {
@@ -148,25 +180,27 @@ describe("a launched agent's session", () => {
     return answered.resp;
   };
 
-  // The agent's own statusline tick, sent from process `pid` of the agent
-  // the launch `launch` started (null: an agent no launch started).
-  const report = async (
-    sessionId: string,
-    pid: number,
-    launch: string | null = LAUNCH,
-  ): Promise<Response> => {
-    const answered = await handled(
-      renderRequestOf(
-        renderBody(sessionId, projectDir, {
-          parentPid: pid,
-          env: envOf(launch ?? undefined),
-        }),
-      ),
-    );
+  // The daemon's answer to an agent's statusline tick.
+  const answer = async (ask: RenderAsk): Promise<Response> => {
+    const answered = await handled(renderRequestOf(ask));
     if (answered.kind !== "reply") throw new Error("expected a reply");
     answered.settled(TAKEN);
     return answered.resp;
   };
+
+  // Claude Code's own tick, sent from process `pid` of the agent the launch
+  // `launch` started (null: an agent no launch started).
+  const report = (
+    sessionId: string,
+    pid: number,
+    launch: string | null = LAUNCH,
+  ): Promise<Response> =>
+    answer(
+      renderBody(sessionId, projectDir, {
+        parentPid: pid,
+        env: envOf(launch ?? undefined),
+      }),
+    );
 
   const sessions = async (): Promise<number> =>
     (await statsOf(daemon.daemon)).collector.sessions;
@@ -174,24 +208,33 @@ describe("a launched agent's session", () => {
   // [LAW:no-ambient-temporal-coupling] A launch acknowledges its hold
   // before its sighting finishes. Join the work it detached even when
   // the birth came behind the report and there's no notice to wait for.
-  const sightBirth = async (session: string) => {
+  const sightBirth = async (req: LaunchRequest): Promise<() => void> => {
     const start = detached.length;
-    await launch(birth(session));
+    const release = await launch(req);
     await Promise.all(detached.slice(start));
+    return release;
   };
 
-  const notices = (session: string) =>
+  // Each sighting of `session` the bar was given, in order, with what was
+  // offered beside it.
+  const sightings = (session: string) =>
     contexts
       .filter(({ context }) => context.sighting.sessionId === session)
       .map(({ context, worldState: _world, kind: _kind, ...offer }) => ({
-        conversation: context.sighting.conversation,
+        sighting: context.sighting,
         ...offer,
       }));
+
+  const notices = (session: string) =>
+    sightings(session).map(({ sighting, ...offer }) => ({
+      conversation: sighting.conversation,
+      ...offer,
+    }));
 
   test("startup is offered once at birth, before the first report", async () => {
     const session = sid("birth-first");
     probe.start(AGENT_PID, "Mon Dec 14 10:00:00 2026");
-    await sightBirth(session);
+    await sightBirth(birth(session));
     expect((await report(session, AGENT_PID)).ok).toBe(true);
     expect(notices(session)).toStrictEqual([
       { conversation: "pending", startup: true },
@@ -203,7 +246,7 @@ describe("a launched agent's session", () => {
     const session = sid("report-first");
     probe.start(AGENT_PID, "Mon Dec 14 10:00:00 2026");
     expect((await report(session, AGENT_PID)).ok).toBe(true);
-    await sightBirth(session);
+    await sightBirth(birth(session));
     expect(notices(session)).toStrictEqual([
       { conversation: "started", startup: true },
     ]);
@@ -367,12 +410,9 @@ describe("a launched agent's session", () => {
   test("stands, though its birth cannot be drawn, and the log says why", async () => {
     probe.start(AGENT_PID, "Mon Dec 14 10:00:00 2026");
     const held = await handled(
-      birth(
-        sid("unnamed"),
-        AGENT_PID,
-        "claude-code",
-        envOf(LAUNCH, { CC_CANDYBAR_NAME: "../not a renderer" }),
-      ),
+      birth(sid("unnamed"), {
+        env: envOf(LAUNCH, { CC_CANDYBAR_NAME: "../not a renderer" }),
+      }),
     );
     expect(held.kind).toBe("launch");
     expect((await statsOf(daemon.daemon)).launches).toBe(1);
@@ -383,7 +423,7 @@ describe("a launched agent's session", () => {
   test("is refused when its frame names an agent candybar cannot start, or a session its agent would not be born as", async () => {
     probe.start(AGENT_PID, "Mon Dec 14 10:00:00 2026");
     expect(
-      JSON.stringify(await refusal(birth(sid("x"), AGENT_PID, "nosuch"))),
+      JSON.stringify(await refusal(birth(sid("x"), { agent: "nosuch" }))),
     ).toContain("no agent candybar can start");
     // Claude Code starts only under a UUID.
     expect(JSON.stringify(await refusal(birth("not-a-uuid")))).toContain(
@@ -396,208 +436,242 @@ describe("a launched agent's session", () => {
     ).toContain("no agent candybar can start");
     expect(
       JSON.stringify(
-        await refusal(birth("not-its-name", AGENT_PID, "antigravity")),
+        await refusal(birth("not-its-name", { agent: "antigravity" })),
       ),
     ).toContain("names session");
     // Its agent's environment names another launch, so its reports would
     // never reach it.
     expect(
-      JSON.stringify(
-        await refusal(
-          birth(sid("z"), AGENT_PID, "claude-code", envOf("another")),
-        ),
-      ),
+      JSON.stringify(await refusal(birth(sid("z"), { env: envOf("another") }))),
     ).toContain("names launch another");
     expect(await sessions()).toBe(0);
   });
 
   // [LAW:verifiable-goals] Agents of different kinds launched from the bar
   // at once, each in its own pane and project: each bar sights its own
-  // session from birth, each agent's reports reach only its own, and one
-  // agent's exit retires only its own while another launch can still join.
+  // session from birth, each agent's reports reach only its own, and however
+  // one launch ends the other's bar goes on as it was, while another launch
+  // can still join.
   describe("beside another launched agent's", () => {
     const AGY_PID = 5353;
-    const pane = (id: string): TmuxHint => ({
-      socket: "/tmp/tmux-side/default",
-      server: 777,
-      pane: id,
-      truecolor: null,
-    });
-    let otherDir: string;
-    beforeEach(() => {
-      otherDir = mkdtempSync(path.join(os.tmpdir(), "cc-candybar-beside-"));
-    });
-    afterEach(() => rmSync(otherDir, { recursive: true, force: true }));
 
-    // Each agent's side: its launch, its process, the project it started
-    // in and the pane its window opened.
-    interface Side {
-      readonly agent: string;
-      readonly pid: number;
-      readonly launchId: string;
+    // Each agent's side: its launch, the session it was born as, the pane
+    // its window opened, and the tick it sends.
+    interface Side extends Launched {
       readonly session: string;
-      readonly dir: string;
       readonly pane: TmuxHint;
+      readonly hook: RenderAsk["hookData"];
     }
-    const envIn = (side: Side) => inPane(side.pane, envOf(side.launchId));
-    const bornAs = (side: Side): LaunchRequest => {
-      const env = envIn(side);
-      return {
-        v: PROTOCOL_VERSION,
-        kind: "launch",
-        agent: side.agent,
-        pid: side.pid,
-        launchId: side.launchId,
-        launched: {
-          kind: "birth",
-          sessionId: side.session,
-          cwd: side.dir,
-          addedDirs: [],
-          env,
-          envKey: environmentKey(env),
-        },
-      };
-    };
-    // Antigravity CLI names the session its process until a conversation
-    // starts, so its tick before one carries no id of its own.
-    const agyBirth = startableAgentOf("antigravity")!.launchable.launch.birth;
-    if (agyBirth.by !== "process")
-      throw new Error("Antigravity CLI is no longer born as its process");
-    const agyHook = (dir: string) =>
+    // Antigravity CLI's tick, naming the conversation `conversation`, or ""
+    // before one starts.
+    // [LAW:types-are-the-program] exception: the wire's hook type models only
+    // Claude Code's hook, though every agent's hook travels in it.
+    const agyHook = (conversation: string, cwd: string) =>
       ({
         product: "antigravity",
-        session_id: "",
+        session_id: conversation,
         transcript_path: "",
         model: { id: "gemini-test", display_name: "Gemini Test" },
-        cwd: dir,
-        workspace: { current_dir: dir, project_dir: dir, added_dirs: [] },
+        cwd,
+        workspace: { current_dir: cwd, project_dir: cwd, added_dirs: [] },
       }) as unknown as RenderAsk["hookData"];
-    const tick = async (side: Side): Promise<Response> => {
-      const answered = await handled(
-        renderRequestOf(
-          side.agent === "antigravity"
-            ? {
-                hookData: agyHook(side.dir),
-                args: [],
-                cwd: side.dir,
-                env: envIn(side),
-                parentPid: side.pid,
-              }
-            : renderBody(side.session, side.dir, {
-                parentPid: side.pid,
-                env: envOf(side.launchId),
-                tmux: side.pane,
-              }),
-        ),
-      );
-      if (answered.kind !== "reply") throw new Error("expected a reply");
-      answered.settled(TAKEN);
-      return answered.resp;
+    const sideOf = (stated: {
+      agent: StartableAgent;
+      pid: number;
+      launchId: string;
+      cwd: string;
+      pane: string;
+      // What the agent's tick says while its session is the one it was
+      // born as.
+      hookOf: (session: string, cwd: string) => RenderAsk["hookData"];
+    }): Side => {
+      const { agent, pid, launchId, cwd, hookOf } = stated;
+      // [LAW:one-source-of-truth] The session the agent is born as, by the
+      // projection the launch's command and the host's birth check both read.
+      const session = birthOf(
+        agent.launchable.launch.birth,
+        sid(launchId),
+      )!.sessionOf(pid);
+      const pane: TmuxHint = {
+        socket: "/tmp/tmux-side/default",
+        server: 777,
+        pane: stated.pane,
+        truecolor: null,
+      };
+      return {
+        agent: agent.id,
+        pid,
+        launchId,
+        cwd,
+        env: inPane(pane, envOf(launchId)),
+        session,
+        pane,
+        hook: hookOf(session, cwd),
+      };
     };
-    // What each bar was given of its session: the facts every one of its
-    // sightings carried, which must be its own and no other's.
+    const tick = (side: Side): Promise<Response> =>
+      answer({
+        hookData: side.hook,
+        args: [],
+        cwd: side.cwd,
+        env: side.env,
+        parentPid: side.pid,
+      });
+    const born = (side: Side) => sightBirth(birth(side.session, side));
+
+    // What each bar was given of its session, sighting by sighting.
     const sighted = (side: Side) =>
-      new Set(
-        contexts
-          .filter(({ context }) => context.sighting.sessionId === side.session)
-          .map(({ context: { sighting } }) =>
-            JSON.stringify({
-              agent: sighting.agent,
-              pid: sighting.pid,
-              pane: sighting.pane?.paneId,
-              dir: sighting.workspace.projectDir,
-            }),
-          ),
-      );
-    const own = (side: Side) =>
-      new Set([
-        JSON.stringify({
-          agent: side.agent,
-          pid: side.pid,
-          pane: side.pane.pane,
-          dir: side.dir,
-        }),
-      ]);
+      sightings(side.session).map(({ sighting, ...offer }) => ({
+        agent: sighting.agent,
+        pid: sighting.pid,
+        pane: sighting.pane,
+        dir: sighting.workspace.projectDir,
+        ...offer,
+      }));
+    // The side's own facts, as each of the sightings `offers` would carry
+    // them.
+    const own = (side: Side, ...offers: object[]) =>
+      offers.map((offer) => ({
+        agent: side.agent,
+        pid: side.pid,
+        pane: {
+          socket: side.pane.socket,
+          server: side.pane.server,
+          paneId: side.pane.pane,
+        },
+        dir: side.cwd,
+        ...offer,
+      }));
 
     let claude: Side;
     let agy: Side;
     beforeEach(() => {
-      claude = {
-        agent: "claude-code",
+      claude = sideOf({
+        agent: startableAgentOf("claude-code")!,
         pid: AGENT_PID,
         launchId: "launch-claude",
-        session: sid("claude-beside"),
-        dir: projectDir,
-        pane: pane("%1"),
-      };
-      agy = {
-        agent: "antigravity",
+        cwd: projectDir,
+        pane: "%1",
+        hookOf: hookData,
+      });
+      agy = sideOf({
+        agent: startableAgentOf("antigravity")!,
         pid: AGY_PID,
         launchId: "launch-agy",
-        session: sessionOfProcess(agyBirth.prefix, AGY_PID),
-        dir: otherDir,
-        pane: pane("%2"),
-      };
-      probe.start(AGENT_PID, "Mon Dec 14 10:00:00 2026");
-      probe.start(AGY_PID, "Mon Dec 14 10:00:01 2026");
+        cwd: path.join(elsewhere, "agy"),
+        pane: "%2",
+        hookOf: (_session, cwd) => agyHook("", cwd),
+      });
+      probe.start(claude.pid, "Mon Dec 14 10:00:00 2026");
+      probe.start(agy.pid, "Mon Dec 14 10:00:01 2026");
     });
 
+    // Both born, and each agent ticked once: the launches' releases.
     const sideBySide = async () => {
-      const start = detached.length;
-      const closeClaude = await launch(bornAs(claude));
-      await launch(bornAs(agy));
-      await Promise.all(detached.slice(start));
+      const releases = { claude: await born(claude), agy: await born(agy) };
       expect((await tick(claude)).ok).toBe(true);
       expect((await tick(agy)).ok).toBe(true);
-      return closeClaude;
+      return releases;
     };
 
     test("each bar sights its own agent's process, pane and project, from birth on", async () => {
-      await sideBySide();
+      await born(claude);
+      await born(agy);
       const stats = await statsOf(daemon.daemon);
       expect(stats.launches).toBe(2);
       expect(stats.collector.sessions).toBe(2);
-      expect(sighted(claude)).toEqual(own(claude));
-      expect(sighted(agy)).toEqual(own(agy));
+      expect(sighted(claude)).toStrictEqual(own(claude, { startup: true }));
+      expect(sighted(agy)).toStrictEqual(own(agy, { startup: true }));
+      expect((await tick(claude)).ok).toBe(true);
+      expect((await tick(agy)).ok).toBe(true);
+      expect(sighted(claude)).toStrictEqual(own(claude, { startup: true }, {}));
+      expect(sighted(agy)).toStrictEqual(own(agy, { startup: true }, {}));
     });
 
-    test("one agent's exit retires only its own session, and the other's bar goes on as it was", async () => {
-      const closeClaude = await sideBySide();
-      probe.end(AGENT_PID);
-      closeClaude();
+    test.each([
+      ["Claude Code", "claude", "agy"],
+      ["Antigravity CLI", "agy", "claude"],
+    ] as const)(
+      "%s exiting retires only its own session, and the other's bar goes on as it was",
+      async (_name, exits, other) => {
+        const releases = await sideBySide();
+        const gone = { claude, agy }[exits];
+        const stays = { claude, agy }[other];
+        const before = sighted(stays);
+        probe.end(gone.pid);
+        releases[exits]();
+        await eventually(
+          async () => (await sessions()) === 1,
+          "the exited agent's session retired",
+        );
+        expect((await statsOf(daemon.daemon)).launches).toBe(1);
+        expect(sighted(stays)).toStrictEqual(before);
+        expect(JSON.stringify(await tick(gone))).toContain(
+          "whose agent has exited",
+        );
+        expect((await tick(stays)).ok).toBe(true);
+        expect(await sessions()).toBe(1);
+        expect(sighted(stays)).toStrictEqual([...before, ...own(stays, {})]);
+      },
+    );
+
+    test("one's launcher dying while its agent runs lets go of only its own, and both bars go on", async () => {
+      const releases = await sideBySide();
+      const before = [sighted(claude), sighted(agy)];
+      releases.claude();
       await eventually(
-        async () => (await sessions()) === 1,
-        "the exited agent's session retired",
+        async () => (await statsOf(daemon.daemon)).launches === 1,
+        "Claude Code's launch let go",
       );
-      expect((await statsOf(daemon.daemon)).launches).toBe(1);
-      expect(JSON.stringify(await tick(claude))).toContain(
-        "whose agent has exited",
-      );
+      expect(await sessions()).toBe(2);
+      expect([sighted(claude), sighted(agy)]).toStrictEqual(before);
+      expect((await tick(claude)).ok).toBe(true);
       expect((await tick(agy)).ok).toBe(true);
-      expect(await sessions()).toBe(1);
-      expect(sighted(agy)).toEqual(own(agy));
+      expect(await sessions()).toBe(2);
+    });
+
+    test("a conversation one starts becomes its launch's session, and the one it left retires by silence while both launches stand", async () => {
+      await sideBySide();
+      const before = sighted(claude);
+      const conversation = sid("agy-conversation");
+      const started: Side = { ...agy, hook: agyHook(conversation, agy.cwd) };
+      expect((await tick(started)).ok).toBe(true);
+      expect(await sessions()).toBe(3);
+      await clock.settle(3 * SESSION_SWEEP_MS);
+      await eventually(
+        async () => (await sessions()) === 2,
+        "the session Antigravity CLI left retired",
+      );
+      expect((await statsOf(daemon.daemon)).launches).toBe(2);
+      expect((await tick(started)).ok).toBe(true);
+      expect((await tick(claude)).ok).toBe(true);
+      expect(await sessions()).toBe(2);
+      expect(sighted({ ...started, session: conversation })).toStrictEqual(
+        own(agy, { startup: true }, {}),
+      );
+      expect(sighted(claude)).toStrictEqual([...before, ...own(claude, {})]);
     });
 
     test("another launch made while they run is sighted as its own, and disturbs neither", async () => {
       await sideBySide();
-      const third: Side = {
-        ...claude,
+      const before = [sighted(claude), sighted(agy)];
+      const third = sideOf({
+        agent: startableAgentOf("claude-code")!,
         pid: AGENT_PID + 100,
         launchId: "launch-third",
-        session: sid("third-beside"),
-        pane: pane("%3"),
-      };
+        cwd: path.join(elsewhere, "third"),
+        pane: "%3",
+        hookOf: hookData,
+      });
       probe.start(third.pid, "Mon Dec 14 10:00:02 2026");
-      const start = detached.length;
-      await launch(bornAs(third));
-      await Promise.all(detached.slice(start));
+      await born(third);
+      expect(sighted(third)).toStrictEqual(own(third, { startup: true }));
       expect((await tick(third)).ok).toBe(true);
       const stats = await statsOf(daemon.daemon);
       expect(stats.launches).toBe(3);
       expect(stats.collector.sessions).toBe(3);
-      expect(sighted(third)).toEqual(own(third));
-      expect(sighted(claude)).toEqual(own(claude));
-      expect(sighted(agy)).toEqual(own(agy));
+      expect(sighted(third)).toStrictEqual(own(third, { startup: true }, {}));
+      expect([sighted(claude), sighted(agy)]).toStrictEqual(before);
     });
   });
 });

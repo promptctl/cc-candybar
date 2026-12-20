@@ -413,21 +413,45 @@ describe("launches standing side by side", () => {
     return launches(probe);
   };
 
-  test("each hold only what its own agent reported, and each claims its own pane", async () => {
-    const { owner, report } = sideBySide();
-    await owner.hold(LAUNCHED);
-    await owner.hold(BESIDE);
-    await report("cleared", "L1");
-    await report("agy-conversation", "L5", BESIDE_AGENT);
-    expect(owner.size).toBe(2);
-    expect(owner.claimOf({ sessionId: sid("cleared"), pid: AGENT })).toEqual({
-      sid: "cleared",
-      pid: LAUNCHED_PID,
-    });
-    expect(
-      owner.claimOf({ sessionId: sid("agy-conversation"), pid: BESIDE_AGENT }),
-    ).toEqual({ sid: "agy-conversation", pid: BESIDE.pid });
-  });
+  // Each launch, the session its agent came to after its birth, the
+  // process that reported it and the process standing for it in its pane.
+  const CLAUDE_SIDE = {
+    facts: LAUNCHED,
+    session: "cleared",
+    reporter: AGENT,
+    claimant: LAUNCHED_PID,
+  };
+  const AGY_SIDE = {
+    facts: BESIDE,
+    session: "agy-conversation",
+    reporter: BESIDE_AGENT,
+    claimant: BESIDE.pid,
+  };
+
+  test.each([
+    ["Claude Code's", [CLAUDE_SIDE, AGY_SIDE]],
+    ["Antigravity CLI's", [AGY_SIDE, CLAUDE_SIDE]],
+  ])(
+    "launched %s first, each holds only what its own agent reported, and each claims its own pane",
+    async (_first, order) => {
+      const { owner, report } = sideBySide();
+      for (const side of order) {
+        await owner.hold(side.facts);
+        await report(side.session, side.facts.launchId, side.reporter);
+      }
+      expect(owner.size).toBe(2);
+      for (const side of order) {
+        expect(owner.holds(sid(side.session))).toBe(true);
+        expect(
+          owner.claimOf({ sessionId: sid(side.session), pid: side.reporter }),
+        ).toEqual({ sid: side.session, pid: side.claimant });
+      }
+      expect(owner.claimOf({ sessionId: sid("born"), pid: AGENT })).toEqual({
+        sid: "cleared",
+        pid: LAUNCHED_PID,
+      });
+    },
+  );
 
   test("one's end ends only its own sessions, and leaves the other standing and taking its agent's reports", async () => {
     const { owner, ended, detached, report } = sideBySide();
@@ -447,20 +471,5 @@ describe("launches standing side by side", () => {
     expect(
       owner.claimOf({ sessionId: sid("agy-conversation"), pid: BESIDE_AGENT }),
     ).toEqual({ sid: "agy-conversation", pid: BESIDE.pid });
-  });
-
-  test("a launch made while another stands holds its own sessions and takes none of the other's", async () => {
-    const { owner, report } = sideBySide();
-    await owner.hold(BESIDE);
-    await report("agy-conversation", "L5", BESIDE_AGENT);
-    await owner.hold(LAUNCHED);
-    await report("cleared", "L1");
-    expect(owner.size).toBe(2);
-    expect(owner.holds(sid("agy-conversation"))).toBe(true);
-    expect(owner.holds(sid("cleared"))).toBe(true);
-    expect(owner.claimOf({ sessionId: sid("born"), pid: AGENT })).toEqual({
-      sid: "cleared",
-      pid: LAUNCHED_PID,
-    });
   });
 });
