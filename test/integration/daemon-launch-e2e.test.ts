@@ -628,6 +628,10 @@ describe("a launched agent's session", () => {
       expect((await tick(claude)).ok).toBe(true);
       expect((await tick(agy)).ok).toBe(true);
       expect(await sessions()).toBe(2);
+      expect([sighted(claude), sighted(agy)]).toStrictEqual([
+        [...before[0]!, ...own(claude, {})],
+        [...before[1]!, ...own(agy, {})],
+      ]);
     });
 
     test("a conversation one starts becomes its launch's session, and the one it left retires by silence while both launches stand", async () => {
@@ -652,9 +656,8 @@ describe("a launched agent's session", () => {
       expect(sighted(claude)).toStrictEqual([...before, ...own(claude, {})]);
     });
 
-    test("another launch made while they run is sighted as its own, and disturbs neither", async () => {
-      await sideBySide();
-      const before = [sighted(claude), sighted(agy)];
+    // A second Claude Code, launched while the others run.
+    const thirdSide = (): Side => {
       const third = sideOf({
         agent: startableAgentOf("claude-code")!,
         pid: AGENT_PID + 100,
@@ -664,6 +667,13 @@ describe("a launched agent's session", () => {
         hookOf: hookData,
       });
       probe.start(third.pid, "Mon Dec 14 10:00:02 2026");
+      return third;
+    };
+
+    test("another launch made while they run is sighted as its own, and disturbs neither", async () => {
+      await sideBySide();
+      const before = [sighted(claude), sighted(agy)];
+      const third = thirdSide();
       await born(third);
       expect(sighted(third)).toStrictEqual(own(third, { startup: true }));
       expect((await tick(third)).ok).toBe(true);
@@ -672,6 +682,41 @@ describe("a launched agent's session", () => {
       expect(stats.collector.sessions).toBe(3);
       expect(sighted(third)).toStrictEqual(own(third, { startup: true }, {}));
       expect([sighted(claude), sighted(agy)]).toStrictEqual(before);
+    });
+
+    // A conversation an agent has left belongs to the agent now in it, so
+    // the end of the one that left it does not retire it under the other.
+    test("a conversation one left, which another resumes, is the resumer's, and the end of the one that left leaves it", async () => {
+      const releases = await sideBySide();
+      const third = thirdSide();
+      await born(third);
+      const cleared = sid("claude-cleared");
+      expect(
+        (
+          await tick({
+            ...claude,
+            session: cleared,
+            hook: hookData(cleared, claude.cwd),
+          })
+        ).ok,
+      ).toBe(true);
+      const resumed: Side = {
+        ...third,
+        session: claude.session,
+        hook: hookData(claude.session, third.cwd),
+      };
+      expect((await tick(resumed)).ok).toBe(true);
+      expect(await sessions()).toBe(4);
+      const before = sighted(resumed);
+      probe.end(claude.pid);
+      releases.claude();
+      await eventually(
+        async () => (await statsOf(daemon.daemon)).launches === 2,
+        "Claude Code's launch ended",
+      );
+      expect(await sessions()).toBe(3);
+      expect((await tick(resumed)).ok).toBe(true);
+      expect(sighted(resumed)).toStrictEqual([...before, ...own(resumed, {})]);
     });
   });
 });

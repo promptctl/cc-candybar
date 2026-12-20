@@ -125,8 +125,8 @@ describe("a launch's end", () => {
     const probe: ProcessProbe = {
       ...machine(),
       parentOf: () =>
-        new Promise((resolve) =>
-          (parent = (pid) => resolve({ kind: "parent", pid })),
+        new Promise(
+          (resolve) => (parent = (pid) => resolve({ kind: "parent", pid })),
         ),
     };
     const { owner, detached } = launches(probe);
@@ -134,9 +134,9 @@ describe("a launch's end", () => {
     owner.admit({ sessionId: sid("born"), pid: AGENT }, "L1");
     close();
     await detached.at(-1);
-    expect(
-      owner.admit({ sessionId: sid("born"), pid: AGENT }, "L1").kind,
-    ).toBe("refused");
+    expect(owner.admit({ sessionId: sid("born"), pid: AGENT }, "L1").kind).toBe(
+      "refused",
+    );
     parent(1);
     await Promise.all(detached);
   });
@@ -146,8 +146,8 @@ describe("a launch's end", () => {
     const probe: ProcessProbe = {
       ...machine(),
       parentOf: () =>
-        new Promise((resolve) =>
-          (parent = (pid) => resolve({ kind: "parent", pid })),
+        new Promise(
+          (resolve) => (parent = (pid) => resolve({ kind: "parent", pid })),
         ),
     };
     const { owner, ended, detached } = launches(probe);
@@ -204,16 +204,16 @@ describe("a process of the launch's agent it has not seen", () => {
     const probe: ProcessProbe = {
       ...machine(),
       parentOf: () =>
-        new Promise((resolve) =>
-          (parent = (pid) => resolve({ kind: "parent", pid })),
+        new Promise(
+          (resolve) => (parent = (pid) => resolve({ kind: "parent", pid })),
         ),
     };
     const { owner, detached } = launches(probe);
     await owner.hold(LAUNCHED);
     owner.release(sid("born"));
-    expect(
-      owner.admit({ sessionId: sid("a"), pid: AGENT }, "L1").kind,
-    ).toBe("admitted");
+    expect(owner.admit({ sessionId: sid("a"), pid: AGENT }, "L1").kind).toBe(
+      "admitted",
+    );
     owner.admit({ sessionId: sid("b"), pid: AGENT }, "L1");
     expect(owner.holds(sid("b"))).toBe(false);
     parent(LAUNCHED_PID);
@@ -446,30 +446,77 @@ describe("launches standing side by side", () => {
           owner.claimOf({ sessionId: sid(side.session), pid: side.reporter }),
         ).toEqual({ sid: side.session, pid: side.claimant });
       }
-      expect(owner.claimOf({ sessionId: sid("born"), pid: AGENT })).toEqual({
-        sid: "cleared",
-        pid: LAUNCHED_PID,
-      });
+      for (const side of order)
+        for (const born of side.facts.sessions)
+          expect(
+            owner.claimOf({ sessionId: born, pid: side.reporter }),
+          ).toEqual({ sid: side.session, pid: side.claimant });
+      // One agent's report naming the other's launch joins neither.
+      await report("stray", AGY_SIDE.facts.launchId, CLAUDE_SIDE.reporter);
+      expect(owner.holds(sid("stray"))).toBe(false);
+      expect(
+        owner.claimOf({ sessionId: sid("stray"), pid: CLAUDE_SIDE.reporter }),
+      ).toEqual({ sid: "stray", pid: CLAUDE_SIDE.reporter });
     },
   );
 
   test("one's end ends only its own sessions, and leaves the other standing and taking its agent's reports", async () => {
     const { owner, ended, detached, report } = sideBySide();
-    const close = await owner.hold(LAUNCHED);
-    await owner.hold(BESIDE);
-    await report("cleared", "L1");
-    await report("agy-conversation", "L5", BESIDE_AGENT);
+    const close = await owner.hold(CLAUDE_SIDE.facts);
+    await owner.hold(AGY_SIDE.facts);
+    for (const side of [CLAUDE_SIDE, AGY_SIDE])
+      await report(side.session, side.facts.launchId, side.reporter);
     close();
     await Promise.all(detached);
-    expect(ended).toEqual([["born", "cleared"]]);
+    expect(ended).toEqual([
+      [...CLAUDE_SIDE.facts.sessions, CLAUDE_SIDE.session],
+    ]);
     expect(owner.size).toBe(1);
-    expect((await report("cleared", "L1")).kind).toBe("refused");
-    expect((await report("agy-conversation", "L5", BESIDE_AGENT)).kind).toBe(
+    const late = CLAUDE_SIDE;
+    expect(
+      (await report(late.session, late.facts.launchId, late.reporter)).kind,
+    ).toBe("refused");
+    const { facts, session, reporter, claimant } = AGY_SIDE;
+    expect((await report(session, facts.launchId, reporter)).kind).toBe(
       "admitted",
     );
-    expect(owner.holds(sid("agy-conversation"))).toBe(true);
-    expect(
-      owner.claimOf({ sessionId: sid("agy-conversation"), pid: BESIDE_AGENT }),
-    ).toEqual({ sid: "agy-conversation", pid: BESIDE.pid });
+    expect(owner.holds(sid(session))).toBe(true);
+    expect(owner.claimOf({ sessionId: sid(session), pid: reporter })).toEqual({
+      sid: session,
+      pid: claimant,
+    });
+  });
+
+  // [LAW:verifiable-goals] An agent that resumes a conversation another
+  // launch's agent has left is the one in it: its claim is its own launch's,
+  // and the end of the launch that left it leaves it standing. One another
+  // launch's agent is in stays that launch's.
+  test("a conversation one's agent left is the other's once its agent resumes it, and the end of the one that left leaves it", async () => {
+    const { owner, ended, detached, lines, report } = sideBySide();
+    const close = await owner.hold(CLAUDE_SIDE.facts);
+    await owner.hold(AGY_SIDE.facts);
+    await report(CLAUDE_SIDE.session, "L1");
+    const left = sid(CLAUDE_SIDE.session);
+    // Claude Code's agent is in it, so Antigravity CLI's report leaves it.
+    await report(left, "L5", BESIDE_AGENT);
+    expect(owner.claimOf({ sessionId: left, pid: BESIDE_AGENT })).toEqual({
+      sid: left,
+      pid: LAUNCHED_PID,
+    });
+    await report("moved-on", "L1");
+    await report(left, "L5", BESIDE_AGENT);
+    expect(owner.claimOf({ sessionId: left, pid: BESIDE_AGENT })).toEqual({
+      sid: left,
+      pid: BESIDE.pid,
+    });
+    expect(owner.claimOf({ sessionId: sid("born"), pid: AGENT })).toEqual({
+      sid: "moved-on",
+      pid: LAUNCHED_PID,
+    });
+    expect(lines.some((l) => l.startsWith("launch took session"))).toBe(true);
+    close();
+    await Promise.all(detached);
+    expect(ended).toEqual([["born", "moved-on"]]);
+    expect(owner.holds(left)).toBe(true);
   });
 });

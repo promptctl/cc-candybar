@@ -342,20 +342,28 @@ export class LaunchedSessions {
   // [LAW:single-enforcer] The one way a session comes to a launch, whether
   // its launcher's hold names it, its agent reports it, or a restart gives it
   // back. A launch never takes one a restart took from it, nor one another
-  // launch holds: a session belongs to the launch it came to first until
-  // that launch lets it go, so a hold from an agent that has already exited
-  // cannot take a session a live agent's launch holds, and end it. Otherwise
-  // the launch's phase decides: a standing launch holds it, an ended one ends
-  // it now as it ended its others, and one let go leaves it to its silence as
-  // it left its others.
-  // [LAW:nothing-unseen] A session a launch left out is said, with why.
+  // launch's agent is in, the one that launch came to last: a hold from an
+  // agent that has already exited cannot take a session a live agent is in,
+  // and end it. One another launch's agent has moved on from comes to this
+  // launch, since an agent resuming it is the one in it now, and the end of
+  // the launch that left it must not retire it under the agent that resumed
+  // it. Otherwise the launch's phase decides: a standing launch holds it, an
+  // ended one ends it now as it ended its others, and one let go leaves it to
+  // its silence as it left its others.
+  // [LAW:nothing-unseen] A session a launch left out, or took from another,
+  // is said, with why.
   private join(launch: Launch, session: SessionId): void {
     const holder = this.holding(session);
     if (holder === launch) return;
     if (launch.released.has(session))
       return this.leftOut(launch, session, "a restart released it");
-    if (holder !== undefined)
-      return this.leftOut(launch, session, `launch ${holder.id} holds it`);
+    if (holder?.sessions.at(-1) === session)
+      return this.leftOut(
+        launch,
+        session,
+        `launch ${holder.id}'s agent is in it`,
+      );
+    if (holder !== undefined) this.taken(holder, launch, session);
     switch (launch.phase.kind) {
       case "standing":
         launch.sessions = [...launch.sessions, session];
@@ -370,6 +378,19 @@ export class LaunchedSessions {
           "the launch was let go, so its sessions end by their silence",
         );
     }
+  }
+
+  private taken(from: Launch, by: Launch, session: SessionId): void {
+    this.leave(from, session);
+    this.deps.log(
+      "info",
+      eventLine("launch took session", [
+        ["sid", session],
+        ["launch", by.id],
+        ["from", from.id],
+        ["why", `launch ${from.id}'s agent moved on from it`],
+      ]),
+    );
   }
 
   private leftOut(launch: Launch, session: SessionId, why: string): void {
