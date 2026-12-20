@@ -198,8 +198,7 @@ const RATE_LIMITS: Partial<Record<LaunchCategory, number>> = {
   // clicking again once the dialog is closed goes through.
   "claude-input.type": 500,
   // A double-click starts one agent: the bar shows the second click refused.
-  // Daemon-wide, so two sessions' launches in half a second collide the same
-  // way.
+  // The limit guards the host, so it is daemon-wide.
   "agent-window.open": 500,
 };
 

@@ -11,8 +11,8 @@ import { randomUUID } from "node:crypto";
 import { constants } from "node:os";
 import { resolve } from "node:path";
 
-import { freshLaunchOf, launchableOf } from "../agents/launch.js";
-import { agentOf, STARTABLE_AGENT_IDS } from "../agents/registry.js";
+import { freshLaunchOf } from "../agents/launch.js";
+import { notStartable, startableAgentOf } from "../agents/registry.js";
 import { environmentHints } from "../client-hints.js";
 import {
   openStream,
@@ -108,14 +108,12 @@ export async function runLaunch(
     world.say(LAUNCH_USAGE);
     return 2;
   }
-  const agent = agentOf(id);
-  const launchable = launchableOf(agent);
-  if (launchable === null) {
-    say(
-      `${JSON.stringify(id)} is no agent candybar can start; one of ${STARTABLE_AGENT_IDS.join(", ")}`,
-    );
+  const startable = startableAgentOf(id);
+  if (startable === undefined) {
+    say(notStartable(id));
     return 2;
   }
+  const { definition: agent, launchable } = startable;
   const projectDir = resolve(world.cwd, dir ?? ".");
   const env = plainEnvironment(world.host.env);
   const hints = environmentHints(world.host, projectDir);
@@ -192,9 +190,10 @@ export async function runLaunch(
   const untold = await lifeline.close();
   for (const line of untold) say(line);
   // A launch is for an agent under the bar, so one the bar never saw or never
-  // heard end failed, however well the agent ended: its own status says so,
-  // apart from the agent's failures, and a window that keeps a failed launch
-  // keeps these lines on screen.
+  // heard end failed, however well the agent ended: its status says so, and a
+  // window that keeps a failed launch keeps these lines on screen. An agent
+  // can exit with any status itself, BAR_LOST's too, so these lines are what
+  // say the bar lost it.
   const status = statusOf(ended);
   return status === 0 && untold.length > 0 ? BAR_LOST : status;
 }

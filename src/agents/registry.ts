@@ -12,7 +12,7 @@ import {
   externalFeederDefinition,
   feederOf,
 } from "./muse.js";
-import type { AgentDefinition } from "./types.js";
+import type { AgentDefinition, LaunchableAgent } from "./types.js";
 
 // [LAW:types-are-the-program] Each registered agent under its own id, which
 // the type holds equal to its definition's: a table keyed by the registered
@@ -32,14 +32,44 @@ export type RegisteredAgentId = keyof typeof REGISTERED;
 export const REGISTERED_AGENTS: readonly AgentDefinition[] =
   Object.values(REGISTERED);
 
+declare const STARTABLE: unique symbol;
+// [LAW:parse-dont-validate] The id of an agent `cc-candybar launch` can
+// start, minted only by the registry below: whoever holds one holds an agent
+// whose definition says how to start it, with nothing left to check.
+export type StartableAgentId = string & { readonly [STARTABLE]: true };
+
+export interface StartableAgent {
+  readonly id: StartableAgentId;
+  readonly definition: AgentDefinition<RegisteredAgentId>;
+  readonly launchable: LaunchableAgent;
+}
+
 // [LAW:one-source-of-truth] The agents `cc-candybar launch` can start: those
 // whose definition says how (launchableOf), in the registry's order.
-export const STARTABLE_AGENTS: ReadonlyArray<
-  AgentDefinition<RegisteredAgentId>
-> = Object.values(REGISTERED).filter((agent) => launchableOf(agent) !== null);
+export const STARTABLE_AGENTS: readonly StartableAgent[] = Object.values(
+  REGISTERED,
+).flatMap((definition) => {
+  const launchable = launchableOf(definition);
+  return launchable === null
+    ? []
+    : [{ id: definition.id as StartableAgentId, definition, launchable }];
+});
 
-export const STARTABLE_AGENT_IDS: readonly RegisteredAgentId[] =
+export const STARTABLE_AGENT_IDS: readonly StartableAgentId[] =
   STARTABLE_AGENTS.map(({ id }) => id);
+
+const STARTABLE_BY_ID: ReadonlyMap<string, StartableAgent> = new Map(
+  STARTABLE_AGENTS.map((agent) => [agent.id, agent]),
+);
+
+// [LAW:parse-dont-validate] The one parse of a name as an agent candybar can
+// start, for every border it crosses (the config, the wire, the command
+// line): the agent, or undefined for a name that is none.
+export const startableAgentOf = (id: string): StartableAgent | undefined =>
+  STARTABLE_BY_ID.get(id);
+
+export const notStartable = (id: string): string =>
+  `${JSON.stringify(id)} is no agent candybar can start; one of ${STARTABLE_AGENT_IDS.join(", ")}`;
 
 const BY_ID: ReadonlyMap<string, AgentDefinition> = new Map(
   REGISTERED_AGENTS.map((agent) => [agent.id, agent]),

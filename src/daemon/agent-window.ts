@@ -31,28 +31,46 @@ export interface AgentWindowDeps {
 
 // [LAW:one-source-of-truth] The variables that place the clicked session
 // and must not reach the agent: what any agent leaves in what it spawns, and
-// the attach launcher's mark. tmux's own, it sets afresh for the pane it opens.
+// the attach launcher's mark. tmux sets its own afresh for the pane it opens,
+// and the shell's record of where the client was before is the client's.
 const NOT_GIVEN: ReadonlySet<string> = new Set([
   ...FRESH_AGENT_UNSET,
   TMUX_ENV.socket,
   TMUX_ENV.pane,
+  "OLDPWD",
 ]);
 
-// The session's environment as `env` assignments.
-const assignments = (environment: Environment): string[] =>
-  Object.entries(environment).flatMap(([name, value]) =>
-    NOT_GIVEN.has(name) ? [] : [`${name}=${value}`],
-  );
-
 // [LAW:no-ambient-temporal-coupling] The pane keeps itself when its program
-// fails, set by the pane before that program runs, so no other pane can take
-// the option and no exit can come before it. [LAW:one-source-of-truth] tmux
-// starts the pane in its server's environment and cannot clear it, so the
-// program starts from `env -i` with the session's environment alone, beside
-// the TMUX and TMUX_PANE tmux set for this pane. Every variable word is a
-// positional argument; the script itself is constant.
-const WINDOW_SCRIPT =
-  '"$1" -S "$2" set-option -pt "$TMUX_PANE" remain-on-exit failed; shift 2; exec /usr/bin/env -i TMUX="$TMUX" TMUX_PANE="$TMUX_PANE" "$@"';
+// fails, set by the pane on itself, on the server its $TMUX names, before
+// that program runs: no other pane can take the option, no exit can come
+// before it, and the program runs only once it is set.
+// [LAW:one-source-of-truth] tmux starts the pane in its server's environment
+// and cannot clear it, so the program starts from `env -i` with the session's
+// environment alone, beside tmux's own for this pane. Every variable word is
+// a positional argument; the script itself is constant.
+const WINDOW_SCRIPT = `"$1" set-option -pt "$${TMUX_ENV.pane}" remain-on-exit failed && shift && exec /usr/bin/env -i ${TMUX_ENV.socket}="$${TMUX_ENV.socket}" ${TMUX_ENV.pane}="$${TMUX_ENV.pane}" "$@"`;
+
+// The program a launch window runs, given the tmux it calls back: the
+// client's `cc-candybar launch` in the session's environment, whose working
+// directory is the project's.
+export const windowProgram = (
+  tmux: string,
+  environment: Environment,
+  act: Pick<LaunchAgentAct, "command" | "agent" | "dir">,
+): string[] => [
+  "/bin/sh",
+  "-c",
+  WINDOW_SCRIPT,
+  "sh",
+  tmux,
+  ...Object.entries({ ...environment, PWD: act.dir }).flatMap(
+    ([name, value]) => (NOT_GIVEN.has(name) ? [] : [`${name}=${value}`]),
+  ),
+  act.command,
+  "launch",
+  act.agent,
+  act.dir,
+];
 
 export async function openAgentWindow(
   deps: AgentWindowDeps,
@@ -97,17 +115,7 @@ export async function openAgentWindow(
       "-F",
       "#{pane_id}",
       "--",
-      "/bin/sh",
-      "-c",
-      WINDOW_SCRIPT,
-      "sh",
-      binary,
-      act.pane.socket,
-      ...assignments(environment.value),
-      act.command,
-      "launch",
-      act.agent,
-      act.dir,
+      ...windowProgram(binary, environment.value, act),
     ],
   ]);
   return {

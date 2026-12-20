@@ -2014,7 +2014,8 @@ const launch: VerbHandler = (args, ctx) => {
   const declared = Object.values(
     ctx.configFor(sessionOrigin(ctx), ctx.session).actions,
   ).flatMap((a) => ("launch" in a ? [a.launch] : []));
-  // The declared value goes on, never the clicked one.
+  // [LAW:parse-dont-validate] The declared id goes on, which the loader
+  // proved startable, so the clicked string reaches nothing.
   const agent = declared.find((id) => id === clicked);
   if (agent === undefined)
     throw new BadVerbArgs(

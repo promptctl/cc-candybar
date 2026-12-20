@@ -78,7 +78,7 @@ The click is answered at once and the program runs after it. Its failure therefo
 
 ## Launching an agent
 
-A launch click opens its window from the daemon, never from a program the bar runs. tmux starts a new window in its server's environment, not the caller's, so the session's environment travels as the window's own variables. What an agent leaves in its children (Claude Code's CLAUDECODE would make a Claude started there think it is nested) is unset by the window's command rather than left out, because the server's environment can carry it too when the server was started from inside an agent, and tmux's variables for a window can set but never unset. The window keeps itself only when the launch fails, so a launch the bar lost exits non-zero even when its agent ended well.
+A launch click opens its window from the daemon, never from a program the bar runs. tmux starts a new window in its server's environment, not the caller's, and can lay variables over it but never clear it, so the window's program starts from an empty environment and gives the launch the session's alone, beside tmux's own for the new pane. What an agent leaves in its children (Claude Code's CLAUDECODE would make a Claude started there think it is nested) is left out of that, because the session was itself started from inside one. The pane sets itself to stay open on failure before the launch runs, and runs nothing if it cannot, so a failed launch's reason stays on screen; a launch the bar lost exits non-zero even when its agent ended well, and its lines, not its status, say so.
 
 ## A failed click's error
 

@@ -428,13 +428,15 @@ async function relaunchInTurn(task: Relaunch): Promise<void> {
     );
     // [LAW:one-source-of-truth] The shell already knows its terminal.
     // Send only the agent's changes, shared by both ways of starting it.
-    const clear = FRESH_AGENT_UNSET;
     const plan = JSON.stringify({
       agent: req.sighting.agent,
       program: binary,
       session: sid,
       cwd: commands.resume.dir,
-      env: [...clear.map((name) => [name, null]), ...commands.resume.env],
+      env: [
+        ...FRESH_AGENT_UNSET.map((name) => [name, null]),
+        ...commands.resume.env,
+      ],
       preload: [relaunch.preloadVariable, preloadOption(preload)],
       transcript,
       had_transcript: hadTranscript,

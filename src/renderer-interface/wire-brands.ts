@@ -16,6 +16,7 @@ import {
   checkoutPathOf,
 } from "../config/loader/source-path.js";
 import { parseSlashLine } from "../claude-input/slash-line.js";
+import { notStartable, startableAgentOf } from "../agents/registry.js";
 import { runOf } from "../facts/source-identity.js";
 import type { Instant, Tick } from "../utils/instant.js";
 import { regionOf } from "../utils/region.js";
@@ -54,6 +55,10 @@ export const BRANDS: WireBrands = {
   SlashLine: (value) => {
     const parsed = parseSlashLine(value);
     return parsed.kind === "line" ? parsed.line : unread(parsed.reason);
+  },
+  StartableAgentId: (value) => {
+    const id = string(value);
+    return startableAgentOf(id)?.id ?? unread(notStartable(id));
   },
   // [LAW:types-are-the-program] A reading of the host's clock: what makes it
   // an instant or a tick is whose clock read it, which the type says, and
