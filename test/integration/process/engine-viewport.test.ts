@@ -9,6 +9,14 @@ type Span = [before: number, after: number];
 // [before, after] of the bar's box, in client pixels.
 type Box = [width: number, height: number];
 
+// One move to another display ratio: the ratio it moved to, the canvas requests it
+// made, and the bar's ink canvas after it, in device pixels.
+interface Move {
+  to: number;
+  requests: Span;
+  ink: Box;
+}
+
 interface Report {
   initial: string[];
   warnings: string[];
@@ -16,14 +24,17 @@ interface Report {
   scroll: { requests: Span; reported: Array<string | null> };
   resize: { requests: Span; bar: [Box, Box] };
   content: { requests: Span; text: string | null };
+  // The ink canvas before any move, then the two moves: to ratio 2, then to 3.
+  ratio: { before: Box; moves: [toTwo: Move, toThree: Move] };
 }
 
 // [LAW:one-source-of-truth] The bar's own box is its rows at the cell height, so
 // a scroll or a viewport resize moves nothing it paints, while a change to its
-// rows repaints it. The engine runs for real in a child window of headless
-// Chrome, and the probe counts its canvas requests.
+// rows repaints it, and a move to another display ratio repaints it at that
+// ratio. The engine runs for real in a child window of headless Chrome, and the
+// probe counts its canvas requests.
 describeChrome("The window page's engine", () => {
-  test("a scroll paints nothing and reports the control under the pointer, a viewport resize paints nothing, and a change to the bar's rows repaints it", async () => {
+  test("a scroll paints nothing and reports the control under the pointer, a viewport resize paints nothing, a change to the bar's rows repaints it, and each move to another display ratio repaints the bar at that ratio", async () => {
     const site = testDir("ccb-engine-viewport-");
     buildSync({
       entryPoints: [path.resolve("test/browser/engine-viewport.ts")],
@@ -55,5 +66,15 @@ describeChrome("The window page's engine", () => {
     // A change to the bar's rows asks for its canvases again.
     expect(report.content.text).toBe("row 3 changed");
     expect(report.content.requests[1]).toBeGreaterThan(report.content.requests[0]);
+    // A move to another display ratio repaints the bar at that ratio. The second
+    // move repaints too, so the query was re-armed for the ratio the first set.
+    // Doubled and tripled sizes say nothing unless the bar had ink to scale.
+    expect(report.ratio.before[0]).toBeGreaterThan(0);
+    expect(report.ratio.before[1]).toBeGreaterThan(0);
+    const [toTwo, toThree] = report.ratio.moves;
+    expect(toTwo.requests[1]).toBeGreaterThan(toTwo.requests[0]);
+    expect(toTwo.ink).toEqual([2 * report.ratio.before[0], 2 * report.ratio.before[1]]);
+    expect(toThree.requests[1]).toBeGreaterThan(toThree.requests[0]);
+    expect(toThree.ink).toEqual([3 * report.ratio.before[0], 3 * report.ratio.before[1]]);
   }, 30_000);
 });

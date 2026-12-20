@@ -12,11 +12,12 @@ import { land, nextFrame, until } from "./runner";
 
 // The window page's engine, run as the panel runs it. The engine binds to a
 // renderer, the renderer attaches a child window, and the engine paints the bar
-// into that window. Three borders are faked, and only these: the bridge, the
-// renderer's engine factory, and the child's named CSS canvases, which WebKit
-// provides and Chrome does not. The engine's own listeners, remeasure and
-// handoff run as shipped.
-// [LAW:locality-or-seam] The fake is exactly the engine's three borders.
+// into that window. Four borders are faked, and only these: the bridge, the
+// renderer's engine factory, the child's named CSS canvases, which WebKit provides
+// and Chrome does not, and the display's ratio with the resolution query that
+// reports its change. The engine's own listeners, remeasure and handoff run as
+// shipped.
+// [LAW:locality-or-seam] The fake is exactly the engine's four borders.
 
 const WIDTH = 320;
 // [LAW:one-source-of-truth] The terminal's cell sizes every row, so the bar's
@@ -68,6 +69,30 @@ function viewOf(current: readonly PanelRow[]): PanelView {
     canvas: { kind: "sampled", sample: () => paint },
     commit() {},
     target: () => undefined,
+  };
+}
+
+// A resolution query the engine arms with addEventListener. A change reaches each
+// listener still armed, and a listener asked for once is spent by its delivery, as
+// a browser's is. The engine arms the next query inside that delivery, so a second
+// move reaches a listener only if the engine re-armed it.
+interface ResolutionQuery {
+  addEventListener(type: string, listener: () => void, options?: { once?: boolean }): void;
+  fire(): void;
+}
+
+function resolutionQuery(): ResolutionQuery {
+  const listeners: Array<{ run: () => void; once: boolean }> = [];
+  return {
+    addEventListener(_type, run, options) {
+      listeners.push({ run, once: options?.once === true });
+    },
+    fire() {
+      for (const listener of listeners.splice(0)) {
+        listener.run();
+        if (!listener.once) listeners.push(listener);
+      }
+    },
   };
 }
 
@@ -129,6 +154,22 @@ async function measure(): Promise<string> {
     canvas.width = width;
     canvas.height = height;
     return canvas.getContext(type);
+  };
+
+  // [LAW:locality-or-seam] The display's ratio is the child's border: its device
+  // pixel ratio, and the resolution query the engine arms for it. Headless Chrome
+  // does not report that query under DevTools emulation, so the probe moves the
+  // display itself: the ratio changes, and the query armed for the old ratio fires.
+  // The engine arms its first query when it attaches, so the wrap goes in first.
+  let ratio = 1;
+  Object.defineProperty(child, "devicePixelRatio", { configurable: true, get: () => ratio });
+  const armed: ResolutionQuery[] = [];
+  const matchMedia = child.matchMedia.bind(child);
+  child.matchMedia = (media: string) => {
+    if (!media.startsWith("(resolution:")) return matchMedia(media);
+    const query = resolutionQuery();
+    armed.push(query);
+    return query as unknown as MediaQueryList;
   };
 
   const told: Told[] = [];
@@ -216,7 +257,31 @@ async function measure(): Promise<string> {
     text: need(doc.querySelector(`[data-row="${CHANGED_ROW}"]`), "changed row").textContent,
   };
 
-  return JSON.stringify({ initial, warnings, hovered, scroll, resize, content });
+  // [LAW:dataflow-not-control-flow] Each move runs the same steps; only the ratio it
+  // moves to differs. The second move repaints only if the first re-armed the query.
+  const inkSize = (): [number, number] => {
+    const canvas = need(named.get("candybar-ink"), "ink canvas");
+    return [canvas.width, canvas.height];
+  };
+  const inkBefore = inkSize();
+  const moves: Array<{ to: number; requests: [number, number]; ink: [number, number] }> = [];
+  for (const to of [2, 3]) {
+    const requestsBeforeMove = requests.length;
+    ratio = to;
+    need(armed.at(-1), "resolution query").fire();
+    await nextFrame();
+    moves.push({ to, requests: [requestsBeforeMove, requests.length], ink: inkSize() });
+  }
+
+  return JSON.stringify({
+    initial,
+    warnings,
+    hovered,
+    scroll,
+    resize,
+    content,
+    ratio: { before: inkBefore, moves },
+  });
 }
 
 land(measure());
