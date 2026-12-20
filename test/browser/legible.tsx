@@ -1,3 +1,4 @@
+import { ColorRgba, contrastRatio } from "@promptctl/rich-js";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Guide } from "../../site/guide-api";
@@ -7,26 +8,16 @@ import { Player } from "../../site/ui/player";
 import { nextFrame, send, until } from "./runner";
 
 type Rgb = readonly [number, number, number];
-const luminance = (rgb: Rgb) => {
-  const [r, g, b] = rgb.map((v) => {
-    const c = v / 255;
-    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-};
-// The WCAG 2 contrast ratio.
-const contrast = (a: Rgb, b: Rgb) => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi! + 0.05) / (lo! + 0.05);
-};
+const contrast = (a: Rgb, b: Rgb) => contrastRatio(new ColorRgba(...a), new ColorRgba(...b));
 
-// Any CSS colour as Chrome draws it in sRGB, read back from a pixel.
+// An opaque CSS colour as Chrome draws it in sRGB, read back from a pixel.
 const swatch = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
-function srgb(css: string): Rgb {
+function srgb(css: string, what: string): Rgb {
   swatch.clearRect(0, 0, 1, 1);
   swatch.fillStyle = css;
   swatch.fillRect(0, 0, 1, 1);
-  const [r, g, b] = swatch.getImageData(0, 0, 1, 1).data;
+  const [r, g, b, a] = swatch.getImageData(0, 0, 1, 1).data;
+  if (a !== 255) throw Error(`${what} ${css} is not an opaque colour`);
   return [r!, g!, b!];
 }
 
@@ -63,17 +54,19 @@ export async function legible(guide: Guide) {
   }
 }
 
-const READINGS = ["Loading 37% · Qwen3.5 4B", "Writing the reply…", "Context 1,204/4,096"];
+// [LAW:one-source-of-truth] The readings the phase sets are the ones it
+// judges, each by its own text.
+const READINGS = {
+  load: { light: "{{ webMeter 37 100 }}", text: "Loading 37% · Qwen3.5 4B" },
+  flow: { light: "{{ webFlow 0 }}", text: "Writing the reply…" },
+  window: { light: "{{ webMeter 1204 4096 }}", text: "Context 1,204/4,096" },
+};
 
 async function readings(guide: Guide, palette: string) {
   const notices = guide.apply(JSON.stringify({
     globals: { renderer: "web", palette, webTransitions: false },
-    segments: {
-      load: { template: "{{ webMeter 37 100 }}Loading 37% · Qwen3.5 4B" },
-      flow: { template: "{{ webFlow 0 }}Writing the reply…" },
-      window: { template: "{{ webMeter 1204 4096 }}Context 1,204/4,096" },
-    },
-    root: { h: ["load", "flow", "window"] },
+    segments: Object.fromEntries(Object.entries(READINGS).map(([name, { light, text }]) => [name, { template: light + text }])),
+    root: { h: Object.keys(READINGS) },
   }), 0);
   if (notices.length) throw Error(notices.join("\n"));
   const host = document.createElement("div");
@@ -98,15 +91,17 @@ async function readings(guide: Guide, palette: string) {
     const unlit = await capture(area);
     light.style.visibility = "";
     const lit = await capture(area);
-    const lines = Array.from(bar.querySelectorAll<HTMLElement>("[data-motion]"), (span) => {
-      const text = span.textContent!;
-      if (!READINGS.includes(text)) return "";
+    const spans = Array.from(bar.querySelectorAll<HTMLElement>("[data-motion]"));
+    const lines = Object.values(READINGS).map(({ text }) => {
+      const span = spans.find((drawn) => drawn.textContent === text);
+      if (!span) return `${JSON.stringify(text)} was not drawn as one reading`;
       const style = getComputedStyle(span);
-      const ink = srgb(style.color);
-      const ground = srgb(style.backgroundColor);
+      const ink = srgb(style.color, `${JSON.stringify(text)}'s ink`);
+      const ground = srgb(style.backgroundColor, `${JSON.stringify(text)}'s ground`);
       const box = span.getBoundingClientRect();
       // How much of the ink a pixel of the unlit page carries.
       const along = ink.map((c, i) => c - ground[i]!);
+      if (along.every((d) => d === 0)) return `${JSON.stringify(text)} is inked in its ground's colour`;
       const coverage = (rgb: Rgb) =>
         rgb.reduce((n, c, i) => n + (c - ground[i]!) * along[i]!, 0) / along.reduce((n, d) => n + d * d, 0);
       let shown = false;
@@ -123,7 +118,7 @@ async function readings(guide: Guide, palette: string) {
             const floor = Math.min(4.5, contrast(unlit(x, y), unlit(x + dx, y + dy)));
             const ratio = contrast(lit(x, y), lit(x + dx, y + dy));
             pairs++;
-            if (ratio < floor - 0.02 && !(worst && worst.ratio <= ratio))
+            if (ratio < floor && !(worst && worst.ratio <= ratio))
               worst = { at: `${Math.round(x - box.left + area.left)},${Math.round(y - box.top + area.top)}`, ratio, floor };
           }
         }
@@ -133,8 +128,8 @@ async function readings(guide: Guide, palette: string) {
         ? `${JSON.stringify(text)} falls to ${worst.ratio.toFixed(2)}:1 from ${worst.floor.toFixed(2)}:1 at ${worst.at} px`
         : "";
     }).filter(Boolean);
-    if (lines.length) throw Error(`In ${palette}:\n` + lines.join("\n"));
-    if (failures.length) throw Error(failures.join("\n"));
+    const problems = [...lines, ...failures];
+    if (problems.length) throw Error(`In ${palette}:\n` + problems.join("\n"));
   } finally {
     root.unmount();
     host.remove();
