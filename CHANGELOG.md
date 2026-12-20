@@ -1,3 +1,9 @@
+## [1.304.3](https://github.com/promptctl/cc-candybar/compare/v1.304.2...v1.304.3) (2026-12-20)
+
+### Bug Fixes
+
+* **site:** keep the guide's bar painting the spans React replaces, and prove its motion in Chrome ([#1186](https://github.com/promptctl/cc-candybar/issues/1186)) ([ab905f3](https://github.com/promptctl/cc-candybar/commit/ab905f3897db86c99da13e5f7621aa15a9a0ce06))
+
 ## [1.304.2](https://github.com/promptctl/cc-candybar/compare/v1.304.1...v1.304.2) (2026-12-20)
 
 ### Bug Fixes
