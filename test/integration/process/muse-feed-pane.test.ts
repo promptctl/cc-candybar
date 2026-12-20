@@ -128,10 +128,16 @@ test("a Muse session's bar pane opens over its tmux pane", async () => {
   let feederErr = "";
   feeder.stderr?.on("data", (c) => (feederErr += c));
 
-  await until("the bar pane to open", async () => {
-    const panes = await tmux("list-panes", "-t", "proof", "-F", "#{pane_id}");
-    return panes.split("\n").filter(Boolean).length === 2;
-  }).catch(async (e) => {
+  // The bar pane is the one running node; the daemon also splits short-lived
+  // bridge panes (nc) beside it, which are not the bar. A pane just split
+  // runs its shell until node takes over, so the wait is for node itself.
+  const paneRows = async () =>
+    (await tmux("list-panes", "-t", "proof", "-F", "#{pane_id} #{pane_current_command}"))
+      .split("\n")
+      .filter(Boolean)
+      .map((row) => row.split(" "));
+  const barPaneOf = (rows: string[][]) => rows.find(([id, command]) => id !== paneId && command === "node")?.[0];
+  await until("the bar pane to run node", async () => barPaneOf(await paneRows()) !== undefined).catch(async (e) => {
     const logPath = path.join(daemonEnv.stateDir, "daemon.log");
     const log = fs.existsSync(logPath)
       ? fs.readFileSync(logPath, "utf8").split("\n").slice(-40).join("\n")
@@ -140,19 +146,7 @@ test("a Muse session's bar pane opens over its tmux pane", async () => {
     throw new Error(`${e.message}; feeder said: ${feederErr.slice(-400)}; daemon said:\n${log}`);
   });
 
-  // The bar pane is the one running node; the daemon also splits short-lived
-  // bridge panes (nc) beside it, which are not the bar.
-  const paneRows = (
-    await tmux("list-panes", "-t", "proof", "-F", "#{pane_id} #{pane_current_command}")
-  )
-    .split("\n")
-    .filter(Boolean)
-    .map((row) => row.split(" "));
-  const barPane = paneRows.find(
-    ([id, command]) => id !== paneId && command === "node",
-  )?.[0];
-  if (barPane === undefined)
-    throw new Error(`no node bar pane among ${JSON.stringify(paneRows)}`);
+  const barPane = barPaneOf(await paneRows())!;
   // [LAW:no-ambient-temporal-coupling] An attached terminal can finish
   // typing before the next capture. Check the delivered decisions so a
   // direct first paint cannot satisfy the settled-text assertion alone.
