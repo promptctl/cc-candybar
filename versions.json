@@ -2,6 +2,77 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1179",
+      "ref": "refs/pull/1179/merge",
+      "sha": "f82edcaf14c56ba9b571a72b3c1134ab7952099c",
+      "timestamp": "2026-12-20T22:20:35.470Z",
+      "commits": [
+        {
+          "sha": "f82edcaf14c56ba9b571a72b3c1134ab7952099c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T22:18:47Z",
+          "message": "Merge 5bc92b64aa1ec1a605cb631f8fa37733d8ec6a0e into f0b60da44e3eaec33d10f14488aa94f56a65e758\n"
+        },
+        {
+          "sha": "5bc92b64aa1ec1a605cb631f8fa37733d8ec6a0e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T15:17:38-07:00",
+          "message": "test(webkit): lay out the panel's page in headless Chrome\n\nThe live recording test that checked the bar's layout was deleted from main,\nand no automated test covered that layout. This probe measures the panel's own\nstylesheet in headless Chrome, so no native window opens. A bar of twelve\nfitted rows keeps its full height in a shorter viewport, the body scrolls over\nit, a scroll leaves the bar's box where it was, and a two-row bar sits on the\nviewport's bottom edge. The same probe fails on main's stylesheet, which clamps\nthe bar to the viewport.\n"
+        },
+        {
+          "sha": "9fa1e29a56a9f80011ec3a7efd3ab904250d71b5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T15:17:33-07:00",
+          "message": "Merge origin/main into fix/window-viewport-sizing\n\nMain deleted the window-opening WebKit tests and the window-session replay\nfixture (#1175, #1184), so this branch's recording, replay and wheel tests are\nremoved rather than merged. The next commit checks the bar's layout in headless\nChrome instead.\n\nResolved:\n- The terminal-cell comment keeps its law citation and describes the viewport\n  model this branch ports.\n- The probe's bar takes main's position: relative, for the motion overlay, and\n  the viewport's full width.\n- The visible-window bench README takes main's text, which no longer documents\n  the window tests.\n- Main made visible() a method, so the follower test calls it as one.\n- Main's rows() reads only a panel that has measured, so a re-declared follow\n  reads no rows until its panel reports; the test asserts that.\n"
+        },
+        {
+          "sha": "893ccbdf66d83c6333df243147c9a97210acb2e7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T14:54:05-07:00",
+          "message": "fix(webkit): log the rows the host reads printed in a followed pane\n\nAn early tmux read bets that Claude has printed an answer's rows 50 ms\nafter taking it. The log said when one was asked for and never when the\nrows were read, so nothing showed whether the bet lands. The host now\nlogs where it reads Claude's statusline printed in each followed pane,\nonce per change, with tmux's own sample where it reads none. A change the\nsubscription finds is logged the same way, so one gap says nothing about\nwhich read found the rows; a cluster of gaps near the delay does.\n\nLit: brandon-window-apps-tz22.ugr\n"
+        },
+        {
+          "sha": "84a581ccd2ceb100a4623fb4345eb5438d6e72e2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T08:18:49-07:00",
+          "message": "fix(webkit): read tmux early on a change of answer height, and log it where it is made\n\nThe early read compared an answer with the rows tmux last reported, so a\npane that hid its rows was read on every answer, and its only record\nrode a request event that a plain render never writes. It now keys on a\nchange in the height of the answers Claude takes in a followed pane,\nthat pane's first included, and the follower remembers the last height.\nEach asking is logged by the host's observer of the server, with what\nasked for it and whether the server is one it hears. The delivery path\nstates that an answer was taken and returns nothing.\n\nA scroll tells a renderer switch that is playing where the bar now\nshows. The menu-checkpoint gate is one function's, the body's overflow\nis stated in one rule, and a test observer's early read does nothing, so\nno test passes by leaning on one.\n\nLit: brandon-window-apps-tz22.ugr\n"
+        },
+        {
+          "sha": "07ecbcb059f88ee1cfa3bcc2dd67a66a1dfdf404",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T07:22:22-07:00",
+          "message": "docs(webkit): say why the bar outgrows the rows Claude printed\n\nThe README says a menu can be scrolled before Claude prints its rows. The memory records why the viewport never sizes the bar, why the native frame keeps its first rows, and what the early tmux read is for.\n\nLit: brandon-window-apps-tz22.ugr\n"
+        },
+        {
+          "sha": "f9655bdd91121289552964767d412b0a1d187740",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T07:21:06-07:00",
+          "message": "test(webkit): hold Claude at one row behind an open menu and replay what the rows display\n\nRecord the menu laid out at cell height while the terminal still prints one row, then the real answer's rows. In a footer of five, scroll to the last control and back in single tasks: no canvas is asked for, nothing is presented or sampled, and the host hears of the control now under the pointer. Re-measuring on scroll fails it.\n\nReplay the packaged stylesheet's own rules over the player's canvases, so a current image that no row or run displays fails, as does a menu whose viewport cannot scroll to its last row. A capture names no machine, user or home.\n\nLit: brandon-window-apps-tz22.ugr\n"
+        },
+        {
+          "sha": "96450fc7d9602f1c1b4c4f88e1985bc88e2ad87d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T07:08:55-07:00",
+          "message": "feat(webkit): read tmux early once Claude takes a statusline of another height\n\nWhen Claude's statusline in a followed pane takes an answer whose rows are not the ones last read there, the host's observer of that server reads once 50 ms later, without waiting up to a second for its subscription. Reads asked for meanwhile are that one read, and it goes with the observation. An answer the client never took asks for none.\n\nOf a native frame taller than Claude's footer, keep the rows Claude shows on its own, the first, which are the ones WebKit shows before any scrolling.\n\nLit: brandon-window-apps-tz22.ugr\n"
+        },
+        {
+          "sha": "974fea68a93ec5ff749a2ca10681131e5f60cab1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-18T07:08:47-07:00",
+          "message": "feat(webkit): lay out the whole bar and scroll the viewport over it\n\nKeep every fitted row one terminal cell tall whatever Claude has printed. The body is the viewport and scrolls over the bar, so a menu taller than the footer is reachable and a viewport catching up with the printed rows repaints nothing. Play the renderer switch in the viewport, where the terminal's cells are.\n\nLit: brandon-window-apps-tz22.ugr\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "f0b60da44e3eaec33d10f14488aa94f56a65e758",
@@ -100,49 +171,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-19T09:59:11-07:00",
           "message": "Test menu capabilities across state, DSL and rendering\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1179",
-      "ref": "refs/pull/1179/merge",
-      "sha": "e02601e09c7891515e5363d97e8dd2f532a04a1e",
-      "timestamp": "2026-12-18T14:55:50.744Z",
-      "commits": [
-        {
-          "sha": "e02601e09c7891515e5363d97e8dd2f532a04a1e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:53:56-07:00",
-          "message": "Merge 07ecbcb059f88ee1cfa3bcc2dd67a66a1dfdf404 into ce9c4ad7cb482589c3649f0fb62632c6ef5be385\n"
-        },
-        {
-          "sha": "07ecbcb059f88ee1cfa3bcc2dd67a66a1dfdf404",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:22:22-07:00",
-          "message": "docs(webkit): say why the bar outgrows the rows Claude printed\n\nThe README says a menu can be scrolled before Claude prints its rows. The memory records why the viewport never sizes the bar, why the native frame keeps its first rows, and what the early tmux read is for.\n\nLit: brandon-window-apps-tz22.ugr\n"
-        },
-        {
-          "sha": "f9655bdd91121289552964767d412b0a1d187740",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:21:06-07:00",
-          "message": "test(webkit): hold Claude at one row behind an open menu and replay what the rows display\n\nRecord the menu laid out at cell height while the terminal still prints one row, then the real answer's rows. In a footer of five, scroll to the last control and back in single tasks: no canvas is asked for, nothing is presented or sampled, and the host hears of the control now under the pointer. Re-measuring on scroll fails it.\n\nReplay the packaged stylesheet's own rules over the player's canvases, so a current image that no row or run displays fails, as does a menu whose viewport cannot scroll to its last row. A capture names no machine, user or home.\n\nLit: brandon-window-apps-tz22.ugr\n"
-        },
-        {
-          "sha": "96450fc7d9602f1c1b4c4f88e1985bc88e2ad87d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:08:55-07:00",
-          "message": "feat(webkit): read tmux early once Claude takes a statusline of another height\n\nWhen Claude's statusline in a followed pane takes an answer whose rows are not the ones last read there, the host's observer of that server reads once 50 ms later, without waiting up to a second for its subscription. Reads asked for meanwhile are that one read, and it goes with the observation. An answer the client never took asks for none.\n\nOf a native frame taller than Claude's footer, keep the rows Claude shows on its own, the first, which are the ones WebKit shows before any scrolling.\n\nLit: brandon-window-apps-tz22.ugr\n"
-        },
-        {
-          "sha": "974fea68a93ec5ff749a2ca10681131e5f60cab1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-18T07:08:47-07:00",
-          "message": "feat(webkit): lay out the whole bar and scroll the viewport over it\n\nKeep every fitted row one terminal cell tall whatever Claude has printed. The body is the viewport and scrolls over the bar, so a menu taller than the footer is reachable and a viewport catching up with the printed rows repaints nothing. Play the renderer switch in the viewport, where the terminal's cells are.\n\nLit: brandon-window-apps-tz22.ugr\n"
         }
       ]
     }

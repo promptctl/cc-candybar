@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=e02601e09c78">
+  <link rel="stylesheet" href="../style.css?v=f82edcaf14c5">
 <title>Interaction authoring: actions, menus, groups · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -1005,7 +1005,7 @@ truncates rather than staying reachable past a new edit).</p>
   <span class="hljs-attr">root</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;model&quot;</span>, <span class="hljs-string">&quot;deploy&quot;</span>, <span class="hljs-string">&quot;context&quot;</span>] },
 }</code></pre></figure>
 <p><code>webSignal name value</code> tracks one reading in a placement. Append the previous value, the new value and one or more effects. <code>flash</code> lights the reading, <code>recoil</code> moves it and nearby labels, and <code>reflection</code> lights its neighbors. Keep just <code>&quot;recoil&quot;</code> to try movement alone. A new name establishes a baseline. Unchanged values stay quiet and other changes keep the ordinary sweep. Juiced and Tmux Pane briefly light changed readings. Turn off the drawing renderer’s transitions to keep just the label updates.</p>
-<p>For a real feed, <a href="./live-sessions.html#show-what-changed">try the deployment and health examples</a>.</p>
+<p>For a real feed, <a href="./live-sessions.html#show-what-changed">try the deployment and health examples</a>. To carry a reading&#39;s effect into another project, start from <a href="./live-sessions.html#reuse-a-moving-reading">the tested minimal example</a>.</p>
 <h3 id="deal-an-editable-look"><a href="#deal-an-editable-look">Deal an editable look</a></h3><p>Click <strong>🎰 deal</strong> beside the theme in <strong>🎨 look</strong> or in the <strong>✎ arrange</strong> toolbar to mix the bar’s look and give each placement its own theme, named palette style, variation, shade, two outer endcaps and an outgoing seam. With transitions enabled, the deal spins through those settings’ options. Each pick is immediately editable. Undo restores the preceding look in one step. In Arrange, Save keeps your changes and Cancel restores the look you started editing.</p>
 <p>Each reel in a deal runs on elapsed <strong>real seconds</strong> from the click. It cycles through its choices, then leaves progressively longer gaps between clicks. Each setting has its own starting position and lands between three and eight seconds after receipt. A placement can keep changing shade after its theme has landed. A join can hold its final shape while its neighbours still change its colours.</p>
 <p>The statusline and a feed sample the same deal. At one poll per second you see fewer of the early clicks. Changing renderer or adjusting its animation speed during a deal keeps every reel’s original stop time. With transitions off, the mixed look appears on the first draw.</p>
