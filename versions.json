@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1199",
-      "ref": "refs/pull/1199/merge",
-      "sha": "10eb4b294c8eb29fbffa4460db06d8a07b19cf58",
-      "timestamp": "2026-12-20T17:34:29.093Z",
-      "commits": [
-        {
-          "sha": "10eb4b294c8eb29fbffa4460db06d8a07b19cf58",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T17:32:48Z",
-          "message": "Merge 9090cbbb0c27325dd8be0917fac678e33dc4f27c into 942ea8ca1d10e0eceffdd70e404c3803d2a0a5e3\n"
-        },
-        {
-          "sha": "9090cbbb0c27325dd8be0917fac678e33dc4f27c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T10:32:39-07:00",
-          "message": "test(motion): the page's player listens through reduced motion, so that step sees a change it must not light\n\nStopping the player ends the display's lifetime, so a step after it took\nits change as a first observation and stayed dark with motion allowed.\n"
-        },
-        {
-          "sha": "5d3e68f558c99cbb87222624334930e1910fdfa0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T10:26:58-07:00",
-          "message": "test(motion): light is measured where Chrome shows it, and a tab restored after a missed recovery stays quiet\n\nThe phases read the light layer at the scale Chrome fits its canvas to,\nnot the scale the layer drew at. The layer draws up to one pixel toward its\ncorner from there (candybar-browser-motion-5qef.wyz), and the stray-light\nallowance says so.\n\nEvery motion reading on the bar now counts: a wash must leave the readings\nit did not change dark, named or not.\n\nThe hidden-tab step hides the page as the browser does, through the\nPlayer, so the display's lifetime ends and the returning bar observes\nafresh. A layer that kept its readings across that return now fails it.\n\nrecovery.tsx reads light and the landing's peak through the same helpers.\n"
-        },
-        {
-          "sha": "e9e23a7fd9f3cc6b879f81faeacc8e30dbb35ca1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T10:07:37-07:00",
-          "message": "test(motion): every recovery on the built page is the service's own report, and a landing yields to newer evidence\n\nThe regression now runs from the healthy service, so Boot, Tests and\n/health wash together. The step that overrode the report to draw a green\n/health beside failing tests is gone: the example service cannot report\nthat pair, since a missing heading degrades /health by design.\n\nAn undo at a landing's peak puts /health back on its line at once and\nleaves none of the landing's reflection. Light outside the readings now\nfails every exact step, which catches an unclipped wash at the first save.\n\nThe phases share one reading of the light layer. Its scale is the layer's\nown transform: canvas width over CSS width drifted from it by a pixel\nacross the bar. Timings derive from the response's own durations.\n"
-        },
-        {
-          "sha": "ebc58e7b02ec106e199ceb36f334df9d36e3d033",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T09:40:17-07:00",
-          "message": "test(motion): stopping and starting the service light its process and health, and a restart that changed nothing stays dark\n"
-        },
-        {
-          "sha": "827ec53a9b7072325eaf525f9d4755bfc947c6dc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T09:35:53-07:00",
-          "message": "test(motion): a saved edit lights only the readings whose outcome it changed, proven in Chrome on the Qwen bar\n\nThe service's readings already carry one signal each, and the light layer\nalready washes a reading whose value changed. Nothing proved it on the built\npage. A Chrome phase now publishes the real service's report on each document\nand measures light inside each reading's own boxes: a broken edit, a partial\nand a full recovery, a green /health beside failing tests, a regression and a\nfailed start each light exactly what moved. A first observation, another\nprobe of the same outcome, a repaint, a remounted bar and a page that was\nhidden replay nothing; newer evidence takes over a wash in flight; under\nreduced motion nothing lights and every reading keeps its counts and control.\n\nThe wash's duration is exported, so the phase reads product time from it.\nThe unit test adds that newer evidence restarts a change in flight.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "942ea8ca1d10e0eceffdd70e404c3803d2a0a5e3",
-      "timestamp": "2026-12-20T16:26:34.232Z",
+      "sha": "9dd5c63c5945172eac81ab3db36c2ed2a3d1d7cb",
+      "timestamp": "2026-12-20T17:40:10.540Z",
       "commits": [
         {
-          "sha": "942ea8ca1d10e0eceffdd70e404c3803d2a0a5e3",
+          "sha": "9dd5c63c5945172eac81ab3db36c2ed2a3d1d7cb",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T09:24:23-07:00",
-          "message": "refactor(motion): a returned tool call's path is proven on the bar's own clock, between the reading that made it and the reading it checked (#1198)\n\n* test(motion): a returned tool call draws its path between the reading that made it and the reading it checked\n\nThe Qwen bar's tool path was built and its evidence tested, but nothing\nheld the drawn path to the ticket. A Chrome phase now runs the real Qwen\nrecipe and service plugin, feeds calls as the session does, and reads\nthe light layer: the path reaches the agent and Tests across rows,\nfollows a reflow mid-flight, and a press where it crosses the agent\nreaches the agent. It draws nothing under reduced motion or toward a\nreading that is not on the bar, while the label keeps the result, and\nis gone once the agent holds no call. A failing return reads red, a\npassing one green.\n\nThe session test now holds that each tool's destination is a reading\nthe bar signals, that an automatic probe and a chat reply leave the last\ncall's evidence alone, that an interrupted call and a failed edit each\nreplace it with none, and that a reset workspace carries none. The unit\ntest holds that a second call restarts the pulse and a reflow keeps it\nin flight.\n\n* refactor(motion): the light layer draws on the bar's display clock, and reduced motion ends its motion in one place\n\nThe motion layer read the window's clock directly while the bar beside it\ntook an AnimationClock, so a test of a tool path had to race a real\n1250 ms flight and the recovery phase patched the page's globals. The\nclock now carries its time, the bar hands it to the layer, and the layer\nschedules through scheduleAnimation at the same rate it did by hand.\n\nReduced motion was checked at the draw's reset and again before the wash\nand the tool path; the reset alone ends both, so the inner checks are gone\nand removing the reset fails the Chrome phase.\n\nThe traced phase turns the clock to the age it reads: halfway through a\nflight, and past the end of the flight a reflow kept, which a restarted\nflight would still be drawing. Its waits go through the runner's until,\nand the session test's waits through the harness's until.\n\nLaw review pass 1 on #1198.\n\n* fix(motion): the native panel's light runs on its own window's clock\n\nMotionLayer defaulted its clock to the global window, so the panel the engine renders into a child window took the hidden owner page's clock. The clock is now required: the engine hands the layer the child, as its own animation already schedules on it, and the layer reads visibility from the clock's document. A layer mounted again for a new clock is shown the current readings.\n\nThe phases that turn a clock by hand share handClock beside barHost. The interrupted and failed edits assert that no reading holds a call, as the reset does.\n\nLaw review pass 2 on #1198.\n\n* refactor(motion): the light layer takes its clock from the window its canvas is in\n\nThe layer observes, measures and listens in its canvas's window, so it draws on that window's clock too, as on main. A clock handed in is a test's, turned by hand in the same window; no production caller names one, so a layer on one window's canvas and another window's clock is no longer something a host writes.\n\nLaw review pass 3 on #1198."
+          "timestamp": "2026-12-20T10:38:29-07:00",
+          "message": "test(motion): a saved edit lights only the readings whose outcome it changed, proven in Chrome on the Qwen bar (#1199)\n\n* test(motion): a saved edit lights only the readings whose outcome it changed, proven in Chrome on the Qwen bar\n\nThe service's readings already carry one signal each, and the light layer\nalready washes a reading whose value changed. Nothing proved it on the built\npage. A Chrome phase now publishes the real service's report on each document\nand measures light inside each reading's own boxes: a broken edit, a partial\nand a full recovery, a green /health beside failing tests, a regression and a\nfailed start each light exactly what moved. A first observation, another\nprobe of the same outcome, a repaint, a remounted bar and a page that was\nhidden replay nothing; newer evidence takes over a wash in flight; under\nreduced motion nothing lights and every reading keeps its counts and control.\n\nThe wash's duration is exported, so the phase reads product time from it.\nThe unit test adds that newer evidence restarts a change in flight.\n\n* test(motion): stopping and starting the service light its process and health, and a restart that changed nothing stays dark\n\n* test(motion): every recovery on the built page is the service's own report, and a landing yields to newer evidence\n\nThe regression now runs from the healthy service, so Boot, Tests and\n/health wash together. The step that overrode the report to draw a green\n/health beside failing tests is gone: the example service cannot report\nthat pair, since a missing heading degrades /health by design.\n\nAn undo at a landing's peak puts /health back on its line at once and\nleaves none of the landing's reflection. Light outside the readings now\nfails every exact step, which catches an unclipped wash at the first save.\n\nThe phases share one reading of the light layer. Its scale is the layer's\nown transform: canvas width over CSS width drifted from it by a pixel\nacross the bar. Timings derive from the response's own durations.\n\n* test(motion): light is measured where Chrome shows it, and a tab restored after a missed recovery stays quiet\n\nThe phases read the light layer at the scale Chrome fits its canvas to,\nnot the scale the layer drew at. The layer draws up to one pixel toward its\ncorner from there (candybar-browser-motion-5qef.wyz), and the stray-light\nallowance says so.\n\nEvery motion reading on the bar now counts: a wash must leave the readings\nit did not change dark, named or not.\n\nThe hidden-tab step hides the page as the browser does, through the\nPlayer, so the display's lifetime ends and the returning bar observes\nafresh. A layer that kept its readings across that return now fails it.\n\nrecovery.tsx reads light and the landing's peak through the same helpers.\n\n* test(motion): the page's player listens through reduced motion, so that step sees a change it must not light\n\nStopping the player ends the display's lifetime, so a step after it took\nits change as a first observation and stayed dark with motion allowed."
         }
       ]
     },
