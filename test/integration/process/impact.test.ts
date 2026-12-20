@@ -1,6 +1,7 @@
 import { buildSync } from "esbuild";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { ADOPTED, type Adoption } from "../../browser/adoption";
 import { describeChrome, runChrome, type Page } from "../../helpers/chrome-replay";
 import { buildSite } from "../../helpers/pages-site";
 import { testDir } from "../../helpers/test-end";
@@ -26,27 +27,34 @@ const PHASES: Stage = {
     from("legible", phase("legible.tsx")),
     from("traced", phase("traced.tsx")),
     from("recovered", phase("recovered.tsx")),
+    from("adopted", phase("adopted.tsx")),
   ].join("\n"),
 };
 
 // The built homepage as a visitor opens it on Qwen's recipe. It boots
-// itself, so its phase imports nothing of the site: a second copy of the
-// guide would run a second session beside the page's own. The phase's
+// itself, so its phases import nothing of the site: a second copy of the
+// guide would run a second session beside the page's own. The phases'
 // script is classic, so it runs as the page parses and sets the landing
 // the runner reads after load.
 const homepage = (size?: Page["size"]): Stage => ({
   html: site => readFileSync(path.join(site, "index.html"), "utf8") + '<script src="probe.js"></script>',
   query: "?recipe=qwen",
   size,
-  imports: from("afterglow", phase("afterglow.tsx")),
+  imports: [from("afterglow", phase("afterglow.tsx")), from("adopt", phase("adopt.tsx"))].join("\n"),
 });
 
-// Runs a chain of phases on one page in real time. Each phase announces
-// itself on the page's console, so a failure, or a test's end, names the
-// phase it stopped in, and the landing reports when each phase began.
-async function land(stage: Stage, chain: string) {
+// A built site the test's pages are served from.
+function built() {
   const site = path.join(testDir("ccb-impact-"), "site");
   buildSite([site]);
+  return site;
+}
+
+// Runs a chain of phases on one page of a built site in real time. Each
+// phase announces itself on the page's console, so a failure, or a test's
+// end, names the phase it stopped in, and the landing reports when each
+// phase began. The page lands on what its last phase returned.
+async function run(site: string, stage: Stage, chain: string): Promise<unknown> {
   buildSync({
     stdin: {
       contents: `
@@ -58,7 +66,9 @@ async function land(stage: Stage, chain: string) {
           began.push(name + " from " + Math.round(performance.now()));
           return run(value);
         };
-        land(Promise.resolve()${chain}.then(() => "landed at " + Math.round(performance.now()) + " ms (" + began.join(", ") + ")"));
+        land(Promise.resolve()${chain}.then(value => JSON.stringify({
+          value, landed: "landed at " + Math.round(performance.now()) + " ms (" + began.join(", ") + ")",
+        })));
       `,
       resolveDir: site,
     },
@@ -67,9 +77,12 @@ async function land(stage: Stage, chain: string) {
     minify: true,
     outfile: path.join(site, "probe.js"),
   });
-  const landed = await runChrome(site, stage);
+  const { value, landed } = JSON.parse(await runChrome(site, stage)) as { value: unknown; landed: string };
   console.info(landed);
+  return value;
 }
+
+const land = (stage: Stage, chain: string) => run(built(), stage, chain);
 
 // Each test is a page of its own because each asserts its own claim. A page
 // in real time holds any number of phases, so none is split off for time.
@@ -92,6 +105,17 @@ describeChrome("Fitted browser transitions", () => {
 
   test("a saved edit lights only the readings whose outcome it changed, and nothing replays it", async () => {
     await land(PHASES, `.then(enter("recovered", () => recovered(guide)))`);
+  }, 90_000);
+
+  // [LAW:one-source-of-truth] The fresh project gets only what the Qwen
+  // page's buttons handed over, written where an author unzips it.
+  test("an author inspects /health on the Qwen page, copies it with the service kit, and it moves on a real repair in a fresh project and a terminal", async () => {
+    const site = built();
+    const { config, kit } = (await run(site, homepage(), `.then(enter("adopt", adopt))`)) as Adoption;
+    mkdirSync(path.join(site, path.dirname(ADOPTED.config)), { recursive: true });
+    writeFileSync(path.join(site, ADOPTED.config), config);
+    writeFileSync(path.join(site, ADOPTED.kit), Buffer.from(kit.slice(kit.indexOf(",") + 1), "base64"));
+    await run(site, PHASES, `.then(enter("adopted", () => adopted(guide)))`);
   }, 90_000);
 
   // Chrome's default window, and one under the 640 px layout.

@@ -93,6 +93,26 @@ export async function drag(from: Point, to: Point) {
 // A left click: the same press and release, with no travel between them.
 export const click = (at: Point) => drag(at, at);
 
+export const centre = (element: Element): Point => {
+  const { x, y, width, height } = element.getBoundingClientRect();
+  return { x: x + width / 2, y: y + height / 2 };
+};
+export const named = (element: Element | null) =>
+  element ? `${element.tagName.toLowerCase()}.${element.className} "${element.textContent!.trim().slice(0, 40)}"` : "nothing";
+
+// [LAW:single-enforcer] A visitor's click on a control: they scroll it into
+// view and press its centre. A press that would reach something else fails
+// here, by name, rather than acting on whatever is drawn there.
+export function aimAt(element: Element) {
+  element.scrollIntoView({ block: "nearest", inline: "nearest" });
+  const at = centre(element);
+  const hit = document.elementFromPoint(at.x, at.y);
+  if (!hit || !element.contains(hit))
+    throw Error(`A press on ${named(element)} would reach ${named(hit)} in a ${innerWidth}×${innerHeight} window`);
+  return at;
+}
+export const press = (element: Element) => click(aimAt(element));
+
 // The keys a phase presses, with the fields Input.dispatchKeyEvent needs to
 // make the browser's own key events: Enter's text is what activates a
 // focused button, and Escape is what cancels a modal dialog.
