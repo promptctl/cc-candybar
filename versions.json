@@ -2,53 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1197",
-      "ref": "refs/pull/1197/merge",
-      "sha": "a588b2a7fb9a97086a750a54804342434b358890",
-      "timestamp": "2026-12-20T14:49:36.337Z",
-      "commits": [
-        {
-          "sha": "a588b2a7fb9a97086a750a54804342434b358890",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T07:47:56-07:00",
-          "message": "Merge ad377f22b401ada1913fbb0e774fbc836d8a4a87 into bf90b7532285f6f8ca22e194da69df0bd56422a8\n"
-        },
-        {
-          "sha": "ad377f22b401ada1913fbb0e774fbc836d8a4a87",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T07:47:30-07:00",
-          "message": "fix(launch): a launch holds only the session its agent is in, so a session it left is free to whoever resumes it\n\nA launch owned every session its agent had passed through and ended them\nall with its agent. Any agent, launched or not, can resume a session\nanother agent left, and the host cannot see who is in a session no launch\nholds; so the launch that left it went on claiming the resumer's pane for\nitself and retired the session at its exit under the agent still in it.\n\nA launch now holds one session, the one its agent is in: its birth sets\nit, and after that only its agent's own reports. A session its agent\nleaves belongs to no launch and retires by silence. A hold says the launch\nstands and nothing of where its agent is (a reconnect repeats the birth,\nand the attach launcher's hold is its only frame), so the hold frame no\nlonger names sessions, in either runtime. After the host restarts, a\nlaunch a hold opens takes up the latest report the host already heard\nnaming it, judged as a live report is. A claim from a launch's own agent\nprocess names the session that agent is in, whichever request carried it.\n\nThe process tier opens each agent's window through the ▶ button's own\nopener, on a private tmux server that reads no tmux config.\n"
-        },
-        {
-          "sha": "2a2b399f43f22ac6a762fc974871e85cbb17886a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T06:30:04-07:00",
-          "message": "test(launch): side-by-side launches hold under either order, a launcher's death, and a conversation change\n\nEach bar's sightings are compared in full and in order, not as a set, so a\nrepeated or foreign sighting fails. Either agent exiting first retires only\nits own session; a launcher dying while its agent runs lets go of only its\nown launch; Antigravity CLI moving to a conversation makes that its launch's\nsession while the other bar goes on. The process tier opens each agent in a\nwindow of its own, as the ▶ buttons do, and stubs every startable agent's\nprogram from the registry.\n"
-        },
-        {
-          "sha": "f5c96d5f1079cf8c71e7c78b0d2016c91492fdbd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T23:05:15-07:00",
-          "message": "test(launch): prove launched agents side by side each keep their own bar\n\nTwo agents of different kinds launched at once are proven to live\nindependent lives at every tier the launch crosses:\n\n- the launch registry: each launch holds only what its own agent\n  reported and claims its own pane; one's end ends only its sessions;\n  a launch made while another stands takes none of its sessions.\n- the daemon: Claude Code and Antigravity CLI launched side by side,\n  each in its own pane and project, are each sighted with their own\n  pid, pane and directory from birth on; one's exit retires only its\n  session while the other's ticks go on; a third launch joins as its\n  own.\n- real processes: two cc-candybar launch runs on a private tmux server\n  each open their own bar pane, and interrupting one closes only its\n  bar while the other agent runs on beside its own.\n\nTicket: brandon-agent-launcher-sr1q.8ne\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1196",
       "ref": "refs/pull/1196/merge",
-      "sha": "d3c3547c49e3ce84fbc7665a05a76344ebdbf14e",
-      "timestamp": "2026-12-20T14:40:25.730Z",
+      "sha": "44109f6be9ff35881d120e0f31cc6624096d2622",
+      "timestamp": "2026-12-20T14:55:25.178Z",
       "commits": [
         {
-          "sha": "d3c3547c49e3ce84fbc7665a05a76344ebdbf14e",
+          "sha": "44109f6be9ff35881d120e0f31cc6624096d2622",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T14:38:48Z",
-          "message": "Merge 2c02607b7f12b00598f0315d7296f8a176e097eb into bf90b7532285f6f8ca22e194da69df0bd56422a8\n"
+          "timestamp": "2026-12-20T14:53:41Z",
+          "message": "Merge 2e8b1b42707b6dc61bb6599216520bbfe9731518 into bf90b7532285f6f8ca22e194da69df0bd56422a8\n"
+        },
+        {
+          "sha": "2e8b1b42707b6dc61bb6599216520bbfe9731518",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T07:53:31-07:00",
+          "message": "fix(site): an unnamed loading stage is named up to its first count\n\nA report phrase the page does not know is cut before its first count as well\nas its bracket or colon, so each report of the stage gives one phrase, one\nlabel and one warning. The phrase table is marked as the copy it is: WebLLM\nexports none of its phrases.\n"
+        },
+        {
+          "sha": "db0a7e506b21ae7f58085a6ddb620be06ace9d5e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T07:53:31-07:00",
+          "message": "perf(motion): a text rewritten in place re-sets only its own mask, with no layout\n\nThe layer ran a whole layout, measuring every span and resetting any recoil,\nfor each frame a painter wrote text into the bar, and every segment body\ncarries a mask. A rewrite now marks its span's mask stale; the mask is set\nagain from the new text at the place its layout measured when the layer next\ndraws, and a canvas that holds light draws at once. An idle layer does no\nwork for an animated text. The legibility phase rewrites a lit reading in\nplace and judges it again: it falls to 2.11:1 when the mask keeps the old\ntext.\n"
         },
         {
           "sha": "2c02607b7f12b00598f0315d7296f8a176e097eb",
@@ -105,6 +83,42 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T06:43:50-07:00",
           "message": "fix(motion): the light passes behind a reading's text, so a resting meter edge or a still band never hides it\n\nThe web motion layer is a canvas over the bar's text, so its light lowered\nthe contrast of every glyph it crossed. A stalled meter rests its luminous\nedge on one glyph for as long as the stall lasts (at 37% of \"Loading 37%\"\nthat glyph is the \"3\"), and reduced motion parks the activity band over\nthe middle of its reading for the whole turn. Measured in Chrome, those\nglyphs fell from 4.5:1 to between 1.0:1 and 2.7:1 in rose-pine,\ncatppuccin-latte and dracula.\n\nThe layer now erases whatever it drew from every reading's glyphs and a\n2 px halo around them, one step after all its effects, so the light runs\nbehind the text in every palette. The Chrome tier proves it by comparing\nthe composited page with and without the layer: each fully inked pixel\nkeeps its contrast against the ground beside it, and each reading still\nshows light. With the step removed, the phase fails at 1.0:1.\n\nThe controlled Qwen worker test also covers an error report during\ngeneration and during a reload: the reading says Failed, carries no\nlight, and stays distinct from Interrupted and Ready.\n\nTicket: candybar-browser-motion-5qef.k8j\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1197",
+      "ref": "refs/pull/1197/merge",
+      "sha": "a588b2a7fb9a97086a750a54804342434b358890",
+      "timestamp": "2026-12-20T14:49:36.337Z",
+      "commits": [
+        {
+          "sha": "a588b2a7fb9a97086a750a54804342434b358890",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T07:47:56-07:00",
+          "message": "Merge ad377f22b401ada1913fbb0e774fbc836d8a4a87 into bf90b7532285f6f8ca22e194da69df0bd56422a8\n"
+        },
+        {
+          "sha": "ad377f22b401ada1913fbb0e774fbc836d8a4a87",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T07:47:30-07:00",
+          "message": "fix(launch): a launch holds only the session its agent is in, so a session it left is free to whoever resumes it\n\nA launch owned every session its agent had passed through and ended them\nall with its agent. Any agent, launched or not, can resume a session\nanother agent left, and the host cannot see who is in a session no launch\nholds; so the launch that left it went on claiming the resumer's pane for\nitself and retired the session at its exit under the agent still in it.\n\nA launch now holds one session, the one its agent is in: its birth sets\nit, and after that only its agent's own reports. A session its agent\nleaves belongs to no launch and retires by silence. A hold says the launch\nstands and nothing of where its agent is (a reconnect repeats the birth,\nand the attach launcher's hold is its only frame), so the hold frame no\nlonger names sessions, in either runtime. After the host restarts, a\nlaunch a hold opens takes up the latest report the host already heard\nnaming it, judged as a live report is. A claim from a launch's own agent\nprocess names the session that agent is in, whichever request carried it.\n\nThe process tier opens each agent's window through the ▶ button's own\nopener, on a private tmux server that reads no tmux config.\n"
+        },
+        {
+          "sha": "2a2b399f43f22ac6a762fc974871e85cbb17886a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T06:30:04-07:00",
+          "message": "test(launch): side-by-side launches hold under either order, a launcher's death, and a conversation change\n\nEach bar's sightings are compared in full and in order, not as a set, so a\nrepeated or foreign sighting fails. Either agent exiting first retires only\nits own session; a launcher dying while its agent runs lets go of only its\nown launch; Antigravity CLI moving to a conversation makes that its launch's\nsession while the other bar goes on. The process tier opens each agent in a\nwindow of its own, as the ▶ buttons do, and stubs every startable agent's\nprogram from the registry.\n"
+        },
+        {
+          "sha": "f5c96d5f1079cf8c71e7c78b0d2016c91492fdbd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T23:05:15-07:00",
+          "message": "test(launch): prove launched agents side by side each keep their own bar\n\nTwo agents of different kinds launched at once are proven to live\nindependent lives at every tier the launch crosses:\n\n- the launch registry: each launch holds only what its own agent\n  reported and claims its own pane; one's end ends only its sessions;\n  a launch made while another stands takes none of its sessions.\n- the daemon: Claude Code and Antigravity CLI launched side by side,\n  each in its own pane and project, are each sighted with their own\n  pid, pane and directory from birth on; one's exit retires only its\n  session while the other's ticks go on; a third launch joins as its\n  own.\n- real processes: two cc-candybar launch runs on a private tmux server\n  each open their own bar pane, and interrupting one closes only its\n  bar while the other agent runs on beside its own.\n\nTicket: brandon-agent-launcher-sr1q.8ne\n"
         }
       ]
     },
