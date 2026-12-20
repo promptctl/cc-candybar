@@ -4,15 +4,22 @@
     {
       "version": "pr-1193",
       "ref": "refs/pull/1193/merge",
-      "sha": "920120feec158227856c52963e6f6c151a12d451",
-      "timestamp": "2026-12-20T09:57:51.373Z",
+      "sha": "69a347fb8e5f741f2dc5ef00025b41dc5016a4f3",
+      "timestamp": "2026-12-20T10:20:00.648Z",
       "commits": [
         {
-          "sha": "920120feec158227856c52963e6f6c151a12d451",
+          "sha": "69a347fb8e5f741f2dc5ef00025b41dc5016a4f3",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T09:56:24Z",
-          "message": "Merge f0d6853edd2e7a1dc068ea3b802600bb2acfc729 into 07f7fd67788182daa664fa0226960885bb55eeec\n"
+          "timestamp": "2026-12-20T10:18:34Z",
+          "message": "Merge 67bc99b66f19a920ba6de5491025d00b41b21908 into 07f7fd67788182daa664fa0226960885bb55eeec\n"
+        },
+        {
+          "sha": "67bc99b66f19a920ba6de5491025d00b41b21908",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T03:18:23-07:00",
+          "message": "test(site): every Chrome-tier wait ends with Chrome's session, and recovery turns its own clock\n\nLaw review pass 1 on #1193:\n- The runner races the page's opening and landing against the session's\n  end, a renderer crash, and an answer that cannot reach the page, so the\n  profile's release always follows Chrome's end. The pipe's one reader\n  loop owns that end; its unit test covers chunking, refusal, close, a\n  truncated or stray message, and a reader that stops.\n- A wait on a publication fails with the player's report as it arrives.\n- Recovery holds performance.now and requestAnimationFrame and checks each\n  landing 48 ms in, past its duration, and at a repeated poll, so a slow\n  frame can neither hide the 100 ms recoil nor pass a replay.\n- Answers reach the page through Runtime.callFunctionOn with one shared\n  argument type; Chrome's Log entries and stdout join the quoted logs.\n- muse-feed-pane waits through eventually and keeps the pane it found.\n- One NUL-frame reader serves the DevTools pipe and the restart terminal.\n"
         },
         {
           "sha": "f0d6853edd2e7a1dc068ea3b802600bb2acfc729",
