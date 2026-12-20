@@ -57,14 +57,13 @@ describe("formatPermanentGlyph (kz8.5 ch.2)", () => {
   // embedded newlines mid-string. The current corpus uses inputs without
   // newlines, so the contract was previously asserted but unverified for the
   // adversarial case where a daemon error string contains \n or \r. Both
-  // newline classes are sanitized to spaces at the same boundary that
-  // enforces the code-point budget.
+  // newline classes are sanitized to spaces.
   // [LAW:one-type-per-behavior] ESC and other C0 controls would otherwise
   // let a daemon (or a caller whose input the daemon echoes) inject ANSI
   // sequences that hijack the glyph's styled envelope. The fix sanitizes
   // the entire C0 range + DEL to spaces at the same boundary that handles
   // LF/CR. This test pins the specific attack shape — an `\x1b[0m` mid-
-  // message MUST NOT survive the truncate pass.
+  // message MUST NOT survive the sanitize pass.
   test("control characters (C0, DEL, and C1/8-bit CSI) are sanitized to spaces", () => {
     // 0x1B = ESC (7-bit CSI introducer), 0x9B = 8-bit CSI (some terminals
     // interpret this directly without needing ESC). The sanitizer must

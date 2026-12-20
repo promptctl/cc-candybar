@@ -42,11 +42,6 @@ pub fn format_timeout_glyph(saved_frame: Option<&str>, xdg_state_home: Option<&O
     format!("{frame}{separator}{BOLD}{RENDER_TIMED_OUT}{RESET} · {command}\n")
 }
 
-// Long messages from the daemon (parse errors, internal exception strings)
-// can be arbitrarily long. The glyph must fit on a single statusline row, so
-// truncate to a budget that leaves room for the prefix at typical widths.
-const MAX_MESSAGE_LEN: usize = 60;
-
 // [LAW:one-type-per-behavior] Mirrors formatHostBundleGlyph in
 // src/render/error-glyph.ts byte for byte; check-protocol diffs the two words.
 // Fixed text, not the refusal's own reason, which goes to stderr.
@@ -65,33 +60,30 @@ pub fn format_permanent_glyph(cause: &PermanentCause) -> String {
     format!("{BG}{FG}{PREFIX}{}{RESET}\n", describe(cause))
 }
 
+// [LAW:no-silent-failure] The daemon's message is carried whole. Its reason
+// comes after the names of the renderer and the turn, so a clip to any fixed
+// length keeps the names and drops the reason.
 fn describe(cause: &PermanentCause) -> String {
     match cause {
         PermanentCause::VersionMismatch { client_v, daemon_v } => {
             format!("protocol mismatch (client v{client_v} ≠ daemon v{daemon_v})")
         }
         PermanentCause::BadRequest(msg) => {
-            format!(
-                "daemon rejected request: {}",
-                truncate(msg, MAX_MESSAGE_LEN)
-            )
+            format!("daemon rejected request: {}", sanitize(msg))
         }
         PermanentCause::RenderFailed(msg) => {
-            format!("render failed: {}", truncate(msg, MAX_MESSAGE_LEN))
+            format!("render failed: {}", sanitize(msg))
         }
         PermanentCause::SwitchedOff(msg) => {
-            format!("switched off: {}", truncate(msg, MAX_MESSAGE_LEN))
+            format!("switched off: {}", sanitize(msg))
         }
         PermanentCause::MalformedResponse(msg) => {
-            format!(
-                "malformed daemon response: {}",
-                truncate(msg, MAX_MESSAGE_LEN)
-            )
+            format!("malformed daemon response: {}", sanitize(msg))
         }
     }
 }
 
-// [LAW:single-enforcer] One sanitize-and-truncate boundary. Daemon error
+// [LAW:single-enforcer] One sanitizing boundary. Daemon error
 // strings can contain control characters that break either the glyph's
 // single-line property (LF/CR/FF/VT) or its ANSI envelope (ESC at U+001B,
 // 8-bit CSI at U+009B, and other Cc-class characters that terminals
@@ -109,9 +101,9 @@ fn describe(cause: &PermanentCause) -> String {
 // the line.
 //
 // [LAW:one-type-per-behavior] Matches the TS source at
-// src/render/diagnostic-text.ts `sanitizeAndTruncate` byte-for-byte: the
-// same collapse-whitespace-runs + trim pass runs between sanitization and
-// truncation, so a multi-control input (e.g. "\r\n") yields identical output
+// src/render/diagnostic-text.ts `sanitizeText` byte-for-byte: the
+// same collapse-whitespace-runs + trim pass runs after sanitization,
+// so a multi-control input (e.g. "\r\n") yields identical output
 // in both runtimes. [LAW:one-source-of-truth] The table and the predicate
 // mirror its `NEUTRALIZED_RANGES` and `isControlChar`; scripts/check-protocol.mjs
 // holds the tables to one set of code points and both predicates (and their
@@ -160,23 +152,6 @@ fn sanitize(s: &str) -> String {
     sanitized
 }
 
-// [LAW:one-type-per-behavior] Sanitize, then clip to `budget` visible code
-// points, the unit the TS clip counts, so the runtimes agree outside ASCII.
-// The last one becomes an ellipsis when over budget, so visible length stays
-// at budget.
-fn truncate(s: &str, budget: usize) -> String {
-    let mut out = String::new();
-    for (count, ch) in sanitize(s).chars().enumerate() {
-        if count == budget {
-            out.pop();
-            out.push('…');
-            return out;
-        }
-        out.push(ch);
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -216,7 +191,7 @@ mod tests {
     // range plus DEL must be neutralized at this boundary so the styling
     // contract holds against adversarial input.
     #[test]
-    fn truncate_sanitizes_control_chars_c0_del_and_c1() {
+    fn glyph_sanitizes_control_chars_c0_del_and_c1() {
         // 0x1B = ESC (7-bit CSI introducer); 0x9B = 8-bit CSI (some
         // terminals interpret this directly without ESC). 0x07 (BEL) and
         // 0x7F (DEL) round out coverage across the Cc class.
@@ -246,8 +221,8 @@ mod tests {
 
     // [LAW:one-source-of-truth] [LAW:one-type-per-behavior] The pass's
     // behaviour, from the one table test/contract/unit/diagnostic-text-cases.test.ts asserts
-    // against the TS sanitizeText, sanitizeAndTruncate and formatPermanentGlyph,
-    // so a collapse, neutralize, clip or label rule changed in one runtime fails
+    // against the TS sanitizeText and formatPermanentGlyph,
+    // so a collapse, neutralize or label rule changed in one runtime fails
     // the other's test.
     const CASES: &str = include_str!("../../test/fixtures/diagnostic-text-cases.json");
 
@@ -272,21 +247,6 @@ mod tests {
                 sanitize(input),
                 output,
                 "input \"{}\"",
-                input.escape_default()
-            );
-        }
-    }
-
-    #[test]
-    fn clip_cases() {
-        for case in cases("clip") {
-            let input = case["input"].as_str().expect("input is a string");
-            let budget = case["budget"].as_u64().expect("budget is a count") as usize;
-            let output = case["output"].as_str().expect("output is a string");
-            assert_eq!(
-                truncate(input, budget),
-                output,
-                "input \"{}\" to {budget}",
                 input.escape_default()
             );
         }

@@ -1,7 +1,7 @@
-// [LAW:one-source-of-truth] The single sanitize-and-truncate primitive for
+// [LAW:one-source-of-truth] The single sanitizing primitive for
 // any diagnostic text we embed inside a single-line, ANSI-styled envelope.
 // Two callers today:
-//   - src/render/error-glyph.ts (permanent client-side glyph; budget 60)
+//   - src/render/error-glyph.ts (permanent client-side glyph)
 //   - src/render/diagnostics.ts (the diagnostics viewer, carrying the actual
 //     config error/warning message; sanitize only — it wraps)
 // A third copy in the daemon would duplicate the security-critical
@@ -10,11 +10,8 @@
 //
 // [LAW:types-are-the-program] Pure functions over strings. The contract is
 // exactly: "make this text safe to splice into an ANSI-styled cell" —
-// sanitizeText — and, for the single-line callers, "…clipped to maxLen
-// visible code points" — sanitizeAndTruncate. Anything else is the caller's
-// responsibility (which icon, which colors, which click verb).
-
-const ELLIPSIS = "…";
+// sanitizeText. Anything else is the caller's responsibility (which icon,
+// which colors, which click verb).
 
 // [LAW:dataflow-not-control-flow] Every code point flows through the same
 // predicate, a fold over one table of ranges. No special-case branches per
@@ -80,23 +77,3 @@ export function sanitizeText(text: string): string {
 // hit the cap. The cap-then-ellipsis is the same pattern error-glyph used
 // pre-extraction (preserved byte-for-byte: visible length stays at maxLen
 // when truncation happens).
-export function sanitizeAndTruncate(text: string, maxLen: number): string {
-  // Sanitize before counting: a control char and its replacement space are
-  // both one visible code point — equal contributions to length.
-  const sanitized = sanitizeText(text);
-
-  // [LAW:one-type-per-behavior] Truncate-with-ellipsis. The /.$/u regex matches
-  // a full code point (unicode flag), not a UTF-16 unit — important for emoji
-  // and other astral-plane chars in user-supplied paths, and the unit the Rust
-  // clip counts, so the runtimes agree outside ASCII.
-  let out = "";
-  let count = 0;
-  for (const ch of sanitized) {
-    if (count === maxLen) {
-      return out.replace(/.$/u, ELLIPSIS);
-    }
-    out += ch;
-    count++;
-  }
-  return out;
-}

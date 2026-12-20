@@ -602,11 +602,6 @@ const CHECKS = [
       "the fold over NEUTRALIZED_RANGES, mapped to a space",
     ),
   },
-  {
-    label: "glyph MAX_MESSAGE_LEN",
-    ts: num(TS_GLYPH, /const MAX_MESSAGE_LEN = ([\d\s*]+);/),
-    rust: num(RS_GLYPH, /const MAX_MESSAGE_LEN: usize = ([\d\s*]+);/),
-  },
   // The budget grammar's test vectors: each side's test drives its own parser
   // from its own list, so the lists themselves are the mirrored fact.
   {

@@ -1,11 +1,11 @@
 // [LAW:one-source-of-truth] [LAW:one-type-per-behavior] The diagnostic text
 // pass's behaviour, from the one table both runtimes assert
-// (test/fixtures/diagnostic-text-cases.json): the native client's `sanitize`,
-// `truncate` and `format_permanent_glyph` (rust-client/src/error_glyph.rs) read
-// the same file, so a collapse, neutralize, clip or label rule changed in one
-// runtime fails the other's test. check-protocol pins what a literal can state
-// (the range tables, the fold, that the budgets agree); what the pass does to a
-// string is behaviour, so it lives here.
+// (test/fixtures/diagnostic-text-cases.json): the native client's `sanitize`
+// and `format_permanent_glyph` (rust-client/src/error_glyph.rs) read the same
+// file, so a collapse, neutralize or label rule changed in one runtime fails
+// the other's test. check-protocol pins what a literal can state (the range
+// tables, the fold); what the pass does to a string is behaviour, so it lives
+// here.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,10 +15,7 @@ import {
   DIAGNOSTIC_ERROR_BG,
   DIAGNOSTIC_ERROR_FG,
 } from "../../../src/render/diagnostic-style";
-import {
-  sanitizeAndTruncate,
-  sanitizeText,
-} from "../../../src/render/diagnostic-text";
+import { sanitizeText } from "../../../src/render/diagnostic-text";
 import { formatPermanentGlyph } from "../../../src/render/error-glyph";
 
 interface Cases {
@@ -28,11 +25,6 @@ interface Cases {
   }[];
   readonly sanitize: readonly {
     readonly input: string;
-    readonly output: string;
-  }[];
-  readonly clip: readonly {
-    readonly input: string;
-    readonly budget: number;
     readonly output: string;
   }[];
 }
@@ -67,12 +59,5 @@ test.each(CASES.sanitize.map((c) => [escaped(c.input), c] as const))(
   'sanitizeText "%s"',
   (_, { input, output }) => {
     expect(sanitizeText(input)).toBe(output);
-  },
-);
-
-test.each(CASES.clip.map((c) => [escaped(c.input), c.budget, c] as const))(
-  'sanitizeAndTruncate "%s" to %d',
-  (_, budget, { input, output }) => {
-    expect(sanitizeAndTruncate(input, budget)).toBe(output);
   },
 );
