@@ -140,51 +140,67 @@ function reveal(ctx: CanvasRenderingContext2D, track: Track, now: number) {
   return true;
 }
 
-// A reading's text, set in the canvas where the page sets it.
+// The light keeps this far from a glyph. Chrome sets canvas text and the
+// page's own text a fraction of a pixel apart, and a narrower halo leaves
+// light on a glyph's edge.
+const HALO = 2;
+
+// A reading's glyphs and their halo, set once per layout where the page sets
+// them, as a mask the layer erases its light through.
 interface Glyphs {
   span: HTMLElement;
-  text: string;
-  font: string;
-  x: number;
-  baseline: number;
+  mask: HTMLCanvasElement;
+  at: Rect;
 }
 
-function glyphsOf(
-  ctx: CanvasRenderingContext2D,
-  span: HTMLElement,
-  area: DOMRect,
-): Glyphs {
-  const style = span.ownerDocument.defaultView!.getComputedStyle(span);
-  const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-  const text = span.textContent!;
-  ctx.font = font;
-  const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } =
-    ctx.measureText(text);
+function glyphsOf(span: HTMLElement, area: DOMRect, scale: number): Glyphs {
+  const doc = span.ownerDocument;
+  const style = doc.defaultView!.getComputedStyle(span);
   const box = span.getBoundingClientRect();
+  const left = box.left - area.left;
+  const top = box.top - area.top;
+  // The mask lies on whole device pixels, so drawing it resamples nothing,
+  // and the text keeps its own fraction of a pixel inside it.
+  const x = Math.floor((left - HALO) * scale) / scale;
+  const y = Math.floor((top - HALO) * scale) / scale;
+  const mask = doc.createElement("canvas");
+  mask.width = Math.ceil((left + box.width + HALO - x) * scale);
+  mask.height = Math.ceil((top + box.height + HALO - y) * scale);
+  const at = { x, y, w: mask.width / scale, h: mask.height / scale };
+  const pen = mask.getContext("2d")!;
+  pen.scale(scale, scale);
+  pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  // The bar sets its cells without ligatures, and so must its mask.
+  pen.textRendering =
+    style.fontVariantLigatures === "none" ? "optimizeSpeed" : "auto";
+  const text = span.textContent!;
+  const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } =
+    pen.measureText(text);
   // CSS centres the font's ascent and descent in the line box.
-  const baseline =
-    box.top - area.top + (box.height - ascent - descent) / 2 + ascent;
-  return { span, text, font, x: box.left - area.left, baseline };
+  const baseline = top - y + (box.height - ascent - descent) / 2 + ascent;
+  pen.lineJoin = "round";
+  pen.lineWidth = 2 * HALO;
+  pen.fillText(text, left - x, baseline);
+  pen.strokeText(text, left - x, baseline);
+  return { span, mask, at };
 }
 
 // [LAW:single-enforcer] The light passes behind the text. Whatever the layer
 // drew, it is erased from every reading's glyphs and a thin halo around
 // them, so each glyph keeps its own contrast against the ground beside it
 // in every palette, still or moving. A recoil moves a span's ink, and its
-// glyphs follow.
+// mask follows.
 function uncover(ctx: CanvasRenderingContext2D, glyphs: readonly Glyphs[]) {
   ctx.save();
   ctx.globalCompositeOperation = "destination-out";
-  ctx.lineJoin = "round";
-  // A 2 px halo: Chrome sets canvas text and the page's own text a
-  // fraction of a pixel apart, and a thinner one leaves light on the edge.
-  ctx.lineWidth = 4;
-  for (const { span, text, font, x, baseline } of glyphs) {
-    const y = baseline + Number(span.style.top.replace("px", ""));
-    ctx.font = font;
-    ctx.fillText(text, x, y);
-    ctx.strokeText(text, x, y);
-  }
+  for (const { span, mask, at } of glyphs)
+    ctx.drawImage(
+      mask,
+      at.x,
+      at.y + Number(span.style.top.replace("px", "")),
+      at.w,
+      at.h,
+    );
   ctx.restore();
 }
 
@@ -274,7 +290,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
     const labels = new Map<string, { boxes: Rect[]; spans: HTMLElement[] }>();
     glyphs = [];
     for (const el of host.querySelectorAll<HTMLElement>("[data-motion]")) {
-      glyphs.push(glyphsOf(ctx, el, area));
+      glyphs.push(glyphsOf(el, area, scale));
       const key = el.dataset.motion!;
       let label = labels.get(key);
       if (!label) {

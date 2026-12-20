@@ -14,6 +14,20 @@ export async function modelRequirement() {
   }
 }
 
+// [LAW:effects-at-boundaries] WebLLM names each loading stage in its report
+// text, and each stage reports its own progress from 0 to 1, so a label
+// without its stage would show a finished download falling back to 0%. A
+// phrase not listed here keeps the loader's own words.
+const STAGES: readonly (readonly [phrase: string, stage: string])[] = [
+  ["Start to fetch params", "Loading"],
+  ["Fetching param cache", "Downloading"],
+  ["Loading model from cache", "Loading"],
+  ["Loading GPU shader modules", "Compiling shaders"],
+  ["Finish loading", "Loading"],
+];
+const stageOf = (text: string) =>
+  STAGES.find(([phrase]) => text.startsWith(phrase))?.[1] ?? text.split(/[[:]/)[0]!.trim();
+
 // [LAW:no-ambient-temporal-coupling] A worker owns the model across requests.
 // Terminating it also settles its one in-flight initialization or generation.
 export type Progress = (
@@ -57,7 +71,7 @@ export class Engine {
         if (agent !== this.worker) return;
         switch (data.type) {
           case "loading":
-            this.progress("Loading " + Math.round(data.progress * 100) + "%", {
+            this.progress(stageOf(data.text) + " " + Math.round(data.progress * 100) + "%", {
               kind: "loading",
               fraction: data.progress,
             });

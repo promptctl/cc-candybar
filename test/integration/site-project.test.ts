@@ -364,7 +364,8 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     // without replacing the project being monitored.
     const loading=session.load(choice);
     assert.equal(workers[0].request.model,"Qwen3.5-4B-q4f16_1-MLC");
-    workers[0].send({type:"loading",progress:0.37});
+    // A start from the cache reads the weights back, then compiles shaders.
+    workers[0].send({type:"loading",progress:0.37,text:"Loading model from cache[19/52]: 1204MB loaded. 37% completed, 3 secs elapsed."});
     assert.equal(view.progress,"Loading 37%");
     const loaded=await until("Loading 37%");
     assert.ok(text(loaded).includes(choice.name),text(loaded));
@@ -478,8 +479,15 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.equal(view.loaded,false);
     const reload=session.load(choice);
     assert.equal(workers.at(-1).request.type,"load");
-    workers.at(-1).send({type:"loading",progress:0.12});
-    assert.equal(motion(await until("Loading 12%"),"Loading").light.fraction,.12);
+    // A cold start downloads, and each stage reports its own progress: the
+    // meter follows the shader stage back down rather than holding the last.
+    workers.at(-1).send({type:"loading",progress:0,text:"Start to fetch params"});
+    workers.at(-1).send({type:"loading",progress:0.12,text:"Fetching param cache[6/52]: 390MB fetched. 12% completed, 9 secs elapsed. It can take a while when we first visit this page to populate the cache. Later refreshes will become faster."});
+    assert.equal(motion(await until("Downloading 12%"),"Downloading").light.fraction,.12);
+    workers.at(-1).send({type:"loading",progress:0.05,text:"Loading GPU shader modules[3/60]: 5% completed, 1 secs elapsed."});
+    assert.equal(motion(await until("Compiling shaders 5%"),"Compiling").light.fraction,.05);
+    workers.at(-1).send({type:"loading",progress:0.5,text:"Unpacking on a new loader[1/2]"});
+    await until("Unpacking on a new loader 50%");
     workers.at(-1).send({type:"error",message:"Could not fetch the shard"});
     await reload;
     assert.match(output.at(-1)+output.at(-2),/Could not fetch the shard/);

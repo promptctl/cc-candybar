@@ -110,6 +110,7 @@ async function readings(guide: Guide, palette: string) {
       const coverage = (rgb: Rgb) =>
         rgb.reduce((n, c, i) => n + (c - ground[i]!) * along[i]!, 0) / along.reduce((n, d) => n + d * d, 0);
       let shown = false;
+      let pairs = 0;
       let worst: { at: string; ratio: number; floor: number } | undefined;
       for (let y = box.top - area.top + 1; y < box.bottom - area.top - 1; y++)
         for (let x = box.left - area.left + 1; x < box.right - area.left - 1; x++) {
@@ -121,11 +122,13 @@ async function readings(guide: Guide, palette: string) {
             // shade it), so each pair answers to its own unlit contrast.
             const floor = Math.min(4.5, contrast(unlit(x, y), unlit(x + dx, y + dy)));
             const ratio = contrast(lit(x, y), lit(x + dx, y + dy));
+            pairs++;
             if (ratio < floor - 0.02 && !(worst && worst.ratio <= ratio))
               worst = { at: `${Math.round(x - box.left + area.left)},${Math.round(y - box.top + area.top)}`, ratio, floor };
           }
         }
       if (!shown) return `${JSON.stringify(text)} shows no light`;
+      if (!pairs) return `${JSON.stringify(text)} gave no inked pixel beside its ground to judge`;
       return worst
         ? `${JSON.stringify(text)} falls to ${worst.ratio.toFixed(2)}:1 from ${worst.floor.toFixed(2)}:1 at ${worst.at} px`
         : "";
