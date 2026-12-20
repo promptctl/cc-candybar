@@ -603,9 +603,20 @@ const CHECKS = [
     ),
   },
   {
-    label: "glyph MAX_MESSAGE_LEN",
-    ts: num(TS_GLYPH, /const MAX_MESSAGE_LEN = ([\d\s*]+);/),
-    rust: num(RS_GLYPH, /const MAX_MESSAGE_LEN: usize = ([\d\s*]+);/),
+    label: "the terminal width assumed when the client read none",
+    ts: num(
+      "src/render/strip.ts",
+      /export const DEFAULT_TERMINAL_WIDTH = ([\d\s*]+);/,
+    ),
+    rust: num(RS_GLYPH, /const DEFAULT_TERMINAL_WIDTH: u32 = ([\d\s*]+);/),
+  },
+  {
+    label: "Claude Code's statusline inset",
+    ts: num(
+      "src/render/statusline-geometry.ts",
+      /export const CLAUDE_STATUSLINE_INSET = ([\d\s*]+);/,
+    ),
+    rust: num(RS_GLYPH, /const CLAUDE_STATUSLINE_INSET: u32 = ([\d\s*]+);/),
   },
   // The budget grammar's test vectors: each side's test drives its own parser
   // from its own list, so the lists themselves are the mirrored fact.
@@ -699,7 +710,7 @@ const CHECKS = [
   },
   {
     label: "a hold's kind, as the relaunch helper sends one",
-    ts: lit(TS_PROTOCOL, /\| \{ kind: "(\w+)"; sessions: string\[\] \}/),
+    ts: lit(TS_PROTOCOL, /\n {4}\| \{ kind: "(\w+)" \};/),
     rust: lit(RS_LIFELINE, /const HOLD_KIND: &str = "(\w+)";/),
   },
   {
@@ -715,7 +726,7 @@ const CHECKS = [
     label: "a hold's keys, as the relaunch helper sends one",
     ts: memberSet(
       TS_PROTOCOL,
-      /\| \{ kind: "\w+"; sessions: string\[\] \}/,
+      /\n {4}\| \{ kind: "\w+" \};/,
       /(\w+):/g,
     ),
     rust: memberSet(RS_LIFELINE, /(?<="launched": )\{[^}]+\}/, /"(\w+)":/g),

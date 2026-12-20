@@ -1,9 +1,7 @@
 import { ColorSpec, RichText, Segment, Style } from "@promptctl/rich-js";
 import { effectsUrl, VERB_COPY, VERB_SET_STATE } from "../../src/click/wire";
-import {
-  DISCLOSURE_CLOSED,
-  DISCLOSURE_GLYPH_CLOSE,
-} from "../../src/config/disclosure";
+import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
+import { DISCLOSURE_GLYPH_CLOSE } from "../../src/config/glyph-library";
 import { parseClick } from "../../src/daemon/click-reading";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";

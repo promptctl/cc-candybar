@@ -1,7 +1,23 @@
-import { controls } from "./controls";
+import { controls, type BarSurface } from "./controls";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import type { Cell, Display, Guide, Playback } from "../guide-api";
 import type { LiveSource } from "../activity";
+import { Presses } from "./presses";
+
+// The click, middle click or context menu that asks for an activation, as
+// the control that received it saw it.
+export type Activation = { currentTarget: Element; nativeEvent: MouseEvent };
+
+// [LAW:single-enforcer] Whether a pointer made an activation; which
+// pointer is the pointer stream's to say. A pointer's click or middle
+// click counts its clicks, while Enter, assistive technology and click()
+// leave the count at 0, whatever pointerId an engine labels the click with.
+// A context menu counts nothing. The bar's button map has already dropped
+// a keyboard's or long press's menu (button -1), so a Pointer Event menu
+// here is a pointer's, and a plain MouseEvent engine's menu cannot be told
+// from the menu key's and passes unchecked.
+const byPointer = (event: MouseEvent) =>
+  event.type === "contextmenu" ? event instanceof PointerEvent : event.detail > 0;
 
 export interface Screen {
   time: Playback | null;
@@ -22,14 +38,28 @@ export class Player {
   private dirty = false;
   private visible = true;
   private drawing = false;
+  private hoverOwner?: BarSurface;
+  private presses = new Presses();
 
   constructor(
     private guide: Guide,
     private show: (screen: Screen) => void,
     private tell: (message: string, persistent?: boolean) => void,
+    private openLink: (url: string) => void = url => window.open(url, "_blank", "noopener"),
   ) {}
 
+  // [LAW:no-ambient-temporal-coupling] The pointer stream this Player's
+  // activations are judged by, watched for as long as it is on the page.
+  // listen() starts it, and a host that draws the session itself starts
+  // only this.
+  watchPointers() {
+    return this.presses.watch(document);
+  }
+
+  // The Player's lifetime on the page: its pointers, visibility, and the
+  // scenario.
   listen() {
+    const unwatch = this.watchPointers();
     const visibility = () => {
       this.visible = !document.hidden;
       this.guide.showing(this.visible);
@@ -43,6 +73,7 @@ export class Player {
     });
     return () => {
       this.visible = false;
+      unwatch();
       stop();
       document.removeEventListener("visibilitychange", visibility);
       this.guide.showing(false);
@@ -62,17 +93,33 @@ export class Player {
     return notices;
   }
 
-  hover(display: Display, action: string | null) {
-    if (!display.current()) return;
+  hover(surface: BarSurface, action: string | null) {
+    // [LAW:no-ambient-temporal-coupling] A removed bar still owns its
+    // last hover until another surface takes over. It can release that
+    // hover on unmount, but cannot write to a replacement session.
+    const release = action === null && this.hoverOwner === surface;
+    if (!release && !surface.current()) return;
+    this.hoverOwner = action === null ? undefined : surface;
+    if (release && !surface.display.current()) return;
     void this.guide.hover(action)?.catch(error => {
-      if (display.current()) this.failed(error);
+      if (surface.current()) this.failed(error);
     });
   }
 
-  follow(display: Display, { url, internal, label }: NonNullable<Cell["link"]>) {
-    if (!display.current()) return;
+  // [LAW:single-enforcer] Picking a segment and following a link are
+  // explicit requests. Report a stale target for either: a drawing that is
+  // no longer current, or a control that took the place of the one its
+  // pointer went down on (Stop → Undo). A touch's click lands on whatever
+  // is under the finger at release, and a long press's menu on whatever is
+  // under it when the menu opens. Passive hover updates can expire as the
+  // pointer stays still over a changing bar.
+  activate(surface: BarSurface, target: NonNullable<Cell["link"]> | (() => void), request: Activation) {
+    if (!surface.current() || !this.pressedOn(request))
+      return this.tell("The bar changed. Choose the action again.");
+    if (typeof target === "function") return target();
+    const { url, internal, label } = target;
     if (!internal) {
-      if (/^https?:/i.test(url)) window.open(url, "_blank", "noopener");
+      if (/^https?:/i.test(url)) this.openLink(url);
       else this.tell(`This demo cannot open ${url}`);
       return;
     }
@@ -86,11 +133,20 @@ export class Player {
         if (generation !== this.generation) return;
         // A switch can report a destination failure before its click
         // returns. The old display cannot replace that notice with success.
-        if (!refused && display.current()) this.tell("Activated " + label);
+        if (!refused && surface.current()) this.tell("Activated " + label);
         this.refresh();
       },
       (error) => this.tell("Bar action failed. " + diagnosticMessage(error)),
     );
+  }
+
+  // [LAW:locality-or-seam] A press inside the control finds a replacement
+  // because the bar keys each action button by its binding, so ↶ Undo never
+  // reuses ■ Stop's element.
+  private pressedOn({ currentTarget, nativeEvent }: Activation) {
+    // [LAW:dataflow-not-control-flow] exception: an activation no pointer
+    // made has no press to answer, and only the event's conventions say so.
+    return !byPointer(nativeEvent) || this.presses.began(currentTarget);
   }
 
   failed(error: unknown) {

@@ -1,4 +1,4 @@
-import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_GLYPH } from "../../src/config/glyph-library";
 import { HELP_TEXT } from "../../src/help-text";
 import { SETTINGS } from "../../src/config/setting-projections";
 

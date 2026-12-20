@@ -1,7 +1,5 @@
 import { draws } from "../utils/seed.js";
 
-export const ABOUT_BUTTON = "􀅴";
-
 const WORDS = [
   "Mint",
   "Nougat",

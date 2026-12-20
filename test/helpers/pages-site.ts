@@ -52,13 +52,24 @@ export async function probeGuide(...scenarios: string[]) {
       const use = (name, time) => {
         assert.deepEqual(guide.apply(example("recipes/" + name + ".json5"), time), []);
       };
-      const motion=(display,label)=>display.fragments.flat().find(part=>part.reading?.value.includes(label))?.reading?.motion;
-      const until = async value => {
-        console.error("waiting for " + value);
+      // The reading whose value holds label, failing when none does.
+      const reading=(display,label)=>{
+        const found=display.fragments.flat().find(part=>part.reading?.value.includes(label))?.reading;
+        if(!found) throw new Error("No reading holds " + JSON.stringify(label) + " in " + text(display));
+        return found;
+      };
+      const motion=(display,label)=>reading(display,label).motion;
+      // A frame that shows value: a text, a pattern over the text, or a
+      // condition over the frame named by what.
+      const until = async (value, what = String(value)) => {
+        console.error("waiting for " + what);
+        const shows = typeof value === "function" ? value
+          : value instanceof RegExp ? result => value.test(text(result))
+          : result => text(result).includes(value);
         for (let attempt=0;;attempt++) {
           const result = await draw();
-          if(attempt===120) throw new Error("Missing " + value + " in " + text(result));
-          if (value instanceof RegExp ? value.test(text(result)) : text(result).includes(value)) return result;
+          if(attempt===120) throw new Error("Missing " + what + " in " + text(result));
+          if (shows(result)) return result;
           await new Promise(resolve => setTimeout(resolve, 50));
         }
       };

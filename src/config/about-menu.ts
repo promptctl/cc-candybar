@@ -37,7 +37,11 @@ import {
   type Renderer,
 } from "./lanes.js";
 import { controlApply } from "./setting-control.js";
-import { ABOUT_BUTTON } from "./about-labels.js";
+import {
+  ABOUT_GLYPH,
+  DEBUG_CLOSED_GLYPH,
+  DEBUG_OPEN_GLYPH,
+} from "./glyph-library.js";
 import { DEBUG_ADDITION, DEBUG_MULTIPLIER } from "./debug-segments.js";
 import {
   ANIMATION_KEY as ANIMATION,
@@ -65,7 +69,7 @@ const windowed = `(eq .${drawingVar("surface")} "window")`;
 const action = (name: string, label: string) =>
   `{{ action "${name}" ${templateLiteral(label)} }}`;
 
-export const ABOUT_TRIGGER = action(ABOUT, ABOUT_BUTTON);
+export const ABOUT_TRIGGER = action(ABOUT, ABOUT_GLYPH);
 export const OUTSIDE_ABOUT = `{{ not ${disclosureTerm(about)} }}`;
 
 // [LAW:composability] A renderer named in a hint is a choice from Look's
@@ -152,7 +156,9 @@ export function aboutMenu(disarm: readonly string[]) {
     actions[key] = disclosureCycleAction(key, DISCLOSURE_OPEN);
   }
   const segments: Record<string, UnresolvedSegmentDecl> = {
-    [DEBUG]: { template: disclosureTrigger(DEBUG, "Debug ▸", "Debug ▾") },
+    [DEBUG]: {
+      template: disclosureTrigger(DEBUG, DEBUG_CLOSED_GLYPH, DEBUG_OPEN_GLYPH),
+    },
     [ANIMATION]: {
       template: disclosureTrigger(ANIMATION, "Animation ▸", "Animation ▾"),
     },

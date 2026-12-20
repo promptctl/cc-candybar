@@ -6,8 +6,8 @@
 import { parseArgs } from "node:util";
 import { isAbsolute, resolve } from "node:path";
 import { explicitConfigPath, type UserHome } from "../utils/user-path";
-import { agentForHook, agentOf } from "../agents/registry.js";
-import { birthOf, launchableOf } from "../agents/launch.js";
+import { agentForHook, startableAgentOf } from "../agents/registry.js";
+import { birthOf } from "../agents/launch.js";
 import type { AgentDefinition, LaunchableAgent } from "../agents/types.js";
 import type { LaunchFacts } from "./launched-sessions.js";
 import { environmentHints } from "../client-hints";
@@ -473,7 +473,7 @@ function surroundingsOf(
 
 // [LAW:types-are-the-program] A launch past its checkpoint: the launch the
 // host holds, and the session its agent is born as, which a birth sights and
-// a hold does not, since the host already heard of its sessions.
+// a hold does not, since a hold says nothing of where its agent is.
 export type CheckedLaunch =
   | {
       readonly ok: true;
@@ -502,12 +502,13 @@ export function checkLaunchRequest(
   lookup: Pick<EnvironmentLookup, "accountHome">,
 ): CheckedLaunch {
   const named: unknown = req.agent;
-  const agent = typeof named === "string" ? agentOf(named) : null;
-  const launchable = agent === null ? null : launchableOf(agent);
-  if (agent === null || launchable === null)
+  const startable =
+    typeof named === "string" ? startableAgentOf(named) : undefined;
+  if (startable === undefined)
     return launchRefused(
       `launch names ${JSON.stringify(named)}, which is no agent candybar can start`,
     );
+  const { definition: agent, launchable } = startable;
   const pid = sanitizePid(req.pid);
   if (pid === undefined)
     return launchRefused(
@@ -524,24 +525,14 @@ export function checkLaunchRequest(
     return launchRefused(
       `launch 'launched' is a birth or a hold: got ${JSON.stringify(launched)}`,
     );
-  if (kind === "hold") {
-    const { sessions } = launched;
-    const parsed = Array.isArray(sessions)
-      ? sessions.map((id: unknown) =>
-          typeof id === "string" ? parseSessionId(id) : null,
-        )
-      : [];
-    const ids = parsed.flatMap((id) => (id?.ok ? [id.id] : []));
-    return ids.length === 0 || ids.length !== parsed.length
-      ? launchRefused(
-          `launch 'sessions' is a non-empty list of session ids: ${JSON.stringify(sessions)}`,
-        )
-      : {
-          ok: true,
-          launch: { agent: agent.id, pid, launchId, sessions: ids },
-          birth: null,
-        };
-  }
+  // A hold carries only that the launch stands. A launcher of an earlier
+  // build still names sessions in it, which say nothing the host reads.
+  if (kind === "hold")
+    return {
+      ok: true,
+      launch: { agent: agent.id, pid, launchId, born: null },
+      birth: null,
+    };
   const birth = checkBirth(launched, agent, launchable, pid, launchId, lookup);
   return "problem" in birth
     ? launchRefused(birth.problem)
@@ -551,7 +542,7 @@ export function checkLaunchRequest(
           agent: agent.id,
           pid,
           launchId,
-          sessions: [birth.req.sighting.sessionId],
+          born: birth.req.sighting.sessionId,
         },
         birth,
       };

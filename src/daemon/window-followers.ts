@@ -8,7 +8,10 @@ import {
   type FollowerStatus,
   type GeometryCommand,
 } from "../bar-window/wire.js";
-import type { PanelGeometry } from "../bar-window/panel-protocol.js";
+import type {
+  PanelGeometry,
+  PanelPresence,
+} from "../bar-window/panel-protocol.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
 import {
   OWNER_CONTEXT,
@@ -109,7 +112,12 @@ export class WindowFollowers {
     SessionId,
     Extract<PanelGeometry, { kind: "contentHeight" }>
   >({}, { deep: false });
-  readonly visible = observable.set<SessionId>();
+  // [LAW:types-are-the-program] Only an active follower can reserve rows.
+  // Its first measurement precedes the native panel's first state.
+  private readonly presence = observable.map<
+    SessionId,
+    "measuring" | PanelPresence
+  >();
   private readonly waiting = new Map<SessionId, Waiting>();
   private readonly stopLogging: () => void;
   private closing = false;
@@ -171,10 +179,16 @@ export class WindowFollowers {
     );
   }
 
-  // The panel can ask for room before it is visible. Its current rectangle
-  // only measures what Claude has already printed.
+  visible(session: SessionId): boolean {
+    return this.presence.get(session) === "ready";
+  }
+
+  // [LAW:one-source-of-truth] A first measurement can request room before
+  // placement. An idle panel's last height still lets a follower locate it,
+  // but cannot reserve blank rows in the current terminal reply.
   rows(session: SessionId): number {
-    return this.desired.get(session)?.kind === "follow"
+    const state = this.presence.get(session);
+    return state === "measuring" || state === "ready"
       ? (this.height.get(session)?.rows ?? 0)
       : 0;
   }
@@ -183,7 +197,7 @@ export class WindowFollowers {
     runInAction(() => {
       this.clickIssue(session, "");
       this.height.delete(session);
-      this.visible.delete(session);
+      if (this.presence.has(session)) this.presence.set(session, "measuring");
     });
     const follower = this.active.get(session);
     if (follower && this.live(session, follower))
@@ -196,16 +210,12 @@ export class WindowFollowers {
     const follower = this.active.get(session);
     if (!follower || !this.live(session, follower)) return;
     if (event.kind === "panelState")
-      runInAction(() =>
-        event.state === "ready"
-          ? this.visible.add(session)
-          : this.visible.delete(session),
-      );
+      runInAction(() => this.presence.set(session, event.state));
     follower.channel.write(encodeHostCommand(event));
   }
 
   private hide(session: SessionId) {
-    runInAction(() => this.visible.delete(session));
+    runInAction(() => this.presence.delete(session));
     this.configure(session, { kind: "layout", placement: "hidden" });
     this.configure(session, { kind: "clients", clients: [] });
   }
@@ -475,6 +485,7 @@ export class WindowFollowers {
       },
     };
     this.active.set(sid, follower);
+    runInAction(() => this.presence.set(sid, "measuring"));
     const footer = this.measured(pane);
     if (footer) channel.write(encodeHostCommand({ kind: "tmux", footer }));
     const height = this.height.get(sid);

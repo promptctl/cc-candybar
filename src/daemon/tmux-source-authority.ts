@@ -117,6 +117,9 @@ export class TmuxSourceAuthority {
     const physical = held.physical;
     const version = held.version;
     const proof = await this.deps.inspect(physical, [claim]);
+    // [LAW:no-silent-failure] A retry that ends unconfirmed says why.
+    if (proof.kind === "unknown")
+      this.deps.log("warn", `source ${describe(source)}: ${proof.reason}`);
     return (
       held.version === version &&
       held.physical === physical &&

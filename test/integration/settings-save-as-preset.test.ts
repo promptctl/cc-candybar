@@ -2,7 +2,7 @@ import { textOf } from "../../src/render/frame";
 import { linksOf } from "../../src/click/read";
 import { durableConfig, type DurableConfig } from "../helpers/durable-config";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
-import { PRESET_DELETE_GLYPH } from "../../src/config/settings-menu";
+import { PRESET_DELETE_GLYPH } from "../../src/config/glyph-library";
 import { resolveEffectiveGlobals } from "../../src/config/effective-globals";
 import { landsAt, effectsOf } from "../helpers/click";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";

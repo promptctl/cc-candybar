@@ -1,19 +1,25 @@
-import { useMemo, useContext, useLayoutEffect, useRef, useState } from "react";
+import { useMemo, useContext, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { mountPrismWake } from "../../src/window-app/prism-wake";
+import type { AnimationClock } from "../../src/window-app/animation-scheduler";
 import { bodyOf } from "../../src/render/part";
 import { MotionLayer } from "../../src/window-app/motion";
 import { useWindowPreview } from "../../src/window-app/preview";
 import { BUTTONS, MODIFIERS, gestureName, PLAIN_CLICK } from "../../src/click/gesture";
 import type { MouseEvent } from "react";
-import type { Cell, Display, Fragment } from "../guide-api";
+import type { Cell, Fragment } from "../guide-api";
 import { styleOf, useKeys } from "../../src/window-app/rows";
-import type { HitMap } from "./grid";
-import { available, binding, useSettled } from "./controls";
+import { available, binding, useSettled, type BarSurface } from "./controls";
 import { Picker } from "./inspect";
-import { presentWindow, windowRows } from "./presentation";
+import { animateWindow, paintWindow, windowRows, type InkedBar } from "./presentation";
 import type { Player } from "./player";
 
 type Part = Cell & Fragment;
+
+// [LAW:locality-or-seam] The bar renders one `data-ink` span per fitted run.
+export function inkedBar(bar: HTMLElement) {
+  return { spans: Array.from(bar.querySelectorAll<HTMLElement>("[data-ink]")), classList: bar.classList } satisfies InkedBar;
+}
+
 function identity(part: Part) {
   return (
     part.reading?.key ?? part.runs[0]?.action ?? part.link?.url ?? part.runs.map((run) => run.text).join("")
@@ -21,18 +27,16 @@ function identity(part: Part) {
 }
 
 interface Props {
-  display: Display;
+  surface: BarSurface;
   player: Player;
-  boxes?: NonNullable<HitMap["cells"]>["boxes"];
 }
 
 // [LAW:one-source-of-truth] The same controls handle touch, keyboard and
 // inspection in every workflow. With xterm the glyphs are already painted.
 function Line({
-  display,
+  surface,
   line,
   player,
-  boxes,
   clipped,
   highlight,
   mark,
@@ -45,6 +49,7 @@ function Line({
   mark: (key: string) => void;
 }) {
   const pick = useContext(Picker);
+  const boxes = surface.cells?.boxes;
   // A held click cannot cross from one action to the next (Stop → Undo).
   // Reuse a positional slot only while it still represents the same action.
   const keys = useKeys(line.map(identity));
@@ -83,7 +88,7 @@ function Line({
               onMouseLeave={() => mark("")}
               onFocus={() => mark(key)}
               onBlur={() => mark("")}
-              onClick={() => display.current() && pick({ key, name, id })}
+              onClick={(event) => player.activate(surface, () => pick({ key, name, id }), event)}
             >
               {content}
             </button>
@@ -91,7 +96,7 @@ function Line({
         }
         if (!pick && link) {
           const action = runs[0]?.action ?? null;
-          function follow(event: MouseEvent) {
+          function follow(event: MouseEvent<HTMLButtonElement>) {
             const button = BUTTONS[event.button];
             if (!button || !link) return;
             const held = {
@@ -106,9 +111,12 @@ function Line({
             const url = link.gestures?.[key];
             if (url) {
               event.preventDefault();
-              player.follow(display, { ...link, url, internal: true });
-            } else if (key === PLAIN_CLICK) player.follow(display, link);
+              player.activate(surface, { ...link, url, internal: true }, event);
+            } else if (key === PLAIN_CLICK) player.activate(surface, link, event);
           }
+          // [LAW:locality-or-seam] The binding in the key gives a changed
+          // action a new element, which is how the player refuses a press
+          // that went down on the action it replaced.
           return (
             <button
               key={JSON.stringify(["action", keys[x], binding(part), enabled])}
@@ -134,7 +142,10 @@ function Line({
   );
 }
 
-export function Bar({ display, player, boxes, visible = Infinity }: Props & { visible?: number }) {
+// [LAW:locality-or-seam] The window's effect and the motion layer's light
+// run on the page's display clock, or on one a test moves by hand.
+export function Bar({ surface, player, clock }: Props & { clock?: AnimationClock }) {
+  const { display, cells, visible } = surface;
   const pick = useContext(Picker);
   const settled = useSettled(player);
   const [highlight, mark] = useState("");
@@ -146,9 +157,9 @@ export function Bar({ display, player, boxes, visible = Infinity }: Props & { vi
     const button =
       bar.current?.querySelector<HTMLElement>("button[data-action]:enabled:hover:not([inert] *)") ??
       bar.current?.querySelector<HTMLElement>("button[data-action]:enabled:focus-visible:not([inert] *)");
-    player.hover(display, button?.dataset.action ?? null);
+    player.hover(surface, button?.dataset.action ?? null);
   }
-  useLayoutEffect(hover, [display, visible, pick, settled]);
+  useLayoutEffect(hover, [surface, pick, settled]);
   const picking = !!pick;
   const trail = !!display.window && !picking;
   useLayoutEffect(() => {
@@ -156,12 +167,25 @@ export function Bar({ display, player, boxes, visible = Infinity }: Props & { vi
     return mountPrismWake(window, wake.current!, bar.current!);
   }, [trail]);
   useLayoutEffect(() => {
-    if (!boxes && display.current()) display.commit();
-  }, [display, boxes]);
-  useLayoutEffect(() => () => player.hover(display, null), [player, display.lifetime, picking]);
-  useLayoutEffect(() => presentWindow(bar.current!, display, player), [display, player, picking]);
+    if (!cells && display.current()) display.commit();
+  }, [display, cells]);
+  // A reading can change without ending the hover. Release the last one.
+  const leave = useEffectEvent(() => player.hover(surface, null));
+  useLayoutEffect(() => () => leave(), [player, display.lifetime, picking]);
+  // [LAW:one-source-of-truth] Spans change only when React commits, and any
+  // commit can replace some (a button's key carries its availability). So
+  // every commit hands the spans it left to the painter and the clock.
+  const inked = useRef<InkedBar>(null);
+  useLayoutEffect(() => {
+    // A surface with cells is drawn by xterm and renders no ink spans. The
+    // hit map gives cells only to a windowless display, which has no motion.
+    if (cells) return;
+    inked.current = inkedBar(bar.current!);
+    paintWindow(inked.current, display, player);
+  });
+  useLayoutEffect(() => animateWindow(clock ?? window, () => inked.current!, display, player), [clock, display, player]);
   const lines: readonly (readonly Part[])[] = pick ? display.fragments : display.lines;
-  useWindowPreview(trail && !boxes && display.current() ? display.lifetime : undefined, display.window?.preview, () => ({
+  useWindowPreview(trail && !cells && display.current() ? display.lifetime : undefined, display.window?.preview, () => ({
     bar: bar.current!,
     rows: windowRows(display),
   }));
@@ -187,10 +211,10 @@ export function Bar({ display, player, boxes, visible = Infinity }: Props & { vi
       role="group"
     >
       {lines.map((line, y) => (
-        <Line clipped={y >= visible} key={keys[y]} {...{ display, line, player, boxes, highlight, mark, settled }} />
+        <Line clipped={y >= visible} key={keys[y]} {...{ surface, line, player, highlight, mark, settled }} />
       ))}
       {trail && <canvas ref={wake} className="prism-wake" aria-hidden="true" />}
-      {display.window && <MotionLayer surface="page" runs={runs} lifetime={display.lifetime} />}
+      {display.window && <MotionLayer surface="page" runs={runs} lifetime={display.lifetime} clock={clock} />}
     </div>
   );
 }

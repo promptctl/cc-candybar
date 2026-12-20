@@ -95,3 +95,49 @@ test("an ANSI recording keeps the fit and timing of its entrance and leaves live
     assert.equal(await guide.activate(door.link.url), null);
     await until(/look/i);
   `));
+
+// [LAW:behavior-not-structure] The browser painter's unit tests stand on
+// three facts about the real guide: a settled view asks for no next change, a
+// glyph inside an action holds still while a plain one moves, so motion never
+// changes a clickable run or forces a fitted render, and hiding the tab ends
+// the display, which is what stops its motion.
+test("the guide's sampler settles to no deadline, keeps actions still while glyphs move, and a hidden tab ends the display", () =>
+  probeGuide(`
+    const now = Date.now;
+    let time = 1_800_000_000_000;
+    Date.now = () => time;
+    guide.apply(JSON.stringify({ globals: { renderer: "web", effect: "none", webTransitions: false }, root: { h: ["model"] } }), 0);
+    const still = await draw();
+    still.commit();
+    assert.equal(Number.isFinite(still.window.nextChangeMs()), false);
+    assert.equal(still.window.sample(), undefined);
+
+    guide.apply(JSON.stringify({
+      globals: { renderer: "web", effect: "none", webTransitions: true },
+      actions: { go: { settings: [{ key: "renderer", value: "web" }] } },
+      segments: { busy: { template: '{{ action "go" (printf "%s go" rendererSpinner) }} {{ rendererSpinner }} idle' } },
+      root: { h: ["busy"] },
+    }), 0);
+    const spinning = await draw();
+    spinning.commit();
+    const fitted = spinning.lines.flat().flatMap(c => c.runs);
+    const action = fitted.findIndex(r => r.clickable && r.text.endsWith(" go"));
+    const plain = fitted.findIndex((r, i) => i > action && /^[\\u2800-\\u28ff]$/u.test(r.text));
+    assert.ok(action >= 0 && plain > action, JSON.stringify(fitted.map(r => r.text)));
+    const glyphs = new Set();
+    for (let k = 0; k < 10; k++) {
+      time += 100;
+      const runs = spinning.window.sample().rows.flatMap(r => r.runs);
+      assert.equal(runs.length, fitted.length);
+      runs.forEach((run, i) => {
+        if (fitted[i].clickable || run.clickable) assert.equal(run.text, fitted[i].text);
+      });
+      glyphs.add(runs[plain].text);
+    }
+    assert.ok(glyphs.size > 1, "the plain spinner never moved");
+    // The browser painter stops in a hidden tab because hiding ends this.
+    guide.showing(false);
+    assert.equal(spinning.current(), false);
+    guide.showing(true);
+    Date.now = now;
+  `));

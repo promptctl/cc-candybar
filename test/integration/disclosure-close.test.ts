@@ -34,12 +34,12 @@ import { SessionState } from "../../src/renderer/session-state";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { SETTINGS_ANCHOR } from "../../src/config/settings-menu";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
+import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
 import {
-  DISCLOSURE_CLOSED,
   DISCLOSURE_GLYPH_CLOSE,
   DOOR_CLOSE_GLYPH,
   DOOR_GLYPH,
-} from "../../src/config/disclosure";
+} from "../../src/config/glyph-library";
 import { sharedMenuStateKey } from "../../src/config/menu-keys";
 import { GROUP_NS } from "../../src/config/reserved-names";
 import type { RichText } from "@promptctl/rich-js";

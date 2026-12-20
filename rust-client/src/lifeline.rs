@@ -1,5 +1,5 @@
-// A launch's lifeline: the daemon connection that holds the sessions a
-// launched agent runs for as long as it runs. The daemon ends them the moment
+// A launch's lifeline: the daemon connection that holds the session a
+// launched agent runs for as long as it runs. The daemon ends it the moment
 // the connection closes and the agent's process is gone, so this process
 // holds it open and lets it close only by exiting. It mirrors the Node
 // launcher's (src/agent-launch/index.ts): every connection opens with one
@@ -37,15 +37,17 @@ const TELL_END_MS: u64 = RECONNECT_MAX_MS * 2;
 
 // The frame every connection opens with: the agent, the launch's id (which
 // the agent's environment names, so its reports say which launch they
-// belong to), the process this one started, and the sessions it runs.
-fn hold_frame(agent: &str, launch_id: &str, pid: u32, sessions: &[String]) -> Vec<u8> {
+// belong to), and the process this one started. It names no session: the
+// agent's reports say which session it is in, and a hold sent again on a
+// reconnect would name one the agent may since have left.
+fn hold_frame(agent: &str, launch_id: &str, pid: u32) -> Vec<u8> {
     serde_json::to_vec(&serde_json::json!({
         "v": PROTOCOL_VERSION,
         "kind": LAUNCH_KIND,
         "agent": agent,
         "launchId": launch_id,
         "pid": pid,
-        "launched": { "kind": HOLD_KIND, "sessions": sessions },
+        "launched": { "kind": HOLD_KIND },
     }))
     .expect("a hold of strings and a number serializes")
 }
@@ -97,8 +99,8 @@ pub struct Lifeline {
 // [LAW:no-ambient-temporal-coupling] Held on its own thread, which ends only
 // with a refusal: the process's exit, after its agent's, is what lets the last
 // connection close.
-pub fn hold(agent: &str, launch_id: &str, pid: u32, sessions: &[String]) -> Lifeline {
-    hold_at(socket_path(), hold_frame(agent, launch_id, pid, sessions))
+pub fn hold(agent: &str, launch_id: &str, pid: u32) -> Lifeline {
+    hold_at(socket_path(), hold_frame(agent, launch_id, pid))
 }
 
 fn hold_at(socket: PathBuf, frame: Vec<u8>) -> Lifeline {
@@ -235,9 +237,9 @@ mod tests {
     use std::os::unix::net::UnixListener;
 
     #[test]
-    fn a_hold_names_the_agent_its_launch_its_process_and_its_sessions() {
+    fn a_hold_names_the_agent_its_launch_and_its_process() {
         let frame: serde_json::Value =
-            serde_json::from_slice(&hold_frame("claude-code", "L1", 42, &["sid".into()])).unwrap();
+            serde_json::from_slice(&hold_frame("claude-code", "L1", 42)).unwrap();
         assert_eq!(
             frame,
             serde_json::json!({
@@ -246,7 +248,7 @@ mod tests {
                 "agent": "claude-code",
                 "launchId": "L1",
                 "pid": 42,
-                "launched": { "kind": "hold", "sessions": ["sid"] },
+                "launched": { "kind": "hold" },
             })
         );
     }
@@ -269,7 +271,7 @@ mod tests {
     fn lifeline(socket: PathBuf, standing: Standing) -> Lifeline {
         Lifeline {
             socket,
-            frame: hold_frame("claude-code", "L1", 7, &["sid".into()]),
+            frame: hold_frame("claude-code", "L1", 7),
             standing: Arc::new(Mutex::new(standing)),
             holder: thread::spawn(|| -> String {
                 loop {
@@ -300,10 +302,7 @@ mod tests {
     fn a_hold_stands_once_the_daemon_acknowledges_it() {
         let socket = socket_in_private_dir("ack");
         let daemon = UnixListener::bind(&socket).unwrap();
-        let line = hold_at(
-            socket.clone(),
-            hold_frame("claude-code", "L1", 7, &["sid".into()]),
-        );
+        let line = hold_at(socket.clone(), hold_frame("claude-code", "L1", 7));
         let (mut sock, _) = daemon.accept().unwrap();
         assert_eq!(read_hold(&mut sock)["launched"]["kind"], "hold");
         // Sent and read, but not acknowledged: not yet standing.
@@ -319,10 +318,7 @@ mod tests {
     fn a_connection_closed_before_the_ack_is_retried_with_its_reason_kept() {
         let socket = socket_in_private_dir("retry");
         let daemon = UnixListener::bind(&socket).unwrap();
-        let line = hold_at(
-            socket.clone(),
-            hold_frame("claude-code", "L1", 7, &["sid".into()]),
-        );
+        let line = hold_at(socket.clone(), hold_frame("claude-code", "L1", 7));
         let (mut first, _) = daemon.accept().unwrap();
         read_hold(&mut first);
         drop(first);
@@ -448,10 +444,7 @@ mod tests {
     fn a_refusal_is_the_holders_result() {
         let socket = socket_in_private_dir("refused");
         let daemon = UnixListener::bind(&socket).unwrap();
-        let line = hold_at(
-            socket.clone(),
-            hold_frame("claude-code", "L1", 7, &["sid".into()]),
-        );
+        let line = hold_at(socket.clone(), hold_frame("claude-code", "L1", 7));
         let (mut sock, _) = daemon.accept().unwrap();
         let refusal = br#"{"ok":false,"code":"BAD_REQUEST","error":"launch refused: no"}"#;
         crate::write_frame(&mut sock, refusal).unwrap();

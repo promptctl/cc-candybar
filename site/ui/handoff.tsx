@@ -31,7 +31,9 @@ type Switch = { destination: AbortSignal } & (
   | { phase: "playing"; motion: ReturnType<typeof mountImpact>; start: number; map: HitMap }
 );
 
-function presentHandoff(links: HTMLElement, player: Player) {
+// [LAW:no-ambient-temporal-coupling] The switch plays on the host clock it is
+// handed, so whoever hosts it says what time it is.
+function presentHandoff(links: HTMLElement, player: Player, hostTime: () => number) {
   const pane = links.closest<HTMLElement>(".agent-shell")!;
   const doc = pane.ownerDocument;
   const win = doc.defaultView!;
@@ -42,7 +44,7 @@ function presentHandoff(links: HTMLElement, player: Player) {
   let active: Switch | undefined;
   let request = 0;
   let clock: Timeline = Timeline.play(0);
-  const now = () => Timeline.at(clock, win.performance.now());
+  const now = () => Timeline.at(clock, hostTime());
 
   function reveal() {
     pane.removeAttribute("data-switching");
@@ -106,7 +108,7 @@ function presentHandoff(links: HTMLElement, player: Player) {
   }
 
   function arrive(map: HitMap) {
-    if (!active || !map.display.current()) return;
+    if (!active || !map.current()) return;
     if (active.destination !== map.display.lifetime || !map.visible ||
         !map.display.transitions || reduce.matches || doc.hidden) return stop();
     if (pane.hasAttribute("data-switching"))
@@ -150,7 +152,7 @@ function presentHandoff(links: HTMLElement, player: Player) {
   reduce.addEventListener("change", visibility);
   return {
     speed(rate: number) {
-      clock = Timeline.withRate(clock, win.performance.now(), rate);
+      clock = Timeline.withRate(clock, hostTime(), rate);
     },
     // Only the mounted viewport can supply a departing picture. A transient
     // gap in xterm's output retires its targets while the destination lives.
@@ -175,23 +177,24 @@ function presentHandoff(links: HTMLElement, player: Player) {
   };
 }
 
-export function ConsoleBar({ map, player, speed, children }: {
+export function ConsoleBar({ map, player, speed, hostTime, children }: {
   map: HitMap | null;
   player: Player;
   speed: number;
+  hostTime: () => number;
   children?: ReactNode;
 }) {
   const links = useRef<HTMLDivElement>(null);
   const presenter = useRef<ReturnType<typeof presentHandoff> | null>(null);
   useLayoutEffect(() => {
-    const mounted = presentHandoff(links.current!, player);
+    const mounted = presentHandoff(links.current!, player, hostTime);
     presenter.current = mounted;
     return () => {
       mounted.close();
       presenter.current = null;
     };
-  }, [player]);
-  useLayoutEffect(() => presenter.current!.speed(speed), [speed, player]);
+  }, [player, hostTime]);
+  useLayoutEffect(() => presenter.current!.speed(speed), [speed, player, hostTime]);
   useLayoutEffect(() => {
     if (!map) return;
     return presenter.current!.presented(map);
@@ -204,7 +207,7 @@ export function ConsoleBar({ map, player, speed, children }: {
     >
       {children}
       {map && map.visible > 0 && (
-        <Bar key={map.renderer} visible={map.visible} display={map.display} boxes={map.cells?.boxes} player={player} />
+        <Bar key={map.renderer} surface={map} player={player} />
       )}
     </div>
   );

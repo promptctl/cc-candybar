@@ -43,12 +43,12 @@ import { EMPTY_DEFAULT } from "../../scripts/lib/draw-fixtures/parse-and-validat
 import { PAYLOAD_INPUTS } from "../../src/config/payload-inputs";
 import { menuStateKey, sharedMenuStateKey } from "../../src/config/menu-keys";
 import { EDIT_MODE_KEY } from "../../src/config/loader/edit-mode";
+import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
 import {
-  DISCLOSURE_CLOSED,
   DISCLOSURE_GLYPH_CLOSE,
   DOOR_CLOSE_GLYPH,
   DOOR_GLYPH,
-} from "../../src/config/disclosure";
+} from "../../src/config/glyph-library";
 import { effectsOf, landingsOf, landsAt } from "../helpers/click";
 import { buildRig } from "../helpers/rig";
 import type { DslConfig, LayoutNode } from "../../src/config/dsl-types";
@@ -58,7 +58,6 @@ import {
   SETTING_PROJECTIONS,
 } from "../../src/config/setting-projections";
 import { walkNodes } from "../../src/config/dsl-types";
-
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 
 const S1 = sessionIdOf("s1");

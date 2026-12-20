@@ -8,9 +8,8 @@ import { reportingClock } from "../../src/daemon/task-throws";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-
 import { linksOf } from "../../src/click/read";
-import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_GLYPH } from "../../src/config/glyph-library";
 import type { Response } from "../../src/daemon/foundations/protocol";
 import { composeBar, parseFrame } from "../../src/render/frame";
 import {

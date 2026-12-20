@@ -10,7 +10,6 @@ import { linkUrls } from "../helpers/frame";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-
 import { RichText } from "@promptctl/rich-js";
 import { click, render, urlWriting, drawnLink } from "../helpers/daemon-e2e";
 import {
@@ -29,7 +28,7 @@ import { renderLines } from "../helpers/logged-lines";
 import { drawRecords } from "../helpers/renderers";
 import { eventually } from "../helpers/test-end";
 import { SETTINGS_ANCHOR } from "../../src/config/settings-menu";
-import { DOOR_CLOSE_GLYPH, DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_CLOSE_GLYPH, DOOR_GLYPH } from "../../src/config/glyph-library";
 
 jest.setTimeout(30_000);
 

@@ -1,3 +1,89 @@
+## [1.304.11](https://github.com/promptctl/cc-candybar/compare/v1.304.10...v1.304.11) (2026-12-20)
+
+### Bug Fixes
+
+* **inspect:** Live follows the latest frame offscreen, and an author copies a moving /health from the Qwen page and it moves in a fresh project and a terminal ([#1200](https://github.com/promptctl/cc-candybar/issues/1200)) ([29863d9](https://github.com/promptctl/cc-candybar/commit/29863d931e7e11722f94213a14a72d9418f4bac2))
+
+## [1.304.10](https://github.com/promptctl/cc-candybar/compare/v1.304.9...v1.304.10) (2026-12-20)
+
+### Bug Fixes
+
+* **launch:** launched agents side by side each keep a bar true to their own session for its whole life ([#1197](https://github.com/promptctl/cc-candybar/issues/1197)) ([a6c0c80](https://github.com/promptctl/cc-candybar/commit/a6c0c803aad7efb90ffb4a17e2fb64f9df270e65))
+
+## [1.304.9](https://github.com/promptctl/cc-candybar/compare/v1.304.8...v1.304.9) (2026-12-20)
+
+### Bug Fixes
+
+* **motion:** the light passes behind a reading's text, and Qwen's loading label names its stage ([#1196](https://github.com/promptctl/cc-candybar/issues/1196)) ([95cbaff](https://github.com/promptctl/cc-candybar/commit/95cbaff1556ebbaa1b9016b1ee719c8ecaf24616))
+
+## [1.304.8](https://github.com/promptctl/cc-candybar/compare/v1.304.7...v1.304.8) (2026-12-20)
+
+### Bug Fixes
+
+* **site:** a font change made while the terminal is out of view keeps it at its prompt, proven through every whole-page context ([#1194](https://github.com/promptctl/cc-candybar/issues/1194)) ([21cf692](https://github.com/promptctl/cc-candybar/commit/21cf692af4972045f58949d771c25a035dfcb923))
+
+## [1.304.7](https://github.com/promptctl/cc-candybar/compare/v1.304.6...v1.304.7) (2026-12-20)
+
+### Bug Fixes
+
+* **site:** a pointer's activation runs only on the control that pointer went down on ([#1192](https://github.com/promptctl/cc-candybar/issues/1192)) ([e704377](https://github.com/promptctl/cc-candybar/commit/e704377be00b54b9f330f17f19a8b6ef9461c97d))
+
+## [1.304.6](https://github.com/promptctl/cc-candybar/compare/v1.304.5...v1.304.6) (2026-12-20)
+
+### Bug Fixes
+
+* **site:** a press begun on one bar control never activates the control that replaced it ([#1188](https://github.com/promptctl/cc-candybar/issues/1188)) ([e05e0f0](https://github.com/promptctl/cc-candybar/commit/e05e0f0a3f07c4263ccbfc474ec5b7fc5559d563))
+
+## [1.304.5](https://github.com/promptctl/cc-candybar/compare/v1.304.4...v1.304.5) (2026-12-20)
+
+### Bug Fixes
+
+* **launch:** an agent window starts in the session's environment alone and keeps itself on failure ([#1182](https://github.com/promptctl/cc-candybar/issues/1182)) ([e98a1c2](https://github.com/promptctl/cc-candybar/commit/e98a1c2c54bf65e7fa6d32d5c04538c659c9765f))
+
+## [1.304.4](https://github.com/promptctl/cc-candybar/compare/v1.304.3...v1.304.4) (2026-12-20)
+
+### Bug Fixes
+
+* **daemon:** double the default memory limit to 2048 MB ([#1187](https://github.com/promptctl/cc-candybar/issues/1187)) ([ccc4a87](https://github.com/promptctl/cc-candybar/commit/ccc4a87378ee683207b6f797f43d9150b2bcefbe))
+
+## [1.304.3](https://github.com/promptctl/cc-candybar/compare/v1.304.2...v1.304.3) (2026-12-20)
+
+### Bug Fixes
+
+* **site:** keep the guide's bar painting the spans React replaces, and prove its motion in Chrome ([#1186](https://github.com/promptctl/cc-candybar/issues/1186)) ([ab905f3](https://github.com/promptctl/cc-candybar/commit/ab905f3897db86c99da13e5f7621aa15a9a0ce06))
+
+## [1.304.2](https://github.com/promptctl/cc-candybar/compare/v1.304.1...v1.304.2) (2026-12-20)
+
+### Bug Fixes
+
+* **juiced:** a restart in tmux types into Claude's pane, not the active one ([#1178](https://github.com/promptctl/cc-candybar/issues/1178)) ([3f00669](https://github.com/promptctl/cc-candybar/commit/3f00669f371e2a1f8f6b314c4cf44da3860bd936))
+
+## [1.304.1](https://github.com/promptctl/cc-candybar/compare/v1.304.0...v1.304.1) (2026-12-20)
+
+### Bug Fixes
+
+* **client:** wrap the daemon's whole failure message onto the bar ([#1185](https://github.com/promptctl/cc-candybar/issues/1185)) ([e204f0a](https://github.com/promptctl/cc-candybar/commit/e204f0aea402701293921b12f3ec8b4b97e1627b))
+
+## [1.304.0](https://github.com/promptctl/cc-candybar/compare/v1.303.0...v1.304.0) (2026-12-20)
+
+### Features
+
+* **menu:** Nerd Font icons for the About and Debug menus ([#1177](https://github.com/promptctl/cc-candybar/issues/1177)) ([44dd98e](https://github.com/promptctl/cc-candybar/commit/44dd98eebd8b50bf37fca4216a6a603bfee2eb9c))
+
+### Bug Fixes
+
+* **webkit:** stop redrawing hidden panels after initial sizing ([#1175](https://github.com/promptctl/cc-candybar/issues/1175)) ([612cf13](https://github.com/promptctl/cc-candybar/commit/612cf1316861f46363d9a4451ce1c507879f88dc))
+
+## [1.303.0](https://github.com/promptctl/cc-candybar/compare/v1.302.0...v1.303.0) (2026-12-19)
+
+### Features
+
+* **renderers:** enable Juiced on macOS without tmux ([#1176](https://github.com/promptctl/cc-candybar/issues/1176)) ([ce9c4ad](https://github.com/promptctl/cc-candybar/commit/ce9c4ad7cb482589c3649f0fb62632c6ef5be385))
+
+### Bug Fixes
+
+* **site:** keep Candybar actions in sync with painted terminal readings ([#1180](https://github.com/promptctl/cc-candybar/issues/1180)) ([23a0413](https://github.com/promptctl/cc-candybar/commit/23a04133a356a3327600f1f0182af6b28da7932e))
+
 ## [1.302.0](https://github.com/promptctl/cc-candybar/compare/v1.301.0...v1.302.0) (2026-12-18)
 
 ### Features

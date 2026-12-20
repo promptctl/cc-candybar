@@ -7,7 +7,7 @@ import {
   placementSettingKey,
   placementKeyScope,
 } from "../../src/config/placement-identity";
-import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_GLYPH } from "../../src/config/glyph-library";
 import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
 import { reportingClock } from "../../src/daemon/task-throws";
 import { plainOf, textOf, type Frame, type Run } from "../../src/render/frame";

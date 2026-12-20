@@ -1,4 +1,5 @@
-import { ABOUT_BUTTON, debugSampleLabel } from "../../src/config/about-labels";
+import { debugSampleLabel } from "../../src/config/about-labels";
+import { ABOUT_GLYPH as ABOUT_BUTTON, DEBUG_CLOSED_GLYPH } from "../../src/config/glyph-library";
 import type { DebugSamples } from "../../src/config/debug-segments";
 import { DISCLOSURE_OPEN, DISCLOSURE_CLOSED } from "../../src/config/disclosure";
 import { ANIMATION_KEY, DEBUG_KEY, PREVIEW_SEGMENTS, PREVIEW_MULTIPLIER } from "../../src/config/reserved-names";
@@ -679,7 +680,7 @@ test("an entry, a compile and a view hold no more than the cache charges for the
       expect(textOf(frame)).toContain(debugSampleLabel(0));
       expect(textOf(frame)).toContain("[+16]  [x4]");
     } else {
-      await walkMenu(reference.view, sessionState, reference.state.config, [...TAB_WALK, ABOUT_BUTTON, "Debug ▸", "Animation ▸"]);
+      await walkMenu(reference.view, sessionState, reference.state.config, [...TAB_WALK, ABOUT_BUTTON, DEBUG_CLOSED_GLYPH, "Animation ▸"]);
     }
     return reference.view;
   };

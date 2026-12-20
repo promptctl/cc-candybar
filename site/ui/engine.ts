@@ -1,3 +1,4 @@
+import { stageName } from "../load-stage";
 import { diagnosticMessage } from "../../src/utils/describe-value";
 import type { QwenModel } from "../activity";
 import type { Completion, Inference, InferenceRequest, Report } from "../repair";
@@ -57,7 +58,7 @@ export class Engine {
         if (agent !== this.worker) return;
         switch (data.type) {
           case "loading":
-            this.progress("Loading " + Math.round(data.progress * 100) + "%", {
+            this.progress(stageName(data.stage) + " " + Math.round(data.progress * 100) + "%", {
               kind: "loading",
               fraction: data.progress,
             });

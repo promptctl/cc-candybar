@@ -1,3 +1,4 @@
+import type { LoadStage } from "./load-stage";
 import type { Observation } from "./activity";
 
 export const incident = "Doors open in an hour.\nNobody can get tickets.";
@@ -29,7 +30,7 @@ export interface InferenceRequest {
 }
 export type Report =
   | { type: "ready" }
-  | { type: "loading"; text: string; progress: number }
+  | { type: "loading"; stage: LoadStage; progress: number }
   | { type: "chunk"; text: string }
   | {
       type: "done";

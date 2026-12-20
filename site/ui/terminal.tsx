@@ -1,13 +1,13 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { HitMap } from "./grid";
-import type { Guide, Display } from "../guide-api";
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createViewport, type HitMap, type Viewport } from "./grid";
+import type { Guide } from "../guide-api";
 import { storedFontSize, rememberFontSize, fontSizes } from "../../scripts/bar-web/font.js";
 import { useKeys } from "../../src/window-app/rows";
 import { download } from "./download";
 import { Picker, PickLabel, Inspection, Target, type Selection } from "./inspect";
 import { Icon } from "./icons";
 import type { Player, Screen } from "./player";
-import { available, binding, useSettled } from "./controls";
+import { available, binding, pageBar, useSettled, type BarSurface } from "./controls";
 import { Bar } from "./bar";
 
 const elapsed = (n: number) => Math.floor(n / 60) + ":" + String(Math.floor(n) % 60).padStart(2, "0");
@@ -15,7 +15,7 @@ const elapsed = (n: number) => Math.floor(n / 60) + ":" + String(Math.floor(n) %
 // [LAW:locality-or-seam] Embedded controls share the terminal’s inspector and title bar.
 export interface WorkspaceOptions {
   map: HitMap | null;
-  present: (map: HitMap | null) => void;
+  viewport: Viewport;
   font: number | undefined;
   light: boolean;
   columns: number;
@@ -32,6 +32,7 @@ interface Props {
   columns: number;
   setColumns: (width: number) => void;
 }
+
 export function Terminal({ player, guide, screen, columns, setColumns, children, title, copy }: Props) {
   const [inspect, inspectBar] = useState(() => new URLSearchParams(location.search).has("inspect"));
   const [picking, pick] = useState(false);
@@ -63,8 +64,11 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
   const [font, setFont] = useState(storedFontSize);
   const [light, setLight] = useState(false);
   const embedded = typeof children === "function";
-  const [map, present] = useState<HitMap | null>(null);
-  const display = embedded ? map?.display : screen?.display;
+  // [LAW:no-ambient-temporal-coupling] Follow xterm's publications at
+  // the source, including withdrawals between two terminal writes.
+  const [viewport] = useState(createViewport);
+  const map = useSyncExternalStore(viewport.subscribe, viewport.get);
+  const surface = useMemo(() => embedded ? map : screen && pageBar(screen.display), [embedded, map, screen]);
   const bounds = useRef<HTMLDivElement>(null);
   const { scenario, duration } = guide;
   const time = screen?.time;
@@ -125,7 +129,7 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
       <Picker.Provider value={picking ? choose : null}>
         <div className={light ? "canvas light" : "canvas"} style={{ fontSize: font }}>
           {embedded ? (
-            children({ font, light, columns, inspectButton, map, present })
+            children({ font, light, columns, inspectButton, map, viewport })
           ) : children ? (
             <>{children}</>
           ) : (
@@ -143,7 +147,7 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
               <span className="measure" aria-hidden="true">
                 0000000000
               </span>
-              {screen && <Bar display={screen.display} player={player} />}
+              {surface && <Bar surface={surface} player={player} />}
             </div>
           )}
         </div>
@@ -216,8 +220,11 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
             Close
           </button>
         )}
-        {selected && <Inspection {...{ selected, guide, copy, display }} />}
-        {inspect && <Inspector {...{ player, display, light, setLight, font, setFont }} />}
+        {/* [LAW:one-source-of-truth] The inspector explains the player's
+            latest frame. The painted viewport lags it while xterm pauses
+            offscreen, and only what acts on the painted bar waits for it. */}
+        {selected && <Inspection {...{ selected, guide, copy, display: screen?.display }} />}
+        {inspect && <Inspector {...{ surface, frame: screen?.display, player, light, setLight, font, setFont }} />}
       </section>
     </div>
   );
@@ -225,18 +232,24 @@ export function Terminal({ player, guide, screen, columns, setColumns, children,
 
 function Inspector({
   player,
-  display,
+  surface,
+  frame,
   light,
   setLight,
   font,
   setFont,
 }: Pick<Props, "player"> & {
-  display: Display | undefined;
+  surface: BarSurface | null;
+  frame: Screen["display"] | undefined;
   light: boolean;
   setLight: (next: boolean) => void;
   font?: number;
   setFont: (n: number | undefined) => void;
 }) {
+  // [LAW:one-source-of-truth] An activation acts on the bar as painted, so
+  // the clickable areas come from its surface. Save ANSI saves the frame
+  // the inspector explains.
+  const display = surface?.display;
   const settled = useSettled(player);
   const links = display?.lines.flatMap(line => line.flatMap(cell =>
     cell.link && available(settled, cell) ? [{ key: binding(cell), link: cell.link }] : [])) ?? [];
@@ -271,13 +284,13 @@ function Inspector({
         </label>
         <button onClick={() => player.refresh()}>Redraw</button>
         <button
-          disabled={!display}
+          disabled={!frame}
           onClick={() => {
-            if (display)
+            if (frame)
               download({
                 filename: "candybar.ansi",
                 type: "application/octet-stream",
-                bytes: new TextEncoder().encode(display.ansi()).buffer,
+                bytes: new TextEncoder().encode(frame.ansi()).buffer,
               });
           }}
         >
@@ -290,9 +303,9 @@ function Inspector({
           Each button runs the same action as the bar above. Menu changes stay in this preview. Actions that
           need a local machine show a description.
         </p>
-        {links.map(({link, key}, i) => (
+        {surface && links.map(({link, key}, i) => (
           <div className="destination" key={key + "/" + keys[i]}>
-            <button onClick={() => display && player.follow(display, link)}>{link.label || "Space"}</button>
+            <button onClick={(event) => player.activate(surface, link, event)}>{link.label || "Space"}</button>
             <span>{link.description}</span>
           </div>
         ))}

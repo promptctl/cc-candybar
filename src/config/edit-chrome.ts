@@ -69,7 +69,7 @@ import { declareHelp } from "./help.js";
 import { TEXT_MIN_CONTRAST } from "../themes/decor.js";
 import { NO_FILL } from "../template-engine/colors.js";
 import { EDIT_MODE_HELP } from "../help-text.js";
-import { ADD_GLYPH, CONFIGURE_GLYPH, REMOVE_GLYPH } from "./edit-glyphs.js";
+import { ADD_GLYPH, CONFIGURE_GLYPH, REMOVE_GLYPH } from "./glyph-library.js";
 import {
   ARRANGE_BACK_SEG,
   ARRANGE_DEAL_SEG,
@@ -89,7 +89,6 @@ import {
 } from "./menu-keys.js";
 import {
   DISCLOSURE_CLOSED,
-  DISCLOSURE_GLYPH_CLOSE,
   escapeTemplateLiteral,
   disclosureCycleAction,
   disclosureNode,
@@ -98,6 +97,7 @@ import {
   disclosureTrigger,
   openDisclosureRef,
 } from "./disclosure.js";
+import { DISCLOSURE_GLYPH_CLOSE } from "./glyph-library.js";
 
 // [LAW:one-source-of-truth] Edit mode shows the ARRANGEMENT: every content
 // cell reads as its segment's name, so a segment whose own `when` hides it

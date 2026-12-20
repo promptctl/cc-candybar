@@ -37,7 +37,12 @@ import type {
   ColorAdjustment,
 } from "@promptctl/rich-js";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
-import { PRESET_DELETE_GLYPH } from "../../src/config/settings-menu";
+import {
+  PRESET_DELETE_GLYPH,
+  CAROUSEL_NEXT,
+  CAROUSEL_PREV,
+  SWATCHES_RANDOM,
+} from "../../src/config/glyph-library";
 import { SessionState } from "../../src/renderer/session-state";
 import { SourceRegistry } from "../../src/var-system/sources";
 import { VariableStore } from "../../src/var-system/store";
@@ -54,7 +59,6 @@ import {
   ringKeyOf,
 } from "../helpers/click";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
-import { CAROUSEL_NEXT, CAROUSEL_PREV } from "../../src/render/carousel";
 import { decorEntryColour, windowAt } from "../../src/themes/decor";
 import { DEFAULT_DECOR } from "../helpers/decor";
 import { renderStripCells } from "../../src/render/strip";
@@ -67,7 +71,6 @@ import { layoutRows, type CompiledNode } from "../../src/dsl/node-registry";
 import { menuPageKey, sharedMenuStateKey } from "../../src/config/menu-keys";
 import { PLACE, TABS, within } from "../../src/config/menu-places";
 import type { SettingName } from "../../src/config/setting-projections";
-import { SWATCHES_RANDOM } from "../../src/render/swatches";
 import { randomOther } from "../../src/render/option-ring";
 import {
   EDIT_MODE_KEY,

@@ -1,5 +1,6 @@
 import { CreateMLCEngine, prebuiltAppConfig } from "@mlc-ai/web-llm";
 import { qwenContext } from "../activity";
+import { stageOf } from "../load-stage";
 import type { Report } from "../repair";
 import type { WorkerRequest } from "./engine";
 import { diagnosticMessage } from "../../src/utils/describe-value";
@@ -12,6 +13,18 @@ function emit(message: Report) {
 // turns. The host awaits each request and terminates the worker on interrupt.
 let engine: Awaited<ReturnType<typeof CreateMLCEngine>> | undefined;
 
+// [LAW:no-silent-failure] A loader phrase this page does not name still shows,
+// in the loader's words, and the console says once that the list is behind.
+const unnamed = new Set<string>();
+function loading(text: string, progress: number) {
+  const stage = stageOf(text);
+  if (stage.kind === "unnamed" && !unnamed.has(stage.phrase)) {
+    unnamed.add(stage.phrase);
+    console.warn(`Qwen's loader reported a stage this page does not name: ${JSON.stringify(text)}`);
+  }
+  emit({ type: "loading", stage, progress });
+}
+
 async function run(request: WorkerRequest) {
   engine ??= await CreateMLCEngine(
     request.model,
@@ -19,7 +32,7 @@ async function run(request: WorkerRequest) {
       // [LAW:effects-at-boundaries] Chrome's Cache API can reject the
       // 318 MB first shard of 4B. WebLLM can store the same shards as files.
       appConfig: { ...prebuiltAppConfig, cacheBackend: "opfs", opfsAccessMode: "auto" },
-      initProgressCallback: ({ text, progress }) => emit({ type: "loading", text, progress }),
+      initProgressCallback: ({ text, progress }) => loading(text, progress),
     },
     { context_window_size: qwenContext },
   );

@@ -85,7 +85,7 @@ test("a session's panel asks for its rows before it shows, and no longer once it
   expect(windows.rows(a)).toBe(0);
   // Nothing has said the panel is ready, so it shows nothing yet.
   asks(14);
-  expect(windows.visible.has(a)).toBe(false);
+  expect(windows.visible(a)).toBe(false);
   expect(windows.rows(a)).toBe(14);
   // Another session, with no panel of its own, asks for none.
   expect(windows.rows(b)).toBe(0);
@@ -100,8 +100,9 @@ test("a session's panel asks for its rows before it shows, and no longer once it
     new Map([[a, { target: { kind: "refused", reason: "No pane" } }]]),
   );
   expect(windows.rows(a)).toBe(0);
+  // Declared again, its last height reserves no rows until its panel measures.
   windows.declare(new Map([[a, follow]]));
-  expect(windows.rows(a)).toBe(3);
+  expect(windows.rows(a)).toBe(0);
   windows.declare(new Map());
   expect(windows.rows(a)).toBe(0);
   // Declared again, it starts from no measurement.
@@ -243,14 +244,25 @@ test("geometry changes reuse a follower and a new session waits for the pane's p
   first.opts.heard.stdout('{"kind":"issue","reason":"Needs Accessibility"}\n');
   expect(windows.issue(a)).toBe("Needs Accessibility");
   windows.geometry(a, {...source,kind:"panelState",state:"ready",reason:""});
-  expect(windows.visible.has(a)).toBe(true);
-  expect(windows.visible.has(b)).toBe(false);
+  expect(windows.visible(a)).toBe(true);
+  expect(windows.visible(b)).toBe(false);
   windows.clickIssue(a, "Opening the link failed");
   expect(windows.issue(a)).toBe("Opening the link failed");
   windows.clickIssue(a, "");
   expect(windows.issue(a)).toBe("Needs Accessibility");
   windows.geometry(a, {...source,kind:"panelState",state:"hidden",reason:"off screen"});
-  expect(windows.visible.has(a)).toBe(false);
+  expect(windows.visible(a)).toBe(false);
+  expect(windows.rows(a)).toBe(0);
+  // A returning page need not repeat an unchanged height. On a later
+  // return it can also close the menu before acknowledging readiness.
+  windows.geometry(a, {...source,kind:"panelState",state:"ready",reason:""});
+  expect(windows.rows(a)).toBe(12);
+  windows.geometry(a, {...source,kind:"panelState",state:"unavailable",reason:"missing grid"});
+  expect(windows.rows(a)).toBe(0);
+  windows.geometry(a, {...source,kind:"contentHeight",rows:1});
+  expect(windows.rows(a)).toBe(0);
+  windows.geometry(a, {...source,kind:"panelState",state:"ready",reason:""});
+  expect(windows.rows(a)).toBe(1);
   // A blank line on stderr says nothing, so the reason it gave stands.
   first.opts.heard.stderr("\n");
   expect(windows.issue(a)).toBe("Needs Accessibility");
@@ -530,10 +542,16 @@ test("a session's followers that keep ending without finding Claude's pane start
   expect(waits).toEqual([5000, 10_000, 20_000, 40_000, 60_000, 60_000]);
   // A follower that found the pane resets the wait, whatever ended it.
   channels.at(-1)!.opts.heard.stdout(FOLLOWING);
+  const source = {session:a, generation:"gen", attachment:"a-1"};
+  windows.geometry(a, {kind:"contentHeight", ...source, rows:12});
+  windows.geometry(a, {kind:"panelState", ...source, state:"ready", reason:""});
+  expect(windows.rows(a)).toBe(12);
   channels.at(-1)!.finish(CRASHED);
   await clock.settle(4999);
   expect(channels).toHaveLength(7);
+  expect(windows.rows(a)).toBe(0);
   await clock.settle(1);
+  expect(windows.rows(a)).toBe(12);
   expect(channels).toHaveLength(8);
   // A demand on another pane starts at once, owing nothing to the old one.
   const moved = { ...pane, pane: "%2" };

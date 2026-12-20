@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { linksOf, startBar } from "../../scripts/lib/drive-bar";
 import { textOf } from "../../src/render/frame";
-import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_GLYPH } from "../../src/config/glyph-library";
 import { placementSettingKey } from "../../src/config/placement-identity";
 import { inProcessRenderer } from "../../src/in-process-renderer";
 import type { SettingsPresentation } from "../../src/renderer/verbs";

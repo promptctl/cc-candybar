@@ -1,5 +1,5 @@
 import type { ColorRgba } from "@promptctl/rich-js";
-import { DOOR_CLOSE_GLYPH } from "../../src/config/disclosure";
+import { DOOR_CLOSE_GLYPH } from "../../src/config/glyph-library";
 import type { Frame } from "../../src/render/frame";
 import { truecolorOf } from "./frame";
 

@@ -22,6 +22,9 @@ interface Props extends WorkspaceOptions {
   reset: () => void;
 }
 
+// A visitor's renderer switch plays on the page's own clock.
+const pageTime = () => performance.now();
+
 export function Qwen({
   guide,
   files,
@@ -33,7 +36,7 @@ export function Qwen({
   columns,
   inspectButton,
   map,
-  present,
+  viewport,
 }: Props) {
   const site = useHomepage();
   const [speed, setSpeed] = useState(1);
@@ -64,7 +67,7 @@ export function Qwen({
       .then(({ openConsole }) => {
         if (disposed) return;
         app.attach((run, stop) => {
-          const console = openConsole(host.current!, run, stop, (cols) => player.resize(cols), present);
+          const console = openConsole(host.current!, run, stop, (cols) => player.resize(cols), viewport);
           shell.current = console;
           return console;
         });
@@ -78,9 +81,8 @@ export function Qwen({
       app.close();
       session.current = null;
       shell.current = null;
-      present(null);
     };
-  }, [guide, files, player, present]);
+  }, [guide, files, player, viewport]);
   useLayoutEffect(() => {
     shell.current?.draw(screen, light, columns);
   }, [screen, ready, font, light, columns]);
@@ -258,7 +260,7 @@ export function Qwen({
                   )}
                 </Target>
                 {!(site.home && folded) && (
-                  <ConsoleBar map={map} player={player} speed={speed}>
+                  <ConsoleBar map={map} player={player} speed={speed} hostTime={pageTime}>
                     {map && <Pointer>Candybar</Pointer>}
                   </ConsoleBar>
                 )}

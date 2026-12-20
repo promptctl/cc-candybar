@@ -38,4 +38,17 @@ describe("a reported pid claim", () => {
     ]);
     expect(proof.kind).not.toBe("confirmed");
   });
+
+  // A caller tells the person why a pane was not confirmed, so a pane the
+  // listing cannot place answers with its cause rather than rejecting.
+  it("answers a pane whose root is not on the listed tty as unknown, with the cause", async () => {
+    const edges = createTmuxSourceEdges(launcher);
+    const proof = await edges.inspect({ pid: 100, tty: "/dev/ttys009" }, [
+      { sid: sessionIdOf("muse-session"), pid: 200 },
+    ]);
+    expect(proof).toEqual({
+      kind: "unknown",
+      reason: "source pane root has no matching foreground tty",
+    });
+  });
 });

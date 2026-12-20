@@ -272,7 +272,11 @@ async function drawBarPane(
         if (response) {
           const outcome = renderOutcomeOf(response);
           display.offer(
-            planOutcome(outcome, world.host.env.XDG_STATE_HOME).output,
+            planOutcome(
+              outcome,
+              world.host.env.XDG_STATE_HOME,
+              process.stdout.columns,
+            ).output,
             outcome.kind === "ok" && response.ok && "hits" in response
               ? response.hits
               : [],

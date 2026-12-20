@@ -2009,14 +2009,17 @@ const slash: VerbHandler = (args, ctx) => {
 // is. The window opens beside the pane the session's live request reported,
 // in its project directory, and runs the `cc-candybar` its client names.
 const launch: VerbHandler = (args, ctx) => {
-  const [agent = ""] = args;
+  const [clicked = ""] = args;
   const sid = ctx.session;
   const declared = Object.values(
     ctx.configFor(sessionOrigin(ctx), ctx.session).actions,
   ).flatMap((a) => ("launch" in a ? [a.launch] : []));
-  if (!declared.some((id) => id === agent))
+  // [LAW:parse-dont-validate] The declared id goes on, which the loader
+  // proved startable, so the clicked string reaches nothing.
+  const agent = declared.find((id) => id === clicked);
+  if (agent === undefined)
     throw new BadVerbArgs(
-      `${JSON.stringify(agent)} is not an agent this config launches (it launches: ${[...new Set(declared)].join(", ") || "none"})`,
+      `${JSON.stringify(clicked)} is not an agent this config launches (it launches: ${[...new Set(declared)].join(", ") || "none"})`,
     );
   const { displayName } = agentOf(agent);
   const live = ctx.context?.live ?? null;

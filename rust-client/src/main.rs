@@ -106,7 +106,10 @@ fn main() {
             let xdg_state_home = env::var_os("XDG_STATE_HOME");
             error_glyph::format_timeout_glyph(frame.as_deref(), xdg_state_home.as_deref())
         }
-        RenderOutcome::Permanent(cause) => error_glyph::format_permanent_glyph(&cause),
+        RenderOutcome::Permanent(cause) => {
+            let width = error_glyph::statusline_row_width(detect_term_extents().0);
+            error_glyph::format_permanent_glyph(&cause, width)
+        }
     };
     let _ = io::stdout().write_all(output.as_bytes());
 }

@@ -4,12 +4,11 @@
 //
 // [LAW:effects-at-boundaries] The window is opened here, at the tmux edge,
 // on the server the session's pane hint names (src/proc/tmux.ts), and the
-// agent inherits the session's environment as its client reported it, never
-// the tmux server's or the daemon's own.
+// agent starts in the session's environment, never the tmux server's or the
+// daemon's own, less what places the clicked session, in the project.
 
 import { constants } from "node:fs";
-import { AGENT_SPAWN_VARIABLES } from "../agents/registry.js";
-import { ATTACHED_PID_VARIABLE } from "../attach-launcher.js";
+import { FRESH_AGENT_UNSET } from "./fresh-agent.js";
 import { regularFileWith } from "../path-search.js";
 import type { Launcher } from "../proc/launcher.js";
 import { runTmuxAsync, type Commands } from "../proc/tmux.js";
@@ -32,22 +31,39 @@ export interface AgentWindowDeps {
 
 // [LAW:one-source-of-truth] The variables that place the clicked session
 // and must not reach the agent: what any agent leaves in what it spawns, and
-// the attach launcher's mark. tmux starts a window in its server's
-// environment with `-e` laid over it, and `-e` cannot unset, so the window's
-// command unsets them, whichever of the two carried them.
-const UNINHERITED: readonly string[] = [
-  ...AGENT_SPAWN_VARIABLES,
-  ATTACHED_PID_VARIABLE,
-];
-// tmux's own variables, which it sets afresh for the pane it opens.
-const TMUX_OWN: readonly string[] = [TMUX_ENV.socket, TMUX_ENV.pane];
-const NOT_GIVEN: ReadonlySet<string> = new Set([...UNINHERITED, ...TMUX_OWN]);
+// the attach launcher's mark. tmux sets its own afresh for the pane it opens,
+// and the shell's record of where the client was before is the client's.
+const NOT_GIVEN: ReadonlySet<string> = new Set([
+  ...FRESH_AGENT_UNSET,
+  TMUX_ENV.socket,
+  TMUX_ENV.pane,
+  "OLDPWD",
+]);
 
-// The session's environment as `new-window -e` flags.
-const environmentFlags = (environment: Environment): string[] =>
-  Object.entries(environment).flatMap(([name, value]) =>
-    NOT_GIVEN.has(name) ? [] : ["-e", `${name}=${value}`],
-  );
+// [LAW:one-source-of-truth] tmux starts the pane in its server's environment
+// and cannot clear it, so the program starts from `env -i` with the session's
+// environment alone, beside tmux's own for this pane. Every variable word is
+// a positional argument; the script itself is constant.
+const WINDOW_SCRIPT = `exec /usr/bin/env -i ${TMUX_ENV.socket}="$${TMUX_ENV.socket}" ${TMUX_ENV.pane}="$${TMUX_ENV.pane}" "$@"`;
+
+// The program a launch window runs: the client's `cc-candybar launch` in the
+// session's environment, whose working directory is the project's.
+export const windowProgram = (
+  environment: Environment,
+  act: Pick<LaunchAgentAct, "command" | "agent" | "dir">,
+): string[] => [
+  "/bin/sh",
+  "-c",
+  WINDOW_SCRIPT,
+  "sh",
+  ...Object.entries({ ...environment, PWD: act.dir }).flatMap(
+    ([name, value]) => (NOT_GIVEN.has(name) ? [] : [`${name}=${value}`]),
+  ),
+  act.command,
+  "launch",
+  act.agent,
+  act.dir,
+];
 
 export async function openAgentWindow(
   deps: AgentWindowDeps,
@@ -78,8 +94,11 @@ export async function openAgentWindow(
   // [LAW:no-silent-failure] `launch` refuses a directory that is gone rather
   // than start the agent wherever tmux falls back to. A launch that fails
   // keeps its window, so its reason stays on screen; one that ends well
-  // closes it. Both commands run on one tmux queue, so the option lands on
-  // the new pane before its program can exit.
+  // closes it. A window that cannot keep itself fails the click.
+  // [LAW:no-ambient-temporal-coupling] tmux's command queue orders the two:
+  // one invocation's commands run in turn before the server reaps any pane's
+  // program, and the pane new-window opens is the current one for the next
+  // command, so the option lands on the new pane before its program can end.
   const pane = await tmux("agent-window.open", [
     [
       "new-window",
@@ -88,17 +107,11 @@ export async function openAgentWindow(
       window,
       "-c",
       act.dir,
-      ...environmentFlags(environment.value),
       "-P",
       "-F",
       "#{pane_id}",
       "--",
-      "/usr/bin/env",
-      ...UNINHERITED.flatMap((name) => ["-u", name]),
-      act.command,
-      "launch",
-      act.agent,
-      act.dir,
+      ...windowProgram(environment.value, act),
     ],
     ["set-option", "-p", "remain-on-exit", "failed"],
   ]);
