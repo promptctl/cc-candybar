@@ -114,13 +114,16 @@ function illuminate(
   return !reduce && (flowing || fraction !== light.fraction);
 }
 
+// How long a changed reading's wash lasts, in ms of the layer's clock.
+export const WASH_MS = 780;
+
 // Unchanged observations (including another probe with the same outcome)
 // leave the transition clock alone. Start with the observed colour, never a
 // placeholder, and let the new reading remain visible through the wash.
 function reveal(ctx: CanvasRenderingContext2D, track: Track, now: number) {
   const change = track.change;
   if (change?.kind !== "wash") return false;
-  const phase = (now - change.at) / 780;
+  const phase = (now - change.at) / WASH_MS;
   if (phase >= 1) return false;
   for (const { x, y, w, h } of track.boxes) {
     ctx.save();

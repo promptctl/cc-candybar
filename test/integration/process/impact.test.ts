@@ -25,6 +25,7 @@ const PHASES: Stage = {
     from("gestures", phase("gestures.tsx")),
     from("legible", phase("legible.tsx")),
     from("traced", phase("traced.tsx")),
+    from("recovered", phase("recovered.tsx")),
   ].join("\n"),
 };
 
@@ -87,6 +88,10 @@ describeChrome("Fitted browser transitions", () => {
 
   test("a returned tool call draws its path between the reading that made it and the reading it checked", async () => {
     await land(PHASES, `.then(enter("traced", () => traced(guide)))`);
+  }, 90_000);
+
+  test("a saved edit lights only the readings whose outcome it changed, and nothing replays it", async () => {
+    await land(PHASES, `.then(enter("recovered", () => recovered(guide)))`);
   }, 90_000);
 
   // Chrome's default window, and one under the 640 px layout.
