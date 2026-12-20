@@ -134,8 +134,8 @@ export async function runLaunch(
   const { command } = fresh;
   // [LAW:one-source-of-truth] The agent's environment: the person's own, as
   // if they had started it, with its command's variables over it (its data
-  // directory, its launch's id). The agent runs in it and its birth reports
-  // it, so the birth names the launch the agent's reports will.
+  // directory, its launch's id). The agent runs in it and a birth reports
+  // it, so a birth names the launch the agent's reports will.
   const agentEnv = overlaid(env, command.env);
   // [LAW:no-ambient-temporal-coupling] Handled from before the spawn, so no
   // signal lands between the agent's start and this process standing by it;
@@ -252,11 +252,12 @@ function holdLifeline(
   const { opening, ...launch } = frames;
   const holdFrame: LaunchRequest = { ...launch, launched: HOLD };
   const openingFrame: LaunchRequest = { ...launch, launched: opening };
-  // Whether a daemon has held the launch, on its birth or on the one hold
-  // that tells it the agent ended. Until one has, every connection carries
-  // the birth, since a daemon can go down after the connect and before it
-  // reads the frame; after, every connection holds the launch without
-  // sighting it again, since the agent's own reports have said more by then.
+  // Whether a daemon has held the launch, on its opening frame or on the one
+  // hold that tells it the agent ended. Until one has, every connection
+  // carries the opening frame, since a daemon can go down after the connect
+  // and before it reads the frame; after, every connection holds the launch
+  // without sighting it again, since the agent's own reports have said more
+  // by then.
   let held = false;
   let refused: string | null = null;
   let current: FrameStream | null = null;

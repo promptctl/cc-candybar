@@ -91,6 +91,8 @@ function feeder(root: string) {
         clientEntry: "client.mjs",
         clientBin: "node",
         clientPreArgs: [],
+        configArgs: [],
+        configEnv: undefined,
         once,
         tmuxEnvForPane: async () => undefined,
         launchContext: OWNER_CONTEXT,
@@ -115,6 +117,39 @@ test("relays only the session its process is in now, from that session's directo
       session_id: "current",
       cwd: "/work/after",
       feeder: { name: "muse", pid: MUSE_PID },
+    });
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// [LAW:carrying-cost] A log is read again only once it has been written
+// again, and then what it says now is what is relayed.
+test("relays what a session's log says once it is written again", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-muse-feed-unit-"));
+  try {
+    const { write, clock, fake, run } = feeder(root);
+    write("current", sessionLog("current", "/work/after", false));
+    void run(false);
+    await turns();
+    await clock.settle(2_000);
+    expect(fake.started()).toHaveLength(1);
+    write(
+      "current",
+      [
+        sessionLog("current", "/work/after", false),
+        line("session.name.changed", {
+          new_name: "woodland",
+          session_id: "current",
+        }),
+      ].join("\n"),
+    );
+    await clock.settle(1_000);
+    await turns();
+    const delivered = fake.started();
+    expect(delivered).toHaveLength(2);
+    expect(JSON.parse(delivered[1]!.stdin)).toMatchObject({
+      session_name: "woodland",
     });
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -157,20 +192,36 @@ test("says once that a completion's usage could not be read", async () => {
   }
 });
 
-test("names a config given relative to where the feeder started by its absolute path", () => {
-  const options = (args: readonly string[]) =>
+// [LAW:single-enforcer] Each delivery runs in its session's directory, so
+// the config the feeder was told of, by flag or by environment, reaches each
+// client by the path it names from where the feeder was started, read by
+// the rules every client's config is read by.
+test("tells each client of its config by the absolute path the feeder was told", () => {
+  const options = (args: readonly string[], env: NodeJS.ProcessEnv = {}) =>
     museFeedOptions(
       args,
       "/home/me/cfg",
-      { env: {}, home: "/home/me", tmp: "/tmp" },
+      { env, home: "/home/me", tmp: "/tmp" },
       "client.mjs",
       "node",
       [],
       async () => undefined,
       OWNER_CONTEXT,
       () => {},
-    ).configPath;
-  expect(options(["--config", "bar.json5"])).toBe("/home/me/cfg/bar.json5");
-  expect(options(["--config=/etc/bar.json5"])).toBe("/etc/bar.json5");
-  expect(options([])).toBeUndefined();
+    );
+  expect(options(["--config", "bar.json5"]).configArgs).toEqual([
+    "--config",
+    "/home/me/cfg/bar.json5",
+  ]);
+  expect(options(["--config-only=~/bar.json5"]).configArgs).toEqual([
+    "--config-only",
+    "/home/me/bar.json5",
+  ]);
+  expect(options(["--config="]).configArgs).toEqual([]);
+  expect(options(["--once"])).toMatchObject({ configArgs: [], once: true });
+  expect(options([], { CC_CANDYBAR_CONFIG: "bar.json5" }).configEnv).toBe(
+    "/home/me/cfg/bar.json5",
+  );
+  expect(options([]).configEnv).toBeUndefined();
+  expect(() => options(["--config"])).toThrow();
 });

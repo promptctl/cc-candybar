@@ -7,9 +7,11 @@
 // `payload_type` names the record and whose `payload` carries it.
 
 import { FEEDER_MARKER, MUSE_AGENT_ID } from "../agents/muse.js";
+import { sanitizePid } from "../daemon/foundations/protocol.js";
 import {
   MALFORMED_USAGE,
   modelOf,
+  NO_USAGE,
   tokenCountsOf,
   type UsageCounts,
 } from "../utils/transcript-types.js";
@@ -24,10 +26,12 @@ export interface MusePaneFacts {
 // event), split as Claude Code's transcripts split a prompt: its input is
 // the prompt tokens no cache read or wrote. The id is the log's own sequence
 // number: the daemon's usage fold dedupes by response id, and the sequence
-// is unique per completion.
+// is unique per completion. The model is the one in effect when the model
+// completed, which prices it.
 export interface MuseUsageEntry {
   readonly id: string;
   readonly timestampMs: number;
+  readonly model: string | undefined;
   readonly usage: UsageCounts;
 }
 
@@ -93,30 +97,55 @@ const MUSE_COUNTS: { readonly [Count in keyof UsageCounts]: string } = {
   cache_read_input_tokens: "cache_read_tokens",
 };
 
-// [LAW:parse-dont-validate] A completed model's usage, read by the one
-// reading of token counts every dialect shares, and split as Claude Code
-// splits a prompt: Muse counts the whole prompt as its input, the cached
-// part included, where Claude Code counts only what no cache served. Or why
-// it cannot be read: a count that is no number, or cache counts above the
-// input that holds them, which says Muse counted this input another way.
-function usageOf(
-  counts: Record_,
-  sequence: number,
-  recordedAt: unknown,
-): MuseUsageEntry | string {
-  const read = tokenCountsOf((count) => counts[MUSE_COUNTS[count]]);
+// The latest moment a Date can hold, in milliseconds either side of the epoch.
+const LAST_DATE_MS = 8.64e15;
+
+// [LAW:parse-dont-validate] A model completion, whole: its usage, read by
+// the one reading of token counts every dialect shares and split as Claude
+// Code splits a prompt (Muse counts the whole prompt as its input, the cached
+// part included, where Claude Code counts only what no cache served), when
+// it was recorded, and the model in effect. Or why it cannot be read: no
+// sequence to name it by, no moment, no counts, a count that is no number,
+// or cache counts above the input that holds them, which says Muse counted
+// this input another way.
+function completionOf(
+  envelope: Record_,
+  event: Record_,
+  model: string | undefined,
+): MuseUsageEntry | { readonly unread: string } {
+  const sequence = envelope.sequence;
+  if (typeof sequence !== "number")
+    return { unread: "a model completion has no sequence" };
+  const unread = (why: string) => ({
+    unread: `model completion ${sequence} ${why}`,
+  });
+  // Muse stamps records in microseconds since the epoch.
+  const timestampMs =
+    typeof envelope.recorded_at === "number"
+      ? Math.floor(envelope.recorded_at / 1000)
+      : NaN;
+  if (!(Math.abs(timestampMs) <= LAST_DATE_MS))
+    return unread(
+      `has no time it was recorded: ${JSON.stringify(envelope.recorded_at)}`,
+    );
+  const counts = record(event.usage);
+  const read =
+    counts === undefined
+      ? NO_USAGE
+      : tokenCountsOf((count) => counts[MUSE_COUNTS[count]]);
   if (read === MALFORMED_USAGE)
-    return `model completion ${sequence} has usage whose counts are not numbers`;
+    return unread("has usage whose counts are not numbers");
+  if (!read.stated) return unread("states no usage");
   const cached =
     read.cache_creation_input_tokens + read.cache_read_input_tokens;
   if (read.input_tokens < cached)
-    return `model completion ${sequence} counts ${read.input_tokens} input tokens, fewer than the ${cached} its cache read and wrote`;
+    return unread(
+      `counts ${read.input_tokens} input tokens, fewer than the ${cached} its cache read and wrote`,
+    );
   return {
     id: `muse-${sequence}`,
-    // Muse stamps records in microseconds since the epoch.
-    timestampMs: Math.floor(
-      (typeof recordedAt === "number" ? recordedAt : 0) / 1000,
-    ),
+    timestampMs,
+    model,
     usage: {
       input_tokens: read.input_tokens - cached,
       output_tokens: read.output_tokens,
@@ -166,7 +195,7 @@ export function parseMuseSession(lines: Iterable<string>): MuseSessionState {
       }
       case "runtime.session.route_facts": {
         state.cwd = text(inner.cwd) ?? state.cwd;
-        state.pid = typeof inner.pid === "number" ? inner.pid : state.pid;
+        state.pid = sanitizePid(inner.pid) ?? state.pid;
         const socketPath = text(inner.tmux_socket_path);
         const pane = text(inner.tmux_pane);
         if (socketPath !== undefined && pane !== undefined)
@@ -197,13 +226,9 @@ export function parseMuseSession(lines: Iterable<string>): MuseSessionState {
         // completed model reports its usage.
         const event = record(payload.event);
         if (event?.kind === "model_completed") {
-          const counts = record(event.usage);
-          const sequence = envelope.sequence;
-          if (counts !== undefined && typeof sequence === "number") {
-            const read = usageOf(counts, sequence, envelope.recorded_at);
-            if (typeof read === "string") unreadUsage.push(read);
-            else usage.push(read);
-          }
+          const read = completionOf(envelope, event, state.model?.id);
+          if ("unread" in read) unreadUsage.push(read.unread);
+          else usage.push(read);
         }
         if (payload.kind === "run") {
           const runId = text(payload.run_id);
@@ -234,7 +259,7 @@ export function translatedTranscript(state: MuseSessionState): string {
         timestamp: new Date(entry.timestampMs).toISOString(),
         message: {
           id: entry.id,
-          ...(state.model !== undefined && { model: state.model.id }),
+          ...(entry.model !== undefined && { model: entry.model }),
           usage: entry.usage,
         },
       }),

@@ -43,6 +43,20 @@ describe("parseMuseSession", () => {
     });
   });
 
+  // [LAW:parse-dont-validate] The pid finds the session's launch and is
+  // probed for its life, so only a process id is taken as one.
+  it("takes as the session's process only a pid a process can have", () => {
+    const routed = (pid: unknown) =>
+      line("runtime.session.route_facts", {
+        kind: "route_facts",
+        record: { cwd: "/work/proj/sub", pid },
+      });
+    expect(parseMuseSession([routed(0)]).pid).toBeUndefined();
+    expect(parseMuseSession([routed(-1)]).pid).toBeUndefined();
+    expect(parseMuseSession([routed(1.5)]).pid).toBeUndefined();
+    expect(parseMuseSession([...LOG, routed(2 ** 60)]).pid).toBe(4242);
+  });
+
   it("is busy between a run's started and terminal records", () => {
     const started = line("runtime.session", {
       kind: "run",
@@ -155,6 +169,7 @@ describe("usage translation", () => {
       {
         id: "muse-68",
         timestampMs: 1796805880563,
+        model: "muse-wonder-1.0",
         usage: {
           input_tokens: 293,
           output_tokens: 12,
@@ -178,6 +193,30 @@ describe("usage translation", () => {
         cache_read_tokens: 44916,
       }),
       completedWith(72, { input_tokens: "293", output_tokens: 3 }),
+      // A usage that states no counts, and one with none at all.
+      completedWith(73, {}),
+      completedWith(74, undefined),
+      // No moment to place it in a day, and one no date can hold.
+      line("runtime.session", {
+        kind: "run",
+        event: { kind: "model_completed", usage: { input_tokens: 1 } },
+      }),
+      line(
+        "runtime.session",
+        {
+          kind: "run",
+          event: { kind: "model_completed", usage: { input_tokens: 1 } },
+        },
+        { sequence: 75 },
+      ),
+      line(
+        "runtime.session",
+        {
+          kind: "run",
+          event: { kind: "model_completed", usage: { input_tokens: 1 } },
+        },
+        { sequence: 76, recorded_at: 1e20 },
+      ),
       completed,
     ]);
     expect(state.usage.map((entry) => entry.id)).toEqual(["muse-68"]);
@@ -185,7 +224,35 @@ describe("usage translation", () => {
       "model completion 70 counts 0 input tokens, fewer than the 44916 its cache read and wrote",
       "model completion 71 counts 293 input tokens, fewer than the 44916 its cache read and wrote",
       "model completion 72 has usage whose counts are not numbers",
+      "model completion 73 states no usage",
+      "model completion 74 states no usage",
+      "a model completion has no sequence",
+      "model completion 75 has no time it was recorded: undefined",
+      "model completion 76 has no time it was recorded: 100000000000000000000",
     ]);
+  });
+
+  // [LAW:one-source-of-truth] A completion is priced by the model it ran on,
+  // whatever the session runs on later.
+  it("names on each line the model in effect when it completed", () => {
+    const reconfigured = line("runtime.model_reconfigure.completed", {
+      kind: "model_reconfigure",
+      record: {
+        apply_outcome: "completed",
+        effective: { model_id: "muse-spark-2.0", display_label: "Spark" },
+      },
+    });
+    const state = parseMuseSession([
+      ...LOG,
+      completed,
+      reconfigured,
+      completedWith(69, { input_tokens: 5, output_tokens: 1 }),
+    ]);
+    expect(
+      translatedTranscript(state)
+        .split("\n")
+        .map((entry) => JSON.parse(entry).message.model),
+    ).toEqual(["muse-wonder-1.0", "muse-spark-2.0"]);
   });
 
   it("writes transcript lines the daemon's folds read", () => {

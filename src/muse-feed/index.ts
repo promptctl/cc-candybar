@@ -10,6 +10,14 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { parseArgs } from "node:util";
+import {
+  CONFIG_ENV,
+  CONFIG_FLAGS,
+  detectConfigEnv,
+  isConfigFlag,
+} from "../config-hint.js";
+import { explicitConfigPath } from "../utils/user-path.js";
 import type { Host, World } from "../host.js";
 import type { LaunchContext } from "../proc/launcher.js";
 import {
@@ -34,11 +42,15 @@ export interface MuseFeedOptions {
   // loader flags.
   readonly clientBin: string;
   readonly clientPreArgs: readonly string[];
-  // A config the deliveries name (`--config` to the client), so a Muse
-  // session can be drawn on the pane lane whatever the user's own
-  // statusline config selects. Absolute, since each delivery runs in its
-  // own session's directory.
-  readonly configPath?: string;
+  // [LAW:single-enforcer] The config the deliveries name, so a Muse session
+  // can be drawn on the pane lane whatever the user's own statusline config
+  // selects: the feeder's config flags, passed on to each client, and its
+  // CC_CANDYBAR_CONFIG, set in each client's environment. Each is read by the
+  // rules every client's config is read by and made absolute against the
+  // directory the feeder was started in, since each delivery runs in its
+  // session's directory.
+  readonly configArgs: readonly string[];
+  readonly configEnv: string | undefined;
   readonly once?: boolean;
   // The TMUX environment value for a session's pane, asked of the tmux
   // server at its socket by the process main: a Muse log names the pane
@@ -49,8 +61,9 @@ export interface MuseFeedOptions {
     paneId: string,
   ) => Promise<string | undefined>;
   // The launch context deliveries spawn under, named by the process main:
-  // the owner's own working directory and environment, so a delivery's
-  // client reads the same machine facts this feeder's process reads.
+  // the owner's own environment, so a delivery's client reads the same
+  // machine facts this feeder's process reads. Each delivery runs in its
+  // session's own directory, whatever directory this names.
   readonly launchContext: LaunchContext;
   readonly log: (level: "info" | "warn", message: string) => void;
 }
@@ -115,15 +128,13 @@ function deliver(
       // daemon reads the session's directory, and its git, from the client.
       cwd: hook.cwd,
       bin: opts.clientBin,
-      args: [
-        ...opts.clientPreArgs,
-        opts.clientEntry,
-        ...(opts.configPath !== undefined ? ["--config", opts.configPath] : []),
-      ],
-      envOverlay:
-        tmuxEnv !== undefined && paneId !== undefined
+      args: [...opts.clientPreArgs, opts.clientEntry, ...opts.configArgs],
+      envOverlay: {
+        [CONFIG_ENV]: opts.configEnv ?? null,
+        ...(tmuxEnv !== undefined && paneId !== undefined
           ? { TMUX: tmuxEnv, TMUX_PANE: paneId }
-          : { TMUX: null, TMUX_PANE: null },
+          : { TMUX: null, TMUX_PANE: null }),
+      },
       stdinInput: JSON.stringify(hook),
       category: "muse-feed.client",
     })
@@ -150,8 +161,16 @@ export async function runMuseFeed(
   const transcriptDir = transcriptDirOf(world.host);
   fs.mkdirSync(transcriptDir, { recursive: true });
   const tracked = new Map<string, Tracked>();
-  // How many of each relayed session's unread usages the log has said.
-  const unreadSaid = new Map<string, number>();
+  // Each unread usage the log has said, by its session and its reason, which
+  // names its completion.
+  const unreadSaid = new Set<string>();
+  // [LAW:carrying-cost] Each log's parse, by the size and time it was last
+  // written: a log unchanged since it was read says nothing new, so the
+  // history under the root is read once, not on every tick.
+  const parsed = new Map<
+    string,
+    { size: number; mtimeMs: number; state: MuseSessionState }
+  >();
   let ticking = false;
   const tick = async (): Promise<void> => {
     if (ticking) return; // a slow pass finishes before the next begins
@@ -159,13 +178,18 @@ export async function runMuseFeed(
     try {
       for (const file of sessionFiles(opts.sessionsRoot)) {
         const sessionId = path.basename(path.dirname(file));
-        let text: string;
+        let state: MuseSessionState;
         try {
-          text = fs.readFileSync(file, "utf8");
+          const { size, mtimeMs } = fs.statSync(file);
+          const known = parsed.get(file);
+          state =
+            known?.size === size && known.mtimeMs === mtimeMs
+              ? known.state
+              : parseMuseSession(fs.readFileSync(file, "utf8").split("\n"));
+          parsed.set(file, { size, mtimeMs, state });
         } catch {
           continue;
         }
-        const state = parseMuseSession(text.split("\n"));
         const held = tracked.get(sessionId);
         // A session is relayed while it is the one its process is in: not
         // once its log says it ended (its process may run on in the next
@@ -177,7 +201,6 @@ export async function runMuseFeed(
             ? `its process ${state.pid} has exited`
             : null;
         if (over !== null) {
-          unreadSaid.delete(sessionId);
           if (held !== undefined) {
             tracked.delete(sessionId);
             opts.log(
@@ -189,14 +212,15 @@ export async function runMuseFeed(
         }
         // [LAW:no-silent-failure] A completion whose usage could not be read
         // is missing from the bar's counts, and the log says why, once.
-        for (const reason of state.unreadUsage.slice(
-          unreadSaid.get(sessionId) ?? 0,
-        ))
+        for (const reason of state.unreadUsage) {
+          const said = `${sessionId}: ${reason}`;
+          if (unreadSaid.has(said)) continue;
+          unreadSaid.add(said);
           opts.log(
             "warn",
-            `muse-feed: session ${sessionId}: ${reason}; its tokens are not counted`,
+            `muse-feed: session ${said}; its tokens are not counted`,
           );
-        unreadSaid.set(sessionId, state.unreadUsage.length);
+        }
         // Keep the translated transcript current before delivering, so the
         // daemon's folds read this delivery's usage with the delivery.
         const transcriptPath = path.join(transcriptDir, `${sessionId}.jsonl`);
@@ -257,23 +281,9 @@ export async function runMuseFeed(
   await new Promise<void>(() => {});
 }
 
-// [LAW:parse-dont-validate] The config the deliveries name, as an absolute
-// path: a delivery's client runs in its session's directory, and the daemon
-// reads a relative `--config` against the client's, so a path the person
-// gave relative to where they started the feeder is resolved against that
-// once, here.
-const configPathOf = (
-  args: readonly string[],
-  cwd: string,
-): string | undefined => {
-  const given =
-    args.find((a) => a.startsWith("--config="))?.slice("--config=".length) ??
-    (args.indexOf("--config") === -1
-      ? undefined
-      : args[args.indexOf("--config") + 1]);
-  return given === undefined ? undefined : path.resolve(cwd, given);
-};
-
+// [LAW:parse-dont-validate] The feeder's options, from its flags. Its config
+// flags are the ones every client takes, each passed on with the path it
+// names made absolute.
 export const museFeedOptions = (
   args: readonly string[],
   // The directory the feeder was started in.
@@ -285,17 +295,31 @@ export const museFeedOptions = (
   tmuxEnvForPane: MuseFeedOptions["tmuxEnvForPane"],
   launchContext: LaunchContext,
   log: MuseFeedOptions["log"],
-): MuseFeedOptions => ({
-  sessionsRoot:
-    args
-      .find((a) => a.startsWith("--sessions-root="))
-      ?.slice("--sessions-root=".length) ?? sessionsRootOf(host),
-  configPath: configPathOf(args, cwd),
-  clientEntry,
-  clientBin,
-  clientPreArgs,
-  tmuxEnvForPane,
-  launchContext,
-  once: args.includes("--once"),
-  log,
-});
+): MuseFeedOptions => {
+  const { values, tokens } = parseArgs({
+    args: [...args],
+    options: {
+      ...CONFIG_FLAGS,
+      "sessions-root": { type: "string" },
+      once: { type: "boolean" },
+    },
+    strict: true,
+    tokens: true,
+  });
+  return {
+    sessionsRoot: values["sessions-root"] ?? sessionsRootOf(host),
+    configArgs: tokens.flatMap((token) => {
+      if (token.kind !== "option" || !isConfigFlag(token.name)) return [];
+      const named = explicitConfigPath(cwd, token.value, host.home);
+      return named === undefined ? [] : [token.rawName, named];
+    }),
+    configEnv: detectConfigEnv(host, cwd),
+    clientEntry,
+    clientBin,
+    clientPreArgs,
+    tmuxEnvForPane,
+    launchContext,
+    once: values.once ?? false,
+    log,
+  };
+};
