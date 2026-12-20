@@ -37,21 +37,32 @@ function under({ x, y }: Point) {
 // click, middle click or right click to whatever is drawn there when it
 // ends, carrying the press's pointerId and button. The mouse is pointer 1;
 // each touch is a new one, and a touch is one finger, because Chrome makes
-// no click from a gesture with two fingers down. The browser's own click
-// targeting is not exercised; the bar's is.
+// no click from a gesture with two fingers down. A release can take another
+// engine's shape instead. The browser's own click targeting is not
+// exercised; the bar's is.
 function pointers() {
   let touches = 40;
   return (at: Point, pointerType: "mouse" | "touch", button = 0) => {
     const pointerId = pointerType === "mouse" ? 1 : ++touches;
     const base = { bubbles: true, cancelable: true, composed: true, clientX: at.x, clientY: at.y, pointerId, pointerType, isPrimary: true, button };
     under(at).dispatchEvent(new PointerEvent("pointerdown", base));
-    return (type: "click" | "auxclick" | "contextmenu", init: PointerEventInit = {}) => {
+    return (type: "click" | "auxclick" | "contextmenu", init: PointerEventInit = {}, Release: typeof MouseEvent = PointerEvent) => {
       const target = under(at);
-      target.dispatchEvent(new PointerEvent(type, { ...base, detail: type === "contextmenu" ? 0 : 1, ...init }));
+      target.dispatchEvent(new Release(type, { ...base, detail: type === "contextmenu" ? 0 : 1, ...init }));
       return target;
     };
   };
 }
+
+// How a touch's click reaches the page. Chrome gives it the touch's own
+// pointer. Safari labels it the mouse (WebKit bug 282988, reopened). An
+// engine whose clicks are not yet Pointer Events sends a plain MouseEvent
+// with a click count.
+const RELEASES: readonly [string, PointerEventInit, typeof MouseEvent][] = [
+  ["Chrome", {}, PointerEvent],
+  ["Safari", { pointerId: 1, pointerType: "mouse" }, PointerEvent],
+  ["a MouseEvent engine", {}, MouseEvent],
+];
 
 // [LAW:verifiable-goals] The moving bar stays an instrument on the surface
 // Qwen uses, at a desktop width and at one narrow enough to wrap its action:
@@ -159,20 +170,23 @@ async function operate(guide: Guide, width: number) {
 
     // [LAW:no-ambient-temporal-coupling] Hold a touch on ■ Stop while the
     // session moves on to ↶ Undo, then lift it where it went down: nothing
-    // runs. A fresh tap on ↶ Undo runs it.
-    const stop = binding(display, "stop");
-    const at = middleOf(control("stop"));
-    const held = touch(at);
-    const refusal = await guide.activate(stop.url);
-    if (refusal) throw fail(refusal);
-    display = await show();
-    if (held("click").closest("button")?.dataset.action !== "undo") throw fail("↶ Undo did not take ■ Stop's place");
-    if (state.activated.length || !state.problem.includes("bar changed"))
-      throw fail("A touch held through the change ran " + JSON.stringify(state.activated));
-    state.problem = "";
-    touch(at)("click");
-    await took(binding(display, "undo").url, "A fresh tap on ↶ Undo");
-    await show();
+    // runs. A fresh tap on ↶ Undo runs it. Each engine's click does both.
+    for (const [engine, release, Release] of RELEASES) {
+      const stop = binding(display, "stop");
+      const at = middleOf(control("stop"));
+      const held = touch(at);
+      const refusal = await guide.activate(stop.url);
+      if (refusal) throw fail(refusal);
+      display = await show();
+      if (held("click", release, Release).closest("button")?.dataset.action !== "undo")
+        throw fail("↶ Undo did not take ■ Stop's place");
+      if (state.activated.length || !state.problem.includes("bar changed"))
+        throw fail(`A touch held through the change ran ${JSON.stringify(state.activated)} with ${engine}'s click`);
+      state.problem = "";
+      touch(at)("click", release, Release);
+      await took(binding(display, "undo").url, `A fresh tap on ↶ Undo with ${engine}'s click`);
+      display = await show();
+    }
 
     // Inspect: hovering highlights the placement and picking names it, with
     // no span moving and no action run.
