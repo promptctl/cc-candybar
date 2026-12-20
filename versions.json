@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1185",
+      "ref": "refs/pull/1185/merge",
+      "sha": "fe90ddf07e999f7f2885bf417bb542ab94225183",
+      "timestamp": "2026-12-20T02:37:07.359Z",
+      "commits": [
+        {
+          "sha": "fe90ddf07e999f7f2885bf417bb542ab94225183",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T19:35:07-07:00",
+          "message": "Merge 2550fb1e380aeb84b9552439bb2449b9cbd41824 into bf89cd516526322785116cbfddda30ed20916e72\n"
+        },
+        {
+          "sha": "2550fb1e380aeb84b9552439bb2449b9cbd41824",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T19:34:38-07:00",
+          "message": "fix(client): show the daemon's whole failure message on the bar\n\nBoth clients clipped the message to 60 characters. A renderer failure\nnames the renderer and the turn before its reason, so the clip kept the\nnames and cut the reason: the bar read 'renderer main~webkit: its\ncontext turn: renderer main~webki…' while the daemon had said the\nrenderer passed its memory limit.\n\nThe message is still sanitized. The clip, its mirrored constant and its\ncases are gone from both runtimes.\n\nRefs candybar-daemon-health-ajx0.0vh\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1184",
       "ref": "refs/pull/1184/merge",
       "sha": "b5b9fc2bf69e1fb31131efb8330c66ec3da382b6",
