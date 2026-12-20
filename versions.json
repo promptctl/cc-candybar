@@ -4,15 +4,29 @@
     {
       "version": "pr-1192",
       "ref": "refs/pull/1192/merge",
-      "sha": "26187ee5e75dc5a1ae925f9b876e3d6fc601e0af",
-      "timestamp": "2026-12-20T07:20:50.144Z",
+      "sha": "c240ead0dd0372d57d2f119bc0136615eaa7f1ae",
+      "timestamp": "2026-12-20T07:41:57.516Z",
       "commits": [
         {
-          "sha": "26187ee5e75dc5a1ae925f9b876e3d6fc601e0af",
+          "sha": "c240ead0dd0372d57d2f119bc0136615eaa7f1ae",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T07:19:10Z",
-          "message": "Merge 179fc4964c658deadb0db71d1561e5cd8aaccc98 into 9a5da93c3a351134b50f80dbe9769d1a4cad5fe5\n"
+          "timestamp": "2026-12-20T07:40:12Z",
+          "message": "Merge b0c7b073c655a05940bd7d2533977b5655c1bd50 into cfdb04fce44ee932229d492f9c9e21275e867db0\n"
+        },
+        {
+          "sha": "b0c7b073c655a05940bd7d2533977b5655c1bd50",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T00:39:40-07:00",
+          "message": "test(site): the moving bar's turns run on a display clock the phase holds\n\nThe earlier wait read the first draw's next change, so after the held\nclock turned it measured nothing, and a turn still raced the real timer\nthe last sample armed. The bar takes its display clock as a prop, and\nthe phase runs each timer and frame the display scheduled, so every turn\nsamples when the phase says.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
+        },
+        {
+          "sha": "7ff139e90a4076a707e014da76225bf3d3e2f63c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T00:39:35-07:00",
+          "message": "fix(site): the player watches the pointer stream for its lifetime, and a cancel retires only its own press\n\nThe press watch was tied to mounted surfaces through a ref-counted hook,\nso a surface that forgot the hook refused every pointer activation as a\nbar change. listen() now starts the one watch, the test workspace starts\nthe same watch, and an activation checked while nothing watches fails\nloudly. The latest press carries its pointer, so another pointer's cancel\nleaves it, and only a primary pointer's events move it. A click or middle\nclick counts as a pointer's by its click count, which no engine fills for\nEnter, assistive technology or click().\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
         },
         {
           "sha": "179fc4964c658deadb0db71d1561e5cd8aaccc98",
