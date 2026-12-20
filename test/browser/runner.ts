@@ -1,3 +1,4 @@
+import type { Display } from "../../site/guide-api";
 import type { AnimationClock } from "../../src/window-app/animation-scheduler";
 import { ANSWER, BINDING, LANDING, type Answer, type Command } from "./runner-wire";
 
@@ -36,6 +37,37 @@ export function send(method: string, params: object): Promise<unknown> {
 }
 
 export type Point = { x: number; y: number };
+export type Box = { left: number; right: number; top: number; bottom: number };
+
+// [LAW:one-source-of-truth] How the phases read the motion layer's light.
+// A pixel stands at its centre and a box is half-open, as pixels tile: two
+// readings on adjacent rows meet at a fractional edge, and a pixel there is
+// the reading's that holds its centre.
+export const within = (p: Point, box: Box) => p.x >= box.left && p.x < box.right && p.y >= box.top && p.y < box.bottom;
+
+// The bar's motion layer: its one direct canvas besides the prism's wake.
+export function motionLayerOf(bar: HTMLElement) {
+  const layer = bar.querySelector<HTMLCanvasElement>(":scope > canvas:not(.prism-wake)");
+  if (!layer) throw Error("The bar mounted no motion layer");
+  return layer;
+}
+
+// The light layer's painted pixels where Chrome shows them: centres in CSS
+// px from the layer's corner, and the size of one of its pixels there. Chrome
+// fits the canvas's pixels to its CSS box, whatever scale the layer drew at.
+export function litPixels(light: HTMLCanvasElement) {
+  const { width, height } = light;
+  const area = light.getBoundingClientRect();
+  const pixel = { w: area.width / width, h: area.height / height };
+  const pixels = light.getContext("2d")!.getImageData(0, 0, width, height).data;
+  const points: Point[] = [];
+  for (let i = 3; i < pixels.length; i += 4)
+    if (pixels[i]! > 0) points.push({ x: (((i >> 2) % width) + 0.5) * pixel.w, y: (Math.floor((i >> 2) / width) + 0.5) * pixel.h });
+  return { points, pixel };
+}
+
+// The text a guide's display shows, its cells' runs joined.
+export const shownOf = (display: Display) => display.lines.flat().flatMap((cell) => cell.runs.map((run) => run.text)).join("");
 
 // Trusted mouse input, as the browser makes it for a real pointer: hit
 // testing, pointer capture and the click that follows a press all happen

@@ -26,7 +26,11 @@ test.each(["production", "staging"])("a named %s recovery consumes one change ac
   expect(observeSignal({ reading: green, change: hit }, green, 400)).toBe(hit);
   expect(observeSignal({ reading: green }, green, 2000)).toBeUndefined();
   expect(observeSignal({ reading: red }, { ...green, transitions: false }, 200)).toBeUndefined();
+  // Transitions turned off end a change still in flight, whatever it reads.
+  expect(observeSignal({ reading: green, change: hit }, { ...green, transitions: false }, 300)).toBeUndefined();
   expect(observeSignal({ reading: green }, red, 300)?.kind).toBe("wash");
+  // Newer evidence takes over a change still in flight, from its own moment.
+  expect(observeSignal({ reading: green, change: hit }, red, 300)).toMatchObject({ kind: "wash", at: 300 });
   expect(observeSignal({ reading: paint("red", "tests") }, green, 200)).toBeUndefined();
   const again = observeSignal({ reading: red }, green, 2500);
   expect(again).toMatchObject({kind:"hit",at:2500});
