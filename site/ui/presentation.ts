@@ -62,13 +62,16 @@ function paint(bar: InkedBar, display: Presented, sample: Rows | undefined) {
   return true;
 }
 
-// [LAW:one-source-of-truth] React owns the spans and can replace any of
-// them on a commit, so each commit repaints the latest committed sample
-// into the spans it left. React can also keep a span across readings with
-// the same fitted text, while its last sampled glyph differs.
+// [LAW:single-enforcer] The one owner of what the spans show between
+// renders, for every display the bar draws: React owns the spans and can
+// replace any of them on a commit, so each commit repaints the latest
+// committed sample into the spans it left, or the fitted runs when there
+// is none (a display with no window, or before its first sample). React
+// can also keep a span across readings with the same fitted text, while
+// its last sampled glyph differs. An ended display still shows its last
+// sample until the next one replaces it.
 export function paintWindow(bar: InkedBar, display: Presented, player: Redraw) {
-  if (!display.window || !display.current()) return;
-  if (!paint(bar, display, display.window.painted)) player.refresh();
+  if (!paint(bar, display, display.window?.painted)) player.refresh();
 }
 
 // [LAW:no-ambient-temporal-coupling] The display owns the motion clock.

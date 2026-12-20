@@ -171,6 +171,9 @@ export function Bar({ surface, player }: Props) {
   // every commit hands the spans it left to the painter and the clock.
   const inked = useRef<InkedBar>(null);
   useLayoutEffect(() => {
+    // [LAW:types-are-the-program] A surface with cells is drawn by xterm and
+    // renders no ink spans. Its type gives cells only to a windowless display.
+    if (cells) return;
     inked.current = inkedBar(bar.current!);
     paintWindow(inked.current, display, player);
   });

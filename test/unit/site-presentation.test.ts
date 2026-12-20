@@ -153,6 +153,42 @@ test("a bar with no committed sample shows its fitted runs and is not marked sam
   expect(calls).toEqual({ refresh: 0, failed: 0 });
 });
 
+test("a windowless display after a sampled one shows its fitted runs and drops the sampled colours", () => {
+  const clock = page();
+  const target = bar(runs);
+  const spinner = display(runs, clock.now, { until: Infinity, text: (ms, i) => (i ? runs[i]!.text : " ⠙ Opus ") });
+  const { calls, player: p } = player();
+  const close = mount(clock, target, spinner.shown, p);
+  clock.refresh();
+  expect(target.sampled()).toBe(true);
+  expect(target.spans()[0]!.textContent).toBe(" ⠙ Opus ");
+
+  // A switch to a terminal renderer: React keeps the bar and its spans.
+  close();
+  const terminal: Parameters<typeof animateWindow>[2] = { window: undefined, current: () => true, lines: [runs.map(run => ({ runs: [run] }))] };
+  mount(clock, target, terminal, p);
+  expect(target.sampled()).toBe(false);
+  expect(target.spans().map(span => span.textContent)).toEqual(runs.map(run => run.text));
+  clock.refresh();
+  expect(clock.waiting()).toBe(0);
+  expect(calls).toEqual({ refresh: 0, failed: 0 });
+});
+
+test("spans a commit replaces after the display ended still show its last sample", () => {
+  const clock = page();
+  const target = bar(runs);
+  const moving = display(runs, clock.now, { until: Infinity });
+  const { calls, player: p } = player();
+  mount(clock, target, moving.shown, p);
+  clock.refresh();
+  moving.end();
+  target.replace();
+  paintWindow(target.element, moving.shown, p);
+  expect(target.spans()[0]!.ink()).toBe("hsl(16 80% 60%)");
+  expect(target.sampled()).toBe(true);
+  expect(calls).toEqual({ refresh: 0, failed: 0 });
+});
+
 test("an expired effect asks once for its settled frame, which schedules nothing", () => {
   const clock = page();
   const target = bar(runs);
