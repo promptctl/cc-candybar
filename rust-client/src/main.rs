@@ -24,6 +24,7 @@
 // when one suffices.
 
 mod attach_session;
+mod backup_statusline;
 mod deadline_stream;
 mod error_glyph;
 mod follow;
@@ -81,7 +82,15 @@ fn main() {
     // [LAW:types-are-the-program] Only Transient warrants a kick, and only
     // Ok may write the good-frame cache. Busy must report the timeout even
     // when a cached frame is available. A kick would race the live listener.
-    let output = match render(&argv, &parsed.hook_data) {
+    //
+    // [LAW:dataflow-not-control-flow] Every unanswered tick is the rows it
+    // has to show and its failure's line, joined once below. The rows are the
+    // session's saved frame where a host is starting or late, since a restart
+    // is routine and the bar keeps its shape across one, and otherwise the
+    // backup statusline drawn from this tick's hook.
+    let backup = || backup_statusline::format_backup_statusline(&parsed.hook_data);
+    let saved = || session_id.and_then(read_last_render);
+    let (rows, line) = match render(&argv, &parsed.hook_data) {
         RenderOutcome::Ok(output) => {
             let _ = io::stdout().write_all(output.as_bytes());
             if let Some(sid) = session_id {
@@ -90,27 +99,33 @@ fn main() {
             std::process::exit(0);
         }
         RenderOutcome::Transient(_cause) => match obtain_daemon_kick() {
-            KickOutcome::Kicked => session_id
-                .and_then(read_last_render)
-                .unwrap_or_else(error_glyph::format_waiting_glyph),
+            // A saved frame stands in for the starting host's own, so it
+            // carries no line; with none saved the bar says it is waiting.
+            KickOutcome::Kicked => saved().map_or_else(
+                || (backup(), error_glyph::format_waiting_glyph()),
+                |frame| (frame, String::new()),
+            ),
             // [LAW:no-silent-failure] Nothing is starting, so the waiting
             // indicator or a cached frame would promise a host that never
             // comes: the bar says what to run, and stderr says why.
             KickOutcome::Refused(refusal) => {
                 eprintln!("cc-candybar: host not started: {refusal}");
-                error_glyph::format_host_bundle_glyph(&refusal)
+                (backup(), error_glyph::format_host_bundle_glyph(&refusal))
             }
         },
         RenderOutcome::Busy => {
-            let frame = session_id.and_then(read_last_render);
             let xdg_state_home = env::var_os("XDG_STATE_HOME");
-            error_glyph::format_timeout_glyph(frame.as_deref(), xdg_state_home.as_deref())
+            (
+                saved().unwrap_or_else(backup),
+                error_glyph::format_timeout_glyph(xdg_state_home.as_deref()),
+            )
         }
         RenderOutcome::Permanent(cause) => {
             let width = error_glyph::statusline_row_width(detect_term_extents().0);
-            error_glyph::format_permanent_glyph(&cause, width)
+            (backup(), error_glyph::format_permanent_glyph(&cause, width))
         }
     };
+    let output = error_glyph::under_rows(&rows, &line);
     let _ = io::stdout().write_all(output.as_bytes());
 }
 

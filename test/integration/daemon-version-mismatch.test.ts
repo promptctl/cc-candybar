@@ -15,7 +15,7 @@ import type { ClientOutcome } from "../../src/daemon/client";
 import { exchangeOutcome } from "../../src/daemon/client-transport";
 import type { TransientOutcome } from "../../src/daemon/client-transport";
 import type { PermanentOutcome } from "../../src/daemon/foundations/protocol";
-import { planOutcome } from "../../src/outcome-plan";
+import { planOutcome, planStdout } from "../../src/outcome-plan";
 import { keyedEnvironment } from "../../src/daemon/foundations/session-env";
 
 // [LAW:behavior-not-structure] These tests assert the contract — what a
@@ -411,15 +411,22 @@ describe("planOutcome decides kick vs. no-kick per variant (kz8.5 chunk 1+4)", (
   // is the 452-corpse-spiral invariant — permanent failures must NEVER
   // trigger a kick, because the daemon will refuse the next request
   // identically and the spiral repeats.
+  //
+  // Every outcome but ok writes the backup statusline it was handed above
+  // its own line.
+  const BACKUP = "project · Model · 42% context\n";
 
   test("ok outcome returns the daemon output, no kick, no debug message", () => {
     const plan = planOutcome(
       { kind: "ok", value: "rendered statusline\n" },
       undefined,
       120,
+      BACKUP,
     );
     expect(plan.kick).toBe(false);
     expect(plan.output).toBe("rendered statusline\n");
+    // An answered tick is the bar alone.
+    expect(planStdout(plan)).toBe("rendered statusline\n");
     // The happy path carries no debug message — nothing for the caller to log.
     expect(plan.debug).toBeNull();
   });
@@ -434,9 +441,11 @@ describe("planOutcome decides kick vs. no-kick per variant (kz8.5 chunk 1+4)", (
         { kind: "transient", cause, message: "anything" },
         undefined,
         120,
+        BACKUP,
       );
       expect(plan.kick).toBe(true);
       expect(plan.output).toBe("\x1b[1mCandybar · waiting for daemon…\x1b[0m\n");
+      expect(planStdout(plan)).toBe(`${BACKUP}${plan.output}`);
       // The debug string is data, not a side effect — the caller decides
       // whether to log it.
       expect(plan.debug).toContain(`transient: ${cause}`);
@@ -455,11 +464,13 @@ describe("planOutcome decides kick vs. no-kick per variant (kz8.5 chunk 1+4)", (
       { kind: "busy", phase: "deadline", message: "request exceeded its budget" },
       stateHome,
       120,
+      BACKUP,
     );
     expect(plan).toMatchObject({
       kick: false,
       output: `\x1b[1mCandybar timed out\x1b[0m · ${command}\n`,
     });
+    expect(planStdout(plan)).toBe(`${BACKUP}${plan.output}`);
     expect(plan.debug).toContain("busy");
   });
 
@@ -471,11 +482,12 @@ describe("planOutcome decides kick vs. no-kick per variant (kz8.5 chunk 1+4)", (
       { kind: "permanent", cause: "malformed_response", message: "x" },
     ];
     for (const outcome of permanentOutcomes) {
-      const plan = planOutcome(outcome, undefined, 120);
+      const plan = planOutcome(outcome, undefined, 120, BACKUP);
       expect(plan.kick).toBe(false);
       // The output carries the diagnostic glyph rather than a blank line —
       // the user sees what went wrong directly in the statusline.
       expect(plan.output).toContain("⚠ cc-candybar:");
+      expect(planStdout(plan)).toBe(`${BACKUP}${plan.output}`);
       // The debug string spells out the cause and the no-kick decision.
       expect(plan.debug).toContain(`permanent: ${outcome.cause}`);
       expect(plan.debug).toContain("not kicking");

@@ -276,6 +276,9 @@ async function drawBarPane(
               outcome,
               world.host.env.XDG_STATE_HOME,
               process.stdout.columns,
+              // A pane follows pushed frames and is handed no hook, so it has
+              // no backup statusline to draw above a failure's line.
+              "",
             ).output,
             outcome.kind === "ok" && response.ok && "hits" in response
               ? response.hits

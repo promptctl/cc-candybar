@@ -72,6 +72,8 @@ const TS_LIMITS = "src/daemon/limits.ts";
 const RS_MAIN = "rust-client/src/main.rs";
 const RS_LAUNCH = "rust-client/src/launch.rs";
 const RS_GLYPH = "rust-client/src/error_glyph.rs";
+const TS_BACKUP = "src/render/backup-statusline.ts";
+const RS_BACKUP = "rust-client/src/backup_statusline.rs";
 const TS_LANES = "src/config/lanes.ts";
 const TS_FRAME_FOLLOW = "src/daemon/frame-follow.ts";
 // cc-extra's statusline push, vendored (scripts/vendor-cc-extra.mjs): lane B's
@@ -574,6 +576,13 @@ const CHECKS = [
       rust: lit(RS_GLYPH, new RegExp(`const ${name}: &str =\\s*(?:r#)?"(.+)"#?;`)),
     }),
   ),
+  // The backup statusline's own words; what it reads of a hook is behaviour,
+  // held by the case table both suites assert.
+  ...["BACKUP_SEPARATOR", "BACKUP_CONTEXT_SUFFIX"].map((name) => ({
+    label: `backup statusline ${name}`,
+    ts: lit(TS_BACKUP, new RegExp(`const ${name} = "(.+)";`)),
+    rust: lit(RS_BACKUP, new RegExp(`const ${name}: &str = "(.+)";`)),
+  })),
   // The code points the diagnostic sanitizer turns into spaces. The tables
   // alone would not do: a term beside the fold, in the predicate or at its one
   // use, changes the set with the tables still equal — so the second row

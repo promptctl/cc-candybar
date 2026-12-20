@@ -30,16 +30,25 @@ pub fn format_waiting_glyph() -> String {
     format!("{BOLD}{WAITING_FOR_DAEMON}{RESET}\n")
 }
 
-pub fn format_timeout_glyph(saved_frame: Option<&str>, xdg_state_home: Option<&OsStr>) -> String {
+pub fn format_timeout_glyph(xdg_state_home: Option<&OsStr>) -> String {
     // [LAW:effects-at-boundaries] Keep the log command runnable without the
     // daemon. The shell expands the user's path when they run it.
     let command = match xdg_state_home {
         Some(value) if !value.is_empty() => XDG_LOG_COMMAND,
         _ => DEFAULT_LOG_COMMAND,
     };
-    let frame = saved_frame.unwrap_or_default().trim_end_matches('\n');
-    let separator = if frame.is_empty() { "" } else { "\n" };
-    format!("{frame}{separator}{BOLD}{RENDER_TIMED_OUT}{RESET} · {command}\n")
+    format!("{BOLD}{RENDER_TIMED_OUT}{RESET} · {command}\n")
+}
+
+// [LAW:single-enforcer] What an unanswered tick writes: the rows it has to
+// show (the session's saved frame or the backup statusline), then the
+// failure's line. The one join, so no failure's line is written without them.
+// Either side can be empty, and a saved frame ends with or without a newline,
+// so the line starts a row of its own only where the rows left one open.
+pub fn under_rows(rows: &str, line: &str) -> String {
+    let open = !rows.is_empty() && !rows.ends_with('\n') && !line.is_empty();
+    let separator = if open { "\n" } else { "" };
+    format!("{rows}{separator}{line}")
 }
 
 // [LAW:one-type-per-behavior] Mirrors formatHostBundleGlyph in
@@ -168,7 +177,7 @@ fn neutralized(ch: char) -> bool {
 
 // Sanitize controls to spaces, collapse whitespace runs to one space, trim
 // both ends — one pass, mirroring the TS sanitizeText.
-fn sanitize(s: &str) -> String {
+pub(crate) fn sanitize(s: &str) -> String {
     let mut sanitized = String::new();
     let mut gap = false;
     for raw in s.chars() {
