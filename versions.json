@@ -4,15 +4,22 @@
     {
       "version": "pr-1186",
       "ref": "refs/pull/1186/merge",
-      "sha": "10a589b1cc974d7bdef67bb41c101e79bab36f25",
-      "timestamp": "2026-12-20T03:46:44.756Z",
+      "sha": "a3e37a05e1ee525a712351e86b50f90d84c8a69c",
+      "timestamp": "2026-12-20T04:01:55.616Z",
       "commits": [
         {
-          "sha": "10a589b1cc974d7bdef67bb41c101e79bab36f25",
+          "sha": "a3e37a05e1ee525a712351e86b50f90d84c8a69c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T20:45:09-07:00",
-          "message": "Merge 2dc0b4a173cd3035bd92c476824b6e2a308e109e into 18c19169094f8948e80c5019524cf3f219cfa9fc\n"
+          "timestamp": "2026-12-20T04:00:25Z",
+          "message": "Merge 4ca1f6b287951caed219ad805e574fc206f9e5ea into 18c19169094f8948e80c5019524cf3f219cfa9fc\n"
+        },
+        {
+          "sha": "4ca1f6b287951caed219ad805e574fc206f9e5ea",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T21:00:14-07:00",
+          "message": "fix(site): repaint the guide's bar when a settled change replaces its spans\n\nA linked cell's button is keyed by whether it is available, so a settled\nchange mid-motion replaced its spans while the painter kept writing to the\ndetached ones. Those cells froze in their fitted colour on no background.\nThe painter now re-runs on that change, and the Chrome step disables an\naction mid-motion to prove it.\n\nThe painter no longer watches the tab's visibility. A hidden tab already\nends the display's lifetime and the player draws a new display on return,\nso its listener, its hidden guard and its return refresh duplicated that.\nA frame callback now reports any failure to the bar's warning, every mount\npaints through one path, and every path returns a cleanup.\n\nThe colour mapping gets its own unit test, so the Chrome step can use it as\nits oracle and still ask only whether Chrome shows the painted colours.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
         },
         {
           "sha": "2dc0b4a173cd3035bd92c476824b6e2a308e109e",
