@@ -4,7 +4,7 @@
 // runs (src/renderer/main.ts).
 
 import { linksOf } from "../../scripts/lib/drive-bar";
-import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_GLYPH } from "../../src/config/glyph-library";
 import { placementSeedOf } from "../../src/config/layout-ops";
 import { parseClick } from "../../src/daemon/click-reading";
 import { publishingFrames } from "../../src/daemon/foundations/frame-publication";

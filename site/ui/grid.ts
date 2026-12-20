@@ -1,6 +1,7 @@
 import type { Terminal } from "@xterm/xterm";
 import type { Projection } from "../../src/window-app/impact";
 import type { Cell, Display, Fragment } from "../guide-api";
+import { snapshot } from "./snapshot";
 import { sealed, Segment } from "@promptctl/rich-js";
 import {
   pictureOfCells,
@@ -118,6 +119,9 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
   }
   return {
     display,
+    // [LAW:single-enforcer] Projection and input must both belong to the
+    // displayed grid. A single live renderer can supply many such grids.
+    current: () => displayed() && display.current(),
     visible,
     top,
     // [LAW:types-are-the-program] Reserved window rows have no xterm ink.
@@ -138,3 +142,5 @@ export function hitMap(term: Terminal, grid: HTMLElement, display: Display, firs
 }
 
 export type HitMap = ReturnType<typeof hitMap>;
+export const createViewport = () => snapshot<HitMap | null>(null);
+export type Viewport = ReturnType<typeof createViewport>;

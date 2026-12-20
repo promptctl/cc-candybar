@@ -7,7 +7,7 @@ import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-vali
 import { linksOf } from "../../src/click/read";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import type { StyleSet } from "../../src/themes/policy";
-import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_GLYPH } from "../../src/config/glyph-library";
 import {
   configureMember,
   EDIT_CONFIGURE_KEY,

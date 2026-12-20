@@ -178,10 +178,8 @@ export function rendererDescription(name: Renderer): string {
       : "Draw the live bar in this page at display speed"
     : RENDERERS[name].about;
 }
-// The setting that holds a session's renderer, and the glyph that marks it
-// wherever the bar names it.
+// The setting that holds a session's renderer.
 export const RENDERER_SETTING = "renderer";
-export const RENDERER_GLYPH = "📺";
 
 // [LAW:types-are-the-program] The renderer whose frames each lane carries. For
 // each lane the type admits only the one renderer the table above draws

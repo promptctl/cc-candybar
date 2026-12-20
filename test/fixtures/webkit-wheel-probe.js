@@ -5,6 +5,7 @@ const tally = {
   samples: 0,
   changed: 0,
   views: 0,
+  notices: 0,
   frames: 0,
   frameBytes: 0,
   expectedCharacterDataChanges: {},
@@ -267,6 +268,10 @@ window.CandybarRenderer = {
   windowEngineOf(ports) {
     const engine = original.windowEngineOf({
       ...ports,
+      changed(session, leaving) {
+        tally.notices++;
+        ports.changed(session, leaving);
+      },
       send(line) {
         const message = JSON.parse(line);
         const reply = message.output?.reply;

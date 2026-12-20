@@ -18,6 +18,7 @@ import type { Particle } from "../../src/render/metal";
 import { PACKAGE_VERSION } from "../../src/version";
 import type { Display, Examples, Guide } from "../guide-api";
 import { Bar } from "./bar";
+import { pageBar } from "./controls";
 import { download } from "./download";
 import { fit, type Fit, scenario, settings } from "./motion-fit";
 import { EVENTS, type EventName, mount, playhead } from "./motion-player";
@@ -47,7 +48,7 @@ function Live({ guide, source, columns }: { guide: Guide; source: string; column
   }, [display]);
   return (
     <div className="live-motion web-bar">
-      {display && <Bar display={display} player={player} />}
+      {display && <Bar surface={pageBar(display)} player={player} />}
       <small role="status">{note}</small>
     </div>
   );

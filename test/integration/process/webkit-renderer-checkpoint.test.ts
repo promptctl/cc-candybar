@@ -2,7 +2,6 @@
 // measured screen rectangle. The private daemon and both engines are packaged.
 import fs from "node:fs";
 import path from "node:path";
-import { gzipSync } from "node:zlib";
 import { daemonArgs } from "../../../src/daemon/acquire";
 import { linksOf } from "../../../src/click/read";
 import { textOf } from "../../../src/render/frame";
@@ -21,7 +20,7 @@ import {
   spawnDaemonWithEnv,
 } from "../../helpers/spawn-isolated-daemon";
 import { TEST_ENV } from "../../helpers/session-environment";
-import { sessionProbe } from "../../helpers/stage-window-replay";
+import { sessionProbe } from "../../helpers/session-probe";
 import { atTestEnd, eventually, testDir } from "../../helpers/test-end";
 import { windowTerminal } from "../../helpers/window-terminal";
 
@@ -46,8 +45,7 @@ testWithVisiblePanels(
     fs.mkdirSync(evidence, { recursive: true });
     const { bundle, probe } = stagePanelWithCover(
       root,
-      sessionProbe("window-session") +
-        "\nCandybarSession.captureWindowSession();",
+      sessionProbe() + "\nCandybarSession.captureWindowSession();",
     );
     const config = path.join(root, "window.json"),
       remoteConfig = path.join(root, "remote.json");
@@ -238,12 +236,6 @@ testWithVisiblePanels(
       if (owner?.kind !== "process") throw Error("Missing renderer " + name);
       return owner.memory.pid;
     };
-    const saveCapture = (label: string, live: unknown) => {
-      fs.writeFileSync(
-        path.join(evidence, label + ".json.gz"),
-        gzipSync(JSON.stringify(live)),
-      );
-    };
     const fresh = async (marker: string) => {
       const frame = await draw(marker);
       expect(textOf(frame)).toContain(marker);
@@ -304,11 +296,13 @@ testWithVisiblePanels(
         "on a 100-column statusline",
       );
       await status("resized", narrow);
+      // A statusline nobody can see is no place for a panel: native orders it
+      // out under a whole cover, as it does when the terminal leaves.
       await place({ state: "covered" });
       const covered = await box(
         original,
-        (b) => b.covered,
-        "cover above the real bar in WindowServer",
+        (b) => !b.visible,
+        "a whole cover orders the panel out",
       );
       await fresh(original);
       await status("covered", covered);
@@ -325,13 +319,6 @@ testWithVisiblePanels(
         original,
         (b) => b.visible && !b.covered,
         "uncovered and shown",
-      );
-      saveCapture(
-        "before-detach",
-        await probe(
-          original,
-          'return opener.recordedSession("before-detach",window)',
-        ),
       );
       await term.detach();
       await fresh(original);
@@ -447,7 +434,7 @@ testWithVisiblePanels(
       await eventually(
         async () => {
           // The sibling can become ready before its first paint. Check ownership
-          // and take the checkpoint in one browser task, before visibility changes.
+          // in one browser task, before visibility changes.
           const observation = (await probe(
             "successor-only",
             `
@@ -467,7 +454,7 @@ testWithVisiblePanels(
               e.command?.kind === "panelState" && e.command.session === "sibling").at(-1)?.command;
             const siblingSettled = sibling?.state === "ready"
               ? painted("sibling", "sibling-only")
-              : sibling?.state === "hidden" && sibling.reason === "Panel is fully obscured" &&
+              : sibling?.state === "covered" && sibling.reason === "Panel is fully obscured" &&
                 !frames.some(f => f.session === "sibling");
             if (siblingSettled &&
                 displayed("sibling", "sibling-only") &&
@@ -475,19 +462,18 @@ testWithVisiblePanels(
                 painted("after-clear", "successor-only") &&
                 !painted("after-clear", "sibling-only") &&
                 !painted("sibling", "successor-only")) {
-              return {capture: opener.recordedSession("after-quit", window)};
+              return {settled: true};
             }
             return {waiting: {
               children, sibling,
               frames: frames.slice(-8).map(f => ({session: f.session, text: text(f).slice(0, 200)}))
             }};
           `,
-          )) as { capture: unknown } | { waiting: unknown };
+          )) as { settled: true } | { waiting: unknown };
           if ("waiting" in observation) {
             lastOwnershipObservation = observation.waiting;
             return false;
           }
-          saveCapture("after-quit", observation.capture);
           return true;
         },
         () =>

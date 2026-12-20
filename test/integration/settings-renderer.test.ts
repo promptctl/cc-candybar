@@ -19,7 +19,7 @@ import { RENDERER_HELP } from "../../src/help-text";
 import { PER_RENDERER } from "../../src/config/globals-fields";
 import { ANIMATION_SPEED_NAMES } from "../../src/themes/policy";
 import { globalsFor } from "../../scripts/lib/draw-fixtures/selection";
-import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_GLYPH } from "../../src/config/glyph-library";
 import {
   SID,
   TWO_SEGMENT_ROOT,

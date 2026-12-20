@@ -1,4 +1,5 @@
-import { ABOUT_BUTTON, debugSampleLabel } from "../../src/config/about-labels";
+import { debugSampleLabel } from "../../src/config/about-labels";
+import { ABOUT_GLYPH as ABOUT_BUTTON, DEBUG_CLOSED_GLYPH } from "../../src/config/glyph-library";
 import { debugSampleName } from "../../src/config/reserved-names";
 import { probeGuide } from "../helpers/pages-site";
 
@@ -7,7 +8,7 @@ jest.setTimeout(60_000);
 test("Inspect explains a Debug sample from the declaration that drew it", () => {
   return probeGuide(`
     use("session", 27);
-    for (const label of ["🍫", "${ABOUT_BUTTON}", "Debug ▸", "+16"]) {
+    for (const label of ["🍫", "${ABOUT_BUTTON}", ${JSON.stringify(DEBUG_CLOSED_GLYPH)}, "+16"]) {
       const display = await until(label);
       const item = display.lines.flat().find(c => c.link && c.runs.map(r => r.text).join("").includes(label));
       assert.ok(item, "no " + label + " on " + text(display));

@@ -46,7 +46,7 @@ While the tmux pane is followed, Claude Code's own statusline shows one small ro
 
 While a lane draws the bar, the lane is where it moves, so Claude Code's statusline draws it without running effects: polled between the lane's frames, they would only jump. Such a frame leaves the session's one motion as it stands and never counts as newer than a lane frame, because the host confirms frames in any order: a statusline frame that handed back the motion it read, or that outranked a lane frame drawn before it but confirmed after, would rewind the lane's loops.
 
-WebKit can request rows before its first visible frame. Waiting until the window shows, or deriving the request from the current rectangle, lets a short footer constrain its own replacement. A window-session capture records its temporary pipe path as part of the source's identity, so captures taken under different temporary directories differ.
+WebKit can request rows before its first visible frame. Waiting until the window shows, or deriving the request from the current rectangle, lets a short footer constrain its own replacement.
 
 ## Strips
 

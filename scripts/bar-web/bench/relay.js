@@ -32,9 +32,12 @@ const send = window.bindRenderer({
       });
     pressFor.set(source.attachment, press);
     press();
-    return () => {
-      pressFor.delete(source.attachment);
-      child.document.body.replaceChildren();
+    return {
+      update() {},
+      dispose() {
+        pressFor.delete(source.attachment);
+        child.document.body.replaceChildren();
+      },
     };
   },
 });

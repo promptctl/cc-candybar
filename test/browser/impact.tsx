@@ -3,9 +3,10 @@ import { createRoot } from "react-dom/client";
 import type { Guide } from "../../site/guide-api";
 import { windowRows } from "../../site/ui/presentation";
 import { Bar } from "../../site/ui/bar";
+import { pageBar } from "../../site/ui/controls";
 import { openConsole } from "../../site/ui/console";
 import { Player } from "../../site/ui/player";
-import type { HitMap } from "../../site/ui/grid";
+import { createViewport, type HitMap } from "../../site/ui/grid";
 import {
   graphical,
   mountImpact,
@@ -76,7 +77,7 @@ export async function fitted(
         throw Error(message);
       },
     );
-    flushSync(() => root.render(<Bar display={display} player={player} />));
+    flushSync(() => root.render(<Bar surface={pageBar(display)} player={player} />));
     const live = host.querySelector<HTMLElement>(".bar")!;
     const projection = graphical(live, windowRows(display));
     if (!projection) throw Error("Graphical fit failed");
@@ -100,22 +101,19 @@ export async function fitted(
     project: NonNullable<HitMap["cells"]>["project"];
     projection: Projection;
   }>();
-  const shell = openConsole(
-    terminal,
-    async () => {},
-    () => {},
-    () => {},
-    (map) => {
-      if (map?.display !== display) return;
-      if (!map.cells) return ready.reject(Error("No displayed Juiced rows"));
-      const projection = map.cells.project();
-      if (!projection) return ready.reject(Error("Juiced paint expired"));
-      ready.resolve({ visible: map.visible, project: map.cells.project, projection });
-    },
-  );
+  const viewport = createViewport();
+  const shell = openConsole(terminal, async () => {}, () => {}, () => {}, viewport);
+  const stop = viewport.subscribe(() => {
+    const map = viewport.get();
+    if (map?.display !== display) return;
+    if (!map.cells) return ready.reject(Error("No displayed Juiced rows"));
+    const projection = map.cells.project();
+    if (!projection) return ready.reject(Error("Juiced paint expired"));
+    ready.resolve({ visible: map.visible, project: map.cells.project, projection });
+  });
   shell.begin();
   shell.draw({ display, time: null, width }, false, width);
-  const { visible, project, projection } = await ready.promise;
+  const { visible, project, projection } = await ready.promise.finally(stop);
   const rows = terminal.querySelector(".xterm-rows")!;
   const live = rows.children[rows.childElementCount - visible] as HTMLElement;
   return {
@@ -125,6 +123,7 @@ export async function fitted(
     remove() {
       shell.close();
       host.remove();
+      if (viewport.get()) throw Error("The closed terminal still owns controls");
     },
   };
 }

@@ -483,7 +483,7 @@ extension WindowPanelAvailability {
         availability = try fields.decode(WindowAvailability.self, forKey: .availability)
     }
 }
-enum WindowPanelStateState: String, Codable { case ready, hidden, unavailable }
+enum WindowPanelStateState: String, Codable { case ready, covered, hidden, unavailable }
 struct WindowPanelState: Codable, Equatable {
     let generation: String
     let attachment: String

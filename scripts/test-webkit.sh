@@ -30,17 +30,6 @@ sh bar-window-native/tests/direct-panel/build.sh "$out/candybar-test-panel"
     echo "Testing the renderer, including a 30-second control and two minutes of animation."
     CANDYBAR_TEST_PANEL_BINARY="$out/candybar-test-panel" \
     CANDYBAR_CHECKPOINT_DIR="$out/live-checkpoint" \
-    CANDYBAR_SESSION_CAPTURE="$out/window-session.json.gz" \
     CANDYBAR_WINDOW_METRICS_DIR="$out/window-metrics" \
         pnpm test:process --runInBand --testPathPatterns=webkit-renderer
 )
-
-# [LAW:no-ambient-temporal-coupling] A prior shell export must not substitute
-# another recording for the checked-in fixture or this run's checkpoints.
-unset CANDYBAR_REPLAY_INPUT CANDYBAR_CHECKPOINT_DIR
-echo "Replaying the checked-in fixture and live checkpoints in Chrome."
-CANDYBAR_CHECKPOINT_DIR="$out/live-checkpoint" \
-    pnpm test:process --runInBand --testPathPatterns=window-session-replay
-echo "Replaying the new window recording in Chrome."
-CANDYBAR_REPLAY_INPUT="$out/window-session.json.gz" \
-    pnpm test:process --runInBand --testPathPatterns=window-session-replay

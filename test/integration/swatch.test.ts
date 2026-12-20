@@ -25,7 +25,8 @@ import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { DEFAULT_DSL_CONFIG } from "../../src/config/default-dsl-config";
 import { DECOR_HUES } from "../../src/themes/decor";
 import { resolvedStyle } from "../../src/render/rich-theme";
-import { swatch, SWATCH_GLYPH } from "../../src/render/swatch";
+import { swatch } from "../../src/render/swatch";
+import { SWATCH_GLYPH } from "../../src/config/glyph-library";
 import { instantOf } from "../../src/utils/instant";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 

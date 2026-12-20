@@ -1,57 +1,144 @@
 import AppKit
 
 enum PanelOrder: Equatable {
-    case floating, relative(alreadyPlaced: Bool), hidden, unavailable
+    // `statuslineCovered`: normal windows above the terminal cover all of the statusline.
+    case floating, relative(alreadyPlaced: Bool), statuslineCovered, hidden, unavailable
 
     // WindowServer supplies front-to-back order. A sibling session's panel can
     // sit between us and the terminal without either session needing to move.
-    static func resolve(windows: [[String: Any]]?, terminal: CGWindowID, panel: CGWindowID,
+    // `area` is the statusline the panel covers, in WindowServer coordinates.
+    static func resolve(windows: [[String: Any]]?, terminal: CGWindowID, panel: CGWindowID, area: CGRect,
                         isHelper: (pid_t) -> Bool) -> PanelOrder {
         guard let windows else { return .unavailable }
-        var sawPanel = false
-        var windowAboveTerminal = false
-        var windowBetween = false
+        // [LAW:one-source-of-truth] Neighbours in normal-window order
+        // have the same number of ordinary windows above them.
+        var above = 0
+        var abovePanel: Int?
+        var covers = [CGRect]()
         for row in windows {
             guard let id = row[kCGWindowNumber as String] as? CGWindowID else { continue }
             if id == terminal {
-                if !windowAboveTerminal { return .floating }
-                return .relative(alreadyPlaced: sawPanel && !windowBetween)
+                if above == 0 { return .floating }
+                // [LAW:types-are-the-program] Rows that normal windows hide are
+                // no place for a panel. Ordered out, it costs nothing and shows
+                // nothing stale. Anything else that hides an ordered-in panel,
+                // such as a sibling session's panel, is read from its occlusion.
+                if area.isHidden(by: covers) { return .statuslineCovered }
+                return .relative(alreadyPlaced: abovePanel == above)
             }
-            if id == panel { sawPanel = true; continue }
+            if id == panel { abovePanel = above; continue }
             guard row[kCGWindowLayer as String] as? Int == NSWindow.Level.normal.rawValue,
                   let pid = row[kCGWindowOwnerPID as String] as? pid_t, !isHelper(pid) else { continue }
-            windowAboveTerminal = true
-            if sawPanel { windowBetween = true }
+            // Every such window stands above the terminal and orders the panel.
+            // Only opaque windows with known bounds can hide every pixel.
+            above += 1
+            if let alpha = row[kCGWindowAlpha as String] as? Double, alpha == 1,
+               let bounds = row[kCGWindowBounds as String] as? NSDictionary,
+               let frame = CGRect(dictionaryRepresentation: bounds) { covers.append(frame) }
         }
         return .hidden
     }
 }
 
+extension CGRect {
+    // AppKit puts the origin at the primary display's bottom-left corner and
+    // WindowServer at its top-left. The flip is its own inverse.
+    func flipped(within primary: CGRect) -> CGRect {
+        CGRect(x: minX, y: primary.maxY - maxY, width: width, height: height)
+    }
+
+    // Whether the union of `windows` leaves no point of this rectangle showing.
+    func isHidden(by windows: [CGRect]) -> Bool {
+        windows.reduce([self]) { showing, window in showing.flatMap { $0.outside(window) } }.isEmpty
+    }
+
+    // The parts of this rectangle outside `window`: at most a band above and
+    // below it and one on each side.
+    private func outside(_ window: CGRect) -> [CGRect] {
+        let cut = intersection(window)
+        guard !cut.isEmpty else { return [self] }
+        return [CGRect(x: minX, y: minY, width: width, height: cut.minY - minY),
+                CGRect(x: minX, y: cut.maxY, width: width, height: maxY - cut.maxY),
+                CGRect(x: minX, y: cut.minY, width: cut.minX - minX, height: cut.height),
+                CGRect(x: cut.maxX, y: cut.minY, width: maxX - cut.maxX, height: cut.height)]
+            .filter { !$0.isEmpty }
+    }
+}
+
+// [LAW:types-are-the-program] Only a return asks the page for a drawing.
+// A panel already ordered in behind another panel owes no reply.
+enum PanelPresence {
+    case ready, obscured, returning(drawn: () -> Void), hidden(String), unavailable(String)
+
+    var message: (state: WindowPanelStateState, reason: String) {
+        switch self {
+        case .ready: return (.ready, "")
+        case .obscured: return (.covered, "Panel is fully obscured")
+        case .returning: return (.covered, "Panel is returning")
+        case let .hidden(reason): return (.hidden, reason)
+        case let .unavailable(reason): return (.unavailable, reason)
+        }
+    }
+}
+
+// [LAW:types-are-the-program] A change from A to B and back to A still
+// needs the last fit. Only its reply can release the panel for placement.
+final class PanelFit {
+    typealias Send = (WindowMetrics, @escaping () -> Void) -> Void
+    private enum State: Equatable { case unmeasured, fitting(CGSize, UUID), fitted(CGSize) }
+    private var state = State.unmeasured
+    private let send: Send
+
+    init(_ send: @escaping Send) { self.send = send }
+
+    func ready(_ cell: CGSize, realign: @escaping () -> Void) -> Bool {
+        switch state {
+        case .fitted(cell): return true
+        case .fitting(cell, _): return false
+        default:
+            let request = State.fitting(cell, UUID())
+            state = request
+            send(WindowMetrics(height: cell.height, width: cell.width)) { [weak self] in
+                guard let self, self.state == request else { return }
+                self.state = .fitted(cell)
+                realign()
+            }
+            return false
+        }
+    }
+}
+
 final class PanelStacking {
+    // [LAW:types-are-the-program] How far the page has come toward the panel's
+    // next return. An ordered-out panel still holds the picture it left with,
+    // so it is ordered in only once its page has drawn the latest one.
+    private enum Return: Equatable { case unasked, drawing(UUID), drawn }
+
     private let panel: NSPanel
-    private let report: (String, String) -> Void
+    private let fit: PanelFit
+    private let report: (PanelPresence) -> Void
     private let executable = NSRunningApplication.current.executableURL
     private var timer: Timer?
-    private var target: CGWindowID?
-    private var presented = false
-    private var contentReady = false
+    private var target: (terminal: CGWindowID, area: CGRect)?
+    private var comeback = Return.unasked
 
-    init(_ panel: NSPanel, report: @escaping (String, String) -> Void) {
+    init(_ panel: NSPanel, fit: PanelFit, report: @escaping (PanelPresence) -> Void) {
         self.panel = panel
+        self.fit = fit
         self.report = report
     }
     deinit { timer?.invalidate() }
 
-    func framePresented() {
-        guard !presented, target != nil else { return }
-        presented = true
-        refresh()
-    }
-
-    func attach(to terminal: CGWindowID, contentReady: Bool = false) {
-        self.contentReady = contentReady
-        guard target != terminal else { return }
-        target = terminal
+    // `area` is where the panel sits, in WindowServer coordinates.
+    func attach(to terminal: CGWindowID, area: CGRect, cell: CGSize, realign: @escaping () -> Void) {
+        // [LAW:no-ambient-temporal-coupling] Neither an earlier drawing
+        // reply nor the ordering timer can show a grid still being fitted.
+        guard fit.ready(cell, realign: realign) else {
+            hide()
+            return report(.hidden("Fitting terminal cells"))
+        }
+        if let target, target == (terminal, area) { return }
+        target = (terminal, area)
         refresh()
         if timer == nil {
             // Raises do not always change the focused window or deliver AX events.
@@ -66,42 +153,59 @@ final class PanelStacking {
         timer?.invalidate()
         timer = nil
         target = nil
-        contentReady = false
-        presented = false
+        leave()
+    }
+
+    private func leave() {
         if panel.isVisible { panel.orderOut(nil) }
+        comeback = .unasked
     }
 
     private func refresh() {
         guard let target else { return }
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-        let order = PanelOrder.resolve(windows: windows as? [[String: Any]], terminal: target,
-                                       panel: CGWindowID(panel.windowNumber)) { pid in
+        let order = PanelOrder.resolve(windows: windows as? [[String: Any]], terminal: target.terminal,
+                                       panel: CGWindowID(panel.windowNumber), area: target.area) { pid in
             guard let executable = self.executable else { return false }
             return NSRunningApplication(processIdentifier: pid)?.executableURL == executable
         }
         switch order {
-        case .floating:
-            if (presented || contentReady) && (panel.level != .floating || !panel.isVisible) {
-                panel.level = .floating
-                panel.orderFrontRegardless()
-            }
+        case .floating: show(.floating, placed: true) { $0.orderFrontRegardless() }
         case let .relative(alreadyPlaced):
-            if (presented || contentReady) && (panel.level != .normal || !alreadyPlaced || !panel.isVisible) {
-                panel.level = .normal
-                panel.order(.above, relativeTo: Int(target))
+            show(.normal, placed: alreadyPlaced) { $0.order(.above, relativeTo: Int(target.terminal)) }
+        case .statuslineCovered: depart(.hidden("Claude's statusline is covered by another window"))
+        case .hidden: depart(.hidden("Terminal window is off screen"))
+        case .unavailable: depart(.unavailable("WindowServer could not read window order"))
+        }
+    }
+
+    private func depart(_ presence: PanelPresence) {
+        leave()
+        report(presence)
+    }
+
+    private func show(_ level: NSWindow.Level, placed: Bool, order: (NSPanel) -> Void) {
+        let visible = panel.isVisible
+        if !visible {
+            switch comeback {
+            case .unasked:
+                let request = Return.drawing(UUID())
+                comeback = request
+                return report(.returning { [weak self] in
+                    guard let self, self.comeback == request else { return }
+                    self.comeback = .drawn
+                    self.refresh()
+                })
+            case .drawing: return
+            case .drawn: comeback = .unasked
             }
-        case .hidden, .unavailable:
-            if panel.isVisible { panel.orderOut(nil) }
-            presented = false
-            if order == .hidden { report("hidden", "Terminal window is off screen") }
-            else { report("unavailable", "WindowServer could not read window order") }
-            return
         }
-        // [LAW:effects-at-boundaries] Native occlusion, not NSWindow.isVisible, decides whether the child can present pixels.
-        guard panel.occlusionState.contains(.visible) else {
-            report("hidden", "Panel is fully obscured")
-            return
+        if !visible || !placed || panel.level != level {
+            panel.level = level
+            order(panel)
         }
-        report("ready", "")
+        // [LAW:effects-at-boundaries] An ordered-in panel can be occluded. Its page keeps the pixels
+        // current without running the animation clock.
+        report(panel.occlusionState.contains(.visible) ? .ready : .obscured)
     }
 }

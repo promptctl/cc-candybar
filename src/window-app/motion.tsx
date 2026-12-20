@@ -353,20 +353,22 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
   };
 }
 
-export function MotionLayer({
-  runs,
-  surface,
-  lifetime,
-}: {
-  runs: readonly PanelRun[];
-  lifetime?: AbortSignal;
-  surface: Surface;
-}) {
+// [LAW:types-are-the-program] A frozen panel keeps the bitmap that the
+// handoff copies. Its observers and animation end at the freeze.
+type MotionSource =
+  | { surface: "page"; lifetime?: AbortSignal }
+  | { surface: "panel"; phase: "live" | "frozen" };
+
+export function MotionLayer(
+  props: MotionSource & { runs: readonly PanelRun[] },
+) {
+  const { runs, surface } = props;
+  const lifetime = props.surface === "page" ? props.lifetime : props.phase;
   const canvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<ReturnType<typeof mount> | null>(null);
   const active = runs.some((run) => motionOf(run));
   useLayoutEffect(() => {
-    if (!active) return;
+    if (!active || lifetime === "frozen") return;
     const mounted = mount(canvas.current!, surface);
     layer.current = mounted;
     return () => {

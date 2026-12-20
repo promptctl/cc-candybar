@@ -4,7 +4,7 @@ import path from "node:path";
 import JSON5 from "json5";
 import { linksOf, startBar, type Bar } from "../../scripts/lib/drive-bar";
 import { BAR_SESSION_ID } from "../../scripts/lib/hook-data";
-import { DOOR_GLYPH } from "../../src/config/disclosure";
+import { DOOR_GLYPH } from "../../src/config/glyph-library";
 import { effectsOf } from "../../src/click/read";
 import {
   placementSettingKey,

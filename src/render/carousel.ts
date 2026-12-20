@@ -1,3 +1,4 @@
+import { CAROUSEL_PREV, CAROUSEL_NEXT } from "../config/glyph-library.js";
 // [LAW:one-type-per-behavior] A `{{ carousel "apply" "open" "label" }}` is the
 // picker's other shape over the SAME thing: one option-domain action, its
 // resolved members, its gated click (brandon-theme-picker-bgw.ef6). It is the
@@ -41,9 +42,6 @@ import {
 import { labelPaint } from "./option-paint.js";
 import { stepOffset } from "./option-ring.js";
 import { assemble, requireOptionKind, type OptionAction } from "./picker.js";
-
-export const CAROUSEL_PREV = "◀";
-export const CAROUSEL_NEXT = "▶";
 
 export function renderCarousel(
   applyName: string,
