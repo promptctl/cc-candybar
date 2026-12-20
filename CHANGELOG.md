@@ -1,3 +1,9 @@
+## [1.304.11](https://github.com/promptctl/cc-candybar/compare/v1.304.10...v1.304.11) (2026-12-20)
+
+### Bug Fixes
+
+* **inspect:** Live follows the latest frame offscreen, and an author copies a moving /health from the Qwen page and it moves in a fresh project and a terminal ([#1200](https://github.com/promptctl/cc-candybar/issues/1200)) ([29863d9](https://github.com/promptctl/cc-candybar/commit/29863d931e7e11722f94213a14a72d9418f4bac2))
+
 ## [1.304.10](https://github.com/promptctl/cc-candybar/compare/v1.304.9...v1.304.10) (2026-12-20)
 
 ### Bug Fixes
