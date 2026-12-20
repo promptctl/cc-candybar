@@ -4,15 +4,22 @@
     {
       "version": "pr-1186",
       "ref": "refs/pull/1186/merge",
-      "sha": "6034382ae9a38059b4967aca729f72f9aa662f34",
-      "timestamp": "2026-12-20T04:37:10.513Z",
+      "sha": "b09ab90fff3d6b8af9551b9f07c7ee7ef38e1957",
+      "timestamp": "2026-12-20T04:48:58.724Z",
       "commits": [
         {
-          "sha": "6034382ae9a38059b4967aca729f72f9aa662f34",
+          "sha": "b09ab90fff3d6b8af9551b9f07c7ee7ef38e1957",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T04:35:32Z",
-          "message": "Merge 22011ccbc1de7d05c60184507e2323ba4d9bf886 into 18c19169094f8948e80c5019524cf3f219cfa9fc\n"
+          "timestamp": "2026-12-20T04:47:39Z",
+          "message": "Merge 1d935ced458c3cb7811ae5ca83e89c14f0dea8d8 into 18c19169094f8948e80c5019524cf3f219cfa9fc\n"
+        },
+        {
+          "sha": "1d935ced458c3cb7811ae5ca83e89c14f0dea8d8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T21:47:28-07:00",
+          "message": "docs(site): say where a bar's cells come from, not that a type guarantees it\n\nThe citation I added in the last commit claimed a type gives cells only to\na windowless display. Only the hit map's construction does, so the false\n`[LAW:types-are-the-program]` marker goes and the comment names the source.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
         },
         {
           "sha": "22011ccbc1de7d05c60184507e2323ba4d9bf886",
