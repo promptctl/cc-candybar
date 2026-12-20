@@ -86,6 +86,6 @@ land(
     await observed();
     await repainted();
     await dragged();
-    return "rendered";
+    return `rendered ${innerWidth} px wide`;
   })(),
 );

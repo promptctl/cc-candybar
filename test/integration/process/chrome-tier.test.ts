@@ -17,7 +17,8 @@ describeChrome("The Chrome tier", () => {
     const landed = await runChrome(site, {
       html: () => '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="xterm.css"><body><script src="probe.js"></script>',
       query: "",
+      size: { width: 600, height: 700 },
     });
-    expect(landed).toBe("rendered");
+    expect(landed).toBe("rendered 600 px wide");
   }, 30_000);
 });

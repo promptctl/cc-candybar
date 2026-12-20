@@ -109,6 +109,7 @@ export async function switchRenderers(guide: Guide) {
     for (const label of ["🍫", "look", "startup", "Type In · reverse", "▶ Preview"]) await pick(label);
     if (!bar.textContent?.includes("█▓") || bar.textContent.includes("startup"))
       throw Error("Look did not type the current bar after closing its menu");
+    console.info("waiting until the live bar draws the 🍫 menu again");
     while (!current.display.lines.flat().some(cell => cell.link?.label.includes("🍫"))) {
       await nextFrame();
       current = await show();
@@ -125,8 +126,6 @@ export async function switchRenderers(guide: Guide) {
     if (current.display.switchAnimation !== "letters")
       throw Error("The next handoff retained the earlier choice");
     if (!current.display.window || current.visible < 3) throw Error("Expected a wrapped WebKit menu");
-    // The live meter paints in the rendering update after the menu closes.
-    await nextFrame();
     for (const name of ["juiced statusline  ", "WebKit window  "]) {
       const before = ink(native(current));
       const meter = links.querySelector<HTMLCanvasElement>("canvas:not(.prism-wake)");

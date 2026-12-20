@@ -46,12 +46,15 @@ export async function recovery() {
       const recoil = response.includes("recoil");
       show("200", response);
       await until("the healthy reading shows its treatment", () => (!flash || lit()) && (!recoil || displaced));
-      if (lit() !== flash || displaced !== recoil || status.innerText !== "200")
+      if (lit() !== flash || status.innerText !== "200")
         throw Error("A healthy reading must visibly respond with its own treatment");
       if (button.getBoundingClientRect().top !== baseline || !button.isConnected)
         throw Error("The button moved with the ink");
       button.click();
       await until("the landing settles", () => !lit() && status.getBoundingClientRect().top === top);
+      // Recoil starts and ends at rest, so only the whole landing shows
+      // whether it moved.
+      if (displaced !== recoil) throw Error("A healthy reading must visibly respond with its own treatment");
       // A replay would show from its first frames. Watch the repeated poll
       // for as long as the landing itself lasts.
       displaced = false;

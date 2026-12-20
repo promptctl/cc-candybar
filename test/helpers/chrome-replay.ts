@@ -33,7 +33,7 @@ type Evaluated = { result: Remote; exceptionDetails?: Exception };
 
 // The page's events the runner reads, by their DevTools Protocol names.
 type PageEvent =
-  | { method: "Page.loadEventFired" }
+  | { method: "Page.lifecycleEvent"; params: { name: string; loaderId: string } }
   | { method: "Runtime.consoleAPICalled"; params: { type: string; args: Remote[] } }
   | { method: "Runtime.exceptionThrown"; params: { exceptionDetails: Exception } }
   | { method: "Runtime.bindingCalled"; params: { name: string; payload: string; executionContextId: number } };
@@ -75,16 +75,12 @@ export async function runChrome(site: string, page: Page): Promise<string> {
         ],
         { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"], signal: ended },
       );
-      // Chrome has let go of its profile once it exits, and a launch that
-      // failed never held it. Its streams can outlive it: a helper it starts,
-      // such as its updater, inherits its stderr.
-      const exited = new Promise<void>((resolve) => {
-        browser.on("exit", () => resolve());
-        browser.on("error", (error) => {
-          stderr.push(error.message);
-          if (browser.pid === undefined) resolve();
-        });
-      });
+      // Chrome's helpers inherit its stderr and can still write into the
+      // profile after the browser process exits. A stream closes once every
+      // process holding it has exited, so Chrome has let go of its profile
+      // once its streams close, and a launch that failed closes them too.
+      const closed = new Promise((resolve) => browser.on("close", resolve));
+      browser.on("error", (error) => stderr.push(error.message));
       browser.stderr!.setEncoding("utf8").on("data", (chunk: string) => stderr.push(...chunk.trimEnd().split("\n")));
       try {
         return await drive(
@@ -94,8 +90,7 @@ export async function runChrome(site: string, page: Page): Promise<string> {
         );
       } finally {
         browser.kill();
-        await exited;
-        for (const stream of browser.stdio) stream?.destroy();
+        await closed;
       }
     }, () => "the Chrome page to land; it last said:\n" + log.slice(-8).join("\n"));
     console.info(`headless Chrome run took ${Date.now() - started} ms (${run})`);
@@ -105,20 +100,23 @@ export async function runChrome(site: string, page: Page): Promise<string> {
   }
 }
 
-// Opens the page in Chrome's first tab, answers the commands it sends, and
+// Opens the page in a tab of its own, answers the commands it sends, and
 // awaits its landing.
 async function drive(devtools: ReturnType<typeof devtoolsPipe>, url: string, log: string[]): Promise<string> {
-  const { targetInfos } = (await devtools.send("Target.getTargets")) as { targetInfos: { targetId: string; type: string }[] };
-  const { targetId } = targetInfos.find((target) => target.type === "page")!;
+  const { targetId } = (await devtools.send("Target.createTarget", { url: "about:blank" })) as { targetId: string };
   const { sessionId } = (await devtools.send("Target.attachToTarget", { targetId, flatten: true })) as { sessionId: string };
   const tab = (method: string, params: object = {}) => devtools.send(method, params, sessionId);
-  const loaded = Promise.withResolvers<void>();
+  // [LAW:no-ambient-temporal-coupling] A document's load is known by the
+  // loader that navigated to it, so neither the blank tab's load nor a
+  // frame's stands in for the page's, whichever order they arrive in.
+  const loads = new Map<string, PromiseWithResolvers<void>>();
+  const load = (loaderId: string) => loads.get(loaderId) ?? loads.set(loaderId, Promise.withResolvers()).get(loaderId)!;
   devtools.listen((message: DevtoolsMessage) => {
     if (message.sessionId !== sessionId) return;
     const event = message as PageEvent;
     switch (event.method) {
-      case "Page.loadEventFired":
-        return loaded.resolve();
+      case "Page.lifecycleEvent":
+        return void (event.params.name === "load" && load(event.params.loaderId).resolve());
       case "Runtime.consoleAPICalled":
         return void log.push(`${event.params.type}: ` + event.params.args.map((arg) => arg.value ?? arg.description).join(" "));
       case "Runtime.exceptionThrown":
@@ -137,14 +135,15 @@ async function drive(devtools: ReturnType<typeof devtoolsPipe>, url: string, log
   }
   await tab("Runtime.enable");
   await tab("Page.enable");
+  await tab("Page.setLifecycleEventsEnabled", { enabled: true });
   await tab("Runtime.addBinding", { name: BINDING });
   // The page is the focused window, as a visitor's is, so focus moves and
   // the events it fires reach the page.
   await tab("Emulation.setFocusEmulationEnabled", { enabled: true });
   log.push("runner: opening " + url);
-  const { errorText } = (await tab("Page.navigate", { url })) as { errorText?: string };
+  const { errorText, loaderId } = (await tab("Page.navigate", { url })) as { errorText?: string; loaderId: string };
   if (errorText) throw Error(`Chrome could not open ${url}: ${errorText}`);
-  await loaded.promise;
+  await load(loaderId).promise;
   log.push("runner: loaded; awaiting the page's landing");
   const landing = (await tab("Runtime.evaluate", { expression: LANDING, awaitPromise: true, returnByValue: true })) as Evaluated;
   if (landing.exceptionDetails) throw Error(`The page at ${url} failed: ${explained(landing.exceptionDetails)}`);
