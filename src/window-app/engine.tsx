@@ -349,8 +349,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           .addEventListener(
             "change",
             () => {
-              remeasure();
+              // [LAW:no-ambient-temporal-coupling] The next change is armed before
+              // the bar is measured, so a measure that throws leaves the scale watched.
               watchScale();
+              remeasure();
             },
             { ...on, once: true },
           );
