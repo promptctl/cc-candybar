@@ -1,3 +1,13 @@
+## [1.304.0](https://github.com/promptctl/cc-candybar/compare/v1.303.0...v1.304.0) (2026-12-20)
+
+### Features
+
+* **menu:** Nerd Font icons for the About and Debug menus ([#1177](https://github.com/promptctl/cc-candybar/issues/1177)) ([44dd98e](https://github.com/promptctl/cc-candybar/commit/44dd98eebd8b50bf37fca4216a6a603bfee2eb9c))
+
+### Bug Fixes
+
+* **webkit:** stop redrawing hidden panels after initial sizing ([#1175](https://github.com/promptctl/cc-candybar/issues/1175)) ([612cf13](https://github.com/promptctl/cc-candybar/commit/612cf1316861f46363d9a4451ce1c507879f88dc))
+
 ## [1.303.0](https://github.com/promptctl/cc-candybar/compare/v1.302.0...v1.303.0) (2026-12-19)
 
 ### Features

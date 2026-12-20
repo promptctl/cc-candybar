@@ -34,20 +34,3 @@ The native GUI's process-suppression flag was clear before each cold read. This 
 The unlocked macOS 26.7.2 CI desktop provided the visibility control. Each policy/activity pair registered page animation callbacks with the owner presented, zero during full occlusion and callbacks again after reopening. The first CI pass also caught an asynchronous AppKit occlusion notification. The driver waits for WindowServer and AppKit to confirm ordering before starting each sample. CI retains its report and event trace alongside the check. [Initial visibility experiment](https://github.com/promptctl/cc-candybar/actions/runs/48102885738)
 
 Use the default scheduling policy and a host-driven request while the owner is detached. These measurements support that choice on the measured releases. Keep the one-second probe deadline visible, recheck on the oldest supported OS, and drive visible animation from the visible child's clock. The assert-on, throttle case illustrates how much a single wake can vary even when it succeeds.
-
-## Reproduce
-
-Run the WebKit panel lifetime suite locally on a Mac with an unlocked display, Xcode command line tools, Python 3, tmux and Google Chrome. Set `CHROME_BIN` if Chrome is installed elsewhere. The fixtures open and cover windows, so leave the display free during the run.
-
-```sh
-pnpm install --frozen-lockfile
-pnpm test:webkit
-```
-
-The command builds the bundle and helpers, checks panel lifetime, stacking and relay recovery, then runs the packaged renderer tests. Pull requests and the regular test commands leave the visible suite out.
-
-The command prints a fresh results directory before building. It keeps `lifetime/report.json` and `lifetime/trace.jsonl` there, alongside the [wheel metrics and live checkpoint report](../../scripts/bench/visible-window/README.md#trace-the-production-wheel). Copy the results out of temporary storage to keep them between runs.
-
-The report contains power source, OS, commit, native and JavaScript identities, request latency, timer and animation counts. The trace retains individual requests and replies. Each case measures visible, fully covered, ordered out, detached/closed and reopened states. The covering panel is opaque and contains the target in WindowServer order. Reopening attaches the retained view to a fresh window. Each case then kills the peer and initializes a replacement. A host-side read of the native process suppression flag samples the GUI peer while idle, before the first terminal request wakes it. This flag describes the GUI process. WebContent has its own scheduler.
-
-The probe requires observed animation callbacks during visible phases. Check `dwell` and `detached` in `report.json` before comparing runs. These probes measure service and recovery. They cannot establish physical display refresh or end-to-end statusline latency.
