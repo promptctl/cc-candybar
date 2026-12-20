@@ -86,52 +86,71 @@ async function readings(guide: Guide, palette: string) {
     if (!light) throw Error("The bar mounted no motion layer");
     await until("the motion layer to size itself", () => light.width > 0);
     await nextFrame();
-    const area = bar.getBoundingClientRect();
-    light.style.visibility = "hidden";
-    const unlit = await capture(area);
-    light.style.visibility = "";
-    const lit = await capture(area);
-    const spans = Array.from(bar.querySelectorAll<HTMLElement>("[data-motion]"));
-    const lines = Object.values(READINGS).map(({ text }) => {
-      const span = spans.find((drawn) => drawn.textContent === text);
-      if (!span) return `${JSON.stringify(text)} was not drawn as one reading`;
-      const style = getComputedStyle(span);
-      const ink = srgb(style.color, `${JSON.stringify(text)}'s ink`);
-      const ground = srgb(style.backgroundColor, `${JSON.stringify(text)}'s ground`);
-      const box = span.getBoundingClientRect();
-      // How much of the ink a pixel of the unlit page carries.
-      const along = ink.map((c, i) => c - ground[i]!);
-      if (along.every((d) => d === 0)) return `${JSON.stringify(text)} is inked in its ground's colour`;
-      const coverage = (rgb: Rgb) =>
-        rgb.reduce((n, c, i) => n + (c - ground[i]!) * along[i]!, 0) / along.reduce((n, d) => n + d * d, 0);
-      let shown = false;
-      let pairs = 0;
-      let worst: { at: string; ratio: number; floor: number } | undefined;
-      for (let y = box.top - area.top + 1; y < box.bottom - area.top - 1; y++)
-        for (let x = box.left - area.left + 1; x < box.right - area.left - 1; x++) {
-          if (unlit(x, y).some((c, i) => c !== lit(x, y)[i])) shown = true;
-          if (coverage(unlit(x, y)) < 0.9) continue;
-          for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
-            if (coverage(unlit(x + dx, y + dy)) > 0.1) continue;
-            // The ground under a reading is not one colour (an effect can
-            // shade it), so each pair answers to its own unlit contrast.
-            const floor = Math.min(4.5, contrast(unlit(x, y), unlit(x + dx, y + dy)));
-            const ratio = contrast(lit(x, y), lit(x + dx, y + dy));
-            pairs++;
-            if (ratio < floor && !(worst && worst.ratio <= ratio))
-              worst = { at: `${Math.round(x - box.left + area.left)},${Math.round(y - box.top + area.top)}`, ratio, floor };
-          }
-        }
-      if (!shown) return `${JSON.stringify(text)} shows no light`;
-      if (!pairs) return `${JSON.stringify(text)} gave no inked pixel beside its ground to judge`;
-      return worst
-        ? `${JSON.stringify(text)} falls to ${worst.ratio.toFixed(2)}:1 from ${worst.floor.toFixed(2)}:1 at ${worst.at} px`
-        : "";
-    }).filter(Boolean);
+    const judged = await judge(bar, light, Object.values(READINGS).map(({ text }) => text));
+    // A painter rewrites a reading's text in place, between layouts, on each
+    // sampled frame of an animated text. The capitals rise where the old
+    // text's halo does not reach, so a mask left on the old text lights them.
+    const flow = Array.from(bar.querySelectorAll<HTMLElement>("[data-motion]")).find(
+      (span) => span.textContent === READINGS.flow.text,
+    );
+    const retyped = "Writing THE REPLY…";
+    if (flow) {
+      flow.textContent = retyped;
+      await nextFrame();
+    }
+    const rejudged = flow ? await judge(bar, light, [retyped]) : [];
+    const lines = [...judged, ...rejudged.map((line) => "Rewritten in place, " + line)];
     const problems = [...lines, ...failures];
     if (problems.length) throw Error(`In ${palette}:\n` + problems.join("\n"));
   } finally {
     root.unmount();
     host.remove();
   }
+}
+
+// Each text's reading, judged as Chrome composites the bar with and without
+// the light.
+async function judge(bar: HTMLElement, light: HTMLCanvasElement, texts: readonly string[]) {
+  const area = bar.getBoundingClientRect();
+  light.style.visibility = "hidden";
+  const unlit = await capture(area);
+  light.style.visibility = "";
+  const lit = await capture(area);
+  const spans = Array.from(bar.querySelectorAll<HTMLElement>("[data-motion]"));
+  return texts.map((text) => {
+    const span = spans.find((drawn) => drawn.textContent === text);
+    if (!span) return `${JSON.stringify(text)} was not drawn as one reading`;
+    const style = getComputedStyle(span);
+    const ink = srgb(style.color, `${JSON.stringify(text)}'s ink`);
+    const ground = srgb(style.backgroundColor, `${JSON.stringify(text)}'s ground`);
+    const box = span.getBoundingClientRect();
+    // How much of the ink a pixel of the unlit page carries.
+    const along = ink.map((c, i) => c - ground[i]!);
+    if (along.every((d) => d === 0)) return `${JSON.stringify(text)} is inked in its ground's colour`;
+    const coverage = (rgb: Rgb) =>
+      rgb.reduce((n, c, i) => n + (c - ground[i]!) * along[i]!, 0) / along.reduce((n, d) => n + d * d, 0);
+    let shown = false;
+    let pairs = 0;
+    let worst: { at: string; ratio: number; floor: number } | undefined;
+    for (let y = box.top - area.top + 1; y < box.bottom - area.top - 1; y++)
+      for (let x = box.left - area.left + 1; x < box.right - area.left - 1; x++) {
+        if (unlit(x, y).some((c, i) => c !== lit(x, y)[i])) shown = true;
+        if (coverage(unlit(x, y)) < 0.9) continue;
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
+          if (coverage(unlit(x + dx, y + dy)) > 0.1) continue;
+          // The ground under a reading is not one colour (an effect can
+          // shade it), so each pair answers to its own unlit contrast.
+          const floor = Math.min(4.5, contrast(unlit(x, y), unlit(x + dx, y + dy)));
+          const ratio = contrast(lit(x, y), lit(x + dx, y + dy));
+          pairs++;
+          if (ratio < floor && !(worst && worst.ratio <= ratio))
+            worst = { at: `${Math.round(x - box.left + area.left)},${Math.round(y - box.top + area.top)}`, ratio, floor };
+        }
+      }
+    if (!shown) return `${JSON.stringify(text)} shows no light`;
+    if (!pairs) return `${JSON.stringify(text)} gave no inked pixel beside its ground to judge`;
+    return worst
+      ? `${JSON.stringify(text)} falls to ${worst.ratio.toFixed(2)}:1 from ${worst.floor.toFixed(2)}:1 at ${worst.at} px`
+      : "";
+  }).filter(Boolean);
 }

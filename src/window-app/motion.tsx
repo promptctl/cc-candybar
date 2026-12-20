@@ -147,11 +147,15 @@ const HALO = 2;
 
 // A reading's glyphs and their halo, set once per layout where the page sets
 // them, as a mask the layer erases its light through. A recoil moves the ink
-// by `shift`, and the mask moves with it.
+// by `shift`, and the mask moves with it. A painter that rewrites the text in
+// place leaves the mask `stale` until the layer next draws.
 interface Glyphs {
+  span: HTMLElement;
+  setting: Setting;
   mask: HTMLCanvasElement;
   at: Rect;
   shift: number;
+  stale: boolean;
 }
 
 // A mask depends only on what it sets and where within a device pixel, so a
@@ -204,10 +208,22 @@ function glyphsOf(
   const mask = previous.get(key) ?? maskOf(doc, setting);
   kept.set(key, mask);
   return {
+    span,
+    setting,
     mask,
     at: { x, y, w: mask.width / scale, h: mask.height / scale },
     shift: 0,
+    stale: false,
   };
+}
+
+// [LAW:effects-at-boundaries] A text rewritten in place keeps the box, font and
+// device pixel its layout measured, so its mask is set again from the new
+// text alone, with no measurement on a paint tick.
+function retype(glyph: Glyphs) {
+  glyph.setting = { ...glyph.setting, text: glyph.span.textContent! };
+  glyph.mask = maskOf(glyph.span.ownerDocument, glyph.setting);
+  glyph.stale = false;
 }
 
 function maskOf(doc: Document, setting: Setting) {
@@ -266,9 +282,14 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
   const returned = new Map<string, string>();
   let observed = false;
   let glyphs: Glyphs[] = [];
+  const masked = new Map<Node, Glyphs>();
   let masks: Masks = new Map();
+  // Whether the canvas holds light, and whether a frame is already owed.
+  let lit = false;
+  let looping = false;
   function draw(now: number) {
     cancel();
+    looping = false;
     const paused = doc.hidden && surface === "page";
     ctx.save();
     ctx.resetTransform();
@@ -281,7 +302,10 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
         track.sent = -Infinity;
       }
     }
-    if (paused) return;
+    if (paused) {
+      lit = false;
+      return;
+    }
     let moving = false;
     if (respond) {
       if (respond(now)) moving = true;
@@ -304,7 +328,12 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
           moving = true;
       }
     }
+    for (const glyph of glyphs) if (glyph.stale) retype(glyph);
     uncover(ctx, glyphs);
+    lit =
+      moving ||
+      Array.from(tracks.values()).some((track) => track.reading.light);
+    looping = moving;
     if (!moving) return;
     // Ready native panels can run in a hidden WebKit child. Its display
     // callbacks are suspended even while the parent is showing the panel.
@@ -333,6 +362,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
       { boxes: Rect[]; spans: HTMLElement[]; inked: Glyphs[] }
     >();
     glyphs = [];
+    masked.clear();
     const kept: Masks = new Map();
     rewritten.disconnect();
     for (const el of host.querySelectorAll<HTMLElement>("[data-motion]")) {
@@ -349,6 +379,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
       if (!el.classList.contains("conceal")) {
         const inked = glyphsOf(el, rect, area, scale, masks, kept);
         glyphs.push(inked);
+        masked.set(el, inked);
         label.inked.push(inked);
         rewritten.observe(el, retyped);
       }
@@ -411,9 +442,17 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
   }
   const resize = new win.ResizeObserver(layout);
   resize.observe(host);
-  // A painter can rewrite a reading's text in place, with no new layout, and
-  // its mask then copies the old text.
-  const rewritten = new win.MutationObserver(layout);
+  // A painter can rewrite a reading's text in place, with no new layout. Its
+  // mask is set again when the layer next draws, and a canvas that holds
+  // light draws now, so an idle layer does no work for an animated text.
+  const rewritten = new win.MutationObserver((records) => {
+    for (const { target } of records) {
+      let node: Node | null = target;
+      while (node && !masked.has(node)) node = node.parentNode;
+      if (node) masked.get(node)!.stale = true;
+    }
+    if (lit && !looping) draw(win.performance.now());
+  });
   // A face that arrives sets the same text under the same font name, so the
   // masks set before it are set again.
   const loaded = () => {
