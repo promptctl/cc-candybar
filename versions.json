@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1185",
+      "ref": "refs/pull/1185/merge",
+      "sha": "18ff136ff423465f1ebb3ef3f4db5df32be0ad32",
+      "timestamp": "2026-12-20T02:49:25.937Z",
+      "commits": [
+        {
+          "sha": "18ff136ff423465f1ebb3ef3f4db5df32be0ad32",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T02:46:19Z",
+          "message": "Merge fcd1fef3a7a791df3c97a55f488305f62c78b72d into 9dc5841c8e77d543e1fb98849a6c6ea78586f4c6\n"
+        },
+        {
+          "sha": "fcd1fef3a7a791df3c97a55f488305f62c78b72d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T19:46:08-07:00",
+          "message": "fix(client): wrap the failure message to the terminal's width\n\nClaude Code cuts a statusline row at the terminal's edge, so the whole\nmessage on one row still lost its end, where the reason is. The words\nnow wrap onto as many rows as they need, to the width the client read\nless Claude Code's inset, or to 80 columns when it read none.\n\nOne label per cause leaves one place the message is sanitized.\n\nRefs candybar-daemon-health-ajx0.0vh\n"
+        },
+        {
+          "sha": "2550fb1e380aeb84b9552439bb2449b9cbd41824",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T19:34:38-07:00",
+          "message": "fix(client): show the daemon's whole failure message on the bar\n\nBoth clients clipped the message to 60 characters. A renderer failure\nnames the renderer and the turn before its reason, so the clip kept the\nnames and cut the reason: the bar read 'renderer main~webkit: its\ncontext turn: renderer main~webki…' while the daemon had said the\nrenderer passed its memory limit.\n\nThe message is still sanitized. The clip, its mirrored constant and its\ncases are gone from both runtimes.\n\nRefs candybar-daemon-health-ajx0.0vh\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "9dc5841c8e77d543e1fb98849a6c6ea78586f4c6",
@@ -13,28 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-19T19:37:33-07:00",
           "message": "test(webkit): delete the tests that open windows on the display (#1184)\n\nThe wheel, menu and checkpoint tests, the native panel lifetime and\nstacking checks and pnpm test:webkit opened, moved and covered real\nwindows. They could run only on an unlocked Mac nobody was using, so\nCI never ran them, and a session that ran them took over the screen of\nwhoever was at the machine.\n\nRefs candybar-webkit-bar-dq9j.7ad"
-        }
-      ]
-    },
-    {
-      "version": "pr-1185",
-      "ref": "refs/pull/1185/merge",
-      "sha": "fe90ddf07e999f7f2885bf417bb542ab94225183",
-      "timestamp": "2026-12-20T02:37:07.359Z",
-      "commits": [
-        {
-          "sha": "fe90ddf07e999f7f2885bf417bb542ab94225183",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T19:35:07-07:00",
-          "message": "Merge 2550fb1e380aeb84b9552439bb2449b9cbd41824 into bf89cd516526322785116cbfddda30ed20916e72\n"
-        },
-        {
-          "sha": "2550fb1e380aeb84b9552439bb2449b9cbd41824",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T19:34:38-07:00",
-          "message": "fix(client): show the daemon's whole failure message on the bar\n\nBoth clients clipped the message to 60 characters. A renderer failure\nnames the renderer and the turn before its reason, so the clip kept the\nnames and cut the reason: the bar read 'renderer main~webkit: its\ncontext turn: renderer main~webki…' while the daemon had said the\nrenderer passed its memory limit.\n\nThe message is still sanitized. The clip, its mirrored constant and its\ncases are gone from both runtimes.\n\nRefs candybar-daemon-health-ajx0.0vh\n"
         }
       ]
     },
