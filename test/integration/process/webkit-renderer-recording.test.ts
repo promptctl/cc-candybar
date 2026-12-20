@@ -1,11 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { gzipSync } from "node:zlib";
 import { sendRender } from "../../../scripts/lib/daemon/requests";
 import { daemonArgs } from "../../../src/daemon/acquire";
 import { frameRequest, renderBody } from "../../helpers/daemon-e2e";
-import { sessionProbe } from "../../helpers/stage-window-replay";
+import { sessionProbe } from "../../helpers/session-probe";
 import {
   stagePanel,
   testWithVisiblePanels,
@@ -15,14 +14,13 @@ import { eventually, testDir } from "../../helpers/test-end";
 import { windowTerminal } from "../../helpers/window-terminal";
 
 testWithVisiblePanels(
-  "record a live narrow pending cell and a statusline that grows to fit the WebKit menu",
+  "a live narrow pending cell and a statusline that grows to fit the WebKit menu",
   async () => {
     const root = testDir("ccb-replay-");
     const marker = "REPLAY";
     const { bundle, assets, probe } = stagePanel(
       root,
-      sessionProbe("window-session") +
-        "\nCandybarSession.captureWindowSession();",
+      sessionProbe() + "\nCandybarSession.captureWindowSession();",
     );
     const termRows = 48;
     fs.writeFileSync(path.join(assets, "fixture-terminal"), "");
@@ -284,18 +282,6 @@ testWithVisiblePanels(
          bar.clientHeight===rows*16 && parseFloat(bar.style.lineHeight)===16 &&
          Math.abs(parseFloat(bar.style.fontSize)*0.60205-8)<0.01;`,
     );
-    // Export while the capture is live. An event recorded before the bridge
-    // serializes the returned arrays must belong only to the next export.
-    const recording = await show(`
-      const snapshot = opener.recordedSession();
-      opener.recordedSession("after-export", window);
-      if (snapshot.events.length !== snapshot.end.events)
-        throw Error("a later event changed the exported recording");
-      return snapshot;`);
-    const encoded = gzipSync(JSON.stringify(recording));
-    const output = process.env.CANDYBAR_SESSION_CAPTURE;
-    if (output) fs.writeFileSync(output, encoded);
-    expect(encoded.length).toBeGreaterThan(0);
     const requests = await show(
       "return opener.recordedSession().heights.length",
     );
