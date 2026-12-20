@@ -1,3 +1,9 @@
+## [1.304.2](https://github.com/promptctl/cc-candybar/compare/v1.304.1...v1.304.2) (2026-12-20)
+
+### Bug Fixes
+
+* **juiced:** a restart in tmux types into Claude's pane, not the active one ([#1178](https://github.com/promptctl/cc-candybar/issues/1178)) ([3f00669](https://github.com/promptctl/cc-candybar/commit/3f00669f371e2a1f8f6b314c4cf44da3860bd936))
+
 ## [1.304.1](https://github.com/promptctl/cc-candybar/compare/v1.304.0...v1.304.1) (2026-12-20)
 
 ### Bug Fixes
