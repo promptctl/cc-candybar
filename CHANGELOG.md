@@ -1,3 +1,9 @@
+## [1.304.5](https://github.com/promptctl/cc-candybar/compare/v1.304.4...v1.304.5) (2026-12-20)
+
+### Bug Fixes
+
+* **launch:** an agent window starts in the session's environment alone and keeps itself on failure ([#1182](https://github.com/promptctl/cc-candybar/issues/1182)) ([e98a1c2](https://github.com/promptctl/cc-candybar/commit/e98a1c2c54bf65e7fa6d32d5c04538c659c9765f))
+
 ## [1.304.4](https://github.com/promptctl/cc-candybar/compare/v1.304.3...v1.304.4) (2026-12-20)
 
 ### Bug Fixes
