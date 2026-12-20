@@ -1,5 +1,6 @@
 import { useMemo, useContext, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { mountPrismWake } from "../../src/window-app/prism-wake";
+import type { AnimationClock } from "../../src/window-app/animation-scheduler";
 import { bodyOf } from "../../src/render/part";
 import { MotionLayer } from "../../src/window-app/motion";
 import { useWindowPreview } from "../../src/window-app/preview";
@@ -141,7 +142,9 @@ function Line({
   );
 }
 
-export function Bar({ surface, player }: Props) {
+// [LAW:locality-or-seam] Motion samples on the page's display clock, or on
+// one a test moves by hand.
+export function Bar({ surface, player, clock = window }: Props & { clock?: AnimationClock }) {
   const { display, cells, visible } = surface;
   const pick = useContext(Picker);
   const settled = useSettled(player);
@@ -180,7 +183,7 @@ export function Bar({ surface, player }: Props) {
     inked.current = inkedBar(bar.current!);
     paintWindow(inked.current, display, player);
   });
-  useLayoutEffect(() => animateWindow(window, () => inked.current!, display, player), [display, player]);
+  useLayoutEffect(() => animateWindow(clock, () => inked.current!, display, player), [clock, display, player]);
   const lines: readonly (readonly Part[])[] = pick ? display.fragments : display.lines;
   useWindowPreview(trail && !cells && display.current() ? display.lifetime : undefined, display.window?.preview, () => ({
     bar: bar.current!,
