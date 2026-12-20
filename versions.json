@@ -4,15 +4,22 @@
     {
       "version": "pr-1194",
       "ref": "refs/pull/1194/merge",
-      "sha": "607c2cb6077401efe5353d39e5b38aff33248f6f",
-      "timestamp": "2026-12-20T11:52:09.699Z",
+      "sha": "8e0a18ef23104c94e5ded9142cda015949536617",
+      "timestamp": "2026-12-20T11:56:18.796Z",
       "commits": [
         {
-          "sha": "607c2cb6077401efe5353d39e5b38aff33248f6f",
+          "sha": "8e0a18ef23104c94e5ded9142cda015949536617",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T04:50:18-07:00",
-          "message": "Merge 4079037050a621fa6c0f6729226ed3eb00e0e819 into be04ee460690265d458fe5e7be50b85072e0d8ed\n"
+          "timestamp": "2026-12-20T11:54:43Z",
+          "message": "Merge 8d14d090d8686a17f4d1522f54409e532d2f6894 into be04ee460690265d458fe5e7be50b85072e0d8ed\n"
+        },
+        {
+          "sha": "8d14d090d8686a17f4d1522f54409e532d2f6894",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T04:54:30-07:00",
+          "message": "test(site): the Afterglow phase checks the bar after a pick and while the project is folded, and waits for each press to tell its outcome\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
         },
         {
           "sha": "4079037050a621fa6c0f6729226ed3eb00e0e819",
