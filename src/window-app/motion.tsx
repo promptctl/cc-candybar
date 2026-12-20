@@ -146,16 +146,22 @@ function reveal(ctx: CanvasRenderingContext2D, track: Track, now: number) {
 const HALO = 2;
 
 // A reading's glyphs and their halo, set once per layout where the page sets
-// them, as a mask the layer erases its light through.
+// them, as a mask the layer erases its light through. A recoil moves the ink
+// by `shift`, and the mask moves with it.
 interface Glyphs {
-  span: HTMLElement;
   mask: HTMLCanvasElement;
   at: Rect;
+  shift: number;
 }
 
 // A mask depends only on what it sets and where within a device pixel, so a
 // layout that changes nothing about a reading reuses its mask.
 type Masks = Map<string, HTMLCanvasElement>;
+const retyped: MutationObserverInit = {
+  characterData: true,
+  childList: true,
+  subtree: true,
+};
 interface Setting {
   text: string;
   font: string;
@@ -169,6 +175,7 @@ interface Setting {
 
 function glyphsOf(
   span: HTMLElement,
+  box: DOMRect,
   area: DOMRect,
   scale: number,
   previous: Masks,
@@ -176,7 +183,6 @@ function glyphsOf(
 ): Glyphs {
   const doc = span.ownerDocument;
   const style = doc.defaultView!.getComputedStyle(span);
-  const box = span.getBoundingClientRect();
   const left = box.left - area.left;
   const top = box.top - area.top;
   // The mask lies on whole device pixels, so drawing it resamples nothing,
@@ -198,9 +204,9 @@ function glyphsOf(
   const mask = previous.get(key) ?? maskOf(doc, setting);
   kept.set(key, mask);
   return {
-    span,
     mask,
     at: { x, y, w: mask.width / scale, h: mask.height / scale },
+    shift: 0,
   };
 }
 
@@ -224,22 +230,17 @@ function maskOf(doc: Document, setting: Setting) {
   return mask;
 }
 
-// [LAW:single-enforcer] The light passes behind the text. Whatever the layer
-// drew, it is erased from every reading's glyphs and a thin halo around
-// them, so each glyph keeps its own contrast against the ground beside it
-// in every palette, still or moving. A recoil moves a span's ink, and its
-// mask follows.
+// [LAW:single-enforcer] This layer's light passes behind the text. Whatever
+// the layer drew, it is erased from every reading's glyphs and a thin halo
+// around them, so each glyph keeps its own contrast against the ground beside
+// it in every palette, still or moving. The halo is what keeps a glyph
+// legible: light text beside a lit ground falls to about 1:1 even with the
+// ink drawn above the light.
 function uncover(ctx: CanvasRenderingContext2D, glyphs: readonly Glyphs[]) {
   ctx.save();
   ctx.globalCompositeOperation = "destination-out";
-  for (const { span, mask, at } of glyphs)
-    ctx.drawImage(
-      mask,
-      at.x,
-      at.y + Number(span.style.top.replace("px", "")),
-      at.w,
-      at.h,
-    );
+  for (const { mask, at, shift } of glyphs)
+    ctx.drawImage(mask, at.x, at.y + shift, at.w, at.h);
   ctx.restore();
 }
 
@@ -327,19 +328,30 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    const labels = new Map<string, { boxes: Rect[]; spans: HTMLElement[] }>();
+    const labels = new Map<
+      string,
+      { boxes: Rect[]; spans: HTMLElement[]; inked: Glyphs[] }
+    >();
     glyphs = [];
     const kept: Masks = new Map();
+    rewritten.disconnect();
     for (const el of host.querySelectorAll<HTMLElement>("[data-motion]")) {
-      glyphs.push(glyphsOf(el, area, scale, masks, kept));
       const key = el.dataset.motion!;
       let label = labels.get(key);
       if (!label) {
-        label = { boxes: [], spans: [] };
+        label = { boxes: [], spans: [], inked: [] };
         labels.set(key, label);
       }
       label.spans.push(el);
       const rect = el.getBoundingClientRect();
+      // [LAW:one-source-of-truth] A concealed run paints no glyph, so there
+      // is none for the light to pass behind.
+      if (!el.classList.contains("conceal")) {
+        const inked = glyphsOf(el, rect, area, scale, masks, kept);
+        glyphs.push(inked);
+        label.inked.push(inked);
+        rewritten.observe(el, retyped);
+      }
       const x = rect.left - area.left,
         y = rect.top - area.top;
       const prev = label.boxes.at(-1);
@@ -370,7 +382,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
           now !== undefined && hits.some((hit) => now - hit.at < hit.duration);
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        for (const { spans, boxes, sources } of parts) {
+        for (const { spans, inked, boxes, sources } of parts) {
           const { shift, light } =
             now === undefined
               ? { shift: 0, light: 0 }
@@ -385,6 +397,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
             span.style.position = shift ? "relative" : "";
             span.style.top = shift ? shift + "px" : "";
           }
+          for (const glyph of inked) glyph.shift = shift;
           if (light || shift) {
             brush ??= glowBrush(ctx);
             brush.illuminate(boxes, light, shift);
@@ -398,8 +411,17 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
   }
   const resize = new win.ResizeObserver(layout);
   resize.observe(host);
+  // A painter can rewrite a reading's text in place, with no new layout, and
+  // its mask then copies the old text.
+  const rewritten = new win.MutationObserver(layout);
+  // A face that arrives sets the same text under the same font name, so the
+  // masks set before it are set again.
+  const loaded = () => {
+    masks = new Map();
+    layout();
+  };
   // The child panel keeps a fixed size as rows change scale.
-  doc.fonts.addEventListener("loadingdone", layout);
+  doc.fonts.addEventListener("loadingdone", loaded);
   media.addEventListener("change", layout);
   doc.addEventListener("visibilitychange", layout);
   return {
@@ -457,7 +479,8 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
       cancel();
       still();
       resize.disconnect();
-      doc.fonts.removeEventListener("loadingdone", layout);
+      rewritten.disconnect();
+      doc.fonts.removeEventListener("loadingdone", loaded);
       media.removeEventListener("change", layout);
       doc.removeEventListener("visibilitychange", layout);
     },
