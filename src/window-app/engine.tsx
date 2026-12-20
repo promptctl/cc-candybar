@@ -291,7 +291,6 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             />
             {(clock || phase.kind === "frozen") && (
               <MotionLayer
-                clock={child}
                 surface="panel"
                 phase={phase.kind}
                 runs={view.rows.flatMap((row) => row.runs)}

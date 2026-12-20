@@ -538,11 +538,12 @@ type MotionSource =
   | { surface: "page"; lifetime?: AbortSignal }
   | { surface: "panel"; phase: "live" | "frozen" };
 
-// [LAW:no-ambient-temporal-coupling] The layer draws on the display clock of
-// the window its canvas is in, which only the caller knows: a panel draws in
-// a child window. A test hands in a clock it moves by hand.
+// [LAW:one-source-of-truth] The layer draws on the display clock of the
+// window its canvas is in, as it observes, measures and listens there: a
+// panel's canvas is in a child window. Only a test hands in a clock, one it
+// turns by hand in that same window.
 export function MotionLayer(
-  props: MotionSource & { runs: readonly PanelRun[]; clock: AnimationClock },
+  props: MotionSource & { runs: readonly PanelRun[]; clock?: AnimationClock },
 ) {
   const { runs, surface, clock } = props;
   const lifetime = props.surface === "page" ? props.lifetime : props.phase;
@@ -551,7 +552,11 @@ export function MotionLayer(
   const active = runs.some((run) => motionOf(run));
   useLayoutEffect(() => {
     if (!active || lifetime === "frozen") return;
-    const mounted = mount(canvas.current!, surface, clock);
+    const mounted = mount(
+      canvas.current!,
+      surface,
+      clock ?? canvas.current!.ownerDocument.defaultView!,
+    );
     layer.current = mounted;
     return () => {
       mounted.close();
