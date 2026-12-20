@@ -4,15 +4,22 @@
     {
       "version": "pr-1186",
       "ref": "refs/pull/1186/merge",
-      "sha": "6a489bf4af1b0a61f711e09341e3084cc2efc28f",
-      "timestamp": "2026-12-20T04:21:29.160Z",
+      "sha": "6034382ae9a38059b4967aca729f72f9aa662f34",
+      "timestamp": "2026-12-20T04:37:10.513Z",
       "commits": [
         {
-          "sha": "6a489bf4af1b0a61f711e09341e3084cc2efc28f",
+          "sha": "6034382ae9a38059b4967aca729f72f9aa662f34",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T04:19:51Z",
-          "message": "Merge a3e249a103c1becb73ddd6dba927d63cdec0bd05 into 18c19169094f8948e80c5019524cf3f219cfa9fc\n"
+          "timestamp": "2026-12-20T04:35:32Z",
+          "message": "Merge 22011ccbc1de7d05c60184507e2323ba4d9bf886 into 18c19169094f8948e80c5019524cf3f219cfa9fc\n"
+        },
+        {
+          "sha": "22011ccbc1de7d05c60184507e2323ba4d9bf886",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T21:34:43-07:00",
+          "message": "fix(site): the commit paint owns the guide bar's sampled colours for every display\n\nPass 2 dropped the cleanup that cleared `sampled` when the display\nchanged, and the commit paint skipped a display with no window. A switch\nfrom WebKit to Juiced on the same bar then kept the last sample's colours\nforced over Juiced's fitted ones.\n\nThe commit paint now runs for every display a bar draws with ink spans.\nA windowless display paints its fitted runs and clears the mark, and an\nended display repaints its last sample into any spans a commit replaced.\nOnly a surface xterm draws (one with cells) has no spans to paint.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
         },
         {
           "sha": "a3e249a103c1becb73ddd6dba927d63cdec0bd05",
