@@ -4,22 +4,22 @@
     {
       "version": "pr-1195",
       "ref": "refs/pull/1195/merge",
-      "sha": "eb0881278561f8ab83185c6b9f864e5f3ad98242",
-      "timestamp": "2026-12-20T12:47:42.358Z",
+      "sha": "5986ff8a456aea4e7ea6a5bb86190fa431947264",
+      "timestamp": "2026-12-20T13:07:33.961Z",
       "commits": [
         {
-          "sha": "eb0881278561f8ab83185c6b9f864e5f3ad98242",
+          "sha": "5986ff8a456aea4e7ea6a5bb86190fa431947264",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T05:46:04-07:00",
-          "message": "Merge 55f6e3ab51b511b8a40d77f8e71e35eecb2f4b6f into 21cf692af4972045f58949d771c25a035dfcb923\n"
+          "timestamp": "2026-12-20T13:05:29Z",
+          "message": "Merge d3658a5af98218ffcbb07e878b81a633d12ab58f into 21cf692af4972045f58949d771c25a035dfcb923\n"
         },
         {
-          "sha": "55f6e3ab51b511b8a40d77f8e71e35eecb2f4b6f",
+          "sha": "d3658a5af98218ffcbb07e878b81a633d12ab58f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T05:45:45-07:00",
-          "message": "test(site): the Afterglow phase judges each press by the bar control its click reached\n\nOn main's release run the click aimed at /health after the tutorial ran\nContext. /health's label changes with every poll, which shifts the controls\naround it, so a bar that redraws between the phase's aim and Chrome's press\nputs a neighbour under the pointer, and the page is right to run the\nneighbour's action. The phase required every activation to name /health.\n\nIt now reads, at each click as the page receives it, which bar control the\nclick reached, and requires one click on a control per press and one\n\"Activated <label>\" per click, in order. A press forced onto Context passes;\na double, a late or a mislabelled activation and a pick that tells one fail.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
+          "timestamp": "2026-12-20T06:05:17-07:00",
+          "message": "test(site): the Afterglow phase excuses a click from its aimed control only when the bar moved the control off the aim\n\nOn main's release run, at CI's 780×493 window, the click aimed at /health\nafter the tutorial ran Context. A probe at that window named the motion:\n/health's label went from \"9/9 failed\" to \"10/10 failed\", the wider label\nwrapped the bar onto one more line, and the bar, anchored at its foot,\nmoved /health up a row. A click aimed just before that redraw reached the\ncontrol drawn at the aim, and the page was right to run it.\n\nEvery click is now read as the page receives it. A pointer's click must\nland on its aim, and it may reach something other than the control aimed\nat only when that control no longer covered the aim as it arrived; the\nphase counts what it reached and aims again until a click reaches /health.\nThe page must have told one \"Activated <label>\" for every click on a bar\naction, in order. After launch, a committed step scrolls the terminal's\nrow above the bar under the aim between the aim and the click, so the\ndisplaced branch runs on every pass. Enter is judged on the control that\nholds focus, and focus that does not arrive fails by name.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
         }
       ]
     },
