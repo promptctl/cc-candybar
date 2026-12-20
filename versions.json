@@ -4,15 +4,22 @@
     {
       "version": "pr-1192",
       "ref": "refs/pull/1192/merge",
-      "sha": "c255e0e9be8f9df695bcb48c834fa3c57d752120",
-      "timestamp": "2026-12-20T07:13:26.019Z",
+      "sha": "26187ee5e75dc5a1ae925f9b876e3d6fc601e0af",
+      "timestamp": "2026-12-20T07:20:50.144Z",
       "commits": [
         {
-          "sha": "c255e0e9be8f9df695bcb48c834fa3c57d752120",
+          "sha": "26187ee5e75dc5a1ae925f9b876e3d6fc601e0af",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T07:11:33Z",
-          "message": "Merge 120123f0609e85491036839b4ed59aa0e27268e6 into 9a5da93c3a351134b50f80dbe9769d1a4cad5fe5\n"
+          "timestamp": "2026-12-20T07:19:10Z",
+          "message": "Merge 179fc4964c658deadb0db71d1561e5cd8aaccc98 into 9a5da93c3a351134b50f80dbe9769d1a4cad5fe5\n"
+        },
+        {
+          "sha": "179fc4964c658deadb0db71d1561e5cd8aaccc98",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T00:18:54-07:00",
+          "message": "test(site): the mouse's bound gestures run nothing on a control that replaced the one they began on\n\nA middle click, a right click whose menu opens before or after the mouse\nlifts, and a ctrl-click begun on ↶ Undo while ■ Stop takes its place run\nnothing, and on ■ Stop itself run its bindings. They run once per width\nwith the mouse's own events, which have one shape in Chrome and WebKit:\nthe page shares a 20 s virtual-time budget and already uses most of it.\nA lift's options travel as one value.\n"
         },
         {
           "sha": "120123f0609e85491036839b4ed59aa0e27268e6",
