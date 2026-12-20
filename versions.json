@@ -4,15 +4,22 @@
     {
       "version": "pr-1186",
       "ref": "refs/pull/1186/merge",
-      "sha": "a3e37a05e1ee525a712351e86b50f90d84c8a69c",
-      "timestamp": "2026-12-20T04:01:55.616Z",
+      "sha": "6a489bf4af1b0a61f711e09341e3084cc2efc28f",
+      "timestamp": "2026-12-20T04:21:29.160Z",
       "commits": [
         {
-          "sha": "a3e37a05e1ee525a712351e86b50f90d84c8a69c",
+          "sha": "6a489bf4af1b0a61f711e09341e3084cc2efc28f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T04:00:25Z",
-          "message": "Merge 4ca1f6b287951caed219ad805e574fc206f9e5ea into 18c19169094f8948e80c5019524cf3f219cfa9fc\n"
+          "timestamp": "2026-12-20T04:19:51Z",
+          "message": "Merge a3e249a103c1becb73ddd6dba927d63cdec0bd05 into 18c19169094f8948e80c5019524cf3f219cfa9fc\n"
+        },
+        {
+          "sha": "a3e249a103c1becb73ddd6dba927d63cdec0bd05",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T21:19:39-07:00",
+          "message": "fix(site): paint the guide's bar into the spans each commit leaves\n\nThe painter held the spans it found when its display mounted, while React\nreplaces spans whenever a button's key changes. Re-running it on `settled`\ncovered one input to that key and missed another: scrolling the console\nclips rows and re-keys their buttons, and their new spans froze.\n\nEach commit now hands the spans it left to the painter, which repaints the\nlatest committed sample into them. The motion clock is keyed on the\ndisplay alone. A bar with no committed sample keeps React's fitted colours\nand is not marked sampled.\n\nThe unit fake replaces its spans as a commit does, and a case proves the\nnew spans take the sample at once and on every frame after. The Chrome\nstep hides the tab through the player and checks that the bar stops\npainting and the return asks for a fresh draw. The contract test pins that\nhiding ends the display.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
         },
         {
           "sha": "4ca1f6b287951caed219ad805e574fc206f9e5ea",
