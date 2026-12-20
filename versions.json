@@ -4,15 +4,22 @@
     {
       "version": "pr-1196",
       "ref": "refs/pull/1196/merge",
-      "sha": "ff4823180ae8c9534e96f6de346d8466c682fe9f",
-      "timestamp": "2026-12-20T14:02:23.971Z",
+      "sha": "284cb4bf621bbc539417591476670ce0b620f4e6",
+      "timestamp": "2026-12-20T14:10:22.403Z",
       "commits": [
         {
-          "sha": "ff4823180ae8c9534e96f6de346d8466c682fe9f",
+          "sha": "284cb4bf621bbc539417591476670ce0b620f4e6",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T14:00:57Z",
-          "message": "Merge a05a9a117556e24eb4c63ad480bebf80f11029ce into bf90b7532285f6f8ca22e194da69df0bd56422a8\n"
+          "timestamp": "2026-12-20T14:08:56Z",
+          "message": "Merge bef59b676ba0c8a1c0dbf4dbe352aa160c184c87 into bf90b7532285f6f8ca22e194da69df0bd56422a8\n"
+        },
+        {
+          "sha": "bef59b676ba0c8a1c0dbf4dbe352aa160c184c87",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T07:08:46-07:00",
+          "message": "perf(motion): a layout reuses each reading's glyph mask unless what it sets has changed\n\nA layout runs on every new frame of readings, and it rasterised a fresh\nmask for every reading each time. A mask depends only on its text, font,\nligatures, size, its fraction of a device pixel and the pixel ratio, so it\nis now kept under exactly that value, and a layout keeps only the masks it\nused. A reading that has not changed costs a lookup.\n\nThis came up when the renderer-switch phase failed once on CI after the\nmasks landed: that phase redraws in a loop before it looks for a moment\nwhen some controls have settled and others have not, and a slower redraw\nlets every control settle first. It is the first such failure in the last\n25 failed runs, and the next run passed. The phase now names the condition\nthat failed if it fails again.\n\nTicket: candybar-browser-motion-5qef.k8j\n"
         },
         {
           "sha": "a05a9a117556e24eb4c63ad480bebf80f11029ce",

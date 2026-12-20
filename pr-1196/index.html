@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="./icon.svg">
   <link rel="preload" as="font" href="./space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=ff4823180ae8">
+  <link rel="stylesheet" href="./style.css?v=284cb4bf621b">
   <title>cc-candybar · A clickable statusline for Claude Code</title>
   <meta name="description" content="Follow Claude Code's tool calls, context, Git changes and usage. Try a live Candybar, build a layout and take the JSON5 configuration to your terminal.">
-  <link rel="modulepreload" href="./transport.js?v=ff4823180ae8">
-  <link rel="modulepreload" href="./guide.js?v=ff4823180ae8">
-  <link rel="stylesheet" href="./xterm.css?v=ff4823180ae8">
+  <link rel="modulepreload" href="./transport.js?v=284cb4bf621b">
+  <link rel="modulepreload" href="./guide.js?v=284cb4bf621b">
+  <link rel="stylesheet" href="./xterm.css?v=284cb4bf621b">
 
 </head>
 <body>
@@ -110,8 +110,8 @@ cndy replay ./bar.jsonl</pre>
   </section>
 </main>
 <script type="module">
-  import { boot } from "./guide.js?v=ff4823180ae8";
-  boot(import("./transport.js?v=ff4823180ae8").then(module => module.guide));
+  import { boot } from "./guide.js?v=284cb4bf621b";
+  boot(import("./transport.js?v=284cb4bf621b").then(module => module.guide));
 </script>
 
 <footer class="wrap"><a class="brand" href="./"><img width="32" height="32" src="./icon.svg" alt="">cc-candybar</a>
