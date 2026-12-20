@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1182",
+      "ref": "refs/pull/1182/merge",
+      "sha": "c061ff0b393889a4c94103ad7f1bcb38091859ba",
+      "timestamp": "2026-12-20T03:10:11.992Z",
+      "commits": [
+        {
+          "sha": "c061ff0b393889a4c94103ad7f1bcb38091859ba",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T03:08:15Z",
+          "message": "Merge fba8e1d3abcc509649638a253f208498f67482f8 into e204f0aea402701293921b12f3ec8b4b97e1627b\n"
+        },
+        {
+          "sha": "fba8e1d3abcc509649638a253f208498f67482f8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T20:07:59-07:00",
+          "message": "fix(launch): a startable agent is a type, and a launch window runs only once it can keep itself\n\nAn agent candybar can start is now `StartableAgentId`, minted by one parse\nin the agent registry. The loader produces it, the launch-agent act carries\nit, the renderer wire stamps it through BRANDS, and `cc-candybar launch`\nparses its argument the same way, so the config's `launch` no longer\ncrosses the wire as any registered agent (Muse included).\n\nThe window's script sets remain-on-exit on its own pane with `&&`, so no\nlaunch runs in a window that cannot keep its failure on screen, and names\nits server only through the pane's $TMUX. The launch's PWD is the project,\nand the client's OLDPWD stays behind. The window's program is one pure\nbuilder, run for real in the process tier.\n"
+        },
+        {
+          "sha": "3aad3a844059ab2e49a9d6f81332bfc98112bf19",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T18:18:14-07:00",
+          "message": "fix(launch): an agent window starts in the session's environment alone and keeps itself on failure\n\nThe window's program now runs through a constant /bin/sh script that sets\nremain-on-exit on its own pane ($TMUX_PANE) before anything runs, then\nexecs `env -i` with the session's environment as assignments beside the\npane's TMUX and TMUX_PANE. tmux starts a pane in its server's environment\nand cannot clear it, so before this a variable the server held and the\nsession did not (CLAUDECODE, a stale CLAUDE_CONFIG_DIR) reached the agent,\nand the untargeted set-option landed on whichever pane was current.\n\n- One list of what a fresh agent must not inherit (daemon/fresh-agent),\n  used by the click window and the relaunch alike.\n- `cc-candybar launch` exits 69 (EX_UNAVAILABLE) when the agent ended well\n  but the bar lost the launch, apart from the agent's own failures.\n- The launch verb forwards the declared agent, not the clicked string.\n- The tray test runs the window's program for real and clicks through the\n  default menu's own actions; the loader's refusal of an agent candybar\n  cannot start is tested.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "e204f0aea402701293921b12f3ec8b4b97e1627b",
@@ -190,28 +219,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-19T18:34:57-07:00",
           "message": "fix(motion): failures in the draw and the window say what went wrong\n\n- A NaN next-change fails the draw instead of reaching the window as\n  \"never changes\".\n- A webTrace whose target no webSignal names is a ⚠ warning.\n- Window measurement names the row and the disagreement in its\n  \"cannot paint\" warning, and a short DOM no longer throws.\n- A concealed run draws no underline, so the panel and the motion\n  picture agree.\n- Seeds reduce to a range through one helper, and the choreography\n  plan keeps rest paint as data and drops its unused origin.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1182",
-      "ref": "refs/pull/1182/merge",
-      "sha": "2cd7063d35f18ebcc68de23f4f89556ee007387c",
-      "timestamp": "2026-12-20T01:19:57.253Z",
-      "commits": [
-        {
-          "sha": "2cd7063d35f18ebcc68de23f4f89556ee007387c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T18:18:28-07:00",
-          "message": "Merge 3aad3a844059ab2e49a9d6f81332bfc98112bf19 into 44dd98eebd8b50bf37fca4216a6a603bfee2eb9c\n"
-        },
-        {
-          "sha": "3aad3a844059ab2e49a9d6f81332bfc98112bf19",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T18:18:14-07:00",
-          "message": "fix(launch): an agent window starts in the session's environment alone and keeps itself on failure\n\nThe window's program now runs through a constant /bin/sh script that sets\nremain-on-exit on its own pane ($TMUX_PANE) before anything runs, then\nexecs `env -i` with the session's environment as assignments beside the\npane's TMUX and TMUX_PANE. tmux starts a pane in its server's environment\nand cannot clear it, so before this a variable the server held and the\nsession did not (CLAUDECODE, a stale CLAUDE_CONFIG_DIR) reached the agent,\nand the untargeted set-option landed on whichever pane was current.\n\n- One list of what a fresh agent must not inherit (daemon/fresh-agent),\n  used by the click window and the relaunch alike.\n- `cc-candybar launch` exits 69 (EX_UNAVAILABLE) when the agent ended well\n  but the bar lost the launch, apart from the agent's own failures.\n- The launch verb forwards the declared agent, not the clicked string.\n- The tray test runs the window's program for real and clicks through the\n  default menu's own actions; the loader's refusal of an agent candybar\n  cannot start is tested.\n"
         }
       ]
     },
