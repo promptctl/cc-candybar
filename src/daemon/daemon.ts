@@ -1293,8 +1293,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         const session = sessionIdOf(event.session);
         if (panelOf(session) !== name) return;
         // A cold panel reports hidden while it locates its first viewer, and
-        // covered while it returns. A visible panel that stops presenting is
-        // lost; one waiting for its viewer is not.
+        // a returning one reports hidden until it is ready: native keeps
+        // covered between itself and its page. A visible panel that stops
+        // presenting is lost; one waiting for its viewer is not.
         if (
           event.kind === "panelState" &&
           (event.state === "unavailable" ||

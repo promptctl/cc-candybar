@@ -178,7 +178,7 @@ export class WindowFollowers {
   // but cannot reserve blank rows in the current terminal reply.
   rows(session: SessionId): number {
     const state = this.presence.get(session);
-    return state === "measuring" || state === "ready" || state === "covered"
+    return state === "measuring" || state === "ready"
       ? (this.height.get(session)?.rows ?? 0)
       : 0;
   }

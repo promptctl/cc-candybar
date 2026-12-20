@@ -10,8 +10,10 @@ export type AnimationSchedule =
 const MAX_TIMER_MS = 2_147_483_647;
 const MIN_HIDDEN_DOCUMENT_TIMER_MS = 8;
 
-// A hidden WebKit document can still own a visible native panel, but
-// WebKit suspends its animation frames. Its timer samples directly.
+// [LAW:effects-at-boundaries] The next clock action as data, which
+// scheduleAnimation performs. A hidden WebKit document can still own a
+// visible native panel, but WebKit suspends its animation frames. Its timer
+// samples directly.
 export function nextAnimationSchedule(
   documentVisibility: DocumentVisibility,
   delayMs: number,
