@@ -4,15 +4,22 @@
     {
       "version": "pr-1200",
       "ref": "refs/pull/1200/merge",
-      "sha": "427170bc186261cc35c1e043bc61faf87242a327",
-      "timestamp": "2026-12-20T18:09:03.936Z",
+      "sha": "2e6fb33bd7ba7e14a90b3319e9456e19bca44f36",
+      "timestamp": "2026-12-20T18:28:02.897Z",
       "commits": [
         {
-          "sha": "427170bc186261cc35c1e043bc61faf87242a327",
+          "sha": "2e6fb33bd7ba7e14a90b3319e9456e19bca44f36",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T11:06:58-07:00",
-          "message": "Merge fa755b4bd165a6df1776f26aea5c16999af6df2d into 9dd5c63c5945172eac81ab3db36c2ed2a3d1d7cb\n"
+          "timestamp": "2026-12-20T18:26:18Z",
+          "message": "Merge d56e5040c98f992c172e8089cc070ce5836d3b32 into 9dd5c63c5945172eac81ab3db36c2ed2a3d1d7cb\n"
+        },
+        {
+          "sha": "d56e5040c98f992c172e8089cc070ce5836d3b32",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T11:21:59-07:00",
+          "message": "fix(inspect): Live follows the player's latest frame while the terminal is scrolled out of view\n\nThe embedded inspector read its reading from the painted hit map, which\nwaits for xterm to paint and so freezes while the terminal is offscreen.\nA visitor reading the panel below the workspace saw a stale count. The\ninspector now explains the player's latest frame in both layouts; only\npointer targets wait for paint. The adoption phase reads the panel with\nthe terminal out of view, checked by the same intersection xterm pauses on.\n"
         },
         {
           "sha": "fa755b4bd165a6df1776f26aea5c16999af6df2d",
