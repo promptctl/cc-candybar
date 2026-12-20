@@ -95,8 +95,6 @@ Choose `node` or `webkit`, `pane` or `statusline`, `shared` or `separate`, and `
 
 The report sums the queue waits of the observer's context and request turns, records execution time separately, and counts timeouts and replies over budget. Ambiguous pairs after a timeout are omitted from turn metrics. Percentiles use the sorted sample at zero-based index `floor(n × p / 100)`. Arrival counts end at the socket subscriber. A frame can cross an interval boundary. A difference between draws and arrivals cannot establish how many frames were replaced or presented. The tests for slow writers and newest-frame replacement exercise those cases separately.
 
-Run [`pnpm test:webkit`](../../docs/design/webkit-renderer-lifetime.md#reproduce) locally on a Mac and pass the `window-metrics` directory under its printed results path to the same report script. The [window fixture guide](visible-window/README.md#sustained-measurements) describes the checks. The window and terminal fixtures differ in hardware, geometry, speed and effect order. Compare like runs within each group.
-
 For deterministic row parity, run the following on both revisions.
 
 ```sh

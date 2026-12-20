@@ -17,15 +17,6 @@ swiftc -o "$work/wire" "$here/WindowWire.generated.swift" "$here/tests/window-wi
 "$work/wire"
 check_helper
 
-# The cross-process stacking check opens windows during pnpm test:webkit.
-if [ "${1:-}" = --window-server ]; then
-    swiftc -o "$work/fixture" "$here/PanelOrder.swift" "$here/WindowWire.generated.swift" "$here/tests/TestDisplay.swift" "$here/tests/stacking/main.swift"
-    # Sibling sessions run one helper executable, distinct from the target app.
-    cp "$work/fixture" "$work/panel-helper"
-    "$work/fixture" "$work/panel-helper"
-    shift
-fi
-
 # Exercise the actual staged JS bridge with a private Unix socket on macOS.
 if [ "${1:-}" = --relay ]; then
     page="${2:?usage: check.sh --relay <built bar-window directory>}"
