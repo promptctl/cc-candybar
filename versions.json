@@ -4,15 +4,22 @@
     {
       "version": "pr-1175",
       "ref": "refs/pull/1175/merge",
-      "sha": "b43fa4154579e2ddbe488d094fc9d4bbf5d035c3",
-      "timestamp": "2026-12-20T01:57:48.791Z",
+      "sha": "21698dc8c5f7b8b7322ab6efc99f49d92e0823ae",
+      "timestamp": "2026-12-20T02:16:24.845Z",
       "commits": [
         {
-          "sha": "b43fa4154579e2ddbe488d094fc9d4bbf5d035c3",
+          "sha": "21698dc8c5f7b8b7322ab6efc99f49d92e0823ae",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T01:56:20Z",
-          "message": "Merge 3656bdb3111a8b102590be6b3ca93a2342c92678 into 44dd98eebd8b50bf37fca4216a6a603bfee2eb9c\n"
+          "timestamp": "2026-12-20T02:14:35Z",
+          "message": "Merge dbc6affe28e4ecdd35abf4b3f4b1722add643fe8 into 44dd98eebd8b50bf37fca4216a6a603bfee2eb9c\n"
+        },
+        {
+          "sha": "dbc6affe28e4ecdd35abf4b3f4b1722add643fe8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T19:14:22-07:00",
+          "message": "test(webkit): delete the recorded window session replay\n\nThe replay compared headless Chrome with a checked-in recording of a\nnative panel session. The recording was a second copy of the menu's\ncontents, so any change to the menu left it stale and only a visible\nrun on an unlocked Mac could record it again.\n\nThe live WebKit tests keep their assertions and no longer write\nrecordings to disk.\n"
         },
         {
           "sha": "3656bdb3111a8b102590be6b3ca93a2342c92678",
