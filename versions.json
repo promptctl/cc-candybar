@@ -2,67 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1193",
-      "ref": "refs/pull/1193/merge",
-      "sha": "b19e8f35bb4693ff07049afd1d2cf6bea35f7c5a",
-      "timestamp": "2026-12-20T10:32:55.394Z",
-      "commits": [
-        {
-          "sha": "b19e8f35bb4693ff07049afd1d2cf6bea35f7c5a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T10:31:09Z",
-          "message": "Merge fd300b913c59bc00320a46fe107f5c5bada9fa70 into 07f7fd67788182daa664fa0226960885bb55eeec\n"
-        },
-        {
-          "sha": "fd300b913c59bc00320a46fe107f5c5bada9fa70",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T03:30:58-07:00",
-          "message": "test(site): every page wait names itself, and the DevTools session has one end\n\nLaw review pass 2 on #1193 (no major findings):\n- A wait on a promise the page settles names itself on the page console,\n  as until does: the publication, the held write and the footer yield.\n- The wheel's motion sample is ten frames counted from its first move.\n- Recovery unmounts its layer while its clock is still held.\n- A crashed page or an answer that cannot reach the page ends the DevTools\n  session through the pipe, so the session's end has one channel; the\n  pipe's messages are a union of events and replies.\n- muse-feed-pane reads the daemon log through logLines.\n"
-        },
-        {
-          "sha": "67bc99b66f19a920ba6de5491025d00b41b21908",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T03:18:23-07:00",
-          "message": "test(site): every Chrome-tier wait ends with Chrome's session, and recovery turns its own clock\n\nLaw review pass 1 on #1193:\n- The runner races the page's opening and landing against the session's\n  end, a renderer crash, and an answer that cannot reach the page, so the\n  profile's release always follows Chrome's end. The pipe's one reader\n  loop owns that end; its unit test covers chunking, refusal, close, a\n  truncated or stray message, and a reader that stops.\n- A wait on a publication fails with the player's report as it arrives.\n- Recovery holds performance.now and requestAnimationFrame and checks each\n  landing 48 ms in, past its duration, and at a repeated poll, so a slow\n  frame can neither hide the 100 ms recoil nor pass a replay.\n- Answers reach the page through Runtime.callFunctionOn with one shared\n  argument type; Chrome's Log entries and stdout join the quoted logs.\n- muse-feed-pane waits through eventually and keeps the pane it found.\n- One NUL-frame reader serves the DevTools pipe and the restart terminal.\n"
-        },
-        {
-          "sha": "f0d6853edd2e7a1dc068ea3b802600bb2acfc729",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T02:56:13-07:00",
-          "message": "fix(test): a Muse bar pane test waits for the pane running node, not for two panes\n\nThe test waited until the session had two panes, then read each pane's\ncommand once. A pane just split runs its shell until node takes over, so\non CI the read once found [\"%0\",\"sleep\"],[\"%1\",\"sh\"] and failed. The wait\nis now for the condition the test needs: a pane other than the session's\nown running node.\n"
-        },
-        {
-          "sha": "6ce4a97fa69a54cb00e135ad31f9053fa31caaa2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T02:50:10-07:00",
-          "message": "fix(site): the Chrome tier releases a profile only once every Chrome process has let go of it\n\nOn Linux, Chrome's helpers still write into the profile after the browser\nprocess exits, so removing it at the test's end failed with ENOTEMPTY on CI.\nThe runner awaits Chrome's streams closing again, which happens only once\nevery process holding them has exited.\n\nThe runner opens its page in a tab it creates and awaits that navigation's\nown load, by loader id, so neither the blank tab's load nor a frame's stands\nin for it. The probe runs at a stated window size and reports the width it got.\n\nRecovery's flash-only case asserts the absence of recoil over the whole\nlanding, where the sticky observation can show it. Handoff's lone frame\nbefore reading the live meter is gone: the meter is mounted when the menu\nchoice is published.\n"
-        },
-        {
-          "sha": "bd29de0afe12cb7a27465d3e8f91675890e94570",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T02:37:42-07:00",
-          "message": "test(site): the Chrome tier drives pages in real time, so phases see the rendering update and send trusted input\n\nThe runner drives Chrome over --remote-debugging-pipe instead of\n--virtual-time-budget with --dump-dom. A page lands by settling a promise\nthe runner awaits, sends DevTools commands (trusted mouse input) through one\nbinding, and logs what it waits for, so a test's end names where it stood.\n\nEvery phase wait now ends at its condition or the test's end: the 3000 ms\nand 1800 ms deadlines, the frame caps in gestures and the fixed sleeps in\nrecovery are gone, along with the page-level requestAnimationFrame\nreplacement and the temporal-coupling exception it needed.\n\nA new probe shows a page's ResizeObserver delivering a resize, xterm\nrepainting after its host is hidden and shown, and a trusted drag taking\npointer capture. Under Emulation.setVirtualTimePolicy the probe fails at\nthe xterm repaint wait.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "07f7fd67788182daa664fa0226960885bb55eeec",
-      "timestamp": "2026-12-20T09:04:34.921Z",
+      "sha": "be04ee460690265d458fe5e7be50b85072e0d8ed",
+      "timestamp": "2026-12-20T10:38:30.025Z",
       "commits": [
         {
-          "sha": "07f7fd67788182daa664fa0226960885bb55eeec",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-20T09:01:16Z",
-          "message": "chore(release): set `package.json` to 1.304.7\n\n## [1.304.7](https://github.com/promptctl/cc-candybar/compare/v1.304.6...v1.304.7) (2026-12-20)\n\n### Bug Fixes\n\n* **site:** a pointer's activation runs only on the control that pointer went down on ([#1192](https://github.com/promptctl/cc-candybar/issues/1192)) ([e704377](https://github.com/promptctl/cc-candybar/commit/e704377be00b54b9f330f17f19a8b6ef9461c97d))\n"
+          "sha": "be04ee460690265d458fe5e7be50b85072e0d8ed",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T03:36:55-07:00",
+          "message": "test(site): the Chrome tier drives pages in real time, so phases see the rendering update and send trusted input (#1193)\n\n* test(site): the Chrome tier drives pages in real time, so phases see the rendering update and send trusted input\n\nThe runner drives Chrome over --remote-debugging-pipe instead of\n--virtual-time-budget with --dump-dom. A page lands by settling a promise\nthe runner awaits, sends DevTools commands (trusted mouse input) through one\nbinding, and logs what it waits for, so a test's end names where it stood.\n\nEvery phase wait now ends at its condition or the test's end: the 3000 ms\nand 1800 ms deadlines, the frame caps in gestures and the fixed sleeps in\nrecovery are gone, along with the page-level requestAnimationFrame\nreplacement and the temporal-coupling exception it needed.\n\nA new probe shows a page's ResizeObserver delivering a resize, xterm\nrepainting after its host is hidden and shown, and a trusted drag taking\npointer capture. Under Emulation.setVirtualTimePolicy the probe fails at\nthe xterm repaint wait.\n\n* fix(site): the Chrome tier releases a profile only once every Chrome process has let go of it\n\nOn Linux, Chrome's helpers still write into the profile after the browser\nprocess exits, so removing it at the test's end failed with ENOTEMPTY on CI.\nThe runner awaits Chrome's streams closing again, which happens only once\nevery process holding them has exited.\n\nThe runner opens its page in a tab it creates and awaits that navigation's\nown load, by loader id, so neither the blank tab's load nor a frame's stands\nin for it. The probe runs at a stated window size and reports the width it got.\n\nRecovery's flash-only case asserts the absence of recoil over the whole\nlanding, where the sticky observation can show it. Handoff's lone frame\nbefore reading the live meter is gone: the meter is mounted when the menu\nchoice is published.\n\n* fix(test): a Muse bar pane test waits for the pane running node, not for two panes\n\nThe test waited until the session had two panes, then read each pane's\ncommand once. A pane just split runs its shell until node takes over, so\non CI the read once found [\"%0\",\"sleep\"],[\"%1\",\"sh\"] and failed. The wait\nis now for the condition the test needs: a pane other than the session's\nown running node.\n\n* test(site): every Chrome-tier wait ends with Chrome's session, and recovery turns its own clock\n\nLaw review pass 1 on #1193:\n- The runner races the page's opening and landing against the session's\n  end, a renderer crash, and an answer that cannot reach the page, so the\n  profile's release always follows Chrome's end. The pipe's one reader\n  loop owns that end; its unit test covers chunking, refusal, close, a\n  truncated or stray message, and a reader that stops.\n- A wait on a publication fails with the player's report as it arrives.\n- Recovery holds performance.now and requestAnimationFrame and checks each\n  landing 48 ms in, past its duration, and at a repeated poll, so a slow\n  frame can neither hide the 100 ms recoil nor pass a replay.\n- Answers reach the page through Runtime.callFunctionOn with one shared\n  argument type; Chrome's Log entries and stdout join the quoted logs.\n- muse-feed-pane waits through eventually and keeps the pane it found.\n- One NUL-frame reader serves the DevTools pipe and the restart terminal.\n\n* test(site): every page wait names itself, and the DevTools session has one end\n\nLaw review pass 2 on #1193 (no major findings):\n- A wait on a promise the page settles names itself on the page console,\n  as until does: the publication, the held write and the footer yield.\n- The wheel's motion sample is ten frames counted from its first move.\n- Recovery unmounts its layer while its clock is still held.\n- A crashed page or an answer that cannot reach the page ends the DevTools\n  session through the pipe, so the session's end has one channel; the\n  pipe's messages are a union of events and replies.\n- muse-feed-pane reads the daemon log through logLines."
         }
       ]
     },
