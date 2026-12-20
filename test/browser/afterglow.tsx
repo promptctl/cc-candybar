@@ -1,7 +1,11 @@
 import { click, drag, key, typed, until, type Point } from "./runner";
 
 // The phase runs on the built homepage, which boots itself, so it reads the
-// page only through its DOM and moves it only through the browser's input.
+// page only through its DOM and moves it through the browser's trusted
+// input, with two exceptions that stand outside what it proves: the font
+// size is chosen by setting the select and announcing its change, since a
+// native select's keys differ between platforms, and /health takes focus
+// programmatically before the trusted Enter, since the terminal keeps Tab.
 
 const centre = (element: Element): Point => {
   const { x, y, width, height } = element.getBoundingClientRect();
@@ -27,7 +31,7 @@ async function press(element: Element) {
 // A choice in a select, as the browser reports it to the page.
 function choose(select: HTMLSelectElement, value: string) {
   select.value = value;
-  if (select.value !== value) throw Error(`The font size has no option ${JSON.stringify(value)}`);
+  if (select.selectedOptions[0]?.value !== value) throw Error(`The font size has no option ${JSON.stringify(value)}`);
   select.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
@@ -54,9 +58,14 @@ export async function afterglow() {
 
   // Everything the page tells the visitor, in order. An activation tells its
   // outcome there, a refusal included, and a notice that clears itself
-  // tells nothing, so a press is judged by what it told after it.
+  // tells nothing, so a press is judged by what it told after it. Each tell
+  // replaces the notice's text with a new text node, so two tells in one
+  // task are two entries here, not one.
   const told: string[] = [];
-  new MutationObserver(() => told.push(notice().textContent!)).observe(notice(), { subtree: true, childList: true, characterData: true });
+  new MutationObserver(records => {
+    for (const node of records.flatMap(record => Array.from(record.addedNodes)))
+      if (node.nodeType === Node.TEXT_NODE) told.push(node.textContent!);
+  }).observe(notice(), { childList: true });
   const ran = (since: number) => told.slice(since).filter(text => text.startsWith("Activated "));
 
   // The visitor's draft waits in the prompt through every context.
@@ -69,8 +78,10 @@ export async function afterglow() {
   async function activated(what: string, act: () => Promise<unknown>) {
     const since = told.length;
     await act();
-    await until(what + " to tell its outcome", () => told.slice(since).some(Boolean));
-    if (ran(since).length !== 1) throw fail(`${what} ran ${ran(since).length} actions; the page told ${JSON.stringify(told.slice(since))}`);
+    await until(what + " to tell its outcome", () => told.length > since);
+    const actions = ran(since);
+    if (actions.length !== 1 || !actions[0]!.includes("/health"))
+      throw fail(`${what} ran ${JSON.stringify(actions)}; the page told ${JSON.stringify(told.slice(since))}`);
   }
 
   // [LAW:one-source-of-truth] Where the bar belongs is where the terminal
@@ -91,6 +102,7 @@ export async function afterglow() {
     const drawn = getComputedStyle(shell.querySelector(".xterm-rows")!).fontSize;
     const font = getComputedStyle(host).fontSize;
     if (drawn !== font) return `The terminal draws at ${drawn} in a pane set to ${font}`;
+    if (!rows().length) return "The terminal draws no rows";
     const { height } = screen();
     const pitch = height / rows().length;
     const xterm = getComputedStyle(shell.querySelector(".xterm")!);
@@ -111,7 +123,7 @@ export async function afterglow() {
     const lineHeight = parseFloat(getComputedStyle(bar).lineHeight);
     const first = (box.top - top) / pitch;
     const count = box.height / pitch;
-    if (Math.abs(box.left - left) > 1 || Math.abs(box.width - width) > 1 || Math.abs(lineHeight - pitch) > 0.5 ||
+    if (Math.abs(box.left - left) > 1 || Math.abs(box.width - width) > 1 || !(Math.abs(lineHeight - pitch) <= 0.5) ||
         !whole(first) || !whole(count) || Math.round(count) < 1 || Math.round(first) < 0 || Math.round(first + count) > terminalRows.length)
       return `The bar at ${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}×${Math.round(box.height)} in ${lineHeight} px lines ` +
         `is not on the terminal's ${terminalRows.length} rows of ${pitch.toFixed(2)} px at ${Math.round(left)},${Math.round(top)} ${Math.round(width)} wide`;
@@ -186,22 +198,33 @@ export async function afterglow() {
   await until("the tutorial's end", () => !lab.querySelector(".tour"));
   await operable("after the tutorial");
 
-  // Inspect picks /health. The bar Inspect draws carries no actions, so a
-  // pick has nothing to run; gestures.tsx holds the Player to that.
+  // Inspect picks /health. A pick selects the segment and runs none of its
+  // actions: when the pick ends, the inspector opens and the page has told
+  // no activation, and a late one would fail the next press's count.
   await press(lab.querySelector("[data-inspect]")!);
   const pick = () => Array.from(lab.querySelectorAll(".agent-shell > .grid-links button[data-pick]:enabled"))
     .find(button => button.textContent!.includes("/health"));
   await until("/health to be pickable", () => !!pick());
+  const picked = told.length;
   await press(pick()!);
+  await until("the pick to end", () => !document.querySelector<HTMLElement>("#inspect")!.inert);
+  if (ran(picked).length) throw fail(`An Inspect pick ran ${JSON.stringify(ran(picked))}`);
   await operable("after an Inspect pick");
 
   // The inspector's font size redraws the terminal and the bar. The visitor
-  // sets it at the inspector, which can leave the terminal out of view, and
-  // looks back at the terminal once it has taken the new size.
-  const size = () => document.querySelector<HTMLSelectElement>("#inspect .tools select");
+  // sets it at the inspector, with the terminal out of view, and looks back
+  // at the terminal once it has taken the new size. Out of view, xterm
+  // pauses its renderer and defers the resize, which is the path the xterm
+  // patch in patches/ repairs; the observer reads visibility the way xterm's
+  // own pause does.
+  let screenInView = true;
+  new IntersectionObserver(entries => (screenInView = entries.at(-1)!.isIntersecting))
+    .observe(shell.querySelector(".xterm-screen")!);
+  const size =() => document.querySelector<HTMLSelectElement>("#inspect .tools select");
   await until("the font size", () => !!size());
   for (const [value, what] of [["20", "a 20 px font"], ["", "the automatic font"]] as const) {
     size()!.scrollIntoView({ block: "nearest" });
+    await until(`the terminal out of view before ${what}`, () => !screenInView);
     const before = getComputedStyle(host).fontSize;
     choose(size()!, value);
     await until(what, () => getComputedStyle(host).fontSize !== before);

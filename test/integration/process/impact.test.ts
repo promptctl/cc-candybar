@@ -29,15 +29,10 @@ const PHASES: Stage = {
 // The built homepage as a visitor opens it on Qwen's recipe. It boots
 // itself, so its phase imports nothing of the site: a second copy of the
 // guide would run a second session beside the page's own. The phase's
-// script is classic, so it runs as the page parses, before the deferred
-// module boot, and sets the landing the runner reads after load.
+// script is classic, so it runs as the page parses and sets the landing
+// the runner reads after load.
 const homepage = (size?: Page["size"]): Stage => ({
-  html(site) {
-    const page = readFileSync(path.join(site, "index.html"), "utf8");
-    const boot = '<script type="module">';
-    if (page.split(boot).length !== 2) throw Error("Expected one module boot in the built homepage");
-    return page.replace(boot, '<script src="probe.js"></script>' + boot);
-  },
+  html: site => readFileSync(path.join(site, "index.html"), "utf8") + '<script src="probe.js"></script>',
   query: "?recipe=qwen",
   size,
   imports: from("afterglow", phase("afterglow.tsx")),
