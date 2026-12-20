@@ -2,95 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1192",
-      "ref": "refs/pull/1192/merge",
-      "sha": "73f9dc1a1b4102dfdaa932ebe240c70ee52cea14",
-      "timestamp": "2026-12-20T08:54:04.589Z",
-      "commits": [
-        {
-          "sha": "73f9dc1a1b4102dfdaa932ebe240c70ee52cea14",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T08:52:14Z",
-          "message": "Merge ee764d7a1ecd4e8745b2e91c686edefae8ec893a into cfdb04fce44ee932229d492f9c9e21275e867db0\n"
-        },
-        {
-          "sha": "ee764d7a1ecd4e8745b2e91c686edefae8ec893a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T01:51:58-07:00",
-          "message": "test(site): the Chrome tier's page split is marked as the timing exception it is\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
-        },
-        {
-          "sha": "1dae4bcb6c39c9b4fe17a37bf2f772d4dc04fae3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T01:45:54-07:00",
-          "message": "test(site): the Chrome tier's phases run on two pages, each reporting its virtual time\n\nEvery phase ran in one page under a 20 s virtual-time budget, and\ntogether they needed about 20.4 s, so a run landed only when its waits\non real work happened to be short. CI's process tier overran inside the\ngestures phase. The renderer switch, about 13 s on its own, now has a\npage of its own, and the other phases share the second, about 7 s. Each\npage reports the virtual time each phase began at, and an overrun names\nthe phase it ended in rather than showing only a DOM dump.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
-        },
-        {
-          "sha": "1997f06847718f99fc08167eb4022e615ac934cc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T00:50:36-07:00",
-          "message": "refactor(site): one call starts the player's pointer watch, and the press rules say what decides\n\nlisten() and the test workspace both start the watch through\nwatchPointers(), so the Presses field is private. Only primary pointers'\nevents are read, filtered in one place. A context menu that is a Pointer\nEvent is a pointer's, since the bar's button map already drops the menu\nkey's and a long press's, so the dead pointerId test goes. The\norder-dependence of attribution is marked as the exception it is, with\nits bound.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
-        },
-        {
-          "sha": "a3553ee7fa8dc54df3321423e13e6324a5f43d3a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T00:39:40-07:00",
-          "message": "test(site): the moving bar's turns run on a display clock the phase holds\n\nThe earlier wait read the first draw's next change, so after the held\nclock turned it measured nothing, and a turn still raced the real timer\nthe last sample armed. The bar takes its display clock as a prop, and\nthe phase runs each timer and frame the display scheduled, so every turn\nsamples when the phase says.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
-        },
-        {
-          "sha": "e457bc744cf6eb4abeaa7bf9ead1ba62174c249b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T00:39:35-07:00",
-          "message": "fix(site): the player watches the pointer stream for its lifetime, and a cancel retires only its own press\n\nThe press watch was tied to mounted surfaces through a ref-counted hook,\nso a surface that forgot the hook refused every pointer activation as a\nbar change. listen() now starts the one watch, the test workspace starts\nthe same watch, and an activation checked while nothing watches fails\nloudly. The latest press carries its pointer, so another pointer's cancel\nleaves it, and only a primary pointer's events move it. A click or middle\nclick counts as a pointer's by its click count, which no engine fills for\nEnter, assistive technology or click().\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
-        },
-        {
-          "sha": "e01838490cb984a2285a97b4ea4759a22686f0ce",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T00:18:54-07:00",
-          "message": "test(site): the mouse's bound gestures run nothing on a control that replaced the one they began on\n\nA middle click, a right click whose menu opens before or after the mouse\nlifts, and a ctrl-click begun on ↶ Undo while ■ Stop takes its place run\nnothing, and on ■ Stop itself run its bindings. They run once per width\nwith the mouse's own events, which have one shape in Chrome and WebKit:\nthe page shares a 20 s virtual-time budget and already uses most of it.\nA lift's options travel as one value.\n"
-        },
-        {
-          "sha": "ace661b3a3ef29f4baaf85e95d615e65c869a133",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T00:11:22-07:00",
-          "message": "test(site): each gestures case holds its own pointers, and the press begun on no control is checked to be on none\n"
-        },
-        {
-          "sha": "0e99d569d0b30d968d1cc1b30352efef85fb710d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T00:04:22-07:00",
-          "message": "fix(site): a pointer's activation runs only on the control that pointer went down on\n\nWhich pointer made an activation now comes from the pointer stream. One\nobserver of pointerdown, pointerup and pointercancel across the document\nholds each pointer's press. An activation belongs to the pointer whose\npointerdown or pointerup came last, and runs only when that pointer went\ndown inside the control. Nothing of the click is read beyond whether a\npointer made it, because WebKit gives a touch's click the mouse's pointer\n(bug 282988), so matching the click's id refused every iOS tap.\n\nControls no longer record their own press. A surface that activates\nwatches the stream while it is mounted, and one set of listeners serves\nhowever many watch. The boolean that says whether a pointer made an\nactivation drops the parse-dont-validate marker the id-returning parser\ncarried; the skip in the press check is marked as its exception instead.\n\nThe gestures phase drives each case with Chrome's, WebKit's and a plain\nMouseEvent click:\n- a finger held through the change;\n- the same while the mouse presses the replacement;\n- a finger begun on no control, or on a replaced action, lifted over a\n  control the mouse still holds;\n- a tap while the mouse holds another control.\nMain's press check fails it at the fresh WebKit tap, and an element-only\ncheck fails it where the mouse presses the replacement.\n"
-        },
-        {
-          "sha": "1cddd0c51edb8e706d7a10b5a854fccc6dff8702",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T00:04:14-07:00",
-          "message": "test(site): the moving bar's wait follows the display's own next change\n\nThe phase holds the guide's wall clock but samples on the display's real\ntimer, which was set from the held clock's next change and does not move\nwhen the phase turns that clock. A fixed 120 frames was a bet on where the\nreal wall clock happened to fall in the wheel's cycle, and turn 0 lost it.\nThe phase now waits the display's own next change, then the frames.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "9a5da93c3a351134b50f80dbe9769d1a4cad5fe5",
-      "timestamp": "2026-12-20T06:23:21.143Z",
+      "sha": "e704377be00b54b9f330f17f19a8b6ef9461c97d",
+      "timestamp": "2026-12-20T08:58:01.910Z",
       "commits": [
         {
-          "sha": "9a5da93c3a351134b50f80dbe9769d1a4cad5fe5",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-20T06:21:33Z",
-          "message": "chore(release): set `package.json` to 1.304.6\n\n## [1.304.6](https://github.com/promptctl/cc-candybar/compare/v1.304.5...v1.304.6) (2026-12-20)\n\n### Bug Fixes\n\n* **site:** a press begun on one bar control never activates the control that replaced it ([#1188](https://github.com/promptctl/cc-candybar/issues/1188)) ([e05e0f0](https://github.com/promptctl/cc-candybar/commit/e05e0f0a3f07c4263ccbfc474ec5b7fc5559d563))\n"
+          "sha": "e704377be00b54b9f330f17f19a8b6ef9461c97d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T01:56:20-07:00",
+          "message": "fix(site): a pointer's activation runs only on the control that pointer went down on (#1192)\n\n* test(site): the moving bar's wait follows the display's own next change\n\nThe phase holds the guide's wall clock but samples on the display's real\ntimer, which was set from the held clock's next change and does not move\nwhen the phase turns that clock. A fixed 120 frames was a bet on where the\nreal wall clock happened to fall in the wheel's cycle, and turn 0 lost it.\nThe phase now waits the display's own next change, then the frames.\n\n* fix(site): a pointer's activation runs only on the control that pointer went down on\n\nWhich pointer made an activation now comes from the pointer stream. One\nobserver of pointerdown, pointerup and pointercancel across the document\nholds each pointer's press. An activation belongs to the pointer whose\npointerdown or pointerup came last, and runs only when that pointer went\ndown inside the control. Nothing of the click is read beyond whether a\npointer made it, because WebKit gives a touch's click the mouse's pointer\n(bug 282988), so matching the click's id refused every iOS tap.\n\nControls no longer record their own press. A surface that activates\nwatches the stream while it is mounted, and one set of listeners serves\nhowever many watch. The boolean that says whether a pointer made an\nactivation drops the parse-dont-validate marker the id-returning parser\ncarried; the skip in the press check is marked as its exception instead.\n\nThe gestures phase drives each case with Chrome's, WebKit's and a plain\nMouseEvent click:\n- a finger held through the change;\n- the same while the mouse presses the replacement;\n- a finger begun on no control, or on a replaced action, lifted over a\n  control the mouse still holds;\n- a tap while the mouse holds another control.\nMain's press check fails it at the fresh WebKit tap, and an element-only\ncheck fails it where the mouse presses the replacement.\n\n* test(site): each gestures case holds its own pointers, and the press begun on no control is checked to be on none\n\n* test(site): the mouse's bound gestures run nothing on a control that replaced the one they began on\n\nA middle click, a right click whose menu opens before or after the mouse\nlifts, and a ctrl-click begun on ↶ Undo while ■ Stop takes its place run\nnothing, and on ■ Stop itself run its bindings. They run once per width\nwith the mouse's own events, which have one shape in Chrome and WebKit:\nthe page shares a 20 s virtual-time budget and already uses most of it.\nA lift's options travel as one value.\n\n* fix(site): the player watches the pointer stream for its lifetime, and a cancel retires only its own press\n\nThe press watch was tied to mounted surfaces through a ref-counted hook,\nso a surface that forgot the hook refused every pointer activation as a\nbar change. listen() now starts the one watch, the test workspace starts\nthe same watch, and an activation checked while nothing watches fails\nloudly. The latest press carries its pointer, so another pointer's cancel\nleaves it, and only a primary pointer's events move it. A click or middle\nclick counts as a pointer's by its click count, which no engine fills for\nEnter, assistive technology or click().\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* test(site): the moving bar's turns run on a display clock the phase holds\n\nThe earlier wait read the first draw's next change, so after the held\nclock turned it measured nothing, and a turn still raced the real timer\nthe last sample armed. The bar takes its display clock as a prop, and\nthe phase runs each timer and frame the display scheduled, so every turn\nsamples when the phase says.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* refactor(site): one call starts the player's pointer watch, and the press rules say what decides\n\nlisten() and the test workspace both start the watch through\nwatchPointers(), so the Presses field is private. Only primary pointers'\nevents are read, filtered in one place. A context menu that is a Pointer\nEvent is a pointer's, since the bar's button map already drops the menu\nkey's and a long press's, so the dead pointerId test goes. The\norder-dependence of attribution is marked as the exception it is, with\nits bound.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* test(site): the Chrome tier's phases run on two pages, each reporting its virtual time\n\nEvery phase ran in one page under a 20 s virtual-time budget, and\ntogether they needed about 20.4 s, so a run landed only when its waits\non real work happened to be short. CI's process tier overran inside the\ngestures phase. The renderer switch, about 13 s on its own, now has a\npage of its own, and the other phases share the second, about 7 s. Each\npage reports the virtual time each phase began at, and an overrun names\nthe phase it ended in rather than showing only a DOM dump.\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n* test(site): the Chrome tier's page split is marked as the timing exception it is\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n\n---------\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>"
+        },
+        {
+          "sha": "cfdb04fce44ee932229d492f9c9e21275e867db0",
+          "author_name": "GitHub Action",
+          "author_email": "action@github.com",
+          "timestamp": "2026-12-20T07:39:22Z",
+          "message": "chore: update pricing data 2026-12-20 [skip ci]\n"
         }
       ]
     },
