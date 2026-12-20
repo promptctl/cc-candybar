@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1198",
-      "ref": "refs/pull/1198/merge",
-      "sha": "116640bae3c063ac4a4a04f4cb11fd8dbda3d3b1",
-      "timestamp": "2026-12-20T16:20:35.024Z",
-      "commits": [
-        {
-          "sha": "116640bae3c063ac4a4a04f4cb11fd8dbda3d3b1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T16:18:54Z",
-          "message": "Merge b9e0b05bd8ce401ac7a7344906a142ebd7763504 into c6459fb2de9af2b0577ff70c8a07d4bc8cf08f1f\n"
-        },
-        {
-          "sha": "b9e0b05bd8ce401ac7a7344906a142ebd7763504",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T09:11:11-07:00",
-          "message": "refactor(motion): the light layer takes its clock from the window its canvas is in\n\nThe layer observes, measures and listens in its canvas's window, so it draws on that window's clock too, as on main. A clock handed in is a test's, turned by hand in the same window; no production caller names one, so a layer on one window's canvas and another window's clock is no longer something a host writes.\n\nLaw review pass 3 on #1198.\n"
-        },
-        {
-          "sha": "9e506bcf86b1ef0783817f149ccf0e95d94947b3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T09:00:38-07:00",
-          "message": "fix(motion): the native panel's light runs on its own window's clock\n\nMotionLayer defaulted its clock to the global window, so the panel the engine renders into a child window took the hidden owner page's clock. The clock is now required: the engine hands the layer the child, as its own animation already schedules on it, and the layer reads visibility from the clock's document. A layer mounted again for a new clock is shown the current readings.\n\nThe phases that turn a clock by hand share handClock beside barHost. The interrupted and failed edits assert that no reading holds a call, as the reset does.\n\nLaw review pass 2 on #1198.\n"
-        },
-        {
-          "sha": "87c09ef69d2d3412158d5f835b8a3237243de0a3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T08:48:40-07:00",
-          "message": "refactor(motion): the light layer draws on the bar's display clock, and reduced motion ends its motion in one place\n\nThe motion layer read the window's clock directly while the bar beside it\ntook an AnimationClock, so a test of a tool path had to race a real\n1250 ms flight and the recovery phase patched the page's globals. The\nclock now carries its time, the bar hands it to the layer, and the layer\nschedules through scheduleAnimation at the same rate it did by hand.\n\nReduced motion was checked at the draw's reset and again before the wash\nand the tool path; the reset alone ends both, so the inner checks are gone\nand removing the reset fails the Chrome phase.\n\nThe traced phase turns the clock to the age it reads: halfway through a\nflight, and past the end of the flight a reflow kept, which a restarted\nflight would still be drawing. Its waits go through the runner's until,\nand the session test's waits through the harness's until.\n\nLaw review pass 1 on #1198.\n"
-        },
-        {
-          "sha": "670783a6392ddd3d41be5fa0861c27f950c41d46",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T08:22:08-07:00",
-          "message": "test(motion): a returned tool call draws its path between the reading that made it and the reading it checked\n\nThe Qwen bar's tool path was built and its evidence tested, but nothing\nheld the drawn path to the ticket. A Chrome phase now runs the real Qwen\nrecipe and service plugin, feeds calls as the session does, and reads\nthe light layer: the path reaches the agent and Tests across rows,\nfollows a reflow mid-flight, and a press where it crosses the agent\nreaches the agent. It draws nothing under reduced motion or toward a\nreading that is not on the bar, while the label keeps the result, and\nis gone once the agent holds no call. A failing return reads red, a\npassing one green.\n\nThe session test now holds that each tool's destination is a reading\nthe bar signals, that an automatic probe and a chat reply leave the last\ncall's evidence alone, that an interrupted call and a failed edit each\nreplace it with none, and that a reset workspace carries none. The unit\ntest holds that a second call restarts the pulse and a reflow keeps it\nin flight.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "c6459fb2de9af2b0577ff70c8a07d4bc8cf08f1f",
-      "timestamp": "2026-12-20T15:54:06.097Z",
+      "sha": "942ea8ca1d10e0eceffdd70e404c3803d2a0a5e3",
+      "timestamp": "2026-12-20T16:26:34.232Z",
       "commits": [
         {
-          "sha": "c6459fb2de9af2b0577ff70c8a07d4bc8cf08f1f",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-20T15:51:29Z",
-          "message": "chore(release): set `package.json` to 1.304.10\n\n## [1.304.10](https://github.com/promptctl/cc-candybar/compare/v1.304.9...v1.304.10) (2026-12-20)\n\n### Bug Fixes\n\n* **launch:** launched agents side by side each keep a bar true to their own session for its whole life ([#1197](https://github.com/promptctl/cc-candybar/issues/1197)) ([a6c0c80](https://github.com/promptctl/cc-candybar/commit/a6c0c803aad7efb90ffb4a17e2fb64f9df270e65))\n"
+          "sha": "942ea8ca1d10e0eceffdd70e404c3803d2a0a5e3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T09:24:23-07:00",
+          "message": "refactor(motion): a returned tool call's path is proven on the bar's own clock, between the reading that made it and the reading it checked (#1198)\n\n* test(motion): a returned tool call draws its path between the reading that made it and the reading it checked\n\nThe Qwen bar's tool path was built and its evidence tested, but nothing\nheld the drawn path to the ticket. A Chrome phase now runs the real Qwen\nrecipe and service plugin, feeds calls as the session does, and reads\nthe light layer: the path reaches the agent and Tests across rows,\nfollows a reflow mid-flight, and a press where it crosses the agent\nreaches the agent. It draws nothing under reduced motion or toward a\nreading that is not on the bar, while the label keeps the result, and\nis gone once the agent holds no call. A failing return reads red, a\npassing one green.\n\nThe session test now holds that each tool's destination is a reading\nthe bar signals, that an automatic probe and a chat reply leave the last\ncall's evidence alone, that an interrupted call and a failed edit each\nreplace it with none, and that a reset workspace carries none. The unit\ntest holds that a second call restarts the pulse and a reflow keeps it\nin flight.\n\n* refactor(motion): the light layer draws on the bar's display clock, and reduced motion ends its motion in one place\n\nThe motion layer read the window's clock directly while the bar beside it\ntook an AnimationClock, so a test of a tool path had to race a real\n1250 ms flight and the recovery phase patched the page's globals. The\nclock now carries its time, the bar hands it to the layer, and the layer\nschedules through scheduleAnimation at the same rate it did by hand.\n\nReduced motion was checked at the draw's reset and again before the wash\nand the tool path; the reset alone ends both, so the inner checks are gone\nand removing the reset fails the Chrome phase.\n\nThe traced phase turns the clock to the age it reads: halfway through a\nflight, and past the end of the flight a reflow kept, which a restarted\nflight would still be drawing. Its waits go through the runner's until,\nand the session test's waits through the harness's until.\n\nLaw review pass 1 on #1198.\n\n* fix(motion): the native panel's light runs on its own window's clock\n\nMotionLayer defaulted its clock to the global window, so the panel the engine renders into a child window took the hidden owner page's clock. The clock is now required: the engine hands the layer the child, as its own animation already schedules on it, and the layer reads visibility from the clock's document. A layer mounted again for a new clock is shown the current readings.\n\nThe phases that turn a clock by hand share handClock beside barHost. The interrupted and failed edits assert that no reading holds a call, as the reset does.\n\nLaw review pass 2 on #1198.\n\n* refactor(motion): the light layer takes its clock from the window its canvas is in\n\nThe layer observes, measures and listens in its canvas's window, so it draws on that window's clock too, as on main. A clock handed in is a test's, turned by hand in the same window; no production caller names one, so a layer on one window's canvas and another window's clock is no longer something a host writes.\n\nLaw review pass 3 on #1198."
         }
       ]
     },
