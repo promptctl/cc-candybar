@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1190",
+      "ref": "refs/pull/1190/merge",
+      "sha": "7f55154a3b710027f9a71da661af29ded6284e88",
+      "timestamp": "2026-12-20T13:31:44.736Z",
+      "commits": [
+        {
+          "sha": "7f55154a3b710027f9a71da661af29ded6284e88",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T13:30:14Z",
+          "message": "Merge 2a2b399f43f22ac6a762fc974871e85cbb17886a into bf90b7532285f6f8ca22e194da69df0bd56422a8\n"
+        },
+        {
+          "sha": "2a2b399f43f22ac6a762fc974871e85cbb17886a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T06:30:04-07:00",
+          "message": "test(launch): side-by-side launches hold under either order, a launcher's death, and a conversation change\n\nEach bar's sightings are compared in full and in order, not as a set, so a\nrepeated or foreign sighting fails. Either agent exiting first retires only\nits own session; a launcher dying while its agent runs lets go of only its\nown launch; Antigravity CLI moving to a conversation makes that its launch's\nsession while the other bar goes on. The process tier opens each agent in a\nwindow of its own, as the ▶ buttons do, and stubs every startable agent's\nprogram from the registry.\n"
+        },
+        {
+          "sha": "f5c96d5f1079cf8c71e7c78b0d2016c91492fdbd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T23:05:15-07:00",
+          "message": "test(launch): prove launched agents side by side each keep their own bar\n\nTwo agents of different kinds launched at once are proven to live\nindependent lives at every tier the launch crosses:\n\n- the launch registry: each launch holds only what its own agent\n  reported and claims its own pane; one's end ends only its sessions;\n  a launch made while another stands takes none of its sessions.\n- the daemon: Claude Code and Antigravity CLI launched side by side,\n  each in its own pane and project, are each sighted with their own\n  pid, pane and directory from birth on; one's exit retires only its\n  session while the other's ticks go on; a third launch joins as its\n  own.\n- real processes: two cc-candybar launch runs on a private tmux server\n  each open their own bar pane, and interrupting one closes only its\n  bar while the other agent runs on beside its own.\n\nTicket: brandon-agent-launcher-sr1q.8ne\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "bf90b7532285f6f8ca22e194da69df0bd56422a8",
@@ -49,28 +78,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-19T23:01:03-07:00",
           "message": "feat(client): draw a backup statusline from the hook when the daemon gives no frame\n\nA tick the daemon does not answer showed only the failure's line, or on the\nnative client a saved earlier frame. Each client now draws one backup row\nitself, from that tick's hook alone (the directory's name, the model, the\ncontext used), above the failure's line. The failure's line stays whole.\n\nBoth runtimes draw the same bytes: one case table both suites assert, and\ncheck-protocol rows for the two literals. Hook text passes the diagnostic\nsanitizer before it reaches the terminal, and a hook holding none of the\npieces draws no row.\n\nThe native client's saved frame keeps its place where a host is starting or\nlate; the backup row fills it when no frame is saved, and on a refused start\nor a permanent failure. The setup preview reads the waiting and timeout\nlines at the end of an answer, under those rows.\n\nTicket: candybar-daemon-health-ajx0.33z\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1190",
-      "ref": "refs/pull/1190/merge",
-      "sha": "d99cc36448d992dbc332ee64cf847714b3992ba6",
-      "timestamp": "2026-12-20T06:08:55.113Z",
-      "commits": [
-        {
-          "sha": "d99cc36448d992dbc332ee64cf847714b3992ba6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T23:05:46-07:00",
-          "message": "Merge f5c96d5f1079cf8c71e7c78b0d2016c91492fdbd into d11ae0795a6dab9a19b7fe884d8d30b8e08a21be\n"
-        },
-        {
-          "sha": "f5c96d5f1079cf8c71e7c78b0d2016c91492fdbd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T23:05:15-07:00",
-          "message": "test(launch): prove launched agents side by side each keep their own bar\n\nTwo agents of different kinds launched at once are proven to live\nindependent lives at every tier the launch crosses:\n\n- the launch registry: each launch holds only what its own agent\n  reported and claims its own pane; one's end ends only its sessions;\n  a launch made while another stands takes none of its sessions.\n- the daemon: Claude Code and Antigravity CLI launched side by side,\n  each in its own pane and project, are each sighted with their own\n  pid, pane and directory from birth on; one's exit retires only its\n  session while the other's ticks go on; a third launch joins as its\n  own.\n- real processes: two cc-candybar launch runs on a private tmux server\n  each open their own bar pane, and interrupting one closes only its\n  bar while the other agent runs on beside its own.\n\nTicket: brandon-agent-launcher-sr1q.8ne\n"
         }
       ]
     },
