@@ -2,31 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1191",
-      "ref": "refs/pull/1191/merge",
-      "sha": "35157c428328d097b7bdb6c201ff24b164114501",
-      "timestamp": "2026-12-20T06:41:20.852Z",
+      "version": "pr-1192",
+      "ref": "refs/pull/1192/merge",
+      "sha": "62a28f3f5e063dd01d20d3d2d296368b021f0d55",
+      "timestamp": "2026-12-20T07:06:21.539Z",
       "commits": [
         {
-          "sha": "35157c428328d097b7bdb6c201ff24b164114501",
+          "sha": "62a28f3f5e063dd01d20d3d2d296368b021f0d55",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T06:39:27Z",
-          "message": "Merge c6ade901b31dd46400f1afa5a9e906a8e355c573 into 9a5da93c3a351134b50f80dbe9769d1a4cad5fe5\n"
+          "timestamp": "2026-12-20T00:04:44-07:00",
+          "message": "Merge 76cdf4d073b8b345560bcacb460131756aa7a8e0 into 9a5da93c3a351134b50f80dbe9769d1a4cad5fe5\n"
         },
         {
-          "sha": "c6ade901b31dd46400f1afa5a9e906a8e355c573",
+          "sha": "76cdf4d073b8b345560bcacb460131756aa7a8e0",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T23:39:17-07:00",
-          "message": "fix(site): a click runs only through the latest press, so an older press of another pointer never admits it\n\nThe press check now holds one record: the control the latest primary\npress went down on. Keyed by pointer type, a stale mouse press on a\ncontrol admitted a touch's click lifted over it after the bar moved.\n\nThe gestures phase leaves a mouse press on ✎ Mark, holds a touch on\n■ Stop through the change and lifts it over ✎ Mark with each engine's\nclick shape; the previous player.ts runs ✎ Mark there.\n"
+          "timestamp": "2026-12-20T00:04:22-07:00",
+          "message": "fix(site): a pointer's activation runs only on the control that pointer went down on\n\nWhich pointer made an activation now comes from the pointer stream. One\nobserver of pointerdown, pointerup and pointercancel across the document\nholds each pointer's press. An activation belongs to the pointer whose\npointerdown or pointerup came last, and runs only when that pointer went\ndown inside the control. Nothing of the click is read beyond whether a\npointer made it, because WebKit gives a touch's click the mouse's pointer\n(bug 282988), so matching the click's id refused every iOS tap.\n\nControls no longer record their own press. A surface that activates\nwatches the stream while it is mounted, and one set of listeners serves\nhowever many watch. The boolean that says whether a pointer made an\nactivation drops the parse-dont-validate marker the id-returning parser\ncarried; the skip in the press check is marked as its exception instead.\n\nThe gestures phase drives each case with Chrome's, WebKit's and a plain\nMouseEvent click:\n- a finger held through the change;\n- the same while the mouse presses the replacement;\n- a finger begun on no control, or on a replaced action, lifted over a\n  control the mouse still holds;\n- a tap while the mouse holds another control.\nMain's press check fails it at the fresh WebKit tap, and an element-only\ncheck fails it where the mouse presses the replacement.\n"
         },
         {
-          "sha": "f174bdac88e1356164b616729ae05c6d025b77b1",
+          "sha": "c986dfb87dc93d946a88f566e7ed64523ebf62cd",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T23:20:58-07:00",
-          "message": "fix(site): a tap in Safari runs its bar control, whatever pointer its click names\n\nSafari labels a touch's click as the mouse (WebKit bug 282988, fixed, then\nreverted and reopened), so the click need not carry the touch's pointerId.\nMatching the click's id against the recorded press then refused every tap\non every bar control in iOS Safari. The Player keeps only the primary\npress of each pointer type, so the id bought nothing: a pointer's\nactivation now passes when a primary pointer went down on that very\ncontrol, and is refused on the control that replaced it.\n\nThe gestures phase holds a touch through the Stop → Undo change with\nChrome's click, Safari's and a plain MouseEvent's, and taps Undo afresh\nwith each.\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n"
+          "timestamp": "2026-12-20T00:04:14-07:00",
+          "message": "test(site): the moving bar's wait follows the display's own next change\n\nThe phase holds the guide's wall clock but samples on the display's real\ntimer, which was set from the held clock's next change and does not move\nwhen the phase turns that clock. A fixed 120 frames was a bet on where the\nreal wall clock happened to fall in the wheel's cycle, and turn 0 lost it.\nThe phase now waits the display's own next change, then the frames.\n"
         }
       ]
     },
