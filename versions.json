@@ -4,15 +4,22 @@
     {
       "version": "pr-1201",
       "ref": "refs/pull/1201/merge",
-      "sha": "effc480b297b674e91b5a3ea6c96b98e2a9d2a23",
-      "timestamp": "2026-12-20T22:46:23.516Z",
+      "sha": "9b4c21b1767cc0452e2b7e28950d9b1b4a3a1e23",
+      "timestamp": "2026-12-20T23:07:08.826Z",
       "commits": [
         {
-          "sha": "effc480b297b674e91b5a3ea6c96b98e2a9d2a23",
+          "sha": "9b4c21b1767cc0452e2b7e28950d9b1b4a3a1e23",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T22:44:49Z",
-          "message": "Merge 955b14d32a52dc0b49f8315235201561553ba7d6 into f0b60da44e3eaec33d10f14488aa94f56a65e758\n"
+          "timestamp": "2026-12-20T23:05:36Z",
+          "message": "Merge 77645d8112aa302e40c8f46dc5c3d21c677a717f into f0b60da44e3eaec33d10f14488aa94f56a65e758\n"
+        },
+        {
+          "sha": "77645d8112aa302e40c8f46dc5c3d21c677a717f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T16:05:24-07:00",
+          "message": "fix(launch): Muse usage the feeder cannot read is logged and left out, and a pid launched again joins its newer launch\n\nLaw review pass 1 of the Muse launch.\n\n- The feeder reads a completion's counts through the shared token-count\n  reading. A count that is not a number, or cache counts above the input that\n  holds them, leave that completion out and say so once in the feeder's log,\n  where a negative input count used to reach the folds.\n- `--config` resolves against the feeder's own directory, since each delivery\n  now runs in its session's directory.\n- Of two standing launches of one pid, the newer holds that pid's reports.\n- The launch's first frame comes from the born session in one exhaustive\n  projection, and the birth check shares one refusal prefix.\n- Muse's launch facts are a parameter of the feeder definition, the delivery\n  payload has its full type, and the tests build Muse log lines in one helper.\n"
         },
         {
           "sha": "955b14d32a52dc0b49f8315235201561553ba7d6",
