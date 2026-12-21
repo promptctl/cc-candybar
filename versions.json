@@ -4,15 +4,22 @@
     {
       "version": "pr-1220",
       "ref": "refs/pull/1220/merge",
-      "sha": "ed345669ff41510d2cf95c4412e82ea8880e0cf0",
-      "timestamp": "2026-12-21T20:10:44.342Z",
+      "sha": "54caed4b285169eb45cd4b2b4be8760df19604ca",
+      "timestamp": "2026-12-21T20:25:28.766Z",
       "commits": [
         {
-          "sha": "ed345669ff41510d2cf95c4412e82ea8880e0cf0",
+          "sha": "54caed4b285169eb45cd4b2b4be8760df19604ca",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T13:09:01-07:00",
-          "message": "Merge f60466eea297f7b616518287bdc14ce3480fc84a into bf9ab4a8469c6401b0753f754f9a055989c28837\n"
+          "timestamp": "2026-12-21T20:23:35Z",
+          "message": "Merge 316e64e9adf29999ff3076f8338fc82db6f1dc71 into bf9ab4a8469c6401b0753f754f9a055989c28837\n"
+        },
+        {
+          "sha": "316e64e9adf29999ff3076f8338fc82db6f1dc71",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T13:23:13-07:00",
+          "message": "fix(motion): require fitted domains and assemble one shared interval\n"
         },
         {
           "sha": "f60466eea297f7b616518287bdc14ce3480fc84a",
