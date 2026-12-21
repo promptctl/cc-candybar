@@ -2,110 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1209",
-      "ref": "refs/pull/1209/merge",
-      "sha": "992a9dea9d2eb916e83497d9f4d2a302630cbfd1",
-      "timestamp": "2026-12-21T13:05:53.505Z",
-      "commits": [
-        {
-          "sha": "992a9dea9d2eb916e83497d9f4d2a302630cbfd1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T13:04:08Z",
-          "message": "Merge 2899c78fe76bea3d39a31a490545cc819c509d10 into 98ff194f65b412525b876dfe1fcac0ef5e0779f5\n"
-        },
-        {
-          "sha": "2899c78fe76bea3d39a31a490545cc819c509d10",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T05:48:36-07:00",
-          "message": "fix(feeder): one rule for a standing failure, one for a moved bundle, and plugin commands after the install commits\n\nA failure that stands from pass to pass (a place read, a pass, a session's\ndeliveries, a log's read, the sessions walk) is said when it starts or\nchanges and when it ends, by one shared rule. A malformed lease is said\neach time it is replaced. The feeder judges a changed bundle by the\ndaemon's own rule, so a failed stat starts no hand-over. A writer that\nloses a log rotation to another still writes its line. An agent's plugin\ncommands run once the install has committed, so one that throws puts back\nnone of the files the plugin names.\n"
-        },
-        {
-          "sha": "ec07ddb5fba35b72c3f26ef417176bf1ed3a8bbd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T05:35:33-07:00",
-          "message": "fix(feeder): wait out only a place it cannot read, and say each standing failure as it starts and ends\n\nA step retries only on a file of the place it could not read. Any other\nthrow is a defect and ends the feeder failed, so the next start replaces it\ninstead of finding a feeder that holds the place and relays nothing. A pass\nthat throws is said and the next one runs, as before. A failed read and a\nfailed pass are each said when they start or change, and their end is\nsaid. A delivery failure is said once per session, not once for all.\n"
-        },
-        {
-          "sha": "5e1468830fde156780a4768005aeb9b009e777d7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T05:09:52-07:00",
-          "message": "fix(feeder): name each start and feeder by its whole identity, and start a launch's feeder once the daemon answers\n\nA start or a registration is now an empty file whose name is the process\nit names (pid, then its start time in base64url), so there are no contents\nto read, tear or disagree with, and an entry this build never wrote holds\nnothing. The lease parses to a feeder named whole; a read that fails acts\non nothing, is said once, and the feeder steps again. A launch starts its\nagent's feeder once the daemon has held, refused or missed its frame, so\nthe feeder's first delivery finds the agent's environment there. A\nfeeder's end never rejects, its words are typed, and its log is spelled as\nthe daemon's, rotated, and says a failing delivery once.\n"
-        },
-        {
-          "sha": "aa778228bf310e7acc8055b415e5e0d608185933",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:36:18-07:00",
-          "message": "fix(feeder): read the place's files as every process record is read, and settle every start\n\nReview pass 1 of the feeder found a second process lease written beside the\ndaemon's, and most of its defects came from that copy.\n\n- One reader of a file that names a process (src/proc/process-record.ts)\n  serves the daemon's socket lease and the feeder's lease, starts and\n  registrations; identities compare through sameProcess. A lease naming no\n  feeder (JSON null included) is replaced, and said, never a wedge.\n- A start file is named by its process's whole identity, so forgetting an\n  exited process never removes a start another process made under its pid.\n  A start naming no process is removed; a registration naming none holds\n  the place while the pid its name gives runs.\n- A refused hand-over is tried once per installed stamp, the daemon's own\n  stamps over the bundle and its record.\n- A start ends in an outcome and never rejects, and every start is logged.\n- The hook passes Muse's MUSE_PLUGIN_DATA_DIR as `--place`, and Muse's\n  definition owns the inverse of its place beside it. Muse's data directory\n  ignores a relative XDG_DATA_HOME, so install and a launch resolve one\n  environment to one directory. A refusal for a missing record names the\n  data directory it looked for.\n- `feed` parses strictly; shipped feeders' subcommands come from the\n  definitions that declare them.\n- Install says each agent it skips for not being here, and stops an agent's\n  plugin commands at the first that fails.\n- The pass says once a session it holds back for naming no workspace or\n  model, and a sessions root with no logs.\n"
-        },
-        {
-          "sha": "a5cebb58ea56240762808aab1579376df1a71db5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:12:46-07:00",
-          "message": "test(install): run the interrupted installer's source with the version stamp\n\nInstall's Muse row writes the plugin manifest with the package version, so\nthe install modules read src/version.ts at load, which refuses to run\nunstamped. The sibling install-claim process test already preloads the stamp.\n"
-        },
-        {
-          "sha": "bd7b16dae055770217361ebe6d0d4a85a4c1ee78",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T03:45:40-07:00",
-          "message": "feat(feeder): start the Muse feeder from a launch or Muse's own hook, in install's recorded environment\n\nA shipped feeder is declared in its agent's definition. One feeder runs per\nMuse data directory, in a place Muse gives candybar's plugin; a launch and\nMuse's SessionStart hook (the plugin install writes and trusts) both make the\nsame start, and the feeder runs detached in the environment install recorded,\nholding the place by a lease ordered through the place's own state.\n"
-        },
-        {
-          "sha": "c0415b017683e39ba08e300fdeb666d2574139ec",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T03:22:09-07:00",
-          "message": "feat(launch): read a relayed report of a launched agent under its launch's environment\n\nA feeder's client reports the feeder's own environment, never its agent's,\nand the daemon runs a session's sources, clicks and tray launches in the\nenvironment its report carries. So every Node launch frame now says the\nenvironment its agent runs in (a new `environment` form of `launched`; the\nplain hold stays for the relaunch helper and earlier builds), the daemon keeps\nit on the standing launch in memory, and the render checkpoint reads a\nfeeder-relayed report of that agent's pid under it before resolving the\nrequest's own reference. A render's event says which environment it used.\n\nA tray window now takes TERM from tmux, the owner of the pane it opens, as it\ntakes TMUX and TMUX_PANE.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1213",
-      "ref": "refs/pull/1213/merge",
-      "sha": "dc96c040ed6b378f623818cde9d0c84b46672e82",
-      "timestamp": "2026-12-21T13:02:00.520Z",
-      "commits": [
-        {
-          "sha": "dc96c040ed6b378f623818cde9d0c84b46672e82",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T12:59:32Z",
-          "message": "Merge 0bc4ad58b700155b226b3adc469e43858fb604cd into 98ff194f65b412525b876dfe1fcac0ef5e0779f5\n"
-        },
-        {
-          "sha": "0bc4ad58b700155b226b3adc469e43858fb604cd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T05:59:28-07:00",
-          "message": "Merge branch 'main' into codex/terminal-foreground"
-        },
-        {
-          "sha": "4ab349756f9baa29152f80adb7f772483ba2e48a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T05:54:10-07:00",
-          "message": "fix(tmux): stop overlapping process listings during foreground checks\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "98ff194f65b412525b876dfe1fcac0ef5e0779f5",
-      "timestamp": "2026-12-21T13:01:03.330Z",
+      "sha": "19447d9e8a5a7254d805bc17d94bd41619befd80",
+      "timestamp": "2026-12-21T13:17:24.331Z",
       "commits": [
         {
-          "sha": "98ff194f65b412525b876dfe1fcac0ef5e0779f5",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-21T12:58:47Z",
-          "message": "chore(release): set `package.json` to 1.307.5\n\n## [1.307.5](https://github.com/promptctl/cc-candybar/compare/v1.307.4...v1.307.5) (2026-12-21)\n\n### Performance Improvements\n\n* **daemon:** keep process probes and command reads off session startup ([#1212](https://github.com/promptctl/cc-candybar/issues/1212)) ([9b6906d](https://github.com/promptctl/cc-candybar/commit/9b6906d80b67e4e51b61f8facb8cbacb47ab109e))\n"
+          "sha": "19447d9e8a5a7254d805bc17d94bd41619befd80",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T06:14:20-07:00",
+          "message": "fix(tmux): stop overlapping process listings during foreground checks (#1213)"
         }
       ]
     }

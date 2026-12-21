@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=98ff194f65b4">
+  <link rel="stylesheet" href="../style.css?v=19447d9e8a5a">
 <title>WebKit statusline latency · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -29,7 +29,7 @@
 <main class="wrap reading" id="article">
     <aside>
       <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span><a href="./index.html">Using Candybar</a><a href="./live-sessions.html">Live sessions</a><a href="./segment-authoring.html">Segments &amp; plugins</a><a href="./interaction-authoring.html">Clicks &amp; menus</a><a href="./feeder-authoring.html">Agent integrations</a><a href="./harmony.html">Color &amp; motion</a></nav>
-      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#what-the-first-benchmark-missed">What the first benchmark missed</a><a href="#why-the-median-fell-to-2-ms">Why the median fell to 2 ms</a><a href="#isolating-the-delay">Isolating the delay</a><a href="#where-the-next-turn-waited">Where the next turn waited</a><a href="#when-polls-arrive-together">When polls arrive together</a><a href="#placement-on-the-shared-observer">Placement on the shared observer</a><a href="#first-poll-in-a-git-checkout-inside-tmux">First poll in a Git checkout inside tmux</a><a href="#how-to-check-a-live-interval">How to check a live interval</a></nav>
+      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#what-the-first-benchmark-missed">What the first benchmark missed</a><a href="#why-the-median-fell-to-2-ms">Why the median fell to 2 ms</a><a href="#isolating-the-delay">Isolating the delay</a><a href="#where-the-next-turn-waited">Where the next turn waited</a><a href="#when-polls-arrive-together">When polls arrive together</a><a href="#placement-on-the-shared-observer">Placement on the shared observer</a><a href="#first-poll-in-a-git-checkout-inside-tmux">First poll in a Git checkout inside tmux</a><a href="#foreground-checks-under-sustained-load">Foreground checks under sustained load</a><a href="#how-to-check-a-live-interval">How to check a live interval</a></nav>
     </aside>
     <article><div class="trail"><span class="eyebrow">Reference / Project</span></div>
     <h1 id="webkit-statusline-latency">WebKit statusline latency</h1><p>The native client gives a poll 150 ms, including connection and any retry
@@ -258,6 +258,26 @@ the running service returned both in 38.5 ms including the monitor. Its
 environment handshake and output flush preceded the two Git commands,
 the tmux name read and the subsequent foreground check. The next two
 changed answers took 13.8 and 12.6 ms with the same WebKit process.</p>
+<h2 id="foreground-checks-under-sustained-load"><a href="#foreground-checks-under-sustained-load">Foreground checks under sustained load</a></h2><p>The first clean interval missed a later regression. With 29 moving clients
+on the same Mac, a subsequent 90 seconds recorded 2,729 requests, 14
+hangups and 293 starts of <code>ps</code>. The daemon and WebKit PIDs stayed up.
+There were 11 starts within one two-second timeout window. The 75 ms
+batch grouped nearby requests but allowed successive listings to overlap.
+The spawn trace measured time to <em>start</em> each child. It missed the time
+those children spent competing for CPU.</p>
+<p>One complete listing of 1,962 processes took 2.32 seconds, including
+2.13 seconds of system time. Dropping the unused start date took 3.65
+seconds and limiting the five fields to processes with terminals took
+6.16 seconds. These individual samples under varying load all exceeded
+the two-second deadline. They do not isolate the cost of a particular
+field or explain every late poll.</p>
+<p>The pane check needs one terminal&#39;s parents and process groups. On this
+host a direct <code>KERN_PROC_TTY</code> read took 0.22 ms for one terminal and
+3.39 ms in total for 29 distinct terminals with 81 processes. A full
+kernel snapshot took about 1 ms but would need filtering and batching.
+The per-terminal read fits the common single check and avoids launching
+a child. The same private terminal test checks a real foreground process,
+rejection on another terminal and handoff to the next session.</p>
 <h2 id="how-to-check-a-live-interval"><a href="#how-to-check-a-live-interval">How to check a live interval</a></h2><ol>
 <li>Read <code>cc-candybar daemon-stats --json</code> at both ends. Check the build,
 daemon PID, WebKit PID, active client ages and renderer activity.
