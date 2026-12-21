@@ -32,8 +32,33 @@ export class Part {
   private shapes: R.Collider[] = [];
   private solidCount = 0;
   draggable = 0;
-  exiting = 0;
-  visible = true;
+  // [LAW:types-are-the-program] An exit always has a visible image and
+  // time left. A hidden member keeps its body but has no such image.
+  private placement: "visible" | "hidden" | { remaining: number } = "visible";
+
+  get presence() {
+    return typeof this.placement === "string"
+      ? this.placement
+      : ("exiting" as const);
+  }
+
+  get aperture() {
+    return typeof this.placement === "string"
+      ? 1
+      : this.placement.remaining / exitSeconds;
+  }
+
+  leave() {
+    if (this.placement === "hidden") return "retire";
+    this.placement = { remaining: exitSeconds };
+    return "exiting";
+  }
+
+  advanceExit() {
+    if (typeof this.placement === "string") return "member";
+    this.placement.remaining -= stepSeconds;
+    return this.placement.remaining <= 0 ? "retire" : "exiting";
+  }
 
   constructor(
     readonly control: Control,
@@ -79,7 +104,7 @@ export class Part {
   // [LAW:one-source-of-truth] Losing the fitted surface withdraws
   // contact, while mass, motion and relationships stay on this body.
   private get contact() {
-    return this.visible && this.solidCount > 0;
+    return this.placement === "visible" && this.solidCount > 0;
   }
 
   private updateContact() {
@@ -94,10 +119,9 @@ export class Part {
   }
 
   retarget(slot: Slot | undefined): boolean {
-    const returning = this.exiting > 0;
+    const returning = this.presence === "exiting";
     const active = this.contact;
-    this.visible = slot !== undefined;
-    this.exiting = 0;
+    this.placement = slot ? "visible" : "hidden";
     const surfaceChanged = active !== this.contact;
     if (surfaceChanged) this.updateContact();
     if (!slot) return returning || surfaceChanged;
@@ -190,11 +214,10 @@ export class Mechanics {
   ) {
     let changed = false;
     for (const [control, part] of this.parts) {
-      if (slots.has(control) || part.exiting) continue;
+      if (slots.has(control) || part.presence === "exiting") continue;
       // Only a visible image needs an exit. Neither case retains its
       // bindings. A returning image reclaims its previous body.
-      if (part.visible) part.exiting = exitSeconds;
-      else this.remove(control, part);
+      if (part.leave() === "retire") this.remove(control, part);
       changed = true;
     }
     // Active entries follow paint order. Exits keep their old content
@@ -237,10 +260,9 @@ export class Mechanics {
     }
     this.seconds += stepSeconds;
     for (const [control, p] of this.parts) {
-      if (!p.exiting) continue;
-      p.exiting -= stepSeconds;
-      if (p.exiting <= 0) this.remove(control, p);
-      else quiet = false;
+      const state = p.advanceExit();
+      if (state === "retire") this.remove(control, p);
+      else if (state === "exiting") quiet = false;
     }
     this.still = quiet ? this.still + stepSeconds : 0;
     return this.still < 0.12;
@@ -250,8 +272,4 @@ export class Mechanics {
     this.parts.clear();
     this.world.free();
   }
-}
-
-export function aperture(part: Part) {
-  return part.exiting > 0 ? part.exiting / exitSeconds : 1;
 }

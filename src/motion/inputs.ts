@@ -24,7 +24,9 @@ export function events<T>() {
   const receivers = new Set<(value: T) => void>();
   return {
     emit(event: T) {
-      for (const receive of [...receivers]) receive(event);
+      const active = [...receivers];
+      for (const receive of active) receive(event);
+      return active.length;
     },
     subscribe(receive: (event: T) => void): Dispose {
       const listener = (event: T) => receive(event);

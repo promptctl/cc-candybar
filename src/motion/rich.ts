@@ -28,7 +28,7 @@ export function fitStrip(
   time: number,
   cell: Point,
   width: number,
-  height: number,
+  measureHeight: (rowsHeight: number) => number,
 ): Fit {
   const validity = drawingValidity();
   const fit = FlexStrip.fit(
@@ -41,7 +41,8 @@ export function fitStrip(
       ...validity.options,
     },
   );
-  const top = Math.max(0, (height - fit.lines.length * cell.y) / 2);
+  const rowsHeight = fit.lines.length * cell.y;
+  const top = Math.max(0, (measureHeight(rowsHeight) - rowsHeight) / 2);
   const lines = fit.lines.map((row) => row.map((run) => run.segment));
   const slots = new Map<Control, Slot | undefined>();
   for (const [key, spans] of fit.spansByKey) {
@@ -89,7 +90,7 @@ export function richStrip(root: HTMLElement) {
           validUntil: Infinity,
           owns: () => false,
         };
-      const measured = fitStrip(
+      return fitStrip(
         entries.map((e) => ({
           control: e.control,
           content: new RichText(" " + e.content.label + " ", { end: "" }),
@@ -98,14 +99,13 @@ export function richStrip(root: HTMLElement) {
         time,
         cell,
         width,
-        space.parentElement!.clientHeight,
+        (height) => {
+          // [LAW:one-source-of-truth] The new rows establish intrinsic
+          // height before the host allocates the remaining space.
+          space.style.height = height + "px";
+          return space.parentElement!.clientHeight;
+        },
       );
-      let height = 0;
-      for (const s of measured.slots.values())
-        for (const b of s?.spans ?? [])
-          height = Math.max(height, b.y + b.height);
-      space.style.height = height + "px";
-      return measured;
     };
   });
 }

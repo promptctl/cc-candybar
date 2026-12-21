@@ -52,8 +52,8 @@ export function station() {
     transfer(){route(!sample.sent);},
     strike(){
       const push={x:0.06,y:0};
-      runInAction(()=>{pushes.emit(push);pushes.emit(push);});
-      last.set("Sent two 0.06 N·s impulses");
+      const count=runInAction(()=>pushes.emit(push)+pushes.emit(push));
+      last.set(count ? "Two 0.06 N·s impulses · "+count+" deliveries" : "No active sample received the pushes");
     }
   };
 }

@@ -23,7 +23,7 @@ interface Press extends Hit {
 }
 
 function active(d: Drawing | undefined): d is Drawing {
-  return !!d && d.pose.visible && !d.pose.exiting;
+  return d?.pose.presence === "visible";
 }
 
 // [LAW:one-source-of-truth] A pointer is resolved in the last displayed

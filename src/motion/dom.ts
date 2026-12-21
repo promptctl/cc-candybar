@@ -73,14 +73,15 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
         fit: measure,
         present(picture) {
           for (const [control, node] of buttons) {
-            if (!picture.drawings.get(control)?.pose.visible) {
+            const draw = picture.drawings.get(control);
+            if (!draw || draw.pose.presence === "hidden") {
               node.remove();
               buttons.delete(control);
             }
           }
           let previous: Element = space;
           for (const [control, draw] of picture.drawings) {
-            if (!draw.pose.visible) continue;
+            if (draw.pose.presence === "hidden") continue;
             let node = buttons.get(control);
             if (!node) {
               node = doc.createElement("button");
@@ -101,9 +102,10 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
               node.setAttribute("aria-label", draw.content.label);
               shown.set(node, draw.slot);
             }
-            node.disabled = draw.pose.exiting;
-            node.inert = draw.pose.exiting;
-            node.style.clipPath = draw.pose.exiting
+            const exiting = draw.pose.presence === "exiting";
+            node.disabled = exiting;
+            node.inert = exiting;
+            node.style.clipPath = exiting
               ? "inset(0 " + (100 - 100 * draw.aperture) + "% 0 0)"
               : "";
             const { center, angle } = draw.pose;

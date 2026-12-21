@@ -5,8 +5,7 @@ import type { BodyState } from "./loads.js";
 
 export interface Pose extends BodyState {
   readonly support: Point;
-  readonly visible: boolean;
-  readonly exiting: boolean;
+  readonly presence: "visible" | "hidden" | "exiting";
 }
 
 export interface Sample {

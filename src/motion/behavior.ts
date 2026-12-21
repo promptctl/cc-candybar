@@ -32,7 +32,10 @@ export const draggable = (part: Control) =>
   });
 
 export type Impulse = Point;
-export const impulse = (part: Control, pushes: Events<Impulse>) =>
+export const impulse = (
+  part: Control,
+  pushes: Pick<Events<Impulse>, "subscribe">,
+) =>
   on(part, (site, change) =>
     pushes.subscribe(({ x, y }) => {
       if (!Number.isFinite(x) || !Number.isFinite(y))

@@ -5,11 +5,12 @@ import {mount} from "../../src/motion/view";
 import {slot, type Box} from "../../src/motion/geometry";
 import {draggable, follow, impulse, solid, type Impulse} from "../../src/motion/behavior";
 import type {Interaction, LayoutHost, Picture} from "../../src/motion/host";
+import {stepSeconds} from "../../src/motion/time";
 import {initialize} from "../../src/motion/rigid";
 
 const item = (label:string)=>control({label,action:action(()=>{})},{mass:0.2});
 const box=(x:number,y=0):Box=>({x,y,width:140,height:38});
-const h=1000/240;
+const h=1000*stepSeconds;
 
 // [LAW:effects-at-boundaries] The host commits real boxes and confirms
 // presentation independently. The clock only moves on a dated input or turn.
@@ -87,7 +88,12 @@ test("two equal occurrences cross a transaction and a detach once per active lis
   await initialize();
   expect(listener.state.get()).toBe("active");
   const push={x:0.06,y:0};
-  runInAction(()=>{e.emit(push);e.emit(push);listener.detach();e.emit(push);});
+  const counts=runInAction(()=>{
+    const a=e.emit(push),b=e.emit(push);
+    listener.detach();
+    return [a,b,e.emit(push)];
+  });
+  expect(counts).toEqual([2,2,1]);
   push.x=0;
   a.turn();b.turn();
   expect(a.pose(c).velocity.x).toBeCloseTo(0.6,5);
@@ -135,12 +141,12 @@ test("the first slot activates, clipping retains motion, return preserves a body
   expect(r.pose(c).velocity.x).toBe(0);
   e.emit({x:0.1,y:0});r.turn(h);
   r.positions.set(c,undefined);r.host.invalidate();
-  expect(r.pose(c).visible).toBe(false);
+  expect(r.pose(c).presence).toBe("hidden");
   expect(handle.state.get()).toBe("active");
   r.positions.delete(c);r.host.invalidate();
   r.order.set([]);
   expect(handle.state.get()).toBe("waiting");
-  expect(r.pose(c).exiting).toBe(true);
+  expect(r.pose(c).presence).toBe("exiting");
   e.emit({x:1,y:0});r.turn(80);
   r.order.set([c]);
   expect(r.pose(c).velocity.x).toBeCloseTo(.5);
@@ -249,11 +255,11 @@ test("an observer can change membership on activation or readiness and read a co
   let onActivation:boolean|undefined, onReady:boolean|undefined;
   const spring=r.view.attach(follow(c));
   spring.state.subscribe(()=>{
-    if(spring.state.get()==="active") onActivation=r.pose(c)?.visible;
+    if(spring.state.get()==="active") onActivation=r.pose(c)?.presence==="visible";
   });
   r.view.status.subscribe(()=>{
     if(r.view.status.get().state==="current"){
-      onReady=r.pose(c)?.visible;
+      onReady=r.pose(c)?.presence==="visible";
       r.order.set([]);
     }
   });
@@ -261,8 +267,8 @@ test("an observer can change membership on activation or readiness and read a co
   expect(onActivation).toBe(true);
   expect(onReady).toBe(true);
   expect(spring.state.get()).toBe("waiting");
-  expect(r.accepted!.drawings.get(c)!.pose.exiting).toBe(true);
-  expect(r.pose(c).exiting).toBe(true);
+  expect(r.accepted!.drawings.get(c)!.pose.presence).toBe("exiting");
+  expect(r.pose(c).presence).toBe("exiting");
   r.view.dispose();
 });
 
@@ -337,7 +343,7 @@ test("failure to activate a relationship closes the whole failed world with the 
   const drive=r.view.attach(follow(c));
   await initialize();
   const cause=Error("Input unavailable");
-  const failing=r.view.attach(impulse(c,{emit(){},subscribe(){throw cause;}}));
+  const failing=r.view.attach(impulse(c,{subscribe(){throw cause;}}));
   expect(r.view.status.get()).toEqual({state:"failed",cause});
   expect(r.pending).toBe(0);
   expect(drive.state.get()).toBe("detached");

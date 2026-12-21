@@ -24,7 +24,7 @@ function hiddenHold(){
       options.onValidity?.({validFrom:1,validUntil:1.25});
       return [];
     }
-  }}],{},1,{x:8,y:16},200,48);
+  }}],{},1,{x:8,y:16},200,()=>48);
   check(fit.slots.has(hidden) && !fit.slots.get(hidden) && fit.validUntil===1.25,"lost a hidden key or its deadline");
 }
 
@@ -183,10 +183,16 @@ async function gestures(make:(root:HTMLElement)=>LayoutHost){
     const bottom=spans[1]!.getBoundingClientRect();
     await click({x:bottom.left+5,y:top.top+10});
     check(newCalls===3,"gap or second span went to the wrong action");
+    root.style.height="auto";
+    root.style.minHeight="30px";
+    reading.set({label:"One\nTwo\nThree",action:inspect});
+    reading.set({label:"A17",action:inspect});
+    const center=view.frame.get().pose(c)!.support.y*480;
+    check(Math.abs(center-15)<.01,"the previous drawing changed the new support");
   }
   root.style.width="0";
   await until("clipped placement",()=>!root.querySelector("button"));
-  check(view.frame.get().pose(c)?.visible===false,"clip retired an existing body");
+  check(view.frame.get().pose(c)?.presence==="hidden","clip retired an existing body");
   root.style.width="420px";
   await until("restored placement",()=>!!root.querySelector("button"));
   view.dispose();

@@ -12,7 +12,7 @@ import {
   source,
 } from "./inputs.js";
 import type { Fit, Point } from "./geometry.js";
-import { Mechanics, type Part, aperture, initialize, metres } from "./rigid.js";
+import { Mechanics, type Part, initialize, metres } from "./rigid.js";
 import { Timeline } from "./time.js";
 
 type Participation = "waiting" | "active" | "detached";
@@ -58,14 +58,13 @@ function pictureOf(world: Mechanics) {
     const pose = {
       ...part.state(),
       support: metres(part.slot.center),
-      visible: part.visible,
-      exiting: part.exiting > 0,
+      presence: part.presence,
     };
     drawings.set(control, {
       content: part.content,
       slot: part.slot,
       pose,
-      aperture: aperture(part),
+      aperture: part.aperture,
     });
   }
   return drawings;
@@ -174,7 +173,7 @@ export function mount(
     const current = phase();
     if (!("fit" in current)) return;
     const site = current.world.parts.get(control);
-    if (!site?.draggable || !site.visible || site.exiting) return;
+    if (!site?.draggable || site.presence !== "visible") return;
     hand?.release();
     let target = point;
     let spring: Dispose;
@@ -232,11 +231,15 @@ export function mount(
     let fit: Fit;
     try {
       contents = row.read();
-      fit = presenter.fit(
+      const measured = presenter.fit(
         Array.from(contents, ([control, content]) => ({ control, content })),
         at / 1000,
       );
-      frameDeadline(fit.validUntil);
+      fit = {
+        slots: measured.slots,
+        owns: (c, at) => measured.owns(c, at),
+        validUntil: frameDeadline(measured.validUntil),
+      };
       if (fit.slots.size !== contents.size)
         throw Error("Unexpected layout membership");
       for (const c of contents.keys())
@@ -290,7 +293,7 @@ export function mount(
         if (stop) return;
         const sites = recipe.controls
           .map((c) => world.parts.get(c))
-          .filter((p): p is Part => !!p && !p.exiting);
+          .filter((p): p is Part => !!p && p.presence !== "exiting");
         if (sites.length !== recipe.controls.length) return;
         stop = recipe[bind](sites, change);
         participation.set("active");

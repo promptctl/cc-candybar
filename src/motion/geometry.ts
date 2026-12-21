@@ -68,8 +68,9 @@ export function geometryChange(a: Slot, b: Slot) {
       return (
         old.width !== run.width ||
         old.height !== run.height ||
-        old.x + dx !== run.x ||
-        old.y + dy !== run.y
+        // Allow sub-nanopixel roundoff in centroid subtraction.
+        Math.abs(old.x + dx - run.x) > 1e-9 ||
+        Math.abs(old.y + dy - run.y) > 1e-9
       );
     })
   )
