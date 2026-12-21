@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "9cdb44ee076cea469777fa8d222badb81d90c1da",
-      "timestamp": "2026-12-21T20:50:16.445Z",
+      "sha": "75b2ee2e8b6f3c35b49d20b7dc66ab5c62153888",
+      "timestamp": "2026-12-21T20:58:43.056Z",
       "commits": [
         {
-          "sha": "9cdb44ee076cea469777fa8d222badb81d90c1da",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T13:48:18-07:00",
-          "message": "feat(motion): let the vane and shuttle exchange momentum with local air (#1220)\n\n* feat(motion): exchange momentum between local air, the vane and the shuttle\n\n* fix(motion): require fitted domains and assemble one shared interval\n\n* feat(site): publish the live Crosswind motion lab alongside the guide\n\n* fix(motion): suspend unmeasurable layouts without erasing the wake"
+          "sha": "75b2ee2e8b6f3c35b49d20b7dc66ab5c62153888",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-21T20:55:24Z",
+          "message": "chore(release): set `package.json` to 1.311.0\n\n## [1.311.0](https://github.com/promptctl/cc-candybar/compare/v1.310.0...v1.311.0) (2026-12-21)\n\n### Features\n\n* **motion:** let the vane and shuttle exchange momentum with local air ([#1220](https://github.com/promptctl/cc-candybar/issues/1220)) ([9cdb44e](https://github.com/promptctl/cc-candybar/commit/9cdb44ee076cea469777fa8d222badb81d90c1da))\n"
         }
       ]
     }
