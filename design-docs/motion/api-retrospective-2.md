@@ -10,14 +10,14 @@ Crosswind made this easy to miss. We owned the station, so creating a button was
 
 ## Start at the most expensive mistake
 
-In the [shipped transition](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/src/render/animations.ts), the essential choice takes two lines.
+The [shipped transition](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/src/render/animations.ts) toward ANSI boils down to this choice.
 
 ```ts
 const letters = lettering(glyphPaints.scramble)
 const scrambleIn = { ...shatter, enter: letters }
 ```
 
-It reads beautifully. It also deletes assembly. The [renderer](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/src/render/impact.ts) can say “these are the pieces that have landed” or “these are the letters to draw.” It has no way to say both about the same patch of surface. A problem that looks like a missing preset runs all the way from the calling convention to the [painter](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/src/window-app/impact.ts).
+Replacing `enter` with `letters` drops assembly. The [renderer](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/src/render/impact.ts) can say “these are the pieces that have landed” or “these are the letters to draw.” It has no way to say both about the same patch of surface. A problem that looks like a missing preset runs all the way from the calling convention to the [painter](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/src/window-app/impact.ts).
 
 That is why I’d put the entire difficult combination in the first experiment. There’s a brief, decisive moment when part of a glyph has somewhere to appear and the rest of it has nowhere to appear yet. Can the glyph change **during that moment**? If the only way to find out is to finish building the rest of the library, we’ve taken the wrong route.
 
@@ -37,7 +37,7 @@ const switchMotion = stage.onReplace(candybar.rendererSwitch, {
 })
 ```
 
-The feature takes one installation. I want to be able to remove the lettering line and get the same assembly with ordinary text. I want to remove assembly and see the same lettering on an intact destination. Changing how glyphs resolve should have no bearing on the mass, velocity, heat or lifetime of a single fragment.
+The feature takes one installation. This sketch concentrates on the arrival. For the reverse direction the shipped Backspace effect changes the departing ink. I want to be able to remove the lettering line and get the same assembly with ordinary text. I want to remove assembly and see the same lettering on an intact destination. Changing how glyphs resolve should have no bearing on the mass, velocity, heat or lifetime of a single fragment.
 
 The two named options illustrate an independence we can test. They aren’t a proposal for growing a giant record with a slot for every future effect. They answer two questions the renderer must answer even for a still label. *Where is the surface? What is on it?* At a particular instant the renderer can sample changing ink through the part of the surface that exists. A light can illuminate it. The host can withhold the action until the control is ready.
 
@@ -76,13 +76,13 @@ I’d keep the selected renderer and current reading in application state, inclu
 
 ### A control is a poor unit for allocating graphics resources
 
-At [525 ms in one switch](https://promptctl.github.io/cc-candybar/main/motion.html#event=ansi&columns=84&seed=813&at=525&speed=normal) the playground reported 1,295 particles while some labels were already changing and another was still intact. The author’s unit of work was one replacement. The simulation needed a population. The renderer needed to draw across the boundaries of several controls.
+In [one measured switch](rendering-lessons.md#where-to-see-it), more than a thousand particles shared the scene while some labels were already changing and another was still intact. The author’s unit of work was one replacement. The simulation needed a population. The renderer needed to draw across the boundaries of several controls.
 
 I’d make Three.js responsible for the first complete scene in the next study. Find out early what it costs to keep text sharp, update a few glyphs, share light, move a population and pick the correct visible target. Let those results influence the shape and lifetime of the data going into the scene. A neat public name hiding thousands of subscriptions or a texture rebuild on every update would still be a bad API.
 
 ## The experiment that would persuade me
 
-Run one center-out rupture at full density. During assembly change just one digit. Hold the physical inputs fixed and replace scramble with ordinary lettering. Look at the same instant in both runs. I want the same gaps, moving pieces and cooling sparks, with different ink on the material that is there. Now move the destination while leaving the reading alone. The material should respond and the operation should stay correct.
+Run the [combined study](rendering-lessons.md#why-the-combination-is-hard-to-express-today) at full density. Look at two frames taken at the same instant, with and without the glyph scramble. Can I see different ink on the same broken edge? Move the landing site while holding the reading steady. Can I still use the control where I see it?
 
 That comparison tests the independence the sketch promises. It also leaves room for intended physical coupling. If changing the text changes geometry, mass or exposure to a light, we should be able to trace the resulting difference through that changed property.
 
