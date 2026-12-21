@@ -127,7 +127,7 @@ test("an answer Claude took, of another height than its last in a followed pane,
   // The first answer taken under a panel: where its rows stand is unread.
   windows.statuslineTaken(pane, 1);
   expect(readEarly.mock.calls).toEqual([
-    [pane.socket, "pane=%7 rows=1 was=-"],
+    [pane.socket, 'sid="a" pane=%7 rows=1 was=-'],
   ]);
   // The same height moves nothing, however many answers carry it and
   // whatever a read found of them.
@@ -138,7 +138,7 @@ test("an answer Claude took, of another height than its last in a followed pane,
   windows.statuslineTaken(pane, 14);
   expect(readEarly.mock.calls[1]).toEqual([
     pane.socket,
-    "pane=%7 rows=14 was=1",
+    'sid="a" pane=%7 rows=14 was=1',
   ]);
   // Another pane there, the same pane id on another server, and the server
   // that replaced this one are none of them the followed pane.
@@ -157,7 +157,7 @@ test("an answer Claude took, of another height than its last in a followed pane,
   windows.statuslineTaken(pane, 14);
   expect(readEarly.mock.calls[2]).toEqual([
     pane.socket,
-    "pane=%7 rows=14 was=-",
+    'sid="a" pane=%7 rows=14 was=-',
   ]);
   windows.declare(new Map());
   for (const channel of channels) channel.finish();
@@ -179,16 +179,7 @@ test("the rows the host reads printed in a followed pane are logged once for eac
   // The host's read of the pane's server finds `sample` where tmux looks for
   // the statusline's marks in the pane.
   const read = (sample: string) => {
-    const server = serverOf(window);
-    geometries.set(hint.socket, {
-      ...server,
-      panes: new Map(
-        [...server.panes].map(([id, place]) => [
-          id,
-          { ...place, footer: sample },
-        ]),
-      ),
-    });
+    geometries.set(hint.socket, footerOf(window, sample));
     windows.tmuxMoved(hint.socket);
   };
   // One row at the pane's foot, read twice, then a menu's fourteen.
@@ -201,6 +192,8 @@ test("the rows the host reads printed in a followed pane are logged once for eac
   geometries.clear();
   windows.tmuxMoved(hint.socket);
   expect(log.mock.calls).toEqual([
+    // The follower's first line reads its pane before any move there.
+    ["info", 'window sid="a" pane=%1 printed none sample=unread'],
     ["info", 'window sid="a" pane=%1 printed rows=1 top=39 via=poll'],
     ["info", 'window sid="a" pane=%1 printed rows=14 top=26 via=poll'],
     ["info", 'window sid="a" pane=%1 printed none sample=-'],
@@ -216,6 +209,40 @@ test("the rows the host reads printed in a followed pane are logged once for eac
     { kind: "tmux", footer: "-" },
     { kind: "tmux" },
   ]);
+});
+
+// The server as the host reads it, with `sample` where tmux looks for the marks in
+// every pane.
+function footerOf(window: TmuxWindow, sample: string): ServerGeometry {
+  const server = serverOf(window);
+  return {
+    ...server,
+    panes: new Map(
+      [...server.panes].map(([id, place]) => [id, { ...place, footer: sample }]),
+    ),
+  };
+}
+
+test("a follower logs the rows its pane prints as it starts, before any move there", () => {
+  const { channels, windows, geometries, log } = followers();
+  const a = sessionIdOf("a");
+  const window = new TmuxWindow(tiled("%1", 40));
+  const hint = {
+    socket: "/tmp/one",
+    pane: "%1",
+    server: serverOf(window).serverPid,
+    truecolor: null,
+  };
+  // The host has read the server before the follower starts: fourteen rows printed.
+  geometries.set(hint.socket, footerOf(window, "27:0:40"));
+  windows.declare(new Map([[a, { target: { kind: "pane", hint } }]]));
+  expect(log.mock.calls).toEqual([
+    ["info", 'window sid="a" pane=%1 printed rows=14 top=26 via=poll'],
+  ]);
+  // The follower lays out from the same read it logs.
+  expect(
+    channels[0]!.write.mock.calls.map(([line]) => JSON.parse(line)),
+  ).toEqual([{ kind: "tmux", footer: "27:0:40" }]);
 });
 
 test("geometry changes reuse a follower and a new session waits for the pane's prior owner to exit", async () => {
@@ -362,6 +389,7 @@ test("a lost observer of the session's server shows while the host holds the los
   said("Needs Accessibility");
   expect(seen).toEqual(["", lost, "", "Needs Accessibility"]);
   expect(log.mock.calls).toEqual([
+    ["info", 'window sid="a" pane=%1 printed none sample=unread'],
     ["warn", `window sid="a" ${lost}`],
     ["info", `window sid="a" ready`],
     ["warn", `window sid="a" Needs Accessibility`],
@@ -385,6 +413,7 @@ test("the host's defect in reading the session's server stays off the bar, whose
   );
   expect(windows.issue(a)).toBe("Needs Accessibility");
   expect(log.mock.calls).toEqual([
+    ["info", 'window sid="a" pane=%1 printed none sample=unread'],
     ["warn", `window sid="a" Needs Accessibility`],
   ]);
 });

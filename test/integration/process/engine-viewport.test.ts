@@ -40,8 +40,9 @@ interface Report {
 // [LAW:one-source-of-truth] The bar's own box is its rows at the cell height, so
 // a scroll or a viewport resize moves nothing it paints, while a change to its
 // rows repaints it, and a move to another display ratio repaints it at that
-// ratio. The engine runs for real in a child window of headless Chrome, and the
-// probe counts its canvas requests.
+// ratio. The probe's resize changes the viewport's height only, so a width change
+// is not probed here. The engine runs for real in a child window of headless
+// Chrome, and the probe counts its canvas requests.
 describeChrome("The window page's engine", () => {
   test("a scroll paints nothing and reports the control under the pointer, a viewport resize paints nothing, a change to the bar's rows repaints it, a switch's copy stands where the bar shows, and each move to another display ratio repaints the bar at that ratio", async () => {
     const site = testDir("ccb-engine-viewport-");

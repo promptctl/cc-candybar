@@ -86,10 +86,12 @@ interface Following {
   readonly ended: number;
   found: boolean;
   // The rows of the last statusline answer Claude took in its pane, once it
-  // has taken one there.
+  // has taken one there. [LAW:one-source-of-truth] exception: this is what
+  // Claude printed, not what tmux reads. The two differ while the pane hides
+  // its rows, as in copy mode, so this decides only when an early read is asked.
   takenRows: number | null;
   // Says where the host reads Claude's statusline printed in its pane, once
-  // for each change of that.
+  // for each change of that, and the reading the follower starts from.
   readonly logPrinted: (entry: [LogLevel, string]) => void;
   readonly gone: Promise<void>;
   stop: () => void;
@@ -254,23 +256,32 @@ export class WindowFollowers {
       if (!this.live(session, follower) || follower.pane.socket !== socket)
         continue;
       const footer = this.measured(follower.pane);
-      const printed = printedRows(footer ?? "");
-      follower.logPrinted([
-        "info",
-        `window sid=${JSON.stringify(session)} pane=${follower.pane.pane} printed ${
-          printed
-            ? `rows=${printed.rows} top=${printed.top} via=${printed.via}`
-            : `none sample=${footer ?? "unread"}`
-        }`,
-      ]);
+      this.notePrinted(session, follower, footer);
       follower.channel.write(encodeHostCommand({ kind: "tmux", footer }));
     }
   }
 
-  // Claude's statusline in `pane` took an answer `rows` rows tall, which it
-  // prints within a few display frames. An answer of another height than the
-  // last moves the rows a panel there stands on, which tmux reports up to a
-  // second later, so the pane's server is read early for it.
+  // [LAW:one-source-of-truth] The log and the channel take the same read, so the
+  // rows it names are the rows the follower lays out from.
+  private notePrinted(
+    session: SessionId,
+    follower: Following,
+    footer: string | undefined,
+  ): void {
+    const printed = printedRows(footer ?? "");
+    follower.logPrinted([
+      "info",
+      `window sid=${JSON.stringify(session)} pane=${follower.pane.pane} printed ${
+        printed
+          ? `rows=${printed.rows} top=${printed.top} via=${printed.via}`
+          : `none sample=${footer ?? "unread"}`
+      }`,
+    ]);
+  }
+
+  // Claude's statusline in `pane` took an answer `rows` rows tall. An answer of
+  // another height than the last moves the rows a panel there stands on, which
+  // tmux reports up to a second later, so the pane's server is read early for it.
   // [LAW:dataflow-not-control-flow] exception: the early read is an effect, and
   // it runs once for a change of height, never for each answer. The rows a read
   // finds can go on differing from the answer's for as long as the pane hides
@@ -287,7 +298,7 @@ export class WindowFollowers {
         continue;
       this.servers.readEarly(
         pane.socket,
-        `pane=${pane.pane} rows=${rows} was=${follower.takenRows ?? "-"}`,
+        `sid=${JSON.stringify(session)} pane=${pane.pane} rows=${rows} was=${follower.takenRows ?? "-"}`,
       );
       follower.takenRows = rows;
     }
@@ -488,6 +499,7 @@ export class WindowFollowers {
     this.active.set(sid, follower);
     runInAction(() => this.presence.set(sid, "measuring"));
     const footer = this.measured(pane);
+    this.notePrinted(sid, follower, footer);
     if (footer) channel.write(encodeHostCommand({ kind: "tmux", footer }));
     const height = this.height.get(sid);
     if (height) channel.write(encodeHostCommand(height));

@@ -57,15 +57,14 @@ function copyDrawing(source: HTMLElement) {
   return copy;
 }
 
-// [LAW:one-source-of-truth] The glyphs are measured from `base`, so the copy
-// stands in `base` at the bar's place. Without bounds, base is the bar's own
-// box, and the copy needs no offset.
+// [LAW:one-source-of-truth] The glyphs are measured from `base`, the box the copy
+// is placed in, so the copy stands in `base` at the bar's place. A caller states
+// that box: the bar's own box needs no offset, a viewport needs the bar's.
 export function graphical(
   bar: HTMLElement,
   rows: Parameters<typeof pictureOf>[0],
-  bounds?: Bounds,
+  base: Bounds,
 ): Projection | undefined {
-  const base = bounds ?? bar.getBoundingClientRect();
   const picture = measureBar(bar, pictureOf(rows, palette(bar)), base);
   if (!picture) return;
   const { left, top } = bar.getBoundingClientRect();

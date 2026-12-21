@@ -474,6 +474,8 @@ export async function answerStatusline(
     const encodeFrom = clock.monotonic();
     // The tmux pane Claude prints this answer's marked rows in. A client that
     // draws the frame itself has none, and neither has one outside tmux.
+    // [LAW:single-enforcer] claudePane is the one gate on which an answer prints
+    // in a tmux pane. The marks and the early read both take the pane from here.
     const pane = req.encoding === "ansi" ? claudePane(req) : null;
     let resp: Response;
     let rows: number;
@@ -481,6 +483,8 @@ export async function answerStatusline(
       // [LAW:one-source-of-truth] The mailbox that presented this frame is
       // the authority on its publisher, independent of later session moves.
       const frame = publish(presented.frame, { renderer: host.name, session });
+      // [LAW:dataflow-not-control-flow] exception: only a tmux pane reads these
+      // marks, so a frame drawn anywhere else goes out unmarked.
       const printed = pane ? markStatusline(frame, "poll") : frame;
       rows = printed.rows.length;
       resp = RENDER_ANSWERS[req.encoding](printed);
@@ -491,7 +495,12 @@ export async function answerStatusline(
     }
     // [LAW:nothing-unseen] The bytes' share of the draw's time, beside
     // `drew=`.
-    noteFacts(facts, { encoded: `${elapsedMs(clock, encodeFrom)}ms` });
+    // [LAW:nothing-unseen] The rows the answer printed, beside `took`: what a
+    // report of a window trailing the footer needs first.
+    noteFacts(facts, {
+      encoded: `${elapsedMs(clock, encodeFrom)}ms`,
+      rows: String(rows),
+    });
     return {
       outcome: { kind: "ok" },
       resp,
@@ -509,6 +518,8 @@ export async function answerStatusline(
         );
         // Claude prints only an answer its client took, and its rows are
         // marked only in a tmux pane. The host hears of those rows alone.
+        // [LAW:no-defensive-null-guards] The pane is absent by design, so this is
+        // the type's own case, not a guard against a value that should be there.
         if (pane && delivery.kind === "taken") recipient.took(pane, rows);
       },
     };

@@ -1,5 +1,6 @@
 import { bindWebKitEngine } from "../../src/window-app/engine.js";
 import { graphical } from "../../src/window-app/impact.js";
+import { viewportOf } from "../../src/window-app/geometry.js";
 import type { PanelRow } from "../../src/render/picture.js";
 import type { CanvasDocument } from "../../src/window-app/paint.js";
 import type { RendererBridge, RendererPage } from "../../src/window-app/renderer-bridge.js";
@@ -17,7 +18,8 @@ import { land, nextFrame, until } from "./runner";
 // renderer's engine factory, the child's named CSS canvases, which WebKit provides
 // and Chrome does not, and the display's ratio with the resolution query that
 // reports its change. The engine's own listeners, remeasure and handoff run as
-// shipped.
+// shipped. The probe also reads the engine's warnings from the console, which is
+// how a warning reaches its report.
 // [LAW:locality-or-seam] The fake is exactly the engine's four borders.
 
 const WIDTH = 320;
@@ -195,8 +197,8 @@ async function measure(): Promise<string> {
     told.flatMap((event) => (event.kind === "panelPointer" ? [event.action] : []));
 
   // [LAW:no-ambient-temporal-coupling] Each wait below ends on what the browser
-  // reports, or on one rendering update, which delivers the observers and events
-  // the update before it raised.
+  // reports, or on rendering updates. A frame callback runs before the observers
+  // that update raised, so a wait for an observer's effect takes one more update.
   await nextFrame();
   panel.update({ ...source, kind: "panelMetrics", metrics: { height: CELL, width: CELL_WIDTH } });
   await nextFrame();
@@ -227,7 +229,7 @@ async function measure(): Promise<string> {
   // [LAW:one-source-of-truth] A switch's copy is measured from the viewport and
   // must stand where the bar shows, so both are read from the same origin here.
   const placed = (): Placement => {
-    const viewport = { left: 0, top: 0, right: child.innerWidth, bottom: child.innerHeight };
+    const viewport = viewportOf(child);
     const shown = need(graphical(bar, rows, viewport), "switch copy");
     const stage = doc.createElement("div");
     stage.className = "handoff";

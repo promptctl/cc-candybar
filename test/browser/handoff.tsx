@@ -122,6 +122,24 @@ export async function switchRenderers(guide: Guide) {
     bar.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     if (shatter.isConnected || getComputedStyle(bar).opacity !== "1")
       throw Error("Input during preview did not restore the current controls");
+    // The spare rows above the bar are the page, and a key goes to the document, so
+    // a press outside the bar, a key, or a resize of the window also stops a preview.
+    const page = bar.ownerDocument.body;
+    for (const label of ["🍫", "look", "switch", "Shatter", "▶ Preview"]) await pick(label);
+    const pressed = bar.nextElementSibling as HTMLElement;
+    if (!pressed?.inert) throw Error("The preview did not start for a press on the page");
+    page.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    if (pressed.isConnected) throw Error("A press on the page did not stop the preview");
+    for (const label of ["🍫", "look", "switch", "Shatter", "▶ Preview"]) await pick(label);
+    const keyed = bar.nextElementSibling as HTMLElement;
+    if (!keyed?.inert) throw Error("The preview did not start for a key");
+    page.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "x" }));
+    if (keyed.isConnected) throw Error("A key on the page did not stop the preview");
+    for (const label of ["🍫", "look", "switch", "Shatter", "▶ Preview"]) await pick(label);
+    const resized = bar.nextElementSibling as HTMLElement;
+    if (!resized?.inert) throw Error("The preview did not start for a resize");
+    bar.ownerDocument.defaultView!.dispatchEvent(new Event("resize"));
+    if (resized.isConnected) throw Error("A resize of the window did not stop the preview");
     for (const label of ["🍫", "look", "switch", "Letters", "renderer"]) await pick(label);
     if (current.display.switchAnimation !== "letters")
       throw Error("The next handoff retained the earlier choice");

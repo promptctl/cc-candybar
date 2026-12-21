@@ -36,10 +36,10 @@ export interface TmuxServerObserver {
   ): TmuxObservation;
 }
 
-// [LAW:no-ambient-temporal-coupling] A terminal program repaints within a few
-// display frames of the write that changes it, so a read this long after one
-// usually finds the change. Nothing waits on that: a read that comes too soon
-// finds the rows as they were, and the subscription reports the change.
+// [LAW:no-ambient-temporal-coupling] The delay is a guess at when Claude has
+// printed an answer's rows. It is not measured in a live session. Nothing waits
+// on it: a read that comes too soon finds the rows as they were, and the
+// subscription reports the change.
 const EARLY_READ_MS = 50;
 
 // tmux tells a control client of a focus move in any session at once, and of
@@ -55,7 +55,8 @@ const FOCUS = new Set([
 // the daemon. It is still an attached client: it counts in its session's
 // `session_attached` and runs `client-attached` hooks. `ignore-size` keeps it
 // out of window sizes, `no-output` from pane bytes, and `-E` from the
-// session's environment.
+// session's environment. [LAW:nothing-unseen] Each early read it runs or drops
+// is traced through `log`.
 export function productionTmuxServerObserver(
   launcher: Pick<Launcher, "launchChannel" | "clock">,
   log: DaemonLogger,
@@ -128,7 +129,12 @@ export function productionTmuxServerObserver(
       const label = `visibility socket=${JSON.stringify(socket)} early read`;
       return {
         readEarly() {
-          if (!open) return;
+          // [LAW:nothing-unseen] A read asked of a closed observation is dropped,
+          // and the log says so, as close() does for a read it cancels.
+          if (!open) {
+            log("info", `${label} dropped with its observation`);
+            return;
+          }
           early ??= launcher.clock.after(
             "tmux early read " + socket,
             EARLY_READ_MS,

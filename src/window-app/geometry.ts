@@ -10,6 +10,14 @@ interface MeasuredGlyph extends Glyph {
 // only what shows inside it is visible material.
 export type Bounds = Pick<DOMRectReadOnly, "left" | "top" | "right" | "bottom">;
 
+// The viewport as a box whose origin is the window's top left.
+export const viewportOf = (win: Window): Bounds => ({
+  left: 0,
+  top: 0,
+  right: win.innerWidth,
+  bottom: win.innerHeight,
+});
+
 // [LAW:one-source-of-truth] Fitted runs can split inside a link or change
 // colour without changing the text. Ranges follow WebKit's font advances
 // across those boundaries, including fallback fonts for wide glyphs.
@@ -18,7 +26,7 @@ export type Bounds = Pick<DOMRectReadOnly, "left" | "top" | "right" | "bottom">;
 export function measureBar(
   bar: HTMLElement,
   picture: Picture<"cells">,
-  base: Bounds = bar.getBoundingClientRect(),
+  base: Bounds,
 ) {
   const doc = bar.ownerDocument;
   const range = doc.createRange();

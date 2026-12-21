@@ -69,10 +69,11 @@ test("a statusline Claude takes in a followed pane asks its tmux server for an e
   const clock = daemonClock();
   const { started, spawner, launcher } = scriptedPrograms(clock);
   spawner.program((_bin, args) => isFollower(args), readsStdin("until-end"));
-  // [LAW:one-source-of-truth] tmux answers as it does for a server nobody
-  // listens on, which is the answer the harness gives tmux by default
-  // (test/helpers/in-worker-daemon.ts). A launcher a case brings itself gets no
-  // such answer, so this one supplies it. This file reads no server.
+  // tmux answers as the harness does for a server nobody listens on, but this
+  // file answers every tmux call alike. The harness instead refuses a call that
+  // names no socket loudly (test/helpers/in-worker-daemon.ts). A launcher a case
+  // brings itself gets no such answer, so this one supplies it. This file reads
+  // no server.
   spawner.program(
     (bin) => bin === "tmux",
     exits(1, "", `no server running on ${socket}`),
@@ -127,7 +128,7 @@ test("a statusline Claude takes in a followed pane asks its tmux server for an e
     const first = await statuslineTaken(opus);
     expect(rowsOf(first)).toHaveLength(3);
     expect(readEarly).toHaveBeenCalledTimes(1);
-    await logged(isolated.env, "early read asked pane=%7 rows=3 was=-");
+    await logged(isolated.env, `early read asked sid=${JSON.stringify(sid)} pane=%7 rows=3 was=-`);
     expect(earlyReads(isolated.env)).toHaveLength(1);
 
     // An answer of the height last read asks for no read: the rows a read finds
@@ -142,7 +143,7 @@ test("a statusline Claude takes in a followed pane asks its tmux server for an e
     const third = await statuslineTaken(haiku);
     expect(rowsOf(third)).toHaveLength(1);
     expect(readEarly).toHaveBeenCalledTimes(2);
-    await logged(isolated.env, "early read asked pane=%7 rows=1 was=3");
+    await logged(isolated.env, `early read asked sid=${JSON.stringify(sid)} pane=%7 rows=1 was=3`);
     expect(earlyReads(isolated.env)).toHaveLength(2);
   } finally {
     await daemon.stop();

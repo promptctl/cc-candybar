@@ -21,7 +21,7 @@ import { nothing } from "../utils/nothing.js";
 import { FrameRows } from "./rows.js";
 import type { RendererBridge } from "./renderer-bridge.js";
 import { panelPhase, type PanelFreeze } from "./panel-phase.js";
-import type { CellSize } from "./terminal.js";
+import { sizeBar, type CellSize } from "./terminal.js";
 
 interface Painter {
   paintNext(): PanelPaint | undefined;
@@ -40,6 +40,20 @@ type Sample = {
   | { readonly view: PanelView; readonly height: number }
   | { readonly view: undefined; readonly height: 1; readonly error: string }
 );
+
+// [LAW:single-enforcer] The page's menu is suppressed once for each document the
+// page owns. A press on the spare rows above the bar is a press on the document,
+// so the bar cannot be the scope of the listener.
+export function suppressPageMenu(
+  doc: Document,
+  options?: AddEventListenerOptions,
+): void {
+  doc.addEventListener(
+    "contextmenu",
+    (event) => event.preventDefault(),
+    options,
+  );
+}
 
 export function bindWebKitEngine(bridge: RendererBridge): void {
   // The page's one warning path, the engine's port and the painter's alike.
@@ -318,8 +332,8 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       });
       flushSync(() => root.render(<Bar />));
       const remeasure = () => {
-        // [LAW:no-ambient-temporal-coupling] A collapsed viewport leaves the
-        // bar no width to fit. Keep its last paint for the visible resize.
+        // [LAW:dataflow-not-control-flow] exception: a bar with no width or no
+        // rows has nothing to fit, so it keeps its last paint until it has both.
         if (!bar.clientWidth || !bar.clientHeight) return;
         const { view } = result.get();
         if (!phase().samples || !view) return handoff.present();
@@ -334,11 +348,16 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       };
       // [LAW:one-source-of-truth] The bar's own box is its rows at the cell
       // height, so only its rows and its width move what is painted. The
-      // ResizeObserver hears of those; a viewport resize moves only the stage,
-      // which a switch playing in the viewport follows.
+      // ResizeObserver hears of those. A viewport resize moves the bar, which sits
+      // at the foot of the viewport, under a pointer that has not moved, so the
+      // hover report is sent again, as a scroll sends it.
       const resize = new ResizeObserver(remeasure);
       resize.observe(bar);
-      child.addEventListener("resize", () => handoff.present(), on);
+      const viewportMoved = (): void => {
+        reportPointer();
+        handoff.present();
+      };
+      child.addEventListener("resize", viewportMoved, on);
       // [LAW:one-source-of-truth] The canvases are drawn at the display's
       // scale. A move to a display of another scale changes that and nothing
       // in the bar's box, so the scale has its own query, re-armed for the
@@ -364,14 +383,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       // whose paint and motion stay where they are. What lies under the
       // pointer changes, and so does where a switch playing in the viewport
       // finds the bar, which re-measures nothing unless one is playing.
-      doc.body.addEventListener(
-        "scroll",
-        () => {
-          reportPointer();
-          handoff.present();
-        },
-        on,
-      );
+      doc.body.addEventListener("scroll", viewportMoved, on);
       child
         .matchMedia("(prefers-color-scheme: dark)")
         .addEventListener("change", remeasure, on);
@@ -393,12 +405,11 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       );
       // [LAW:single-enforcer] The spare rows above the bar lie outside it, so the
       // page suppresses its own menu everywhere, not only over the bar.
+      suppressPageMenu(doc, on);
+      // [LAW:single-enforcer] A press is one listener on the document. A frozen
+      // picture's controls can stand above the bar's box, in the spare rows, where
+      // a press lands on the page. A thawed press still reaches only the bar's rows.
       doc.addEventListener(
-        "contextmenu",
-        (event) => event.preventDefault(),
-        on,
-      );
-      bar.addEventListener(
         "pointerdown",
         (event) => {
           const gesture = {
@@ -472,8 +483,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             // [LAW:one-source-of-truth] The terminal's cell sizes every row,
             // once per change of it. The viewport may still hold the rows of
             // an earlier frame and never sizes the type.
-            bar.style.lineHeight = metrics.height + "px";
-            bar.style.fontSize = metrics.width / 0.60205 + "px";
+            sizeBar(bar, metrics);
             remeasure();
           } else if (event.kind === "panelState") {
             // Native orders a returning panel in once this returns, so the

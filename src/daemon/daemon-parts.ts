@@ -101,6 +101,8 @@ export interface DaemonParts {
   ) => ClickTarget;
   readonly selectedAfterContext: SelectedAfterContext;
   // Hears that Claude's statusline in `pane` took an answer `rows` rows tall.
+  // [LAW:one-way-deps] The answer path reaches the window followers only through
+  // this seam, so it imports none of them.
   readonly statuslineTaken: (pane: TmuxHint, rows: number) => void;
   // The renderer a statusline request is drawn by: the one its session is
   // routed to, or the one it names.

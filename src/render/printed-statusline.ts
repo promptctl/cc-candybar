@@ -5,8 +5,9 @@ import type { CheckedRenderRequest } from "../renderer-interface/request-context
 import { paneHint, type TmuxHint } from "../tmux-hint.js";
 import type { Frame, Row } from "./frame.js";
 
-// [LAW:parse-dont-validate] The tmux pane Claude prints this statusline in,
-// for whoever marks its rows there or looks for them after.
+// [LAW:single-enforcer] The one gate on which a request's statusline is printed
+// in a tmux pane. Whoever marks its rows there or looks for them after takes the
+// pane from here, so no other check decides it.
 export const claudePane = ({
   sighting,
   hints,
@@ -33,7 +34,7 @@ const BLANK = "⠀";
 
 // [LAW:one-source-of-truth] Every edge row carries its marker the same way.
 // The marker follows the row's first visible cell, because Claude drops leading
-// zero-width text. A row with no visible cell has its first cell written as
+// zero-width text. A row whose text is all blank has its first cell written as
 // the braille blank, which keeps the row's width and its run styles. Without
 // that, a blank row at the footer's cut would carry no marker and tmux would
 // find no end for the rows.
@@ -51,7 +52,9 @@ function marked(row: Row<string>, selector: string): Row<string> {
     return { ...row, runs };
   }
   const first = runs.findIndex((run) => run.text.length > 0);
-  // A row with no cell at all gets the blank as a run of its own.
+  // [LAW:dataflow-not-control-flow] exception: a row with no cell at all has no
+  // head to write into, so the blank is a cell of its own. It is the one place a
+  // row's width grows.
   if (first < 0) return { ...row, runs: [{ text: BLANK + selector }, ...runs] };
   const run = runs[first]!;
   const head = graphemes(run.text)[0]!;
