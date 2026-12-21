@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "e830c84c3e1c3363305d2d7b0c49a58007f44ef5",
+      "timestamp": "2026-12-21T16:36:42.572Z",
+      "commits": [
+        {
+          "sha": "e830c84c3e1c3363305d2d7b0c49a58007f44ef5",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-21T16:33:07Z",
+          "message": "chore(release): set `package.json` to 1.308.1\n\n## [1.308.1](https://github.com/promptctl/cc-candybar/compare/v1.308.0...v1.308.1) (2026-12-21)\n\n### Bug Fixes\n\n* **renderer:** a session whose agent shows no statusline draws on the tmux pane ([#1214](https://github.com/promptctl/cc-candybar/issues/1214)) ([5c63c6b](https://github.com/promptctl/cc-candybar/commit/5c63c6b6f522998ebd91cd1f2b489234a4aac360))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1215",
       "ref": "refs/pull/1215/merge",
       "sha": "a25b247444797630afe50cd8c2576491d5ebf6e0",
@@ -27,21 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T09:13:34-07:00",
           "message": "docs(motion): design physical behavior for live controls in two layouts\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "60d555b5a71cc1f5ca141ce4ed6fc7b2f3af3e9b",
-      "timestamp": "2026-12-21T16:28:20.699Z",
-      "commits": [
-        {
-          "sha": "60d555b5a71cc1f5ca141ce4ed6fc7b2f3af3e9b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T09:26:37-07:00",
-          "message": "test(renderer): preserve payload exports in the named renderer fixture (#1216)"
         }
       ]
     }
