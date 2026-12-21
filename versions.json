@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1207",
+      "ref": "refs/pull/1207/merge",
+      "sha": "433ec54c4b6727b0358a56989d259e70d1746606",
+      "timestamp": "2026-12-21T10:44:17.593Z",
+      "commits": [
+        {
+          "sha": "433ec54c4b6727b0358a56989d259e70d1746606",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T03:42:29-07:00",
+          "message": "Merge 6b250b94120280dc0b10983fca51ef5a5a90365c into e4e0e6b3e50d59267f8f8ad94228e24418f36c92\n"
+        },
+        {
+          "sha": "6b250b94120280dc0b10983fca51ef5a5a90365c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T03:42:11-07:00",
+          "message": "feat(site): switch Qwen models in place with 16K context\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "e4e0e6b3e50d59267f8f8ad94228e24418f36c92",
