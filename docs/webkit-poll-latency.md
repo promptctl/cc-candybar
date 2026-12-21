@@ -16,8 +16,10 @@ better than the cost of a burst of changed frames.
 On the live host from 09:35:24 to 09:36:50 UTC, the daemon counted 2,476
 requests. The miss log recorded 975 distinct poll IDs across 28 sessions.
 In 532 of those records the sum of the poll's queue waits exceeded 150 ms.
-In 237 the host first read the poll after its deadline. These groups can
-overlap. The median context turn in the missed polls ran for 1 ms and
+In 237 the host first read the poll after its deadline. Of those, 118
+also had over 150 ms of queue waits. The mailbox snapshot freezes at
+loss, but the poll's own waits include work completed later. The median
+context turn in the missed polls ran for 1 ms and
 waited 88 ms to start. Waiting is a symptom. The time between handing a
 turn to WebKit and receiving its answer includes both processes and the
 transport.
@@ -35,6 +37,72 @@ waiting for the very action that gives it a number.
 By 10:27 UTC the daemon's median was 2 ms, with 90,312 errors in 97,287
 requests and the WebKit process down. Discard that interval for latency
 comparisons. Keep it as an availability failure.
+
+## Isolating the delay
+
+With the signed comparison installed, the daemon and WebKit helper stayed
+alive from 10:32:52 to 10:33:52 UTC. There were 29 recent moving
+statuslines at the start. Counter differences showed 1,815 requests,
+1,731 plain replies, 39 errors, 54 hang-ups and no late arrivals. The
+renderer published these measurements on `cc-candybar.renderer.turn`.
+
+| Turn | Count | p99 queue | p99 JavaScript | p99 round trip excluding JavaScript | Max round trip excluding JavaScript |
+|---|---:|---:|---:|---:|---:|
+| Context | 1,799 | 163 ms | 1 ms | 27 ms | 235 ms |
+| Draw | 1,760 | 40 ms | 6 ms | 114 ms | 362 ms |
+| Receipt | 1,760 | 42 ms | 1 ms | 7 ms | 58 ms |
+| World state | 255 | 150 ms | 1 ms | 32 ms | 273 ms |
+
+The renderer processes one turn at a time. A slow draw round trip can
+hold up the next session's context. Of 59 round trips with over 40 ms
+outside the turn, 11 overlapped a delayed host timer. A separate sample
+of the renderer's WebContent main thread found 81 of 1,861 samples in
+timer-driven full garbage collection. These observations alone do not
+locate the missing time in an individual round trip.
+
+## Where the next turn waited
+
+On a private socket, 29 sessions each sent one poll per second using
+WebKit and the shimmer effect at 20×. Ten arrived 4 ms apart, ten more
+5 ms apart half a second later, with nine spaced across the second.
+Every poll changed the displayed model label. The client decoded the
+ANSI output and required that poll's label within 150 ms. It kept the
+arrival schedule even during stalls. Each run had one cold start failure
+before the measured interval.
+
+Temporary timestamps at the host write, Swift read, WebKit call, page
+entry and reply, native reply and socket write separated the stages.
+The page posts its answer to Swift. Separately, WebKit calls the
+completion handler for the JavaScript invocation. The native reader
+waited for this second signal even after the host had received the
+answer and sent the next turn.
+
+In 52 seconds, 57 of 1,508 changed polls failed. All 57 overlapped a
+wait of at least 100 ms. Across the 17 such round trips, 2,693 of
+2,728 ms elapsed between the next host write and the prior completion.
+The previous turn was a context update 16 times and a ping once.
+Optimizing the draw or changing the mailbox order would leave this
+wait in place.
+
+An experimental build let the socket reader continue once the main
+thread submitted the line. Over the same first 52 rounds the client
+p99 fell from 151.3 to 77.6 ms. One of 1,508 polls failed. Its reply
+spent 148 ms between the page posting it and Swift receiving it. Both
+runs kept the original daemon and renderer and produced a fresh answer
+for each counted success.
+
+Disabling inactive scheduling on just the renderer page left the same
+delay in place. Two 68-second runs with the completion wait still in
+place missed 39 of 1,972 polls on the default policy and 79 of 1,972 on
+`.none`. This comparison rules out that policy change as a fix. It
+doesn't establish which policy is faster.
+
+The fix keeps the default policy. Swift submits each socket line on the
+main thread and listens for failures asynchronously. The host already
+waits for the numbered reply before issuing the next turn. The separate
+panel control stream still waits for completion. The relay test in
+`bar-window-native/tests/relay/run.py` makes the first call's completion
+depend on receiving a second line after the first reply.
 
 ## How to check a live interval
 
