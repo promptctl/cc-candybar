@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=11a41f1c361d">
+  <link rel="stylesheet" href="../style.css?v=a464702cc973">
 <title>Live sessions · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -56,7 +56,7 @@
 </ol>
 <p>For a new entrance, choose <strong>ANSI startup</strong>, <strong>Forward</strong> and <strong>Type In</strong>. Change just <strong>Glyphs</strong> at a moving frame to compare the paint on the same schedule. <strong>Copy config</strong> keeps the named choices in JSON5. Try that file in a fresh playground with <strong>Live bar</strong> to operate the controls, or load it in Candybar and start a new session with Juiced or Tmux Pane. The live session has its own clock and menu state.</p>
 <p><strong>ANSI .cast</strong> downloads the shared terminal entrance at the selected speed, even when a switch is on screen. Run <code>asciinema play &lt;filename&gt;.cast</code> in a terminal at least as wide as the selected column count. The recording contains the displayed ANSI text and colors. Actions stay in the live bar.</p>
-<h2 id="operate-the-project-from-candybar"><a href="#operate-the-project-from-candybar">Operate the project from Candybar</a></h2><p>Candybar runs just below the prompt in the <a href="https://xtermjs.org/">xterm.js</a> terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. Inspect takes over selection until you leave it. Evidence appears above your prompt without disturbing your draft. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.</p>
+<h2 id="operate-the-project-from-candybar"><a href="#operate-the-project-from-candybar">Operate the project from Candybar</a></h2><p>Candybar runs just below the prompt in the <a href="https://xtermjs.org/">xterm.js</a> terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. A press acts on the control it began on: if the bar replaces that control before you let go, such as ■ Stop becoming ↶ Undo, nothing runs, and you choose the action again. Inspect takes over selection until you leave it. Evidence appears above your prompt without disturbing your draft. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.</p>
 <div class="scroll-table" tabindex="0"><table>
 <thead>
 <tr>
@@ -130,6 +130,26 @@
 </div><p>Interrupting Qwen keeps your model choice. To switch models, download any changes you want to keep, then click the red <strong>Reset workspace</strong> light. This stops Qwen, resets the project and conversation, and reopens the model picker. <strong>Edit Candybar</strong> and <strong>Get service kit</strong> are below the workspace.</p>
 <h2 id="inspect-a-reading-and-take-it-home"><a href="#inspect-a-reading-and-take-it-home">Inspect a reading and take it home</a></h2><p>Choose <strong>⌖</strong> at the right of the toolbar. Hover or tab through the workspace to see names, then select a segment for details below the terminal. The picker shows its live value, placement, template, inputs and actions. Expand the dependencies to see settings, helpers and variables. A plugin reading also includes its definition and current JSON. The same picker explains the prompt, homepage, source pane and stoplights without activating them. Press Escape to exit.</p>
 <p>Choose <strong>Copy row config</strong> for a self-contained placement. Controls that depend on a larger layout offer the whole configuration. Start with a fresh config or merge the placement and its definitions into your layout. Download the kit for any supporting plugin files.</p>
+<h3 id="reuse-a-moving-reading"><a href="#reuse-a-moving-reading">Reuse a moving reading</a></h3><p>Select <strong>/health</strong> to see what moves it: the <code>health</code> signal, the edge from <code>running/503</code> to <code>running/200</code>, and the effects bound to that edge. Copy its row and choose <strong>Get service kit</strong>. In a fresh project, keep the copied config beside the kit&#39;s <code>plugins/</code> folder. Then the reading moves on your service&#39;s data, with no Qwen and no page script. Here is the smallest bar that does the same.</p>
+<figure class="sample ">
+    <figcaption>json5<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{
+  <span class="hljs-attr">plugins</span>: [<span class="hljs-string">&quot;./plugins/service/plugin.json5&quot;</span>],
+  <span class="hljs-attr">segments</span>: {
+    <span class="hljs-attr">uptime</span>: {
+      <span class="hljs-attr">template</span>: <span class="hljs-string">&#x27;{{ with .plugins.service.data }}{{ webSignal &quot;health&quot; (printf &quot;%v/%v&quot; .state .status) &quot;running/503&quot; &quot;running/200&quot; &quot;flash&quot; &quot;recoil&quot; &quot;reflection&quot; }}/health {{ .status }}{{ end }}&#x27;</span>,
+    },
+  },
+  <span class="hljs-attr">root</span>: { <span class="hljs-attr">h</span>: [<span class="hljs-string">&quot;uptime&quot;</span>] },
+}</code></pre></figure>
+<p>Write the failing state to <code>plugins/service/service.json</code>. The first value Candybar observes is a baseline, so the bar stays still.</p>
+<figure class="sample ">
+    <figcaption>json<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{ <span class="hljs-string">&quot;state&quot;</span>: <span class="hljs-string">&quot;running&quot;</span>, <span class="hljs-string">&quot;status&quot;</span>: <span class="hljs-number">503</span> }</code></pre></figure>
+<p>Then write the recovery. In WebKit, <strong>/health</strong> flashes, recoils and lights its neighbors. Juiced and Tmux Pane briefly light the changed reading and keep its label on screen. Writing 200 again changes nothing.</p>
+<figure class="sample ">
+    <figcaption>json<button type="button" hidden data-copy>Copy</button></figcaption>
+    <pre><code>{ <span class="hljs-string">&quot;state&quot;</span>: <span class="hljs-string">&quot;running&quot;</span>, <span class="hljs-string">&quot;status&quot;</span>: <span class="hljs-number">200</span> }</code></pre></figure>
 <h3 id="give-a-reading-a-live-meter"><a href="#give-a-reading-a-live-meter">Give a reading a live meter</a></h3><p>Here is the context meter in the service kit. Use it inside a segment that has a positive capacity.</p>
 <figure class="sample ">
     <figcaption>json5<button type="button" hidden data-copy>Copy</button></figcaption>
@@ -138,7 +158,7 @@
   <span class="hljs-attr">template</span>: <span class="hljs-string">&#x27;{{ webMeter .context.totalTokens .context.maxTokens }}Context {{ .context.totalTokens }}/{{ .context.maxTokens }}&#x27;</span>,
 }</code></pre></figure>
 <p><code>webMeter value capacity</code> fills up to the observed fraction. Qwen uses the same helper with the worker’s loading fraction and a capacity of 1. The edge holds when loading stalls. For work with no known total use <code>{{ webFlow .beat }}</code> while busy. Change the numeric beat on output to brighten the band. Stream chunks do not count as tokens. Only completed usage reports change the totals.</p>
-<p>WebKit draws the light over a fitted segment. The browser motion layer sends CSS <code>oklch()</code> colors to a Display P3 canvas where supported. The terminal receives RGB at its configured color depth. Keep the text alongside the effects so a still frame tells the same story.</p>
+<p>WebKit draws the light across a fitted segment and behind its text, so a reading keeps its contrast in any palette, even where a stalled meter&#39;s edge or a reduced-motion band rests on it. The browser motion layer sends CSS <code>oklch()</code> colors to a Display P3 canvas where supported. The terminal receives RGB at its configured color depth. Keep the text alongside the effects so a still frame tells the same story.</p>
 <h3 id="animate-an-ansi-statusline"><a href="#animate-an-ansi-statusline">Animate an ANSI statusline</a></h3><p>This segment expects a service plugin that reports a label, a busy flag and an optional loading fraction between 0 and 1. The gauge shows measured progress. The spinner runs only during work without a known total on a pushed terminal. Both keep a fixed number of columns as the values change.</p>
 <figure class="sample ">
     <figcaption>json5<button type="button" hidden data-copy>Copy</button></figcaption>

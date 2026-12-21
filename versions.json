@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1181",
+      "ref": "refs/pull/1181/merge",
+      "sha": "a464702cc973a980ce719353f1577ccddf13bb13",
+      "timestamp": "2026-12-21T00:41:05.819Z",
+      "commits": [
+        {
+          "sha": "a464702cc973a980ce719353f1577ccddf13bb13",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T00:39:24Z",
+          "message": "Merge 454c03237cdb75bd8b3d24dd13c4d1c2e9059a3b into c86e8e51ad13ba45987b959c5cdfad08cbfe0d46\n"
+        },
+        {
+          "sha": "454c03237cdb75bd8b3d24dd13c4d1c2e9059a3b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T17:39:00-07:00",
+          "message": "Merge main and retain removal of retired window replay\n"
+        },
+        {
+          "sha": "c3d28ef2d3a845588b7c80a47259f7288e7b0ca2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T10:34:14-07:00",
+          "message": "Update recorded About glyph for window replay\n"
+        },
+        {
+          "sha": "8e859473d67187ca968a59580ab7e77b4e5b6e4c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T09:59:11-07:00",
+          "message": "Test menu capabilities across state, DSL and rendering\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1179",
       "ref": "refs/pull/1179/merge",
       "sha": "1891c3f764f201f247d844dadbc2f52d86f266c7",
@@ -184,35 +220,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-19T18:34:57-07:00",
           "message": "fix(motion): failures in the draw and the window say what went wrong\n\n- A NaN next-change fails the draw instead of reaching the window as\n  \"never changes\".\n- A webTrace whose target no webSignal names is a ⚠ warning.\n- Window measurement names the row and the disagreement in its\n  \"cannot paint\" warning, and a short DOM no longer throws.\n- A concealed run draws no underline, so the panel and the motion\n  picture agree.\n- Seeds reduce to a range through one helper, and the choreography\n  plan keeps rest paint as data and drops its unused origin.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1181",
-      "ref": "refs/pull/1181/merge",
-      "sha": "11a41f1c361d0a6dc4020b977d4fcbe2f995339a",
-      "timestamp": "2026-12-19T17:36:08.869Z",
-      "commits": [
-        {
-          "sha": "11a41f1c361d0a6dc4020b977d4fcbe2f995339a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T17:34:26Z",
-          "message": "Merge c3d28ef2d3a845588b7c80a47259f7288e7b0ca2 into 44dd98eebd8b50bf37fca4216a6a603bfee2eb9c\n"
-        },
-        {
-          "sha": "c3d28ef2d3a845588b7c80a47259f7288e7b0ca2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T10:34:14-07:00",
-          "message": "Update recorded About glyph for window replay\n"
-        },
-        {
-          "sha": "8e859473d67187ca968a59580ab7e77b4e5b6e4c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T09:59:11-07:00",
-          "message": "Test menu capabilities across state, DSL and rendering\n"
         }
       ]
     }
