@@ -68,7 +68,11 @@ import { replayRecording } from "./renderer/replay.js";
 import { rendererPlan, sessionConfigFileOn } from "./renderer-cli.js";
 // [LAW:one-source-of-truth] Imported statically: install stages dist/index.mjs
 // as the one bundle, so no subcommand may live in a chunk beside it.
-import { runMuseFeed, museFeedOptions } from "./muse-feed/index.js";
+import { museFeed } from "./muse-feed/index.js";
+import { feederDataDir, runFeed, runFeeder } from "./feeder/run.js";
+import type { FeederRun } from "./feeder/hold.js";
+import type { FeederPlace } from "./feeder/place.js";
+import type { ShippedFeederCommand } from "./agents/types.js";
 import { tmuxEnvValue } from "./muse-feed/parse.js";
 
 // [LAW:one-source-of-truth] The bundle this process runs: the file this entry
@@ -155,6 +159,59 @@ function commandTable(...tables: readonly Subcommands[]): Subcommands {
   return table;
 }
 
+// [LAW:types-are-the-program] What each shipped feeder relays, keyed by its
+// command, so the compiler asks for every feeder a definition declares.
+const SHIPPED_FEEDER_RUNS: {
+  readonly [C in ShippedFeederCommand]: (
+    world: World,
+    dataDir: string,
+    place: FeederPlace,
+    log: (line: string) => void,
+  ) => FeederRun;
+} = {
+  "muse-feed": (world, dataDir, place, log) =>
+    museFeed(world, {
+      dataDir,
+      transcripts: place.transcripts,
+      clientEntry: RUNNING_BUNDLE,
+      clientBin: process.execPath,
+      clientPreArgs: process.execArgv,
+      tmuxEnvForPane: async (socketPath, paneId) => {
+        const run = await runTmuxAtSocket(world.launcher, socketPath, "tmux", [
+          "display-message",
+          "-p",
+          "-t",
+          paneId,
+          "#{pid}|#{session_id}",
+        ]);
+        return run.kind === "ok"
+          ? tmuxEnvValue(socketPath, run.stdout)
+          : undefined;
+      },
+      // The feeder's own environment, which a start gave it from install's
+      // record.
+      launchContext: OWNER_CONTEXT,
+      log: (level, message) => log(`[${level}] ${message}`),
+    }),
+};
+
+// A shipped feeder's process: its place, held while it relays.
+async function runShippedFeeder(
+  command: ShippedFeederCommand,
+  args: readonly string[],
+): Promise<number> {
+  const world = commandWorld();
+  const dataDir = feederDataDir(args);
+  return runFeeder(
+    world,
+    command,
+    args,
+    RUNNING_BUNDLE,
+    dataDir,
+    (place, log) => SHIPPED_FEEDER_RUNS[command](world, dataDir, place, log),
+  );
+}
+
 const SUBCOMMANDS = commandTable(
   {
     install: async (args) => {
@@ -231,33 +288,14 @@ const SUBCOMMANDS = commandTable(
     "bar-pane": async (args) => {
       process.exit(await runBarPane(args, commandWorld()));
     },
-    // Feeds Muse sessions to the daemon from their logs. Runs until killed.
+    // A shipped feeder's start, from a launch or an agent's own hook.
+    feed: async (args) => {
+      process.exit(await runFeed(args, commandWorld()));
+    },
+    // The Muse feeder, which a start runs detached. Runs until no process it
+    // was started for runs.
     "muse-feed": async (args) => {
-      const world = commandWorld();
-      await runMuseFeed(
-        world,
-        museFeedOptions(
-          args,
-          process.cwd(),
-          world.host,
-          RUNNING_BUNDLE,
-          process.execPath,
-          process.execArgv,
-          async (socketPath, paneId) => {
-            const run = await runTmuxAtSocket(
-              world.launcher,
-              socketPath,
-              "tmux",
-              ["display-message", "-p", "-t", paneId, "#{pid}|#{session_id}"],
-            );
-            return run.kind === "ok"
-              ? tmuxEnvValue(socketPath, run.stdout)
-              : undefined;
-          },
-          OWNER_CONTEXT,
-          (level, message) => console.error(`[${level}] ${message}`),
-        ),
-      );
+      process.exit(await runShippedFeeder("muse-feed", args));
     },
   },
   // [LAW:one-source-of-truth] A renderer's name is its command, from the one

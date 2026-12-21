@@ -1,14 +1,15 @@
 // [LAW:verifiable-goals] A Muse session in a tmux pane gets the candybar
-// bar over that pane: the feeder sights it from its log, the daemon confirms
-// the pane by the session's own process, and the bar pane is split for it.
+// bar over that pane with no feeder started by hand: a start for its process,
+// made from an environment as bare as Muse gives its hooks, runs the feeder
+// in install's recorded environment; the feeder sights the session from its
+// log, the daemon confirms the pane by the session's own process, and the
+// bar pane is split for it.
 
-import { execFile, spawn, type ChildProcess } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { createRequire } from "node:module";
-import { pathToFileURL } from "node:url";
 import {
   prepareIsolatedDaemonEnv,
   spawnDaemonWithEnv,
@@ -16,6 +17,16 @@ import {
 import { logLines } from "../../../scripts/lib/daemon/log";
 import { atTestEnd, eventually, testDir } from "../../helpers/test-end";
 import { museRecord as line } from "../../helpers/muse-log";
+import { MUSE_AGENT_DEF } from "../../../src/agents/muse";
+import type { ShippedFeeder } from "../../../src/agents/types";
+import { hostBundlePath } from "../../../src/daemon/paths";
+import { hostBundleRecordText } from "../../../src/daemon/host-bundle";
+import {
+  feederPlace,
+  readLease,
+  recordedEnvironment,
+  writeRecord,
+} from "../../../src/feeder/place";
 
 const run = promisify(execFile);
 const TMUX_SERVER = `ccbmuse${process.pid}`;
@@ -37,8 +48,13 @@ test("a Muse session's bar pane opens over its tmux pane", async () => {
 
   const workspace = path.join(root, "workspace");
   fs.mkdirSync(workspace, { recursive: true });
-  const configPath = path.join(root, "config.json5");
-  fs.writeFileSync(configPath, '{ globals: { renderer: "tmux" } }\n');
+  // The person's own config, where a session nobody launched finds it.
+  const configDir = path.join(daemonEnv.env.XDG_CONFIG_HOME!, "cc-candybar");
+  fs.mkdirSync(configDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(configDir, "config.json5"),
+    '{ globals: { renderer: "tmux" } }\n',
+  );
 
   await tmux("kill-server").catch(() => {});
   atTestEnd("the proof tmux server", async () => {
@@ -92,28 +108,50 @@ test("a Muse session's bar pane opens over its tmux pane", async () => {
     ].join("\n") + "\n",
   );
 
-  // The feeder from source, as the daemon is run in this tier: node with
-  // tsx's loader over src/index.ts (scripts/lib/daemon/process.ts).
-  const tsxLoader = pathToFileURL(
-    createRequire(path.join(process.cwd(), "package.json")).resolve("tsx"),
-  ).href;
-  const feeder: ChildProcess = spawn(
+  // What install leaves: its environment recorded in the feeder's place,
+  // and the bundle it installed, which the feeder runs as a cold start does.
+  const bundle = path.join(process.cwd(), "dist", "index.mjs");
+  const place = feederPlace(
+    (MUSE_AGENT_DEF.client as { shipped: ShippedFeeder }).shipped.placeOf(root),
+  );
+  writeRecord(place, recordedEnvironment(daemonEnv.env));
+  const installed = { env: daemonEnv.env, home: os.homedir(), tmp: os.tmpdir() };
+  fs.mkdirSync(path.dirname(hostBundlePath(installed)), { recursive: true });
+  fs.writeFileSync(hostBundlePath(installed), hostBundleRecordText(bundle));
+  atTestEnd("the muse feeder", async () => {
+    const lease = readLease(place);
+    if (lease.kind === "named") {
+      try {
+        process.kill(lease.feeder.pid, "SIGKILL");
+      } catch {
+        // Already gone: it ends once the session's process does.
+      }
+    }
+  });
+
+  // The start Muse's hook makes, through the installed bundle, in what Muse
+  // lets a hook see: no XDG location and no CC_CANDYBAR_*.
+  const hookEnv = Object.fromEntries(
+    ["HOME", "PATH", "USER", "SHELL", "TMPDIR", "LANG", "TERM"].flatMap(
+      (name) => (process.env[name] ? [[name, process.env[name]!]] : []),
+    ),
+  );
+  const fed = await run(
     process.execPath,
     [
-      "--import",
-      tsxLoader,
-      path.join(process.cwd(), "src", "index.ts"),
-      "muse-feed",
-      `--sessions-root=${path.join(root, "sessions")}`,
-      `--config=${configPath}`,
+      bundle,
+      "feed",
+      "muse",
+      "--for",
+      String(panePid),
+      "--data-dir",
+      root,
     ],
-    { env: daemonEnv.env, stdio: ["ignore", "pipe", "pipe"] },
+    { env: hookEnv },
   );
-  atTestEnd("the muse feeder", async () => {
-    feeder.kill("SIGKILL");
-  });
-  let feederErr = "";
-  feeder.stderr?.on("data", (c) => (feederErr += c));
+  expect(fed.stderr).toBe("");
+  const feederSaid = () =>
+    fs.existsSync(place.log) ? fs.readFileSync(place.log, "utf8") : "";
 
   // The bar pane is the one running node; the daemon also splits short-lived
   // bridge panes (nc) beside it, which are not the bar. A pane just split
@@ -135,7 +173,7 @@ test("a Muse session's bar pane opens over its tmux pane", async () => {
       return barPane !== "";
     },
     () =>
-      `the bar pane to run node; the panes were ${JSON.stringify(panes)}; feeder said: ${feederErr.slice(-400)}; daemon said:\n${daemonSaid(() => true, 40)}`,
+      `the bar pane to run node; the panes were ${JSON.stringify(panes)}; feeder said: ${feederSaid().slice(-600)}; daemon said:\n${daemonSaid(() => true, 40)}`,
   );
 
   // [LAW:no-ambient-temporal-coupling] An attached terminal can finish

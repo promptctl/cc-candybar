@@ -6,7 +6,11 @@ so a person running that agent in a tmux pane gets the candybar bar over it.
 Two feeders ship with candybar and are the examples this document stands on:
 the Claude Code statusline client, which has fed the daemon since before
 feeders had a name, and `cc-candybar muse-feed`, which watches Muse's session
-logs. Everything below is behavior one of those two exhibits; the contract
+logs. Nobody runs `muse-feed` by hand: a launch of Muse, or Muse's own
+session-start hook through the plugin `cc-candybar install` gives it, starts
+one (`cc-candybar feed`), and it ends once no Muse process it was started for
+runs. A `muse-feed` you started by hand before then should be stopped.
+Everything below is behavior one of those two exhibits; the contract
 type itself is `SessionSighting` (`src/daemon/foundations/session-sighting.ts`)
 and its design record is "SessionSighting" in `docs/design/contracts.md`.
 
@@ -151,10 +155,12 @@ adds no reporting path. candybar names the launch in the agent's environment
 (`CC_CANDYBAR_LAUNCH_ID`), and a report that carries the agent's environment,
 as a hook or statusline command the agent runs does, says which launch its
 session belongs to, as long as the process it names is the one candybar
-started or runs under it. A feeder's report doesn't carry the agent's
-environment, since the feeder runs in its own, but one that names the process
-candybar started as its `pid` belongs to that launch too. That is how the bar
-ends the session the moment the agent exits. A report that does neither still
+started or runs under it. A feeder's report carries the feeder's own
+environment, never the agent's, but one that names the process candybar
+started as its `pid` belongs to that launch too, and the daemon reads it under
+the environment the launch says its agent runs in: the person's config and
+terminal reach the daemon from the launch, in memory, never from your
+feeder. That is how the bar ends the session the moment the agent exits. A report that does neither still
 lands, and its session ends by silence like any other.
 
 Here are the launch facts of `tern`, an imaginary agent that starts with
@@ -198,13 +204,11 @@ each has exactly one owner:
 1. Your deliveries carry the pane in their environment, so the daemon
    sights the session *in* that pane.
 2. The session's config selects the `tmux` renderer (the pane lane). A
-   feeder usually delivers with its own `--config` naming one, as
-   `muse-feed --config <file>` does, so the user's window-lane preference
-   for their other agent is untouched. Hand each client its config by an
-   absolute path, in `--config` and in `CC_CANDYBAR_CONFIG` alike: each
-   delivery runs in its session's directory, which a relative path would
-   be read against. `muse-feed` resolves the ones it was given against the
-   directory it was started in.
+   launched session's config is the one its launch's environment names. A
+   session nobody launched reports your feeder's environment, so give that
+   environment none of any session's facts: one feeder relays many sessions,
+   and a config or token in its environment would be every one of theirs.
+   Such a session reads the person's own config file.
 3. Your sighting names the pane and the agent's pid, so the daemon can
    confirm that pane is really your session's (it will not split a bar over
    a stranger's pane on a feeder's say-so).
@@ -223,7 +227,10 @@ requiring a new one does.
 
 ## A minimal feeder, in outline
 
-`cc-candybar muse-feed` is roughly 200 lines and is the shape to copy:
+`cc-candybar muse-feed`'s pass (`src/muse-feed`) is the shape to copy. Its
+life (one per Muse data directory, started by a launch or a hook, ended once
+no process it was started for runs) is the shipped feeder's own
+(`src/feeder`), which a feeder you run yourself does not need:
 
 - poll the agent's session store (1s), re-parse each changed log in full;
 - keep per-session state: last delivered payload, last delivery time,

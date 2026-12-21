@@ -114,13 +114,29 @@ export type AgentActions =
       readonly driver: PromptDriver;
     };
 
+// [LAW:types-are-the-program] The subcommands of the feeders candybar ships:
+// each is the one command that relays an agent's sessions, started for the
+// person by a launch or by the agent's own session-start hook.
+export const SHIPPED_FEEDER_COMMANDS = ["muse-feed"] as const;
+export type ShippedFeederCommand = (typeof SHIPPED_FEEDER_COMMANDS)[number];
+
+// A feeder candybar ships for an agent: its command, and its place, the
+// directory it keeps its lease, its starts, its log and install's record in,
+// which the agent gives a plugin inside its data directory. One data
+// directory has one place, so a starter that knows the directory the agent
+// runs under knows the one feeder that relays it.
+export interface ShippedFeeder {
+  readonly command: ShippedFeederCommand;
+  placeOf(dataDir: string): string;
+}
+
 // How the statusline client relates to the agent: spawned by the agent
 // itself, so the client's parent process is the agent's; or relayed by a
 // feeder process serving many sessions, which names each session's process
-// in the payload or not at all.
+// in the payload or not at all, and which candybar ships and starts, or not.
 export type ClientRelation =
   | { readonly kind: "child" }
-  | { readonly kind: "feeder" };
+  | { readonly kind: "feeder"; readonly shipped: ShippedFeeder | null };
 
 // One transcript the today scan found.
 export interface DiscoveredTranscript {

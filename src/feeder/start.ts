@@ -1,0 +1,148 @@
+// A feeder's start: a launch of the agent, or the agent's own session-start
+// hook, records the process it was started for in the feeder's place, and
+// starts a feeder unless one holds the place. Both run the same steps, so
+// one agent process started both ways is the same start.
+//
+// [LAW:no-ambient-temporal-coupling] A start writes its process before it
+// reads the lease, and a feeder says it ends before its last look at the
+// starts (hold.ts), so of a start and an ending feeder one always sees the
+// other: the start finds the lease ending and starts a feeder, or the feeder
+// finds the start and holds on.
+
+import { OWNER_CONTEXT, type Launcher } from "../proc/launcher.js";
+import {
+  sameLiveProcess,
+  type ProcessProbe,
+} from "../proc/process-fingerprint.js";
+import type { Host } from "../host.js";
+import type { Timekeeper } from "../time.js";
+import type { ShippedFeeder } from "../agents/types.js";
+import type { Environment } from "../daemon/foundations/session-env.js";
+import { readHostBundle, whyUnusable } from "../daemon/host-bundle.js";
+import {
+  feederPlace,
+  readLease,
+  readRecord,
+  writeStart,
+  type FeederPlace,
+  type Named,
+} from "./place.js";
+import { appendFeederLog } from "./log.js";
+
+export interface StartWorld {
+  readonly host: Pick<Host, "home" | "tmp">;
+  readonly probe: Pick<ProcessProbe, "alive" | "startTime">;
+  readonly launcher: Pick<Launcher, "launchDetachedSync">;
+  readonly clock: Pick<Timekeeper, "now">;
+  // The interpreter a feeder runs under: the starter's own.
+  readonly node: string;
+}
+
+// [LAW:types-are-the-program] What a start came to: a feeder already holds
+// the place, one was started, or the start was refused with why.
+export type StartOutcome =
+  | { readonly kind: "held"; readonly feeder: Named }
+  | { readonly kind: "started" }
+  | { readonly kind: "refused"; readonly reason: string };
+
+// The arguments a feeder of `dataDir` runs with.
+export const feederArgs = (
+  feeder: ShippedFeeder,
+  dataDir: string,
+): readonly string[] => [feeder.command, "--data-dir", dataDir];
+
+// [LAW:single-enforcer] The one start of a shipped feeder, for a hook and a
+// launch alike. `dataDir` is the agent's data directory, absolute.
+export async function startFeeder(
+  world: StartWorld,
+  feeder: ShippedFeeder,
+  pid: number,
+  dataDir: string,
+): Promise<StartOutcome> {
+  const place = feederPlace(feeder.placeOf(dataDir));
+  const outcome = await started(world, feeder, place, pid, dataDir);
+  // [LAW:no-silent-failure] A hook's stderr goes wherever its agent puts it,
+  // so every refusal is said in the place's own log too.
+  if (outcome.kind === "refused")
+    appendFeederLog(
+      place,
+      world.clock.now(),
+      `start for ${pid} refused: ${outcome.reason}`,
+    );
+  return outcome;
+}
+
+async function started(
+  world: StartWorld,
+  feeder: ShippedFeeder,
+  place: FeederPlace,
+  pid: number,
+  dataDir: string,
+): Promise<StartOutcome> {
+  const record = readRecord(place);
+  if (record.kind !== "ok")
+    return {
+      kind: "refused",
+      reason:
+        record.kind === "failed"
+          ? record.reason
+          : `${place.record} is missing: run \`cc-candybar install\``,
+    };
+  const read = await world.probe.startTime(pid);
+  // [LAW:no-silent-failure] A process the place cannot tell from another
+  // under its pid is never recorded.
+  if (read.kind !== "start")
+    return {
+      kind: "refused",
+      reason: `process ${pid}'s start time cannot be read: ${read.detail}`,
+    };
+  try {
+    writeStart(place, { pid, startTime: read.token });
+  } catch (error) {
+    return {
+      kind: "refused",
+      reason: `cannot record process ${pid}: ${(error as Error).message}`,
+    };
+  }
+  const lease = readLease(place);
+  if (
+    lease.kind === "named" &&
+    lease.state === "holding" &&
+    (await sameLiveProcess(
+      lease.feeder.pid,
+      lease.feeder.startTime,
+      world.probe,
+    ))
+  )
+    return { kind: "held", feeder: lease.feeder };
+  return spawnFeeder(world, feeder, record.value, dataDir);
+}
+
+// [LAW:one-source-of-truth] A feeder runs detached, in its own session so
+// it outlives the hook and the agent that started it, in install's recorded
+// environment alone, from the home, and from the bundle the install records,
+// as a client's cold start of the daemon does: never the starter's own.
+export function spawnFeeder(
+  world: StartWorld,
+  feeder: ShippedFeeder,
+  env: Environment,
+  dataDir: string,
+): StartOutcome {
+  const bundle = readHostBundle({ ...world.host, env });
+  if (bundle.kind !== "ok")
+    return { kind: "refused", reason: whyUnusable(bundle) };
+  const result = world.launcher.launchDetachedSync({
+    ...OWNER_CONTEXT,
+    cwd: world.host.home,
+    environment: env,
+    bin: world.node,
+    args: [bundle.value, ...feederArgs(feeder, dataDir)],
+    category: "feeder.spawn",
+  });
+  return result.ok
+    ? { kind: "started" }
+    : {
+        kind: "refused",
+        reason: `the feeder could not be started: ${result.reason}`,
+      };
+}

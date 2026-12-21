@@ -20,6 +20,7 @@ import {
 import type { StreamEnd } from "../../src/daemon/client-frames";
 import { RECONNECT_FIRST_MS } from "../../src/daemon/frame-follow";
 import { environmentKey } from "../../src/daemon/foundations/session-env";
+import type { StartOutcome } from "../../src/feeder/start";
 import {
   PROTOCOL_VERSION,
   type LaunchRequest,
@@ -58,6 +59,9 @@ function launching() {
   const said: string[] = [];
   const signals = new Map<NodeJS.Signals, () => void>();
   const minted = [SESSION, LAUNCH];
+  // Each feeder start the launch made, and what the next one comes to.
+  const feeds: { command: string; pid: number; dataDir: string }[] = [];
+  let feedOutcome: StartOutcome = { kind: "started" };
   const world: LaunchWorld = {
     host: { env: { HOME, PATH: "/bin", GIT_DIR: "/work/.git" }, home: HOME },
     cwd: "/work",
@@ -85,13 +89,76 @@ function launching() {
     },
     say: (line) => void said.push(line),
     mint: () => minted.shift()!,
+    startFeeder: async (feeder, pid, dataDir) => {
+      feeds.push({ command: feeder.command, pid, dataDir });
+      return feedOutcome;
+    },
   };
   const advance = async (ms = 0) => {
     clock.advance(ms);
     await turns();
   };
-  return { ...fake, world, connections, said, signals, advance };
+  const refuseFeeds = (reason: string): void => {
+    feedOutcome = { kind: "refused", reason };
+  };
+  return {
+    ...fake,
+    world,
+    connections,
+    said,
+    signals,
+    advance,
+    feeds,
+    refuseFeeds,
+  };
 }
+
+describe("the feeder candybar ships for a launched agent", () => {
+  test("is started for the process the launch spawned, under the agent's data directory", async () => {
+    const l = launching();
+    l.spawner.program(program("muse"), runsFor(1000, exits(0)));
+    const exited = runLaunch(["muse", "project"], l.world);
+    await l.advance();
+    const [spawn] = l.started();
+    l.connections[0]!.ack();
+    await l.advance(1000);
+    expect(await exited).toBe(0);
+    expect(l.feeds).toEqual([
+      {
+        command: "muse-feed",
+        pid: spawn!.pid,
+        dataDir: `${HOME}/.local/share/muse`,
+      },
+    ]);
+    expect(l.said).toEqual([]);
+  });
+
+  test("that could not be started is said once the agent exits, and fails the launch", async () => {
+    const l = launching();
+    l.refuseFeeds("no record");
+    l.spawner.program(program("muse"), runsFor(1000, exits(0)));
+    const exited = runLaunch(["muse", "project"], l.world);
+    await l.advance();
+    l.connections[0]!.ack();
+    expect(l.said).toEqual([]);
+    await l.advance(1000);
+    expect(await exited).toBe(BAR_LOST);
+    expect(l.said).toEqual([
+      "cc-candybar launch: the agent's feeder was not started: no record",
+    ]);
+  });
+
+  test("is none for an agent whose client it spawns itself", async () => {
+    const l = launching();
+    l.spawner.program(program("claude"), runsFor(1000, exits(0)));
+    const exited = runLaunch(["claude-code", "project"], l.world);
+    await l.advance();
+    l.connections[0]!.ack();
+    await l.advance(1000);
+    expect(await exited).toBe(0);
+    expect(l.feeds).toEqual([]);
+  });
+});
 
 describe("cc-candybar launch", () => {
   test("starts the agent in the directory under the id it chose, tells the daemon of its birth, and exits with its status", async () => {
@@ -158,7 +225,9 @@ describe("cc-candybar launch", () => {
       launched: {
         kind: "environment",
         env: spawn!.options.env,
-        envKey: environmentKey(spawn!.options.env!),
+        envKey: environmentKey(
+          spawn!.options.env as Readonly<Record<string, string>>,
+        ),
       },
     });
     l.connections[0]!.ack();

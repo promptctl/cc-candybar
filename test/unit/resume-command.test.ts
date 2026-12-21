@@ -12,7 +12,7 @@ import { shellCommandLine } from "../../src/agent-command";
 import { ok } from "../../src/utils/outcome";
 import {
   MUSE_AGENT_DEF,
-  externalFeederDefinition,
+  selfNamedFeederDefinition,
 } from "../../src/agents/muse";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 
@@ -107,7 +107,7 @@ describe("the resume command of an agent's launch facts", () => {
   });
 
   test("offers none for an agent cc-candybar cannot start", () => {
-    const named = externalFeederDefinition("codex");
+    const named = selfNamedFeederDefinition("codex");
     expect(resumeLineOf(named, session("/p", null))).toBeNull();
     expect(resumeLineOf(named, session("/p", "s"))).toBeNull();
   });

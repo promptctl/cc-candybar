@@ -143,7 +143,7 @@ describe("a report a feeder relays for a launched agent", () => {
 test("a client its agent spawned keeps the environment it reported, launched or not", () => {
   const own = { ...LAUNCH_ENV, CLAUDECODE: "1" };
   const checked = checkRenderRequest(
-    { ...sent(HOOK, own), parentPid: AGENT_PID } as never,
+    { ...(sent(HOOK, own) as object), parentPid: AGENT_PID } as never,
     stats,
     () => {},
     host(LAUNCHED),

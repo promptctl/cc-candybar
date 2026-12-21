@@ -17,6 +17,9 @@ import {
   type LaunchPlace,
 } from "../agents/launch.js";
 import { notStartable, startableAgentOf } from "../agents/registry.js";
+import type { AgentDefinition, ShippedFeeder } from "../agents/types.js";
+import { startFeeder, type StartOutcome } from "../feeder/start.js";
+import { startWorldOf } from "../feeder/run.js";
 import { environmentHints } from "../client-hints.js";
 import {
   openStream,
@@ -72,6 +75,13 @@ export interface LaunchWorld {
   // A fresh id: the session id candybar chooses for an agent it names at
   // birth, and the launch's own.
   readonly mint: () => string;
+  // A start of the feeder candybar ships for the agent, for the process this
+  // launch spawned (src/feeder/start.ts).
+  readonly startFeeder: (
+    feeder: ShippedFeeder,
+    pid: number,
+    dataDir: string,
+  ) => Promise<StartOutcome>;
 }
 
 export interface LifelineEvents {
@@ -124,13 +134,8 @@ export async function runLaunch(
   const place = { projectDir, addedDirs: [] };
   const minted = world.mint();
   const launchId = world.mint();
-  const fresh = freshLaunchOf(
-    launchable,
-    place,
-    agent.dataDirOf(env, hints, projectDir),
-    minted,
-    launchId,
-  );
+  const dataDir = agent.dataDirOf(env, hints, projectDir);
+  const fresh = freshLaunchOf(launchable, place, dataDir, minted, launchId);
   const { command } = fresh;
   // [LAW:one-source-of-truth] The agent's environment: the person's own, as
   // if they had started it, with its command's variables over it (its data
@@ -174,6 +179,10 @@ export async function runLaunch(
   }
   terminate = started.signal;
   if (terminated) started.signal("SIGTERM");
+  // [LAW:dataflow-not-control-flow] The agent's own feeder, started for it
+  // now: its session log is there before its hook first fires, at the first
+  // prompt. What a refusal says waits until the agent exits.
+  const fed = feederStarted(world, agent.client, started.pid, dataDir);
   const lifeline = holdLifeline(world, {
     v: PROTOCOL_VERSION,
     kind: "launch",
@@ -185,7 +194,7 @@ export async function runLaunch(
   const ended = await started.ended;
   handBack();
   // [LAW:no-silent-failure] Said only now, never over the agent's screen.
-  const untold = await lifeline.close();
+  const untold = [...(await lifeline.close()), ...(await fed)];
   for (const line of untold) say(line);
   // A launch is for an agent under the bar, so one the bar never saw or never
   // heard end failed, however well the agent ended: its status says so, and a
@@ -194,6 +203,26 @@ export async function runLaunch(
   // say the bar lost it.
   const status = statusOf(ended);
   return status === 0 && untold.length > 0 ? BAR_LOST : status;
+}
+
+// What the person should hear of the feeder an agent's definition says
+// candybar ships for it, once the agent has exited: nothing once one holds
+// or was started for it, and nothing for an agent that has none.
+async function feederStarted(
+  world: Pick<LaunchWorld, "startFeeder">,
+  client: AgentDefinition["client"],
+  pid: number,
+  dataDir: string | undefined,
+): Promise<readonly string[]> {
+  if (client.kind !== "feeder" || client.shipped === null) return [];
+  if (dataDir === undefined)
+    return [
+      "the agent's feeder was not started: its environment names no data directory",
+    ];
+  const outcome = await world.startFeeder(client.shipped, pid, dataDir);
+  return outcome.kind === "refused"
+    ? [`the agent's feeder was not started: ${outcome.reason}`]
+    : [];
 }
 
 type Launched = LaunchRequest["launched"];
@@ -372,5 +401,7 @@ export function processLaunchWorld(world: World): LaunchWorld {
     },
     say: (line) => void process.stderr.write(`${line}\n`),
     mint: randomUUID,
+    startFeeder: (feeder, pid, dataDir) =>
+      startFeeder(startWorldOf(world), feeder, pid, dataDir),
   };
 }
