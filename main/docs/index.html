@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=3f94fc6f23d2">
+  <link rel="stylesheet" href="../style.css?v=430b6067fdf9">
 <title>Using cc-candybar · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -96,7 +96,7 @@
 <p>To see the switch, choose <strong>juiced statusline</strong> in the same picker, then choose <strong>WebKit window</strong> to go back. Save any draft first. If Claude needs to restart, Candybar resumes the conversation before the animation begins. Once Juiced takes over, the window closes. Enable <strong>fade in/out</strong> for both renderers and turn off Reduce Motion to see the effect.</p>
 <p>If a floating tmux pane covers the statusline, Candybar hides the window until the rows are visible again. A session running inside a floating tmux pane keeps its statusline.</p>
 <p>Sweep the pointer across the window to draw a <strong>prism wake</strong>. Three strands of light braid behind the pointer and dissolve when it stops. The window respects the macOS Reduce Motion setting.</p>
-<p>WebKit uses the terminal’s text size. When a menu needs more space, Candybar reserves extra rows on Claude’s next statusline refresh. Switching to a shorter tab keeps the same height so the transcript stays put. Closing the menu releases the extra rows. If the menu exceeds Claude’s footer limit, scroll inside the bar to reach the remaining controls.</p>
+<p>WebKit uses the terminal’s text size, and every menu row stays one terminal cell tall. When a menu needs more space, Candybar reserves extra rows on Claude’s next statusline refresh. Switching to a shorter tab keeps the same height so the transcript stays put. Closing the menu releases the extra rows. Until Claude prints the extra rows, and whenever the menu exceeds Claude’s footer limit, scroll inside the bar to reach the remaining controls.</p>
 <p>The <strong>WebKit window</strong> follows Claude’s printed rows as the transcript grows. The helper uses macOS Accessibility to measure terminal cells. When a window cannot be placed, Claude Code keeps its interactive bar and diagnostics show the reason. Existing configs can remove <code>windowPlacement</code>.</p>
 <p>iTerm2 and Terminal.app report cell positions through Accessibility. Kitty uses its authorized local remote-control socket. When Ghostty or WezTerm supplies grid dimensions without a cell origin, Candybar estimates the side margins from the space around the grid. WezTerm also assumes its default half-row of bottom padding. Custom padding can shift the inset. In WezTerm the bar can stay visible during GUI scrollback.</p>
 <h2 id="record-and-replay-a-renderer"><a href="#record-and-replay-a-renderer">Record and replay a renderer</a></h2><p>With the daemon running, start a capture, reproduce the bar behavior, and stop the capture to save it.</p>
