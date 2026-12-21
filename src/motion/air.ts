@@ -1,4 +1,12 @@
-import { AirGrid, type AirSample } from "./air-grid.js";
+import { AirGrid, type GasSample } from "./air-grid.js";
+import {
+  Population,
+  collect,
+  type Impact,
+  type Burst,
+  type ParticleSample,
+} from "./particles.js";
+import type { Collector } from "./sweep.js";
 import { perimeter, exposed } from "./exposure.js";
 import type { Control } from "./inputs.js";
 import {
@@ -6,6 +14,7 @@ import {
   noLoad,
   siteAt,
   type BodyState,
+  type Kinematics,
   type Load,
 } from "./loads.js";
 import type { Point, Slot, Presence } from "./geometry.js";
@@ -14,6 +23,9 @@ import type { Point, Slot, Presence } from "./geometry.js";
 // Each view independently evolves the gas addressed by that identity.
 export const medium = () => Symbol("air");
 export type Medium = ReturnType<typeof medium>;
+export interface AirSample extends GasSample {
+  readonly particles: ParticleSample;
+}
 interface Surface {
   control: Control;
   coefficient: number;
@@ -29,6 +41,8 @@ interface Site {
 
 class Field {
   readonly grid: AirGrid;
+  readonly particles = new Population();
+  readonly emitters = new Set<symbol>();
   constructor(size: Point) {
     this.grid = new AirGrid(size);
   }
@@ -37,7 +51,10 @@ class Field {
   private readonly shapes = new WeakMap<Slot, ReturnType<typeof perimeter>>();
   private outside = 0;
   snapshot(): AirSample {
-    return this.grid.snapshot(this.outside);
+    return {
+      ...this.grid.snapshot(this.outside),
+      particles: this.particles.snapshot(),
+    };
   }
 
   // [LAW:no-ambient-temporal-coupling] Deposit sources in spatial order
@@ -80,8 +97,7 @@ class Field {
         a.site.p.admission - b.site.p.admission ||
         a.coefficient - b.coefficient,
     );
-    let damping = 0,
-      travel = 0;
+    let { damping, travel } = this.particles.prepare(grid);
     for (const {
       site: { state, p },
       coefficient,
@@ -108,8 +124,12 @@ export class Atmosphere {
   resize(size: Point) {
     this.size = size;
     let changed = false;
-    for (const { grid } of this.fields.values())
+    for (const { grid, particles } of this.fields.values()) {
+      const count = particles.count;
+      particles.crop(size);
+      if (count !== particles.count) changed = true;
       if (grid.resize(size)) changed = true;
+    }
     return changed;
   }
   private field(key: Medium) {
@@ -132,6 +152,19 @@ export class Atmosphere {
     surfaces.add(surface);
     return () => {
       surfaces.delete(surface);
+    };
+  }
+
+  emitter(key: Medium) {
+    const field = this.field(key);
+    const token = Symbol();
+    field.emitters.add(token);
+    return {
+      emit: (origin: Kinematics, burst: Burst) =>
+        field.particles.emit(this.size, origin, burst),
+      detach() {
+        field.emitters.delete(token);
+      },
     };
   }
 
@@ -158,16 +191,27 @@ export class Atmosphere {
     };
   }
 
-  advance(dt: number) {
+  advance(dt: number, collectors: () => readonly Collector[]) {
     let quiet = true;
+    let solids: readonly Collector[] | undefined;
+    const impacts: Impact[] = [];
     for (const [key, field] of this.fields) {
+      if (field.particles.count)
+        field.particles.advance(
+          field.grid,
+          dt,
+          this.size,
+          (solids ??= collectors()),
+          impacts,
+        );
       field.grid.advance(dt);
-      if (!field.grid.quiet) quiet = false;
+      if (!field.grid.quiet || field.particles.count) quiet = false;
       // [LAW:carrying-cost] Keep a disconnected wake through decay.
       // Retirement ends this field lifetime and its accounting totals.
-      else if (!field.fans.size && !field.surfaces.size)
+      else if (!field.fans.size && !field.surfaces.size && !field.emitters.size)
         this.fields.delete(key);
     }
+    if (impacts.length) collect(impacts);
     return quiet;
   }
 

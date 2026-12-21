@@ -1,5 +1,5 @@
 import { pixelsPerMetre, type Point } from "./geometry.js";
-import type { AirSample } from "./air-grid.js";
+import type { AirSample } from "./air.js";
 
 // [LAW:effects-at-boundaries] One batched vector plot for an accepted
 // field. No drawing code advances the air or schedules another frame.
@@ -46,7 +46,7 @@ export function windPlot(stage: HTMLElement) {
       }
       ctx.lineWidth = 1.35;
       ctx.lineCap = "round";
-      ctx.strokeStyle = "oklch(83% 0.119 179 / 0.82)";
+      ctx.strokeStyle = "oklch(83% 0.119 179 / 0.58)";
       ctx.beginPath();
       field.visit((x, y, u, v) => {
         const speed = Math.hypot(u, v);
@@ -66,6 +66,29 @@ export function windPlot(stage: HTMLElement) {
         }
       });
       ctx.stroke();
+      // [LAW:effects-at-boundaries] Batch adjacent marks with the same
+      // ink. The mark's axis follows the accepted velocity sample.
+      let hue: number | undefined,
+        strokeWidth = 0;
+      field.particles.visit((x, y, vx, vy, _, ink) => {
+        const width = ink.width * pixelsPerMetre;
+        if (hue !== ink.hue || strokeWidth !== width) {
+          if (hue !== undefined) ctx.stroke();
+          ctx.beginPath();
+          hue = ink.hue;
+          ctx.strokeStyle = "oklch(87% 0.15 " + hue + ")";
+          ctx.lineWidth = strokeWidth = width;
+        }
+        const half = ((ink.length - ink.width) * pixelsPerMetre) / 2;
+        const speed = Math.hypot(vx, vy);
+        const dx = speed ? (half * vx) / speed : half,
+          dy = speed ? (half * vy) / speed : 0;
+        const px = x * pixelsPerMetre,
+          py = y * pixelsPerMetre;
+        ctx.moveTo(px - dx, py - dy);
+        ctx.lineTo(px + dx, py + dy);
+      });
+      if (hue !== undefined) ctx.stroke();
     }
     if (first && pen) {
       pen.canvas.remove();

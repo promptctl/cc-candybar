@@ -191,18 +191,17 @@ These sketches use the same attachment rules for the five creative studies. The 
 
 ```tsx
 function tunnel(view: View, fan: Control, fin: Control, nozzle: Control,
-                fiber: Material, grit: Material) {
+                pair: readonly Launch[]) {
   const air = medium()
-  const bursts = events<number>()
+  const bursts = events<readonly Launch[]>()
   const source = view.attach(flow(air, fan))
   view.attach(airDrag(fin, air))
-  view.attach(particles(nozzle, { air, material: fiber, bursts }))
-  view.attach(particles(nozzle, { air, material: grit, bursts }))
-  return { release: () => bursts.emit(20), stopFan: () => source.detach() }
+  view.attach(particles(nozzle, { air, bursts }))
+  return { release: () => bursts.emit(pair), stopFan: () => source.detach() }
 }
 ```
 
-One burst creates twenty of **each** material. The medium identifies the shared field within the view. Turning off a fan removes its input. The field can keep moving, the vane can keep turning and the material can keep drifting.
+One occurrence carries [both materials and their initial conditions](../../examples/crosswind/tracers.ts). Each mount reads its moving nozzle once, so the pair leaves together even when the command crosses a frame boundary. The medium identifies the shared field within the view. Turning off a fan removes its input. The field can keep moving, the vane can keep turning and the material can keep drifting.
 
 ```tsx
 function sign(host: LayoutHost, initial: ControlContent, target: Control,
@@ -286,7 +285,7 @@ interface Attachment {
 interface View {
   /** @throws AttachmentConflict if the view already holds this claim. */
   attach(behavior: Behavior): Attachment
-  readonly status: Source<{ state: "current" | "pending" | "disposed" } |
+  readonly status: Source<{ state: "current" | "pending" | "suspended" | "disposed" } |
                           { state: "stale", cause: unknown, retry: boolean } |
                           { state: "failed", cause: unknown }>
   dispose(): void
@@ -296,6 +295,7 @@ declare function mount(host: LayoutHost, order: Input<readonly Control[]>): View
 type Impulse = { x: number, y: number }
 type Medium = { readonly medium: unique symbol }
 type Material = { readonly material: unique symbol }
+type Launch = { readonly launch: unique symbol }
 declare function medium(): Medium
 type OnControl = (part: Control) => Contribution
 declare const follow: OnControl, draggable: OnControl, pin: OnControl, solid: OnControl
@@ -316,7 +316,7 @@ declare function light(part: Control, lamp: { watts: Input<number> }): Contribut
 declare function flow(air: Medium, source: Control): Contribution
 declare function airDrag(part: Control, air: Medium): Contribution
 declare function particles(part: Control, settings: {
-  air: Medium, material: Material, bursts: Events<number>
+  air: Medium, bursts: Events<readonly Launch[]>
 }): Contribution
 declare const bondLaw: unique symbol
 declare function brittle<C extends Control>(part: C, settings: { material: Material }): Owner<C, typeof bondLaw>

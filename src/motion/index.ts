@@ -11,6 +11,7 @@ export {
   draggable,
   follow,
   flow,
+  particles,
   airDrag,
   impulse,
   solid,
@@ -22,7 +23,9 @@ export {
 export type { Behavior, Impulse } from "./behavior.js";
 export type { LayoutHost, Pose, Sample } from "./host.js";
 export { medium, type Medium } from "./air.js";
-export type { AirSample, Wind } from "./air-grid.js";
+export type { AirSample } from "./air.js";
+export type { Wind } from "./air-grid.js";
+export type { Launch, Grain, Mark, ParticleSample } from "./particles.js";
 export { flexSlots } from "./flex.js";
 export { mount } from "./view.js";
 export type { Attachment, Status, View } from "./view.js";

@@ -16,7 +16,7 @@ try {
   const archive=execFileSync("npm",["pack","--silent","--ignore-scripts","--pack-destination",dir],{
     cwd:resolve("packages/motion"), encoding:"utf8"
   }).trim();
-  for(const file of ["package.json","main.tsx","panel.tsx","station.ts","one-button.ts"])
+  for(const file of ["package.json","main.tsx","panel.tsx","station.ts","tracers.ts","one-button.ts"])
     copyFileSync(join(source,file),join(dir,file));
   execFileSync("npm",["install","--prefer-offline","--ignore-scripts","--no-audit","--no-fund","./"+archive],{cwd:dir,stdio:"inherit"});
   execFileSync(process.execPath,[resolve("node_modules/typescript/bin/tsc"),"--strict","--noEmit","--module","esnext","--moduleResolution","bundler","--target","es2022","--lib","esnext,dom,dom.iterable","--jsx","react-jsx","main.tsx","one-button.ts"],{cwd:dir,stdio:"inherit"});

@@ -82,7 +82,7 @@ function probe(cells: Cells, at: Point): Probe | undefined {
   return { stencil, velocity: { x: u, y: v }, density: rho };
 }
 
-export interface AirSample {
+export interface GasSample {
   readonly spacing: number;
   readonly depth: number;
   readonly columns: number;
@@ -91,6 +91,8 @@ export interface AirSample {
   readonly momentum: Point;
   /** Impulse delivered to the gas by external sources, in N·s. */
   readonly input: Point;
+  /** Work done by the external sources on the gas, in joules. */
+  readonly sourceWork: number;
   /** Impulse delivered by the gas to participating material. */
   readonly delivered: Point;
   /** Net outward flux, including matter removed or added on resize. */
@@ -166,7 +168,6 @@ export class AirGrid {
   private fx = new Float64Array(0);
   private fy = new Float64Array(0);
   private damping = new Float64Array(0);
-  private force = zero;
   private reaction = zero;
   private input = zero;
   private delivered = zero;
@@ -174,7 +175,8 @@ export class AirGrid {
   private exportedMass = 0;
   private speed = 0;
   private rate = 0;
-  private supplied = false;
+  private sources: Array<{ point: Point; force: Point; initial: Point }> = [];
+  private sourceWork = 0;
   quiet = true;
 
   constructor(size: Point) {
@@ -221,8 +223,7 @@ export class AirGrid {
     this.fx.fill(0);
     this.fy.fill(0);
     this.damping.fill(0);
-    this.force = zero;
-    this.supplied = false;
+    this.sources.length = 0;
     this.reaction = zero;
     this.rate = 0;
   }
@@ -241,8 +242,7 @@ export class AirGrid {
     const site = this.sample(point);
     if (!site) return false;
     this.spread(site, force, 0);
-    this.supplied = true;
-    this.force = add(this.force, force);
+    this.sources.push({ point, force, initial: site.velocity });
     return true;
   }
   exchange(site: Probe, load: Point, k: number) {
@@ -268,7 +268,6 @@ export class AirGrid {
     this.exportedMass += next.mass[n]! - ambient;
     next.mass[n] = ambient;
     next.x[n] = next.y[n] = 0;
-    this.input = add(this.input, scale(this.force, dt));
     this.delivered = add(this.delivered, scale(this.reaction, dt));
     let fastest = 0,
       pressure = 0;
@@ -288,10 +287,20 @@ export class AirGrid {
     this.old = next;
     this.next = old;
     this.speed = fastest;
-    this.quiet = !this.supplied && fastest < 0.001 && sound * pressure < 0.001;
+    // [LAW:one-source-of-truth] Use the same source sites and interpolation
+    // for midpoint work. A fixed thrust can do different work under load.
+    for (const { point, force, initial } of this.sources) {
+      this.input = add(this.input, scale(force, dt));
+      const end = this.sample(point)!.velocity;
+      this.sourceWork +=
+        (dt * (force.x * (initial.x + end.x) + force.y * (initial.y + end.y))) /
+        2;
+    }
+    this.quiet =
+      !this.sources.length && fastest < 0.001 && sound * pressure < 0.001;
   }
 
-  snapshot(outsideSources: number): AirSample {
+  snapshot(outsideSources: number): GasSample {
     // [LAW:one-source-of-truth] An accepted sample survives both rotating
     // buffers, later resizes and even a presentation failure.
     const { columns, rows } = this.old;
@@ -304,6 +313,7 @@ export class AirGrid {
       mass: total(cells.mass),
       momentum: { x: total(cells.x), y: total(cells.y) },
       input: { ...this.input },
+      sourceWork: this.sourceWork,
       delivered: { ...this.delivered },
       exported: { ...this.exported },
       exportedMass: this.exportedMass,

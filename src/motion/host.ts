@@ -1,8 +1,7 @@
 import type { DisplayClock } from "../render/animation-scheduler.js";
 import type { Control, ControlContent, Dispose } from "./inputs.js";
 import type { BodyState, Load } from "./loads.js";
-import type { Medium } from "./air.js";
-import type { AirSample } from "./air-grid.js";
+import type { AirSample, Medium } from "./air.js";
 import type { Entry, Fit, Point, Slot, Presence } from "./geometry.js";
 
 // [LAW:one-way-deps] A presentation receives sampled geometry in metres.

@@ -1,7 +1,7 @@
 import {box,rig,item,h} from "../helpers/motion";
 import {airDrag,flow,pin,pivot,impulse,type Impulse} from "../../src/motion/behavior";
 import {medium} from "../../src/motion/air";
-import type {AirSample} from "../../src/motion/air-grid";
+import type {AirSample} from "../../src/motion/air";
 import {events,value} from "../../src/motion/inputs";
 import {initialize} from "../../src/motion/rigid";
 import {perimeter} from "../../src/motion/exposure";

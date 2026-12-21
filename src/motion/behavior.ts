@@ -8,6 +8,7 @@ import {
 import type { Point } from "./geometry.js";
 import { fixed, hinge, slide, type Support } from "./constraints.js";
 import type { Atmosphere, Medium } from "./air.js";
+import { readBurst, type Launch } from "./particles.js";
 import type { Part } from "./rigid.js";
 
 // [LAW:locality-or-seam] Behavior construction names placements. Only the
@@ -19,7 +20,7 @@ export interface Behavior {
   [bind](
     sites: readonly Part[],
     change: Change,
-    air: Pick<Atmosphere, "flow" | "expose">,
+    air: Pick<Atmosphere, "flow" | "expose" | "emitter">,
   ): Dispose;
 }
 
@@ -92,22 +93,64 @@ function support(
   );
 }
 
+// [LAW:single-enforcer] A nozzle either rides on a control or stays at
+// one world point. Binding a control waits for its first fitted placement.
+function nozzle(origin: Control | Point) {
+  return "content" in origin
+    ? { controls: [origin], kind: "attached" as const, origin }
+    : { controls: [], kind: "fixed" as const, at: position(origin) };
+}
+
+export function particles(
+  origin: Control | Point,
+  {
+    air,
+    bursts,
+  }: { air: Medium; bursts: Pick<Events<readonly Launch[]>, "subscribe"> },
+): Behavior {
+  const site = nozzle(origin);
+  return {
+    controls: site.controls,
+    [bind](sites, change, fields) {
+      const emitter = fields.emitter(air);
+      const stop = bursts.subscribe((items) => {
+        const snapshot = readBurst(items);
+        // [LAW:no-ambient-temporal-coupling] Read one nozzle pose after
+        // catch-up. A mixed burst always shares one physical instant.
+        change(() =>
+          emitter.emit(
+            site.kind === "fixed"
+              ? { center: site.at, angle: 0, velocity: { x: 0, y: 0 }, spin: 0 }
+              : sites[0]!.state(),
+            snapshot,
+          ),
+        );
+      });
+      return () => {
+        stop();
+        emitter.detach();
+      };
+    },
+  };
+}
+
 export function flow(
   field: Medium,
   origin: Control | Point,
   options: { force?: Input<Point>; offset?: Point } = {},
 ): Behavior {
   const offset = position(options.offset ?? { x: 0, y: 0 });
-  const site =
-    "content" in origin
-      ? { origin, offset }
-      : { at: position({ x: origin.x + offset.x, y: origin.y + offset.y }) };
+  const site = nozzle(origin);
+  const placement =
+    site.kind === "attached"
+      ? { origin: site.origin, offset }
+      : { at: position({ x: site.at.x + offset.x, y: site.at.y + offset.y }) };
   const force = options.force ?? { x: 0.06, y: 0 };
   return {
-    controls: site.origin ? [site.origin] : [],
+    controls: site.controls,
     [bind](_, change, air) {
       return livePoint(force, change, (read) =>
-        air.flow(field, { ...site, force: read }),
+        air.flow(field, { ...placement, force: read }),
       );
     },
   };

@@ -6,6 +6,7 @@ import {
   scale,
   difference,
   geometryChange,
+  type Box,
   type Slot,
   type Point,
 } from "./geometry.js";
@@ -22,6 +23,7 @@ import type { Control, ControlContent } from "./inputs.js";
 import { Atmosphere } from "./air.js";
 import { Constraints } from "./constraints.js";
 import { stepSeconds } from "./time.js";
+import { capture, type Collector } from "./sweep.js";
 
 // [LAW:no-shared-mutable-globals] exception: Rapier initializes the WASM
 // bindings of its module once. The promise shares no bodies between views.
@@ -36,6 +38,7 @@ export class Part {
   readonly body: R.RigidBody;
   readonly springs = new Set<Spring>();
   private shapes: R.Collider[] = [];
+  private boxes: Box[] = [];
   private solidCount = 0;
   draggable = 0;
   // [LAW:types-are-the-program] An exit always has a visible image and
@@ -89,18 +92,19 @@ export class Part {
   // Refitting redistributes the original mass over the new fitted area.
   private shape() {
     const { spans, center } = this.slot;
-    const total = spans.reduce((sum, b) => sum + b.width * b.height, 0);
+    // [LAW:one-source-of-truth] Rapier and swept points see the same
+    // disjoint rectangles in metres, relative to the body's centroid.
+    this.boxes = spans.map((b) => ({
+      ...metres(difference(b, center)),
+      width: b.width / pixelsPerMetre,
+      height: b.height / pixelsPerMetre,
+    }));
+    const total = this.boxes.reduce((sum, b) => sum + b.width * b.height, 0);
     for (const shape of this.shapes) this.world.removeCollider(shape, true);
-    this.shapes = spans.map((b) => {
-      const offset = metres(
-        difference({ x: b.x + b.width / 2, y: b.y + b.height / 2 }, center),
-      );
+    this.shapes = this.boxes.map((b) => {
       return this.world.createCollider(
-        R.ColliderDesc.cuboid(
-          b.width / (2 * pixelsPerMetre),
-          b.height / (2 * pixelsPerMetre),
-        )
-          .setTranslation(offset.x, offset.y)
+        R.ColliderDesc.cuboid(b.width / 2, b.height / 2)
+          .setTranslation(b.x + b.width / 2, b.y + b.height / 2)
           .setMass((this.control.mass * b.width * b.height) / total)
           .setRestitution(0.28)
           .setSensor(!this.contact),
@@ -114,6 +118,21 @@ export class Part {
   // contact, while mass, motion and relationships stay on this body.
   private get contact() {
     return this.placement === "visible" && this.solidCount > 0;
+  }
+
+  collector(before: BodyState): Collector | undefined {
+    if (!this.contact) return;
+    return {
+      order: this.admission,
+      boxes: this.boxes,
+      before,
+      after: this.state(),
+      take: (local, speed, mass) => {
+        const { impulse, point } = capture(this.state(), local, speed, mass);
+        this.body.applyImpulseAtPoint(impulse, point, true);
+        return impulse;
+      },
+    };
   }
 
   private updateContact() {
@@ -327,10 +346,21 @@ export class Mechanics {
       remaining -= dt;
       this.world.timestep = dt;
       if (this.joints.advance(dt)) quiet = false;
-      if (!this.air.advance(dt)) quiet = false;
       for (const { p, state } of sites)
         p.apply(state, dt, exchange.load(p.control));
       this.world.step();
+      // [LAW:one-source-of-truth] Flight uses the solved motion of every
+      // solid, including supports and contacts. Only a populated field
+      // needs the second set of poses.
+      const calm = this.air.advance(dt, () => {
+        const solids: Collector[] = [];
+        for (const { p, state } of sites) {
+          const surface = p.collector(state);
+          if (surface) solids.push(surface);
+        }
+        return solids.sort((a, b) => a.order - b.order);
+      });
+      if (!calm) quiet = false;
       for (const { p } of sites) p.contacts(this.seconds + stepSeconds);
       for (const { p, state } of sites) if (!p.quiet(state, dt)) quiet = false;
     }

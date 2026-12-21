@@ -1,10 +1,12 @@
 import { add, difference, rotate, type Point } from "./geometry.js";
 
-export interface BodyState {
+export interface Kinematics {
   readonly center: Point;
   readonly velocity: Point;
   readonly angle: number;
   readonly spin: number;
+}
+export interface BodyState extends Kinematics {
   readonly mass: number;
   readonly inertia: number;
 }
@@ -25,7 +27,7 @@ export interface Load {
 
 // [LAW:one-source-of-truth] A grip, an exposed edge and a spring all
 // sample the same point velocity, including the moment arm of a turn.
-export function siteAt(state: BodyState, local: Point) {
+export function siteAt(state: Kinematics, local: Point) {
   const arm = rotate(local, state.angle);
   return {
     arm,
