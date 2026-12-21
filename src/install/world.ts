@@ -12,9 +12,8 @@ export interface InstallWorld {
   readonly probe: ProcessProbe;
 }
 
-// An install that records the host's bundle also reads the settings files
-// each agent takes its statusline from, located from the installer's own
-// environment, which is the person's shell.
+// Configuring agents also needs the settings files that each agent takes
+// its statusline from, located from the installer's own environment.
 export interface RecordWorld extends InstallWorld {
   readonly claudeSettings: ClaudeSettingsFiles;
   readonly antigravitySettings: string;

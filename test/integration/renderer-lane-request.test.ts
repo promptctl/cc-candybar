@@ -7,6 +7,7 @@ import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-nam
 import fs from "node:fs";
 import path from "node:path";
 import type { Renderer } from "../../src/renderer-interface/interface";
+import { confirmedUntil } from "../../src/renderer-interface/poll-validity";
 import { takenRequestOf } from "../../src/renderer/world-states";
 import {
   drawRender,
@@ -319,6 +320,33 @@ describe("a statusline request for a bar a lane draws", () => {
     );
     jittered.accept();
     expect(draw(0.2, epoch, UNFOLLOWED_FEEDS, 1.2).fit).not.toBe(open.fit);
+  });
+
+  test("the first menu receipt starts the idle clock before a poll can reuse its flash deadline", async () => {
+    const t = renderer();
+    const context = wheeling("tmux", {
+      effect: "none", tmuxTransitions: false, menuTimeout: 15,
+    });
+    const initial = presentOf(answered(await request(t, READ, context)).effects);
+    answered(await done(t.r, initial, true));
+    t.rig.sessionState.set(SESSION, SETTINGS_ANCHOR, SETTINGS_OPEN);
+    t.rig.sessionState.set(SESSION, "candybar.tab", "look");
+    async function showMenu() {
+      const output = answered(await t.r.answer({
+        kind: "event", handed: [], released: [], ...READ,
+        event: { kind: "request", id: REQUEST, context },
+      }));
+      const present = presentOf(output.effects);
+      expect(present.frame.rows.some((row) => row.kind === "menu")).toBe(true);
+      return {
+        until: confirmedUntil(answered(await done(t.r, present, true)).record),
+        next: present.frame.nextChange,
+      };
+    }
+    expect((await showMenu()).until).toBeUndefined();
+    const current = await showMenu();
+    expect(current.until).toBeGreaterThan(READ.at);
+    expect(current.next).toBeLessThan(READ.at + 15);
   });
 
   test("click mode alone gives a static bar no flash deadline when wall readings round", async () => {

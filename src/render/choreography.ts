@@ -75,31 +75,22 @@ const gapAfter = (seed: number) => pick(seed, "gap", gapMin, gapMax);
 // speed ramp, mirrored: an exit accelerates and eases in, an entrance
 // decelerates and eases out. An exit's solid paint shows before its cue,
 // an entrance's after it.
-const motion: Record<
-  Cue["kind"],
-  {
-    readonly from: number;
-    readonly to: number;
-    readonly ease: (t: number) => number;
-    readonly before: ReadonlyArray<"waiting">;
-    readonly after: ReadonlyArray<"settled">;
-  }
-> = {
+const motion = {
   exit: {
     from: 0.7,
     to: 1,
     ease: EASES["ease-in"],
-    before: ["waiting"],
-    after: [],
+    before: "waiting",
+    after: null,
   },
   enter: {
     from: 1,
     to: 0.7,
     ease: EASES["ease-out"],
-    before: [],
-    after: ["settled"],
+    before: null,
+    after: "settled",
   },
-};
+} as const;
 
 function distance({ x, y }: Point, section: Section) {
   return nearestGap([{ x, y, w: 0, h: 0 }], section);
@@ -476,16 +467,14 @@ export function sample(plan: Choreography, elapsed: number) {
     if (elapsed >= cue.impact && elapsed < plan.duration)
       aftermath.push({ cue, age: elapsed - cue.impact });
     const { section } = cue;
+    const { before, after } = motion[cue.kind];
     if (elapsed < cue.start) {
       nextSolid = Math.min(nextSolid, cue.start);
-      for (const phase of motion[cue.kind].before)
-        solids.push({ phase, section });
+      if (before) solids.push({ phase: before, section });
     } else if (elapsed < cue.end) {
       nextSolid = elapsed;
       solids.push(moving(cue, elapsed));
-    } else
-      for (const phase of motion[cue.kind].after)
-        solids.push({ phase, section });
+    } else if (after) solids.push({ phase: after, section });
   }
   return { solids, aftermath, nextSolid };
 }

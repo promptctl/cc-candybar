@@ -1,3 +1,6 @@
+import { daemonPaths } from "../../src/daemon/paths";
+import { logLines, MAX_BYTES } from "../../src/daemon/log";
+import { HOST } from "../../scripts/lib/host";
 import {
   reportingClock,
   type ReportingClock,
@@ -9,7 +12,7 @@ import { decodeAnsi } from "@promptctl/rich-js";
 // other half (test/integration/daemon-connection.test.ts).
 
 import { once } from "node:events";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -686,6 +689,55 @@ describe("a connection to a daemon built in this worker", () => {
     ]);
   });
 
+  test("a confirmed session answers past another session's blocked renderer turn", async () => {
+    const clock = heldClock(new Date(), reportingClock);
+    const calls: string[] = [];
+    const blocked = Promise.withResolvers<() => void>();
+    const renderer = inProcessRenderer((real) => {
+      const gate = holdable(real);
+      return hearingEvents(gate.renderer, ({ event }) => {
+        calls.push(event.kind);
+        if (
+          event.kind === "request" &&
+          event.context.sighting.sessionId === "busy"
+        ) {
+          blocked.resolve(gate.hold());
+        }
+      });
+    });
+    const running = startDaemon(process.env, { clock, renderer });
+    started = running;
+    await answeredBy(running, clock, "idle");
+    await clock.settle(LOADS_MS);
+    const visible = drawn(await answeredBy(running, clock, "idle"));
+    await clock.settle(0);
+    const busy = answeredBy(running, clock, "busy");
+    const release = await blocked.promise;
+    calls.length = 0;
+    let answer: string | undefined;
+    const poll = answeredBy(running, clock, "idle").then((reply) => {
+      answer = drawn(reply);
+    });
+    try {
+      // [LAW:verifiable-goals] Drain runnable work with the gate still shut.
+      await clock.settle(1);
+      expect(answer).toEqual(visible);
+      expect(calls).toEqual([]);
+    } finally {
+      release();
+      await Promise.all([busy, poll]);
+    }
+    const changed = await running.daemon.reply(
+      renderRequest("idle", clock.now() + 2_000, 42),
+      () => false,
+      running.daemon.stats.accept(),
+      () => false,
+    );
+    changed.settled(TAKEN);
+    expect(drawn(changed.resp)).toContain("42");
+    expect(calls).toContain("request");
+  });
+
   // [LAW:verifiable-goals] Hold a real render at the renderer boundary so the
   // connection's backstop can win without blocking the process or waiting.
   // The held render is the session's second, which would have gone plainly
@@ -707,13 +759,18 @@ describe("a connection to a daemon built in this worker", () => {
         }
       });
     });
-    const running = startDaemon(process.env, { clock, renderer });
+    const file = path.join(root, "rotation.log");
+    const running = startDaemon(process.env, { clock, renderer, paths: { ...daemonPaths(HOST), pollMisses: file } });
     started = running;
     const opened = openedOn(running.connect());
     try {
       await answeredBy(running, clock, "ev-backstop");
       holding = true;
-      opened.send(renderRequest("ev-backstop", clock.now() + 2_000));
+      expect(existsSync(file)).toBe(false);
+      const seed = "x".repeat(MAX_BYTES - 1);
+      writeFileSync(file, seed);
+      for (const generation of [1, 2, 3]) writeFileSync(file + "." + generation, "older " + generation);
+      opened.send(renderRequest("ev-backstop", clock.now() + 2_000, 2));
       await drawing;
       await clock.settle(REQUEST_TIMEOUT_MS + 1);
       const timeout = await answered(opened);
@@ -740,6 +797,16 @@ describe("a connection to a daemon built in this worker", () => {
           ],
         },
       });
+      await running.stop();
+      const rolled = readFileSync(file + ".1", "utf8");
+      const record = rolled.slice(seed.length).trim().split("\n");
+      expect(record).toHaveLength(1);
+      expect(JSON.parse(record[0]!.slice(record[0]!.indexOf("{")))).toMatchObject({
+        id: timeout.request, session: "ev-backstop", reason: "timeout",
+        own: [expect.objectContaining({ kind: "context" }), expect.objectContaining({ kind: "request", turnMs: REQUEST_TIMEOUT_MS + 1 })],
+      });
+      expect(readFileSync(file + ".3", "utf8")).toBe("older 2");
+      expect(existsSync(file + ".4")).toBe(false);
     } finally {
       release();
     }
@@ -795,9 +862,13 @@ describe("a connection to a daemon built in this worker", () => {
       const contexts: string[] = [];
       let occupyNext = false;
       let occupiedTurn: ReturnType<typeof statsOf> | undefined;
-      const renderer = inProcessRenderer((real) => {
-        return {
-          answer: async (input) => {
+      // [LAW:verifiable-goals] The gate is outside the renderer's timer so
+      // it can only appear in the round trip, as a WebKit pause would.
+      const local = inProcessRenderer();
+      const running = startDaemon(process.env, { clock, renderer: (prepared) => ({
+        start: (owner) => {
+          const link = local(prepared).start(owner);
+          return { ...link, renderer: { answer: async (input) => {
             const { event } = input;
             if (event.kind === "context") {
               const session = event.context.sighting.sessionId;
@@ -807,18 +878,18 @@ describe("a connection to a daemon built in this worker", () => {
                 occupiedTurn = statsOf(running.daemon);
               }
             }
-            if (event.kind === "request")
-              draws.push(event.context.sighting.sessionId);
+            if (event.kind === "request") draws.push(event.context.sighting.sessionId);
             if (event.kind === "stats" && occupiedTurn !== undefined) {
               occupied.resolve();
               await release.promise;
             }
-            return real.answer(input);
-          },
-        };
-      });
-      const running = startDaemon(process.env, { clock, renderer });
+            return link.renderer.answer(input);
+          } } };
+        },
+      }) });
       started = running;
+      const file = daemonPaths(HOST).pollMisses;
+      const before = logLines(file).length;
       const send = (
         session: string,
         cost: number,
@@ -872,6 +943,24 @@ describe("a connection to a daemon built in this worker", () => {
         expect(contexts).toEqual(["draw-a", "draw-b", "draw-a"]);
         expect(expiring.received).toHaveLength(1);
         expect(draws).toEqual(["draw-a"]);
+        pane.client.destroy();
+        await running.stop();
+        const misses = logLines(file).slice(before).map(line => JSON.parse(line.slice(line.indexOf("{"))));
+        expect(misses).toHaveLength(2);
+        expect(misses).toEqual(expect.arrayContaining([
+          expect.objectContaining({ session: "draw-b", reason: "hung-up" }),
+          expect.objectContaining({ session: "draw-a", reason: "timeout" }),
+        ]));
+        for (const miss of misses) {
+          expect(miss.memory).toEqual({kind: "in-host"});
+          expect(miss.mailboxes).toMatchObject([{
+            renderer: DEFAULT_RENDERER_NAME, omitted: 0,
+            queued: expect.objectContaining({ request: 1 }),
+            turns: expect.arrayContaining([expect.objectContaining({
+              kind: "stats", session: null, turnMs: 0, hopMs: expiry + 1, landingMs: 0,
+            })]),
+          }]);
+        }
       } finally {
         release.resolve();
         pane?.client.destroy();

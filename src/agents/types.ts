@@ -155,8 +155,11 @@ export interface TodayTarget {
 // [LAW:types-are-the-program] How a session the agent starts is named before
 // it reports, so the bar that sights it at birth names the session the
 // agent's own reports will: an id candybar chooses, matching `idPattern`
-// the agent accepts, passed after `idArgs`; or the agent's own process id
-// after `prefix`, the id its hook names a session with no conversation yet.
+// the agent accepts, passed after `idArgs`; the agent's own process id
+// after `prefix`, the id its hook names a session with no conversation yet;
+// or an id the agent chooses itself and says only in its reports, so its
+// launch sights nothing at birth and holds the session its first report
+// names.
 // Only an agent that starts under an id candybar chooses can restart a
 // session in place, since a restart that finds nothing saved starts the same
 // session again under its id: its `relaunch` says how, or is null. Read
@@ -170,7 +173,8 @@ export type SessionBirth =
       readonly idPattern: string;
       readonly relaunch: AgentRelaunch | null;
     }
-  | { readonly by: "process"; readonly prefix: string };
+  | { readonly by: "process"; readonly prefix: string }
+  | { readonly by: "agent" };
 
 // [LAW:types-are-the-program] The facts that start an agent, as values: its
 // program (a name on PATH, or a path), the variables it always starts with,

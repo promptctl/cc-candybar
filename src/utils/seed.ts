@@ -31,7 +31,7 @@ export const seedFraction = (seed: number): number => seed / 2 ** 32;
 // [0, count): any fix to its distribution lands at every draw.
 export function seedIndex(seed: number, count: number): number {
   if (!(Number.isInteger(count) && count > 0))
-    throw new RangeError(`seedIndex needs a positive count, got ${count}`);
+    throw new RangeError(`Expected a positive integer count, got ${count}`);
   return mixSeed(seed) % count;
 }
 

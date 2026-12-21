@@ -78,7 +78,7 @@ import {
   stripSeamCols,
 } from "../render/strip.js";
 import { fittedRow, type FittedRow } from "../render/fill.js";
-import type { Frame } from "../render/frame.js";
+import { frameDeadline, type Frame } from "../render/frame.js";
 import {
   wornBy,
   type MenuFlash,
@@ -1626,6 +1626,10 @@ export function drawDsl(
     display !== undefined || !isPolled(selection.drawingRenderer);
   const templateUntil = drawClock.heard();
   const retain = selection.retainScene === true && templateUntil > at;
+  // [LAW:no-silent-failure] A trace can address a signal on a later row.
+  // Resolve after fitting all rows, once per placement even across wraps.
+  const signals = new Set<string>();
+  const traces = new Map<string, string>();
   const rendered = lines
     // A row fits its width here and nowhere else: this is the one place a
     // composed row and that width are both in hand.
@@ -1641,6 +1645,9 @@ export function drawDsl(
       );
       fitted.set(line.row, row);
       row.cells.forEach((cell, i) => {
+        const { id, motion } = line.cells[i]!.placement;
+        if (motion?.signal) signals.add(motion.signal.name);
+        if (motion?.trace) traces.set(id, motion.trace.target);
         const size = row.sized.get(cell);
         if (size) sizes.set(line.cells[i]!, size);
         const widths = row.wrapped.get(cell);
@@ -1667,22 +1674,13 @@ export function drawDsl(
         cellBreaks: items.length - line.cells.length,
       };
     });
-  // [LAW:no-silent-failure] A trace finds its target by signal name in the
-  // window; a name no placement in this frame signals would draw nothing.
-  const placements = lines.flatMap((line) =>
-    line.cells.map((cell) => cell.placement),
-  );
-  const signals = new Set(
-    placements.flatMap((p) => p.motion?.signal?.name ?? []),
-  );
-  for (const p of new Set(placements)) {
-    const target = p.motion?.trace?.target;
-    if (target !== undefined && !signals.has(target))
+  for (const [placement, target] of traces) {
+    if (!signals.has(target))
       warn({
         kind: "trace",
-        placement: p.id,
+        placement,
         target,
-        message: `webTrace in "${p.id}" targets "${target}", which no webSignal in the bar names`,
+        message: `webTrace "${placement}": missing webSignal ${JSON.stringify(target)}`,
       });
   }
   const left = motion.memory();
@@ -1725,7 +1723,7 @@ export function drawDsl(
           });
           return {
             rows: sampled.flatMap((row) => row.rows),
-            nextChange: Math.min(
+            nextChange: frameDeadline(
               until,
               ...sampled.map((row) => row.nextChange),
             ),
@@ -1763,14 +1761,10 @@ export function drawDsl(
   // rows does, or of the holds its templates told the draw without a cell to
   // stamp (`bindClock`): rich-js's hold of a frame is both. Its motion is that
   // one value read as a word, so the two cannot disagree.
-  const nextChange = Math.min(
+  const nextChange = frameDeadline(
     drawClock.heard(),
     ...rendered.map((row) => row.nextChange),
   );
-  // [LAW:no-silent-failure] JSON writes NaN as null and the receiving edge
-  // reads null as "never changes", so a NaN would freeze the bar unseen.
-  if (Number.isNaN(nextChange))
-    throw new Error("the frame's next change is NaN");
   const frameMotion: DrawnMotion = Number.isFinite(nextChange)
     ? "moves"
     : armed()

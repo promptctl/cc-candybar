@@ -1,5 +1,5 @@
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { REPO } from "../../scripts/lib/repo.cjs";
 import { fixtureLauncher } from "../helpers/host";
@@ -17,12 +17,17 @@ test.each(["npm package", "staged support directory"])(
       if (layout === "npm package")
         writeFileSync(join(install, "package.json"), '{"type":"module"}');
       copyFileSync(join(REPO, "bin", "cc-candybar"), entry);
-      writeFileSync(join(install, "dist", "index.mjs"), 'console.log("bundle loaded")');
+      writeFileSync(
+        join(install, "dist", "index.mjs"),
+        'console.log("bundle loaded")',
+      );
+      // [LAW:behavior-not-structure] npm exposes an executable. Its
+      // interpreter and the fallback client's interpreter may differ.
       const result = await fixtureLauncher({ inherited: {} }).launch({
-        bin: process.execPath,
-        args: [entry],
+        bin: entry,
+        args: [],
         cwd: root,
-        environment: {},
+        environment: { HOME: root, PATH: dirname(process.execPath) },
         category: "user-shell",
       });
       expect(result).toMatchObject({ ok: true, stdout: "bundle loaded\n" });

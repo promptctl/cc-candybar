@@ -388,9 +388,9 @@ export const ANTIGRAVITY_AGENT_DEF: AgentDefinition<typeof ANTIGRAVITY_AGENT> =
       projectDir: null,
       dataDir: ANTIGRAVITY_APP_DATA_DIR_ENV,
     },
+    spawnedVariables: [],
     // Antigravity CLI renders custom statuslines flush at column 0 across the
     // full terminal width.
-    spawnedVariables: [],
     statuslineReserve: 0,
     client: { kind: "child" },
     hook: {

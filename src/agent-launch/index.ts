@@ -3,14 +3,20 @@
 // daemon knows its session from the spawn, through a connection this process
 // holds for the agent's whole life, and ends the session the moment the agent
 // exits (src/daemon/launched-sessions.ts). This process says nothing while
-// the agent has the terminal, and exits with the agent's status.
+// the agent has the terminal, and exits with the agent's status, or with
+// BAR_LOST when the agent ended well but the bar never held it or never heard
+// it end.
 
 import { randomUUID } from "node:crypto";
 import { constants } from "node:os";
 import { resolve } from "node:path";
 
-import { freshLaunchOf, launchableOf } from "../agents/launch.js";
-import { agentOf, STARTABLE_AGENT_IDS } from "../agents/registry.js";
+import {
+  freshLaunchOf,
+  type BornSession,
+  type LaunchPlace,
+} from "../agents/launch.js";
+import { notStartable, startableAgentOf } from "../agents/registry.js";
 import { environmentHints } from "../client-hints.js";
 import {
   openStream,
@@ -106,14 +112,12 @@ export async function runLaunch(
     world.say(LAUNCH_USAGE);
     return 2;
   }
-  const agent = agentOf(id);
-  const launchable = launchableOf(agent);
-  if (launchable === null) {
-    say(
-      `${JSON.stringify(id)} is no agent candybar can start; one of ${STARTABLE_AGENT_IDS.join(", ")}`,
-    );
+  const startable = startableAgentOf(id);
+  if (startable === undefined) {
+    say(notStartable(id));
     return 2;
   }
+  const { definition: agent, launchable } = startable;
   const projectDir = resolve(world.cwd, dir ?? ".");
   const env = plainEnvironment(world.host.env);
   const hints = environmentHints(world.host, projectDir);
@@ -130,8 +134,8 @@ export async function runLaunch(
   const { command } = fresh;
   // [LAW:one-source-of-truth] The agent's environment: the person's own, as
   // if they had started it, with its command's variables over it (its data
-  // directory, its launch's id). The agent runs in it and its birth reports
-  // it, so the birth names the launch the agent's reports will.
+  // directory, its launch's id). The agent runs in it and a birth reports
+  // it, so a birth names the launch the agent's reports will.
   const agentEnv = overlaid(env, command.env);
   // [LAW:no-ambient-temporal-coupling] Handled from before the spawn, so no
   // signal lands between the agent's start and this process standing by it;
@@ -176,13 +180,7 @@ export async function runLaunch(
     agent: agent.id,
     pid: started.pid,
     launchId,
-    birth: {
-      sessionId: fresh.sessionOf(started.pid),
-      cwd: projectDir,
-      addedDirs: place.addedDirs,
-      env: agentEnv,
-      envKey: environmentKey(agentEnv),
-    },
+    opening: openingOf(fresh.session, started.pid, place, agentEnv),
   });
   const ended = await started.ended;
   handBack();
@@ -191,18 +189,48 @@ export async function runLaunch(
   for (const line of untold) say(line);
   // A launch is for an agent under the bar, so one the bar never saw or never
   // heard end failed, however well the agent ended: its status says so, and a
-  // window that keeps a failed launch keeps these lines on screen.
+  // window that keeps a failed launch keeps these lines on screen. An agent
+  // can exit with any status itself, BAR_LOST's too, so these lines are what
+  // say the bar lost it.
   const status = statusOf(ended);
-  return status === 0 && untold.length > 0 ? 1 : status;
+  return status === 0 && untold.length > 0 ? BAR_LOST : status;
 }
 
-type Birth = Omit<
-  Extract<LaunchRequest["launched"], { kind: "birth" }>,
-  "kind"
->;
+type Launched = LaunchRequest["launched"];
+const HOLD: Launched = { kind: "hold" };
+
 interface LaunchFrames extends Omit<LaunchRequest, "launched"> {
-  readonly birth: Birth;
+  // What the launch's first frame says of it.
+  readonly opening: Launched;
 }
+
+// [LAW:dataflow-not-control-flow] The session the agent is born as decides
+// the launch's first frame: a birth that sights it, or, for an agent that
+// names its own, the hold that says only that the launch stands.
+function openingOf(
+  session: BornSession,
+  pid: number,
+  place: LaunchPlace,
+  env: Readonly<Record<string, string>>,
+): Launched {
+  switch (session.kind) {
+    case "known":
+      return {
+        kind: "birth",
+        sessionId: session.of(pid),
+        cwd: place.projectDir,
+        addedDirs: [...place.addedDirs],
+        env,
+        envKey: environmentKey(env),
+      };
+    case "reported":
+      return HOLD;
+  }
+}
+
+// [LAW:no-silent-failure] sysexits' EX_UNAVAILABLE: the service the launch
+// is for, the bar, was not there for it.
+export const BAR_LOST = 69;
 
 const NEVER_REACHED =
   "the daemon never took the launch, so the bar knew this session only from its own reports";
@@ -221,20 +249,15 @@ function holdLifeline(
   world: Pick<LaunchWorld, "connect" | "clock">,
   frames: LaunchFrames,
 ): { close(): Promise<readonly string[]> } {
-  const { birth: born, ...launch } = frames;
-  const birthFrame: LaunchRequest = {
-    ...launch,
-    launched: { kind: "birth", ...born },
-  };
-  const holdFrame: LaunchRequest = {
-    ...launch,
-    launched: { kind: "hold", sessions: [born.sessionId] },
-  };
-  // Whether a daemon has held the launch, on its birth or on the one hold
-  // that tells it the agent ended. Until one has, every connection carries
-  // the birth, since a daemon can go down after the connect and before it
-  // reads the frame; after, every connection holds the launch without
-  // sighting it again, since the agent's own reports have said more by then.
+  const { opening, ...launch } = frames;
+  const holdFrame: LaunchRequest = { ...launch, launched: HOLD };
+  const openingFrame: LaunchRequest = { ...launch, launched: opening };
+  // Whether a daemon has held the launch, on its opening frame or on the one
+  // hold that tells it the agent ended. Until one has, every connection
+  // carries the opening frame, since a daemon can go down after the connect
+  // and before it reads the frame; after, every connection holds the launch
+  // without sighting it again, since the agent's own reports have said more
+  // by then.
   let held = false;
   let refused: string | null = null;
   let current: FrameStream | null = null;
@@ -252,7 +275,7 @@ function holdLifeline(
     standing = false;
     const stream = world.connect(
       () => {
-        return told !== null || held ? holdFrame : birthFrame;
+        return told !== null || held ? holdFrame : openingFrame;
       },
       {
         held: () => {

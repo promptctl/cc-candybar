@@ -95,7 +95,7 @@ function setup(
     send(VERB_SET_STATE, encodeSegments([A, "theme", theme]), gone);
   // A wake of the renderer's: the idle closes due as its turn comes.
   const due = () =>
-    host.renderer.deliver(
+    host.renderer.deliver("due",
       () => ({ kind: "event", event: { kind: "due" } }),
       [],
     );
@@ -229,12 +229,12 @@ describe("the idle close decides as its turn comes", () => {
     menuIdle.drew(A, tickAt(clock), true, 30);
     menuIdle.drew(other, tickAt(clock), true, 30);
     const viewers = () => ({ kind: "event", event: { kind: "viewers", viewers: {} } }) as const;
-    await renderer.deliver(viewers, []);
+    await renderer.deliver("viewers", viewers, []);
     const parked = park();
-    const foreground = Array.from({ length: FOREGROUND_BURST }, () => renderer.deliver(viewers, []));
+    const foreground = Array.from({ length: FOREGROUND_BURST }, () => renderer.deliver("viewers", viewers, []));
     clock.advance(30_000);
     let beforeClick: readonly string[] = [];
-    const atNextOrdinarySlot = renderer.deliver(() => {
+    const atNextOrdinarySlot = renderer.deliver("viewers", () => {
       beforeClick = closes(logged);
       return viewers();
     }, []);

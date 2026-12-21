@@ -17,6 +17,8 @@ import {
 import type { LaunchOpts, LaunchResult } from "../../src/proc/launcher";
 import { installerProbe, stagedClientOutput } from "../helpers/installer-probe";
 import { URL_SCHEME } from "../../src/click/wire";
+import { readHostBundle } from "../../src/daemon/host-bundle";
+import { seedHostBundle } from "../helpers/host-bundle";
 
 describe("assembling the URL handler app", () => {
   let home: string;
@@ -98,6 +100,16 @@ describe("assembling the URL handler app", () => {
   // What ~/Applications holds: the app, and no name an install staged or
   // kept aside.
   const applications = () => fs.readdirSync(path.dirname(app()));
+
+  test("installing the handler also replaces a stale cold host without changing settings", async () => {
+    const w = world(launcher().launcher);
+    const source = checkout("MACHO");
+    seedHostBundle(w.host, source);
+    await installHandler(source, w);
+    const bundle = path.join(home, "Library/Application Support/CCCandybar/dist/index.mjs");
+    expect(readHostBundle(w.host)).toEqual({ kind: "ok", value: fs.realpathSync(bundle) });
+    expect(fs.existsSync(path.join(home, ".claude"))).toBe(false);
+  });
 
   test("the app is the forwarder binary, an Info.plist claiming the scheme, signed, then the old instance quit, then registered", async () => {
     const { ran, launcher: l } = launcher({

@@ -36,6 +36,14 @@ export function runColors(run: PaintedRun, palette?: Palette) {
     : { color: ink, backgroundColor: run.bg };
 }
 
+// [LAW:one-source-of-truth] One mapping colours a span for both the fitted
+// DOM and a later sampled paint of it. It always names a background, so a
+// paint clears the one before it.
+export function cssColors(run: PaintedRun) {
+  const { color, backgroundColor } = runColors(run);
+  return { color, backgroundColor: backgroundColor ?? "transparent" };
+}
+
 // The decorations CSS draws in currentColor.
 const CURRENT_COLOR_ATTRS: ReadonlySet<PanelRun["attrs"][number]> = new Set([
   "strike",

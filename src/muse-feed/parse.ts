@@ -7,6 +7,14 @@
 // `payload_type` names the record and whose `payload` carries it.
 
 import { FEEDER_MARKER, MUSE_AGENT_ID } from "../agents/muse.js";
+import { sanitizePid } from "../daemon/foundations/protocol.js";
+import {
+  MALFORMED_USAGE,
+  modelOf,
+  NO_USAGE,
+  tokenCountsOf,
+  type UsageCounts,
+} from "../utils/transcript-types.js";
 
 export interface MusePaneFacts {
   readonly socketPath: string;
@@ -15,15 +23,16 @@ export interface MusePaneFacts {
 }
 
 // One completed model's usage, as Muse records it (a model_completed
-// event). The id is the log's own sequence number: the daemon's usage fold
-// dedupes by response id, and the sequence is unique per completion.
+// event), split as Claude Code's transcripts split a prompt: its input is
+// the prompt tokens no cache read or wrote. The id is the log's own sequence
+// number: the daemon's usage fold dedupes by response id, and the sequence
+// is unique per completion. The model is the one in effect when the model
+// completed, which prices it.
 export interface MuseUsageEntry {
   readonly id: string;
   readonly timestampMs: number;
-  readonly inputTokens: number;
-  readonly outputTokens: number;
-  readonly cacheCreationTokens: number;
-  readonly cacheReadTokens: number;
+  readonly model: string | undefined;
+  readonly usage: UsageCounts;
 }
 
 export interface MuseSessionState {
@@ -38,7 +47,14 @@ export interface MuseSessionState {
   readonly pane: MusePaneFacts | undefined;
   // A run has started and not yet reached its terminal record.
   readonly busy: boolean;
+  // The session has ended under a process that runs on: `/new` and its
+  // kin end one session and open another in the same Muse, which keeps
+  // the ended session's log naming its pid. A resume opens it again.
+  readonly ended: boolean;
   readonly usage: readonly MuseUsageEntry[];
+  // Why each completed model whose usage could not be read was left out of
+  // `usage`, in the order the log wrote them.
+  readonly unreadUsage: readonly string[];
 }
 
 const EMPTY: MuseSessionState = {
@@ -50,7 +66,9 @@ const EMPTY: MuseSessionState = {
   pid: undefined,
   pane: undefined,
   busy: false,
+  ended: false,
   usage: [],
+  unreadUsage: [],
 };
 
 type Record_ = Readonly<Record<string, unknown>>;
@@ -63,6 +81,80 @@ const record = (value: unknown): Record_ | undefined =>
 const text = (value: unknown): string | undefined =>
   typeof value === "string" && value !== "" ? value : undefined;
 
+// The model a Muse record names, by its id and the label Muse shows for it.
+const museModelOf = (facts: Record_ | undefined): MuseSessionState["model"] => {
+  const id = modelOf(facts?.model_id);
+  return id === null
+    ? undefined
+    : { id, displayName: text(facts?.display_label) ?? id };
+};
+
+// Muse's spelling of each count Claude Code's transcripts write.
+const MUSE_COUNTS: { readonly [Count in keyof UsageCounts]: string } = {
+  input_tokens: "input_tokens",
+  output_tokens: "output_tokens",
+  cache_creation_input_tokens: "cache_write_tokens",
+  cache_read_input_tokens: "cache_read_tokens",
+};
+
+// The latest moment a Date can hold, in milliseconds either side of the epoch.
+const LAST_DATE_MS = 8.64e15;
+
+// [LAW:parse-dont-validate] A model completion, whole: its usage, read by
+// the one reading of token counts every dialect shares and split as Claude
+// Code splits a prompt (Muse counts the whole prompt as its input, the cached
+// part included, where Claude Code counts only what no cache served), when
+// it was recorded, and the model in effect. Or why it cannot be read: no
+// sequence to name it by, no moment, no counts, a count that is no number,
+// or cache counts above the input that holds them, which says Muse counted
+// this input another way.
+function completionOf(
+  envelope: Record_,
+  event: Record_,
+  model: string | undefined,
+): MuseUsageEntry | { readonly unread: string } {
+  const sequence = envelope.sequence;
+  if (typeof sequence !== "number")
+    return { unread: "a model completion has no sequence" };
+  const unread = (why: string) => ({
+    unread: `model completion ${sequence} ${why}`,
+  });
+  // Muse stamps records in microseconds since the epoch.
+  const timestampMs =
+    typeof envelope.recorded_at === "number"
+      ? Math.floor(envelope.recorded_at / 1000)
+      : NaN;
+  if (!(Math.abs(timestampMs) <= LAST_DATE_MS))
+    return unread(
+      `has no time it was recorded: ${JSON.stringify(envelope.recorded_at)}`,
+    );
+  const counts = record(event.usage);
+  const read =
+    counts === undefined
+      ? NO_USAGE
+      : tokenCountsOf((count) => counts[MUSE_COUNTS[count]]);
+  if (read === MALFORMED_USAGE)
+    return unread("has usage whose counts are not numbers");
+  if (!read.stated) return unread("states no usage");
+  const cached =
+    read.cache_creation_input_tokens + read.cache_read_input_tokens;
+  if (read.input_tokens < cached)
+    return unread(
+      `counts ${read.input_tokens} input tokens, fewer than the ${cached} its cache read and wrote`,
+    );
+  return {
+    id: `muse-${sequence}`,
+    timestampMs,
+    model,
+    usage: {
+      input_tokens: read.input_tokens - cached,
+      output_tokens: read.output_tokens,
+      cache_creation_input_tokens: read.cache_creation_input_tokens,
+      cache_read_input_tokens: read.cache_read_input_tokens,
+    },
+  };
+}
+
 // [LAW:dataflow-not-control-flow] One fold over the log's lines: each record
 // kind updates the state it names, in the order the log wrote them.
 export function parseMuseSession(lines: Iterable<string>): MuseSessionState {
@@ -70,6 +162,7 @@ export function parseMuseSession(lines: Iterable<string>): MuseSessionState {
     -readonly [K in keyof MuseSessionState]: MuseSessionState[K];
   } = { ...EMPTY };
   const usage: MuseUsageEntry[] = [];
+  const unreadUsage: string[] = [];
   const openRuns = new Set<string>();
   for (const line of lines) {
     if (line.trim() === "") continue;
@@ -84,13 +177,25 @@ export function parseMuseSession(lines: Iterable<string>): MuseSessionState {
     if (payload === undefined) continue;
     const inner = record(payload.record) ?? payload;
     switch (envelope.payload_type) {
+      // The model a session runs: named in its metadata once Muse knows it
+      // (Muse writes the metadata again after a login), changed by a
+      // reconfigure, and configured by a run in Muse builds before 1.5.
       case "runtime.session.metadata": {
         state.workspaceRoot = text(inner.workspace_root) ?? state.workspaceRoot;
+        state.model = museModelOf(inner) ?? state.model;
+        break;
+      }
+      case "runtime.model_reconfigure.completed": {
+        state.model = museModelOf(record(inner.effective)) ?? state.model;
+        break;
+      }
+      case "run.model.configured": {
+        state.model = museModelOf(inner) ?? state.model;
         break;
       }
       case "runtime.session.route_facts": {
         state.cwd = text(inner.cwd) ?? state.cwd;
-        state.pid = typeof inner.pid === "number" ? inner.pid : state.pid;
+        state.pid = sanitizePid(inner.pid) ?? state.pid;
         const socketPath = text(inner.tmux_socket_path);
         const pane = text(inner.tmux_pane);
         if (socketPath !== undefined && pane !== undefined)
@@ -100,6 +205,15 @@ export function parseMuseSession(lines: Iterable<string>): MuseSessionState {
       case "session.opened.observed": {
         state.sessionId = text(inner.session_id) ?? state.sessionId;
         state.workspaceRoot = text(inner.workspace_root) ?? state.workspaceRoot;
+        state.ended = false;
+        break;
+      }
+      case "session.started": {
+        state.ended = false;
+        break;
+      }
+      case "session.end": {
+        state.ended = true;
         break;
       }
       case "session.name.changed": {
@@ -107,39 +221,14 @@ export function parseMuseSession(lines: Iterable<string>): MuseSessionState {
         state.sessionId = text(payload.session_id) ?? state.sessionId;
         break;
       }
-      case "run.model.configured": {
-        const id = text(inner.model_id);
-        if (id !== undefined)
-          state.model = {
-            id,
-            displayName: text(inner.display_label) ?? id,
-          };
-        break;
-      }
       default: {
         // A run's own records: started opens it, terminal closes it, and a
         // completed model reports its usage.
         const event = record(payload.event);
         if (event?.kind === "model_completed") {
-          const counts = record(event.usage);
-          const sequence = envelope.sequence;
-          if (counts !== undefined && typeof sequence === "number") {
-            const count = (v: unknown): number =>
-              typeof v === "number" && Number.isFinite(v) ? v : 0;
-            usage.push({
-              id: `muse-${sequence}`,
-              // Muse stamps records in microseconds since the epoch.
-              timestampMs: Math.floor(
-                (typeof envelope.recorded_at === "number"
-                  ? envelope.recorded_at
-                  : 0) / 1000,
-              ),
-              inputTokens: count(counts.input_tokens),
-              outputTokens: count(counts.output_tokens),
-              cacheCreationTokens: count(counts.cache_write_tokens),
-              cacheReadTokens: count(counts.cache_read_tokens),
-            });
-          }
+          const read = completionOf(envelope, event, state.model?.id);
+          if ("unread" in read) unreadUsage.push(read.unread);
+          else usage.push(read);
         }
         if (payload.kind === "run") {
           const runId = text(payload.run_id);
@@ -153,6 +242,7 @@ export function parseMuseSession(lines: Iterable<string>): MuseSessionState {
   }
   state.busy = openRuns.size > 0;
   state.usage = usage;
+  state.unreadUsage = unreadUsage;
   return state;
 }
 
@@ -169,13 +259,8 @@ export function translatedTranscript(state: MuseSessionState): string {
         timestamp: new Date(entry.timestampMs).toISOString(),
         message: {
           id: entry.id,
-          ...(state.model !== undefined && { model: state.model.id }),
-          usage: {
-            input_tokens: entry.inputTokens,
-            output_tokens: entry.outputTokens,
-            cache_creation_input_tokens: entry.cacheCreationTokens,
-            cache_read_input_tokens: entry.cacheReadTokens,
-          },
+          ...(entry.model !== undefined && { model: entry.model }),
+          usage: entry.usage,
         },
       }),
     )
@@ -203,18 +288,34 @@ export const tmuxEnvValue = (
     : undefined;
 };
 
-// The delivery payload for a session, in the shape the statusline client
-// speaks (src/utils/claude.ts) with the feeder's marker naming Muse, so the
-// checkpoint chooses Muse's definition (src/agents/registry.ts). Null while the log has
-// not yet said where the session works or what runs it: a sighting without
-// a workspace or a model would draw a bar that lies.
+// [LAW:types-are-the-program] A delivery's payload, in the shape the
+// statusline client speaks (src/utils/claude.ts) with the feeder's marker
+// naming Muse, so the checkpoint chooses Muse's definition
+// (src/agents/registry.ts). Its `cwd` is the directory the session works in,
+// which the client that delivers it runs in too.
+export interface MuseHook {
+  readonly session_id: string;
+  readonly transcript_path: string;
+  readonly cwd: string;
+  readonly model: { readonly id: string; readonly display_name: string };
+  readonly workspace: {
+    readonly current_dir: string;
+    readonly project_dir: string;
+  };
+  readonly session_name?: string;
+  readonly [FEEDER_MARKER]: { readonly name: string; readonly pid?: number };
+}
+
+// The delivery payload for a session. Null while the log has not yet said
+// where the session works or what runs it: a sighting without a workspace or
+// a model would draw a bar that lies.
 export function hookOf(
   state: MuseSessionState,
   sessionId: string,
   // The feeder's translated transcript for this session, once it holds a
   // usage entry; "" while Muse has completed no model yet.
   transcriptPath = "",
-): Record<string, unknown> | null {
+): MuseHook | null {
   const cwd = state.cwd ?? state.workspaceRoot;
   if (cwd === undefined || state.model === undefined) return null;
   return {

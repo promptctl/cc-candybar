@@ -1,3 +1,4 @@
+import type { Unmeasured } from "./paint-failure.js";
 import type { Glyph, Picture, Rect } from "../render/picture.js";
 
 // [LAW:domain-language] An edge clips visible material, never the font's
@@ -6,39 +7,44 @@ interface MeasuredGlyph extends Glyph {
   readonly advance: Pick<Rect, "x" | "w">;
 }
 
-interface MeasuredPicture {
-  readonly units: "pixels";
-  readonly lines: MeasuredGlyph[][];
-}
+// The box a picture is seen in. Glyphs are placed from its top left, and
+// only what shows inside it is visible material.
+export type Bounds = Pick<DOMRectReadOnly, "left" | "top" | "right" | "bottom">;
 
-// [LAW:no-silent-failure] Why a bar's DOM could not supply its picture's
-// coordinates, so the painter's host can say which row disagreed.
-export interface Unmeasured {
-  readonly unmeasured: string;
-}
+// The viewport as a box whose origin is the window's top left.
+export const viewportOf = (win: Window): Bounds => ({
+  left: 0,
+  top: 0,
+  right: win.innerWidth,
+  bottom: win.innerHeight,
+});
 
 // [LAW:one-source-of-truth] Fitted runs can split inside a link or change
 // colour without changing the text. Ranges follow WebKit's font advances
 // across those boundaries, including fallback fonts for wide glyphs.
+// The bar's own box bounds what is drawn in the bar, wherever the viewport
+// has scrolled to. What is drawn over the terminal is bounded by the viewport.
 export function measureBar(
   bar: HTMLElement,
   picture: Picture<"cells">,
-): MeasuredPicture | Unmeasured {
+  base: Bounds,
+): { units: "pixels"; lines: MeasuredGlyph[][] } | Unmeasured {
   const doc = bar.ownerDocument;
-  const base = bar.getBoundingClientRect();
   const range = doc.createRange();
   const lines = bar.querySelectorAll<HTMLElement>("[data-row]");
   // [LAW:parse-dont-validate] A stale DOM cannot supply this picture's
   // coordinates. The painter reports an unmeasured palette to its host.
   if (lines.length !== picture.lines.length)
     return {
-      unmeasured: `the DOM has ${lines.length} rows, the picture ${picture.lines.length}`,
+      why: "row-count",
+      expected: picture.lines.length,
+      found: lines.length,
     };
   const rows: MeasuredGlyph[][] = [];
   for (const [y, glyphs] of picture.lines.entries()) {
     const line = lines[y]!;
     if (line.textContent !== glyphs.map((g) => g.text).join(""))
-      return { unmeasured: `row ${y}'s DOM text differs from its picture` };
+      return { why: "row-text", row: y };
     const row = line.getBoundingClientRect();
     // [LAW:effects-at-boundaries] A range includes text hidden by overflow.
     // Preserve each slot, but only the visible part can block an arrival.
@@ -63,9 +69,7 @@ export function measureBar(
       // The final code unit belongs to this glyph even at a span boundary.
       const last = boundary(glyph.offset + glyph.text.length - 1);
       if (!first || !last)
-        return {
-          unmeasured: `row ${y}'s DOM ends before column ${glyph.from}`,
-        };
+        return { why: "short-row", row: y, column: glyph.from };
       range.setStart(...first);
       range.setEnd(last[0], last[1] + 1);
       const box = range.getBoundingClientRect();

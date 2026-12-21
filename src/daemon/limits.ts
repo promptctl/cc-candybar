@@ -91,13 +91,14 @@ import type { Timekeeper } from "../time";
 // check-protocol name the constants, so renaming them for wording alone would
 // break that contract for no change in meaning.
 //
-// The default is the round limit whose render cache share holds the sessions
-// that share is sized for (render-cache.ts). When more directories render in
-// turn than a share holds, every render misses, and a miss's config load is
-// longer than the client waits, so every render fails rather than some. A
-// higher default only lets a leak grow further before the backstop sees it.
+// The default sits at twice the round limit that a WebKit renderer serving
+// about 27 sessions rests within. Its render cache share (render-cache.ts)
+// grows with the limit, so the share holds the directories those sessions
+// render from. Below the share a render misses and its config load outlasts the
+// client's wait, so every render fails rather than some. A higher default lets
+// a leak grow further before the backstop sees it, which is the cost accepted.
 export const RSS_LIMIT_ENV = "CC_CANDYBAR_RSS_LIMIT_MB";
-export const DEFAULT_RSS_LIMIT_MB = 1024;
+export const DEFAULT_RSS_LIMIT_MB = 2048;
 export const HEAP_CAP_OVER_RSS = 2;
 
 // [LAW:parse-dont-validate] Absent → default; a positive integer → that; present

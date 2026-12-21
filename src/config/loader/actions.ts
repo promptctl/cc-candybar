@@ -1,7 +1,11 @@
 // [LAW:one-source-of-truth] An authored action is a closed record. Its fields
 // determine parsing, the editor schema and the keys offered in diagnostics.
 import { placementSettingKey } from "../placement-identity.js";
-import { STARTABLE_AGENT_IDS } from "../../agents/registry.js";
+import {
+  STARTABLE_AGENT_IDS,
+  startableAgentOf,
+  type StartableAgentId,
+} from "../../agents/registry.js";
 import { advisory, keyLocator, type Advisory } from "./diagnostics.js";
 import nodePath from "path-browserify";
 import {
@@ -188,6 +192,19 @@ function choice<const T extends string | boolean>(
       : { error: `${name} ${requirement}, got ${describeValue(raw)}` },
   );
 }
+// [LAW:single-enforcer] The agent a `launch` action starts, parsed by the
+// registry's one parse.
+const startableAgent = required<StartableAgentId>(
+  { enum: STARTABLE_AGENT_IDS },
+  (raw, name) => {
+    const agent = typeof raw === "string" ? startableAgentOf(raw) : undefined;
+    return agent === undefined
+      ? {
+          error: `${name} must name an agent candybar can start: ${STARTABLE_AGENT_IDS.join(", ")}, got ${describeValue(raw)}`,
+        }
+      : { value: agent.id };
+  },
+);
 function wireField(shape: typeof clickValue, subject?: string) {
   return required<string>(shape.json, (raw, name) => {
     const value = shape.parse(raw);
@@ -794,10 +811,7 @@ const registry = {
     arm(
       "launch",
       {
-        launch: choice(
-          STARTABLE_AGENT_IDS,
-          `must name an agent candybar can start: ${STARTABLE_AGENT_IDS.join(", ")}`,
-        ),
+        launch: startableAgent,
       },
       (p) => p,
     ),

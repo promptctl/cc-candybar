@@ -79,8 +79,8 @@ export async function fitted(
     );
     flushSync(() => root.render(<Bar surface={pageBar(display)} player={player} />));
     const live = host.querySelector<HTMLElement>(".bar")!;
-    const projection = graphical(live, windowRows(display));
-    if (!projection) throw Error("Graphical fit failed");
+    const projection = graphical(live, windowRows(display), live.getBoundingClientRect());
+    if ("unmeasured" in projection) throw Error(projection.unmeasured);
     return {
       projection,
       live,
@@ -253,8 +253,8 @@ function checkPalette(stage: HTMLElement) {
         { text: "B", attrs: ["reverse"] },
       ],
     },
-  ]);
-  if (!drawing) throw Error("Could not measure system colors");
+  ], bar.getBoundingClientRect());
+  if ("unmeasured" in drawing) throw Error(drawing.unmeasured);
   const [normal, reverse] = drawing.picture.lines[0]!;
   const swatch = document.createElement("span");
   swatch.style.color = normal!.foreground;

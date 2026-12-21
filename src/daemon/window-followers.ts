@@ -8,7 +8,10 @@ import {
   type FollowerStatus,
   type GeometryCommand,
 } from "../bar-window/wire.js";
-import type { PanelGeometry } from "../bar-window/panel-protocol.js";
+import type {
+  PanelGeometry,
+  PanelPresence,
+} from "../bar-window/panel-protocol.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
 import {
   OWNER_CONTEXT,
@@ -24,7 +27,11 @@ import {
   type SessionPane,
   type TmuxHint,
 } from "../tmux-hint.js";
-import type { DaemonLogger } from "../utils/logger.js";
+import {
+  changeLogger,
+  type DaemonLogger,
+  type LogLevel,
+} from "../utils/logger.js";
 import { backedOffMs, type Every } from "../utils/period.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { BarPaneHost } from "./lane-setup.js";
@@ -78,6 +85,15 @@ interface Following {
   // The followers in a row on this session that ended before it.
   readonly ended: number;
   found: boolean;
+  // The rows of the last statusline answer Claude took in its pane, once it
+  // has taken one there. [LAW:one-source-of-truth] exception: this is what
+  // Claude printed, not what tmux reads. The two differ while the pane hides
+  // its rows, as in copy mode, and after a timed-out answer's notice, which is
+  // not recorded here. So this decides only when an early read is asked.
+  takenRows: number | null;
+  // Says where the host reads Claude's statusline printed in its pane, once
+  // for each change of that, and the reading the follower starts from.
+  readonly logPrinted: (entry: [LogLevel, string]) => void;
   readonly gone: Promise<void>;
   stop: () => void;
   stopping: boolean;
@@ -99,7 +115,12 @@ export class WindowFollowers {
     SessionId,
     Extract<PanelGeometry, { kind: "contentHeight" }>
   >({}, { deep: false });
-  readonly visible = observable.set<SessionId>();
+  // [LAW:types-are-the-program] Only an active follower can reserve rows.
+  // Its first measurement precedes the native panel's first state.
+  private readonly presence = observable.map<
+    SessionId,
+    "measuring" | PanelPresence
+  >();
   private readonly waiting = new Map<SessionId, Waiting>();
   private readonly stopLogging: () => void;
   private closing = false;
@@ -108,13 +129,13 @@ export class WindowFollowers {
     private readonly launcher: Pick<Launcher, "launchChannel">,
     private readonly host: BarPaneHost,
     private readonly clock: Timekeeper,
-    log: DaemonLogger,
+    private readonly log: DaemonLogger,
     private readonly supported: boolean,
     // The host's one observer of each tmux server: why it cannot hear one,
     // and the panes it last read there.
     private readonly servers: Pick<
       PaneVisibility,
-      "loss" | "view" | "geometry"
+      "loss" | "view" | "geometry" | "readEarly"
     >,
     private readonly configure: (
       session: SessionId,
@@ -161,10 +182,16 @@ export class WindowFollowers {
     );
   }
 
-  // The panel can ask for room before it is visible. Its current rectangle
-  // only measures what Claude has already printed.
+  visible(session: SessionId): boolean {
+    return this.presence.get(session) === "ready";
+  }
+
+  // [LAW:one-source-of-truth] A first measurement can request room before
+  // placement. An idle panel's last height still lets a follower locate it,
+  // but cannot reserve blank rows in the current terminal reply.
   rows(session: SessionId): number {
-    return this.desired.get(session)?.kind === "follow"
+    const state = this.presence.get(session);
+    return state === "measuring" || state === "ready"
       ? (this.height.get(session)?.rows ?? 0)
       : 0;
   }
@@ -173,7 +200,7 @@ export class WindowFollowers {
     runInAction(() => {
       this.clickIssue(session, "");
       this.height.delete(session);
-      this.visible.delete(session);
+      if (this.presence.has(session)) this.presence.set(session, "measuring");
     });
     const follower = this.active.get(session);
     if (follower && this.live(session, follower))
@@ -186,16 +213,12 @@ export class WindowFollowers {
     const follower = this.active.get(session);
     if (!follower || !this.live(session, follower)) return;
     if (event.kind === "panelState")
-      runInAction(() =>
-        event.state === "ready"
-          ? this.visible.add(session)
-          : this.visible.delete(session),
-      );
+      runInAction(() => this.presence.set(session, event.state));
     follower.channel.write(encodeHostCommand(event));
   }
 
   private hide(session: SessionId) {
-    runInAction(() => this.visible.delete(session));
+    runInAction(() => this.presence.delete(session));
     this.configure(session, { kind: "layout", placement: "hidden" });
     this.configure(session, { kind: "clients", clients: [] });
   }
@@ -227,15 +250,59 @@ export class WindowFollowers {
   // [LAW:single-enforcer] The host's one observer of a tmux server says when
   // what a follower lays out from may have moved there. A follower installs
   // nothing on the server to hear it.
+  // [LAW:nothing-unseen] Each change in the rows printed in a follower's pane
+  // is logged where the host learns of it, whichever read or notice found it.
   tmuxMoved(socket: string) {
-    for (const [session, follower] of this.active)
-      if (this.live(session, follower) && follower.pane.socket === socket)
-        follower.channel.write(
-          encodeHostCommand({
-            kind: "tmux",
-            footer: this.measured(follower.pane),
-          }),
-        );
+    for (const [session, follower] of this.active) {
+      if (!this.live(session, follower) || follower.pane.socket !== socket)
+        continue;
+      const footer = this.measured(follower.pane);
+      this.notePrinted(session, follower, footer);
+      follower.channel.write(encodeHostCommand({ kind: "tmux", footer }));
+    }
+  }
+
+  // [LAW:one-source-of-truth] The log and the channel take the same read, so the
+  // rows it names are the rows the follower lays out from.
+  private notePrinted(
+    session: SessionId,
+    follower: Following,
+    footer: string | undefined,
+  ): void {
+    const printed = printedRows(footer ?? "");
+    follower.logPrinted([
+      "info",
+      `window sid=${JSON.stringify(session)} pane=${follower.pane.pane} printed ${
+        printed
+          ? `rows=${printed.rows} top=${printed.top} via=${printed.via}`
+          : `none sample=${footer ?? "unread"}`
+      }`,
+    ]);
+  }
+
+  // Claude's statusline in `pane` took an answer `rows` rows tall. An answer of
+  // another height than the last moves the rows a panel there stands on, which
+  // tmux reports up to a second later, so the pane's server is read early for it.
+  // [LAW:dataflow-not-control-flow] exception: the early read is an effect, and
+  // it runs once for a change of height, never for each answer. The rows a read
+  // finds can go on differing from the answer's for as long as the pane hides
+  // them, in copy mode or scrolled away, so a read for each answer would find
+  // them no sooner than the subscription does.
+  statuslineTaken(pane: TmuxHint, rows: number): void {
+    const key = paneKey(pane);
+    for (const [session, follower] of this.active) {
+      if (
+        !this.live(session, follower) ||
+        paneKey(follower.pane) !== key ||
+        follower.takenRows === rows
+      )
+        continue;
+      this.servers.readEarly(
+        pane.socket,
+        `sid=${JSON.stringify(session)} pane=${pane.pane} rows=${rows} was=${follower.takenRows ?? "-"}`,
+      );
+      follower.takenRows = rows;
+    }
   }
 
   // A session parked on its follower's report that Claude's pane closed
@@ -413,6 +480,8 @@ export class WindowFollowers {
       pane,
       ended,
       found: false,
+      takenRows: null,
+      logPrinted: changeLogger(this.log),
       gone: gone.promise,
       stopping: false,
       stop: () => {
@@ -429,7 +498,9 @@ export class WindowFollowers {
       },
     };
     this.active.set(sid, follower);
+    runInAction(() => this.presence.set(sid, "measuring"));
     const footer = this.measured(pane);
+    this.notePrinted(sid, follower, footer);
     if (footer) channel.write(encodeHostCommand({ kind: "tmux", footer }));
     const height = this.height.get(sid);
     if (height) channel.write(encodeHostCommand(height));

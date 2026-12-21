@@ -57,6 +57,45 @@ const FRAME_HEADER_BYTES: usize = 4;
 fn main() {
     let argv: Vec<String> = env::args().collect();
 
+    // [LAW:one-source-of-truth] Managed statuslines can still invoke the
+    // checkout binary directly. Forward before consuming stdin or dispatching
+    // native verbs. The installed client is named cc-candybar, so the normal
+    // poll path neither reads the record nor starts another process.
+    if Path::new(&argv[0]).ends_with("cc-candybar-native")
+        && !matches!(
+            argv.get(1).map(String::as_str),
+            Some("install" | "install-url-handler")
+        )
+        && !["CC_CANDYBAR_SOCKET", "CC_CANDYBAR_NAME"]
+            .iter()
+            .any(|key| env::var_os(key).is_some_and(|s| !s.is_empty()))
+    {
+        match read_host_bundle(&host_bundle_path()) {
+            // Before migration the record can name this very checkout.
+            // Its package launcher would lose native-only verbs.
+            Ok(bundle)
+                if dist_index_path()
+                    .and_then(|p| p.canonicalize().ok())
+                    .as_ref()
+                    == Some(&bundle) => {}
+            Ok(bundle) => {
+                let Some(root) = bundle.parent().and_then(Path::parent) else {
+                    eprintln!("cc-candybar: invalid installed bundle {}", bundle.display());
+                    std::process::exit(1);
+                };
+                let client = root.join("bin/cc-candybar");
+                let error = launch::exec_installed(&client, &argv[1..]);
+                eprintln!("cc-candybar: cannot run {}: {error}", client.display());
+                std::process::exit(1);
+            }
+            Err(HostBundleRefusal::Unrecorded) => {}
+            Err(why) => {
+                eprintln!("cc-candybar: {why}");
+                std::process::exit(1);
+            }
+        }
+    }
+
     let asked_which_bundle = env::var_os(PRINT_BUNDLE_ENV).is_some_and(|v| !v.is_empty());
     match dispatch(&argv, unsafe { libc::isatty(0) } == 1, asked_which_bundle) {
         Dispatch::Native(run) => run(&argv[2..]),
@@ -106,7 +145,10 @@ fn main() {
             let xdg_state_home = env::var_os("XDG_STATE_HOME");
             error_glyph::format_timeout_glyph(frame.as_deref(), xdg_state_home.as_deref())
         }
-        RenderOutcome::Permanent(cause) => error_glyph::format_permanent_glyph(&cause),
+        RenderOutcome::Permanent(cause) => {
+            let width = error_glyph::statusline_row_width(detect_term_extents().0);
+            error_glyph::format_permanent_glyph(&cause, width)
+        }
     };
     let _ = io::stdout().write_all(output.as_bytes());
 }
@@ -825,8 +867,8 @@ impl std::fmt::Display for HostBundleRefusal {
 
 // [LAW:one-source-of-truth] The bundle the install runs the host from: one
 // line, an absolute path, in the state dir. Mirrors src/daemon/paths.ts
-// HOST_BUNDLE_FILE (diffed by check-protocol); the install and a checkout's
-// deploy write it through one step (src/install/record.ts). A client's own
+// HOST_BUNDLE_FILE (diffed by check-protocol); both installation sources
+// record the verified staged bundle (src/install/index.ts). A client's own
 // bundle never starts the host.
 const HOST_BUNDLE_FILE: &str = "host-bundle";
 

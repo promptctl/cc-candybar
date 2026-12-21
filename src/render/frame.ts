@@ -106,6 +106,15 @@ export type WireFrame<Link = DrawnLink> = Omit<
   readonly nextChange: number | null;
 };
 
+// [LAW:single-enforcer] JSON writes all non-finite numbers as null. Only
+// positive Infinity means that no row or template has scheduled a change.
+export function frameDeadline(...times: number[]): number {
+  const next = Math.min(...times);
+  if (next !== Infinity && !Number.isFinite(next))
+    throw new RangeError(`Invalid frame deadline: ${next}`);
+  return next;
+}
+
 // [LAW:parse-dont-validate] The receiving edge of a Frame. A reply that never
 // crossed a socket holds its Infinity, and reads the same way.
 export function parseFrame<Link>(wire: WireFrame<Link>): Frame<Link> {
@@ -123,7 +132,7 @@ export function standIn(
   return {
     depth: frame.depth,
     rows,
-    nextChange,
+    nextChange: frameDeadline(nextChange),
     motion: Number.isFinite(nextChange)
       ? "moves"
       : frame.motion === "still"

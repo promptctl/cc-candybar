@@ -3,6 +3,11 @@
 // `floor(rows / 2) − 1` rows that the prompt box (3 rows) and the hint line
 // (1 row) share with the statusline.
 
+import { composeBar } from "../../src/render/frame";
+import {
+  markStatusline,
+  reserveStatusline,
+} from "../../src/render/printed-statusline";
 import {
   paneSplitOf,
   splitStatuslineRows,
@@ -83,4 +88,103 @@ describe("statuslineBound", () => {
     for (const rows of [-1, 2.5, NaN, Infinity])
       expect(() => stripRowsOf(rows)).toThrow(RangeError);
   });
+});
+
+// The printed lines that carry an edge's invisible marker.
+const printedEdges = (lines: readonly string[]) =>
+  lines.flatMap((line, i) => (line.includes("\u034f") ? [i] : []));
+
+// native rows, rows asked for, rows Claude's footer holds: blank rows above,
+// and how many of the frame's own rows follow them.
+test.each([
+  [1, 3, 5, 2, 1],
+  [3, 1, 5, 0, 3],
+  [2, 0, 5, 0, 2],
+  [1, 9, 3, 2, 1],
+  [4, 4, 3, 0, 3],
+  [4, 9, 3, 0, 3],
+] as const)(
+  "%i native rows asked to stand %i tall in a footer of %i get %i blank rows above the first %i of their own",
+  (native, asked, footer, blank, kept) => {
+    const rows = Array.from({ length: native }, (_, i) => ({
+      kind: "bar" as const,
+      runs: [{ text: "item" + i, link: "https://example.org/" + i }],
+    }));
+    const frame = {
+      depth: "none",
+      rows,
+      nextChange: Infinity,
+      motion: "still",
+      pending: [],
+    } as const;
+    const reserved = reserveStatusline<string>(frame, asked, footer);
+    // A blank row links nowhere: it only holds the top edge's marker.
+    expect(reserved.rows.slice(0, blank)).toEqual(
+      Array(blank).fill({ kind: "bar", runs: [{ text: "\u2800" }] }),
+    );
+    // Taken to be true, not captured yet: Claude clips its footer's bottom, so its own
+    // first rows are the ones kept (.claude/memory/frames-and-lanes.md).
+    expect(reserved.rows.slice(blank)).toEqual(rows.slice(0, kept));
+    const printed = composeBar(markStatusline(reserved, "poll"))
+      .trimEnd()
+      .split("\n");
+    expect(printed).toHaveLength(blank + kept);
+    // Both edges stay inside the footer, where a follower can find them.
+    expect(printedEdges(printed)).toEqual([0, blank + kept - 1]);
+  },
+);
+
+// [LAW:no-silent-failure] A blank row at either edge still carries its marker,
+// so tmux finds both edges. The footer's cut lands on an interior row, which
+// can be blank, and an unmarked edge hides the window with no warning.
+test("a blank row at either edge carries its marker", () => {
+  const row = (text: string) => ({ kind: "bar" as const, runs: [{ text }] });
+  const frame = (rows: ReturnType<typeof row>[]) =>
+    ({
+      depth: "none",
+      rows,
+      nextChange: Infinity,
+      motion: "still",
+      pending: [],
+    }) as const;
+  // The footer keeps the first two of three rows, and the second is the blank cut.
+  const cut = reserveStatusline<string>(
+    frame([row("menu"), row("   "), row("more")]),
+    2,
+    2,
+  );
+  expect(
+    printedEdges(composeBar(markStatusline(cut, "poll")).trimEnd().split("\n")),
+  ).toEqual([0, 1]);
+  // A menu whose first row is blank, with room for every row.
+  const top = reserveStatusline<string>(
+    frame([row("   "), row("menu")]),
+    0,
+    Infinity,
+  );
+  expect(
+    printedEdges(composeBar(markStatusline(top, "poll")).trimEnd().split("\n")),
+  ).toEqual([0, 1]);
+  // A row with no text at all has no cell to mark, so its marker takes a cell of its own.
+  const empty = reserveStatusline<string>(
+    frame([row(""), row("menu")]),
+    0,
+    Infinity,
+  );
+  expect(
+    printedEdges(
+      composeBar(markStatusline(empty, "poll")).trimEnd().split("\n"),
+    ),
+  ).toEqual([0, 1]);
+});
+
+test("a footer with no room for a statusline leaves the frame to Claude", () => {
+  const frame = {
+    depth: "none",
+    rows: [{ kind: "bar", runs: [{ text: "bar" }] }],
+    nextChange: Infinity,
+    motion: "still",
+    pending: [],
+  } as const;
+  expect(reserveStatusline<string>(frame, 4, 0)).toBe(frame);
 });

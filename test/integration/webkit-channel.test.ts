@@ -23,10 +23,13 @@ function fixture() {
   const written: string[] = [];
   const ended = Promise.withResolvers<LaunchResult>();
   const geometry: PanelGeometry[] = [];
+  const activations: (() => boolean)[] = [];
   const panel: PanelPorts = {
     reset: () => {},
     geometry: (event) => geometry.push(event),
-    input: () => {},
+    input: (event, current) => {
+      if (event.kind === "panelActivate") activations.push(current);
+    },
   };
   const channel = webkitChannel({
     clock: { after: () => () => {} },
@@ -55,13 +58,14 @@ function fixture() {
     written,
     ended,
     geometry,
+    activations,
   };
 }
 
 const line = (value: object) => JSON.stringify(value) + "\n";
 
 (process.platform === "darwin" ? test : test.skip)(
-  "a panel's content height reaches the owner's ports once the channel attached it",
+  "each attachment owns its first height and click sequence, even for the same session",
   async () => {
     const f = fixture();
     try {
@@ -69,28 +73,40 @@ const line = (value: object) => JSON.stringify(value) + "\n";
       const opts = await f.launched;
       const generation = String(opts.args?.at(-1));
       opts.heard.stdout(line({ kind: "engineReady", generation }));
-      const attach = f.written
-        .map(
-          (text) => JSON.parse(text) as { kind: string; attachment?: string },
-        )
-        .find((message) => message.kind === "attachPanel");
+      const latest = () =>
+        JSON.parse(f.written.at(-1)!) as { attachment: string };
       const source = {
         generation,
         session: "s1",
-        attachment: attach!.attachment!,
+        attachment: latest().attachment,
       };
-      opts.heard.stdout(
-        line({
-          kind: "contentHeight",
-          ...source,
-          attachment: "stale",
-          rows: 2,
-        }),
-      );
-      opts.heard.stdout(line({ kind: "contentHeight", ...source, rows: 3 }));
+      const send = (attachment: string) => {
+        const panel = { ...source, attachment };
+        opts.heard.stdout(line({ kind: "contentHeight", ...panel, rows: 3 }));
+        opts.heard.stdout(
+          line({
+            kind: "panelActivate",
+            ...panel,
+            revision: 1,
+            sequence: 1,
+            target: "menu",
+          }),
+        );
+      };
+      send("stale");
+      send(source.attachment);
+      send(source.attachment);
+      expect(f.activations.map((current) => current())).toEqual([true]);
+      f.channel.panels([]);
+      f.channel.panels(["s1"]);
+      const replacement = latest().attachment;
+      send(source.attachment);
+      send(replacement);
       expect(f.geometry).toEqual([
         { kind: "contentHeight", ...source, rows: 3 },
+        { kind: "contentHeight", ...source, attachment: replacement, rows: 3 },
       ]);
+      expect(f.activations.map((current) => current())).toEqual([false, true]);
     } finally {
       f.channel.end();
       f.ended.resolve({

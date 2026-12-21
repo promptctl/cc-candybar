@@ -80,3 +80,7 @@ The host knows which picture reached its surface. A split feed can show a handof
 A frame reports when it next changes, read off what it drew: its cells' holds, and the holds told to the draw by animations that draw no cell of their own, such as a colour that steps. Every animation in a frame is placed on the host clock, so those holds are wall seconds whatever drew them. A part that counts on the session's animation clock runs on the session timeline, and the closing flash, which counts down to a real close, runs on the host clock at rate 1. Each catalogue loop runs on a timeline offset by its own start before the row layers are composed. The outer row reports the hold stamped by its render, so the closing flash can sleep between changes and a colourless row can stay still.
 
 The flash is one animation over the whole idle period, dark until it begins, so a frame says when the flash starts. A frame that only appeared would leave its start unannounced.
+
+## WebKit panels
+
+- A sibling panel can uncover a statusline without the terminal moving. Keep the native order observation alive after releasing the obscured page. The page sees `covered` only while preparing a return. Its last view can expire even without an input, so a return needs a current picture before it accepts a press.

@@ -5,6 +5,7 @@
 import { linksOf } from "../../src/click/read";
 import {
   composeBar,
+  frameDeadline,
   parseFrame,
   retainedTerminalBar,
   standIn,
@@ -128,6 +129,16 @@ test("parseFrame restores what JSON wrote as null, and keeps a moment", () => {
   expect(parseFrame({ ...wire, nextChange: 12.5 }).nextChange).toBe(12.5);
   expect(parseFrame(frameOf()).nextChange).toBe(Infinity);
 });
+
+test.each([NaN, -Infinity])(
+  "a deadline of %s fails before JSON can turn it into a permanent frame",
+  (invalid) => {
+    expect(() => frameDeadline(12.5, invalid, Infinity)).toThrow(
+      `Invalid frame deadline: ${invalid}`,
+    );
+    expect(() => standIn(frameOf(), [], invalid)).toThrow(RangeError);
+  },
+);
 
 describe("standIn", () => {
   const rows = [row({ text: "in its place" })];

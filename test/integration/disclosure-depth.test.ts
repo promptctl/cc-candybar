@@ -325,10 +325,7 @@ function build(src: string, withDefault = false) {
   };
 }
 
-// The bundled default with a two-cell first row: 🍫 leads it.
-const BUNDLED = `{ globals: { palette: '${THEME}' }, root: { h: ['directory', 'model'] } }`;
 
-describe("candybar-render-ai7.9 — the bundled 🍫 → 🎨 look → picker chain, depth by depth", () => {});
 
 function regionAddress(rt: ReturnType<typeof build>, name: string) {
   const region = regionOf(rt.root, rt.palette, name);

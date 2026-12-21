@@ -349,7 +349,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.doesNotMatch(text(picker),/native statusline|tmux pane|needs an attached/);
     await activate("✖");
     await activate("Context");
-    assert.match(output.at(-1),/No usage reported.*4,096/);
+    assert.match(output.at(-1),/No usage reported.*16,384/);
     await activate("Idle");
     assert.match(output.at(-1),/No tools/);
     assert.equal(workers.length,0);
@@ -364,7 +364,11 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     // without replacing the project being monitored.
     const loading=session.load(choice);
     assert.equal(workers[0].request.model,"Qwen3.5-4B-q4f16_1-MLC");
-    workers[0].send({type:"loading",progress:0.37});
+    await session.load(qwenModels[0]);
+    assert.equal(workers.length,1);
+    assert.ok(!workers[0].stopped);
+    // A start from the cache reads the weights back, then compiles shaders.
+    workers[0].send({type:"loading",progress:0.37,stage:{kind:"load"}});
     assert.equal(view.progress,"Loading 37%");
     const loaded=await until("Loading 37%");
     assert.ok(text(loaded).includes(choice.name),text(loaded));
@@ -429,7 +433,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     await activate("/health");
     assert.match(output.at(-1),/503 .*degraded/);
     await activate("tokens");
-    assert.match(output.at(-1),/43 . 4,096.*50 tokens.*43 input . 7 output/s);
+    assert.match(output.at(-1),/43 . 16,384.*50 tokens.*43 input . 7 output/s);
     const zip=unzipSync(new Uint8Array(guide.download().bytes));
     assert.equal(strFromU8(zip["plugins/service/index.html"]),first);
     assert.equal(JSON.parse(strFromU8(zip["plugins/service/service.json"])).agent,undefined);
@@ -465,8 +469,68 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     next.done("no HTML");
     await assert.rejects(rejected,/did not return/);
     await activate("150 tokens");
-    assert.match(output.at(-1),/43 . 4,096.*150 tokens.*3 reported calls.*129 input . 21 output/s);
+    assert.match(output.at(-1),/43 . 16,384.*150 tokens.*3 reported calls.*129 input . 21 output/s);
     assert.equal(workers.length,4);
+    // A worker that reports an error, while generating and then while
+    // loading again, leaves a failed reading without light, apart from an
+    // interruption and from readiness.
+    const broken=run("Change the page");
+    workers.at(-1).send({type:"error",message:"GPU device lost"});
+    await assert.rejects(broken,/GPU device lost/);
+    assert.equal(motion(await until("Failed"),"Failed")?.light,undefined);
+    assert.doesNotMatch(text(await draw()),/Interrupted|Ready/);
+    assert.equal(view.loaded,false);
+    const reload=session.load(choice);
+    assert.equal(workers.at(-1).request.type,"load");
+    // A cold start, in the loader's order: it downloads, reads the weights
+    // back from the cache, then compiles shaders. Each stage reports its own
+    // progress, so the meter follows each new stage back down rather than
+    // holding the last.
+    workers.at(-1).send({type:"loading",progress:0,stage:{kind:"load"}});
+    workers.at(-1).send({type:"loading",progress:0.12,stage:{kind:"download"}});
+    assert.equal(motion(await until("Downloading 12%"),"Downloading").light.fraction,.12);
+    workers.at(-1).send({type:"loading",progress:0.4,stage:{kind:"load"}});
+    assert.equal(motion(await until("Loading 40%"),"Loading").light.fraction,.4);
+    workers.at(-1).send({type:"loading",progress:0.05,stage:{kind:"compile"}});
+    assert.equal(motion(await until("Compiling shaders 5%"),"Compiling").light.fraction,.05);
+    // A stage the page does not name shows in the loader's own words.
+    workers.at(-1).send({type:"loading",progress:0.5,stage:{kind:"unnamed",phrase:"Verifying shards"}});
+    await until("Verifying shards 50%");
+    workers.at(-1).send({type:"error",message:"Could not fetch the shard"});
+    await reload;
+    assert.match(output.at(-1)+output.at(-2),/Could not fetch the shard/);
+    assert.equal(motion(await until("Failed"),"Failed")?.light,undefined);
+    assert.equal(view.loaded,false);
+    assert.equal(view.progress,"");
+    assert.equal(workers.length,5);
+    // Switching after a failed load keeps the project and reported usage.
+    const switched=session.load(qwenModels[0]);
+    const replacement=workers.at(-1);
+    assert.equal(replacement.request.model,qwenModels[0].id);
+    replacement.send({type:"ready"});
+    await switched;
+    assert.equal(view.source,first);
+    assert.equal(view.loaded,true);
+    await activate("Context");
+    assert.match(output.at(-1),/150 tokens/);
+    const changed=text(await until(qwenModels[0].name));
+    assert.ok(changed.includes(qwenModels[0].name));
+    const chat=run("Explain the ticket");
+    replacement.done("CHAT");
+    await new Promise(setImmediate);
+    replacement.done("The ticket link is broken.");
+    await chat;
+    const switchAgain=session.load(choice);
+    assert.ok(replacement.stopped);
+    const final=workers.at(-1);
+    assert.equal(final.request.model,choice.id);
+    final.send({type:"ready"});
+    await switchAgain;
+    const followup=run("What next?");
+    assert.match(final.request.user,/The ticket link is broken/);
+    assert.equal(view.source,first);
+    stop();
+    await assert.rejects(followup,/Interrupted/);
     session.close();
   `);
 });
@@ -483,11 +547,15 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const original=files["index.html"];
     const repaired=original.replace('/book','./tickets?seat=4#pay');
     let proposed, view, run, choice="EDIT";
+    // While hold is set, an edit waits for Stop, as a worker generating one
+    // does. A Stop with no edit waiting stops nothing.
+    let hold=false, generating;
     const output=[];
     const session=openSession(guide,files,next=>view=next,()=>({
-      stop() {},
+      stop() { generating?.(new Error("Interrupted")); generating=undefined; },
       async load() { this.ready=true; },
       async infer(request, preview) {
+        if (!request.grammar && hold) return new Promise((_,reject)=>generating=reject);
         if (preview) {
           const saved=view.source;
           preview("<main>partial");
@@ -609,9 +677,9 @@ test("the project serves the saved editor, probes before xterm loads and exports
     await action("Run tests");
     assert.equal(output.at(-1).split("PASS").length-1,4);
     await until("✓ Edit");
-    assert.match(text(await until("420 tokens")),/100\\/4,096/);
+    assert.match(text(await until("420 tokens")),/100\\/16,384/);
     await action("Context");
-    assert.match(output.at(-1),/100 . 4,096.*420 tokens.*4 reported calls.*400 input . 20 output/s);
+    assert.match(output.at(-1),/100 . 16,384.*420 tokens.*4 reported calls.*400 input . 20 output/s);
     const bundle = unzipSync(new Uint8Array(guide.download().bytes));
     assert.equal(strFromU8(bundle["config.json5"]),examples.recipes.qwen);
     assert.equal(strFromU8(bundle["plugins/service/index.html"]),view.page.body);
@@ -648,13 +716,46 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.equal(motion(failedTool,"Tests ·").signal.name,evidence.target);
     await action("/health");
     assert.deepEqual(motion(await draw(),"✓ Test").trace,evidence,"manual checks don't originate calls");
+    // How many probes the /health reading has counted.
+    const probed=frame=>Number(text(frame).match(/[0-9]+\\/([0-9]+) failed/)[1]);
+    const probes=probed(await draw());
+    const polled=await until(frame=>probed(frame)>probes,"a probe after "+probes);
+    assert.deepEqual(motion(polled,"✓ Test").trace,evidence,"the automatic probe originates no call");
+    choice="CHAT"; proposed="The ticket link fails its test.";
+    await run("What failed?");
+    assert.deepEqual(motion(await draw(),"✓ Test").trace,evidence,"a chat reply originates no call");
     await action("✓ Test");
     assert.match(output.at(-1),/Test index.html.*returned.*FAIL  Ticket link/s);
+    // Each tool that names a destination names one a reading on the bar
+    // signals, so its path has somewhere to land.
+    const traced=frame=>frame.fragments.flat().map(part=>part.reading?.motion?.trace).filter(Boolean);
+    const called=async(action,target)=>{
+      const before=traced(await draw())[0]?.id;
+      choice=action; proposed="Noted.";
+      await run("Use "+action);
+      const frame=await until(frame=>traced(frame).some(trace=>trace.id!==before),"a new call from "+action);
+      const [trace]=traced(frame);
+      assert.equal(trace.target,target,action);
+      assert.ok(target in signals(frame),action+" names "+target+", which no reading on the bar signals");
+    };
     choice="SOURCE"; proposed="This is a homepage.";
     await run("Read the file");
     assert.equal(motion(await until("✓ Read"),"✓ Read")?.trace,undefined);
     await action("✓ Read");
     assert.match(output.at(-1),/Read index.html.*returned.*Afterglow/s);
+    for (const [action,target] of [["HEALTH","health"],["LOGS","boot"],["ROUTES","server"],["ACCESS","server"]])
+      await called(action,target);
+    // An interrupted call and a failed edit each replace the last call's
+    // evidence: neither returned, so neither has a result to send back.
+    await called("TEST","tests");
+    choice="EDIT"; hold=true;
+    const stopped=run("Change the page");
+    await until("Editing");
+    session.interrupt();
+    await assert.rejects(stopped,/Interrupted/);
+    hold=false;
+    assert.deepEqual(traced(await until("Edit interrupted")),[],"an interrupted call returns no evidence");
+    await called("TEST","tests");
     choice="EDIT"; proposed="<main>partial";
     await assert.rejects(run("Make an incomplete edit"), /complete HTML page/);
     assert.equal(view.source,original);
@@ -665,11 +766,16 @@ test("the project serves the saved editor, probes before xterm loads and exports
     proposed=original+'<p class="';
     await assert.rejects(run("Add a paragraph"), /complete HTML page/);
     assert.equal(view.page.body,original);
+    assert.deepEqual(traced(await until("Edit failed")),[],"a failed edit returns no evidence");
+    // A call the reset below has to clear.
+    await called("TEST","tests");
     session.close();
     guide.apply(examples.recipes.qwen,"qwen");
     const fresh = openSession(guide,files,next=>view=next,()=>({stop(){}}));
     assert.ok(await guide.activate(logs.url));
-    assert.doesNotMatch(text(await until("/health 503")),/Undo index.html/);
+    const reset=await until("/health 503");
+    assert.doesNotMatch(text(reset),/Undo index.html/);
+    assert.deepEqual(traced(reset),[],"a reset workspace carries no call");
     fresh.close();
 
     const decoy=new Service(original.replace('<a ', '<a data-href="/tickets" '),'');

@@ -8,7 +8,8 @@ import { cellLen, graphemes } from "@promptctl/rich-js";
 import type { PanelPaint } from "../bar-window/page-engine.js";
 
 import { colorStops } from "./motion-ink.js";
-import { measureBar, type Unmeasured } from "./geometry.js";
+import { measureBar } from "./geometry.js";
+import type { PaintFailure } from "./paint-failure.js";
 
 // [LAW:effects-at-boundaries] Keep the authored chroma until the browser
 // maps it to the display. A terminal's truecolor hex would clip it to sRGB.
@@ -155,16 +156,13 @@ function updateText(row: PlacedRow, text: string): boolean {
   return true;
 }
 
-// [LAW:no-silent-failure] Each refusal names the row and the disagreement,
-// so the host's warning says why the canvas cannot paint.
 function measure(
   bar: HTMLElement,
   source: PanelPaint["rows"],
-): PlacedRow[] | Unmeasured {
-  const measured = measureBar(bar, pictureOf(source));
-  if ("unmeasured" in measured) return measured;
-  const refuse = (unmeasured: string): Unmeasured => ({ unmeasured });
+): PlacedRow[] | PaintFailure {
   const base = bar.getBoundingClientRect();
+  const measured = measureBar(bar, pictureOf(source), base);
+  if ("why" in measured) return measured;
   const placed: PlacedRow[] = [];
   const positions: Array<{ element: HTMLElement; x: number; y: number }> = [];
   const offsets: Array<{
@@ -175,10 +173,16 @@ function measure(
   }> = [];
   for (const [y, row] of source.entries()) {
     if (row.runs.some((run) => mayReorder.test(run.text)))
-      return refuse(`row ${y} holds text the browser may reorder`);
+      return { why: "reordered", row: y };
     const line = bar.children[y];
-    if (!line || line.children.length !== row.runs.length)
-      return refuse(`row ${y}'s DOM does not hold its ${row.runs.length} runs`);
+    if (!line) return { why: "missing-row", row: y };
+    if (line.children.length !== row.runs.length)
+      return {
+        why: "run-count",
+        row: y,
+        expected: row.runs.length,
+        found: line.children.length,
+      };
     const rect = line.getBoundingClientRect();
     positions.push({
       element: line as HTMLElement,
@@ -206,22 +210,17 @@ function measure(
       )) {
         const node = slot.firstChild as Text | null;
         if (!node || node.nodeType !== Node.TEXT_NODE)
-          return refuse(`row ${y} has a glyph slot without text`);
+          return { why: "missing-text", row: y, slot: slots.length };
         const original = node.data;
         const glyph = glyphs[slots.length];
         if (!glyph || glyph.text !== original)
-          return refuse(
-            `row ${y}, slot ${slots.length} shows ${JSON.stringify(original)}, not its fitted glyph`,
-          );
+          return { why: "glyph-text", row: y, slot: slots.length };
         const width = glyph.to - glyph.from;
-        if (width < 1)
-          return refuse(`row ${y}, column ${glyph.from} has no width`);
+        if (width < 1) return { why: "zero-width", row: y, column: glyph.from };
         const { x: left, w } = glyph.advance;
         const prior = edges[glyph.from];
         if (prior !== undefined && Math.abs(prior - left) > 1)
-          return refuse(
-            `row ${y}, column ${glyph.from} starts off its neighbour's edge`,
-          );
+          return { why: "alignment", row: y, column: glyph.from };
         // The continuation of a wide character can show two narrow glyphs.
         for (let n = 0; n <= width; n++)
           edges[glyph.from + n] = left + (w * n) / width;
@@ -245,9 +244,12 @@ function measure(
       });
     }
     if (slots.length !== glyphs.length)
-      return refuse(
-        `row ${y} paints ${slots.length} glyphs of ${glyphs.length}`,
-      );
+      return {
+        why: "glyph-count",
+        row: y,
+        expected: glyphs.length,
+        found: slots.length,
+      };
     placed.push({
       text,
       runs,
@@ -317,18 +319,12 @@ function samePaletteRow(
 // underneath it changes.
 export type Unpainted =
   | { readonly kind: "passing"; readonly why: "empty" }
-  | {
-      readonly kind: "lasting";
-      readonly why: "no-css-canvas" | "no-context" | "refused";
-    }
-  | {
-      readonly kind: "lasting";
-      readonly why: "unmeasured";
-      readonly detail: string;
-    };
-const lasting = (
-  why: Exclude<Extract<Unpainted, { kind: "lasting" }>["why"], "unmeasured">,
-): Unpainted => ({ kind: "lasting", why });
+  | ({ readonly kind: "lasting" } & PaintFailure);
+
+const lasting = (failure: PaintFailure): Unpainted => ({
+  kind: "lasting",
+  ...failure,
+});
 
 export function preparePalette(
   bar: HTMLElement,
@@ -339,15 +335,10 @@ export function preparePalette(
   const doc = bar.ownerDocument as CanvasDocument;
   const width = bar.clientWidth,
     height = bar.clientHeight;
-  if (!doc.getCSSCanvasContext) return lasting("no-css-canvas");
+  if (!doc.getCSSCanvasContext) return lasting({ why: "no-css-canvas" });
   if (!width || !height) return { kind: "passing", why: "empty" } as const;
   const rows = measure(bar, view.rows);
-  if ("unmeasured" in rows)
-    return {
-      kind: "lasting",
-      why: "unmeasured",
-      detail: rows.unmeasured,
-    } as const;
+  if ("why" in rows) return lasting(rows);
   const pixelsWide = Math.ceil(width * scale),
     pixelsHigh = Math.ceil(height * scale);
   function layer(name: string) {
@@ -370,7 +361,7 @@ export function preparePalette(
   // Build the complete palette offscreen before publishing it to those runs.
   const foreground = layer("candybar-ink"),
     background = layer("candybar-paper");
-  if (!foreground || !background) return lasting("no-context");
+  if (!foreground || !background) return lasting({ why: "no-context" });
   const ink = foreground.ink,
     paper = background.ink;
   bar.style.setProperty("--palette-size", width + "px " + height + "px");
@@ -476,19 +467,31 @@ export function preparePalette(
   // geometry. If it no longer fits, leave the DOM ready for a fitted draw.
   if (!paint(current)) {
     restore();
-    return lasting("refused");
+    return lasting({ why: "refused" });
   }
   bar.classList.add("painted");
   // [LAW:one-source-of-truth] Reflow reads the same frame as palette reuse.
   let published = current;
+  // [LAW:effects-at-boundaries] Fitting another row can fail after earlier
+  // glyphs changed. Reapply the accepted text before yielding to the page.
+  const replay = () => {
+    for (const [i, row] of rows.entries())
+      updateText(row, joinRunText(published.rows[i]!.runs));
+    paint(published);
+    bar.classList.add("painted");
+  };
   return {
     kind: "painter" as const,
     paint(next: PanelPaint): boolean {
-      if (!paint(next, published.rows)) return false;
+      if (!paint(next, published.rows)) {
+        replay();
+        return false;
+      }
       published = next;
       return true;
     },
     presented: (): PanelPaint => published,
+    replay,
     restore,
   };
 }

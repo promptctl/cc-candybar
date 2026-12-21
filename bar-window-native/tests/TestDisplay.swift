@@ -9,7 +9,7 @@ enum TestDisplay {
 
     static func requireOptIn() {
         guard isEnabled(ProcessInfo.processInfo.environment) else {
-            fputs("Run pnpm test:webkit on a Mac where test windows can cover the display.\n", stderr)
+            fputs("This fixture opens windows over the display and runs only with CANDYBAR_VISIBLE_PANEL_TESTS=1.\n", stderr)
             exit(EX_UNAVAILABLE)
         }
     }

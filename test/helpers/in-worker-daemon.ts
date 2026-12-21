@@ -207,7 +207,7 @@ export function prepareDaemon(
       tmuxObserver: () => ({
         observe(_socket, _format, events) {
           events.lost({ kind: "gone", reason: "no tmux server in this fixture" });
-          return () => {};
+          return { readEarly() {}, close() {} };
         },
       }),
       fetchPricing: repoPricing,

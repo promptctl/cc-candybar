@@ -10,6 +10,7 @@ import { PROCESS_MAIN } from "../helpers/process-main";
 // connection stands as it exits.
 
 import {
+  BAR_LOST,
   LAUNCH_USAGE,
   runLaunch,
   TELL_END_MS,
@@ -135,6 +136,30 @@ describe("cc-candybar launch", () => {
     expect(l.said).toEqual([]);
   });
 
+  // Muse mints its session's id itself, so no birth can name it: the launch
+  // stands on a hold until Muse's own first report says where it is.
+  test("holds a launch whose agent names its own session, from the first frame on", async () => {
+    const l = launching();
+    l.spawner.program(program("muse"), runsFor(1000, exits(0)));
+    const exited = runLaunch(["muse", "project"], l.world);
+    await l.advance();
+    const [spawn] = l.started();
+    expect(spawn).toMatchObject({ bin: "muse", args: [] });
+    expect(spawn!.options.env).toMatchObject({ CC_CANDYBAR_LAUNCH_ID: LAUNCH });
+    expect(l.connections[0]!.reach()).toEqual({
+      v: PROTOCOL_VERSION,
+      kind: "launch",
+      agent: "muse",
+      pid: spawn!.pid,
+      launchId: LAUNCH,
+      launched: { kind: "hold" },
+    });
+    l.connections[0]!.ack();
+    await l.advance(1000);
+    expect(await exited).toBe(0);
+    expect(l.said).toEqual([]);
+  });
+
   test("ends its agent on a termination sent to it, and exits as a signal ends a shell's job", async () => {
     const l = launching();
     l.spawner.program(program("claude"), hangs());
@@ -184,14 +209,14 @@ describe("cc-candybar launch", () => {
     expect(l.signals.size).toBe(0);
     await l.advance(TELL_END_MS);
     // No daemon ever held the launch, so it failed.
-    expect(await exited).toBe(1);
+    expect(await exited).toBe(BAR_LOST);
   });
 
   test("an agent candybar cannot start is refused, naming those it can", async () => {
     const l = launching();
     expect(await runLaunch(["nosuch"], l.world)).toBe(2);
     expect(l.said).toEqual([
-      'cc-candybar launch: "nosuch" is no agent candybar can start; one of antigravity, claude-code',
+      'cc-candybar launch: "nosuch" is no agent candybar can start; one of antigravity, muse, claude-code',
     ]);
     expect(await runLaunch([], l.world)).toBe(2);
     expect(l.said.at(-1)).toBe(LAUNCH_USAGE);
@@ -239,7 +264,7 @@ describe("cc-candybar launch", () => {
       agent: "claude-code",
       pid: born.pid,
       launchId: LAUNCH,
-      launched: { kind: "hold", sessions: [SESSION] },
+      launched: { kind: "hold" },
     });
     l.connections[1]!.ack();
     l.signals.get("SIGTERM")!();
@@ -305,10 +330,7 @@ describe("cc-candybar launch", () => {
     await l.advance();
     await l.advance(RECONNECT_FIRST_MS);
     const last = l.connections[1]!;
-    expect(last.reach().launched).toEqual({
-      kind: "hold",
-      sessions: [SESSION],
-    });
+    expect(last.reach().launched).toEqual({ kind: "hold" });
     expect(last.closed).toBe(false);
     last.ack();
     expect(last.closed).toBe(true);
@@ -371,7 +393,7 @@ describe("cc-candybar launch", () => {
     await never.advance();
     await never.advance(TELL_END_MS);
     // The agent ended well and the bar never had it: the launch failed.
-    expect(await quiet).toBe(1);
+    expect(await quiet).toBe(BAR_LOST);
     expect(never.said).toEqual([
       "cc-candybar launch: the daemon never took the launch, so the bar knew this session only from its own reports",
       "cc-candybar launch: the daemon could not be told the agent ended, so the bar may keep its session until it goes silent",

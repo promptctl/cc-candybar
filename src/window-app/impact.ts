@@ -7,13 +7,15 @@ import {
   type Glyph,
 } from "../render/picture.js";
 import type { Section } from "../render/sections.js";
-import { measureBar } from "./geometry.js";
+import { measureBar, type Bounds } from "./geometry.js";
+import { describeFailure } from "./paint-failure.js";
 import { motionContext } from "./paint.js";
 import { styleOf } from "./rows.js";
 import { sparks } from "./sparks.js";
 
 // [LAW:effects-at-boundaries] The host supplies the accepted drawing and
-// its measured glyphs together, both relative to the top left of the bar.
+// its measured glyphs together, both placed from the same bounds: the bar's
+// own box, or the bounds the host passes to graphical.
 export interface Projection {
   readonly picture: Picture<"pixels">;
   readonly element: HTMLElement;
@@ -56,14 +58,20 @@ function copyDrawing(source: HTMLElement) {
   return copy;
 }
 
+// [LAW:one-source-of-truth] The glyphs are measured from `base`, the box the copy
+// is placed in, so the copy stands in `base` at the bar's place. A caller states
+// that box: the bar's own box needs no offset, a viewport needs the bar's.
 export function graphical(
   bar: HTMLElement,
   rows: Parameters<typeof pictureOf>[0],
-): Projection | undefined {
-  const picture = measureBar(bar, pictureOf(rows, palette(bar)));
-  // A handoff whose destination is unmeasured ends and says so.
-  if ("unmeasured" in picture) return;
-  return { picture, element: copyDrawing(bar) };
+  base: Bounds,
+): Projection | { readonly unmeasured: string } {
+  const picture = measureBar(bar, pictureOf(rows, palette(bar)), base);
+  if ("why" in picture) return { unmeasured: describeFailure(picture) };
+  const { left, top } = bar.getBoundingClientRect();
+  const element = copyDrawing(bar);
+  element.style.translate = `${left - base.left}px ${top - base.top}px`;
+  return { picture, element };
 }
 
 // [LAW:single-enforcer] A moving join can already share a key with a

@@ -102,5 +102,12 @@ export interface WindowPreview {
   readonly barRows: readonly number[];
   readonly seed: number;
   readonly rate: number;
-  readonly motion: Composition;
+  readonly id: string;
+}
+
+export function previewMotion(id: string): Composition {
+  for (const group of ANIMATION_GROUPS)
+    if (group.kind === "impact" && Object.hasOwn(group.examples, id))
+      return group.examples[id]!.motion;
+  throw new Error(`Unknown window animation "${id}"`);
 }

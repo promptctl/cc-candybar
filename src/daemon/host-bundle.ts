@@ -7,7 +7,7 @@ import { hostBundlePath } from "./paths";
 
 // The host's bundle record: which `index.mjs` the install runs the host from.
 // [LAW:single-enforcer] The install and a checkout's deploy write it through
-// one step (src/install/record.ts), in hostBundleRecordText's representation.
+// one step (src/install/index.ts), in hostBundleRecordText's representation.
 // A client resolves the record here before starting a host.
 // The Rust client mirrors the read (rust-client/src/main.rs read_host_bundle).
 // check-protocol verifies the record's filename across clients.

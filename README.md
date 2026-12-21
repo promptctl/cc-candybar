@@ -26,9 +26,9 @@ A background daemon caches git state, usage data, and per-session values across 
 pnpm dlx @promptctl/cc-candybar@latest install
 ```
 
-To type commands yourself, install the package globally: `npm install -g @promptctl/cc-candybar` puts it on your PATH as `cc-candybar` and under the short name `cndy`. `cndy <command>` is `cc-candybar <command>`.
+The installer links `cc-candybar` and its short name `cndy` to the installed client in `~/.local/bin`. It leaves existing commands alone. Put that directory first on your PATH. If a shell remembers an older global command, run `hash -r` once or open a new shell.
 
-npm is the only install channel: the GitHub releases are tags plus a changelog with no downloadable assets, and installing from a GitHub tag does not work (the built `dist/` is not committed).
+Use npm for a published build or [deploy a checkout](#developing-against-a-checkout) for local changes. Both replace the same per-user installation. GitHub release tags contain source and a changelog.
 
 pnpm 11 delays freshly published packages (`minimumReleaseAge`), so on or near a release day `@latest` can silently resolve to an older version. `install` compares what it staged against the registry and warns when it is behind; to get a specific release immediately, name it: `pnpm dlx @promptctl/cc-candybar@<version> install`.
 
@@ -36,7 +36,7 @@ That single command (re-run it any time to update to the latest release):
 
 1. Stages the runtime at a stable path independent of any package-manager cache — `~/Library/Application Support/CCCandybar/` on macOS, `$XDG_DATA_HOME/cc-candybar/` on Linux — as `bin/cc-candybar` (the native statusline client when available, with a Node.js fallback) beside `dist/index.mjs` (the daemon and CLI) and the portable renderer module that the CLI imports.
 2. On macOS, builds `~/Applications/CCCandybarURLHandler.app` and registers the `cc-candybar://` URL scheme with Launch Services.
-3. Configures the statusline in `~/.claude/settings.json` and verifies which runtime Claude Code will use. A custom command is preserved unless you run `install --force`. When managed settings control the statusline, the installer leaves your personal settings alone and records the runtime selected by the managed command so the client can start it on the next refresh. The report identifies the runtime and its settings file.
+3. Configures the statusline in `~/.claude/settings.json` and checks that it reaches the installed runtime. The installer preserves custom commands unless you use `install --force`. Managed settings take precedence and leave your personal settings alone. If a command points elsewhere, the report identifies the settings file and both paths.
 
 On an upgrade, install prepares the new runtime and signs the macOS app while the previous installation remains available. A second installer reports which process is active. If that process is killed, the next installer recovers its filesystem changes before reading settings. It restores interrupted publications and cleans up backups from a completed publication.
 
@@ -59,6 +59,8 @@ Preview choices leave your settings and edits alone.
 **Cmd-click over SSH on macOS.** A Cmd-click opens on the Mac the terminal is on. On the SSH host run `cc-candybar ssh-config ALIAS`, where ALIAS is the `Host` your Mac uses, and add the lines it prints to the Mac's `~/.ssh/config`. Run `cc-candybar install` on the Mac to set up the URL handler and forward directory. Copy links use the Mac’s clipboard. Open-in-editor links open the remote path in VS Code on the Mac through Remote - SSH. If your forward's socket filename contains only the key ID, regenerate its stanza and reconnect so the filename includes the SSH host alias.
 
 While Candybar starts, the statusline shows **Candybar · waiting for daemon…**. If a render times out, the bar shows a `tail` command you can run in your terminal to read the daemon log. The command works even while the daemon is unresponsive. The next successful render replaces the message.
+
+For a missed poll, look up the request number in `poll-misses.log` beside `daemon.log`. Each warning ends with a JSON record. `own` shows the poll's waits and turns. `mailboxes` shows which turns were running, how many inputs were queued by kind, and how many earlier turns fell outside the history. A large `hopMs` beside a small `turnMs` means most of the delay was outside the renderer's measured work. `landingMs` measures the host's work after each answer. The file rotates separately at 5 MiB and keeps three previous files.
 
 ## Customization
 
@@ -119,7 +121,7 @@ If a floating tmux pane covers the statusline, Candybar hides the window until t
 
 Sweep the pointer across the window to draw a **prism wake**. Three strands of light braid behind the pointer and dissolve when it stops. The window respects the macOS Reduce Motion setting.
 
-WebKit uses the terminal’s text size. When a menu needs more space, Candybar reserves extra rows on Claude’s next statusline refresh. Switching to a shorter tab keeps the same height so the transcript stays put. Closing the menu releases the extra rows. If the menu exceeds Claude’s footer limit, scroll inside the bar to reach the remaining controls.
+WebKit uses the terminal’s text size, and every menu row stays one terminal cell tall. When a menu needs more space, Candybar reserves extra rows on Claude’s next statusline refresh. Switching to a shorter tab keeps the same height so the transcript stays put. Closing the menu releases the extra rows. Until Claude prints the extra rows, and whenever the menu exceeds Claude’s footer limit, scroll inside the bar to reach the remaining controls.
 
 The **WebKit window** follows Claude’s printed rows as the transcript grows. The helper uses macOS Accessibility to measure terminal cells. When a window cannot be placed, Claude Code keeps its interactive bar and diagnostics show the reason. Existing configs can remove `windowPlacement`.
 
@@ -156,7 +158,7 @@ Treat recordings as private. They include config snapshots, project paths and di
                                 └──────────────────┘
 ```
 
-- **Daemon** (`src/daemon/`) — long-lived background process. One per user. Caches git state via filesystem watchers, usage data, and per-session key/value state. Runs until it exits on a memory backstop — on what the platform charges the process: `phys_footprint` on macOS, RSS on Linux (default 1024 MB via `CC_CANDYBAR_RSS_LIMIT_MB`; the V8 heap cap the spawner passes is twice that, a margin wide enough that the graceful backstop fires first under any growth its 60 s poll can see) or the host restarts; there is no idle or age timeout.
+- **Daemon** (`src/daemon/`) — long-lived background process. One per user. Caches git state via filesystem watchers, usage data, and per-session key/value state. Runs until it exits on a memory backstop — on what the platform charges the process: `phys_footprint` on macOS, RSS on Linux (default 2048 MB via `CC_CANDYBAR_RSS_LIMIT_MB`; the V8 heap cap the spawner passes is twice that, a margin wide enough that the graceful backstop fires first under any growth its 60 s poll can see) or the host restarts; there is no idle or age timeout.
 - **Client** (`rust-client/src/main.rs`) — the Rust binary installed as `bin/cc-candybar`, and the only thing on the per-render path: it connects to the daemon, sends the hook JSON, and prints the ANSI response. A statusline tick starts a missing daemon and can display on the next refresh. Both the installed native client and the Node fallback recover this way. Companion commands such as `frames`, `follow`, and the tmux bar pane connect to the same daemon. Every subcommand such as `install` and `daemon` execs the Node bundle at `dist/index.mjs`, which carries a socket relay of its own (`src/daemon/client.ts`) as the fallback when no native binary is staged.
 - **Renderer** (`src/dsl/render.ts`) — `drawDsl` is the single render path; the daemon and the rendering tests call it. It walks the config's layout tree, evaluates each segment's templates against the daemon's payload, and hands the styled cells to `src/render/` (strip and joiner selection, pickers and menus, the diagnostics viewer). The payload's data comes from the providers in `src/segments/` — git, session, context, metrics, tmux, pricing.
 - **Themes** (`src/themes/`) — palette construction plus name policy (which theme, style, variation, endcaps and colour depth names resolve to what). The colour arithmetic itself — blending, contrast, OKLCH transposition — lives in the separate `rich-js` package; this repo does none of it.
@@ -237,11 +239,11 @@ Run the install once to stage the runtime, then point `~/.claude/settings.json` 
 
 In an interactive Claude Code session, choose **🎨 look → 📺 renderer → juiced statusline** or click **Juiced** in the animation hint. If Claude is already attached, Candybar switches immediately.
 
-On macOS, the first click in an unattached local session **interrupts any active turn and discards unsent drafts**. Keep the terminal selected. Candybar checks a short marker in that terminal, sends Ctrl+C until Claude exits, then types a command to resume the saved conversation right there. An empty conversation keeps its session ID too.
+On macOS, the first click in an unattached local session **interrupts any active turn and discards unsent drafts**. Candybar sends Ctrl+C until Claude exits, then types a command to resume the saved conversation right there. An empty conversation keeps its session ID too. In tmux, the keys go through tmux to Claude's own pane, whichever pane is active, so Claude must run in the foreground of that pane over a shell. Outside tmux, keep the terminal selected: Candybar checks a short marker in that terminal and types into it.
 
 The restart keeps the project, Claude configuration directory and supported launch options. It inherits the current shell’s environment, including the pane ID assigned by tmux. If you set a variable only for the original `claude` command and need it after a restart, export it in the shell before launching Claude.
 
-Allow Candybar in **System Settings → Privacy & Security → Accessibility**. The terminal must expose its text through Accessibility and accept commands after Claude exits. If the terminal loses focus, Candybar stops sending keys. For Linux, SSH, Claude-managed worktrees or launch options Candybar cannot carry over, use the launch command below.
+Outside tmux, allow Candybar in **System Settings → Privacy & Security → Accessibility**. The terminal must expose its text through Accessibility and accept commands after Claude exits. If the terminal loses focus, Candybar stops sending keys. For Linux, SSH, Claude-managed worktrees or launch options Candybar cannot carry over, use the launch command below.
 
 For the **juiced statusline** on a Bun-compiled Claude Code release, select an installed Bun 1.4.5 or newer by its absolute path. For example, if Bun is installed in its usual location:
 
@@ -258,7 +260,17 @@ The debugger stays connected while the interactive statusline is active so it ca
 
 ### Developing against a checkout
 
-`just deploy` builds `dist/index.mjs` and stages the native binary at `bin/cc-candybar-native` — point your statusline command at that path. On a machine without cargo, `pnpm install && pnpm build` builds only the bundle — point your statusline at the committed `bin/cc-candybar` node entry instead. Either way the bar renders HEAD once the statusline command reaches this checkout's client (directly, or through a launcher script) and its bundle is recorded: `just deploy` records it, and on a machine without cargo run `node dist/index.mjs record-host-bundle` after the build. Running `install` from a checkout prefers its locally built native client, then a matching platform package installed in that checkout, and falls back to its Node.js client. Recording runs the statusline command once, with nothing on stdin, to ask its client which bundle it runs. The daemon watches the built bundle and the record, and respawns itself on a rebuild.
+To install the checked-out commit, run this in the repository root.
+
+```sh
+just deploy
+```
+
+This builds the JavaScript bundle, the Rust client and, on macOS, the window helper and URL handler from a temporary copy of `HEAD`. Uncommitted edits stay in your working tree. It runs the same installer as the npm package. You can deploy an unpublished commit. The running daemon checks the installed files once a minute and exits on a change. The next statusline refresh starts the installed build.
+
+Use `just build` to compile the checkout without installing it. For JavaScript alone, use `pnpm install && pnpm build`. Ordinary commands in a checkout use the installed runtime. An explicit `CC_CANDYBAR_SOCKET` isolates a development daemon, and `CC_CANDYBAR_NAME` selects a named renderer.
+
+To verify a deployment, run `cc-candybar daemon-stats` while sessions are active. Its build line shows the version and source digest. Two commits can share a version. The JSON form includes the full `sourceDigest`, the daemon’s `bundle` and each statusline client’s bundle.
 
 `pnpm bar:web` serves the bar at http://127.0.0.1:7317/ in a browser terminal you can click: an isolated daemon (`--config my.json5` starts it from a copy of your config, `--ssh` shows the host segment). `pnpm site:build` builds the GitHub Pages version into `site/dist`, an interactive guide running the daemon in the browser against a simulated machine (`site/`). Use **Inspect** to pick a live segment, read its template and inputs, copy a configuration or change the display. [Operate Afterglow](docs/live-sessions.md) from the bar and download the service kit to run it locally. `pnpm site:dev` serves that page at http://127.0.0.1:8931/ (`--port` picks another) and reloads it whenever the sources or the page change.
 

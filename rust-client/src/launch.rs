@@ -4,8 +4,8 @@
 // runtime. Three operations live here because they are different acts, each
 // with its own lifetime, not flags on one act:
 //
-//   - `exec_node_replace(argv)` — execvp(2)-style: the current process image
-//     is replaced by node. Returns only on error.
+//   - execvp(2) replaces this process with the installed client or Node.
+//     Returns only on error.
 //   - `spawn_node_detached_daemon(script)` — fork(2) + setsid(2) detached
 //     child that outlives the parent. Caller does not wait.
 //   - `spawn_restarted_agent(program)` — the attach helper's agent, a child
@@ -41,14 +41,12 @@ use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+pub fn exec_installed(client: &Path, argv_tail: &[String]) -> io::Error {
+    Command::new(client).args(argv_tail).exec()
+}
+
 pub fn exec_node_replace(node_script: &Path, argv_tail: &[String]) -> io::Error {
-    let mut cmd = Command::new("node");
-    cmd.arg(node_script.as_os_str());
-    for a in argv_tail.iter() {
-        cmd.arg(a);
-    }
-    // execvp replaces the current process image. Returns only on error.
-    cmd.exec()
+    Command::new("node").arg(node_script).args(argv_tail).exec()
 }
 
 // [LAW:one-source-of-truth] Mirror of src/daemon/limits.ts — the daemon's ONE
@@ -58,7 +56,7 @@ pub fn exec_node_replace(node_script: &Path, argv_tail: &[String]) -> io::Error 
 // the graceful path always fires first. scripts/check-protocol.mjs fails the
 // build if these three drift from the TS side.
 const RSS_LIMIT_ENV: &str = "CC_CANDYBAR_RSS_LIMIT_MB";
-const DEFAULT_RSS_LIMIT_MB: u64 = 1024;
+const DEFAULT_RSS_LIMIT_MB: u64 = 2048;
 const HEAP_CAP_OVER_RSS: u64 = 2;
 
 // [LAW:parse-dont-validate] Mirror of limits.ts rssLimitMb/heapCapMb: absent →

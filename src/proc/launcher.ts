@@ -42,8 +42,8 @@ export const LAUNCH_CATEGORIES = [
   "install.lsregister",
   "install.pbcopy",
   "install.open",
-  // Asking the statusline command which bundle its client runs
-  // (src/install/record.ts), before the host bundle is recorded.
+  // Verify the installed entry, then ask configured statuslines where they
+  // lead after the host bundle has been recorded (src/install/record.ts).
   "install.statusline",
   "daemon-spawn",
   // A Muse feeder's delivery through the statusline client

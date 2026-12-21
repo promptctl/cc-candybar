@@ -192,9 +192,7 @@ function build(src: string, withDefault: boolean) {
   };
 }
 
-const BUNDLED = `{ globals: { palette: '${THEME}' }, root: { h: ['directory', 'model'] } }`;
 
-describe("brandon-disclosure-43z — the bundled 🍫 → tab → picker chain", () => {});
 
 // Two accordion groups on one shared key; the open one has a VERTICAL body of
 // three rows, one of them a nested horizontal row.

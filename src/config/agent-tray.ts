@@ -25,8 +25,8 @@ export function agentTray(prefix: string): {
     // is the tray's.
     template:
       STARTABLE_AGENTS.map(
-        ({ id, displayName }) =>
-          `{{ action "${action(id)}" "▶ ${displayName}" }}`,
+        ({ id, definition }) =>
+          `{{ action "${action(id)}" "▶ ${definition.displayName}" }}`,
       ).join(" ") + `{{ with .${LAUNCH_UNAVAILABLE} }} {{ . }}{{ end }}`,
     actions: Object.fromEntries(
       STARTABLE_AGENTS.map(({ id }) => [action(id), { launch: id }]),

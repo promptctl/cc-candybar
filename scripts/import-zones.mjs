@@ -55,6 +55,7 @@ const ZONE_ROWS = {
   "package.json": "shared",
   // The platforms the native client is built and published for, data too.
   "npm/platforms.json": "shared",
+  "schema/cc-candybar.schema.json": "shared",
   "src/": "rest",
   "src/index.ts": "root",
   // The renderer process's composition root, the counterpart of the daemon's.
@@ -152,7 +153,7 @@ const exemptions = {
   "design-docs/peer-exploration/5-landscape/explorer/": "The independently built design explorer has its own package, generated examples and TypeScript project.",
   "docs/design/probes/": "Standalone design experiments, outside the application's dependency graph.",
   "vendor/cc-extra/": "Vendored upstream package maintained by scripts/vendor-cc-extra.mjs.",
-  "bin/cc-candybar": "Extensionless Node shim exercised as both a packaged ES module and a staged CommonJS entry.",
+  "bin/cc-candybar": "POSIX launcher for the installed command and the package installer.",
 };
 
 const ownershipRows = Object.entries(ZONE_ROWS).map(([row, zone]) => ({ row, zone }));

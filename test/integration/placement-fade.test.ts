@@ -12,6 +12,7 @@ import { unscriptedRuns } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { composeBar, plainOf, textOf, type Frame as DrawnFrame, type Run } from "../../src/render/frame";
 import { selectionFor } from "../../scripts/lib/draw-fixtures/selection";
 import {
+  contrastRatio,
   DEFAULT_TERMINAL_THEME,
   RichText,
   resolveColorRef,
@@ -31,6 +32,8 @@ import type { ValidatedConfig } from "../../src/config/dsl-types";
 import { SessionEffects, type RowItem } from "../../src/render/effect";
 import { framed, surfaceRecord } from "../helpers/frames";
 import { drawnChars, shown } from "../helpers/seams";
+import { truecolorOf } from "../helpers/truecolor";
+import { TEXT_MIN_CONTRAST } from "../../src/themes/decor";
 import { segmentRow, type RenderedLine } from "../../src/dsl/node-registry";
 import {
   decidedEffect,
@@ -108,16 +111,12 @@ function renderer(
     session,
     // The palette the latest render wore.
     palette: () => drawn().look!.palette,
-    render: (...args: Parameters<typeof draw>): DrawnFrame => draw(...args).frame,
-    warnings: (...args: Parameters<typeof draw>) => draw(...args).warnings,
-    dispose: () => registry.dispose(),
-  };
-  function draw(
+    render: (
       { shown, when }: Frame,
       effects: SessionEffects<RenderedLine>,
       selection: { transitions?: boolean; bar?: EffectName; drawingRenderer?: Renderer } = {},
-    ) {
-    return drawPayload(
+    ): DrawnFrame =>
+      drawPayload(
         cfg,
         compiled,
         store,
@@ -133,8 +132,9 @@ function renderer(
             [PER_RENDERER.transitions.key(selection.drawingRenderer ?? LANELESS)]: selection.transitions,
           }),
         }),
-      );
-  }
+      ).frame,
+    dispose: () => registry.dispose(),
+  };
 }
 
 // Each screen cell of a line: its glyph and the look it is drawn in.
@@ -544,6 +544,17 @@ describe("a session's state revision moves with every change to it, whoever writ
   });
 });
 
+// The glyphs of the label "Tests ✓" as a terminal draws them: the run of drawn
+// glyphs that spell it, not the powerline edges around its segment. A space
+// draws no glyph, so the label is read without its space.
+function labelOf(frame: DrawnFrame) {
+  const glyphs = drawnChars({ rows: frame.rows.slice(0, 1) }).filter(({ ch }) => ch.trim() !== "");
+  const label = [..."Tests✓"];
+  const at = glyphs.findIndex((_, i) => glyphs.slice(i, i + label.length).map(({ ch }) => ch).join("") === "Tests✓");
+  if (at < 0) throw Error(`The frame prints no label "Tests ✓": ${glyphs.map(({ ch }) => ch).join("")}`);
+  return glyphs.slice(at, at + label.length);
+}
+
 test.each([
   '{{ webSignal "tests" (printf "%v" .shown) }}',
   '{{ if .shown }}{{ webTrace "7" "tests" "pass" }}{{ end }}',
@@ -573,27 +584,17 @@ test.each([
     expect(composeBar(changed)).not.toBe(composeBar(halfway));
     expect(composeBar(halfway)).not.toBe(composeBar(settled));
     expect(composeBar(settled)).toBe(composeBar(base));
+    // [LAW:verifiable-goals] The label stays readable through the light: each of
+    // its glyphs clears the text floor at the change, mid-fade and at rest.
+    for (const frame of [changed, halfway, settled]) {
+      const label = labelOf(frame);
+      expect(label.map(({ ch }) => ch).join("")).toBe("Tests✓");
+      for (const { fg, bg } of label)
+        expect(contrastRatio(truecolorOf(shown(fg)), truecolorOf(shown(bg)))).toBeGreaterThanOrEqual(TEXT_MIN_CONTRAST);
+    }
     expect(settled.nextChange).toBe(Infinity);
     expect(draw(3, true).rows).toEqual(settled.rows);
     expect(composeBar(draw(4, false, false))).toBe(composeBar(base));
-  } finally {
-    view.dispose();
-  }
-});
-
-test.each([
-  ['{{ webTrace "7" "tests" "pass" }}', ["tests"]],
-  ['{{ webTrace "7" "tests" "pass" }}{{ webSignal "tests" "1" }}', []],
-])("a webTrace whose target no webSignal names is a warning — %s", (mark, missing) => {
-  const cfg = parseAndValidate("<reading>", `{
-    variables: { shown: { kind: "input", path: "shown", type: "boolean", default: false } },
-    segments: { result: { template: '${mark}Tests ✓' } },
-    root: "result",
-  }`, undefined, DEFAULT_DSL_CONFIG);
-  const view = renderer(cfg);
-  try {
-    const warnings = view.warnings({ shown: true, when: at(0) }, new SessionEffects<RenderedLine>("s"), { drawingRenderer: "juiced" });
-    expect(warnings.flatMap((w) => (w.kind === "trace" ? [w.target] : []))).toEqual(missing);
   } finally {
     view.dispose();
   }

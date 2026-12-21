@@ -2,21 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { eventually } from "./test-end";
-import { sendDaemonRequest } from "./daemon-request";
-import { PROTOCOL_VERSION } from "../../src/daemon/foundations/protocol";
-import type { StatsSnapshot } from "../../src/daemon/foundations/stats-snapshot";
 import {
   manifestOf,
   rendererAssetName,
   RUNTIME_MANIFEST,
 } from "../../src/install/renderer-asset";
-
-// [LAW:effects-at-boundaries] Only pnpm test:webkit opts into covering the
-// desktop. TestDisplay.swift checks the same opt-in at native entry points.
-export const testWithVisiblePanels =
-  process.platform === "darwin" && process.env.CANDYBAR_VISIBLE_PANEL_TESTS === "1"
-    ? test
-    : test.skip;
 
 export function stageBundle(root: string): string {
   const bundle = path.join(root, "dist", "index.mjs");
@@ -32,14 +22,6 @@ export function stageBundle(root: string): string {
   ])
     fs.copyFileSync(path.resolve("dist", name), path.join(root, "dist", name));
   return bundle;
-}
-
-export interface TestTerminalPlacement {
-  dx: number;
-  dy: number;
-  columns: number;
-  rows: number;
-  state: "visible" | "covered" | "hidden";
 }
 
 type ProbeReply =
@@ -84,8 +66,9 @@ export function stagePanel(root: string, extraProbe = "") {
       window.receiveWindow = command => {
         if (command.kind === 'attachPanel') {
           window.testAttachments.set(command.session, command);
-          openingAttachment = command.attachment;
         }
+        if (command.kind === 'panelState' && command.state === 'covered') openingAttachment = command.attachment;
+        if (command.kind === 'panelState' && ['unavailable','hidden'].includes(command.state)) window.testChildWindows.delete(command.attachment);
         if (command.kind === 'detachPanel') window.testChildWindows.delete(command.attachment);
         try { return receive(command); }
         finally { openingAttachment = undefined; }
@@ -117,12 +100,11 @@ export function stagePanel(root: string, extraProbe = "") {
       | "reference"
       | "painted"
       | "opener"
-      | "child"
-      | TestTerminalPlacement,
+      | "show" | "hide" | "children" | "owner"
+      | "child",
   ): Promise<unknown> => {
     let value: unknown;
-    const probeOperation =
-      typeof operation === "object" ? "placeTerminal" : (operation ?? "opener");
+    const probeOperation = operation ?? "opener";
     // [LAW:effects-at-boundaries] The hidden child may suspend evaluation; run JavaScript reads in the opener and pass child-realm objects explicitly.
     const probeScript =
       probeOperation === "opener"
@@ -145,8 +127,7 @@ export function stagePanel(root: string, extraProbe = "") {
             id,
             marker,
             script: probeScript,
-            operation: probeOperation,
-            ...(typeof operation === "object" ? { placement: operation } : {}),
+            operation: probeOperation === "owner" ? "opener" : probeOperation,
           }),
         );
         fs.renameSync(request + ".new", request);
@@ -186,54 +167,4 @@ export function stagePanel(root: string, extraProbe = "") {
     return value;
   };
   return { assets, bundle, probe };
-}
-
-// [LAW:single-enforcer] Only the cover and recovery probes need a second
-// process to obscure the fixture terminal in WindowServer.
-export function stagePanelWithCover(root: string, extraProbe: string) {
-  const panel = stagePanel(root, extraProbe);
-  execFileSync("swiftc", [
-    "bar-window-native/tests/TestDisplay.swift",
-    "bar-window-native/tests/cover/main.swift",
-    "-o",
-    path.join(root, "bin", "fixture-cover"),
-  ]);
-  fs.writeFileSync(path.join(panel.assets, "fixture-terminal"), "");
-  return panel;
-}
-
-// A busy renderer may miss the public status command's bounded reply at a
-// menu or geometry change. Begin the paint interval with its actual counters.
-export async function windowStats(
-  socket: string,
-  receivedLate?: (renderer: string) => Promise<boolean>,
-): Promise<StatsSnapshot> {
-  let snapshot: StatsSnapshot | undefined;
-  let waiting = "renderer counters";
-  await eventually(
-    async () => {
-      const reply = await sendDaemonRequest(socket, {
-        v: PROTOCOL_VERSION,
-        kind: "stats",
-      });
-      if (!reply.ok || !("stats" in reply)) throw Error(JSON.stringify(reply));
-      for (const renderer of reply.stats.renderers) {
-        if (
-          renderer.process.kind === "not-running" ||
-          renderer.stats.kind !== "failed"
-        )
-          continue;
-        waiting = renderer.name + ": " + renderer.stats.reason;
-        if (renderer.stats.reason.startsWith("no answer within ")) {
-          if (await receivedLate?.(renderer.name)) continue;
-          return false;
-        }
-        throw Error(waiting);
-      }
-      snapshot = reply.stats;
-      return true;
-    },
-    () => waiting,
-  );
-  return snapshot!;
 }

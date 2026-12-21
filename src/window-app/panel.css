@@ -5,7 +5,22 @@
 }
 :root { color-scheme: dark light; }
 * { box-sizing: border-box; }
-html, body, main { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+html, body { width: 100%; height: 100%; margin: 0; }
+html { overflow: hidden; }
+/* [LAW:one-source-of-truth] The body is the viewport: the rows Claude printed.
+ * It scrolls over the bar, which is the content: every fitted row at the
+ * terminal's cell height, whatever the viewport holds of them. The viewport's
+ * spare rows lie above the bar, so the bar's own box is its rows and nothing
+ * else. Both anchor what is positioned inside them, so an overlay moves with
+ * the rows it covers. */
+body {
+  position: relative; display: flex; flex-direction: column;
+  overflow-x: hidden; overflow-y: auto;
+}
+main {
+  position: relative; display: flex; flex-direction: column;
+  flex: none; margin-top: auto; width: 100%; overflow: hidden;
+}
 main, .handoff {
   background: Canvas; color: CanvasText;
   font-family: "Candybar Powerline", Menlo, monospace;
@@ -13,11 +28,7 @@ main, .handoff {
 }
 .handoff { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
 body[data-switching] > main { opacity: 0; }
-/* The prompt and the last statusline row stay put as menus change above them. */
-main { display: flex; flex-direction: column; overflow-y: auto; }
 .row { flex: none; height: 1lh; overflow: hidden; }
-/* Spare rows go above the menu. An oversized menu can still scroll to its first row. */
-main > .row:first-child { margin-top: auto; }
 #prism-wake {
   position: fixed; inset: 0; width: 100%; height: 100%;
   pointer-events: none;

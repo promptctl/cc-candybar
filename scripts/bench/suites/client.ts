@@ -166,6 +166,6 @@ export const CLIENTS: readonly Benchmark[] = [
   client(
     "client.node",
     "the node client (what runs where no native client is staged), spawned as Claude Code spawns it, drawing a settled session",
-    () => ({ bin: process.execPath, args: [BUNDLED_CLIENT_SHIM], facts: {} }),
+    () => ({ bin: BUNDLED_CLIENT_SHIM, args: [], facts: {} }),
   ),
 ];

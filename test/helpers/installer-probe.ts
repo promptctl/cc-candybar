@@ -1,5 +1,13 @@
 import path from "node:path";
+import fs from "node:fs";
+import {
+  parseClaudeSettings,
+  readClaudeSettingsText,
+} from "../../src/claude-settings-read";
 import { printedBundle, PRINT_BUNDLE_ENV } from "../../src/cli-flags";
+import { checkStatusLines } from "../../src/install/record";
+import { installTargetsFor, presentTargets } from "../../src/install/targets";
+import type { RecordWorld } from "../../src/install/world";
 import type { LaunchOpts } from "../../src/proc/launcher";
 
 import { fakeProbe, type FakeProbe } from "../../src/proc/process-probe-fake";
@@ -19,4 +27,19 @@ export function stagedClientOutput(opts: LaunchOpts): string {
     opts.environment[PRINT_BUNDLE_ENV] === "1"
     ? printedBundle(path.resolve(path.dirname(opts.bin), "../dist/index.mjs"))
     : "";
+}
+
+// Exercise the real command probes in a fixture with settings already in
+// place. Publication and the host record are tested by the installer suite.
+export async function checkConfiguredClients(bundle: string, world: RecordWorld) {
+  const targets = presentTargets(installTargetsFor(world)).map((target) => {
+    const file = target.settingsFile;
+    const text = readClaudeSettingsText(file);
+    const level =
+      text === null
+        ? null
+        : target.level(file, parseClaudeSettings(file, text).document);
+    return { target, statusLine: target.sessionStatusLine(level) };
+  });
+  return checkStatusLines(fs.realpathSync(bundle), targets, world);
 }

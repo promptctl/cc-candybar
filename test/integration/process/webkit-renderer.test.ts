@@ -24,15 +24,18 @@ import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../../helpers/test-end";
 
 (process.platform === "darwin" ? test : test.skip)(
-  "direct WebKit panels capture the displayed link and update the right session",
+  "direct WebKit panels release hidden documents and accept the displayed link in the right session",
   async () => {
     const root = testDir("ccb-direct-panel-");
-    const { bundle, probe } = stagePanel(root);
+    const { bundle, probe } = stagePanel(
+      root,
+      fs.readFileSync("test/fixtures/webkit-background-probe.js", "utf8"),
+    );
     const config = path.join(root, "panel.json");
     fs.writeFileSync(
       config,
       JSON.stringify({
-        globals: { renderer: "web" },
+        globals: { renderer: "web", nativeEngine: "webkit" },
         variables: {
           marker: { kind: "input", path: "model.display_name" },
           picked: { kind: "state", key: "picked", default: "untouched" },
@@ -49,7 +52,7 @@ import { eventually, testDir } from "../../helpers/test-end";
         segments: {
           mark: {
             template:
-              '{{ .marker }} {{ action "choose" "choose" }} {{ .picked }} {{ .trap }} {{ .shade.effective }}/{{ .settings.leftEndcap }}/{{ .settings.rightEndcap }} {{ if eq .hover "choose" }}over-item{{ end }}',
+              '{{ .marker }} {{ if eq .marker "returned" }}{{ action "markModified" "latest" }}{{ else }}{{ action "choose" "choose" }}{{ end }} {{ .picked }} {{ .trap }} {{ .shade.effective }}/{{ .settings.leftEndcap }}/{{ .settings.rightEndcap }} {{ if eq .hover "choose" }}over-item{{ end }}',
           },
         },
         root: { h: ["mark"] },
@@ -59,7 +62,7 @@ import { eventually, testDir } from "../../helpers/test-end";
       bin: process.execPath,
       args: daemonArgs(path.resolve("dist/index.mjs"), env),
     }));
-    const draw = (sid: string) => {
+    const draw = (sid: string, label = sid) => {
       const body = renderBody(sid, root, {}, [
         "cc-candybar",
         "--config",
@@ -71,12 +74,26 @@ import { eventually, testDir } from "../../helpers/test-end";
         env: { ...TEST_ENV, CC_CANDYBAR_NAME: "direct" },
         hookData: {
           ...body.hookData,
-          model: { id: "test", display_name: sid },
+          model: { id: "test", display_name: label },
         },
       });
     };
     const a = "alpha-private-bar",
       b = "beta-private-bar";
+    // This fixture has no real terminal to order in. Supply the native
+    // state transitions in the same task as each competing browser event.
+    const panel = (sid: string, script: string) =>
+      probe(
+        sid,
+        `
+        const work = opener.panelWork;
+        const views = () => work.views.get(marker);
+        const notices = () => work.notices.get(marker) ?? 0;
+        const state = state => opener.receiveWindow({
+          ...opener.testAttachments.get(marker), kind:"panelState", state, reason:""
+        });
+        ${script}`,
+      );
     // Compare the actual direct DOM to the published window frame used by
     // the legacy page, including styles and gesture roles. Close the
     // reference subscription before dispatching any pointer event.
@@ -131,7 +148,131 @@ import { eventually, testDir } from "../../helpers/test-end";
     };
     try {
       await draw(a);
+      const children = () => probe("", "", "children");
+      const show = (session: string) => probe(session, "", "show");
+      const hide = (session: string) => probe(session, "", "hide");
+      await show(a);
+      // A changed hook forces a request to the WebKit renderer. A cached
+      // answer here could pass even if the two event loops were shared.
+      const paint = probe(a, `
+        const start = performance.now();
+        opener.webkit.messageHandlers.paintStarted.postMessage("start");
+        while (performance.now() - start < 200) {}
+        return Date.now();
+      `, "child");
+      const started = path.join(root, "dist/bar-window/paint-started");
+      await eventually(() => fs.existsSync(started), "the child to enter its long paint");
+      const changed = await draw(a, "inside-paint");
+      const answered = Date.now();
+      expect(textOf(changed)).toContain("inside-paint");
+      expect(answered).toBeLessThan(Number(await paint));
+      await draw(a);
+      await panel(a, `work.empty.add("${b}"); return true;`);
       await draw(b);
+      await eventually(async () => (await probe(b, "return panelWork.views.has(marker)", "owner")) === true,
+        "initial measurement of the empty session");
+      expect(await children()).toEqual([a]);
+      // The first usable measurement must be possible without a child.
+      await probe(b, "panelWork.empty.delete(marker);panelWork.changed(marker);return true", "owner");
+      await eventually(() => fs.readFileSync(endpointOf(daemon.sockPath).log, "utf8").includes('panel sid="' + b + '" content rows=1'), "the first nonempty height");
+      expect(await children()).toEqual([a]);
+      const hiddenChanges = await probe(b, `
+        const work=panelWork, before=work.views.get(marker);
+        work.changed(marker);work.changed(marker);
+        return work.views.get(marker)-before;`, "owner");
+      expect(hiddenChanges).toBe(0);
+      await show(b);
+      expect(await children()).toEqual([a,b]);
+      // A returning picture keeps up with changes before it accepts input.
+      const changes = await panel(b, `
+        work.holding = true;
+        try {
+          const before=views();
+          state("covered");
+          work.changed(marker);work.changed(marker);
+          const pending=work.held.length;
+          work.flush();
+          await work.settled();
+          const current=views()-before;
+          state("ready");
+          return {pending,current,shown:views()-before};
+        } finally {
+          work.holding=false;
+          work.flush();
+        }`);
+      expect(changes).toEqual({pending:1,current:1,shown:1});
+      // Return during an unexpired hold. Neither the return nor a change
+      // in WebKit's document visibility can start a second full hold.
+      const deadlines = await panel(b, `
+        const clock = opener.performance, delays = [];
+        let time = clock.now();
+        Object.defineProperty(clock, "now", {configurable:true, value:()=>time});
+        const timer = window.setTimeout;
+        window.setTimeout = (fn, delay) => { delays.push(delay); return timer(fn, delay); };
+        try {
+          work.holds.set(marker, 10000);
+          work.changed(marker);
+          state("covered");
+          await work.settled();
+          time += 9000;
+          state("covered");
+          state("ready");
+          time += 400;
+          document.dispatchEvent(new Event("visibilitychange"));
+          return delays;
+        } finally {
+          window.setTimeout = timer;
+          delete clock.now;
+          work.holds.delete(marker);
+          work.changed(marker);
+        }`);
+      expect(deadlines).toEqual([1000, 600]);
+      // The reply can age while native orders the window in, even if the
+      // renderer never sends a second change notice.
+      const expired = await panel(b, `
+        const clock = opener.performance;
+        let time = clock.now();
+        Object.defineProperty(clock, "now", {configurable:true, value:()=>time});
+        try {
+          work.holds.set(marker, 40);
+          work.changed(marker);
+          state("covered");
+          await work.settled();
+          const seen = views();
+          time += 80;
+          work.holds.delete(marker);
+          await state("ready");
+          return [views()-seen,document.querySelector("main").dataset.phase];
+        } finally {
+          delete clock.now;
+          work.holds.delete(marker);
+        }`);
+      expect(expired).toEqual([1, "live"]);
+      // A one-millisecond hold can expire on every return trip. Force the
+      // panel clock past it on each read. End the short holds after three
+      // retries so a regression reports the excess reads instead of hanging.
+      const short = await panel(b, `
+        const clock = opener.performance;
+        let time = clock.now();
+        const seen = views();
+        Object.defineProperty(clock, "now", {configurable:true, value:()=>{
+          if (views()-seen > 3) work.holds.delete(marker);
+          return time += 2;
+        }});
+        try {
+          work.holds.set(marker, 1);
+          work.changed(marker);
+          await state("covered");
+          await work.settled();
+          const before = views();
+          await state("ready");
+          return [views()-before,document.querySelector("main").dataset.phase];
+        } finally {
+          delete clock.now;
+          work.holds.delete(marker);
+          work.changed(marker);
+        }`);
+      expect(short).toEqual([1, "live"]);
       const rest = await parity(a);
       await parity(b);
       expect(
@@ -153,7 +294,7 @@ import { eventually, testDir } from "../../helpers/test-end";
       );
       await probe(
         a,
-        "document.querySelector('main').dispatchEvent(new PointerEvent('pointerleave')); return true",
+        "document.documentElement.dispatchEvent(new PointerEvent('pointerleave')); return true",
       );
       const door =
         "Array.from(document.querySelectorAll('[role=button]')).find(el=>el.textContent.includes('🍫'))";
@@ -170,6 +311,13 @@ import { eventually, testDir } from "../../helpers/test-end";
       expect(await parity(a)).toBeGreaterThan(rest);
       expect(await probe(a, "return window.markNode.isConnected")).toBe(true);
       expect(await parity(b)).toBe(rest);
+      // An ordered-out menu loses its document. Its replacement still
+      // shows the scrolled rows and accepts the next press in sequence.
+      const offset = await probe(a, "document.body.scrollTop = 16; return document.body.scrollTop");
+      expect(offset).toBeGreaterThan(0);
+      await hide(a);
+      await show(a);
+      expect(await probe(a, "return document.body.scrollTop")).toBe(offset);
 
       // Reject a replay, a retired attachment, an old generation and an input
       // claiming the sibling's scope. The next genuine modified press is an
@@ -187,6 +335,41 @@ import { eventually, testDir } from "../../helpers/test-end";
         () => "the modified action to arrive once in the right session",
       );
       expect(textOf(await draw(b))).toContain("untouched clean");
+      await probe(b, `${choose}.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));return true;`);
+      await eventually(async () => textOf(await draw(b)).includes("plain clean"),"the previous document's first press");
+      await hide(b);
+      expect(await children()).toEqual([a]);
+      const before = await probe(b, "return panelWork.views.get(marker)", "owner");
+      expect(textOf(await draw(b, "returned"))).toContain("returned");
+      expect(await probe(b, "return panelWork.views.get(marker)", "owner")).toEqual(before);
+      // [LAW:no-ambient-temporal-coupling] Native must observe the current layout before accepting a press.
+      // Sequences belong to the attachment even across replacement documents.
+      await probe(b, `
+        const receive = window.receiveWindow;
+        const gate = new Promise(resolve => { window.allowReady = resolve; });
+        window.receiveWindow = message => {
+          if (message.session !== marker || message.state !== "ready") return receive(message);
+          window.receiveWindow = receive;
+          return gate.then(() => receive(message));
+        };
+        return true;`, "owner");
+      await show(b);
+      expect(await probe(b, "", "geometry")).toMatchObject({ acceptsInput: false });
+      await probe(b, "window.allowReady(); delete window.allowReady; return true", "owner");
+      await eventually(async () => {
+        const geometry = await probe(b, "", "geometry");
+        return !!geometry && typeof geometry === "object" &&
+          "acceptsInput" in geometry && geometry.acceptsInput === true;
+      }, "the native panel to accept input after the page is ready");
+      const revealed = await panel(b, `
+        const accepted = !document.querySelector('[data-action=markModified]')
+          .dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,button:0}));
+        return {accepted, draws:views()-${before}};`);
+      expect(revealed).toEqual({ accepted: true, draws: 1 });
+      await eventually(
+        async () => textOf(await draw(b)).includes("modified clean"),
+        "the control displayed immediately on reveal",
+      );
 
       const scope = (sid: string) =>
         `return opener.testAttachments.get('${sid}').attachment`;
@@ -198,7 +381,7 @@ import { eventually, testDir } from "../../helpers/test-end";
       );
       expect(await probe(a, "", "close")).toBe(true);
       await eventually(
-        async () => (await probe(a, scope(a))) !== previousA,
+        async () => (await probe(a, "return testAttachments.get(marker)?.attachment", "owner")) !== previousA,
         () => "a new attachment after child failure",
       );
       expect(await probe(b, scope(b))).toBe(previousB);

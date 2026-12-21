@@ -41,6 +41,7 @@ import type { Pointer } from "../click/gesture";
 import type { Change } from "../config/config-changes";
 import type { TmuxHint } from "../tmux-hint";
 import type { SlashLine } from "../claude-input/slash-line";
+import type { StartableAgentId } from "../agents/registry";
 import type { RepoAnswer } from "../config/loader/repo-gate";
 import type { RenderOrigin } from "../config-hint";
 import type { LayerRole } from "../config/layer-role";
@@ -540,7 +541,7 @@ export type Act = { readonly id: EffectId } & (
       // session's environment is the host's, so it never crosses the wire.
       readonly kind: "launch-agent";
       readonly session: SessionId;
-      readonly agent: string;
+      readonly agent: StartableAgentId;
       readonly pane: TmuxHint;
       readonly dir: string;
       readonly command: string;

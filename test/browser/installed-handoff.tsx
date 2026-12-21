@@ -2,6 +2,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { installedHandoff } from "../../src/window-app/handoff";
 import { FrameRows } from "../../src/window-app/rows";
+import { MotionLayer } from "../../src/window-app/motion";
 import { partKey } from "../../src/render/part";
 import type { PanelFrame } from "../../src/bar-window/panel-protocol";
 
@@ -9,11 +10,16 @@ import type { PanelFrame } from "../../src/bar-window/panel-protocol";
 // Advance only the child's clock. A slow launch can change no flight time.
 export function installed() {
   const child = document.createElement("iframe");
+  // The panel's viewport is the rows Claude printed, which the switch plays
+  // in. Here the bar fills it, and is as wide as it, as in the panel.
+  child.style.cssText = "width:240px;height:20px;border:0";
   document.body.append(child);
   const win = child.contentWindow!;
   const doc = win.document;
+  doc.body.style.margin = "0";
   const bar = doc.createElement("main");
-  bar.style.cssText = "width:240px;height:20px;font:14px/20px monospace";
+  // Positioned, so the motion layer's overlay lays over this bar, as in the panel.
+  bar.style.cssText = "position:relative;width:100%;height:20px;font:14px/20px monospace";
   doc.body.append(bar);
   const root = createRoot(bar);
   const rows = [
@@ -24,12 +30,24 @@ export function installed() {
           fg: "#f77c23",
           attrs: [],
           clickable: true,
-          [partKey]: { kind: "body" as const, key: "trip" },
+          [partKey]: { kind: "body" as const, key: "trip",
+            motion: {transitions: true, light: {kind:"fill" as const, fraction:0.6}} },
         },
       ],
     },
   ];
-  flushSync(() => root.render(<FrameRows rows={rows} />));
+  const render = (phase: "live" | "frozen") => flushSync(() => root.render(<>
+    <FrameRows rows={rows} />
+    <MotionLayer surface="panel" phase={phase} runs={rows[0]!.runs} />
+  </>));
+  render("live");
+  const meter = bar.querySelector("canvas")!;
+  const pixels = meter.toDataURL();
+  if (!meter.getContext("2d")!.getImageData(0, 0, meter.width, meter.height).data.some(x => x))
+    throw Error("Expected a painted meter before departure");
+  render("frozen");
+  if (bar.querySelector("canvas")?.toDataURL() !== pixels)
+    throw Error("The hold lost the departing meter");
   const frame = (revision: number): PanelFrame => ({
     kind: "frame",
     revision,
@@ -78,6 +96,8 @@ export function installed() {
     (_seed, reason) => outcomes.push(reason),
   );
   const stage = () => doc.querySelector<HTMLElement>(".handoff");
+  // The copies of the departing bar carry their own, still meter canvas.
+  const flight = () => stage()?.querySelector<HTMLCanvasElement>("canvas:not(main canvas)")?.toDataURL();
   function play(wait: number) {
     player.update({ direction: "hold", seed: 44 });
     player.update({ direction: "juiced", seed: 44, frame: frame(1) });
@@ -88,9 +108,11 @@ export function installed() {
     player.present();
     if (!stage() || player.terminalControl(19, 10))
       throw Error("Missing source or early input");
+    if (stage()!.querySelector<HTMLCanvasElement>("main canvas")?.toDataURL() !== pixels)
+      throw Error("The departing drawing lost its meter");
     const samples = [100, 160, 210].map((ms) => {
       tick(ms);
-      return stage()!.querySelector("canvas")!.toDataURL();
+      return flight();
     });
     if (new Set(samples).size < 2)
       throw Error("No airborne material in the panel");
@@ -139,7 +161,7 @@ export function installed() {
   if (player.webControl("trip")) throw Error("Early graphical control");
   tick(1450);
   if (!player.webControl("trip")) throw Error("Landed button still disabled");
-  bar.style.width = "210px";
+  child.style.width = "210px";
   player.present();
   if (next || stage() || outcomes.at(-1) !== "resized")
     throw Error("Abandoned resize drawing");
@@ -147,7 +169,7 @@ export function installed() {
   player.update({ direction: "web", seed: 53, frame: frame(2) });
   if (next || stage() || outcomes.at(-1) !== "motion disabled")
     throw Error("Animated disabled switch");
-  bar.style.width = "240px";
+  child.style.width = "240px";
   view.transitions = true;
   view.switchAnimation = "off";
   player.update({direction:"juiced", seed:54, frame:frame(4)});
@@ -157,7 +179,7 @@ export function installed() {
   tick(100);
   tick(160);
   tick(210);
-  const other = stage()?.querySelector("canvas")?.toDataURL();
+  const other = flight();
   if(!other || other === fast[2]) throw Error("Shatter reused the lettering flight");
   tick(7000);
   if (next || outcomes.at(-1)!=="complete") throw Error("Shatter never finished");
