@@ -53,8 +53,8 @@ importers:
         specifier: ^0.17.0
         version: 0.17.0
       '@promptctl/rich-js':
-        specifier: ^0.36.0
-        version: 0.36.0(@promptctl/go-template-js@0.17.0)(mobx@7.0.6)
+        specifier: ^0.37.0
+        version: 0.37.0(@promptctl/go-template-js@0.17.0)(mobx@7.0.6)
       '@semantic-release/changelog':
         specifier: ^6.0.3
         version: 6.0.3(semantic-release@25.0.3(typescript@5.9.3))
@@ -1134,8 +1134,8 @@ packages:
     resolution: {integrity: sha512-6BFOlpHbseSsEJ432ikHVZLGg+blLFsSDJMR6+biEJoKshVRw+YR9loW3wu62tCtmHLnPw6jsSo4Kr3g6m6BwA==}
     engines: {node: '>=20.19.0'}
 
-  '@promptctl/rich-js@0.36.0':
-    resolution: {integrity: sha512-z9HsdSkgPwSU2jC5XOUhV4BdOSUPagZ42BTs6fJEoI8zVnJeRHnduCklMrlY6dxCxkHKd0qI+hHtW9ngFsEmjA==}
+  '@promptctl/rich-js@0.37.0':
+    resolution: {integrity: sha512-aSzoiOf3prPr/aj1Ni4TmbvSCOaywhBVUiqlS0zDYexVkt6Q0p2k/lDcG9YCwPVd9FUMHfYZpvPhaundsF+Dzw==}
     engines: {node: '>=20'}
     peerDependencies:
       '@promptctl/go-template-js': ^0.16.0 || ^0.17.0
@@ -4738,7 +4738,7 @@ snapshots:
     dependencies:
       '@noble/hashes': 2.2.0
 
-  '@promptctl/rich-js@0.36.0(@promptctl/go-template-js@0.17.0)(mobx@7.0.6)':
+  '@promptctl/rich-js@0.37.0(@promptctl/go-template-js@0.17.0)(mobx@7.0.6)':
     dependencies:
       unicode-segmenter: 0.17.3
     optionalDependencies:
