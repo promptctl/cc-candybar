@@ -95,14 +95,15 @@ JS
 
 # [LAW:no-ambient-temporal-coupling] Claude polls again while the daemon
 # starts or the first draw compiles. This one-shot caller supplies those ticks.
-# The CLI reports both states on stdout with a successful exit (outcome-plan.ts).
+# The CLI reports both states on stdout with a successful exit, as the last
+# line under its backup statusline (outcome-plan.ts).
 render_config() {
     local file="$1" payload frame="" deadline=$((SECONDS + 15))
     payload="$(sample_json)" || return
     while ((SECONDS < deadline)); do
         frame="$(cd "${REPO}" && "${CLIENT[@]}" --config-only="${file}" <<<"${payload}")" || return
         case "$frame" in
-            ""|$'\033[1mCandybar · waiting for daemon…\033[0m'|$'\033[1mCandybar timed out\033[0m · tail -n 40 '*) sleep 0.1 ;;
+            ""|*$'\033[1mCandybar · waiting for daemon…\033[0m'|*$'\033[1mCandybar timed out\033[0m · tail -n 40 '*) sleep 0.1 ;;
             *) printf '%s\n\n' "$frame"; return 0 ;;
         esac
     done

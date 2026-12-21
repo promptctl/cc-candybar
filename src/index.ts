@@ -44,6 +44,7 @@ import { shellWord, singleQuoted } from "./shell-word.js";
 import { runPlugin } from "./plugin-install";
 import { obtainDaemonKick } from "./daemon/acquire";
 import { planAfterKick, planOutcome } from "./outcome-plan";
+import { formatBackupStatusline } from "./render/backup-statusline";
 import { HELP_TEXT } from "./help-text";
 import {
   ATTACH_BUN,
@@ -361,8 +362,9 @@ echo '{"session_id":"test-session","workspace":{"project_dir":"/path/to/project"
 
     // [LAW:one-source-of-truth] The daemon chooses the session's renderer. The
     // statusline client forwards stdin to the daemon and prints its frame.
-    // While the daemon is starting or a reply is overdue, the client can
-    // report transport status without gathering or rendering session data.
+    // On a tick that gets no frame, the client reports the transport's status
+    // under a backup row drawn from this hook alone
+    // (src/render/backup-statusline.ts), gathering nothing else.
     //
     // Terminal dimensions and client identity belong to this tick. The host
     // can derive the other hints from the environment it holds for the session.
@@ -407,7 +409,13 @@ echo '{"session_id":"test-session","workspace":{"project_dir":"/path/to/project"
     if (plan.debug !== null) {
       debug(plan.debug);
     }
-    await exitWith({ stdout: plan.output, stderr: "", code: 0 });
+    // [LAW:single-enforcer] The one place a failure's line meets its backup
+    // row. An answered tick writes the bar alone, so it draws no row.
+    const stdout =
+      outcome.kind === "ok"
+        ? plan.output
+        : `${formatBackupStatusline(hookData)}${plan.output}`;
+    await exitWith({ stdout, stderr: "", code: 0 });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     // [LAW:no-silent-failure] Named for what was running: a subcommand whose

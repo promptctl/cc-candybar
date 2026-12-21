@@ -30,16 +30,25 @@ pub fn format_waiting_glyph() -> String {
     format!("{BOLD}{WAITING_FOR_DAEMON}{RESET}\n")
 }
 
-pub fn format_timeout_glyph(saved_frame: Option<&str>, xdg_state_home: Option<&OsStr>) -> String {
+pub fn format_timeout_glyph(xdg_state_home: Option<&OsStr>) -> String {
     // [LAW:effects-at-boundaries] Keep the log command runnable without the
     // daemon. The shell expands the user's path when they run it.
     let command = match xdg_state_home {
         Some(value) if !value.is_empty() => XDG_LOG_COMMAND,
         _ => DEFAULT_LOG_COMMAND,
     };
-    let frame = saved_frame.unwrap_or_default().trim_end_matches('\n');
-    let separator = if frame.is_empty() { "" } else { "\n" };
-    format!("{frame}{separator}{BOLD}{RENDER_TIMED_OUT}{RESET} · {command}\n")
+    format!("{BOLD}{RENDER_TIMED_OUT}{RESET} · {command}\n")
+}
+
+// [LAW:single-enforcer] A failure's line under the rows the tick has to show
+// (the session's saved frame or the backup statusline): the one join, so no
+// failure's line is written without them. The rows end at the last one they
+// drew, however many newlines follow it, so the line is the next row down;
+// with no rows it stands alone.
+pub fn under_rows(rows: &str, line: &str) -> String {
+    let drawn = rows.trim_end_matches('\n');
+    let separator = if drawn.is_empty() { "" } else { "\n" };
+    format!("{drawn}{separator}{line}")
 }
 
 // [LAW:one-type-per-behavior] Mirrors formatHostBundleGlyph in
@@ -168,7 +177,7 @@ fn neutralized(ch: char) -> bool {
 
 // Sanitize controls to spaces, collapse whitespace runs to one space, trim
 // both ends — one pass, mirroring the TS sanitizeText.
-fn sanitize(s: &str) -> String {
+pub(crate) fn sanitize(s: &str) -> String {
     let mut sanitized = String::new();
     let mut gap = false;
     for raw in s.chars() {
@@ -194,6 +203,15 @@ mod tests {
 
     const OPEN: &str = "\x1b[48;2;200;40;40m\x1b[38;2;255;255;255m";
     const TAIL: &str = "\x1b[0m\n";
+
+    #[test]
+    fn a_line_is_the_row_under_the_last_drawn_one() {
+        for rows in ["row", "row\n", "row\n\n"] {
+            assert_eq!(under_rows(rows, "line\n"), "row\nline\n", "{rows:?}");
+        }
+        assert_eq!(under_rows("a\nb\n", "line\n"), "a\nb\nline\n");
+        assert_eq!(under_rows("", "line\n"), "line\n");
+    }
 
     // The bytes test/integration/host-bundle-record.test.ts holds the Node client to.
     #[test]
