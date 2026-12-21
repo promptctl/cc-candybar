@@ -2,53 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1219",
-      "ref": "refs/pull/1219/merge",
-      "sha": "3777021ff3175669d1b48eaaa0821b0a00e8bf48",
-      "timestamp": "2026-12-21T19:46:18.046Z",
-      "commits": [
-        {
-          "sha": "3777021ff3175669d1b48eaaa0821b0a00e8bf48",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T19:44:39Z",
-          "message": "Merge 73cc72ed53f2049ee553bb012f3a072e2c29448e into 07eaed989d20b6811b18a9446b8cbd3a1151c105\n"
-        },
-        {
-          "sha": "73cc72ed53f2049ee553bb012f3a072e2c29448e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T12:44:21-07:00",
-          "message": "fix(motion): measure attachments and contact on the same step boundary\n"
-        },
-        {
-          "sha": "d82d3eb6f15b6937763636cd71676f1a9bae7779",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T12:32:10-07:00",
-          "message": "fix(motion): capture joint frames and derive sample membership from the transfer\n"
-        },
-        {
-          "sha": "54848b647708a70d8b17fa79bb83d5eeb788994e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T12:19:56-07:00",
-          "message": "feat(motion): release the Crosswind tow and measure physical contact\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "07eaed989d20b6811b18a9446b8cbd3a1151c105",
-      "timestamp": "2026-12-21T19:10:43.897Z",
+      "sha": "72665dba2d2e0dd772e0a174570cdfc3e100f896",
+      "timestamp": "2026-12-21T19:55:13.304Z",
       "commits": [
         {
-          "sha": "07eaed989d20b6811b18a9446b8cbd3a1151c105",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-21T19:08:19Z",
-          "message": "chore(release): set `package.json` to 1.309.0\n\n## [1.309.0](https://github.com/promptctl/cc-candybar/compare/v1.308.1...v1.309.0) (2026-12-21)\n\n### Features\n\n* **motion:** ship Crosswind through two live layouts ([#1218](https://github.com/promptctl/cc-candybar/issues/1218)) ([e71db0d](https://github.com/promptctl/cc-candybar/commit/e71db0d9c14140e1dc39ffbfbde3327703d8e617))\n"
+          "sha": "72665dba2d2e0dd772e0a174570cdfc3e100f896",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T12:53:45-07:00",
+          "message": "feat(motion): release the Crosswind tow and measure physical contact (#1219)\n\n* feat(motion): release the Crosswind tow and measure physical contact\n\n* fix(motion): capture joint frames and derive sample membership from the transfer\n\n* fix(motion): measure attachments and contact on the same step boundary"
         }
       ]
     }
