@@ -1,8 +1,8 @@
+import { animatePanel } from "../../src/window-app/animation-scheduler";
 import {
-  animatePanel,
   nextAnimationSchedule,
   scheduleAnimation,
-} from "../../src/window-app/animation-scheduler";
+} from "../../src/render/animation-scheduler";
 
 test("a ready native panel samples by timer when WebKit hides its child document", () => {
   expect(nextAnimationSchedule("hidden", 0)).toEqual({

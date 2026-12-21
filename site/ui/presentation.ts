@@ -1,5 +1,5 @@
 import { cellLen } from "@promptctl/rich-js";
-import { scheduleAnimation, type AnimationClock } from "../../src/window-app/animation-scheduler";
+import { scheduleAnimation, type AnimationClock } from "../../src/render/animation-scheduler";
 import { cssColors } from "../../src/render/picture";
 import { nothing } from "../../src/utils/nothing";
 import type { Display } from "../guide-api";

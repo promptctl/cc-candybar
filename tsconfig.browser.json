@@ -3,14 +3,19 @@
   "compilerOptions": {
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
+    "paths": {
+      "@promptctl/motion": ["./src/motion/index.ts"],
+      "@promptctl/motion/rich": ["./src/motion/rich.ts"],
+      "@promptctl/motion/mobx": ["./src/motion/mobx.ts"]
+    },
     "types": []
   },
   "include": [
-    "src/window-app/**/*", "site/ui/**/*",
+    "src/window-app/**/*", "site/ui/**/*", "src/motion/**/*", "examples/crosswind/**/*",
     "test/browser/**/*",
     "scripts/bar-web/**/*.js", "scripts/bar-web/**/*.jsx",
     "scripts/bar-web/**/*.mjs", "scripts/bar-web/**/*.cjs",
     "scripts/bar-web/**/*.d.ts", "scripts/bar-web/**/*.d.mts", "scripts/bar-web/**/*.d.cts"
   ],
-  "exclude": ["node_modules", "dist"]
+  "exclude": ["node_modules", "dist", "examples/crosswind/dist"]
 }

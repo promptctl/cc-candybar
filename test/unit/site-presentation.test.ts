@@ -1,4 +1,4 @@
-import type { AnimationClock } from "../../src/window-app/animation-scheduler";
+import type { AnimationClock } from "../../src/render/animation-scheduler";
 import type { PanelRun } from "../../src/render/picture";
 import { animateWindow, paintWindow, type InkedBar } from "../../site/ui/presentation";
 

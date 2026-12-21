@@ -1,0 +1,68 @@
+import { useState, useSyncExternalStore } from "react";
+import { flexSlots, type LayoutHost, type Source, type View } from "@promptctl/motion";
+import { richStrip } from "@promptctl/motion/rich";
+import type { Station } from "./station.js";
+
+function useReading<T>(source:Source<T>) {
+  return useSyncExternalStore(source.subscribe,source.get);
+}
+
+function Status({view}:{view:View}) {
+  const status=useReading(view.status);
+  const moving=useSyncExternalStore(view.frame.subscribe,()=>view.frame.get().awake);
+  if(status.state==="stale") return <span role="alert">{String(status.cause)}</span>;
+  const text=status.state==="current" ? (moving?"In motion":"At rest") : status.state;
+  return <span className="activity" data-awake={status.state==="current"?moving:undefined}>{text}</span>;
+}
+
+function Layout({app, name, layout, id}:{app:Station;name:string;layout:(root:HTMLElement)=>LayoutHost;id:string}) {
+  const [view,setView] = useState<View>();
+  const [attach]=useState(()=> (node:HTMLDivElement|null)=>{
+    if(!node) return;
+    const mounted=app.open(layout(node));
+    setView(mounted);
+    return ()=>mounted.dispose();
+  });
+  return <section className="instrument" id={id}>
+    <header><h2>{name}</h2>{view && <Status view={view}/>}</header>
+    <div className="track"><div className="mount" ref={attach}/></div>
+  </section>;
+}
+
+export function StationPanel({app}:{app:Station}){
+  const fill=useReading(app.filled);
+  const row=useReading(app.row);
+  const [width,setWidth]=useState(100);
+  const present=row.includes(app.shuttle);
+  return <main>
+    <div className="brand"><span><b>↳</b> CANDYBAR &nbsp;/&nbsp; MOTION LAB</span><span>F03 &nbsp;·&nbsp; 0.1.0</span></div>
+    <div className="title">
+      <div><p className="eyebrow">Sample transfer station</p><h1>Crosswind</h1></div>
+      <p>Grab the amber sample by a corner. Send it to inspection, then change the fill or move a control before it settles.</p>
+    </div>
+    <div className="bench">
+      <div className="views">
+        <div className="scale" aria-hidden="true"><span>00</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+        <Layout app={app} name="RichJS strip" id="strip" layout={richStrip}/>
+        <div style={{width:width+"%"}} className="panel-size">
+          <Layout app={app} name="React panel" id="panel" layout={flexSlots}/>
+        </div>
+        <div className="message"><span>Latest</span><output>{useReading(app.last)}</output></div>
+      </div>
+      <aside>
+        <h2>Interventions</h2>
+        <label>Sample fill <output>{fill}%</output>
+          <input type="range" min="0" max="99" value={fill} onChange={event=>app.fill(event.currentTarget.valueAsNumber)}/>
+        </label>
+        <label>Panel width <output>{width}%</output>
+          <input type="range" min="25" max="100" value={width} onChange={event=>setWidth(event.currentTarget.valueAsNumber)}/>
+        </label>
+        <button disabled={!present} onClick={app.transfer}>Swap destinations <span>⇄</span></button>
+        <button disabled={!present} onClick={app.strike}>Double push <span>×2</span></button>
+        <button onClick={app.insert}>{row.includes(app.tag)?"Remove":"Insert"} QC tag <span>↕</span></button>
+        <button onClick={app.toggle}>{present?"Remove":"Restore"} sample <span>{present?"−":"+"}</span></button>
+      </aside>
+    </div>
+    <footer>One sample in two layouts. Both receive the same commands. Dragging affects only the view you touch.</footer>
+  </main>;
+}

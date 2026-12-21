@@ -1,6 +1,6 @@
 import { useMemo, useContext, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { mountPrismWake } from "../../src/window-app/prism-wake";
-import type { AnimationClock } from "../../src/window-app/animation-scheduler";
+import type { AnimationClock } from "../../src/render/animation-scheduler";
 import { bodyOf } from "../../src/render/part";
 import { MotionLayer } from "../../src/window-app/motion";
 import { useWindowPreview } from "../../src/window-app/preview";

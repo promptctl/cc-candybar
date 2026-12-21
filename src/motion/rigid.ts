@@ -1,0 +1,246 @@
+import R from "@dimforge/rapier2d-compat";
+import {
+  pixelsPerMetre,
+  scale,
+  difference,
+  sameGeometry,
+  type Slot,
+  type Point,
+} from "./geometry.js";
+import {
+  combinedLoad,
+  subdivisions,
+  type Spring,
+  type BodyState,
+} from "./loads.js";
+import type { Control } from "./inputs.js";
+import { stepSeconds } from "./time.js";
+
+// [LAW:no-shared-mutable-globals] exception: Rapier initializes the WASM
+// bindings of its module once. The promise shares no bodies between views.
+let initialized: Promise<void> | undefined;
+export function initialize() {
+  return (initialized ??= R.init());
+}
+
+const exitSeconds = 0.18;
+export const metres = (pixels: Point) => scale(pixels, 1 / pixelsPerMetre);
+
+export class Part {
+  readonly body: R.RigidBody;
+  readonly springs = new Set<Spring>();
+  private shapes: R.Collider[] = [];
+  private solidCount = 0;
+  draggable = 0;
+  exiting = 0;
+  visible = true;
+
+  constructor(
+    readonly control: Control,
+    public slot: Slot,
+    private world: R.World,
+  ) {
+    const at = metres(slot.center);
+    this.body = world.createRigidBody(
+      R.RigidBodyDesc.dynamic()
+        .setTranslation(at.x, at.y)
+        .setCanSleep(false)
+        .setCcdEnabled(true),
+    );
+    this.shape();
+  }
+
+  // [LAW:one-source-of-truth] Never put a solid hull over an empty gap.
+  // Refitting redistributes the original mass over the new fitted area.
+  private shape() {
+    const { spans, center } = this.slot;
+    const total = spans.reduce((sum, b) => sum + b.width * b.height, 0);
+    for (const shape of this.shapes) this.world.removeCollider(shape, true);
+    this.shapes = spans.map((b) => {
+      const offset = metres(
+        difference({ x: b.x + b.width / 2, y: b.y + b.height / 2 }, center),
+      );
+      return this.world.createCollider(
+        R.ColliderDesc.cuboid(
+          b.width / (2 * pixelsPerMetre),
+          b.height / (2 * pixelsPerMetre),
+        )
+          .setTranslation(offset.x, offset.y)
+          .setMass((this.control.mass * b.width * b.height) / total)
+          .setRestitution(0.28)
+          .setSensor(!this.solidCount),
+        this.body,
+      );
+    });
+    this.body.recomputeMassPropertiesFromColliders();
+  }
+
+  solid() {
+    if (++this.solidCount === 1)
+      for (const shape of this.shapes) shape.setSensor(false);
+    return () => {
+      if (--this.solidCount === 0)
+        for (const shape of this.shapes) shape.setSensor(true);
+    };
+  }
+
+  retarget(slot: Slot | undefined): boolean {
+    const returning = this.exiting > 0;
+    this.visible = slot !== undefined;
+    this.exiting = 0;
+    if (!slot) return returning;
+    const previous = this.slot;
+    this.slot = slot;
+    if (sameGeometry(previous, slot)) return returning;
+    // Translation alone never rebuilds a collider.
+    const localChange =
+      slot.spans.length !== previous.spans.length ||
+      slot.spans.some((box, i) => {
+        const prior = previous.spans[i]!;
+        return (
+          prior.width !== box.width ||
+          prior.height !== box.height ||
+          prior.x - previous.center.x !== box.x - slot.center.x ||
+          prior.y - previous.center.y !== box.y - slot.center.y
+        );
+      });
+    if (localChange) this.shape();
+    return true;
+  }
+
+  state(): BodyState {
+    const b = this.body;
+    return {
+      center: b.translation(),
+      velocity: b.linvel(),
+      angle: b.rotation(),
+      spin: b.angvel(),
+      mass: b.mass(),
+      inertia: b.principalInertia(),
+    };
+  }
+
+  add(spring: Spring) {
+    this.springs.add(spring);
+    return () => {
+      this.springs.delete(spring);
+    };
+  }
+
+  follow() {
+    return this.add({
+      local: { x: 0, y: 0 },
+      target: () => metres(this.slot.center),
+      frequency: 2.1,
+      damping: 0.77,
+      upright: true,
+    });
+  }
+  hold(local: Point, target: () => Point) {
+    return this.add({
+      local,
+      target,
+      frequency: 10,
+      damping: 0.88,
+      upright: false,
+    });
+  }
+
+  apply(state: BodyState, dt: number) {
+    if (!this.springs.size) return;
+    const load = combinedLoad(state, this.springs);
+    this.body.applyImpulse(scale(load.force, dt), true);
+    this.body.applyTorqueImpulse(load.torque * dt, true);
+  }
+
+  quiet(before: BodyState, dt: number) {
+    const v = this.body.linvel(),
+      spin = this.body.angvel();
+    // Include the solver's reactions. A loaded support can be in equilibrium.
+    return (
+      Math.hypot(v.x, v.y) * pixelsPerMetre < 0.45 &&
+      Math.abs(spin) < 0.003 &&
+      Math.hypot(v.x - before.velocity.x, v.y - before.velocity.y) *
+        pixelsPerMetre <
+        6 * dt &&
+      Math.abs(spin - before.spin) < 0.05 * dt
+    );
+  }
+}
+
+// [LAW:one-source-of-truth] A view owns one solver. Refit, impulses,
+// contacts, spring forces and observation all use the same bodies.
+export class Mechanics {
+  readonly world = new R.World({ x: 0, y: 0 });
+  readonly parts = new Map<Control, Part>();
+  private still = 0;
+  seconds = 0;
+
+  constructor() {
+    this.world.lengthUnit = 0.08;
+  }
+
+  private remove(control: Control, part: Part) {
+    this.world.removeRigidBody(part.body);
+    this.parts.delete(control);
+  }
+
+  fit(slots: ReadonlyMap<Control, Slot | undefined>) {
+    let changed = false;
+    for (const [control, part] of this.parts) {
+      if (slots.has(control) || part.exiting) continue;
+      if (part.visible) part.exiting = exitSeconds;
+      else this.remove(control, part);
+      changed = true;
+    }
+    for (const [control, slot] of slots) {
+      const existing = this.parts.get(control);
+      if (existing) changed = existing.retarget(slot) || changed;
+      else if (slot) {
+        this.parts.set(control, new Part(control, slot, this.world));
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  wake() {
+    this.still = 0;
+  }
+
+  step() {
+    let count = 1;
+    for (const p of this.parts.values())
+      count = Math.max(count, subdivisions(p.state(), p.springs, stepSeconds));
+    const dt = stepSeconds / count;
+    this.world.timestep = dt;
+    let quiet = true;
+    for (let i = 0; i < count; i++) {
+      const sites = Array.from(this.parts.values(), (p) => ({
+        p,
+        state: p.state(),
+      }));
+      for (const { p, state } of sites) p.apply(state, dt);
+      this.world.step();
+      for (const { p, state } of sites) if (!p.quiet(state, dt)) quiet = false;
+    }
+    this.seconds += stepSeconds;
+    for (const [control, p] of this.parts) {
+      if (!p.exiting) continue;
+      p.exiting -= stepSeconds;
+      if (p.exiting <= 0) this.remove(control, p);
+      else quiet = false;
+    }
+    this.still = quiet ? this.still + stepSeconds : 0;
+    return this.still < 0.12;
+  }
+
+  dispose() {
+    this.parts.clear();
+    this.world.free();
+  }
+}
+
+export function aperture(part: Part) {
+  return part.exiting > 0 ? part.exiting / exitSeconds : 1;
+}

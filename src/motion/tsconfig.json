@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.browser.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "allowImportingTsExtensions": false,
+    "declaration": true,
+    "noEmitOnError": true,
+    "rootDir": "..",
+    "outDir": "../../packages/motion/dist"
+  },
+  "include": ["*.ts"]
+}

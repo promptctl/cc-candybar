@@ -1,5 +1,5 @@
 import type { Display } from "../../site/guide-api";
-import type { AnimationClock } from "../../src/window-app/animation-scheduler";
+import type { AnimationClock } from "../../src/render/animation-scheduler";
 import { ANSWER, BINDING, LANDING, type Answer, type Command } from "./runner-wire";
 
 // The page's side of the Chrome tier's runner (test/helpers/chrome-replay.ts):

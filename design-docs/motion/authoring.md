@@ -2,7 +2,7 @@
 
 **F01 · Proposed TypeScript API.** A station operator can grab a moving sample, cut the tow and inspect a new reading before the sample settles. The application owns the reading and the action. The layout host supplies destinations. The motion library owns the physical response.
 
-The examples form one TypeScript design exercise. [Check them together](#check-the-examples) against the proposed signatures below. See [adding a physical system](architecture.md) for the step order, data owners and a runnable exchange. The library implementation starts in F03.
+The examples form one TypeScript design exercise. [Check them together](#check-the-examples) against the proposed signatures below. See [adding a physical system](architecture.md) for the step order, data owners and a runnable exchange. The [running station](../../examples/crosswind/README.md) lists the capabilities available today. Its clean build checks [the button below](../../examples/crosswind/one-button.ts) and both hosts against the packed library.
 
 ## Start with one button
 
@@ -100,7 +100,7 @@ The application renders `panel` in React and calls `closeStrip` when the strip c
 2. A mount indexes its physical history by placement. A resize can invalidate a drawing without discarding that history. A fresh mount starts its own history.
 3. The host gives each fitted piece a unique key within its drawing. A piece can span several rows. The owner of each span is still the original placement. Fracture adds moving material pieces with identities local to that break. They do not become new UI controls.
 
-The following adapter detail uses the **published RichJS 0.37** API, separate from the proposed calls. Candybar's 0.36 dependency at the start of F01 predates it. Here the position in the exact input array is the fit key. Even two pieces of one placement have distinct keys.
+The following adapter detail uses the **published RichJS 0.37** API. Here the position in the exact input array is the fit key. Even two pieces of one placement have distinct keys.
 
 ```ts
 import { FlexStrip, Segment, type StyledRenderable } from "@promptctl/rich-js"
@@ -336,7 +336,7 @@ type Rig = ReturnType<Station["crosswind"]>
 
 </details>
 
-From the repository root, run the [damper example](architecture.md#try-a-new-relationship) and type-check both documents as one exercise. Until F03 installs RichJS 0.37, include the adapter with `WITH_RICH=1` in a checkout with that dependency. F03 can then check it unconditionally.
+From the repository root, run the [damper example](architecture.md#try-a-new-relationship) and type-check both documents as one exercise.
 
 ```sh
 (
@@ -348,12 +348,12 @@ From the repository root, run the [damper example](architecture.md#try-a-new-rel
     design-docs/motion/architecture.md > "$scratch/step.ts"
   test -s "$scratch/step.ts"
   cp "$scratch/step.ts" "$scratch/example.tsx"
-  awk -v rich="${WITH_RICH:-0}" '
+  awk '
     /^```tsx$/ {found[FILENAME]++; show=1; next}
-    rich && FILENAME ~ /authoring.md$/ && /^```ts$/ {adapter=1; show=1; next}
+    FILENAME ~ /authoring.md$/ && /^```ts$/ {adapter=1; show=1; next}
     /^```$/ {show=0}
     show
-    END { if (!found[ARGV[1]] || !found[ARGV[2]] || (rich && !adapter)) exit 1 }' design-docs/motion/authoring.md design-docs/motion/architecture.md >> "$scratch/example.tsx"
+    END { if (!found[ARGV[1]] || !found[ARGV[2]] || !adapter) exit 1 }' design-docs/motion/authoring.md design-docs/motion/architecture.md >> "$scratch/example.tsx"
   pnpm exec tsc --strict --noEmit --skipLibCheck --jsx react-jsx --module esnext \
     --target es2022 --moduleResolution bundler "$scratch/example.tsx"
   pnpm exec tsx "$scratch/step.ts"
