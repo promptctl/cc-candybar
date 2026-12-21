@@ -2,39 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1207",
-      "ref": "refs/pull/1207/merge",
-      "sha": "433ec54c4b6727b0358a56989d259e70d1746606",
-      "timestamp": "2026-12-21T10:44:17.593Z",
-      "commits": [
-        {
-          "sha": "433ec54c4b6727b0358a56989d259e70d1746606",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T03:42:29-07:00",
-          "message": "Merge 6b250b94120280dc0b10983fca51ef5a5a90365c into e4e0e6b3e50d59267f8f8ad94228e24418f36c92\n"
-        },
-        {
-          "sha": "6b250b94120280dc0b10983fca51ef5a5a90365c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T03:42:11-07:00",
-          "message": "feat(site): switch Qwen models in place with 16K context\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "e4e0e6b3e50d59267f8f8ad94228e24418f36c92",
-      "timestamp": "2026-12-21T10:35:00.431Z",
+      "sha": "510588098d329c8450396476b4f6b9fd23bd42b1",
+      "timestamp": "2026-12-21T10:49:18.151Z",
       "commits": [
         {
-          "sha": "e4e0e6b3e50d59267f8f8ad94228e24418f36c92",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-21T10:32:41Z",
-          "message": "chore(release): set `package.json` to 1.306.0\n\n## [1.306.0](https://github.com/promptctl/cc-candybar/compare/v1.305.2...v1.306.0) (2026-12-21)\n\n### Features\n\n* **install:** deploy one per-user Candybar runtime from a commit or npm ([#1206](https://github.com/promptctl/cc-candybar/issues/1206)) ([cea0ef8](https://github.com/promptctl/cc-candybar/commit/cea0ef800a681a395c5841f12674b61e0f1c9882))\n"
+          "sha": "510588098d329c8450396476b4f6b9fd23bd42b1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T03:47:30-07:00",
+          "message": "feat(site): switch Qwen models in place with 16K context (#1207)"
         }
       ]
     },
