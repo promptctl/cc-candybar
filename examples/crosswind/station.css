@@ -51,8 +51,7 @@ header { margin-bottom: 10px; flex-wrap: wrap; }
 .mount .sample [data-motion-run] { background: var(--gold); color: #302009; cursor: grab; }
 .mount .bay [data-motion-run] { background: var(--mint); color: #0c2b2a; }
 .mount .tag [data-motion-run] { background: #b0bdfa; color: #191d30; }
-#panel .mount { --motion-gap: 90px 12px; }
-#panel .mount [data-motion-stage] > div[aria-hidden] { padding-block: 92px; }
+#panel .mount { --motion-gap: 90px 12px; --motion-clearance: 92px; }
 [data-motion-guide="rail"] { background:#578286; border-block:1px solid #80abae; z-index:-2; }
 [data-motion-guide="link"] { background:var(--gold); z-index:-1; }
 [data-motion-guide="pivot"] { background:#45667a; border-radius:50%; border:1px solid #284b61; z-index:1; }

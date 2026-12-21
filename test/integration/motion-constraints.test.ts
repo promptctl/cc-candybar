@@ -1,7 +1,7 @@
 import {events,value} from "../../src/motion/inputs";
 import {draggable,follow,impulse,link,pin,pivot,rail,solid,type Impulse} from "../../src/motion/behavior";
 import {initialize} from "../../src/motion/rigid";
-import {rig,item,box,h} from "../helpers/motion";
+import {rig,item,box} from "../helpers/motion";
 
 test("the link transmits drive reversal until cut, while the rail keeps resisting transverse impulses",async()=>{
   const drive=item("drive"),sample=item("sample"),tag=item("QC");
@@ -16,8 +16,7 @@ test("the link transmits drive reversal until cut, while the rail keeps resistin
     await initialize();
     r.positions.set(drive,box(180));
     r.host.invalidate();
-    if(reverse)for(let i=0;i<4;i++)r.turn(12*h);
-    else r.advance(48);
+    r.advance(48);
     const from=r.pose(sample);
     expect(from.velocity.x).toBeGreaterThan(.15);
     if(cut)tow.detach();
@@ -93,6 +92,33 @@ test("attachment captures an already-turned body without realignment and survive
   r.view.dispose();
 });
 
+test.each(["pin","x","y"] as const)("a %s support captures the body's angle while preserving the world axes",async mode=>{
+  const a=item("label");
+  const r=rig([a]),pushes=events<Impulse>();
+  r.view.attach(draggable(a));
+  r.view.attach(impulse(a,pushes));
+  await initialize();
+  const origin=r.pose(a).center;
+  const grip=r.host.grab(a,{x:.09,y:0},{x:origin.x+.075,y:origin.y+.1})!;
+  r.advance(28);
+  grip.release();
+  const before=r.pose(a);
+  expect(Math.abs(before.angle)).toBeGreaterThan(.25);
+  r.view.attach(mode==="pin"?pin(a):rail(a,{axis:mode}));
+  r.advance(36);
+  const from=r.pose(a);
+  expect(from.angle).toBeCloseTo(before.angle,3);
+  pushes.emit({x:.05,y:-.05});
+  r.advance(24);
+  const after=r.pose(a);
+  expect(after.angle).toBeCloseTo(before.angle,3);
+  for(const axis of ["x","y"] as const){
+    if(axis===mode)expect(after.velocity[axis]-from.velocity[axis]).toBeCloseTo(axis==="x"?.25:-.25,4);
+    else expect(after.center[axis]).toBeCloseTo(origin[axis],4);
+  }
+  r.view.dispose();
+});
+
 test("a stop accepts momentum only on contact, transmitting it to the pin or recoiling when free",async()=>{
   const a=item("launch"),b=item("receive"),extra=item("spare");
   async function trial(mode:"pinned"|"removed"|"withdrawn"|"free"|"near"|"alternate"){
@@ -126,10 +152,27 @@ test("a stop accepts momentum only on contact, transmitting it to the pin or rec
   expect(free.end.velocity.x).toBeGreaterThan(0);
   expect(free.end.mass*free.end.velocity.x).toBeCloseTo(free.lost,4);
   expect(free.end.normalImpulse.x).toBeCloseTo(free.lost,4);
+  expect(free.end.normalTotal).toBeCloseTo(free.lost,4);
   expect((await trial("alternate")).lost).toBeCloseTo(pinned.lost,4);
   for(const clear of ["near","withdrawn","removed"] as const){
     const t=await trial(clear);
     expect(t.lost).toBeCloseTo(0,5);
     expect(t.contact).toBe(0);
   }
+});
+
+test("invalid supports fail at their input boundary and release installed and waiting relationships",async()=>{
+  const a=item("a"),b=item("b");
+  expect(()=>rail(a,{axis:"x",resistance:-1})).toThrow(RangeError);
+  expect(()=>pivot(b,{anchor:{x:0,y:NaN}})).toThrow(RangeError);
+  expect(()=>link(a,a)).toThrow();
+  const r=rig([a,b]),offset=value({x:0,y:0});
+  const pinning=r.view.attach(pin(a,{offset}));
+  await initialize();
+  r.advance(1);
+  const tow=r.view.attach(link(a,b));
+  offset.set({x:0,y:Infinity});
+  expect(r.view.status.get()).toEqual({state:"failed",cause:expect.any(RangeError)});
+  expect([pinning,tow].map(h=>h.state.get())).toEqual(["detached","detached"]);
+  expect(r.pending).toBe(0);
 });

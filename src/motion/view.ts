@@ -128,6 +128,7 @@ export function mount(
       row.dispose();
       presenter.dispose();
       hand = undefined;
+      world?.joints.close();
       for (const binding of bindings) binding.detach();
       world?.dispose();
       frame.end(empty);
@@ -216,7 +217,7 @@ export function mount(
       presenter.present({
         drawings,
         fit,
-        fixtures: Array.from(world.joints.fixtures),
+        fixtures: world.joints.fixtures(),
       });
     } catch (cause) {
       reject(world, cause, retry);

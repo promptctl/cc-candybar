@@ -1,7 +1,13 @@
 import type { DisplayClock } from "../render/animation-scheduler.js";
 import type { Control, ControlContent, Dispose } from "./inputs.js";
 import type { Entry, Fit, Point, Slot } from "./geometry.js";
-import type { Fixture } from "./constraints.js";
+
+// [LAW:one-way-deps] A presentation receives sampled geometry in metres.
+// It needs no solver handles or access to live constraints.
+export type Fixture =
+  | { kind: "rail"; axis: "x" | "y"; at: Point }
+  | { kind: "pivot"; at: Point }
+  | { kind: "link"; from: Point; to: Point };
 import type { BodyState } from "./loads.js";
 
 export interface Pose extends BodyState {

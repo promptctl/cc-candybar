@@ -6,7 +6,7 @@ import {
   type Input,
 } from "./inputs.js";
 import type { Point } from "./geometry.js";
-import type { Mount } from "./constraints.js";
+import { fixed, hinge, slide, type Support } from "./constraints.js";
 import type { Part } from "./rigid.js";
 
 // [LAW:locality-or-seam] Behavior construction names placements. Only the
@@ -49,12 +49,7 @@ export function rail(
   part: Control,
   guide: { axis: "x" | "y"; resistance?: number },
 ) {
-  const constraint = {
-    kind: "rail" as const,
-    axis: guide.axis,
-    resistance: resistance(guide.resistance ?? 0),
-  };
-  return support(part, constraint);
+  return support(part, slide(guide.axis, resistance(guide.resistance ?? 0)));
 }
 
 // [LAW:no-ambient-temporal-coupling] Store the prior offset until the
@@ -62,7 +57,7 @@ export function rail(
 // would let the latest change alter the preceding interval.
 function support(
   part: Control,
-  ground: Mount,
+  ground: Support,
   offset: Input<Point> = { x: 0, y: 0 },
 ) {
   const target = source(offset);
@@ -82,7 +77,7 @@ function support(
 }
 
 export function pin(part: Control, options: { offset?: Input<Point> } = {}) {
-  return support(part, { kind: "pin" }, options.offset);
+  return support(part, fixed, options.offset);
 }
 
 export function pivot(
@@ -91,11 +86,10 @@ export function pivot(
 ) {
   return support(
     part,
-    {
-      kind: "pivot",
-      anchor: position(options.anchor ?? { x: 0, y: 0 }),
-      resistance: resistance(options.resistance ?? 0),
-    },
+    hinge(
+      position(options.anchor ?? { x: 0, y: 0 }),
+      resistance(options.resistance ?? 0),
+    ),
     options.offset,
   );
 }

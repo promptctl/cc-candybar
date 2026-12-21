@@ -192,7 +192,8 @@ export class Part {
     for (const shape of this.shapes) {
       this.world.contactPairsWith(shape, (other) => {
         if (other.handle <= shape.handle) return;
-        const peer = other.parent()!.userData as Part;
+        const peer = other.parent()?.userData;
+        if (!(peer instanceof Part)) throw Error("Unowned contact surface");
         if (!peer.contact) return;
         this.world.contactPair(shape, other, (points, flipped) => {
           let amount = 0;
@@ -237,7 +238,8 @@ export class Mechanics {
 
   constructor() {
     this.world.lengthUnit = 0.08;
-    // A drive loaded against a supported stop couples several joints.
+    // [LAW:single-enforcer] A drive loaded against a supported stop
+    // couples several joints. See test/browser/crosswind.ts at full width.
     // Three constraint passes keep residual speed below the rest threshold.
     this.world.numInternalPgsIterations = 3;
   }

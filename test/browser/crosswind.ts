@@ -85,7 +85,7 @@ async function station(){
   get("#panel .sample").focus();
   await key("Enter");
   await until("new operation in both hosts",()=>settled() && strip().innerText.includes("Send"));
-  check(get(".message").innerText.includes("inspected at 67%"),"keyboard selected the wrong reading");
+  check(get(".message").innerText.includes("A17 reading · 67%"),"keyboard selected the wrong reading");
   const bay=()=>get("#panel .bay span");
   await press(get("fieldset button:nth-of-type(2)"));
   await until("both stops clear the path",()=>settled() && bay().getBoundingClientRect().bottom<panel().getBoundingClientRect().top);
@@ -100,12 +100,19 @@ async function station(){
   await press(get(".cut"));
   await until("the released shuttle settles",()=>!links() && settled());
   check(count('[data-contact=false]')===2,"raised stop still registered contact");
+  await press(bay());
+  check(!links() && get(".message").innerText.includes("Stop · raised"),"the stop reconnected a cut tow");
   await press(get(".reset"));
   await until("fresh pinned trial",()=>!!panel() && settled() && panel().innerText.includes("Send") && panel().innerText.includes("42%"));
   const position=bay().getBoundingClientRect().left;
   await press(get("fieldset button:last-child"));
   await press(get(".send"));
   await until("free stop recoils",()=>count('[data-contact=true]')===2 && bay().getBoundingClientRect().left>position+2);
+  await press(get(".toggle"));
+  await until("a removed sample retires",()=>!panel() && !strip());
+  check(!links() && !count("[data-contact]") && get(".cut").hasAttribute("disabled"),"a removed shuttle still reports a tow or a reading");
+  await press(get(".toggle"));
+  await until("restored sample starts at intake",()=>!!panel() && panel().innerText.includes("Send") && !links());
   await press(get(".reset"));
   await until("return to intake",()=>!!panel() && settled() && panel().innerText.includes("Send"));
 

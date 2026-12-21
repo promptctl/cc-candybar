@@ -21,7 +21,7 @@ function sample(root: HTMLElement, send: () => void) {
 }
 ```
 
-Give the root a usable width and height or minimum height. Style the visible spans with `[data-motion-run]` and the placement's optional `className`. The `richStrip(root)` adapter in `@promptctl/motion/rich` expects a monospace font. The flex adapter measures native slots. React 19 can own either root and return the cleanup from a stable callback ref.
+Give the root a usable width and height or minimum height. Style the visible spans with `[data-motion-run]` and the placement's optional `className`. The `richStrip(root)` adapter in `@promptctl/motion/rich` expects a monospace font. The flex adapter measures native slots. Set `--motion-gap` to space them and `--motion-clearance` to leave room above and below the row for travel. React 19 can own either root and return the cleanup from a stable callback ref.
 
 Keep a control across layout changes. Use a new action binding when the operation or its subject changes. A press started under the old binding cannot run the new operation. Use `fromMobx(read)` from `@promptctl/motion/mobx` to feed current values. Use `events()` for individual occurrences such as pushes.
 
@@ -47,6 +47,6 @@ const lift = () => offset.set({ x: -0.038, y: -0.15 })
 const releaseStop = () => support.detach()
 ```
 
-A pin follows the slot plus an offset in metres. A rail follows layout across its axis and leaves travel along it free. A pivot lets the part rotate about a local anchor. Its target is the slot centre plus that anchor and any offset. The supports travel at up to 1.25 m/s. The optional resistance opposes sliding or turning. A prescribed support can supply or absorb momentum. Drag, link and support have separate lifetimes.
+A pin follows the slot plus an offset in metres. A rail follows layout across its axis and leaves travel along it free. A pivot lets the part rotate about a local anchor. Its target is the slot centre plus that anchor and any offset. A pin or rail keeps the part's angle at attachment. Rail directions stay in world coordinates. The supports travel at up to 1.25 m/s. The optional resistance opposes sliding or turning. A prescribed support can supply or absorb momentum. Drag, link and support have separate lifetimes.
 
 Read `view.frame.get().pose(sample)` for the accumulated vector `normalImpulse`, total magnitude `normalTotal` in N·s, and `lastContact` in view seconds. These measure solved normal impulses over the body's lifetime, including sustained pressure. Compare `lastContact` with the frame time at the start of an operation to detect a hit even between paints. An untouched body has no contact time.

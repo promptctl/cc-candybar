@@ -10,13 +10,17 @@ function useReading<T>(source:Source<T>) {
 function Status({app,view}:{app:Station;view:StationView}) {
   const travel=useReading(app.travel);
   const baseline=useReading(view.baseline);
-  const touched=useSyncExternalStore(view.frame.subscribe,()=>(view.frame.get().pose(app.shuttle)?.lastContact??0)>baseline);
+  const contact=useSyncExternalStore(view.frame.subscribe,()=>{
+    const pose=view.frame.get().pose(app.shuttle);
+    if(pose?.presence!=="visible")return undefined;
+    return pose.lastContact!==undefined && pose.lastContact>baseline;
+  });
   const status=useReading(view.status);
   const moving=useSyncExternalStore(view.frame.subscribe,()=>view.frame.get().awake);
   if(status.state==="stale"||status.state==="failed") return <span role="alert">{String(status.cause)}</span>;
   const text=status.state==="current" ? (moving?"In motion":"At rest") : status.state;
   return <div className="reading">
-    {travel!=="home" && <output data-contact={touched}>{touched?"Contact":"No contact"}</output>}
+    {(travel==="linked"||travel==="released") && <output data-contact={contact}>{contact===undefined?"Out of view":contact?"Contact":"No contact"}</output>}
     <span className="activity" data-awake={status.state==="current"?moving:undefined}>{text}</span>
   </div>;
 }
@@ -81,7 +85,7 @@ export function StationPanel({app}:{app:Station}){
         </label>
         <button disabled={!present} onClick={app.strike}>Double push <span>×2</span></button>
         <button onClick={app.insert}>{row.includes(app.tag)?"Remove":"Insert"} QC tag <span>↕</span></button>
-        <button onClick={app.toggle}>{present?"Remove":"Restore"} sample <span>{present?"−":"+"}</span></button>
+        <button className="toggle" onClick={app.toggle}>{present?"Remove":"Restore"} sample <span>{present?"−":"+"}</span></button>
         <button className="reset" onClick={reset}>New trial <span>↺</span></button>
       </aside>
     </div>

@@ -1,4 +1,4 @@
-import { add, rotate, pixelsPerMetre, scale } from "./geometry.js";
+import { pixelsPerMetre, scale } from "./geometry.js";
 import type { Picture } from "./host.js";
 
 // [LAW:one-source-of-truth] Link ends, guide axes and pivot points come
@@ -32,20 +32,18 @@ export function drawGuides(stage: HTMLElement) {
   return (picture: Picture) => {
     let count = 0;
     for (const fixture of picture.fixtures) {
-      const pose = picture.drawings.get(fixture.a)?.pose;
-      if (pose?.presence !== "visible") continue;
-      const p = scale(pose.center, pixelsPerMetre);
       switch (fixture.kind) {
-        case "rail":
+        case "rail": {
+          const p = scale(fixture.at, pixelsPerMetre);
           if (fixture.axis === "x")
             place(count++, "rail", 0, p.y - 2, "100%", "4px");
           else place(count++, "rail", p.x - 2, 0, "4px", "100%");
           break;
+        }
         case "link": {
-          const other = picture.drawings.get(fixture.b)?.pose;
-          if (other?.presence !== "visible") break;
-          const dx = other.center.x * pixelsPerMetre - p.x,
-            dy = other.center.y * pixelsPerMetre - p.y;
+          const p = scale(fixture.from, pixelsPerMetre);
+          const dx = fixture.to.x * pixelsPerMetre - p.x,
+            dy = fixture.to.y * pixelsPerMetre - p.y;
           place(
             count++,
             "link",
@@ -58,10 +56,7 @@ export function drawGuides(stage: HTMLElement) {
           break;
         }
         case "pivot": {
-          const at = add(
-            p,
-            scale(rotate(fixture.anchor, pose.angle), pixelsPerMetre),
-          );
+          const at = scale(fixture.at, pixelsPerMetre);
           place(count++, "pivot", at.x - 4, at.y - 4, "8px", "8px");
           break;
         }

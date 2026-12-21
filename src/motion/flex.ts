@@ -10,6 +10,7 @@ export function flexSlots(root: HTMLElement) {
       display: "flex",
       flexWrap: "wrap",
       gap: "var(--motion-gap, 8px)",
+      paddingBlock: "var(--motion-clearance, 0px)",
       justifyContent: "center",
     });
     const cells = new Map<Control, HTMLElement>();
