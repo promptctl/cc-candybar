@@ -1,3 +1,13 @@
+## [1.308.0](https://github.com/promptctl/cc-candybar/compare/v1.307.5...v1.308.0) (2026-12-21)
+
+### Features
+
+* a Muse session draws its bar with no feeder started by hand ([#1209](https://github.com/promptctl/cc-candybar/issues/1209)) ([e9cf5d6](https://github.com/promptctl/cc-candybar/commit/e9cf5d6b6331d0cf42c144019f8d252926692af2))
+
+### Bug Fixes
+
+* **tmux:** stop overlapping process listings during foreground checks ([#1213](https://github.com/promptctl/cc-candybar/issues/1213)) ([19447d9](https://github.com/promptctl/cc-candybar/commit/19447d9e8a5a7254d805bc17d94bd41619befd80))
+
 ## [1.307.5](https://github.com/promptctl/cc-candybar/compare/v1.307.4...v1.307.5) (2026-12-21)
 
 ### Performance Improvements
