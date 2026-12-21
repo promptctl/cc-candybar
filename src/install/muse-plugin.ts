@@ -11,7 +11,11 @@
 // names a file inside the plugin, so the hook runs a script of the plugin's,
 // and the script's bytes are part of what was approved: a script that
 // changes is inactive until approved again, which this install does each
-// time it runs. Both muse commands are idempotent.
+// time it runs. Both muse commands are idempotent. A hook runs in an
+// environment of Muse's own: the home, the path, the locale, the user, the
+// shell, the terminal, the temporary directory, the proxies and Muse's own
+// plugin variables, and neither the XDG locations nor any of candybar's, so
+// the feeder the hook starts reads every location at its default.
 
 import fs from "node:fs";
 import path from "node:path";
