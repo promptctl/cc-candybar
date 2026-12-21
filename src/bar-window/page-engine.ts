@@ -26,7 +26,10 @@ export interface PanelPaint {
 // [LAW:types-are-the-program] Whether a view paints on the canvas, decided
 // where it is drawn: a still one is drawn through React alone.
 export type PanelCanvas =
-  | { readonly kind: "sampled"; sample(): PanelPaint | undefined }
+  | {
+      readonly kind: "sampled";
+      sample(atMs?: number): PanelPaint | undefined;
+    }
   | { readonly kind: "still" };
 
 // Keep the bottom of the bar still across shorter tabs in the same open
@@ -41,6 +44,7 @@ export function panelHeight(
 }
 
 export interface PanelView extends PanelPaint {
+  readonly sampledAt: number;
   readonly transitions: boolean;
   readonly switchAnimation?: SwitchAnimation;
   readonly preview?: WindowPreview;
@@ -50,6 +54,7 @@ export interface PanelView extends PanelPaint {
 }
 export interface WindowEngine {
   receive(line: string): void;
+  height(session: string, pointer: Pointer): number;
   view(session: string, pointer: Pointer): PanelView;
 }
 export type WindowEngineFactory = (ports: WindowEnginePorts) => WindowEngine;

@@ -46,8 +46,6 @@ def check_generation(listener, generation, page):
                     command(peer, "attachPanel", source)
                     assert event(peer) == dict(kind="panelState", **source, state="hidden", reason="Claude's tmux pane is not on screen")
                     assert event(peer) == dict(kind="contentHeight", **source, rows=1)
-                    press = dict(revision=3, at=dict(row=0, run=1), button=0, alt=False, shift=False, ctrl=True)
-                    assert event(peer) == dict(kind="attachedPress", **source, press=press)
                 alpha = dict(generation=generation, attachment="alpha-1", session="alpha")
                 # More than a pipe buffer of control events, intentionally
                 # unread until both independent socket records have returned.
@@ -55,22 +53,21 @@ def check_generation(listener, generation, page):
                 assert stream.readline() == b"burst\n"
                 assert stream.readline() == b"terminal during backpressure\n"
                 for _ in range(1200):
-                    assert event(peer) == dict(kind="attachedPress", **alpha, press=press)
+                    assert event(peer) == dict(kind="contentHeight", **alpha, rows=2)
                 beta = dict(generation=generation, attachment="beta-1", session="beta")
                 command(peer, "detachPanel", dict(alpha, generation="retired"))
                 command(peer, "detachPanel", beta)
                 # Acknowledgement on the ordered control stream is a barrier
-                # after the stale command. Alpha must still originate a click.
+                # after the stale command. Alpha must still report a measurement.
                 assert event(peer) == dict(kind="panelDetached", **beta)
-                conn.sendall(b"press alpha-1\n")
-                assert event(peer) == dict(kind="attachedPress", **alpha, press=press)
-                assert stream.readline() == b"press alpha-1\n"
+                conn.sendall(b"report alpha-1\n")
+                assert event(peer) == dict(kind="contentHeight", **alpha, rows=2)
+                assert stream.readline() == b"report alpha-1\n"
                 command(peer, "detachPanel", alpha)
                 assert event(peer) == dict(kind="panelDetached", **alpha)
                 command(peer, "attachPanel", alpha)
                 assert event(peer) == dict(kind="panelState", **alpha, state="hidden", reason="Claude's tmux pane is not on screen")
                 assert event(peer) == dict(kind="contentHeight", **alpha, rows=1)
-                assert event(peer) == dict(kind="attachedPress", **alpha, press=press)
                 command(peer, "detachPanel", alpha)
                 assert event(peer) == dict(kind="panelDetached", **alpha)
                 conn.sendall(b'{ "kind": "terminal", "n": 100 }\n')

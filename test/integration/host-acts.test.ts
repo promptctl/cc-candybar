@@ -172,7 +172,7 @@ function hostOver(
   );
   const turn = (runEvidence?: readonly RunEvidence[], actsOn: ActsOn = ACTS_ON_DAEMON) =>
     runEvidence === undefined
-      ? host.answer(() => ({ kind: "event", event: { kind: "due" } }))
+      ? host.answer("due", () => ({ kind: "event", event: { kind: "due" } }))
       : host.answerClick(S, actsOn, () => ({
           kind: "event",
           runEvidence,

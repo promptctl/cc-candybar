@@ -4,20 +4,22 @@ import path from "node:path";
 import { REPO } from "../../../scripts/lib/repo.cjs";
 import { systemTimekeeper } from "../../../scripts/lib/system-clock";
 import { PRINT_BUNDLE_ENV, printedBundle } from "../../../src/cli-flags";
-import { runInstall } from "../../../src/install";
+import { install, runInstall } from "../../../src/install";
+import { readHostBundle } from "../../../src/daemon/host-bundle";
 import { shellWord } from "../../../src/shell-word";
-import { PACKAGE_VERSION } from "../../../src/version";
 import { fixtureLauncher } from "../../helpers/host";
 import { installerProbe } from "../../helpers/installer-probe";
+import { seedHostBundle } from "../../helpers/host-bundle";
 import { packagedRuntime } from "../../helpers/packaged-runtime";
 
-// The actual Node entry loads the adjacent CLI. Only the managed launcher's
+// The actual staged entry loads the adjacent CLI. Only the managed launcher's
 // CLI should see its settings environment. Both queries get EOF on stdin.
 function checkout(dir: string, managed = false) {
   const entry = path.join(dir, "bin/cc-candybar");
   const bundle = path.join(dir, "dist/index.mjs");
   fs.mkdirSync(path.dirname(entry), { recursive: true });
   fs.copyFileSync(path.join(REPO, "bin/cc-candybar"), entry);
+  fs.writeFileSync(path.join(dir, "package.json"), "{}");
   fs.mkdirSync(path.join(dir, "src"));
   fs.mkdirSync(path.join(dir, "dist/cc-extra/src"), { recursive: true });
   for (const file of [
@@ -51,18 +53,21 @@ function installedFiles(home: string) {
     });
 }
 
-test.each([
-  "four-byte native client",
-  "wrong bundle",
-  "correct answer followed by exit 7",
-])("rolls back a %s behind a working managed launcher", async (fault) => {
+function machine() {
   const root = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), "ccb-staged-probe-")),
   );
   const home = path.join(root, "home");
   const managedDir = path.join(root, "managed");
   const userFile = path.join(home, ".claude/settings.json");
-  const host = { home, tmp: root, env: { HOME: home, PATH: process.env.PATH } };
+  const host = {
+    home,
+    tmp: root,
+    env: {
+      HOME: home,
+      PATH: [path.dirname(process.execPath), "/usr/bin", "/bin"].join(path.delimiter),
+    },
+  };
   const world = {
     host,
     launcher: fixtureLauncher({ inherited: host.env }),
@@ -71,6 +76,40 @@ test.each([
     claudeSettings: { managedDir, userFile },
     antigravitySettings: path.join(home, ".gemini/antigravity-cli/settings.json"),
   };
+  fs.mkdirSync(home);
+  fs.mkdirSync(managedDir);
+  return { root, home, managedDir, host, world };
+}
+
+test("a managed launcher in an older checkout reaches the new runtime on its very first probe", async () => {
+  const { root, home, managedDir, host, world } = machine();
+  const out = jest.spyOn(process.stdout, "write").mockReturnValue(true);
+  try {
+    const previous = checkout(path.join(root, "previous"));
+    seedHostBundle(host, previous.bundle);
+    fs.writeFileSync(
+      path.join(managedDir, "managed-settings.json"),
+      JSON.stringify({
+        statusLine: { type: "command", command: shellWord(previous.entry) },
+      }),
+    );
+    const { bundle } = checkout(path.join(root, "new"));
+    const checks = await install([], bundle, world, "linux");
+    const installed = path.join(home, ".local/share/cc-candybar/dist/index.mjs");
+    expect(checks).toMatchObject([{ check: { kind: "verified", bundle: installed } }]);
+    expect(readHostBundle(host)).toEqual({ kind: "ok", value: installed });
+  } finally {
+    out.mockRestore();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test.each([
+  "four-byte native client",
+  "wrong bundle",
+  "correct answer followed by exit 7",
+])("rolls back a %s behind a working managed launcher", async (fault) => {
+  const { root, home, managedDir, host, world } = machine();
   const output: string[] = [];
   const stdout = jest
     .spyOn(process.stdout, "write")
@@ -78,29 +117,31 @@ test.each([
       output.push(String(chunk));
       return true;
     });
-  const registry = jest
-    .spyOn(globalThis, "fetch")
-    .mockResolvedValue(Response.json({ latest: PACKAGE_VERSION }));
+  const stderr = jest
+    .spyOn(process.stderr, "write")
+    .mockImplementation((chunk) => {
+      output.push(String(chunk));
+      return true;
+    });
   try {
-    fs.mkdirSync(home);
-    fs.mkdirSync(managedDir);
     const active = checkout(path.join(root, "foreign"), true);
     fs.writeFileSync(
       path.join(managedDir, "managed-settings.json"),
       JSON.stringify({
         env: { MANAGED_CLIENT: "1" },
-        statusLine: { type: "command", command: shellWord(active.entry) },
+        statusLine: { type: "command", command: `node ${shellWord(active.bundle)}` },
       }),
     );
     const source = path.join(root, "checkout");
     const { bundle } = checkout(source);
-    expect(await runInstall([], bundle, world, "linux")).toBe(0);
+    const installed = path.join(home, ".local/share/cc-candybar");
+    const expected = path.join(installed, "dist/index.mjs");
+    expect(await runInstall([], bundle, world, "linux")).toBe(1);
+    expect(readHostBundle(host)).toEqual({ kind: "ok", value: expected });
     expect(output.join("")).toContain(active.bundle);
     const before = installedFiles(home);
     output.length = 0;
 
-    const installed = path.join(home, ".local/share/cc-candybar");
-    const expected = path.join(installed, "dist/index.mjs");
     if (fault === "four-byte native client") {
       fs.writeFileSync(
         path.join(source, "bin/cc-candybar-native"),
@@ -133,7 +174,7 @@ test.each([
     );
   } finally {
     stdout.mockRestore();
-    registry.mockRestore();
+    stderr.mockRestore();
     fs.rmSync(root, { recursive: true, force: true });
   }
 });

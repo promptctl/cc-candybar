@@ -165,8 +165,8 @@ const due = { kind: "due" } as const;
 
 test("an origin a turn newly names gets its config turn in that turn's slot, ahead of the input behind it, and only once", async () => {
   const { host, heard } = hostOver(() => output([], [ORIGIN]));
-  const first = host.answer(() => ({ kind: "event", event: due }));
-  const second = host.answer(() => ({ kind: "event", event: due }));
+  const first = host.answer("due", () => ({ kind: "event", event: due }));
+  const second = host.answer("due", () => ({ kind: "event", event: due }));
   await Promise.all([first, second]);
   expect(heard).toEqual(["due", "config", "due"]);
 });
@@ -176,7 +176,7 @@ test("the host takes a declaration once, drops its origins on replacement, and t
   const empty = output([], []);
   let current = opened;
   const { host, heard, follows, declarations } = hostOver(() => current);
-  const dueTurn = () => host.answer(() => ({ kind: "event", event: due }));
+  const dueTurn = () => host.answer("due", () => ({ kind: "event", event: due }));
   await dueTurn();
   await dueTurn();
   expect(heard).toEqual(["due", "config", "due"]);
@@ -187,7 +187,7 @@ test("the host takes a declaration once, drops its origins on replacement, and t
   expect(follows).toEqual([[ORIGIN], []]);
   expect(declarations).toEqual([opened.subscriptions, empty.subscriptions]);
   await dueTurn();
-  await host.answer(() => ({
+  await host.answer("start", () => ({
     kind: "event",
     event: { kind: "start", viewers: {}, sessions: [] },
   }));
@@ -223,7 +223,7 @@ test("each origin a turn's landing moved gets its config turn before the landing
       return [ORIGIN];
     },
   );
-  const answered = await host.answer(() => ({ kind: "event", event: due }));
+  const answered = await host.answer("due", () => ({ kind: "event", event: due }));
   expect(heard).toEqual(["due", "config", "config", "effect-done ok"]);
   // Discovery heard of the landing once the change was on disk.
   expect(landedOn).toContain("dawn");
@@ -330,7 +330,7 @@ test.each(["unreadable", "restored", "unrestored"] as const)(
       },
     );
 
-    const answer = await host.answer(() => ({ kind: "event", event: due }));
+    const answer = await host.answer("due", () => ({ kind: "event", event: due }));
     expect(attempts).toEqual(
       restore === "unreadable"
         ? []
@@ -376,7 +376,7 @@ test("failed rediscovery reports its own failure after the successful write", as
     },
   );
 
-  const answered = await host.answer(() => ({ kind: "event", event: due }));
+  const answered = await host.answer("due", () => ({ kind: "event", event: due }));
   expect(answered.kind).toBe("answered");
   expect(answered.settled).toEqual([{ kind: "ok" }]);
   expect(heard).toEqual(["due", "config", "effect-done ok"]);
@@ -417,12 +417,12 @@ test("a write through a config symlink reloads the remaining holder after the wr
     hosts.set(main.host.name, main.host);
     hosts.set(other.host.name, other.host);
     const tick = () => ({ kind: "event", event: due }) as const;
-    await main.host.answer(tick);
-    await other.host.answer(tick);
+    await main.host.answer("due", tick);
+    await other.host.answer("due", tick);
     writing = true;
-    const answered = await main.host.answer(tick);
+    const answered = await main.host.answer("due", tick);
     // A due behind the secondary's queued reload proves it already ran.
-    await other.host.answer(tick);
+    await other.host.answer("due", tick);
     expect(answered.settled).toEqual([{ kind: "ok" }]);
     expect(fs.readFileSync(file, "utf8")).toContain("dawn");
     expect(main.heard).toEqual(["due", "config", "due", "effect-done ok"]);
@@ -445,8 +445,8 @@ test("an unanswered start keeps the previous declaration until the next successf
     }
     return opened;
   });
-  await host.answer(() => ({ kind: "event", event: due }));
-  const start = () => host.answer(() => ({
+  await host.answer("due", () => ({ kind: "event", event: due }));
+  const start = () => host.answer("start", () => ({
     kind: "event",
     event: { kind: "start", viewers: {}, sessions: [] },
   }));
@@ -455,12 +455,12 @@ test("an unanswered start keeps the previous declaration until the next successf
     failure: { message: "the renderer went down" },
   };
   expect(await start()).toMatchObject(refused);
-  expect(await host.answer(() => ({ kind: "event", event: due }))).toMatchObject(refused);
+  expect(await host.answer("due", () => ({ kind: "event", event: due }))).toMatchObject(refused);
   expect(heard).toEqual(["due", "config", "start"]);
   expect(declarations).toEqual([opened.subscriptions]);
   fail = false;
   expect(await start()).toMatchObject({ kind: "answered" });
-  await host.answer(() => ({ kind: "event", event: due }));
+  await host.answer("due", () => ({ kind: "event", event: due }));
   expect(heard).toEqual(["due", "config", "start", "start", "due"]);
   expect(declarations).toEqual([opened.subscriptions, opened.subscriptions]);
 });
@@ -468,7 +468,7 @@ test("an unanswered start keeps the previous declaration until the next successf
 test("an origin a watch moved that the renderer let go by its slot is abandoned, and no config is handed in", async () => {
   const { host, heard, logged } = hostOver(() => output([], []));
   host.moved([ORIGIN]);
-  await host.answer(() => ({ kind: "event", event: due }));
+  await host.answer("due", () => ({ kind: "event", event: due }));
   expect(heard).toEqual(["due"]);
   expect(logged.some((l) => l.includes("is no longer followed"))).toBe(true);
 });
@@ -491,7 +491,7 @@ describe("a turn settles as the config turns it named", () => {
     const { host, heard } = hostOver((event) =>
       output(event.kind === "config" ? [change] : [], [ORIGIN]),
     );
-    const answered = await host.answer(() => ({ kind: "event", event: due }));
+    const answered = await host.answer("due", () => ({ kind: "event", event: due }));
     expect(heard).toEqual(["due", "config", "effect-done refused"]);
     expect(answered.settled).toEqual([
       { kind: "refused", reason: expect.any(String) },
@@ -529,7 +529,7 @@ describe("a turn settles as the config turns it named", () => {
       },
       () => [ORIGIN],
     );
-    const answered = await host.answer(() => ({ kind: "event", event: due }));
+    const answered = await host.answer("due", () => ({ kind: "event", event: due }));
     expect(heard).toEqual(["due", "config", "config", "effect-done ok"]);
     expect(answered.settled).toEqual([{ kind: "ok" }]);
     expect(logged.some((l) => l.includes("the reload broke"))).toBe(true);
@@ -550,7 +550,7 @@ describe("a turn settles as the config turns it named", () => {
           }
         : output([], [ORIGIN]),
     );
-    const answered = await host.answer(() => ({ kind: "event", event: due }));
+    const answered = await host.answer("due", () => ({ kind: "event", event: due }));
     expect(answered.settled).toEqual([
       { kind: "failed", reason: "the waiting click broke" },
     ]);
@@ -562,7 +562,7 @@ describe("a turn settles as the config turns it named", () => {
     const { host, heard } = hostOver((event) =>
       output([], event.kind === "config" ? [ORIGIN] : [ORIGIN, other]),
     );
-    const answered = await host.answer(() => ({ kind: "event", event: due }));
+    const answered = await host.answer("due", () => ({ kind: "event", event: due }));
     expect(heard).toEqual(["due", "config"]);
     expect(answered.settled).toEqual([
       { kind: "failed", reason: "the renderer let the origin go" },
@@ -598,7 +598,7 @@ describe("the discovery a click borrows for its cold config is given back", () =
     const moved = output([], [OTHER]);
     let current = opened;
     const { host, follows } = hostOver(() => current);
-    await host.answer(() => ({ kind: "event", event: due }));
+    await host.answer("due", () => ({ kind: "event", event: due }));
     current = moved;
     await clickIn(host, { ...ORIGIN, projectDir: "/r", cwd: "/r" });
     expect(follows.slice(1)).toEqual([
@@ -614,7 +614,7 @@ test("an origin a declaration drops and names again is delivered again", async (
   const empty = output([], []);
   let current = opened;
   const { host, heard } = hostOver(() => current);
-  const dueTurn = () => host.answer(() => ({ kind: "event", event: due }));
+  const dueTurn = () => host.answer("due", () => ({ kind: "event", event: due }));
   await dueTurn();
   current = empty;
   await dueTurn();

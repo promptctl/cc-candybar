@@ -110,8 +110,8 @@ final class PanelFit {
 
 final class PanelStacking {
     // [LAW:types-are-the-program] How far the page has come toward the panel's
-    // next return. An ordered-out panel still holds the picture it left with,
-    // so it is ordered in only once its page has drawn the latest one.
+    // next return. An ordered-out or fully obscured panel needs a fresh
+    // drawing, including when the native window remains ordered in.
     private enum Return: Equatable { case unasked, drawing(UUID), drawn }
 
     private let panel: NSPanel
@@ -186,7 +186,7 @@ final class PanelStacking {
 
     private func show(_ level: NSWindow.Level, placed: Bool, order: (NSPanel) -> Void) {
         let visible = panel.isVisible
-        if !visible {
+        if !visible || panel.occlusionState.contains(.visible) {
             switch comeback {
             case .unasked:
                 let request = Return.drawing(UUID())
@@ -197,15 +197,20 @@ final class PanelStacking {
                     self.refresh()
                 })
             case .drawing: return
-            case .drawn: comeback = .unasked
+            case .drawn: break
             }
         }
         if !visible || !placed || panel.level != level {
             panel.level = level
             order(panel)
         }
-        // [LAW:effects-at-boundaries] An ordered-in panel can be occluded. Its page keeps the pixels
-        // current without running the animation clock.
-        report(panel.occlusionState.contains(.visible) ? .ready : .obscured)
+        // [LAW:effects-at-boundaries] A sibling can uncover the panel without moving the terminal.
+        // Keep the order observation even after releasing its document.
+        if !panel.occlusionState.contains(.visible) {
+            comeback = .unasked
+            report(.obscured)
+        } else if comeback == .drawn {
+            report(.ready)
+        }
     }
 }

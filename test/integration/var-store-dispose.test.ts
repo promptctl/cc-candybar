@@ -155,6 +155,20 @@ describe("VariableStore.dispose releases every computed's subscriptions", () => 
     expect(sessionState.observers()).toBe(0);
   });
 
+  it("only releases cells actually read and lets an unread value answer after disposal", () => {
+    const sessionState = new SessionState();
+    sessionState.take(SID, null, null);
+    const store = new VariableStore(systemTimekeeper);
+    store.defineComputed("theme", "string", () => sessionState.get(SID, "theme") ?? "none");
+    store.defineComputed("visible", "number", () => 1);
+    expect(store.read("visible")).toBe(1);
+    expect(store.dispose()).toBe(1);
+    expect(store.read("theme")).toBe("none");
+    sessionState.set(SID, "theme", "nord");
+    expect(store.read("theme")).toBe("nord");
+    expect(sessionState.observers()).toBe(0);
+  });
+
   it("keeps the pull-only cache while live: two reads with no change evaluate once", () => {
     const sessionState = new SessionState();
     sessionState.take(SID, null, null);

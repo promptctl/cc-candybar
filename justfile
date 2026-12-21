@@ -1,19 +1,27 @@
-# Full local deploy: build the bundle and stage the native render-path
-# binary. After this, a statusline launcher pointing at the checkout
-# renders HEAD. On a machine without cargo, `pnpm install && pnpm build &&
-# node dist/index.mjs record-host-bundle` is a complete (node-entry) deploy.
-# The last step records this checkout as the host's bundle only when the
-# statusLine's client, asked, names it, so a worktree's deploy never moves
-# the host.
+# Install the checked-out commit, including the Mac app.
 deploy:
-    pnpm install
+    #!/bin/sh
+    set -eu
+    # [LAW:no-ambient-temporal-coupling] A legacy host can still be running
+    # out of this checkout. Leave its files alone until install can roll back.
+    stage=$(mktemp -d "${TMPDIR:-/tmp}/candybar-deploy.XXXXXX")
+    trap 'rm -rf "$stage"' EXIT
+    commit=$(git rev-parse HEAD)
+    echo "Deploying $commit"
+    git archive -o "$stage/source.tar" "$commit"
+    tar -xf "$stage/source.tar" -C "$stage"
+    (cd "$stage" && just build)
+    CC_CANDYBAR_DEPLOY_CHECKOUT="$PWD" node "$stage/dist/index.mjs" install
+
+# Build all local artifacts without changing the installed runtime.
+build:
+    pnpm install --frozen-lockfile
     pnpm build
     just install-rust
-    if [ "$(uname -s)" = Darwin ]; then just install-bar-window; fi
-    node dist/index.mjs record-host-bundle
+    if [ "$(uname -s)" = Darwin ]; then just install-bar-window install-url-handler; fi
 
 # Build the native render-path client and stage it at bin/cc-candybar-native.
-# The committed bin/cc-candybar node shim stays untouched — the native binary
+# The committed bin/cc-candybar launcher stays untouched — the native binary
 # is a separate, gitignored artifact. CI stages release binaries into the
 # per-platform npm packages instead (see .github/workflows/release.yml).
 # The build is stamped with the digest of the crate's source (Cargo.toml,

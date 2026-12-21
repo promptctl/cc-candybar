@@ -28,6 +28,10 @@ import {
 } from "./draw-bar.js";
 import type { LocalDisplay } from "../dsl/render.js";
 import { observeTransition } from "./settings-presentation.js";
+import {
+  POLLS_RETIRED,
+  pollUntil,
+} from "../renderer-interface/poll-validity.js";
 import { TurnTime } from "./turn-time.js";
 import { TurnLog } from "./turn-log.js";
 import { runEach } from "../utils/run-each.js";
@@ -126,6 +130,7 @@ export function mainRenderer(
   attach?: AttachedDisplay["attach"],
 ): Renderer {
   const { time, turnLog, feeds, menuIdle } = parts;
+  let retirements = parts.renderCache.presentations.retirements;
   // [LAW:single-enforcer] What each present's frame records once it reached
   // its client, held from the turn that returned it until its one
   // `effect-done`: the host settles every present it is handed, so this
@@ -410,6 +415,8 @@ export function mainRenderer(
         deliveries.delete(event.of);
         if (event.outcome.kind === "ok") {
           const accepted = deliver(parts, delivery);
+          if (accepted && delivery.pollUntil !== undefined)
+            record.push(pollUntil(delivery.pollUntil));
           if (
             delivery.candidate.by === "feed" &&
             accepted !== null &&
@@ -715,6 +722,9 @@ export function mainRenderer(
               ? command(event)
               : notify(event, record, effects, frames);
           });
+          const retired = parts.renderCache.presentations.retirements;
+          if (retirements !== retired) record.push(POLLS_RETIRED);
+          retirements = retired;
           return {
             ...(outcome.kind === "answered"
               ? {

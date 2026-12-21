@@ -17,13 +17,12 @@ helper_with() {
 }
 # Compile the helper with its test entry point and leave the desktop alone.
 check_helper() {
-    helper_with "$here/tests/main.swift" "$here/tests/TestDisplay.swift" -o "$work/expectations"
-    "$work/expectations"
+    helper_with "$here/tests/main.swift" "$here/tests/TestDisplay.swift" "$here/tests/direct-panel/Probe.swift" -o "$work/expectations"
+    "$work/expectations" "$here/../test/fixtures/direct-panel.json"
 }
 swiftc -target "$(uname -m)-apple-macos12.0" -typecheck "$here"/*.swift
-# The direct-panel harness and its #if DIRECT_PANEL_TEST block compile only with that
-# flag, which no other step defines. This typecheck is the only compile check of them.
-helper_with "$here/tests/direct-panel/main.swift" -typecheck -D DIRECT_PANEL_TEST
+# [LAW:single-enforcer] Every WebKit test uses the same terminal-less entry.
+sh "$here/tests/direct-panel/build.sh" "$work/renderer"
 swiftc -o "$work/wire" "$here/WindowWire.generated.swift" "$here/tests/window-wire/main.swift"
 "$work/wire"
 check_helper
@@ -31,6 +30,5 @@ check_helper
 # Exercise the actual staged JS bridge with a private Unix socket on macOS.
 if [ "${1:-}" = --relay ]; then
     page="${2:?usage: check.sh --relay <built bar-window directory>}"
-    swiftc -o "$work/renderer" "$here"/*.swift
     python3 "$here/tests/relay/run.py" "$work/renderer" "$page"
 fi

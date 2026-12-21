@@ -15,6 +15,7 @@ import type {
   Present,
   PushedFrame,
   RendererOutput,
+  RequestId,
   Timed,
 } from "../renderer-interface/interface.js";
 import type { DaemonEvent } from "../utils/event-hold.js";
@@ -27,6 +28,21 @@ interface Shown {
 
 export type HeardPresent = Present & Shown;
 export type HeardEffect = Exclude<Effect, Present> | HeardPresent;
+
+// [LAW:one-source-of-truth] The delivery and the cache must wait for
+// the very same receipt even if a peer sent competing presentations.
+export function firstPresent(
+  effects: readonly HeardEffect[],
+  session: SessionId,
+  request: RequestId,
+) {
+  return effects.find(
+    (effect): effect is HeardPresent =>
+      effect.kind === "present" &&
+      effect.session === session &&
+      effect.request === request,
+  );
+}
 
 type Drawn = Extract<FeedFrame, { readonly kind: "drawn" }>;
 export type HeardFeedFrame = Exclude<FeedFrame, Drawn> | (Drawn & Shown);

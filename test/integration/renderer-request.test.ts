@@ -85,7 +85,7 @@ async function restartableRendererHost(context: CheckedRenderRequest) {
   );
   cleanups.push(() => host.closeWake());
   const submit = (event: Notification) =>
-    host.answer(() => ({ kind: "event", event }));
+    host.answer(event.kind, () => ({ kind: "event", event }));
   const draw = async () => {
     const { effects } = await submit({ kind: "request", id: REQUEST, context });
     return textOf(parseFrame(presentOf(effects).frame));

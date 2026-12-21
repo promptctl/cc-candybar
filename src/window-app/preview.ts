@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import type { WindowPreview } from "../render/animations.js";
+import { previewMotion, type WindowPreview } from "../render/animations.js";
 import { clip, graphical, mountImpact } from "./impact.js";
 
 type Rows = Parameters<typeof graphical>[1];
@@ -53,7 +53,10 @@ function play(
     w: bounds.width,
     h: Math.min(bounds.height, last.y + last.h),
   };
-  const change = mountImpact(stage, body, body, area, preview);
+  const change = mountImpact(stage, body, body, area, {
+    ...preview,
+    motion: previewMotion(preview.id),
+  });
   bar.after(stage);
   const anchor = stage.getBoundingClientRect();
   Object.assign(stage.style, {

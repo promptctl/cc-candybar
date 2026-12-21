@@ -26,9 +26,9 @@ A background daemon caches git state, usage data, and per-session values across 
 pnpm dlx @promptctl/cc-candybar@latest install
 ```
 
-To type commands yourself, install the package globally: `npm install -g @promptctl/cc-candybar` puts it on your PATH as `cc-candybar` and under the short name `cndy`. `cndy <command>` is `cc-candybar <command>`.
+The installer links `cc-candybar` and its short name `cndy` to the installed client in `~/.local/bin`. It leaves existing commands alone. Put that directory first on your PATH. If a shell remembers an older global command, run `hash -r` once or open a new shell.
 
-npm is the only install channel: the GitHub releases are tags plus a changelog with no downloadable assets, and installing from a GitHub tag does not work (the built `dist/` is not committed).
+Use npm for a published build or [deploy a checkout](#developing-against-a-checkout) for local changes. Both replace the same per-user installation. GitHub release tags contain source and a changelog.
 
 pnpm 11 delays freshly published packages (`minimumReleaseAge`), so on or near a release day `@latest` can silently resolve to an older version. `install` compares what it staged against the registry and warns when it is behind; to get a specific release immediately, name it: `pnpm dlx @promptctl/cc-candybar@<version> install`.
 
@@ -36,7 +36,7 @@ That single command (re-run it any time to update to the latest release):
 
 1. Stages the runtime at a stable path independent of any package-manager cache — `~/Library/Application Support/CCCandybar/` on macOS, `$XDG_DATA_HOME/cc-candybar/` on Linux — as `bin/cc-candybar` (the native statusline client when available, with a Node.js fallback) beside `dist/index.mjs` (the daemon and CLI) and the portable renderer module that the CLI imports.
 2. On macOS, builds `~/Applications/CCCandybarURLHandler.app` and registers the `cc-candybar://` URL scheme with Launch Services.
-3. Configures the statusline in `~/.claude/settings.json` and verifies which runtime Claude Code will use. A custom command is preserved unless you run `install --force`. When managed settings control the statusline, the installer leaves your personal settings alone and records the runtime selected by the managed command so the client can start it on the next refresh. The report identifies the runtime and its settings file.
+3. Configures the statusline in `~/.claude/settings.json` and checks that it reaches the installed runtime. The installer preserves custom commands unless you use `install --force`. Managed settings take precedence and leave your personal settings alone. If a command points elsewhere, the report identifies the settings file and both paths.
 
 On an upgrade, install prepares the new runtime and signs the macOS app while the previous installation remains available. A second installer reports which process is active. If that process is killed, the next installer recovers its filesystem changes before reading settings. It restores interrupted publications and cleans up backups from a completed publication.
 
@@ -59,6 +59,8 @@ Preview choices leave your settings and edits alone.
 **Cmd-click over SSH on macOS.** A Cmd-click opens on the Mac the terminal is on. On the SSH host run `cc-candybar ssh-config ALIAS`, where ALIAS is the `Host` your Mac uses, and add the lines it prints to the Mac's `~/.ssh/config`. Run `cc-candybar install` on the Mac to set up the URL handler and forward directory. Copy links use the Mac’s clipboard. Open-in-editor links open the remote path in VS Code on the Mac through Remote - SSH. If your forward's socket filename contains only the key ID, regenerate its stanza and reconnect so the filename includes the SSH host alias.
 
 While Candybar starts, the statusline shows **Candybar · waiting for daemon…**. If a render times out, the bar shows a `tail` command you can run in your terminal to read the daemon log. The command works even while the daemon is unresponsive. The next successful render replaces the message.
+
+For a missed poll, look up the request number in `poll-misses.log` beside `daemon.log`. Each warning ends with a JSON record. `own` shows the poll's waits and turns. `mailboxes` shows which turns were running, how many inputs were queued by kind, and how many earlier turns fell outside the history. A large `hopMs` beside a small `turnMs` means most of the delay was outside the renderer's measured work. `landingMs` measures the host's work after each answer. The file rotates separately at 5 MiB and keeps three previous files.
 
 ## Customization
 
@@ -258,7 +260,17 @@ The debugger stays connected while the interactive statusline is active so it ca
 
 ### Developing against a checkout
 
-`just deploy` builds `dist/index.mjs` and stages the native binary at `bin/cc-candybar-native` — point your statusline command at that path. On a machine without cargo, `pnpm install && pnpm build` builds only the bundle — point your statusline at the committed `bin/cc-candybar` node entry instead. Either way the bar renders HEAD once the statusline command reaches this checkout's client (directly, or through a launcher script) and its bundle is recorded: `just deploy` records it, and on a machine without cargo run `node dist/index.mjs record-host-bundle` after the build. Running `install` from a checkout prefers its locally built native client, then a matching platform package installed in that checkout, and falls back to its Node.js client. Recording runs the statusline command once, with nothing on stdin, to ask its client which bundle it runs. The daemon watches the built bundle and the record, and respawns itself on a rebuild.
+To install the checked-out commit, run this in the repository root.
+
+```sh
+just deploy
+```
+
+This builds the JavaScript bundle, the Rust client and, on macOS, the window helper and URL handler from a temporary copy of `HEAD`. Uncommitted edits stay in your working tree. It runs the same installer as the npm package. You can deploy an unpublished commit. The running daemon checks the installed files once a minute and exits on a change. The next statusline refresh starts the installed build.
+
+Use `just build` to compile the checkout without installing it. For JavaScript alone, use `pnpm install && pnpm build`. Ordinary commands in a checkout use the installed runtime. An explicit `CC_CANDYBAR_SOCKET` isolates a development daemon, and `CC_CANDYBAR_NAME` selects a named renderer.
+
+To verify a deployment, run `cc-candybar daemon-stats` while sessions are active. Its build line shows the version and source digest. Two commits can share a version. The JSON form includes the full `sourceDigest`, the daemon’s `bundle` and each statusline client’s bundle.
 
 `pnpm bar:web` serves the bar at http://127.0.0.1:7317/ in a browser terminal you can click: an isolated daemon (`--config my.json5` starts it from a copy of your config, `--ssh` shows the host segment). `pnpm site:build` builds the GitHub Pages version into `site/dist`, an interactive guide running the daemon in the browser against a simulated machine (`site/`). Use **Inspect** to pick a live segment, read its template and inputs, copy a configuration or change the display. [Operate Afterglow](docs/live-sessions.md) from the bar and download the service kit to run it locally. `pnpm site:dev` serves that page at http://127.0.0.1:8931/ (`--port` picks another) and reloads it whenever the sources or the page change.
 

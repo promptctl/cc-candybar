@@ -30,7 +30,9 @@ import type { FrameSeen } from "./foundations/sightings";
 import type { Collector } from "./collector.js";
 import type { SessionEnvironment } from "./foundations/session-env.js";
 import type { SessionId } from "./foundations/session-id.js";
-import type { HeardPresent } from "./heard-frames.js";
+import type { PollFrame } from "./poll-frames.js";
+import type { PollTrace } from "./poll-misses.js";
+import { firstPresent, type HeardPresent } from "./heard-frames.js";
 import type { HostTurn, Made, RendererHost } from "./renderer-host.js";
 import { noteFacts, type RequestFacts } from "./foundations/request-event.js";
 import type { Arrival } from "./session-continuity.js";
@@ -159,6 +161,7 @@ export type SelectedAfterContext = (
   initial: RendererHost,
   result: HostTurn,
   contextNotice: ContextNoticeOf,
+  poll?: PollTrace,
 ) => Promise<{ host: RendererHost; configured: HostTurn }>;
 
 // [LAW:no-ambient-temporal-coupling] How a new request reaches the collector,
@@ -180,7 +183,8 @@ export function requestedTurn(
 // [LAW:single-enforcer] Check for close in the mailbox slot. Teardown
 // could have begun closing the views while the context or draw waited.
 const unlessClosing =
-  (closing: AbortSignal, event: () => Notification) => (): Made =>
+  <N extends Notification>(closing: AbortSignal, event: () => N) =>
+  (): Made<N> =>
     closing.aborted
       ? failureOf(new DaemonClosing("render"))
       : { kind: "event", event: event() };
@@ -194,6 +198,7 @@ export async function contextTurn(
   req: CheckedRenderRequest,
   arrival: Arrival,
   selectedAfterContext: SelectedAfterContext,
+  poll?: PollTrace,
 ): Promise<{ host: RendererHost; configured: HostTurn }> {
   // [LAW:one-source-of-truth] A handoff reads live facts in the new
   // renderer's slot, but the arrival belongs to the original request.
@@ -203,12 +208,14 @@ export async function contextTurn(
     ...ADMISSION[arrival.kind],
   });
   const configured = await host.answer(
+    "context",
     unlessClosing(closing, () =>
       contextNotice({
         context: req,
         worldState: collector.documentOf(req.sighting.sessionId),
       }),
     ),
+    poll,
   );
   return !closing.aborted
     ? selectedAfterContext(
@@ -216,6 +223,7 @@ export async function contextTurn(
         host,
         configured,
         contextNotice,
+        poll,
       )
     : { host, configured };
 }
@@ -246,6 +254,7 @@ export async function answerStatusline(
   },
   facts: RequestFacts,
   selectedAfterContext: SelectedAfterContext,
+  poll?: PollTrace,
 ): Promise<StatuslineAnswer> {
   const { req, error: checkoutError } = located(request, locate);
   const session = req.sighting.sessionId;
@@ -308,7 +317,7 @@ export async function answerStatusline(
     const drawnBy = (turn: HostTurn): HeardPresent | null => {
       const done = (effect: HeardPresent, reason: string): void =>
         settle(turn, effect, reason);
-      let drawn: HeardPresent | null = null;
+      const drawn = firstPresent(turn.effects, session, id) ?? null;
       for (const effect of turn.effects) {
         switch (effect.kind) {
           case "present":
@@ -322,12 +331,9 @@ export async function answerStatusline(
                 effect,
                 `presents session ${JSON.stringify(effect.session)}, not this request's ${JSON.stringify(session)}`,
               );
-            else if (drawn !== null)
+            else if (drawn !== effect)
               done(effect, `a second statusline frame for request ${id}`);
-            else {
-              drawn = effect;
-              if (turn.kind === "threw") done(effect, "its turn threw");
-            }
+            else if (turn.kind === "threw") done(effect, "its turn threw");
             break;
           case "change":
             break;
@@ -347,8 +353,10 @@ export async function answerStatusline(
       // [LAW:no-ambient-temporal-coupling] Admit the draw only while the reply
       // has a recipient. A closure or deadline can land while the mailbox is
       // serving something else.
-      const turn = await host.answer(() =>
-        abandoned() ? DRAW_ABANDONED : draw(),
+      const turn = await host.answer(
+        "request",
+        () => (abandoned() ? DRAW_ABANDONED : draw()),
+        poll,
       );
       const drawn = drawnBy(turn);
       if (drawn !== null) made = { present: drawn, turn };
@@ -366,6 +374,18 @@ export async function answerStatusline(
     };
     let ending: Ending;
     try {
+      // [LAW:effects-at-boundaries] The collector has seen even a hit. A
+      // confirmed frame owes no second renderer receipt. Its events are
+      // still acknowledged only if this client takes the answer.
+      if (arrival.kind === "known" && !closing.aborted) {
+        const cached = host.reuse(req, collector.documentOf(session), poll);
+        if (cached && !abandoned()) {
+          noteFacts(facts, { sid: session, renderer: host.name, cached: "Y" });
+          return encode(cached, (reason) => {
+            if (reason === null) cached.taken();
+          });
+        }
+      }
       // [LAW:no-ambient-temporal-coupling] The host owns the order: the
       // session's context goes first, and its output's subscriptions reach the
       // collector as the turn answers, so the draw covers every run the view
@@ -381,6 +401,7 @@ export async function answerStatusline(
         req,
         arrival,
         selectedAfterContext,
+        poll,
       ));
       // [LAW:nothing-unseen] The context turn's record leads: it opens with the
       // session, which the event's readers key on (`render sid=`), and says
@@ -468,9 +489,16 @@ export async function answerStatusline(
         failureOf(new Error(`presented no statusline frame for request ${id}`)),
         stated,
       );
-    const done = (present: HeardPresent, reason: string | null): void =>
-      settle(ending.turn, present, reason);
-    const presented = ending.answer;
+    return encode(ending.answer, (reason) =>
+      settle(ending.turn, ending.answer, reason),
+    );
+  }
+
+  function encode(
+    presented: PollFrame,
+    done: (reason: string | null) => void,
+  ): StatuslineAnswer {
+    const stated = { session, checkoutError, trouble: presented.trouble };
     const encodeFrom = clock.monotonic();
     // The tmux pane Claude prints this answer's marked rows in. A client that
     // draws the frame itself has none, and neither has one outside tmux.
@@ -491,7 +519,7 @@ export async function answerStatusline(
       resp = RENDER_ANSWERS[req.encoding](printed);
     } catch (e) {
       const failure = failureOf(e);
-      done(presented, `encoding its frame threw: ${failure.message}`);
+      done(`encoding its frame threw: ${failure.message}`);
       return failed(host, failure, stated, "its frame could not be encoded: ");
     }
     // [LAW:nothing-unseen] The bytes' share of the draw's time, beside
@@ -509,10 +537,9 @@ export async function answerStatusline(
       // [LAW:single-enforcer] Clean is a frame drawn with nothing pending: one
       // that still draws a value pending is no plain render.
       clean: presented.frame.pending.length === 0,
-      stated: { session, checkoutError, trouble: presented.trouble },
+      stated,
       settled: (delivery) => {
         done(
-          presented,
           delivery.kind === "taken"
             ? null
             : `the client did not take the answer: ${delivery.lost}`,

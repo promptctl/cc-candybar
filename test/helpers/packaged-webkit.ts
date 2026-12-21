@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { panelProbes, parseProbeReply } from "./direct-panel-probe";
 import { eventually } from "./test-end";
 import {
   manifestOf,
@@ -25,31 +26,23 @@ export function stageBundle(root: string): string {
   return bundle;
 }
 
-type ProbeReply =
-  | { id: string; kind: "value"; value: unknown }
-  | { id: string; kind: "missing" }
-  | { id: string; kind: "error"; error: string };
-
-function parseProbeReply(json: string): ProbeReply {
-  // [LAW:parse-dont-validate] Turn the native envelope into one complete reply case at the file boundary.
-  const value: unknown = JSON.parse(json);
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new Error("the WebKit probe returned a non-object response");
-  const record = value as Record<string, unknown>;
-  if (typeof record.id !== "string" || record.id.length === 0)
-    throw new Error("the WebKit probe response has no request ID");
-  if (typeof record.error === "string")
-    return { id: record.id, kind: "error", error: record.error };
-  if (record.missing === true) return { id: record.id, kind: "missing" };
-  if (Object.prototype.hasOwnProperty.call(record, "value"))
-    return { id: record.id, kind: "value", value: record.value };
-  throw new Error("the WebKit probe response has no result");
-}
-
-export function stagePanel(root: string, extraProbe = "") {
+// [LAW:single-enforcer] Both packaged WebKit tests launch the private
+// renderer. A process with no terminal observer cannot place a panel.
+export function stageRenderer(root: string) {
   const bundle = stageBundle(root);
   const assets = path.join(root, "dist/bar-window");
   fs.cpSync(path.resolve("dist/bar-window"), assets, { recursive: true });
+  const helperPath = path.join(root, "bin", "cc-candybar-window");
+  fs.mkdirSync(path.dirname(helperPath));
+  execFileSync("sh", [
+    "bar-window-native/tests/direct-panel/build.sh",
+    helperPath,
+  ]);
+  return { bundle, helperPath, assets };
+}
+
+export function stagePanel(root: string, extraProbe: string) {
+  const { bundle, assets } = stageRenderer(root);
   const html = path.join(assets, "index.html");
   fs.writeFileSync(
     path.join(assets, "probe-scope.js"),
@@ -67,9 +60,14 @@ export function stagePanel(root: string, extraProbe = "") {
       window.receiveWindow = command => {
         if (command.kind === 'attachPanel') {
           window.testAttachments.set(command.session, command);
-          openingAttachment = command.attachment;
         }
-        if (command.kind === 'detachPanel') window.testChildWindows.delete(command.attachment);
+        if (command.kind === 'panelState' && command.state === 'covered') openingAttachment = command.attachment;
+        if (command.kind === 'panelState' && ['unavailable','hidden'].includes(command.state)) window.testChildWindows.delete(command.attachment);
+        if (command.kind === 'detachPanel') {
+          window.testChildWindows.delete(command.attachment);
+          if (window.testAttachments.get(command.session)?.attachment === command.attachment)
+            window.testAttachments.delete(command.session);
+        }
         try { return receive(command); }
         finally { openingAttachment = undefined; }
       };
@@ -84,82 +82,55 @@ export function stagePanel(root: string, extraProbe = "") {
         '<script defer src="probe-scope.js"></script></head>',
       ),
   );
-  const bin = path.join(root, "bin", "cc-candybar-window");
-  fs.mkdirSync(path.dirname(bin));
-  execFileSync("sh", ["bar-window-native/tests/direct-panel/build.sh", bin]);
-  // [LAW:types-are-the-program] A probe is a script for the opener or the failure of an attached child. Only the opener takes a script, so no call can hand a script to the operation that never runs it.
-  type ProbeRequest =
-    | { operation: "opener"; script: string }
-    | { operation: "failChild" };
-  // A reply the caller can use: an error is thrown before one is returned.
-  type Answer = Exclude<ProbeReply, { kind: "error" }>;
-  // [LAW:effects-at-boundaries] The hidden child may suspend evaluation; run JavaScript reads in the opener and pass child-realm objects explicitly.
-  const openerScript = (script: string) =>
-    `const opener=globalThis;const attachment=opener.testAttachments.get(marker)?.attachment;const window=Array.from(opener.testChildWindows.entries()).find(([id,child])=>!child.closed&&(id===attachment||child.document.body?.textContent.includes(marker)))?.[1];if(!window)return "__CANDYBAR_PROBE_MISSING__";const document=window.document;const webkit=window.webkit;const PointerEvent=window.PointerEvent;const MouseEvent=window.MouseEvent;const Event=window.Event;const getComputedStyle=window.getComputedStyle.bind(window);${script}`;
-  let probeSequence = 0;
-  // One write and its answer. A missing answer is returned as data, never retried here.
-  const exchange = async (
+  const { blockPaint, ...client } = panelProbes(async (request) => {
+    const file = path.join(assets, "reply.json");
+    publishByRename(path.join(assets, "probe.json"), JSON.stringify(request));
+    await eventually(
+      () => fs.existsSync(file),
+      () => `the WebKit ${request.operation} probe to answer`,
+    );
+    const reply = parseProbeReply(fs.readFileSync(file, "utf8"));
+    fs.unlinkSync(file);
+    return reply;
+  });
+
+  // [LAW:one-source-of-truth] Use the current attachment even when the
+  // child is suspended. A sibling can display the exact same text.
+  const probe = (marker: string, script: string) =>
+    client.owner(
+      marker,
+      `
+      const opener = globalThis;
+      const attachment = opener.testAttachments.get(marker)?.attachment;
+      const window = opener.testChildWindows.get(attachment);
+      if (!window || window.closed) throw new Error("Missing WebKit child for " + marker);
+      const { document, webkit, PointerEvent } = window;
+      const getComputedStyle = window.getComputedStyle.bind(window);
+      ${script}`,
+    );
+
+  async function duringPaint<T>(
     marker: string,
-    request: ProbeRequest,
-  ): Promise<Answer> => {
-    const id = `${process.pid}-${++probeSequence}`;
-    const wire =
-      request.operation === "opener"
-        ? {
-            id,
-            marker,
-            operation: request.operation,
-            script: openerScript(request.script),
-          }
-        : { id, marker, operation: request.operation };
-    const replyFile = path.join(assets, "reply.json");
-    publishByRename(path.join(assets, "probe.json"), JSON.stringify(wire));
-    let result: ProbeReply | undefined;
-    await eventually(
-      () => {
-        if (!fs.existsSync(replyFile)) return false;
-        const received = parseProbeReply(fs.readFileSync(replyFile, "utf8"));
-        if (received.id !== id) {
-          fs.unlinkSync(replyFile);
-          return false;
-        }
-        fs.unlinkSync(replyFile);
-        result = received;
-        return true;
-      },
-      () => `the WebKit ${request.operation} probe to answer ${marker}`,
-    );
-    const response = result;
-    if (!response)
-      throw new Error("the WebKit probe answered without a response");
-    if (response.kind === "error") throw new Error(response.error);
-    return response;
-  };
-  // [LAW:no-ambient-temporal-coupling] The fixture answers when WebKit does,
-  // which a child's replacement after its content process ends can hold
-  // past any budget a test could name: both waits end at the answer or at
-  // the test's end. A read may be asked again; a missing child is retried.
-  const probe = async (marker: string, script: string): Promise<unknown> => {
-    let value: unknown;
-    await eventually(
-      async () => {
-        const response = await exchange(marker, {
-          operation: "opener",
-          script,
-        });
-        if (response.kind === "missing") return false;
-        value = response.value;
-        return true;
-      },
-      () => `an attached WebKit child for opener containing ${marker}`,
-    );
-    return value;
-  };
-  // A child failure is a write, so it is sent once: a retry could fail a child attached after the caller meant this one.
-  const failChild = async (marker: string): Promise<void> => {
-    const response = await exchange(marker, { operation: "failChild" });
-    if (response.kind === "missing")
-      throw new Error(`no attached WebKit child for ${marker} to fail`);
-  };
-  return { bundle, failChild, probe };
+    draw: () => Promise<T>,
+  ): Promise<T> {
+    const started = path.join(assets, "paint-started");
+    const release = path.join(assets, "release-paint");
+    const paint = blockPaint(marker).then((held) => {
+      if (held !== true) throw new Error("WebKit did not hold the child");
+    });
+    try {
+      await Promise.race([
+        eventually(() => fs.existsSync(started), "the child to block"),
+        paint.then(() => {
+          throw new Error("WebKit did not hold the child");
+        }),
+      ]);
+      return await draw();
+    } finally {
+      fs.writeFileSync(release, "");
+      await paint;
+    }
+  }
+
+  return { bundle, ...client, probe, duringPaint };
 }

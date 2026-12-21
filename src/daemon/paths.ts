@@ -278,6 +278,7 @@ export interface DaemonPaths {
   readonly state: string;
   readonly registry: string;
   readonly log: string;
+  readonly pollMisses: string;
   // The root of the session directories: a session's stores and the host's
   // book of each session's durable context (src/daemon/session-book.ts) keep
   // their files for a session in its one directory there.
@@ -294,6 +295,7 @@ export function daemonPaths(host: Host): DaemonPaths {
     state: stateDir(host),
     registry: daemonRegistryDir(host),
     log: logPath(host),
+    pollMisses: path.join(stateDir(host), "poll-misses.log"),
     sessions: sessionsDir(host),
     watchProbe: watchProbeDir(host),
     spawnBackoff: spawnBackoffPath(host),

@@ -1,10 +1,13 @@
 // Exercise the packaged page against the real daemon and WebKit process tree.
 import fs from "node:fs";
-import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { daemonArgs } from "../../../src/daemon/acquire";
 import { TEST_ENV } from "../../helpers/session-environment";
-import { stagePanel, stageBundle } from "../../helpers/packaged-webkit";
+import {
+  stagePanel,
+  stageBundle,
+  stageRenderer,
+} from "../../helpers/packaged-webkit";
 import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
 import { ALL_GESTURES, HOVER } from "../../../src/click/gesture.js";
 import { openFrameStream } from "../../../src/daemon/client-frames.js";
@@ -24,10 +27,20 @@ import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../../helpers/test-end";
 
 (process.platform === "darwin" ? test : test.skip)(
-  "direct WebKit panels suspend hidden draws and accept the displayed link in the right session",
+  "direct WebKit panels release hidden documents and accept the displayed link in the right session",
   async () => {
     const root = testDir("ccb-direct-panel-");
-    const { bundle, failChild, probe } = stagePanel(
+    const {
+      bundle,
+      failChild,
+      probe,
+      owner,
+      show,
+      hide,
+      children,
+      acceptsInput,
+      duringPaint,
+    } = stagePanel(
       root,
       fs.readFileSync("test/fixtures/webkit-background-probe.js", "utf8"),
     );
@@ -35,7 +48,7 @@ import { eventually, testDir } from "../../helpers/test-end";
     fs.writeFileSync(
       config,
       JSON.stringify({
-        globals: { renderer: "web" },
+        globals: { renderer: "web", nativeEngine: "webkit" },
         variables: {
           marker: { kind: "input", path: "model.display_name" },
           picked: { kind: "state", key: "picked", default: "untouched" },
@@ -45,9 +58,25 @@ import { eventually, testDir } from "../../helpers/test-end";
           choose: { set: "picked", to: "plain", on: { "alt+left": "modify" } },
           modify: { do: ["markModified", "applyLook"] },
           markModified: { set: "picked", to: "modified" },
-          applyLook: {settings:[{key:"shade",value:"muted"},
-            {preset:"default",placement:"mark",segment:"mark",setting:"leftEndcap",value:"prism"},
-            {preset:"default",placement:"mark",segment:"mark",setting:"rightEndcap",value:"flame"}]},
+          applyLook: {
+            settings: [
+              { key: "shade", value: "muted" },
+              {
+                preset: "default",
+                placement: "mark",
+                segment: "mark",
+                setting: "leftEndcap",
+                value: "prism",
+              },
+              {
+                preset: "default",
+                placement: "mark",
+                segment: "mark",
+                setting: "rightEndcap",
+                value: "flame",
+              },
+            ],
+          },
         },
         segments: {
           mark: {
@@ -80,20 +109,6 @@ import { eventually, testDir } from "../../helpers/test-end";
     };
     const a = "alpha-private-bar",
       b = "beta-private-bar";
-    // This fixture has no real terminal to order in. Supply the native
-    // state transitions in the same task as each competing browser event.
-    const panel = (sid: string, script: string) =>
-      probe(
-        sid,
-        `
-        const work = opener.panelWork;
-        const views = () => work.views.get(marker);
-        const notices = () => work.notices.get(marker) ?? 0;
-        const state = state => opener.receiveWindow({
-          ...opener.testAttachments.get(marker), kind:"panelState", state, reason:""
-        });
-        ${script}`,
-      );
     // Compare the actual direct DOM to the published window frame used by
     // the legacy page, including styles and gesture roles. Close the
     // reference subscription before dispatching any pointer event.
@@ -146,99 +161,47 @@ import { eventually, testDir } from "../../helpers/test-end";
       expect(await probe(sid, projection)).toEqual(old);
       return expected.length;
     };
+    // [LAW:no-ambient-temporal-coupling] The daemon accepts a height only
+    // from the current attachment. Its receipt follows native's initial
+    // hidden transition, which would otherwise cancel an early return.
+    const measured = (
+      session: string,
+      stage: "empty" | "initial" | "replacement",
+    ) => {
+      const panel = `panel sid="${session}"`;
+      const since = stage === "replacement" ? `${panel} lost:.*` : "";
+      const rows = stage === "empty" ? "0" : "[1-9]";
+      const receipt = new RegExp(`${since}${panel} content rows=${rows}`, "s");
+      return eventually(
+        () =>
+          receipt.test(
+            fs.readFileSync(endpointOf(daemon.sockPath).log, "utf8"),
+          ),
+        `the ${stage} height from ${session}`,
+      );
+    };
     try {
       await draw(a);
-      await panel(a, `state("ready"); work.empty.add("${b}"); return true;`);
+      await measured(a, "initial");
+      await show(a);
+      // The hook change requires a fresh reply from the renderer. Hold
+      // the panel's event loop until that reply arrives.
+      const changed = await duringPaint(a, () => draw(a, "inside-paint"));
+      expect(textOf(changed)).toContain("inside-paint");
+      await draw(a);
+      await owner(b, "panelWork.empty.add(marker); return true;");
       await draw(b);
-      // Placement is waiting on the first nonempty measurement.
-      const empty = await panel(b, `
-        work.empty.delete(marker);
-        work.changed(marker);
-        return document.querySelectorAll(".row").length;`);
-      expect(empty).toBe(0);
-      await eventually(
-        async () =>
-          (await probe(b, "return !!document.querySelector('.row')")) === true,
-        "initial rows while the panel is still hidden",
+      await measured(b, "empty");
+      expect(await children()).toEqual([a]);
+      // The first usable measurement must be possible without a child.
+      await owner(
+        b,
+        "panelWork.empty.delete(marker); panelWork.changed(marker); return true",
       );
-      // An ordered-out panel with rows reads no view, however many changes
-      // reach it. Native returns it as covered, and the page draws what it
-      // missed before that report returns. A covered panel stays current; a
-      // shown one needs nothing more until the next change.
-      const away = await panel(b, `
-        work.holding = true;
-        try {
-          const before = views();
-          work.changed(marker);
-          work.changed(marker);
-          const pendingHidden = work.held.length;
-          work.flush();
-          const hidden = views() - before;
-          state("covered");
-          const returned = views() - before;
-          work.changed(marker);
-          work.changed(marker);
-          const pendingCovered = work.held.length;
-          work.flush();
-          const covered = views() - before;
-          state("ready");
-          const shown = views() - before;
-          // Hold a live change across hide and return, then deliver it
-          // after a newer change. Only the latter is still owed.
-          work.changed(marker);
-          state("hidden");
-          work.changed(marker);
-          const gone = views() - before;
-          state("covered");
-          const caughtUp = views() - before;
-          work.changed(marker);
-          work.flush();
-          state("hidden");
-          return {pendingHidden, hidden, returned, pendingCovered, covered, shown, gone, caughtUp, settled: views() - before,
-            phase: document.querySelector("main").dataset.phase};
-        } finally {
-          work.holding = false;
-          work.flush();
-        }`);
-      expect(away).toEqual({
-        pendingHidden: 0,
-        hidden: 0,
-        returned: 1,
-        pendingCovered: 1,
-        covered: 2,
-        shown: 2,
-        gone: 2,
-        caughtUp: 3,
-        settled: 4,
-        phase: "idle",
-      });
-      // Return during an unexpired hold. Neither the return nor a change
-      // in WebKit's document visibility can start a second full hold.
-      const deadlines = await panel(b, `
-        const clock = opener.performance, delays = [];
-        let time = clock.now();
-        Object.defineProperty(clock, "now", {configurable:true, value:()=>time});
-        const timer = window.setTimeout;
-        window.setTimeout = (fn, delay) => { delays.push(delay); return timer(fn, delay); };
-        try {
-          work.holds.set(marker, 10000);
-          work.changed(marker);
-          state("covered");
-          state("hidden");
-          time += 9000;
-          state("covered");
-          state("ready");
-          time += 400;
-          document.dispatchEvent(new Event("visibilitychange"));
-          return delays;
-        } finally {
-          state("hidden");
-          window.setTimeout = timer;
-          delete clock.now;
-          work.holds.delete(marker);
-          work.changed(marker);
-        }`);
-      expect(deadlines).toEqual([1000, 600]);
+      await measured(b, "initial");
+      expect(await children()).toEqual([a]);
+      await show(b);
+      expect(await children()).toEqual([a, b]);
       const rest = await parity(a);
       await parity(b);
       expect(
@@ -260,7 +223,7 @@ import { eventually, testDir } from "../../helpers/test-end";
       );
       await probe(
         a,
-        "document.querySelector('main').dispatchEvent(new PointerEvent('pointerleave')); return true",
+        "document.documentElement.dispatchEvent(new PointerEvent('pointerleave')); return true",
       );
       const door =
         "Array.from(document.querySelectorAll('[role=button]')).find(el=>el.textContent.includes('🍫'))";
@@ -277,6 +240,16 @@ import { eventually, testDir } from "../../helpers/test-end";
       expect(await parity(a)).toBeGreaterThan(rest);
       expect(await probe(a, "return window.markNode.isConnected")).toBe(true);
       expect(await parity(b)).toBe(rest);
+      // An ordered-out menu loses its document. Its replacement still
+      // shows the scrolled rows and accepts the next press in sequence.
+      const offset = await probe(
+        a,
+        "document.body.scrollTop = 16; return document.body.scrollTop",
+      );
+      expect(offset).toBeGreaterThan(0);
+      await hide(a);
+      await show(a);
+      expect(await probe(a, "return document.body.scrollTop")).toBe(offset);
 
       // Reject a replay, a retired attachment, an old generation and an input
       // claiming the sibling's scope. The next genuine modified press is an
@@ -290,26 +263,57 @@ import { eventually, testDir } from "../../helpers/test-end";
         const el=${choose};el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,altKey:true}));return true;`,
       );
       await eventually(
-        async () => textOf(await draw(a)).includes("modified clean muted/prism/flame"),
+        async () =>
+          textOf(await draw(a)).includes("modified clean muted/prism/flame"),
         () => "the modified action to arrive once in the right session",
       );
       expect(textOf(await draw(b))).toContain("untouched clean");
-      const noticed = await panel(b, "return notices()");
-      expect(textOf(await draw(b, "returned"))).toContain("returned");
-      await eventually(
-        async () => (await panel(b, "return notices()")) !== noticed,
-        "the returned marker's change to reach the hidden panel",
+      await probe(
+        b,
+        `${choose}.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));return true;`,
       );
-      // [LAW:no-ambient-temporal-coupling] Native orders a returning panel in
-      // once the page has drawn for it, so the first press after the return
-      // reaches the control it now shows.
-      const revealed = await panel(b, `
-        const hidden = views();
-        state("covered");
-        state("ready");
+      await eventually(
+        async () => textOf(await draw(b)).includes("plain clean"),
+        "the previous document's first press",
+      );
+      await hide(b);
+      expect(await children()).toEqual([a]);
+      const before = await owner(b, "return panelWork.views.get(marker)");
+      expect(textOf(await draw(b, "returned"))).toContain("returned");
+      expect(await owner(b, "return panelWork.views.get(marker)")).toEqual(
+        before,
+      );
+      // [LAW:no-ambient-temporal-coupling] Native must observe the current layout before accepting a press.
+      // Sequences belong to the attachment even across replacement documents.
+      await owner(
+        b,
+        `
+        const receive = window.receiveWindow;
+        const gate = new Promise(resolve => { window.allowReady = resolve; });
+        window.receiveWindow = message => {
+          if (message.session !== marker || message.state !== "ready") return receive(message);
+          window.receiveWindow = receive;
+          return gate.then(() => receive(message));
+        };
+        return true;`,
+      );
+      await show(b);
+      expect(await acceptsInput(b)).toBe(false);
+      await owner(
+        b,
+        "window.allowReady(); delete window.allowReady; return true",
+      );
+      await eventually(
+        async () => (await acceptsInput(b)) === true,
+        "the native panel to accept input after the page is ready",
+      );
+      const revealed = await probe(
+        b,
+        `
         const accepted = !document.querySelector('[data-action=markModified]')
           .dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,button:0}));
-        return {accepted, draws:views()-hidden};`);
+        return {accepted, draws:opener.panelWork.views.get(marker)-${before}};`,
+      );
       expect(revealed).toEqual({ accepted: true, draws: 1 });
       await eventually(
         async () => textOf(await draw(b)).includes("modified clean"),
@@ -325,9 +329,20 @@ import { eventually, testDir } from "../../helpers/test-end";
         "window.originalBar=document.querySelector('main');return true",
       );
       await failChild(a);
+      await measured(a, "replacement");
       await eventually(
-        async () => (await probe(a, scope(a))) !== previousA,
+        async () => {
+          const current = await owner(
+            a,
+            "return testAttachments.get(marker)?.attachment ?? null",
+          );
+          return typeof current === "string" && current !== previousA;
+        },
         () => "a new attachment after child failure",
+      );
+      await show(a);
+      expect(await probe(a, "return document.body.textContent")).toContain(
+        "modified clean",
       );
       expect(await probe(b, scope(b))).toBe(previousB);
       expect(
@@ -352,17 +367,7 @@ import { eventually, testDir } from "../../helpers/test-end";
   "one named bundle serves two WebKit terminals and a Node terminal across GUI replacement and a live engine change",
   async () => {
     const root = testDir("ccb-wk-engine-");
-    const bundle = stageBundle(root);
-    const helperPath = path.join(root, "bin", "cc-candybar-window");
-    // Existing checkout builds are verified by the same script as packaging.
-    execFileSync("bar-window-native/build.sh", ["bin/cc-candybar-window"]);
-    fs.mkdirSync(path.dirname(helperPath));
-    fs.copyFileSync(path.resolve("bin/cc-candybar-window"), helperPath);
-    fs.cpSync(
-      path.resolve("dist/bar-window"),
-      path.join(root, "dist/bar-window"),
-      { recursive: true },
-    );
+    const { bundle, helperPath } = stageRenderer(root);
     const config = (name: string, engine: string, renderer = "native") => {
       const file = path.join(root, name + ".json");
       fs.writeFileSync(

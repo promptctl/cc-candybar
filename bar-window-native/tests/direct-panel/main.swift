@@ -1,97 +1,85 @@
-// Test-only observer for the packaged renderer. The daemon starts this private
-// helper with its ordinary renderer arguments and owns the relay and windows.
+// The packaged renderer's relay and DOM run without a terminal observation.
 import AppKit
 import WebKit
 
-// [LAW:types-are-the-program] The requests the suite sends. An opener carries the script it runs; a failure of an attached child carries none. Any other operation, or a script sent with a failure, fails to decode.
-private struct Probe: Decodable {
-    enum Request {
-        case opener(script: String)
-        case failChild
-    }
-    let id: String
-    let marker: String
-    let request: Request
-    private enum Keys: String, CodingKey { case id, marker, operation, script }
-    init(from decoder: Decoder) throws {
-        let keys = try decoder.container(keyedBy: Keys.self)
-        id = try keys.decode(String.self, forKey: .id)
-        marker = try keys.decode(String.self, forKey: .marker)
-        switch try keys.decode(String.self, forKey: .operation) {
-        case "opener":
-            request = .opener(script: try keys.decode(String.self, forKey: .script))
-        case "failChild":
-            guard !keys.contains(.script) else {
-                throw DecodingError.dataCorruptedError(forKey: .script, in: keys, debugDescription: "a failChild probe takes no script")
-            }
-            request = .failChild
-        default:
-            throw DecodingError.dataCorruptedError(forKey: .operation, in: keys, debugDescription: "unknown probe operation")
-        }
-    }
-}
-private final class Driver {
+private final class Driver: NSObject, WKUIDelegate {
     let folder: URL
-    let opener: WKWebView
-    let attachedPanels: () -> [(session: String, web: WKWebView)]
-    var busy = false
+    let peer: RendererPeer
     private var responseID: String?
-    let lose: (WKWebView) -> Void
-    init(_ folder: URL, opener: WKWebView,
-         attachedPanels: @escaping () -> [(session: String, web: WKWebView)],
-         lose: @escaping (WKWebView) -> Void) {
+    private var releasePaint: ((Bool) -> Void)?
+
+    init(_ folder: URL, peer: RendererPeer) {
         self.folder = folder
-        self.opener = opener
-        self.attachedPanels = attachedPanels
-        self.lose = lose
+        self.peer = peer
     }
 
     func poll() {
+        if let release = releasePaint, FileManager.default.fileExists(atPath: folder.appendingPathComponent("release-paint").path) {
+            releasePaint = nil
+            release(true)
+        }
         let request = folder.appendingPathComponent("probe.json")
-        guard !busy, let bytes = try? Data(contentsOf: request) else { return }
-        busy = true
+        guard responseID == nil, let bytes = try? Data(contentsOf: request) else { return }
         do {
-            let envelope = (try? JSONSerialization.jsonObject(with: bytes)) as? [String: Any]
-            responseID = envelope?["id"] as? String
             try FileManager.default.removeItem(at: request)
             let probe = try JSONDecoder().decode(Probe.self, from: bytes)
-            guard responseID == probe.id else {
-                throw LocationFailure("Missing direct-panel probe ID")
-            }
+            responseID = probe.id
             switch probe.request {
-            case let .opener(script): inspectOpener(probe, script: script)
-            case .failChild: failChild(probe)
+            case let .opener(marker, script):
+                peer.directPanelTestOpener.callAsyncJavaScript(script, arguments: ["marker": marker], in: nil, in: .page, completionHandler: answer)
+            case .children:
+                finish(["value": peer.directPanelTestChildren.map { $0.session }.sorted()])
+            case let .show(session): peer.directPanelTestDisplay(session, shown: true, done: displayed)
+            case let .hide(session): peer.directPanelTestDisplay(session, shown: false, done: displayed)
+            case let .acceptsInput(session):
+                guard let window = child(session)?.window else { return finish(["missing": true]) }
+                finish(["value": !window.ignoresMouseEvents])
+            case let .failChild(session):
+                guard let view = child(session) else { return finish(["missing": true]) }
+                peer.webViewWebContentProcessDidTerminate(view)
+                finish(["value": true])
+            case let .blockPaint(session):
+                guard let view = child(session) else { return finish(["missing": true]) }
+                view.uiDelegate = self
+                view.callAsyncJavaScript("return window.confirm('paint')", arguments: [:], in: nil, in: .page) { result in
+                    view.uiDelegate = nil
+                    self.answer(result)
+                }
             }
-        } catch { finish(["error": error.localizedDescription]) }
+        } catch {
+            responseID = (try? JSONSerialization.jsonObject(with: bytes) as? [String: Any])?["id"] as? String
+            finish(["error": String(describing: error)])
+        }
     }
 
-    // The child's WebKit content process is ended here, as a real termination would end it. RendererPeer then reports the child lost, and the page keeps running until the daemon detaches it.
-    private func failChild(_ probe: Probe) {
-        // [LAW:one-source-of-truth] RendererPeer owns the attached child views; select that authoritative collection by session marker.
-        guard let view = attachedPanel(for: probe.marker) else {
-            finish(["missing": true]); return
-        }
-        // [LAW:no-silent-failure] exception: a child the peer already failed is still listed until the daemon detaches it, so this answers true for it and changes nothing. No suite probe does that, and excluding such children would change the shipped helper's source.
-        lose(view)
-        finish(["value": true])
-    }
-    private func inspectOpener(_ probe: Probe, script: String) {
-        // [LAW:effects-at-boundaries] Run JavaScript diagnostics through RendererPeer's opener, which remains responsive while its child is hidden.
-        let view = opener
-        view.callAsyncJavaScript(script, arguments: ["marker": probe.marker], in: nil, in: .page) { result in
-            switch result {
-            case let .success(value) where value as? String == "__CANDYBAR_PROBE_MISSING__":
-                self.finish(["missing": true])
-            case let .success(value):
-                self.finish(["value": value])
-            case let .failure(error):
-                self.finish(["error": (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription])
-            }
+    // [LAW:no-ambient-temporal-coupling] WebKit waits synchronously for this
+    // delegate's answer. No dialog is presented. The renderer must answer
+    // the changed request before the test releases the child.
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        do {
+            try Data().write(to: folder.appendingPathComponent("paint-started"), options: .atomic)
+            releasePaint = completionHandler
+        } catch {
+            fputs("Paint signal: " + error.localizedDescription + "\n", stderr)
+            exit(EXIT_FAILURE)
         }
     }
-    // [LAW:one-source-of-truth] A session marker selects its owned child. A session that is not attached is missing, never a different child.
-    private func attachedPanel(for marker: String) -> WKWebView? {
-        attachedPanels().first(where: { $0.session == marker })?.web
+
+    // [LAW:one-source-of-truth] A missing session never selects a sibling.
+    private func child(_ session: String) -> WKWebView? {
+        peer.directPanelTestChildren.first { $0.session == session }?.web
+    }
+    private func displayed(_ found: Bool) {
+        finish(found ? ["value": true] : ["missing": true])
+    }
+    private func answer(_ result: Result<Any, Error>) {
+        switch result {
+        case let .success(value):
+            finish(["value": value])
+        case let .failure(error):
+            finish(["error": (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription])
+        }
     }
     private func finish(_ payload: [String: Any]) {
         do {
@@ -101,9 +89,9 @@ private final class Driver {
             try bytes.write(to: folder.appendingPathComponent("reply.json"), options: .atomic)
         } catch { fputs("direct panel fixture: " + error.localizedDescription + "\n", stderr); exit(1) }
         responseID = nil
-        busy = false
     }
 }
+
 let args = CommandLine.arguments
 guard args.count == 5, args[1] == "renderer" else {
     fputs("usage: direct-panel renderer <page> <socket> <generation>\n", stderr)
@@ -113,14 +101,11 @@ let page = URL(fileURLWithPath: args[2])
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 do {
-    // [LAW:effects-at-boundaries] A DOM-only test has no terminal. It
-    // must never discover a window from the process running the suite.
-    let peer = try RendererPeer(page: page, path: args[3], generation: args[4]) { _,_,_ in
-        throw LocationFailure("The DOM fixture has no terminal window")
+    let peer = try RendererPeer(page: page, path: args[3], generation: args[4], observe: noTerminal)
+    let folder = page.deletingLastPathComponent()
+    if FileManager.default.fileExists(atPath: folder.appendingPathComponent("probe-scope.js").path) {
+        let driver = Driver(folder, peer: peer)
+        _ = Timer.scheduledTimer(withTimeInterval: 0.025, repeats: true) { _ in driver.poll() }
     }
-    let driver = Driver(page.deletingLastPathComponent(), opener: peer.directPanelTestOpener,
-                        attachedPanels: { peer.directPanelTestChildren },
-                        lose: peer.webViewWebContentProcessDidTerminate)
-    let timer = Timer.scheduledTimer(withTimeInterval: 0.025, repeats: true) { _ in driver.poll() }
-    withExtendedLifetime((peer,driver,timer)) { app.run() }
+    withExtendedLifetime(peer) { app.run() }
 } catch { fputs("direct panel fixture: " + error.localizedDescription + "\n", stderr); exit(1) }

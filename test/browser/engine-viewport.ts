@@ -1,4 +1,5 @@
 import { bindWebKitEngine } from "../../src/window-app/engine.js";
+import { changesTo, serveViews } from "../../src/window-app/renderer-link.js";
 import { graphical } from "../../src/window-app/impact.js";
 import { viewportOf } from "../../src/window-app/geometry.js";
 import type { PanelRow } from "../../src/render/picture.js";
@@ -10,15 +11,13 @@ import type {
 import type {
   PanelView,
   WindowEngine,
-  WindowEngineFactory,
-  WindowEnginePorts,
 } from "../../src/bar-window/page-engine.js";
 import { land, nextFrame, until } from "./runner";
 
 // The window page's engine, run as the panel runs it. The engine binds to a
 // renderer, the renderer attaches a child window, and the engine paints the bar
 // into that window. Four borders are faked, and only these: the bridge, the
-// renderer's engine factory, the child's named CSS canvases, which WebKit provides
+// native message transport, the child's named CSS canvases, which WebKit provides
 // and Chrome does not, and the display's ratio with the resolution query that
 // reports its change. The engine's own listeners, remeasure and handoff run as
 // shipped. The probe also reads the engine's warnings from the console, which is
@@ -77,6 +76,7 @@ function viewOf(current: readonly PanelRow[]): PanelView {
   const paint = { rows: current, nextChangeMs: Infinity };
   return {
     ...paint,
+    sampledAt: performance.timeOrigin + performance.now(),
     transitions: false,
     canvas: { kind: "sampled", sample: () => paint },
     commit() {},
@@ -137,14 +137,25 @@ async function measure(): Promise<string> {
     ),
   );
   // Holders, so the engine's callbacks fill them and narrowing does not hide that.
-  const seen: { page?: RendererPage; ports?: WindowEnginePorts } = {};
-  const engine: WindowEngine = { receive() {}, view: () => viewOf(rows) };
-  const windowEngineOf: WindowEngineFactory = (ports) => {
-    seen.ports = ports;
-    return engine;
+  const seen: { page?: RendererPage } = {};
+  const engine: WindowEngine = {
+    receive() {},
+    height: () => rows.length,
+    view: () => viewOf(rows),
   };
-  Object.defineProperty(window, "CandybarRenderer", {
-    value: { windowEngineOf },
+  // [LAW:effects-at-boundaries] Loop the two owners' messages through the
+  // production link, so viewport changes race the same asynchronous replies.
+  const receive = serveViews(engine);
+  const changed = changesTo(
+    async (text) => window.receiveLink(text),
+    console.warn,
+  );
+  Object.defineProperty(window, "webkit", {
+    value: {
+      messageHandlers: {
+        toRenderer: { postMessage: async (text: string) => receive(text) },
+      },
+    },
   });
 
   // The bridge binds the page. The probe attaches the child itself, in place of
@@ -207,7 +218,8 @@ async function measure(): Promise<string> {
     attachment: "attachment",
     session: SESSION,
   } as const;
-  const panel = page.attach(child, source, tell);
+  let sequence = 0;
+  const panel = page.attach(child, source, tell, () => ++sequence, 0);
   // The controls the host has been told lie under the pointer, in order.
   const reports = () =>
     told.flatMap((event) =>
@@ -334,7 +346,7 @@ async function measure(): Promise<string> {
     index === CHANGED_ROW ? line(`row ${index} changed`) : row,
   );
   const requestsBeforeContent = requests.length;
-  need(seen.ports, "engine ports").changed(SESSION);
+  changed(SESSION);
   await until(
     "the bar to repaint its changed row",
     () => requests.length > requestsBeforeContent,
@@ -348,7 +360,7 @@ async function measure(): Promise<string> {
   // A bar shorter than the viewport is pushed to its bottom edge, off the origin.
   rows = rows.slice(0, 2);
   const requestsBeforeShort = requests.length;
-  need(seen.ports, "engine ports").changed(SESSION);
+  changed(SESSION);
   await until(
     "the bar to repaint at two rows",
     () => requests.length > requestsBeforeShort,
@@ -428,6 +440,25 @@ async function measure(): Promise<string> {
     reported: reports().at(-1) ?? null,
   };
 
+  // A pointer in the spare rows comes to rest over a control when the
+  // menu grows. Replace the pending layout while it crosses the link.
+  const point = { ...rest, clientY: CELL };
+  body.dispatchEvent(new PointerEvent("pointermove", point));
+  const spare = reports().at(-1) ?? null;
+  const state = (state: "covered" | "ready") =>
+    panel.update({ ...source, kind: "panelState", state, reason: "return" });
+  await state("covered");
+  changed(SESSION);
+  const showing = state("ready");
+  rows = [line("returned", "replacement"), ...rows, line("last")];
+  changed(SESSION);
+  await showing;
+  const returned = {
+    spare,
+    hover: reports().at(-1) ?? null,
+    text: rowRun(0).textContent,
+  };
+
   return JSON.stringify({
     initial,
     warnings,
@@ -439,6 +470,7 @@ async function measure(): Promise<string> {
     spareMenuSuppressed,
     ratio: { before: inkBefore, moves },
     hover,
+    returned,
   });
 }
 
