@@ -178,7 +178,7 @@ function rig(
     parts.time.during(readingsAt(clock), () =>
       parts.time.after("test task", 0, work),
     );
-    return host.deliver(() => ({ kind: "event", event: { kind: "due" } }), []);
+    return host.deliver("due", () => ({ kind: "event", event: { kind: "due" } }), []);
   };
   const setTheme = (theme: string) => state.set(SESSION, "theme", theme);
   const journalTheme = (theme: string) => {
@@ -584,7 +584,7 @@ test("a failed prune of an offered config is retried even when the declared orig
   expect(await fixture.due()).toMatchObject({ kind: "answered" });
   blocked = true;
   expect(
-    await fixture.host.deliver(
+    await fixture.host.deliver("config",
       () => ({ kind: "event", event: { kind: "config", origin, config } }),
       [],
     ),

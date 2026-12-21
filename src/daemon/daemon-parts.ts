@@ -54,6 +54,7 @@ export interface DaemonParts {
   readonly checkoutLocation: Locate;
   readonly launcher: Launcher;
   readonly log: DaemonLogger;
+  readonly pollMiss: (record: string) => void;
   readonly bundle: string;
   readonly sourceDigest: string | null;
   readonly sessionBook: SessionBook;

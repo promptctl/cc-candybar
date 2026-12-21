@@ -60,6 +60,8 @@ Preview choices leave your settings and edits alone.
 
 While Candybar starts, the statusline shows **Candybar · waiting for daemon…**. If a render times out, the bar shows a `tail` command you can run in your terminal to read the daemon log. The command works even while the daemon is unresponsive. The next successful render replaces the message.
 
+For a missed poll, look up the request number in `poll-misses.log` beside `daemon.log`. Each warning ends with a JSON record. `own` shows the poll's waits and turns. `mailboxes` shows which turns were running, how many inputs were queued by kind, and how many earlier turns fell outside the history. A large `hopMs` beside a small `turnMs` means most of the delay was outside the renderer's measured work. `landingMs` measures the host's work after each answer. The file rotates separately at 5 MiB and keeps three previous files.
+
 ## Customization
 
 Config layers load in this order, with each layer overriding the ones before it.

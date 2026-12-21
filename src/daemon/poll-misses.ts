@@ -1,0 +1,173 @@
+import type { Event, RequestId } from "../renderer-interface/interface.js";
+import { roundMs, type Monotonic, type Timekeeper } from "../time.js";
+import type { SessionId } from "./foundations/session-id.js";
+import type { RendererName } from "./foundations/renderer-name.js";
+import type { RendererMemoryPanel } from "./foundations/stats-snapshot.js";
+import type { ClientDeadline } from "./foundations/request-deadline.js";
+
+export type InputKind = Event["kind"] | "recording";
+interface Timing {
+  readonly queuedMs: number;
+  readonly turnMs: number | null;
+  readonly hopMs: number | null;
+}
+
+interface Turn {
+  readonly kind: Event["kind"];
+  readonly session: SessionId | null;
+  readonly start: Monotonic;
+  readonly queuedMs: number;
+  turnMs: number | null;
+  hopMs: number | null;
+  landingMs: number | null;
+}
+
+// [LAW:nothing-unseen] Keep only numbers, kinds and session ids. A miss
+// captures references to the turns in its wait, so the hop of the turn
+// still blocking it becomes known even if the ring rolls over afterwards.
+const HISTORY = 64;
+export class MailboxHistory {
+  private readonly queue = new Set<{ kind: InputKind }>();
+  private readonly turns: Turn[] = [];
+  private sequence = 0;
+  private readonly stack: { turn: Turn; nestedMs: number }[] = [];
+
+  constructor(readonly renderer: RendererName) {}
+
+  enqueue(kind: InputKind): () => void {
+    const entry = { kind };
+    this.queue.add(entry);
+    return () => void this.queue.delete(entry);
+  }
+
+  get queued(): number {
+    return this.queue.size;
+  }
+
+  begin(
+    kind: Event["kind"],
+    session: SessionId | null,
+    queuedMs: number,
+    start: Monotonic,
+  ): Turn {
+    const turn: Turn = {
+      kind,
+      session,
+      queuedMs,
+      start,
+      turnMs: null,
+      hopMs: null,
+      landingMs: null,
+    };
+    this.turns[this.sequence++ % HISTORY] = turn;
+    this.stack.push({ turn, nestedMs: 0 });
+    return turn;
+  }
+
+  // [LAW:one-source-of-truth] Config and effect turns can run inside a
+  // landing. Charge their entire spans to them alone.
+  end(at: Monotonic, landedFrom: Monotonic | null): void {
+    const { turn, nestedMs } = this.stack.pop()!;
+    if (landedFrom !== null)
+      turn.landingMs = roundMs(at - landedFrom - nestedMs, 2);
+    const parent = this.stack.at(-1);
+    if (parent) parent.nestedMs += at - turn.start;
+  }
+
+  watch() {
+    const first = this.sequence;
+    const active = this.stack.map(({ turn }) => turn);
+    return () => {
+      const queued: Partial<Record<InputKind, number>> = {};
+      for (const { kind } of this.queue) queued[kind] = (queued[kind] ?? 0) + 1;
+      const since = Math.max(first, this.sequence - HISTORY);
+      const turns = [...active];
+      for (let i = since; i < this.sequence; i++)
+        turns.push(this.turns[i % HISTORY]!);
+      return { renderer: this.renderer, queued, turns, omitted: since - first };
+    };
+  }
+}
+
+type Snapshot = ReturnType<ReturnType<MailboxHistory["watch"]>>;
+
+// [LAW:no-ambient-temporal-coupling] Freeze the evidence on the first
+// deadline or peer loss. Only the eventual delivery says whether to write it.
+// A context can change engines before the request enters its draw slot.
+export class PollTrace {
+  private readonly waits: Snapshot[] = [];
+  private current?: { mailbox: MailboxHistory; read: () => Snapshot };
+  private loss?: { at: Monotonic; memory: RendererMemoryPanel | null };
+  private readonly own: Array<
+    Timing & { renderer: RendererName; kind: Event["kind"] }
+  > = [];
+  private readonly cancel: () => void;
+
+  constructor(
+    private readonly clock: Pick<Timekeeper, "monotonic" | "after">,
+    private readonly memoryOf: (name: RendererName) => RendererMemoryPanel,
+    private readonly request: {
+      id: RequestId;
+      session: SessionId;
+      arrival: number;
+      deadline: ClientDeadline;
+    },
+    endsAt: number | null,
+    private readonly lost?: AbortSignal,
+  ) {
+    lost?.addEventListener("abort", this.capture, { once: true });
+    this.cancel =
+      endsAt === null
+        ? () => {}
+        : clock.after(
+            "poll deadline snapshot",
+            Math.max(0, endsAt - clock.monotonic()),
+            this.capture,
+          );
+  }
+
+  waiting(mailbox: MailboxHistory): void {
+    if (this.loss || this.current?.mailbox === mailbox) return;
+    if (this.current) this.waits.push(this.current.read());
+    this.current = { mailbox, read: mailbox.watch() };
+    if (this.lost?.aborted) this.capture();
+  }
+
+  took(
+    renderer: RendererName,
+    kind: Event["kind"],
+    { queuedMs, turnMs, hopMs }: Timing,
+  ): void {
+    this.own.push({ renderer, kind, queuedMs, turnMs, hopMs });
+  }
+
+  private readonly capture = (): void => {
+    if (this.loss) return;
+    const at = this.clock.monotonic();
+    const snapshot = this.current?.read();
+    if (snapshot) this.waits.push(snapshot);
+    this.loss = {
+      at,
+      memory: snapshot ? this.memoryOf(snapshot.renderer) : null,
+    };
+  };
+
+  finish(
+    reason: "timeout" | "hung-up" | null,
+    write: (record: string) => void,
+  ): void {
+    this.cancel();
+    this.lost?.removeEventListener("abort", this.capture);
+    if (reason === null) return;
+    this.capture();
+    write(
+      JSON.stringify({
+        ...this.request,
+        reason,
+        ...this.loss,
+        own: this.own,
+        mailboxes: this.waits,
+      }),
+    );
+  }
+}

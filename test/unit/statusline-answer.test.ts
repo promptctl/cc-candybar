@@ -524,14 +524,14 @@ test("a new session context retries its failed config with the same declaration,
     },
   );
   const context = () =>
-    host.answer(() => ({
+    host.answer("context", () => ({
       kind: "event",
       event: { kind: "context", context: CONTEXT, worldState: WORLD },
     }));
   expect(await context()).toMatchObject({
     configFailure: { message: "discovery unavailable" },
   });
-  await host.answer(() => ({ kind: "event", event: { kind: "due" } }));
+  await host.answer("due", () => ({ kind: "event", event: { kind: "due" } }));
   expect(follow).toHaveBeenCalledTimes(1);
   expect(await context()).not.toHaveProperty("configFailure");
   expect(follow.mock.calls).toEqual([[[origin]], [[origin]]]);
@@ -624,7 +624,7 @@ test.each([
       {
         selectedAfterContext: async (_session, host, _turn, notice) => ({
           host,
-          configured: await host.answer(() => ({
+          configured: await host.answer("context", () => ({
             kind: "event",
             event: notice(live),
           })),
@@ -657,7 +657,7 @@ test("a context whose slot comes up after the document moved carries the newer d
   const pending = answer(KNOWN, gated, [], [], undefined, {
     world,
     beforeRequest: (host) => {
-      earlier = host.answer(() => ({ kind: "event", event: { kind: "due" } }));
+      earlier = host.answer("due", () => ({ kind: "event", event: { kind: "due" } }));
     },
   });
   // The request has arrived and its context is queued behind the held input.

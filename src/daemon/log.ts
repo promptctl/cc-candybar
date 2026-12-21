@@ -111,7 +111,7 @@ function sizeOnceLanded(
   }
 }
 
-function reportUnwritable(lines: string, e: unknown): void {
+function reportUnwritable(file: string, lines: string, e: unknown): void {
   // [LAW:no-silent-failure] exception: the failure IS the log sink, so it
   // cannot be reported through the log sink. A throw here would escape the
   // crash handlers that call the log first (uncaughtException → log →
@@ -120,7 +120,7 @@ function reportUnwritable(lines: string, e: unknown): void {
   // /dev/null under a detached spawn; the daemon keeps serving either way.
   try {
     process.stderr.write(
-      `${lines}cc-candybar: daemon.log unwritable: ${(e as Error).message}\n`,
+      `${lines}cc-candybar: ${path.basename(file)} unwritable: ${(e as Error).message}\n`,
     );
   } catch {
     // stderr was the last channel.
@@ -259,7 +259,7 @@ export class DaemonLog {
   // where it still can be.
   private unwritable(lines: string, e: unknown): void {
     this.broke++;
-    reportUnwritable(lines, e);
+    reportUnwritable(this.filePath, lines, e);
   }
 
   private closeSink(): void {

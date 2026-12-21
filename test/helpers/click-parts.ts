@@ -199,7 +199,7 @@ export function clickParts(
     menuIdle,
     park: () => {
       const open = held.hold();
-      const holding = renderer.deliver(
+      const holding = renderer.deliver("start",
         () => ({
           kind: "event",
           event: { kind: "start", viewers: {}, sessions: [] },

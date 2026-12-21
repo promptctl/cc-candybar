@@ -1,3 +1,4 @@
+import type { PollTrace } from "./poll-misses.js";
 // A render request answered by its renderer: the host delivers the session's
 // context, then the request's one draw, performs the effects that draw's turn
 // returned, and answers the client with the one frame presented for it, in the
@@ -158,6 +159,7 @@ export type SelectedAfterContext = (
   initial: RendererHost,
   result: HostTurn,
   contextNotice: ContextNoticeOf,
+  poll?: PollTrace,
 ) => Promise<{ host: RendererHost; configured: HostTurn }>;
 
 // [LAW:no-ambient-temporal-coupling] How a new request reaches the collector,
@@ -179,7 +181,8 @@ export function requestedTurn(
 // [LAW:single-enforcer] Check for close in the mailbox slot. Teardown
 // could have begun closing the views while the context or draw waited.
 const unlessClosing =
-  (closing: AbortSignal, event: () => Notification) => (): Made =>
+  <N extends Notification>(closing: AbortSignal, event: () => N) =>
+  (): Made<N> =>
     closing.aborted
       ? failureOf(new DaemonClosing("render"))
       : { kind: "event", event: event() };
@@ -193,6 +196,7 @@ export async function contextTurn(
   req: CheckedRenderRequest,
   arrival: Arrival,
   selectedAfterContext: SelectedAfterContext,
+  poll?: PollTrace,
 ): Promise<{ host: RendererHost; configured: HostTurn }> {
   // [LAW:one-source-of-truth] A handoff reads live facts in the new
   // renderer's slot, but the arrival belongs to the original request.
@@ -202,12 +206,14 @@ export async function contextTurn(
     ...ADMISSION[arrival.kind],
   });
   const configured = await host.answer(
+    "context",
     unlessClosing(closing, () =>
       contextNotice({
         context: req,
         worldState: collector.documentOf(req.sighting.sessionId),
       }),
     ),
+    poll,
   );
   return !closing.aborted
     ? selectedAfterContext(
@@ -215,6 +221,7 @@ export async function contextTurn(
         host,
         configured,
         contextNotice,
+        poll,
       )
     : { host, configured };
 }
@@ -242,6 +249,7 @@ export async function answerStatusline(
   },
   facts: RequestFacts,
   selectedAfterContext: SelectedAfterContext,
+  poll?: PollTrace,
 ): Promise<StatuslineAnswer> {
   const { req, error: checkoutError } = located(request, locate);
   const session = req.sighting.sessionId;
@@ -343,8 +351,10 @@ export async function answerStatusline(
       // [LAW:no-ambient-temporal-coupling] Admit the draw only while the reply
       // has a recipient. A closure or deadline can land while the mailbox is
       // serving something else.
-      const turn = await host.answer(() =>
-        abandoned() ? DRAW_ABANDONED : draw(),
+      const turn = await host.answer(
+        "request",
+        () => (abandoned() ? DRAW_ABANDONED : draw()),
+        poll,
       );
       const drawn = drawnBy(turn);
       if (drawn !== null) made = { present: drawn, turn };
@@ -377,6 +387,7 @@ export async function answerStatusline(
         req,
         arrival,
         selectedAfterContext,
+        poll,
       ));
       // [LAW:nothing-unseen] The context turn's record leads: it opens with the
       // session, which the event's readers key on (`render sid=`), and says

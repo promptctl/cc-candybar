@@ -14,6 +14,9 @@ export type RequestKind = "render" | "click";
 export interface Acceptance {
   readonly id: RequestId;
   readonly at: Monotonic;
+  // [LAW:effects-at-boundaries] A connection can lose the recipient while
+  // the renderer is still busy. Embedded requests have no socket to lose.
+  readonly lost?: AbortSignal;
 }
 
 // How one request ended. A request the daemon refused and one whose handler
