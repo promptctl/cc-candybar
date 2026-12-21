@@ -1,6 +1,7 @@
 import type { DisplayClock } from "../render/animation-scheduler.js";
 import type { Control, ControlContent, Dispose } from "./inputs.js";
 import type { BodyState, Load } from "./loads.js";
+import type { Beam, Finish } from "./optics.js";
 import type { LiquidSample } from "./liquid.js";
 import type { AirSample, Medium } from "./air.js";
 import type { Entry, Fit, Point, Slot, Presence } from "./geometry.js";
@@ -34,6 +35,7 @@ export interface Sample {
 }
 
 export interface Drawing {
+  readonly finish: Finish;
   readonly slot: Slot;
   readonly pose: Pose;
   readonly aperture: number;
@@ -41,10 +43,25 @@ export interface Drawing {
 }
 
 export interface Picture {
+  readonly lights: readonly Beam[];
+  readonly layers: ReadonlyArray<readonly [Control, Drawing]>;
   readonly fields: ReadonlyMap<Medium, AirSample>;
   readonly fixtures: readonly Fixture[];
   readonly fit: Fit;
   readonly drawings: ReadonlyMap<Control, Drawing>;
+}
+
+// [LAW:one-source-of-truth] Paint and picking share front order. A
+// closing aperture stays behind live controls. Ties follow layout order.
+export function layers(drawings: Picture["drawings"]) {
+  return Array.from(drawings)
+    .filter(([, d]) => d.pose.presence !== "hidden")
+    .sort(([, a], [, b]) => {
+      const retired =
+        Number(b.pose.presence === "exiting") -
+        Number(a.pose.presence === "exiting");
+      return retired || a.finish.depth - b.finish.depth;
+    });
 }
 
 export interface Hand {

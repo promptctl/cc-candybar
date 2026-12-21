@@ -24,6 +24,7 @@ export const describeChrome =
 export type Page = {
   html: (site: string) => string;
   query: string;
+  webgl?: boolean;
   size?: { width: number; height: number };
 };
 
@@ -79,7 +80,7 @@ export async function runChrome(site: string, page: Page): Promise<string> {
           "--headless",
           "--remote-debugging-pipe",
           "--force-device-scale-factor=1",
-          "--disable-gpu",
+          ...(page.webgl ? [] : ["--disable-gpu"]),
           "--no-first-run",
           "--user-data-dir=" + profile,
           ...(page.size ? [`--window-size=${page.size.width},${page.size.height}`] : []),

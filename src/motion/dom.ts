@@ -1,5 +1,6 @@
 import type { Control } from "./inputs.js";
 import {
+  bounds,
   metres,
   pixelsPerMetre,
   type Entry,
@@ -11,7 +12,17 @@ import { windPlot } from "./air-ink.js";
 import { drawGuides } from "./guides.js";
 import { gestures } from "./gestures.js";
 import type { LiquidSample } from "./liquid.js";
-import type { LayoutHost } from "./host.js";
+import type { Picture, LayoutHost } from "./host.js";
+
+export interface Output {
+  connect(
+    stage: HTMLElement,
+    invalidate: () => void,
+  ): {
+    present(picture: Picture): void;
+    dispose(): void;
+  };
+}
 
 type Measure = (entries: readonly Entry[], seconds: number) => SlotFit;
 type Layout = (
@@ -20,10 +31,7 @@ type Layout = (
 ) => Measure;
 
 function placeInk(button: HTMLButtonElement, slot: Slot) {
-  const x = Math.min(...slot.spans.map((b) => b.x)),
-    y = Math.min(...slot.spans.map((b) => b.y));
-  const width = Math.max(...slot.spans.map((b) => b.x + b.width)) - x;
-  const height = Math.max(...slot.spans.map((b) => b.y + b.height)) - y;
+  const { x, y, width, height } = bounds(slot.spans);
   const ox = slot.center.x - x,
     oy = slot.center.y - y;
   Object.assign(button.style, {
@@ -106,7 +114,11 @@ function surface({ depths, height }: LiquidSample) {
 
 // [LAW:effects-at-boundaries] Both layouts have one DOM presenter. The
 // measurement layer never sees the moving buttons or their exit clips.
-export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
+export function layoutHost(
+  root: HTMLElement,
+  layout: Layout,
+  output?: Output,
+): LayoutHost {
   const doc = root.ownerDocument;
   const win = doc.defaultView;
   if (!win) throw Error("A layout needs a display window");
@@ -128,6 +140,7 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
       const measure = layout(space, (node, active = true) =>
         active ? observer.observe(node) : observer.unobserve(node),
       );
+      const scene = output?.connect(stage, input.invalidate);
       const buttons = new Map<Control, HTMLButtonElement>();
       const shown = new WeakMap<
         HTMLButtonElement,
@@ -150,6 +163,7 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
           };
         },
         present(picture) {
+          scene?.present(picture);
           for (const [control, node] of buttons) {
             const draw = picture.drawings.get(control);
             if (!draw || draw.pose.presence === "hidden") {
@@ -170,7 +184,7 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
               stage.append(node);
               buttons.set(control, node);
             }
-            // Keep tab order and overlapping hit order in sync with the drawing.
+            // Tab order follows layout even when a surface rises in front.
             if (previous.nextElementSibling !== node)
               stage.insertBefore(node, previous.nextElementSibling);
             previous = node;
@@ -181,7 +195,8 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
               node.setAttribute("aria-label", draw.content.label);
               shown.set(node, ink);
             }
-            ink.paint(draw.pose.liquid);
+            if (!scene) ink.paint(draw.pose.liquid);
+            else node.style.color = "transparent";
             const exiting = draw.pose.presence === "exiting";
             node.disabled = exiting;
             node.inert = exiting;
@@ -198,6 +213,9 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
               angle +
               "rad)";
           }
+          picture.layers.forEach(([c], i) => {
+            buttons.get(c)!.style.zIndex = String(i + 1);
+          });
           plot(picture.fields.values(), picture.fit.extent);
           guides(picture);
           handler.accept(picture);
@@ -209,6 +227,7 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
         dispose() {
           observer.disconnect();
           handler.dispose();
+          scene?.dispose();
           buttons.clear();
           stage.remove();
         },

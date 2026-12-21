@@ -5,6 +5,7 @@
     "jsx": "react-jsx",
     "paths": {
       "@promptctl/motion": ["./src/motion/index.ts"],
+      "@promptctl/motion/three": ["./src/motion/three.ts"],
       "@promptctl/motion/rich": ["./src/motion/rich.ts"],
       "@promptctl/motion/mobx": ["./src/motion/mobx.ts"]
     },

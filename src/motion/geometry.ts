@@ -41,6 +41,27 @@ export function slot(spans: readonly Run[]): Slot | undefined {
   return { center: { x: x / total, y: y / total }, spans };
 }
 
+// [LAW:one-source-of-truth] The hard surface and its visible face share
+// the same offsets in the body's frame, including holes between runs.
+export function localBoxes({ spans, center }: Slot): Box[] {
+  return spans.map((b) => ({
+    ...metres(difference(b, center)),
+    width: b.width / pixelsPerMetre,
+    height: b.height / pixelsPerMetre,
+  }));
+}
+
+export function bounds(spans: readonly Box[]): Box {
+  const x = Math.min(...spans.map((b) => b.x)),
+    y = Math.min(...spans.map((b) => b.y));
+  return {
+    x,
+    y,
+    width: Math.max(...spans.map((b) => b.x + b.width)) - x,
+    height: Math.max(...spans.map((b) => b.y + b.height)) - y,
+  };
+}
+
 export function contains(b: Box, p: Point) {
   return (
     p.x >= b.x && p.y >= b.y && p.x < b.x + b.width && p.y < b.y + b.height

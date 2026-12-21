@@ -1,6 +1,7 @@
 import { displayWake } from "../render/animation-scheduler.js";
 import { frameDeadline } from "../render/frame-deadline.js";
 import { bind, type Active, type Behavior } from "./behavior.js";
+import { layers } from "./host.js";
 import type { Drawing, Hand, LayoutHost, Presenter, Sample } from "./host.js";
 import {
   type Control,
@@ -11,6 +12,7 @@ import {
   observations,
   source,
 } from "./inputs.js";
+import type { Emitter } from "./optics.js";
 import type { Fit, Point } from "./geometry.js";
 import { Mechanics, type Part, initialize } from "./rigid.js";
 import { metres } from "./geometry.js";
@@ -82,6 +84,7 @@ function pictureOf(world: Mechanics) {
     };
     drawings.set(control, {
       content: part.content,
+      finish: part.finish,
       slot: part.slot,
       pose,
       aperture: part.aperture,
@@ -133,6 +136,8 @@ export function mount(
   const phase = lifecycle.read.get;
   const frame = state(empty);
   const bindings = new Set<Binding>();
+  const sources = new Set<Emitter>();
+  let dirty = false;
   let hand: { owner: Control; release: Dispose } | undefined;
 
   const presenter: Presenter = host.connect({ grab, invalidate });
@@ -162,7 +167,7 @@ export function mount(
     const current = phase();
     if (!("world" in current)) return;
     if (current.status.state === "suspended") wake.request(Infinity);
-    else if (timeline.awake) wake.request(at);
+    else if (timeline.awake || dirty) wake.request(at);
     else if ("fit" in current) wake.request(current.fit.validUntil * 1000);
     else wake.request(current.status.retry ? at : Infinity);
   }
@@ -185,6 +190,16 @@ export function mount(
   function disturb(world: Mechanics, at: number) {
     world.wake();
     timeline.wake(at);
+  }
+  // [LAW:no-ambient-temporal-coupling] A lamp edit schedules a picture.
+  // Waking the solver would add elapsed time to an otherwise still view.
+  function redraw(apply: Dispose) {
+    const current = phase();
+    if ("world" in current)
+      turn(current.world, () => {
+        apply();
+        dirty = true;
+      });
   }
   function change(apply: Dispose) {
     const current = phase();
@@ -237,11 +252,16 @@ export function mount(
   }
 
   function publish(world: Mechanics, fit: Fit, retry: boolean) {
+    dirty = false;
     const drawings = pictureOf(world);
     const fields = world.air.snapshot();
     try {
       presenter.present({
         drawings,
+        layers: layers(drawings),
+        lights: Array.from(sources, (f) => f(drawings)).filter(
+          (beam) => beam !== undefined,
+        ),
         fit,
         fixtures: world.joints.fixtures(),
         fields,
@@ -264,6 +284,7 @@ export function mount(
   }
 
   function refit(world: Mechanics, at: number, retry: boolean) {
+    dirty = false;
     let contents: Map<Control, ControlContent>;
     let fit: Fit;
     try {
@@ -315,8 +336,11 @@ export function mount(
       if ("fit" in current) {
         if (at >= current.fit.validUntil * 1000) refit(current.world, at, true);
         else publish(current.world, current.fit, true);
-      } else if (current.status.state === "stale" && current.status.retry)
-        refit(current.world, at, false);
+      } else if (
+        current.status.state === "stale" &&
+        (current.status.retry || dirty)
+      )
+        refit(current.world, at, dirty);
     });
   }
   function invalidate() {
@@ -347,6 +371,7 @@ export function mount(
     let active: Active | undefined;
     // [LAW:one-source-of-truth] Record the command after catch-up on the
     // simulation clock. A pending view has yet to take its first step.
+    const edit = recipe.optical ? redraw : change;
     let requestedAt = 0;
     const handle: Binding = {
       get requestedAt() {
@@ -361,13 +386,16 @@ export function mount(
             .map((c) => world.parts.get(c))
             .filter((p): p is Part => !!p && p.presence !== "exiting");
           if (sites.length !== recipe.controls.length) return;
-          active = recipe[bind](sites, change, world.air);
+          active = recipe[bind](sites, edit, world.air, sources);
           participation.set("active");
         }
         // [LAW:one-source-of-truth] Initial binding, refit and input
         // invalidation all read the same value before publishing.
         const changed = active.kind === "writer" && active.refresh();
-        if (starting || changed) disturb(world, now());
+        if (starting || changed) {
+          if (recipe.optical) dirty = true;
+          else disturb(world, now());
+        }
       },
       // [LAW:composability] A short exit drops only the subscription.
       deactivate() {
@@ -382,7 +410,7 @@ export function mount(
         // Detach releases even a retained property. On close the world
         // itself is leaving and only the subscription needs cleanup.
         if ("world" in owner && (active || writer)) {
-          change(() => {
+          edit(() => {
             active?.stop();
             if (writer) {
               const site = owner.world.parts.get(writer.controls[0]);

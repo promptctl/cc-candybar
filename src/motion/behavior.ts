@@ -10,6 +10,16 @@ import { fixed, hinge, slide, type Support } from "./constraints.js";
 import type { Atmosphere, Medium } from "./air.js";
 import { readBurst, type Launch } from "./particles.js";
 import { capacity, fraction, fillLevel } from "./liquid.js";
+import {
+  emission,
+  finish,
+  finishProperty,
+  lamp,
+  paper,
+  type Emitter,
+  type Lamp,
+  type Finish,
+} from "./optics.js";
 import type { Part } from "./rigid.js";
 
 // [LAW:locality-or-seam] Behavior construction names placements. Only the
@@ -17,7 +27,12 @@ import type { Part } from "./rigid.js";
 export const bind = Symbol("bind");
 type Change = (apply: () => void) => void;
 type Fields = Pick<Atmosphere, "flow" | "expose" | "emitter">;
-type Installation = [sites: readonly Part[], change: Change, air: Fields];
+type Installation = [
+  sites: readonly Part[],
+  change: Change,
+  air: Fields,
+  sources: Set<Emitter>,
+];
 interface Subscription {
   kind: "contribution";
   stop: Dispose;
@@ -33,6 +48,7 @@ export type Active = Subscription | Assignment;
 // same role. A writer must refresh the reserved property at every refit.
 interface Recipe<T extends Active> {
   readonly kind: T["kind"];
+  readonly optical?: true;
   readonly controls: readonly Control[];
   [bind](...args: Installation): T;
 }
@@ -162,12 +178,61 @@ function support(
   );
 }
 
-// [LAW:single-enforcer] A nozzle either rides on a control or stays at
+// [LAW:single-enforcer] A source either rides on a control or stays at
 // one world point. Binding a control waits for its first fitted placement.
-function nozzle(origin: Control | Point) {
+function originOf(origin: Control | Point) {
   return "content" in origin
     ? { controls: [origin], kind: "attached" as const, origin }
     : { controls: [], kind: "fixed" as const, at: position(origin) };
+}
+
+// [LAW:composability] One surface supplies optical properties. Any
+// number of independently attached lights can illuminate it.
+export function surface(
+  part: Control,
+  material: Input<Partial<Finish>>,
+): Behavior {
+  const input = "get" in material ? material : finish(material);
+  return {
+    ...writer(
+      part,
+      finishProperty,
+      input,
+      (site) => (value) => {
+        site.finish = finish(value);
+        return true;
+      },
+      (site) => {
+        site.finish = paper;
+      },
+    ),
+    optical: true,
+  };
+}
+
+export function light(origin: Control | Point, input: Input<Lamp>): Behavior {
+  const site = originOf(origin);
+  const settings = source("get" in input ? input : lamp(input));
+  return {
+    ...contribution(site.controls, (_, change, __, sources) => {
+      let current = lamp(settings.get());
+      const beam = emission(
+        site.kind === "fixed" ? site.at : site.origin,
+        () => current,
+      );
+      const cancel = settings.subscribe(() =>
+        change(() => {
+          current = lamp(settings.get());
+        }),
+      );
+      sources.add(beam);
+      return () => {
+        cancel();
+        sources.delete(beam);
+      };
+    }),
+    optical: true,
+  };
 }
 
 export function particles(
@@ -177,7 +242,7 @@ export function particles(
     bursts,
   }: { air: Medium; bursts: Pick<Events<readonly Launch[]>, "subscribe"> },
 ): Behavior {
-  const site = nozzle(origin);
+  const site = originOf(origin);
   return contribution(site.controls, (sites, change, fields) => {
     const emitter = fields.emitter(air);
     const stop = bursts.subscribe((items) => {
@@ -206,7 +271,7 @@ export function flow(
   options: { force?: Input<Point>; offset?: Point } = {},
 ): Behavior {
   const offset = position(options.offset ?? { x: 0, y: 0 });
-  const site = nozzle(origin);
+  const site = originOf(origin);
   const placement =
     site.kind === "attached"
       ? { origin: site.origin, offset }

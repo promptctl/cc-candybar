@@ -46,23 +46,13 @@ header { margin-bottom: 10px; flex-wrap: wrap; }
   border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
 .mount { min-height: 244px; font-size: 16px; line-height: 32px; font-weight: 600; --motion-padding: 10px 24px; --motion-gap:12px; }
 #strip .mount { font: 14px/30px var(--mono); min-height: 230px; }
-.mount [data-motion-run] {
-  background: #355356; color: #d8eeee; border-radius: 5px; box-shadow: inset 0 1px #ffffff32, inset 0 -2px #0004;
-  cursor: pointer; user-select: none;
-}
-.mount .sample [data-motion-run] {
-  background: linear-gradient(#ffdb9c, var(--gold)); color:#181e20; cursor:grab;
-  --motion-liquid:linear-gradient(oklch(91% .09 183),oklch(78% .12 211));
-}
-.mount .sample [data-motion-liquid] { box-shadow:inset 0 -3px #13669055; }
-.mount .bay [data-motion-run] { background: var(--mint); color: #0c2b2a; }
-.mount .tag [data-motion-run] { background: #b0bdfa; color: #191d30; }
+.mount [data-motion-run] { cursor:pointer; user-select:none; }
+.mount .sample [data-motion-run], .mount .vane [data-motion-run] { cursor:grab; }
 #panel .mount { --motion-gap: 148px 12px; --motion-clearance: 92px; }
 [data-motion-guide="rail"] { background:#578286; border-block:1px solid #80abae; z-index:-2; }
 [data-motion-guide="link"] { background:var(--gold); z-index:-1; }
 [data-motion-guide="pivot"] { background:#45667a; border-radius:50%; border:1px solid #284b61; z-index:1; }
-.mount .vane [data-motion-run] { background: #acd2eb; color: #0b2933; }
-.mount .bypass [data-motion-run] { background:transparent; color:var(--mute); outline:1px dashed #54767a; }
+.mount .bypass [data-motion-run] { cursor:pointer; outline:1px dashed #54767a; }
 .wind { color:var(--mint); min-width:11ch; }
 .airborne { color:#faf2cf; }
 .legend {display:flex;color:var(--mute);gap:18px;font:12px var(--mono);margin:12px 0;}
@@ -71,7 +61,6 @@ header { margin-bottom: 10px; flex-wrap: wrap; }
 .missed {color:var(--gold);}
 .reading { display:flex; flex-wrap:wrap;gap:14px; font: 12px var(--mono); }
 .reading [data-contact="true"] { color:var(--gold); }
-#strip [data-motion-run] { border-radius: 2px; }
 .mount [data-motion-control]:focus-visible [data-motion-run],
 .mount [data-motion-control][data-hover] [data-motion-run] { outline: 2px solid white; outline-offset: 2px; }
 .mount [data-motion-control]:active [data-motion-run] { cursor: grabbing; }

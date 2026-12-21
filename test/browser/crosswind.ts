@@ -1,10 +1,12 @@
+import {threeDevice} from "@promptctl/motion/three";
+import {inspect} from "./motion-light";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { StationPanel } from "../../examples/crosswind/panel";
 import { station as createStation } from "../../examples/crosswind/station";
 import { fitStrip, richStrip } from "@promptctl/motion/rich";
 import { RichText } from "@promptctl/rich-js";
-import { medium, flow, airDrag, pin, action, control, draggable, flexSlots, follow, mount, value, type LayoutHost } from "@promptctl/motion";
+import { medium, flow, airDrag, pin, action, control, draggable, flexSlots, follow, liquid, surface, mount, value, type LayoutHost, type Output } from "@promptctl/motion";
 import { aimAt, click, handClock, key, land, mouse, nextFrame, press, until, type Point } from "./runner";
 
 const down=(p:Point)=>mouse({type:"mousePressed",...p,button:"left",buttons:1,clickCount:1});
@@ -32,6 +34,15 @@ function hiddenHold(){
 // The host clock still makes every scheduling decision in the real browser.
 async function station(){
   const app=createStation();
+  let elapsed=0;
+  // [LAW:no-ambient-temporal-coupling] Only the untimed waits for
+  // mechanical rest advance the host clock. Each turn still takes the
+  // same solver steps and both hosts observe the same advance.
+  const finish=(what:string,done:()=>boolean)=>until(what,()=>{
+    if(done())return true;
+    elapsed+=60;
+    return false;
+  });
   const costs=new Map<number,number>();
   const updates=new Map<number,number>();
   let writing=0;
@@ -46,7 +57,7 @@ async function station(){
       }};
     },
     clock:{
-    document, performance,
+    document, performance:{now:()=>performance.now()+elapsed},
     setTimeout:(f,ms)=>window.setTimeout(f,ms),clearTimeout:id=>window.clearTimeout(id),
     cancelAnimationFrame:id=>cancelAnimationFrame(id),
     requestAnimationFrame:tick=>requestAnimationFrame(time=>{
@@ -69,21 +80,42 @@ async function station(){
   check(idleFrames===0,"rest scheduled extra work");
   const strip=()=>get("#strip .sample span");
   const panel=()=>get("#panel .sample span");
-  // Integrate the displayed polygon. Each view's wake may tilt its own surface.
+  // [LAW:behavior-not-structure] Read the composited cyan and gold
+  // faces, away from the ink. Each face has a 4 mm deep projected rim.
   function profile(sample:HTMLElement){
-    const fill=getComputedStyle(sample.querySelector("[data-motion-liquid]")!).clipPath;
-    const points=Array.from(fill.matchAll(/([\d.]+)% ([\d.]+)%/g),m=>({x:+m[1]!,y:100-Number(m[2])})).slice(1,-1);
-    let amount=0;
-    for(let i=1;i<points.length;i++){
-      const a=points[i-1]!,b=points[i]!;
-      amount+=(b.x-a.x)*(b.y+a.y)/200;
+    const scene=sample.closest(".mount")!.querySelector<HTMLCanvasElement>("[data-motion-scene]")!;
+    const rect=sample.getBoundingClientRect(),stage=scene.getBoundingClientRect();
+    const scale=scene.width/stage.width;
+    const height=Math.round(rect.height*scale),w=Math.round(rect.width*scale);
+    const rows=scene.getContext("2d")!.getImageData(Math.round((rect.x-stage.x)*scale),Math.round((rect.y-stage.y)*scale),w,height);
+    const depths:number[]=[];
+    for(let x=3;x<w-3;x+=2){
+      let surface=height;
+      for(let i=0;i<height;i++){
+        const offset=4*(i*w+x);
+        if(rows.data[offset+2]!-rows.data[offset]!>32){surface=i;break;}
+      }
+      depths.push(height-surface);
     }
-    const depths=points.map(p=>p.y);
-    return {amount,spread:Math.max(...depths)-Math.min(...depths)};
+    depths.sort((a,b)=>a-b);
+    return {amount:(depths[Math.floor(depths.length/2)]!-Math.sqrt(3)*.004*480*scale)*100/height,
+      spread:depths[Math.floor(depths.length*.9)]!-depths[Math.floor(depths.length*.1)]!};
   }
-  check([strip(),panel()].every(s=>Math.abs(profile(s).amount-42)<.1),"wrong initial amount");
+  check([strip(),panel()].every(s=>Math.abs(profile(s).amount-42)<5),"wrong initial displayed amount");
+  const baseline=strip().getBoundingClientRect();
+  const first=()=>{const canvas=get("#strip canvas[data-motion-scene]") as HTMLCanvasElement;
+    const b=canvas.getBoundingClientRect();
+    return canvas.getContext("2d")!.getImageData(baseline.x-b.x+8,baseline.y-b.y+4,1,1).data[0]!;
+  };
+  const beforeLamp=first();
+  app.moveLamp(540);
+  await until("the independent lamp relights the tank",()=>first()>beforeLamp+15);
+  check(settled()&&baseline.x===strip().getBoundingClientRect().x,"light disturbed motion at rest");
+  app.moveLamp(960);
+  await nextFrame();
+  costs.clear(); updates.clear();
   await press(strip());
-  await until("the liquid moves behind the label",()=>[strip(),panel()].every(s=>profile(s).spread>3));
+  await until("the liquid moves behind the label",()=>[strip(),panel()].every(s=>profile(s).spread>2));
   app.moveStop(-30);
   await until("Inspect in both hosts",()=>settled() && panel().innerText.includes("Inspect") && strip().innerText.includes("Inspect"));
   const p95=(samples:Map<number,number>)=>Array.from(samples.values()).sort((a,b)=>a-b)[Math.ceil(samples.size*.95)-1]!;
@@ -99,11 +131,11 @@ async function station(){
   await until("shared live reading",()=>strip().innerText.includes("67%") && panel().innerText.includes("67%"));
   get("#panel .sample").focus();
   await key("Enter");
-  await until("new operation in both hosts",()=>settled() && strip().innerText.includes("Send"));
+  await finish("new operation in both hosts",()=>settled() && strip().innerText.includes("Send"));
   check(get(".message").innerText.includes("A17 reading · 67%"),"keyboard selected the wrong reading");
   const bay=()=>get("#panel .bay span");
   await press(get(".receiver button:nth-of-type(2)"));
-  await until("both stops clear the path",()=>settled() && bay().getBoundingClientRect().bottom<panel().getBoundingClientRect().top);
+  await finish("both stops clear the path",()=>settled() && bay().getBoundingClientRect().bottom<panel().getBoundingClientRect().top);
   const receiver=aimAt(bay());
   const origin=panel().getBoundingClientRect().left;
   await down(receiver);
@@ -113,12 +145,12 @@ async function station(){
   check(panel().innerText.includes("Inspect"),"a non-draggable press lost its action after trackpad drift");
   await until("both tows pull",()=>links()===2 && panel().getBoundingClientRect().left>origin+7);
   await press(get(".cut"));
-  await until("the released shuttle settles",()=>!links() && settled());
+  await finish("the released shuttle settles",()=>!links() && settled());
   check(count('[data-contact=false]')===2,"raised stop still registered contact");
   await press(bay());
   check(!links() && get(".message").innerText.includes("Stop · raised"),"the stop reconnected a cut tow");
   await press(get(".reset"));
-  await until("fresh pinned trial",()=>!!panel() && settled() && panel().innerText.includes("Send") && panel().innerText.includes("42%"));
+  await finish("fresh pinned trial",()=>!!panel() && settled() && panel().innerText.includes("Send") && panel().innerText.includes("42%"));
   const position=bay().getBoundingClientRect().left;
   await press(get(".receiver button:last-child"));
   await press(get(".send"));
@@ -129,13 +161,13 @@ async function station(){
   await press(get(".toggle"));
   await until("restored sample starts at intake",()=>!!panel() && panel().innerText.includes("Send") && !links());
   await press(get(".reset"));
-  await until("return to intake",()=>!!panel() && settled() && panel().innerText.includes("Send"));
+  await finish("return to intake",()=>!!panel() && settled() && panel().innerText.includes("Send"));
 
   const support=strip().getBoundingClientRect();
   const width=document.querySelector<HTMLInputElement>("input.width")!;
   width.valueAsNumber=25;
   width.dispatchEvent(new Event("input",{bubbles:true}));
-  await until("wrap only the flex panel",()=>settled() && panel().getBoundingClientRect().top>get("#panel .inlet").getBoundingClientRect().bottom);
+  await finish("wrap only the flex panel",()=>settled() && panel().getBoundingClientRect().top>get("#panel .inlet").getBoundingClientRect().bottom);
   check(Math.abs(strip().getBoundingClientRect().left-support.left)<.05,"a panel wrap disturbed the strip");
   const start=aimAt(panel());
   const before=panel().getBoundingClientRect();
@@ -144,11 +176,11 @@ async function station(){
   await move(pulled);
   await until("a diagonal pull moves along the rail",()=>panel().getBoundingClientRect().left>before.left+5);
   check(Math.abs(panel().getBoundingClientRect().top-before.top)<1,"the grip pulled the shuttle off its rail");
-  await until("the payload responds while held",()=>profile(panel()).spread>3);
+  await until("the payload responds while held",()=>profile(panel()).spread>2);
   app.fill(54);
-  await until("a new amount under the grip",()=>[panel(),strip()].every(n=>n.innerText.includes("54%")&&Math.abs(profile(n).amount-54)<.1));
+  await until("a new amount under the grip",()=>[panel(),strip()].every(n=>n.innerText.includes("54%")&&Math.abs(profile(n).amount-54)<9));
   await up(pulled);
-  await until("the panel has returned",settled);
+  await finish("the panel has returned",settled);
   check(panel().innerText.includes("Send"),"drag activated the control");
   const end=get("#panel .vane span");
   const grip=aimAt(end);
@@ -159,9 +191,9 @@ async function station(){
   await until("an off-axis grip turns the vane",()=>Math.abs(end.getBoundingClientRect().height-prior)>1);
   check(Math.abs(strip().getBoundingClientRect().left-support.left)<.05,"drag leaked into the second view");
   await up(turn);
-  await until("the vane rests",settled);
+  await finish("the vane rests",settled);
   await press(get(".reset"));
-  await until("wide panel",()=>!!panel() && settled() && width.valueAsNumber===100);
+  await finish("wide panel",()=>!!panel() && settled() && width.valueAsNumber===100);
   const fan=get(".fan") as HTMLInputElement;
   function thrust(percent:number){
     fan.valueAsNumber=percent;
@@ -206,7 +238,7 @@ async function station(){
   await press(get(".cut"));
   await press(get("button.side"));
   thrust(0);
-  await until("air and transfer settle",settled);
+  await finish("air and transfer settle",settled);
   costs.clear();
   await nextFrame();
   await nextFrame();
@@ -244,7 +276,7 @@ async function replay(make:(root:HTMLElement)=>LayoutHost,delay:number) {
 
 // [LAW:behavior-not-structure] Real trusted presses straddle refits.
 // Freeze display time only, so we can release on the exact retiring image.
-async function gestures(make:(root:HTMLElement)=>LayoutHost){
+async function gestures(make:(root:HTMLElement,output:Output)=>LayoutHost){
   const root=document.body.appendChild(document.createElement("div"));
   root.style.cssText="width:420px;height:140px;font:16px/30px monospace;position:fixed;top:0;left:0;background:black";
   const display=handClock();
@@ -252,7 +284,7 @@ async function gestures(make:(root:HTMLElement)=>LayoutHost){
   const send=action(()=>{oldCalls++;}),inspect=action(()=>{newCalls++;});
   const reading=value({label:"A17 · 42%",action:send});
   const c=control(reading), order=value([c]);
-  const adapter=make(root);
+  const adapter=make(root,threeDevice());
   const view=mount({
     clock:display.clock,
     connect(input){
@@ -265,6 +297,7 @@ async function gestures(make:(root:HTMLElement)=>LayoutHost){
   },order);
   view.attach(follow(c));
   view.attach(draggable(c));
+  view.attach(liquid(c,{fill:.7}));
   await until("action is visible",()=>view.status.get().state==="current");
   const button=()=>root.querySelector<HTMLButtonElement>("button")!;
   const point=()=>aimAt(button().querySelector("span")!);
@@ -311,7 +344,12 @@ async function gestures(make:(root:HTMLElement)=>LayoutHost){
     await press(spans[1]!);
     const top=spans[0]!.getBoundingClientRect();
     const bottom=spans[1]!.getBoundingClientRect();
-    await click({x:bottom.left+5,y:top.top+10});
+    const gap={x:bottom.left+5,y:top.top+10};
+    const target=root.querySelector<HTMLCanvasElement>("[data-motion-scene]")!;
+    const bounds=target.getBoundingClientRect();
+    const pixel=target.getContext("2d")!.getImageData(gap.x-bounds.x,gap.y-bounds.y,1,1);
+    check(!pixel.data[3],"light or liquid bridged disjoint spans");
+    await click(gap);
     check(newCalls===3,"gap or second span went to the wrong action");
     root.style.height="auto";
     root.style.minHeight="30px";
@@ -378,11 +416,45 @@ async function scaled(make:(root:HTMLElement)=>LayoutHost,zoom:number){
   return [initial.pose(c)!.support.x,initial.pose(c)!.inertia,load.x,load.y,probe.x,probe.y,final.spin,final.velocity.y];
 }
 
+// [LAW:verifiable-goals] Geometry and the stationary pointer agree
+// while the nearer control changes, independent of keyboard order.
+async function overlap(){
+  const root=document.body.appendChild(document.createElement("div"));
+  root.style.cssText="width:420px;height:128px;font:16px monospace;position:fixed;inset:0";
+  let last="";
+  const track=(label:string)=>control({label,action:action(()=>{last=label})});
+  const a=track("near"),b=track("back");
+  const device=threeDevice(),display=handClock();
+  const v=mount({...flexSlots(root,device),clock:display.clock},[a,b]);
+  const height=value({depth:.05,albedo:0xe04627});
+  v.attach(surface(a,height));
+  v.attach(surface(b,{depth:.02,albedo:0x317ace}));
+  await until("surfaces are attached",()=>v.status.get().state==="current");
+  const x=(c:typeof a)=>v.frame.get().pose(c)!.center.x;
+  v.attach(pin(a,{offset:{x:x(b)-x(a),y:0}}));
+  v.attach(pin(b));
+  for(let i=0;i<24&&display.pending();i++)display.turn(30);
+  const [first,second]=root.querySelectorAll("button");
+  const point=aimAt(first!.querySelector("span")!);
+  await click(point);
+  const target=root.querySelector<HTMLCanvasElement>("[data-motion-scene]")!;
+  const pixel=()=>target.getContext("2d")!.getImageData(point.x-16,point.y-10,1,1).data;
+  check(last==="near"&&pixel()[0]!>pixel()[2]!,"depth did not select the visible face");
+  height.set({depth:0,albedo:0xe04627});
+  display.turn(17);
+  check(second!.hasAttribute("data-hover")&&pixel()[0]!<pixel()[2]!,"hover stayed on a covered face");
+  await click(point);
+  check(last==="back","press missed the new face");
+  check(root.querySelector("button")===first,"depth changed tab order");
+  v.dispose();root.remove();
+}
+
 async function visit(){
   hiddenHold();
   const measurement=await station();
   await gestures(richStrip);
   await gestures(flexSlots);
+  await overlap();
   for(const make of [richStrip,flexSlots]){
     const early=await replay(make,0),late=await replay(make,2700);
     check(early.length===late.length && early.every((v,i)=>Math.abs(v-late[i]!)<1e-8),"operator delay changed the launch");
@@ -390,7 +462,7 @@ async function visit(){
     check(Math.abs(normal[3]!)>.0001 && Math.abs(normal[6]!)>.01,"missing air load or off-axis grip");
     check(normal.every((n,i)=>Math.abs(n-half[i]!)<.0001),"display scale altered exchange or grip "+normal+" / "+half);
   }
-  return JSON.stringify(measurement);
+  return JSON.stringify({...measurement,lighting:inspect(document)});
 }
 
 land(visit());

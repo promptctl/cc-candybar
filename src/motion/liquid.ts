@@ -39,6 +39,7 @@ export interface LiquidSample {
   readonly fill: number;
   readonly mass: number;
   readonly length: number;
+  readonly breadth: number;
   readonly height: number;
   /** The lower of the two long walls in local coordinates. */
   readonly floor: "bottom" | "top";
@@ -55,9 +56,10 @@ export const tankAxis = (angle: number) => rotate({ x: 1, y: 0 }, angle);
 // rigid payload. Zero mass also has a gauge while attached.
 export function tank(fullMass: Capacity, fill: Fraction, prior?: LiquidSample) {
   const mass = fullMass * fill;
+  const breadth = fullMass / (length * height * density);
   const surface =
-    fill > 0 && fill < 1 ? new Surface(mass, fill, prior) : undefined;
-  const water = surface ?? new Columns(mass, fill);
+    fill > 0 && fill < 1 ? new Surface(mass, fill, breadth, prior) : undefined;
+  const water = surface ?? new Columns(mass, fill, breadth);
   return { mass, fill, surface, snapshot: (angle = 0) => water.read(angle) };
 }
 export type Tank = ReturnType<typeof tank>;
@@ -73,6 +75,7 @@ class Columns {
   constructor(
     private readonly mass: number,
     private readonly fill: Fraction,
+    private readonly breadth: number,
   ) {
     this.meanDepth = height * fill;
     this.depths.fill(this.meanDepth);
@@ -83,6 +86,7 @@ class Columns {
       this.picture = Object.freeze({
         fill: this.fill,
         mass: this.mass,
+        breadth: this.breadth,
         length,
         height,
         floor,
@@ -102,8 +106,13 @@ class Surface extends Columns {
   private readonly mobile: number;
   private readonly faceMass: number;
 
-  constructor(mass: number, fill: Fraction, prior?: LiquidSample) {
-    super(mass, fill);
+  constructor(
+    mass: number,
+    fill: Fraction,
+    breadth: number,
+    prior?: LiquidSample,
+  ) {
+    super(mass, fill, breadth);
     this.faceMass = mass / columns;
     this.mobile = this.faceMass * (columns - 1);
     // Half a cell per shared interval for the pressure wave.
