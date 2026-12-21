@@ -4,6 +4,8 @@
 
 The examples form one TypeScript design exercise. [Check them together](#check-the-examples) against the proposed signatures below. See [adding a physical system](architecture.md) for the step order, data owners and a runnable exchange. The [running station](../../examples/crosswind/README.md) lists the capabilities available today. Its clean build checks [the button below](../../examples/crosswind/one-button.ts) and both hosts against the packed library.
 
+Read [what we would change after building Crosswind](api-retrospective.md) for the design decisions that held up and the ones worth revisiting.
+
 ## Start with one button
 
 ```tsx
