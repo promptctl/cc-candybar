@@ -39,12 +39,15 @@ export function feederOf(raw: Record<string, unknown>): {
   return { name: marker?.name, pid: marker?.pid };
 }
 
-// An agent whose sessions reach the bar through a feeder, and how candybar
-// starts it: null for a feeder whose agent no definition says how to start.
+// An agent whose sessions reach the bar through a feeder, how candybar
+// starts the agent (null for one no definition says how to start), and the
+// subcommand that runs the feeder candybar ships for it (null for a feeder
+// that names itself, which candybar never starts).
 export function externalFeederDefinition<Id extends string>(
   id: Id,
   displayName: string = id,
   launch: AgentLaunch | null = null,
+  feederCommand: string | null = null,
 ): AgentDefinition<Id> {
   return {
     id,
@@ -53,7 +56,7 @@ export function externalFeederDefinition<Id extends string>(
     sessionVariables: { sessionId: null, projectDir: null, dataDir: null },
     spawnedVariables: [],
     statuslineReserve: CLAUDE_STATUSLINE_RESERVE,
-    client: { kind: "feeder" },
+    client: { kind: "feeder", command: feederCommand },
     hook: {
       match: (raw) => feederOf(raw).name === id,
       knownTopLevelFields: KNOWN_FEEDER_TOP_LEVEL,
@@ -81,16 +84,25 @@ export function externalFeederDefinition<Id extends string>(
   };
 }
 
+// [LAW:one-source-of-truth] The subcommand that runs Muse's feeder: the
+// definition names it and the command table registers it under this name.
+export const MUSE_FEED_COMMAND = "muse-feed";
+
 // [LAW:locality-or-seam] Muse is an external feeder whose launch facts are
 // stated here, in its one definition. `muse` with no arguments opens its
 // TUI, and `muse resume <session-uuid>` continues a session. It takes no
 // added directories and no session id at start: it mints its session's id
 // itself, so its session is the one its reports name.
-export const MUSE_AGENT_DEF = externalFeederDefinition(MUSE_AGENT_ID, "Muse", {
-  program: "muse",
-  env: [],
-  startArgs: [],
-  resumeArgs: ["resume"],
-  addDirFlag: null,
-  birth: { by: "agent" },
-});
+export const MUSE_AGENT_DEF = externalFeederDefinition(
+  MUSE_AGENT_ID,
+  "Muse",
+  {
+    program: "muse",
+    env: [],
+    startArgs: [],
+    resumeArgs: ["resume"],
+    addDirFlag: null,
+    birth: { by: "agent" },
+  },
+  MUSE_FEED_COMMAND,
+);

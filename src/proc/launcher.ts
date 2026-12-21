@@ -46,6 +46,9 @@ export const LAUNCH_CATEGORIES = [
   // (src/install/record.ts), before the host bundle is recorded.
   "install.statusline",
   "daemon-spawn",
+  // A feeder candybar ships, started detached for an agent's process
+  // (src/feeder/start.ts): once per session start of that agent.
+  "feeder-start",
   // A Muse feeder's delivery through the statusline client
   // (src/muse-feed/index.ts): one spawn per sighting change or heartbeat,
   // paced by its own poll, so no rate limit.

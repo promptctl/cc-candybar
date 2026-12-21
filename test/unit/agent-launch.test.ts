@@ -29,6 +29,7 @@ import {
   turns,
 } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { heldClock } from "../helpers/held-clock";
+import type { FeederStart } from "../../src/feeder/start";
 
 const HOME = "/home/person";
 // The ids the launch mints, in order: the session the agent is born as, then
@@ -57,6 +58,9 @@ function launching() {
   const said: string[] = [];
   const signals = new Map<NodeJS.Signals, () => void>();
   const minted = [SESSION, LAUNCH];
+  // Each feeder start the launch asked for, and what the next one answers.
+  const feeds: Array<{ agent: string; pid: number }> = [];
+  let feedAnswer: FeederStart = { kind: "started" };
   const world: LaunchWorld = {
     host: { env: { HOME, PATH: "/bin", GIT_DIR: "/work/.git" }, home: HOME },
     cwd: "/work",
@@ -83,13 +87,29 @@ function launching() {
       };
     },
     say: (line) => void said.push(line),
+    feed: (agent, pid) => {
+      feeds.push({ agent: agent.id, pid });
+      return feedAnswer;
+    },
     mint: () => minted.shift()!,
   };
   const advance = async (ms = 0) => {
     clock.advance(ms);
     await turns();
   };
-  return { ...fake, world, connections, said, signals, advance };
+  const answerFeeds = (answer: FeederStart) => {
+    feedAnswer = answer;
+  };
+  return {
+    ...fake,
+    world,
+    connections,
+    said,
+    signals,
+    advance,
+    feeds,
+    answerFeeds,
+  };
 }
 
 describe("cc-candybar launch", () => {
@@ -154,10 +174,31 @@ describe("cc-candybar launch", () => {
       launchId: LAUNCH,
       launched: { kind: "hold" },
     });
+    // Its reports reach the bar through its feeder, asked for this process
+    // from birth rather than at its first prompt.
+    expect(l.feeds).toEqual([{ agent: "muse", pid: spawn!.pid }]);
     l.connections[0]!.ack();
     await l.advance(1000);
     expect(await exited).toBe(0);
     expect(l.said).toEqual([]);
+  });
+
+  // [LAW:no-silent-failure] An agent whose feeder could not start draws no
+  // bar, so the launch failed however well the agent ended; it says why once
+  // the agent has the terminal no more.
+  test("a feeder that could not start is said once the agent has exited, and fails the launch", async () => {
+    const l = launching();
+    l.answerFeeds({ kind: "refused", reason: "no host bundle is recorded" });
+    l.spawner.program(program("muse"), runsFor(1000, exits(0)));
+    const exited = runLaunch(["muse", "project"], l.world);
+    await l.advance();
+    l.connections[0]!.ack();
+    expect(l.said).toEqual([]);
+    await l.advance(1000);
+    expect(await exited).toBe(BAR_LOST);
+    expect(l.said).toEqual([
+      "cc-candybar launch: Muse had no feeder, so its bar drew nothing: no host bundle is recorded",
+    ]);
   });
 
   test("ends its agent on a termination sent to it, and exits as a signal ends a shell's job", async () => {

@@ -16,7 +16,7 @@ import {
 import { exits, program } from "../../src/proc/spawner-fake";
 import { fakeProbe } from "../../src/proc/process-probe-fake";
 import { OWNER_CONTEXT } from "../../src/proc/launcher";
-import { museFeedOptions, runMuseFeed } from "../../src/muse-feed";
+import { museFeedOptions, museFeedPass } from "../../src/muse-feed";
 import { museRecord as line } from "../helpers/muse-log";
 
 const MUSE_PID = 99840;
@@ -52,7 +52,7 @@ const sessionLog = (id: string, dir: string, ended: boolean): string =>
   ].join("\n");
 
 // A feeder over the sessions under `root`, whose Muse process MUSE_PID runs,
-// on a clock the case moves.
+// whose passes the case runs.
 function feeder(root: string) {
   const sessions = path.join(root, "sessions");
   const write = (id: string, log: string) => {
@@ -74,41 +74,39 @@ function feeder(root: string) {
   const probe = fakeProbe();
   probe.start(MUSE_PID, null);
   const logged: string[] = [];
-  const run = (once: boolean): Promise<void> =>
-    runMuseFeed(
-      {
-        host: {
-          env: { XDG_CACHE_HOME: path.join(root, "cache") },
-          home: root,
-          tmp: root,
-        },
-        launcher: fake.launcher,
-        probe,
-        clock,
+  const pass = museFeedPass(
+    {
+      host: {
+        env: { XDG_CACHE_HOME: path.join(root, "cache") },
+        home: root,
+        tmp: root,
       },
-      {
-        sessionsRoot: sessions,
-        clientEntry: "client.mjs",
-        clientBin: "node",
-        clientPreArgs: [],
-        configArgs: [],
-        configEnv: undefined,
-        once,
-        tmuxEnvForPane: async () => undefined,
-        launchContext: OWNER_CONTEXT,
-        log: (level, message) => void logged.push(`${level} ${message}`),
-      },
-    );
-  return { write, clock, fake, logged, run };
+      launcher: fake.launcher,
+      probe,
+      clock,
+    },
+    {
+      sessionsRoot: sessions,
+      clientEntry: "client.mjs",
+      clientBin: "node",
+      clientPreArgs: [],
+      configArgs: [],
+      configEnv: undefined,
+      tmuxEnvForPane: async () => undefined,
+      launchContext: OWNER_CONTEXT,
+      log: (level, message) => void logged.push(`${level} ${message}`),
+    },
+  );
+  return { write, fake, logged, pass };
 }
 
 test("relays only the session its process is in now, from that session's directory", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-muse-feed-unit-"));
   try {
-    const { write, fake, run } = feeder(root);
+    const { write, fake, pass } = feeder(root);
     write("left", sessionLog("left", "/work/before", true));
     write("current", sessionLog("current", "/work/after", false));
-    await run(true);
+    expect(await pass()).toBe(1);
     await turns();
     const delivered = fake.started();
     expect(delivered).toHaveLength(1);
@@ -128,11 +126,11 @@ test("relays only the session its process is in now, from that session's directo
 test("relays what a session's log says once it is written again", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-muse-feed-unit-"));
   try {
-    const { write, clock, fake, run } = feeder(root);
+    const { write, fake, pass } = feeder(root);
     write("current", sessionLog("current", "/work/after", false));
-    void run(false);
+    await pass();
+    await pass();
     await turns();
-    await clock.settle(2_000);
     expect(fake.started()).toHaveLength(1);
     write(
       "current",
@@ -144,7 +142,7 @@ test("relays what a session's log says once it is written again", async () => {
         }),
       ].join("\n"),
     );
-    await clock.settle(1_000);
+    await pass();
     await turns();
     const delivered = fake.started();
     expect(delivered).toHaveLength(2);
@@ -161,11 +159,11 @@ test("relays what a session's log says once it is written again", async () => {
 test("relays an ended session again once its log says it was resumed", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-muse-feed-unit-"));
   try {
-    const { write, clock, fake, run } = feeder(root);
+    const { write, fake, pass } = feeder(root);
     write("current", sessionLog("current", "/work/after", true));
-    void run(false);
+    expect(await pass()).toBe(0);
+    expect(await pass()).toBe(0);
     await turns();
-    await clock.settle(2_000);
     expect(fake.started()).toHaveLength(0);
     write(
       "current",
@@ -177,7 +175,7 @@ test("relays an ended session again once its log says it was resumed", async () 
         }),
       ].join("\n"),
     );
-    await clock.settle(1_000);
+    expect(await pass()).toBe(1);
     await turns();
     expect(fake.started()).toHaveLength(1);
   } finally {
@@ -191,7 +189,7 @@ test("relays an ended session again once its log says it was resumed", async () 
 test("says once that a completion's usage could not be read", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-muse-feed-unit-"));
   try {
-    const { write, clock, logged, run } = feeder(root);
+    const { write, logged, pass } = feeder(root);
     write(
       "current",
       [
@@ -210,9 +208,8 @@ test("says once that a completion's usage could not be read", async () => {
         ),
       ].join("\n"),
     );
-    void run(false);
+    for (let n = 0; n < 3; n += 1) await pass();
     await turns();
-    await clock.settle(3_000);
     expect(logged.filter((entry) => entry.startsWith("warn"))).toEqual([
       "warn muse-feed: session current: model completion 9 counts 293 input tokens, fewer than the 44916 its cache read and wrote; its tokens are not counted",
     ]);
@@ -247,7 +244,6 @@ test("tells each client of its config by the absolute path the feeder was told",
     "/home/me/bar.json5",
   ]);
   expect(options(["--config-only="]).configArgs).toEqual(["--config-only", ""]);
-  expect(options(["--once"])).toMatchObject({ configArgs: [], once: true });
   expect(options([], { CC_CANDYBAR_CONFIG: "bar.json5" }).configEnv).toBe(
     "/home/me/cfg/bar.json5",
   );

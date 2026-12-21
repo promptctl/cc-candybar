@@ -48,6 +48,8 @@ import {
   type SpawnFailure,
 } from "../proc/launcher.js";
 import type { Timekeeper } from "../time.js";
+import type { AgentDefinition } from "../agents/types.js";
+import { startFeeder, type FeederStart } from "../feeder/start.js";
 
 // [LAW:effects-at-boundaries] What a launch reaches of its machine.
 export interface LaunchWorld {
@@ -69,6 +71,9 @@ export interface LaunchWorld {
     handler: () => void,
   ) => () => void;
   readonly say: (line: string) => void;
+  // Starts the feeder candybar ships for the agent, for its process `pid`
+  // (src/feeder/start.ts).
+  readonly feed: (agent: AgentDefinition, pid: number) => FeederStart;
   // A fresh id: the session id candybar chooses for an agent it names at
   // birth, and the launch's own.
   readonly mint: () => string;
@@ -174,6 +179,10 @@ export async function runLaunch(
   }
   terminate = started.signal;
   if (terminated) started.signal("SIGTERM");
+  // [LAW:dataflow-not-control-flow] Every launch asks for the agent's feeder,
+  // started for this process from birth; an agent with none candybar ships
+  // answers so, and nothing is started.
+  const fed = world.feed(agent, started.pid);
   const lifeline = holdLifeline(world, {
     v: PROTOCOL_VERSION,
     kind: "launch",
@@ -185,7 +194,14 @@ export async function runLaunch(
   const ended = await started.ended;
   handBack();
   // [LAW:no-silent-failure] Said only now, never over the agent's screen.
-  const untold = await lifeline.close();
+  const untold = [
+    ...(await lifeline.close()),
+    ...(fed.kind === "refused"
+      ? [
+          `${agent.displayName} had no feeder, so its bar drew nothing: ${fed.reason}`,
+        ]
+      : []),
+  ];
   for (const line of untold) say(line);
   // A launch is for an agent under the bar, so one the bar never saw or never
   // heard end failed, however well the agent ended: its status says so, and a
@@ -364,6 +380,12 @@ export function processLaunchWorld(world: World): LaunchWorld {
       return () => void process.off(signal, handler);
     },
     say: (line) => void process.stderr.write(`${line}\n`),
+    feed: (agent, pid) =>
+      startFeeder(
+        { host: world.host, launcher: world.launcher, cwd: process.cwd() },
+        agent,
+        pid,
+      ),
     mint: randomUUID,
   };
 }

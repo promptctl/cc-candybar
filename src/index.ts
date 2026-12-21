@@ -68,7 +68,10 @@ import { replayRecording } from "./renderer/replay.js";
 import { rendererPlan, sessionConfigFileOn } from "./renderer-cli.js";
 // [LAW:one-source-of-truth] Imported statically: install stages dist/index.mjs
 // as the one bundle, so no subcommand may live in a chunk beside it.
-import { runMuseFeed, museFeedOptions } from "./muse-feed/index.js";
+import { museFeedPass, museFeedOptions } from "./muse-feed/index.js";
+import { runFeeder } from "./feeder/hold.js";
+import { runFeed } from "./feeder/start.js";
+import { MUSE_FEED_COMMAND } from "./agents/muse.js";
 import { tmuxEnvValue } from "./muse-feed/parse.js";
 
 // [LAW:one-source-of-truth] The bundle this process runs: the file this entry
@@ -241,33 +244,46 @@ const SUBCOMMANDS = commandTable(
     "bar-pane": async (args) => {
       process.exit(await runBarPane(args, commandWorld()));
     },
-    // Feeds Muse sessions to the daemon from their logs. Runs until killed.
-    "muse-feed": async (args) => {
-      const world = commandWorld();
-      await runMuseFeed(
-        world,
-        museFeedOptions(
-          args,
-          process.cwd(),
-          world.host,
-          RUNNING_BUNDLE,
-          process.execPath,
-          process.execArgv,
-          async (socketPath, paneId) => {
-            const run = await runTmuxAtSocket(
-              world.launcher,
-              socketPath,
-              "tmux",
-              ["display-message", "-p", "-t", paneId, "#{pid}|#{session_id}"],
-            );
-            return run.kind === "ok"
-              ? tmuxEnvValue(socketPath, run.stdout)
-              : undefined;
-          },
-          OWNER_CONTEXT,
-          (level, message) => console.error(`[${level}] ${message}`),
+    // Starts the feeder candybar ships for an agent, for one of its
+    // processes: what the agent's own session-start hook runs.
+    feed: async (args) => {
+      process.exit(
+        runFeed(args, { ...commandWorld(), cwd: process.cwd() }, (line) =>
+          process.stderr.write(`${line}\n`),
         ),
       );
+    },
+    // Feeds Muse sessions to the daemon from their logs, while any is live
+    // or a Muse it was started for runs (src/feeder/hold.ts).
+    [MUSE_FEED_COMMAND]: async (args) => {
+      const world = commandWorld();
+      await runFeeder(world, MUSE_FEED_COMMAND, RUNNING_BUNDLE, (log) =>
+        museFeedPass(
+          world,
+          museFeedOptions(
+            args,
+            process.cwd(),
+            world.host,
+            RUNNING_BUNDLE,
+            process.execPath,
+            process.execArgv,
+            async (socketPath, paneId) => {
+              const run = await runTmuxAtSocket(
+                world.launcher,
+                socketPath,
+                "tmux",
+                ["display-message", "-p", "-t", paneId, "#{pid}|#{session_id}"],
+              );
+              return run.kind === "ok"
+                ? tmuxEnvValue(socketPath, run.stdout)
+                : undefined;
+            },
+            OWNER_CONTEXT,
+            log,
+          ),
+        ),
+      );
+      process.exit(0);
     },
   },
   // [LAW:one-source-of-truth] A renderer's name is its command, from the one

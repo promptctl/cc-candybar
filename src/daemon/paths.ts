@@ -257,6 +257,12 @@ export function hostBundlePath(host: Host): string {
   return path.join(stateDir(host), HOST_BUNDLE_FILE);
 }
 
+// Where a feeder candybar ships keeps its lease, its start requests and its
+// log, by the subcommand that runs it (src/feeder/place.ts).
+export function feederDir(host: Host, command: string): string {
+  return path.join(stateDir(host), "feeders", command);
+}
+
 // The daemon's own folder for testing its file watch: never the state
 // directory itself, where the log writes on every request.
 export function watchProbeDir(host: Host): string {
