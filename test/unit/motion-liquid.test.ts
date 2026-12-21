@@ -43,13 +43,34 @@ test("a transverse support motion drives flow through the actual floor angle",()
     const response=t.surface!.advance(dt,from,{...from,velocity:{x:0,y}})!;
     return {flow:mean(t.snapshot().velocities),reaction:response.impulse};
   }
-  expect(()=>start(.17,0)).toThrow(/tilt/);
+  expect(start(.17,0).flow).toBeGreaterThan(0);
   expect(start(0,1).flow).toBe(0);
   expect(start(.15,0).flow).toBeGreaterThan(0);
   const fall=start(.15,.32);
   expect(fall.flow).toBeLessThan(0);
   expect(fall.reaction.x).toBeGreaterThan(0);
   expect(fall.reaction.y/fall.reaction.x).toBeCloseTo(Math.tan(.15),8);
+});
+
+test("a sealed tank uses the lower wall as its floor through a turn",()=>{
+  const t=tank(full,fraction(.42));
+  let from=body;
+  for(const angle of [.15,.2,Math.PI/2,Math.PI-.15,Math.PI]){
+    const to={...body,angle};
+    for(let i=0;i<1200;i++){
+      t.surface!.advance(dt,from,to);
+      from=to;
+    }
+    expect(volume(t)).toBeCloseTo(.42,11);
+    const gauge=t.snapshot(angle);
+    expect(gauge.floor).toBe(angle>Math.PI/2?"top":"bottom");
+    if(angle===Math.PI/2){
+      expect(gauge.depths[0]).toBeCloseTo(0,6);
+      expect(gauge.depths.at(-1)).toBeCloseTo(gauge.height,6);
+    }
+    if(angle===Math.PI)
+      for(const h of gauge.depths)expect(h).toBeCloseTo(.42*gauge.height,5);
+  }
 });
 
 test("rapid reversals and refill keep the same volume even at the bounds",()=>{

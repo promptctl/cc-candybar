@@ -5,7 +5,6 @@ import {
   metres,
   scale,
   difference,
-  rotate,
   geometryChange,
   type Box,
   type Slot,
@@ -22,7 +21,13 @@ import {
   type BodyState,
 } from "./loads.js";
 import type { Control, ControlContent } from "./inputs.js";
-import { tank, type Tank, type Capacity, type Fraction } from "./liquid.js";
+import {
+  tank,
+  tankAxis,
+  type Tank,
+  type Capacity,
+  type Fraction,
+} from "./liquid.js";
 import { Atmosphere } from "./air.js";
 import { Constraints } from "./constraints.js";
 import { stepSeconds } from "./time.js";
@@ -205,7 +210,7 @@ export class Part {
   private contents?: Tank;
 
   get liquid() {
-    return this.contents?.snapshot();
+    return this.contents?.snapshot(this.body.rotation());
   }
   get surface(): Tank["surface"] {
     return this.contents?.surface;
@@ -222,7 +227,7 @@ export class Part {
     this.body.recomputeMassPropertiesFromColliders();
     if (reaction !== 0)
       this.body.applyImpulse(
-        rotate({ x: reaction, y: 0 }, this.body.rotation()),
+        scale(tankAxis(this.body.rotation()), reaction),
         true,
       );
   }

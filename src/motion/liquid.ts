@@ -14,7 +14,7 @@ declare const fractionUnit: unique symbol, capacityUnit: unique symbol;
 export type Fraction = number & { readonly [fractionUnit]: true };
 export type Capacity = number & { readonly [capacityUnit]: true };
 export function fraction(fill: number) {
-  if (!(fill >= 0 && fill <= 1) || !Number.isFinite(fill))
+  if (typeof fill !== "number" || !(fill >= 0 && fill <= 1))
     throw new RangeError("Expected a fill fraction from 0 to 1");
   return fill as Fraction;
 }
@@ -28,7 +28,7 @@ export function capacity(breadth: number, dry: number) {
   // mobile mass / immobile mass <= (1-e)/(1+e). Use the entire capacity
   // against the dry mass, leaving both wall half cells as margin.
   const minimumDry = (mass * (1 + restitution)) / (1 - restitution);
-  if (!(mass > 0 && dry >= minimumDry))
+  if (!(dry >= minimumDry))
     throw new RangeError(
       "This tank needs a dry mass of at least " + minimumDry + " kg",
     );
@@ -40,68 +40,75 @@ export interface LiquidSample {
   readonly mass: number;
   readonly length: number;
   readonly height: number;
-  /** Metres above the floor, from the left wall to the right. */
+  /** The lower of the two long walls in local coordinates. */
+  readonly floor: "bottom" | "top";
+  /** Metres inward from the floor, from local left to local right. */
   readonly depths: readonly number[];
   /** Axial m/s relative to the shell. Includes both sealed wall faces. */
   readonly velocities: readonly number[];
 }
 
-const axis = (angle: number) => rotate({ x: 1, y: 0 }, angle);
+export const tankAxis = (angle: number) => rotate({ x: 1, y: 0 }, angle);
 
 // [LAW:types-are-the-program] Only a partially filled vessel has mobile
 // faces. Fill changes are the sole boundary between that state and a
 // rigid payload. Zero mass also has a gauge while attached.
 export function tank(fullMass: Capacity, fill: Fraction, prior?: LiquidSample) {
   const mass = fullMass * fill;
-  const sample = (
-    depths: ArrayLike<number>,
-    velocities: ArrayLike<number>,
-  ): LiquidSample =>
-    Object.freeze({
-      fill,
-      mass,
-      length,
-      height,
-      depths: Object.freeze(Array.from(depths)),
-      velocities: Object.freeze(Array.from(velocities)),
-    });
-  if (fill === 0 || fill === 1) {
-    const fixed = sample(
-      new Float64Array(columns).fill(height * fill),
-      new Float64Array(columns + 1),
-    );
-    return { mass, fill, surface: undefined, snapshot: () => fixed };
-  }
-  const surface = new Surface(mass, fill, prior);
-  return { mass, fill, surface, snapshot: () => surface.read(sample) };
+  const surface =
+    fill > 0 && fill < 1 ? new Surface(mass, fill, prior) : undefined;
+  const water = surface ?? new Columns(mass, fill);
+  return { mass, fill, surface, snapshot: (angle = 0) => water.read(angle) };
 }
 export type Tank = ReturnType<typeof tank>;
 
 // [LAW:decomposition] Linear staggered shallow water. Each interior face
 // carries one cell's mean water mass. Two half cells ride on the walls.
-class Surface {
-  private readonly depths = new Float64Array(columns);
-  private readonly velocity = new Float64Array(columns + 1);
+class Columns {
+  protected readonly depths = new Float64Array(columns);
+  protected readonly velocity = new Float64Array(columns + 1);
+  protected picture?: LiquidSample;
+
+  protected readonly meanDepth: number;
+  constructor(
+    private readonly mass: number,
+    private readonly fill: Fraction,
+  ) {
+    this.meanDepth = height * fill;
+    this.depths.fill(this.meanDepth);
+  }
+  read(angle: number): LiquidSample {
+    const floor = Math.cos(angle) < 0 ? "top" : "bottom";
+    if (this.picture?.floor !== floor)
+      this.picture = Object.freeze({
+        fill: this.fill,
+        mass: this.mass,
+        length,
+        height,
+        floor,
+        depths: Object.freeze(Array.from(this.depths)),
+        velocities: Object.freeze(Array.from(this.velocity)),
+      });
+    return this.picture;
+  }
+}
+
+class Surface extends Columns {
   private readonly trial = new Float64Array(columns + 1);
   private readonly lower = new Float64Array(columns + 1);
   private readonly upper = new Float64Array(columns + 1);
   private readonly driven = new Float64Array(columns + 1);
-  private picture?: LiquidSample;
   readonly rate: number;
   private readonly mobile: number;
   private readonly faceMass: number;
-  private readonly meanDepth: number;
 
   constructor(mass: number, fill: Fraction, prior?: LiquidSample) {
+    super(mass, fill);
     this.faceMass = mass / columns;
     this.mobile = this.faceMass * (columns - 1);
-    this.meanDepth = height * fill;
     // Half a cell per shared interval for the pressure wave.
     this.rate = (2 * Math.sqrt(gravity * this.meanDepth)) / dx;
-    if (!prior) {
-      this.depths.fill(this.meanDepth);
-      return;
-    }
+    if (!prior) return;
     // [LAW:composability] Fill available space at shell velocity and
     // dilute the relative flow. A proportional drain retains face velocity.
     const adding = fill > prior.fill;
@@ -115,14 +122,6 @@ class Surface {
       this.velocity[i] = prior.velocities[i]! * dilution;
     }
   }
-  read(
-    sample: (
-      depths: ArrayLike<number>,
-      velocities: ArrayLike<number>,
-    ) => LiquidSample,
-  ) {
-    return (this.picture ??= sample(this.depths, this.velocity));
-  }
   get momentum() {
     let sum = 0;
     for (let i = 1; i < columns; i++) sum += this.velocity[i]!;
@@ -132,7 +131,7 @@ class Surface {
   // [LAW:no-ambient-temporal-coupling] A push can be followed by a fill
   // at the very same time. Solve M ΔV + Δq = I at zero elapsed time.
   push({ mass, angle }: BodyState, impulse: Point) {
-    const e = axis(angle);
+    const e = tankAxis(angle);
     const delta = dot(impulse, e) / (mass - this.mobile);
     for (let i = 1; i < columns; i++) this.velocity[i]! -= delta;
     this.picture = undefined;
@@ -140,15 +139,14 @@ class Surface {
   }
 
   advance(dt: number, before: BodyState, after: BodyState) {
-    const e = axis(after.angle);
-    if (e.x < Math.cos(0.16) - 1e-7)
-      throw new RangeError(
-        "Shallow liquid requires a floor tilt within ±0.16 radians",
-      );
-    const old = scale(axis(before.angle), this.momentum);
+    const e = tankAxis(after.angle);
+    const old = scale(tankAxis(before.angle), this.momentum);
     const gain =
       gravity * dt * e.y - dot(difference(after.velocity, before.velocity), e);
-    const pressure = (gravity * e.x * dt) / dx;
+    // [LAW:one-source-of-truth] Depth measures from the lower wall of
+    // a sealed chamber. The normal component vanishes at vertical and
+    // builds against the opposite wall as the tank turns past it.
+    const pressure = (gravity * Math.abs(e.x) * dt) / dx;
     const drag = Math.exp(-resistance * dt);
     const flux = (this.meanDepth * dt) / dx;
     // A sealed cell can send or receive at both ends simultaneously.

@@ -1,7 +1,7 @@
 import {observable,runInAction} from "mobx";
 import {fromMobx} from "../../src/motion/mobx";
 import {control,action,events,value} from "../../src/motion/inputs";
-import {liquid,impulse,rail,solid,pin,follow,draggable,type Impulse} from "../../src/motion/behavior";
+import {liquid,impulse,rail,solid,pin,pivot,follow,draggable,type Impulse} from "../../src/motion/behavior";
 import {AttachmentConflict} from "../../src/motion/view";
 import type {Pose} from "../../src/motion/host";
 import {initialize} from "../../src/motion/rigid";
@@ -207,6 +207,29 @@ test("an unrelated spring carriage can be caught during slosh and sleep after a 
   fill.set(.75);
   expect(r.pending).toBe(1);
   r.settle();
+  r.view.dispose();
+});
+
+test("turning a loaded pivot past the shallow range leaves its neighbor responsive",async()=>{
+  const c=item("turning tank"),neighbor=item("neighbor"),r=rig([c,neighbor]);
+  const pushes=events<Impulse>();
+  r.view.attach(pivot(c,{anchor:{x:-.05,y:0}}));
+  r.view.attach(draggable(c));
+  r.view.attach(liquid(c,{fill:.44}));
+  r.view.attach(impulse(neighbor,pushes));
+  await initialize();
+  r.settle();
+  const {x,y}=r.pose(c).center;
+  const grip=r.host.grab(c,{x:.08,y:0},{x:x+.03,y:y+.12})!;
+  r.advance(18);
+  expect(r.view.status.get().state).toBe("current");
+  expect(r.pose(c).angle).toBeGreaterThan(.16);
+  grip.release();
+  pushes.emit({x:.05,y:0});
+  r.advance(10);
+  const water=r.pose(c).liquid!;
+  expect(water.depths.reduce((a,b)=>a+b,0)/(water.depths.length*water.height)).toBeCloseTo(.44,10);
+  expect(r.pose(neighbor).velocity.x).toBeGreaterThan(.2);
   r.view.dispose();
 });
 

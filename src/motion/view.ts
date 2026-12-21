@@ -334,11 +334,11 @@ export function mount(
       throw Error("The view has ended");
     // [LAW:single-enforcer] The binding reserves a property even while
     // its control has no slot. Distinct views own distinct reservations.
-    const writer = "property" in recipe ? recipe : undefined;
+    const writer = recipe.kind === "writer" ? recipe : undefined;
     if (writer)
       for (const { recipe: other } of bindings)
         if (
-          "property" in other &&
+          other.kind === "writer" &&
           other.controls[0] === writer.controls[0] &&
           other.property === writer.property
         )
@@ -366,8 +366,10 @@ export function mount(
         }
         // [LAW:one-source-of-truth] Initial binding, refit and input
         // invalidation all read the same value before publishing.
-        if (active.refresh?.() || starting) disturb(world, now());
+        const changed = active.kind === "writer" && active.refresh();
+        if (starting || changed) disturb(world, now());
       },
+      // [LAW:composability] A short exit drops only the subscription.
       deactivate() {
         if (!active) return;
         active.stop();
@@ -377,7 +379,6 @@ export function mount(
       detach() {
         if (!bindings.delete(handle)) return;
         const owner = phase();
-        // [LAW:composability] A short exit drops only the subscription.
         // Detach releases even a retained property. On close the world
         // itself is leaving and only the subscription needs cleanup.
         if ("world" in owner && (active || writer)) {

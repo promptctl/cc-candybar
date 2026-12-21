@@ -78,7 +78,10 @@ function placeInk(button: HTMLButtonElement, slot: Slot) {
           gauges.push(ink);
         });
       const shape = surface(water);
-      for (const ink of gauges) ink.style.clipPath = shape;
+      for (const ink of gauges) {
+        ink.style.clipPath = shape;
+        ink.style.transform = water.floor === "top" ? "scaleY(-1)" : "";
+      }
     },
   };
 }
