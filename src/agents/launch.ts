@@ -76,25 +76,50 @@ export const startCommandOf = (
 export const sessionOfProcess = (prefix: string, pid: number): string =>
   `${prefix}${pid}`;
 
+// [LAW:types-are-the-program] The session an agent is born as: known at its
+// birth, given the process it starts as; or one the agent names itself,
+// which only its reports say.
+export type BornSession =
+  | { readonly kind: "known"; readonly of: (pid: number) => string }
+  | { readonly kind: "reported" };
+
+const REPORTED: BornSession = { kind: "reported" };
+
 // How an agent is born under candybar: the arguments that start it as the
-// session, and that session's id given the process it started as.
+// session, and the session it is born as.
 export interface Birth {
   readonly args: readonly string[];
-  readonly sessionOf: (pid: number) => string;
+  readonly session: BornSession;
 }
 
 // [LAW:dataflow-not-control-flow] The one projection of a SessionBirth, given
 // the id candybar offers: an agent that starts under an id is passed the
 // offered one and is born as it; one that names its session by its process
-// is passed nothing and is born as its process's id. Null when the agent
-// cannot start under the offered id. A launch's command and the host's check
-// of a birth both read it here, so neither branches on the kind.
+// is passed nothing and is born as its process's id; one that names its own
+// is passed nothing and is born as a session its reports name. Null when the
+// agent cannot start under the offered id. A launch's command and the host's
+// check of a birth both read it here, so neither reads the birth's kind:
+// each reads only whether the session is known at birth.
 export function birthOf(birth: SessionBirth, offered: string): Birth | null {
-  return birth.by === "candybar"
-    ? startsUnder(birth, offered)
-      ? { args: [...birth.idArgs, offered], sessionOf: () => offered }
-      : null
-    : { args: [], sessionOf: (pid) => sessionOfProcess(birth.prefix, pid) };
+  switch (birth.by) {
+    case "candybar":
+      return startsUnder(birth, offered)
+        ? {
+            args: [...birth.idArgs, offered],
+            session: { kind: "known", of: () => offered },
+          }
+        : null;
+    case "process":
+      return {
+        args: [],
+        session: {
+          kind: "known",
+          of: (pid) => sessionOfProcess(birth.prefix, pid),
+        },
+      };
+    case "agent":
+      return { args: [], session: REPORTED };
+  }
 }
 
 // Whether an agent that starts under an id candybar chooses takes this one.
@@ -105,11 +130,10 @@ export const startsUnder = (
 
 // What candybar starts an agent with, and the session the started process
 // is: the start command (carrying the id candybar chose, for an agent that
-// takes one) and the session id the agent's own reports will name, given the
-// process it starts as.
+// takes one) and the session the agent's own reports will name.
 export interface FreshLaunch {
   readonly command: AgentCommand;
-  readonly sessionOf: (pid: number) => string;
+  readonly session: BornSession;
 }
 
 // The fresh start of an agent born as the offered session.
@@ -132,7 +156,7 @@ function bornCommand(
       ...agent.launch.startArgs,
       ...birth.args,
     ]),
-    sessionOf: birth.sessionOf,
+    session: birth.session,
   };
 }
 

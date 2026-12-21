@@ -38,12 +38,13 @@ describe("formatPermanentGlyph (kz8.5 ch.2)", () => {
     },
     { kind: "permanent", cause: "bad_request", message: "nope" },
     { kind: "permanent", cause: "render_failed", message: "boom" },
+    { kind: "permanent", cause: "switched_off", message: "paused" },
     { kind: "permanent", cause: "malformed_response", message: "garbage" },
   ];
 
   test("every cause produces a single-line ANSI-decorated string", () => {
     for (const outcome of allCauses) {
-      const glyph = formatPermanentGlyph(outcome);
+      const glyph = formatPermanentGlyph(outcome, 400);
       expect(glyph.startsWith(`${OPEN}${PREFIX}`)).toBe(true);
       expect(glyph.endsWith(TAIL)).toBe(true);
       // Exactly one \n — the trailing one. No embedded newlines mid-string.
@@ -57,14 +58,13 @@ describe("formatPermanentGlyph (kz8.5 ch.2)", () => {
   // embedded newlines mid-string. The current corpus uses inputs without
   // newlines, so the contract was previously asserted but unverified for the
   // adversarial case where a daemon error string contains \n or \r. Both
-  // newline classes are sanitized to spaces at the same boundary that
-  // enforces the code-point budget.
+  // newline classes are sanitized to spaces.
   // [LAW:one-type-per-behavior] ESC and other C0 controls would otherwise
   // let a daemon (or a caller whose input the daemon echoes) inject ANSI
   // sequences that hijack the glyph's styled envelope. The fix sanitizes
   // the entire C0 range + DEL to spaces at the same boundary that handles
   // LF/CR. This test pins the specific attack shape — an `\x1b[0m` mid-
-  // message MUST NOT survive the truncate pass.
+  // message MUST NOT survive the sanitize pass.
   test("control characters (C0, DEL, and C1/8-bit CSI) are sanitized to spaces", () => {
     // 0x1B = ESC (7-bit CSI introducer), 0x9B = 8-bit CSI (some terminals
     // interpret this directly without needing ESC). The sanitizer must
@@ -77,7 +77,7 @@ describe("formatPermanentGlyph (kz8.5 ch.2)", () => {
       kind: "permanent",
       cause: "bad_request",
       message: escapeInjection,
-    });
+    }, 400);
     const body = glyph.slice(OPEN.length, -TAIL.length);
     for (let i = 0; i < body.length; i++) {
       const code = body.charCodeAt(i);
@@ -115,7 +115,7 @@ describe("formatPermanentGlyph (kz8.5 ch.2)", () => {
         kind: "permanent",
         cause: "render_failed",
         message,
-      });
+      }, 400);
       // Exactly one \n total — the trailing one from the ANSI reset tail.
       expect(glyph.split("\n").length).toBe(2);
       expect(glyph.endsWith(TAIL)).toBe(true);
@@ -200,7 +200,7 @@ describe("VERSION_MISMATCH wire → permanent outcome → glyph", () => {
     expect(outcome.clientV).toBe(PROTOCOL_VERSION);
     expect(outcome.daemonV).toBe(daemonV);
 
-    const glyph = formatPermanentGlyph(outcome);
+    const glyph = formatPermanentGlyph(outcome, 400);
     expect(glyph).toContain(`client v${PROTOCOL_VERSION}`);
     expect(glyph).toContain(`daemon v${daemonV}`);
     expect(glyph.startsWith(OPEN)).toBe(true);

@@ -32,6 +32,8 @@ export type PanelGeometry = Tagged<
   "contentHeight" | "panelAvailability" | "panelState"
 >;
 export type PanelAttachment = Tagged<"attachPanel" | "detachPanel">;
+// What native says the panel's pixels are to the person.
+export type PanelPresence = RecordOf<"PanelState">["state"];
 export type PageCommand = Tagged<
   | "frame"
   | "metrics"

@@ -33,7 +33,7 @@
 import type { OptionDomain } from "./option-domain.js";
 import type { GestureName } from "../click/gesture.js";
 import type { SlashLine } from "../claude-input/slash-line.js";
-import type { RegisteredAgentId } from "../agents/registry.js";
+import type { StartableAgentId } from "../agents/registry.js";
 import {
   DEFAULT_WRITE_LAYER,
   LAYER_ROLES,
@@ -342,7 +342,7 @@ type ActionArm =
   // window beside the clicked session's tmux pane, in the session's project
   // directory and environment (src/daemon/agent-window.ts). The agent is one
   // candybar can start, proved at load.
-  | { readonly launch: RegisteredAgentId }
+  | { readonly launch: StartableAgentId }
   // [LAW:effects-at-boundaries] Run a program for the clicked session: the
   // program and its arguments, with no shell, and the variables laid over the
   // session's process environment, every one a template the draw evaluates.

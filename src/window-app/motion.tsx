@@ -12,6 +12,10 @@ import type { PanelRun, Rect } from "../render/picture.js";
 import { strongest } from "../render/response.js";
 import { nearestGap } from "../render/sections.js";
 import { glowBrush } from "./sparks.js";
+import {
+  scheduleAnimation,
+  type AnimationClock,
+} from "./animation-scheduler.js";
 import { TRACE_MS, traceCall } from "./tool-trace.js";
 
 const meter = ramp(
@@ -49,8 +53,9 @@ function fillAt(track: Track, now: number) {
   return light.fraction + (track.from - light.fraction) * rest ** 3;
 }
 
-// A highlight can straddle a glyph. The text, focus ring and hit regions
-// remain browser elements under one transparent, non-interactive surface.
+// A highlight can straddle a glyph, and the layer then uncovers the glyph.
+// The text, focus ring and hit regions remain browser elements under one
+// transparent, non-interactive surface.
 function illuminate(
   ctx: CanvasRenderingContext2D,
   track: Track,
@@ -109,13 +114,17 @@ function illuminate(
   return !reduce && (flowing || fraction !== light.fraction);
 }
 
+// [LAW:one-source-of-truth] How long a changed reading's wash lasts, in ms
+// of the layer's clock. The browser phases time the wash by this value.
+export const WASH_MS = 780;
+
 // Unchanged observations (including another probe with the same outcome)
 // leave the transition clock alone. Start with the observed colour, never a
 // placeholder, and let the new reading remain visible through the wash.
 function reveal(ctx: CanvasRenderingContext2D, track: Track, now: number) {
   const change = track.change;
   if (change?.kind !== "wash") return false;
-  const phase = (now - change.at) / 780;
+  const phase = (now - change.at) / WASH_MS;
   if (phase >= 1) return false;
   for (const { x, y, w, h } of track.boxes) {
     ctx.save();
@@ -139,8 +148,133 @@ function reveal(ctx: CanvasRenderingContext2D, track: Track, now: number) {
   return true;
 }
 
+// The light keeps this far from a glyph. Chrome sets canvas text and the
+// page's own text a fraction of a pixel apart, and a narrower halo leaves
+// light on a glyph's edge.
+const HALO = 2;
+
+// A reading's glyphs and their halo, set once per layout where the page sets
+// them, as a mask the layer erases its light through. A recoil moves the ink
+// by `shift`, and the mask moves with it. A painter that rewrites the text in
+// place leaves the mask `stale` until the layer next draws.
+interface Glyphs {
+  span: HTMLElement;
+  setting: Setting;
+  mask: HTMLCanvasElement;
+  at: Rect;
+  shift: number;
+  stale: boolean;
+}
+
+// A mask depends only on what it sets and where within a device pixel, so a
+// layout that changes nothing about a reading reuses its mask.
+type Masks = Map<string, HTMLCanvasElement>;
+const retyped: MutationObserverInit = {
+  characterData: true,
+  childList: true,
+  subtree: true,
+};
+interface Setting {
+  text: string;
+  font: string;
+  rendering: CanvasTextRendering;
+  dx: number;
+  dy: number;
+  w: number;
+  h: number;
+  scale: number;
+}
+
+function glyphsOf(
+  span: HTMLElement,
+  box: DOMRect,
+  area: DOMRect,
+  scale: number,
+  previous: Masks,
+  kept: Masks,
+): Glyphs {
+  const doc = span.ownerDocument;
+  const style = doc.defaultView!.getComputedStyle(span);
+  const left = box.left - area.left;
+  const top = box.top - area.top;
+  // The mask lies on whole device pixels, so drawing it resamples nothing,
+  // and the text keeps its own fraction of a pixel inside it.
+  const x = Math.floor((left - HALO) * scale) / scale;
+  const y = Math.floor((top - HALO) * scale) / scale;
+  const setting: Setting = {
+    text: span.textContent!,
+    font: `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`,
+    // The bar sets its cells without ligatures, and so must its mask.
+    rendering: style.fontVariantLigatures === "none" ? "optimizeSpeed" : "auto",
+    dx: left - x,
+    dy: top - y,
+    w: box.width,
+    h: box.height,
+    scale,
+  };
+  const key = JSON.stringify(setting);
+  const mask = previous.get(key) ?? maskOf(doc, setting);
+  kept.set(key, mask);
+  return {
+    span,
+    setting,
+    mask,
+    at: { x, y, w: mask.width / scale, h: mask.height / scale },
+    shift: 0,
+    stale: false,
+  };
+}
+
+// [LAW:effects-at-boundaries] A text rewritten in place keeps the box, font and
+// device pixel its layout measured, so its mask is set again from the new
+// text alone, with no DOM measurement on a paint tick. A mask may be shared
+// with another layout's cache entry, so it is set on a new canvas.
+function retype(glyph: Glyphs) {
+  glyph.setting = { ...glyph.setting, text: glyph.span.textContent! };
+  glyph.mask = maskOf(glyph.span.ownerDocument, glyph.setting);
+  glyph.stale = false;
+}
+
+function maskOf(doc: Document, setting: Setting) {
+  const { text, font, rendering, dx, dy, w, h, scale } = setting;
+  const mask = doc.createElement("canvas");
+  mask.width = Math.ceil((dx + w + HALO) * scale);
+  mask.height = Math.ceil((dy + h + HALO) * scale);
+  const pen = mask.getContext("2d")!;
+  pen.scale(scale, scale);
+  pen.font = font;
+  pen.textRendering = rendering;
+  const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } =
+    pen.measureText(text);
+  // CSS centres the font's ascent and descent in the line box.
+  const baseline = dy + (h - ascent - descent) / 2 + ascent;
+  pen.lineJoin = "round";
+  pen.lineWidth = 2 * HALO;
+  pen.fillText(text, dx, baseline);
+  pen.strokeText(text, dx, baseline);
+  return mask;
+}
+
+// [LAW:single-enforcer] This layer's light passes behind the text. Whatever
+// the layer drew, it is erased from every reading's glyphs and a thin halo
+// around them, so each glyph keeps its own contrast against the ground beside
+// it in every palette, still or moving. The halo is what keeps a glyph
+// legible: light text beside a lit ground falls to about 1:1 even with the
+// ink drawn above the light.
+function uncover(ctx: CanvasRenderingContext2D, glyphs: readonly Glyphs[]) {
+  ctx.save();
+  ctx.globalCompositeOperation = "destination-out";
+  for (const { mask, at, shift } of glyphs)
+    ctx.drawImage(mask, at.x, at.y + shift, at.w, at.h);
+  ctx.restore();
+}
+
 type Surface = "page" | "panel";
-function mount(canvas: HTMLCanvasElement, surface: Surface) {
+function mount(
+  canvas: HTMLCanvasElement,
+  surface: Surface,
+  clock: AnimationClock,
+) {
   const doc = canvas.ownerDocument;
   const host = canvas.parentElement!;
   const win = doc.defaultView!;
@@ -160,13 +294,21 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
   // of visible origins. A menu can evict and then reveal the same placement.
   const returned = new Map<string, string>();
   let observed = false;
+  let glyphs: Glyphs[] = [];
+  const masked = new Map<Node, Glyphs>();
+  let masks: Masks = new Map();
+  // Whether the canvas holds light.
+  let lit = false;
   function draw(now: number) {
     cancel();
-    const paused = doc.hidden && surface === "page";
+    const paused =
+      clock.document.visibilityState === "hidden" && surface === "page";
     ctx.save();
     ctx.resetTransform();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.restore();
+    // [LAW:single-enforcer] Reduced motion ends every response, wash and
+    // tool path here, so a draw past this point has none to play.
     if (paused || media.matches) {
       still();
       for (const track of tracks.values()) {
@@ -174,7 +316,10 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
         track.sent = -Infinity;
       }
     }
-    if (paused) return;
+    if (paused) {
+      lit = false;
+      return;
+    }
     let moving = false;
     if (respond) {
       if (respond(now)) moving = true;
@@ -186,10 +331,10 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
     }
     for (const track of tracks.values()) {
       if (illuminate(ctx, track, now, media.matches)) moving = true;
-      if (!media.matches && reveal(ctx, track, now)) moving = true;
+      if (reveal(ctx, track, now)) moving = true;
       const call = track.reading.trace;
       const origin = track.boxes[0];
-      if (!media.matches && origin && call && now - track.sent < TRACE_MS) {
+      if (origin && call && now - track.sent < TRACE_MS) {
         const to = Array.from(tracks.values()).find(
           (t) => t.reading.signal?.name === call.target,
         )?.boxes[0];
@@ -197,16 +342,16 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
           moving = true;
       }
     }
+    for (const glyph of glyphs) if (glyph.stale) retype(glyph);
+    uncover(ctx, glyphs);
+    lit =
+      moving ||
+      Array.from(tracks.values()).some((track) => track.reading.light);
     if (!moving) return;
-    // Ready native panels can run in a hidden WebKit child. Its display
-    // callbacks are suspended even while the parent is showing the panel.
-    if (doc.hidden) {
-      const handle = win.setTimeout(() => draw(win.performance.now()), 16);
-      cancel = () => win.clearTimeout(handle);
-    } else {
-      const handle = win.requestAnimationFrame(draw);
-      cancel = () => win.cancelAnimationFrame(handle);
-    }
+    // [LAW:no-ambient-temporal-coupling] The next display frame, on the
+    // clock of the window the layer draws in. A hidden WebKit child samples
+    // on a timer at that rate.
+    cancel = scheduleAnimation(clock, 16, () => draw(clock.performance.now()));
   }
 
   // Read geometry once after a commit or reflow. Even an animated rich-js
@@ -220,16 +365,32 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    const labels = new Map<string, { boxes: Rect[]; spans: HTMLElement[] }>();
+    const labels = new Map<
+      string,
+      { boxes: Rect[]; spans: HTMLElement[]; inked: Glyphs[] }
+    >();
+    glyphs = [];
+    masked.clear();
+    const kept: Masks = new Map();
+    rewritten.disconnect();
     for (const el of host.querySelectorAll<HTMLElement>("[data-motion]")) {
       const key = el.dataset.motion!;
       let label = labels.get(key);
       if (!label) {
-        label = { boxes: [], spans: [] };
+        label = { boxes: [], spans: [], inked: [] };
         labels.set(key, label);
       }
       label.spans.push(el);
       const rect = el.getBoundingClientRect();
+      // [LAW:one-source-of-truth] A concealed run paints no glyph, so there
+      // is none for the light to pass behind.
+      if (!el.classList.contains("conceal")) {
+        const inked = glyphsOf(el, rect, area, scale, masks, kept);
+        glyphs.push(inked);
+        masked.set(el, inked);
+        label.inked.push(inked);
+        rewritten.observe(el, retyped);
+      }
       const x = rect.left - area.left,
         y = rect.top - area.top;
       const prev = label.boxes.at(-1);
@@ -237,6 +398,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
         prev.w = rect.right - area.left - prev.x;
       else label.boxes.push({ x, y, w: rect.width, h: rect.height });
     }
+    masks = kept;
     const hits = Array.from(tracks).flatMap(([key, track]) => {
       track.boxes = labels.get(key)?.boxes ?? [];
       return track.change?.kind === "hit" && track.boxes.length
@@ -259,7 +421,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
           now !== undefined && hits.some((hit) => now - hit.at < hit.duration);
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
-        for (const { spans, boxes, sources } of parts) {
+        for (const { spans, inked, boxes, sources } of parts) {
           const { shift, light } =
             now === undefined
               ? { shift: 0, light: 0 }
@@ -274,6 +436,7 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
             span.style.position = shift ? "relative" : "";
             span.style.top = shift ? shift + "px" : "";
           }
+          for (const glyph of inked) glyph.shift = shift;
           if (light || shift) {
             brush ??= glowBrush(ctx);
             brush.illuminate(boxes, light, shift);
@@ -283,17 +446,36 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
         return playing;
       };
     }
-    draw(win.performance.now());
+    draw(clock.performance.now());
   }
   const resize = new win.ResizeObserver(layout);
   resize.observe(host);
+  // A painter can rewrite a reading's text in place, with no new layout. Its
+  // mask is set again when the layer next draws, and a canvas that holds
+  // light draws now, so an idle layer does no work for an animated text.
+  const rewritten = new win.MutationObserver((records) => {
+    for (const { target } of records) {
+      let node: Node | null = target;
+      while (node && !masked.has(node)) node = node.parentNode;
+      if (node) masked.get(node)!.stale = true;
+    }
+    // A frame already owed is drawn now instead, so the rewritten glyph
+    // never shows a frame under its old mask.
+    if (lit) draw(clock.performance.now());
+  });
+  // A face that arrives sets the same text under the same font name, so the
+  // masks set before it are set again.
+  const loaded = () => {
+    masks = new Map();
+    layout();
+  };
   // The child panel keeps a fixed size as rows change scale.
-  doc.fonts.addEventListener("loadingdone", layout);
+  doc.fonts.addEventListener("loadingdone", loaded);
   media.addEventListener("change", layout);
   doc.addEventListener("visibilitychange", layout);
   return {
     show(runs: readonly PanelRun[]) {
-      const now = win.performance.now();
+      const now = clock.performance.now();
       const next = new Map<string, Track>();
       for (const run of runs) {
         const signal = motionOf(run);
@@ -346,35 +528,48 @@ function mount(canvas: HTMLCanvasElement, surface: Surface) {
       cancel();
       still();
       resize.disconnect();
-      doc.fonts.removeEventListener("loadingdone", layout);
+      rewritten.disconnect();
+      doc.fonts.removeEventListener("loadingdone", loaded);
       media.removeEventListener("change", layout);
       doc.removeEventListener("visibilitychange", layout);
     },
   };
 }
 
-export function MotionLayer({
-  runs,
-  surface,
-  lifetime,
-}: {
-  runs: readonly PanelRun[];
-  lifetime?: AbortSignal;
-  surface: Surface;
-}) {
+// [LAW:types-are-the-program] A frozen panel keeps the bitmap that the
+// handoff copies. Its observers and animation end at the freeze.
+type MotionSource =
+  | { surface: "page"; lifetime?: AbortSignal }
+  | { surface: "panel"; phase: "live" | "frozen" };
+
+// [LAW:one-source-of-truth] The layer draws on the display clock of the
+// window its canvas is in, as it observes, measures and listens there: a
+// panel's canvas is in a child window. Only a test hands in a clock, one it
+// turns by hand in that same window.
+export function MotionLayer(
+  props: MotionSource & { runs: readonly PanelRun[]; clock?: AnimationClock },
+) {
+  const { runs, surface, clock } = props;
+  const lifetime = props.surface === "page" ? props.lifetime : props.phase;
   const canvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<ReturnType<typeof mount> | null>(null);
   const active = runs.some((run) => motionOf(run));
   useLayoutEffect(() => {
-    if (!active) return;
-    const mounted = mount(canvas.current!, surface);
+    if (!active || lifetime === "frozen") return;
+    const mounted = mount(
+      canvas.current!,
+      surface,
+      clock ?? canvas.current!.ownerDocument.defaultView!,
+    );
     layer.current = mounted;
     return () => {
       mounted.close();
       layer.current = null;
     };
-  }, [active, surface, lifetime]);
-  useLayoutEffect(() => layer.current?.show(runs), [runs, lifetime]);
+  }, [active, surface, lifetime, clock]);
+  // A layer mounted again, for a new lifetime or clock, is shown the
+  // current readings.
+  useLayoutEffect(() => layer.current?.show(runs), [runs, lifetime, clock]);
   return active ? (
     <canvas
       aria-hidden="true"

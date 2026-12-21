@@ -197,7 +197,8 @@ const RATE_LIMITS: Partial<Record<LaunchCategory, number>> = {
   // Only the typing is limited: a click the pane refused typed nothing, so
   // clicking again once the dialog is closed goes through.
   "claude-input.type": 500,
-  // A double-click starts one agent: the second click is swallowed.
+  // A double-click starts one agent: the bar shows the second click refused.
+  // The limit guards the host, so it is daemon-wide.
   "agent-window.open": 500,
 };
 

@@ -1,10 +1,12 @@
 // A drawn frame as the tests ask about it: its links, its colours, the run
 // under its text, and whether two draws match.
 import { isDeepStrictEqual } from "node:util";
-import { ColorSpec, type ColorRgba } from "@promptctl/rich-js";
 import { linksOf } from "../../src/click/read";
 import { hrefOfDrawnLink } from "../../src/render/drawn-link";
 import { plainOf, type Frame, type Run } from "../../src/render/frame";
+
+// A colour read lives apart, so a phase bundled for the browser reads it too.
+export { truecolorOf } from "./truecolor";
 
 /** The URL of every link the frame draws, in order. */
 export const linkUrls = (frame: Pick<Frame, "rows">): string[] =>
@@ -60,18 +62,3 @@ export const backgroundsOf = ({
   rows,
 }: Pick<Frame, "rows">): (string | undefined)[] =>
   rows.flatMap(({ runs }) => runs.map(({ bg }) => bg));
-
-/**
- * A run's colour as the terminal shows it: at 256 colours the cube or grey
- * entry, at ansi the sixteen rich-js assumes.
- * [LAW:no-silent-failure] An unset colour and `default` are the terminal's own,
- * which no theme names, and rich-js would read `default` as white.
- */
-export const truecolorOf = (color: string | undefined): ColorRgba => {
-  if (color === undefined || color === "default") {
-    throw new Error(
-      `a colour the terminal owns has no RGB to measure, got ${color}`,
-    );
-  }
-  return ColorSpec.parse(color).getTruecolor();
-};

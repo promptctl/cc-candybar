@@ -42,11 +42,6 @@ pub fn format_timeout_glyph(saved_frame: Option<&str>, xdg_state_home: Option<&O
     format!("{frame}{separator}{BOLD}{RENDER_TIMED_OUT}{RESET} · {command}\n")
 }
 
-// Long messages from the daemon (parse errors, internal exception strings)
-// can be arbitrarily long. The glyph must fit on a single statusline row, so
-// truncate to a budget that leaves room for the prefix at typical widths.
-const MAX_MESSAGE_LEN: usize = 60;
-
 // [LAW:one-type-per-behavior] Mirrors formatHostBundleGlyph in
 // src/render/error-glyph.ts byte for byte; check-protocol diffs the two words.
 // Fixed text, not the refusal's own reason, which goes to stderr.
@@ -61,37 +56,70 @@ pub fn format_host_bundle_glyph(refusal: &HostBundleRefusal) -> String {
     format!("{BG}{FG}{PREFIX}{words}{RESET}\n")
 }
 
-pub fn format_permanent_glyph(cause: &PermanentCause) -> String {
-    format!("{BG}{FG}{PREFIX}{}{RESET}\n", describe(cause))
+// [LAW:one-source-of-truth] Mirrored by DEFAULT_TERMINAL_WIDTH in
+// src/render/strip.ts and CLAUDE_STATUSLINE_INSET in
+// src/render/statusline-geometry.ts; check-protocol diffs both.
+const DEFAULT_TERMINAL_WIDTH: u32 = 120;
+const CLAUDE_STATUSLINE_INSET: u32 = 2;
+
+// The columns Claude Code shows of a statusline row: the terminal's, or the
+// width assumed when the client read none, less the inset on both sides.
+pub fn statusline_row_width(term_cols: Option<u32>) -> usize {
+    term_cols
+        .unwrap_or(DEFAULT_TERMINAL_WIDTH)
+        .saturating_sub(2 * CLAUDE_STATUSLINE_INSET)
+        .max(1) as usize
 }
 
-fn describe(cause: &PermanentCause) -> String {
-    match cause {
-        PermanentCause::VersionMismatch { client_v, daemon_v } => {
-            format!("protocol mismatch (client v{client_v} ≠ daemon v{daemon_v})")
-        }
-        PermanentCause::BadRequest(msg) => {
-            format!(
-                "daemon rejected request: {}",
-                truncate(msg, MAX_MESSAGE_LEN)
-            )
-        }
-        PermanentCause::RenderFailed(msg) => {
-            format!("render failed: {}", truncate(msg, MAX_MESSAGE_LEN))
-        }
-        PermanentCause::SwitchedOff(msg) => {
-            format!("switched off: {}", truncate(msg, MAX_MESSAGE_LEN))
-        }
-        PermanentCause::MalformedResponse(msg) => {
-            format!(
-                "malformed daemon response: {}",
-                truncate(msg, MAX_MESSAGE_LEN)
-            )
+// [LAW:no-silent-failure] A surface cuts a row at its edge, and a failure
+// names its renderer and turn before its reason, so one long row loses the
+// reason. The words wrap onto as many rows as they need, each inside its own
+// style envelope. `width` is the columns the caller's surface shows of a row.
+pub fn format_permanent_glyph(cause: &PermanentCause, width: usize) -> String {
+    wrap_words(&format!("{PREFIX}{}", describe(cause)), width.max(1))
+        .iter()
+        .map(|row| format!("{BG}{FG}{row}{RESET}\n"))
+        .collect()
+}
+
+// Greedy word wrap over code points, the unit the TS mirror counts. A word
+// longer than a row is divided at the row's width.
+fn wrap_words(text: &str, width: usize) -> Vec<String> {
+    let mut rows = Vec::new();
+    let mut row: Vec<String> = Vec::new();
+    let mut used = 0;
+    for word in text.split(' ') {
+        let points: Vec<char> = word.chars().collect();
+        for piece in points.chunks(width) {
+            if !row.is_empty() && used + 1 + piece.len() > width {
+                rows.push(row.join(" "));
+                row.clear();
+                used = 0;
+            }
+            used += usize::from(!row.is_empty()) + piece.len();
+            row.push(piece.iter().collect());
         }
     }
+    rows.push(row.join(" "));
+    rows
 }
 
-// [LAW:single-enforcer] One sanitize-and-truncate boundary. Daemon error
+// [LAW:single-enforcer] The one place a daemon's message enters the glyph, so
+// the one place it is sanitized.
+fn describe(cause: &PermanentCause) -> String {
+    let (label, message) = match cause {
+        PermanentCause::VersionMismatch { client_v, daemon_v } => {
+            return format!("protocol mismatch (client v{client_v} ≠ daemon v{daemon_v})");
+        }
+        PermanentCause::BadRequest(message) => ("daemon rejected request", message),
+        PermanentCause::RenderFailed(message) => ("render failed", message),
+        PermanentCause::SwitchedOff(message) => ("switched off", message),
+        PermanentCause::MalformedResponse(message) => ("malformed daemon response", message),
+    };
+    format!("{label}: {}", sanitize(message))
+}
+
+// [LAW:single-enforcer] One sanitizing boundary. Daemon error
 // strings can contain control characters that break either the glyph's
 // single-line property (LF/CR/FF/VT) or its ANSI envelope (ESC at U+001B,
 // 8-bit CSI at U+009B, and other Cc-class characters that terminals
@@ -109,9 +137,9 @@ fn describe(cause: &PermanentCause) -> String {
 // the line.
 //
 // [LAW:one-type-per-behavior] Matches the TS source at
-// src/render/diagnostic-text.ts `sanitizeAndTruncate` byte-for-byte: the
-// same collapse-whitespace-runs + trim pass runs between sanitization and
-// truncation, so a multi-control input (e.g. "\r\n") yields identical output
+// src/render/diagnostic-text.ts `sanitizeText` byte-for-byte: the
+// same collapse-whitespace-runs + trim pass runs after sanitization,
+// so a multi-control input (e.g. "\r\n") yields identical output
 // in both runtimes. [LAW:one-source-of-truth] The table and the predicate
 // mirror its `NEUTRALIZED_RANGES` and `isControlChar`; scripts/check-protocol.mjs
 // holds the tables to one set of code points and both predicates (and their
@@ -160,23 +188,6 @@ fn sanitize(s: &str) -> String {
     sanitized
 }
 
-// [LAW:one-type-per-behavior] Sanitize, then clip to `budget` visible code
-// points, the unit the TS clip counts, so the runtimes agree outside ASCII.
-// The last one becomes an ellipsis when over budget, so visible length stays
-// at budget.
-fn truncate(s: &str, budget: usize) -> String {
-    let mut out = String::new();
-    for (count, ch) in sanitize(s).chars().enumerate() {
-        if count == budget {
-            out.pop();
-            out.push('…');
-            return out;
-        }
-        out.push(ch);
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -216,13 +227,13 @@ mod tests {
     // range plus DEL must be neutralized at this boundary so the styling
     // contract holds against adversarial input.
     #[test]
-    fn truncate_sanitizes_control_chars_c0_del_and_c1() {
+    fn glyph_sanitizes_control_chars_c0_del_and_c1() {
         // 0x1B = ESC (7-bit CSI introducer); 0x9B = 8-bit CSI (some
         // terminals interpret this directly without ESC). 0x07 (BEL) and
         // 0x7F (DEL) round out coverage across the Cc class.
         let injection =
             "verb=danger\u{1B}[0m injected\u{1B}[31m text\u{9B}[0mbypass\u{07}\u{7F} end";
-        let g = format_permanent_glyph(&PermanentCause::BadRequest(injection.to_string()));
+        let g = format_permanent_glyph(&PermanentCause::BadRequest(injection.to_string()), 400);
         // OPEN/TAIL envelope intact.
         assert!(g.starts_with(OPEN), "OPEN envelope broken: {g:?}");
         assert!(g.ends_with(TAIL), "TAIL envelope broken: {g:?}");
@@ -246,8 +257,8 @@ mod tests {
 
     // [LAW:one-source-of-truth] [LAW:one-type-per-behavior] The pass's
     // behaviour, from the one table test/contract/unit/diagnostic-text-cases.test.ts asserts
-    // against the TS sanitizeText, sanitizeAndTruncate and formatPermanentGlyph,
-    // so a collapse, neutralize, clip or label rule changed in one runtime fails
+    // against the TS sanitizeText and formatPermanentGlyph,
+    // so a collapse, neutralize or label rule changed in one runtime fails
     // the other's test.
     const CASES: &str = include_str!("../../test/fixtures/diagnostic-text-cases.json");
 
@@ -278,21 +289,6 @@ mod tests {
     }
 
     #[test]
-    fn clip_cases() {
-        for case in cases("clip") {
-            let input = case["input"].as_str().expect("input is a string");
-            let budget = case["budget"].as_u64().expect("budget is a count") as usize;
-            let output = case["output"].as_str().expect("output is a string");
-            assert_eq!(
-                truncate(input, budget),
-                output,
-                "input \"{}\" to {budget}",
-                input.escape_default()
-            );
-        }
-    }
-
-    #[test]
     fn glyph_cases() {
         for case in cases("glyph") {
             let outcome = &case["outcome"];
@@ -303,7 +299,13 @@ mod tests {
                     .expect("message is a string")
                     .to_string()
             };
-            let output = case["output"].as_str().expect("output is a string");
+            let width = case["width"].as_u64().expect("width is a count") as usize;
+            let rows: String = case["rows"]
+                .as_array()
+                .expect("rows is a list")
+                .iter()
+                .map(|row| format!("{OPEN}{}{TAIL}", row.as_str().expect("a row is a string")))
+                .collect();
             let cause = match outcome["cause"].as_str().expect("cause is a string") {
                 "version_mismatch" => PermanentCause::VersionMismatch {
                     client_v: version("clientV"),
@@ -315,10 +317,7 @@ mod tests {
                 "malformed_response" => PermanentCause::MalformedResponse(message()),
                 other => panic!("no permanent cause {other}"),
             };
-            assert_eq!(
-                format_permanent_glyph(&cause),
-                format!("{OPEN}{output}{TAIL}")
-            );
+            assert_eq!(format_permanent_glyph(&cause, width), rows);
         }
     }
 
@@ -338,7 +337,7 @@ mod tests {
             PermanentCause::SwitchedOff(msg()),
             PermanentCause::MalformedResponse(msg()),
         ] {
-            let g = format_permanent_glyph(&cause);
+            let g = format_permanent_glyph(&cause, 400);
             // Exactly one trailing newline; no embedded newlines mid-string.
             assert_eq!(g.matches('\n').count(), 1, "{g:?}");
             assert_eq!(g.matches('\r').count(), 0, "{g:?}");
@@ -357,7 +356,7 @@ mod tests {
             PermanentCause::RenderFailed("x".into()),
             PermanentCause::MalformedResponse("x".into()),
         ] {
-            let g = format_permanent_glyph(&cause);
+            let g = format_permanent_glyph(&cause, 400);
             assert!(
                 g.starts_with(&format!("{OPEN}⚠ cc-candybar: ")),
                 "missing prefix on {cause:?}: {g:?}"

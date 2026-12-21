@@ -30,6 +30,8 @@ import {
   detectAntigravityAppDataDir,
 } from "./agents/antigravity";
 import { CLAUDE_CODE_AGENT } from "./agents/claude-code";
+import { DEFAULT_TERMINAL_WIDTH } from "./render/strip";
+import { applyStatuslineReserve } from "./utils/terminal-width";
 import { startCommandOf } from "./agents/launch";
 import { logOfDaemon, runDaemon } from "./daemon/server";
 import { runRenderer } from "./renderer-process.js";
@@ -246,6 +248,7 @@ const SUBCOMMANDS = commandTable(
         world,
         museFeedOptions(
           args,
+          process.cwd(),
           world.host,
           RUNNING_BUNDLE,
           process.execPath,
@@ -371,6 +374,7 @@ echo '{"session_id":"test-session","workspace":{"project_dir":"/path/to/project"
     //
     // Terminal dimensions and client identity belong to this tick. The host
     // can derive the other hints from the environment it holds for the session.
+    const terminal = terminalObservation(host.env, process.stderr);
     const outcome = await tryRenderViaDaemon(
       world,
       hookData,
@@ -379,7 +383,7 @@ echo '{"session_id":"test-session","workspace":{"project_dir":"/path/to/project"
       process.argv.slice(1),
       process.cwd(),
       {
-        ...terminalObservation(host.env, process.stderr),
+        ...terminal,
         parentPid: process.ppid,
         client: nodeClientHint("node", RUNNING_BUNDLE),
       },
@@ -392,7 +396,16 @@ echo '{"session_id":"test-session","workspace":{"project_dir":"/path/to/project"
     // plan value (output, kick, debug); the kick runs when the plan asks, and
     // its outcome amends the plan before the side effects below run against
     // it in fixed order. Variability lives in the data.
-    const asked = planOutcome(outcome, host.env.XDG_STATE_HOME);
+    const asked = planOutcome(
+      outcome,
+      host.env.XDG_STATE_HOME,
+      // [LAW:single-enforcer] The statusline's usable columns, by the one
+      // transform and the one width assumed when the client read none.
+      applyStatuslineReserve(
+        terminal.termCols ?? DEFAULT_TERMINAL_WIDTH,
+        CLAUDE_CODE_AGENT,
+      ),
+    );
     // [LAW:no-silent-failure] A kick the install's record refuses reaches the
     // bar: the frame is delivered after the kick's outcome is known.
     const plan = planAfterKick(

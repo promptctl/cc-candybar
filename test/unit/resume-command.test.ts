@@ -4,12 +4,16 @@ import {
   freshLaunchOf,
   launchableOf,
   resumeLineOf,
+  type BornSession,
   type LaunchedSession,
 } from "../../src/agents/launch";
 import { ANTIGRAVITY_AGENT_DEF } from "../../src/agents/antigravity";
 import { shellCommandLine } from "../../src/agent-command";
 import { ok } from "../../src/utils/outcome";
-import { MUSE_AGENT_DEF } from "../../src/agents/muse";
+import {
+  MUSE_AGENT_DEF,
+  externalFeederDefinition,
+} from "../../src/agents/muse";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 
 const session = (
@@ -103,10 +107,23 @@ describe("the resume command of an agent's launch facts", () => {
   });
 
   test("offers none for an agent cc-candybar cannot start", () => {
-    expect(resumeLineOf(MUSE_AGENT_DEF, session("/p", null))).toBeNull();
-    expect(resumeLineOf(MUSE_AGENT_DEF, session("/p", "s"))).toBeNull();
+    const named = externalFeederDefinition("codex");
+    expect(resumeLineOf(named, session("/p", null))).toBeNull();
+    expect(resumeLineOf(named, session("/p", "s"))).toBeNull();
+  });
+
+  test("resumes a Muse session by its id, with no added directories", () => {
+    expect(
+      resumeLineOf(MUSE_AGENT_DEF, session("/p", "s", undefined, ["/lib"])),
+    ).toBe("cd /p && muse resume s");
   });
 });
+
+// The session a launch is born as, for an agent whose birth names one.
+const bornAs = (session: BornSession, pid: number): string => {
+  if (session.kind !== "known") throw new Error("born as no known session");
+  return session.of(pid);
+};
 
 describe("what an agent's launch starts it with, and the session it names at birth", () => {
   const place = { projectDir: "/p", addedDirs: ["/lib"] };
@@ -118,7 +135,7 @@ describe("what an agent's launch starts it with, and the session it names at bir
     expect(shellCommandLine(fresh.command)).toBe(
       `cd /p && CLAUDE_CONFIG_DIR=/c CC_CANDYBAR_LAUNCH_ID=launch-1 claude --session-id ${CHOSEN} --add-dir /lib`,
     );
-    expect(fresh.sessionOf(4242)).toBe(CHOSEN);
+    expect(bornAs(fresh.session, 4242)).toBe(CHOSEN);
   });
 
   test("an agent that cannot start under the id candybar minted is refused before anything runs", () => {
@@ -140,11 +157,27 @@ describe("what an agent's launch starts it with, and the session it names at bir
     expect(shellCommandLine(fresh.command)).toBe(
       "cd /p && ANTIGRAVITY_APP_DATA_DIR=/a CC_CANDYBAR_LAUNCH_ID=launch-1 agy --add-dir /lib",
     );
-    const sid = fresh.sessionOf(4242);
+    const sid = bornAs(fresh.session, 4242);
     // The id the agent's own pending tick from that process names.
     const parsed = ANTIGRAVITY_AGENT_DEF.hook.parse({ session_id: "" }, 4242);
     expect(parsed.identity).toEqual(
       ok({ rawId: sid, conversation: "pending" }),
     );
+  });
+
+  test("Muse starts afresh under its launch, and its session is the one its reports name", () => {
+    const muse = launchableOf(MUSE_AGENT_DEF);
+    if (muse === null) throw new Error("Muse states no launch");
+    const fresh = freshLaunchOf(
+      muse,
+      place,
+      undefined,
+      "chosen-id",
+      "launch-1",
+    );
+    expect(shellCommandLine(fresh.command)).toBe(
+      "cd /p && CC_CANDYBAR_LAUNCH_ID=launch-1 muse",
+    );
+    expect(fresh.session).toEqual({ kind: "reported" });
   });
 });
