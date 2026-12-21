@@ -6,10 +6,11 @@ export type Run = Box & Readonly<{ text: string }>;
 export type Entry = Readonly<{ control: Control; content: ControlContent }>;
 export type Slot = Readonly<{
   center: Point;
-  spans: readonly Box[];
-  ink: readonly Run[];
+  spans: readonly Run[];
 }>;
 export type Fit = Readonly<{
+  // Every member has an entry. No spans means hidden. A missing entry
+  // is an invalid fit, and a measurement failure throws.
   slots: ReadonlyMap<Control, Slot | undefined>;
   owns(control: Control, point: Point): boolean;
   validUntil: number;
@@ -17,10 +18,7 @@ export type Fit = Readonly<{
 
 // [LAW:one-source-of-truth] The area centroid is the body origin. Both
 // fitted ink and contact shapes keep their offsets, even across rows.
-export function slot(
-  spans: readonly Box[],
-  ink: readonly Run[],
-): Slot | undefined {
+export function slot(spans: readonly Run[]): Slot | undefined {
   if (!spans.length) return undefined;
   let x = 0,
     y = 0,
@@ -35,7 +33,7 @@ export function slot(
   }
   if (!Number.isFinite(x + y + total))
     throw new RangeError("Invalid fitted geometry");
-  return { center: { x: x / total, y: y / total }, spans, ink };
+  return { center: { x: x / total, y: y / total }, spans };
 }
 
 export function contains(b: Box, p: Point) {
@@ -58,17 +56,23 @@ export function rotate(p: Point, angle: number): Point {
     s = Math.sin(angle);
   return { x: c * p.x - s * p.y, y: s * p.x + c * p.y };
 }
-export function sameGeometry(a: Slot, b: Slot) {
-  return (
-    a.spans.length === b.spans.length &&
-    a.spans.every((box, i) => {
-      const other = b.spans[i]!;
+// [LAW:single-enforcer] The centroid is the only displacement a rigid
+// translation can explain. Anything else changes the local contact shapes.
+export function geometryChange(a: Slot, b: Slot) {
+  const dx = b.center.x - a.center.x,
+    dy = b.center.y - a.center.y;
+  if (
+    a.spans.length !== b.spans.length ||
+    a.spans.some((old, i) => {
+      const run = b.spans[i]!;
       return (
-        box.x === other.x &&
-        box.y === other.y &&
-        box.width === other.width &&
-        box.height === other.height
+        old.width !== run.width ||
+        old.height !== run.height ||
+        old.x + dx !== run.x ||
+        old.y + dy !== run.y
       );
     })
-  );
+  )
+    return "shape";
+  return dx || dy ? "translation" : "none";
 }

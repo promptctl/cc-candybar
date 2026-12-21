@@ -18,7 +18,6 @@ interface Hit extends Gesture {
 interface Press extends Hit {
   id: number;
   start: Point;
-  moved: boolean;
   cancelled: boolean;
   hand?: Hand;
 }
@@ -125,7 +124,6 @@ export function gestures(
         ...found,
         start,
         id: event.pointerId,
-        moved: false,
         cancelled: false,
       };
       stage.setPointerCapture(event.pointerId);
@@ -142,10 +140,9 @@ export function gestures(
       if (!held || held.id !== event.pointerId) return;
       const at = scale(convert(point), 1 / pixelsPerMetre);
       if (
-        !held.moved &&
+        !held.hand &&
         Math.hypot(point.x - held.start.x, point.y - held.start.y) > 3
       ) {
-        held.moved = true;
         held.hand = input.grab(held.control, held.local, at);
       } else held.hand?.move(at);
     },
@@ -159,7 +156,7 @@ export function gestures(
       const end = target(position(event));
       cancelPointer();
       if (
-        !held.moved &&
+        !held.hand &&
         !held.cancelled &&
         held.control === end?.control &&
         live(held)

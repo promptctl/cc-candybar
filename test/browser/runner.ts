@@ -1,5 +1,5 @@
 import type { Display } from "../../site/guide-api";
-import type { AnimationClock } from "../../src/render/animation-scheduler";
+import type { DisplayClock } from "../../src/render/animation-scheduler";
 import { ANSWER, BINDING, LANDING, type Answer, type Command } from "./runner-wire";
 
 // The page's side of the Chrome tier's runner (test/helpers/chrome-replay.ts):
@@ -204,7 +204,7 @@ export function handClock(time = performance.now()) {
   let ids = 0;
   const later = (tick: () => void) => (scheduled.set(++ids, tick), ids);
   const forget = (id: number) => void scheduled.delete(id);
-  const clock: AnimationClock = {
+  const clock: DisplayClock = {
     document,
     performance: { now: () => time },
     requestAnimationFrame: later,

@@ -11,6 +11,7 @@ test("a fraction survives a long stall but time asleep cannot move a new body",(
   expect(steps).toBe(0);
   t.advance(1000,go);
   expect(steps).toBe(24);
+  expect(t.suspendedSeconds).toBeCloseTo((1000-dt/2-100)/1000);
   t.advance(1000+dt/2,go);
   expect(steps).toBe(25);
   t.advance(1000+2*dt,()=>false);

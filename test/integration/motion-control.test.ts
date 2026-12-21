@@ -1,4 +1,5 @@
-import {runInAction} from "mobx";
+import {observable,runInAction} from "mobx";
+import {fromMobx} from "../../src/motion/mobx";
 import {control, action, events, value, type Control} from "../../src/motion/inputs";
 import {mount} from "../../src/motion/view";
 import {slot, type Box} from "../../src/motion/geometry";
@@ -17,13 +18,20 @@ function rig(initial:readonly Control[]){
   const positions=new Map<Control,Box|undefined>();
   let time=0,id=0,accepted:Picture|undefined,failed=false,draws=0;
   const jobs=new Map<number,()=>void>();
+  const document=Object.assign(new EventTarget(),{visibilityState:"visible" as "visible"|"hidden"});
+  let validUntil=Infinity;
+  const timers=new Map<number,number>();
   const post=(fn:()=>void)=>{ jobs.set(++id,fn); return id; };
-  const cancel=(job:number)=>{ jobs.delete(job); };
+  const cancel=(job:number)=>{ jobs.delete(job);timers.delete(job); };
   let ui:Interaction;
   const host:LayoutHost={
     clock:{
-      document:{visibilityState:"visible"}, performance:{now:()=>time},
-      requestAnimationFrame:post, setTimeout:post, cancelAnimationFrame:cancel,clearTimeout:cancel
+      document, performance:{now:()=>time},
+      requestAnimationFrame:post, setTimeout:(run,ms)=>{
+        const job=post(run);
+        timers.set(job,time+ms);
+        return job;
+      }, cancelAnimationFrame:cancel,clearTimeout:cancel
     },
     connect(input) {
       ui=input;
@@ -31,9 +39,9 @@ function rig(initial:readonly Control[]){
         fit(entries){
           const slots=new Map(entries.map(({control:c},i)=>{
             const target=positions.has(c)?positions.get(c):box(i*155);
-            return [c,target?slot([target],[]):undefined] as const;
+            return [c,target?slot([{...target,text:c.content.get().label}]):undefined] as const;
           }));
-          return {slots,validUntil:Infinity,owns:()=>false};
+          return {slots,validUntil,owns:()=>false};
         },
         present(picture){
           draws++;
@@ -47,9 +55,10 @@ function rig(initial:readonly Control[]){
   const view=mount(host,order);
   function turn(elapsed=h) {
     time+=elapsed;
-    const due=Array.from(jobs.values());
-    jobs.clear();
-    for(const tick of due) tick();
+    for (const [job,tick] of [...jobs])if((timers.get(job)??0)<=time){
+      cancel(job);
+      tick();
+    }
   }
   function settle(){
     // Bound one physical run in simulation time.
@@ -60,6 +69,9 @@ function rig(initial:readonly Control[]){
     pose:(c:Control)=>view.frame.get().pose(c)!,
     get accepted(){return accepted;},
     get pending(){return jobs.size;},
+    get nextTimer(){return [...timers.values()][0];},
+    document,
+    deadline(seconds:number){validUntil=seconds;},
     get draws(){return draws;},
     get host(){return ui;},
     elapse(ms:number){time+=ms;},
@@ -191,10 +203,12 @@ test("a failed presentation retains accepted geometry and attempts one recovery 
   const c=item("sample"),r=rig([c]);
   await initialize();r.settle();
   const picture=r.accepted;
+  const reading=r.view.frame.get();
   r.fail(true);r.host.invalidate();
   const rejected=r.draws;
   expect(r.view.status.get().state).toBe("stale");
   expect(r.accepted).toBe(picture);
+  expect(r.view.frame.get()).toBe(reading);
   r.turn();
   expect(r.draws).toBe(rejected+1);
   expect(r.pending).toBe(0);
@@ -227,4 +241,130 @@ test("disposal during startup and pending work ends subscriptions and frames",as
   expect(ending).toBe(1);
   expect(second.pending).toBe(0);
   expect(()=>e.emit({x:NaN,y:0})).not.toThrow();
+});
+
+test("an observer can change membership on activation or readiness and read a complete frame",async()=>{
+  const c=item("sample");
+  const r=rig([c]);
+  let onActivation:boolean|undefined, onReady:boolean|undefined;
+  const spring=r.view.attach(follow(c));
+  spring.state.subscribe(()=>{
+    if(spring.state.get()==="active") onActivation=r.pose(c)?.visible;
+  });
+  r.view.status.subscribe(()=>{
+    if(r.view.status.get().state==="current"){
+      onReady=r.pose(c)?.visible;
+      r.order.set([]);
+    }
+  });
+  await initialize();
+  expect(onActivation).toBe(true);
+  expect(onReady).toBe(true);
+  expect(spring.state.get()).toBe("waiting");
+  expect(r.accepted!.drawings.get(c)!.pose.exiting).toBe(true);
+  expect(r.pose(c).exiting).toBe(true);
+  r.view.dispose();
+});
+
+test("a failing selector revokes the display and can recover to the same value including on a first fit",async()=>{
+  const reading=observable({bad:true});
+  const valid={label:"A17",action:action(()=>{})};
+  const cause=Error("No reading");
+  const c=control(fromMobx(()=>{
+    if(reading.bad) throw cause;
+    return valid;
+  }));
+  const r=rig([c]);
+  await initialize();
+  expect(r.view.status.get()).toMatchObject({state:"stale",cause});
+  r.turn();
+  runInAction(()=>{reading.bad=false;});
+  expect(r.view.status.get().state).toBe("current");
+  const known=r.accepted;
+  runInAction(()=>{reading.bad=true;});
+  expect(r.view.status.get()).toMatchObject({state:"stale",cause});
+  expect(r.accepted).toBe(known);
+  runInAction(()=>{reading.bad=false;});
+  expect(r.view.status.get().state).toBe("current");
+  expect(r.accepted!.drawings.get(c)?.content).toBe(valid);
+  r.view.dispose();
+});
+
+test("the same deadline survives a visibility change and a cancelled timer never repaints",async()=>{
+  const c=item("A17"),r=rig([c]);
+  r.deadline(1);
+  await initialize();
+  r.turn(90);r.turn(90);
+  expect(r.nextTimer).toBe(1000);
+  const before=r.draws;
+  r.elapse(120);
+  r.document.visibilityState="hidden";
+  r.document.dispatchEvent(new Event("visibilitychange"));
+  expect(r.nextTimer).toBe(1000);
+  r.turn(699);
+  expect(r.draws).toBe(before);
+  r.deadline(Infinity);
+  r.turn(1);
+  expect(r.draws).toBe(before+1);
+  expect(r.pending).toBe(0);
+  r.view.dispose();
+  r.document.dispatchEvent(new Event("visibilitychange"));
+  expect(r.pending).toBe(0);
+});
+
+test("a hidden solid keeps its motion but loses contact until its spans return",async()=>{
+  const a=item("driver"),b=item("receiver");
+  async function transfer(restore:boolean) {
+    const r=rig([a,b]),e=events<Impulse>();
+    r.view.attach(solid(a));r.view.attach(solid(b));
+    r.view.attach(impulse(a,e));
+    const coast=r.view.attach(impulse(b,e));
+    await initialize();
+    e.emit({x:0.02,y:0});coast.detach();r.turn();
+    r.positions.set(b,undefined);r.host.invalidate();
+    if(restore){r.positions.delete(b);r.host.invalidate();}
+    e.emit({x:.3,y:0});r.turn(12*h);
+    const speed=r.pose(b).velocity.x;
+    r.view.dispose();
+    return speed;
+  }
+  expect(await transfer(false)).toBeCloseTo(.1,5);
+  expect(await transfer(true)).toBeGreaterThan(.2);
+});
+
+test("failure to activate a relationship closes the whole failed world with the original cause",async()=>{
+  const c=item("A17"),r=rig([c]);
+  const drive=r.view.attach(follow(c));
+  await initialize();
+  const cause=Error("Input unavailable");
+  const failing=r.view.attach(impulse(c,{emit(){},subscribe(){throw cause;}}));
+  expect(r.view.status.get()).toEqual({state:"failed",cause});
+  expect(r.pending).toBe(0);
+  expect(drive.state.get()).toBe("detached");
+  expect(failing.state.get()).toBe("detached");
+  expect(r.view.frame.get().awake).toBe(false);
+  const shown=r.draws;
+  r.order.set([]);
+  r.host.invalidate();
+  expect(r.draws).toBe(shown);
+  r.view.dispose();
+});
+
+test("a failed paint keeps observers on the last presented sample until the moving world recovers",async()=>{
+  const c=item("A17"),other=item("QC"),r=rig([c,other]);
+  r.view.attach(follow(c));
+  await initialize();
+  r.settle();
+  const accepted=r.view.frame.get();
+  r.fail(true);
+  r.order.set([other,c]);
+  r.turn(50);
+  expect(r.view.frame.get()).toBe(accepted);
+  expect(r.view.status.get().state).toBe("stale");
+  r.fail(false);
+  r.host.invalidate();
+  expect(r.view.status.get().state).toBe("current");
+  expect(r.pose(c).center.x).toBeGreaterThan(accepted.pose(c)!.center.x);
+  expect(r.accepted!.drawings.get(c)!.pose.center).toEqual(r.pose(c).center);
+  r.view.dispose();
 });

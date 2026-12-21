@@ -1,4 +1,4 @@
-import type { AnimationClock } from "../render/animation-scheduler.js";
+import type { DisplayClock } from "../render/animation-scheduler.js";
 import type { Control, ControlContent, Dispose } from "./inputs.js";
 import type { Entry, Fit, Point, Slot } from "./geometry.js";
 import type { BodyState } from "./loads.js";
@@ -11,6 +11,7 @@ export interface Pose extends BodyState {
 
 export interface Sample {
   readonly seconds: number;
+  readonly suspendedSeconds: number;
   readonly awake: boolean;
   pose(control: Control): Pose | undefined;
 }
@@ -45,6 +46,6 @@ export interface Presenter {
 }
 
 export interface LayoutHost {
-  readonly clock: AnimationClock;
+  readonly clock: DisplayClock;
   connect(interaction: Interaction): Presenter;
 }

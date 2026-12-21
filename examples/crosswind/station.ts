@@ -53,7 +53,7 @@ export function station() {
     strike(){
       const push={x:0.06,y:0};
       runInAction(()=>{pushes.emit(push);pushes.emit(push);});
-      last.set("Applied two 0.06 N·s impulses");
+      last.set("Sent two 0.06 N·s impulses");
     }
   };
 }

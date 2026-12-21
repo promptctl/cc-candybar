@@ -43,8 +43,6 @@ export function nextAnimationSchedule(
 export interface AnimationClock {
   readonly document: {
     readonly visibilityState: DocumentVisibility;
-    addEventListener?(type: "visibilitychange", change: () => void): void;
-    removeEventListener?(type: "visibilitychange", change: () => void): void;
   };
   readonly performance: { now(): number };
   requestAnimationFrame(tick: () => void): number;
@@ -82,4 +80,51 @@ export function scheduleAnimation(
       return () => cancel();
     }
   }
+}
+
+export type DisplayClock = AnimationClock & {
+  document: {
+    addEventListener(type: "visibilitychange", change: () => void): void;
+    removeEventListener(type: "visibilitychange", change: () => void): void;
+  };
+};
+
+// [LAW:single-enforcer] A visibility change moves the original deadline
+// to the new display path. An idle display owns no timer or animation frame.
+export function displayWake(
+  clock: Omit<DisplayClock, "performance">,
+  now: () => number,
+  paint: () => void,
+) {
+  let pending: { due: number; cancel: () => void } | undefined;
+  function clear() {
+    pending?.cancel();
+    pending = undefined;
+  }
+  function request(due: number) {
+    const at = now();
+    if (pending && (due === pending.due || (pending.due <= at && due <= at)))
+      return;
+    clear();
+    if (due === Infinity) return;
+    const cancel = scheduleAnimation(clock, due - at, () => {
+      pending = undefined;
+      paint();
+    });
+    pending = { due, cancel };
+  }
+  function restart() {
+    if (!pending) return;
+    const { due } = pending;
+    clear();
+    request(due);
+  }
+  clock.document.addEventListener("visibilitychange", restart);
+  return {
+    request,
+    dispose() {
+      clock.document.removeEventListener("visibilitychange", restart);
+      clear();
+    },
+  };
 }

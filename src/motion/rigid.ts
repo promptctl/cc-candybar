@@ -3,7 +3,7 @@ import {
   pixelsPerMetre,
   scale,
   difference,
-  sameGeometry,
+  geometryChange,
   type Slot,
   type Point,
 } from "./geometry.js";
@@ -13,7 +13,7 @@ import {
   type Spring,
   type BodyState,
 } from "./loads.js";
-import type { Control } from "./inputs.js";
+import type { Control, ControlContent } from "./inputs.js";
 import { stepSeconds } from "./time.js";
 
 // [LAW:no-shared-mutable-globals] exception: Rapier initializes the WASM
@@ -38,6 +38,7 @@ export class Part {
   constructor(
     readonly control: Control,
     public slot: Slot,
+    public content: ControlContent,
     private world: R.World,
   ) {
     const at = metres(slot.center);
@@ -68,44 +69,42 @@ export class Part {
           .setTranslation(offset.x, offset.y)
           .setMass((this.control.mass * b.width * b.height) / total)
           .setRestitution(0.28)
-          .setSensor(!this.solidCount),
+          .setSensor(!this.contact),
         this.body,
       );
     });
     this.body.recomputeMassPropertiesFromColliders();
   }
 
+  // [LAW:one-source-of-truth] Losing the fitted surface withdraws
+  // contact, while mass, motion and relationships stay on this body.
+  private get contact() {
+    return this.visible && this.solidCount > 0;
+  }
+
+  private updateContact() {
+    for (const shape of this.shapes) shape.setSensor(!this.contact);
+  }
+
   solid() {
-    if (++this.solidCount === 1)
-      for (const shape of this.shapes) shape.setSensor(false);
+    if (++this.solidCount === 1) this.updateContact();
     return () => {
-      if (--this.solidCount === 0)
-        for (const shape of this.shapes) shape.setSensor(true);
+      if (--this.solidCount === 0) this.updateContact();
     };
   }
 
   retarget(slot: Slot | undefined): boolean {
     const returning = this.exiting > 0;
+    const active = this.contact;
     this.visible = slot !== undefined;
     this.exiting = 0;
-    if (!slot) return returning;
-    const previous = this.slot;
+    const surfaceChanged = active !== this.contact;
+    if (surfaceChanged) this.updateContact();
+    if (!slot) return returning || surfaceChanged;
+    const change = geometryChange(this.slot, slot);
     this.slot = slot;
-    if (sameGeometry(previous, slot)) return returning;
-    // Translation alone never rebuilds a collider.
-    const localChange =
-      slot.spans.length !== previous.spans.length ||
-      slot.spans.some((box, i) => {
-        const prior = previous.spans[i]!;
-        return (
-          prior.width !== box.width ||
-          prior.height !== box.height ||
-          prior.x - previous.center.x !== box.x - slot.center.x ||
-          prior.y - previous.center.y !== box.y - slot.center.y
-        );
-      });
-    if (localChange) this.shape();
-    return true;
+    if (change === "shape") this.shape();
+    return change !== "none" || returning || surfaceChanged;
   }
 
   state(): BodyState {
@@ -185,19 +184,31 @@ export class Mechanics {
     this.parts.delete(control);
   }
 
-  fit(slots: ReadonlyMap<Control, Slot | undefined>) {
+  fit(
+    slots: ReadonlyMap<Control, Slot | undefined>,
+    contents: ReadonlyMap<Control, ControlContent>,
+  ) {
     let changed = false;
     for (const [control, part] of this.parts) {
       if (slots.has(control) || part.exiting) continue;
+      // Only a visible image needs an exit. Neither case retains its
+      // bindings. A returning image reclaims its previous body.
       if (part.visible) part.exiting = exitSeconds;
       else this.remove(control, part);
       changed = true;
     }
-    for (const [control, slot] of slots) {
+    // Active entries follow paint order. Exits keep their old content
+    // underneath the active controls for the rest of their lifetime.
+    for (const [control, content] of contents) {
+      const slot = slots.get(control);
       const existing = this.parts.get(control);
-      if (existing) changed = existing.retarget(slot) || changed;
-      else if (slot) {
-        this.parts.set(control, new Part(control, slot, this.world));
+      if (existing) {
+        changed = existing.retarget(slot) || changed;
+        existing.content = content;
+        this.parts.delete(control);
+        this.parts.set(control, existing);
+      } else if (slot) {
+        this.parts.set(control, new Part(control, slot, content, this.world));
         changed = true;
       }
     }

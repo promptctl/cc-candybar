@@ -15,7 +15,7 @@
   "scripts": {
     "build": "tsdown",
     "motion:build": "tsc -p src/motion/tsconfig.json",
-    "crosswind": "pnpm motion:build && tsx scripts/crosswind.ts",
+    "crosswind": "tsx scripts/crosswind.ts",
     "build:rust": "cd rust-client && cargo build --release",
     "dev": "tsdown --watch",
     "typecheck": "tsx scripts/typecheck-code.ts",

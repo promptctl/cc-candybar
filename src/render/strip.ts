@@ -21,6 +21,7 @@ import {
   type Endcaps,
   type Endcap,
 } from "../themes/policy.js";
+import { drawingValidity } from "./frame-validity.js";
 import { SpinnerStrip } from "./spinner.js";
 import { RENDER_THEME } from "./rich-theme.js";
 import { STILL, type RowMotion } from "./effect.js";
@@ -69,7 +70,7 @@ interface StripRenderOptions {
 function drawSegments(renderable: Renderable, options: StripRenderOptions) {
   const destination = explicitOutputTarget(options.colorSystem);
   const { time } = options;
-  let told = Infinity;
+  const validity = drawingValidity();
   const segments = [
     ...render(renderable, {
       maxWidth: options.width ?? UNBOUNDED_DRAW_WIDTH,
@@ -81,18 +82,13 @@ function drawSegments(renderable: Renderable, options: StripRenderOptions) {
       // [LAW:no-silent-failure] rich-js would draw a style it cannot resolve
       // as no style at all; a name the theme lacks is a broken config, so it
       // throws here exactly as the cell splitter throws on it.
-      onStyleError: (error) => {
-        throw error;
-      },
-      onValidity: ({ validUntil }) => {
-        told = Math.min(told, validUntil);
-      },
+      ...validity.options,
     }),
   ];
   return {
     segments,
     colorSystem: destination.colorSystem,
-    nextChange: Math.min(Segment.validUntil(segments), told),
+    nextChange: validity.deadline(segments),
   };
 }
 

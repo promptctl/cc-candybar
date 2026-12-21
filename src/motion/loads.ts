@@ -45,12 +45,14 @@ function response(state: BodyState, spring: Spring): Load {
   return { force, torque: arm.x * force.y - arm.y * force.x + turn };
 }
 
-// [LAW:dataflow-not-control-flow] A relationship sees the complete old
-// state. No force observes another contributor's partial velocity change.
+// [LAW:composability] A fixed reduction order keeps the floating-point
+// total independent of which spring the author attached first.
 function sum(terms: number[]) {
   return terms.sort((a, b) => a - b).reduce((a, b) => a + b, 0);
 }
 
+// [LAW:dataflow-not-control-flow] No force observes another contributor's
+// partial velocity change.
 export function combinedLoad(
   state: BodyState,
   springs: ReadonlySet<Spring>,

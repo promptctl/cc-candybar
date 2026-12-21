@@ -4,7 +4,7 @@ import {
   Segment,
   type StyledRenderable,
 } from "@promptctl/rich-js";
-import { frameDeadline } from "../render/frame-deadline.js";
+import { drawingValidity } from "../render/frame-validity.js";
 import {
   type Entry,
   type Fit,
@@ -30,7 +30,7 @@ export function fitStrip(
   width: number,
   height: number,
 ): Fit {
-  let until = Infinity;
+  const validity = drawingValidity();
   const fit = FlexStrip.fit(
     entries.map(({ content }, key) => ({ key, content })),
     {
@@ -38,12 +38,7 @@ export function fitStrip(
       gap: 1,
       align: "center",
       frame: { host, time },
-      onValidity: ({ validUntil }) => {
-        until = frameDeadline(until, validUntil);
-      },
-      onStyleError: (error) => {
-        throw error;
-      },
+      ...validity.options,
     },
   );
   const top = Math.max(0, (height - fit.lines.length * cell.y) / 2);
@@ -61,11 +56,11 @@ export function fitStrip(
         .map((r) => r.segment.text)
         .join(""),
     }));
-    slots.set(entries[key]!.control, slot(ink, ink));
+    slots.set(entries[key]!.control, slot(ink));
   }
   return {
     slots,
-    validUntil: frameDeadline(Segment.validUntil(fit.segments), until),
+    validUntil: validity.deadline(fit.segments),
     owns(control, at) {
       const x = Math.floor(at.x / cell.x),
         y = Math.floor((at.y - top) / cell.y);

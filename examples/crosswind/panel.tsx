@@ -10,7 +10,7 @@ function useReading<T>(source:Source<T>) {
 function Status({view}:{view:View}) {
   const status=useReading(view.status);
   const moving=useSyncExternalStore(view.frame.subscribe,()=>view.frame.get().awake);
-  if(status.state==="stale") return <span role="alert">{String(status.cause)}</span>;
+  if(status.state==="stale"||status.state==="failed") return <span role="alert">{String(status.cause)}</span>;
   const text=status.state==="current" ? (moving?"In motion":"At rest") : status.state;
   return <span className="activity" data-awake={status.state==="current"?moving:undefined}>{text}</span>;
 }

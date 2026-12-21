@@ -24,7 +24,7 @@ function placeInk(button: HTMLButtonElement, slot: Slot) {
     transformOrigin: ox + "px " + oy + "px",
   });
   button.replaceChildren(
-    ...slot.ink.map((b) => {
+    ...slot.spans.map((b) => {
       const run = button.ownerDocument.createElement("span");
       run.dataset.motionRun = "";
       run.textContent = b.text;

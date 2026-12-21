@@ -10,6 +10,9 @@ const dir=mkdtempSync(join(tmpdir(),"motion-consumer-"));
 const source=resolve("examples/crosswind");
 const output=join(source,"dist");
 try {
+  // Pack a clean build even when this entry point is run directly.
+  rmSync(resolve("packages/motion/dist"),{force:true,recursive:true});
+  execFileSync("pnpm",["motion:build"],{stdio:"inherit"});
   const archive=execFileSync("npm",["pack","--silent","--ignore-scripts","--pack-destination",dir],{
     cwd:resolve("packages/motion"), encoding:"utf8"
   }).trim();

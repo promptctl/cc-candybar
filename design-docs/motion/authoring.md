@@ -143,14 +143,14 @@ function editRow({ row, drive, test, sample, stop }: Station) {
 | Change | What the operator gets |
 | --- | --- |
 | Insert, reorder or resize | Layout supplies new destinations. Existing controls retain their velocity and contents. |
-| Clip | A hidden member cannot be pressed. Its existing body can still participate. Before the first real slot, an attachment waits and takes no impulses. |
+| Clip | A hidden member cannot be pressed. Its body continues to move. Contact resumes when it has fitted spans again. Before the first real slot, an attachment waits and takes no impulses. |
 | Remove | Revoke the action and grip immediately. The attachment waits for membership. An inert exit may keep physical history until it finishes. A redundant row update leaves that exit alone. |
 | Return | Reuse retained motion with fresh content and a fresh input lifetime. After retirement, or with a new placement, start at the new slot. |
 | Dispose | Release that mount's resources and scheduled work. The other mount continues. |
 
 [Retirement](architecture.md#from-a-reading-to-a-press) bounds how long a return can reclaim motion. Repeating the same ordered placements cannot advance that deadline. A new reading or layout leaves membership intact. A reload that replaces the mount discards its history.
 
-`spring.state` reports participation. `view.status` reports presentation. Both are subscribable. The view starts pending and becomes current after its first successful presentation. A rejected update, including a duplicate placement, reports a stale view with the cause. Disposal ends both subscriptions.
+`spring.state` reports participation. `view.status` reports presentation. Both are subscribable. The view starts pending and becomes current after its first successful presentation. A rejected update, including a duplicate placement, reports a stale view with the cause. An unrecoverable initialization or solver error reports `failed` and releases the world. Disposal ends both subscriptions.
 
 **Try an interrupted press.** Press Send, change the operation to Inspect during motion and let the strip fail to present the replacement. The host reports the fault, marks the old display stale, cancels the press and grip, and suspends new gestures until recovery. Application changes still arrive. Its last accepted geometry stays intact. The simulation keeps its state and advances on its own clock. The panel can still show Inspect. Release of the old press invokes neither action. A fresh activation on a view that has presented Inspect invokes it once. Recovery presents the latest state. Keyboard input uses the same binding.
 
@@ -287,7 +287,8 @@ interface View {
   /** @throws AttachmentConflict if the view already holds this claim. */
   attach(behavior: Behavior): Attachment
   readonly status: Source<{ state: "current" | "pending" | "disposed" } |
-                          { state: "stale", cause: unknown }>
+                          { state: "stale", cause: unknown, retry: boolean } |
+                          { state: "failed", cause: unknown }>
   dispose(): void
 }
 declare function mount(host: LayoutHost, order: Input<readonly Control[]>): View

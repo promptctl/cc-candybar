@@ -51,9 +51,7 @@ export function flexSlots(root: HTMLElement) {
         slots.set(
           control,
           // Flex padding can outlive the entire viewport at zero width.
-          base.width && box.width && box.height
-            ? slot([box], [box])
-            : undefined,
+          base.width && box.width && box.height ? slot([box]) : undefined,
         );
       }
       return {

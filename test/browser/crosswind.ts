@@ -83,6 +83,15 @@ async function station(){
   await key("Enter");
   await until("new operation in both hosts",()=>settled() && strip().innerText.includes("Send"));
   check(get(".message").innerText.includes("inspected at 67%"),"keyboard selected the wrong reading");
+  const receiver=aimAt(get("#panel .bay span"));
+  await down(receiver);
+  const drift={...receiver,x:receiver.x+5};
+  await move(drift);
+  await up(drift);
+  check(panel().innerText.includes("Inspect"),"a non-draggable press lost its action after trackpad drift");
+  get("#panel .sample").focus();
+  await key("Enter");
+  await until("return to intake",()=>settled() && panel().innerText.includes("Send"));
 
   const support=strip().getBoundingClientRect();
   const width=document.querySelectorAll("input")[1]!;

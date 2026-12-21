@@ -39,7 +39,10 @@ export type Events<T> = ReturnType<typeof events<T>>;
 
 // [LAW:one-type-per-behavior] A state subscription ends with its owner.
 // Only the owner gets the writer and the terminal operation.
-export function state<T>(initial: T) {
+export function state<T>(
+  initial: T,
+  notify: (listener: Dispose) => void = (listener) => listener(),
+) {
   let current = initial;
   const listeners = new Set<() => void>();
   let ended = false;
@@ -56,7 +59,7 @@ export function state<T>(initial: T) {
   function set(next: T) {
     if (ended || Object.is(next, current)) return;
     current = next;
-    for (const notify of [...listeners]) notify();
+    for (const listener of [...listeners]) notify(listener);
   }
   function end(next: T) {
     try {
@@ -67,6 +70,30 @@ export function state<T>(initial: T) {
     }
   }
   return { read, set, end };
+}
+
+// [LAW:one-source-of-truth] All observations of one mount describe one
+// commit. An observer can edit the view as soon as it gets control back.
+export function observations() {
+  let pending: Set<Dispose> | undefined;
+  function notify(listener: Dispose) {
+    if (pending) pending.add(listener);
+    else listener();
+  }
+  return {
+    state: <T>(initial: T) => state(initial, notify),
+    commit(apply: Dispose) {
+      if (pending) return apply();
+      const listeners = new Set<Dispose>();
+      pending = listeners;
+      try {
+        apply();
+      } finally {
+        pending = undefined;
+        for (const listener of listeners) listener();
+      }
+    },
+  };
 }
 
 export function value<T>(initial: T): Source<T> & { set(next: T): void } {
