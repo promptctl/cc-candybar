@@ -1,17 +1,15 @@
-// [LAW:one-source-of-truth] exception: two FNV-1a walks over one step, kept
-// so established sequences stay reproducible. Settings mix one code point at a
-// time (keyedSeed); noise phases and the site's cache keys mix UTF-16 units,
-// both surrogate halves included (textHash). A key with an astral character
-// seeds differently under each, so a caller keeps the walk it started with.
+// [LAW:one-source-of-truth] Preserve both established sequences. An astral
+// character contributes one code point to a setting seed and two UTF-16
+// code units to noise phases and cache keys.
 const fnvStep = (hash: number, unit: number) =>
   Math.imul(hash ^ unit, 0x01000193);
 
-export function keyedSeed(seed: number, key: string): number {
+export function seedByCodePoint(seed: number, key: string): number {
   for (const char of key) seed = fnvStep(seed, char.codePointAt(0)!);
   return seed >>> 0;
 }
 
-export function textHash(text: string): number {
+export function hashUtf16(text: string): number {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++)
     hash = fnvStep(hash, text.charCodeAt(i));
@@ -38,5 +36,5 @@ export function seedIndex(seed: number, count: number): number {
 // [LAW:no-ambient-temporal-coupling] A piece's launch and approach
 // can ask for named draws in any order.
 export function draws(seed: number) {
-  return (key: string) => seedFraction(mixSeed(keyedSeed(seed, key)));
+  return (key: string) => seedFraction(mixSeed(seedByCodePoint(seed, key)));
 }

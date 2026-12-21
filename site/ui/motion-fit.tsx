@@ -2,7 +2,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import JSON5 from "json5";
 import { setValue, JSON5_DIALECT, type Path } from "../../src/config/json5-edit";
-import { textHash } from "../../src/utils/seed";
+import { hashUtf16 } from "../../src/utils/seed";
 import { graphical, type Projection } from "../../src/window-app/impact";
 import { terminalProjection } from "../../src/window-app/terminal";
 import { CLAUDE_STATUSLINE_INSET } from "../../src/render/statusline-geometry";
@@ -110,7 +110,7 @@ export async function fit(guide: Guide, source: string, columns: number, signal:
     if (!size.h) throw Error("The fitted bar has no visible rows.");
     const signature = ({ picture }: Projection) =>
       picture.lines.map((line) => line.map((g) => [g.text, g.part, g.box, g.ink, g.paper]));
-    const id = textHash(JSON.stringify([size, signature(webkit), signature(ansi)])).toString(16);
+    const id = hashUtf16(JSON.stringify([size, signature(webkit), signature(ansi)])).toString(16);
     return { config, webkit, ansi, terminal, cell, size, id };
   } finally {
     measure.remove();

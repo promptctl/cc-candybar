@@ -16,7 +16,7 @@ import type { TerminalLane } from "../config/lanes.js";
 import type { Frame } from "../render/frame.js";
 import type { Readings } from "../utils/instant.js";
 import type { DaemonLogger } from "../utils/logger.js";
-import { textHash } from "../utils/seed.js";
+import { hashUtf16 } from "../utils/seed.js";
 import { AnimationPreviews } from "./animation-previews.js";
 import {
   drawStartup,
@@ -74,7 +74,10 @@ export class WorldStates {
     const next = nextDocument(document, held?.document);
     const admitted = admitStartup && !this.startups.has(session);
     if (admitted)
-      this.startups.set(session, { kind: "admitted", seed: textHash(session) });
+      this.startups.set(session, {
+        kind: "admitted",
+        seed: hashUtf16(session),
+      });
     if (held?.context !== context || held.document !== next) {
       const request =
         held?.context === context ? held.request : takenRequestOf(context);

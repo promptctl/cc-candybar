@@ -1,10 +1,10 @@
 import { Buffer } from "buffer";
-import { textHash } from "../../src/utils/seed";
+import { hashUtf16 } from "../../src/utils/seed";
 
 // node:crypto's createHash, for the sync sha256/sha1/md5 hex digests the daemon takes as cache keys.
 // FNV-1a stand-in: these are keys, never security; the page holds one fixture.
 function fnv(text: string): string {
-  return textHash(text).toString(16).padStart(8, "0").repeat(8);
+  return hashUtf16(text).toString(16).padStart(8, "0").repeat(8);
 }
 export function createHash(_alg: string) {
   let acc = "";

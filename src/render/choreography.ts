@@ -1,5 +1,5 @@
 import { EASES } from "@promptctl/rich-js";
-import { keyedSeed, mixSeed, seedIndex } from "../utils/seed.js";
+import { seedByCodePoint, mixSeed, seedIndex } from "../utils/seed.js";
 import {
   center,
   type Picture,
@@ -45,10 +45,12 @@ export interface Choreography {
 // event, the placement and its purpose, so whether one draw is taken never
 // shifts another.
 function pick(seed: number, purpose: string, low: number, high: number) {
-  return low + seedIndex(keyedSeed(seed, purpose), high - low + 1);
+  return low + seedIndex(seedByCodePoint(seed, purpose), high - low + 1);
 }
 function sectionSeed(seed: number, section: Section) {
-  return mixSeed(section.key === null ? seed : keyedSeed(seed, section.key));
+  return mixSeed(
+    section.key === null ? seed : seedByCodePoint(seed, section.key),
+  );
 }
 
 // [LAW:one-source-of-truth] Work backwards from the shortest performance.
