@@ -58,6 +58,7 @@ import {
   type TargetRecording,
 } from "./record";
 import { readTextIfPresent } from "../utils/regular-text";
+import { musePluginStep, type HookInstall } from "./muse-plugin";
 import {
   changeInstallation,
   type Finish,
@@ -725,12 +726,19 @@ function installOptions(
 // (src/install/changes.ts). It configures every agent on this machine, or the
 // one its flag names, and each configured statusline identifies the host
 // bundle. Without an answer, the existing record survives.
+// What an install came to: what each statusline it configured runs, and
+// whether Muse was given its hook (null where it was not asked to be).
+export interface Installed {
+  readonly recordings: readonly TargetRecording[];
+  readonly museHook: HookInstall | null;
+}
+
 export async function install(
   args: readonly string[],
   bundle: string,
   world: RecordWorld,
   platform: NodeJS.Platform,
-): Promise<readonly TargetRecording[]> {
+): Promise<Installed> {
   const targets = installTargetsFor(world);
   const { force, alone } = installOptions(args, targets);
   return changeInstallation(world, async (changes) => {
@@ -755,6 +763,9 @@ export async function install(
       },
     );
     const record = recordingStep(null, planned, world, changes);
+    // Muse has no statusline to set; a whole install gives it its hook.
+    const museHook =
+      alone === null ? musePluginStep(world, dir, binPath, changes) : null;
 
     const { verify, register } = await prepareInstallation(
       bundle,
@@ -782,9 +793,12 @@ export async function install(
     // the user's files.
     return async () => {
       await verify();
-      const recording = await record();
+      const recordings = await record();
       await register();
-      return recording;
+      return {
+        recordings,
+        museHook: museHook === null ? null : await museHook(),
+      };
     };
   });
 }
@@ -798,8 +812,14 @@ export async function runInstall(
   platform: NodeJS.Platform,
 ): Promise<number> {
   process.stdout.write(`Installing cc-candybar ${PACKAGE_VERSION}…\n`);
-  const recordings = await install(args, bundle, world, platform);
-  const fails = recordingFails(recordings);
+  const { recordings, museHook } = await install(args, bundle, world, platform);
+  // [LAW:no-silent-failure] A Muse that was not given its hook draws no bar
+  // for a session nobody launched from candybar.
+  if (museHook?.kind === "failed")
+    process.stderr.write(
+      `Muse was not given its hook, so a Muse session started outside candybar draws no bar: ${museHook.reason}\n`,
+    );
+  const fails = recordingFails(recordings) || museHook?.kind === "failed";
 
   // [LAW:no-silent-failure] The staged runtime works either way; the verdict
   // is shown, and it never fails the install.

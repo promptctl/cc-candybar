@@ -607,3 +607,83 @@ test("an upgrade retains the approved window image and replaces its page; a chan
   expect(fs.statSync(helper).ino).not.toBe(previous);
   expect(fs.readFileSync(helper, "utf8")).toBe("a separately signed build");
 });
+
+// Muse draws no statusline, so a whole install gives it the plugin whose
+// session-start hook starts each Muse session's feeder (src/install/muse-plugin.ts).
+describe("giving Muse its hook", () => {
+  const museData = () => path.join(home, ".local", "share", "muse");
+  const pluginDir = () =>
+    path.join(path.dirname(path.dirname(stagedBin())), "muse-plugin");
+
+  // The muse commands install runs, each as its words.
+  function asked(w: RecordWorld) {
+    const commands: string[][] = [];
+    const world: RecordWorld = {
+      ...w,
+      launcher: {
+        launch: (opts) => {
+          if (opts.bin === "muse") commands.push([...opts.args]);
+          return w.launcher.launch(opts);
+        },
+      },
+    };
+    return { world, commands };
+  }
+
+  test("writes a plugin whose hook starts Muse's feeder from the staged entry, then installs and approves it", async () => {
+    fs.mkdirSync(museData(), { recursive: true });
+    const { world: w, commands } = asked(world().world);
+    const { museHook } = await install([], checkout("v1"), w, "darwin");
+    expect(museHook).toEqual({ kind: "installed" });
+    const manifest = JSON.parse(
+      fs.readFileSync(
+        path.join(pluginDir(), ".muse-plugin", "plugin.json"),
+        "utf8",
+      ),
+    );
+    expect(manifest.capabilities.hooks).toEqual([
+      {
+        id: "feed",
+        event: "SessionStart",
+        command: ["sh", "hooks/feed.sh"],
+        timeoutMs: 10_000,
+      },
+    ]);
+    expect(
+      fs.readFileSync(path.join(pluginDir(), "hooks", "feed.sh"), "utf8"),
+    ).toContain(`exec ${shellWord(stagedBin())} feed muse --for "$PPID"\n`);
+    expect(commands).toEqual([
+      ["plugins", "install", pluginDir(), "--scope", "user", "--json"],
+      ["plugins", "approve", "cc-candybar", "--json"],
+    ]);
+  });
+
+  // [LAW:no-silent-failure] Muse refusing the plugin is said, and fails the
+  // install's exit, while everything else the install did stands.
+  test("a muse command that fails leaves the rest of the install standing and says why", async () => {
+    fs.mkdirSync(museData(), { recursive: true });
+    const { world: w } = world({
+      muse: {
+        ok: false,
+        reason: "non-zero",
+        exitCode: 1,
+        stderr: "no such plugin scope",
+      },
+    });
+    const { museHook } = await install([], checkout("v1"), w, "darwin");
+    expect(museHook).toEqual({
+      kind: "failed",
+      reason: expect.stringContaining("no such plugin scope"),
+    });
+    expect(statusLineCommand()).toBe(shellWord(stagedBin()));
+    expect(readHostBundle(w.host)).toEqual({ kind: "ok", value: stagedDist() });
+  });
+
+  test("a machine without Muse is given no plugin and asks muse nothing", async () => {
+    const { world: w, commands } = asked(world().world);
+    const { museHook } = await install([], checkout("v1"), w, "darwin");
+    expect(museHook).toBeNull();
+    expect(commands).toEqual([]);
+    expect(fs.existsSync(pluginDir())).toBe(false);
+  });
+});

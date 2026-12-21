@@ -637,7 +637,7 @@ describe("Antigravity CLI installer and host-bundle recording", () => {
 
     const out = jest.spyOn(process.stdout, "write").mockReturnValue(true);
     try {
-      const recordings = await install(
+      const { recordings } = await install(
         [],
         fakeCheckout(root, "v1"),
         world,

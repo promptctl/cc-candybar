@@ -87,12 +87,16 @@ interface Reading {
   readonly state: MuseSessionState | typeof OVER;
 }
 
-const sessionsRootOf = (host: Host): string =>
+// Muse's own data directory, which holds its sessions; its presence says
+// Muse is on this machine (src/install/muse-plugin.ts).
+export const museDataDir = (host: Pick<Host, "env" | "home">): string =>
   path.join(
     host.env.XDG_DATA_HOME ?? path.join(host.home, ".local", "share"),
     "muse",
-    "sessions",
   );
+
+const sessionsRootOf = (host: Host): string =>
+  path.join(museDataDir(host), "sessions");
 
 // Where translated transcripts live: the feeder's own cache, one file per
 // Muse session, named by its session id.

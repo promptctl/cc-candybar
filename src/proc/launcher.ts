@@ -45,6 +45,9 @@ export const LAUNCH_CATEGORIES = [
   // Asking the statusline command which bundle its client runs
   // (src/install/record.ts), before the host bundle is recorded.
   "install.statusline",
+  // Handing Muse the plugin whose hook starts its feeder, and approving the
+  // hook (src/install/muse-plugin.ts).
+  "install.muse-plugin",
   "daemon-spawn",
   // A feeder candybar ships, started detached for an agent's process
   // (src/feeder/start.ts): once per session start of that agent.

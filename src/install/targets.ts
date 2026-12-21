@@ -219,8 +219,8 @@ export function antigravityInstallTarget(settingsFile: string): InstallTarget {
 }
 
 // [LAW:types-are-the-program] What install does for each registered agent:
-// the target it configures, or null for a feeder, which starts its own
-// client. Keyed by the registered ids, so the compiler asks for every
+// the statusline target it configures, or null for an agent that draws no
+// statusline (Muse is given a plugin instead, src/install/muse-plugin.ts). Keyed by the registered ids, so the compiler asks for every
 // agent's row and refuses one for an agent that is not registered. Written
 // in the order their statuslines are asked: the first that names a bundle
 // records it.
