@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "998801562458955100b21ecbed7f26b64534c501",
+      "timestamp": "2026-12-21T12:01:19.571Z",
+      "commits": [
+        {
+          "sha": "998801562458955100b21ecbed7f26b64534c501",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-21T11:59:13Z",
+          "message": "chore(release): set `package.json` to 1.307.3\n\n## [1.307.3](https://github.com/promptctl/cc-candybar/compare/v1.307.2...v1.307.3) (2026-12-21)\n\n### Performance Improvements\n\n* **window:** place native panels without per-session subprocesses ([#1211](https://github.com/promptctl/cc-candybar/issues/1211)) ([07a13d9](https://github.com/promptctl/cc-candybar/commit/07a13d985c27e9250cc132ff081ad69a2cbebfda))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1183",
       "ref": "refs/pull/1183/merge",
       "sha": "47a281b7ca05650910cbe0c36c5e047eaf4aa826",
@@ -76,21 +91,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-19T18:34:57-07:00",
           "message": "fix(motion): failures in the draw and the window say what went wrong\n\n- A NaN next-change fails the draw instead of reaching the window as\n  \"never changes\".\n- A webTrace whose target no webSignal names is a ⚠ warning.\n- Window measurement names the row and the disagreement in its\n  \"cannot paint\" warning, and a short DOM no longer throws.\n- A concealed run draws no underline, so the panel and the motion\n  picture agree.\n- Seeds reduce to a range through one helper, and the choreography\n  plan keeps rest paint as data and drops its unused origin.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "07a13d985c27e9250cc132ff081ad69a2cbebfda",
-      "timestamp": "2026-12-21T11:54:54.659Z",
-      "commits": [
-        {
-          "sha": "07a13d985c27e9250cc132ff081ad69a2cbebfda",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:52:47-07:00",
-          "message": "perf(window): place native panels without per-session subprocesses (#1211)\n\n* perf(window): place native panels from the shared tmux observation\n\n* docs: report the live panel run and distinguish cold startup"
         }
       ]
     },
