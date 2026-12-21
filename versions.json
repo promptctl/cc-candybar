@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1209",
+      "ref": "refs/pull/1209/merge",
+      "sha": "cc0ba317d233c19b1675b27e6c995988c2bd06f7",
+      "timestamp": "2026-12-21T11:46:29.107Z",
+      "commits": [
+        {
+          "sha": "cc0ba317d233c19b1675b27e6c995988c2bd06f7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T11:43:22Z",
+          "message": "Merge 2082032fe2c945e5ec1b81cff000e5ffc4c3a16e into 09fa004f8720a6d661a832d1b879b0da7d97ec14\n"
+        },
+        {
+          "sha": "2082032fe2c945e5ec1b81cff000e5ffc4c3a16e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:36:18-07:00",
+          "message": "fix(feeder): read the place's files as every process record is read, and settle every start\n\nReview pass 1 of the feeder found a second process lease written beside the\ndaemon's, and most of its defects came from that copy.\n\n- One reader of a file that names a process (src/proc/process-record.ts)\n  serves the daemon's socket lease and the feeder's lease, starts and\n  registrations; identities compare through sameProcess. A lease naming no\n  feeder (JSON null included) is replaced, and said, never a wedge.\n- A start file is named by its process's whole identity, so forgetting an\n  exited process never removes a start another process made under its pid.\n  A start naming no process is removed; a registration naming none holds\n  the place while the pid its name gives runs.\n- A refused hand-over is tried once per installed stamp, the daemon's own\n  stamps over the bundle and its record.\n- A start ends in an outcome and never rejects, and every start is logged.\n- The hook passes Muse's MUSE_PLUGIN_DATA_DIR as `--place`, and Muse's\n  definition owns the inverse of its place beside it. Muse's data directory\n  ignores a relative XDG_DATA_HOME, so install and a launch resolve one\n  environment to one directory. A refusal for a missing record names the\n  data directory it looked for.\n- `feed` parses strictly; shipped feeders' subcommands come from the\n  definitions that declare them.\n- Install says each agent it skips for not being here, and stops an agent's\n  plugin commands at the first that fails.\n- The pass says once a session it holds back for naming no workspace or\n  model, and a sessions root with no logs.\n"
+        },
+        {
+          "sha": "b94c5fb846ab3a97514ffed9b126a37782efb175",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:12:46-07:00",
+          "message": "test(install): run the interrupted installer's source with the version stamp\n\nInstall's Muse row writes the plugin manifest with the package version, so\nthe install modules read src/version.ts at load, which refuses to run\nunstamped. The sibling install-claim process test already preloads the stamp.\n"
+        },
+        {
+          "sha": "cec1529829eb1b4c074d795f206275896a074a81",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T03:45:40-07:00",
+          "message": "feat(feeder): start the Muse feeder from a launch or Muse's own hook, in install's recorded environment\n\nA shipped feeder is declared in its agent's definition. One feeder runs per\nMuse data directory, in a place Muse gives candybar's plugin; a launch and\nMuse's SessionStart hook (the plugin install writes and trusts) both make the\nsame start, and the feeder runs detached in the environment install recorded,\nholding the place by a lease ordered through the place's own state.\n"
+        },
+        {
+          "sha": "3ff309559387cd1a77f172b58f0fcd4a4236a733",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T03:22:09-07:00",
+          "message": "feat(launch): read a relayed report of a launched agent under its launch's environment\n\nA feeder's client reports the feeder's own environment, never its agent's,\nand the daemon runs a session's sources, clicks and tray launches in the\nenvironment its report carries. So every Node launch frame now says the\nenvironment its agent runs in (a new `environment` form of `launched`; the\nplain hold stays for the relaunch helper and earlier builds), the daemon keeps\nit on the standing launch in memory, and the render checkpoint reads a\nfeeder-relayed report of that agent's pid under it before resolving the\nrequest's own reference. A render's event says which environment it used.\n\nA tray window now takes TERM from tmux, the owner of the pane it opens, as it\ntakes TMUX and TMUX_PANE.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "09fa004f8720a6d661a832d1b879b0da7d97ec14",
@@ -56,35 +99,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T04:23:39-07:00",
           "message": "perf(window): place native panels from the shared tmux observation\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1209",
-      "ref": "refs/pull/1209/merge",
-      "sha": "9fece01104c7674a2ad5ea4a929ec0f3372f11ba",
-      "timestamp": "2026-12-21T11:12:35.069Z",
-      "commits": [
-        {
-          "sha": "9fece01104c7674a2ad5ea4a929ec0f3372f11ba",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:10:14-07:00",
-          "message": "Merge cec1529829eb1b4c074d795f206275896a074a81 into 9197ca9b08bc4f01b411f85ef01e40ba5fb0df78\n"
-        },
-        {
-          "sha": "cec1529829eb1b4c074d795f206275896a074a81",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T03:45:40-07:00",
-          "message": "feat(feeder): start the Muse feeder from a launch or Muse's own hook, in install's recorded environment\n\nA shipped feeder is declared in its agent's definition. One feeder runs per\nMuse data directory, in a place Muse gives candybar's plugin; a launch and\nMuse's SessionStart hook (the plugin install writes and trusts) both make the\nsame start, and the feeder runs detached in the environment install recorded,\nholding the place by a lease ordered through the place's own state.\n"
-        },
-        {
-          "sha": "3ff309559387cd1a77f172b58f0fcd4a4236a733",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T03:22:09-07:00",
-          "message": "feat(launch): read a relayed report of a launched agent under its launch's environment\n\nA feeder's client reports the feeder's own environment, never its agent's,\nand the daemon runs a session's sources, clicks and tray launches in the\nenvironment its report carries. So every Node launch frame now says the\nenvironment its agent runs in (a new `environment` form of `launched`; the\nplain hold stays for the relaunch helper and earlier builds), the daemon keeps\nit on the standing launch in memory, and the render checkpoint reads a\nfeeder-relayed report of that agent's pid under it before resolving the\nrequest's own reference. A render's event says which environment it used.\n\nA tray window now takes TERM from tmux, the owner of the pane it opens, as it\ntakes TMUX and TMUX_PANE.\n"
         }
       ]
     },
