@@ -2,31 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1206",
-      "ref": "refs/pull/1206/merge",
-      "sha": "5126b1d53995f866bf13f417d965c314a9d41695",
-      "timestamp": "2026-12-21T10:24:24.132Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "cea0ef800a681a395c5841f12674b61e0f1c9882",
+      "timestamp": "2026-12-21T10:28:16.784Z",
       "commits": [
         {
-          "sha": "5126b1d53995f866bf13f417d965c314a9d41695",
+          "sha": "cea0ef800a681a395c5841f12674b61e0f1c9882",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T03:22:20-07:00",
-          "message": "Merge 34180ee90c622096e16f79882b10f9ae5b6fc976 into 2802eb342116a02cccfe240029b0deba8ed3e5be\n"
-        },
-        {
-          "sha": "34180ee90c622096e16f79882b10f9ae5b6fc976",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T03:16:05-07:00",
-          "message": "test(install): run the packaged launcher directly in tests and benchmarks\n"
-        },
-        {
-          "sha": "f2e8d153866312a506662901461ec8a12d5c4367",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T03:11:34-07:00",
-          "message": "feat(install): deploy one per-user runtime from a commit or npm\n\nBoth installers publish the verified client, daemon, renderers, shell commands and Mac handler through one rollback journal. Let statusline commands verify the chosen build without selecting a second host. Build the checked-out commit away from files a legacy daemon could still be running.\n\nLit: candybar-normal-app-lx3m.3va\n"
+          "timestamp": "2026-12-21T03:26:38-07:00",
+          "message": "feat(install): deploy one per-user Candybar runtime from a commit or npm (#1206)\n\nPublish the verified CLI, native client, renderers and macOS helpers together. Deploy the checked-out commit through the same installer as npm, keeping the active runtime available if the build or install fails."
         }
       ]
     },
@@ -56,21 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T01:33:43-07:00",
           "message": "docs(motion): measure what a motion library can use in browsers and the bar's WebKit\n\nA capability matrix for the motion library, each cell tagged measured,\ntraced, documented or untested, with the probes that produced it.\n\n- A clean TypeScript consumer (Rapier 0.21 compat, WebGPU types) bundled\n  as split ESM and IIFE, run headless in Chrome and Playwright WebKit.\n- The same probe inside the packaged bar through the real renderer peer,\n  under the shipped CSP, with WebAssembly allowed, with workers allowed,\n  and with no CSP, so WebKit's file:// rules separate from our settings.\n- A WKWebView frame count in window placements nobody can see.\n\nOur CSP, bundle format, opaque panel and macOS floor are listed as\nchanges in our code, not platform limits.\n\nRefs candybar-physical-motion-hmcb.g3a\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "2802eb342116a02cccfe240029b0deba8ed3e5be",
-      "timestamp": "2026-12-21T08:17:20.176Z",
-      "commits": [
-        {
-          "sha": "2802eb342116a02cccfe240029b0deba8ed3e5be",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-21T08:14:16Z",
-          "message": "chore(release): set `package.json` to 1.305.2\n\n## [1.305.2](https://github.com/promptctl/cc-candybar/compare/v1.305.1...v1.305.2) (2026-12-21)\n\n### Performance Improvements\n\n* **webkit:** reuse unchanged statuslines and isolate renderer turns from panel paint ([#1204](https://github.com/promptctl/cc-candybar/issues/1204)) ([de2c814](https://github.com/promptctl/cc-candybar/commit/de2c814a40ec4f101548e64cdbf988569d5a836c))\n"
         }
       ]
     },
