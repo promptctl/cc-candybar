@@ -73,14 +73,6 @@ function fixture(binary = "/fixture/tmux") {
           panes.set("%8", `321 /bin/sh -c "${printed}" ${owner} ${instance}`);
           return ok("%8\n");
         }
-        case "list-panes":
-          expect(cmd!.at(-1)).toBe(
-            "#{pane_id} #{pane_pid} #{pane_start_command}",
-          );
-          expect(cmd![3]).toContain("pane_start_command");
-          return ok(
-            Array.from(panes, ([id, data]) => id + " " + data).join("\n"),
-          );
         case "if-shell": {
           const [, flag, t, id, condition, kill, miss] = cmd!;
           expect([flag, t, kill, miss]).toEqual([
@@ -103,7 +95,12 @@ function fixture(binary = "/fixture/tmux") {
     },
   };
   return {
-    edge: () => productionBarPaneEdge(launcher),
+    edge: () => productionBarPaneEdge(launcher, {
+      async managed(hint) {
+        if (hint.server !== source.server) throw Error(SERVER_REPLACED);
+        return Array.from(panes, ([id, data]) => id + " " + data).join("\n");
+      },
+    }),
     panes,
     split: () => split,
   };

@@ -31,7 +31,7 @@ function observed() {
   const lost: ObservationLoss[] = [];
   const logged: string[] = [];
   const timers = handTimers();
-  const { close, readEarly } = productionTmuxServerObserver(
+  const observer = productionTmuxServerObserver(
     {
       clock: timers.clock,
       launchChannel: (given) => {
@@ -42,13 +42,15 @@ function observed() {
     (_level, line) => {
       logged.push(line);
     },
-  ).observe("/tmp/tmux-1/default", FORMAT, {
+  );
+  const { close, readEarly } = observer.observe("/tmp/tmux-1/default", FORMAT, {
     snapshot: (raw) => snapshots.push(raw),
     lost: (why) => lost.push(why),
   });
   const say = (...lines: string[]) =>
     opts.heard.stdout(lines.map((line) => line + "\n").join(""));
   return {
+    observer,
     opts,
     write,
     end,
@@ -101,10 +103,12 @@ test("one control client per server, which moves no size, takes no pane output a
     "-C",
     "attach-session",
     "-E",
+    "-t",
+    ":",
     "-f",
     "ignore-size,no-output,no-detach-on-destroy,new-layouts",
   ]);
-  expect(opts.envOverlay).toEqual({ TMUX: null });
+  expect(opts.envOverlay).toEqual({ TMUX: null, TMUX_PANE: null });
   expect(write.mock.calls).toEqual([[SUBSCRIBE]]);
 });
 
@@ -201,4 +205,62 @@ test("closing the observation ends the client, which reports nothing more", asyn
   await finish(OK);
   expect(snapshots).toEqual([]);
   expect(lost).toEqual([]);
+});
+
+const pane = {
+  socket: "/tmp/tmux-1/default",
+  server: 7,
+  pane: "%2",
+  truecolor: null,
+};
+test("a name, a focus change and empty discovery each receive their own replies", async () => {
+  const { observer, say, lost, snapshots, timers, close } = observed();
+  const name = observer.name(pane);
+  say("%begin 1 1 0", "%end 1 1 0", "%session-window-changed $0 @3");
+  const discovery = observer.managed(pane, "candybar-pane-test");
+  say(
+    "%begin 1 2 1",
+    "%end 1 2 1",
+    "%begin 1 3 1",
+    "Q 7 %2 %work",
+    "%end 1 3 1",
+    "%begin 1 4 1",
+    READ,
+    "%end 1 4 1",
+    "%begin 1 5 1",
+    "%end 1 5 1",
+    "%begin 1 6 1",
+    "%end 1 6 1",
+  );
+  expect(await name).toBe("%work");
+  expect(await discovery).toBe("");
+  expect(snapshots).toEqual([READ]);
+  const refused = observer.managed(pane, "candybar-pane-test");
+  say("%begin 1 7 1", "permission denied", "%error 1 7 1");
+  await expect(refused).rejects.toThrow("permission denied");
+  expect(lost).toEqual([]);
+  expect(timers.due()).toEqual([]);
+  close();
+});
+
+test("a stalled or disconnected client fails every outstanding read and cancels their deadlines", async () => {
+  const { observer, opts, timers, end, lost, say } = observed();
+  const name = observer.name(pane);
+  const discovery = observer.managed(pane, "candybar-pane-test");
+  timers.fire();
+  say("%begin 1 3 1", "Q 7 %2 late", "%end 1 3 1");
+  await expect(name).rejects.toThrow("timed out");
+  await expect(discovery).rejects.toThrow("timed out");
+  expect(end).toHaveBeenCalledTimes(1);
+  expect(lost).toHaveLength(1);
+  expect(opts.signal?.aborted).toBe(true);
+  expect(timers.due()).toEqual([]);
+});
+
+test("a client exit during discovery cannot be mistaken for an empty pane list", async () => {
+  const { observer, finish, timers } = observed();
+  const discovery = observer.managed(pane, "candybar-pane-test");
+  await finish(OK);
+  await expect(discovery).rejects.toThrow("ended");
+  expect(timers.due()).toEqual([]);
 });

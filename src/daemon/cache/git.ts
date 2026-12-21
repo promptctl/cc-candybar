@@ -42,7 +42,12 @@ import {
   type Lane,
   type Readable,
 } from "../../utils/reading";
-import type { References, Release } from "../../utils/references";
+import {
+  forKey,
+  type CommandReferences,
+  type References,
+  type Release,
+} from "../../utils/references";
 import type { GitCacheStats } from "../foundations/stats-snapshot";
 
 // Logger callable for cache refresh / eviction events.
@@ -469,7 +474,7 @@ export class GitDataProvider {
   // bar shows. So its caller reports none. A declaration that THROWS is a bug
   // neither saw, reported by the view's declaration (declareLanes).
   declare(
-    references: References | "cached",
+    commands: CommandReferences,
     workingDir: string,
     projectDir?: string,
   ): Lane<GitInfo> {
@@ -478,6 +483,7 @@ export class GitDataProvider {
     if (dir.kind !== "ok") return settledLane(dir);
     // A first draw can show a shared repo and its PR. Taking a reference
     // here would also queue any reads owed since the last watch event.
+    const references = forKey(commands, referenceKey(dir.value));
     if (references === "cached") {
       const cached = this.repos.get(dir.value);
       return {

@@ -52,10 +52,10 @@ test("a reported process confirms only its own private pane, and a new session o
       };
     }),
   );
-  const terminal = kernelFor(path.resolve("dist/index.mjs"))?.terminal;
+  const kernel = kernelFor(path.resolve("dist/index.mjs"));
   const launch = jest.fn(processLauncher.launch);
   const authority = new TmuxSourceAuthority({
-    ...createTmuxSourceEdges({ clock: processLauncher.clock, launch }, terminal),
+    ...createTmuxSourceEdges({ clock: processLauncher.clock, launch }, kernel),
     confirmed,
     log: () => {},
   });
@@ -68,6 +68,13 @@ test("a reported process confirms only its own private pane, and a new session o
     }
     const [a, b] = targets;
     const pid = a!.pid;
+    if (process.platform === "linux") {
+      const live = a!.tty;
+      const table = await kernel!.terminals!(
+        new Set(["/dev/pts/999999999", live]),
+      );
+      expect(table.get(live)?.get(pid)?.pid).toBe(pid);
+    }
     // The one bar: the named process stands in this pane's foreground.
     await authority.report(a!.source, { sid: first, pid });
     expect(authority.session(a!.source)).toBe(first);
@@ -85,7 +92,7 @@ test("a reported process confirms only its own private pane, and a new session o
     // as after a /clear: no record is read and nothing is watched.
     await authority.report(a!.source, { sid: next, pid });
     await handoff.promise;
-    if (terminal) expect(launch).not.toHaveBeenCalled();
+    if (kernel) expect(launch).not.toHaveBeenCalled();
     expect(authority.session(a!.source)).toBe(next);
   } finally {
     authority.close();

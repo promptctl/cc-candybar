@@ -1,5 +1,3 @@
-import { RefreshLedger } from "../../src/utils/refresh-ledger";
-import { TmuxService } from "../../src/daemon/cache/tmux";
 import { productionClaudeInputEdge } from "../../src/claude-input/edge";
 import { parseSlashLine } from "../../src/claude-input/slash-line";
 import { typeInPane } from "../../src/claude-input/typing";
@@ -12,12 +10,8 @@ import {
 } from "../../src/proc/launcher";
 import { runTmuxAsync, type Commands } from "../../src/proc/tmux";
 import { SERVER_REPLACED, type TmuxHint } from "../../src/tmux-hint";
-import { References } from "../../src/utils/references";
-import { laneOutcome } from "../helpers/answered";
-import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { unscriptedLauncher } from "../helpers/scripted-launcher";
 import { tmuxCall } from "../helpers/tmux-guard";
-import { atTestEnd } from "../helpers/test-end";
 
 // Both generations own %0 at the same socket. Only the generation named
 // by the actual command may act; an unexpected operation fails the case.
@@ -138,24 +132,5 @@ describe("a hint's pane on a server that replaced its own", () => {
     expect(accepted).toEqual([]);
     // The server the hint names is read.
     expect(await edge.read(second)).toMatchObject({ kind: "screen" });
-  });
-
-  test("the session name of a pane of the first server reads nothing from the second", async () => {
-    const { first, second, launcher } = twoServers();
-    const names = new TmuxService({
-      ledger: new RefreshLedger(),
-      launcher,
-      clock: systemTimekeeper,
-    });
-    atTestEnd("the session names", () => names.close());
-    const references = new References();
-    expect(await laneOutcome(names.declare(references, first), "the tmux server name for the first server")).toMatchObject({
-      kind: "failed",
-      reason: expect.stringContaining(SERVER_REPLACED),
-    });
-    expect(await laneOutcome(names.declare(references, second), "the tmux server name for the second server")).toEqual({
-      kind: "ok",
-      value: "bar",
-    });
   });
 });

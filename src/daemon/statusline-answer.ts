@@ -244,6 +244,9 @@ export async function answerStatusline(
   id: RequestId,
   arrival: Arrival,
   recipient: {
+    // A newer accepted request may already own the session when this
+    // client's slower body finishes arriving.
+    readonly latest?: CheckedRenderRequest | null;
     // When the client hangs up, on the monotonic clock; nothing for a client
     // that states no deadline.
     readonly clientEndsAt: number | null;
@@ -256,7 +259,13 @@ export async function answerStatusline(
   selectedAfterContext: SelectedAfterContext,
   poll?: PollTrace,
 ): Promise<StatuslineAnswer> {
-  const { req, error: checkoutError } = located(request, locate);
+  // [LAW:one-source-of-truth] Use the same session request as the book and
+  // feeds for both the collector and renderer subscriptions. The waiting
+  // client's own deadline, output encoding and printing pane stay its own.
+  const { req, error: checkoutError } = located(
+    recipient.latest ?? request,
+    locate,
+  );
   const session = req.sighting.sessionId;
   // [LAW:single-enforcer] Each present a turn returned is settled once,
   // whichever path ends the request: a renderer is owed one `effect-done`
@@ -437,7 +446,7 @@ export async function answerStatusline(
           ? "-"
           : `${Math.round(recipient.clientEndsAt - clock.monotonic())}ms`;
       noteFacts(facts, {
-        deadline: `${req.deadline.kind}:${leftUntilClient}`,
+        deadline: `${request.deadline.kind}:${leftUntilClient}`,
       });
       ending = await drawOnce();
       noteFacts(facts, { ended: ending.kind });
@@ -505,7 +514,7 @@ export async function answerStatusline(
     // [LAW:single-enforcer] claudePane decides the pane. An answer prints in it only
     // as ANSI, so the encoding is the one condition added here, and the marks and the
     // early read both take the pane from this line.
-    const pane = req.encoding === "ansi" ? claudePane(req) : null;
+    const pane = request.encoding === "ansi" ? claudePane(request) : null;
     let resp: Response;
     let rows: number;
     try {
@@ -516,7 +525,7 @@ export async function answerStatusline(
       // marks, so a frame drawn anywhere else goes out unmarked.
       const printed = pane ? markStatusline(frame, "poll") : frame;
       rows = printed.rows.length;
-      resp = RENDER_ANSWERS[req.encoding](printed);
+      resp = RENDER_ANSWERS[request.encoding](printed);
     } catch (e) {
       const failure = failureOf(e);
       done(`encoding its frame threw: ${failure.message}`);

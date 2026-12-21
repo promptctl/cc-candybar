@@ -18,6 +18,7 @@
 // lifetime: a session idle across a whole sweep, with no open feed and no
 // turn in flight, is retired, and its record goes once the retire settles.
 
+import { paneHint } from "../tmux-hint.js";
 import { inspect } from "node:util";
 import {
   compareStructural,
@@ -37,6 +38,7 @@ import {
 } from "../facts/world-state.js";
 import {
   type Subscription,
+  type RequestId,
   type Subscriptions,
 } from "../renderer-interface/interface.js";
 import type { Timekeeper } from "../time.js";
@@ -275,33 +277,56 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
 
   constructor(private readonly deps: CollectorDeps) {}
 
-  // [LAW:single-enforcer] A session's first polls can overlap. Start its
-  // command reads after a reply reaches a client, or after the last attempt
-  // ends if all clients went away. A launch's explicit warmup has no poll.
-  private readonly starting = new Map<SessionId, { polls: number }>();
+  // [LAW:no-ambient-temporal-coupling] A changed request can introduce
+  // commands just as the first one can. A late delivery of the old request
+  // cannot start the new one's reads. If everyone hangs up, the last attempt
+  // still releases the latest demand. An explicit warmup has no poll.
+  private readonly polls = new Map<
+    SessionId,
+    {
+      count: number;
+      latest: number;
+      // A first request holds no placement. A move keeps the released
+      // placement visible to other sessions sharing the window list.
+      placement?: { previous: Context | null };
+      deferred: boolean;
+    }
+  >();
 
-  startingSession(session: SessionId): boolean {
-    return this.starting.has(session);
+  pendingPlacement(session: SessionId) {
+    return this.polls.get(session)?.placement;
   }
 
-  beginPoll(session: SessionId): ((delivered: boolean) => void) | undefined {
-    let first = this.starting.get(session);
-    if (!first) {
-      if (this.records.get(session)?.phase.kind === "live") return;
-      first = { polls: 0 };
-      this.starting.set(session, first);
+  beginPoll(context: Context, order: RequestId): (delivered: boolean) => void {
+    const session = context.sighting.sessionId;
+    const phase = this.records.get(session)?.phase;
+    const poll = this.polls.get(session) ?? {
+      count: 0,
+      latest: 0,
+      deferred: false,
+    };
+    const socket = paneHint(context.hints.tmux)?.socket;
+    if (!poll.placement) {
+      if (phase?.kind !== "live") poll.placement = { previous: null };
+      else if (socket !== undefined) {
+        const previous = phase.declared.get().context;
+        if (socket !== paneHint(previous.hints.tmux)?.socket)
+          poll.placement = { previous };
+      }
     }
-    first.polls++;
+    poll.count++;
+    // The socket accept order is also the order used by frameFeeds.note.
+    // A slower body arriving last cannot release a newer placement.
+    poll.latest = Math.max(poll.latest, order);
+    this.polls.set(session, poll);
     return (delivered) => {
-      if (this.starting.get(session) !== first) return;
-      if (--first.polls > 0 && !delivered) return;
-      this.starting.delete(session);
+      if (this.polls.get(session) !== poll) return;
+      if (--poll.count > 0 && (!delivered || order !== poll.latest)) return;
+      this.polls.delete(session);
       const record = this.records.get(session);
       if (record?.phase.kind !== "live") return;
-      // [LAW:no-ambient-temporal-coupling] Use the newest request and the
-      // subscriptions its renderer actually chose, including a config reload.
-      runInAction(() => this.redeclare(record));
-      this.deps.commandsReady?.(session);
+      if (poll.deferred) runInAction(() => this.redeclare(record));
+      if (poll.placement) this.deps.commandsReady?.(session);
     };
   }
 
@@ -509,7 +534,7 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
     for (const { phase } of this.records.values())
       if (phase.kind === "live") release(phase);
     runInAction(() => this.records.clear());
-    this.starting.clear();
+    this.polls.clear();
     this.lifetimes.clear();
   }
 
@@ -661,6 +686,7 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
     references: References,
   ): Declared<Context> {
     const sid = JSON.stringify(session);
+    const poll = this.polls.get(session);
     try {
       const {
         result: { lanes, faults },
@@ -672,7 +698,11 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
           references,
           locatorOf(request),
           subscriptions,
-          this.startingSession(session) ? "cached" : references,
+          poll
+            ? references.deferNew(() => {
+                poll.deferred = true;
+              })
+            : references,
         ),
       );
       for (const fault of faults)
@@ -779,7 +809,7 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
   // from the retiring period this retire began: a record a request revived,
   // or one retired again since, is not this retire's to remove.
   private retire(record: SessionRecord<Context>, live: Live<Context>): void {
-    this.starting.delete(record.session);
+    this.polls.delete(record.session);
     release(live);
     const retiring = { kind: "retiring" } as const;
     runInAction(() => (record.phase = retiring));

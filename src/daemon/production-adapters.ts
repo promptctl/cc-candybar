@@ -69,8 +69,7 @@ export function productionAdapters(
     claudeInput: productionClaudeInputEdge,
     barPaneEdge: productionBarPaneEdge,
     tmuxObserver: productionTmuxServerObserver,
-    tmuxSourceEdges: (launcher) =>
-      createTmuxSourceEdges(launcher, kernel?.terminal),
+    tmuxSourceEdges: (launcher) => createTmuxSourceEdges(launcher, kernel),
     nativeWindowSupported: process.platform === "darwin",
     limits: ({ startedAtMs, exit, launcher, log }) =>
       realLimitsDeps(startedAtMs, exit, {

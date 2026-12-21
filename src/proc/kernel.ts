@@ -1,5 +1,5 @@
 import { statSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import { macBinary, PROCESS_READER } from "../install/platforms.js";
 
 interface ProcessInfo {
@@ -23,6 +23,9 @@ interface DarwinReader {
 export interface Kernel {
   info(pid: number): ProcessInfo | Promise<ProcessInfo>;
   readonly footprint?: () => number;
+  readonly terminals?: (
+    ttys: ReadonlySet<string>,
+  ) => Promise<Map<string, Map<number, TerminalProcess>>>;
   readonly terminal?: (
     tty: string,
     capacity: number,
@@ -31,17 +34,75 @@ export interface Kernel {
 
 // Linux /proc/<pid>/stat names can contain spaces and closing parentheses.
 // After the final ')' the first word is field 3. Start ticks are field 22.
+const linuxFields = (record: string) =>
+  record.slice(record.lastIndexOf(")") + 2).split(" ");
+
 export function linuxInfo(
   stat: string,
   boot: number,
   frequency: number,
 ): ProcessInfo {
-  const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+  const fields = linuxFields(stat);
   const parent = Number(fields[1]);
   const start = boot + Math.floor(Number(fields[19]) / frequency);
   if (!Number.isSafeInteger(parent) || !Number.isSafeInteger(start))
     throw new Error("Incomplete Linux process record");
   return { parent, start };
+}
+
+// tty_nr is the controlling device's signed 32-bit representation. Match
+// its bits against st_rdev so aliases of a terminal have the same identity.
+export function linuxTerminalProcess(pid: number, record: string) {
+  const fields = linuxFields(record);
+  const parent = Number(fields[1]),
+    group = Number(fields[2]);
+  const tty = Number(fields[4]),
+    foreground = Number(fields[5]);
+  if (![parent, group, tty, foreground].every(Number.isSafeInteger))
+    throw new Error("Incomplete Linux terminal record");
+  return { device: tty >>> 0, member: { pid, parent, group, foreground } };
+}
+
+// A process can exit or a pane close while a batch is being collected.
+function vanished(error: unknown): undefined {
+  const code = (error as NodeJS.ErrnoException).code;
+  if (code === "ENOENT" || code === "ESRCH") return;
+  throw error;
+}
+
+// [LAW:effects-at-boundaries] A scan opens a bounded number of files at a
+// time, however many processes are running. A pid may exit between readdir
+// and readFile. Any other error leaves this scan unable to confirm a claim.
+async function linuxTerminals(ttys: ReadonlySet<string>) {
+  const devices = new Map<number, Map<number, TerminalProcess>>();
+  const terminals = new Map<string, Map<number, TerminalProcess>>();
+  for (const tty of ttys) {
+    const file = await stat(tty).catch(vanished);
+    if (!file) continue;
+    if (!file.isCharacterDevice()) throw new Error("Not a terminal device");
+    const members =
+      devices.get(file.rdev) ?? new Map<number, TerminalProcess>();
+    devices.set(file.rdev, members);
+    terminals.set(tty, members);
+  }
+  const pids = (await readdir("/proc")).filter((entry) => /^\d+$/.test(entry));
+  async function collect(pid: string) {
+    const record = await readFile(`/proc/${pid}/stat`, "utf8").catch(
+      (error: NodeJS.ErrnoException) => {
+        // hidepid=1 lists other users' pids but denies their records. A
+        // missing ancestor still breaks the required chain to the pane root.
+        if (error.code === "EACCES" || error.code === "EPERM") return;
+        return vanished(error);
+      },
+    );
+    if (record === undefined) return;
+    const { device, member } = linuxTerminalProcess(Number(pid), record);
+    devices.get(device)?.set(member.pid, member);
+  }
+  const batch = 16;
+  for (let i = 0; i < pids.length; i += batch)
+    await Promise.all(pids.slice(i, i + batch).map(collect));
+  return terminals;
 }
 
 // The supported Linux targets are 64-bit little-endian. AT_CLKTCK (17)
@@ -71,6 +132,7 @@ export function kernelFor(bundle: string): Kernel | undefined {
   ) {
     let clock: ReturnType<typeof linuxClock> | undefined;
     return {
+      terminals: linuxTerminals,
       async info(pid) {
         const { boot, frequency } = await (clock ??= linuxClock());
         return linuxInfo(

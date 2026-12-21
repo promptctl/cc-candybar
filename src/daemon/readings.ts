@@ -41,7 +41,7 @@ import type { AutoCompactWindow } from "../segments/autocompact.js";
 import { agentOf } from "../agents/registry.js";
 import type { SessionSighting } from "./foundations/session-sighting.js";
 import type { GitDataProvider } from "./cache/git.js";
-import type { References } from "../utils/references.js";
+import type { CommandReferences, References } from "../utils/references.js";
 import type { RefreshFaults } from "./refresh-faults.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { ManagedStorage } from "./cache/managed-storage.js";
@@ -289,7 +289,7 @@ export function declareLanes(
   references: References,
   facts: Locator,
   sources: Subscribed,
-  commands: References | "cached" = references,
+  commands: CommandReferences = references,
 ): Declaration {
   const { environment } = facts;
   const pane = paneHint(facts.hints.tmux);

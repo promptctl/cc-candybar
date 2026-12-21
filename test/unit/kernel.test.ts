@@ -1,5 +1,9 @@
 import { startToken } from "../../src/proc/process-fingerprint";
-import { clockTicks, linuxInfo } from "../../src/proc/kernel";
+import {
+  clockTicks,
+  linuxInfo,
+  linuxTerminalProcess,
+} from "../../src/proc/kernel";
 
 test("the legacy timestamp uses a space before a single-digit day and UTC", () => {
   expect(startToken(Date.UTC(2026, 6, 9, 5, 4, 25) / 1000)).toBe(
@@ -28,4 +32,16 @@ test("Linux reads the parent and truncates start ticks after a name containing p
   });
   expect(() => linuxInfo("71 (task) S 53", 1000, 100)).toThrow("Incomplete");
   expect(() => clockTicks(Buffer.alloc(16))).toThrow("AT_CLKTCK");
+});
+
+test("Linux terminal membership comes from the controlling device and foreground group", () => {
+  expect(
+    linuxTerminalProcess(103, "103 (job ) 1) S 45 81 34 34818 81 0"),
+  ).toEqual({
+    device: 34818,
+    member: { pid: 103, parent: 45, group: 81, foreground: 81 },
+  });
+  expect(() => linuxTerminalProcess(103, "103 (job) S 45")).toThrow(
+    "Incomplete",
+  );
 });

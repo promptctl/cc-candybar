@@ -1,3 +1,4 @@
+import { noTmuxReads } from "../helpers/tmux-reads";
 import { span, type Span } from "../../src/proc/launcher";
 import { QUIET_OBSERVERS } from "../helpers/quiet-observers";
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
@@ -235,7 +236,7 @@ function rig(launch: Launcher["launch"] = processLauncher.launch): Rig {
     logger: log,
   });
   const ledger = new RefreshLedger(log);
-  const providers = createPayloadProviders({
+  const providers = createPayloadProviders({ tmux: noTmuxReads,
     parser: inProcessParser(),
     timeZone: SAMPLE_REGION.timeZone,
     prices: settledPrices,

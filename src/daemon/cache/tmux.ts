@@ -1,8 +1,7 @@
-import type { Launcher } from "../../proc/launcher";
-import { runTmuxAsync } from "../../proc/tmux";
+import type { TmuxReads } from "../tmux-server-observer.js";
 import { paneKey, type TmuxHint } from "../../tmux-hint";
 import type { Timekeeper } from "../../time";
-import type { References } from "../../utils/references";
+import { forKey, type CommandReferences } from "../../utils/references";
 import {
   KeyedSource,
   NO_WATCH,
@@ -29,28 +28,27 @@ const MAX_ENTRIES = 64;
 // TMUX/TMUX_PANE answer for whichever shell spawned it and are never read here
 // (brandon-tmux-tk7).
 //
-// [LAW:single-enforcer] One owner of the readings and of the one tmux
-// invocation a pane may have in flight (brandon-unfiled-3248.8ro6, step 1): a
-// render takes the stored name, and only a pane never asked about waits on
-// tmux. A pane is asked again on its period only while a home references it, so a
-// pane whose Claude Code exited costs no spawn once no render reads it
-// (src/utils/references.ts).
+// [LAW:single-enforcer] One in-flight read per pane, sharing the server
+// connection with visibility and other panes for the life of the reference.
 export class TmuxService {
   private readonly names: KeyedSource<TmuxHint, string>;
 
+  private readonly tmux: Pick<TmuxReads, "name" | "retain">;
+
   constructor(opts: {
-    readonly launcher: Launcher;
+    readonly tmux: Pick<TmuxReads, "name" | "retain">;
     // [LAW:effects-at-boundaries] Times each refresh and arms each pane's period.
     readonly clock: Pick<Timekeeper, "monotonic" | "after" | "detach">;
     readonly ledger: RefreshLedger;
   }) {
+    this.tmux = opts.tmux;
     this.names = new KeyedSource<TmuxHint, string>({
       name: "tmux",
       scope: "pane",
       keyOf: paneKey,
       fields: (hint) =>
         `pane=${valueOf(hint.pane)} server=${hint.server} socket=${valueOf(hint.socket)}`,
-      read: (hint) => askSessionName(opts.launcher, hint),
+      read: (hint) => askSessionName(opts.tmux, hint),
       every: () => ({ okMs: NAME_PERIOD_MS, failedMs: NAME_PERIOD_MS }),
       watch: NO_WATCH,
       maxEntries: MAX_ENTRIES,
@@ -68,7 +66,11 @@ export class TmuxService {
   // [LAW:types-are-the-program] Takes the pane to ask about. "Not in tmux" is
   // the caller's fact (the hint is null), so there is no pane-less call to
   // answer.
-  declare(references: References | "cached", hint: TmuxHint): Lane<string> {
+  declare(references: CommandReferences, hint: TmuxHint): Lane<string> {
+    const socket = "tmux-socket:" + hint.socket;
+    const owner = forKey(references, socket);
+    if (owner !== "cached")
+      owner.take(socket, () => this.tmux.retain(hint.socket));
     return this.names.declare(references, hint);
   }
 
@@ -82,13 +84,13 @@ export class TmuxService {
 }
 
 async function askSessionName(
-  launcher: Launcher,
+  tmux: Pick<TmuxReads, "name">,
   hint: TmuxHint,
 ): Promise<Outcome<string>> {
-  const run = await runTmuxAsync(launcher, hint, "tmux", [
-    ["display-message", "-p", "-t", hint.pane, "#S"],
-  ]);
-  if (run.kind !== "ok") return failed(run.reason, "read");
-  const name = run.stdout.trim();
-  return name ? ok(name) : ABSENT;
+  try {
+    const name = (await tmux.name(hint)).trim();
+    return name ? ok(name) : ABSENT;
+  } catch (error) {
+    return failed(String(error), "read");
+  }
 }

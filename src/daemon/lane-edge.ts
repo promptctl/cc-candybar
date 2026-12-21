@@ -1,3 +1,4 @@
+import type { TmuxReads } from "./tmux-server-observer.js";
 import { barPaneArgv } from "../bar-pane/args.js";
 import { INSTANCE } from "./pane-subscription.js";
 import { PANE_ID } from "../tmux-hint.js";
@@ -21,7 +22,10 @@ function owner(source: TmuxHint, host: BarPaneHost): string {
   );
 }
 
-export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
+export function productionBarPaneEdge(
+  launcher: Launcher,
+  tmux: Pick<TmuxReads, "managed">,
+): BarPaneEdge {
   // [LAW:single-enforcer] Every call is made on the server the source's hint
   // names; the runner refuses one that finds another at the socket.
   const run = async (source: TmuxHint, commands: Commands) => {
@@ -32,16 +36,7 @@ export function productionBarPaneEdge(launcher: Launcher): BarPaneEdge {
   return {
     async find(source, host) {
       const marker = owner(source, host);
-      const text = await run(source, [
-        [
-          "list-panes",
-          "-a",
-          "-f",
-          `#{m:*${marker} *,#{pane_start_command}}`,
-          "-F",
-          "#{pane_id} #{pane_pid} #{pane_start_command}",
-        ],
-      ]);
+      const text = await tmux.managed(source, marker);
       const prefix = PRINTED_GATE + marker + " ";
       const found = new Map<string, ManagedPane>();
       const rows = text.trimEnd();

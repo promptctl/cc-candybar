@@ -1,3 +1,4 @@
+import { noTmuxReads } from "../helpers/tmux-reads";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { logLines } from "../../scripts/lib/daemon/log";
@@ -82,6 +83,7 @@ test("a statusline Claude takes in a followed pane asks its tmux server for an e
     clock,
     nativeWindowSupported: true,
     tmuxObserver: () => ({
+      ...noTmuxReads,
       observe(observedSocket) {
         observed.add(observedSocket);
         return { readEarly, close() {} };

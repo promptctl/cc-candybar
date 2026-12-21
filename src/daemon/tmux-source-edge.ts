@@ -94,9 +94,9 @@ function foregroundOn(
 
 export function createTmuxSourceEdges(
   launcher: Pick<Launcher, "launch" | "clock">,
-  terminal?: Kernel["terminal"],
+  kernel?: Pick<Kernel, "terminal" | "terminals">,
 ): SourceEdges {
-  // [LAW:no-ambient-temporal-coupling] On hosts without a native reader,
+  // [LAW:no-ambient-temporal-coupling] For whole-table readers,
   // collect requests until the 75 ms window and the previous scan both
   // end. A group seals before launch, so no later check inherits old data.
   const scans = new KeyedSerialQueue(
@@ -104,12 +104,17 @@ export function createTmuxSourceEdges(
     () => "foreground scan",
   );
   let pending: Promise<Processes> | undefined;
+  let ttys = new Set<string>();
   async function read(): Promise<Processes> {
     await sleep(launcher.clock, "collect pane foreground checks", 75);
-    return scans.run("ps", scan);
+    return scans.run("foreground", scan);
   }
   async function scan(): Promise<Processes> {
     pending = undefined;
+    const requested = ttys;
+    ttys = new Set();
+    if (kernel?.terminals)
+      return { ok: true, terminals: await kernel.terminals(requested) };
     const result = await launcher.launch({
       ...OWNER_CONTEXT,
       bin: "ps",
@@ -122,12 +127,13 @@ export function createTmuxSourceEdges(
       : { ok: false, reason: `source tty lookup failed: ${result.reason}` };
   }
   async function foregroundOf(pane: PaneProcess): Promise<Foreground> {
-    if (!terminal) {
-      pending ??= read();
-      return foregroundMembers(pane, await pending);
-    }
     try {
-      const rows = terminal(pane.tty, MAX_TTY_PROCESSES + 1);
+      if (!kernel?.terminal) {
+        ttys.add(pane.tty);
+        pending ??= read();
+        return foregroundMembers(pane, await pending);
+      }
+      const rows = kernel.terminal(pane.tty, MAX_TTY_PROCESSES + 1);
       return foregroundOn(pane, new Map(rows.map((row) => [row.pid, row])));
     } catch (error) {
       return {

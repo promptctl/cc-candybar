@@ -727,7 +727,7 @@ const replyToRender = async (
       // [LAW:one-source-of-truth] Its answer is its own client's, drawn for
       // a request and never pushed: its `encoding` says how that answer is
       // spelled, and no feed reads it (src/daemon/frame-feed.ts).
-      finishPoll = parts.collector.beginPoll(checked.req.sighting.sessionId);
+      finishPoll = parts.collector.beginPoll(checked.req, order);
       const sessionArrival = takeUp(parts, checked, order);
       const clientEndsAt = clientEndsOf(checked.req.deadline, arrival);
       const trace = new PollTrace(
@@ -758,6 +758,7 @@ const replyToRender = async (
         order,
         sessionArrival,
         {
+          latest: parts.frameFeeds.latest(checked.req.sighting.sessionId),
           clientEndsAt,
           // [LAW:no-ambient-temporal-coupling] Loss of the only recipient
           // comes from the connection's phase or its reply deadline.
