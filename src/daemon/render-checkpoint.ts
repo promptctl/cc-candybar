@@ -148,8 +148,9 @@ declare const VERIFIED_RENDER: unique symbol;
 
 // [LAW:types-are-the-program][LAW:parse-dont-validate] One stamped result
 // pairing a checked render request with the session environment registered
-// alongside it. Only checkRenderRequest constructs it, so a caller cannot
-// pair one session's request with another session's environment.
+// alongside it. Only checkRenderRequest and checkBirth construct it, so a
+// caller cannot pair one session's request with another session's
+// environment.
 export interface VerifiedRender {
   readonly ok: true;
   readonly req: CheckedRenderRequest;
@@ -580,15 +581,23 @@ function checkBirth(
     return {
       problem: `launch 'sessionId' is not a string: ${JSON.stringify(offered)}`,
     };
-  const born =
-    birthOf(launchable.launch.birth, offered)?.sessionOf(pid) ?? null;
+  const refused = (why: string) => ({
+    problem: `launch names session ${JSON.stringify(offered)}, ${why}`,
+  });
+  const birthed = birthOf(launchable.launch.birth, offered);
+  if (birthed === null)
+    return refused(`which ${agent.displayName} cannot start under`);
+  // [LAW:types-are-the-program] A session the agent names itself is not
+  // known at its birth, so its launcher holds the launch and never births it.
+  if (birthed.session.kind === "reported")
+    return refused(
+      `but ${agent.displayName} names its own session, which only its reports say`,
+    );
+  const born = birthed.session.of(pid);
   if (born !== offered)
-    return {
-      problem:
-        born === null
-          ? `launch names session ${JSON.stringify(offered)}, which ${agent.displayName} cannot start under`
-          : `launch names session ${JSON.stringify(offered)}, but ${agent.displayName} started as process ${pid} names ${JSON.stringify(born)}`,
-    };
+    return refused(
+      `but ${agent.displayName} started as process ${pid} names ${JSON.stringify(born)}`,
+    );
   const sessionId = parseSessionId(born);
   if (!sessionId.ok)
     return { problem: `launch 'sessionId' ${sessionId.problem}` };

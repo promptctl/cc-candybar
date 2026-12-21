@@ -136,6 +136,30 @@ describe("cc-candybar launch", () => {
     expect(l.said).toEqual([]);
   });
 
+  // Muse mints its session's id itself, so no birth can name it: the launch
+  // stands on a hold until Muse's own first report says where it is.
+  test("holds a launch whose agent names its own session, from the first frame on", async () => {
+    const l = launching();
+    l.spawner.program(program("muse"), runsFor(1000, exits(0)));
+    const exited = runLaunch(["muse", "project"], l.world);
+    await l.advance();
+    const [spawn] = l.started();
+    expect(spawn).toMatchObject({ bin: "muse", args: [] });
+    expect(spawn!.options.env).toMatchObject({ CC_CANDYBAR_LAUNCH_ID: LAUNCH });
+    expect(l.connections[0]!.reach()).toEqual({
+      v: PROTOCOL_VERSION,
+      kind: "launch",
+      agent: "muse",
+      pid: spawn!.pid,
+      launchId: LAUNCH,
+      launched: { kind: "hold" },
+    });
+    l.connections[0]!.ack();
+    await l.advance(1000);
+    expect(await exited).toBe(0);
+    expect(l.said).toEqual([]);
+  });
+
   test("ends its agent on a termination sent to it, and exits as a signal ends a shell's job", async () => {
     const l = launching();
     l.spawner.program(program("claude"), hangs());
@@ -192,7 +216,7 @@ describe("cc-candybar launch", () => {
     const l = launching();
     expect(await runLaunch(["nosuch"], l.world)).toBe(2);
     expect(l.said).toEqual([
-      'cc-candybar launch: "nosuch" is no agent candybar can start; one of antigravity, claude-code',
+      'cc-candybar launch: "nosuch" is no agent candybar can start; one of antigravity, muse, claude-code',
     ]);
     expect(await runLaunch([], l.world)).toBe(2);
     expect(l.said.at(-1)).toBe(LAUNCH_USAGE);

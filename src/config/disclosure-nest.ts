@@ -133,9 +133,15 @@ export function buildDisclosureNest(config: DslConfig): DisclosureNest {
     const toggled = disclosureOfAction(decl);
     if (toggled !== undefined) known(toggled);
   }
+  // [LAW:one-source-of-truth] A within declaration owns a state key even
+  // when no disclosure-shaped action enumerates that key's values.
+  const declaredChildren = new Map<string, Set<string>>();
   for (const [key, parents] of declaredWithin) {
-    for (const member of members.get(key) ?? []) {
-      for (const parent of parents) note(parent, { key, member });
+    for (const parent of parents) {
+      known(parent);
+      const children = declaredChildren.get(idOf(parent)) ?? new Set<string>();
+      children.add(key);
+      declaredChildren.set(idOf(parent), children);
     }
   }
   // A disclosure inside one inside `parent` is inside `parent`.
@@ -143,23 +149,35 @@ export function buildDisclosureNest(config: DslConfig): DisclosureNest {
   const closure = (parent: Disclosure): readonly NestedKey[] => {
     const memo = closures.get(idOf(parent));
     if (memo !== undefined) return memo;
-    const found = new Map<string, Disclosure>();
+    const within = new Map<string, Set<string>>();
+    const visited = new Set<string>();
+    const include = (key: string, member?: string): void => {
+      const held = within.get(key) ?? new Set<string>();
+      if (member !== undefined) held.add(member);
+      within.set(key, held);
+    };
     const visit = (d: Disclosure): void => {
-      for (const [id, child] of inside.get(idOf(d)) ?? []) {
-        if (found.has(id)) continue;
-        found.set(id, child);
+      const id = idOf(d);
+      if (visited.has(id)) return;
+      visited.add(id);
+      for (const child of inside.get(id)?.values() ?? []) {
+        include(child.key, child.member);
         visit(child);
+      }
+      for (const key of declaredChildren.get(id) ?? []) {
+        include(key);
+        for (const member of members.get(key) ?? []) {
+          include(key, member);
+          visit({ key, member });
+        }
       }
     };
     visit(parent);
-    const within = new Map<string, Set<string>>();
-    for (const { key, member } of found.values()) {
-      within.set(key, (within.get(key) ?? new Set()).add(member));
-    }
-    // Every child was noted from a trigger, which recorded its member.
     const keys = [...within].map(([key, held]) => ({
       key,
-      outside: new Set([...members.get(key)!].filter((m) => !held.has(m))),
+      outside: new Set(
+        [...(members.get(key) ?? [])].filter((m) => !held.has(m)),
+      ),
     }));
     closures.set(idOf(parent), keys);
     return keys;

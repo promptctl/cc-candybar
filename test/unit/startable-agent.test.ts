@@ -20,26 +20,29 @@ const load = (launch: string) =>
     DEFAULT_DSL_CONFIG,
   );
 
-test("the startable agents are Claude Code and Antigravity, not Muse", () => {
+// A feeder that names itself, with no definition of its own, states no
+// launch.
+test("the startable agents are Claude Code, Antigravity and Muse, and no feeder that only names itself", () => {
   expect([...STARTABLE_AGENT_IDS].sort()).toEqual([
     "antigravity",
     "claude-code",
+    "muse",
   ]);
-  expect(startableAgentOf("muse")).toBeUndefined();
+  expect(startableAgentOf("codex")).toBeUndefined();
 });
 
 test("the loader takes a startable agent and refuses any other", () => {
   expect(load("claude-code").actions["start"]).toEqual({
     launch: "claude-code",
   });
-  expect(() => load("muse")).toThrow(
-    /must name an agent candybar can start: .*got "muse"/,
+  expect(() => load("codex")).toThrow(
+    /must name an agent candybar can start: .*got "codex"/,
   );
 });
 
 test("the wire reads a startable agent and refuses any other", () => {
   expect(BRANDS.StartableAgentId("claude-code")).toBe("claude-code");
-  expect(() => BRANDS.StartableAgentId("muse")).toThrow(
-    /"muse" is no agent candybar can start; one of /,
+  expect(() => BRANDS.StartableAgentId("codex")).toThrow(
+    /"codex" is no agent candybar can start; one of /,
   );
 });
