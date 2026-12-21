@@ -103,6 +103,12 @@ export function Qwen({
     launch(true);
     if (!requirement) void session.current!.load(model);
   }
+  function changeModel(id: string) {
+    const next = qwenModels.find((choice) => choice.id === id);
+    if (!next || next === model || view?.progress) return;
+    selectModel(next);
+    void session.current!.load(next);
+  }
   const title = launched && !requirement ? `${model.name} · Afterglow` : "Qwen · Afterglow";
   const status = error
     ? "Terminal unavailable"
@@ -125,6 +131,18 @@ export function Qwen({
         <option value={1}>1×</option>
         <option value={0.5}>½×</option>
         <option value={0.25}>¼×</option>
+      </select>
+    </label>
+  );
+  const modelPicker = !requirement && (
+    <label className="model-switch">
+      <select
+        aria-label="Qwen model"
+        value={model.id}
+        disabled={!!view?.progress}
+        onChange={(event) => changeModel(event.currentTarget.value)}
+      >
+        {qwenModels.map((choice) => <option key={choice.id} value={choice.id}>{choice.name}</option>)}
       </select>
     </label>
   );
@@ -217,7 +235,7 @@ export function Qwen({
           ) : (
             <>
               {launched && playback}
-              <span className="workspace-name">{title}</span>
+              {launched && !requirement ? modelPicker : <span className="workspace-name">{title}</span>}
               <span className="model-note" role="status">
                 {launched && status}
               </span>
@@ -237,7 +255,7 @@ export function Qwen({
             <div className={site.home ? "session-window floating" : "session-window"}>
               {site.home && (
                 <WindowBar name="terminal" fold={fold} folded={folded}>
-                  <span className="floating-name">{title}</span>
+                  {modelPicker || <span className="floating-name">{title}</span>}
                   {playback}
                   <span className="model-note" role="status">
                     {status}

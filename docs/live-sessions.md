@@ -8,7 +8,7 @@ The Qwen demo starts with Candybar’s **WebKit window** renderer in the page, i
 
 Choose **🍫 → 🎨 look → 🎰 deal** to spin through themes and segment styles. The **WebKit window transitions** and **juiced statusline transitions** checkboxes control reels and fades independently. Both start on unless you prefer reduced motion. Try **✨ effect → wheel** for continuous color. Color keeps moving between agent messages. Chrome and WebKit sample the same effect on display frames. Switching tabs pauses that work.
 
-Doors open in an hour. Nobody can get tickets. Choose a **Qwen 3.5** model in the dimmed workspace. The estimated first download updates as you switch between **0.8B**, **2B** and **4B**. Choose **Download Qwen and Launch** to load only the selected model. If your browser lacks WebGPU support, choose **Explore workspace** to use the site and Candybar without the model.
+Doors open in an hour. Nobody can get tickets. Choose a **Qwen 3.5** model in the dimmed workspace. The estimated first download updates as you switch between **0.8B**, **2B** and **4B**. Choose **Download Qwen and Launch** to load only the selected model. While idle, use the model selector in the terminal title bar to change models. The project, conversation and session usage stay in place. Each model uses a 16,384-token context. If your browser lacks WebGPU support, choose **Explore workspace** to use the site and Candybar without the model.
 
 The yellow light starts or stops a three-step tutorial. The green light maximizes the website and puts the same terminal over it. In that view, yellow offers a hint and green takes you back. You can also press Escape. Drag a floating window by its handle or minimize it to see what’s underneath.
 

@@ -349,7 +349,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.doesNotMatch(text(picker),/native statusline|tmux pane|needs an attached/);
     await activate("✖");
     await activate("Context");
-    assert.match(output.at(-1),/No usage reported.*4,096/);
+    assert.match(output.at(-1),/No usage reported.*16,384/);
     await activate("Idle");
     assert.match(output.at(-1),/No tools/);
     assert.equal(workers.length,0);
@@ -364,6 +364,9 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     // without replacing the project being monitored.
     const loading=session.load(choice);
     assert.equal(workers[0].request.model,"Qwen3.5-4B-q4f16_1-MLC");
+    await session.load(qwenModels[0]);
+    assert.equal(workers.length,1);
+    assert.ok(!workers[0].stopped);
     // A start from the cache reads the weights back, then compiles shaders.
     workers[0].send({type:"loading",progress:0.37,stage:{kind:"load"}});
     assert.equal(view.progress,"Loading 37%");
@@ -430,7 +433,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     await activate("/health");
     assert.match(output.at(-1),/503 .*degraded/);
     await activate("tokens");
-    assert.match(output.at(-1),/43 . 4,096.*50 tokens.*43 input . 7 output/s);
+    assert.match(output.at(-1),/43 . 16,384.*50 tokens.*43 input . 7 output/s);
     const zip=unzipSync(new Uint8Array(guide.download().bytes));
     assert.equal(strFromU8(zip["plugins/service/index.html"]),first);
     assert.equal(JSON.parse(strFromU8(zip["plugins/service/service.json"])).agent,undefined);
@@ -466,7 +469,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     next.done("no HTML");
     await assert.rejects(rejected,/did not return/);
     await activate("150 tokens");
-    assert.match(output.at(-1),/43 . 4,096.*150 tokens.*3 reported calls.*129 input . 21 output/s);
+    assert.match(output.at(-1),/43 . 16,384.*150 tokens.*3 reported calls.*129 input . 21 output/s);
     assert.equal(workers.length,4);
     // A worker that reports an error, while generating and then while
     // loading again, leaves a failed reading without light, apart from an
@@ -500,6 +503,34 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.equal(view.loaded,false);
     assert.equal(view.progress,"");
     assert.equal(workers.length,5);
+    // Switching after a failed load keeps the project and reported usage.
+    const switched=session.load(qwenModels[0]);
+    const replacement=workers.at(-1);
+    assert.equal(replacement.request.model,qwenModels[0].id);
+    replacement.send({type:"ready"});
+    await switched;
+    assert.equal(view.source,first);
+    assert.equal(view.loaded,true);
+    await activate("Context");
+    assert.match(output.at(-1),/150 tokens/);
+    const changed=text(await until(qwenModels[0].name));
+    assert.ok(changed.includes(qwenModels[0].name));
+    const chat=run("Explain the ticket");
+    replacement.done("CHAT");
+    await new Promise(setImmediate);
+    replacement.done("The ticket link is broken.");
+    await chat;
+    const switchAgain=session.load(choice);
+    assert.ok(replacement.stopped);
+    const final=workers.at(-1);
+    assert.equal(final.request.model,choice.id);
+    final.send({type:"ready"});
+    await switchAgain;
+    const followup=run("What next?");
+    assert.match(final.request.user,/The ticket link is broken/);
+    assert.equal(view.source,first);
+    stop();
+    await assert.rejects(followup,/Interrupted/);
     session.close();
   `);
 });
@@ -646,9 +677,9 @@ test("the project serves the saved editor, probes before xterm loads and exports
     await action("Run tests");
     assert.equal(output.at(-1).split("PASS").length-1,4);
     await until("✓ Edit");
-    assert.match(text(await until("420 tokens")),/100\\/4,096/);
+    assert.match(text(await until("420 tokens")),/100\\/16,384/);
     await action("Context");
-    assert.match(output.at(-1),/100 . 4,096.*420 tokens.*4 reported calls.*400 input . 20 output/s);
+    assert.match(output.at(-1),/100 . 16,384.*420 tokens.*4 reported calls.*400 input . 20 output/s);
     const bundle = unzipSync(new Uint8Array(guide.download().bytes));
     assert.equal(strFromU8(bundle["config.json5"]),examples.recipes.qwen);
     assert.equal(strFromU8(bundle["plugins/service/index.html"]),view.page.body);
