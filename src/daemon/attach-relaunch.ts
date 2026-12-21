@@ -17,13 +17,13 @@ import { createConnection } from "node:net";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import {
-  ATTACHED_PID_VARIABLE,
   attachLauncherOf,
   attachPreloadOf,
   bunSupervisorOf,
   preloadOption,
 } from "../attach-launcher.js";
-import { AGENT_SPAWN_VARIABLES, agentOf } from "../agents/registry.js";
+import { agentOf } from "../agents/registry.js";
+import { FRESH_AGENT_UNSET } from "./fresh-agent.js";
 import {
   carriedArgs,
   relaunchCommandsOf,
@@ -52,7 +52,7 @@ import { restartTarget, type RestartKeys } from "../agents/restart-target.js";
 import type { PaneProcess } from "./pane-visibility.js";
 import type { SourceEdges } from "./tmux-source-authority.js";
 
-const NATIVE_HANDOFF = "candybar-attach-session-v6";
+const NATIVE_HANDOFF = "candybar-attach-session-v7";
 const ATTACH_SESSION = "attach-session";
 // Mirrored in rust-client/src/attach_session.rs by check-protocol.
 const HELPER_SAYS = {
@@ -428,13 +428,14 @@ async function relaunchInTurn(task: Relaunch): Promise<void> {
     );
     // [LAW:one-source-of-truth] The shell already knows its terminal.
     // Send only the agent's changes, shared by both ways of starting it.
-    const clear = [...AGENT_SPAWN_VARIABLES, ATTACHED_PID_VARIABLE];
     const plan = JSON.stringify({
       agent: req.sighting.agent,
       program: binary,
-      session: sid,
       cwd: commands.resume.dir,
-      env: [...clear.map((name) => [name, null]), ...commands.resume.env],
+      env: [
+        ...FRESH_AGENT_UNSET.map((name) => [name, null]),
+        ...commands.resume.env,
+      ],
       preload: [relaunch.preloadVariable, preloadOption(preload)],
       transcript,
       had_transcript: hadTranscript,

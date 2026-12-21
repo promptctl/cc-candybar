@@ -1,3 +1,4 @@
+import { PollTrace } from "./poll-misses.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import { tickFromMilliseconds, type Tick } from "../utils/instant.js";
 import { parsePaneHello, type PaneHello } from "./pane-subscription.js";
@@ -263,6 +264,7 @@ function endedRender(
   rendered: RenderRecord,
   took: number,
   arrived: Arrived,
+  poll?: PollTrace,
 ): Reply {
   const { stats } = parts;
   const { reply } = rendered;
@@ -273,6 +275,16 @@ function endedRender(
   return {
     ...reply,
     settled: (delivery) => {
+      // [LAW:single-enforcer] An embedded page can supersede a frame it
+      // displayed. Only a timeout or a departed peer is a missed poll.
+      poll?.finish(
+        delivery.kind === "hung-up"
+          ? "hung-up"
+          : timedOut() || (!reply.resp.ok && reply.resp.code === "TIMEOUT")
+            ? "timeout"
+            : null,
+        parts.pollMiss,
+      );
       reply.settled(delivery);
       timed(parts, arrived, delivery);
       // [LAW:nothing-unseen] How its reply fared: whether the client was told
@@ -623,6 +635,7 @@ const replyToRender = async (
   // was queued, from the connection's accept, before it began: the
   // daemon's own delay and the client's sending of its frame both count,
   // so a round trip longer than `took` is time spent there.
+  let poll: PollTrace | undefined;
   const recorded = (rendered: RenderRecord, lateness: Lateness): Reply => {
     noteFacts(facts, { queued: `${queuedMs}ms` });
     return endedRender(
@@ -633,6 +646,7 @@ const replyToRender = async (
       rendered,
       elapsedMs(clock, t0),
       { at: t0, lateness },
+      poll,
     );
   };
   const failedDraw = (error: unknown, stated: Rendered["stated"]) => {
@@ -705,6 +719,19 @@ const replyToRender = async (
       // spelled, and no feed reads it (src/daemon/frame-feed.ts).
       const sessionArrival = takeUp(parts, checked, order);
       const clientEndsAt = clientEndsOf(checked.req.deadline, arrival);
+      const trace = new PollTrace(
+        clock,
+        (name) => memoryPanelOf(parts.rendererProcess(name), parts.limits),
+        {
+          id: order,
+          session: checked.req.sighting.sessionId,
+          arrival: arrival.epochMs,
+          deadline: checked.req.deadline,
+        },
+        clientEndsAt,
+        accepted.lost,
+      );
+      poll = trace;
       answered = await answerStatusline(
         renderer,
         parts.publishFrame,
@@ -723,13 +750,20 @@ const replyToRender = async (
           clientEndsAt,
           // [LAW:no-ambient-temporal-coupling] Loss of the only recipient
           // comes from the connection's phase or its reply deadline.
-          gone: () =>
-            timedOut() ||
-            clientLeft() ||
-            (clientEndsAt !== null && clock.monotonic() >= clientEndsAt),
+          gone: () => {
+            const gone =
+              timedOut() ||
+              clientLeft() ||
+              (clientEndsAt !== null && clock.monotonic() >= clientEndsAt);
+            // A synchronous observation can precede the timer callback.
+            if (gone) trace.capture();
+            return gone;
+          },
+          took: parts.statuslineTaken,
         },
         facts,
         parts.selectedAfterContext,
+        poll,
       );
       noteFacts(facts, cacheTallyFacts(parts.payloadProviders));
       const rendered = renderRecord(answered);

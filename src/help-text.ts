@@ -151,17 +151,11 @@ Subcommands:
                            config file.
   install-url-handler      Just stage the runtime and create + register the URL
                            handler app (macOS only).
-  record-host-bundle       Record this bundle as the one a cold host starts
-                           from, when the statusLine command an agent runs
-                           (Claude Code's managed settings over
-                           ~/.claude/settings.json, then Antigravity CLI's),
-                           asked which bundle its client runs, names this one.
-                           \`install\` does this; a checkout that is its own
-                           install runs it after a build (\`just deploy\`).
   launch AGENT [DIR]       Start a coding agent (${STARTABLE_AGENT_IDS.join(", ")})
                            in DIR, or here, on this terminal, under the bar: its
                            session shows from the start and ends the moment
-                           the agent exits. Exits with the agent's status.
+                           the agent exits. Exits with the agent's status, or
+                           69 when the agent ended well but the bar lost it.
   url-handle URL           Send a cc-candybar:// link to the daemon as a
                            click. Terminal links use the URL handler app.
   tmux-clicks              Print a tmux mouse binding for plain clicks on

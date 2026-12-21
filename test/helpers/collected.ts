@@ -86,7 +86,7 @@ export function collected(
     // world state.
     deliver: async (event) => {
       if (routed !== null)
-        return routed.deliver(
+        return routed.deliver(event.kind,
           event.kind === "world-state"
             ? () => ({
                 kind: "event",

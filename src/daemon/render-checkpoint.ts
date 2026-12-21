@@ -6,8 +6,8 @@
 import { parseArgs } from "node:util";
 import { isAbsolute, resolve } from "node:path";
 import { explicitConfigPath, type UserHome } from "../utils/user-path";
-import { agentForHook, agentOf } from "../agents/registry.js";
-import { birthOf, launchableOf } from "../agents/launch.js";
+import { agentForHook, startableAgentOf } from "../agents/registry.js";
+import { birthOf } from "../agents/launch.js";
 import type { AgentDefinition, LaunchableAgent } from "../agents/types.js";
 import type { LaunchFacts } from "./launched-sessions.js";
 import { environmentHints } from "../client-hints";
@@ -148,8 +148,9 @@ declare const VERIFIED_RENDER: unique symbol;
 
 // [LAW:types-are-the-program][LAW:parse-dont-validate] One stamped result
 // pairing a checked render request with the session environment registered
-// alongside it. Only checkRenderRequest constructs it, so a caller cannot
-// pair one session's request with another session's environment.
+// alongside it. Only checkRenderRequest and checkBirth construct it, so a
+// caller cannot pair one session's request with another session's
+// environment.
 export interface VerifiedRender {
   readonly ok: true;
   readonly req: CheckedRenderRequest;
@@ -473,7 +474,7 @@ function surroundingsOf(
 
 // [LAW:types-are-the-program] A launch past its checkpoint: the launch the
 // host holds, and the session its agent is born as, which a birth sights and
-// a hold does not, since the host already heard of its sessions.
+// a hold does not, since a hold says nothing of where its agent is.
 export type CheckedLaunch =
   | {
       readonly ok: true;
@@ -502,12 +503,13 @@ export function checkLaunchRequest(
   lookup: Pick<EnvironmentLookup, "accountHome">,
 ): CheckedLaunch {
   const named: unknown = req.agent;
-  const agent = typeof named === "string" ? agentOf(named) : null;
-  const launchable = agent === null ? null : launchableOf(agent);
-  if (agent === null || launchable === null)
+  const startable =
+    typeof named === "string" ? startableAgentOf(named) : undefined;
+  if (startable === undefined)
     return launchRefused(
       `launch names ${JSON.stringify(named)}, which is no agent candybar can start`,
     );
+  const { definition: agent, launchable } = startable;
   const pid = sanitizePid(req.pid);
   if (pid === undefined)
     return launchRefused(
@@ -524,24 +526,14 @@ export function checkLaunchRequest(
     return launchRefused(
       `launch 'launched' is a birth or a hold: got ${JSON.stringify(launched)}`,
     );
-  if (kind === "hold") {
-    const { sessions } = launched;
-    const parsed = Array.isArray(sessions)
-      ? sessions.map((id: unknown) =>
-          typeof id === "string" ? parseSessionId(id) : null,
-        )
-      : [];
-    const ids = parsed.flatMap((id) => (id?.ok ? [id.id] : []));
-    return ids.length === 0 || ids.length !== parsed.length
-      ? launchRefused(
-          `launch 'sessions' is a non-empty list of session ids: ${JSON.stringify(sessions)}`,
-        )
-      : {
-          ok: true,
-          launch: { agent: agent.id, pid, launchId, sessions: ids },
-          birth: null,
-        };
-  }
+  // A hold carries only that the launch stands. A launcher of an earlier
+  // build still names sessions in it, which say nothing the host reads.
+  if (kind === "hold")
+    return {
+      ok: true,
+      launch: { agent: agent.id, pid, launchId, born: null },
+      birth: null,
+    };
   const birth = checkBirth(launched, agent, launchable, pid, launchId, lookup);
   return "problem" in birth
     ? launchRefused(birth.problem)
@@ -551,7 +543,7 @@ export function checkLaunchRequest(
           agent: agent.id,
           pid,
           launchId,
-          sessions: [birth.req.sighting.sessionId],
+          born: birth.req.sighting.sessionId,
         },
         birth,
       };
@@ -589,15 +581,23 @@ function checkBirth(
     return {
       problem: `launch 'sessionId' is not a string: ${JSON.stringify(offered)}`,
     };
-  const born =
-    birthOf(launchable.launch.birth, offered)?.sessionOf(pid) ?? null;
+  const refused = (why: string) => ({
+    problem: `launch names session ${JSON.stringify(offered)}, ${why}`,
+  });
+  const birthed = birthOf(launchable.launch.birth, offered);
+  if (birthed === null)
+    return refused(`which ${agent.displayName} cannot start under`);
+  // [LAW:types-are-the-program] A session the agent names itself is not
+  // known at its birth, so its launcher holds the launch and never births it.
+  if (birthed.session.kind === "reported")
+    return refused(
+      `but ${agent.displayName} names its own session, which only its reports say`,
+    );
+  const born = birthed.session.of(pid);
   if (born !== offered)
-    return {
-      problem:
-        born === null
-          ? `launch names session ${JSON.stringify(offered)}, which ${agent.displayName} cannot start under`
-          : `launch names session ${JSON.stringify(offered)}, but ${agent.displayName} started as process ${pid} names ${JSON.stringify(born)}`,
-    };
+    return refused(
+      `but ${agent.displayName} started as process ${pid} names ${JSON.stringify(born)}`,
+    );
   const sessionId = parseSessionId(born);
   if (!sessionId.ok)
     return { problem: `launch 'sessionId' ${sessionId.problem}` };

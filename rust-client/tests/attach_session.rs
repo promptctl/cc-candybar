@@ -98,11 +98,10 @@ fn prepare(scene: &Scene, transcript: &Path, program: &Path) -> BufReader<UnixSt
     let mut socket = until("the handoff socket", || UnixStream::connect(&address).ok());
     let mut reader = BufReader::new(socket.try_clone().unwrap());
     let hello: Value = serde_json::from_str(&hear(&mut reader)).unwrap();
-    assert_eq!(hello["protocol"], "candybar-attach-session-v6");
+    assert_eq!(hello["protocol"], "candybar-attach-session-v7");
     let plan = json!({
         "agent": "claude-code",
         "program": program,
-        "session": "sid-1",
         "cwd": scene.root,
         "env": [["CLAUDE_CONFIG_DIR", null], ["CC_CANDYBAR_LAUNCH_ID", "launch-1"]],
         "preload": ["BUN_OPTIONS", "--preload /test/attach.cjs"],
@@ -123,7 +122,7 @@ fn disconnecting_before_the_plan_exits_without_a_launch() {
     let mut socket = BufReader::new(until("the handoff socket", || {
         UnixStream::connect(&address).ok()
     }));
-    assert!(hear(&mut socket).contains("candybar-attach-session-v6"));
+    assert!(hear(&mut socket).contains("candybar-attach-session-v7"));
     drop(socket);
     assert_eq!(exit_status(&mut scene), 1);
     assert!(scene.daemon.accept().is_err());
@@ -160,10 +159,7 @@ fn an_unsaved_session_starts_again_under_its_id_held_until_it_exits() {
     assert_eq!(hold["kind"], "launch");
     assert_eq!(hold["agent"], "claude-code");
     assert_eq!(hold["launchId"], "launch-1");
-    assert_eq!(
-        hold["launched"],
-        json!({ "kind": "hold", "sessions": ["sid-1"] })
-    );
+    assert_eq!(hold["launched"], json!({ "kind": "hold" }));
     // The daemon acknowledges the hold, as it does every launch it holds.
     let ack = br#"{"ok":true,"launch":"held"}"#;
     held.write_all(&(ack.len() as u32).to_be_bytes()).unwrap();

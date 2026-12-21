@@ -87,7 +87,7 @@ function relaunch(terminal: Terminal) {
       transcript: { path: stage("saved.jsonl", "{}\n") },
     },
   };
-  const protocol = "candybar-attach-session-v6";
+  const protocol = "candybar-attach-session-v7";
   let restarted = false;
   const messages: string[] = [];
   const typed: string[] = [];
@@ -297,7 +297,6 @@ test.each([{ kind: "keyboard", step: "spawns" } as const, CLAUDE_PANE])(
     expect(messages).toHaveLength(1);
     const plan = JSON.parse(messages[0]!);
     expect(plan).toMatchObject({
-      session: sid,
       program: firstOnPath,
       resume: ["--model", "opus", "--resume", sid],
       preload: ["BUN_OPTIONS", `--preload ${preload}`],

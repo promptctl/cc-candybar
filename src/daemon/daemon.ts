@@ -14,7 +14,7 @@ import { Runs } from "./runs.js";
 import { openAgentWindow } from "./agent-window.js";
 import { locations, type DaemonPaths } from "./paths";
 import type { Host } from "../host";
-import type { DaemonLog } from "./log";
+import { DaemonLog } from "./log";
 import type { Inbound } from "./foundations/protocol";
 import type { ByteCount } from "./foundations/memory-limit.js";
 import type { DaemonParts } from "./daemon-parts.js";
@@ -223,7 +223,10 @@ export interface DaemonAdapters {
   readonly claudeInput: (launcher: ContextualLauncher) => ClaudeInputEdge;
   readonly nativeWindowSupported: boolean;
   readonly barPaneEdge: (launcher: Launcher) => BarPaneEdge;
-  readonly tmuxObserver: (launcher: Launcher) => TmuxServerObserver;
+  readonly tmuxObserver: (
+    launcher: Launcher,
+    log: DaemonLogger,
+  ) => TmuxServerObserver;
   readonly tmuxSourceEdges: typeof createTmuxSourceEdges;
   // [LAW:one-source-of-truth] The host uses one key to publish and admit
   // terminal clicks.
@@ -272,7 +275,7 @@ export interface DaemonInputs extends DaemonAdapters {
   // aimed at a temporary directory writes nowhere else.
   readonly paths: Pick<
     DaemonPaths,
-    "socket" | "state" | "watchProbe" | "pricingCache"
+    "socket" | "state" | "pollMisses" | "watchProbe" | "pricingCache"
   >;
   readonly memoryLimitBytes: ByteCount;
   // [LAW:effects-at-boundaries] The daemon's clock: what it draws and times
@@ -380,6 +383,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // [LAW:one-source-of-truth] One stats record per daemon process, so a stats
   // reply counts every session it serves.
   const stats = new RuntimeStats(clock);
+  // [LAW:effects-at-boundaries] A burst of misses cannot evict daemon.log.
+  const misses = new DaemonLog(paths.pollMisses, clock);
   const recordings =
     inputs.openRecording &&
     new RendererRecordings(inputs.openRecording, log, clock.detach);
@@ -941,6 +946,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       const sent = await Promise.all(
         [...renderers.values()].filter(runtimeNeeded).map(({ renderer }) =>
           renderer.deliver(
+            "viewers",
             () => ({
               kind: "event",
               event: {
@@ -959,7 +965,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     log,
   });
   const paneVisibility = new PaneVisibility(
-    inputs.tmuxObserver(launcher),
+    inputs.tmuxObserver(launcher, log),
     {
       changed: (socket, view) => {
         authority.observed(socket, view);
@@ -1010,7 +1016,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     // another agent's process. A sighting that names no process makes no
     // claim, and a parentPid the checkpoint refused is shown in the bar by
     // the refused-hints report.
-    const claim: SourceClaim | null = launches.claimOf(req.sighting);
+    const claim: SourceClaim | null = launches.claimOf(
+      req.sighting,
+      req.hints.launchId,
+    );
     if (pane && claim && interestedSources.has(paneKey(pane))) {
       clock.detach(`confirm source ${pane.pane}`, () =>
         authority.report(pane, claim),
@@ -1123,6 +1132,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
             `no renderer ${event.to} to deliver the world state of session ${JSON.stringify(session)} to`,
           );
         return runtime.renderer.deliver(
+          "world-state",
           () => ({
             kind: "event",
             event: { kind: "world-state", worldState: event.document() },
@@ -1224,11 +1234,14 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     runtime: RendererRuntime,
     session: SessionId,
     about: TurnRecord,
-  ) =>
-    runtime.renderer.deliver(
+  ) => {
+    runtime.renderer.forgetPolls(session);
+    return runtime.renderer.deliver(
+      "retire",
       () => ({ kind: "event", event: { kind: "retire", session } }),
       about,
     );
+  };
 
   function prepareRenderer(
     name: RendererName,
@@ -1403,6 +1416,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         }
       },
       ended: (event) => {
+        renderer.forgetPolls(null);
         // [LAW:types-are-the-program] A later exit can have the same text and
         // instant as an earlier one, even as an old reply is still writing.
         frameFeeds.unavailable(
@@ -1506,6 +1520,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     // turns.
     stores.connect({
       configured: (session, text) => {
+        renderer.forgetPolls(session);
         // A session-local selection is also a binding input. Its next probe
         // reloads the committed files even when the owner is unavailable.
         const probe = bindingProbes.get(session);
@@ -1515,6 +1530,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         }
         clock.detach(`renderer ${name} session config`, () =>
           renderer.deliver(
+            "session-config",
             () => ({
               kind: "event",
               event: { kind: "session-config", session, text },
@@ -1523,14 +1539,19 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           ),
         );
       },
-      removed: (session) =>
-        void renderer.deliver(
-          () => ({
-            kind: "event",
-            event: { kind: "session-removed", session },
-          }),
-          [["why", "session-removed"]],
-        ),
+      removed: (session) => {
+        renderer.forgetPolls(session);
+        clock.detach(`renderer ${name} session removed`, () =>
+          renderer.deliver(
+            "session-removed",
+            () => ({
+              kind: "event",
+              event: { kind: "session-removed", session },
+            }),
+            [["why", "session-removed"]],
+          ),
+        );
+      },
     });
     return { bundleName, engine, reported, entry, stores, link, renderer };
   };
@@ -1631,7 +1652,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     if (!fresh) {
       const target = next;
       clock.detach(`renderer ${name} receives ${session}`, async () => {
-        await target.renderer.answer(() => {
+        await target.renderer.answer("context", () => {
           const live = collector.currentSession(session);
           return live && nameOf(session) === name
             ? { kind: "event", event: { kind: "context", ...live } }
@@ -1730,7 +1751,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           home: host.home,
           searchPath: context.environment.PATH,
           launcher,
-          release: () => launches.release(sid),
+          release: () =>
+            launches.release(sid, {
+              pid,
+              launchId: latest()?.hints.launchId,
+            }),
           launchId: randomUUID(),
           clock,
           alive: (pid) => inputs.probe.alive(pid),
@@ -1782,6 +1807,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     publishFrame,
     renderSightings,
     statedTroubles,
+    pollMiss: (line) => misses.log("warn", line),
     watcherRegistry,
     refreshLedger,
     fileEvents,
@@ -1793,6 +1819,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     collector,
     renderer: primary.renderer,
     renderers: rendererStates,
+    // An outstanding poll still belongs to its owner after a route change
+    // removes that owner from the active stats and memory inventory.
+    rendererProcess: (name) =>
+      renderers.get(name)?.link.process() ?? {
+        kind: "not-running",
+        why: "renderer retired",
+      },
     // [LAW:single-enforcer] Only a render request binds or starts a bundle.
     rendererForClick: (name, session) => {
       const publisher = renderers.get(name);
@@ -1810,7 +1843,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       return { kind: "host", host: publisher.renderer };
     },
     rendererFor,
-    selectedAfterContext: async (session, first, turn, contextNotice) => {
+    statuslineTaken: (pane, rows) =>
+      windowFollowers.statuslineTaken(pane, rows),
+    selectedAfterContext: async (session, first, turn, contextNotice, poll) => {
       const previous = renderers.get(first.name);
       const route = routes.get(session);
       if (!previous || !route || route.bundle !== previous.bundleName)
@@ -1832,16 +1867,22 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           ) {
             const probe = { node: route.bundle, origin, ready: false };
             bindingProbes.set(session, probe);
-            const result = await node.renderer.answer(() => {
-              const current = collector.currentSession(session);
-              return current &&
-                bindingProbes.get(session) === probe &&
-                originKey(current.context.requested) === origin
-                ? { kind: "event", event: { kind: "context", ...current } }
-                : failureOf(
-                    new BadVerbArgs("session moved before checking its engine"),
-                  );
-            });
+            const result = await node.renderer.answer(
+              "context",
+              () => {
+                const current = collector.currentSession(session);
+                return current &&
+                  bindingProbes.get(session) === probe &&
+                  originKey(current.context.requested) === origin
+                  ? { kind: "event", event: { kind: "context", ...current } }
+                  : failureOf(
+                      new BadVerbArgs(
+                        "session moved before checking its engine",
+                      ),
+                    );
+              },
+              poll,
+            );
             const currentRoute = routes.get(session);
             if (
               bindingProbes.get(session) === probe &&
@@ -1861,15 +1902,19 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       }
       const host = renderers.get(nameOf(session))?.renderer ?? first;
       if (host === first) return { host, configured: turn };
-      const configured = await host.answer(() => {
-        // An overlapping request may change both origin and stamp. Admit the
-        // pair in the new owner's mailbox slot, while it still owns the route.
-        if (!serving()) return failureOf(new DaemonClosing("render"));
-        const live = collector.currentSession(session);
-        return live && nameOf(session) === host.name
-          ? { kind: "event", event: contextNotice(live) }
-          : failureOf(new BadVerbArgs("session moved during engine handoff"));
-      });
+      const configured = await host.answer(
+        "context",
+        () => {
+          // An overlapping request may change both origin and stamp. Admit the
+          // pair in the new owner's mailbox slot, while it still owns the route.
+          if (!serving()) return failureOf(new DaemonClosing("render"));
+          const live = collector.currentSession(session);
+          return live && nameOf(session) === host.name
+            ? { kind: "event", event: contextNotice(live) }
+            : failureOf(new BadVerbArgs("session moved during engine handoff"));
+        },
+        poll,
+      );
       return { host, configured };
     },
   };
@@ -2123,6 +2168,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       // its client took the answer (reply.ts), and the exit follows the
       // close, so the close ends once every counted render is judged.
       ["renders judged", rendersJudged],
+      [
+        "poll misses close",
+        async () => {
+          await misses.drained();
+          misses.dispose();
+        },
+      ],
     ];
     await runTeardown(teardown, log);
     phase = { kind: "closed", done };

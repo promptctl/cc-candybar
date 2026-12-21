@@ -130,13 +130,13 @@ function productionAnswer(
         TEST_ENVIRONMENT,
         REQUEST,
         { kind: "known" },
-        { clientEndsAt: null, gone: () => false },
+        { clientEndsAt: null, gone: () => false, took: () => {} },
         [],
         keepsHost,
       ),
     {
       drain: () =>
-        host.answer(() => ({
+        host.answer("viewers", () => ({
           kind: "event",
           event: { kind: "viewers", viewers: {} },
         })),
@@ -282,7 +282,7 @@ describe("the session's config, ahead of its request", () => {
       TEST_ENVIRONMENT,
     );
     expect(
-      await host.answer(() => ({
+      await host.answer("context", () => ({
         kind: "event",
         event: { kind: "context", context, worldState },
       })),
@@ -303,7 +303,7 @@ describe("the session's config, ahead of its request", () => {
       TEST_ENVIRONMENT,
       REQUEST,
       { kind: "known" },
-      { clientEndsAt: null, gone: () => false },
+      { clientEndsAt: null, gone: () => false, took: () => {} },
       facts as never,
       keepsHost,
     );
@@ -501,7 +501,7 @@ describe("the session's config, ahead of its request", () => {
       );
       cleanups.push(() => host.closeWake());
       const open = (context: CheckedRenderRequest) =>
-        host.answer(() => ({
+        host.answer("context", () => ({
           kind: "event",
           event: {
             kind: "context",
@@ -538,7 +538,7 @@ describe("the session's config, ahead of its request", () => {
       expect(await host.command({ kind: "stats" })).toMatchObject({
         stats: { rendererTurns: { parked: 0 } },
       });
-      const drawn = await host.answer(() => ({
+      const drawn = await host.answer("request", () => ({
         kind: "event",
         event: { kind: "request", id: REQUEST, context: waiting },
       }));
@@ -704,6 +704,7 @@ describe("two requests of one session at different keys", () => {
         {
           clientEndsAt: null,
           gone: () => false,
+          took: () => {},
         },
         [],
         keepsHost,
@@ -790,7 +791,7 @@ test("overlapping requests each draw at their own client's width, then a feed an
       TEST_ENVIRONMENT,
       id as RequestId,
       { kind: "known" },
-      { clientEndsAt: null, gone: () => false },
+      { clientEndsAt: null, gone: () => false, took: () => {} },
       [],
       keepsHost,
     );

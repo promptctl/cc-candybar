@@ -20,7 +20,6 @@ import {
   runUrlHandle,
   stableAttachPreload,
 } from "./install";
-import { recordIfInstall, recordingFails } from "./install/record";
 import { processLaunchWorld, runLaunch } from "./agent-launch";
 import type { RecordWorld } from "./install/world";
 import { claudeSettingsFiles, detectClaudeConfigDir } from "./claude-settings";
@@ -112,7 +111,7 @@ function showHelpText(host: Host): void {
   const preload = stableAttachPreload(RUNNING_BUNDLE, host, process.platform);
   const missing = fs.existsSync(preload)
     ? ""
-    : "  (nothing is there yet: run `cc-candybar install` first — in a checkout, `pnpm build`)\n";
+    : "  (nothing is there yet: run `cc-candybar install` first — in a checkout, `just deploy`)\n";
   // Claude Code started where `--help` runs, under the configuration
   // directory this shell names: the CLI runs in the person's own shell, so
   // its environment is theirs.
@@ -166,13 +165,6 @@ const SUBCOMMANDS = commandTable(
           recordingWorld(),
           process.platform,
         ),
-      );
-    },
-    "record-host-bundle": async () => {
-      process.exit(
-        recordingFails(await recordIfInstall(RUNNING_BUNDLE, recordingWorld()))
-          ? 1
-          : 0,
       );
     },
     "install-url-handler": async () => {
@@ -233,7 +225,7 @@ const SUBCOMMANDS = commandTable(
       process.exit(await runPlugin(args, commandWorld()));
     },
     schema: async () => {
-      await exitWith(schemaPlan(RUNNING_BUNDLE));
+      await exitWith(schemaPlan());
     },
     // Runs until the pane closes.
     "bar-window": async (args) => {
@@ -249,6 +241,7 @@ const SUBCOMMANDS = commandTable(
         world,
         museFeedOptions(
           args,
+          process.cwd(),
           world.host,
           RUNNING_BUNDLE,
           process.execPath,

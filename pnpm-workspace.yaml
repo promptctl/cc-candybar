@@ -26,5 +26,16 @@ minimumReleaseAgeExclude:
 # Pin the renderer adapters and data to the same implementation in every engine.
 patchedDependencies:
   '@formatjs/intl-datetimeformat@8.2.2': patches/@formatjs__intl-datetimeformat@8.2.2.patch
+  # xterm measures its scroll area from a canvas that a resize made while the
+  # terminal is off-screen leaves at the old row count, which scrolls it back.
+  # [LAW:one-source-of-truth] exception: the patch moves only the viewport to
+  # the buffer's rows. xterm's other readers of the canvas act on pointer
+  # input, which needs a visible terminal and so a current canvas, or answer
+  # a program's window-size query, which stays off while the site sets no
+  # windowOptions; turning that on brings the stale height back. Drop the
+  # patch once xterm's Viewport sizes its scroll area from the buffer's rows
+  # (6.0.0 and the 6.1 betas read the canvas): candybar-later-fixes-nwu9.rp8.
+  # The Afterglow phase's font change fails without it.
+  '@xterm/xterm@6.0.0': patches/@xterm__xterm@6.0.0.patch
   hdr-histogram-js@3.0.1: patches/hdr-histogram-js@3.0.1.patch
   path-browserify@1.0.1: patches/path-browserify@1.0.1.patch

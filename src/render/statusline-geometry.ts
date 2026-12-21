@@ -5,8 +5,9 @@
 // outside fullscreen its footer has more room, so the fullscreen account
 // bounds both modes.
 
-// Claude Code's footer is `floor(rows / 2) − 1` rows of its terminal, and it
-// clips the footer's bottom past that. The prompt box and the hint line share
+// Claude Code's footer is `floor(rows / 2) − 1` rows of its terminal, and it is
+// taken to clip the footer's bottom past that (no capture backs this yet, see
+// .claude/memory/frames-and-lanes.md). The prompt box and the hint line share
 // the footer with the statusline, so of half the terminal the statusline goes
 // without the footer's one row and theirs.
 // Claude insets each terminal row on both sides.

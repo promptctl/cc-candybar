@@ -10,7 +10,8 @@ import {
 } from "../bar-window/panel-protocol.js";
 import { mountPrismWake } from "./prism-wake.js";
 import { FrameRows } from "./rows.js";
-import { bindWebKitEngine } from "./engine.js";
+import { bindWebKitEngine, suppressPageMenu } from "./engine.js";
+import { sizeBar } from "./terminal.js";
 import { RendererBridge } from "./renderer-bridge.js";
 
 const legacyCanvas = document.querySelector<HTMLCanvasElement>("#prism-wake");
@@ -68,10 +69,7 @@ const Bar = observer(function Bar() {
 const root = createRoot(bar);
 flushSync(() => root.render(<Bar />));
 window.present = (next) => flushSync(() => runInAction(() => frame.set(next)));
-window.metrics = (height, width) => {
-  bar.style.lineHeight = height + "px";
-  bar.style.fontSize = width / 0.60205 + "px";
-};
+window.metrics = (height, width) => sizeBar(bar, { height, width });
 const peer = new RendererBridge();
 Object.defineProperty(window, "rendererIsBound", { get: () => peer.bound });
 window.bindRenderer = (renderer) => peer.bind(renderer);
@@ -102,9 +100,13 @@ window.receiveWindow = (value) => {
   if (message.kind === "frame") window.present(message);
   else if (message.kind === "metrics")
     window.metrics(message.height, message.width);
-  else peer.receive(message);
+  else return peer.receive(message);
 };
-bar.addEventListener("mousemove", (event) => {
+// [LAW:one-source-of-truth] The pointer belongs to the viewport. The bar
+// can move under a stationary pointer or leave spare rows above it.
+document.body.addEventListener("scroll", hover);
+window.addEventListener("resize", hover);
+document.addEventListener("mousemove", (event) => {
   pointer = { x: event.clientX, y: event.clientY };
   hover();
 });
@@ -112,7 +114,8 @@ document.documentElement.addEventListener("mouseleave", () => {
   pointer = null;
   hover();
 });
-bar.addEventListener("contextmenu", (event) => event.preventDefault());
+// [LAW:single-enforcer] The spare rows above the bar are this page too.
+suppressPageMenu(document);
 bar.addEventListener("mousedown", (event) => {
   const target = hit(event.target);
   if (!target) return;

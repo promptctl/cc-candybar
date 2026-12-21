@@ -14,7 +14,6 @@ import {
   namesCommand,
   parseClaudeSettings,
   parseStatusLine,
-  readClaudeSettingsText,
   sessionStatusLine,
   settingsLevel,
   type SessionStatusLine,
@@ -44,7 +43,7 @@ export interface InstallTarget {
   // The settings file install writes the statusline command into.
   readonly settingsFile: string;
   // The directory whose presence says the agent is on this machine, so an
-  // install without a flag configures it and a deploy asks its statusline;
+  // install without a flag configures it;
   // null for the agent every install configures.
   readonly requires: string | null;
   settingsLabel(file: string): string;
@@ -73,18 +72,6 @@ export interface SettingsPlan {
 
 // One value spliced at one key path of settings.json.
 type SettingsEdit = readonly [keyPath: Path, value: unknown];
-
-// The statusline a target's sessions run now, from its settings file as it
-// stands.
-export function currentStatusLine(target: InstallTarget): SessionStatusLine {
-  const file = target.settingsFile;
-  const text = readClaudeSettingsText(file);
-  return target.sessionStatusLine(
-    text === null
-      ? null
-      : target.level(file, parseClaudeSettings(file, text).document),
-  );
-}
 
 // [LAW:one-source-of-truth] The command install writes is the staged entry
 // alone. The config file holds the renderer settings. Install adopts the staged
@@ -221,9 +208,7 @@ export function antigravityInstallTarget(settingsFile: string): InstallTarget {
 // [LAW:types-are-the-program] What install does for each registered agent:
 // the target it configures, or null for a feeder, which starts its own
 // client. Keyed by the registered ids, so the compiler asks for every
-// agent's row and refuses one for an agent that is not registered. Written
-// in the order their statuslines are asked: the first that names a bundle
-// records it.
+// agent's row and refuses one for an agent that is not registered.
 const AGENT_INSTALLS: {
   readonly [Id in RegisteredAgentId]:
     | ((world: RecordWorld) => InstallTarget)

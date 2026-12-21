@@ -6,8 +6,8 @@ import { pageBar } from "../../site/ui/controls";
 import { Player } from "../../site/ui/player";
 import { cssColors } from "../../src/render/picture";
 import { POWERLINE } from "../helpers/powerline";
+import { barHost, handClock, nextFrame, until } from "./runner";
 
-const nextFrame = () => new Promise(requestAnimationFrame);
 const EDGES = Object.values(POWERLINE);
 
 // [LAW:verifiable-goals] A moving effect on the guide's bar, as Chrome
@@ -27,13 +27,20 @@ export async function moving(guide: Guide) {
   }), 0);
   if (notices.length) throw Error(notices.join("\n"));
   // [LAW:no-ambient-temporal-coupling] The wheel turns once in 907 seconds.
-  // Hold the guide's wall clock and turn it far enough to change each ink.
+  // Hold the guide's wall clock and turn it far enough to change each ink,
+  // and hold the bar's display clock, so a turn samples when the phase runs
+  // what the display scheduled rather than when a real timer fires.
   const wall = Date.now;
-  let time = wall();
-  const host = document.createElement("div");
-  host.className = "grid-links web-bar";
-  host.style.cssText = "position:absolute;left:0;top:0;width:1080px;white-space:pre;font:17px/24px Powerline,Menlo,Consolas,monospace;font-variant-ligatures:none";
-  document.body.append(host);
+  const hand = handClock(wall());
+  const { clock } = hand;
+  // Moves both clocks, runs each timer and frame the display has scheduled,
+  // then lets the page commit what they changed.
+  async function step(ms = 0) {
+    hand.turn(ms);
+    await nextFrame();
+    if (failures.length) throw Error(failures.join("\n"));
+  }
+  const host = barHost();
   const root = createRoot(host);
   let renders = 0;
   // [LAW:no-silent-failure] The painter reports a failed frame from inside a
@@ -43,10 +50,10 @@ export async function moving(guide: Guide) {
   player.refresh = () => void renders++;
   let unlisten = () => {};
   try {
-    Date.now = () => time;
+    Date.now = hand.now;
     const display = await guide.render({ width: 120, rows: 8 });
     if (!display.window) throw Error("Expected the WebKit window renderer");
-    flushSync(() => root.render(<Bar surface={pageBar(display)} player={player} />));
+    flushSync(() => root.render(<Bar surface={pageBar(display)} player={player} clock={clock} />));
     await document.fonts.ready;
     const bar = host.querySelector<HTMLElement>(".bar")!;
     // A linked cell that changes availability replaces its button's spans.
@@ -60,15 +67,18 @@ export async function moving(guide: Guide) {
     for (let turn = 0; turn < 4; turn++) {
       // Only the always-settled bar is available, as during a renderer switch.
       if (turn === 2) player.controls.show(new Set([null]));
-      time += 60_000;
       const before = inks.at(-1);
-      for (let frame = 0; ; frame++) {
-        await nextFrame();
-        if (failures.length) throw Error(failures.join("\n"));
-        const shown = ink();
-        if (bar.classList.contains("sampled") && shown !== before) { inks.push(shown); break; }
-        if (frame === 120) throw Error("The wheel did not move on display frames after turn " + turn);
-      }
+      // A change's timer asks for a display frame, and that frame samples. The
+      // timer can come later than any fixed count of frames, so the clock turns
+      // once a timer is waiting for it.
+      await until(`the bar to schedule a change after turn ${turn}`, () => hand.pending() > 0);
+      await step(60_000);
+      await until(`the wheel to move after turn ${turn}`, async () => {
+        if (bar.classList.contains("sampled") && ink() !== before) return true;
+        await step();
+        return false;
+      });
+      inks.push(ink());
       if (turn >= 2 && !bar.querySelector("button[data-action]:disabled"))
         throw Error("The action stayed available after the settled set left it out");
       // [LAW:one-source-of-truth] The renderer's committed sample says what
@@ -109,8 +119,7 @@ export async function moving(guide: Guide) {
     hide(true);
     if (display.current()) throw Error("Hiding the tab left the display current");
     const still = ink();
-    time += 60_000;
-    for (let frame = 0; frame < 10; frame++) await nextFrame();
+    for (let steps = 0; steps < 3; steps++) await step(steps === 0 ? 60_000 : 0);
     if (ink() !== still) throw Error("The bar kept painting in a hidden tab");
     const asked = renders;
     hide(false);

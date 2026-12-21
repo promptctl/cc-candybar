@@ -31,6 +31,7 @@ import type { Continued, SessionContinuity } from "./session-continuity.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { LaunchedSessions } from "./launched-sessions.js";
 import type { Failure } from "./foundations/verb-error.js";
+import type { TmuxHint } from "../tmux-hint.js";
 
 // The renderer a signed link's click goes to, or why none takes it.
 export type ClickTarget =
@@ -54,6 +55,7 @@ export interface DaemonParts {
   readonly checkoutLocation: Locate;
   readonly launcher: Launcher;
   readonly log: DaemonLogger;
+  readonly pollMiss: (record: string) => void;
   readonly bundle: string;
   readonly sourceDigest: string | null;
   readonly sessionBook: SessionBook;
@@ -94,11 +96,16 @@ export interface DaemonParts {
     readonly renderer: RendererHost;
     readonly process: RendererProcessState;
   }>;
+  readonly rendererProcess: (name: RendererName) => RendererProcessState;
   readonly rendererForClick: (
     name: RendererName,
     session: SessionId,
   ) => ClickTarget;
   readonly selectedAfterContext: SelectedAfterContext;
+  // Hears that Claude's statusline in `pane` took an answer `rows` rows tall.
+  // [LAW:one-way-deps] The answer path reaches the window followers only through
+  // this seam, so it imports none of them.
+  readonly statuslineTaken: (pane: TmuxHint, rows: number) => void;
   // The renderer a statusline request is drawn by: the one its session is
   // routed to, or the one it names.
   readonly rendererFor: (

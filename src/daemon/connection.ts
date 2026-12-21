@@ -379,7 +379,8 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
   // [LAW:effects-at-boundaries] Which request this is and when it was
   // accepted, on the monotonic clock: a render says how long it waited from
   // here to begin.
-  const accepted = daemon.stats.accept();
+  const lost = new AbortController();
+  const accepted = { ...daemon.stats.accept(), lost: lost.signal };
   daemon.stats.inFlight++;
   let phase: Phase = { kind: "awaiting" };
 
@@ -424,7 +425,10 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
     if (inFlight(phase) && !inFlight(next)) daemon.stats.inFlight--;
     if (armed(phase) && !armed(next)) clearBackstop();
     if (!lapsed(phase) && lapsed(next)) daemon.stats.requestsTimedOut++;
+    const gone =
+      (!lapsed(phase) && lapsed(next)) || (!left(phase) && left(next));
     phase = next;
+    if (gone) lost.abort();
     perform(act);
   }
 

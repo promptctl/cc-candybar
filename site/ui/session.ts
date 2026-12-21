@@ -156,6 +156,7 @@ export function openSession(
   }
   let closed = false;
   let model: Model | undefined;
+  let choice: QwenModel | undefined;
   let shell: Shell | undefined;
   let unbind: (() => void) | undefined;
 
@@ -349,12 +350,17 @@ export function openSession(
   return {
     navigate,
     interrupt,
-    async load(choice: QwenModel) {
-      if (closed || progress || model?.ready) return;
-      if (!model) {
-        model = connect(working, choice);
-        guide.setQwenModel(choice);
+    async load(next: QwenModel) {
+      if (closed || progress || (model?.ready && choice === next)) return;
+      // [LAW:no-ambient-temporal-coupling] A worker owns one model. Keep the
+      // workspace and its history while replacing the worker on a model change.
+      if (choice !== next) {
+        model?.stop();
+        choice = next;
+        model = connect(working, next);
+        guide.setQwenModel(next);
       }
+      if (!model) throw new Error("No Qwen model selected.");
       working("Loading…");
       try {
         await model.load();
@@ -363,7 +369,7 @@ export function openSession(
         if (!closed) {
           shell?.write(diagnosticMessage(error), "error");
           if (!interrupted)
-            shell?.write("Send a message to retry or reset the workspace to choose another model.", "note");
+            shell?.write("Send a message to retry or choose another model.", "note");
         }
       } finally {
         working("");

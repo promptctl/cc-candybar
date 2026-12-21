@@ -91,6 +91,13 @@ export interface Acceptance {
 // Surface identities isolate layout while draw order gives the session one
 // animation and idle timeline. Updating either commits one session record.
 export class PresentedFrames {
+  // [LAW:one-source-of-truth] A retired request layout can no longer
+  // support host reuse, even when a different session evicted it.
+  private retirement = 0;
+  get retirements(): number {
+    return this.retirement;
+  }
+
   // Logical draw order is independent of host effect IDs. A local WebKit
   // commit interleaves with late terminal receipts without consuming a wire ID.
   private order = 0;
@@ -134,8 +141,10 @@ export class PresentedFrames {
     this.sessions.set(session, value);
     // [LAW:no-ambient-temporal-coupling] Losing the predecessor also retires
     // the old targets, so a pending older draw cannot repopulate it.
-    for (const oldest of evictedPast(this.sessions, this.maxSessions))
+    for (const oldest of evictedPast(this.sessions, this.maxSessions)) {
+      this.retirement++;
       this.evicted(oldest);
+    }
   }
 
   // [LAW:no-shared-mutable-globals] The token identifies a config without
@@ -294,6 +303,7 @@ export class PresentedFrames {
       // inherits fitted rows. Its new targets reject late receipts and its
       // first draw replaces the scene bound to the retired view.
       const target = typeof successor === "object" ? successor[by] : undefined;
+      if (by === "request") this.retirement++;
       surfaces[by] = {
         ...held,
         target: target ?? held.target,

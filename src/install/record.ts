@@ -1,15 +1,8 @@
 import { span } from "../proc/launcher.js";
 import fs from "node:fs";
 import path from "node:path";
-import { hostBundleRecordText } from "../daemon/host-bundle";
-import { hostBundlePath } from "../daemon/paths";
 import type { SessionStatusLine } from "../claude-settings-read";
-import {
-  currentStatusLine,
-  installTargetsFor,
-  presentTargets,
-  type InstallTarget,
-} from "./targets";
+import type { InstallTarget } from "./targets";
 import { PRINT_BUNDLE_ENV, parseBundleAnswer } from "../cli-flags";
 import {
   INHERIT_FROM_OWNER,
@@ -17,25 +10,11 @@ import {
   type LaunchResult,
 } from "../proc/launcher";
 import { regularFileWith } from "../path-search";
-import { readTextIfPresent } from "../utils/regular-text";
-import {
-  changeInstallation,
-  type Finish,
-  type InstallChanges,
-} from "./changes";
-import type { InstallWorld, RecordWorld } from "./world";
+import type { InstallWorld } from "./world";
 
-// [LAW:one-source-of-truth] What makes a bundle the install is the statusline
-// Claude Code runs in every session: the bundle is the install when that
-// command's client names it as the bundle it runs. The record the host starts
-// from is that fact, resolved once and kept where a client that finds no host
-// can read it. An explicit install records the configured runtime, including
-// one selected by managed settings. Deploying a checkout only updates the
-// record if the configured client selects that checkout.
-//
-// The command is run and its client asked, never read for words: a launcher
-// script, a wrapper or a pipeline can stand between the text and the client,
-// and only running it says which client it reaches.
+// [LAW:one-source-of-truth] A wrapper or pipeline can stand between a
+// statusline command and its client. Run the command to check whether it
+// reaches the installed bundle. Its answer cannot select the host.
 
 type StatusLineCommand = Extract<SessionStatusLine, { kind: "command" }>;
 
@@ -51,9 +30,9 @@ type ClientAnswer =
 // [LAW:types-are-the-program] What asking the statusline settled. Only an
 // answer naming a bundle says what the bar runs; a command that names none
 // says nothing about it, and is never taken for one that runs another.
-export type Recording =
+export type StatusLineCheck =
   | {
-      readonly kind: "recorded";
+      readonly kind: "verified";
       readonly bundle: string;
       readonly statusLine: StatusLineCommand;
     }
@@ -62,9 +41,9 @@ export type Recording =
       readonly statusLine: Exclude<SessionStatusLine, StatusLineCommand>;
     }
   | {
-      readonly kind: "runs-another";
+      readonly kind: "mismatch";
       readonly statusLine: StatusLineCommand;
-      // The bundle the statusline's client runs, by its real path.
+      readonly installed: string;
       readonly runs: string;
     }
   | {
@@ -162,133 +141,86 @@ function clientAnswer(r: LaunchResult): ClientAnswer {
   }
 }
 
-async function recordingOf(
-  onlyBundle: string | null,
+async function checkStatusLine(
+  installed: string,
   statusLine: SessionStatusLine,
   world: InstallWorld,
-): Promise<Recording> {
+): Promise<StatusLineCheck> {
   if (statusLine.kind !== "command")
     return { kind: "no-statusline", statusLine };
   const client = await askStatusLineClient(statusLine, world);
   if (client.kind === "unanswered")
     return { kind: "unanswered", statusLine, why: client.why };
-  // [LAW:one-source-of-truth] Real paths for exact equality, never a prefix:
-  // a worktree can sit inside a checkout. The record holds the path compared.
-  return onlyBundle === null || client.bundle === fs.realpathSync(onlyBundle)
-    ? { kind: "recorded", bundle: client.bundle, statusLine }
-    : {
-        kind: "runs-another",
-        statusLine,
-        runs: client.bundle,
-      };
+  return client.bundle === installed
+    ? { kind: "verified", bundle: installed, statusLine }
+    : { kind: "mismatch", statusLine, installed, runs: client.bundle };
 }
 
-// What asking one agent's statusline settled.
-export interface TargetRecording {
+export interface ConfiguredTarget {
   readonly target: InstallTarget;
-  readonly recording: Recording;
+  readonly statusLine: SessionStatusLine;
 }
 
-// [LAW:single-enforcer] Whether a recording fails the command that made it:
-// only when a statusline's client did not say which bundle it runs, since
-// then nothing says what that agent's bar runs. The changes around the record
-// stand, as none of them rests on the answer, and the command exits non-zero,
-// so an install or a deploy that could not record is never taken for one that
-// did.
-export function recordingFails(
-  recordings: readonly TargetRecording[],
-): boolean {
-  return recordings.some(({ recording }) => recording.kind === "unanswered");
+export interface TargetCheck {
+  readonly target: InstallTarget;
+  readonly check: StatusLineCheck;
 }
 
-// [LAW:single-enforcer] The one way a bundle is recorded. What it rests on is
-// read before the install changes anything (each statusline, the record as it
-// stands); the clients are asked once the install has published, because only
-// then can a client the install staged answer. Every agent's statusline is
-// asked, in the targets' order: the first that names a bundle records it, and
-// each after it is measured against that bundle, so two agents running
-// different installations are both reported. The record is written as a
-// change of that install, so a write that fails puts the install back.
-export function recordingStep(
-  onlyBundle: string | null,
-  statusLines: ReadonlyArray<{
-    readonly target: InstallTarget;
-    readonly statusLine: SessionStatusLine;
-  }>,
+export async function checkStatusLines(
+  installed: string,
+  targets: readonly ConfiguredTarget[],
   world: InstallWorld,
-  changes: InstallChanges,
-): Finish<readonly TargetRecording[]> {
-  const record = hostBundlePath(world.host);
-  const was = readTextIfPresent(record);
-  return async () => {
-    const recordings: TargetRecording[] = [];
-    let recorded: string | null = null;
-    for (const { target, statusLine } of statusLines) {
-      // [LAW:no-ambient-temporal-coupling] In order, as each answer is
-      // measured against the bundle an earlier one recorded.
-      const recording = await recordingOf(
-        onlyBundle ?? recorded,
-        statusLine,
-        world,
-      );
-      if (recording.kind === "recorded") recorded ??= recording.bundle;
-      recordings.push({ target, recording });
-    }
-    if (recorded !== null)
-      changes.writeText(record, was, hostBundleRecordText(recorded));
-    return recordings;
-  };
+): Promise<readonly TargetCheck[]> {
+  const checks: TargetCheck[] = [];
+  for (const { target, statusLine } of targets)
+    checks.push({
+      target,
+      check: await checkStatusLine(installed, statusLine, world),
+    });
+  return checks;
 }
 
-// A checkout's deploy: it stages nothing, so recording is its whole install.
-// It asks the statusline of every agent on this machine.
-export async function recordIfInstall(
-  bundle: string,
-  world: RecordWorld,
-): Promise<readonly TargetRecording[]> {
-  const statusLines = presentTargets(installTargetsFor(world)).map(
-    (target) => ({ target, statusLine: currentStatusLine(target) }),
+// [LAW:no-silent-failure] The verified runtime stands even if a configured
+// statusline is stale or cannot be identified. Signal the need to fix that
+// command without disturbing agents whose commands do work.
+export function verificationFailed(checks: readonly TargetCheck[]): boolean {
+  return checks.some(
+    ({ check }) => check.kind === "unanswered" || check.kind === "mismatch",
   );
-  const outcome = await changeInstallation(world, async (changes) =>
-    recordingStep(bundle, statusLines, world, changes),
-  );
-  process.stdout.write(recordingMessage(outcome));
-  return outcome;
 }
 
-export function recordingMessage(
-  recordings: readonly TargetRecording[],
-): string {
-  return recordings.map(targetMessage).join("");
+export function statusLineReport(checks: readonly TargetCheck[]): string {
+  return checks.map(targetMessage).join("");
 }
 
-function targetMessage({ target, recording }: TargetRecording): string {
+function targetMessage({ target, check }: TargetCheck): string {
   const agent = target.agent.displayName;
   const settingsLine = (file: string): string =>
     `  ${target.settingsLabel(file)}  ${file}\n`;
-  switch (recording.kind) {
-    case "recorded":
+  switch (check.kind) {
+    case "verified":
       return (
-        `${agent} is configured to use ${recording.bundle}\n` +
-        settingsLine(recording.statusLine.from)
+        `${agent} is configured to use ${check.bundle}\n` +
+        settingsLine(check.statusLine.from)
       );
-    case "runs-another":
+    case "mismatch":
       return (
-        `${agent} uses a separate installation.\n` +
-        `  Runtime   ${recording.runs}\n` +
-        `  Command   ${recording.statusLine.command}\n` +
-        settingsLine(recording.statusLine.from)
+        `The ${agent} statusline points to a different bundle.\n` +
+        `  Installed  ${check.installed}\n` +
+        `  Reported   ${check.runs}\n` +
+        `  Command    ${check.statusLine.command}\n` +
+        settingsLine(check.statusLine.from)
       );
     case "no-statusline":
-      return recording.statusLine.kind === "unset"
-        ? `No ${agent} statusline is configured in ${recording.statusLine.searched.join(" or ")}.\n`
-        : `No statusline command is configured in ${recording.statusLine.from}.\n`;
+      return check.statusLine.kind === "unset"
+        ? `No ${agent} statusline is configured in ${check.statusLine.searched.join(" or ")}.\n`
+        : `No statusline command is configured in ${check.statusLine.from}.\n`;
     case "unanswered":
       return (
         `Could not verify the ${agent} statusline.\n` +
-        settingsLine(recording.statusLine.from) +
-        `  Command   ${recording.statusLine.command}\n` +
-        `  Reason    ${recording.why}\n`
+        settingsLine(check.statusLine.from) +
+        `  Command   ${check.statusLine.command}\n` +
+        `  Reason    ${check.why}\n`
       );
   }
 }

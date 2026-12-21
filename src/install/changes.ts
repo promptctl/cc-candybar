@@ -63,6 +63,17 @@ export class InstallChanges {
     this.publish(dest, staging, fs.linkSync);
   }
 
+  // [LAW:no-ambient-temporal-coupling] A command created since planning
+  // belongs to someone else. Publish by rename: link(2) on Darwin follows
+  // a symlink and would leave the command pinned to yesterday's executable.
+  addCommand(file: string, target: string): void {
+    const stage = this.stage(file);
+    fs.symlinkSync(target, stage);
+    this.publish(file, stage, () => {
+      throw new Error(`Command appeared during install: ${file}`);
+    });
+  }
+
   async replaceDir(
     dest: string,
     build: (staging: string) => Promise<void>,

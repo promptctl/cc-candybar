@@ -26,7 +26,11 @@ test.each(["production", "staging"])("a named %s recovery consumes one change ac
   expect(observeSignal({ reading: green, change: hit }, green, 400)).toBe(hit);
   expect(observeSignal({ reading: green }, green, 2000)).toBeUndefined();
   expect(observeSignal({ reading: red }, { ...green, transitions: false }, 200)).toBeUndefined();
+  // Transitions turned off end a change still in flight, whatever it reads.
+  expect(observeSignal({ reading: green, change: hit }, { ...green, transitions: false }, 300)).toBeUndefined();
   expect(observeSignal({ reading: green }, red, 300)?.kind).toBe("wash");
+  // Newer evidence takes over a change still in flight, from its own moment.
+  expect(observeSignal({ reading: green, change: hit }, red, 300)).toMatchObject({ kind: "wash", at: 300 });
   expect(observeSignal({ reading: paint("red", "tests") }, green, 200)).toBeUndefined();
   const again = observeSignal({ reading: red }, green, 2500);
   expect(again).toMatchObject({kind:"hit",at:2500});
@@ -60,4 +64,28 @@ test("enabling transitions does not replay a call observed while they were off",
   expect(observe(true, 300, "call-2")).toBe(300);
   expect(observe(false, 400, "call-2")).toBe(-Infinity);
   expect(observe(true, 500, "call-2")).toBe(-Infinity);
+});
+
+test("a call the page opened on starts no pulse, a call that returns later starts one, a second call restarts it at its own return, and the same call drawn again keeps its start", () => {
+  const returned = new Map<string, string>();
+  const at = (id: string, previous: number, now: number, observed = true) =>
+    observeTrace(
+      { key: "tool", transitions: true, trace: { id, target: "tests", result: "fail" } },
+      returned,
+      previous,
+      now,
+      observed,
+    );
+  // A page opened on a finished call shows its result, not a pulse for it.
+  expect(at("call-1", -Infinity, 100, false)).toBe(-Infinity);
+  const first = at("call-2", -Infinity, 200);
+  expect(first).toBe(200);
+  // The same call drawn again, at another width or after a menu, keeps its start.
+  expect(at("call-2", first, 260)).toBe(200);
+  // A call that returns while the last one is still in flight starts its own.
+  expect(at("call-3", first, 300)).toBe(300);
+  // A reading with no call in it has nothing to draw, and does not forget the
+  // last call: the same call shown again is not new.
+  expect(observeTrace({ key: "tool", transitions: true }, returned, 300, 400, true)).toBe(-Infinity);
+  expect(at("call-3", -Infinity, 500)).toBe(-Infinity);
 });

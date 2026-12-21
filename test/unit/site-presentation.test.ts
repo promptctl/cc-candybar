@@ -13,6 +13,7 @@ function page() {
   const timers = new Map<number, { at: number; tick: () => void }>();
   const win: AnimationClock = {
     document: { visibilityState: "visible" },
+    performance: { now: () => now },
     requestAnimationFrame: (tick) => (frames.set(++ids, tick), ids),
     cancelAnimationFrame: (id) => frames.delete(id),
     setTimeout: (tick, delayMs) => (timers.set(++ids, { at: now + delayMs, tick }), ids),

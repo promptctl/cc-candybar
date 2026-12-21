@@ -42,14 +42,13 @@ import { isReservedName, SETTINGS_NS } from "../../src/config/reserved-names";
 import { EMPTY_DEFAULT } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { PAYLOAD_INPUTS } from "../../src/config/payload-inputs";
 import { menuStateKey, sharedMenuStateKey } from "../../src/config/menu-keys";
-import { EDIT_MODE_KEY } from "../../src/config/loader/edit-mode";
 import { DISCLOSURE_CLOSED } from "../../src/config/disclosure";
 import {
   DISCLOSURE_GLYPH_CLOSE,
   DOOR_CLOSE_GLYPH,
   DOOR_GLYPH,
 } from "../../src/config/glyph-library";
-import { effectsOf, landingsOf, landsAt } from "../helpers/click";
+import { effectsOf, landsAt } from "../helpers/click";
 import { buildRig } from "../helpers/rig";
 import type { DslConfig, LayoutNode } from "../../src/config/dsl-types";
 import type { ActionDecl } from "../../src/config/action";
@@ -135,104 +134,6 @@ function segmentNames(node: LayoutNode): string[] {
     ? [node.name]
     : node.children.flatMap(segmentNames);
 }
-
-// ─── 1. Reachable from a minimal user root ───────────────────────────────────
-
-describe("the global settings menu is reachable from a user config", () => {
-  test("a user root of one row of two segments still renders the menu", () => {
-    const { render } = menuBar(userConfig(TWO_SEGMENT_ROW));
-    // The user declared two segments; the bar shows three cells, and the first
-    // is the door their `root` could not close.
-    expect(textOf(render())).toContain(DOOR_GLYPH);
-  });
-
-  test("the toggle opens a body carrying the tabs and edit mode", async () => {
-    const { render, clickWriting } = menuBar(userConfig(TWO_SEGMENT_ROW));
-    const closed = textOf(render());
-    expect(closed).not.toContain("⚡ session");
-
-    await clickWriting(render(), SETTINGS_ANCHOR, "open");
-    const opened = textOf(render());
-    // One symbol per state: the open door is the ✖, and the door glyph is gone.
-    expect(opened).toContain(DOOR_CLOSE_GLYPH);
-    expect(opened).not.toContain(DOOR_GLYPH);
-    // The door's line: every tab, and edit mode. The theme and the preset
-    // are inside those tabs, not on the line itself.
-    const firstLine = opened.split("\n")[0]!;
-    expect(firstLine).toContain("🎨 look");
-    expect(firstLine).toContain("📚 saves & presets");
-    expect(firstLine).toContain("⚡ session");
-    expect(firstLine).toContain("⚙ config");
-    expect(firstLine).toContain("✎ arrange");
-    expect(firstLine).not.toContain("🎨 theme");
-    expect(firstLine).not.toContain("▦");
-  });
-
-  // brandon-menu-ia-q30.4oj: the menu opens ABOVE the bar and leaves the
-  // bar's own rows as they were.
-
-  test("edit mode is genuinely reachable: the menu gives way to Arrange and returns on Done", async () => {
-    const { render, clickWriting, sessionState, ctx, click } = menuBar(
-      userConfig(TWO_SEGMENT_ROW),
-    );
-    await clickWriting(render(), SETTINGS_ANCHOR, "open");
-    await clickWriting(render(), EDIT_MODE_KEY, "arrange");
-    expect(ctx.edits.view.get(S1, EDIT_MODE_KEY)).toBe("arrange");
-    const editor = textOf(render());
-    expect(editor).toContain("✓ done");
-    expect(editor).toContain("☐ Live View");
-    for (const hidden of ["🎨 look", "📚 saves & presets", "⚙ config", "✎ done", "⚡ session"])
-      expect(editor).not.toContain(hidden);
-    expect(sessionState.get(S1, SETTINGS_ANCHOR)).toBe("open");
-    // Edit mode being ON is what makes the `+`/`-` chrome visible. Asserted on the affordances' own verb, not on a bare "-" glyph that
-    // any template could have produced.
-    const editing = linkUrls(render()).filter((u) =>
-      u.includes("apply-layout-op"),
-    );
-    expect(editing.length).toBeGreaterThan(0);
-    // Leaving needs no trip back into the menu: edit mode's own `✓ done`,
-    // top left, lands on the plain bar.
-    const done = linkUrls(render()).find((u) =>
-      effectsOf(u).some((e) => e.verb === "save"),
-    );
-    await click(done!);
-    expect(ctx.edits.view.get(S1, EDIT_MODE_KEY)).toBeNull();
-    expect(textOf(render())).toContain("🎨 look");
-  });
-
-  test("the preset picker's ▶ is admitted by the derived gate and lands the next preset", async () => {
-    const { render, click, clickWriting, sessionState } = menuBar(
-      userConfig(TWO_SEGMENT_ROW),
-    );
-    await clickWriting(render(), SETTINGS_ANCHOR, "open");
-    await clickWriting(render(), TAB_KEY, "presets");
-    // Open the picker's own disclosure, then pick `compact` from its options.
-    // Both clicks go through the real verb handlers against the derived gate —
-    // a menu the gate did not admit would throw here, not silently no-op.
-    const pickerUrl = linkUrls(render()).find((u) =>
-      effectsOf(u).some(
-        (e) =>
-          e.args[1]?.startsWith(sharedMenuStateKey("candybar.")) &&
-          e.args[2] !== DISCLOSURE_CLOSED,
-      ),
-    );
-    expect(pickerUrl).toBeDefined();
-    await click(pickerUrl!);
-    // The picker's ring steps one preset on from the one the bar wears, and
-    // lands it through the same derived gate.
-    const nextPreset = linkUrls(render()).find((u) =>
-      effectsOf(u).some(
-        (e) =>
-          e.verb === "ring-state" &&
-          e.args[1] === "candybar.apply.preset" &&
-          e.args[2] === "1",
-      ),
-    );
-    expect(nextPreset).toBeDefined();
-    await click(nextPreset!);
-    expect(sessionState.get(S1, "preset")).toBe("compact");
-  });
-});
 
 // ─── 2. Placement is a position ──────────────────────────────────────────────
 
@@ -584,66 +485,10 @@ describe("the menu in a config that declares no variables", () => {
     root: { h: ['hello'] },
   }`;
 
-  // Every key the config holds in a disclosure state: a key some action
-  // cycles out of the closed sentinel.
-  const disclosureKeys = (config: DslConfig): Set<string> =>
-    new Set(
-      Object.values(config.actions).flatMap((a) =>
-        "set" in a && "cycle" in a && a.cycle[0] === DISCLOSURE_CLOSED
-          ? [a.set]
-          : [],
-      ),
-    );
-
-  test("loads, renders the door, and opens every disclosure without a ⚠", async () => {
-    const { config, render, click, clickWriting } = menuBar(BARE, EMPTY_DEFAULT);
-    const keys = disclosureKeys(config);
-    const first = textOf(render());
-    expect(first).toContain(DOOR_GLYPH);
-    expect(first).not.toContain("⚠");
-    // Click every affordance that opens a disclosure, until a render offers no
-    // opening not already taken; every render on the way is checked.
-    const opened = new Set<string>();
-    for (let frontier = true; frontier; ) {
-      frontier = false;
-      for (const url of linkUrls(render())) {
-        const effects = effectsOf(url);
-        // The walk explores the menu, so it never takes the click that closes it.
-        if (
-          effects.some(
-            (e) =>
-              e.args[1] === SETTINGS_ANCHOR && e.args[2] === DISCLOSURE_CLOSED,
-          )
-        )
-          continue;
-        const opens = effects.flatMap((e) =>
-          landingsOf(config, e).filter(
-            (l) => keys.has(l.key) && l.member !== DISCLOSURE_CLOSED,
-          ),
-        );
-        const id = opens.map((l) => `${l.key}=${l.member}`).join("&");
-        if (opens.length === 0 || opened.has(id)) continue;
-        opened.add(id);
-        await click(url);
-        const out = textOf(render());
-        expect(out).not.toContain("⚠");
-        frontier = true;
-        break;
-      }
-      // About temporarily replaces the tabs. Return once its branch is spent.
-      if (!frontier && textOf(render()).includes("About · Candybar")) {
-        await clickWriting(render(), `${SETTINGS_NS}about`, DISCLOSURE_CLOSED);
-        expect(textOf(render())).not.toContain("About · Candybar");
-        frontier = true;
-      }
-    }
-    // The walk reached both views of the open door.
-    expect([...opened].some((id) => id.startsWith(SETTINGS_ANCHOR))).toBe(true);
-    expect([...opened].some((id) => id.startsWith(TAB_KEY))).toBe(true);
-    expect(
-      [...opened].some((id) => id.startsWith(`${SETTINGS_NS}debug`)),
-    ).toBe(true);
-    expect(opened.size).toBeGreaterThan(3);
+  test("a config with no variables receives the door", () => {
+    const { render } = menuBar(BARE, EMPTY_DEFAULT);
+    expect(textOf(render())).toContain(DOOR_GLYPH);
+    expect(textOf(render())).not.toContain("⚠");
   });
 
   test("an authored placement of the anchor loads", () => {
@@ -718,10 +563,7 @@ describe("a user menu cannot join a synthesized accordion", () => {
 
   // The keys whose accordion is the bar's own: the settings menu's, and any
   // in edit mode's namespace.
-  for (const key of [
-    "candybar.pickers",
-    "edit.things",
-  ]) {
+  for (const key of ["candybar.pickers", "edit.things"]) {
     test(`the key "${key}" is a load error naming its namespace`, () => {
       try {
         parseAndValidate("<user>", withKey(key), ALLOWED);

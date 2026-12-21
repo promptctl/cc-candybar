@@ -12,9 +12,10 @@ import { windowRows } from "./presentation";
 // same pane coordinates. A wrap can put the two first rows at different heights.
 function capture(links: HTMLElement, map: HitMap): Projection | undefined {
   const { style } = map;
+  const bar = links.querySelector<HTMLElement>(".bar")!;
   const drawing = map.cells
     ? map.cells.project()
-    : graphical(links.querySelector<HTMLElement>(".bar")!, windowRows(map.display));
+    : graphical(bar, windowRows(map.display), bar.getBoundingClientRect());
   if (!drawing) return;
   const element = links.cloneNode(false) as HTMLElement;
   element.append(drawing.element);
@@ -31,7 +32,9 @@ type Switch = { destination: AbortSignal } & (
   | { phase: "playing"; motion: ReturnType<typeof mountImpact>; start: number; map: HitMap }
 );
 
-function presentHandoff(links: HTMLElement, player: Player) {
+// [LAW:no-ambient-temporal-coupling] The switch plays on the host clock it is
+// handed, so whoever hosts it says what time it is.
+function presentHandoff(links: HTMLElement, player: Player, hostTime: () => number) {
   const pane = links.closest<HTMLElement>(".agent-shell")!;
   const doc = pane.ownerDocument;
   const win = doc.defaultView!;
@@ -42,7 +45,7 @@ function presentHandoff(links: HTMLElement, player: Player) {
   let active: Switch | undefined;
   let request = 0;
   let clock: Timeline = Timeline.play(0);
-  const now = () => Timeline.at(clock, win.performance.now());
+  const now = () => Timeline.at(clock, hostTime());
 
   function reveal() {
     pane.removeAttribute("data-switching");
@@ -150,7 +153,7 @@ function presentHandoff(links: HTMLElement, player: Player) {
   reduce.addEventListener("change", visibility);
   return {
     speed(rate: number) {
-      clock = Timeline.withRate(clock, win.performance.now(), rate);
+      clock = Timeline.withRate(clock, hostTime(), rate);
     },
     // Only the mounted viewport can supply a departing picture. A transient
     // gap in xterm's output retires its targets while the destination lives.
@@ -175,23 +178,24 @@ function presentHandoff(links: HTMLElement, player: Player) {
   };
 }
 
-export function ConsoleBar({ map, player, speed, children }: {
+export function ConsoleBar({ map, player, speed, hostTime, children }: {
   map: HitMap | null;
   player: Player;
   speed: number;
+  hostTime: () => number;
   children?: ReactNode;
 }) {
   const links = useRef<HTMLDivElement>(null);
   const presenter = useRef<ReturnType<typeof presentHandoff> | null>(null);
   useLayoutEffect(() => {
-    const mounted = presentHandoff(links.current!, player);
+    const mounted = presentHandoff(links.current!, player, hostTime);
     presenter.current = mounted;
     return () => {
       mounted.close();
       presenter.current = null;
     };
-  }, [player]);
-  useLayoutEffect(() => presenter.current!.speed(speed), [speed, player]);
+  }, [player, hostTime]);
+  useLayoutEffect(() => presenter.current!.speed(speed), [speed, player, hostTime]);
   useLayoutEffect(() => {
     if (!map) return;
     return presenter.current!.presented(map);

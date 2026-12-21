@@ -50,6 +50,7 @@ import {
   type Subscriptions,
 } from "../../src/renderer-interface/interface";
 import type { WorldState } from "../../src/facts/world-state";
+import type { TmuxHint } from "../../src/tmux-hint";
 import { heldClock, type HeldClock } from "../helpers/held-clock";
 import { clockOver } from "../../src/time";
 import { ABSENT, failed } from "../../src/utils/outcome";
@@ -192,6 +193,10 @@ function scripted(
 // What a case's request meets in the host: the client's deadline, and the
 // daemon's close.
 interface Meets {
+  // The request answered, where a case's is not the frame-encoded one.
+  readonly request?: typeof REQ;
+  // Hears the rows of an answer its client took, and the pane they print in.
+  readonly took?: (pane: TmuxHint, rows: number) => void;
   readonly selectedAfterContext?: SelectedAfterContext;
   // When the client hangs up, on the monotonic clock; nothing for one that
   // states no deadline.
@@ -260,13 +265,14 @@ async function answer(
     CLOCK,
     meets.closing ?? NOT_CLOSING,
     meets.locate ?? locate,
-    REQ,
+    meets.request ?? REQ,
     TEST_ENVIRONMENT,
     REQUEST,
     arrival,
     {
       clientEndsAt: meets.clientEndsAt ?? null,
       gone: meets.gone ?? (() => false),
+      took: meets.took ?? (() => {}),
     },
     facts,
     meets.selectedAfterContext ?? keepsHost,
@@ -279,6 +285,64 @@ async function answer(
 const drained = async (): Promise<void> => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 };
+
+const PANE: TmuxHint = {
+  socket: "/tmp/tmux",
+  pane: "%7",
+  server: 9,
+  truecolor: null,
+};
+const TWO_ROWS = ["menu", "bar"].map((text) => ({
+  kind: "bar" as const,
+  runs: [{ text }],
+}));
+
+// How the answer fared, and what the host hears of its rows.
+test.each([
+  ["took", TAKEN, [[PANE, 2]]],
+  ["never took", hungUpBefore("the client left"), []],
+] as const)(
+  "of an ANSI answer Claude's statusline in a tmux pane %s, the host hears the rows only once it is taken",
+  async (_what, delivery, told) => {
+    const took = jest.fn();
+    const { renderer } = scripted(output([present(1)]));
+    const made = await answer(KNOWN, renderer, [], [], undefined, {
+      request: {
+        ...REQ,
+        encoding: "ansi",
+        hints: { ...REQ.hints, tmux: PANE },
+      },
+      publish: () => ({ ...FRAME, rows: TWO_ROWS }),
+      took,
+    });
+    expect(made.answered.resp).toMatchObject({ ok: true });
+    // Encoding the answer says nothing of whether Claude will print it.
+    expect(took).not.toHaveBeenCalled();
+    made.answered.settled(delivery);
+    expect(took.mock.calls).toEqual(told);
+  },
+);
+
+test.each([
+  ["outside tmux", { ...REQ, encoding: "ansi" as const }],
+  [
+    "as a frame for a client that draws it itself",
+    { ...REQ, hints: { ...REQ.hints, tmux: PANE } },
+  ],
+])(
+  "an answer taken %s tells the host of no rows to look for",
+  async (_what, request) => {
+    const took = jest.fn();
+    const { renderer } = scripted(output([present(1)]));
+    const made = await answer(KNOWN, renderer, [], [], undefined, {
+      request,
+      publish: () => ({ ...FRAME, rows: TWO_ROWS }),
+      took,
+    });
+    made.answered.settled(TAKEN);
+    expect(took).not.toHaveBeenCalled();
+  },
+);
 
 test("the request's present answers it, in the request's encoding, with each turn's time, and its settle is its effect-done", async () => {
   const { renderer, heard } = scripted(output([present(1)]));
@@ -524,14 +588,14 @@ test("a new session context retries its failed config with the same declaration,
     },
   );
   const context = () =>
-    host.answer(() => ({
+    host.answer("context", () => ({
       kind: "event",
       event: { kind: "context", context: CONTEXT, worldState: WORLD },
     }));
   expect(await context()).toMatchObject({
     configFailure: { message: "discovery unavailable" },
   });
-  await host.answer(() => ({ kind: "event", event: { kind: "due" } }));
+  await host.answer("due", () => ({ kind: "event", event: { kind: "due" } }));
   expect(follow).toHaveBeenCalledTimes(1);
   expect(await context()).not.toHaveProperty("configFailure");
   expect(follow.mock.calls).toEqual([[[origin]], [[origin]]]);
@@ -624,7 +688,7 @@ test.each([
       {
         selectedAfterContext: async (_session, host, _turn, notice) => ({
           host,
-          configured: await host.answer(() => ({
+          configured: await host.answer("context", () => ({
             kind: "event",
             event: notice(live),
           })),
@@ -657,7 +721,7 @@ test("a context whose slot comes up after the document moved carries the newer d
   const pending = answer(KNOWN, gated, [], [], undefined, {
     world,
     beforeRequest: (host) => {
-      earlier = host.answer(() => ({ kind: "event", event: { kind: "due" } }));
+      earlier = host.answer("due", () => ({ kind: "event", event: { kind: "due" } }));
     },
   });
   // The request has arrived and its context is queued behind the held input.

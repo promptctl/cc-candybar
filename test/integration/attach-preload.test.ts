@@ -4,7 +4,7 @@
 // only under Bun (measured live; see the ticket); these pin the decision.
 
 import { execFileSync } from "node:child_process";
-import { HOST } from "../../scripts/lib/host";
+import { hostOf } from "../../scripts/lib/host";
 import path from "node:path";
 import {
   ATTACH_BUN,
@@ -246,13 +246,24 @@ describe("the attach preload", () => {
 
   test("the line --help prints names a preload that outlives an upgrade", () => {
     const root = path.resolve(__dirname, "../..");
-    // A checkout's own build…
-    expect(stableAttachPreload(path.join(root, "src", "index.ts"), HOST, process.platform)).toBe(
-      path.join(root, "dist", "attach-preload.cjs"),
-    );
-    // …else the staged runtime, never the package's store path.
+    const checkout = path.join(root, "src", "index.ts");
+    for (const env of [
+      { CC_CANDYBAR_SOCKET: "/tmp/test/socket" },
+      { CC_CANDYBAR_NAME: "preview" },
+    ]) {
+      expect(stableAttachPreload(checkout, hostOf(env), process.platform)).toBe(
+        path.join(root, "dist", "attach-preload.cjs"),
+      );
+    }
     const store = "/u/pnpm/global/.pnpm/@promptctl+cc-candybar@1.0.0/node_modules/@promptctl/cc-candybar/dist/index.mjs";
-    expect(stableAttachPreload(store, HOST, process.platform)).not.toContain("@1.0.0");
-    expect(stableAttachPreload(store, HOST, process.platform).endsWith(path.join("dist", "attach-preload.cjs"))).toBe(true);
+    const host = hostOf({}, { home: "/u" });
+    for (const entry of [store, checkout]) {
+      expect(stableAttachPreload(entry, host, "darwin")).toBe(
+        "/u/Library/Application Support/CCCandybar/dist/attach-preload.cjs",
+      );
+      expect(stableAttachPreload(entry, host, "linux")).toBe(
+        "/u/.local/share/cc-candybar/dist/attach-preload.cjs",
+      );
+    }
   });
 });

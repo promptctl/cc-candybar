@@ -310,3 +310,49 @@ fn beside_the_binary() -> String {
         .join("index.mjs");
     beside.to_str().unwrap().to_owned()
 }
+
+// A managed command names the checkout, even after an npm install. The
+// installed executable owns the complete invocation, including native verbs.
+#[test]
+fn a_checkout_forwards_to_the_installed_command_before_dispatch() {
+    let client = Client::new();
+    client.install();
+    let checkout = client.home.join("cc-candybar-native");
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_cc-candybar"), &checkout).unwrap();
+    let entry = client.home.join("installed/bin/cc-candybar");
+    fs::create_dir_all(entry.parent().unwrap()).unwrap();
+    let recorder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/record-node.sh");
+    std::os::unix::fs::symlink(recorder, entry).unwrap();
+    let result = Command::new(&checkout)
+        .env_clear()
+        .env("HOME", &client.home)
+        .args(["follow", "example"])
+        .output()
+        .unwrap();
+    assert!(result.status.success(), "{:?}", result.stderr);
+    assert_eq!(
+        fs::read_to_string(client.home.join("node-args")).unwrap(),
+        "follow example\n"
+    );
+}
+
+#[test]
+fn a_legacy_record_naming_this_checkout_keeps_its_native_dispatch() {
+    let client = Client::new();
+    let bundle = client.install().canonicalize().unwrap();
+    fs::write(
+        client.state().join("host-bundle"),
+        format!("{}\n", bundle.display()),
+    )
+    .unwrap();
+    let checkout = client.home.join("installed/bin/cc-candybar-native");
+    fs::create_dir_all(checkout.parent().unwrap()).unwrap();
+    fs::copy(env!("CARGO_BIN_EXE_cc-candybar"), &checkout).unwrap();
+    let output = Command::new(&checkout)
+        .env_clear()
+        .env("HOME", &client.home)
+        .args(["follow", "--help"])
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&output.stdout).contains("usage: cc-candybar follow"));
+}

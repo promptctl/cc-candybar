@@ -8,7 +8,7 @@ The Qwen demo starts with Candybar’s **WebKit window** renderer in the page, i
 
 Choose **🍫 → 🎨 look → 🎰 deal** to spin through themes and segment styles. The **WebKit window transitions** and **juiced statusline transitions** checkboxes control reels and fades independently. Both start on unless you prefer reduced motion. Try **✨ effect → wheel** for continuous color. Color keeps moving between agent messages. Chrome and WebKit sample the same effect on display frames. Switching tabs pauses that work.
 
-Doors open in an hour. Nobody can get tickets. Choose a **Qwen 3.5** model in the dimmed workspace. The estimated first download updates as you switch between **0.8B**, **2B** and **4B**. Choose **Download Qwen and Launch** to load only the selected model. If your browser lacks WebGPU support, choose **Explore workspace** to use the site and Candybar without the model.
+Doors open in an hour. Nobody can get tickets. Choose a **Qwen 3.5** model in the dimmed workspace. The estimated first download updates as you switch between **0.8B**, **2B** and **4B**. Choose **Download Qwen and Launch** to load only the selected model. While idle, use the model selector in the terminal title bar to change models. The project, conversation and session usage stay in place. Each model uses a 16,384-token context. If your browser lacks WebGPU support, choose **Explore workspace** to use the site and Candybar without the model.
 
 The yellow light starts or stops a three-step tutorial. The green light maximizes the website and puts the same terminal over it. In that view, yellow offers a hint and green takes you back. You can also press Escape. Drag a floating window by its handle or minimize it to see what’s underneath.
 
@@ -40,7 +40,7 @@ For a new entrance, choose **ANSI startup**, **Forward** and **Type In**. Change
 
 ## Operate the project from Candybar
 
-Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. Inspect takes over selection until you leave it. Evidence appears above your prompt without disturbing your draft. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.
+Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) terminal. Select a reading by mouse, touch or Tab and Enter. A recipe can also bind hover, middle or right clicks, and Ctrl, Alt or Shift combinations. A press acts on the control it began on: if the bar replaces that control before you let go, such as ■ Stop becoming ↶ Undo, nothing runs, and you choose the action again. Inspect takes over selection until you leave it. Evidence appears above your prompt without disturbing your draft. Qwen can use recent project results in your next request. The controls also work while Qwen is busy or unavailable.
 
 | Reading | What opens |
 |---|---|
@@ -75,6 +75,34 @@ Choose **⌖** at the right of the toolbar. Hover or tab through the workspace t
 
 Choose **Copy row config** for a self-contained placement. Controls that depend on a larger layout offer the whole configuration. Start with a fresh config or merge the placement and its definitions into your layout. Download the kit for any supporting plugin files.
 
+### Reuse a moving reading
+
+Select **/health** to see what moves it: the `health` signal, the edge from `running/503` to `running/200`, and the effects bound to that edge. Copy its row and choose **Get service kit**. In a fresh project, keep the copied config beside the kit's `plugins/` folder. Then the reading moves on your service's data, with no Qwen and no page script. Here is the smallest bar that does the same.
+
+```json5
+{
+  plugins: ["./plugins/service/plugin.json5"],
+  segments: {
+    uptime: {
+      template: '{{ with .plugins.service.data }}{{ webSignal "health" (printf "%v/%v" .state .status) "running/503" "running/200" "flash" "recoil" "reflection" }}/health {{ .status }}{{ end }}',
+    },
+  },
+  root: { h: ["uptime"] },
+}
+```
+
+Write the failing state to `plugins/service/service.json`. The first value Candybar observes is a baseline, so the bar stays still.
+
+```json
+{ "state": "running", "status": 503 }
+```
+
+Then write the recovery. In WebKit, **/health** flashes, recoils and lights its neighbors. Juiced and Tmux Pane briefly light the changed reading and keep its label on screen. Writing 200 again changes nothing.
+
+```json
+{ "state": "running", "status": 200 }
+```
+
 ### Give a reading a live meter
 
 Here is the context meter in the service kit. Use it inside a segment that has a positive capacity.
@@ -88,7 +116,7 @@ Here is the context meter in the service kit. Use it inside a segment that has a
 
 `webMeter value capacity` fills up to the observed fraction. Qwen uses the same helper with the worker’s loading fraction and a capacity of 1. The edge holds when loading stalls. For work with no known total use `{{ webFlow .beat }}` while busy. Change the numeric beat on output to brighten the band. Stream chunks do not count as tokens. Only completed usage reports change the totals.
 
-WebKit draws the light over a fitted segment. The browser motion layer sends CSS `oklch()` colors to a Display P3 canvas where supported. The terminal receives RGB at its configured color depth. Keep the text alongside the effects so a still frame tells the same story.
+WebKit draws the light across a fitted segment and behind its text, so a reading keeps its contrast in any palette, even where a stalled meter's edge or a reduced-motion band rests on it. The browser motion layer sends CSS `oklch()` colors to a Display P3 canvas where supported. The terminal receives RGB at its configured color depth. Keep the text alongside the effects so a still frame tells the same story.
 
 ### Animate an ANSI statusline
 

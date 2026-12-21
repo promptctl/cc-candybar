@@ -2,13 +2,21 @@ import { graphemes } from "@promptctl/rich-js";
 import { CLAUDE_CODE_AGENT_ID } from "../agents/claude-code.js";
 import { roleOf } from "../daemon/foundations/sighting-roles.js";
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
-import { paneHint } from "../tmux-hint.js";
+import { paneHint, type TmuxHint } from "../tmux-hint.js";
 import type { Frame, Row } from "./frame.js";
 
-export const inClaudePane = ({ sighting, hints }: CheckedRenderRequest) =>
+// [LAW:single-enforcer] The one predicate on which a Claude statusline is taken to
+// print in a tmux pane. A frame's terminal parts, which the juiced marks use, take
+// the pane from here. An answer also needs an ANSI encoding to print there, which
+// the answer path checks, because a frame is drawn by its client.
+export const claudePane = ({
+  sighting,
+  hints,
+}: CheckedRenderRequest): TmuxHint | null =>
   sighting.agent === CLAUDE_CODE_AGENT_ID &&
-  paneHint(hints.tmux) !== null &&
-  roleOf(hints.client ?? null) === "statusline";
+  roleOf(hints.client ?? null) === "statusline"
+    ? paneHint(hints.tmux)
+    : null;
 
 // [LAW:one-source-of-truth] Claude 2.1.332 removes leading zero-width text,
 // reassigns link IDs and can truncate the right edge. Combining grapheme
@@ -21,16 +29,39 @@ const poll = joiner.repeat(2),
 const onePoll = joiner.repeat(5),
   onePush = joiner.repeat(6);
 
+// A blank braille cell is the one visible cell Claude keeps when it trims an
+// empty line, so it stands for a row that prints no text.
+const BLANK = "⠀";
+
+// [LAW:one-source-of-truth] Every edge row carries its marker the same way.
+// The marker follows the row's first visible cell, because Claude drops leading
+// zero-width text. A row whose text is all blank has its first cell written as
+// the braille blank, which keeps the row's width and its run styles. Without
+// that, a blank row at the footer's cut would carry no marker and tmux would
+// find no end for the rows.
 function marked(row: Row<string>, selector: string): Row<string> {
-  const at = row.runs.findIndex((run) => /\S/u.test(run.text));
-  if (at < 0) return row;
   const runs = [...row.runs];
-  const run = runs[at]!;
-  const offset = run.text.search(/\S/u);
-  const cut = offset + graphemes(run.text.slice(offset))[0]!.length;
-  runs[at] = {
+  const at = runs.findIndex((run) => /\S/u.test(run.text));
+  if (at >= 0) {
+    const run = runs[at]!;
+    const offset = run.text.search(/\S/u);
+    const cut = offset + graphemes(run.text.slice(offset))[0]!.length;
+    runs[at] = {
+      ...run,
+      text: run.text.slice(0, cut) + selector + run.text.slice(cut),
+    };
+    return { ...row, runs };
+  }
+  const first = runs.findIndex((run) => run.text.length > 0);
+  // [LAW:dataflow-not-control-flow] exception: a row with no cell at all has no
+  // head to write into, so the blank is a cell of its own. It is the one place a
+  // row's width grows.
+  if (first < 0) return { ...row, runs: [{ text: BLANK + selector }, ...runs] };
+  const run = runs[first]!;
+  const head = graphemes(run.text)[0]!;
+  runs[first] = {
     ...run,
-    text: run.text.slice(0, cut) + selector + run.text.slice(cut),
+    text: BLANK + selector + run.text.slice(head.length),
   };
   return { ...row, runs };
 }
@@ -42,16 +73,21 @@ export function reserveStatusline<Link>(
   minimumRows: number,
   available = Infinity,
 ): Frame<Link> {
-  // Keep both markers inside Claude's footer even if the native menu alone
-  // would overflow it. WebKit retains the full, scrollable menu.
+  // [LAW:dataflow-not-control-flow] exception: with no room in Claude's footer
+  // there is no bound to clip to, so the frame is left to Claude. WebKit keeps the
+  // full, scrollable menu either way.
   if (available < 1) return frame;
+  // [LAW:one-source-of-truth] Claude is taken to clip its footer's bottom, which no
+  // capture backs yet (.claude/memory/frames-and-lanes.md), so these are the rows it
+  // shows of a taller frame on its own, and the ones WebKit shows of the same menu
+  // before any scrolling.
   if (frame.rows.length > available)
-    return { ...frame, rows: frame.rows.slice(-available) };
+    return { ...frame, rows: frame.rows.slice(0, available) };
   const extra = Math.min(available, minimumRows) - frame.rows.length;
   if (extra <= 0) return frame;
   const padding: Array<Row<Link>> = Array.from({ length: extra }, () => ({
     kind: "bar",
-    runs: [{ text: "\u2800" }],
+    runs: [{ text: BLANK }],
   }));
   return { ...frame, rows: [...padding, ...frame.rows] };
 }
