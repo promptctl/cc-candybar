@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=7f4d3e108046">
+  <link rel="stylesheet" href="../style.css?v=992a9dea9d2e">
 <title>WebKit statusline latency · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -29,7 +29,7 @@
 <main class="wrap reading" id="article">
     <aside>
       <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span><a href="./index.html">Using Candybar</a><a href="./live-sessions.html">Live sessions</a><a href="./segment-authoring.html">Segments &amp; plugins</a><a href="./interaction-authoring.html">Clicks &amp; menus</a><a href="./feeder-authoring.html">Agent integrations</a><a href="./harmony.html">Color &amp; motion</a></nav>
-      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#what-the-first-benchmark-missed">What the first benchmark missed</a><a href="#why-the-median-fell-to-2-ms">Why the median fell to 2 ms</a><a href="#isolating-the-delay">Isolating the delay</a><a href="#where-the-next-turn-waited">Where the next turn waited</a><a href="#when-polls-arrive-together">When polls arrive together</a><a href="#placement-on-the-shared-observer">Placement on the shared observer</a><a href="#how-to-check-a-live-interval">How to check a live interval</a></nav>
+      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#what-the-first-benchmark-missed">What the first benchmark missed</a><a href="#why-the-median-fell-to-2-ms">Why the median fell to 2 ms</a><a href="#isolating-the-delay">Isolating the delay</a><a href="#where-the-next-turn-waited">Where the next turn waited</a><a href="#when-polls-arrive-together">When polls arrive together</a><a href="#placement-on-the-shared-observer">Placement on the shared observer</a><a href="#first-poll-in-a-git-checkout-inside-tmux">First poll in a Git checkout inside tmux</a><a href="#how-to-check-a-live-interval">How to check a live interval</a></nav>
     </aside>
     <article><div class="trail"><span class="eyebrow">Reference / Project</span></div>
     <h1 id="webkit-statusline-latency">WebKit statusline latency</h1><p>The native client gives a poll 150 ms, including connection and any retry
@@ -228,6 +228,36 @@ trace Node&#39;s process launch diagnostics still saw 284 <code>ps</code>, 63 Gi
 268 tmux, two <code>launchctl</code> and one <code>footprint</code> launches. These numbers
 cover this daemon&#39;s own children. They exclude launch attempts before
 the trace and commands in other processes.</p>
+<h2 id="first-poll-in-a-git-checkout-inside-tmux"><a href="#first-poll-in-a-git-checkout-inside-tmux">First poll in a Git checkout inside tmux</a></h2><p>On December 21 a private daemon used two independent Git repositories and
+two panes on a private tmux server. Each request changed the displayed
+model label. A Node client checked the label after decoding the ANSI
+response. A preload recorded the daemon&#39;s child process starts and the
+socket end callback on the same monotonic clock.</p>
+<p>For the second session, with WebKit running, two Git reads and a tmux name
+read started 2, 4 and 7 ms after arrival. The configured reply took 65 ms.
+With the collector reading cached values until delivery, the new session&#39;s
+configured two-row reply flushed at 41 ms. The first Git read began 1.05 ms
+after the flush, the second at 2.84 ms and tmux at 7.07 ms. The branch was
+pending. Both runs returned four more changed frames with the same daemon
+and helper PIDs. This pair tests launch ordering. It cannot establish a
+typical latency improvement.</p>
+<p>The first session on each fresh daemon timed out at 152 ms. Neither counts
+as a successful draw. In the second trace the daemon started a Node renderer,
+its independent awk guard and WebKit before settling the lost request.
+The Git and tmux commands and the fact launcher&#39;s own guard followed that
+failed write. There was no startup ps or footprint call. The preload sees
+Node launches. It cannot count descendants created inside WebKit or by tmux.
+See <a href="https://github.com/promptctl/cc-candybar/blob/main/docs/render-path-subprocess-accounting.md">the accounting boundaries</a>.</p>
+<p>A separate run used the installed Rust client against the isolated socket.
+A macOS process filter watched the client from exec through exit. It
+detected a fork in a positive control and none in the four client runs.
+The first cold call printed a backup with a timeout. That backup <strong>also
+contained the new model label</strong>. The check therefore required both the
+label and a prefix present only in the test layout. The first session on
+the running service returned both in 38.5 ms including the monitor. Its
+environment handshake and output flush preceded the two Git commands,
+the tmux name read and the subsequent foreground check. The next two
+changed answers took 13.8 and 12.6 ms with the same WebKit process.</p>
 <h2 id="how-to-check-a-live-interval"><a href="#how-to-check-a-live-interval">How to check a live interval</a></h2><ol>
 <li>Read <code>cc-candybar daemon-stats --json</code> at both ends. Check the build,
 daemon PID, WebKit PID, active client ages and renderer activity.
