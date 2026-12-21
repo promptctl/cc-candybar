@@ -1,3 +1,9 @@
+## [1.312.0](https://github.com/promptctl/cc-candybar/compare/v1.311.1...v1.312.0) (2026-12-21)
+
+### Features
+
+* **motion:** release mixed tracers into Crosswind’s live air ([#1222](https://github.com/promptctl/cc-candybar/issues/1222)) ([9068eaa](https://github.com/promptctl/cc-candybar/commit/9068eaa2df2fb1ebaac59cbc14e5fd224307ccd1))
+
 ## [1.311.1](https://github.com/promptctl/cc-candybar/compare/v1.311.0...v1.311.1) (2026-12-21)
 
 ### Performance Improvements
