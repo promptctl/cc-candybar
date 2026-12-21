@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "de2c814a40ec4f101548e64cdbf988569d5a836c",
-      "timestamp": "2026-12-21T08:09:29.030Z",
+      "sha": "2802eb342116a02cccfe240029b0deba8ed3e5be",
+      "timestamp": "2026-12-21T08:17:20.176Z",
       "commits": [
         {
-          "sha": "de2c814a40ec4f101548e64cdbf988569d5a836c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T01:07:56-07:00",
-          "message": "perf(webkit): reuse unchanged statuslines and isolate renderer turns from panel paint (#1204)\n\nServe confirmed statusline frames without renderer turns, log missed poll timings, and isolate panel paint from statusline work. Release hidden WebKit documents and resume scrolled panels with current input."
+          "sha": "2802eb342116a02cccfe240029b0deba8ed3e5be",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-21T08:14:16Z",
+          "message": "chore(release): set `package.json` to 1.305.2\n\n## [1.305.2](https://github.com/promptctl/cc-candybar/compare/v1.305.1...v1.305.2) (2026-12-21)\n\n### Performance Improvements\n\n* **webkit:** reuse unchanged statuslines and isolate renderer turns from panel paint ([#1204](https://github.com/promptctl/cc-candybar/issues/1204)) ([de2c814](https://github.com/promptctl/cc-candybar/commit/de2c814a40ec4f101548e64cdbf988569d5a836c))\n"
         }
       ]
     },
