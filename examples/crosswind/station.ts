@@ -32,7 +32,7 @@ export function station() {
     };
   }));
   const drive=control({label:"Drive",className:"inlet",action:action(()=>{
-    if(sample.travel!=="absent")route("home");
+    route("home");
   })});
   const report=action(()=>last.set("Stop · "+sample.receiver));
   const stop=control(fromMobx(()=>({label:"Stop",className:"bay",action:sample.travel==="home"?send:report})));
@@ -77,8 +77,8 @@ export function station() {
       pull?.detach();
       switch(travel.get()){
         case "linked":
-          baseline.set(view.frame.get().seconds);
           pull=view.attach(link(drive,shuttle));
+          baseline.set(pull.requestedAt);
           break;
         case "home":pull=view.attach(follow(shuttle));break;
         case "absent":case "released":pull=undefined;break;

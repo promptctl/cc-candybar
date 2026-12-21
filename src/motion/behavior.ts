@@ -28,6 +28,8 @@ function on(
   };
 }
 
+// [LAW:parse-dont-validate] Check fixed parameters when the author builds
+// a recipe, and reactive coordinates when each new value enters the view.
 export function follow(part: Control, { frequency = 2.1 } = {}) {
   if (!Number.isFinite(frequency) || frequency <= 0)
     throw new RangeError("Expected a positive spring frequency in Hz");

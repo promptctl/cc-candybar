@@ -161,6 +161,29 @@ test("a stop accepts momentum only on contact, transmitting it to the pin or rec
   }
 });
 
+test("a hit before an attachment stays before it even when the paint comes later",async()=>{
+  const a=item("shuttle"),b=item("stop"),drive=item("drive");
+  const r=rig([a,b,drive]);
+  const pushes=events<Impulse>();
+  r.view.attach(impulse(a,pushes));
+  r.view.attach(solid(a));
+  r.view.attach(solid(b));
+  r.view.attach(pin(b));
+  await initialize();
+  r.settle();
+  const painted=r.view.frame.get().seconds;
+  pushes.emit({x:.2,y:0});
+  r.elapse(75);
+  const tow=r.view.attach(link(drive,a));
+  expect(r.view.frame.get().seconds).toBe(painted);
+  r.turn(0);
+  const contact=r.pose(a).lastContact!;
+  expect(contact).toBeGreaterThan(painted);
+  expect(contact).toBeLessThanOrEqual(tow.requestedAt);
+  expect(tow.requestedAt).toBeCloseTo(painted+.075,8);
+  r.view.dispose();
+});
+
 test("invalid supports fail at their input boundary and release installed and waiting relationships",async()=>{
   const a=item("a"),b=item("b");
   expect(()=>rail(a,{axis:"x",resistance:-1})).toThrow(RangeError);

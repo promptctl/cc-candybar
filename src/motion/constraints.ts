@@ -14,7 +14,7 @@ import type { Fixture } from "./host.js";
 const zero = { x: 0, y: 0 };
 const metresPerSecond = 1.25;
 
-// [LAW:one-way-deps] The joint owner only needs physical endpoints.
+// [LAW:one-way-deps] Only a fitted endpoint crosses this boundary.
 // The rigid owner keeps the body, current slot and membership lifetime.
 interface Site {
   readonly body: R.RigidBody;
@@ -75,8 +75,8 @@ interface Pending {
   install(): Active;
 }
 
-// [LAW:no-ambient-temporal-coupling] Simultaneous joints enter the solver
-// in physical order, independent of subscription and paint order.
+// [LAW:no-ambient-temporal-coupling] Given the same body admissions,
+// the order of attaching simultaneous relationships cannot set solver order.
 function compare(a: Pending, b: Pending) {
   const n = Math.min(a.order.length, b.order.length);
   for (let i = 0; i < n; i++) {

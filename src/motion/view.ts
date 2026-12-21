@@ -18,6 +18,8 @@ import { Timeline } from "./time.js";
 
 type Participation = "waiting" | "active" | "detached";
 export interface Attachment {
+  /** Simulation seconds at the request boundary, even while waiting for a slot. */
+  readonly requestedAt: number;
   readonly state: Source<Participation>;
   detach(): void;
 }
@@ -128,6 +130,7 @@ export function mount(
       row.dispose();
       presenter.dispose();
       hand = undefined;
+      // [LAW:single-enforcer] World teardown owns all remaining joints.
       world?.joints.close();
       for (const binding of bindings) binding.detach();
       world?.dispose();
@@ -295,7 +298,13 @@ export function mount(
       throw Error("The view has ended");
     const participation = state<Participation>("waiting");
     let stop: Dispose | undefined;
+    // [LAW:one-source-of-truth] Record the command after catch-up on the
+    // simulation clock. A pending view has yet to take its first step.
+    let requestedAt = 0;
     const handle: Binding = {
+      get requestedAt() {
+        return requestedAt;
+      },
       recipe,
       state: participation.read,
       activate(world) {
@@ -333,7 +342,10 @@ export function mount(
     };
     bindings.add(handle);
     if ("world" in current)
-      turn(current.world, () => handle.activate(current.world));
+      turn(current.world, () => {
+        requestedAt = current.world.seconds;
+        handle.activate(current.world);
+      });
     return handle;
   }
 

@@ -238,7 +238,7 @@ export class Mechanics {
 
   constructor() {
     this.world.lengthUnit = 0.08;
-    // [LAW:single-enforcer] A drive loaded against a supported stop
+    // [LAW:carrying-cost] A drive loaded against a supported stop
     // couples several joints. See test/browser/crosswind.ts at full width.
     // Three constraint passes keep residual speed below the rest threshold.
     this.world.numInternalPgsIterations = 3;
