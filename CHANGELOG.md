@@ -1,3 +1,9 @@
+## [1.308.1](https://github.com/promptctl/cc-candybar/compare/v1.308.0...v1.308.1) (2026-12-21)
+
+### Bug Fixes
+
+* **renderer:** a session whose agent shows no statusline draws on the tmux pane ([#1214](https://github.com/promptctl/cc-candybar/issues/1214)) ([5c63c6b](https://github.com/promptctl/cc-candybar/commit/5c63c6b6f522998ebd91cd1f2b489234a4aac360))
+
 ## [1.308.0](https://github.com/promptctl/cc-candybar/compare/v1.307.5...v1.308.0) (2026-12-21)
 
 ### Features
