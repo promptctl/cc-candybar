@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "cea0ef800a681a395c5841f12674b61e0f1c9882",
-      "timestamp": "2026-12-21T10:28:16.784Z",
+      "sha": "e4e0e6b3e50d59267f8f8ad94228e24418f36c92",
+      "timestamp": "2026-12-21T10:35:00.431Z",
       "commits": [
         {
-          "sha": "cea0ef800a681a395c5841f12674b61e0f1c9882",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T03:26:38-07:00",
-          "message": "feat(install): deploy one per-user Candybar runtime from a commit or npm (#1206)\n\nPublish the verified CLI, native client, renderers and macOS helpers together. Deploy the checked-out commit through the same installer as npm, keeping the active runtime available if the build or install fails."
+          "sha": "e4e0e6b3e50d59267f8f8ad94228e24418f36c92",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-21T10:32:41Z",
+          "message": "chore(release): set `package.json` to 1.306.0\n\n## [1.306.0](https://github.com/promptctl/cc-candybar/compare/v1.305.2...v1.306.0) (2026-12-21)\n\n### Features\n\n* **install:** deploy one per-user Candybar runtime from a commit or npm ([#1206](https://github.com/promptctl/cc-candybar/issues/1206)) ([cea0ef8](https://github.com/promptctl/cc-candybar/commit/cea0ef800a681a395c5841f12674b61e0f1c9882))\n"
         }
       ]
     },
