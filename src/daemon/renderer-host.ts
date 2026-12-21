@@ -567,11 +567,11 @@ export function rendererHost(
   };
 
   // [LAW:single-enforcer] The one way into the renderer's turn: `slot` once
-  // every slot asked for before it has ended, handed how long it waited and
-  // a way to name the input holding it.
+  // every slot asked for before it has ended. The admission names its
+  // holder even during preparation, before the input exists.
   const inMailbox = <T>(
     kind: InputKind,
-    slot: (queuedMs: number, holds: (input: string) => void, since: Monotonic) => Promise<T>,
+    slot: (queuedMs: number, since: Monotonic) => Promise<T>,
     at: Place = "last",
   ): Promise<T> => {
     const asked = clock.monotonic();
@@ -581,10 +581,9 @@ export function rendererHost(
       async () => {
         dequeue();
         const queuedMs = elapsedMs(clock, asked);
-        const held = { input: "-", since: clock.monotonic() };
-        holder = held;
+        holder = { input: kind, since: clock.monotonic() };
         try {
-          return await slot(queuedMs, (input) => void (held.input = input), held.since);
+          return await slot(queuedMs, holder.since);
         } finally {
           holder = null;
         }
@@ -1410,7 +1409,7 @@ export function rendererHost(
     const release = pending();
     return inMailbox(
       kind,
-      async (queuedMs, holds) => {
+      async (queuedMs) => {
         // Discovery a slot borrowed for its input, and what it gives back.
         let borrowed: Borrowed = KEPT;
         const borrow = (wanted: Subscriptions["configs"]): void => {
@@ -1480,7 +1479,6 @@ export function rendererHost(
             made.event.kind !== "effect-done"
           )
             return { event: null, slotted: unanswered(startFailure, queuedMs) };
-          holds(made.event.kind);
           const slotted = await inSlot(
             stamped(made),
             queuedMs,
@@ -1686,9 +1684,8 @@ export function rendererHost(
       );
     },
     recordingBoundary: (operation) =>
-      inMailbox("recording", async (queued, holds, since) => {
+      inMailbox("recording", async (queued, since) => {
         polls.forget(null);
-        holds("recording");
         // [LAW:nothing-unseen] A recording restart occupies the mailbox
         // without a renderer turn. Its remote timings stay null.
         history.begin("recording", null, queued, since);

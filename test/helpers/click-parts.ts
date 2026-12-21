@@ -27,7 +27,8 @@ import { type Timekeeper } from "../../src/time";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { TurnTime } from "../../src/renderer/turn-time";
 import { TurnLog } from "../../src/renderer/turn-log";
-import { MenuIdle } from "../../src/renderer/menu-idle";
+import type { MenuIdle } from "../../src/renderer/menu-idle";
+import { PresentedFrames } from "../../src/renderer/presented-frames";
 import {
   verbsOver,
   type DaemonVerbContext,
@@ -89,7 +90,8 @@ export function clickParts(
 } {
   const time = new TurnTime();
   const turnLog = new TurnLog();
-  const menuIdle = new MenuIdle();
+  const presentations = new PresentedFrames();
+  const { menuIdle } = presentations;
   const delivered = new Map<string, ValidatedConfig>();
   // A click's turn reads the verbs and, for its output, the open views'
   // subscriptions: this rig opens none.
@@ -115,6 +117,7 @@ export function clickParts(
     }),
     // Click admission and the verbs use the config the host delivered in the slot.
     renderCache: {
+      presentations,
       subscriptions: () => ({ sources: {} }),
       origins: () => [],
       configSelections: () => [],
@@ -135,6 +138,7 @@ export function clickParts(
       settleViews: () => {},
     } satisfies Pick<
       MainRendererParts["renderCache"],
+      | "presentations"
       | "subscriptions"
       | "origins"
       | "configSelections"

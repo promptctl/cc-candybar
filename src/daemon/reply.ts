@@ -751,7 +751,9 @@ const replyToRender = async (
           // [LAW:no-ambient-temporal-coupling] Loss of the only recipient
           // comes from the connection's phase or its reply deadline.
           gone: () => {
-            const gone = timedOut() || clientLeft() ||
+            const gone =
+              timedOut() ||
+              clientLeft() ||
               (clientEndsAt !== null && clock.monotonic() >= clientEndsAt);
             // A synchronous observation can precede the timer callback.
             if (gone) trace.capture();

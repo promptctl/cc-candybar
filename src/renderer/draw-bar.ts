@@ -1300,9 +1300,7 @@ export function drawRender(
           // [LAW:no-ambient-temporal-coupling] A click mode the user left on,
           // and a level view held, are open state as a menu is: the same idle
           // period ends them.
-          shown:
-            !debug.open &&
-            (hasMenu || modeIsOpen(mode) || levelHeld),
+          shown: !debug.open && (hasMenu || modeIsOpen(mode) || levelHeld),
           timeoutS: effective.menuTimeout,
         },
       },

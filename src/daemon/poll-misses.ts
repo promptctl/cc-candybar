@@ -28,7 +28,7 @@ interface Turn {
 // still blocking it becomes known even if the ring rolls over afterwards.
 const HISTORY = 64;
 export class MailboxHistory {
-  private readonly queue = new Set<{ kind: InputKind }>();
+  private readonly queue: Partial<Record<InputKind, number>> = {};
   private readonly turns: Turn[] = [];
   private sequence = 0;
   private readonly stack: Array<{ turn: Turn; nestedMs: number | null }> = [];
@@ -36,13 +36,14 @@ export class MailboxHistory {
   constructor(readonly renderer: RendererName) {}
 
   enqueue(kind: InputKind): () => void {
-    const entry = { kind };
-    this.queue.add(entry);
-    return () => void this.queue.delete(entry);
+    this.queue[kind] = (this.queue[kind] ?? 0) + 1;
+    return () => {
+      if (--this.queue[kind]! === 0) delete this.queue[kind];
+    };
   }
 
   get queued(): number {
-    return this.queue.size;
+    return Object.values(this.queue).reduce((sum, count) => sum + count, 0);
   }
 
   begin(
@@ -80,8 +81,9 @@ export class MailboxHistory {
     const first = this.sequence;
     const active = this.stack.map(({ turn }) => turn);
     return () => {
-      const queued: Partial<Record<InputKind, number>> = {};
-      for (const { kind } of this.queue) queued[kind] = (queued[kind] ?? 0) + 1;
+      // A backlog causes many concurrent misses. Copy counts once per
+      // kind, independent of how many clients are waiting for a turn.
+      const queued = { ...this.queue };
       const since = Math.max(first, this.sequence - HISTORY);
       const turns = [...active];
       for (let i = since; i < this.sequence; i++)
