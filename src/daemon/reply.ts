@@ -719,16 +719,9 @@ const replyToRender = async (
       // spelled, and no feed reads it (src/daemon/frame-feed.ts).
       const sessionArrival = takeUp(parts, checked, order);
       const clientEndsAt = clientEndsOf(checked.req.deadline, arrival);
-      poll = new PollTrace(
+      const trace = new PollTrace(
         clock,
-        (name) => {
-          // Renderers stay registered across restarts. Read the existing
-          // charge without queuing a stats command behind the stall.
-          const runtime = parts
-            .renderers()
-            .find(({ renderer }) => renderer.name === name)!;
-          return memoryPanelOf(runtime.process, parts.limits);
-        },
+        (name) => memoryPanelOf(parts.rendererProcess(name), parts.limits),
         {
           id: order,
           session: checked.req.sighting.sessionId,
@@ -738,6 +731,7 @@ const replyToRender = async (
         clientEndsAt,
         accepted.lost,
       );
+      poll = trace;
       answered = await answerStatusline(
         renderer,
         parts.publishFrame,
@@ -756,10 +750,13 @@ const replyToRender = async (
           clientEndsAt,
           // [LAW:no-ambient-temporal-coupling] Loss of the only recipient
           // comes from the connection's phase or its reply deadline.
-          gone: () =>
-            timedOut() ||
-            clientLeft() ||
-            (clientEndsAt !== null && clock.monotonic() >= clientEndsAt),
+          gone: () => {
+            const gone = timedOut() || clientLeft() ||
+              (clientEndsAt !== null && clock.monotonic() >= clientEndsAt);
+            // A synchronous observation can precede the timer callback.
+            if (gone) trace.capture();
+            return gone;
+          },
         },
         facts,
         parts.selectedAfterContext,

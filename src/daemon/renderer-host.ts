@@ -571,7 +571,7 @@ export function rendererHost(
   // a way to name the input holding it.
   const inMailbox = <T>(
     kind: InputKind,
-    slot: (queuedMs: number, holds: (input: string) => void) => Promise<T>,
+    slot: (queuedMs: number, holds: (input: string) => void, since: Monotonic) => Promise<T>,
     at: Place = "last",
   ): Promise<T> => {
     const asked = clock.monotonic();
@@ -584,7 +584,7 @@ export function rendererHost(
         const held = { input: "-", since: clock.monotonic() };
         holder = held;
         try {
-          return await slot(queuedMs, (input) => void (held.input = input));
+          return await slot(queuedMs, (input) => void (held.input = input), held.since);
         } finally {
           holder = null;
         }
@@ -647,12 +647,7 @@ export function rendererHost(
     const session = sessionOfEvent(input.event);
     let release = (): void => {};
     let answered: Timed<RendererOutput>;
-    const span = history.begin(
-      input.event.kind,
-      session,
-      queuedMs,
-      clock.monotonic(),
-    );
+    let span: ReturnType<MailboxHistory["begin"]> | undefined;
     let landedFrom: Monotonic | null = null;
     try {
       let sentAt: Monotonic;
@@ -660,6 +655,7 @@ export function rendererHost(
         if (session !== null) release = collector.referenceSession(session);
         polls.sending(input, session);
         sentAt = clock.monotonic();
+        span = history.begin(input.event.kind, session, queuedMs, sentAt);
         answered = await renderer.answer(input);
       } catch (thrown) {
         polls.forget(null);
@@ -771,7 +767,13 @@ export function rendererHost(
         ),
       };
     } finally {
-      history.end(clock.monotonic(), landedFrom);
+      // [LAW:no-silent-failure] Even if timing fails, pop the holder and
+      // keep the answer that already landed.
+      if (span)
+        history.end(
+          recordTaken("renderer landing timing", () => clock.monotonic()),
+          landedFrom,
+        );
     }
   };
 
@@ -1311,6 +1313,10 @@ export function rendererHost(
     // part of it is done. What the desktop then does is its own to tell.
     const outcome: EffectOutcome =
       ended.kind === "desktop" ? { kind: "ok" } : ended;
+    // [LAW:no-ambient-temporal-coupling] A later poll must see a failed
+    // act even when its effect-done is still queued behind another session.
+    if (outcome.kind === "failed" || outcome.kind === "refused")
+      polls.forget(effect.session);
     const delivered = await deliver(
       "effect-done",
       () => doneOf(effect, outcome),
@@ -1680,10 +1686,17 @@ export function rendererHost(
       );
     },
     recordingBoundary: (operation) =>
-      inMailbox("recording", async (_queued, holds) => {
+      inMailbox("recording", async (queued, holds, since) => {
         polls.forget(null);
         holds("recording");
-        return operation();
+        // [LAW:nothing-unseen] A recording restart occupies the mailbox
+        // without a renderer turn. Its remote timings stay null.
+        history.begin("recording", null, queued, since);
+        try {
+          return await operation();
+        } finally {
+          history.end(null, null);
+        }
       }),
     answer,
     answerClick,

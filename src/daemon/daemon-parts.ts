@@ -95,6 +95,7 @@ export interface DaemonParts {
     readonly renderer: RendererHost;
     readonly process: RendererProcessState;
   }>;
+  readonly rendererProcess: (name: RendererName) => RendererProcessState;
   readonly rendererForClick: (
     name: RendererName,
     session: SessionId,

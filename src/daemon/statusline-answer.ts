@@ -31,7 +31,7 @@ import type { SessionEnvironment } from "./foundations/session-env.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { PollFrame } from "./poll-frames.js";
 import type { PollTrace } from "./poll-misses.js";
-import type { HeardPresent } from "./heard-frames.js";
+import { firstPresent, type HeardPresent } from "./heard-frames.js";
 import type { HostTurn, Made, RendererHost } from "./renderer-host.js";
 import { noteFacts, type RequestFacts } from "./foundations/request-event.js";
 import type { Arrival } from "./session-continuity.js";
@@ -313,7 +313,7 @@ export async function answerStatusline(
     const drawnBy = (turn: HostTurn): HeardPresent | null => {
       const done = (effect: HeardPresent, reason: string): void =>
         settle(turn, effect, reason);
-      let drawn: HeardPresent | null = null;
+      const drawn = firstPresent(turn.effects, session, id) ?? null;
       for (const effect of turn.effects) {
         switch (effect.kind) {
           case "present":
@@ -327,12 +327,9 @@ export async function answerStatusline(
                 effect,
                 `presents session ${JSON.stringify(effect.session)}, not this request's ${JSON.stringify(session)}`,
               );
-            else if (drawn !== null)
+            else if (drawn !== effect)
               done(effect, `a second statusline frame for request ${id}`);
-            else {
-              drawn = effect;
-              if (turn.kind === "threw") done(effect, "its turn threw");
-            }
+            else if (turn.kind === "threw") done(effect, "its turn threw");
             break;
           case "change":
             break;
@@ -376,9 +373,9 @@ export async function answerStatusline(
       // [LAW:effects-at-boundaries] The collector has seen even a hit. A
       // confirmed frame owes no second renderer receipt. Its events are
       // still acknowledged only if this client takes the answer.
-      if (arrival.kind === "known" && !closing.aborted && !abandoned()) {
+      if (arrival.kind === "known" && !closing.aborted) {
         const cached = host.reuse(req, collector.documentOf(session), poll);
-        if (cached) {
+        if (cached && !abandoned()) {
           noteFacts(facts, { sid: session, renderer: host.name, cached: "Y" });
           return encode(cached, (reason) => {
             if (reason === null) cached.taken();

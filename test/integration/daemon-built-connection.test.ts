@@ -692,11 +692,7 @@ describe("a connection to a daemon built in this worker", () => {
   test("a confirmed session answers past another session's blocked renderer turn", async () => {
     const clock = heldClock(new Date(), reportingClock);
     const calls: string[] = [];
-    let release = (): void => {};
-    let entered = (): void => {};
-    const blocked = new Promise<void>((resolve) => {
-      entered = resolve;
-    });
+    const blocked = Promise.withResolvers<() => void>();
     const renderer = inProcessRenderer((real) => {
       const gate = holdable(real);
       return hearingEvents(gate.renderer, ({ event }) => {
@@ -705,8 +701,7 @@ describe("a connection to a daemon built in this worker", () => {
           event.kind === "request" &&
           event.context.sighting.sessionId === "busy"
         ) {
-          release = gate.hold();
-          entered();
+          blocked.resolve(gate.hold());
         }
       });
     });
@@ -717,7 +712,7 @@ describe("a connection to a daemon built in this worker", () => {
     const visible = drawn(await answeredBy(running, clock, "idle"));
     await clock.settle(0);
     const busy = answeredBy(running, clock, "busy");
-    await blocked;
+    const release = await blocked.promise;
     calls.length = 0;
     let answer: string | undefined;
     const poll = answeredBy(running, clock, "idle").then((reply) => {

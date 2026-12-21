@@ -10,7 +10,7 @@ import {
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import type { Readings, Tick } from "../utils/instant.js";
 import type { SessionId } from "./foundations/session-id.js";
-import type { Heard, HeardPresent } from "./heard-frames.js";
+import { firstPresent, type Heard, type HeardPresent } from "./heard-frames.js";
 
 type Context = Extract<EventInput["event"], { kind: "context" }>;
 export type PollFrame = Pick<
@@ -29,7 +29,7 @@ type Entry =
       until: number;
     };
 
-// The checked request is wire data. The client budget belongs to this
+// [LAW:one-source-of-truth] The checked request is wire data. The client budget belongs to this
 // connection alone. All hook fields, including user-defined ones, can draw.
 function keyOf({
   deadline: _deadline,
@@ -102,12 +102,7 @@ export class PollFrames {
       this.forget(session);
       if (source?.kind !== "context" || source.context !== event.context)
         return;
-      const present = output.effects.find(
-        (e): e is HeardPresent =>
-          e.kind === "present" &&
-          e.session === session &&
-          e.request === event.id,
-      );
+      const present = firstPresent(output.effects, session, event.id);
       if (present)
         this.entries.set(session, { kind: "drawn", source, present, at });
     } else if (event.kind === "effect-done" && event.session !== null) {

@@ -1816,6 +1816,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     collector,
     renderer: primary.renderer,
     renderers: rendererStates,
+    // An outstanding poll still belongs to its owner after a route change
+    // removes that owner from the active stats and memory inventory.
+    rendererProcess: (name) =>
+      renderers.get(name)?.link.process() ?? {
+        kind: "not-running",
+        why: "renderer retired",
+      },
     // [LAW:single-enforcer] Only a render request binds or starts a bundle.
     rendererForClick: (name, session) => {
       const publisher = renderers.get(name);

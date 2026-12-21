@@ -4,6 +4,7 @@ import type { SessionId } from "./foundations/session-id.js";
 import type { RendererName } from "./foundations/renderer-name.js";
 import type { RendererMemoryPanel } from "./foundations/stats-snapshot.js";
 import type { ClientDeadline } from "./foundations/request-deadline.js";
+import { nothing } from "../utils/nothing.js";
 
 export type InputKind = Event["kind"] | "recording";
 interface Timing {
@@ -13,7 +14,7 @@ interface Timing {
 }
 
 interface Turn {
-  readonly kind: Event["kind"];
+  readonly kind: InputKind;
   readonly session: SessionId | null;
   readonly start: Monotonic;
   readonly queuedMs: number;
@@ -30,7 +31,7 @@ export class MailboxHistory {
   private readonly queue = new Set<{ kind: InputKind }>();
   private readonly turns: Turn[] = [];
   private sequence = 0;
-  private readonly stack: Array<{ turn: Turn; nestedMs: number }> = [];
+  private readonly stack: Array<{ turn: Turn; nestedMs: number | null }> = [];
 
   constructor(readonly renderer: RendererName) {}
 
@@ -45,7 +46,7 @@ export class MailboxHistory {
   }
 
   begin(
-    kind: Event["kind"],
+    kind: InputKind,
     session: SessionId | null,
     queuedMs: number,
     start: Monotonic,
@@ -66,12 +67,13 @@ export class MailboxHistory {
 
   // [LAW:one-source-of-truth] Config and effect turns can run inside a
   // landing. Charge their entire spans to them alone.
-  end(at: Monotonic, landedFrom: Monotonic | null): void {
+  end(at: Monotonic | null, landedFrom: Monotonic | null): void {
     const { turn, nestedMs } = this.stack.pop()!;
-    if (landedFrom !== null)
+    if (at !== null && landedFrom !== null && nestedMs !== null)
       turn.landingMs = roundMs(at - landedFrom - nestedMs, 2);
     const parent = this.stack.at(-1);
-    if (parent) parent.nestedMs += at - turn.start;
+    if (parent && parent.nestedMs !== null)
+      parent.nestedMs = at === null ? null : parent.nestedMs + at - turn.start;
   }
 
   watch() {
@@ -118,7 +120,7 @@ export class PollTrace {
     lost?.addEventListener("abort", this.capture, { once: true });
     this.cancel =
       endsAt === null
-        ? () => {}
+        ? nothing
         : clock.after(
             "poll deadline snapshot",
             Math.max(0, endsAt - clock.monotonic()),
@@ -141,7 +143,7 @@ export class PollTrace {
     this.own.push({ renderer, kind, queuedMs, turnMs, hopMs });
   }
 
-  private readonly capture = (): void => {
+  readonly capture = (): void => {
     if (this.loss) return;
     const at = this.clock.monotonic();
     const snapshot = this.current?.read();

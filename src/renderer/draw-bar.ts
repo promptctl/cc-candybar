@@ -1211,8 +1211,12 @@ export function drawRender(
   // [LAW:one-source-of-truth] Autonomous feeds and panels can change
   // warnings or the trailing frame rate without a host input. A receipt
   // that changes the next draw also needs a fresh poll.
+  // The first accepted menu starts its idle clock. Only a subsequent
+  // draw knows the closing flash's first deadline.
+  const hasMenu = frame.rows.some((row) => row.kind === "menu");
   const reusable =
     drawing.by === "request" &&
+    (!hasMenu || idleSince !== null || debug.open) &&
     !warningsNew &&
     !startup &&
     !lagMs &&
@@ -1298,9 +1302,7 @@ export function drawRender(
           // period ends them.
           shown:
             !debug.open &&
-            (frame.rows.some((row) => row.kind === "menu") ||
-              modeIsOpen(mode) ||
-              levelHeld),
+            (hasMenu || modeIsOpen(mode) || levelHeld),
           timeoutS: effective.menuTimeout,
         },
       },

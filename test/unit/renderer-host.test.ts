@@ -1519,7 +1519,7 @@ test("an input refused in its slot moves nothing", async () => {
   expect(moves).toEqual(["restart "]);
 });
 
-test("a clock that fails as the renderer's answer is timed leaves the hop untimed: the turn answers, says so on every bar, and lets its session go", async () => {
+test.each(["round-trip", "landing"])("a failed %s timing read preserves the answer, reports the fault and lets the session go", async (when) => {
   const session = sessionIdOf("timed-session");
   const unheard: string[] = [];
   const released: SessionId[] = [];
@@ -1536,7 +1536,7 @@ test("a clock that fails as the renderer's answer is timed leaves the hop untime
     }),
     held({
       answer: async () => {
-        failNextRead = true;
+        failNextRead = when === "round-trip";
         return answered();
       },
     }),
@@ -1545,7 +1545,7 @@ test("a clock that fails as the renderer's answer is timed leaves the hop untime
       subscribed: () => {},
       frames: () => {},
       stores: NO_STORES,
-      recorded: () => {},
+      recorded: () => { failNextRead = when === "landing"; },
       referenceSession: (held) => () => void released.push(held),
     },
     { ...NO_ACTS, unheard: (line) => void unheard.push(line) },
@@ -1559,9 +1559,9 @@ test("a clock that fails as the renderer's answer is timed leaves the hop untime
       outcome: { kind: "ok" },
     },
   }));
-  expect(turn).toMatchObject({ kind: "answered", hopMs: null });
+  expect(turn).toMatchObject({ kind: "answered", hopMs: when === "round-trip" ? null : 0 });
   expect(unheard).toEqual([
-    expect.stringContaining("renderer round-trip timing could not be taken"),
+    expect.stringContaining(`renderer ${when} timing could not be taken`),
   ]);
   expect(released).toEqual([session]);
   // The generation goes on: the next input is answered.

@@ -234,7 +234,7 @@ class DerivedNode implements VarNode {
   }
 
   read(): VarValue {
-    // A session declares every settings variable, but only those a
+    // [LAW:no-ambient-temporal-coupling] A session declares every settings variable, but only those a
     // template reads need a MobX cell. Bind before evaluating so recursive
     // reads reach that same cell and MobX can report a cycle.
     this.cell ??= this.bind(this);
