@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What the world must do — motion, stage 1</title>
+<style>
+  :root {
+    --paper: #f4efe6; --ink: #1d1b18; --soft: #6b645a; --line: #d8cfbf;
+    --ember: #e2531b; --water: #2f6f9f; --card: #fbf8f2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 16px/1.45 "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  }
+  main { max-width: 1080px; margin: 0 auto; padding: 56px 28px 72px; }
+  h1, h2, .num { font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif; font-weight: 600; }
+  .kicker { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--ember); }
+  h1 { font-size: clamp(40px, 6.4vw, 76px); line-height: 1.02; margin: 10px 0 18px; letter-spacing: -.01em; }
+  .lede { font-size: 20px; max-width: 46ch; color: var(--soft); margin: 0; }
+  .lede b { color: var(--ink); font-weight: 600; }
+
+  .funnel { display: flex; align-items: center; gap: 22px; margin: 44px 0 12px; flex-wrap: wrap; }
+  .funnel .num { font-size: 84px; line-height: 1; }
+  .funnel small { display: block; font: 14px/1.3 inherit; color: var(--soft); font-family: "Avenir Next", system-ui, sans-serif; }
+  .funnel .arrow { flex: 1 1 160px; min-width: 120px; text-align: center; color: var(--soft); font-size: 14px; }
+  .funnel .arrow::before { content: ""; display: block; height: 2px; background: var(--ink); margin-bottom: 8px; }
+  .funnel .out .num { color: var(--ember); }
+
+  h2 { font-size: 30px; margin: 64px 0 6px; }
+  .sub { color: var(--soft); margin: 0 0 22px; }
+
+  .swap { display: grid; gap: 10px; }
+  .swap div { display: grid; grid-template-columns: 1fr 34px 1fr; align-items: center; gap: 10px; }
+  .swap p { margin: 0; padding: 14px 16px; border-radius: 10px; }
+  .swap .fake { background: #ebe3d4; color: var(--soft); text-decoration: line-through; text-decoration-color: #b8ab95; }
+  .swap .rule { background: var(--ink); color: var(--paper); }
+  .swap span { text-align: center; font-size: 22px; color: var(--ember); }
+  .swap .head p { background: none; padding: 0 16px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--soft); text-decoration: none; }
+
+  .fam { display: grid; grid-template-columns: minmax(280px, 5fr) 6fr; gap: 28px; align-items: center;
+         border-top: 1px solid var(--line); padding: 26px 0; }
+  .fam svg { width: 100%; height: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; display: block; }
+  .fam h3 { margin: 0 0 2px; font: 600 22px/1.2 "Iowan Old Style", Georgia, serif; }
+  .fam .says { color: var(--ember); margin: 0 0 12px; font-weight: 600; }
+  .fam ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .fam li { font-size: 15px; color: var(--soft); }
+  .fam li b { color: var(--ink); font-weight: 600; }
+
+  .foot { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 44px; }
+  .foot div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+  .foot h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--ember); }
+  .foot p { margin: 0; font-size: 15px; }
+  .foot .ask { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .foot .ask h4 { color: #ffb08f; }
+
+  svg text { font: 11px "Avenir Next", system-ui, sans-serif; fill: var(--soft); }
+  .ink { fill: var(--ink); } .ember { fill: var(--ember); } .stroke { stroke: var(--ink); fill: none; stroke-width: 2; }
+
+  /* 1 contact */
+  .hit   { animation: hit 4.5s infinite; }
+  .miss  { animation: miss 4.5s infinite; }
+  .spark { animation: spark 4.5s infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes hit  { 0% { transform: translateX(0); animation-timing-function: ease-in; } 40% { transform: translateX(188px); } 47% { transform: translateX(178px); } 56%, 92% { transform: translateX(188px); opacity: 1; } 100% { transform: translateX(188px); opacity: 0; } }
+  @keyframes miss { 0% { transform: translateX(0); animation-timing-function: ease-in; } 40% { transform: translateX(188px); animation-timing-function: linear; } 62% { transform: translateX(300px); opacity: 1; } 66%, 100% { transform: translateX(300px); opacity: 0; } }
+  @keyframes spark { 0%, 39% { opacity: 0; transform: translate(0,0); } 41% { opacity: 1; } 60%, 100% { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
+
+  /* 2 pull */
+  .mover { animation: mover 5s infinite ease-in-out; }
+  .t1 { animation: t1 5s infinite steps(1); } .t2 { animation: t2 5s infinite steps(1); }
+  @keyframes mover { 0% { transform: translate(0,0); } 38% { transform: translate(105px,-22px); } 55% { transform: translate(160px,-8px); } 80%, 100% { transform: translate(222px,36px); } }
+  @keyframes t1 { 0% { opacity: 1; } 38%, 100% { opacity: .18; } }
+  @keyframes t2 { 0% { opacity: 0; } 38%, 100% { opacity: 1; } }
+
+  /* 3 air */
+  .ring { animation: ring 3.6s infinite ease-out; transform-origin: 34px 62px; }
+  .ring.b { animation-delay: 1.2s; } .ring.c { animation-delay: 2.4s; }
+  @keyframes ring { 0% { transform: scale(.1); opacity: .7; } 100% { transform: scale(1); opacity: 0; } }
+  .tuft { animation: sway 3.6s infinite ease-in-out; transform-box: fill-box; transform-origin: 50% 100%; }
+  .tuft.n { --a: 34deg; animation-delay: .35s; } .tuft.m { --a: 15deg; animation-delay: .8s; } .tuft.f { --a: 4deg; animation-delay: 1.3s; }
+  @keyframes sway { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(var(--a)); } 55% { transform: rotate(calc(var(--a) * -.3)); } 75% { transform: rotate(calc(var(--a) * .12)); } }
+
+  /* 4 light & liquid */
+  .wave { animation: wave 3s infinite linear; }
+  @keyframes wave { to { transform: translateX(-80px); } }
+  .lamp { animation: lamp 6s infinite ease-in-out alternate; }
+  @keyframes lamp { from { transform: translateX(0); } to { transform: translateX(170px); } }
+
+  /* 5 time */
+  .look { animation: look 5s infinite; opacity: .25; }
+  @keyframes look { 0%, 6%, 100% { opacity: .25; } 2% { opacity: 1; } }
+  .event { animation: event 5s infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes event { 0%, 30% { transform: scale(0); } 36% { transform: scale(1.3); } 44%, 100% { transform: scale(1); } }
+
+  @media (max-width: 760px) { .fam, .foot { grid-template-columns: 1fr; } .swap div { grid-template-columns: 1fr; } .swap span { transform: rotate(90deg); } .swap .head { display: none; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="kicker">Statusline motion · stage 1 of 4 · for first reactions</div>
+  <h1>What must the world do?</h1>
+  <p class="lede">The motion backlog described <b>how to build</b> five animated studies. We threw the how away and kept only <b>what an observer must be able to see</b>, so the design can start fresh.</p>
+
+  <div class="funnel">
+    <div><div class="num">35</div><small>tickets, each tied to<br>a tool and a technique</small></div>
+    <div class="arrow">drop the mechanism, merge the repeats</div>
+    <div class="out"><div class="num">27</div><small>rules in physics and animation terms,<br>one flat list, no order</small></div>
+  </div>
+
+  <h2>The move, three times</h2>
+  <p class="sub">Each ticket named a trick that looks right once. We kept the rule the trick breaks.</p>
+  <div class="swap">
+    <div class="head"><p>The fake</p><span></span><p>The rule we kept</p></div>
+    <div><p class="fake">A recorded path bounces at the old floor after the floor moves.</p><span>→</span><p class="rule">A body in flight collides with the floor where it is now.</p></div>
+    <div><p class="fake">A second timer fires the flash; slow the approach and it flashes early.</p><span>→</span><p class="rule">Emitted light depends on the real contact point, time and impulse.</p></div>
+    <div><p class="fake">A steady breeze keeps blowing while nothing is happening.</p><span>→</span><p class="rule">A body at rest stays at rest until a force acts.</p></div>
+  </div>
+
+  <h2>The 27, in five pictures</h2>
+  <p class="sub">Grouped here only to make them easy to scan. The list handed to design is ungrouped.</p>
+
+  <section class="fam">
+    <svg viewBox="0 0 340 150" role="img" aria-label="A block stops at a wall and sparks; without the wall the same block carries on.">
+      <text x="14" y="20">obstacle</text><text x="14" y="92">no obstacle</text>
+      <line x1="14" y1="62" x2="326" y2="62" stroke="#d8cfbf"/><line x1="14" y1="134" x2="326" y2="134" stroke="#d8cfbf"/>
+      <rect x="244" y="26" width="10" height="36" class="ink"/>
+      <rect x="244" y="98" width="10" height="36" fill="none" stroke="#b8ab95" stroke-dasharray="3 3"/>
+      <rect class="hit ink" x="20" y="34" width="36" height="28" rx="3"/>
+      <rect class="miss ink" x="20" y="106" width="36" height="28" rx="3"/>
+      <circle class="spark ember" cx="244" cy="40" r="3" style="--dx:-26px;--dy:-22px"/>
+      <circle class="spark ember" cx="244" cy="48" r="2.5" style="--dx:-34px;--dy:-4px"/>
+      <circle class="spark ember" cx="244" cy="54" r="2" style="--dx:-20px;--dy:8px"/>
+      <circle class="spark ember" cx="244" cy="36" r="2" style="--dx:-12px;--dy:-30px"/>
+    </svg>
+    <div>
+      <h3>Bodies and contact</h3>
+      <p class="says">No collision, no reaction.</p>
+      <ul>
+        <li><b>Collision with an obstacle</b> · decelerates only on a real collision</li>
+        <li><b>Net force</b> · acceleration follows applied force minus resistance</li>
+        <li><b>Fracture</b> · <b>Reassembly</b> · position and velocity stay continuous</li>
+        <li><b>Projectile motion</b> · collides with a surface where it is now</li>
+        <li><b>Restitution</b> · rebound is slower than impact</li>
+        <li><b>Collision emission</b> · light and particles follow the real impulse</li>
+        <li><b>Cooling</b> · emitted light decays with time since heating</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="fam">
+    <svg viewBox="0 0 340 150" role="img" aria-label="A dot heading for one target swerves without stopping when the target moves.">
+      <g class="t1"><circle cx="282" cy="34" r="11" class="stroke" stroke-dasharray="3 3"/><text x="232" y="20">old target</text></g>
+      <g class="t2"><circle cx="262" cy="106" r="11" class="stroke"/><text x="282" y="110">new target</text></g>
+      <path d="M40 70 Q150 30 200 62 T262 106" fill="none" stroke="#d8cfbf" stroke-dasharray="2 5"/>
+      <circle class="mover ember" cx="40" cy="70" r="7"/>
+    </svg>
+    <div>
+      <h3>Targets and parenting</h3>
+      <p class="says">Move the target mid-flight. Velocity stays continuous.</p>
+      <ul>
+        <li><b>Attraction to a target</b> · a deleted target applies no force</li>
+        <li><b>Inertia</b> · velocity is never reset to zero</li>
+        <li><b>Parenting</b> · a child follows its parent, and forces still act on it</li>
+        <li><b>Object persistence</b> · no object duplicated or dropped</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="fam">
+    <svg viewBox="0 0 340 150" role="img" aria-label="A puff of air from a source bends a near tuft a lot, a middle one less, a far one barely.">
+      <circle class="ring" cx="34" cy="62" r="250" fill="none" stroke="#2f6f9f" stroke-width="1.5"/>
+      <circle class="ring b" cx="34" cy="62" r="250" fill="none" stroke="#2f6f9f" stroke-width="1.5"/>
+      <circle class="ring c" cx="34" cy="62" r="250" fill="none" stroke="#2f6f9f" stroke-width="1.5"/>
+      <circle cx="34" cy="62" r="6" fill="#2f6f9f"/><text x="20" y="92">source</text>
+      <line x1="60" y1="128" x2="326" y2="128" stroke="#d8cfbf"/>
+      <g class="tuft n"><line x1="110" y1="128" x2="110" y2="70" class="stroke"/><circle cx="110" cy="62" r="9" class="ember"/></g>
+      <g class="tuft m"><line x1="200" y1="128" x2="200" y2="70" class="stroke"/><circle cx="200" cy="62" r="9" class="ember"/></g>
+      <g class="tuft f"><line x1="290" y1="128" x2="290" y2="70" class="stroke"/><circle cx="290" cy="62" r="9" class="ember"/></g>
+      <text x="96" y="144">near</text><text x="280" y="144">far</text>
+    </svg>
+    <div>
+      <h3>Wind</h3>
+      <p class="says">One wind, a different force on each body.</p>
+      <ul>
+        <li><b>Wind field</b> · has a position, a strength and a duration</li>
+        <li><b>Falloff with distance</b> · near gets more force than far</li>
+        <li><b>Physical material</b> · each body accelerates by its own material properties</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="fam">
+    <svg viewBox="0 0 340 150" role="img" aria-label="A lamp slides over a tank of rippling liquid. The highlight follows the lamp; the level stays put.">
+      <defs><clipPath id="tank"><rect x="70" y="40" width="200" height="94"/></clipPath></defs>
+      <g clip-path="url(#tank)">
+        <path class="wave" fill="#2f6f9f" opacity=".85" d="M60 82 q20 -8 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 V140 H60Z"/>
+        <g class="lamp"><ellipse cx="86" cy="86" rx="22" ry="4" fill="#fff" opacity=".75"/></g>
+      </g>
+      <path d="M70 34 V134 H270 V34" class="stroke"/>
+      <line x1="270" y1="82" x2="300" y2="82" stroke="#1d1b18" stroke-dasharray="3 3"/><text x="304" y="86">level</text>
+      <g class="lamp"><circle cx="86" cy="16" r="7" class="ember"/><path d="M86 26 L78 38 M86 26 L94 38" stroke="#e2531b" stroke-width="1.5"/></g>
+    </svg>
+    <div>
+      <h3>Light and liquid</h3>
+      <p class="says">The light moves. The volume doesn't.</p>
+      <ul>
+        <li><b>Lighting</b> · moving a light applies no force</li>
+        <li><b>Emissive event</b> · lights nearby surfaces only for its duration</li>
+        <li><b>Refraction</b> · the image shifts with the surface, not the light</li>
+        <li><b>Conservation of volume</b> · the surface settles at the true level</li>
+        <li><b>Superposition of waves</b> · a second wave adds, never resets</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="fam">
+    <svg viewBox="0 0 340 150" role="img" aria-label="A timeline looked at nine times at uneven moments. The event on it happens once.">
+      <line x1="20" y1="84" x2="320" y2="84" class="stroke"/>
+      <g stroke="#2f6f9f" stroke-width="3" stroke-linecap="round">
+        <line class="look" x1="34" y1="96" x2="34" y2="116" style="animation-delay:0s"/>
+        <line class="look" x1="52" y1="96" x2="52" y2="116" style="animation-delay:.3s"/>
+        <line class="look" x1="98" y1="96" x2="98" y2="116" style="animation-delay:1s"/>
+        <line class="look" x1="110" y1="96" x2="110" y2="116" style="animation-delay:1.2s"/>
+        <line class="look" x1="122" y1="96" x2="122" y2="116" style="animation-delay:1.4s"/>
+        <line class="look" x1="190" y1="96" x2="190" y2="116" style="animation-delay:2.5s"/>
+        <line class="look" x1="236" y1="96" x2="236" y2="116" style="animation-delay:3.2s"/>
+        <line class="look" x1="250" y1="96" x2="250" y2="116" style="animation-delay:3.4s"/>
+        <line class="look" x1="304" y1="96" x2="304" y2="116" style="animation-delay:4.3s"/>
+      </g>
+      <text x="20" y="136">9 frames, uneven</text>
+      <path class="event ember" d="M150 44 l6 16 16 6 -16 6 -6 16 -6 -16 -16 -6 16 -6z"/>
+      <text x="178" y="56">happened once</text>
+    </svg>
+    <div>
+      <h3>Time and events</h3>
+      <p class="says">Frame rate changes nothing.</p>
+      <ul>
+        <li><b>One-shot trigger</b> · an event applies its impulse once</li>
+        <li><b>Frame-rate independence</b> · same result at any frame rate</li>
+        <li><b>Determinism</b> · same state, same inputs, same simulation</li>
+        <li><b>Timeline</b> · pause, resume, scrub; state depends only on the time</li>
+        <li><b>Resizing the scene</b> · velocities and simulation time carry over</li>
+        <li><b>Superposition of forces and light</b> · remove a source, lose only its contribution</li>
+        <li><b>Damping to rest</b> · at rest until a force acts</li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="foot">
+    <div><h4>Left out on purpose</h4><p>Approval sessions, packaging, who owns which code, and which reading is "current". Real work, but not physics.</p></div>
+    <div><h4>Next</h4><p>A designer takes the flat list and chooses the models. They may land somewhere quite different from the old backlog.</p></div>
+    <div class="ask"><h4>What we'd like from you</h4><p>Is anything the world must do missing? Is anything here really a "how" in disguise?</p></div>
+  </div>
+</main>
+</body>
+</html>

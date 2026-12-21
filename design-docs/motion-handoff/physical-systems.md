@@ -1,0 +1,27 @@
+- **Attraction to a target** — A body accelerates toward its target's current position, and a deleted target applies no force.
+- **Collision emission** — The light and particles emitted by a collision depend only on its contact point, its contact time and its impulse.
+- **Collision with an obstacle** — A driven rigid body decelerates only when it collides with an obstacle, and with the obstacle removed its velocity is unaffected.
+- **Conservation of volume** — A liquid's volume is set only by the value that drives it, so its surface settles at the matching level and neither waves nor lighting change the volume.
+- **Cooling** — A heated body's emitted light decays with time since heating, at the same rate whatever forces act on the body.
+- **Damping to rest** — With no applied force, damping brings every body to rest, and a body at rest stays at rest until a force acts on it.
+- **Determinism** — The same initial state and the same inputs at the same simulation times always produce the same simulation.
+- **Emissive event** — An event that emits light illuminates nearby surfaces only at its position and for its duration, and the emitted light applies no force to anything.
+- **Falloff with distance** — The force from a field decreases with distance from its source, so particles at different positions never move identically.
+- **Fracture** — A fragment's initial position and velocity equal those of the point on the parent body it separated from.
+- **Frame-rate independence** — The positions, the collisions and their order at a given simulation time are the same at any frame rate, steady or uneven, and in every view.
+- **Inertia** — A new force or a new target changes a moving body's velocity continuously, and never resets it to zero.
+- **Lighting** — Moving a light changes highlights, reflections and transmitted light, and applies no force to any body.
+- **Net force** — A body's acceleration follows the applied force minus the resisting force, and changes when either force changes.
+- **Object persistence** — Each object that persists through a change keeps its position and velocity, and no object is duplicated or dropped.
+- **One-shot trigger** — Each input event applies its impulse once, and reading the same event again applies nothing.
+- **Parenting** — A child follows its parent's position as the parent moves, while forces still act on each child individually.
+- **Physical material** — Under the same wind each body accelerates according to its own material properties, and changing one body's material changes only that body's motion.
+- **Projectile motion** — A body in free flight collides with each surface at that surface's current position, including a surface moved after launch.
+- **Reassembly** — Fragments returning to a parent body follow continuous trajectories and end at rest in their original positions.
+- **Refraction** — A transparent surface refracts the light passing through it according to its shape, so the refracted image shifts when the surface moves and stays fixed when only the light moves.
+- **Resizing the scene** — Changing the scene's bounds moves its boundaries and leaves every body's velocity, every past collision and the simulation time unchanged.
+- **Restitution** — Each collision removes kinetic energy, so a body's rebound speed is lower than its impact speed.
+- **Superposition of forces and light** — Forces from separate sources add, and light from separate sources adds, so removing one source removes only its own contribution.
+- **Superposition of waves** — A disturbance creates waves on a liquid's surface, and a second disturbance adds to the waves already there.
+- **Timeline** — The playhead can be paused, resumed and scrubbed, and the simulation state at a given time is the same however the playhead reached it.
+- **Wind field** — A wind has a source position, a strength and a duration, and the force it applies changes when any of the three changes.
