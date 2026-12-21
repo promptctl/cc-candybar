@@ -1,3 +1,9 @@
+## [1.306.0](https://github.com/promptctl/cc-candybar/compare/v1.305.2...v1.306.0) (2026-12-21)
+
+### Features
+
+* **install:** deploy one per-user Candybar runtime from a commit or npm ([#1206](https://github.com/promptctl/cc-candybar/issues/1206)) ([cea0ef8](https://github.com/promptctl/cc-candybar/commit/cea0ef800a681a395c5841f12674b61e0f1c9882))
+
 ## [1.305.2](https://github.com/promptctl/cc-candybar/compare/v1.305.1...v1.305.2) (2026-12-21)
 
 ### Performance Improvements
