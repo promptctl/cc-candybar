@@ -6,7 +6,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { makeBinaryWatch } from "../../src/daemon/binary-watch";
+import { makeBinaryWatch, stampMoved } from "../../src/daemon/binary-watch";
+import { ABSENT } from "../../src/utils/outcome";
 import type { LogLevel } from "../../src/utils/logger";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 
@@ -181,4 +182,17 @@ test("one moved target among several ends the daemon once", () => {
   fs.rmSync(bundle);
   jest.advanceTimersByTime(60_000);
   expect(exits).toBe(1);
+});
+
+// [LAW:one-source-of-truth] The one rule a shipped feeder hands over by too:
+// a stat that failed, then or now, moves nothing.
+test("a stamp moves when its mtime changes or the file comes or goes, never on a failed stat", () => {
+  const at = (value: number) => ({ kind: "ok", value }) as const;
+  const unread = { kind: "failed", reason: "EIO", during: "read" } as never;
+  expect(stampMoved(at(1), at(1))).toBe(false);
+  expect(stampMoved(at(1), at(2))).toBe(true);
+  expect(stampMoved(at(1), ABSENT)).toBe(true);
+  expect(stampMoved(ABSENT, at(1))).toBe(true);
+  expect(stampMoved(at(1), unread)).toBe(false);
+  expect(stampMoved(unread, at(1))).toBe(false);
 });

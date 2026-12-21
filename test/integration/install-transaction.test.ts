@@ -779,6 +779,23 @@ describe("an install on a machine with Muse", () => {
     expect(fs.existsSync(path.join(place(), "install.json"))).toBe(true);
   });
 
+  // The plugin names the files the transaction wrote, so a plugin command
+  // runs only once they have committed, and nothing it does puts them back.
+  test("keeps the committed files when a muse command throws", async () => {
+    fs.mkdirSync(museData(), { recursive: true });
+    const w = world({}, {
+      muse: () => {
+        throw new Error("muse vanished");
+      },
+    });
+    await expect(install([], checkout("v1"), w.world, "linux")).rejects.toThrow(
+      "muse vanished",
+    );
+    expect(fs.existsSync(path.join(pluginDir(), "hooks", "feed.sh"))).toBe(true);
+    expect(fs.existsSync(path.join(place(), "install.json"))).toBe(true);
+    expect(readHostBundle(w.world.host).kind).toBe("ok");
+  });
+
   test("gives Muse nothing on another agent's install, and no other agent anything on Muse's", async () => {
     fs.mkdirSync(museData(), { recursive: true });
     fs.mkdirSync(path.join(home, ".gemini", "antigravity-cli"), { recursive: true });

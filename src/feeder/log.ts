@@ -26,8 +26,7 @@ export function appendFeederLog(
   const line = logLine(level, message, at);
   try {
     fs.mkdirSync(place.dir, { recursive: true, mode: 0o700 });
-    if (sizeOf(place.log) > MAX_BYTES)
-      fs.renameSync(place.log, `${place.log}.1`);
+    if (sizeOf(place.log) > MAX_BYTES) rotate(place.log);
     fs.appendFileSync(place.log, line, { mode: 0o600 });
   } catch (error) {
     process.stderr.write(
@@ -35,6 +34,16 @@ export function appendFeederLog(
     );
   }
 }
+
+// A rename that finds no file lost the race to another writer, who rotated
+// it: the line goes to the new live file either way.
+const rotate = (file: string): void => {
+  try {
+    fs.renameSync(file, `${file}.1`);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+};
 
 const sizeOf = (file: string): number => {
   try {

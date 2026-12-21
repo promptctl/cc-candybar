@@ -7,7 +7,7 @@ import { parseArgs } from "node:util";
 
 import { agentOf } from "../agents/registry.js";
 import type { ShippedFeeder } from "../agents/types.js";
-import { mtimeOf, sameStamp } from "../daemon/binary-watch.js";
+import { mtimeOf, stampMoved } from "../daemon/binary-watch.js";
 import { watchedFiles } from "../daemon/host-bundle.js";
 import { sanitizePid } from "../daemon/foundations/protocol.js";
 import type { World } from "../host.js";
@@ -100,17 +100,19 @@ export async function runFeed(
 }
 
 // [LAW:one-source-of-truth] The installed bundle's stamp when it is no longer
-// the one this feeder started from, else null: the files and stamps the
-// daemon ends a host on (host-bundle.ts, binary-watch.ts).
+// the one this feeder started from, else null: the files the daemon ends a
+// host on, judged by the daemon's own rule (host-bundle.ts, binary-watch.ts).
+// A stat that fails moves nothing, and the daemon watching the same files
+// says it.
 function bundleWatch(world: World, bundle: string): () => string | null {
   const targets = watchedFiles(world.host, bundle, undefined);
   const stamps = () => targets.map((target) => mtimeOf(target, fs.statSync));
   const started = stamps();
   return () => {
     const now = stamps();
-    return now.every((stamp, i) => sameStamp(started[i]!, stamp))
-      ? null
-      : JSON.stringify(now);
+    return now.some((stamp, i) => stampMoved(started[i]!, stamp))
+      ? JSON.stringify(now)
+      : null;
   };
 }
 

@@ -752,9 +752,9 @@ export interface InstallResult {
 // the first change, and a step that fails puts back each change before it
 // (src/install/changes.ts). It configures every agent on this machine, or the
 // one its flag names, and checks each command against the installed runtime.
-// An agent's own plugin commands run once that transaction has landed, since
-// they name the runtime it publishes. They are no part of it: one that fails
-// is said and fails the exit, and leaves the files in place.
+// An agent's own plugin commands run once that transaction has committed,
+// since they name the runtime it publishes. They are no part of it: one that
+// fails is said and fails the exit, and leaves the files in place.
 export async function install(
   args: readonly string[],
   bundle: string,
@@ -780,7 +780,7 @@ export async function install(
         );
       return absent === null;
     });
-  return changeInstallation(world, async (changes) => {
+  const landed = await changeInstallation(world, async (changes) => {
     const dir = supportDir(world.host, platform);
     const binPath = candybarCommandIn(dir);
     const feeding = chosen(feeders);
@@ -826,31 +826,30 @@ export async function install(
         );
       }
     }
-    // [LAW:no-silent-failure] An agent that would not take its plugin is
-    // said and fails the exit; the rest of the install stands. Its commands
-    // run once the runtime they name is verified and published.
-    return async () => {
-      const checks = await finish();
-      const feederFailures: string[] = [];
-      // Each command takes the one before it as done (a plugin is approved
-      // once installed), so an agent's commands stop at the first that fails.
-      for (const feeder of feeding)
-        for (const command of feeder.commands(dir)) {
-          const ran = await world.launcher.launch({
-            ...OWNER_CONTEXT,
-            bin: command.bin,
-            args: command.args,
-            category: "install.agent-plugin",
-          });
-          if (ran.ok) continue;
-          feederFailures.push(
-            `${feeder.agent.displayName}: \`${[command.bin, ...command.args].join(" ")}\` failed (${ran.reason}): ${ran.stderr.trim()}`,
-          );
-          break;
-        }
-      return { checks, feederFailures };
-    };
+    return async () => ({ checks: await finish(), feeding, dir });
   });
+  // [LAW:no-silent-failure] An agent that would not take its plugin is said
+  // and fails the exit; the rest of the install stands. Its commands run
+  // once the transaction has committed, since they name the runtime it
+  // publishes, and nothing they do is the transaction's to put back. Each
+  // takes the one before it as done (a plugin is approved once installed),
+  // so an agent's commands stop at the first that fails.
+  const feederFailures: string[] = [];
+  for (const feeder of landed.feeding)
+    for (const command of feeder.commands(landed.dir)) {
+      const ran = await world.launcher.launch({
+        ...OWNER_CONTEXT,
+        bin: command.bin,
+        args: command.args,
+        category: "install.agent-plugin",
+      });
+      if (ran.ok) continue;
+      feederFailures.push(
+        `${feeder.agent.displayName}: \`${[command.bin, ...command.args].join(" ")}\` failed (${ran.reason}): ${ran.stderr.trim()}`,
+      );
+      break;
+    }
+  return { checks: landed.checks, feederFailures };
 }
 
 // A source checkout deploys exactly its build, including unpublished commits.

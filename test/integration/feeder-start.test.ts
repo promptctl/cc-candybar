@@ -279,6 +279,26 @@ test("the place's log becomes its one older generation past the daemon log's siz
   );
 });
 
+// Two writers at the size both rotate: the second finds the file gone, and
+// its line still lands in the new live file.
+test("a writer that loses the rotation to another still writes its line", () => {
+  const s = made();
+  fs.mkdirSync(s.place.dir, { recursive: true });
+  fs.writeFileSync(s.place.log, "");
+  fs.truncateSync(s.place.log, MAX_BYTES + 1);
+  const rename = jest.spyOn(fs, "renameSync").mockImplementationOnce(() => {
+    // The other writer rotated first.
+    rename.mockRestore();
+    fs.renameSync(s.place.log, `${s.place.log}.1`);
+    throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+  });
+  appendFeederLog(s.place, 0, "info", "after");
+  expect(fs.readFileSync(s.place.log, "utf8")).toBe(
+    "1970-01-01T00:00:00.000Z [info] after\n",
+  );
+  expect(fs.statSync(`${s.place.log}.1`).size).toBe(MAX_BYTES + 1);
+});
+
 // A start names the feeder's data directory (feederArgs); words it cannot
 // read have no place to log to, so they are the process's to say.
 test("a feeder reads its data directory, absolute, and says why it cannot", () => {

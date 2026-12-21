@@ -36,6 +36,7 @@ import {
   type Listing,
   type Named,
 } from "./place.js";
+import { standingFailures } from "./standing.js";
 import type { StartOutcome } from "./start.js";
 
 // How long after one step settles the next begins.
@@ -76,25 +77,6 @@ const failed = (error: unknown): HoldEnd => ({
   reason: (error as Error).stack ?? String(error),
 });
 
-// [LAW:nothing-unseen] A failure that stands from step to step: said when
-// it starts or changes (by its message, whatever its stack), and its end
-// said, so a failure that clears and comes back is said again.
-function standing(log: DaemonLogger, cleared: string) {
-  let current: string | null = null;
-  return {
-    failed: (error: unknown, what: string): void => {
-      const fact = String(error);
-      if (fact !== current)
-        log("warn", `${what}: ${(error as Error).stack ?? fact}`);
-      current = fact;
-    },
-    ok: (): void => {
-      if (current !== null) log("info", cleared);
-      current = null;
-    },
-  };
-}
-
 // Whether a named process runs: judged by its start time the first time it
 // is asked of (process-fingerprint.ts), and by `kill(pid, 0)` after, which
 // every step asks of every start and every feeder it reads. A pid is reused
@@ -123,21 +105,17 @@ export function holdPlace(
   run: FeederRun,
 ): Promise<HoldEnd> {
   const runs = livenessOf(world.probe);
-  // [LAW:nothing-unseen] A fact that stands from step to step is said when
-  // it is first seen, not once a step.
-  const said = new Set<string>();
-  const sayOnce = (line: string): void => {
-    if (said.has(line)) return;
-    said.add(line);
-    world.log("warn", line);
-  };
-  const reads = standing(world.log, "its place reads again");
-  const passes = standing(world.log, "its passes run again");
+  const failures = standingFailures(world.log);
+  const stack = (error: unknown): string =>
+    (error as Error).stack ?? String(error);
   // An entry no start or feeder of this build wrote names no process, so it
   // holds nothing: it is said, and left as it is.
   const named = (listing: Listing): readonly Named[] => {
     for (const stray of listing.strays)
-      sayOnce(`${stray} names no process; left as it is`);
+      failures.failed(
+        `stray ${stray}`,
+        `${stray} names no process; left as it is`,
+      );
     return listing.named;
   };
   // The installed stamp a hand-over was refused for: tried again only once
@@ -166,7 +144,10 @@ export function holdPlace(
     // an absent one, and said: a start that read it started this feeder,
     // and no feeder holds the place until one writes its own.
     if (lease.kind === "malformed")
-      sayOnce(`its lease named no feeder (${lease.detail}); replaced`);
+      world.log(
+        "warn",
+        `its lease named no feeder (${lease.detail}); replaced`,
+      );
     const holder = holderOf(lease);
     const mine = holder !== null && same(holder, world.self);
     if (holder !== null && !mine && (await runs(holder)))
@@ -195,11 +176,11 @@ export function holdPlace(
     }
     // [LAW:no-silent-failure] A pass that threw is said, and the next one
     // runs: one bad pass ends no relay.
-    await run
-      .pass(live)
-      .then(passes.ok, (error: unknown) =>
-        passes.failed(error, "a pass threw"),
-      );
+    await run.pass(live).then(
+      () => failures.ok("pass", "its passes run again"),
+      (error: unknown) =>
+        failures.failed("pass", String(error), `a pass threw: ${stack(error)}`),
+    );
     return null;
   };
 
@@ -223,7 +204,7 @@ export function holdPlace(
     const next = (): void => {
       step().then(
         (end) => {
-          reads.ok();
+          failures.ok("place", "its place reads again");
           return end === null ? again() : finish(end);
         },
         (error: unknown) => {
@@ -234,7 +215,11 @@ export function holdPlace(
           // ended, so it holds on, said. Any other throw is a defect, and
           // ends the feeder failed, so the next start replaces it.
           if (!(error instanceof PlaceUnreadable)) return finish(failed(error));
-          reads.failed(error, "a step could not read its place");
+          failures.failed(
+            "place",
+            String(error),
+            `a step could not read its place: ${stack(error)}`,
+          );
           return again();
         },
       );

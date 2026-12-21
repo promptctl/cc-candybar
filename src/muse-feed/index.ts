@@ -16,6 +16,7 @@ import type { World } from "../host.js";
 import type { LaunchContext } from "../proc/launcher.js";
 import type { FeederRun } from "../feeder/hold.js";
 import type { Named } from "../feeder/place.js";
+import { standingFailures } from "../feeder/standing.js";
 import { publishByRename } from "../utils/atomic-write.js";
 import { readTextIfPresent } from "../utils/regular-text.js";
 import {
@@ -111,7 +112,8 @@ function parsedLog(file: string): MuseSessionState | null {
 export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
   const sessionsRoot = path.join(opts.dataDir, "sessions");
   const tracked = new Map<string, Tracked>();
-  // [LAW:no-silent-failure] Each thing the feeder could not do, said once.
+  // [LAW:nothing-unseen] A state a session moves on from (no process named
+  // yet, no start for it, usage it cannot count), said when first seen.
   const said = new Set<string>();
   const sayOnce = (level: "info" | "warn", message: string): void => {
     if (said.has(message)) return;
@@ -120,23 +122,22 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
   };
   // Deliveries begun and not yet settled, which standing down awaits.
   const inFlight = new Set<Promise<void>>();
-  // [LAW:nothing-unseen] Why each session's last delivery failed, while its
-  // deliveries fail: a failure is said when it first differs from the one
-  // before, and the first delivery after says they succeed again, so a
-  // daemon that stays down costs a session one line, not one a delivery.
-  const failing = new Map<string, string>();
-  const delivered = (sessionId: string, failure: string | null): void => {
-    const was = failing.get(sessionId);
-    if (failure !== null && failure !== was)
-      opts.log("warn", `muse-feed: session ${sessionId}: ${failure}`);
-    if (failure === null && was !== undefined)
-      opts.log(
-        "info",
-        `muse-feed: session ${sessionId}: deliveries succeed again`,
-      );
-    if (failure === null) failing.delete(sessionId);
-    else failing.set(sessionId, failure);
-  };
+  // [LAW:nothing-unseen] What fails from pass to pass (a session's
+  // deliveries, a log's read, the walk of the sessions directory), said when
+  // it starts or changes and when it ends: a daemon that stays down costs a
+  // session one line, not one a delivery.
+  const failures = standingFailures(opts.log);
+  const delivered = (sessionId: string, failure: string | null): void =>
+    failure === null
+      ? failures.ok(
+          `delivery ${sessionId}`,
+          `muse-feed: session ${sessionId}: deliveries succeed again`,
+        )
+      : failures.failed(
+          `delivery ${sessionId}`,
+          failure,
+          `muse-feed: session ${sessionId}: ${failure}`,
+        );
   // [LAW:carrying-cost] What each log under the root said when it was last
   // read, by its size and the time it was last written: a log unchanged
   // since says nothing new, so it is not read again. A session found over
@@ -227,7 +228,7 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
         : null;
     read.set(file, { ...written, state: over === null ? state : OVER });
     if (over !== null) {
-      failing.delete(sessionId);
+      failures.forget(`delivery ${sessionId}`);
       if (held) {
         tracked.delete(sessionId);
         opts.log(
@@ -316,8 +317,13 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
     pass: async (processes: readonly Named[]): Promise<void> => {
       const running = new Set(processes.map((process) => process.pid));
       const { files, unreadable } = sessionFiles(sessionsRoot);
-      for (const dir of unreadable)
-        sayOnce("warn", `muse-feed: cannot read ${dir}`);
+      if (unreadable.length === 0)
+        failures.ok("walk", "muse-feed: every sessions directory reads again");
+      else
+        failures.failed(
+          "walk",
+          `muse-feed: cannot read ${unreadable.join("; ")}`,
+        );
       // [LAW:nothing-unseen] A pass that found no log is told from one that
       // relayed nothing: a feeder started on another data directory says so.
       if (files.length === 0)
@@ -326,10 +332,11 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
       for (const file of files) {
         try {
           await relay(file, running, read);
+          failures.ok(`log ${file}`, `muse-feed: ${file} reads again`);
         } catch (error) {
           // One session's failure stops no other.
-          sayOnce(
-            "warn",
+          failures.failed(
+            `log ${file}`,
             `muse-feed: ${file}: ${error instanceof Error ? error.message : String(error)}`,
           );
         }
