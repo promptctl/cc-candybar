@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1215",
+      "ref": "refs/pull/1215/merge",
+      "sha": "dc58a5883fe16558b3b096a790b27cec10c136c4",
+      "timestamp": "2026-12-21T16:15:43.883Z",
+      "commits": [
+        {
+          "sha": "dc58a5883fe16558b3b096a790b27cec10c136c4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T09:13:58-07:00",
+          "message": "Merge bb4c6ccb75c37e9147db7ea2b97b58588dce90cc into 5c63c6b6f522998ebd91cd1f2b489234a4aac360\n"
+        },
+        {
+          "sha": "bb4c6ccb75c37e9147db7ea2b97b58588dce90cc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T09:13:34-07:00",
+          "message": "docs(motion): design physical behavior for live controls in two layouts\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "5c63c6b6f522998ebd91cd1f2b489234a4aac360",
