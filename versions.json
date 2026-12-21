@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1221",
+      "ref": "refs/pull/1221/merge",
+      "sha": "ac23c7473a6073d08a03b88cd6aa24d7b320ac50",
+      "timestamp": "2026-12-21T21:10:29.951Z",
+      "commits": [
+        {
+          "sha": "ac23c7473a6073d08a03b88cd6aa24d7b320ac50",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T14:07:20-07:00",
+          "message": "Merge 09b11b65e35ff7705bb6a21a69ec6fa88581a529 into 75b2ee2e8b6f3c35b49d20b7dc66ab5c62153888\n"
+        },
+        {
+          "sha": "09b11b65e35ff7705bb6a21a69ec6fa88581a529",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T14:07:04-07:00",
+          "message": "fix(daemon): keep late poll bodies from reverting active subscriptions\n"
+        },
+        {
+          "sha": "74e733f086caa0b17e46d7688230ba19930cc6b5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T14:03:47-07:00",
+          "message": "perf(daemon): share tmux control reads and keep commands off live polls\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1222",
       "ref": "refs/pull/1222/merge",
       "sha": "fe705cff08f9e1854bfbd7cdfdf9b7d75072b1c5",
@@ -20,28 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T14:06:38-07:00",
           "message": "feat(motion): release mixed tracers into Crosswind’s live air\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1221",
-      "ref": "refs/pull/1221/merge",
-      "sha": "cf4e89e91759d0b5b06064c271d3138c88ab627d",
-      "timestamp": "2026-12-21T21:05:51.906Z",
-      "commits": [
-        {
-          "sha": "cf4e89e91759d0b5b06064c271d3138c88ab627d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T14:03:58-07:00",
-          "message": "Merge 74e733f086caa0b17e46d7688230ba19930cc6b5 into 75b2ee2e8b6f3c35b49d20b7dc66ab5c62153888\n"
-        },
-        {
-          "sha": "74e733f086caa0b17e46d7688230ba19930cc6b5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T14:03:47-07:00",
-          "message": "perf(daemon): share tmux control reads and keep commands off live polls\n"
         }
       ]
     },
