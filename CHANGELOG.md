@@ -1,3 +1,13 @@
+## [1.313.0](https://github.com/promptctl/cc-candybar/compare/v1.312.0...v1.313.0) (2026-12-21)
+
+### Features
+
+* **motion:** couple Crosswind’s liquid to live shuttle motion ([#1223](https://github.com/promptctl/cc-candybar/issues/1223)) ([67fe224](https://github.com/promptctl/cc-candybar/commit/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3))
+
+### Performance Improvements
+
+* **window:** keep terminal observation off WebKit’s main thread ([#1224](https://github.com/promptctl/cc-candybar/issues/1224)) ([509cbeb](https://github.com/promptctl/cc-candybar/commit/509cbebc6d6f35f4822ad5aba65d591c968f0b4c))
+
 ## [1.312.0](https://github.com/promptctl/cc-candybar/compare/v1.311.1...v1.312.0) (2026-12-21)
 
 ### Features
