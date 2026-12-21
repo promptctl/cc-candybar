@@ -17,6 +17,7 @@ function Status({app,view}:{app:Station;view:StationView}) {
   });
   const vane=useReading(app.fin);
   const outside=useSyncExternalStore(view.frame.subscribe,()=>view.frame.get().air(app.air)?.outsideSources);
+  const airborne=useSyncExternalStore(view.frame.subscribe,()=>view.frame.get().air(app.air)?.particles.count??0);
   const load=useSyncExternalStore(view.frame.subscribe,()=>{
     const pose=view.frame.get().pose(app.vane);
     if(pose?.presence!=="visible")return;
@@ -28,6 +29,7 @@ function Status({app,view}:{app:Station;view:StationView}) {
   if(status.state==="stale"||status.state==="failed") return <span role="alert">{String(status.cause)}</span>;
   const text=status.state==="current" ? (moving?"In motion":"At rest") : status.state;
   return <div className="reading">
+    {airborne>0 && <output className="airborne">{airborne} airborne</output>}
     {!!outside && <output className="outlet">{outside} fan{outside>1?"s":""} out of range</output>}
     {vane!=="bypass" && load!==undefined && <output className="wind">Vane {load} mN</output>}
     {(travel==="linked"||travel==="released") && <output data-contact={contact}>{contact===undefined?"Out of view":contact?"Contact":"No contact"}</output>}
@@ -55,6 +57,7 @@ export function StationPanel({app,home}:{app:Station;home?:string}){
   const row=useReading(app.row);
   const [width,setWidth]=useState(100);
   const [trial,setTrial]=useState(0);
+  const [swap,setSwap]=useState(false);
   function reset(){
     app.reset();
     setWidth(100);
@@ -63,10 +66,10 @@ export function StationPanel({app,home}:{app:Station;home?:string}){
   const present=row.includes(app.shuttle);
   const travel=useReading(app.travel),stop=useReading(app.receiver),position=useReading(app.position);
   return <main>
-    <div className="brand"><span>{home?<a href={home}>← CC-CANDYBAR</a>:<b>CC-CANDYBAR</b>} &nbsp;/&nbsp; MOTION LAB</span><span>F05 &nbsp;·&nbsp; 0.3.0</span></div>
+    <div className="brand"><span>{home?<a href={home}>← CC-CANDYBAR</a>:<b>CC-CANDYBAR</b>} &nbsp;/&nbsp; MOTION LAB</span><span>F06 &nbsp;·&nbsp; 0.4.0</span></div>
     <div className="title">
       <div><p className="eyebrow">Sample transfer station</p><h1>Crosswind</h1></div>
-      <p>Turn up the lift fan, then send A17. Drag the blue vane through the current. Watch its load as you hold it or let the air pass through.</p>
+      <p>Turn up the lift fan and release the tracers. Watch the grains fall while the fibers catch the current. Drag the vane to change their path in flight.</p>
     </div>
     <div className="bench">
       <div className="views" key={trial}>
@@ -79,21 +82,6 @@ export function StationPanel({app,home}:{app:Station;home?:string}){
       </div>
       <aside>
         <h2>Interventions</h2>
-        <label>Sample fill <output>{fill}%</output>
-          <input type="range" min="0" max="99" value={fill} onChange={event=>app.fill(event.currentTarget.valueAsNumber)}/>
-        </label>
-        <label>Panel width <output>{width}%</output>
-          <input type="range" min="25" max="100" value={width} onChange={event=>setWidth(event.currentTarget.valueAsNumber)}/>
-        </label>
-        <button className="send" disabled={!present} onClick={app.transfer}>{travel==="home"?"Send A17":"Return to intake"} <span>⇄</span></button>
-        <button className="cut" disabled={travel!=="linked"} onClick={app.cut}>Cut tow <span>✂</span></button>
-        <fieldset><legend>Stop</legend>
-          {(["pinned","raised","free"] as const).map(kind=><button key={kind} aria-pressed={kind===stop}
-             onClick={()=>app.setStop(kind)}>{kind}</button>)}
-        </fieldset>
-        <label>Stop offset <output>{position} mm</output>
-          <input type="range" disabled={stop==="free"} min="-130" max="90" value={position} onChange={event=>app.moveStop(event.currentTarget.valueAsNumber)}/>
-        </label>
         <label>Lift fan <output>{fan}%</output>
           <input className="fan" type="range" min="0" max="100" value={fan} onChange={event=>app.setFan(event.currentTarget.valueAsNumber)}/>
         </label>
@@ -102,12 +90,30 @@ export function StationPanel({app,home}:{app:Station;home?:string}){
           {(["pivot","held","bypass"] as const).map(kind=><button key={kind} aria-pressed={kind===vane}
              onClick={()=>app.setVane(kind)}>{kind}</button>)}
         </fieldset>
+        <button className="burst" onClick={()=>app.release(36,swap)}>Release tracers <span>↗</span></button>
+        <button className="swap" aria-pressed={swap} onClick={()=>setSwap(!swap)}>Swap materials <span>{swap?"On":"Off"}</span></button>
+        <div className="legend">Next<span>{swap?"Grains":"Fibers"}</span><span>{swap?"Fibers":"Grains"}</span></div>
+        <label>Sample fill <output>{fill}%</output>
+          <input className="fill" type="range" min="0" max="99" value={fill} onChange={event=>app.fill(event.currentTarget.valueAsNumber)}/>
+        </label>
+        <label>Panel width <output>{width}%</output>
+          <input className="width" type="range" min="25" max="100" value={width} onChange={event=>setWidth(event.currentTarget.valueAsNumber)}/>
+        </label>
+        <button className="send" disabled={!present} onClick={app.transfer}>{travel==="home"?"Send A17":"Return to intake"} <span>⇄</span></button>
+        <button className="cut" disabled={travel!=="linked"} onClick={app.cut}>Cut tow <span>✂</span></button>
+        <fieldset className="receiver"><legend>Stop</legend>
+          {(["pinned","raised","free"] as const).map(kind=><button key={kind} aria-pressed={kind===stop}
+             onClick={()=>app.setStop(kind)}>{kind}</button>)}
+        </fieldset>
+        <label>Stop offset <output>{position} mm</output>
+          <input type="range" disabled={stop==="free"} min="-130" max="90" value={position} onChange={event=>app.moveStop(event.currentTarget.valueAsNumber)}/>
+        </label>
         <button disabled={!present} onClick={app.strike}>Double push <span>×2</span></button>
         <button onClick={app.insert}>{row.includes(app.tag)?"Remove":"Insert"} QC tag <span>↕</span></button>
         <button className="toggle" onClick={app.toggle}>{present?"Remove":"Restore"} sample <span>{present?"−":"+"}</span></button>
         <button className="reset" onClick={reset}>New trial <span>↺</span></button>
       </aside>
     </div>
-    <footer>One sample in two layouts. Both receive the same commands. Dragging affects only the view you touch.</footer>
+    <footer>Both layouts receive the same commands. Dragging affects only the view you touch. To repeat a release, choose New trial and wait for both views to rest. Swap materials to keep the marks and exchange their physical properties.</footer>
   </main>;
 }

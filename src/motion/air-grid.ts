@@ -82,7 +82,7 @@ function probe(cells: Cells, at: Point): Probe | undefined {
   return { stencil, velocity: { x: u, y: v }, density: rho };
 }
 
-export interface AirSample {
+export interface GasSample {
   readonly spacing: number;
   readonly depth: number;
   readonly columns: number;
@@ -91,6 +91,8 @@ export interface AirSample {
   readonly momentum: Point;
   /** Impulse delivered to the gas by external sources, in N·s. */
   readonly input: Point;
+  /** Work done by the external sources on the gas, in joules. */
+  readonly sourceWork: number;
   /** Impulse delivered by the gas to participating material. */
   readonly delivered: Point;
   /** Net outward flux, including matter removed or added on resize. */
@@ -174,7 +176,8 @@ export class AirGrid {
   private exportedMass = 0;
   private speed = 0;
   private rate = 0;
-  private supplied = false;
+  private sources: Array<{ point: Point; force: Point; initial: Point }> = [];
+  private sourceWork = 0;
   quiet = true;
 
   constructor(size: Point) {
@@ -222,7 +225,7 @@ export class AirGrid {
     this.fy.fill(0);
     this.damping.fill(0);
     this.force = zero;
-    this.supplied = false;
+    this.sources.length = 0;
     this.reaction = zero;
     this.rate = 0;
   }
@@ -241,7 +244,7 @@ export class AirGrid {
     const site = this.sample(point);
     if (!site) return false;
     this.spread(site, force, 0);
-    this.supplied = true;
+    this.sources.push({ point, force, initial: site.velocity });
     this.force = add(this.force, force);
     return true;
   }
@@ -288,10 +291,19 @@ export class AirGrid {
     this.old = next;
     this.next = old;
     this.speed = fastest;
-    this.quiet = !this.supplied && fastest < 0.001 && sound * pressure < 0.001;
+    // [LAW:one-source-of-truth] Use the same source sites and interpolation
+    // for midpoint work. A fixed thrust can do different work under load.
+    for (const { point, force, initial } of this.sources) {
+      const end = this.sample(point)!.velocity;
+      this.sourceWork +=
+        (dt * (force.x * (initial.x + end.x) + force.y * (initial.y + end.y))) /
+        2;
+    }
+    this.quiet =
+      !this.sources.length && fastest < 0.001 && sound * pressure < 0.001;
   }
 
-  snapshot(outsideSources: number): AirSample {
+  snapshot(outsideSources: number): GasSample {
     // [LAW:one-source-of-truth] An accepted sample survives both rotating
     // buffers, later resizes and even a presentation failure.
     const { columns, rows } = this.old;
@@ -304,6 +316,7 @@ export class AirGrid {
       mass: total(cells.mass),
       momentum: { x: total(cells.x), y: total(cells.y) },
       input: { ...this.input },
+      sourceWork: this.sourceWork,
       delivered: { ...this.delivered },
       exported: { ...this.exported },
       exportedMass: this.exportedMass,

@@ -78,7 +78,7 @@ async function station(){
   const count=(selector:string)=>document.querySelectorAll(selector).length;
   const links=()=>count('[data-motion-guide="link"]');
   check(count('[data-contact=true]')===2 && links()===2,"the loaded tow did not reach both physical stops");
-  const fill=document.querySelector<HTMLInputElement>("input")!;
+  const fill=document.querySelector<HTMLInputElement>("input.fill")!;
   fill.valueAsNumber=67;
   fill.dispatchEvent(new Event("input",{bubbles:true}));
   await until("shared live reading",()=>strip().innerText.includes("67%") && panel().innerText.includes("67%"));
@@ -87,7 +87,7 @@ async function station(){
   await until("new operation in both hosts",()=>settled() && strip().innerText.includes("Send"));
   check(get(".message").innerText.includes("A17 reading · 67%"),"keyboard selected the wrong reading");
   const bay=()=>get("#panel .bay span");
-  await press(get("fieldset button:nth-of-type(2)"));
+  await press(get(".receiver button:nth-of-type(2)"));
   await until("both stops clear the path",()=>settled() && bay().getBoundingClientRect().bottom<panel().getBoundingClientRect().top);
   const receiver=aimAt(bay());
   const origin=panel().getBoundingClientRect().left;
@@ -105,7 +105,7 @@ async function station(){
   await press(get(".reset"));
   await until("fresh pinned trial",()=>!!panel() && settled() && panel().innerText.includes("Send") && panel().innerText.includes("42%"));
   const position=bay().getBoundingClientRect().left;
-  await press(get("fieldset button:last-child"));
+  await press(get(".receiver button:last-child"));
   await press(get(".send"));
   await until("free stop recoils",()=>count('[data-contact=true]')===2 && bay().getBoundingClientRect().left>position+2);
   await press(get(".toggle"));
@@ -117,7 +117,7 @@ async function station(){
   await until("return to intake",()=>!!panel() && settled() && panel().innerText.includes("Send"));
 
   const support=strip().getBoundingClientRect();
-  const width=document.querySelectorAll("input")[1]!;
+  const width=document.querySelector<HTMLInputElement>("input.width")!;
   width.valueAsNumber=25;
   width.dispatchEvent(new Event("input",{bubbles:true}));
   await until("wrap only the flex panel",()=>settled() && panel().getBoundingClientRect().top>get("#panel .inlet").getBoundingClientRect().bottom);
@@ -161,6 +161,17 @@ async function station(){
   await until("air loads both vanes",()=>count(".wind")===2 && Array.from(document.querySelectorAll(".wind")).every(node=>!node.textContent!.includes(" 0.0 ")));
   await press(get("button.side"));
   const full=await measure();
+  await press(get(".send"));
+  await press(get(".burst"));
+  await until("the two views receive tracers",()=>count(".airborne")===2);
+  const normal=await measure();
+  check(panel().innerText.includes("Inspect")&&links()===2,"the release interrupted transfer");
+  await press(get(".swap"));
+  await press(get(".send"));
+  app.release(180,true);
+  const busy=await measure();
+  check(get(".message").innerText.includes("coral fibers"),"the second burst retained the first composition");
+  await until("return journey",()=>panel().innerText.includes("Send")&&!links());
   width.valueAsNumber=61;
   width.dispatchEvent(new Event("input",{bubbles:true}));
   await until("wind plot follows flex reflow",()=>area()!==full.panelPixels);
@@ -179,7 +190,30 @@ async function station(){
   await nextFrame();
   check(!costs.size,"air kept a display loop alive");
   root.unmount();
-  return {...reading,air:{full,resized}};
+  return {...reading,air:{full,resized},tracers:{normal,busy}};
+}
+
+// [LAW:behavior-not-structure] The offset mounts have to reach their
+// supports first. Repeat from physical rest after a different human delay.
+async function replay(make:(root:HTMLElement)=>LayoutHost,delay:number) {
+  const root=document.body.appendChild(document.createElement("div"));
+  root.style.cssText="width:720px;height:248px;font:14px/30px monospace";
+  const display=handClock(0), app=createStation();
+  const view=app.open({...make(root),clock:display.clock});
+  await until("fitted station",()=>view.status.get().state==="current");
+  for(let i=0;i<180 && display.pending();i++)display.turn(1000/60);
+  check(display.pending()===0,"trial never settled");
+  display.turn(delay);
+  app.release(36,false);
+  display.turn(100);
+  const fields=view.frame.get().air(app.air)!;
+  const points:number[]=[];
+  fields.particles.visit((x,y)=>points.push(x,y));
+  check(fields.particles.launched.count===72 && points.length>72,"lost or replayed the initial burst");
+  view.dispose();
+  check(!display.pending(),"live population kept a disposed view awake");
+  root.remove();
+  return points;
 }
 
 // [LAW:behavior-not-structure] Real trusted presses straddle refits.
@@ -324,6 +358,8 @@ async function visit(){
   await gestures(richStrip);
   await gestures(flexSlots);
   for(const make of [richStrip,flexSlots]){
+    const early=await replay(make,0),late=await replay(make,2700);
+    check(early.length===late.length && early.every((v,i)=>Math.abs(v-late[i]!)<1e-8),"operator delay changed the launch");
     const normal=await scaled(make,1),half=await scaled(make,.5);
     check(Math.abs(normal[3]!)>.0001 && Math.abs(normal[6]!)>.01,"missing air load or off-axis grip");
     check(normal.every((n,i)=>Math.abs(n-half[i]!)<.0001),"display scale altered exchange or grip "+normal+" / "+half);

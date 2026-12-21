@@ -1,9 +1,10 @@
 import { observable, runInAction } from "mobx";
 import {
   airDrag, flow, medium, action, control, draggable, events, follow, impulse, link, mount, pin,
-  pivot, rail, solid, value, type Attachment, type Control, type Impulse, type LayoutHost
+  particles, pivot, rail, solid, value, type Launch, type Attachment, type Control, type Impulse, type LayoutHost
 } from "@promptctl/motion";
 import { fromMobx } from "@promptctl/motion/mobx";
+import {tracers} from "./tracers.js";
 
 type Travel="absent"|"home"|"linked"|"released";
 type Fin="pivot"|"held"|"bypass";
@@ -17,6 +18,7 @@ export function station() {
   const sample=observable({...defaults});
   const last=value("A17 ready for transfer");
   const pushes=events<Impulse>();
+  const bursts=events<readonly Launch[]>();
   const travel=fromMobx(()=>sample.travel);
   const fin=fromMobx(()=>sample.fin);
   const lift=fromMobx(()=>({x:.0005*sample.fan,y:-.001*sample.fan}));
@@ -71,6 +73,7 @@ export function station() {
     view.attach(solid(shuttle));
     view.attach(solid(stop));
     view.attach(flow(air,drive,{offset:{x:.47,y:-.073},force:lift}));
+    view.attach(particles(drive,{air,bursts}));
     view.attach(flow(air,stop,{offset:{x:-.10,y:-.088},force:side}));
     view.attach(airDrag(shuttle,air));
     const height={x:0,y:-.148};
@@ -120,6 +123,10 @@ export function station() {
 
   return {
     open,last,row,shuttle,tag,travel,receiver,air,vane,fin,
+    release(pairs:number,swap:boolean){
+      const views=bursts.emit(tracers(pairs,swap));
+      last.set(views?pairs+" pairs released per view · "+(swap?"coral fibers, mint grains":"mint fibers, coral grains"):"No nozzle is active yet");
+    },
     mainFan:fromMobx(()=>sample.fan),sideFan:fromMobx(()=>sample.side),
     setFan(force:number){runInAction(()=>{sample.fan=force;});},
     crossflow(){runInAction(()=>{sample.side=!sample.side;});},

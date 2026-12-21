@@ -65,8 +65,29 @@ const windAt = (x: number, y: number) => view.frame.get().air(air)?.at({ x, y })
 const turnOff = () => fan.detach()
 ```
 
-A medium identifies a field inside each view. Multiple sources can drive it. `flow` takes either a control or a fixed point in metres. The offset turns with a control. Force is a world vector in newtons. The default supplies 0.06 N to the right. Change `thrust` to vary it during motion. `airDrag` samples the exposed edges of a control and applies the reaction to the air. It accepts a dimensionless `coefficient` (default 1.1). Read `pose(vane)?.airLoad` for mean force and torque over the latest full physics step. A body receiving no air load reports zero.
+A medium identifies a field inside each view. Multiple sources can drive it. A field's `sourceWork` estimates their signed work in joules. `flow` takes either a control or a fixed point in metres. The offset turns with a control. Force is a world vector in newtons. The default supplies 0.06 N to the right. Change `thrust` to vary it during motion. `airDrag` samples the exposed edges of a control and applies the reaction to the air. It accepts a dimensionless `coefficient` (default 1.1). Read `pose(vane)?.airLoad` for mean force and torque over the latest full physics step. A body receiving no air load reports zero.
 
 The completed field exposes density in kg/m³, velocity in m/s and a cell visitor for plotting. The grid covers the physical view rounded up to 4 cm cells. The bound is open. Only surface patches inside it interact with the gas. Probes outside return `undefined`. `outsideSources` counts powered sources that missed the domain on the last interval. While a field lives, `momentum + delivered + exported` equals the external impulse `input`, allowing numerical roundoff. Open boundaries and cropping count in `exported`. Fan removal leaves the air moving. The field retires once it settles and loses its last participant.
 
 The DOM layouts plot vectors behind buttons and measure in local CSS pixels under positive axis-aligned display scaling. Each custom layout supplies a fitted `extent` with x and y lengths in metres. A real resize to zero crops the field. When the stage has no layout box, as with a collapsed parent, return `undefined` from `fit` and invalidate when measurement becomes possible again. The view reports `suspended`, releases gestures and preserves the simulation with no scheduled work until it can refit.
+
+## Release a mixture
+
+```ts
+import { events, particles, type Launch } from "@promptctl/motion"
+
+const bursts = events<readonly Launch[]>()
+const inlet = view.attach(particles(drive, { air, bursts }))
+const site = { offset: { x: 0.46, y: -0.1 }, velocity: { x: 1.2, y: -1.1 } }
+const release = () => bursts.emit([
+  { ...site, material: { mass: 5.7e-7, area: 1.23e-4, coefficient: 1.2 },
+    ink: { hue: 182, length: 0.019, width: 0.0038 } },
+  { ...site, material: { mass: 2.3e-5, area: 9e-6, coefficient: 0.85 },
+    ink: { hue: 30, length: 0.010, width: 0.009 } },
+])
+const unplug = () => inlet.detach()
+```
+
+Every call to `release()` starts a pair in each listening view. Pass a fixed point in metres in place of `drive` for a stationary emitter. Offset and velocity are local to the nozzle. Each point inherits its launch site's motion, then responds to gravity (9.81 m/s² down) and the local current. `mass` is in kg, `area` is the projected area in m², and `coefficient` is dimensionless. Ink sets the OKLCH hue in degrees and mark dimensions in metres. Detaching stops later releases. The airborne population and wake live on in that view.
+
+Read `view.frame.get().air(air)?.particles` for `count` and `visit((x, y, vx, vy, material, ink) => ...)`. Points leave at the exact view edge, on crop or through a visible `solid` that takes their inelastic impact. `departed` includes the collected fraction. Compare the mass, momentum and kinetic energy in `launched` and `departed` with active points. Add gravity and gas impulses, then subtract the impulse delivered to solids. The three signed `work` terms measure changes in particle kinetic energy. Totals live with the field.
