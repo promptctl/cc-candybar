@@ -1,11 +1,9 @@
 import { PANE_ID } from "./tmux-hint.js";
 import { paneSplitOf, type PaneSplit } from "./render/statusline-geometry.js";
 
-// [LAW:one-source-of-truth] The tmux facts a pane's place is read from. A
-// window follower and the bar pane read them, and the host's observer of the
-// server reads the same formats whenever the server may have changed, waking
-// followers only when what they show differs. A field a follower lays out from that is missing
-// here would move without waking it.
+// [LAW:one-source-of-truth] The daemon and the bar pane share the same
+// pane geometry. The server observation also supplies the native panel's
+// client list, so placement changes need no separate tmux commands.
 // Each field of a pane's row, in the order tmux prints it: the format and its
 // reader both follow this map, so a field is read where it is printed.
 const PANE_FIELDS = {
@@ -93,7 +91,7 @@ const id = (pattern: RegExp, word: string): string => {
 };
 
 // [LAW:parse-dont-validate] The one reader of a `PANE_LAYOUT` row's fields,
-// for the host's observer and a window follower alike.
+// shared by the server observer and bar pane.
 export function readPaneLayout(fields: readonly string[]): PaneLayout {
   if (fields.length !== PANE_LAYOUT_FIELDS)
     throw new Error("tmux returned an incomplete pane layout row");

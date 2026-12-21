@@ -102,7 +102,7 @@ test("one control client per server, which moves no size, takes no pane output a
     "attach-session",
     "-E",
     "-f",
-    "ignore-size,no-output,no-detach-on-destroy",
+    "ignore-size,no-output,no-detach-on-destroy,new-layouts",
   ]);
   expect(opts.envOverlay).toEqual({ TMUX: null });
   expect(write.mock.calls).toEqual([[SUBSCRIBE]]);

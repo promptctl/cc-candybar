@@ -161,6 +161,40 @@ panes in alternation. A change of target retires the session's follower
 and starts another. Those launches and the initial follower per session
 are separate from the foreground proof.
 
+## Placement on the shared observer
+
+Before switching builds the daemon had 29 live Node window followers
+and each had an `awk` child. The daemon had started 2,340 followers in
+1,251 seconds. The same session was still alternating between two panes
+after the change. The new host read their different printed heights
+from one tmux connection, with no placement processes. The old daemon
+tried to start the retired command during the brief interval between
+replacing the bundle and its automatic restart.
+
+On December 21 from 11:25:28 to 11:26:58 UTC the new daemon and WebKit
+helper kept the same PIDs and 29 moving native statuslines. The trace
+counted 2,700 context turns, 2,700 requests and 2,700 receipts. The
+longest queue wait was 70 ms. The surrounding stats reads, 90.5 seconds
+apart, counted 2,730 requests and 2,730 plain completions. There were
+zero errors, late arrivals, hang-ups, timeouts or thrown background
+tasks. The miss log had no entries in the interval. This measures live
+delivery. The private run above checked the text of changed frames.
+
+In the preceding 90-second recording six queue peaks had occurred 15
+seconds apart. None of the nine round trips of at least 40 ms without
+a corresponding host timer stall across the two earlier live samples
+fell outside that phase. The new trace contained one 41 ms round trip
+with host timer delay. The evidence establishes that this workload can
+meet its budget. It does not isolate the cause of every earlier stall.
+
+The first ten seconds after restart were different. There were 128
+hang-ups among 294 requests while the renderers and facts warmed up.
+The steady-state trace started at daemon age 25 seconds. During that
+trace Node's process launch diagnostics still saw 284 `ps`, 63 Git,
+268 tmux, two `launchctl` and one `footprint` launches. These numbers
+cover this daemon's own children. They exclude launch attempts before
+the trace and commands in other processes.
+
 ## How to check a live interval
 
 1. Read `cc-candybar daemon-stats --json` at both ends. Check the build,

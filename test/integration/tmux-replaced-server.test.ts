@@ -1,5 +1,4 @@
 import { RefreshLedger } from "../../src/utils/refresh-ledger";
-import { WindowLayout } from "../../src/bar-window/layout";
 import { TmuxService } from "../../src/daemon/cache/tmux";
 import { productionClaudeInputEdge } from "../../src/claude-input/edge";
 import { parseSlashLine } from "../../src/claude-input/slash-line";
@@ -68,13 +67,6 @@ function twoServers() {
         stdout = String(opts.stdinInput);
         break;
       }
-      case "list-panes":
-        // Claude's pane, tiled, with its window's layout.
-        stdout = "%0|$0|@0|0|0|80|24|0|1|1||b25e,80x24,0,0,0\n";
-        break;
-      case "list-clients":
-        stdout = "";
-        break;
       case "display capture-pane":
         stdout = "0\n";
         break;
@@ -127,22 +119,6 @@ describe("a hint's pane on a server that replaced its own", () => {
         stdin,
       ),
     ).toEqual({ kind: "ok", stdout: stdin });
-  });
-
-  test("a window follower of the first server ends, and never lays out on the second server's pane", async () => {
-    const { first, second, launcher, accepted } = twoServers();
-    const layoutOn = (hint: TmuxHint) => new WindowLayout(launcher, hint);
-      expect(
-        await layoutOn(first).locate(null, undefined, new Map()),
-      ).toMatchObject({
-        closed: true,
-        issue: expect.stringContaining(SERVER_REPLACED),
-      });
-      expect(accepted).toEqual([]);
-    // The same layout on the server it is for reads the pane, not a closed one.
-    expect(
-      await layoutOn(second).locate(null, undefined, new Map()),
-    ).not.toHaveProperty("closed", true);
   });
 
   test("a slash line for a session of the first server is refused, and the second server's pane is typed nothing", async () => {
