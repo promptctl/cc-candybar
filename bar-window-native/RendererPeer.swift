@@ -99,6 +99,11 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
             let config = WKWebViewConfiguration()
             config.websiteDataStore = .nonPersistent()
             config.preferences.javaScriptCanOpenWindowsAutomatically = opensPanels
+            // [LAW:effects-at-boundaries] The socket owner still serves terminal polls
+            // with no panel attached. Preparing to suspend between replies blocks main.
+            if #available(macOS 14.0, *), !opensPanels {
+                config.preferences.inactiveSchedulingPolicy = .none
+            }
             return WKWebView(frame: .zero, configuration: config)
         }
         web = owner(opensPanels: true)
