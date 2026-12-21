@@ -13,6 +13,7 @@ import {
   type Timekeeper,
 } from "./time.js";
 import { reportingClock, type ReportingClock } from "./daemon/task-throws.js";
+import type { Kernel } from "./proc/kernel.js";
 import type { Host } from "./host-facts.js";
 
 // [LAW:effects-at-boundaries] The machine's facts (src/host-facts.ts), read
@@ -56,9 +57,11 @@ export const daemonClock = (): ReportingClock => reportingClock(systemTimers);
 // goes nowhere, so its world's launch warnings are said in that log.
 export interface DaemonWorld extends World<ReportingClock> {
   readonly log: DaemonLog;
+  readonly footprint?: () => number;
 }
 export function daemonWorld(
   logOf: (host: Host, clock: ReportingClock) => DaemonLog,
+  kernel?: Kernel,
 ): DaemonWorld {
   const clock = daemonClock();
   const host = machineHost();
@@ -67,7 +70,11 @@ export function daemonWorld(
     const { level, message } = warningOf(change);
     log.log(level, message);
   };
-  return { ...worldOver(clock, host, intoLog), log };
+  return {
+    ...worldOver(clock, host, intoLog, kernel),
+    log,
+    footprint: kernel?.footprint,
+  };
 }
 
 // [LAW:single-enforcer] The one place src reads the process's environment, home
@@ -90,6 +97,7 @@ function worldOver<C extends Timekeeper>(
   clock: C,
   host: Host,
   observeWarnings: (change: WarningChange) => void,
+  kernel?: Kernel,
 ): World<C> {
   const launcher = systemLauncher(
     {
@@ -103,7 +111,7 @@ function worldOver<C extends Timekeeper>(
   return {
     host,
     launcher,
-    probe: systemProbe(launcher),
+    probe: systemProbe(launcher, kernel),
     clock,
   };
 }

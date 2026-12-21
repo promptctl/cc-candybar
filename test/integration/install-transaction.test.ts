@@ -709,6 +709,9 @@ test("an upgrade retains the approved window image and replaces its page; a chan
   );
   await install([], source, w, "darwin");
   expect(fs.statSync(helper).ino).toBe(previous);
+  expect(fs.readFileSync(path.join(path.dirname(helper),"cc-candybar-process.node"))).toEqual(
+    fs.readFileSync(path.join(path.dirname(candidate),"cc-candybar-process.node")),
+  );
   expect(
     fs.readFileSync(
       path.join(path.dirname(stagedDist()), "bar-window/index.html"),

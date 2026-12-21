@@ -31,9 +31,17 @@ cache miss.
 
 The managed native statusline client sends a warm poll directly to the daemon.
 If no daemon is available it can start one. On the default socket the host
-checks process start times while acquiring its lease. Those early checks and
-the launcher's orphan cleanup process are outside the daemon counters.
-On macOS the first memory check also starts before the host handles requests.
+checks process start times while acquiring its lease. The released macOS
+build reads the kernel through a universal Node-API module. Linux reads
+procfs. Both produce the same UTC start token as older leases. A macOS
+source checkout without the built module uses the command probes. Build
+it with `just install-process-reader` or as part of `just build`.
+
+The initial macOS memory sample reads the host's physical footprint
+directly. Later samples still include the renderer and its WebKit processes.
+The process launcher's independent `awk` guard starts with the first renderer.
+It watches a pipe and can kill orphaned process groups even if a renderer
+is stopped when the daemon dies. That launch precedes metered work.
 Count service and renderer starts, early probes and descendants separately
 when measuring a cold invocation. A local backup can reach the terminal while
 the renderer is still starting. Verify the configured output and renderer

@@ -1,3 +1,6 @@
+import path from "node:path";
+import {kernelFor} from "../../src/proc/kernel";
+import {oldReleaseStartTime} from "../helpers/old-release";
 import { spawn } from "node:child_process";
 import { processLauncher } from "../helpers/host";
 import {
@@ -12,8 +15,21 @@ import { arbitrateSocket } from "../../src/daemon/socket-lease";
 import { type LaunchResult, type Launcher } from "../../src/proc/launcher";
 import { spawnErrored } from "../../src/proc/launch";
 
-// [LAW:behavior-not-structure] The `ps` reader is reached the way the daemon
-// reaches it, through the system probe, on the real launcher or a fake one.
+// A released daemon wrote this exact string into its socket lease.
+// [LAW:behavior-not-structure] A mismatch would evict the live owner.
+const kernel = kernelFor(path.resolve("dist/index.mjs"));
+(kernel ? test : test.skip)("kernel process identity agrees with a released daemon without starting commands", async () => {
+  const launch = jest.fn();
+  const probe = systemProbe({launch},kernel);
+  expect(await probe.startTime(process.pid)).toEqual({kind:"start",token:await oldReleaseStartTime(process.pid)});
+  expect(await probe.parentOf(process.pid)).toEqual({kind:"parent",pid:process.ppid});
+  const child = spawn(process.execPath, ["-e",""], {stdio:"ignore"});
+  await new Promise<void>(resolve=>child.once("exit",()=>resolve()));
+  expect(await probe.startTime(child.pid!)).toMatchObject({kind:"unavailable"});
+  expect(launch).not.toHaveBeenCalled();
+});
+
+// The fallback still works in a checkout without the compiled module.
 const realRead = (pid: number): Promise<StartTimeRead> =>
   systemProbe(processLauncher).startTime(pid);
 const readStartTime = (

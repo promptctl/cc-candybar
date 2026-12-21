@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { kernelFor } from "./proc/kernel.js";
 import type { ClaudeHookData } from "./utils/claude";
 
 import process from "node:process";
@@ -200,7 +201,7 @@ const SUBCOMMANDS = commandTable(
     // The daemon owns its own lifecycle. What any of its tasks throws shows on
     // every bar; every other command's world ends on a throw.
     daemon: async () => {
-      runDaemon(debugged(daemonWorld(logOfDaemon)));
+      runDaemon(debugged(daemonWorld(logOfDaemon, kernelFor(RUNNING_BUNDLE))));
     },
     // A renderer's own process, which its daemon starts and talks to over its
     // stdio; it ends when its stdin does.

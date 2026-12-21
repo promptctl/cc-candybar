@@ -1,3 +1,4 @@
+import type { Kernel } from "./kernel.js";
 import {
   OWNER_CONTEXT,
   span,
@@ -21,19 +22,10 @@ export const PS_BOUND = span(2000);
 // (pid, start-time) is the pair that actually IS a process identity, so a
 // recycled pid is provably a DIFFERENT process (different start-time).
 //
-// [LAW:one-source-of-truth] The authority is the kernel's process identity, not
-// a bare pid. `ps -o lstart=` exposes the start-time on every Unix we ship to
-// (darwin + linux). The token is persisted in leases, registry entries and act
-// records that daemons of every release read, so its spelling is fixed: it is
-// treated as OPAQUE — compared by string equality, never parsed — so there is no date-format representation to drift
-// [FRAMING:representation]: a producer/consumer parse mismatch is unrepresentable
-// when neither side parses. That opaque-equality invariant holds ONLY if the
-// GENERATOR is deterministic. `ps -o lstart=` is strftime-formatted (locale) via
-// `localtime()` (timezone), so the SAME process renders different tokens across a
-// locale change OR a timezone change (TZ env, DST, tzdata update). We pin BOTH on
-// the `ps` subprocess — `LC_ALL=C` (dominates any ambient LC_TIME/LC_ALL) and
-// `TZ=UTC` — so the token is a locale- and timezone-invariant UTC rendering of
-// the start instant, and equality is sound.
+// [LAW:one-source-of-truth] The kernel supplies the start time. Every release
+// compares the opaque token written into leases, registry entries and act
+// records. Both the kernel reader and the fallback command must produce the
+// same C-locale UTC spelling of ps lstart, independent of user settings.
 
 // [LAW:one-source-of-truth] The (pid, start-time) pair IS a process identity
 // (see the file header) — every owner-of-a-resource record in this codebase
@@ -95,8 +87,7 @@ function startTimeCommand(pid: number): LaunchOpts {
   };
 }
 
-// The process that started a pid, as `ps` reads it; unavailable for a pid it
-// cannot read, an ended one included.
+// The parent of a process, unavailable for an ended or unreadable pid.
 export type ParentRead =
   | { kind: "parent"; pid: number }
   | { kind: "unavailable"; detail: string };
@@ -165,8 +156,42 @@ function processAlive(pid: number): boolean {
   }
 }
 
-// The machine's own process table, read through the owner's launcher.
-export function systemProbe(launcher: Pick<Launcher, "launch">): ProcessProbe {
+// [LAW:one-source-of-truth] Existing leases contain C-locale UTC lstart.
+// The day is space-padded. A different spelling evicts a live older daemon.
+export function startToken(seconds: number): string {
+  const [day, date, month, year, time] = new Date(seconds * 1000)
+    .toUTCString()
+    .split(" ");
+  return `${day!.slice(0, 3)} ${month} ${date!.replace(/^0/, " ")} ${time} ${year}`;
+}
+
+// [LAW:no-silent-failure] An unreadable kernel record, like a failed ps
+// call, cannot distinguish a dead process from one we may not inspect.
+export function systemProbe(
+  launcher: Pick<Launcher, "launch">,
+  kernel?: Kernel,
+): ProcessProbe {
+  if (kernel)
+    return {
+      alive: processAlive,
+      async startTime(pid) {
+        try {
+          return {
+            kind: "start",
+            token: startToken((await kernel.info(pid)).start),
+          };
+        } catch (error) {
+          return { kind: "unavailable", detail: String(error) };
+        }
+      },
+      async parentOf(pid) {
+        try {
+          return { kind: "parent", pid: (await kernel.info(pid)).parent };
+        } catch (error) {
+          return { kind: "unavailable", detail: String(error) };
+        }
+      },
+    };
   return {
     alive: processAlive,
     startTime: async (pid) =>
@@ -204,7 +229,7 @@ const GONE: Liveness = { live: false, why: "is gone" };
 
 // The liveness verdict, folded from kill(pid,0), the start-time read and the
 // recorded token. [LAW:dataflow-not-control-flow] exception: which reads run
-// depends on what the last one said. A pid not ours is never read with `ps`,
+// depends on what the last one said. A pid not ours is never queried,
 // and an unreadable start time asks kill again, since the process may have
 // ended between the two reads. Full input space:
 //   pid not ours                  → not live, and no start time is read: a dead

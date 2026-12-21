@@ -1,0 +1,31 @@
+import { startToken } from "../../src/proc/process-fingerprint";
+import { clockTicks, linuxInfo } from "../../src/proc/kernel";
+
+test("the legacy timestamp uses a space before a single-digit day and UTC", () => {
+  expect(startToken(Date.UTC(2026, 6, 9, 5, 4, 25) / 1000)).toBe(
+    "Thu Jul  9 05:04:25 2026",
+  );
+});
+
+test("Linux reads the parent and truncates start ticks after a name containing parentheses", () => {
+  const auxv = Buffer.alloc(48);
+  auxv.writeBigUInt64LE(6n, 0);
+  auxv.writeBigUInt64LE(4096n, 8);
+  auxv.writeBigUInt64LE(17n, 16);
+  auxv.writeBigUInt64LE(250n, 24);
+  const stat = [
+    "71",
+    "(task (test) )",
+    "S",
+    53,
+    ...Array(17).fill("0"),
+    749,
+    1000,
+  ].join(" ");
+  expect(linuxInfo(stat, 1000, clockTicks(auxv))).toEqual({
+    parent: 53,
+    start: 1002,
+  });
+  expect(() => linuxInfo("71 (task) S 53", 1000, 100)).toThrow("Incomplete");
+  expect(() => clockTicks(Buffer.alloc(16))).toThrow("AT_CLKTCK");
+});

@@ -18,7 +18,10 @@ build:
     pnpm install --frozen-lockfile
     pnpm build
     just install-rust
-    if [ "$(uname -s)" = Darwin ]; then just install-bar-window install-url-handler; fi
+    if [ "$(uname -s)" = Darwin ]; then just install-process-reader install-bar-window install-url-handler; fi
+
+install-process-reader:
+    ./process-native/build.sh bin/cc-candybar-process.node
 
 # Build the native render-path client and stage it at bin/cc-candybar-native.
 # The committed bin/cc-candybar launcher stays untouched — the native binary

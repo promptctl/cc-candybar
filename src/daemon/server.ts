@@ -19,18 +19,14 @@ import {
   readSocketIdentity,
   type SocketIdentity,
 } from "./socket-ownership";
-import {
-  readOwnStartTime,
-  liveness,
-  systemProbe,
-} from "../proc/process-fingerprint";
+import { readOwnStartTime, liveness } from "../proc/process-fingerprint";
 import { admitDaemon, realBreakerDeps, removeEntry } from "./fork-bomb-breaker";
 import { bakedDigest } from "./build-currency";
 import { DaemonLog } from "./log";
 import type { LogLevel } from "../utils/logger";
 import { runTeardown } from "../utils/teardown.js";
 import { endProcess } from "./exit-backstop.js";
-import type { DaemonWorld, Host, World } from "../host";
+import type { DaemonWorld, Host } from "../host";
 import { thrownText, type ReportingClock } from "./task-throws.js";
 import {
   createDaemon,
@@ -79,7 +75,7 @@ let startup: Promise<void> | null = null;
 // handed it, every path it touches (parsed from that world's host here and
 // nowhere below), and the log those paths name. Fixed once by `runDaemon`, before anything that can fail.
 interface DaemonProcess {
-  readonly world: World<ReportingClock>;
+  readonly world: DaemonWorld;
   readonly paths: DaemonPaths;
   readonly log: DaemonLog;
 }
@@ -212,7 +208,7 @@ async function boot(): Promise<void> {
     region: systemRegion(),
     rendererName: DEFAULT_RENDERER_NAME,
     rendererEntry: processEntry(),
-    ...productionAdapters(paths, daemonLog, world.clock),
+    ...productionAdapters(paths, daemonLog, world.clock, world.footprint),
     // [LAW:one-type-per-behavior] The renderer runs in a process of its own,
     // launched through the process's launcher: the daemon's close aborts its
     // own launches before the renderer's last steps of it.
@@ -319,7 +315,7 @@ async function handleAddressInUse(
   const decision = await arbitrateSocket(
     readLease(leasePathFor(sockPath)),
     process.pid,
-    (pid, startTime) => liveness(pid, startTime, systemProbe(daemon.launcher)),
+    (pid, startTime) => liveness(pid, startTime, daemonProcess().world.probe),
   );
   if (shuttingDown) return;
   if (decision.kind === "attach-and-exit") {

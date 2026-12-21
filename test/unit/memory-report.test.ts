@@ -260,6 +260,15 @@ describe("the memory charge", () => {
     ]);
   });
 
+  test("the first host charge reads physical memory directly and records unavailable probes", async()=>{
+    const launch=jest.fn();
+    const host={pid:process.pid,usage:rssOf(42)};
+    const measure=(footprint:()=>number)=>chargesOf(chargeProbe({...processLauncher,launch},"darwin",footprint),[host]);
+    expect(await measure(()=>57)).toEqual([{kind:"charged",measure:"phys_footprint",bytes:57}]);
+    expect(await measure(()=>{throw Error("no reading")})).toEqual([{kind:"stand-in",rss:42,unread:"Error: no reading"}]);
+    expect(launch).not.toHaveBeenCalled();
+  });
+
   test("off macOS, each process's RSS is its charge", async () => {
     await expect(
       chargesOf(chargeProbe(processLauncher, "linux"), [

@@ -84,3 +84,18 @@ export function checkoutPackageClient(
     ? undefined
     : file;
 }
+
+export const PROCESS_READER = "cc-candybar-process.node";
+
+// A checkout and the stable install have adjacent binaries. An npm bundle
+// finds its native executable through its own platform dependency.
+export function macBinary(bundle: string, name: string): string | undefined {
+  const adjacent = path.resolve(path.dirname(bundle), "../bin", name);
+  if (fs.existsSync(adjacent)) return adjacent;
+  const shipped = platformPackageFile(
+    bundle,
+    "bin/" + name,
+    machinePlatform("darwin"),
+  );
+  return shipped.kind === "found" ? shipped.path : undefined;
+}
