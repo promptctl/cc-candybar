@@ -4,15 +4,22 @@
     {
       "version": "pr-1179",
       "ref": "refs/pull/1179/merge",
-      "sha": "9ef13e6073a6e8148a33600ee17a580dd596bc48",
-      "timestamp": "2026-12-21T02:24:24.342Z",
+      "sha": "d63f69e6b3dbcda47bf7fc530f58bdf680892367",
+      "timestamp": "2026-12-21T02:55:27.514Z",
       "commits": [
         {
-          "sha": "9ef13e6073a6e8148a33600ee17a580dd596bc48",
+          "sha": "d63f69e6b3dbcda47bf7fc530f58bdf680892367",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T02:22:36Z",
-          "message": "Merge ba23b61da65c9ad0ef318ecae9453e206f19b90a into 3f94fc6f23d2bd0f640ed702393dd80e88a0430e\n"
+          "timestamp": "2026-12-21T02:53:19Z",
+          "message": "Merge 9ca8e8e701644a4a2373c0b7f6ef9af80d9333d2 into 3f94fc6f23d2bd0f640ed702393dd80e88a0430e\n"
+        },
+        {
+          "sha": "9ca8e8e701644a4a2373c0b7f6ef9af80d9333d2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T19:52:59-07:00",
+          "message": "fix(window): pass 8 findings: the journey names what it no longer checks\n\nThe adopted journey's comment said placement-fade.test.ts asserts the Juiced\nlight on the kit's /health row. That test draws its own reading, so the comment\nnow says what the journey checks, what the test checks, and what restoring the\nrow's check needs: a held clock for the guide's terminal frames.\n\nClaude's footer clipping is taken to be true, not captured. Two code comments\nsaid it as fact, and they now point to the memory line that says no capture\nbacks it yet.\n\nComment-only change; no behaviour changes.\n"
         },
         {
           "sha": "ba23b61da65c9ad0ef318ecae9453e206f19b90a",
