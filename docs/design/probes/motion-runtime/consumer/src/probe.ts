@@ -201,22 +201,63 @@ async function frames(windows: Realm[], ms: number) {
   });
 }
 
-// How many WebGL contexts one document holds before the engine loses the oldest.
-async function contextBudget(win: Realm, tries: number) {
-  const contexts: WebGLRenderingContext[] = [];
-  let lost = 0;
-  for (let i = 0; i < tries; i++) {
-    const element = canvas(win, 4, 4);
-    element.addEventListener("webglcontextlost", () => lost++);
-    const gl = element.getContext("webgl");
-    if (!gl) return { created: i, lost, refusedAt: i };
-    contexts.push(gl);
+// How many WebGL contexts the windows hold before the engine loses one, made
+// in turn across the windows, so a budget they share shows as losses in each.
+async function contextBudget(windows: Realm[], perWindow: number) {
+  const made = windows.map((win) => ({ win, contexts: [] as WebGLRenderingContext[], lost: 0 }));
+  for (let i = 0; i < perWindow; i++)
+    for (const window of made) {
+      const element = canvas(window.win, 4, 4);
+      element.addEventListener("webglcontextlost", () => window.lost++);
+      window.contexts.push(element.getContext("webgl")!);
+    }
+  await after(windows[0], 50);
+  const lost = made.map((window) => window.lost);
+  // A context the engine already lost offers no extensions, and needs no release.
+  for (const window of made) for (const gl of window.contexts.filter((gl) => !gl.isContextLost())) gl.getExtension("WEBGL_lose_context")!.loseContext();
+  return { perWindow, lostPerWindow: lost };
+}
+
+// Two motion elements in one document, each with its own canvas, context and
+// loop: one settles and wakes while the other runs, then both are disposed.
+async function lifecycle(win: Realm, phaseMs: number) {
+  const element = () => {
+    const gl = canvas(win, 32, 32).getContext("webgl")!;
+    let frames = 0;
+    let id = 0;
+    const tick = () => {
+      frames++;
+      gl.clearColor(frames % 2, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      id = win.requestAnimationFrame(tick);
+    };
+    return {
+      gl,
+      frames: () => frames,
+      start: () => (id = win.requestAnimationFrame(tick)),
+      stop: () => win.cancelAnimationFrame(id),
+    };
+  };
+  const [a, b] = [element(), element()];
+  const phase = async () => {
+    const before = [a.frames(), b.frames()];
+    await after(win, phaseMs);
+    return { a: a.frames() - before[0], b: b.frames() - before[1] };
+  };
+  a.start();
+  b.start();
+  const bothRunning = await phase();
+  a.stop();
+  const aSettled = await phase();
+  a.start();
+  const aWoken = await phase();
+  for (const e of [a, b]) {
+    e.stop();
+    e.gl.getExtension("WEBGL_lose_context")!.loseContext();
+    (e.gl.canvas as HTMLCanvasElement).remove();
   }
-  await after(win, 50);
-  const lostBeforeRelease = lost;
-  for (const gl of contexts) gl.getExtension("WEBGL_lose_context")?.loseContext();
-  await after(win, 50);
-  return { created: contexts.length, lostBeforeRelease, lostAfterRelease: lost };
+  const disposed = await phase();
+  return { phaseMs, bothRunning, aSettled, aWoken, disposed, contextsLost: [a.gl.isContextLost(), b.gl.isContextLost()] };
 }
 
 // The optional physics dependency, loaded only by a page that asks for it.
@@ -228,7 +269,8 @@ async function physics(load: () => Promise<typeof import("./physics")>) {
 }
 
 export type ProbeOptions = {
-  // The window the probe draws in, and a second one for the coexistence rows.
+  // The window the probe draws in, and a second one for the rows about two
+  // windows. Rows about one document use the first alone.
   windows: [Realm, Realm];
   framesMs: number;
   loadPhysics: () => Promise<typeof import("./physics")>;
@@ -236,13 +278,20 @@ export type ProbeOptions = {
 
 export async function run({ windows: [first, second], framesMs, loadPhysics }: ProbeOptions) {
   return {
-    host: { userAgent: first.navigator.userAgent, visibility: [first.document.visibilityState, second.document.visibilityState], sameDocument: first === second },
+    host: {
+      userAgent: first.navigator.userAgent,
+      secureContext: first.isSecureContext,
+      visibility: [first.document.visibilityState, second.document.visibilityState],
+      sameDocument: first === second,
+    },
     surfaces: await attempt(() => surfaces(first)),
     wasm: await attempt(() => wasm(first)),
     math: mathHashes(),
     physics: await attempt(() => physics(loadPhysics)),
     framesSameWindow: await attempt(() => frames([first, first], framesMs)),
     framesTwoWindows: await attempt(() => frames([first, second], framesMs)),
-    contextBudget: await attempt(() => contextBudget(first, 40)),
+    lifecycle: await attempt(() => lifecycle(first, 300)),
+    contextBudget: await attempt(() => contextBudget([first], 40)),
+    contextBudgetTwoWindows: await attempt(() => contextBudget([first, second], 10)),
   };
 }

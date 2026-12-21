@@ -79,8 +79,7 @@ async function embedded(csp: string | null) {
        moduleImport: await opener.importModule("./esm/bare.js"),
        scriptInjection: await opener.injectScript("physics-script.js"),
        injectedPhysics: opener.motionPhysics ? await opener.motionPhysics.measure().catch((e) => e.name + ": " + e.message) : "no script",
-       sameDocument: await opener.motionProbe.run({ windows: [window, window], framesMs: 1000 }),
-       twoPanelsFrames: (await opener.motionProbe.run({ windows: [window, other], framesMs: 1000 })).framesTwoWindows,
+       probe: await opener.motionProbe.run({ windows: [window, other], framesMs: 1000 }),
      };
      return JSON.stringify(report);`,
   );

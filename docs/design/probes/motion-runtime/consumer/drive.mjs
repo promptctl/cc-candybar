@@ -37,9 +37,7 @@ for (const [name, launch] of Object.entries(hosts)) {
       const second = window.open("about:blank", "", "width=400,height=100");
       if (!second) throw new Error("window.open returned null");
       second.document.body.textContent = "second";
-      const sameDocument = await window.motionProbe.run({ windows: [window, window], framesMs: 1000 });
-      const twoWindows = await window.motionProbe.run({ windows: [window, second], framesMs: 1000 });
-      return { sameDocument, twoWindowsFrames: twoWindows.framesTwoWindows };
+      return { probe: await window.motionProbe.run({ windows: [window, second], framesMs: 1000 }) };
     });
     report[name] = { version: browser.version(), requestedBeforeUse: unused, requestedAfterUse: requested.filter((p) => !unused.includes(p)), console, ...result };
   } finally {

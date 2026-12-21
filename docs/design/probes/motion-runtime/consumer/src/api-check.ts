@@ -1,5 +1,5 @@
-// What the compiler says about Rapier's version-specific API. tsc checks this
-// file; nothing runs it.
+// Rapier 0.21's API as a consumer writes it. tsc checks this file; nothing
+// runs it.
 import RAPIER from "@dimforge/rapier2d-compat";
 
 export async function current() {
@@ -11,7 +11,3 @@ export async function current() {
   world.free();
 }
 
-export async function older() {
-  // @ts-expect-error 0.21 declares init() with no parameters; earlier releases took a module or path.
-  await RAPIER.init({ module_or_path: "rapier.wasm" });
-}

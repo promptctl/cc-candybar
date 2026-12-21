@@ -20,5 +20,7 @@ pnpm --dir "$work/consumer" exec node drive.mjs "$work/out" >"$work/browsers.jso
 (cd "$repo" && MOTION_PROBE_OUT="$work/out" ./node_modules/.bin/jest --config jest.process.config.js \
   --roots '<rootDir>/docs/design/probes/motion-runtime' --testMatch '**/*.probe.ts')
 swiftc -o "$work/frames" "$here/webkit/frames.swift"
-"$work/frames" >"$work/frames.json"
-echo "reports: $work/out/sizes.json $work/browsers.json $work/out/embedded.json $work/frames.json"
+"$work/frames" "$work/out/iife/page.js" >"$work/frames.json"
+swiftc -o "$work/loading" "$here/webkit/loading.swift"
+"$work/loading" "$work/out/esm" >"$work/loading.json"
+echo "reports in $work: out/sizes.json browsers.json out/embedded.json frames.json loading.json"

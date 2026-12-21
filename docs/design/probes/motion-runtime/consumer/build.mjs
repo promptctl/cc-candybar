@@ -18,6 +18,9 @@ await build({ ...common, entryPoints: ["src/page.ts", "src/physics-script.ts"], 
 const add = Buffer.from([0, 97, 115, 109, 1, 0, 0, 0, 1, 7, 1, 96, 2, 127, 127, 1, 127, 3, 2, 1, 0, 7, 7, 1, 3, 97, 100, 100, 0, 0, 10, 9, 1, 7, 0, 32, 0, 32, 1, 106, 11]);
 for (const dir of ["esm", "iife"]) fs.writeFileSync(path.join(out, dir, "add.wasm"), add);
 fs.writeFileSync(path.join(out, "esm", "index.html"), '<!doctype html><meta charset="utf-8"><body><script type="module" src="page.js"></script>');
+// What the native loading probe opens: an empty page and a sibling worker.
+fs.writeFileSync(path.join(out, "esm", "blank.html"), '<!doctype html><meta charset="utf-8"><body>');
+fs.writeFileSync(path.join(out, "esm", "worker.js"), 'postMessage("worker ran");');
 
 const sizes = {};
 for (const dir of ["esm", "iife"])
