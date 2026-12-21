@@ -564,6 +564,15 @@ export interface LaunchRequest {
         env: Record<string, string>;
         envKey: string;
       }
+    // [LAW:one-source-of-truth] A hold that says the environment the agent
+    // runs in: a report a feeder relays for the agent carries the feeder's
+    // own, so the launch is the one source of the agent's. Every frame of a
+    // Node launch after its birth is this form, since a daemon that restarted
+    // has forgotten the environment and hears only holds again.
+    | { kind: "environment"; env: Record<string, string>; envKey: string }
+    // The relaunch helper's hold, and an earlier build's: the launch stands,
+    // and the host knows no environment of its agent from it. Kept last and
+    // spelled so: scripts/check-protocol.mjs pins it against the Rust helper.
     | { kind: "hold" };
 }
 

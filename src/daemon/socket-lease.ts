@@ -1,6 +1,5 @@
-import fs from "node:fs";
-
 import type { Liveness, ProcessIdentity } from "../proc/process-fingerprint";
+import { readProcessRecord } from "../proc/process-record";
 import { publishByRename } from "../utils/atomic-write";
 
 // ─── Socket ownership lease ──────────────────────────────────────────────────
@@ -116,51 +115,20 @@ export async function arbitrateSocket(
   };
 }
 
-// [LAW:no-silent-failure] Every non-happy path becomes a typed `unreadable`
-// with the reason inline, never a swallowed default that pretends the lease said
-// something. ENOENT is the one benign case → `absent`.
+// [LAW:one-source-of-truth] The lease is a file naming its owner's process,
+// read as every such file is (src/proc/process-record.ts).
 export function readLease(leasePath: string): LeaseRead {
-  let raw: string;
-  try {
-    raw = fs.readFileSync(leasePath, "utf8");
-  } catch (e) {
-    const code = (e as NodeJS.ErrnoException).code;
-    if (code === "ENOENT") return { kind: "absent" };
-    return {
-      kind: "unreadable",
-      detail: `read failed: ${(e as Error).message}`,
-    };
+  const read = readProcessRecord(leasePath);
+  switch (read.kind) {
+    case "named":
+      return { kind: "owned", pid: read.pid, startTime: read.startTime };
+    case "absent":
+      return read;
+    // Either way no live owner is proved, and arbitration reclaims alike.
+    case "failed":
+    case "malformed":
+      return { kind: "unreadable", detail: read.detail };
   }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch (e) {
-    return { kind: "unreadable", detail: `bad JSON: ${(e as Error).message}` };
-  }
-  const record = parsed as { pid?: unknown; startTime?: unknown } | null;
-  const pid = record?.pid;
-  if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0) {
-    return {
-      kind: "unreadable",
-      detail: `no valid pid (got ${JSON.stringify(pid)})`,
-    };
-  }
-  // startTime is the process fingerprint. A present value must be a string;
-  // absent/null is a lease an older release wrote without one, which compares
-  // as incomparable. A present-but-non-string is malformed → unreadable (never
-  // silently coerce a lie into a fingerprint).
-  const rawStartTime = record?.startTime;
-  if (
-    rawStartTime !== undefined &&
-    rawStartTime !== null &&
-    typeof rawStartTime !== "string"
-  ) {
-    return {
-      kind: "unreadable",
-      detail: `invalid startTime (got ${JSON.stringify(rawStartTime)})`,
-    };
-  }
-  return { kind: "owned", pid, startTime: rawStartTime ?? null };
 }
 
 // Write our lease after we win the bind. Overwrite-on-write: whoever holds the

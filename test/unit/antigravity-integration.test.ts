@@ -666,7 +666,7 @@ describe("The agent of a payload", () => {
       kind: "chosen",
       agent: {
         id: "codex",
-        client: { kind: "feeder" },
+        client: { kind: "feeder", shipped: null },
         actions: { kind: "menu" },
         launch: null,
       },

@@ -9,7 +9,7 @@ import { launchableOf } from "./launch.js";
 import {
   FEEDER_MARKER,
   MUSE_AGENT_DEF,
-  externalFeederDefinition,
+  selfNamedFeederDefinition,
   feederOf,
 } from "./muse.js";
 import type { AgentDefinition, LaunchableAgent } from "./types.js";
@@ -132,7 +132,7 @@ export function agentForHook(raw: Record<string, unknown>): AgentChoice {
     };
   const registered = BY_ID.get(name);
   return registered === undefined
-    ? { kind: "chosen", agent: externalFeederDefinition(name), by: "named" }
+    ? { kind: "chosen", agent: selfNamedFeederDefinition(name), by: "named" }
     : {
         kind: "refused",
         reason: `field 'feeder.name' names ${registered.displayName}, whose own payload this is not`,
@@ -143,5 +143,5 @@ export function agentForHook(raw: Record<string, unknown>): AgentChoice {
 // other id is a feeder that named itself, whose definition is built from its
 // name alone, exactly as the checkpoint built it.
 export function agentOf(id: string): AgentDefinition {
-  return BY_ID.get(id) ?? externalFeederDefinition(id);
+  return BY_ID.get(id) ?? selfNamedFeederDefinition(id);
 }

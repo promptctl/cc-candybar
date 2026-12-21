@@ -94,7 +94,7 @@ test("a managed launcher in an older checkout reaches the new runtime on its ver
       }),
     );
     const { bundle } = checkout(path.join(root, "new"));
-    const checks = await install([], bundle, world, "linux");
+    const { checks } = await install([], bundle, world, "linux");
     const installed = path.join(home, ".local/share/cc-candybar/dist/index.mjs");
     expect(checks).toMatchObject([{ check: { kind: "verified", bundle: installed } }]);
     expect(readHostBundle(host)).toEqual({ kind: "ok", value: installed });

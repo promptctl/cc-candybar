@@ -111,6 +111,8 @@ function world(
   clients: Readonly<Record<string, string>> = {},
 ) {
   const ran: string[] = [];
+  // Each command whole, as `bin args…`.
+  const commands: string[] = [];
   const reached: Record<string, string> = {
     [shellWord(stagedBin())]: stagedDist(),
     [shellWord(linuxStaged("bin/cc-candybar"))]: linuxStaged("dist/index.mjs"),
@@ -120,6 +122,7 @@ function world(
     launch: async (opts: LaunchOpts): Promise<LaunchResult> => {
       const bin = path.basename(opts.bin);
       ran.push(bin);
+      commands.push([opts.bin, ...opts.args].join(" "));
       await during[bin]?.();
       const bundle = bin === "sh" ? reached[opts.args![1]!] : undefined;
       return {
@@ -136,6 +139,7 @@ function world(
   };
   return {
     ran,
+    commands,
     world: {
       host: hostOf({}, { home, tmp: root }),
       launcher,
@@ -722,4 +726,101 @@ test("an upgrade retains the approved window image and replaces its page; a chan
   await install([], source, w, "darwin");
   expect(fs.statSync(helper).ino).not.toBe(previous);
   expect(fs.readFileSync(helper, "utf8")).toBe("a separately signed build");
+});
+
+describe("an install on a machine with Muse", () => {
+  const museData = () => path.join(home, ".local", "share", "muse");
+  const pluginDir = () => linuxStaged("muse-plugin");
+  const place = () => path.join(museData(), "plugins", "data", "cc-candybar");
+
+  test("writes Muse's plugin and install's record, then installs and trusts the plugin", async () => {
+    fs.mkdirSync(museData(), { recursive: true });
+    const w = world();
+    const installed = await install([], checkout("v1"), w.world, "linux");
+    expect(installed.feederFailures).toEqual([]);
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(pluginDir(), ".muse-plugin", "plugin.json"), "utf8"),
+    );
+    expect(manifest).toMatchObject({
+      name: "cc-candybar",
+      capabilities: {
+        hooks: [
+          { event: "SessionStart", command: ["sh", "hooks/feed.sh"] },
+        ],
+      },
+    });
+    // The hook starts the feeder through the staged command, for Muse's own
+    // process and the data directory Muse's plugin directory sits in.
+    expect(fs.readFileSync(path.join(pluginDir(), "hooks", "feed.sh"), "utf8")).toContain(
+      `exec '${linuxStaged("bin/cc-candybar")}' feed muse --for "$PPID" --place "$MUSE_PLUGIN_DATA_DIR"`,
+    );
+    expect(
+      JSON.parse(fs.readFileSync(path.join(place(), "install.json"), "utf8")),
+    ).toEqual({ env: expect.any(Object) });
+    expect(w.commands.filter((c) => c.startsWith("muse "))).toEqual([
+      `muse plugins install ${pluginDir()} --scope user`,
+      "muse plugins approve cc-candybar",
+    ]);
+  });
+
+  test("says a muse command that failed, and the rest of the install stands", async () => {
+    fs.mkdirSync(museData(), { recursive: true });
+    const w = world({
+      muse: { ok: false, reason: "non-zero", stderr: "not trusted" } as never,
+    });
+    const installed = await install([], checkout("v1"), w.world, "linux");
+    // The approval waits on the install it approves, so only the first runs.
+    expect(installed.feederFailures).toHaveLength(1);
+    expect(installed.feederFailures[0]).toContain("not trusted");
+    expect(w.commands.filter((c) => c.startsWith("muse "))).toEqual([
+      `muse plugins install ${pluginDir()} --scope user`,
+    ]);
+    expect(readHostBundle(w.world.host).kind).toBe("ok");
+    expect(fs.existsSync(path.join(place(), "install.json"))).toBe(true);
+  });
+
+  // The plugin names the files the transaction wrote, so a plugin command
+  // runs only once they have committed, and nothing it does puts them back.
+  test("keeps the committed files when a muse command throws", async () => {
+    fs.mkdirSync(museData(), { recursive: true });
+    const w = world({}, {
+      muse: () => {
+        throw new Error("muse vanished");
+      },
+    });
+    await expect(install([], checkout("v1"), w.world, "linux")).rejects.toThrow(
+      "muse vanished",
+    );
+    expect(fs.existsSync(path.join(pluginDir(), "hooks", "feed.sh"))).toBe(true);
+    expect(fs.existsSync(path.join(place(), "install.json"))).toBe(true);
+    expect(readHostBundle(w.world.host).kind).toBe("ok");
+  });
+
+  test("gives Muse nothing on another agent's install, and no other agent anything on Muse's", async () => {
+    fs.mkdirSync(museData(), { recursive: true });
+    fs.mkdirSync(path.join(home, ".gemini", "antigravity-cli"), { recursive: true });
+    const other = world();
+    await install(["--antigravity"], checkout("v1"), other.world, "linux");
+    expect(fs.existsSync(pluginDir())).toBe(false);
+    expect(other.commands.filter((c) => c.startsWith("muse "))).toEqual([]);
+    const muse = world();
+    await install(["--muse"], checkout("v1"), muse.world, "linux");
+    expect(fs.existsSync(pluginDir())).toBe(true);
+    expect(fs.existsSync(settingsFile())).toBe(false);
+  });
+
+  test("installs nothing for Muse where Muse has never run, and says so", async () => {
+    const w = world();
+    const out = jest.spyOn(process.stdout, "write").mockReturnValue(true);
+    try {
+      await install([], checkout("v1"), w.world, "linux");
+      expect(out.mock.calls.map(([text]) => String(text)).join("")).toContain(
+        `Skipped Muse: ${museData()} does not exist`,
+      );
+    } finally {
+      out.mockRestore();
+    }
+    expect(fs.existsSync(pluginDir())).toBe(false);
+    expect(w.commands.filter((c) => c.startsWith("muse "))).toEqual([]);
+  });
 });

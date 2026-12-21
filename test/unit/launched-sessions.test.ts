@@ -68,6 +68,7 @@ const LAUNCHED: LaunchFacts = {
   agent: "claude-code",
   pid: LAUNCHED_PID,
   launchId: "L1",
+  environment: null,
   born: sid("born"),
 };
 const HELD: LaunchFacts = { ...LAUNCHED, born: null };
@@ -134,6 +135,26 @@ describe("a launch whose agent's reports a feeder relays", () => {
     expect(
       owner.claimOf({ sessionId: sid("next"), pid: LAUNCHED_PID }, undefined),
     ).toEqual({ sid: "next", pid: LAUNCHED_PID });
+  });
+
+  test("lends the environment its frames said while it stands, and none once it is let go", async () => {
+    const probe = machine();
+    probe.start(LAUNCHED_PID, null);
+    const { owner, detached } = launches(probe);
+    const said = { env: { A: "1" }, envKey: "k1" };
+    await owner.hold(MUSE);
+    // A frame that says none leaves the launch with none.
+    expect(owner.environmentOf(LAUNCHED_PID)).toBeNull();
+    await owner.hold({ ...MUSE, environment: said });
+    expect(owner.environmentOf(LAUNCHED_PID)).toEqual(said);
+    // A later plain hold keeps what an earlier frame said.
+    const close = await owner.hold(MUSE);
+    expect(owner.environmentOf(LAUNCHED_PID)).toEqual(said);
+    expect(owner.environmentOf(AGENT)).toBeNull();
+    // Its launcher's standing connection closes while the agent runs on.
+    close();
+    await Promise.all(detached);
+    expect(owner.environmentOf(LAUNCHED_PID)).toBeNull();
   });
 
   test("ends that session the moment its agent exits, and refuses the agent's late reports", async () => {
@@ -558,6 +579,7 @@ describe("launches standing side by side", () => {
     agent: "antigravity",
     pid: 500,
     launchId: "L5",
+    environment: null,
     born: sid("agy-born"),
   };
   const BESIDE_AGENT = 601;

@@ -17,7 +17,7 @@ export type BundleStat = (path: string) => { readonly mtimeMs: number };
 // its mtime: `absent` is the file (or a directory above it) no longer
 // existing — the bundle the daemon runs is no longer on disk; `failed` is
 // every other stat failure (EACCES, EIO), which says nothing about the bundle.
-function mtimeOf(path: string, stat: BundleStat): Outcome<number> {
+export function mtimeOf(path: string, stat: BundleStat): Outcome<number> {
   try {
     return ok(stat(path).mtimeMs);
   } catch (e) {
@@ -28,10 +28,18 @@ function mtimeOf(path: string, stat: BundleStat): Outcome<number> {
   }
 }
 
-function sameStamp(a: Outcome<number>, b: Outcome<number>): boolean {
-  return a.kind === "ok" && b.kind === "ok"
-    ? a.value === b.value
-    : a.kind === b.kind;
+// [LAW:one-source-of-truth] Whether a target moved since it was first
+// stamped: what the daemon and a shipped feeder both take as "the bundle
+// changed". A stat that failed, then or now, says nothing about the bundle,
+// so it moves nothing.
+export function stampMoved(
+  first: Outcome<number>,
+  now: Outcome<number>,
+): boolean {
+  if (first.kind === "failed" || now.kind === "failed") return false;
+  return first.kind === "ok" && now.kind === "ok"
+    ? first.value !== now.value
+    : first.kind !== now.kind;
 }
 
 export interface BinaryWatchOptions {
@@ -75,7 +83,7 @@ export function makeBinaryWatch(opts: BinaryWatchOptions): BinaryWatch {
         log("warn", `binary stat failed (${path}): ${now.reason}`);
         continue;
       }
-      if (!sameStamp(stamp, now)) {
+      if (stampMoved(stamp, now)) {
         const what = `binary ${now.kind === "absent" ? "gone" : "changed"} (${path})`;
         log("info", `${what}; shutting down`);
         end();

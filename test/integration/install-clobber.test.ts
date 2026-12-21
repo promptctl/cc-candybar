@@ -218,7 +218,10 @@ describe("a settings file that is not the shape install reads", () => {
 });
 
 describe("installMessage", () => {
-  const claude = (check: StatusLineCheck) => [{ target: CLAUDE, check }];
+  const claude = (check: StatusLineCheck) => ({
+    checks: [{ target: CLAUDE, check }],
+    feederFailures: [],
+  });
   const statusLine = {
     kind: "command",
     command: shellWord(BIN),

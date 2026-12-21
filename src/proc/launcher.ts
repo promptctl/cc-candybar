@@ -45,11 +45,18 @@ export const LAUNCH_CATEGORIES = [
   // Verify the installed entry, then ask configured statuslines where they
   // lead after the host bundle has been recorded (src/install/record.ts).
   "install.statusline",
+  // An agent's own commands that install and trust candybar's plugin for it
+  // (src/install/targets.ts), once per install of that agent's feeder.
+  "install.agent-plugin",
   "daemon-spawn",
   // A Muse feeder's delivery through the statusline client
   // (src/muse-feed/index.ts): one spawn per sighting change or heartbeat,
   // paced by its own poll, so no rate limit.
   "muse-feed.client",
+  // A shipped feeder, started detached by a launch or an agent's own hook
+  // (src/feeder/start.ts): once per start that finds no feeder holding its
+  // place, never in the daemon.
+  "feeder.spawn",
   // Process start-time fingerprint (`ps -o lstart=`) for socket-lease liveness
   // (process-fingerprint.ts). Spawned at daemon start and during socket
   // arbitration.

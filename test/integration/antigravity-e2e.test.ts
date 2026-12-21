@@ -91,6 +91,7 @@ function envLookupFor(home: string): EnvironmentLookup {
   return {
     accountHome: () => home,
     reportedFor: () => null,
+    launchedEnvironment: () => null,
   };
 }
 
@@ -634,7 +635,7 @@ describe("Antigravity CLI installer and host-bundle recording", () => {
 
     const out = jest.spyOn(process.stdout, "write").mockReturnValue(true);
     try {
-      const checks = await install(
+      const { checks } = await install(
         [],
         fakeCheckout(root, "v1"),
         world,
@@ -708,7 +709,7 @@ describe("Antigravity CLI installer and host-bundle recording", () => {
     );
     const out = jest.spyOn(process.stdout, "write").mockReturnValue(true);
     try {
-      const checks = await install([], fakeCheckout(root, "new"), world, "darwin");
+      const { checks } = await install([], fakeCheckout(root, "new"), world, "darwin");
       expect(checks.map(({ check }) => check)).toMatchObject([
         { kind: "verified", bundle: stagedDist },
         { kind: "mismatch", installed: stagedDist, runs: legacy },
@@ -735,7 +736,7 @@ describe("Antigravity CLI installer and host-bundle recording", () => {
     fs.mkdirSync(path.dirname(agySettings), { recursive: true });
     const out = jest.spyOn(process.stdout, "write").mockReturnValue(true);
     try {
-      const checks = await install([], fakeCheckout(root, "new"), world, "darwin");
+      const { checks } = await install([], fakeCheckout(root, "new"), world, "darwin");
       expect(checks.map(({ check }) => check.kind)).toEqual([
         "no-statusline",
         "verified",

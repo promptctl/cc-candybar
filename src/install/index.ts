@@ -36,9 +36,11 @@ import { APP_NAME, URL_SCHEME } from "../click/wire";
 import { PACKAGE_VERSION } from "../version";
 import { readClaudeSettingsText } from "../claude-settings-read";
 import {
+  feederInstallsFor,
   installTargetsFor,
   planSettings,
-  presentTargets,
+  absentFrom,
+  type FeederInstall,
   type InstallTarget,
 } from "./targets";
 import {
@@ -698,11 +700,18 @@ function formatPermanent(outcome: PermanentOutcome): string {
   }
 }
 
-function installMessage(checks: readonly TargetCheck[]): string {
+function installMessage({ checks, feederFailures }: InstallResult): string {
   const result = verificationFailed(checks)
     ? "Runtime installed. Check the statusline command and run install again."
-    : "Installation complete.";
-  return statusLineReport(checks) + result + "\n";
+    : feederFailures.length > 0
+      ? "Runtime installed. An agent's feeder plugin did not install; run install again once it can."
+      : "Installation complete.";
+  return (
+    statusLineReport(checks) +
+    feederFailures.map((failure) => `${failure}\n`).join("") +
+    result +
+    "\n"
+  );
 }
 
 // [LAW:effects-at-boundaries] The install's arguments, read before anything
@@ -711,10 +720,10 @@ function installMessage(checks: readonly TargetCheck[]): string {
 // the bar has nowhere to go.
 function installOptions(
   args: readonly string[],
-  targets: readonly InstallTarget[],
+  targets: ReadonlyArray<InstallTarget | FeederInstall>,
 ): {
   readonly force: boolean;
-  readonly alone: InstallTarget | null;
+  readonly alone: InstallTarget | FeederInstall | null;
 } {
   const flags = ["--force", ...targets.flatMap((t) => t.flag ?? [])];
   const unknown = args.filter((a) => !flags.includes(a));
@@ -732,39 +741,69 @@ function installOptions(
   return { force: args.includes("--force"), alone: alone[0] ?? null };
 }
 
-// The install, whole or not at all: every precondition is read before the
-// first change, and a step that fails puts back each change before it
+// What an install came to: each configured command checked against the
+// installed runtime, and why each feeder it installed failed, if one did.
+export interface InstallResult {
+  readonly checks: readonly TargetCheck[];
+  readonly feederFailures: readonly string[];
+}
+
+// The install's files, whole or not at all: every precondition is read before
+// the first change, and a step that fails puts back each change before it
 // (src/install/changes.ts). It configures every agent on this machine, or the
 // one its flag names, and checks each command against the installed runtime.
+// An agent's own plugin commands run once that transaction has committed,
+// since they name the runtime it publishes. They are no part of it: one that
+// fails is said and fails the exit, and leaves the files in place.
 export async function install(
   args: readonly string[],
   bundle: string,
   world: RecordWorld,
   platform: NodeJS.Platform,
-): Promise<readonly TargetCheck[]> {
+): Promise<InstallResult> {
   const targets = installTargetsFor(world);
-  const { force, alone } = installOptions(args, targets);
-  return changeInstallation(world, async (changes) => {
+  const feeders = feederInstallsFor(world);
+  const { force, alone } = installOptions(args, [...targets, ...feeders]);
+  // An install configures every agent on this machine, or the one its flag
+  // names wherever that agent is. [LAW:no-silent-failure] An agent an
+  // install passes by for not being here is said, with what told it so.
+  const skipped: string[] = [];
+  const chosen = <T extends InstallTarget | FeederInstall>(
+    all: readonly T[],
+  ): readonly T[] =>
+    all.filter((target) => {
+      if (alone !== null) return target === alone;
+      const absent = absentFrom(target);
+      if (absent !== null)
+        skipped.push(
+          `Skipped ${target.agent.displayName}: ${absent} does not exist, so it is not on this machine.\n`,
+        );
+      return absent === null;
+    });
+  const landed = await changeInstallation(world, async (changes) => {
     const dir = supportDir(world.host, platform);
     const binPath = candybarCommandIn(dir);
-    const planned = (alone !== null ? [alone] : presentTargets(targets)).map(
-      (target) => {
-        const settings = planSettings(
-          target,
-          readClaudeSettingsText(target.settingsFile),
-          binPath,
-          force,
-        );
-        // [LAW:one-source-of-truth] The statusline every session of the agent
-        // runs once this install lands: its settings file as the install
-        // leaves it, under any file that outranks it.
-        return {
-          target,
-          settings,
-          statusLine: target.sessionStatusLine(settings.leaves),
-        };
-      },
-    );
+    const feeding = chosen(feeders);
+    for (const feeder of feeding)
+      for (const { file, text } of feeder.files(binPath, dir))
+        changes.writeText(file, readTextIfPresent(file), text);
+    const planned = chosen(targets).map((target) => {
+      const settings = planSettings(
+        target,
+        readClaudeSettingsText(target.settingsFile),
+        binPath,
+        force,
+      );
+      // [LAW:one-source-of-truth] The statusline every session of the agent
+      // runs once this install lands: its settings file as the install
+      // leaves it, under any file that outranks it.
+      return {
+        target,
+        settings,
+        statusLine: target.sessionStatusLine(settings.leaves),
+      };
+    });
+    for (const line of skipped) changes.report(line);
     const finish = await prepareInstallation(
       bundle,
       world,
@@ -787,8 +826,30 @@ export async function install(
         );
       }
     }
-    return finish;
+    return async () => ({ checks: await finish(), feeding, dir });
   });
+  // [LAW:no-silent-failure] An agent that would not take its plugin is said
+  // and fails the exit; the rest of the install stands. Its commands run
+  // once the transaction has committed, since they name the runtime it
+  // publishes, and nothing they do is the transaction's to put back. Each
+  // takes the one before it as done (a plugin is approved once installed),
+  // so an agent's commands stop at the first that fails.
+  const feederFailures: string[] = [];
+  for (const feeder of landed.feeding)
+    for (const command of feeder.commands(landed.dir)) {
+      const ran = await world.launcher.launch({
+        ...OWNER_CONTEXT,
+        bin: command.bin,
+        args: command.args,
+        category: "install.agent-plugin",
+      });
+      if (ran.ok) continue;
+      feederFailures.push(
+        `${feeder.agent.displayName}: \`${[command.bin, ...command.args].join(" ")}\` failed (${ran.reason}): ${ran.stderr.trim()}`,
+      );
+      break;
+    }
+  return { checks: landed.checks, feederFailures };
 }
 
 // A source checkout deploys exactly its build, including unpublished commits.
@@ -800,8 +861,9 @@ export async function runInstall(
   platform: NodeJS.Platform,
 ): Promise<number> {
   process.stdout.write(`Installing cc-candybar ${PACKAGE_VERSION}…\n`);
-  const checks = await install(args, bundle, world, platform);
-  const fails = verificationFailed(checks);
+  const installed = await install(args, bundle, world, platform);
+  const fails =
+    verificationFailed(installed.checks) || installed.feederFailures.length > 0;
 
   // [LAW:no-silent-failure] The staged runtime works either way; the verdict
   // is shown, and it never fails the install.
@@ -820,7 +882,7 @@ export async function runInstall(
     );
     process[report.stream].write(report.text);
   }
-  process[fails ? "stderr" : "stdout"].write(installMessage(checks));
+  process[fails ? "stderr" : "stdout"].write(installMessage(installed));
   return fails ? 1 : 0;
 }
 

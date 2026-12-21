@@ -24,11 +24,14 @@ export function environmentKey(env: Environment): string {
   return digestOf(entries.map(({ pair }) => pair));
 }
 
-// [LAW:one-source-of-truth] An environment as a full render carries it:
-// whole, with the key a later request names it by.
-export const keyedEnvironment = (
-  env: Environment,
-): { readonly env: Environment; readonly envKey: string } => ({
+// An environment whole, with the digest a later request names it by.
+export interface KeyedEnvironment {
+  readonly env: Environment;
+  readonly envKey: string;
+}
+
+// [LAW:one-source-of-truth] An environment as a full render carries it.
+export const keyedEnvironment = (env: Environment): KeyedEnvironment => ({
   env,
   envKey: environmentKey(env),
 });

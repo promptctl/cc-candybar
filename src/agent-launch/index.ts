@@ -17,6 +17,9 @@ import {
   type LaunchPlace,
 } from "../agents/launch.js";
 import { notStartable, startableAgentOf } from "../agents/registry.js";
+import type { AgentDefinition, ShippedFeeder } from "../agents/types.js";
+import { startFeeder, type StartOutcome } from "../feeder/start.js";
+import { startWorldOf } from "../feeder/run.js";
 import { environmentHints } from "../client-hints.js";
 import {
   openStream,
@@ -72,6 +75,13 @@ export interface LaunchWorld {
   // A fresh id: the session id candybar chooses for an agent it names at
   // birth, and the launch's own.
   readonly mint: () => string;
+  // A start of the feeder candybar ships for the agent, for the process this
+  // launch spawned (src/feeder/start.ts).
+  readonly startFeeder: (
+    feeder: ShippedFeeder,
+    pid: number,
+    dataDir: string,
+  ) => Promise<StartOutcome>;
 }
 
 export interface LifelineEvents {
@@ -124,13 +134,8 @@ export async function runLaunch(
   const place = { projectDir, addedDirs: [] };
   const minted = world.mint();
   const launchId = world.mint();
-  const fresh = freshLaunchOf(
-    launchable,
-    place,
-    agent.dataDirOf(env, hints, projectDir),
-    minted,
-    launchId,
-  );
+  const dataDir = agent.dataDirOf(env, hints, projectDir);
+  const fresh = freshLaunchOf(launchable, place, dataDir, minted, launchId);
   const { command } = fresh;
   // [LAW:one-source-of-truth] The agent's environment: the person's own, as
   // if they had started it, with its command's variables over it (its data
@@ -180,12 +185,28 @@ export async function runLaunch(
     agent: agent.id,
     pid: started.pid,
     launchId,
-    opening: openingOf(fresh.session, started.pid, place, agentEnv),
+    ...framesOf(fresh.session, started.pid, place, agentEnv),
   });
+  // [LAW:no-ambient-temporal-coupling] The agent's own feeder, started once
+  // the daemon holds the launch, so the feeder's first delivery finds the
+  // agent's environment there and the session never draws under the
+  // feeder's own. It starts too once the daemon refused the launch or was
+  // not there to take it: no daemon starts for a launch, and the feeder's
+  // first delivery is what starts one, which never reaches the daemon it
+  // starts. The launch then holds on the next reconnect, and the feeder's
+  // next delivery, on the session's next change, draws under the agent's
+  // environment. An agent that exits first has nothing to feed. It starts
+  // before the agent's hook first fires, at the first prompt; what a
+  // refusal says waits until the agent exits.
+  const fed = lifeline.decided.then((decided) =>
+    decided === "closed"
+      ? []
+      : feederStarted(world, agent.client, started.pid, dataDir),
+  );
   const ended = await started.ended;
   handBack();
   // [LAW:no-silent-failure] Said only now, never over the agent's screen.
-  const untold = await lifeline.close();
+  const untold = [...(await lifeline.close()), ...(await fed)];
   for (const line of untold) say(line);
   // A launch is for an agent under the bar, so one the bar never saw or never
   // heard end failed, however well the agent ended: its status says so, and a
@@ -196,35 +217,62 @@ export async function runLaunch(
   return status === 0 && untold.length > 0 ? BAR_LOST : status;
 }
 
+// What the person should hear of the feeder an agent's definition says
+// candybar ships for it, once the agent has exited: nothing once one holds
+// or was started for it, and nothing for an agent that has none.
+async function feederStarted(
+  world: Pick<LaunchWorld, "startFeeder">,
+  client: AgentDefinition["client"],
+  pid: number,
+  dataDir: string | undefined,
+): Promise<readonly string[]> {
+  if (client.kind !== "feeder" || client.shipped === null) return [];
+  if (dataDir === undefined)
+    return [
+      "the agent's feeder was not started: its environment names no data directory",
+    ];
+  const outcome = await world.startFeeder(client.shipped, pid, dataDir);
+  return outcome.kind === "refused"
+    ? [`the agent's feeder was not started: ${outcome.reason}`]
+    : [];
+}
+
 type Launched = LaunchRequest["launched"];
-const HOLD: Launched = { kind: "hold" };
 
 interface LaunchFrames extends Omit<LaunchRequest, "launched"> {
   // What the launch's first frame says of it.
   readonly opening: Launched;
+  // What every later frame says of it.
+  readonly holding: Launched;
 }
 
 // [LAW:dataflow-not-control-flow] The session the agent is born as decides
 // the launch's first frame: a birth that sights it, or, for an agent that
-// names its own, the hold that says only that the launch stands.
-function openingOf(
+// names its own, a hold. Every frame says the environment the agent runs in,
+// since a report a feeder relays for the agent carries the feeder's own.
+function framesOf(
   session: BornSession,
   pid: number,
   place: LaunchPlace,
   env: Readonly<Record<string, string>>,
-): Launched {
+): Pick<LaunchFrames, "opening" | "holding"> {
+  const envKey = environmentKey(env);
+  const holding: Launched = { kind: "environment", env, envKey };
   switch (session.kind) {
     case "known":
       return {
-        kind: "birth",
-        sessionId: session.of(pid),
-        cwd: place.projectDir,
-        addedDirs: [...place.addedDirs],
-        env,
-        envKey: environmentKey(env),
+        opening: {
+          kind: "birth",
+          sessionId: session.of(pid),
+          cwd: place.projectDir,
+          addedDirs: [...place.addedDirs],
+          env,
+          envKey,
+        },
+        holding,
       };
     case "reported":
-      return HOLD;
+      return { opening: holding, holding };
   }
 }
 
@@ -244,13 +292,17 @@ const END_UNTOLD =
 // returns what the person should hear of it: it closes the standing
 // connection, so the daemon judges the agent's end at that close, and when
 // none stands it opens one more and closes it once it stands, so the daemon
-// still hears of the end at once.
+// still hears of the end at once. `decided` settles once its first
+// connection has an outcome (held, refused or ended), or it closed first.
 function holdLifeline(
   world: Pick<LaunchWorld, "connect" | "clock">,
   frames: LaunchFrames,
-): { close(): Promise<readonly string[]> } {
-  const { opening, ...launch } = frames;
-  const holdFrame: LaunchRequest = { ...launch, launched: HOLD };
+): {
+  readonly decided: Promise<"answered" | "closed">;
+  close(): Promise<readonly string[]>;
+} {
+  const { opening, holding, ...launch } = frames;
+  const holdFrame: LaunchRequest = { ...launch, launched: holding };
   const openingFrame: LaunchRequest = { ...launch, launched: opening };
   // Whether a daemon has held the launch, on its opening frame or on the one
   // hold that tells it the agent ended. Until one has, every connection
@@ -260,6 +312,10 @@ function holdLifeline(
   // by then.
   let held = false;
   let refused: string | null = null;
+  let decide!: (decided: "answered" | "closed") => void;
+  const decided = new Promise<"answered" | "closed">((resolve) => {
+    decide = resolve;
+  });
   let current: FrameStream | null = null;
   let standing = false;
   // [LAW:one-source-of-truth] The backoff every follower waits out.
@@ -280,6 +336,7 @@ function holdLifeline(
       {
         held: () => {
           if (stream !== current) return;
+          decide("answered");
           held = true;
           standing = true;
           reopen.stood("frame-ok");
@@ -290,6 +347,7 @@ function holdLifeline(
         },
         ended: (end) => {
           if (end.kind === "closed-here" || stream !== current) return;
+          decide("answered");
           standing = false;
           const after = afterStreamEnd(end);
           if (after.kind !== "reconnect") {
@@ -308,8 +366,10 @@ function holdLifeline(
   };
   open();
   return {
+    decided,
     close: () =>
       new Promise((resolve) => {
+        decide("closed");
         if (refused !== null || standing) {
           current?.close();
           resolve(said(false));
@@ -365,5 +425,7 @@ export function processLaunchWorld(world: World): LaunchWorld {
     },
     say: (line) => void process.stderr.write(`${line}\n`),
     mint: randomUUID,
+    startFeeder: (feeder, pid, dataDir) =>
+      startFeeder(startWorldOf(world), feeder, pid, dataDir),
   };
 }

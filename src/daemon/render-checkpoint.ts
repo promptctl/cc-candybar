@@ -8,6 +8,7 @@ import { isAbsolute, resolve } from "node:path";
 import { explicitConfigPath, type UserHome } from "../utils/user-path";
 import { agentForHook, startableAgentOf } from "../agents/registry.js";
 import { birthOf } from "../agents/launch.js";
+import { detectLaunchId } from "../agents/launch-hint.js";
 import type { AgentDefinition, LaunchableAgent } from "../agents/types.js";
 import type { LaunchFacts } from "./launched-sessions.js";
 import { environmentHints } from "../client-hints";
@@ -50,6 +51,7 @@ import {
   sessionEnvironment,
   environmentKey,
   type Environment,
+  type KeyedEnvironment,
   type RegisteredEnvironment,
   type SessionFacts,
   type SessionVariables,
@@ -158,6 +160,9 @@ export interface VerifiedRender {
   readonly registration: RegisteredEnvironment;
   // Host-only; links `/clear` continuity without riding on the renderer wire.
   readonly processRecord: ProcessRecordSource;
+  // Host-only; where the environment the render ran under came from: the
+  // request's own, or the launch that started the agent a feeder relays.
+  readonly environmentFrom: EnvironmentSource;
   readonly [VERIFIED_RENDER]: true;
 }
 
@@ -182,6 +187,8 @@ export interface EnvironmentLookup {
     session: SessionId,
     key: string,
   ) => RegisteredEnvironment | null;
+  // The environment of the agent a standing launch started as this process.
+  readonly launchedEnvironment: (pid: number) => KeyedEnvironment | null;
   readonly accountHome: () => string;
 }
 interface EnvironmentChallenge {
@@ -331,13 +338,31 @@ export function checkRenderRequest(
     presented.kind === "refused"
   )
     return { ok: false, problems: wireProblems, deadline };
+  // [LAW:one-source-of-truth] A feeder's client reports the feeder's own
+  // environment, never its agent's, so the agent a standing launch started
+  // runs in the one its launch said. It is chosen before the request's own
+  // is looked up, so such a request never asks for its own, and the session's
+  // registration is reused only under the digest of the environment it was
+  // projected from.
+  const lent =
+    agent.client.kind === "feeder" && parsed.pid !== undefined
+      ? lookup.launchedEnvironment(parsed.pid)
+      : null;
+  const environmentFrom: EnvironmentSource =
+    lent === null ? "request" : "launch";
   let reported: Reported;
-  if (presented.kind === "reference") {
-    const registration = lookup.reportedFor(sessionId.id, presented.key);
-    if (!registration) return { need: ENVIRONMENT_NEEDED, deadline };
-    reported = { kind: "heard", registration };
+  const offered =
+    lent === null
+      ? presented
+      : ({ kind: "reference", key: lent.envKey } as const);
+  if (offered.kind === "reference") {
+    const registration = lookup.reportedFor(sessionId.id, offered.key);
+    if (registration) reported = { kind: "heard", registration };
+    else if (lent !== null)
+      reported = { kind: "sent", env: lent.env, key: lent.envKey };
+    else return { need: ENVIRONMENT_NEEDED, deadline };
   } else {
-    reported = presented;
+    reported = offered;
   }
   const { env } = sentOf(reported);
   const { clientHome, hints, dataDir } = surroundingsOf(
@@ -437,6 +462,7 @@ export function checkRenderRequest(
       agent.sessionVariables,
     ),
     processRecord,
+    environmentFrom,
     req: checked as CheckedRenderRequest,
   };
   return verified as VerifiedRender;
@@ -522,18 +548,31 @@ export function checkLaunchRequest(
     );
   const launched: unknown = req.launched;
   const kind = isRecord(launched) ? launched.kind : undefined;
-  if (!isRecord(launched) || (kind !== "hold" && kind !== "birth"))
+  if (
+    !isRecord(launched) ||
+    (kind !== "hold" && kind !== "birth" && kind !== "environment")
+  )
     return launchRefused(
-      `launch 'launched' is a birth or a hold: got ${JSON.stringify(launched)}`,
+      `launch 'launched' is a birth, an environment or a hold: got ${JSON.stringify(launched)}`,
     );
   // A hold carries only that the launch stands. A launcher of an earlier
   // build still names sessions in it, which say nothing the host reads.
   if (kind === "hold")
     return {
       ok: true,
-      launch: { agent: agent.id, pid, launchId, born: null },
+      launch: { agent: agent.id, pid, launchId, born: null, environment: null },
       birth: null,
     };
+  if (kind === "environment") {
+    const environment = launchEnvironment(launched, launchId);
+    return "problem" in environment
+      ? launchRefused(environment.problem)
+      : {
+          ok: true,
+          launch: { agent: agent.id, pid, launchId, born: null, environment },
+          birth: null,
+        };
+  }
   const birth = checkBirth(launched, agent, launchable, pid, launchId, lookup);
   return "problem" in birth
     ? launchRefused(birth.problem)
@@ -544,8 +583,29 @@ export function checkLaunchRequest(
           pid,
           launchId,
           born: birth.req.sighting.sessionId,
+          environment: {
+            env: birth.registration.reported,
+            envKey: birth.registration.key,
+          },
         },
         birth,
+      };
+}
+
+// [LAW:parse-dont-validate] The environment a hold says its agent runs in:
+// whole, under its digest, and naming the launch it is held for, as a
+// birth's must.
+function launchEnvironment(
+  launched: Record<string, unknown>,
+  launchId: string,
+): KeyedEnvironment | { readonly problem: string } {
+  const presented = sentEnvironment(launched.envKey, launched.env);
+  if (presented.kind === "refused") return presented;
+  const named = detectLaunchId(presented.env);
+  return named === launchId
+    ? { env: presented.env, envKey: presented.key }
+    : {
+        problem: `launch ${launchId} says its agent runs in an environment that names ${named === undefined ? "no launch" : `launch ${named}`}`,
       };
 }
 
@@ -661,10 +721,15 @@ function checkBirth(
       agent.sessionVariables,
     ),
     processRecord: { kind: "none" },
+    environmentFrom: "launch",
     req: checked as CheckedRenderRequest,
   };
   return verified as VerifiedRender;
 }
+
+// [LAW:nothing-unseen] Where a render's environment came from, on its
+// event: a session that draws under the wrong config says which one it had.
+export type EnvironmentSource = "request" | "launch";
 
 // An environment a request sent whole, with the digest it is named by.
 interface SentEnvironment {

@@ -673,6 +673,7 @@ const replyToRender = async (
     checked = checkRenderRequest(req, stats, parts.log, {
       reportedFor: (session, key) =>
         parts.sessionBook.reportedFor(session, key),
+      launchedEnvironment: (pid) => parts.launches.environmentOf(pid),
       accountHome: parts.accountHome,
     });
   } catch (error) {
@@ -775,7 +776,13 @@ const replyToRender = async (
         parts.selectedAfterContext,
         poll,
       );
-      noteFacts(facts, cacheTallyFacts(parts.payloadProviders));
+      // The event's first fact is the session the draw names, which readers
+      // of the log find a session's renders by, so where the environment
+      // came from is said after the draw.
+      noteFacts(facts, {
+        env: checked.environmentFrom,
+        ...cacheTallyFacts(parts.payloadProviders),
+      });
       const rendered = renderRecord(answered);
       sighted(
         checked.req,
