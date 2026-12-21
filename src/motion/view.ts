@@ -24,15 +24,15 @@ export interface Attachment {
   detach(): void;
 }
 type End = { state: "disposed" } | { state: "failed"; cause: unknown };
+type Unavailable =
+  | { state: "suspended" }
+  | { state: "stale"; cause: unknown; retry: boolean };
 // [LAW:types-are-the-program] A current display has exactly one accepted
 // fit. A stale display can keep simulating, but it cannot paint or act on
 // that fit. An unrecoverable solver failure releases the world.
 type Live =
   | { world: Mechanics; status: { state: "current" }; fit: Fit }
-  | {
-      world: Mechanics;
-      status: { state: "stale"; cause: unknown; retry: boolean };
-    };
+  | { world: Mechanics; status: Unavailable };
 type Phase = { status: { state: "pending" } | End } | Live;
 export type Status = Phase["status"];
 export interface View {
@@ -143,7 +143,8 @@ export function mount(
   function schedule(at: number) {
     const current = phase();
     if (!("world" in current)) return;
-    if (timeline.awake) wake.request(at);
+    if (current.status.state === "suspended") wake.request(Infinity);
+    else if (timeline.awake) wake.request(at);
     else if ("fit" in current) wake.request(current.fit.validUntil * 1000);
     else wake.request(current.status.retry ? at : Infinity);
   }
@@ -154,7 +155,8 @@ export function mount(
     commit(() => {
       try {
         const at = now();
-        timeline.advance(at, () => world.step());
+        if (phase().status.state === "suspended") timeline.suspendThrough(at);
+        else timeline.advance(at, () => world.step());
         apply(at);
         schedule(at);
       } catch (cause) {
@@ -210,8 +212,8 @@ export function mount(
 
   // [LAW:no-silent-failure] An input or display fault revokes gestures.
   // Give a new failure one display tick. A failed retry needs a new cause.
-  function reject(world: Mechanics, cause: unknown, retry: boolean) {
-    lifecycle.set({ world, status: { state: "stale", cause, retry } });
+  function withdraw(world: Mechanics, status: Unavailable) {
+    lifecycle.set({ world, status });
     presenter.cancel();
     hand?.release();
   }
@@ -227,7 +229,7 @@ export function mount(
         fields,
       });
     } catch (cause) {
-      reject(world, cause, retry);
+      withdraw(world, { state: "stale", cause, retry });
       return;
     }
     const current = phase();
@@ -252,6 +254,10 @@ export function mount(
         Array.from(contents, ([control, content]) => ({ control, content })),
         at / 1000,
       );
+      if (!measured) {
+        withdraw(world, { state: "suspended" });
+        return;
+      }
       // [LAW:parse-dont-validate] A rejected fit cannot resize an active
       // medium independently of its controls and support geometry.
       const { x, y } = measured.extent;
@@ -268,7 +274,7 @@ export function mount(
       for (const c of contents.keys())
         if (!fit.slots.has(c)) throw Error("Missing layout entry");
     } catch (cause) {
-      reject(world, cause, retry);
+      withdraw(world, { state: "stale", cause, retry });
       return;
     }
 
@@ -291,7 +297,8 @@ export function mount(
       if ("fit" in current) {
         if (at >= current.fit.validUntil * 1000) refit(current.world, at, true);
         else publish(current.world, current.fit, true);
-      } else if (current.status.retry) refit(current.world, at, false);
+      } else if (current.status.state === "stale" && current.status.retry)
+        refit(current.world, at, false);
     });
   }
   function invalidate() {

@@ -1,11 +1,11 @@
-import { pixelsPerMetre } from "./geometry.js";
+import { pixelsPerMetre, type Point } from "./geometry.js";
 import type { AirSample } from "./air-grid.js";
 
 // [LAW:effects-at-boundaries] One batched vector plot for an accepted
 // field. No drawing code advances the air or schedules another frame.
 export function windPlot(stage: HTMLElement) {
   let pen: CanvasRenderingContext2D | undefined;
-  return (samples: Iterable<AirSample>) => {
+  return (samples: Iterable<AirSample>, extent: Point) => {
     let first = true;
     for (const field of samples) {
       if (!pen) {
@@ -13,7 +13,7 @@ export function windPlot(stage: HTMLElement) {
         canvas.setAttribute("aria-hidden", "true");
         canvas.dataset.motionAir = "";
         canvas.style.cssText =
-          "position:absolute;pointer-events:none;inset:0;z-index:-3";
+          "position:absolute;pointer-events:none;inset:0;z-index:-3;width:100%;height:100%";
         const ctx = canvas.getContext("2d");
         if (!ctx) throw Error("Air plot needs a 2D canvas");
         pen = ctx;
@@ -23,18 +23,24 @@ export function windPlot(stage: HTMLElement) {
       if (first) {
         const { canvas } = ctx;
         const ratio = stage.ownerDocument.defaultView!.devicePixelRatio;
-        const width = stage.clientWidth,
-          height = stage.clientHeight;
+        const width = extent.x * pixelsPerMetre,
+          height = extent.y * pixelsPerMetre;
         if (
           canvas.width !== Math.round(width * ratio) ||
           canvas.height !== Math.round(height * ratio)
         ) {
           canvas.width = Math.round(width * ratio);
           canvas.height = Math.round(height * ratio);
-          canvas.style.width = width + "px";
-          canvas.style.height = height + "px";
         }
-        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        if (!canvas.width || !canvas.height) return;
+        ctx.setTransform(
+          canvas.width / width,
+          0,
+          0,
+          canvas.height / height,
+          0,
+          0,
+        );
         ctx.clearRect(0, 0, width, height);
         first = false;
       }

@@ -28,7 +28,10 @@ interface Site {
 }
 
 class Field {
-  readonly grid = new AirGrid();
+  readonly grid: AirGrid;
+  constructor(size: Point) {
+    this.grid = new AirGrid(size);
+  }
   readonly fans = new Set<Fan>();
   readonly surfaces = new Set<Surface>();
   private readonly shapes = new WeakMap<Slot, ReturnType<typeof perimeter>>();
@@ -112,8 +115,7 @@ export class Atmosphere {
   private field(key: Medium) {
     let field = this.fields.get(key);
     if (!field) {
-      field = new Field();
-      field.grid.resize(this.size);
+      field = new Field(this.size);
       this.fields.set(key, field);
     }
     return field;

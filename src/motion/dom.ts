@@ -82,6 +82,9 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
 
       return {
         fit(entries, seconds) {
+          // [LAW:parse-dont-validate] A collapsed ancestor removes the
+          // stage's box. A real zero-width box still has a valid fit.
+          if (!stage.getClientRects().length) return;
           const fit = measure(entries, seconds);
           const { width, height } = localSpace(stage);
           return {
@@ -136,7 +139,7 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
               angle +
               "rad)";
           }
-          plot(picture.fields.values());
+          plot(picture.fields.values(), picture.fit.extent);
           guides(picture);
           handler.accept(picture);
         },

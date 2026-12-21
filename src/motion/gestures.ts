@@ -74,17 +74,15 @@ export function gestures(
     }
     return undefined;
   }
-  function convert(point: Point) {
-    return localSpace(stage).point(point);
-  }
   function target(point: Point) {
-    const at = convert(point);
+    if (!accepted) return;
+    const at = localSpace(stage).point(point);
+    const bounds = accepted.fit.extent;
     if (
-      !accepted ||
       at.x < 0 ||
       at.y < 0 ||
-      at.x >= stage.clientWidth ||
-      at.y >= stage.clientHeight
+      at.x >= bounds.x * pixelsPerMetre ||
+      at.y >= bounds.y * pixelsPerMetre
     )
       return;
     return hit(accepted, at);
@@ -138,11 +136,13 @@ export function gestures(
       hover();
       const held = pointer;
       if (!held || held.id !== event.pointerId) return;
-      const at = scale(convert(point), 1 / pixelsPerMetre);
-      if (
-        !held.hand &&
-        Math.hypot(point.x - held.start.x, point.y - held.start.y) > 3
-      ) {
+      // Both ends in today's local space. A parent moving underneath
+      // a stationary press cannot turn that press into a drag.
+      const space = localSpace(stage);
+      const end = space.point(point);
+      const start = space.point(held.start);
+      const at = scale(end, 1 / pixelsPerMetre);
+      if (!held.hand && Math.hypot(end.x - start.x, end.y - start.y) > 3) {
         held.hand = input.grab(held.control, held.local, at);
       } else held.hand?.move(at);
     },

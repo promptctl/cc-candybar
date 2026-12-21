@@ -84,6 +84,7 @@ function probe(cells: Cells, at: Point): Probe | undefined {
 
 export interface AirSample {
   readonly spacing: number;
+  readonly depth: number;
   readonly columns: number;
   readonly rows: number;
   readonly mass: number;
@@ -171,11 +172,16 @@ export class AirGrid {
   private delivered = zero;
   private exported = zero;
   private exportedMass = 0;
-  private filled = false;
   private speed = 0;
   private rate = 0;
   private supplied = false;
   quiet = true;
+
+  constructor(size: Point) {
+    this.resize(size);
+    // The initial fill, even for a measured empty view, is the reference.
+    this.exportedMass = 0;
+  }
 
   resize(size: Point) {
     const w = Math.ceil(size.x / spacing),
@@ -196,8 +202,7 @@ export class AirGrid {
       x: total(old.x) - total(fresh.x),
       y: total(old.y) - total(fresh.y),
     });
-    if (this.filled) this.exportedMass += total(old.mass) - total(fresh.mass);
-    else if (w && h) this.filled = true;
+    this.exportedMass += total(old.mass) - total(fresh.mass);
     this.old = fresh;
     this.next = new Cells(w, h);
     this.fx = new Float64Array(w * h);
@@ -293,6 +298,7 @@ export class AirGrid {
     const cells = new Cells(columns, rows).copyFrom(this.old);
     return {
       spacing,
+      depth,
       columns,
       rows,
       mass: total(cells.mass),

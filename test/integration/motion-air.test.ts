@@ -17,7 +17,7 @@ function balance(sample:AirSample,initialMass:number){
   let x=0,y=0,mass=0;
   sample.visit((i,j,u,v)=>{
     const rho=sample.at({x:i,y:j})!.density;
-    const kg=rho*.16*sample.spacing**2;
+    const kg=rho*sample.depth*sample.spacing**2;
     mass+=kg;
     x+=kg*u;
     y+=kg*v;
@@ -135,6 +135,19 @@ test("two local sources obey dated input and preserve field state through resize
   r.view.dispose();
   thrust.set({x:0,y:0});
   expect(r.pending).toBe(0);
+});
+
+test("opening a measured zero-width field admits ambient gas through its boundary",async()=>{
+  const air=medium(),r=rig([]);
+  r.resize({x:0,y:.36});
+  r.view.attach(flow(air,nozzle,{force:jet}));
+  await initialize();
+  const read=()=>r.view.frame.get().air(air)!;
+  expect(read().mass).toBe(0);
+  r.resize({x:1.2,y:.36});
+  expect(read().mass).toBeGreaterThan(0);
+  balance(read(),0);
+  r.view.dispose();
 });
 
 test("simultaneous overlapping loads are independent of registration and paint cadence",async()=>{

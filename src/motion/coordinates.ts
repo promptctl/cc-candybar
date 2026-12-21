@@ -7,9 +7,8 @@ export function localSpace(stage: HTMLElement) {
   // The generated stage has no border or padding. Its resolved CSS
   // dimensions preserve subpixel line wraps even on an unscaled page.
   const style = stage.ownerDocument.defaultView!.getComputedStyle(stage);
-  const visible = stage.getClientRects().length > 0;
-  const width = visible ? parseFloat(style.width) : 0,
-    height = visible ? parseFloat(style.height) : 0;
+  const width = parseFloat(style.width),
+    height = parseFloat(style.height);
   const x = bounds.width ? width / bounds.width : 1;
   const y = bounds.height ? height / bounds.height : 1;
   return {

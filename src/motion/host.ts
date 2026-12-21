@@ -57,7 +57,8 @@ export interface Interaction {
 }
 
 export interface Presenter {
-  fit(entries: readonly Entry[], seconds: number): Fit;
+  /** No layout box suspends this view until the host invalidates it. */
+  fit(entries: readonly Entry[], seconds: number): Fit | undefined;
   present(picture: Picture): void;
   cancel(): void;
   dispose: Dispose;

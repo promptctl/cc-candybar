@@ -276,7 +276,7 @@ async function gestures(make:(root:HTMLElement)=>LayoutHost){
 async function scaled(make:(root:HTMLElement)=>LayoutHost,zoom:number){
   const root=document.body.appendChild(document.createElement("div"));
   root.style.cssText="position:fixed;top:0;left:0;transform-origin:0 0;width:400.5px;height:160.25px;font:16px/32px monospace;transform:scale("+zoom+")";
-  const display=handClock(),c=control({label:"Blade",action:action(()=>{})});
+  const display=handClock(0),c=control({label:"Blade",action:action(()=>{})});
   const view=mount({...make(root),clock:display.clock},[c]),air=medium();
   const support=view.attach(pin(c));
   view.attach(flow(air,{x:.4,y:.24},{force:{x:.025,y:-.08}}));
@@ -286,12 +286,28 @@ async function scaled(make:(root:HTMLElement)=>LayoutHost,zoom:number){
   display.turn(75);
   const initial=view.frame.get(), load=initial.pose(c)!.airLoad!.force;
   const probe=initial.air(air)!.at({x:.42,y:.16})!.velocity;
+  // [LAW:behavior-not-structure] Removing the entire layout box while
+  // blowing is a pause. Cropping the view to zero is exercised separately.
+  root.style.display="none";
+  await until("layout suspended",()=>view.status.get().state==="suspended");
+  check(display.pending()===0,"a collapsed layout still requests frames");
+  display.turn(500);
+  root.style.display="";
+  await until("reopened layout",()=>view.status.get().state==="current");
+  const restored=view.frame.get(), field=restored.air(air)!;
+  const after=field.at({x:.42,y:.16})!.velocity;
+  check(after.x===probe.x && after.y===probe.y && field.exportedMass===initial.air(air)!.exportedMass,
+    "collapsing an ancestor cropped the live wake");
+  check(restored.seconds===initial.seconds && restored.suspendedSeconds===.5 && display.pending()===1,
+    "reopening lost the wake or caught up hidden time");
   // A second load displaces the same gripped site on a free body.
   support.detach();
   const node=root.querySelector("button span")!;
   const center=aimAt(node);
   const at={x:center.x+12*zoom,y:center.y};
   await down(at);
+  await move({x:at.x,y:at.y-5*zoom});
+  display.turn(12.5);
   const target={x:at.x+6*zoom,y:at.y-18*zoom};
   await move(target);
   display.turn(25);
