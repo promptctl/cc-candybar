@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "54bb3889412d85d529c11af3e403bac19b9d2b14",
-      "timestamp": "2026-12-21T21:14:45.279Z",
+      "sha": "cc734cade0d1e5cd8bf6c340c37938606c6e3e3d",
+      "timestamp": "2026-12-21T21:22:45.493Z",
       "commits": [
         {
-          "sha": "54bb3889412d85d529c11af3e403bac19b9d2b14",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T14:12:53-07:00",
-          "message": "perf(daemon): share tmux control reads and keep commands off live polls (#1221)\n\n* perf(daemon): share tmux control reads and keep commands off live polls\n\n* fix(daemon): keep late poll bodies from reverting active subscriptions"
+          "sha": "cc734cade0d1e5cd8bf6c340c37938606c6e3e3d",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-21T21:19:14Z",
+          "message": "chore(release): set `package.json` to 1.311.1\n\n## [1.311.1](https://github.com/promptctl/cc-candybar/compare/v1.311.0...v1.311.1) (2026-12-21)\n\n### Performance Improvements\n\n* **daemon:** share tmux control reads and keep commands off live polls ([#1221](https://github.com/promptctl/cc-candybar/issues/1221)) ([54bb388](https://github.com/promptctl/cc-candybar/commit/54bb3889412d85d529c11af3e403bac19b9d2b14))\n"
         }
       ]
     },
