@@ -11,6 +11,7 @@ import { mtimeOf, sameStamp } from "../daemon/binary-watch.js";
 import { watchedFiles } from "../daemon/host-bundle.js";
 import { sanitizePid } from "../daemon/foundations/protocol.js";
 import type { World } from "../host.js";
+import type { DaemonLogger } from "../utils/logger.js";
 import { readOwnStartTime } from "../proc/process-fingerprint.js";
 import { holdPlace, type FeederRun, type HoldEnd } from "./hold.js";
 import { appendFeederLog } from "./log.js";
@@ -122,18 +123,23 @@ export async function runFeeder(
   args: readonly string[],
   bundle: string,
   dataDir: string,
-  runOf: (place: FeederPlace, log: (line: string) => void) => FeederRun,
+  runOf: (place: FeederPlace, log: DaemonLogger) => FeederRun,
 ): Promise<number> {
   const place = feederPlace(feeder.placeOf(dataDir));
-  const log = (line: string): void =>
-    appendFeederLog(place, world.clock.now(), `[${process.pid}] ${line}`);
+  const log: DaemonLogger = (level, line) =>
+    appendFeederLog(
+      place,
+      world.clock.now(),
+      level,
+      `[${process.pid}] ${line}`,
+    );
   let end: HoldEnd;
   try {
     const self = {
       pid: process.pid,
       startTime: await readOwnStartTime(process.pid, world.probe.startTime),
     };
-    log(`started for ${dataDir} from ${bundle} (${args.join(" ")})`);
+    log("info", `started for ${dataDir} from ${bundle} (${args.join(" ")})`);
     end = await holdPlace(
       {
         probe: world.probe,
@@ -154,22 +160,35 @@ export async function runFeeder(
   } catch (error) {
     end = { kind: "failed", reason: (error as Error).stack ?? String(error) };
   }
-  log(`ended: ${end.kind === "failed" ? `failed: ${end.reason}` : end.kind}`);
+  log(
+    end.kind === "failed" ? "error" : "info",
+    `ended: ${end.kind === "failed" ? `failed: ${end.reason}` : end.kind}`,
+  );
   return end.kind === "failed" ? 1 : 0;
 }
 
 // [LAW:parse-dont-validate] A feeder's one argument, its agent's data
-// directory, absolute: a start names it, never a person.
-export function feederDataDir(args: readonly string[]): string {
-  const { values } = parseArgs({
-    args: [...args],
-    options: { "data-dir": { type: "string" } },
-    strict: true,
-  });
-  const dataDir = values["data-dir"];
-  if (dataDir === undefined || !path.isAbsolute(dataDir))
-    throw new Error(
-      `a feeder takes --data-dir <absolute directory>: got ${JSON.stringify(dataDir)}`,
-    );
-  return dataDir;
+// directory, absolute: a start names it (feederArgs), never a person. Its
+// log is in the place that directory names, so words it cannot read have no
+// log to go to and are the process's own to say, as `feed`'s are.
+export function feederWords(
+  args: readonly string[],
+): { readonly dataDir: string } | { readonly problem: string } {
+  let dataDir: string | undefined;
+  try {
+    ({
+      values: { "data-dir": dataDir },
+    } = parseArgs({
+      args: [...args],
+      options: { "data-dir": { type: "string" } },
+      strict: true,
+    }));
+  } catch (error) {
+    return { problem: (error as Error).message };
+  }
+  return dataDir !== undefined && path.isAbsolute(dataDir)
+    ? { dataDir }
+    : {
+        problem: `a feeder takes --data-dir <absolute directory>: got ${JSON.stringify(dataDir)}`,
+      };
 }

@@ -6,7 +6,7 @@ import type { ClaudeHookData } from "./utils/claude";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { json } from "node:stream/consumers";
-import { debug, setDebug } from "./utils/logger";
+import { debug, setDebug, type DaemonLogger } from "./utils/logger";
 import {
   daemonWorld,
   machineEnv,
@@ -69,7 +69,7 @@ import { rendererPlan, sessionConfigFileOn } from "./renderer-cli.js";
 // [LAW:one-source-of-truth] Imported statically: install stages dist/index.mjs
 // as the one bundle, so no subcommand may live in a chunk beside it.
 import { museFeed } from "./muse-feed/index.js";
-import { feederDataDir, runFeed, runFeeder } from "./feeder/run.js";
+import { feederWords, runFeed, runFeeder } from "./feeder/run.js";
 import type { FeederRun } from "./feeder/hold.js";
 import type { FeederPlace } from "./feeder/place.js";
 import { REGISTERED_AGENTS } from "./agents/registry.js";
@@ -167,7 +167,7 @@ const SHIPPED_FEEDER_RUNS: {
     world: World,
     dataDir: string,
     place: FeederPlace,
-    log: (line: string) => void,
+    log: DaemonLogger,
   ) => FeederRun;
 } = {
   "muse-feed": (world, dataDir, place, log) =>
@@ -192,7 +192,7 @@ const SHIPPED_FEEDER_RUNS: {
       // The feeder's own environment, which a start gave it from install's
       // record.
       launchContext: OWNER_CONTEXT,
-      log: (level, message) => log(`[${level}] ${message}`),
+      log,
     }),
 };
 
@@ -201,8 +201,13 @@ async function runShippedFeeder(
   feeder: ShippedFeeder,
   args: readonly string[],
 ): Promise<number> {
+  const words = feederWords(args);
+  if ("problem" in words) {
+    process.stderr.write(`cc-candybar ${feeder.command}: ${words.problem}\n`);
+    return 2;
+  }
+  const { dataDir } = words;
   const world = commandWorld();
-  const dataDir = feederDataDir(args);
   return runFeeder(world, feeder, args, RUNNING_BUNDLE, dataDir, (place, log) =>
     SHIPPED_FEEDER_RUNS[feeder.command](world, dataDir, place, log),
   );

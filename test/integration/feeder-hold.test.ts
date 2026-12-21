@@ -77,7 +77,7 @@ function setUp() {
           handed.push(1);
           return handOver;
         },
-        log: (line) => void lines.push(line),
+        log: (_level, line) => void lines.push(line),
       },
       place,
       run,
@@ -201,6 +201,7 @@ test.each([
   ["broken JSON", "{"],
   ["JSON null", "null"],
   ["a state no build knows", JSON.stringify({ ...OTHER, state: "paused" })],
+  ["no start time", JSON.stringify({ pid: OTHER.pid, state: "holding" })],
 ])(
   "replaces a lease that names no feeder (%s), and says so once",
   async (_label, text) => {
@@ -219,33 +220,54 @@ test.each([
   },
 );
 
-test("holds a registration that names no process as a feeder while the pid it is named for runs", async () => {
-  const s = made();
-  started(s.place, s.probe, MUSE);
-  fs.mkdirSync(path.join(s.dir, "feeders"), { recursive: true });
-  fs.writeFileSync(path.join(s.dir, "feeders", `${OTHER.pid}.json`), "{");
-  s.probe.start(OTHER.pid, OTHER.startTime);
-  s.hold();
-  await s.step();
-  await s.step();
-  expect(s.passes).toEqual([]);
-  expect(s.lines.filter((l) => l.includes("names no process"))).toHaveLength(1);
-  s.probe.end(OTHER.pid);
-  await s.step();
-  expect(s.passes).toEqual([[MUSE.pid]]);
-});
+test.each(["starts", "feeders"])(
+  "leaves an entry of %s that names no process as it is, holds nothing by it, and says so once",
+  async (dir) => {
+    const s = made();
+    started(s.place, s.probe, MUSE);
+    fs.mkdirSync(path.join(s.dir, dir), { recursive: true });
+    const stray = path.join(s.dir, dir, `${OTHER.pid}.json`);
+    fs.writeFileSync(stray, "{");
+    // The pid its name begins with runs, and is still nobody's.
+    s.probe.start(OTHER.pid, OTHER.startTime);
+    s.hold();
+    await s.step();
+    expect(s.passes.at(-1)).toEqual([MUSE.pid]);
+    expect(fs.existsSync(stray)).toBe(true);
+    expect(s.lines.filter((l) => l.includes(`${stray} names no process`))).toHaveLength(1);
+  },
+);
 
-test("removes a start that names no process, and says so", async () => {
-  const s = made();
-  started(s.place, s.probe, MUSE);
-  const broken = path.join(s.dir, "starts", "9-broken.json");
-  fs.writeFileSync(broken, "{");
-  s.hold();
-  await s.step();
-  expect(s.passes.at(-1)).toEqual([MUSE.pid]);
-  expect(fs.existsSync(broken)).toBe(false);
-  expect(s.lines.join("\n")).toContain(`start ${broken} names no process`);
-});
+// A directory where a file is read gives a read that fails for a reason
+// other than absence, with nothing faked.
+test.each([
+  ["its lease", "lease.json"],
+  ["its starts", "starts"],
+])(
+  "acts on nothing of %s it cannot read, says so once, and steps again",
+  async (_label, name) => {
+    const s = made();
+    started(s.place, s.probe, MUSE);
+    s.hold();
+    await s.step();
+    const relayed = s.passes.length;
+    const file = path.join(s.dir, name);
+    // A lease that is a directory, or starts that are a file.
+    fs.rmSync(file, { recursive: true, force: true });
+    if (name === "lease.json") fs.mkdirSync(file);
+    else fs.writeFileSync(file, "");
+    await s.step();
+    await s.step();
+    expect(s.end()).toBeNull();
+    expect(s.passes).toHaveLength(relayed);
+    expect(s.lines.filter((l) => l.includes("a step failed"))).toHaveLength(1);
+    // Read again, the place relays as before.
+    fs.rmSync(file, { recursive: true, force: true });
+    started(s.place, s.probe, MUSE);
+    await s.step();
+    expect(s.passes.at(-1)).toEqual([MUSE.pid]);
+  },
+);
 
 test("forgets the start of a process that exited, never a start another process made under its pid", async () => {
   const s = made();
@@ -306,7 +328,7 @@ test("runs the next pass after a thrown one, and never two at once", async () =>
       self: SELF,
       bundleChange: () => null,
       handOver: () => ({ kind: "started" }),
-      log: (line) => void s.lines.push(line),
+      log: (_level, line) => void s.lines.push(line),
     },
     s.place,
     {
@@ -339,4 +361,36 @@ test("runs the next pass after a thrown one, and never two at once", async () =>
   expect(calls).toBe(3);
   expect(overlapped).toBe(false);
   expect(s.lines.join("\n")).toContain("bad pass");
+});
+
+test("ends failed, never rejecting, when its deliveries fail to settle, and unregisters", async () => {
+  const s = made();
+  started(s.place, s.probe, MUSE);
+  const clock = heldClock(new Date(0));
+  const end = holdPlace(
+    {
+      probe: s.probe,
+      clock,
+      self: SELF,
+      bundleChange: () => null,
+      handOver: () => ({ kind: "started" }),
+      log: () => {},
+    },
+    s.place,
+    {
+      pass: async () => {},
+      settled: async () => {
+        throw new Error("settling broke");
+      },
+    },
+  );
+  await turns();
+  s.probe.end(MUSE.pid);
+  await clock.settle(PASS_MS);
+  await turns();
+  await expect(end).resolves.toMatchObject({
+    kind: "failed",
+    reason: expect.stringContaining("settling broke"),
+  });
+  expect(readFeeders(s.place).named).toEqual([]);
 });

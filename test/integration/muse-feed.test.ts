@@ -100,7 +100,7 @@ function feeder(root: string) {
     await run.pass(running);
     await turns();
   };
-  return { write, clock, fake, logged, pass, sessions };
+  return { write, clock, fake, logged, pass, sessions, run };
 }
 
 test("relays only the session its process is in now, from that session's directory", async () => {
@@ -275,6 +275,40 @@ test("says once a sessions directory it cannot read, and once that there are no 
     expect(
       logged.filter((entry) => entry.includes("cannot read")),
     ).toHaveLength(1);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// [LAW:nothing-unseen] A daemon that stays down costs the log one line, not
+// one a delivery, and the log says when deliveries land again.
+test("says a failing delivery once until one succeeds, and that they succeed again", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-muse-feed-unit-"));
+  try {
+    const { write, fake, logged, pass, run, clock } = feeder(root);
+    // Each delivery begun, run to its end.
+    const settle = async (): Promise<void> => {
+      await clock.settle(1);
+      await turns();
+      await run.settled();
+    };
+    fake.spawner.program(program("node"), exits(1, "", "no daemon"));
+    for (const name of ["a", "b", "c"]) {
+      write("current", sessionLog("current", `/work/${name}`, false));
+      await pass();
+      await settle();
+    }
+    expect(fake.started()).toHaveLength(3);
+    const failed = logged.filter((l) => l.includes("delivery failed"));
+    expect(failed).toHaveLength(1);
+    expect(failed[0]).toMatch(/^warn .*no daemon/);
+    fake.spawner.program(program("node"), exits(0));
+    write("current", sessionLog("current", "/work/d", false));
+    await pass();
+    await settle();
+    expect(logged.filter((l) => l.includes("succeed again"))).toEqual([
+      "info muse-feed: deliveries succeed again",
+    ]);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

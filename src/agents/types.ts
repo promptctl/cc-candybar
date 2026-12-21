@@ -117,8 +117,7 @@ export type AgentActions =
 // [LAW:types-are-the-program] The subcommands of the feeders candybar ships:
 // each is the one command that relays an agent's sessions, started for the
 // person by a launch or by the agent's own session-start hook.
-export const SHIPPED_FEEDER_COMMANDS = ["muse-feed"] as const;
-export type ShippedFeederCommand = (typeof SHIPPED_FEEDER_COMMANDS)[number];
+export type ShippedFeederCommand = "muse-feed";
 
 // A feeder candybar ships for an agent: its command, and its place, the
 // directory it keeps its lease, its starts, its log and install's record in,

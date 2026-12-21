@@ -14,6 +14,7 @@ import {
   type RegisteredEnvironment,
 } from "../../src/daemon/foundations/session-env";
 import {
+  checkLaunchRequest,
   checkRenderRequest,
   type EnvironmentLookup,
 } from "../../src/daemon/render-checkpoint";
@@ -151,4 +152,50 @@ test("a client its agent spawned keeps the environment it reported, launched or 
   if (!("ok" in checked) || !checked.ok) throw new Error("refused");
   expect(checked.environmentFrom).toBe("request");
   expect(checked.registration.reported).toEqual(own);
+});
+
+// [LAW:verifiable-goals] A launch's environment frame is held only when the
+// environment names that launch, as a birth's must: one naming another
+// launch, or none, would read a relayed report under facts its agent never
+// ran in.
+describe("the environment a launch says its agent runs in", () => {
+  const frame = (env: Record<string, string>) =>
+    ({
+      v: PROTOCOL_VERSION,
+      kind: "launch",
+      agent: "muse",
+      pid: AGENT_PID,
+      launchId: "L1",
+      launched: { kind: "environment", env, envKey: environmentKey(env) },
+    }) as never;
+
+  test("is held under its digest when it names the launch", () => {
+    expect(checkLaunchRequest(frame(LAUNCH_ENV), host(new Map()))).toEqual({
+      ok: true,
+      launch: {
+        agent: "muse",
+        pid: AGENT_PID,
+        launchId: "L1",
+        born: null,
+        environment: keyedEnvironment(LAUNCH_ENV),
+      },
+      birth: null,
+    });
+  });
+
+  test.each([
+    [
+      "another launch",
+      { ...LAUNCH_ENV, CC_CANDYBAR_LAUNCH_ID: "L2" },
+      "launch L2",
+    ],
+    ["no launch", FEEDER_ENV, "no launch"],
+  ])("is refused when it names %s", (_label, env, named) => {
+    expect(checkLaunchRequest(frame(env), host(new Map()))).toEqual({
+      ok: false,
+      problems: [
+        `launch L1 says its agent runs in an environment that names ${named}`,
+      ],
+    });
+  });
 });

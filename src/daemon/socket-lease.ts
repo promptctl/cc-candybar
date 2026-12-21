@@ -119,9 +119,16 @@ export async function arbitrateSocket(
 // read as every such file is (src/proc/process-record.ts).
 export function readLease(leasePath: string): LeaseRead {
   const read = readProcessRecord(leasePath);
-  return read.kind === "named"
-    ? { kind: "owned", pid: read.pid, startTime: read.startTime }
-    : read;
+  switch (read.kind) {
+    case "named":
+      return { kind: "owned", pid: read.pid, startTime: read.startTime };
+    case "absent":
+      return read;
+    // Either way no live owner is proved, and arbitration reclaims alike.
+    case "failed":
+    case "malformed":
+      return { kind: "unreadable", detail: read.detail };
+  }
 }
 
 // Write our lease after we win the bind. Overwrite-on-write: whoever holds the

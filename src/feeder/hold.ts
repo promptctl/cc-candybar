@@ -18,13 +18,13 @@
 import {
   sameLiveProcess,
   sameProcess,
-  type ProcessIdentity,
   type ProcessProbe,
 } from "../proc/process-fingerprint.js";
 import type { Timekeeper } from "../time.js";
+import type { DaemonLogger } from "../utils/logger.js";
 import {
   forgetStart,
-  forgetUnreadable,
+  holderOf,
   readFeeders,
   readLease,
   readStarts,
@@ -32,17 +32,18 @@ import {
   unregister,
   writeLease,
   type FeederPlace,
+  type Listing,
   type Named,
 } from "./place.js";
 import type { StartOutcome } from "./start.js";
 
-// How long after one pass settles the next begins.
+// How long after one step settles the next begins.
 export const PASS_MS = 1_000;
 
 // What one feeder relays: a pass over the processes it was started for that
 // run now, and the settling of every delivery its passes began.
 export interface FeederRun {
-  pass(running: readonly ProcessIdentity[]): Promise<void>;
+  pass(running: readonly Named[]): Promise<void>;
   settled(): Promise<void>;
 }
 
@@ -56,21 +57,23 @@ export interface HoldWorld {
   readonly bundleChange: () => string | null;
   // Starts the installed feeder in this place, as a start does.
   readonly handOver: () => StartOutcome;
-  readonly log: (line: string) => void;
+  readonly log: DaemonLogger;
 }
 
 // [LAW:types-are-the-program] How a feeder's life ended. Only a failure is
 // the feeder's to exit non-zero on.
 export type HoldEnd =
   | { readonly kind: "idle" }
-  | { readonly kind: "taken"; readonly by: ProcessIdentity }
+  | { readonly kind: "taken"; readonly by: Named }
   | { readonly kind: "handed-over" }
   | { readonly kind: "failed"; readonly reason: string };
 
-const key = (process: ProcessIdentity): string =>
-  `${process.pid}@${process.startTime}`;
-const same = (a: ProcessIdentity, b: ProcessIdentity): boolean =>
-  sameProcess(a, b) === "same";
+const key = (process: Named): string => `${process.pid}@${process.startTime}`;
+const same = (a: Named, b: Named): boolean => sameProcess(a, b) === "same";
+const failed = (error: unknown): HoldEnd => ({
+  kind: "failed",
+  reason: (error as Error).stack ?? String(error),
+});
 
 // Whether a named process runs: judged by its start time the first time it
 // is asked of (process-fingerprint.ts), and by `kill(pid, 0)` after, which
@@ -82,7 +85,7 @@ const same = (a: ProcessIdentity, b: ProcessIdentity): boolean =>
 function livenessOf(probe: HoldWorld["probe"]) {
   const verified = new Set<string>();
   const gone = new Set<string>();
-  return async (process: ProcessIdentity): Promise<boolean> => {
+  return async (process: Named): Promise<boolean> => {
     const id = key(process);
     if (gone.has(id)) return false;
     const live = verified.has(id)
@@ -101,50 +104,37 @@ export function holdPlace(
 ): Promise<HoldEnd> {
   const runs = livenessOf(world.probe);
   // [LAW:nothing-unseen] A fact that stands from step to step is said when
-  // it is first seen, not once a step.
+  // it is first seen, not once a step. A failure is the same fact while its
+  // message is, whatever its stack.
   const said = new Set<string>();
-  const sayOnce = (line: string): void => {
-    if (said.has(line)) return;
-    said.add(line);
-    world.log(line);
+  const sayOnce = (line: string, fact = line): void => {
+    if (said.has(fact)) return;
+    said.add(fact);
+    world.log("warn", line);
+  };
+  // An entry no start or feeder of this build wrote names no process, so it
+  // holds nothing: it is said, and left as it is.
+  const named = (listing: Listing): readonly Named[] => {
+    for (const stray of listing.strays)
+      sayOnce(`${stray} names no process; left as it is`);
+    return listing.named;
   };
   // The installed stamp a hand-over was refused for: tried again only once
   // the install changes again.
   let refusedFor: string | null = null;
-  const running = async (): Promise<readonly ProcessIdentity[]> => {
-    const { named, unreadable } = readStarts(place);
-    // A start that names no process can relay nothing: it is said and
-    // removed by the feeder holding the place, the one remover of starts.
-    for (const file of unreadable) {
-      world.log(
-        `start ${file.file} names no process (${file.detail}); removed`,
-      );
-      forgetUnreadable(file);
-    }
-    const live: ProcessIdentity[] = [];
-    for (const process of named) {
+  const running = async (): Promise<readonly Named[]> => {
+    const live: Named[] = [];
+    for (const process of named(readStarts(place))) {
       if (await runs(process)) live.push(process);
       else forgetStart(place, process);
     }
     return live;
   };
   // [LAW:no-ambient-temporal-coupling] Whether another feeder may still be
-  // delivering. A registration that names no process is judged by the pid
-  // its file is named for: while that runs, its deliveries may too.
+  // delivering.
   const othersRun = async (): Promise<boolean> => {
-    const { named, unreadable } = readFeeders(place);
-    for (const feeder of named)
+    for (const feeder of named(readFeeders(place)))
       if (!same(feeder, world.self) && (await runs(feeder))) return true;
-    for (const file of unreadable) {
-      const live =
-        file.pid !== null &&
-        file.pid !== world.self.pid &&
-        world.probe.alive(file.pid);
-      sayOnce(
-        `registration ${file.file} names no process (${file.detail}); ${live ? `held as a feeder while ${file.pid} runs` : "no feeder runs under its name"}`,
-      );
-      if (live) return true;
-    }
     return false;
   };
 
@@ -154,19 +144,12 @@ export function holdPlace(
     // [LAW:no-silent-failure] A lease that names no feeder is replaced like
     // an absent one, and said: a start that read it started this feeder,
     // and no feeder holds the place until one writes its own.
-    if (lease.kind === "unreadable")
+    if (lease.kind === "malformed")
       sayOnce(`its lease named no feeder (${lease.detail}); replaced`);
-    const mine =
-      lease.kind === "named" &&
-      lease.state === "holding" &&
-      same(lease.feeder, world.self);
-    if (
-      !mine &&
-      lease.kind === "named" &&
-      lease.state === "holding" &&
-      (await runs(lease.feeder))
-    )
-      return { kind: "taken", by: lease.feeder };
+    const holder = holderOf(lease);
+    const mine = holder !== null && same(holder, world.self);
+    if (holder !== null && !mine && (await runs(holder)))
+      return { kind: "taken", by: holder };
     if (!mine) writeLease(place, "holding", world.self);
     // Another feeder still delivering: its deliveries come first.
     if (await othersRun()) return null;
@@ -177,6 +160,7 @@ export function holdPlace(
       if (handed.kind !== "refused") return { kind: "handed-over" };
       refusedFor = installed;
       world.log(
+        "warn",
         `the installed feeder could not take over: ${handed.reason}; this one holds on until the install changes again`,
       );
       writeLease(place, "holding", world.self);
@@ -188,33 +172,41 @@ export function holdPlace(
       if (live.length === 0) return { kind: "idle" };
       writeLease(place, "holding", world.self);
     }
-    try {
-      await run.pass(live);
-    } catch (error) {
-      // [LAW:no-silent-failure] A pass that threw is said, and the next one
-      // runs: one bad pass ends no relay.
-      world.log(`a pass threw: ${(error as Error).stack ?? String(error)}`);
-    }
+    await run.pass(live);
     return null;
   };
 
-  return new Promise((resolve) => {
-    const ended = async (end: HoldEnd): Promise<void> => {
-      await run.settled();
+  // [LAW:no-silent-failure] An end never rejects: a throw on the way out is
+  // the end's failure, and the registration goes either way.
+  const ended = async (end: HoldEnd): Promise<HoldEnd> => {
+    const settled = await run.settled().then(() => end, failed);
+    try {
       unregister(place, world.self);
-      resolve(end);
-    };
+      return settled;
+    } catch (error) {
+      return failed(error);
+    }
+  };
+
+  return new Promise((resolve) => {
     const next = (): void => {
       step().then(
         (end) =>
           end === null
             ? void world.clock.after("feeder pass", PASS_MS, next)
-            : ended(end),
-        (error: unknown) =>
-          ended({
-            kind: "failed",
-            reason: (error as Error).stack ?? String(error),
-          }),
+            : void ended(end).then(resolve),
+        // [LAW:no-silent-failure] A step that threw (a file of the place it
+        // could not read or write, a pass) acted on nothing it would have
+        // read, and is said once; the next step runs. One bad step ends no
+        // relay, and a feeder that can never read its place cannot tell
+        // that its processes ended, so it holds on, said.
+        (error: unknown) => {
+          sayOnce(
+            `a step failed: ${(error as Error).stack ?? String(error)}`,
+            String(error),
+          );
+          world.clock.after("feeder pass", PASS_MS, next);
+        },
       );
     };
     register(place, world.self);

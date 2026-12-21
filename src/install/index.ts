@@ -748,10 +748,13 @@ export interface InstallResult {
   readonly feederFailures: readonly string[];
 }
 
-// The install, whole or not at all: every precondition is read before the
-// first change, and a step that fails puts back each change before it
+// The install's files, whole or not at all: every precondition is read before
+// the first change, and a step that fails puts back each change before it
 // (src/install/changes.ts). It configures every agent on this machine, or the
 // one its flag names, and checks each command against the installed runtime.
+// An agent's own plugin commands run once that transaction has landed, since
+// they name the runtime it publishes. They are no part of it: one that fails
+// is said and fails the exit, and leaves the files in place.
 export async function install(
   args: readonly string[],
   bundle: string,

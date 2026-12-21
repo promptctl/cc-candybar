@@ -148,6 +148,47 @@ describe("the feeder candybar ships for a launched agent", () => {
     ]);
   });
 
+  // Its first delivery then finds the agent's environment held, so the
+  // session never draws under the feeder's own.
+  test("is started only once the daemon holds the launch", async () => {
+    const l = launching();
+    l.spawner.program(program("muse"), runsFor(1000, exits(0)));
+    const exited = runLaunch(["muse", "project"], l.world);
+    await l.advance(100);
+    expect(l.feeds).toEqual([]);
+    l.connections[0]!.ack();
+    await l.advance();
+    expect(l.feeds).toHaveLength(1);
+    await l.advance(1000);
+    expect(await exited).toBe(0);
+  });
+
+  // No daemon starts for a launch: the feeder's first delivery starts one.
+  test("is started once no daemon is there to take the launch", async () => {
+    const l = launching();
+    l.spawner.program(program("muse"), runsFor(1000, exits(0)));
+    const exited = runLaunch(["muse", "project"], l.world);
+    await l.advance();
+    l.connections[0]!.end({ kind: "failed", error: new Error("ENOENT") });
+    await l.advance();
+    expect(l.feeds).toHaveLength(1);
+    await l.advance(RECONNECT_FIRST_MS);
+    l.connections[1]!.ack();
+    await l.advance(1000);
+    expect(await exited).toBe(0);
+    expect(l.feeds).toHaveLength(1);
+  });
+
+  test("is not started for an agent that exits before the daemon answers", async () => {
+    const l = launching();
+    l.spawner.program(program("muse"), runsFor(1000, exits(0)));
+    const exited = runLaunch(["muse", "project"], l.world);
+    await l.advance(1000);
+    await l.advance(TELL_END_MS);
+    expect(await exited).toBe(BAR_LOST);
+    expect(l.feeds).toEqual([]);
+  });
+
   test("is none for an agent whose client it spawns itself", async () => {
     const l = launching();
     l.spawner.program(program("claude"), runsFor(1000, exits(0)));

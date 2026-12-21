@@ -12,7 +12,6 @@
 import { OWNER_CONTEXT, type Launcher } from "../proc/launcher.js";
 import {
   sameLiveProcess,
-  type ProcessIdentity,
   type ProcessProbe,
 } from "../proc/process-fingerprint.js";
 import type { Host } from "../host.js";
@@ -22,10 +21,12 @@ import type { Environment } from "../daemon/foundations/session-env.js";
 import { readHostBundle, whyUnusable } from "../daemon/host-bundle.js";
 import {
   feederPlace,
+  holderOf,
   readLease,
   readRecord,
   writeStart,
   type FeederPlace,
+  type Named,
 } from "./place.js";
 import { appendFeederLog } from "./log.js";
 
@@ -43,7 +44,7 @@ export interface StartWorld {
 // [LAW:types-are-the-program] What a start came to: a feeder already holds
 // the place, one was started, or the start was refused with why.
 export type StartOutcome =
-  | { readonly kind: "held"; readonly feeder: ProcessIdentity }
+  | { readonly kind: "held"; readonly feeder: Named }
   | { readonly kind: "started" }
   | { readonly kind: "refused"; readonly reason: string };
 
@@ -77,6 +78,7 @@ export async function startFeeder(
   appendFeederLog(
     place,
     world.clock.now(),
+    outcome.kind === "refused" ? "warn" : "info",
     `start for ${pid}: ${outcomeLine(outcome)}`,
   );
   return outcome;
@@ -119,17 +121,14 @@ async function started(
       reason: `cannot record process ${pid}: ${(error as Error).message}`,
     };
   }
-  const lease = readLease(place);
+  // A lease that could not be read throws, and the start is refused with
+  // why: it cannot know whether a feeder holds the place.
+  const holder = holderOf(readLease(place));
   if (
-    lease.kind === "named" &&
-    lease.state === "holding" &&
-    (await sameLiveProcess(
-      lease.feeder.pid,
-      lease.feeder.startTime,
-      world.probe,
-    ))
+    holder !== null &&
+    (await sameLiveProcess(holder.pid, holder.startTime, world.probe))
   )
-    return { kind: "held", feeder: lease.feeder };
+    return { kind: "held", feeder: holder };
   return spawnFeeder(world, feeder, record.value, dataDir);
 }
 

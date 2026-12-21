@@ -19,8 +19,10 @@ import type { ShippedFeeder } from "../../src/agents/types";
 import { hostBundlePath } from "../../src/daemon/paths";
 import { hostBundleRecordText } from "../../src/daemon/host-bundle";
 import { startFeeder } from "../../src/feeder/start";
-import { feedWords, runFeed } from "../../src/feeder/run";
+import { feederWords, feedWords, runFeed } from "../../src/feeder/run";
 import { museFeederInstall } from "../../src/install/targets";
+import { appendFeederLog } from "../../src/feeder/log";
+import { MAX_BYTES } from "../../src/daemon/log";
 import {
   feederPlace,
   readStarts,
@@ -160,6 +162,18 @@ test("starts a feeder over a lease that names none, and never rejects", async ()
   expect((outcome as { reason: string }).reason).toContain("probe broke");
 });
 
+// A directory where the lease is gives a read that fails for a reason other
+// than absence, with nothing faked: no start can say whether a feeder holds.
+test("refuses a start whose lease cannot be read, and starts no feeder", async () => {
+  const s = made();
+  s.install();
+  fs.mkdirSync(path.join(s.place.dir, "lease.json"));
+  const outcome = await s.start();
+  expect(outcome).toMatchObject({ kind: "refused" });
+  expect((outcome as { reason: string }).reason).toContain("EISDIR");
+  expect(s.fake.started()).toEqual([]);
+});
+
 test("refuses a place install never recorded, and says so in the place's log", async () => {
   const s = made();
   const outcome = await s.start();
@@ -249,6 +263,31 @@ test("feed exits 0 once a feeder is started or holds, 1 when refused, 2 for its 
   } finally {
     err.mockRestore();
   }
+});
+
+// [LAW:carrying-cost] A hook starts on every prompt and every start is said,
+// so the log keeps one generation past the daemon log's size.
+test("the place's log becomes its one older generation past the daemon log's size", () => {
+  const s = made();
+  fs.mkdirSync(s.place.dir, { recursive: true });
+  fs.writeFileSync(s.place.log, "");
+  fs.truncateSync(s.place.log, MAX_BYTES + 1);
+  appendFeederLog(s.place, 0, "info", "after");
+  expect(fs.statSync(`${s.place.log}.1`).size).toBe(MAX_BYTES + 1);
+  expect(fs.readFileSync(s.place.log, "utf8")).toBe(
+    "1970-01-01T00:00:00.000Z [info] after\n",
+  );
+});
+
+// A start names the feeder's data directory (feederArgs); words it cannot
+// read have no place to log to, so they are the process's to say.
+test("a feeder reads its data directory, absolute, and says why it cannot", () => {
+  expect(feederWords(["--data-dir", "/data/muse"])).toEqual({
+    dataDir: "/data/muse",
+  });
+  expect(feederWords(["--data-dir", "data/muse"])).toHaveProperty("problem");
+  expect(feederWords([])).toHaveProperty("problem");
+  expect(feederWords(["--place", "/x"])).toHaveProperty("problem");
 });
 
 test("the hook install writes hands feed Muse's process and the place Muse gives the plugin", () => {

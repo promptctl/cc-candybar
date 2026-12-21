@@ -14,15 +14,17 @@ import type { ProcessIdentity } from "./process-fingerprint.js";
 // finds incomparable.
 export type ProcessRecordRead =
   | { readonly kind: "absent" }
-  | { readonly kind: "unreadable"; readonly detail: string }
+  | { readonly kind: "failed"; readonly detail: string }
+  | { readonly kind: "malformed"; readonly detail: string }
   | ({
       readonly kind: "named";
       readonly record: Readonly<Record<string, unknown>>;
     } & ProcessIdentity);
 
 // [LAW:parse-dont-validate][LAW:no-silent-failure] Every way the file can
-// fail to name a process is `unreadable` with its reason; only no file at
-// all is `absent`.
+// fail to name a process says why: a read that failed (`failed`), which says
+// nothing about what the file holds, or contents that name no process
+// (`malformed`). Only no file at all is `absent`.
 export function readProcessRecord(file: string): ProcessRecordRead {
   let raw: string;
   try {
@@ -30,27 +32,24 @@ export function readProcessRecord(file: string): ProcessRecordRead {
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code;
     if (code === "ENOENT") return { kind: "absent" };
-    return {
-      kind: "unreadable",
-      detail: `read failed: ${(e as Error).message}`,
-    };
+    return { kind: "failed", detail: `read failed: ${(e as Error).message}` };
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch (e) {
-    return { kind: "unreadable", detail: `bad JSON: ${(e as Error).message}` };
+    return { kind: "malformed", detail: `bad JSON: ${(e as Error).message}` };
   }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
     return {
-      kind: "unreadable",
+      kind: "malformed",
       detail: `not a record (got ${JSON.stringify(parsed)})`,
     };
   const record = parsed as Record<string, unknown>;
   const pid = record.pid;
   if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0) {
     return {
-      kind: "unreadable",
+      kind: "malformed",
       detail: `no valid pid (got ${JSON.stringify(pid)})`,
     };
   }
@@ -64,7 +63,7 @@ export function readProcessRecord(file: string): ProcessRecordRead {
     typeof startTime !== "string"
   ) {
     return {
-      kind: "unreadable",
+      kind: "malformed",
       detail: `invalid startTime (got ${JSON.stringify(startTime)})`,
     };
   }

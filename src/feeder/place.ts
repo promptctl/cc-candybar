@@ -9,7 +9,6 @@
 // else: what they mean to a start and to a feeder's life is start.ts and
 // hold.ts.
 
-import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -45,9 +44,8 @@ export function recordedEnvironment(
 }
 
 // A process the place names: its pid and the kernel start time it was
-// recorded with, so a pid another process reuses is never taken for it.
-// Every file this place writes names one; a read of one may find a record
-// without a start time, which sameProcess finds incomparable.
+// recorded with, so a pid another process reuses is never taken for it. Only
+// this build writes the place's files, and it names every process whole.
 export type Named = ProcessIdentity & { readonly startTime: string };
 
 // [LAW:types-are-the-program] Which feeder holds the place: one that relays
@@ -55,13 +53,17 @@ export type Named = ProcessIdentity & { readonly startTime: string };
 // before it does. A start that finds no feeder holding starts one.
 export type LeaseState = "holding" | "ending";
 
+// [LAW:parse-dont-validate] What a read of the lease found. A lease that
+// names no feeder whole, in a state this build knows, is `malformed` with
+// why, and is no holder. A read that failed throws: it says nothing about
+// the lease, so nothing may act on it.
 export type LeaseRead =
   | { readonly kind: "absent" }
-  | { readonly kind: "unreadable"; readonly detail: string }
+  | { readonly kind: "malformed"; readonly detail: string }
   | {
       readonly kind: "named";
       readonly state: LeaseState;
-      readonly feeder: ProcessIdentity;
+      readonly feeder: Named;
     };
 
 export interface FeederPlace {
@@ -82,32 +84,43 @@ const startsDir = (place: FeederPlace) => path.join(place.dir, "starts");
 const feedersDir = (place: FeederPlace) => path.join(place.dir, "feeders");
 const leaseFile = (place: FeederPlace) => path.join(place.dir, "lease.json");
 
-const publish = (file: string, value: unknown): void => {
-  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  publishByRename(file, JSON.stringify(value), 0o600);
-};
-
 const isLeaseState = (state: unknown): state is LeaseState =>
   state === "holding" || state === "ending";
 
-// [LAW:no-silent-failure] Read as every file naming a process is
-// (src/proc/process-record.ts); a lease that names one in no state this
-// build knows is `unreadable` with why.
+// Read as every file naming a process is (src/proc/process-record.ts), and
+// stamped whole: a record with no start time is none this build wrote.
 export function readLease(place: FeederPlace): LeaseRead {
-  const read = readProcessRecord(leaseFile(place));
-  if (read.kind !== "named") return read;
-  const { state } = read.record;
-  return isLeaseState(state)
-    ? {
-        kind: "named",
-        state,
-        feeder: { pid: read.pid, startTime: read.startTime },
-      }
-    : {
-        kind: "unreadable",
-        detail: `${leaseFile(place)} names a feeder in no state this build knows (${JSON.stringify(state)})`,
-      };
+  const file = leaseFile(place);
+  const read = readProcessRecord(file);
+  switch (read.kind) {
+    case "absent":
+      return read;
+    case "failed":
+      throw new Error(`${file}: ${read.detail}`);
+    case "malformed":
+      return { kind: "malformed", detail: `${file}: ${read.detail}` };
+    case "named": {
+      const { pid, startTime } = read;
+      const { state } = read.record;
+      if (startTime === null)
+        return {
+          kind: "malformed",
+          detail: `${file} names feeder ${pid} with no start time`,
+        };
+      return isLeaseState(state)
+        ? { kind: "named", state, feeder: { pid, startTime } }
+        : {
+            kind: "malformed",
+            detail: `${file} names a feeder in no state this build knows (${JSON.stringify(state)})`,
+          };
+    }
+  }
 }
+
+// [LAW:single-enforcer] The feeder a lease says holds the place, whether or
+// not it still runs: that is its reader's to ask.
+export const holderOf = (lease: LeaseRead): Named | null =>
+  lease.kind === "named" && lease.state === "holding" ? lease.feeder : null;
 
 // [LAW:no-ambient-temporal-coupling] Published by rename, so a reader sees
 // the old lease or the whole new one. Nothing removes a lease: there is no
@@ -116,85 +129,84 @@ export const writeLease = (
   place: FeederPlace,
   state: LeaseState,
   feeder: Named,
-): void => publish(leaseFile(place), { ...feeder, state });
-
-// A file under a place directory that names no process: its path, the pid
-// its name gives, and why it names none.
-export interface Unreadable {
-  readonly file: string;
-  readonly pid: number | null;
-  readonly detail: string;
-}
-
-// [LAW:one-source-of-truth] A file's name starts with the pid it was written
-// for, so a file whose contents name nothing still says whose it was.
-const pidOfName = (name: string): number | null => {
-  const pid = Number(/^(\d+)/.exec(name)?.[1]);
-  return Number.isInteger(pid) && pid > 0 ? pid : null;
+): void => {
+  fs.mkdirSync(place.dir, { recursive: true, mode: 0o700 });
+  publishByRename(
+    leaseFile(place),
+    JSON.stringify({ ...feeder, state }),
+    0o600,
+  );
 };
 
-// Each process a file under `dir` names, and each file that names none.
-function namedIn(dir: string): {
-  readonly named: readonly ProcessIdentity[];
-  readonly unreadable: readonly Unreadable[];
-} {
+// [LAW:one-source-of-truth] A start or a registration is an empty file whose
+// name is the process it names, whole: its pid, then its start time in
+// base64url, since the start time holds spaces and colons. The name is the
+// one record of the process, so there are no contents to read, tear or
+// disagree with it, and forgetting one process never removes a file another
+// process wrote under its pid.
+const nameOf = (process: Named): string =>
+  `${process.pid}-${Buffer.from(process.startTime).toString("base64url")}`;
+
+// [LAW:parse-dont-validate] The process a name says, or null for a name this
+// build never writes.
+function namedBy(name: string): Named | null {
+  const match = /^([1-9]\d*)-([A-Za-z0-9_-]+)$/.exec(name);
+  if (match === null) return null;
+  const startTime = Buffer.from(match[2]!, "base64url").toString("utf8");
+  const named = { pid: Number(match[1]), startTime };
+  return Number.isSafeInteger(named.pid) && nameOf(named) === name
+    ? named
+    : null;
+}
+
+// [LAW:types-are-the-program] The processes a directory of the place names,
+// and each entry in it whose name names none.
+export interface Listing {
+  readonly named: readonly Named[];
+  readonly strays: readonly string[];
+}
+
+function listed(dir: string): Listing {
   let names: string[];
   try {
     names = fs.readdirSync(dir);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT")
-      return { named: [], unreadable: [] };
-    throw error;
+      return { named: [], strays: [] };
+    throw new Error(`${dir}: ${(error as Error).message}`);
   }
-  const named: ProcessIdentity[] = [];
-  const unreadable: Unreadable[] = [];
-  for (const name of names.filter((n) => n.endsWith(".json"))) {
-    const file = path.join(dir, name);
-    const read = readProcessRecord(file);
-    if (read.kind === "named")
-      named.push({ pid: read.pid, startTime: read.startTime });
-    // A file removed since it was listed names nothing and is no failure.
-    else if (read.kind === "unreadable")
-      unreadable.push({ file, pid: pidOfName(name), detail: read.detail });
+  const named: Named[] = [];
+  const strays: string[] = [];
+  for (const name of names) {
+    const process = namedBy(name);
+    if (process === null) strays.push(path.join(dir, name));
+    else named.push(process);
   }
-  return { named, unreadable };
+  return { named, strays };
 }
 
-// [LAW:one-source-of-truth] A start's file is named by its process's whole
-// identity, so a feeder forgetting one process's start can never remove the
-// start of another that took its pid. The start time is hashed because it
-// holds spaces and colons.
-const startFile = (place: FeederPlace, process: ProcessIdentity): string =>
-  path.join(
-    startsDir(place),
-    `${process.pid}-${createHash("sha256")
-      .update(process.startTime ?? "")
-      .digest("hex")
-      .slice(0, 16)}.json`,
-  );
+const mark = (dir: string, process: Named): void => {
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(path.join(dir, nameOf(process)), "", { mode: 0o600 });
+};
+const unmark = (dir: string, process: Named): void =>
+  fs.rmSync(path.join(dir, nameOf(process)), { force: true });
 
-// The processes the feeder was started for.
-export const readStarts = (place: FeederPlace) => namedIn(startsDir(place));
+// The processes the feeder was started for. A start is removed only by a
+// feeder holding the place, once its process has gone.
+export const readStarts = (place: FeederPlace) => listed(startsDir(place));
 export const writeStart = (place: FeederPlace, process: Named): void =>
-  publish(startFile(place, process), process);
-// A start file is removed only by a feeder holding the place: once its
-// process has gone, or a file that names no process.
-export const forgetStart = (
-  place: FeederPlace,
-  process: ProcessIdentity,
-): void => fs.rmSync(startFile(place, process), { force: true });
-export const forgetUnreadable = (file: Unreadable): void =>
-  fs.rmSync(file.file, { force: true });
+  mark(startsDir(place), process);
+export const forgetStart = (place: FeederPlace, process: Named): void =>
+  unmark(startsDir(place), process);
 
 // The feeders running for the place, each by its own file, which only it
 // writes and removes.
-export const readFeeders = (place: FeederPlace) => namedIn(feedersDir(place));
+export const readFeeders = (place: FeederPlace) => listed(feedersDir(place));
 export const register = (place: FeederPlace, feeder: Named): void =>
-  publish(path.join(feedersDir(place), `${feeder.pid}.json`), feeder);
+  mark(feedersDir(place), feeder);
 export const unregister = (place: FeederPlace, feeder: Named): void =>
-  fs.rmSync(path.join(feedersDir(place), `${feeder.pid}.json`), {
-    force: true,
-  });
+  unmark(feedersDir(place), feeder);
 
 // [LAW:one-source-of-truth] Install's record as its file holds it: the
 // environment every feeder of the place runs in. Install writes it, in its

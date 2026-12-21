@@ -96,6 +96,6 @@ An agent runs its hooks in an environment it chooses: Muse passes an allowlist w
 
 The feeder's place is a directory the agent gives candybar's plugin inside the agent's own data directory, not the state directory. A launch knows that directory from the environment it starts the agent in, and the hook from the agent's own variable. A launch and a hook can see different state directories, and two places would mean two feeders relaying one session.
 
-A launch starts the feeder as well as the hook: Muse writes a session's log as its window opens, but runs the hook only at the first prompt.
+A launch starts the feeder as well as the hook: Muse writes a session's log as its window opens, but runs the hook only at the first prompt. It starts it only once the daemon has answered its launch frame, or is not there to: a delivery that lands before the frame draws the session under the feeder's environment until the next delivery after it. With no daemon running, the feeder's first delivery is what starts one, and that delivery never reaches it, so the launch frame still lands first unless the session changes before the launch reconnects.
 
 A feeder never removes its lease, because no unlink is conditional on the lease still being its own. It says the lease is ending before its last look at the starts, and a start writes its process before it reads the lease, so of an ending feeder and a new start, one always sees the other.

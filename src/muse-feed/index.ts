@@ -16,6 +16,8 @@ import type { World } from "../host.js";
 import type { LaunchContext } from "../proc/launcher.js";
 import type { FeederRun } from "../feeder/hold.js";
 import type { Named } from "../feeder/place.js";
+import { publishByRename } from "../utils/atomic-write.js";
+import { readTextIfPresent } from "../utils/regular-text.js";
 import {
   hookOf,
   musePaneId,
@@ -100,6 +102,12 @@ function sessionFiles(root: string): {
   return { files, unreadable };
 }
 
+// A session log as it reads now, or null once it is gone.
+function parsedLog(file: string): MuseSessionState | null {
+  const text = readTextIfPresent(file);
+  return text === null ? null : parseMuseSession(text.split("\n"));
+}
+
 export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
   const sessionsRoot = path.join(opts.dataDir, "sessions");
   const tracked = new Map<string, Tracked>();
@@ -112,6 +120,17 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
   };
   // Deliveries begun and not yet settled, which standing down awaits.
   const inFlight = new Set<Promise<void>>();
+  // [LAW:nothing-unseen] Why the last delivery failed, while deliveries fail:
+  // a failure is said when it first differs from the one before, and the
+  // first delivery after says they succeed again, so a daemon that stays
+  // down costs one line, not one a delivery.
+  let failing: string | null = null;
+  const delivered = (failure: string | null): void => {
+    if (failure !== null && failure !== failing) opts.log("warn", failure);
+    if (failure === null && failing !== null)
+      opts.log("info", "muse-feed: deliveries succeed again");
+    failing = failure;
+  };
   // [LAW:carrying-cost] What each log under the root said when it was last
   // read, by its size and the time it was last written: a log unchanged
   // since says nothing new, so it is not read again. A session found over
@@ -142,16 +161,14 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
         category: "muse-feed.client",
       })
       .then(
-        (result) => {
-          if (!result.ok)
-            opts.log(
-              "warn",
-              `muse-feed: delivery failed (${result.reason}): ${result.stderr.trim().slice(0, 200)}`,
-            );
-        },
+        (result) =>
+          delivered(
+            result.ok
+              ? null
+              : `muse-feed: delivery failed (${result.reason}): ${result.stderr.trim().slice(0, 200)}`,
+          ),
         (error: unknown) =>
-          opts.log(
-            "warn",
+          delivered(
             `muse-feed: delivery spawn failed: ${error instanceof Error ? error.message : String(error)}`,
           ),
       )
@@ -186,8 +203,9 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
       read.set(file, { ...written, state: OVER });
       return;
     }
-    const state =
-      kept ?? parseMuseSession(fs.readFileSync(file, "utf8").split("\n"));
+    const state = kept ?? parsedLog(file);
+    // Removed since its stat: no session to relay, as above.
+    if (state === null) return;
     const held = tracked.has(sessionId);
     // A session is relayed while it is the one its process is in: not once
     // its log says it ended (its process may run on in the next session,
@@ -238,7 +256,9 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
       state.usage.length !== previous?.usageWritten
     ) {
       fs.mkdirSync(opts.transcripts, { recursive: true, mode: 0o700 });
-      fs.writeFileSync(transcriptPath, translatedTranscript(state) + "\n");
+      // [LAW:no-ambient-temporal-coupling] Published by rename: the daemon
+      // reads it whenever a delivery lands, and finds the last whole one.
+      publishByRename(transcriptPath, translatedTranscript(state) + "\n");
     }
     const hook = hookOf(
       state,

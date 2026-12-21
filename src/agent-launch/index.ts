@@ -179,10 +179,6 @@ export async function runLaunch(
   }
   terminate = started.signal;
   if (terminated) started.signal("SIGTERM");
-  // [LAW:dataflow-not-control-flow] The agent's own feeder, started for it
-  // now: its session log is there before its hook first fires, at the first
-  // prompt. What a refusal says waits until the agent exits.
-  const fed = feederStarted(world, agent.client, started.pid, dataDir);
   const lifeline = holdLifeline(world, {
     v: PROTOCOL_VERSION,
     kind: "launch",
@@ -191,6 +187,22 @@ export async function runLaunch(
     launchId,
     ...framesOf(fresh.session, started.pid, place, agentEnv),
   });
+  // [LAW:no-ambient-temporal-coupling] The agent's own feeder, started once
+  // the daemon holds the launch, so the feeder's first delivery finds the
+  // agent's environment there and the session never draws under the
+  // feeder's own. It starts too once the daemon refused the launch or was
+  // not there to take it: no daemon starts for a launch, and the feeder's
+  // first delivery is what starts one, which never reaches the daemon it
+  // starts. The launch then holds on the next reconnect, and the feeder's
+  // next delivery, on the session's next change, draws under the agent's
+  // environment. An agent that exits first has nothing to feed. It starts
+  // before the agent's hook first fires, at the first prompt; what a
+  // refusal says waits until the agent exits.
+  const fed = lifeline.decided.then((decided) =>
+    decided === "closed"
+      ? []
+      : feederStarted(world, agent.client, started.pid, dataDir),
+  );
   const ended = await started.ended;
   handBack();
   // [LAW:no-silent-failure] Said only now, never over the agent's screen.
@@ -280,11 +292,15 @@ const END_UNTOLD =
 // returns what the person should hear of it: it closes the standing
 // connection, so the daemon judges the agent's end at that close, and when
 // none stands it opens one more and closes it once it stands, so the daemon
-// still hears of the end at once.
+// still hears of the end at once. `decided` settles once its first
+// connection has an outcome (held, refused or ended), or it closed first.
 function holdLifeline(
   world: Pick<LaunchWorld, "connect" | "clock">,
   frames: LaunchFrames,
-): { close(): Promise<readonly string[]> } {
+): {
+  readonly decided: Promise<"answered" | "closed">;
+  close(): Promise<readonly string[]>;
+} {
   const { opening, holding, ...launch } = frames;
   const holdFrame: LaunchRequest = { ...launch, launched: holding };
   const openingFrame: LaunchRequest = { ...launch, launched: opening };
@@ -296,6 +312,10 @@ function holdLifeline(
   // by then.
   let held = false;
   let refused: string | null = null;
+  let decide!: (decided: "answered" | "closed") => void;
+  const decided = new Promise<"answered" | "closed">((resolve) => {
+    decide = resolve;
+  });
   let current: FrameStream | null = null;
   let standing = false;
   // [LAW:one-source-of-truth] The backoff every follower waits out.
@@ -316,6 +336,7 @@ function holdLifeline(
       {
         held: () => {
           if (stream !== current) return;
+          decide("answered");
           held = true;
           standing = true;
           reopen.stood("frame-ok");
@@ -326,6 +347,7 @@ function holdLifeline(
         },
         ended: (end) => {
           if (end.kind === "closed-here" || stream !== current) return;
+          decide("answered");
           standing = false;
           const after = afterStreamEnd(end);
           if (after.kind !== "reconnect") {
@@ -344,8 +366,10 @@ function holdLifeline(
   };
   open();
   return {
+    decided,
     close: () =>
       new Promise((resolve) => {
+        decide("closed");
         if (refused !== null || standing) {
           current?.close();
           resolve(said(false));
