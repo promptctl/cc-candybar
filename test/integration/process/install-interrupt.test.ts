@@ -29,6 +29,10 @@ test("Ctrl-C during the install's question ends the installer and everything the
   const installer = spawn(
     process.execPath,
     [
+      // Source reads its version at load, so it runs with the stamp the
+      // build would define (src/version.ts).
+      "--require",
+      "./scripts/lib/version-stamp.cjs",
       "--import",
       "tsx",
       "--input-type=module",
