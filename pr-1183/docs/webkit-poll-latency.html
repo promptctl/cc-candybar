@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=69b2fdf26f9c">
+  <link rel="stylesheet" href="../style.css?v=47a281b7ca05">
 <title>WebKit statusline latency · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -29,7 +29,7 @@
 <main class="wrap reading" id="article">
     <aside>
       <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span><a href="./index.html">Using Candybar</a><a href="./live-sessions.html">Live sessions</a><a href="./segment-authoring.html">Segments &amp; plugins</a><a href="./interaction-authoring.html">Clicks &amp; menus</a><a href="./feeder-authoring.html">Agent integrations</a><a href="./harmony.html">Color &amp; motion</a></nav>
-      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#what-the-first-benchmark-missed">What the first benchmark missed</a><a href="#why-the-median-fell-to-2-ms">Why the median fell to 2 ms</a><a href="#isolating-the-delay">Isolating the delay</a><a href="#where-the-next-turn-waited">Where the next turn waited</a><a href="#when-polls-arrive-together">When polls arrive together</a><a href="#how-to-check-a-live-interval">How to check a live interval</a></nav>
+      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#what-the-first-benchmark-missed">What the first benchmark missed</a><a href="#why-the-median-fell-to-2-ms">Why the median fell to 2 ms</a><a href="#isolating-the-delay">Isolating the delay</a><a href="#where-the-next-turn-waited">Where the next turn waited</a><a href="#when-polls-arrive-together">When polls arrive together</a><a href="#placement-on-the-shared-observer">Placement on the shared observer</a><a href="#how-to-check-a-live-interval">How to check a live interval</a></nav>
     </aside>
     <article><div class="trail"><span class="eyebrow">Reference / Project</span></div>
     <h1 id="webkit-statusline-latency">WebKit statusline latency</h1><p>The native client gives a poll 150 ms, including connection and any retry
@@ -200,6 +200,34 @@ The daemon log shows a single session reporting from two different
 panes in alternation. A change of target retires the session&#39;s follower
 and starts another. Those launches and the initial follower per session
 are separate from the foreground proof.</p>
+<h2 id="placement-on-the-shared-observer"><a href="#placement-on-the-shared-observer">Placement on the shared observer</a></h2><p>Before switching builds the daemon had 29 live Node window followers
+and each had an <code>awk</code> child. The daemon had started 2,340 followers in
+1,251 seconds. The same session was still alternating between two panes
+after the change. The new host read their different printed heights
+from one tmux connection, with no placement processes. The old daemon
+tried to start the retired command during the brief interval between
+replacing the bundle and its automatic restart.</p>
+<p>On December 21 from 11:25:28 to 11:26:58 UTC the new daemon and WebKit
+helper kept the same PIDs and 29 moving native statuslines. The trace
+counted 2,700 context turns, 2,700 requests and 2,700 receipts. The
+longest queue wait was 70 ms. The surrounding stats reads, 90.5 seconds
+apart, counted 2,730 requests and 2,730 plain completions. There were
+zero errors, late arrivals, hang-ups, timeouts or thrown background
+tasks. The miss log had no entries in the interval. This measures live
+delivery. The private run above checked the text of changed frames.</p>
+<p>In the preceding 90-second recording six queue peaks had occurred 15
+seconds apart. None of the nine round trips of at least 40 ms without
+a corresponding host timer stall across the two earlier live samples
+fell outside that phase. The new trace contained one 41 ms round trip
+with host timer delay. The evidence establishes that this workload can
+meet its budget. It does not isolate the cause of every earlier stall.</p>
+<p>The first ten seconds after restart were different. There were 128
+hang-ups among 294 requests while the renderers and facts warmed up.
+The steady-state trace started at daemon age 25 seconds. During that
+trace Node&#39;s process launch diagnostics still saw 284 <code>ps</code>, 63 Git,
+268 tmux, two <code>launchctl</code> and one <code>footprint</code> launches. These numbers
+cover this daemon&#39;s own children. They exclude launch attempts before
+the trace and commands in other processes.</p>
 <h2 id="how-to-check-a-live-interval"><a href="#how-to-check-a-live-interval">How to check a live interval</a></h2><ol>
 <li>Read <code>cc-candybar daemon-stats --json</code> at both ends. Check the build,
 daemon PID, WebKit PID, active client ages and renderer activity.
