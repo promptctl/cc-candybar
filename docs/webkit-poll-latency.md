@@ -256,6 +256,43 @@ The per-terminal read fits the common single check and avoids launching
 a child. The same private terminal test checks a real foreground process,
 rejection on another terminal and handoff to the next session.
 
+## Terminal observations on the WebKit main queue
+
+On December 21 at 21:55 UTC, a five-minute live interval on v1.311.1
+with 29 native statuslines recorded 226 hang-ups in 8,999 requests.
+The surrounding turn trace had a maximum context hop of 321 ms and a
+maximum timed context of 6 ms. A hop includes waiting for the native
+main thread to submit the call and to receive the answer.
+
+To isolate that wait, the production relay echoed a line about every
+12 ms on a private socket. One unplaced panel observed the ten real
+attaching clients. It never opened a document or drew a statusline.
+Temporary timestamps at socket read, main queue entry and synchronous
+terminal reads showed a 252 ms wait for main during a 260 ms refresh.
+Finding the accessible window took 135 ms and measuring its grid took
+123 ms. Notifications such as AXUIElementDestroyed reached multiple
+observers together. A separate timing of the on-screen window list and
+owner lookup reached 88 ms after startup.
+
+The helper now registers and handles Accessibility events, samples
+terminal geometry and retires observers on one shared observation
+thread. The main thread supplies display metadata and owns the panels.
+Window order is read asynchronously, with at most one query per panel.
+A move, hide or newly completed drawing invalidates an outstanding result.
+
+In two 105-second echo intervals, both helpers located one measured
+visible grid and nine hidden tabs. The original answered 7,168 echoes
+with p99 12.3 ms and maximum 339.6 ms. The candidate answered 7,718
+with p99 1.8 ms and maximum 20.6 ms. Each echo waited for the previous
+reply. This isolates the bridge and leaves the actual statusline and
+its 150 ms budget to the changed-label and live checks.
+
+The candidate also ran the 29-session changed-label schedule above for
+52 seconds, checking a configured template prefix and the current label.
+The first cold-start request timed out during setup. All 1,508 measured
+requests returned both strings in budget, with p99 54.4 ms and maximum
+78.2 ms. The daemon and helper PIDs remained stable.
+
 ## How to check a live interval
 
 1. Read `cc-candybar daemon-stats --json` at both ends. Check the build,

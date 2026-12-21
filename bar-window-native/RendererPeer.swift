@@ -84,9 +84,7 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
     private var bound = Set<ObjectIdentifier>()
     private var ending = false
 
-    init(page: URL, path: String, generation: String, observe: @escaping ObserveTerminal = { pid, tty, report in
-        try WindowObserver(client: AttachedClient(pid: pid, tty: tty), report: report)
-    }) throws {
+    init(page: URL, path: String, generation: String, observe: @escaping ObserveTerminal = WindowObserver.observe) throws {
         self.observe = observe
         guard !generation.isEmpty, FileManager.default.isReadableFile(atPath: page.path) else {
             throw LocationFailure("Renderer needs a generation and a readable local page")

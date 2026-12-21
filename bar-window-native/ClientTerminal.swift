@@ -100,12 +100,20 @@ struct Display: Equatable {
     let id: CGDirectDisplayID
     let scale: CGFloat
 
-    static func containing(_ frame: CGRect) -> Display? {
-        NSScreen.screens.compactMap { screen -> (CGFloat, Display)? in
+    private let bounds: CGRect
+
+    // [LAW:effects-at-boundaries] Capture AppKit display values on main.
+    static func screens() -> [Display] {
+        NSScreen.screens.compactMap { screen in
             guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32 else { return nil }
-            let intersection = CGDisplayBounds(id).intersection(frame)
-            return intersection.isEmpty ? nil : (intersection.width * intersection.height,
-                                                  Display(id: id, scale: screen.backingScaleFactor))
+            return Display(id: id, scale: screen.backingScaleFactor, bounds: CGDisplayBounds(id))
+        }
+    }
+
+    static func containing(_ frame: CGRect, in displays: [Display]) -> Display? {
+        displays.compactMap { display -> (CGFloat, Display)? in
+            let intersection = display.bounds.intersection(frame)
+            return intersection.isEmpty ? nil : (intersection.width * intersection.height, display)
         }.max(by: { $0.0 < $1.0 })?.1
     }
 }

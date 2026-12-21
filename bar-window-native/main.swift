@@ -62,7 +62,7 @@ do {
     let client = try AttachedClient(pid: pid, tty: args[2])
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
-    let observer = WindowObserver(client: client, report: writeObservation)
+    let observer = WindowObserver(pid: pid, client: { client }, report: writeObservation)
     observer.start { exit(EXIT_SUCCESS) }
     withExtendedLifetime(observer) { app.run() }
 } catch {
