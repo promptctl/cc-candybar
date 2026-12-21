@@ -24,7 +24,7 @@ import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../../helpers/test-end";
 
 (process.platform === "darwin" ? test : test.skip)(
-  "direct WebKit panels release hidden documents and accept the displayed link in the right session",
+  "direct WebKit panels release hidden documents, allow WebAssembly without eval and route links to the right session",
   async () => {
     const root = testDir("ccb-direct-panel-");
     const { bundle, probe } = stagePanel(
@@ -148,10 +148,9 @@ import { eventually, testDir } from "../../helpers/test-end";
     };
     try {
       await draw(a);
-      expect(await probe(a, "return panelWork.scriptPolicy()", "owner")).toEqual({
-        wasm: true,
-        stringEval: "blocked",
-      });
+      expect(
+        await probe(a, "return panelWork.scriptPolicy(window)", "owner"),
+      ).toBe("WebAssembly only");
       const children = () => probe("", "", "children");
       const show = (session: string) => probe(session, "", "show");
       const hide = (session: string) => probe(session, "", "hide");

@@ -12,19 +12,18 @@ const work = {
   flush() {
     for (const deliver of this.held.splice(0)) deliver();
   },
-  // [LAW:behavior-not-structure] Compile in the page's own local script, so
-  // WebKit applies its policy rather than a native inspector's privileges.
-  async scriptPolicy() {
+  // [LAW:behavior-not-structure] Have a local page script exercise both
+  // compilers. The native probe only asks for the result.
+  async scriptPolicy(page) {
     const emptyModule = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0);
-    const { instance } = await WebAssembly.instantiate(emptyModule);
-    let stringEval = "allowed";
+    await page.WebAssembly.instantiate(emptyModule);
     try {
-      window.eval("1");
+      page.eval("1");
+      return "WebAssembly and eval";
     } catch (error) {
-      if (!(error instanceof EvalError)) throw error;
-      stringEval = "blocked";
+      if (error instanceof page.EvalError) return "WebAssembly only";
+      throw error;
     }
-    return { wasm: instance instanceof WebAssembly.Instance, stringEval };
   },
 };
 const count = (map, session) => map.set(session, (map.get(session) ?? 0) + 1);
