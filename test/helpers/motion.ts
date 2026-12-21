@@ -17,6 +17,7 @@ export function rig(initial:readonly Control[]){
   const jobs=new Map<number,()=>void>();
   const document=Object.assign(new EventTarget(),{visibilityState:"visible" as "visible"|"hidden"});
   let validUntil=Infinity;
+  let extent={x:1.2,y:.36};
   const timers=new Map<number,number>();
   const post=(fn:()=>void)=>{ jobs.set(++id,fn); return id; };
   const cancel=(job:number)=>{ jobs.delete(job);timers.delete(job); };
@@ -38,7 +39,7 @@ export function rig(initial:readonly Control[]){
             const target=positions.has(c)?positions.get(c):box(i*155);
             return [c,target?slot([{...target,text:content.label}]):undefined] as const;
           }));
-          return {slots,validUntil,owns:()=>false};
+          return {slots,validUntil,extent,owns:()=>false};
         },
         present(picture){
           draws++;
@@ -75,6 +76,7 @@ export function rig(initial:readonly Control[]){
     get pending(){return jobs.size;},
     get nextTimer(){return [...timers.values()][0];},
     document,
+    resize(size:{x:number;y:number}){extent=size;ui.invalidate();},
     deadline(seconds:number){validUntil=seconds;},
     get draws(){return draws;},
     get host(){return ui;},

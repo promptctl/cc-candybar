@@ -7,6 +7,7 @@ import {
 } from "./inputs.js";
 import type { Point } from "./geometry.js";
 import { fixed, hinge, slide, type Support } from "./constraints.js";
+import type { Atmosphere, Medium } from "./air.js";
 import type { Part } from "./rigid.js";
 
 // [LAW:locality-or-seam] Behavior construction names placements. Only the
@@ -15,7 +16,7 @@ export const bind = Symbol("bind");
 type Change = (apply: () => void) => void;
 export interface Behavior {
   readonly controls: readonly Control[];
-  [bind](sites: readonly Part[], change: Change): Dispose;
+  [bind](sites: readonly Part[], change: Change, air: Atmosphere): Dispose;
 }
 
 function on(
@@ -54,28 +55,70 @@ export function rail(
   return support(part, slide(guide.axis, resistance(guide.resistance ?? 0)));
 }
 
-// [LAW:no-ambient-temporal-coupling] Store the prior offset until the
-// view has integrated elapsed time. Reading a live target in the step
-// would let the latest change alter the preceding interval.
+// [LAW:no-ambient-temporal-coupling] Keep the prior input until the view
+// has integrated elapsed time. The latest change cannot alter that interval.
+function livePoint(
+  input: Input<Point>,
+  change: Change,
+  install: (read: () => Point) => Dispose,
+) {
+  const target = source(input);
+  let at = position(target.get());
+  const cancel = install(() => at);
+  const stop = target.subscribe(() =>
+    change(() => {
+      at = position(target.get());
+    }),
+  );
+  return () => {
+    stop();
+    cancel();
+  };
+}
+
 function support(
   part: Control,
   ground: Support,
   offset: Input<Point> = { x: 0, y: 0 },
 ) {
-  const target = source(offset);
-  return on(part, (site, change) => {
-    let at = position(target.get());
-    const cancel = site.joints.support(site, ground, () => at);
-    const stop = target.subscribe(() =>
-      change(() => {
-        at = position(target.get());
-      }),
-    );
-    return () => {
-      stop();
-      cancel();
-    };
-  });
+  return on(part, (site, change) =>
+    livePoint(offset, change, (read) =>
+      site.joints.support(site, ground, read),
+    ),
+  );
+}
+
+export function flow(
+  field: Medium,
+  origin: Control | Point,
+  options: { force?: Input<Point>; offset?: Point } = {},
+): Behavior {
+  const offset = position(options.offset ?? { x: 0, y: 0 });
+  const anchor =
+    "content" in origin
+      ? origin
+      : position({ x: origin.x + offset.x, y: origin.y + offset.y });
+  return {
+    controls: "content" in anchor ? [anchor] : [],
+    [bind](_, change, air) {
+      return livePoint(options.force ?? { x: 0.06, y: 0 }, change, (force) =>
+        air.flow(field, { origin: anchor, offset, force }),
+      );
+    },
+  };
+}
+
+export function airDrag(
+  part: Control,
+  field: Medium,
+  { coefficient = 1.1 } = {},
+): Behavior {
+  if (!Number.isFinite(coefficient) || coefficient < 0)
+    throw new RangeError("Expected non-negative drag coefficient");
+  return {
+    controls: [part],
+    [bind]: (_, __, air) => air.expose(field, { control: part, coefficient }),
+  };
 }
 
 export function pin(part: Control, options: { offset?: Input<Point> } = {}) {

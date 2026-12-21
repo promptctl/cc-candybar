@@ -1,3 +1,4 @@
+import { localSpace } from "./coordinates.js";
 import type { Control, Action } from "./inputs.js";
 import type { Drawing, Hand, Interaction, Picture } from "./host.js";
 import {
@@ -74,8 +75,7 @@ export function gestures(
     return undefined;
   }
   function convert(point: Point) {
-    const bounds = stage.getBoundingClientRect();
-    return difference(point, { x: bounds.x, y: bounds.y });
+    return localSpace(stage).point(point);
   }
   function target(point: Point) {
     const at = convert(point);

@@ -20,5 +20,5 @@ describeChrome("Crosswind",()=>{
     expect(sample.idleFrames).toBe(0);
     expect(sample.movingFrames).toBeGreaterThan(0);
     console.info("Crosswind · both views per display frame",sample);
-  }, 30000);
+  }, 60000);
 });

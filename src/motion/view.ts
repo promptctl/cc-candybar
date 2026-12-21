@@ -53,6 +53,7 @@ const empty: Sample = {
   suspendedSeconds: 0,
   awake: false,
   pose: () => undefined,
+  air: () => undefined,
 };
 
 function pictureOf(world: Mechanics) {
@@ -65,6 +66,7 @@ function pictureOf(world: Mechanics) {
       normalImpulse: part.normalImpulse,
       normalTotal: part.normalTotal,
       lastContact: part.lastContact,
+      airLoad: part.airLoad,
     };
     drawings.set(control, {
       content: part.content,
@@ -216,11 +218,13 @@ export function mount(
 
   function publish(world: Mechanics, fit: Fit, retry: boolean) {
     const drawings = pictureOf(world);
+    const fields = world.air.snapshot();
     try {
       presenter.present({
         drawings,
         fit,
         fixtures: world.joints.fixtures(),
+        fields,
       });
     } catch (cause) {
       reject(world, cause, retry);
@@ -235,6 +239,7 @@ export function mount(
       suspendedSeconds: timeline.suspendedSeconds,
       awake: timeline.awake,
       pose: (c) => drawings.get(c)?.pose,
+      air: (key) => fields.get(key),
     });
   }
 
@@ -249,6 +254,7 @@ export function mount(
       );
       fit = {
         slots: measured.slots,
+        extent: measured.extent,
         owns: (c, at) => measured.owns(c, at),
         validUntil: frameDeadline(measured.validUntil),
       };
@@ -268,7 +274,7 @@ export function mount(
     for (const binding of bindings)
       if (binding.recipe.controls.some((c) => !contents.has(c)))
         binding.deactivate();
-    if (world.fit(fit.slots, contents)) disturb(world, at);
+    if (world.fit(fit.slots, contents, fit.extent)) disturb(world, at);
     for (const binding of bindings) binding.activate(world);
     publish(world, fit, retry);
   }
@@ -313,7 +319,7 @@ export function mount(
           .map((c) => world.parts.get(c))
           .filter((p): p is Part => !!p && p.presence !== "exiting");
         if (sites.length !== recipe.controls.length) return;
-        stop = recipe[bind](sites, change);
+        stop = recipe[bind](sites, change, world.air);
         participation.set("active");
         disturb(world, now());
       },

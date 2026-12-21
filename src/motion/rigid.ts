@@ -13,9 +13,12 @@ import {
   combinedLoad,
   subdivisions,
   type Spring,
+  type Load,
+  reduceLoads,
   type BodyState,
 } from "./loads.js";
 import type { Control, ControlContent } from "./inputs.js";
+import { Atmosphere } from "./air.js";
 import { Constraints } from "./constraints.js";
 import { stepSeconds } from "./time.js";
 
@@ -124,7 +127,7 @@ export class Part {
   }
 
   retarget(slot: Slot | undefined): boolean {
-    const returning = this.presence === "exiting";
+    const returning = this.presence !== (slot ? "visible" : "hidden");
     const active = this.contact;
     this.placement = slot ? "visible" : "hidden";
     const surfaceChanged = active !== this.contact;
@@ -174,9 +177,12 @@ export class Part {
     });
   }
 
-  apply(state: BodyState, dt: number) {
-    if (!this.springs.size) return;
-    const load = combinedLoad(state, this.springs);
+  airLoad: Load | undefined;
+  apply(state: BodyState, dt: number, air: Load | undefined) {
+    this.airLoad = air;
+    if (!this.springs.size && !air) return;
+    const spring = combinedLoad(state, this.springs);
+    const load = air ? reduceLoads([spring, air]) : spring;
     this.body.applyImpulse(scale(load.force, dt), true);
     this.body.applyTorqueImpulse(load.torque * dt, true);
   }
@@ -232,6 +238,7 @@ export class Mechanics {
   readonly world = new R.World({ x: 0, y: 0 });
   readonly parts = new Map<Control, Part>();
   readonly joints = new Constraints(this.world);
+  readonly air = new Atmosphere();
   private admission = 0;
   private still = 0;
   seconds = 0;
@@ -252,8 +259,9 @@ export class Mechanics {
   fit(
     slots: ReadonlyMap<Control, Slot | undefined>,
     contents: ReadonlyMap<Control, ControlContent>,
+    extent?: Point,
   ) {
-    let changed = false;
+    let changed = this.air.resize(extent);
     for (const [control, part] of this.parts) {
       if (slots.has(control) || part.presence === "exiting") continue;
       // Only a visible image needs an exit. Neither case retains its
@@ -295,19 +303,31 @@ export class Mechanics {
 
   step() {
     this.joints.begin();
-    let count = 1;
-    for (const p of this.parts.values())
-      count = Math.max(count, subdivisions(p.state(), p.springs, stepSeconds));
-    const dt = stepSeconds / count;
-    this.world.timestep = dt;
+    let remaining = stepSeconds;
     let quiet = true;
-    for (let i = 0; i < count; i++) {
+    while (remaining > 0) {
+      // [LAW:one-source-of-truth] Reassess the shared interval after a
+      // collision. Every solver reads these velocities before any change.
       const sites = Array.from(this.parts.values(), (p) => ({
         p,
         state: p.state(),
       }));
+      const exchange = this.air.prepare(sites);
+      const rate = exchange?.rate ?? 0;
+      let count = Math.max(1, Math.ceil(remaining * rate));
+      for (const { p, state } of sites)
+        count = Math.max(
+          count,
+          subdivisions(state, p.springs, remaining, rate),
+        );
+      if (!Number.isFinite(count)) throw Error("Invalid coupled step rate");
+      const dt = remaining / count;
+      remaining -= dt;
+      this.world.timestep = dt;
       if (this.joints.advance(dt)) quiet = false;
-      for (const { p, state } of sites) p.apply(state, dt);
+      if (!this.air.advance(dt)) quiet = false;
+      for (const { p, state } of sites)
+        p.apply(state, dt, exchange?.bodies.get(p.control));
       this.world.step();
       for (const { p } of sites) p.contacts(this.seconds + stepSeconds);
       for (const { p, state } of sites) if (!p.quiet(state, dt)) quiet = false;

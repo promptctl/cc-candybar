@@ -1,5 +1,12 @@
 import type { Control } from "./inputs.js";
-import { pixelsPerMetre, type Entry, type Fit, type Slot } from "./geometry.js";
+import {
+  metres,
+  pixelsPerMetre,
+  type Entry,
+  type Fit,
+  type Slot,
+} from "./geometry.js";
+import { windPlot } from "./air-ink.js";
 import { drawGuides } from "./guides.js";
 import { gestures } from "./gestures.js";
 import type { LayoutHost } from "./host.js";
@@ -69,10 +76,17 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
       const buttons = new Map<Control, HTMLButtonElement>();
       const shown = new WeakMap<HTMLButtonElement, Slot>();
       const guides = drawGuides(stage);
+      const plot = windPlot(stage);
       const handler = gestures(stage, buttons, input);
 
       return {
-        fit: measure,
+        fit(entries, seconds) {
+          const fit = measure(entries, seconds);
+          return {
+            ...fit,
+            extent: metres({ x: stage.clientWidth, y: stage.clientHeight }),
+          };
+        },
         present(picture) {
           for (const [control, node] of buttons) {
             const draw = picture.drawings.get(control);
@@ -120,6 +134,7 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
               angle +
               "rad)";
           }
+          plot(picture.fields.values());
           guides(picture);
           handler.accept(picture);
         },

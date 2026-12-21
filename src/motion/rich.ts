@@ -4,6 +4,7 @@ import {
   Segment,
   type StyledRenderable,
 } from "@promptctl/rich-js";
+import { localSpace } from "./coordinates.js";
 import { drawingValidity } from "../render/frame-validity.js";
 import {
   type Entry,
@@ -81,7 +82,9 @@ export function richStrip(root: HTMLElement) {
     space.append(ruler);
     observe(ruler);
     return (entries: readonly Entry[], time: number) => {
-      const rect = ruler.getBoundingClientRect();
+      const rect = localSpace(space.parentElement!).size(
+        ruler.getBoundingClientRect(),
+      );
       const width = space.clientWidth;
       const cell = { x: rect.width / 10, y: rect.height };
       if (!cell.x || !cell.y)

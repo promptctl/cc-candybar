@@ -11,6 +11,8 @@ export type Slot = Readonly<{
 export type Fit = Readonly<{
   // Every member has an entry. No spans means hidden. A missing entry
   // is an invalid fit, and a measurement failure throws.
+  /** Physical width and height in metres for fields that occupy this view. */
+  extent?: Point;
   slots: ReadonlyMap<Control, Slot | undefined>;
   owns(control: Control, point: Point): boolean;
   validUntil: number;

@@ -1,21 +1,26 @@
 import { observable, runInAction } from "mobx";
 import {
-  action, control, draggable, events, follow, impulse, link, mount, pin,
+  airDrag, flow, medium, action, control, draggable, events, follow, impulse, link, mount, pin,
   pivot, rail, solid, value, type Attachment, type Control, type Impulse, type LayoutHost
 } from "@promptctl/motion";
 import { fromMobx } from "@promptctl/motion/mobx";
 
 type Travel="absent"|"home"|"linked"|"released";
+type Fin="pivot"|"held"|"bypass";
 type Receiver="pinned"|"raised"|"free";
 
 // [LAW:no-shared-mutable-globals] One command reaches both views. Each
 // mount holds its own joints, support positions and contact measurements.
 export function station() {
-  const defaults={fill:42, tagged:false, travel:"home" as Travel, receiver:"pinned" as Receiver, position:-38};
+  const air=medium();
+  const defaults={fan:0, side:false, fin:"pivot" as Fin, fill:42, tagged:false, travel:"home" as Travel, receiver:"pinned" as Receiver, position:-38};
   const sample=observable({...defaults});
   const last=value("A17 ready for transfer");
   const pushes=events<Impulse>();
   const travel=fromMobx(()=>sample.travel);
+  const fin=fromMobx(()=>sample.fin);
+  const lift=fromMobx(()=>({x:.0005*sample.fan,y:-.001*sample.fan}));
+  const side=fromMobx(()=>({x:sample.side?-.09:0,y:sample.side?.012:0}));
   const receiver=fromMobx(()=>sample.receiver);
   const free=fromMobx(()=>sample.receiver==="free");
   const offset=fromMobx(()=>({x:sample.position/1000,y:sample.receiver==="raised"?-.15:0}));
@@ -36,7 +41,8 @@ export function station() {
   })});
   const report=action(()=>last.set("Stop · "+sample.receiver));
   const stop=control(fromMobx(()=>({label:"Stop",className:"bay",action:sample.travel==="home"?send:report})));
-  const vane=control({label:"   Vane ▷",className:"vane",action:action(()=>last.set("Drag an end of the vane to rotate it"))},{mass:.065});
+  const explain=action(()=>last.set("Vane · "+sample.fin));
+  const vane=control(fromMobx(()=>({label:"   Vane ▷",className:sample.fin==="bypass"?"vane bypass":"vane",action:explain})),{mass:.065});
   const tag=control({label:"QC\nBatch 07",className:"tag",action:action(()=>last.set("Batch 07 · A17 selected"))});
   // [LAW:one-source-of-truth] An absent shuttle cannot be under tow.
   // Membership, operation and the attachment all read the same command.
@@ -64,8 +70,21 @@ export function station() {
     view.attach(rail(shuttle,{axis:"x",resistance:.24}));
     view.attach(solid(shuttle));
     view.attach(solid(stop));
-    view.attach(pivot(vane,{offset:{x:0,y:-.148},anchor:{x:-.055,y:.006},resistance:.012}));
-    view.attach(draggable(vane));
+    view.attach(flow(air,drive,{offset:{x:.47,y:-.073},force:lift}));
+    view.attach(flow(air,stop,{offset:{x:-.10,y:-.088},force:side}));
+    view.attach(airDrag(shuttle,air));
+    const height={x:0,y:-.148};
+    let blade:Attachment[]=[];
+    function mountVane(){
+      for(const handle of blade)handle.detach();
+      const mode=fin.get();
+      blade=mode==="pivot"?[
+        view.attach(pivot(vane,{offset:height,anchor:{x:-.055,y:.006},resistance:.006})),
+        view.attach(draggable(vane))
+      ]:[view.attach(pin(vane,{offset:height}))];
+      if(mode!=="bypass")blade.push(view.attach(airDrag(vane,air)));
+    }
+    mountVane();
     view.attach(draggable(shuttle));
     view.attach(impulse(shuttle,pushes));
     const baseline=value(0);
@@ -90,17 +109,21 @@ export function station() {
     }
     connect();
     support();
-    const disconnect=travel.subscribe(connect),unpin=free.subscribe(support);
+    const disconnect=travel.subscribe(connect),unpin=free.subscribe(support),unhook=fin.subscribe(mountVane);
     // Status ends and releases its listeners on either terminal state.
     view.status.subscribe(()=>{
       const state=view.status.get().state;
-      if(state==="failed"||state==="disposed"){disconnect();unpin();}
+      if(state==="failed"||state==="disposed"){disconnect();unpin();unhook();}
     });
     return {...view,baseline};
   }
 
   return {
-    open,last,row,shuttle,tag,travel,receiver,
+    open,last,row,shuttle,tag,travel,receiver,air,vane,fin,
+    mainFan:fromMobx(()=>sample.fan),sideFan:fromMobx(()=>sample.side),
+    setFan(force:number){runInAction(()=>{sample.fan=force;});},
+    crossflow(){runInAction(()=>{sample.side=!sample.side;});},
+    setVane(mode:Fin){runInAction(()=>{sample.fin=mode;});},
     filled:fromMobx(()=>sample.fill),position:fromMobx(()=>sample.position),
     fill(percent:number){runInAction(()=>{sample.fill=percent;});},
     moveStop(mm:number){runInAction(()=>{sample.position=mm;});},

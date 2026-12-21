@@ -51,12 +51,14 @@ header { margin-bottom: 10px; flex-wrap: wrap; }
 .mount .sample [data-motion-run] { background: var(--gold); color: #302009; cursor: grab; }
 .mount .bay [data-motion-run] { background: var(--mint); color: #0c2b2a; }
 .mount .tag [data-motion-run] { background: #b0bdfa; color: #191d30; }
-#panel .mount { --motion-gap: 90px 12px; --motion-clearance: 92px; }
+#panel .mount { --motion-gap: 148px 12px; --motion-clearance: 92px; }
 [data-motion-guide="rail"] { background:#578286; border-block:1px solid #80abae; z-index:-2; }
 [data-motion-guide="link"] { background:var(--gold); z-index:-1; }
 [data-motion-guide="pivot"] { background:#45667a; border-radius:50%; border:1px solid #284b61; z-index:1; }
 .mount .vane [data-motion-run] { background: #acd2eb; color: #0b2933; }
-.reading { display:flex; gap:14px; font: 12px var(--mono); }
+.mount .bypass [data-motion-run] { background:transparent; color:var(--mute); outline:1px dashed #54767a; }
+.wind { color:var(--mint); min-width:11ch; }
+.reading { display:flex; flex-wrap:wrap;gap:14px; font: 12px var(--mono); }
 .reading [data-contact="true"] { color:var(--gold); }
 #strip [data-motion-run] { border-radius: 2px; }
 .mount [data-motion-control]:focus-visible [data-motion-run],
@@ -75,11 +77,11 @@ aside button { width: 100%; margin: 5px 0; border: 1px solid #3c5255; padding: 1
 aside button:hover { border-color: var(--mint); }
 aside button:disabled { opacity: .45; }
 aside button span { color: var(--mint); font: 17px var(--mono); }
-aside fieldset { border:0; padding:0; display:flex; gap:4px; margin:14px 0 0; }
+aside fieldset { min-width:0; border:0; padding:0; display:flex; gap:4px; margin:14px 0 0; }
 aside legend { padding:0 0 4px; font-size:14px; }
 aside fieldset button { padding:10px 4px; text-transform:capitalize; }
-aside fieldset button[aria-pressed=true], aside .send { background:var(--mint); color:#0c2b2a; }
-aside .send span {color:inherit;}
+aside button[aria-pressed=true], aside .send { background:var(--mint); color:#0c2b2a; }
+aside button[aria-pressed=true] span, aside .send span {color:inherit;}
 aside .cut:enabled {color:var(--gold);border-color:var(--gold);}
 footer { margin-top: 18px; color: var(--mute); font-size: 14px; }
 @media(max-width: 900px) {

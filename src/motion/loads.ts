@@ -1,4 +1,4 @@
-import { difference, rotate, type Point } from "./geometry.js";
+import { add, difference, rotate, type Point } from "./geometry.js";
 
 export interface BodyState {
   readonly center: Point;
@@ -23,16 +23,27 @@ export interface Load {
   readonly torque: number;
 }
 
-// [LAW:one-source-of-truth] A grip and an ordinary follow spring read
-// the same point velocity. Their lever arms determine the torque.
-function response(state: BodyState, spring: Spring): Load {
-  const arm = rotate(spring.local, state.angle);
-  const point = { x: state.center.x + arm.x, y: state.center.y + arm.y };
-  const delta = difference(spring.target(), point);
-  const speed = {
-    x: state.velocity.x - state.spin * arm.y,
-    y: state.velocity.y + state.spin * arm.x,
+// [LAW:one-source-of-truth] A grip, an exposed edge and a spring all
+// sample the same point velocity, including the moment arm of a turn.
+export function siteAt(state: BodyState, local: Point) {
+  const arm = rotate(local, state.angle);
+  return {
+    arm,
+    point: add(state.center, arm),
+    speed: {
+      x: state.velocity.x - state.spin * arm.y,
+      y: state.velocity.y + state.spin * arm.x,
+    },
   };
+}
+
+export function loadAt(arm: Point, force: Point, turn = 0): Load {
+  return { force, torque: arm.x * force.y - arm.y * force.x + turn };
+}
+
+function response(state: BodyState, spring: Spring): Load {
+  const { arm, point, speed } = siteAt(state, spring.local);
+  const delta = difference(spring.target(), point);
   const w = 2 * Math.PI * spring.frequency;
   const c = 2 * spring.damping * w;
   const force = {
@@ -42,7 +53,7 @@ function response(state: BodyState, spring: Spring): Load {
   const turn = spring.upright
     ? -state.inertia * (w * w * state.angle + c * state.spin)
     : 0;
-  return { force, torque: arm.x * force.y - arm.y * force.x + turn };
+  return loadAt(arm, force, turn);
 }
 
 // [LAW:composability] A fixed reduction order keeps the floating-point
@@ -57,7 +68,9 @@ export function combinedLoad(
   state: BodyState,
   springs: ReadonlySet<Spring>,
 ): Load {
-  const loads = Array.from(springs, (spring) => response(state, spring));
+  return reduceLoads(Array.from(springs, (spring) => response(state, spring)));
+}
+export function reduceLoads(loads: readonly Load[]): Load {
   return {
     force: {
       x: sum(loads.map((l) => l.force.x)),
@@ -73,6 +86,7 @@ export function subdivisions(
   state: BodyState,
   springs: ReadonlySet<Spring>,
   seconds: number,
+  exchangeRate = 0,
 ) {
   const k: number[] = [],
     c: number[] = [];
@@ -83,5 +97,8 @@ export function subdivisions(
     k.push(factor * w * w);
     c.push(factor * 2 * damping * w);
   }
-  return Math.max(1, Math.ceil(seconds * Math.max(Math.sqrt(sum(k)), sum(c))));
+  return Math.max(
+    1,
+    Math.ceil(seconds * (Math.max(Math.sqrt(sum(k)), sum(c)) + exchangeRate)),
+  );
 }

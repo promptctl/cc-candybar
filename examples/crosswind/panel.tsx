@@ -15,11 +15,16 @@ function Status({app,view}:{app:Station;view:StationView}) {
     if(pose?.presence!=="visible")return undefined;
     return pose.lastContact!==undefined && pose.lastContact>baseline;
   });
+  const load=useSyncExternalStore(view.frame.subscribe,()=>{
+    const force=view.frame.get().pose(app.vane)?.airLoad?.force;
+    return force?Math.hypot(force.x,force.y)*1000:undefined;
+  });
   const status=useReading(view.status);
   const moving=useSyncExternalStore(view.frame.subscribe,()=>view.frame.get().awake);
   if(status.state==="stale"||status.state==="failed") return <span role="alert">{String(status.cause)}</span>;
   const text=status.state==="current" ? (moving?"In motion":"At rest") : status.state;
   return <div className="reading">
+    {load!==undefined && <output className="wind">Vane {load.toFixed(1)} mN</output>}
     {(travel==="linked"||travel==="released") && <output data-contact={contact}>{contact===undefined?"Out of view":contact?"Contact":"No contact"}</output>}
     <span className="activity" data-awake={status.state==="current"?moving:undefined}>{text}</span>
   </div>;
@@ -41,6 +46,7 @@ function Layout({app, name, layout, id}:{app:Station;name:string;layout:(root:HT
 
 export function StationPanel({app}:{app:Station}){
   const fill=useReading(app.filled);
+  const fan=useReading(app.mainFan),side=useReading(app.sideFan),vane=useReading(app.fin);
   const row=useReading(app.row);
   const [width,setWidth]=useState(100);
   const [trial,setTrial]=useState(0);
@@ -52,10 +58,10 @@ export function StationPanel({app}:{app:Station}){
   const present=row.includes(app.shuttle);
   const travel=useReading(app.travel),stop=useReading(app.receiver),position=useReading(app.position);
   return <main>
-    <div className="brand"><span><b>↳</b> CANDYBAR &nbsp;/&nbsp; MOTION LAB</span><span>F04 &nbsp;·&nbsp; 0.2.0</span></div>
+    <div className="brand"><span><b>↳</b> CANDYBAR &nbsp;/&nbsp; MOTION LAB</span><span>F05 &nbsp;·&nbsp; 0.3.0</span></div>
     <div className="title">
       <div><p className="eyebrow">Sample transfer station</p><h1>Crosswind</h1></div>
-      <p>Send A17 down the rail. Cut the tow while it moves, lift the stop or drag the vane. Each instrument measures contact independently.</p>
+      <p>Turn up the lift fan, then send A17. Drag the blue vane through the current. Watch its load as you hold it or let the air pass through.</p>
     </div>
     <div className="bench">
       <div className="views" key={trial}>
@@ -83,6 +89,14 @@ export function StationPanel({app}:{app:Station}){
         <label>Stop offset <output>{position} mm</output>
           <input type="range" disabled={stop==="free"} min="-130" max="90" value={position} onChange={event=>app.moveStop(event.currentTarget.valueAsNumber)}/>
         </label>
+        <label>Lift fan <output>{fan}%</output>
+          <input className="fan" type="range" min="0" max="100" value={fan} onChange={event=>app.setFan(event.currentTarget.valueAsNumber)}/>
+        </label>
+        <button className="side" aria-pressed={side} onClick={app.crossflow}>Side fan <span>{side?"On":"Off"}</span></button>
+        <fieldset className="fin"><legend>Vane</legend>
+          {(["pivot","held","bypass"] as const).map(kind=><button key={kind} aria-pressed={kind===vane}
+             onClick={()=>app.setVane(kind)}>{kind}</button>)}
+        </fieldset>
         <button disabled={!present} onClick={app.strike}>Double push <span>×2</span></button>
         <button onClick={app.insert}>{row.includes(app.tag)?"Remove":"Insert"} QC tag <span>↕</span></button>
         <button className="toggle" onClick={app.toggle}>{present?"Remove":"Restore"} sample <span>{present?"−":"+"}</span></button>
