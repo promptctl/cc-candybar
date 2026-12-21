@@ -1,3 +1,10 @@
+## [1.307.0](https://github.com/promptctl/cc-candybar/compare/v1.306.0...v1.307.0) (2026-12-21)
+
+### Features
+
+* **client:** draw a backup statusline from the hook when the daemon gives no frame ([#1189](https://github.com/promptctl/cc-candybar/issues/1189)) ([54f2b15](https://github.com/promptctl/cc-candybar/commit/54f2b15b7c702885a45cc7e01b72c04c72fe1a2b))
+* **site:** switch Qwen models in place with 16K context ([#1207](https://github.com/promptctl/cc-candybar/issues/1207)) ([5105880](https://github.com/promptctl/cc-candybar/commit/510588098d329c8450396476b4f6b9fd23bd42b1))
+
 ## [1.306.0](https://github.com/promptctl/cc-candybar/compare/v1.305.2...v1.306.0) (2026-12-21)
 
 ### Features
