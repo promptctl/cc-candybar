@@ -118,7 +118,7 @@ function accepts(schema: Schema, value: unknown): boolean {
   );
 }
 
-// WebKit's page CSP prohibits runtime code generation. Interpret the same
+// WebKit's page CSP prohibits JavaScript string evaluation. Interpret the same
 // small schema that emits Swift's Codable records at the build boundary.
 export function windowMessageOf<K extends keyof Messages>(
   value: unknown,
