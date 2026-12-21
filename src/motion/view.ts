@@ -38,6 +38,8 @@ export type Status = Phase["status"];
 export interface View {
   readonly status: Source<Status>;
   readonly frame: Source<Sample>;
+  /** Date a synchronous group of commands at the same instant in this view. */
+  batch(commands: () => void): void;
   attach(behavior: Behavior): Attachment;
   dispose(): void;
 }
@@ -112,7 +114,9 @@ export function mount(
   host: LayoutHost,
   order: Input<readonly Control[]>,
 ): View {
-  const now = () => host.clock.performance.now();
+  let batchTime: number | undefined;
+  const displayTime = () => host.clock.performance.now();
+  const now = () => batchTime ?? displayTime();
   const timeline = new Timeline();
   const { state, commit } = observations();
   const lifecycle = state<Phase>({ status: { state: "pending" } });
@@ -123,7 +127,7 @@ export function mount(
 
   const presenter: Presenter = host.connect({ grab, invalidate });
   const row = readings(order, invalidate);
-  const wake = displayWake(host.clock, now, paint);
+  const wake = displayWake(host.clock, displayTime, paint);
 
   function close(status: End, world?: Mechanics) {
     commit(() => {
@@ -388,6 +392,19 @@ export function mount(
     status: { get: () => phase().status, subscribe: lifecycle.read.subscribe },
     frame: frame.read,
     attach,
+    batch(commands) {
+      // [LAW:no-ambient-temporal-coupling] A slow command cannot split
+      // one intervention across solver steps. Preserve occurrence order.
+      commit(() => {
+        const previous = batchTime;
+        batchTime = now();
+        try {
+          commands();
+        } finally {
+          batchTime = previous;
+        }
+      });
+    },
     dispose() {
       const current = phase();
       if (

@@ -46,9 +46,7 @@ export function windPlot(stage: HTMLElement) {
       }
       ctx.lineWidth = 1.35;
       ctx.lineCap = "round";
-      ctx.strokeStyle = field.particles.count
-        ? "oklch(83% 0.119 179 / 0.43)"
-        : "oklch(83% 0.119 179 / 0.82)";
+      ctx.strokeStyle = "oklch(83% 0.119 179 / 0.58)";
       ctx.beginPath();
       field.visit((x, y, u, v) => {
         const speed = Math.hypot(u, v);

@@ -168,6 +168,8 @@ test("first crossing collects even a fast grain, gives the solid recoil and resp
   expect(caught.sample.work.contact).toBeLessThan(0);
   expect(lost.sample.collected).toBe(0);
   expect(lost.pose.velocity.x).toBe(0);
+  expect(lost.sample.gravityImpulse).toBeCloseTo(.0008*9.81*.003/3,11);
+  expect(caught.sample.gravityImpulse).toBeCloseTo(.0008*9.81*.005/3,8);
 });
 
 test("the exact edge crops within a cell, and repeated short bursts return to rest without growth",async()=>{
@@ -184,6 +186,7 @@ test("the exact edge crops within a cell, and repeated short bursts return to re
   bursts.emit([shot()]);
   r.host.invalidate();
   expect(read().departed.count).toBe(3);
+  expect(read().lastOutside).toBe(1);
   r.resize({x:1.2,y:.36});
   const batch=Array.from({length:72},()=>shot(grit));
   for(let i=1;i<=3;i++){
@@ -191,6 +194,7 @@ test("the exact edge crops within a cell, and repeated short bursts return to re
     expect(r.pending).toBe(1);
     r.advance(2);
     expect(inspect(read())).toHaveLength(72);
+    expect(read().lastOutside).toBe(0);
     r.settle(4);
     expect(read().count).toBe(0);
     expect(read().departed.count).toBe(3+72*i);
@@ -199,4 +203,37 @@ test("the exact edge crops within a cell, and repeated short bursts return to re
   r.view.dispose();
   expect(bursts.emit(batch)).toBe(0);
   expect(r.pending).toBe(0);
+});
+
+test("a command group dates fan and burst together despite an intervening clock tick",async()=>{
+  const air=medium(),r=rig([]),bursts=events<readonly Launch[]>();
+  r.view.attach(particles(origin,{air,bursts}));
+  await initialize();
+  r.settle();
+  r.view.batch(()=>{
+    r.view.attach(flow(air,origin,{force:{x:.012,y:0}}));
+    r.elapse(4*h);
+    r.view.batch(()=>bursts.emit([shot(grit,zero)]));
+  });
+  r.host.invalidate();
+  const field=r.view.frame.get().air(air)!;
+  expect(field.input.x).toBeCloseTo(.012*4/240,11);
+  expect(field.particles.gravityImpulse).toBeCloseTo(grit.mass*9.81*4/240,11);
+  r.view.dispose();
+});
+
+test("gas, gravity and tracer only exchange until the first exit",async()=>{
+  const air=medium(),r=rig([]),bursts=events<readonly Launch[]>();
+  r.resize({x:origin.x+.002,y:.36});
+  r.view.attach(particles(origin,{air,bursts}));
+  await initialize();
+  bursts.emit([shot(grit,{x:2,y:0})]);
+  r.advance(1);
+  const field=r.view.frame.get().air(air)!,sample=field.particles;
+  expect(inspect(sample)).toHaveLength(0);
+  const drag=.5*1.2*grit.coefficient*grit.area*4;
+  expect(sample.airImpulse.x).toBeCloseTo(-drag*.001,12);
+  expect(field.momentum.x).toBeCloseTo(drag*.001,12);
+  expect(field.sourceWork).toBe(0);
+  r.view.dispose();
 });

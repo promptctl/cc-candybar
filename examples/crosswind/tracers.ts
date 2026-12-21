@@ -1,9 +1,14 @@
 import type {Grain,Launch} from "@promptctl/motion";
 
-const fiber:Grain={mass:.00000057,area:.000123,coefficient:1.2};
-const grit:Grain={mass:.000023,area:.000009,coefficient:.85};
+const fiber={label:"Fibers",material:{mass:.00000057,area:.000123,coefficient:1.2} satisfies Grain};
+const grit={label:"Grains",material:{mass:.000023,area:.000009,coefficient:.85} satisfies Grain};
 const thread={length:.019,width:.0038,hue:182};
 const bead={length:.010,width:.009,hue:30};
+export const pairsPerRelease=36;
+export function mixture(swap:boolean){
+  const [a,b]=swap?[grit,fiber] as const:[fiber,grit] as const;
+  return [{...a,ink:thread},{...b,ink:bead}];
+}
 
 // [LAW:verifiable-goals] Every pair shares a launch position and
 // velocity. A replay varies only the factor the operator changes.
@@ -16,8 +21,5 @@ export function tracers(pairs:number,swap:boolean):readonly Launch[]{
       velocity:{x:1.18+u*.84,y:-1.12+v*.46}
     };
   });
-  return [
-    ...outlet.map(site=>({...site,material:swap?grit:fiber,ink:thread})),
-    ...outlet.map(site=>({...site,material:swap?fiber:grit,ink:bead})),
-  ];
+  return mixture(swap).flatMap(({material,ink})=>outlet.map(site=>({...site,material,ink})));
 }

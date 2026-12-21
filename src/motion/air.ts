@@ -3,7 +3,7 @@ import {
   Population,
   collect,
   type Impact,
-  type Launch,
+  type Burst,
   type ParticleSample,
 } from "./particles.js";
 import type { Collector } from "./sweep.js";
@@ -14,6 +14,7 @@ import {
   noLoad,
   siteAt,
   type BodyState,
+  type Kinematics,
   type Load,
 } from "./loads.js";
 import type { Point, Slot, Presence } from "./geometry.js";
@@ -41,7 +42,7 @@ interface Site {
 class Field {
   readonly grid: AirGrid;
   readonly particles = new Population();
-  emitters = 0;
+  readonly emitters = new Set<symbol>();
   constructor(size: Point) {
     this.grid = new AirGrid(size);
   }
@@ -156,12 +157,13 @@ export class Atmosphere {
 
   emitter(key: Medium) {
     const field = this.field(key);
-    field.emitters++;
+    const token = Symbol();
+    field.emitters.add(token);
     return {
-      emit: (origin: Point | BodyState, burst: readonly Launch[]) =>
+      emit: (origin: Kinematics, burst: Burst) =>
         field.particles.emit(this.size, origin, burst),
       detach() {
-        field.emitters--;
+        field.emitters.delete(token);
       },
     };
   }
@@ -194,18 +196,19 @@ export class Atmosphere {
     let solids: readonly Collector[] | undefined;
     const impacts: Impact[] = [];
     for (const [key, field] of this.fields) {
-      field.grid.advance(dt);
       if (field.particles.count)
         field.particles.advance(
+          field.grid,
           dt,
           this.size,
           (solids ??= collectors()),
           impacts,
         );
+      field.grid.advance(dt);
       if (!field.grid.quiet || field.particles.count) quiet = false;
       // [LAW:carrying-cost] Keep a disconnected wake through decay.
       // Retirement ends this field lifetime and its accounting totals.
-      else if (!field.fans.size && !field.surfaces.size && !field.emitters)
+      else if (!field.fans.size && !field.surfaces.size && !field.emitters.size)
         this.fields.delete(key);
     }
     if (impacts.length) collect(impacts);

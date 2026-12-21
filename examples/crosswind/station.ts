@@ -4,7 +4,7 @@ import {
   particles, pivot, rail, solid, value, type Launch, type Attachment, type Control, type Impulse, type LayoutHost
 } from "@promptctl/motion";
 import { fromMobx } from "@promptctl/motion/mobx";
-import {tracers} from "./tracers.js";
+import {tracers,pairsPerRelease} from "./tracers.js";
 
 type Travel="absent"|"home"|"linked"|"released";
 type Fin="pivot"|"held"|"bypass";
@@ -18,7 +18,7 @@ export function station() {
   const sample=observable({...defaults});
   const last=value("A17 ready for transfer");
   const pushes=events<Impulse>();
-  const bursts=events<readonly Launch[]>();
+  const outlets=new Set<ReturnType<typeof events<readonly Launch[]>>>();
   const travel=fromMobx(()=>sample.travel);
   const fin=fromMobx(()=>sample.fin);
   const lift=fromMobx(()=>({x:.0005*sample.fan,y:-.001*sample.fan}));
@@ -65,16 +65,32 @@ export function station() {
     }[to]);
   }
 
-  function open(host: LayoutHost) {
+  function open(host: LayoutHost,replay?:readonly Launch[]) {
     const view=mount(host,row);
     view.attach(follow(drive,{frequency:.8}));
     view.attach(follow(tag));
     view.attach(rail(shuttle,{axis:"x",resistance:.24}));
     view.attach(solid(shuttle));
     view.attach(solid(stop));
-    view.attach(flow(air,drive,{offset:{x:.47,y:-.073},force:lift}));
-    view.attach(particles(drive,{air,bursts}));
-    view.attach(flow(air,stop,{offset:{x:-.10,y:-.088},force:side}));
+    const outlet=events<readonly Launch[]>();
+    outlets.add(outlet);
+    view.attach(particles(drive,{air,bursts:outlet}));
+    function fans(){
+      view.attach(flow(air,drive,{offset:{x:.47,y:-.073},force:lift}));
+      view.attach(flow(air,stop,{offset:{x:-.10,y:-.088},force:side}));
+    }
+    if(replay){
+      // [LAW:no-ambient-temporal-coupling] Each layout starts its fans
+      // and releases from its own first settled pose, in one dated turn.
+      const stopWaiting=view.frame.subscribe(()=>{
+        if(view.status.get().state!=="current"||view.frame.get().awake)return;
+        stopWaiting();
+        view.batch(()=>{
+          fans();
+          outlet.emit(replay);
+        });
+      });
+    }else fans();
     view.attach(airDrag(shuttle,air));
     const height={x:0,y:-.148};
     let blade:Attachment[]=[];
@@ -116,7 +132,7 @@ export function station() {
     // Status ends and releases its listeners on either terminal state.
     view.status.subscribe(()=>{
       const state=view.status.get().state;
-      if(state==="failed"||state==="disposed"){disconnect();unpin();unhook();}
+      if(state==="failed"||state==="disposed"){disconnect();unpin();unhook();outlets.delete(outlet);}
     });
     return {...view,baseline};
   }
@@ -124,8 +140,15 @@ export function station() {
   return {
     open,last,row,shuttle,tag,travel,receiver,air,vane,fin,
     release(pairs:number,swap:boolean){
-      const views=bursts.emit(tracers(pairs,swap));
-      last.set(views?pairs+" pairs released per view · "+(swap?"coral fibers, mint grains":"mint fibers, coral grains"):"No nozzle is active yet");
+      const launch=tracers(pairs,swap);
+      let received=0;
+      for(const outlet of outlets)received+=outlet.emit(launch);
+      last.set(received?pairs+" pairs requested per view":"No active nozzle");
+    },
+    replay(swap:boolean){
+      route("home");
+      last.set("Replay · fans and tracers start together after the supports settle");
+      return tracers(pairsPerRelease,swap);
     },
     mainFan:fromMobx(()=>sample.fan),sideFan:fromMobx(()=>sample.side),
     setFan(force:number){runInAction(()=>{sample.fan=force;});},

@@ -10,7 +10,7 @@ import { siteAt, type BodyState } from "./loads.js";
 
 type Pose = Pick<BodyState, "center" | "angle">;
 
-// [LAW:one-source-of-truth] Intersect closed slabs in segment time. A
+// Intersect closed slabs in segment time. A
 // stationary point already inside a refitted collector hits at time zero.
 function entry(box: Box, a: Point, b: Point, pad: number) {
   let first = 0,
@@ -58,6 +58,9 @@ export function sweep(
   const curve =
     2 * Math.abs(turn) * Math.hypot(delta.x, delta.y) +
     turn * turn * Math.max(Math.hypot(a.x, a.y), Math.hypot(b.x, b.y));
+  if (!Number.isFinite(curve))
+    throw new Error("Nonfinite solid or particle sweep");
+  const tolerance = 1e-7; // metres of permitted local chord error
   function local(t: number) {
     return rotate(add(a, scale(delta, t)), -before.angle - turn * t);
   }
@@ -72,7 +75,7 @@ export function sweep(
     for (const box of boxes)
       at = Math.min(at, entry(box, p, q, error) ?? Infinity);
     if (at === Infinity) return;
-    if (error <= 1e-7) return start + at * (end - start);
+    if (error <= tolerance) return start + at * (end - start);
     const mid = (start + end) / 2,
       point = local(mid);
     return visit(start, mid, p, point) ?? visit(mid, end, point, q);

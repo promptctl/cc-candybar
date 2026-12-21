@@ -8,7 +8,7 @@ import {
 import type { Point } from "./geometry.js";
 import { fixed, hinge, slide, type Support } from "./constraints.js";
 import type { Atmosphere, Medium } from "./air.js";
-import { readLaunch, type Launch } from "./particles.js";
+import { readBurst, type Launch } from "./particles.js";
 import type { Part } from "./rigid.js";
 
 // [LAW:locality-or-seam] Behavior construction names placements. Only the
@@ -114,12 +114,14 @@ export function particles(
     [bind](sites, change, fields) {
       const emitter = fields.emitter(air);
       const stop = bursts.subscribe((items) => {
-        const snapshot = items.map(readLaunch);
+        const snapshot = readBurst(items);
         // [LAW:no-ambient-temporal-coupling] Read one nozzle pose after
         // catch-up. A mixed burst always shares one physical instant.
         change(() =>
           emitter.emit(
-            site.kind === "fixed" ? site.at : sites[0]!.state(),
+            site.kind === "fixed"
+              ? { center: site.at, angle: 0, velocity: { x: 0, y: 0 }, spin: 0 }
+              : sites[0]!.state(),
             snapshot,
           ),
         );

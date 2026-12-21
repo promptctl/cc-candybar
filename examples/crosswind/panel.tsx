@@ -1,7 +1,8 @@
 import { useState, useSyncExternalStore } from "react";
-import { flexSlots, type LayoutHost, type Source } from "@promptctl/motion";
+import { flexSlots, type Launch, type LayoutHost, type Source } from "@promptctl/motion";
 import { richStrip } from "@promptctl/motion/rich";
 import type { Station, StationView } from "./station.js";
+import {mixture,pairsPerRelease} from "./tracers.js";
 
 function useReading<T>(source:Source<T>) {
   return useSyncExternalStore(source.subscribe,source.get);
@@ -18,6 +19,7 @@ function Status({app,view}:{app:Station;view:StationView}) {
   const vane=useReading(app.fin);
   const outside=useSyncExternalStore(view.frame.subscribe,()=>view.frame.get().air(app.air)?.outsideSources);
   const airborne=useSyncExternalStore(view.frame.subscribe,()=>view.frame.get().air(app.air)?.particles.count??0);
+  const missed=useSyncExternalStore(view.frame.subscribe,()=>view.frame.get().air(app.air)?.particles.lastOutside??0);
   const load=useSyncExternalStore(view.frame.subscribe,()=>{
     const pose=view.frame.get().pose(app.vane);
     if(pose?.presence!=="visible")return;
@@ -30,6 +32,7 @@ function Status({app,view}:{app:Station;view:StationView}) {
   const text=status.state==="current" ? (moving?"In motion":"At rest") : status.state;
   return <div className="reading">
     {airborne>0 && <output className="airborne">{airborne} airborne</output>}
+    {missed>0 && <output className="missed">{missed} launched offscreen</output>}
     {!!outside && <output className="outlet">{outside} fan{outside>1?"s":""} out of range</output>}
     {vane!=="bypass" && load!==undefined && <output className="wind">Vane {load} mN</output>}
     {(travel==="linked"||travel==="released") && <output data-contact={contact}>{contact===undefined?"Out of view":contact?"Contact":"No contact"}</output>}
@@ -37,11 +40,11 @@ function Status({app,view}:{app:Station;view:StationView}) {
   </div>;
 }
 
-function Layout({app, name, layout, id}:{app:Station;name:string;layout:(root:HTMLElement)=>LayoutHost;id:string}) {
+function Layout({app, name, layout, id,replay}:{app:Station;name:string;layout:(root:HTMLElement)=>LayoutHost;id:string;replay?:readonly Launch[]}) {
   const [view,setView] = useState<StationView>();
   const [attach]=useState(()=> (node:HTMLDivElement|null)=>{
     if(!node) return;
-    const mounted=app.open(layout(node));
+    const mounted=app.open(layout(node),replay);
     setView(mounted);
     return ()=>mounted.dispose();
   });
@@ -56,12 +59,16 @@ export function StationPanel({app,home}:{app:Station;home?:string}){
   const fan=useReading(app.mainFan),side=useReading(app.sideFan),vane=useReading(app.fin);
   const row=useReading(app.row);
   const [width,setWidth]=useState(100);
-  const [trial,setTrial]=useState(0);
+  const [trial,setTrial]=useState<{id:number;replay?:readonly Launch[]}>({id:0});
   const [swap,setSwap]=useState(false);
   function reset(){
     app.reset();
     setWidth(100);
-    setTrial(t=>t+1);
+    setTrial(t=>({id:t.id+1}));
+  }
+  function replay(){
+    const release=app.replay(swap);
+    setTrial(t=>({id:t.id+1,replay:release}));
   }
   const present=row.includes(app.shuttle);
   const travel=useReading(app.travel),stop=useReading(app.receiver),position=useReading(app.position);
@@ -72,11 +79,11 @@ export function StationPanel({app,home}:{app:Station;home?:string}){
       <p>Turn up the lift fan and release the tracers. Watch the grains fall while the fibers catch the current. Drag the vane to change their path in flight.</p>
     </div>
     <div className="bench">
-      <div className="views" key={trial}>
+      <div className="views" key={trial.id}>
         <div className="scale" aria-hidden="true"><span>00</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
-        <Layout app={app} name="RichJS strip" id="strip" layout={richStrip}/>
+        <Layout app={app} name="RichJS strip" id="strip" layout={richStrip} replay={trial.replay}/>
         <div style={{width:width+"%"}} className="panel-size">
-          <Layout app={app} name="React panel" id="panel" layout={flexSlots}/>
+          <Layout app={app} name="React panel" id="panel" layout={flexSlots} replay={trial.replay}/>
         </div>
         <div className="message"><span>Latest</span><output>{useReading(app.last)}</output></div>
       </div>
@@ -90,9 +97,10 @@ export function StationPanel({app,home}:{app:Station;home?:string}){
           {(["pivot","held","bypass"] as const).map(kind=><button key={kind} aria-pressed={kind===vane}
              onClick={()=>app.setVane(kind)}>{kind}</button>)}
         </fieldset>
-        <button className="burst" onClick={()=>app.release(36,swap)}>Release tracers <span>↗</span></button>
+        <button className="burst" onClick={()=>app.release(pairsPerRelease,swap)}>Release tracers <span>↗</span></button>
+        <button className="replay" onClick={replay}>Replay from rest <span>↻</span></button>
         <button className="swap" aria-pressed={swap} onClick={()=>setSwap(!swap)}>Swap materials <span>{swap?"On":"Off"}</span></button>
-        <div className="legend">Next<span>{swap?"Grains":"Fibers"}</span><span>{swap?"Fibers":"Grains"}</span></div>
+        <div className="legend">Next{mixture(swap).map(({ink,label})=><span key={ink.hue}><i style={{background:"oklch(87% .15 "+ink.hue+")"}}/>{label}</span>)}</div>
         <label>Sample fill <output>{fill}%</output>
           <input className="fill" type="range" min="0" max="99" value={fill} onChange={event=>app.fill(event.currentTarget.valueAsNumber)}/>
         </label>
@@ -114,6 +122,6 @@ export function StationPanel({app,home}:{app:Station;home?:string}){
         <button className="reset" onClick={reset}>New trial <span>↺</span></button>
       </aside>
     </div>
-    <footer>Both layouts receive the same commands. Dragging affects only the view you touch. To repeat a release, choose New trial and wait for both views to rest. Swap materials to keep the marks and exchange their physical properties.</footer>
+    <footer>Dragging affects only the view you touch. Replay from rest starts both fans at your settings as the tracers launch. Swap materials and replay to exchange physical properties while keeping the marks.</footer>
   </main>;
 }

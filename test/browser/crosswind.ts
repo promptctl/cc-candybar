@@ -36,7 +36,7 @@ async function station(){
   const updates=new Map<number,number>();
   let writing=0;
   const root=createRoot(document.getElementById("app")!);
-  const open=(host:LayoutHost)=>app.open({
+  const open:typeof app.open=(host,replay)=>app.open({
     connect(input){
       const presenter=host.connect(input);
       return {...presenter,present(picture){
@@ -56,7 +56,7 @@ async function station(){
       updates.set(time,(updates.get(time)??0)+writing);
       costs.set(time,(costs.get(time)??0)+performance.now()-start);
     })
-  }});
+  }},replay);
   root.render(createElement(StationPanel,{app:{...app,open}}));
   const get=(selector:string)=>document.querySelector<HTMLElement>(selector)!;
   const settled=()=>document.querySelectorAll('.activity[data-awake=false]').length===2;
@@ -170,8 +170,12 @@ async function station(){
   await press(get(".send"));
   app.release(180,true);
   const busy=await measure();
-  check(get(".message").innerText.includes("coral fibers"),"the second burst retained the first composition");
+  check(get(".legend span").innerText==="Grains","the next burst retained the first composition");
   await until("return journey",()=>panel().innerText.includes("Send")&&!links());
+  const previous=strip();
+  await press(get(".replay"));
+  await until("replay from rest",()=>!previous.isConnected&&count(".airborne")===2);
+  check(fan.valueAsNumber===96&&get(".side").getAttribute("aria-pressed")==="true","replay lost a fan setting");
   width.valueAsNumber=61;
   width.dispatchEvent(new Event("input",{bubbles:true}));
   await until("wind plot follows flex reflow",()=>area()!==full.panelPixels);
@@ -199,14 +203,18 @@ async function replay(make:(root:HTMLElement)=>LayoutHost,delay:number) {
   const root=document.body.appendChild(document.createElement("div"));
   root.style.cssText="width:720px;height:248px;font:14px/30px monospace";
   const display=handClock(0), app=createStation();
-  const view=app.open({...make(root),clock:display.clock});
+  app.setFan(96);
+  const prior=app.open({...make(root),clock:display.clock});
+  await until("fan is active",()=>prior.status.get().state==="current");
+  for(let t=0;t<delay;t+=50)display.turn(50);
+  prior.dispose();
+  const view=app.open({...make(root),clock:display.clock},app.replay(false));
   await until("fitted station",()=>view.status.get().state==="current");
-  for(let i=0;i<180 && display.pending();i++)display.turn(1000/60);
-  check(display.pending()===0,"trial never settled");
-  display.turn(delay);
-  app.release(36,false);
+  for(let i=0;i<180 && view.frame.get().awake;i++)display.turn(1000/60);
+  check(!view.frame.get().awake&&display.pending()===1,"release did not start at rest");
   display.turn(100);
   const fields=view.frame.get().air(app.air)!;
+  check(Math.abs(fields.input.y+.0096)<1e-8,"fan and burst did not share their start");
   const points:number[]=[];
   fields.particles.visit((x,y)=>points.push(x,y));
   check(fields.particles.launched.count===72 && points.length>72,"lost or replayed the initial burst");

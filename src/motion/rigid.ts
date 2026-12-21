@@ -350,7 +350,8 @@ export class Mechanics {
         p.apply(state, dt, exchange.load(p.control));
       this.world.step();
       // [LAW:one-source-of-truth] Flight uses the solved motion of every
-      // solid, including supports and contacts. No tracers, no sweeps.
+      // solid, including supports and contacts. Only a populated field
+      // needs the second set of poses.
       const calm = this.air.advance(dt, () => {
         const solids: Collector[] = [];
         for (const { p, state } of sites) {

@@ -168,7 +168,6 @@ export class AirGrid {
   private fx = new Float64Array(0);
   private fy = new Float64Array(0);
   private damping = new Float64Array(0);
-  private force = zero;
   private reaction = zero;
   private input = zero;
   private delivered = zero;
@@ -224,7 +223,6 @@ export class AirGrid {
     this.fx.fill(0);
     this.fy.fill(0);
     this.damping.fill(0);
-    this.force = zero;
     this.sources.length = 0;
     this.reaction = zero;
     this.rate = 0;
@@ -245,7 +243,6 @@ export class AirGrid {
     if (!site) return false;
     this.spread(site, force, 0);
     this.sources.push({ point, force, initial: site.velocity });
-    this.force = add(this.force, force);
     return true;
   }
   exchange(site: Probe, load: Point, k: number) {
@@ -271,7 +268,6 @@ export class AirGrid {
     this.exportedMass += next.mass[n]! - ambient;
     next.mass[n] = ambient;
     next.x[n] = next.y[n] = 0;
-    this.input = add(this.input, scale(this.force, dt));
     this.delivered = add(this.delivered, scale(this.reaction, dt));
     let fastest = 0,
       pressure = 0;
@@ -294,6 +290,7 @@ export class AirGrid {
     // [LAW:one-source-of-truth] Use the same source sites and interpolation
     // for midpoint work. A fixed thrust can do different work under load.
     for (const { point, force, initial } of this.sources) {
+      this.input = add(this.input, scale(force, dt));
       const end = this.sample(point)!.velocity;
       this.sourceWork +=
         (dt * (force.x * (initial.x + end.x) + force.y * (initial.y + end.y))) /
