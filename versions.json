@@ -4,15 +4,22 @@
     {
       "version": "pr-1215",
       "ref": "refs/pull/1215/merge",
-      "sha": "aef7ed443f61447bd287d7d002e722cedaf31703",
-      "timestamp": "2026-12-21T16:39:27.974Z",
+      "sha": "07414b19dc69e97c19a079e0dba9efc9c89b97a5",
+      "timestamp": "2026-12-21T16:41:24.577Z",
       "commits": [
         {
-          "sha": "aef7ed443f61447bd287d7d002e722cedaf31703",
+          "sha": "07414b19dc69e97c19a079e0dba9efc9c89b97a5",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T16:37:30Z",
-          "message": "Merge d1125f4ef7e616cc0b2045b9354792f35da24e8a into e830c84c3e1c3363305d2d7b0c49a58007f44ef5\n"
+          "timestamp": "2026-12-21T16:39:23Z",
+          "message": "Merge ea4d39c44c9afd009e796d91aed01e8a6cb7385c into e830c84c3e1c3363305d2d7b0c49a58007f44ef5\n"
+        },
+        {
+          "sha": "ea4d39c44c9afd009e796d91aed01e8a6cb7385c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T09:39:11-07:00",
+          "message": "docs(motion): clarify simultaneous attachments and presentation failures\n"
         },
         {
           "sha": "d1125f4ef7e616cc0b2045b9354792f35da24e8a",
