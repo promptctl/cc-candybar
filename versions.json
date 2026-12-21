@@ -2,31 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1227",
-      "ref": "refs/pull/1227/merge",
-      "sha": "d2b81c6da5faada801f30f33243ef1839b7ea00e",
-      "timestamp": "2026-12-21T23:30:31.925Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "aa1fcfe51d1416b5b01c5caac15df8817755a623",
+      "timestamp": "2026-12-21T23:36:27.336Z",
       "commits": [
         {
-          "sha": "d2b81c6da5faada801f30f33243ef1839b7ea00e",
+          "sha": "aa1fcfe51d1416b5b01c5caac15df8817755a623",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T16:27:15-07:00",
-          "message": "Merge 30147a0af84faa147fa3a57dda42852c24304156 into 105306f368f9e2f10b6dfe45f5c9e2badcde985e\n"
-        },
-        {
-          "sha": "30147a0af84faa147fa3a57dda42852c24304156",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T16:26:49-07:00",
-          "message": "docs(window): count all suspension stacks and qualify the viewer sample\n"
-        },
-        {
-          "sha": "7c4fd2fe44fd3299a9b152c4ab13f5195206c1d8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T16:24:35-07:00",
-          "message": "perf(window): keep the detached statusline renderer scheduled\n\nWebKit prepared to suspend the socket owner between live terminal polls, blocking the main thread on RunningBoard. On macOS 14 and later let just that owner run normally when no panel is visible. Check both owners in the relay fixture and record the controlled comparison.\n"
+          "timestamp": "2026-12-21T16:34:38-07:00",
+          "message": "perf(window): keep the detached statusline renderer scheduled (#1227)\n\n* perf(window): keep the detached statusline renderer scheduled\n\nWebKit prepared to suspend the socket owner between live terminal polls, blocking the main thread on RunningBoard. On macOS 14 and later let just that owner run normally when no panel is visible. Check both owners in the relay fixture and record the controlled comparison.\n\n* docs(window): count all suspension stacks and qualify the viewer sample"
         }
       ]
     },
@@ -49,21 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T16:17:05-07:00",
           "message": "feat(motion): light live controls and moving water together in Three.js\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "105306f368f9e2f10b6dfe45f5c9e2badcde985e",
-      "timestamp": "2026-12-21T23:02:01.594Z",
-      "commits": [
-        {
-          "sha": "105306f368f9e2f10b6dfe45f5c9e2badcde985e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T15:59:55-07:00",
-          "message": "docs(motion): design from the shipped statusline and record rendering lessons (#1225)\n\n* docs(motion): design from the shipped statusline and record rendering lessons\n\n* docs(motion): ground the comparison in the measured run and paint constraints"
         }
       ]
     }

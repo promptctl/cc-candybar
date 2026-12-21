@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=105306f368f9">
+  <link rel="stylesheet" href="../style.css?v=aa1fcfe51d14">
 <title>WebKit statusline latency · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -29,7 +29,7 @@
 <main class="wrap reading" id="article">
     <aside>
       <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span><a href="./index.html">Using Candybar</a><a href="./live-sessions.html">Live sessions</a><a href="./segment-authoring.html">Segments &amp; plugins</a><a href="./interaction-authoring.html">Clicks &amp; menus</a><a href="./feeder-authoring.html">Agent integrations</a><a href="./harmony.html">Color &amp; motion</a><a href="../crosswind.html">Crosswind motion lab →</a></nav>
-      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#what-the-first-benchmark-missed">What the first benchmark missed</a><a href="#why-the-median-fell-to-2-ms">Why the median fell to 2 ms</a><a href="#isolating-the-delay">Isolating the delay</a><a href="#where-the-next-turn-waited">Where the next turn waited</a><a href="#when-polls-arrive-together">When polls arrive together</a><a href="#placement-on-the-shared-observer">Placement on the shared observer</a><a href="#first-poll-in-a-git-checkout-inside-tmux">First poll in a Git checkout inside tmux</a><a href="#foreground-checks-under-sustained-load">Foreground checks under sustained load</a><a href="#terminal-observations-on-the-webkit-main-queue">Terminal observations on the WebKit main queue</a><a href="#how-to-check-a-live-interval">How to check a live interval</a></nav>
+      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#what-the-first-benchmark-missed">What the first benchmark missed</a><a href="#why-the-median-fell-to-2-ms">Why the median fell to 2 ms</a><a href="#isolating-the-delay">Isolating the delay</a><a href="#where-the-next-turn-waited">Where the next turn waited</a><a href="#when-polls-arrive-together">When polls arrive together</a><a href="#placement-on-the-shared-observer">Placement on the shared observer</a><a href="#first-poll-in-a-git-checkout-inside-tmux">First poll in a Git checkout inside tmux</a><a href="#foreground-checks-under-sustained-load">Foreground checks under sustained load</a><a href="#terminal-observations-on-the-webkit-main-queue">Terminal observations on the WebKit main queue</a><a href="#suspension-between-socket-replies">Suspension between socket replies</a><a href="#how-to-check-a-live-interval">How to check a live interval</a></nav>
     </aside>
     <article><div class="trail"><span class="eyebrow">Reference / Project</span></div>
     <h1 id="webkit-statusline-latency">WebKit statusline latency</h1><p>The native client gives a poll 150 ms, including connection and any retry
@@ -145,10 +145,10 @@ for each counted success.</p>
 <p>Disabling inactive scheduling on just the renderer page left the same
 delay in place. Two 68-second runs with the completion wait still in
 place missed 39 of 1,972 polls on the default policy and 79 of 1,972 on
-<code>.none</code>. This comparison rules out that policy change as a fix. It
-doesn&#39;t establish which policy is faster.</p>
-<p>The fix keeps the default policy. Swift submits each socket line on the
-main thread and listens for failures asynchronously. The host already
+<code>.none</code>. Changing the policy alone left the completion wait in place.
+This comparison doesn&#39;t establish which policy is faster.</p>
+<p>The fix for that wait kept the default policy. Swift submits each socket
+line on the main thread and listens for failures asynchronously. The host already
 waits for the numbered reply before issuing the next turn. The separate
 panel control stream still waits for completion. The relay test in
 <code>bar-window-native/tests/relay/run.py</code> makes the first call&#39;s completion
@@ -308,6 +308,55 @@ its 150 ms budget to the changed-label and live checks.</p>
 The first cold-start request timed out during setup. All 1,508 measured
 requests returned both strings in budget, with p99 54.4 ms and maximum
 78.2 ms. The daemon and helper PIDs remained stable.</p>
+<h2 id="suspension-between-socket-replies"><a href="#suspension-between-socket-replies">Suspension between socket replies</a></h2><p>With the completion wait gone and terminal observations off main,
+the detached renderer still served 29 live sessions on v1.313.0.
+In 15 seconds, 101 of 1,503 main-thread samples caught WebKit
+preparing to suspend. Of those, 96 were in a synchronous call to
+RunningBoard for remaining runtime that can delay the next socket turn.</p>
+<p>On macOS 14 and later the socket owner uses normal scheduling
+(<code>.none</code>) even when detached. The panel opener keeps WebKit&#39;s default.
+In a private echo with no viewers, switching only this preference
+removed the prepare-to-suspend calls from the sample. Across 891
+echoes per setting, p99 went from 16.5 to 6.4 ms.</p>
+<p>Three private helpers then echoed concurrently for 102 seconds under
+heavy load. Each started with the same ten terminal viewers and waited
+37 ms after a reply before sending its next request. All reported a
+visible grid and nine hidden tabs. The candidate also reported one
+unavailable viewer. The viewer events had no timestamps.</p>
+<div class="scroll-table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Build</th>
+<th align="right">Echoes</th>
+<th align="right">p99</th>
+<th align="right">Over 150 ms</th>
+<th align="right">Maximum</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>v1.311.1</td>
+<td align="right">2,057</td>
+<td align="right">109.9 ms</td>
+<td align="right">17</td>
+<td align="right">848.1 ms</td>
+</tr>
+<tr>
+<td>v1.313.0</td>
+<td align="right">2,091</td>
+<td align="right">70.2 ms</td>
+<td align="right">14</td>
+<td align="right">719.0 ms</td>
+</tr>
+<tr>
+<td>v1.313.0 with normal scheduling</td>
+<td align="right">2,156</td>
+<td align="right">64.8 ms</td>
+<td align="right">9</td>
+<td align="right">584.5 ms</td>
+</tr>
+</tbody></table>
+</div><p>These are bridge round trips. The helpers do no panel painting or
+statusline drawing. The sample cannot attribute an individual long wait.</p>
 <h2 id="how-to-check-a-live-interval"><a href="#how-to-check-a-live-interval">How to check a live interval</a></h2><ol>
 <li>Read <code>cc-candybar daemon-stats --json</code> at both ends. Check the build,
 daemon PID, WebKit PID, active client ages and renderer activity.
