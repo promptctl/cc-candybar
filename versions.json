@@ -4,15 +4,22 @@
     {
       "version": "pr-1220",
       "ref": "refs/pull/1220/merge",
-      "sha": "54caed4b285169eb45cd4b2b4be8760df19604ca",
-      "timestamp": "2026-12-21T20:25:28.766Z",
+      "sha": "361b4ba34d1d6d7043ab01a39cb014c371e8f1a7",
+      "timestamp": "2026-12-21T20:29:49.041Z",
       "commits": [
         {
-          "sha": "54caed4b285169eb45cd4b2b4be8760df19604ca",
+          "sha": "361b4ba34d1d6d7043ab01a39cb014c371e8f1a7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T20:23:35Z",
-          "message": "Merge 316e64e9adf29999ff3076f8338fc82db6f1dc71 into bf9ab4a8469c6401b0753f754f9a055989c28837\n"
+          "timestamp": "2026-12-21T20:28:05Z",
+          "message": "Merge fd01454f14fd1b9db74aa683aa9a4b11dd6b177d into bf9ab4a8469c6401b0753f754f9a055989c28837\n"
+        },
+        {
+          "sha": "fd01454f14fd1b9db74aa683aa9a4b11dd6b177d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T13:27:52-07:00",
+          "message": "feat(site): publish the live Crosswind motion lab alongside the guide\n"
         },
         {
           "sha": "316e64e9adf29999ff3076f8338fc82db6f1dc71",
