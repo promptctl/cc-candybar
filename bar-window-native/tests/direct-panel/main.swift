@@ -102,6 +102,16 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 do {
     let peer = try RendererPeer(page: page, path: args[3], generation: args[4], observe: noTerminal)
+    if #available(macOS 14.0, *) {
+        // [LAW:behavior-not-structure] Check the effective policies on the detached views.
+        guard peer.directPanelTestRenderer.configuration.preferences.inactiveSchedulingPolicy == .none else {
+            throw LocationFailure("Detached statusline renderer can be throttled or suspended")
+        }
+        guard peer.directPanelTestOpener.configuration.preferences.inactiveSchedulingPolicy ==
+                WKWebViewConfiguration().preferences.inactiveSchedulingPolicy else {
+            throw LocationFailure("Panel opener lost WebKit's default scheduling policy")
+        }
+    }
     let folder = page.deletingLastPathComponent()
     if FileManager.default.fileExists(atPath: folder.appendingPathComponent("probe-scope.js").path) {
         let driver = Driver(folder, peer: peer)

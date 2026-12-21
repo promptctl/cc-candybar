@@ -95,10 +95,10 @@ for each counted success.
 Disabling inactive scheduling on just the renderer page left the same
 delay in place. Two 68-second runs with the completion wait still in
 place missed 39 of 1,972 polls on the default policy and 79 of 1,972 on
-`.none`. This comparison rules out that policy change as a fix. It
-doesn't establish which policy is faster.
+`.none`. Changing the policy alone left the completion wait in place.
+This comparison doesn't establish which policy is faster.
 
-The fix keeps the default policy. Swift submits each socket line on the
+The fix for that wait kept the default policy. Swift submits each socket line on the
 main thread and listens for failures asynchronously. The host already
 waits for the numbered reply before issuing the next turn. The separate
 panel control stream still waits for completion. The relay test in
@@ -292,6 +292,34 @@ The candidate also ran the 29-session changed-label schedule above for
 The first cold-start request timed out during setup. All 1,508 measured
 requests returned both strings in budget, with p99 54.4 ms and maximum
 78.2 ms. The daemon and helper PIDs remained stable.
+
+## Suspension between socket replies
+
+With the completion wait gone and terminal observations off main,
+the detached renderer still served 29 live sessions on v1.313.0.
+In a 15-second sample, 98 of 1,503 main-thread samples were in
+WebKit preparing to suspend and asking RunningBoard how much time
+remained. That synchronous call can delay the next socket turn.
+
+On macOS 14 and later the socket owner uses normal scheduling
+(`.none`) even when detached. The panel opener keeps WebKit's default.
+In a private echo with no viewers, switching only this preference
+removed the prepare-to-suspend calls from the sample. Across 891
+echoes per setting, p99 went from 16.5 to 6.4 ms.
+
+Three private helpers then echoed concurrently for 102 seconds under
+heavy load, observing the same ten terminal viewers. Each waited
+37 ms after a reply before sending its next request.
+
+| Build | Echoes | p99 | Over 150 ms | Maximum |
+|---|---:|---:|---:|---:|
+| v1.311.1 | 2,057 | 109.9 ms | 17 | 848.1 ms |
+| v1.313.0 | 2,091 | 70.2 ms | 14 | 719.0 ms |
+| v1.313.0 with normal scheduling | 2,156 | 64.8 ms | 9 | 584.5 ms |
+
+These are bridge round trips. The helpers do no panel painting or
+statusline drawing. The remaining misses include delays shared by
+the machine, and the sample cannot attribute an individual long wait.
 
 ## How to check a live interval
 
