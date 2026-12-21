@@ -44,7 +44,11 @@ import {
 import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import type { LaunchOwner, Settled, TestableLauncher } from "../proc/launch";
 import type { DaemonLogger } from "../utils/logger";
-import { makeBinaryWatch, type BundleStat } from "./binary-watch";
+import {
+  BUNDLE_WATCH_MS,
+  makeBinaryWatch,
+  type BundleStat,
+} from "./binary-watch";
 import { createPayloadProviders } from "./payload-providers";
 import { Pricing, type FetchPricing } from "./cache/pricing";
 import { runTeardown, type TeardownStep } from "../utils/teardown";
@@ -1081,7 +1085,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const binaryWatch = makeBinaryWatch({
     clock,
     targets: bundle.targets,
-    intervalMs: 60 * 1000,
+    intervalMs: BUNDLE_WATCH_MS,
     stat: inputs.stat,
     exit: () => exit(0),
     log,

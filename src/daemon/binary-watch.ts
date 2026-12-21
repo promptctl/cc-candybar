@@ -34,6 +34,10 @@ function sameStamp(a: Outcome<number>, b: Outcome<number>): boolean {
     : a.kind === b.kind;
 }
 
+// How often a process asks whether the bundle it runs from has changed: the
+// daemon and every feeder ask alike.
+export const BUNDLE_WATCH_MS = 60_000;
+
 export interface BinaryWatchOptions {
   // The daemon's clock.
   readonly clock: Pick<Timekeeper, "every">;

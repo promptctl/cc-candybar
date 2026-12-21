@@ -68,10 +68,10 @@ import { replayRecording } from "./renderer/replay.js";
 import { rendererPlan, sessionConfigFileOn } from "./renderer-cli.js";
 // [LAW:one-source-of-truth] Imported statically: install stages dist/index.mjs
 // as the one bundle, so no subcommand may live in a chunk beside it.
-import { museFeedPass, museFeedOptions } from "./muse-feed/index.js";
 import { runFeeder } from "./feeder/hold.js";
-import { runFeed } from "./feeder/start.js";
-import { MUSE_FEED_COMMAND } from "./agents/muse.js";
+import { FEED_COMMAND, runFeed } from "./feeder/start.js";
+import type { ShippedFeeder } from "./feeder/types.js";
+import { SHIPPED_FEEDERS } from "./feeder/shipped.js";
 import { tmuxEnvValue } from "./muse-feed/parse.js";
 
 // [LAW:one-source-of-truth] The bundle this process runs: the file this entry
@@ -156,6 +156,43 @@ function commandTable(...tables: readonly Subcommands[]): Subcommands {
       table[name] = run;
     }
   return table;
+}
+
+// Runs the feeder candybar ships for an agent, delivering through this same
+// bundle, until it ends; its exit says whether something failed.
+async function runShippedFeeder(
+  shipped: ShippedFeeder,
+  args: readonly string[],
+): Promise<void> {
+  if (args.length > 0) {
+    process.stderr.write(
+      `${shipped.command} takes no arguments: each start names the facts of its own sessions (cc-candybar ${FEED_COMMAND})\n`,
+    );
+    process.exit(2);
+  }
+  const world = commandWorld();
+  const ended = await runFeeder(world, shipped, {
+    clientEntry: RUNNING_BUNDLE,
+    clientBin: process.execPath,
+    clientPreArgs: process.execArgv,
+    launchContext: OWNER_CONTEXT,
+    tmuxEnvForPane: async (socketPath, paneId) => {
+      const run = await runTmuxAtSocket(world.launcher, socketPath, "tmux", [
+        "display-message",
+        "-p",
+        "-t",
+        paneId,
+        "#{pid}|#{session_id}",
+      ]);
+      return run.kind === "ok"
+        ? tmuxEnvValue(socketPath, run.stdout)
+        : undefined;
+    },
+  });
+  // [LAW:no-silent-failure] Said where a person who ran it can see, beside
+  // the feeder's log.
+  if (ended.failed) process.stderr.write(`${shipped.command}: ${ended.why}\n`);
+  process.exit(ended.failed ? 1 : 0);
 }
 
 const SUBCOMMANDS = commandTable(
@@ -246,46 +283,22 @@ const SUBCOMMANDS = commandTable(
     },
     // Starts the feeder candybar ships for an agent, for one of its
     // processes: what the agent's own session-start hook runs.
-    feed: async (args) => {
+    [FEED_COMMAND]: async (args) => {
       process.exit(
-        runFeed(args, { ...commandWorld(), cwd: process.cwd() }, (line) =>
+        await runFeed(args, { ...commandWorld(), cwd: process.cwd() }, (line) =>
           process.stderr.write(`${line}\n`),
         ),
       );
     },
-    // Feeds Muse sessions to the daemon from their logs, while any is live
-    // or a Muse it was started for runs (src/feeder/hold.ts).
-    [MUSE_FEED_COMMAND]: async (args) => {
-      const world = commandWorld();
-      await runFeeder(world, MUSE_FEED_COMMAND, RUNNING_BUNDLE, (log) =>
-        museFeedPass(
-          world,
-          museFeedOptions(
-            args,
-            process.cwd(),
-            world.host,
-            RUNNING_BUNDLE,
-            process.execPath,
-            process.execArgv,
-            async (socketPath, paneId) => {
-              const run = await runTmuxAtSocket(
-                world.launcher,
-                socketPath,
-                "tmux",
-                ["display-message", "-p", "-t", paneId, "#{pid}|#{session_id}"],
-              );
-              return run.kind === "ok"
-                ? tmuxEnvValue(socketPath, run.stdout)
-                : undefined;
-            },
-            OWNER_CONTEXT,
-            log,
-          ),
-        ),
-      );
-      process.exit(0);
-    },
   },
+  // [LAW:locality-or-seam] Each feeder candybar ships runs as the subcommand
+  // its row names (src/feeder/shipped.ts), so no agent is named here.
+  Object.fromEntries(
+    SHIPPED_FEEDERS.map((shipped): [string, Subcommand] => [
+      shipped.command,
+      (args) => runShippedFeeder(shipped, args),
+    ]),
+  ),
   // [LAW:one-source-of-truth] A renderer's name is its command, from the one
   // table of renderers.
   Object.fromEntries(

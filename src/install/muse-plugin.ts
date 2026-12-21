@@ -1,7 +1,7 @@
-// [LAW:locality-or-seam] What install does for Muse. Muse draws no
+// [LAW:locality-or-seam] Muse's hook (src/install/hook.ts). Muse draws no
 // statusline, so there is no command to set: install gives Muse a plugin
-// whose session-start hook starts the feeder candybar ships for Muse
-// (src/feeder/start.ts), so every Muse session is fed however it was started.
+// whose session-start hook starts the feeder candybar ships for Muse, so
+// every Muse session is fed however it was started.
 //
 // Muse's side, as muse 1.5.1 behaves: a user-scope plugin's `SessionStart`
 // hook runs once approved, at a session's start (the TUI's first prompt),
@@ -14,29 +14,25 @@
 // time it runs. Both muse commands are idempotent. A hook runs in an
 // environment of Muse's own: the home, the path, the locale, the user, the
 // shell, the terminal, the temporary directory, the proxies and Muse's own
-// plugin variables, and neither the XDG locations nor any of candybar's, so
-// the feeder the hook starts reads every location at its default.
+// plugin variables, and neither the XDG locations nor any of candybar's.
 
 import fs from "node:fs";
 import path from "node:path";
 
-import { MUSE_AGENT_ID } from "../agents/muse.js";
+import { MUSE_AGENT_DEF } from "../agents/muse.js";
+import { FEED_COMMAND } from "../feeder/start.js";
 import { museDataDir } from "../muse-feed/index.js";
 import { OWNER_CONTEXT, span, whyFailed } from "../proc/launcher.js";
 import { shellWord } from "../shell-word.js";
 import { readTextIfPresent } from "../utils/regular-text.js";
 import { PACKAGE_VERSION } from "../version.js";
-import type { Finish, InstallChanges } from "./changes.js";
+import type { InstallChanges } from "./changes.js";
+import type { AgentHook, HookInstall } from "./hook.js";
 import type { InstallWorld } from "./world.js";
 
 export const MUSE_PLUGIN_ID = "cc-candybar";
 const HOOK_SCRIPT = "hooks/feed.sh";
 const MUSE_COMMAND_MS = span(60_000);
-
-// [LAW:types-are-the-program] What giving an agent its hook came to.
-export type HookInstall =
-  | { readonly kind: "installed" }
-  | { readonly kind: "failed"; readonly reason: string };
 
 const manifest = (): string =>
   `${JSON.stringify(
@@ -68,21 +64,22 @@ const manifest = (): string =>
   )}\n`;
 
 // The staged entry is one path across upgrades, so the script stays the
-// bytes that were approved. `$PPID` is Muse, which runs the script.
+// bytes that were approved. `$PPID` is Muse, which runs the script. Muse's
+// data directory comes from Muse itself, since the hook's environment holds
+// no XDG location: the plugin's own data directory is
+// `<Muse's data directory>/plugins/data/<plugin id>`.
 const hookScript = (binPath: string): string =>
   `# cc-candybar: starts the feeder that draws this Muse session's bar.\n` +
-  `exec ${shellWord(binPath)} feed ${MUSE_AGENT_ID} --for "$PPID"\n`;
+  `exec ${shellWord(binPath)} ${FEED_COMMAND} ${MUSE_AGENT_DEF.id} --for "$PPID" --data-dir "\${MUSE_PLUGIN_DATA_DIR%/plugins/data/*}"\n`;
 
-// Writes the plugin into the install's own directory, among the install's
-// file changes, and returns the step that hands it to Muse once the files
-// stand; null on a machine without Muse. The step's failure is its value,
-// never a throw: the statusline install stands either way.
-export function musePluginStep(
+// Writes the plugin into the install's own directory and returns the step
+// that installs and approves it in Muse; null on a machine without Muse.
+function musePluginStep(
   world: InstallWorld,
   supportDir: string,
   binPath: string,
   changes: InstallChanges,
-): Finish<HookInstall> | null {
+): (() => Promise<HookInstall>) | null {
   if (!fs.existsSync(museDataDir(world.host))) return null;
   const dir = path.join(supportDir, "muse-plugin");
   for (const [file, text] of [
@@ -114,3 +111,8 @@ export function musePluginStep(
     return { kind: "installed" };
   };
 }
+
+export const MUSE_HOOK: AgentHook = {
+  agent: MUSE_AGENT_DEF,
+  step: musePluginStep,
+};

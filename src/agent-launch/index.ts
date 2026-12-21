@@ -49,7 +49,7 @@ import {
 } from "../proc/launcher.js";
 import type { Timekeeper } from "../time.js";
 import type { AgentDefinition } from "../agents/types.js";
-import { startFeeder, type FeederStart } from "../feeder/start.js";
+import { feedAgent, type AgentFeed } from "../feeder/start.js";
 
 // [LAW:effects-at-boundaries] What a launch reaches of its machine.
 export interface LaunchWorld {
@@ -72,8 +72,8 @@ export interface LaunchWorld {
   ) => () => void;
   readonly say: (line: string) => void;
   // Starts the feeder candybar ships for the agent, for its process `pid`
-  // (src/feeder/start.ts).
-  readonly feed: (agent: AgentDefinition, pid: number) => FeederStart;
+  // (src/feeder/start.ts). Total: what stops it is its refusal.
+  readonly feed: (agent: AgentDefinition, pid: number) => Promise<AgentFeed>;
   // A fresh id: the session id candybar chooses for an agent it names at
   // birth, and the launch's own.
   readonly mint: () => string;
@@ -182,7 +182,7 @@ export async function runLaunch(
   // [LAW:dataflow-not-control-flow] Every launch asks for the agent's feeder,
   // started for this process from birth; an agent with none candybar ships
   // answers so, and nothing is started.
-  const fed = world.feed(agent, started.pid);
+  const fed = await world.feed(agent, started.pid);
   const lifeline = holdLifeline(world, {
     v: PROTOCOL_VERSION,
     kind: "launch",
@@ -198,7 +198,7 @@ export async function runLaunch(
     ...(await lifeline.close()),
     ...(fed.kind === "refused"
       ? [
-          `${agent.displayName} had no feeder, so its bar drew nothing: ${fed.reason}`,
+          `${agent.displayName}'s feeder did not start, so its bar drew nothing: ${fed.reason}`,
         ]
       : []),
   ];
@@ -381,11 +381,7 @@ export function processLaunchWorld(world: World): LaunchWorld {
     },
     say: (line) => void process.stderr.write(`${line}\n`),
     feed: (agent, pid) =>
-      startFeeder(
-        { host: world.host, launcher: world.launcher, cwd: process.cwd() },
-        agent,
-        pid,
-      ),
+      feedAgent({ ...world, cwd: process.cwd() }, agent, pid),
     mint: randomUUID,
   };
 }

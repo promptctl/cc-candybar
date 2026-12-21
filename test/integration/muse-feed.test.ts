@@ -16,7 +16,8 @@ import {
 import { exits, program } from "../../src/proc/spawner-fake";
 import { fakeProbe } from "../../src/proc/process-probe-fake";
 import { OWNER_CONTEXT } from "../../src/proc/launcher";
-import { museFeedOptions, museFeedPass } from "../../src/muse-feed";
+import { museFeedPass } from "../../src/muse-feed";
+import type { FeederStart } from "../../src/feeder/types";
 import { museRecord as line } from "../helpers/muse-log";
 
 const MUSE_PID = 99840;
@@ -51,9 +52,9 @@ const sessionLog = (id: string, dir: string, ended: boolean): string =>
       : []),
   ].join("\n");
 
-// A feeder over the sessions under `root`, whose Muse process MUSE_PID runs,
-// whose passes the case runs.
-function feeder(root: string) {
+// A feeder over the sessions under `root`, whose Muse process MUSE_PID runs
+// and was started for with the config `config`, whose passes the case runs.
+function feeder(root: string, config: string | null = null) {
   const sessions = path.join(root, "sessions");
   const write = (id: string, log: string) => {
     fs.mkdirSync(path.join(sessions, "2026", "12", "20", id), {
@@ -74,7 +75,7 @@ function feeder(root: string) {
   const probe = fakeProbe();
   probe.start(MUSE_PID, null);
   const logged: string[] = [];
-  const pass = museFeedPass(
+  const looks = museFeedPass(
     {
       host: {
         env: { XDG_CACHE_HOME: path.join(root, "cache") },
@@ -86,17 +87,18 @@ function feeder(root: string) {
       clock,
     },
     {
-      sessionsRoot: sessions,
       clientEntry: "client.mjs",
       clientBin: "node",
       clientPreArgs: [],
-      configArgs: [],
-      configEnv: undefined,
       tmuxEnvForPane: async () => undefined,
       launchContext: OWNER_CONTEXT,
       log: (level, message) => void logged.push(`${level} ${message}`),
     },
   );
+  const starts: FeederStart[] = [
+    { pid: MUSE_PID, startTime: null, dataDir: root, config },
+  ];
+  const pass = (only: readonly FeederStart[] = starts) => looks(only);
   return { write, fake, logged, pass };
 }
 
@@ -106,7 +108,7 @@ test("relays only the session its process is in now, from that session's directo
     const { write, fake, pass } = feeder(root);
     write("left", sessionLog("left", "/work/before", true));
     write("current", sessionLog("current", "/work/after", false));
-    expect(await pass()).toBe(1);
+    await pass();
     await turns();
     const delivered = fake.started();
     expect(delivered).toHaveLength(1);
@@ -161,8 +163,8 @@ test("relays an ended session again once its log says it was resumed", async () 
   try {
     const { write, fake, pass } = feeder(root);
     write("current", sessionLog("current", "/work/after", true));
-    expect(await pass()).toBe(0);
-    expect(await pass()).toBe(0);
+    await pass();
+    await pass();
     await turns();
     expect(fake.started()).toHaveLength(0);
     write(
@@ -175,7 +177,7 @@ test("relays an ended session again once its log says it was resumed", async () 
         }),
       ].join("\n"),
     );
-    expect(await pass()).toBe(1);
+    await pass();
     await turns();
     expect(fake.started()).toHaveLength(1);
   } finally {
@@ -218,35 +220,38 @@ test("says once that a completion's usage could not be read", async () => {
   }
 });
 
-// [LAW:single-enforcer] Each delivery runs in its session's directory, so
-// the config the feeder was told of, by flag or by environment, reaches each
-// client by the path it names from where the feeder was started, read by
-// the rules every client's config is read by.
-test("tells each client of its config by the absolute path the feeder was told", () => {
-  const options = (args: readonly string[], env: NodeJS.ProcessEnv = {}) =>
-    museFeedOptions(
-      args,
-      "/home/me/cfg",
-      { env, home: "/home/me", tmp: "/tmp" },
-      "client.mjs",
-      "node",
-      [],
-      async () => undefined,
-      OWNER_CONTEXT,
-      () => {},
-    );
-  expect(options(["--config", "bar.json5"]).configArgs).toEqual([
-    "--config",
-    "/home/me/cfg/bar.json5",
-  ]);
-  expect(options(["--config-only=~/bar.json5"]).configArgs).toEqual([
-    "--config-only",
-    "/home/me/bar.json5",
-  ]);
-  expect(options(["--config-only="]).configArgs).toEqual(["--config-only", ""]);
-  expect(options([], { CC_CANDYBAR_CONFIG: "bar.json5" }).configEnv).toBe(
-    "/home/me/cfg/bar.json5",
-  );
-  expect(options([]).configEnv).toBeUndefined();
-  expect(() => options(["--config"])).toThrow();
+// [LAW:one-source-of-truth] Each session draws under the config its
+// process's start named, by its absolute path, whatever any other start
+// named.
+test("delivers each session under the config its process's start names", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-muse-feed-unit-"));
+  try {
+    const { write, fake, pass } = feeder(root, "/home/me/pane.json5");
+    write("current", sessionLog("current", "/work/after", false));
+    await pass();
+    await turns();
+    expect(fake.started()[0]!.options.env).toMatchObject({
+      CC_CANDYBAR_CONFIG: "/home/me/pane.json5",
+    });
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("relays no session whose process no start names, and says so once", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-muse-feed-unit-"));
+  try {
+    const { write, fake, logged, pass } = feeder(root);
+    write("current", sessionLog("current", "/work/after", false));
+    const other = [{ pid: 1, startTime: null, dataDir: root, config: null }];
+    await pass(other);
+    await pass(other);
+    await turns();
+    expect(fake.started()).toEqual([]);
+    expect(logged).toEqual([
+      `info muse-feed: session current is not relayed: its process ${MUSE_PID} is none the feeder was started for`,
+    ]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

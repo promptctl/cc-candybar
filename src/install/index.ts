@@ -33,6 +33,7 @@ import { APP_NAME, URL_SCHEME } from "../click/wire";
 import { PACKAGE_VERSION } from "../version";
 import { readClaudeSettingsText } from "../claude-settings-read";
 import {
+  INSTALL_HOOKS,
   installTargetsFor,
   planSettings,
   presentTargets,
@@ -58,7 +59,8 @@ import {
   type TargetRecording,
 } from "./record";
 import { readTextIfPresent } from "../utils/regular-text";
-import { musePluginStep, type HookInstall } from "./muse-plugin";
+import type { AgentDefinition } from "../agents/types";
+import type { HookInstall } from "./hook";
 import {
   changeInstallation,
   type Finish,
@@ -727,10 +729,13 @@ function installOptions(
 // one its flag names, and each configured statusline identifies the host
 // bundle. Without an answer, the existing record survives.
 // What an install came to: what each statusline it configured runs, and
-// whether Muse was given its hook (null where it was not asked to be).
+// what giving each agent on this machine its hook came to.
 export interface Installed {
   readonly recordings: readonly TargetRecording[];
-  readonly museHook: HookInstall | null;
+  readonly hooks: ReadonlyArray<{
+    readonly agent: AgentDefinition;
+    readonly outcome: HookInstall;
+  }>;
 }
 
 export async function install(
@@ -763,9 +768,14 @@ export async function install(
       },
     );
     const record = recordingStep(null, planned, world, changes);
-    // Muse has no statusline to set; a whole install gives it its hook.
-    const museHook =
-      alone === null ? musePluginStep(world, dir, binPath, changes) : null;
+    // A whole install gives each agent on this machine its hook; one that
+    // configures a single agent's statusline touches no other agent.
+    const hooks = (alone === null ? INSTALL_HOOKS : []).flatMap(
+      ({ agent, step }) => {
+        const finish = step(world, dir, binPath, changes);
+        return finish === null ? [] : [{ agent, finish }];
+      },
+    );
 
     const { verify, register } = await prepareInstallation(
       bundle,
@@ -795,10 +805,10 @@ export async function install(
       await verify();
       const recordings = await record();
       await register();
-      return {
-        recordings,
-        museHook: museHook === null ? null : await museHook(),
-      };
+      const given = [];
+      for (const { agent, finish } of hooks)
+        given.push({ agent, outcome: await finish() });
+      return { recordings, hooks: given };
     };
   });
 }
@@ -812,14 +822,17 @@ export async function runInstall(
   platform: NodeJS.Platform,
 ): Promise<number> {
   process.stdout.write(`Installing cc-candybar ${PACKAGE_VERSION}…\n`);
-  const { recordings, museHook } = await install(args, bundle, world, platform);
-  // [LAW:no-silent-failure] A Muse that was not given its hook draws no bar
+  const { recordings, hooks } = await install(args, bundle, world, platform);
+  // [LAW:no-silent-failure] An agent that was not given its hook draws no bar
   // for a session nobody launched from candybar.
-  if (museHook?.kind === "failed")
+  const unhooked = hooks.flatMap(({ agent, outcome }) =>
+    outcome.kind === "failed" ? [{ agent, reason: outcome.reason }] : [],
+  );
+  for (const { agent, reason } of unhooked)
     process.stderr.write(
-      `Muse was not given its hook, so a Muse session started outside candybar draws no bar: ${museHook.reason}\n`,
+      `${agent.displayName} was not given its hook, so a ${agent.displayName} session started outside candybar draws no bar: ${reason}\n`,
     );
-  const fails = recordingFails(recordings) || museHook?.kind === "failed";
+  const fails = recordingFails(recordings) || unhooked.length > 0;
 
   // [LAW:no-silent-failure] The staged runtime works either way; the verdict
   // is shown, and it never fails the install.

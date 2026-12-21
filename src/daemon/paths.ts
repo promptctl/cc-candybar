@@ -257,10 +257,29 @@ export function hostBundlePath(host: Host): string {
   return path.join(stateDir(host), HOST_BUNDLE_FILE);
 }
 
-// Where a feeder candybar ships keeps its lease, its start requests and its
-// log, by the subcommand that runs it (src/feeder/place.ts).
-export function feederDir(host: Host, command: string): string {
-  return path.join(stateDir(host), "feeders", command);
+// [LAW:one-source-of-truth] Where a feeder candybar ships keeps its lease, a
+// record of each start, and its log: beside the socket of the daemon it
+// delivers to, by the subcommand that runs it. Every start agrees on this
+// place whatever its environment, as every client agrees on the socket, so a
+// hook that runs without the person's XDG locations and a launch that runs
+// with them name one feeder (src/feeder/hold.ts).
+export interface FeederPaths {
+  // The socket's own private directory, which holds the feeder's.
+  readonly parent: string;
+  readonly lease: string;
+  readonly starts: string;
+  readonly log: string;
+}
+
+export function feederPaths(host: Host, command: string): FeederPaths {
+  const parent = path.dirname(socketPath(host));
+  const dir = path.join(parent, "feeders", command);
+  return {
+    parent,
+    lease: path.join(dir, "lease"),
+    starts: path.join(dir, "starts"),
+    log: path.join(dir, "feeder.log"),
+  };
 }
 
 // The daemon's own folder for testing its file watch: never the state

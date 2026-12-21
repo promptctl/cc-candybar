@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { type DaemonLogger } from "../utils/logger";
-import { type LeaseRead } from "./socket-lease";
-import { sameProcess, type ProcessIdentity } from "../proc/process-fingerprint";
+import { leaseNames, type LeaseRead } from "./socket-lease";
+import { type ProcessIdentity } from "../proc/process-fingerprint";
 import type { Timekeeper } from "../time";
 
 // ─── Socket ownership self-check ─────────────────────────────────────────────
@@ -115,7 +115,7 @@ export function checkOwnership(
       reason: `lease not held (${lease.kind}) — no longer the socket owner`,
     };
   }
-  if (sameProcess(lease, me) === "different") {
+  if (!leaseNames(lease, me)) {
     return {
       kind: "displaced",
       reason: `lease reassigned (names pid=${lease.pid} start=${lease.startTime}, we are pid=${me.pid} start=${me.startTime}) — a reclaimer overwrote it`,

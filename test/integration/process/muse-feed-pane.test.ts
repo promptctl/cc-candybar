@@ -16,6 +16,8 @@ import {
 import { logLines } from "../../../scripts/lib/daemon/log";
 import { atTestEnd, eventually, testDir } from "../../helpers/test-end";
 import { museRecord as line } from "../../helpers/muse-log";
+import { feederPaths } from "../../../src/daemon/paths";
+import { makeFeederDirs, recordStart } from "../../../src/feeder/starts";
 
 const run = promisify(execFile);
 const TMUX_SERVER = `ccbmuse${process.pid}`;
@@ -92,6 +94,20 @@ test("a Muse session's bar pane opens over its tmux pane", async () => {
     ].join("\n") + "\n",
   );
 
+  // The start a hook or a launch would have recorded for the pane's process,
+  // naming where its sessions are and the config they draw under.
+  const paths = feederPaths(
+    { env: daemonEnv.env, home: os.homedir(), tmp: os.tmpdir() },
+    "muse-feed",
+  );
+  makeFeederDirs(paths);
+  recordStart(paths, {
+    pid: panePid,
+    startTime: null,
+    dataDir: root,
+    config: configPath,
+  });
+
   // The feeder from source, as the daemon is run in this tier: node with
   // tsx's loader over src/index.ts (scripts/lib/daemon/process.ts).
   const tsxLoader = pathToFileURL(
@@ -104,8 +120,6 @@ test("a Muse session's bar pane opens over its tmux pane", async () => {
       tsxLoader,
       path.join(process.cwd(), "src", "index.ts"),
       "muse-feed",
-      `--sessions-root=${path.join(root, "sessions")}`,
-      `--config=${configPath}`,
     ],
     { env: daemonEnv.env, stdio: ["ignore", "pipe", "pipe"] },
   );

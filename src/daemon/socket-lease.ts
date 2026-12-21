@@ -1,6 +1,10 @@
 import fs from "node:fs";
 
-import type { Liveness, ProcessIdentity } from "../proc/process-fingerprint";
+import {
+  sameProcess,
+  type Liveness,
+  type ProcessIdentity,
+} from "../proc/process-fingerprint";
 import { publishByRename } from "../utils/atomic-write";
 
 // ─── Socket ownership lease ──────────────────────────────────────────────────
@@ -54,6 +58,14 @@ export interface LeaseRecord extends ProcessIdentity {
   version: number;
   binPath: string | undefined;
 }
+
+// [LAW:single-enforcer] Whether a lease still names `me`: one that names
+// another process does not; one with no start time to tell by is spared, as
+// a record from an older release is everywhere a process is compared.
+export const leaseNames = (
+  lease: ProcessIdentity,
+  me: ProcessIdentity,
+): boolean => sameProcess(lease, me) !== "different";
 
 // [LAW:effects-at-boundaries][LAW:dataflow-not-control-flow] The whole
 // arbitration is a fold: (raw lease read, injected liveness fold) → decision.

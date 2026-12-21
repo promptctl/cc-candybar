@@ -29,7 +29,7 @@ import {
   turns,
 } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { heldClock } from "../helpers/held-clock";
-import type { FeederStart } from "../../src/feeder/start";
+import type { AgentFeed } from "../../src/feeder/start";
 
 const HOME = "/home/person";
 // The ids the launch mints, in order: the session the agent is born as, then
@@ -60,7 +60,7 @@ function launching() {
   const minted = [SESSION, LAUNCH];
   // Each feeder start the launch asked for, and what the next one answers.
   const feeds: Array<{ agent: string; pid: number }> = [];
-  let feedAnswer: FeederStart = { kind: "started" };
+  let feedAnswer: AgentFeed = { kind: "started" };
   const world: LaunchWorld = {
     host: { env: { HOME, PATH: "/bin", GIT_DIR: "/work/.git" }, home: HOME },
     cwd: "/work",
@@ -89,7 +89,7 @@ function launching() {
     say: (line) => void said.push(line),
     feed: (agent, pid) => {
       feeds.push({ agent: agent.id, pid });
-      return feedAnswer;
+      return Promise.resolve(feedAnswer);
     },
     mint: () => minted.shift()!,
   };
@@ -97,7 +97,7 @@ function launching() {
     clock.advance(ms);
     await turns();
   };
-  const answerFeeds = (answer: FeederStart) => {
+  const answerFeeds = (answer: AgentFeed) => {
     feedAnswer = answer;
   };
   return {
@@ -197,7 +197,7 @@ describe("cc-candybar launch", () => {
     await l.advance(1000);
     expect(await exited).toBe(BAR_LOST);
     expect(l.said).toEqual([
-      "cc-candybar launch: Muse had no feeder, so its bar drew nothing: no host bundle is recorded",
+      "cc-candybar launch: Muse's feeder did not start, so its bar drew nothing: no host bundle is recorded",
     ]);
   });
 

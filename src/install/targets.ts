@@ -33,6 +33,8 @@ import { ANTIGRAVITY_AGENT_DEF } from "../agents/antigravity.js";
 import { CLAUDE_CODE_AGENT } from "../agents/claude-code.js";
 import { MUSE_AGENT_DEF } from "../agents/muse.js";
 import type { RegisteredAgentId } from "../agents/registry.js";
+import { MUSE_HOOK } from "./muse-plugin.js";
+import type { AgentHook } from "./hook.js";
 import type { AgentDefinition } from "../agents/types.js";
 import type { RecordWorld } from "./world.js";
 
@@ -220,28 +222,40 @@ export function antigravityInstallTarget(settingsFile: string): InstallTarget {
 
 // [LAW:types-are-the-program] What install does for each registered agent:
 // the statusline target it configures, or null for an agent that draws no
-// statusline (Muse is given a plugin instead, src/install/muse-plugin.ts). Keyed by the registered ids, so the compiler asks for every
-// agent's row and refuses one for an agent that is not registered. Written
-// in the order their statuslines are asked: the first that names a bundle
-// records it.
+// statusline; and the hook it gives the agent to start the feeder candybar
+// ships for it, or null for an agent whose client is its own child. Keyed by
+// the registered ids, so the compiler asks for every agent's row and refuses
+// one for an agent that is not registered. Written in the order their
+// statuslines are asked: the first that names a bundle records it.
 const AGENT_INSTALLS: {
-  readonly [Id in RegisteredAgentId]:
-    | ((world: RecordWorld) => InstallTarget)
-    | null;
+  readonly [Id in RegisteredAgentId]: {
+    readonly statusline: ((world: RecordWorld) => InstallTarget) | null;
+    readonly hook: AgentHook | null;
+  };
 } = {
-  [CLAUDE_CODE_AGENT.id]: (world) => claudeInstallTarget(world.claudeSettings),
-  [ANTIGRAVITY_AGENT_DEF.id]: (world) =>
-    antigravityInstallTarget(world.antigravitySettings),
-  [MUSE_AGENT_DEF.id]: null,
+  [CLAUDE_CODE_AGENT.id]: {
+    statusline: (world) => claudeInstallTarget(world.claudeSettings),
+    hook: null,
+  },
+  [ANTIGRAVITY_AGENT_DEF.id]: {
+    statusline: (world) => antigravityInstallTarget(world.antigravitySettings),
+    hook: null,
+  },
+  [MUSE_AGENT_DEF.id]: { statusline: null, hook: MUSE_HOOK },
 };
 
 export function installTargetsFor(
   world: RecordWorld,
 ): readonly InstallTarget[] {
-  return Object.values(AGENT_INSTALLS).flatMap((target) =>
-    target === null ? [] : [target(world)],
+  return Object.values(AGENT_INSTALLS).flatMap(({ statusline }) =>
+    statusline === null ? [] : [statusline(world)],
   );
 }
+
+// Each agent's hook.
+export const INSTALL_HOOKS: readonly AgentHook[] = Object.values(
+  AGENT_INSTALLS,
+).flatMap(({ hook }) => (hook === null ? [] : [hook]));
 
 // [LAW:effects-at-boundaries] The targets on this machine, asked of the disk
 // where install acts on them.

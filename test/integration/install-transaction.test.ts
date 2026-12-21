@@ -25,6 +25,7 @@ import { installerProbe, stagedClientOutput } from "../helpers/installer-probe";
 
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { PACKAGE_VERSION } from "../../src/version";
+import { MUSE_AGENT_DEF } from "../../src/agents/muse";
 
 async function installCommand(
   bundle: string,
@@ -633,8 +634,10 @@ describe("giving Muse its hook", () => {
   test("writes a plugin whose hook starts Muse's feeder from the staged entry, then installs and approves it", async () => {
     fs.mkdirSync(museData(), { recursive: true });
     const { world: w, commands } = asked(world().world);
-    const { museHook } = await install([], checkout("v1"), w, "darwin");
-    expect(museHook).toEqual({ kind: "installed" });
+    const { hooks } = await install([], checkout("v1"), w, "darwin");
+    expect(hooks).toEqual([
+      { agent: MUSE_AGENT_DEF, outcome: { kind: "installed" } },
+    ]);
     const manifest = JSON.parse(
       fs.readFileSync(
         path.join(pluginDir(), ".muse-plugin", "plugin.json"),
@@ -651,7 +654,9 @@ describe("giving Muse its hook", () => {
     ]);
     expect(
       fs.readFileSync(path.join(pluginDir(), "hooks", "feed.sh"), "utf8"),
-    ).toContain(`exec ${shellWord(stagedBin())} feed muse --for "$PPID"\n`);
+    ).toContain(
+      `exec ${shellWord(stagedBin())} feed muse --for "$PPID" --data-dir "\${MUSE_PLUGIN_DATA_DIR%/plugins/data/*}"\n`,
+    );
     expect(commands).toEqual([
       ["plugins", "install", pluginDir(), "--scope", "user", "--json"],
       ["plugins", "approve", "cc-candybar", "--json"],
@@ -670,19 +675,40 @@ describe("giving Muse its hook", () => {
         stderr: "no such plugin scope",
       },
     });
-    const { museHook } = await install([], checkout("v1"), w, "darwin");
-    expect(museHook).toEqual({
-      kind: "failed",
-      reason: expect.stringContaining("no such plugin scope"),
-    });
+    const { hooks } = await install([], checkout("v1"), w, "darwin");
+    expect(hooks).toEqual([
+      {
+        agent: MUSE_AGENT_DEF,
+        outcome: {
+          kind: "failed",
+          reason: expect.stringContaining("no such plugin scope"),
+        },
+      },
+    ]);
     expect(statusLineCommand()).toBe(shellWord(stagedBin()));
     expect(readHostBundle(w.host)).toEqual({ kind: "ok", value: stagedDist() });
   });
 
   test("a machine without Muse is given no plugin and asks muse nothing", async () => {
     const { world: w, commands } = asked(world().world);
-    const { museHook } = await install([], checkout("v1"), w, "darwin");
-    expect(museHook).toBeNull();
+    const { hooks } = await install([], checkout("v1"), w, "darwin");
+    expect(hooks).toEqual([]);
+    expect(commands).toEqual([]);
+    expect(fs.existsSync(pluginDir())).toBe(false);
+  });
+
+  // An install that configures one agent's statusline touches no other
+  // agent.
+  test("an install of one agent's statusline gives Muse nothing", async () => {
+    fs.mkdirSync(museData(), { recursive: true });
+    const { world: w, commands } = asked(world().world);
+    const { hooks } = await install(
+      ["--antigravity"],
+      checkout("v1"),
+      w,
+      "darwin",
+    );
+    expect(hooks).toEqual([]);
     expect(commands).toEqual([]);
     expect(fs.existsSync(pluginDir())).toBe(false);
   });

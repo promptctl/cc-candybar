@@ -117,13 +117,10 @@ export type AgentActions =
 // How the statusline client relates to the agent: spawned by the agent
 // itself, so the client's parent process is the agent's; or relayed by a
 // feeder process serving many sessions, which names each session's process
-// in the payload or not at all. `command` is the cc-candybar subcommand that
-// runs the feeder candybar ships for the agent, which candybar starts for
-// every session of it (src/feeder/start.ts); null for a feeder of its own
-// that names itself in its payload, which candybar never starts.
+// in the payload or not at all.
 export type ClientRelation =
   | { readonly kind: "child" }
-  | { readonly kind: "feeder"; readonly command: string | null };
+  | { readonly kind: "feeder" };
 
 // One transcript the today scan found.
 export interface DiscoveredTranscript {
