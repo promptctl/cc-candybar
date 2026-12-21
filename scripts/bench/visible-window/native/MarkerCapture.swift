@@ -6,10 +6,6 @@ import CoreGraphics
 
 @available(macOS 14.0, *)
 final class MarkerCapture: NSObject, SCStreamOutput, SCStreamDelegate {
-    private let sampleColors: Bool
-    init(sampleColors: Bool) {
-        self.sampleColors = sampleColors
-    }
     private var stream: SCStream?
     private var displayLink: CADisplayLink?
     private var refreshes = [Double]()
@@ -114,16 +110,6 @@ final class MarkerCapture: NSObject, SCStreamOutput, SCStreamDelegate {
             defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
             if let base = CVPixelBufferGetBaseAddress(pixels) {
                 let bytesPerRow = CVPixelBufferGetBytesPerRow(pixels)
-                if sampleColors {
-                    // Sum a rolling hash of every row in the visible strip.
-                    // This reports changes in the real window without a DOM marker.
-                    var hash: UInt32 = 2166136261
-                    for row in 0..<4 {
-                        let line = (base + row * bytesPerRow).assumingMemoryBound(to: UInt8.self)
-                        for i in 0..<(84 * 4) { hash = (hash ^ UInt32(line[i])) &* 16777619 }
-                    }
-                    event["colorHash"] = hash
-                }
                 let markerLine = (base + 2 * bytesPerRow).assumingMemoryBound(to: UInt8.self)
                 var code = 0
                 for bit in 0..<28 { code = (code << 1) | (markerLine[(3 * bit + 1) * 4] > 127 ? 1 : 0) }
@@ -134,14 +120,14 @@ final class MarkerCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 }
 
-func observeWindow(_ id: CGWindowID, sampleColors: Bool = false, displayID: UInt32? = nil) {
+func observeWindow(_ id: CGWindowID, displayID: UInt32? = nil) {
     // ScreenCaptureKit can put up a permission dialog before the first sample.
     TestDisplay.requireOptIn()
     guard #available(macOS 14.0, *) else {
         writeMessage(["kind":"captureUnavailable","reason":"Display-link capture requires macOS 14"])
         return
     }
-    let capture = MarkerCapture(sampleColors: sampleColors)
+    let capture = MarkerCapture()
     DispatchQueue.global().async {
         _ = FileHandle.standardInput.readDataToEndOfFile()
         CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {

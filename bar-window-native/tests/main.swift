@@ -22,13 +22,37 @@ do {
     expect(interrupts == 2, "The deadline ends the interrupt loop")
 }
 
-// Exercise the display decision without opening a window.
+// [LAW:effects-at-boundaries] Exercise the actual test observer with a
+// plausible viewer before it can reach terminal discovery or placement.
+do {
+    _ = try noTerminal(42, "/dev/ttys001") { _ in
+        fatalError("A test renderer emitted a terminal observation")
+    }
+    fatalError("A test renderer acquired a terminal observer")
+} catch is LocationFailure {}
+
+// The TypeScript consumer sends this same set of commands.
+let probes = try JSONDecoder().decode([Probe].self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
+expect(probes.map { $0.id } == (1...7).map(String.init), "Probe identities survive the wire")
+expect(probes.map { $0.request } == [
+    .opener("alpha", script: "return marker"), .show("alpha"), .children,
+    .acceptsInput("alpha"), .blockPaint("alpha"), .hide("alpha"), .failChild("beta")
+], "The native probe decodes every client operation")
+for invalid in [
+    #"{"id":"1","operation":"opener","marker":"alpha"}"#,
+    #"{"id":"1","operation":"failChild","marker":"alpha","script":"ignored"}"#,
+    #"{"id":"1","operation":"show"}"#,
+    #"{"id":"1","operation":"unknown"}"#
+] {
+    expect((try? JSONDecoder().decode(Probe.self, from: Data(invalid.utf8))) == nil, "Invalid probe accepted: " + invalid)
+}
+
+// Exercise the benchmark's display gate without opening a window.
 expect(!TestDisplay.isEnabled([:]), "Ordinary runs must leave the desktop alone")
-expect(!TestDisplay.isEnabled(["CI": "true", "CANDYBAR_TEST_PANEL_BINARY": "/tmp/panel",
-                               "GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted"]),
-       "Runner metadata and a prebuilt helper cannot opt in to visible tests")
+expect(!TestDisplay.isEnabled(["CI": "true", "GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted"]),
+       "Runner metadata cannot opt in to the benchmark's windows")
 expect(!TestDisplay.isEnabled(["CANDYBAR_VISIBLE_PANEL_TESTS": "0"]), "A disabled opt-in stays off")
-expect(TestDisplay.isEnabled(["CANDYBAR_VISIBLE_PANEL_TESTS": "1"]), "The local suite can open windows")
+expect(TestDisplay.isEnabled(["CANDYBAR_VISIBLE_PANEL_TESTS": "1"]), "The benchmark's exact opt-in enables its windows")
 
 let first = CGRect(x: -1000, y: 160, width: 9.5, height: 17)
 let view = CGRect(x: -1005, y: 159, width: 771, height: 410)

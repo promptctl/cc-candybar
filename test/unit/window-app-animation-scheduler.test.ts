@@ -1,4 +1,5 @@
 import {
+  animatePanel,
   nextAnimationSchedule,
   scheduleAnimation,
 } from "../../src/window-app/animation-scheduler";
@@ -40,8 +41,8 @@ test("an unscheduled deadline stops the clock", () => {
 });
 
 test("closing between the deadline and the display frame cancels the pending paint", () => {
-  const timers: (() => void)[] = [];
-  const frames: (() => void)[] = [];
+  const timers: Array<() => void> = [];
+  const frames: Array<() => void> = [];
   const cancel = scheduleAnimation(
     {
       document: { visibilityState: "visible" },
@@ -59,4 +60,39 @@ test("closing between the deadline and the display frame cancels the pending pai
   expect(frames).toHaveLength(1);
   cancel();
   expect(frames).toHaveLength(0);
+});
+
+test("a returning panel and visibility changes keep the original deadline until disposal", () => {
+  let now = 9000;
+  const document = Object.assign(new EventTarget(), {
+    visibilityState: "hidden" as const,
+  });
+  const timers = new Map<number, number>();
+  let sequence = 0;
+  const dispose = animatePanel(
+    {
+      document,
+      requestAnimationFrame() {
+        throw new Error("A hidden document cannot animate by frame");
+      },
+      cancelAnimationFrame() {},
+      setTimeout(_tick, delay) {
+        timers.set(++sequence, delay);
+        return sequence;
+      },
+      clearTimeout(id) {
+        timers.delete(id);
+      },
+    },
+    () => now,
+    10000,
+    () => undefined,
+  );
+  expect([...timers.values()]).toEqual([1000]);
+  now += 400;
+  document.dispatchEvent(new Event("visibilitychange"));
+  expect([...timers.values()]).toEqual([600]);
+  dispose();
+  document.dispatchEvent(new Event("visibilitychange"));
+  expect(timers.size).toBe(0);
 });
