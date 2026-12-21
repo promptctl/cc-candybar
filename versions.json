@@ -4,15 +4,22 @@
     {
       "version": "pr-1218",
       "ref": "refs/pull/1218/merge",
-      "sha": "ad5a08478ecfb93310853f47a3ac5cbdbce6a1df",
-      "timestamp": "2026-12-21T18:36:43.034Z",
+      "sha": "2516a004f51230de725cf04c32d3d74a55c53ea6",
+      "timestamp": "2026-12-21T18:52:33.965Z",
       "commits": [
         {
-          "sha": "ad5a08478ecfb93310853f47a3ac5cbdbce6a1df",
+          "sha": "2516a004f51230de725cf04c32d3d74a55c53ea6",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T18:34:52Z",
-          "message": "Merge d637f4c059a34b50ea77ee34c3502d1166a421a4 into 01df5786db25fcfff9289eeb811da951a890f47f\n"
+          "timestamp": "2026-12-21T18:51:01Z",
+          "message": "Merge f9050537994e9bee32ad70c0eafd281b85a64877 into 01df5786db25fcfff9289eeb811da951a890f47f\n"
+        },
+        {
+          "sha": "f9050537994e9bee32ad70c0eafd281b85a64877",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T11:50:41-07:00",
+          "message": "fix(motion): measure the current row and unify placement lifetime\n"
         },
         {
           "sha": "d637f4c059a34b50ea77ee34c3502d1166a421a4",
