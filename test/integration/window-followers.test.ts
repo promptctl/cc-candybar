@@ -5,63 +5,50 @@ import {
   reaction,
   runInAction,
 } from "mobx";
-import { parseBarWindowArgv } from "../../src/bar-window/args";
-import { SOURCE_PANE_CLOSED } from "../../src/bar-window/exit";
-import type {
-  ServerGeometry,
-  TmuxServerView,
+import {
+  readServer,
+  type ServerGeometry,
+  type TmuxServerView,
+  type ServerRead,
 } from "../../src/daemon/pane-visibility";
 import type { ObservationLoss } from "../../src/daemon/tmux-server-observer";
 import { WindowFollowers } from "../../src/daemon/window-followers";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import type { ChannelOpts, LaunchResult } from "../../src/proc/launcher";
-import { heldClock } from "../helpers/held-clock";
 import { TmuxWindow, pane as tiled, serverOf } from "../helpers/tmux-window";
 
-const OK: LaunchResult = { ok: true, stdout: "", stderr: "", exitCode: 0 };
-
-// Followers that never run: each channel ends when the test says so. The
-// host's losses and views stand in for its observer of each server.
 function followers() {
-  const clock = heldClock(new Date(0));
   const losses = observable.map<string, ObservationLoss>({}, { deep: false });
   const views = new Map<string, TmuxServerView>();
   const geometries = new Map<string, ServerGeometry>();
-  const log = jest.fn();
-  const channels: Array<{
-    opts: ChannelOpts;
-    write: jest.Mock;
-    end: jest.Mock;
-    finish: (exit?: LaunchResult) => void;
-  }> = [];
-  const launchChannel = (opts: ChannelOpts) => {
-    let finish!: (exit?: LaunchResult) => void;
-    const ended = new Promise<LaunchResult>((resolve) => {
-      finish = (exit) => resolve(exit ?? OK);
-    });
-    const write = jest.fn(),
-      end = jest.fn();
-    channels.push({ opts, write, end, finish });
-    return { pid: 10, write, end, ended };
-  };
-  const configure = jest.fn();
-  const readEarly = jest.fn();
+  const panels = new Map<string, ServerRead["panels"]>();
+  const log = jest.fn(),
+    configure = jest.fn(),
+    readEarly = jest.fn();
   const windows = new WindowFollowers(
-    { launchChannel },
-    { node: ["node"], bundle: "/test/dist/index.mjs", socket: "/host/socket" },
-    clock,
     log,
     true,
     {
       loss: (socket) => losses.get(socket),
       geometry: (socket) => geometries.get(socket) ?? null,
       view: (socket) => views.get(socket) ?? null,
+      panels: (socket) => panels.get(socket) ?? null,
       readEarly,
-    }, configure,
+    },
+    configure,
   );
+  function observe(socket: string, server: number, ...rows: string[]) {
+    const read = readServer(
+      [`B ${server}`, ...rows, "C $9 no-output", `E ${server}`].join("\t"),
+    );
+    if (read.kind !== "read") throw new Error(read.reason);
+    views.set(socket, read.view);
+    panels.set(socket, read.panels);
+    if (read.geometry.kind === "ok")
+      geometries.set(socket, read.geometry.value);
+    else geometries.delete(socket);
+    windows.tmuxMoved(socket);
+  }
   return {
-    clock,
-    channels,
     windows,
     losses,
     views,
@@ -69,11 +56,12 @@ function followers() {
     log,
     configure,
     readEarly,
+    observe,
   };
 }
 
-test("a session's panel asks for its rows before it shows, and no longer once it is reset, refused or gone", async () => {
-  const { windows, clock, channels } = followers();
+test("a session's panel asks for its rows before it shows, and no longer once it is reset, refused or gone", () => {
+  const { windows } = followers();
   const a = sessionIdOf("a"),
     b = sessionIdOf("b");
   const pane = { socket: "/tmp/tmux", pane: "%7", server: 7, truecolor: null };
@@ -100,23 +88,20 @@ test("a session's panel asks for its rows before it shows, and no longer once it
     new Map([[a, { target: { kind: "refused", reason: "No pane" } }]]),
   );
   expect(windows.rows(a)).toBe(0);
-  // Declared again, its last height reserves no rows until its panel measures.
+  // The attachment survives refusal. Its height applies again on return.
   windows.declare(new Map([[a, follow]]));
-  expect(windows.rows(a)).toBe(0);
+  expect(windows.rows(a)).toBe(3);
   windows.declare(new Map());
   expect(windows.rows(a)).toBe(0);
   // Declared again, it starts from no measurement.
   windows.declare(new Map([[a, follow]]));
   expect(windows.rows(a)).toBe(0);
-  // With no demand left, the retiring follower's exit starts no other.
   windows.declare(new Map());
-  for (const channel of channels) channel.finish();
-  await clock.settle(0);
-  await windows.close();
+  windows.close();
 });
 
-test("an answer Claude took, of another height than its last in a followed pane, reads that pane's server early once", async () => {
-  const { windows, clock, channels, readEarly } = followers();
+test("an answer Claude took, of another height than its last in a followed pane, reads that pane's server early once", () => {
+  const { windows, readEarly } = followers();
   const a = sessionIdOf("a");
   const pane = { socket: "/tmp/tmux", pane: "%7", server: 7, truecolor: null };
   const follow = { target: { kind: "pane", hint: pane } } as const;
@@ -150,8 +135,6 @@ test("an answer Claude took, of another height than its last in a followed pane,
   windows.declare(new Map());
   windows.statuslineTaken(pane, 5);
   expect(readEarly).toHaveBeenCalledTimes(2);
-  channels[0]!.finish();
-  await clock.settle(0);
   // The follower that replaces it has heard of no answer there.
   windows.declare(new Map([[a, follow]]));
   windows.statuslineTaken(pane, 14);
@@ -160,13 +143,11 @@ test("an answer Claude took, of another height than its last in a followed pane,
     'sid="a" pane=%7 rows=14 was=-',
   ]);
   windows.declare(new Map());
-  for (const channel of channels) channel.finish();
-  await clock.settle(0);
-  await windows.close();
+  windows.close();
 });
 
-test("the rows the host reads printed in a followed pane are logged once for each change of them, and the follower is told of every read", () => {
-  const { channels, windows, geometries, log } = followers();
+test("the rows the host reads printed in a followed pane are logged once for each change of them", () => {
+  const { windows, geometries, log } = followers();
   const a = sessionIdOf("a");
   const window = new TmuxWindow(tiled("%1", 40));
   const hint = {
@@ -199,16 +180,6 @@ test("the rows the host reads printed in a followed pane are logged once for eac
     ["info", 'window sid="a" pane=%1 printed none sample=-'],
     ["info", 'window sid="a" pane=%1 printed none sample=unread'],
   ]);
-  // The follower lays out from every read, changed or not.
-  expect(
-    channels[0]!.write.mock.calls.map(([line]) => JSON.parse(line)),
-  ).toEqual([
-    { kind: "tmux", footer: "40:0:40" },
-    { kind: "tmux", footer: "40:0:40" },
-    { kind: "tmux", footer: "27:0:40" },
-    { kind: "tmux", footer: "-" },
-    { kind: "tmux" },
-  ]);
 });
 
 // The server as the host reads it, with `sample` where tmux looks for the marks in
@@ -218,13 +189,16 @@ function footerOf(window: TmuxWindow, sample: string): ServerGeometry {
   return {
     ...server,
     panes: new Map(
-      [...server.panes].map(([id, place]) => [id, { ...place, footer: sample }]),
+      [...server.panes].map(([id, place]) => [
+        id,
+        { ...place, footer: sample },
+      ]),
     ),
   };
 }
 
 test("a follower logs the rows its pane prints as it starts, before any move there", () => {
-  const { channels, windows, geometries, log } = followers();
+  const { windows, geometries, log } = followers();
   const a = sessionIdOf("a");
   const window = new TmuxWindow(tiled("%1", 40));
   const hint = {
@@ -239,144 +213,22 @@ test("a follower logs the rows its pane prints as it starts, before any move the
   expect(log.mock.calls).toEqual([
     ["info", 'window sid="a" pane=%1 printed rows=14 top=26 via=poll'],
   ]);
-  // The follower lays out from the same read it logs.
-  expect(
-    channels[0]!.write.mock.calls.map(([line]) => JSON.parse(line)),
-  ).toEqual([{ kind: "tmux", footer: "27:0:40" }]);
-});
-
-test("geometry changes reuse a follower and a new session waits for the pane's prior owner to exit", async () => {
-  const { clock, channels, windows } = followers();
-  const a = sessionIdOf("a"),
-    b = sessionIdOf("b");
-  const pane = { socket: "/tmp/tmux", pane: "%73", server: 7, truecolor: null };
-  windows.declare(
-    new Map([[a, { target: { kind: "pane", hint: pane } }]]),
-  );
-  const first = channels[0]!;
-  // The follower is told the server its session's hint names, beside the pane.
-  expect(parseBarWindowArgv(first.opts.args!.slice(-4))).toEqual({
-    session: a,
-    target: { socket: pane.socket, server: pane.server, pane: pane.pane },
-  });
-  windows.declare(
-    new Map([[a, { target: { kind: "pane", hint: pane } }]]),
-  );
-  expect(channels).toHaveLength(1);
-  const source = {session:a, generation:"gen", attachment:"a-1"};
-  windows.geometry(a, {kind:"contentHeight", ...source, rows:12});
-  expect(windows.rows(a)).toBe(12);
-  expect(windows.rows(b)).toBe(0);
-  expect(JSON.parse(first.write.mock.calls[0]![0])).toEqual({kind:"contentHeight", ...source, rows:12});
-  first.opts.heard.stdout('{"kind":"issue","reason":"Needs Accessibility"}\n');
-  expect(windows.issue(a)).toBe("Needs Accessibility");
-  windows.geometry(a, {...source,kind:"panelState",state:"ready",reason:""});
-  expect(windows.visible(a)).toBe(true);
-  expect(windows.visible(b)).toBe(false);
-  windows.clickIssue(a, "Opening the link failed");
-  expect(windows.issue(a)).toBe("Opening the link failed");
-  windows.clickIssue(a, "");
-  expect(windows.issue(a)).toBe("Needs Accessibility");
-  windows.geometry(a, {...source,kind:"panelState",state:"hidden",reason:"off screen"});
-  expect(windows.visible(a)).toBe(false);
-  expect(windows.rows(a)).toBe(0);
-  // A returning page need not repeat an unchanged height. On a later
-  // return it can also close the menu before acknowledging readiness.
-  windows.geometry(a, {...source,kind:"panelState",state:"ready",reason:""});
-  expect(windows.rows(a)).toBe(12);
-  windows.geometry(a, {...source,kind:"panelState",state:"unavailable",reason:"missing grid"});
-  expect(windows.rows(a)).toBe(0);
-  windows.geometry(a, {...source,kind:"contentHeight",rows:1});
-  expect(windows.rows(a)).toBe(0);
-  windows.geometry(a, {...source,kind:"panelState",state:"ready",reason:""});
-  expect(windows.rows(a)).toBe(1);
-  // A blank line on stderr says nothing, so the reason it gave stands.
-  first.opts.heard.stderr("\n");
-  expect(windows.issue(a)).toBe("Needs Accessibility");
-  // Following again, it has no issue left to say.
-  first.opts.heard.stdout(FOLLOWING);
-  expect(windows.issue(a)).toBe("");
-  first.opts.heard.stdout('{"kind":"issue","reason":"Needs Accessibility"}\n');
-  windows.declare(
-    new Map([[b, { target: { kind: "pane", hint: pane } }]]),
-  );
-  expect(windows.rows(a)).toBe(0);
-  expect(windows.rows(b)).toBe(0);
-  expect(first.end).toHaveBeenCalledTimes(1);
-  expect(channels).toHaveLength(1);
-  expect(windows.issue(a)).toBe("");
-  first.finish();
-  await clock.settle(0);
-  expect(channels).toHaveLength(2);
-  expect(channels[1]!.opts.args).toContain(b);
-  channels[1]!.finish({
-    ok: false,
-    reason: "non-zero",
-    exitCode: SOURCE_PANE_CLOSED,
-    stdout: "",
-    stderr: "",
-    signal: null,
-  });
-  await clock.settle(0);
-  windows.declare(
-    new Map([[b, { target: { kind: "pane", hint: pane } }]]),
-  );
-  await clock.settle(6000);
-  expect(channels).toHaveLength(2);
-  expect(windows.issue(b)).toBe("Claude's tmux pane closed");
-  windows.declare(
-    new Map([
-      [
-        b,
-        {
-          target: { kind: "pane", hint: { ...pane, pane: "%74" } },
-        },
-      ],
-    ]),
-  );
-  expect(channels).toHaveLength(3);
-  const closed = windows.close();
-  expect(channels[2]!.end).toHaveBeenCalledTimes(1);
-  channels[2]!.finish();
-  await closed;
-});
-
-test("a followed session's server is observed by the host, and a layout change there reaches only that server's followers", () => {
-  const { channels, windows } = followers();
-  const a = sessionIdOf("a"),
-    b = sessionIdOf("b"),
-    c = sessionIdOf("c");
-  const one = { socket: "/tmp/one", pane: "%1", server: 7, truecolor: null };
-  const two = { socket: "/tmp/two", pane: "%2", server: 7, truecolor: null };
-  windows.declare(
-    new Map([
-      [a, { target: { kind: "pane", hint: one } }],
-      [b, { target: { kind: "pane", hint: two } }],
-      [c, { target: { kind: "refused", reason: "not in tmux" } }],
-    ]),
-  );
-  expect([...windows.sockets()]).toEqual(["/tmp/one", "/tmp/two"]);
-  expect(windows.issue(c)).toBe("not in tmux");
-  for (const { write } of channels) write.mockClear();
-  windows.tmuxMoved("/tmp/one");
-  const [first, second] = channels;
-  expect(first!.opts.args).toContain("/tmp/one");
-  expect(first!.write.mock.calls).toEqual([['{"kind":"tmux"}\n']]);
-  expect(second!.write).not.toHaveBeenCalled();
-  windows.declare(new Map());
-  expect([...windows.sockets()]).toEqual([]);
-  expect(windows.issue(c)).toBe("");
 });
 
 test("a lost observer of the session's server shows while the host holds the loss, whatever the follower says", () => {
-  const { channels, windows, losses, log } = followers();
+  const { windows, losses, log } = followers();
   const a = sessionIdOf("a");
   const pane = { socket: "/tmp/one", pane: "%1", server: 7, truecolor: null };
   windows.declare(new Map([[a, { target: { kind: "pane", hint: pane } }]]));
   const said = (reason: string) =>
-    channels[0]!.opts.heard.stdout(
-      JSON.stringify({ kind: "issue", reason }) + "\n",
-    );
+    windows.geometry(a, {
+      session: a,
+      generation: "1",
+      attachment: "a",
+      kind: "panelState",
+      state: reason ? "unavailable" : "hidden",
+      reason,
+    });
   // What draws the bar reads the issue and follows it.
   const seen: string[] = [];
   const stop = autorun(() => seen.push(windows.issue(a)));
@@ -398,13 +250,18 @@ test("a lost observer of the session's server shows while the host holds the los
 });
 
 test("the host's defect in reading the session's server stays off the bar, whose issue is the follower's", () => {
-  const { channels, windows, losses, log } = followers();
+  const { windows, losses, log } = followers();
   const a = sessionIdOf("a");
   const pane = { socket: "/tmp/one", pane: "%1", server: 7, truecolor: null };
   windows.declare(new Map([[a, { target: { kind: "pane", hint: pane } }]]));
-  channels[0]!.opts.heard.stdout(
-    JSON.stringify({ kind: "issue", reason: "Needs Accessibility" }) + "\n",
-  );
+  windows.geometry(a, {
+    session: a,
+    generation: "1",
+    attachment: "a",
+    kind: "panelState",
+    state: "unavailable",
+    reason: "Needs Accessibility",
+  });
   runInAction(() =>
     losses.set("/tmp/one", {
       kind: "defect",
@@ -416,15 +273,6 @@ test("the host's defect in reading the session's server stays off the bar, whose
     ["info", 'window sid="a" pane=%1 printed none sample=unread'],
     ["warn", `window sid="a" Needs Accessibility`],
   ]);
-});
-
-test("a follower's status line is read through its one parser", () => {
-  const { channels, windows } = followers();
-  const a = sessionIdOf("a");
-  const pane = { socket: "/tmp/one", pane: "%1", server: 7, truecolor: null };
-  windows.declare(new Map([[a, { target: { kind: "pane", hint: pane } }]]));
-  channels[0]!.opts.heard.stdout('{"kind":"issue","reason":7}\n');
-  expect(windows.issue(a)).toBe("Error: Invalid window follower status");
 });
 
 test("the servers followers lay out on are observable, so the host observes them whatever changed a demand", () => {
@@ -477,136 +325,162 @@ test("a demand for one session re-derives no other session's issue", () => {
   stop();
 });
 
-const CLOSED: LaunchResult = {
-  ok: false,
-  reason: "non-zero",
-  exitCode: SOURCE_PANE_CLOSED,
-  stdout: "",
-  stderr: "",
-  signal: null,
+const pane = { socket: "/one", server: 7, pane: "%7", truecolor: null };
+const session = sessionIdOf("one");
+const attachment = { session, generation: "g", attachment: "a" };
+const client = { pid: 20, tty: "/dev/ttys2" };
+const active = {
+  kind: "panelAvailability",
+  ...attachment,
+  availability: { ...client, state: "visible", columns: 90, rows: 30 },
+} as const;
+const content = { ...attachment, kind: "contentHeight", rows: 2 } as const;
+const clientRows = [
+  "C $2 terminal",
+  "K /dev/ttys2|20|$2|@1|0|7|3|top|2|42",
+  "K /dev/ttys3|30|$3|@1|0|0|0|bottom|off|43",
+];
+const panes = [
+  "W @1|b25d,87x24,0,0{7x24,0,0,7,79x24,8,0,8}|",
+  "P %7 $1 1 0 1 1 10 /dev/ttys1",
+  "L %7|$1|@1|7|0|7|24|0|1|1|",
+  "R %7 22:0:23",
+  "P %8 $1 1 0 0 1 11 /dev/ttys4",
+  "L %8|$1|@1|15|0|72|24|0|0|1|",
+  "R %8 18:0:19",
+];
+const demand = (hint = pane) =>
+  new Map([[session, { target: { kind: "pane", hint } } as const]]);
+const inset = {
+  kind: "layout",
+  placement: "inset",
+  ...client,
+  column: 0,
+  row: 20,
+  width: 7,
+  height: 2,
 };
-const CRASHED: LaunchResult = { ...CLOSED, exitCode: 1 };
-const FOLLOWING = '{"kind":"following"}\n';
-const read = (panes: Record<string, number | null>): TmuxServerView => ({
-  serverPid: 7,
-  panes: new Map(
-    Object.entries(panes).map(([id, pid]) => [
-      id,
-      {
-        shown: true,
-        zoomed: false,
-        mouse: false,
-        process: pid === null ? null : { pid, tty: "/dev/ttys001" },
-      },
-    ]),
-  ),
+const hidden = { kind: "layout", placement: "hidden" };
+
+test("one attachment keeps its measured client on a pane change, and a fresh attachment gets its own measurements", () => {
+  const { windows, observe, configure } = followers();
+  windows.declare(demand());
+  windows.geometry(session, content);
+  observe(pane.socket, 7, ...panes, ...clientRows);
+  expect(configure).toHaveBeenCalledWith(session, {
+    kind: "clients",
+    clients: [{ pid: 30, tty: "/dev/ttys3" }, client],
+  });
+  windows.geometry(session, active);
+  expect(configure).toHaveBeenLastCalledWith(session, inset);
+  windows.geometry(session, {
+    ...attachment,
+    kind: "panelState",
+    state: "ready",
+    reason: "",
+  });
+  expect(windows.visible(session)).toBe(true);
+  windows.declare(demand({ ...pane, pane: "%8" }));
+  expect(configure).toHaveBeenLastCalledWith(session, {
+    ...inset,
+    column: 8,
+    row: 16,
+    width: 72,
+  });
+  configure.mockClear();
+  windows.declare(demand({ ...pane, pane: "%8" }));
+  windows.tmuxMoved("/other");
+  expect(configure).not.toHaveBeenCalled();
+  windows.reset(session);
+  expect(configure).toHaveBeenCalledWith(
+    session,
+    expect.objectContaining({
+      kind: "clients",
+      clients: expect.arrayContaining([client]),
+    }),
+  );
+  expect(configure).toHaveBeenLastCalledWith(session, hidden);
+  windows.geometry(session, content);
+  expect(configure).toHaveBeenLastCalledWith(session, hidden);
+  windows.geometry(session, active);
+  expect(configure).toHaveBeenLastCalledWith(session, {
+    ...inset,
+    column: 8,
+    row: 16,
+    width: 72,
+  });
 });
 
-test("a follower's report that Claude's pane closed parks its session until the session speaks from that pane while the host reads a process in it", async () => {
-  const { clock, channels, windows, views } = followers();
-  const a = sessionIdOf("a");
-  const pane = { socket: "/tmp/one", pane: "%1", server: 7, truecolor: null };
-  windows.declare(new Map([[a, { target: { kind: "pane", hint: pane } }]]));
-  channels[0]!.opts.heard.stdout(FOLLOWING);
-  channels[0]!.finish(CLOSED);
-  await clock.settle(0);
-  expect(windows.issue(a)).toBe("Claude's tmux pane closed");
-  // However long it waits, a server at the socket, which can be a new one
-  // reusing the pane id, lifts nothing on its own.
-  views.set(pane.socket, read({ "%1": 40 }));
-  await clock.settle(60_000);
-  expect(channels).toHaveLength(1);
-  // Word naming another pane, or from another session, is not this one's.
-  windows.heardFrom(a, { ...pane, pane: "%2" });
-  windows.heardFrom(a, { ...pane, socket: "/tmp/two" });
-  windows.heardFrom(sessionIdOf("b"), pane);
-  // Word while the host reads no process in the pane starts nothing that
-  // could only find it empty.
-  views.set(pane.socket, read({ "%1": null }));
-  windows.heardFrom(a, pane);
-  views.delete(pane.socket);
-  windows.heardFrom(a, pane);
-  await clock.settle(60_000);
-  expect(channels).toHaveLength(1);
-  // The session's word lifts the park through the restart wait, which
-  // further word neither shortens nor repeats.
-  views.set(pane.socket, read({ "%1": 40 }));
-  windows.heardFrom(a, pane);
-  windows.heardFrom(a, pane);
-  await clock.settle(4999);
-  expect(channels).toHaveLength(1);
-  await clock.settle(1);
-  expect(channels).toHaveLength(2);
-  // A follower that never found the pane makes the next wait longer.
-  channels[1]!.finish(CLOSED);
-  await clock.settle(0);
-  windows.heardFrom(a, pane);
-  await clock.settle(9999);
-  expect(channels).toHaveLength(2);
-  await clock.settle(1);
-  expect(channels).toHaveLength(3);
-  const ended = windows.close();
-  channels[2]!.finish();
-  await ended;
+test("a lost or unreadable snapshot hides placement and a fresh reading restores it without reusing stale measurements", () => {
+  const { windows, observe, configure, views } = followers();
+  observe(pane.socket, 7, ...panes, ...clientRows);
+  windows.declare(demand());
+  windows.geometry(session, content);
+  windows.geometry(session, active);
+  expect(configure).toHaveBeenLastCalledWith(session, inset);
+  views.clear();
+  windows.tmuxMoved(pane.socket);
+  expect(configure).toHaveBeenLastCalledWith(session, hidden);
+  observe(pane.socket, 7, ...panes, ...clientRows);
+  expect(configure).toHaveBeenLastCalledWith(
+    session,
+    expect.objectContaining({ kind: "clients" }),
+  );
+  windows.geometry(session, active);
+  expect(configure).toHaveBeenLastCalledWith(session, inset);
+  observe(pane.socket, 7, ...panes, "K bad|42");
+  expect(configure).toHaveBeenLastCalledWith(session, hidden);
+  windows.geometry(session, {
+    ...attachment,
+    kind: "panelState",
+    state: "hidden",
+    reason: "",
+  });
+  expect(windows.issue(session)).toMatch(/incomplete client/);
+  observe(pane.socket, 7, ...panes, ...clientRows);
+  windows.geometry(session, active);
+  expect(windows.issue(session)).toBe("");
+  expect(configure).toHaveBeenLastCalledWith(session, inset);
 });
 
-test("a session's followers that keep ending without finding Claude's pane start again later each time, and promptly once one finds it", async () => {
-  const { clock, channels, windows } = followers();
-  const a = sessionIdOf("a");
-  const pane = { socket: "/tmp/one", pane: "%1", server: 7, truecolor: null };
-  windows.declare(new Map([[a, { target: { kind: "pane", hint: pane } }]]));
-  const waits: number[] = [];
-  for (let i = 0; i < 6; i++) {
-    channels.at(-1)!.finish(CRASHED);
-    await clock.settle(0);
-    const before = channels.length;
-    // Bounded past the longest wait, so a follower that never starts fails.
-    let waited = 0;
-    while (channels.length === before && waited <= 60_000) {
-      await clock.settle(1000);
-      waited += 1000;
-    }
-    waits.push(waited);
-  }
-  expect(waits).toEqual([5000, 10_000, 20_000, 40_000, 60_000, 60_000]);
-  // A follower that found the pane resets the wait, whatever ended it.
-  channels.at(-1)!.opts.heard.stdout(FOLLOWING);
-  const source = {session:a, generation:"gen", attachment:"a-1"};
-  windows.geometry(a, {kind:"contentHeight", ...source, rows:12});
-  windows.geometry(a, {kind:"panelState", ...source, state:"ready", reason:""});
-  expect(windows.rows(a)).toBe(12);
-  channels.at(-1)!.finish(CRASHED);
-  await clock.settle(4999);
-  expect(channels).toHaveLength(7);
-  expect(windows.rows(a)).toBe(0);
-  await clock.settle(1);
-  expect(windows.rows(a)).toBe(12);
-  expect(channels).toHaveLength(8);
-  // A demand on another pane starts at once, owing nothing to the old one.
-  const moved = { ...pane, pane: "%2" };
-  channels.at(-1)!.finish(CRASHED);
-  await clock.settle(0);
-  windows.declare(new Map([[a, { target: { kind: "pane", hint: moved } }]]));
-  expect(channels).toHaveLength(9);
-  expect(channels.at(-1)!.opts.args).toContain("%2");
-  const ended = windows.close();
-  channels.at(-1)!.finish();
-  await ended;
+test("a new split can arrive after demand, but only its own session can reclaim a closed pane", () => {
+  const { windows, observe, configure } = followers();
+  observe(pane.socket, 7, ...clientRows);
+  windows.declare(demand());
+  windows.geometry(session, content);
+  observe(pane.socket, 7, ...panes, ...clientRows);
+  windows.geometry(session, active);
+  expect(configure).toHaveBeenLastCalledWith(session, inset);
+  observe(pane.socket, 7, ...clientRows, "P %7 $1 1 0 1 1 - /dev/ttys1");
+  expect(windows.issue(session)).toMatch(/closed/);
+  expect(windows.rows(session)).toBe(0);
+  windows.heardFrom(session, pane);
+  observe(pane.socket, 7, ...panes, ...clientRows);
+  windows.heardFrom(sessionIdOf("other"), pane);
+  windows.heardFrom(session, { ...pane, pane: "%8" });
+  expect(windows.issue(session)).toMatch(/closed/);
+  expect(configure).toHaveBeenLastCalledWith(session, hidden);
+  windows.heardFrom(session, pane);
+  windows.geometry(session, active);
+  expect(configure).toHaveBeenLastCalledWith(session, inset);
+  expect(windows.issue(session)).toBe("");
+  observe(pane.socket, 8, ...panes, ...clientRows);
+  expect(configure).toHaveBeenLastCalledWith(session, hidden);
+  expect(windows.issue(session)).toMatch(/server was replaced/);
 });
 
-test("a follower that closed for a reason of its own, a replaced server, reports that reason and not only that its pane closed", async () => {
-  const { clock, channels, windows } = followers();
-  const a = sessionIdOf("a");
-  const pane = { socket: "/tmp/one", pane: "%1", server: 7, truecolor: null };
+test("a refused target can return on the same attachment without another height report", () => {
+  const { windows, observe, configure } = followers();
+  observe(pane.socket, 7, ...panes, ...clientRows);
+  windows.declare(demand());
+  windows.geometry(session, content);
+  windows.geometry(session, active);
+  expect(configure).toHaveBeenLastCalledWith(session, inset);
   windows.declare(
-    new Map([[a, { target: { kind: "pane", hint: pane } }]]),
+    new Map([[session, { target: { kind: "refused", reason: "No pane" } }]]),
   );
-  channels[0]!.opts.heard.stdout(
-    '{"kind":"issue","reason":"tmux list-panes failed (tmux server was replaced)"}\n',
-  );
-  channels[0]!.finish(CLOSED);
-  await clock.settle(0);
-  expect(windows.issue(a)).toBe(
-    "tmux list-panes failed (tmux server was replaced)",
-  );
+  expect(windows.rows(session)).toBe(0);
+  windows.declare(demand());
+  windows.geometry(session, active);
+  expect(configure).toHaveBeenLastCalledWith(session, inset);
 });

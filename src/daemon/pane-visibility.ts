@@ -1,3 +1,4 @@
+import { readPanelView, type PanelView } from "../bar-window/layout.js";
 import { PRINTED_ROWS } from "../render/printed-statusline.js";
 import { compareStructural, observable, runInAction } from "mobx";
 import type { Timekeeper } from "../time.js";
@@ -51,8 +52,8 @@ export interface ServerRead {
   // [LAW:types-are-the-program] Where its panes are tiled, or why the read
   // could not say.
   readonly geometry: Asked<ServerGeometry>;
-  // The rows the geometry and the window followers on this server lay out
-  // from, kept whole: the host compares them between reads to wake them.
+  readonly panels: Asked<PanelView>;
+  // Only the fields that can move a panel or change strip sizing.
   readonly layout: string;
 }
 
@@ -67,9 +68,9 @@ export interface TmuxServerView {
 // are the reading client's, so each client's row is read in a session loop
 // matched on its `client_session`, which keeps the loop's client.
 export const SERVER_READ =
-  `B #{pid}\t#{S:#{W:W ${WINDOW_LAYOUT}\t#{P:P #{pane_id} #{session_id} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?pane_pid,#{pane_pid},-} #{?pane_tty,#{pane_tty},-}\tL ` +
+  `B #{pid}\t#{S:#{W:W ${WINDOW_LAYOUT}|#{?window_zoomed_flag,#{window_visible_layout},}\t#{P:P #{pane_id} #{session_id} #{window_active} #{window_zoomed_flag} #{pane_active} #{?mouse,1,0} #{?pane_pid,#{pane_pid},-} #{?pane_tty,#{pane_tty},-}\tL ` +
   PANE_LAYOUT +
-  `\tR #{pane_id} ${PRINTED_ROWS}\t}}}#{L:#{S:#{?#{==:#{session_name},#{client_session}},C #{session_id} #{?#{m:*no-output*,#{client_flags}},no-output,#{?client_control_mode,control,terminal}}\tK ${CLIENT_LAYOUT}\t,}}}E #{pid}`;
+  `\tR #{pane_id} ${PRINTED_ROWS}\t}}}#{L:#{S:#{?#{==:#{session_name},#{client_session}},C #{session_id} #{?#{m:*no-output*,#{client_flags}},no-output,#{?client_control_mode,control,terminal}}\tK ${CLIENT_LAYOUT}|#{client_activity}\t,}}}E #{pid}`;
 
 // [LAW:decomposition] Where each pane of a server is tiled, read from the
 // rows window followers lay out from. Apart from the view, so a pane that
@@ -107,8 +108,16 @@ export function readServer(
   let clients = 0;
   const rowsOfPanes: RegExpExecArray[] = [];
   const layout: string[] = [];
+  const clientRows: string[] = [];
   for (const row of rows) {
-    if (/^[LKWR] /.test(row)) {
+    if (row.startsWith("K ")) {
+      clientRows.push(row.slice(2));
+      // Activity orders candidates on the next placement. Typing alone
+      // should never move an already placed panel or wake every strip.
+      layout.push(row.replace(/\|\d+$/, ""));
+      continue;
+    }
+    if (/^[LWR] /.test(row)) {
       layout.push(row);
       continue;
     }
@@ -180,16 +189,35 @@ export function readServer(
     }),
   );
   let geometry: Asked<ServerGeometry>;
+  const visible = new Map<string, string>();
   try {
-    geometry = { kind: "ok", value: readGeometry(serverPid, layout) };
+    geometry = { kind: "ok", value: readGeometry(serverPid, layout, visible) };
   } catch (err) {
     geometry = {
       kind: "failed",
       reason: err instanceof Error ? err.message : String(err),
     };
   }
+  // [LAW:decomposition] A bad client row must not discard the server's
+  // pane ownership or the tiled geometry used for strip sizing.
+  let panels: Asked<PanelView>;
+  try {
+    panels =
+      geometry.kind === "failed"
+        ? geometry
+        : {
+            kind: "ok",
+            value: readPanelView(clientRows, visible, geometry.value.panes),
+          };
+  } catch (err) {
+    panels = {
+      kind: "failed",
+      reason: err instanceof Error ? err.message : String(err),
+    };
+  }
   return {
     kind: "read",
+    panels,
     view: { serverPid, panes },
     geometry,
     layout: layout.join("\n"),
@@ -201,6 +229,7 @@ export function readServer(
 function readGeometry(
   serverPid: number,
   rows: readonly string[],
+  visible: Map<string, string>,
 ): ServerGeometry {
   const places = new Map<string, PaneGeometry>();
   const windows = new Map<string, LayoutCell>();
@@ -217,7 +246,9 @@ function readGeometry(
       if (pane && sample) footers.set(pane, sample);
     }
     if (row.startsWith("W ")) {
-      const { window, root } = readWindowLayout(row.slice(2).split("|"));
+      const fields = row.slice(2).split("|");
+      const { window, root } = readWindowLayout(fields.slice(0, 2));
+      visible.set(window, fields[2] || fields[1]!);
       windows.set(window, root);
     }
   }
@@ -257,6 +288,7 @@ const RETRY_MAX_MS = 60_000;
 
 interface Observation {
   view: TmuxServerView | null;
+  panels: Asked<PanelView> | null;
   // What window followers were last woken for on this server.
   layout: string | null;
   // Why the last layout read could not be read, if it could not.
@@ -313,6 +345,13 @@ export class PaneVisibility {
   // The panes of the server's last read, while it is heard.
   view(socket: string): TmuxServerView | null {
     return this.servers.get(socket)?.view ?? null;
+  }
+
+  // Native panels need a current observation even when physical strips
+  // still need the last known tiled geometry during recovery.
+  panels(socket: string): Asked<PanelView> | null {
+    const held = this.servers.get(socket);
+    return held?.view ? held.panels : null;
   }
 
   // Where the server's last read tiled its panes, heard or not.
@@ -398,9 +437,8 @@ export class PaneVisibility {
     const prior = this.servers.get(socket);
     const held: Observation = {
       view: null,
-      // A new observation's first read always wakes the followers: before it
-      // came the loss's wake, after which each read whatever the server then
-      // held, which the host never saw.
+      panels: null,
+      // Always place panels again on recovery, even with identical rows.
       layout: null,
       unreadable: null,
       lostInRow: prior?.ended ? prior.lostInRow : 0,
@@ -428,8 +466,7 @@ export class PaneVisibility {
       held.client = null;
       client?.close();
       this.heard.changed(socket, null);
-      // A loss wakes the followers there once, as it begins, since each may
-      // find its server ended. A failed restart continues the same loss.
+      // Hide native panels on the first loss. A failed restart continues it.
       if (fresh) this.heard.moved(socket);
       this.retryAfter(
         socket,
@@ -450,7 +487,11 @@ export class PaneVisibility {
           // geometry is read from publishes it before the view is heard, so a
           // reader of both reads them from one read; it wakes what reads the
           // geometry alone after.
-          const moved = held.layout !== read.layout;
+          const moved =
+            held.layout !== read.layout ||
+            held.view?.serverPid !== read.view.serverPid ||
+            held.panels?.kind !== read.panels.kind;
+          held.panels = read.panels;
           if (moved) {
             held.layout = read.layout;
             const { geometry } = read;

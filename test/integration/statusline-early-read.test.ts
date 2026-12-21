@@ -8,7 +8,7 @@ import {
 import { scriptedPrograms } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import type { ReaderRenderRequest } from "../../src/daemon/foundations/protocol";
 import { daemonClock } from "../../src/host";
-import { exits, readsStdin } from "../../src/proc/spawner-fake";
+import { exits } from "../../src/proc/spawner-fake";
 import { configFlag, render, renderBody } from "../helpers/daemon-e2e";
 import { replyOf, startDaemon } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
@@ -68,7 +68,6 @@ test("a statusline Claude takes in a followed pane asks its tmux server for an e
   const observed = new Set<string>();
   const clock = daemonClock();
   const { started, spawner, launcher } = scriptedPrograms(clock);
-  spawner.program((_bin, args) => isFollower(args), readsStdin("until-end"));
   // tmux answers as the harness does for a server nobody listens on, but this
   // file answers every tmux call alike. The harness instead refuses a call that
   // names no socket loudly (test/helpers/in-worker-daemon.ts). A launcher a case
@@ -113,14 +112,7 @@ test("a statusline Claude takes in a followed pane asks its tmux server for an e
       () => observed.has(socket),
       "the follower's server observed",
     );
-    await eventually(
-      () => followers().length > 0,
-      "a window follower started for the pane",
-    );
-    expect(followers()).toHaveLength(1);
-    expect(followers()[0]!.args).toEqual(
-      expect.arrayContaining([socket, "%7"]),
-    );
+    expect(followers()).toHaveLength(0);
     expect(readEarly).not.toHaveBeenCalled();
 
     // The first answer Claude takes in the pane changes the height from none

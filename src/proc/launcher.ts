@@ -72,9 +72,6 @@ export const LAUNCH_CATEGORIES = [
   // session's pane sits, twice a second, and the pane's height when the frame's
   // changes. Never in the daemon.
   "bar-pane.tmux",
-  "bar-window.tmux",
-  "bar-window.panel",
-  "bar-window.follower",
   // Read the original launch and send the restart keystrokes on a Juiced click.
   "terminal.attach",
   // The host lifecycle of a tmux bar pane.

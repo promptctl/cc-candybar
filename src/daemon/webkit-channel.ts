@@ -6,6 +6,7 @@ import { windowHelper } from "../install/window-runtime.js";
 import {
   encodeWindow,
   windowMessageOf,
+  type GeometryCommand,
   type PanelAttachment,
   type PanelControl,
   type PanelHandoff,
@@ -24,7 +25,6 @@ import {
 
 import { backedOffMs } from "../utils/period.js";
 import type { Timekeeper } from "../time.js";
-import type { GeometryCommand } from "../bar-window/wire.js";
 export interface PanelPorts {
   reset(session: string): void;
   geometry(event: PanelGeometry): void;

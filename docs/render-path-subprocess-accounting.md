@@ -26,3 +26,21 @@ pnpm exec tsx -e 'import { LAUNCH_CATEGORIES as categories } from "./src/proc/la
 The git spawn budget suite counts git invocations for a repository read on a
 cache miss.
 [Git spawn budget tests](../test/integration/git-spawn-budget.test.ts)
+
+## What a startup count includes
+
+The managed native statusline client sends a warm poll directly to the daemon.
+If no daemon is available it can start one. On the default socket the host
+checks process start times while acquiring its lease. Those early checks and
+the launcher's orphan cleanup process are outside the daemon counters.
+On macOS the first memory check also starts before the host handles requests.
+Count service and renderer starts, early probes and descendants separately
+when measuring a cold invocation. A local backup can reach the terminal while
+the renderer is still starting. Verify the configured output and renderer
+identity before counting a fast answer.
+
+Native panel placement shares the host's existing `frames.visibility`
+connection per tmux server. Opening another session or moving its panel uses
+the same observation. The `bar-pane.tmux` category belongs to a separate
+physical strip. Git, foreground process checks and other fact reads have
+their own launch sites and can still occur during a poll.
