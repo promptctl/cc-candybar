@@ -45,6 +45,19 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
   // The page's one warning path, the engine's port and the painter's alike.
   const warn = (reason: string): void => console.warn(reason);
   const views = new Map<string, Set<(leaving?: SwitchAnimation) => void>>();
+  const listen = (
+    session: string,
+    change: (leaving?: SwitchAnimation) => void,
+  ) => {
+    const reading =
+      views.get(session) ?? new Set<(leaving?: SwitchAnimation) => void>();
+    reading.add(change);
+    views.set(session, reading);
+    return () => {
+      reading.delete(change);
+      if (!reading.size) views.delete(session);
+    };
+  };
   const engine = window.CandybarRenderer.windowEngineOf({
     send: (line) => send(line),
     monotonic: () => window.performance.now(),
@@ -58,12 +71,43 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
   });
   const send = bridge.bind({
     line: engine.receive,
-    attach(child, source, tell) {
+    // [LAW:effects-at-boundaries] A follower needs the first nonempty
+    // height before it can locate the bar. Measurement commits no picture.
+    measure(source, tell) {
+      const measure = () => {
+        let rows: number;
+        try {
+          rows = engine.view(source.session, {
+            gestures: WINDOW_GESTURES,
+            hover: null,
+          }).rows.length;
+        } catch (error) {
+          warn(String(error));
+          rows = 1; // The error row drawn by the page.
+        }
+        tell({ ...source, kind: "contentHeight", rows });
+        if (rows) stop();
+      };
+      const stop = listen(source.session, measure);
+      measure();
+      return stop;
+    },
+    attach(child, source, tell, nextPress) {
+      const events = new AbortController();
       const doc = child.document;
       doc.title = "Claude Code statusline";
       const sheet = doc.createElement("link");
       sheet.rel = "stylesheet";
       sheet.href = new URL("panel.css", document.baseURI).href;
+      // A returning child has no prior stylesheet. Wait for its first
+      // layout before native orders the picture in.
+      const styled = new Promise<void>((resolve, reject) => {
+        events.signal.addEventListener("abort", () => resolve(), {
+          once: true,
+        });
+        sheet.onload = () => resolve();
+        sheet.onerror = () => reject(new Error("Could not load panel.css"));
+      });
       doc.head.append(sheet);
       const bar = doc.createElement("main");
       const canvas = doc.createElement("canvas");
@@ -72,7 +116,6 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       doc.body.append(bar, canvas);
       const stopWake = mountPrismWake(child, canvas);
       const root = createRoot(bar);
-      let sequence = 0;
       let hover: string | null = null;
       let reportedHover: string | null = null;
       let pointer: { x: number; y: number } | undefined;
@@ -257,7 +300,6 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         reportedHover = action;
         tell({ ...source, kind: "panelPointer", action });
       };
-      const events = new AbortController();
       const on = { signal: events.signal };
       function Content({
         sample: { view, until },
@@ -365,6 +407,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       bar.addEventListener(
         "pointerdown",
         (event) => {
+          if (presence.get() !== "ready") return;
           const gesture = {
             button: event.button,
             ctrl: event.ctrlKey,
@@ -408,18 +451,22 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
               ...source,
               kind: "panelActivate",
               revision,
-              sequence: ++sequence,
+              sequence: nextPress(),
               target,
             });
         },
         on,
       );
-      const sessionViews =
-        views.get(source.session) ??
-        new Set<(leaving?: SwitchAnimation) => void>();
-      sessionViews.add(owe);
-      views.set(source.session, sessionViews);
+      const stop = listen(source.session, owe);
       return {
+        async ready() {
+          await styled;
+          if (events.signal.aborted) return;
+          await doc.fonts.load('12px "Candybar Powerline"', "\uE0B0");
+          if (events.signal.aborted) return;
+          settle();
+          remeasure();
+        },
         update(event) {
           if (event.kind === "panelHandoff") {
             const { direction } = event.handoff;
@@ -455,10 +502,10 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           stopWake();
           events.abort();
           resize.disconnect();
-          sessionViews.delete(owe);
-          if (!sessionViews.size) views.delete(source.session);
+          stop();
           paint = undefined;
           root.unmount();
+          doc.body.replaceChildren();
         },
       };
     },

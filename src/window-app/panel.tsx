@@ -102,7 +102,7 @@ window.receiveWindow = (value) => {
   if (message.kind === "frame") window.present(message);
   else if (message.kind === "metrics")
     window.metrics(message.height, message.width);
-  else peer.receive(message);
+  else return peer.receive(message);
 };
 bar.addEventListener("mousemove", (event) => {
   pointer = { x: event.clientX, y: event.clientY };

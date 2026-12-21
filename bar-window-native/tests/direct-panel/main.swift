@@ -4,7 +4,7 @@ import AppKit
 import WebKit
 
 private enum Operation: Equatable {
-    case painted, reference, close, geometry, opener, child
+    case painted, reference, close, geometry, opener, child, show, hide, children
     case placeTerminal(PlacementRequest)
 
     var rawValue: String {
@@ -15,6 +15,9 @@ private enum Operation: Equatable {
         case .geometry: return "geometry"
         case .opener: return "opener"
         case .child: return "child"
+        case .show: return "show"
+        case .hide: return "hide"
+        case .children: return "children"
         case .placeTerminal: return "placeTerminal"
         }
     }
@@ -118,6 +121,9 @@ private struct Probe: Decodable {
         case "geometry": operation = .geometry
         case "opener": operation = .opener
         case "child": operation = .child
+        case "show": operation = .show
+        case "hide": operation = .hide
+        case "children": operation = .children
         case "placeTerminal":
             guard let placement else {
                 throw DecodingError.dataCorruptedError(
@@ -182,14 +188,17 @@ private final class Driver {
     private var responseID: String?
     let terminal: TestTerminal?
     let lose: (WKWebView) -> Void
+    let display: (String, Bool, @escaping (Bool) -> Void) -> Void
     init(_ folder: URL, opener: WKWebView,
          attachedPanels: @escaping () -> [(session: String, web: WKWebView)],
+         display: @escaping (String, Bool, @escaping (Bool) -> Void) -> Void,
          terminal: TestTerminal?, lose: @escaping (WKWebView) -> Void) {
         self.folder = folder
         self.opener = opener
         self.attachedPanels = attachedPanels
         self.terminal = terminal
         self.lose = lose
+        self.display = display
     }
 
     func poll() {
@@ -208,6 +217,16 @@ private final class Driver {
                 guard let terminal else { throw LocationFailure("Missing test terminal") }
                 try terminal.place(placement)
                 finish(["value": true])
+                return
+            }
+            if probe.operation == .children {
+                finish(["value": attachedPanels().map { $0.session }.sorted()])
+                return
+            }
+            if probe.operation == .show || probe.operation == .hide {
+                display(probe.marker, probe.operation == .show) { found in
+                    self.finish(found ? ["value": true] : ["missing": true])
+                }
                 return
             }
             if probe.operation == .opener {
@@ -380,6 +399,7 @@ do {
     }
     let driver = Driver(page.deletingLastPathComponent(), opener: peer.directPanelTestOpener,
                         attachedPanels: { peer.directPanelTestChildren },
+                        display:peer.directPanelTestDisplay,
                         terminal:terminal, lose: peer.webViewWebContentProcessDidTerminate)
     let timer = Timer.scheduledTimer(withTimeInterval: 0.025, repeats: true) { _ in driver.poll() }
     withExtendedLifetime((peer,driver,timer,terminal)) { app.run() }

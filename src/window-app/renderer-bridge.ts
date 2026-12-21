@@ -7,35 +7,43 @@ import type {
 } from "../bar-window/panel-protocol.js";
 
 type Attach = Extract<PanelAttachment, { kind: "attachPanel" }>;
-type PageEvent =
-  | PanelEvent
-  | PanelInput
-  | Extract<PeerEvent, { kind: "contentHeight" }>;
+type Height = Extract<PeerEvent, { kind: "contentHeight" }>;
+type PageEvent = PanelEvent | PanelInput | Height;
 type PanelUpdate = Exclude<
   Extract<PageCommand, { attachment: string }>,
   PanelAttachment
 >;
 interface AttachedView {
+  ready(): Promise<void>;
   dispose(): void;
   update(message: PanelUpdate): void;
 }
 export interface RendererPage {
   line(text: string): void;
+  measure(source: Attach, tell: (event: Height) => void): () => void;
   attach(
     child: Window,
     source: Attach,
     tell: (event: PageEvent) => void,
+    nextPress: () => number,
   ): AttachedView;
 }
 
-// The native helper retains the owner even with no attached windows. Its
-// child WebViews can use the same renderer objects and their own DOMs.
+interface Attachment {
+  source: Attach;
+  sequence: number;
+  rows: number;
+  stopMeasuring: () => void;
+  metrics?: Extract<PanelUpdate, { kind: "panelMetrics" }>;
+  handoff?: Extract<PanelUpdate, { kind: "panelHandoff" }>;
+  document?: { child: Window; view: AttachedView };
+}
+
+// [LAW:one-source-of-truth] Placement outlives a document. The attachment
+// keeps the cell size and press sequence, never a hidden DOM or its handlers.
 export class RendererBridge {
   private renderer?: RendererPage;
-  private readonly panels = new Map<
-    string,
-    { source: Attach; child: Window; view: AttachedView }
-  >();
+  private readonly panels = new Map<string, Attachment>();
 
   get bound(): boolean {
     return this.renderer !== undefined;
@@ -51,41 +59,104 @@ export class RendererBridge {
       });
   }
 
-  receive(message: Exclude<PageCommand, { kind: "frame" | "metrics" }>): void {
-    if (!this.renderer) throw new Error("Renderer page has no engine");
-    if (message.kind === "rendererLine") {
-      this.renderer.line(message.line);
-      return;
+  private measure(panel: Attachment): void {
+    panel.stopMeasuring = this.renderer!.measure(panel.source, (event) => {
+      panel.rows = event.rows;
+      window.webkit.messageHandlers.renderer.postMessage(event);
+    });
+  }
+
+  private close(panel: Attachment): void {
+    const current = panel.document;
+    if (!current) return;
+    panel.document = undefined;
+    try {
+      current.view.dispose();
+    } finally {
+      current.child.close();
     }
-    const current = this.panels.get(message.attachment);
-    // [LAW:single-enforcer] An update and a detach name the same owner.
-    // A retired generation can do neither to a replacement panel.
-    if (message.kind !== "attachPanel") {
-      if (
-        current?.source.session !== message.session ||
-        current.source.generation !== message.generation
-      )
-        return;
-      if (message.kind !== "detachPanel") return current.view.update(message);
-      this.panels.delete(message.attachment);
-      try {
-        current.view.dispose();
-      } finally {
-        current.child.close();
-      }
-      return;
-    }
-    if (current) throw new Error("Duplicate panel attachment");
+  }
+
+  private async open(
+    panel: Attachment,
+    state: Extract<PanelUpdate, { kind: "panelState" }>,
+  ) {
     const child = window.open("about:blank", "_blank");
     if (!child) throw new Error("WebKit refused the related window");
+    panel.stopMeasuring();
     try {
-      const view = this.renderer.attach(child, message, (event) =>
-        child.webkit.messageHandlers.renderer.postMessage(event),
+      const view = this.renderer!.attach(
+        child,
+        panel.source,
+        (event) => {
+          if (event.kind === "contentHeight") panel.rows = event.rows;
+          child.webkit.messageHandlers.renderer.postMessage(event);
+        },
+        () => ++panel.sequence,
       );
-      this.panels.set(message.attachment, { source: message, child, view });
+      panel.document = { child, view };
+      if (panel.metrics) view.update(panel.metrics);
+      if (panel.handoff) {
+        view.update(panel.handoff);
+        panel.handoff = undefined;
+      }
+      view.update(state);
+      await view.ready();
     } catch (error) {
-      child.close();
+      if (panel.document?.child === child) this.close(panel);
+      else child.close();
       throw error;
     }
+  }
+
+  receive(
+    message: Exclude<PageCommand, { kind: "frame" | "metrics" }>,
+  ): void | Promise<void> {
+    if (!this.renderer) throw new Error("Renderer page has no engine");
+    if (message.kind === "rendererLine")
+      return this.renderer.line(message.line);
+    const panel = this.panels.get(message.attachment);
+    if (message.kind === "attachPanel") {
+      if (panel) throw new Error("Duplicate panel attachment");
+      const attached = {
+        source: message,
+        sequence: 0,
+        rows: 0,
+        stopMeasuring: () => {},
+      };
+      this.panels.set(message.attachment, attached);
+      this.measure(attached);
+      return;
+    }
+    if (
+      panel?.source.session !== message.session ||
+      panel.source.generation !== message.generation
+    )
+      return;
+    if (message.kind === "detachPanel") {
+      this.panels.delete(message.attachment);
+      panel.stopMeasuring();
+      this.close(panel);
+      return;
+    }
+    if (message.kind === "panelMetrics") panel.metrics = message;
+    if (message.kind === "panelHandoff" && !panel.document) {
+      if (message.handoff.direction === "web") panel.handoff = message;
+      else if (message.handoff.seed === panel.handoff?.handoff.seed)
+        panel.handoff = undefined;
+      return;
+    }
+    if (message.kind === "panelState") {
+      if (message.state === "hidden" || message.state === "unavailable") {
+        if (panel.document) {
+          this.close(panel);
+          if (!panel.rows) this.measure(panel);
+        }
+        return;
+      }
+      if (!panel.document && message.state === "covered")
+        return this.open(panel, message);
+    }
+    panel.document?.view.update(message);
   }
 }

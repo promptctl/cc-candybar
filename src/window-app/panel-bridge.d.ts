@@ -27,7 +27,7 @@ declare global {
       };
     };
     bindRenderer(renderer: RendererPage): (line: string) => void;
-    receiveWindow(message: unknown): void;
+    receiveWindow(message: unknown): void | Promise<void>;
     present(frame: PanelFrame): void;
     metrics(height: number, width: number): void;
   }

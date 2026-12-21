@@ -24,7 +24,7 @@ import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../../helpers/test-end";
 
 (process.platform === "darwin" ? test : test.skip)(
-  "direct WebKit panels suspend hidden draws and accept the displayed link in the right session",
+  "direct WebKit panels release hidden documents and accept the displayed link in the right session",
   async () => {
     const root = testDir("ccb-direct-panel-");
     const { bundle, probe } = stagePanel(
@@ -148,70 +148,43 @@ import { eventually, testDir } from "../../helpers/test-end";
     };
     try {
       await draw(a);
-      await panel(a, `state("ready"); work.empty.add("${b}"); return true;`);
+      const children = () => probe("", "", "children");
+      const show = (session: string) => probe(session, "", "show");
+      const hide = (session: string) => probe(session, "", "hide");
+      await show(a);
+      await panel(a, `work.empty.add("${b}"); return true;`);
       await draw(b);
-      // Placement is waiting on the first nonempty measurement.
-      const empty = await panel(b, `
-        work.empty.delete(marker);
-        work.changed(marker);
-        return document.querySelectorAll(".row").length;`);
-      expect(empty).toBe(0);
-      await eventually(
-        async () =>
-          (await probe(b, "return !!document.querySelector('.row')")) === true,
-        "initial rows while the panel is still hidden",
-      );
-      // An ordered-out panel with rows reads no view, however many changes
-      // reach it. Native returns it as covered, and the page draws what it
-      // missed before that report returns. A covered panel stays current; a
-      // shown one needs nothing more until the next change.
-      const away = await panel(b, `
+      await eventually(async () => (await probe(b, "return panelWork.views.has(marker)", "owner")) === true,
+        "initial measurement of the empty session");
+      expect(await children()).toEqual([a]);
+      // The first usable measurement must be possible without a child.
+      await probe(b, "panelWork.empty.delete(marker);panelWork.changed(marker);return true", "owner");
+      await eventually(() => fs.readFileSync(endpointOf(daemon.sockPath).log, "utf8").includes('panel sid="' + b + '" content rows=1'), "the first nonempty height");
+      expect(await children()).toEqual([a]);
+      const hiddenChanges = await probe(b, `
+        const work=panelWork, before=work.views.get(marker);
+        work.changed(marker);work.changed(marker);
+        return work.views.get(marker)-before;`, "owner");
+      expect(hiddenChanges).toBe(0);
+      await show(b);
+      expect(await children()).toEqual([a,b]);
+      // A returning picture keeps up with changes before it accepts input.
+      const changes = await panel(b, `
         work.holding = true;
         try {
-          const before = views();
-          work.changed(marker);
-          work.changed(marker);
-          const pendingHidden = work.held.length;
-          work.flush();
-          const hidden = views() - before;
+          const before=views();
           state("covered");
-          const returned = views() - before;
-          work.changed(marker);
-          work.changed(marker);
-          const pendingCovered = work.held.length;
+          work.changed(marker);work.changed(marker);
+          const pending=work.held.length;
           work.flush();
-          const covered = views() - before;
+          const current=views()-before;
           state("ready");
-          const shown = views() - before;
-          // Hold a live change across hide and return, then deliver it
-          // after a newer change. Only the latter is still owed.
-          work.changed(marker);
-          state("hidden");
-          work.changed(marker);
-          const gone = views() - before;
-          state("covered");
-          const caughtUp = views() - before;
-          work.changed(marker);
-          work.flush();
-          state("hidden");
-          return {pendingHidden, hidden, returned, pendingCovered, covered, shown, gone, caughtUp, settled: views() - before,
-            phase: document.querySelector("main").dataset.phase};
+          return {pending,current,shown:views()-before};
         } finally {
-          work.holding = false;
+          work.holding=false;
           work.flush();
         }`);
-      expect(away).toEqual({
-        pendingHidden: 0,
-        hidden: 0,
-        returned: 1,
-        pendingCovered: 1,
-        covered: 2,
-        shown: 2,
-        gone: 2,
-        caughtUp: 3,
-        settled: 4,
-        phase: "idle",
-      });
+      expect(changes).toEqual({pending:1,current:1,shown:1});
       // Return during an unexpired hold. Neither the return nor a change
       // in WebKit's document visibility can start a second full hold.
       const deadlines = await panel(b, `
@@ -224,7 +197,6 @@ import { eventually, testDir } from "../../helpers/test-end";
           work.holds.set(marker, 10000);
           work.changed(marker);
           state("covered");
-          state("hidden");
           time += 9000;
           state("covered");
           state("ready");
@@ -232,7 +204,6 @@ import { eventually, testDir } from "../../helpers/test-end";
           document.dispatchEvent(new Event("visibilitychange"));
           return delays;
         } finally {
-          state("hidden");
           window.setTimeout = timer;
           delete clock.now;
           work.holds.delete(marker);
@@ -294,22 +265,20 @@ import { eventually, testDir } from "../../helpers/test-end";
         () => "the modified action to arrive once in the right session",
       );
       expect(textOf(await draw(b))).toContain("untouched clean");
-      const noticed = await panel(b, "return notices()");
+      await probe(b, `${choose}.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0}));return true;`);
+      await eventually(async () => textOf(await draw(b)).includes("plain clean"),"the previous document's first press");
+      await hide(b);
+      expect(await children()).toEqual([a]);
+      const before = await probe(b, "return panelWork.views.get(marker)", "owner");
       expect(textOf(await draw(b, "returned"))).toContain("returned");
-      await eventually(
-        async () => (await panel(b, "return notices()")) !== noticed,
-        "the returned marker's change to reach the hidden panel",
-      );
-      // [LAW:no-ambient-temporal-coupling] Native orders a returning panel in
-      // once the page has drawn for it, so the first press after the return
-      // reaches the control it now shows.
+      expect(await probe(b, "return panelWork.views.get(marker)", "owner")).toEqual(before);
+      // Native must observe the current layout before accepting a press.
+      // Sequences belong to the attachment even across replacement documents.
+      await show(b);
       const revealed = await panel(b, `
-        const hidden = views();
-        state("covered");
-        state("ready");
         const accepted = !document.querySelector('[data-action=markModified]')
           .dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,button:0}));
-        return {accepted, draws:views()-hidden};`);
+        return {accepted, draws:views()-${before}};`);
       expect(revealed).toEqual({ accepted: true, draws: 1 });
       await eventually(
         async () => textOf(await draw(b)).includes("modified clean"),
@@ -326,7 +295,7 @@ import { eventually, testDir } from "../../helpers/test-end";
       );
       expect(await probe(a, "", "close")).toBe(true);
       await eventually(
-        async () => (await probe(a, scope(a))) !== previousA,
+        async () => (await probe(a, "return testAttachments.get(marker)?.attachment", "owner")) !== previousA,
         () => "a new attachment after child failure",
       );
       expect(await probe(b, scope(b))).toBe(previousB);
