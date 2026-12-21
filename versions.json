@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1222",
+      "ref": "refs/pull/1222/merge",
+      "sha": "a33b9060bf44dec5de4885ca8ad61af9ade4b598",
+      "timestamp": "2026-12-21T21:25:50.489Z",
+      "commits": [
+        {
+          "sha": "a33b9060bf44dec5de4885ca8ad61af9ade4b598",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T21:24:00Z",
+          "message": "Merge 994d7f43b0885a8d319d4daeb260e8eb68a50364 into cc734cade0d1e5cd8bf6c340c37938606c6e3e3d\n"
+        },
+        {
+          "sha": "994d7f43b0885a8d319d4daeb260e8eb68a50364",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T14:23:37-07:00",
+          "message": "fix(motion): repeat mixed launches from rest and stop exchange at first touch\n"
+        },
+        {
+          "sha": "e717f2df924a3f0d277341e63a7e8a2d11273ace",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T14:06:38-07:00",
+          "message": "feat(motion): release mixed tracers into Crosswind’s live air\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "cc734cade0d1e5cd8bf6c340c37938606c6e3e3d",
@@ -13,28 +42,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-21T21:19:14Z",
           "message": "chore(release): set `package.json` to 1.311.1\n\n## [1.311.1](https://github.com/promptctl/cc-candybar/compare/v1.311.0...v1.311.1) (2026-12-21)\n\n### Performance Improvements\n\n* **daemon:** share tmux control reads and keep commands off live polls ([#1221](https://github.com/promptctl/cc-candybar/issues/1221)) ([54bb388](https://github.com/promptctl/cc-candybar/commit/54bb3889412d85d529c11af3e403bac19b9d2b14))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1222",
-      "ref": "refs/pull/1222/merge",
-      "sha": "fe705cff08f9e1854bfbd7cdfdf9b7d75072b1c5",
-      "timestamp": "2026-12-21T21:09:39.625Z",
-      "commits": [
-        {
-          "sha": "fe705cff08f9e1854bfbd7cdfdf9b7d75072b1c5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T14:07:01-07:00",
-          "message": "Merge e527b76328f97a7f16dd9cb3502d451734e41f35 into 75b2ee2e8b6f3c35b49d20b7dc66ab5c62153888\n"
-        },
-        {
-          "sha": "e527b76328f97a7f16dd9cb3502d451734e41f35",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T14:06:38-07:00",
-          "message": "feat(motion): release mixed tracers into Crosswind’s live air\n"
         }
       ]
     }

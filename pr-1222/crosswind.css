@@ -62,8 +62,9 @@ header { margin-bottom: 10px; flex-wrap: wrap; }
 .wind { color:var(--mint); min-width:11ch; }
 .airborne { color:#faf2cf; }
 .legend {display:flex;color:var(--mute);gap:18px;font:12px var(--mono);margin:12px 0;}
-.legend span::before {content:"";display:inline-block;width:14px;height:3px;vertical-align:middle;border-radius:4px;background:oklch(87% .15 182);margin-right:6px;}
-.legend span+span::before {width:7px;height:7px;background:oklch(87% .15 30);}
+.legend i {display:inline-block;width:14px;height:3px;vertical-align:middle;border-radius:4px;margin-right:6px;}
+.legend span+span i {width:7px;height:7px;}
+.missed {color:var(--gold);}
 .reading { display:flex; flex-wrap:wrap;gap:14px; font: 12px var(--mono); }
 .reading [data-contact="true"] { color:var(--gold); }
 #strip [data-motion-run] { border-radius: 2px; }
