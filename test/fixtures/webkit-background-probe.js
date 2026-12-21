@@ -12,6 +12,20 @@ const work = {
   flush() {
     for (const deliver of this.held.splice(0)) deliver();
   },
+  // [LAW:behavior-not-structure] Compile in the page's own local script, so
+  // WebKit applies its policy rather than a native inspector's privileges.
+  async scriptPolicy() {
+    const emptyModule = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0);
+    const { instance } = await WebAssembly.instantiate(emptyModule);
+    let stringEval = "allowed";
+    try {
+      window.eval("1");
+    } catch (error) {
+      if (!(error instanceof EvalError)) throw error;
+      stringEval = "blocked";
+    }
+    return { wasm: instance instanceof WebAssembly.Instance, stringEval };
+  },
 };
 const count = (map, session) => map.set(session, (map.get(session) ?? 0) + 1);
 Object.defineProperty(window, "panelWork", { value: work });

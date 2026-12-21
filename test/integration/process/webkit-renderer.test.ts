@@ -148,6 +148,10 @@ import { eventually, testDir } from "../../helpers/test-end";
     };
     try {
       await draw(a);
+      expect(await probe(a, "return panelWork.scriptPolicy()", "owner")).toEqual({
+        wasm: true,
+        stringEval: "blocked",
+      });
       const children = () => probe("", "", "children");
       const show = (session: string) => probe(session, "", "show");
       const hide = (session: string) => probe(session, "", "hide");
