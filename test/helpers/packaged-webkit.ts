@@ -7,6 +7,7 @@ import {
   rendererAssetName,
   RUNTIME_MANIFEST,
 } from "../../src/install/renderer-asset";
+import { publishByRename } from "../../src/utils/atomic-write";
 
 export function stageBundle(root: string): string {
   const bundle = path.join(root, "dist", "index.mjs");
@@ -90,6 +91,8 @@ export function stagePanel(root: string, extraProbe = "") {
   type ProbeRequest =
     | { operation: "opener"; script: string }
     | { operation: "failChild" };
+  // A reply the caller can use: an error is thrown before one is returned.
+  type Answer = Exclude<ProbeReply, { kind: "error" }>;
   // [LAW:effects-at-boundaries] The hidden child may suspend evaluation; run JavaScript reads in the opener and pass child-realm objects explicitly.
   const openerScript = (script: string) =>
     `const opener=globalThis;const attachment=opener.testAttachments.get(marker)?.attachment;const window=Array.from(opener.testChildWindows.entries()).find(([id,child])=>!child.closed&&(id===attachment||child.document.body?.textContent.includes(marker)))?.[1];if(!window)return "__CANDYBAR_PROBE_MISSING__";const document=window.document;const webkit=window.webkit;const PointerEvent=window.PointerEvent;const MouseEvent=window.MouseEvent;const Event=window.Event;const getComputedStyle=window.getComputedStyle.bind(window);${script}`;
@@ -98,7 +101,7 @@ export function stagePanel(root: string, extraProbe = "") {
   const exchange = async (
     marker: string,
     request: ProbeRequest,
-  ): Promise<ProbeReply> => {
+  ): Promise<Answer> => {
     const id = `${process.pid}-${++probeSequence}`;
     const wire =
       request.operation === "opener"
@@ -109,10 +112,8 @@ export function stagePanel(root: string, extraProbe = "") {
             script: openerScript(request.script),
           }
         : { id, marker, operation: request.operation };
-    const requestFile = path.join(assets, "probe.json"),
-      replyFile = path.join(assets, "reply.json");
-    fs.writeFileSync(requestFile + ".new", JSON.stringify(wire));
-    fs.renameSync(requestFile + ".new", requestFile);
+    const replyFile = path.join(assets, "reply.json");
+    publishByRename(path.join(assets, "probe.json"), JSON.stringify(wire));
     let result: ProbeReply | undefined;
     await eventually(
       () => {
@@ -124,7 +125,6 @@ export function stagePanel(root: string, extraProbe = "") {
         }
         fs.unlinkSync(replyFile);
         result = received;
-        if (received.kind === "error") throw new Error(received.error);
         return true;
       },
       () => `the WebKit ${request.operation} probe to answer ${marker}`,
@@ -132,6 +132,7 @@ export function stagePanel(root: string, extraProbe = "") {
     const response = result;
     if (!response)
       throw new Error("the WebKit probe answered without a response");
+    if (response.kind === "error") throw new Error(response.error);
     return response;
   };
   // [LAW:no-ambient-temporal-coupling] The fixture answers when WebKit does,
@@ -146,33 +147,19 @@ export function stagePanel(root: string, extraProbe = "") {
           operation: "opener",
           script,
         });
-        switch (response.kind) {
-          case "error":
-            throw new Error(response.error);
-          case "missing":
-            return false;
-          case "value":
-            value = response.value;
-            return true;
-        }
-        throw new Error("the WebKit probe returned an unsupported reply case");
+        if (response.kind === "missing") return false;
+        value = response.value;
+        return true;
       },
       () => `an attached WebKit child for opener containing ${marker}`,
     );
     return value;
   };
-  // A child failure is a write, so it is sent once. A retry could fail a child attached after the caller meant this one.
-  const failChild = async (marker: string): Promise<boolean> => {
+  // A child failure is a write, so it is sent once: a retry could fail a child attached after the caller meant this one.
+  const failChild = async (marker: string): Promise<void> => {
     const response = await exchange(marker, { operation: "failChild" });
-    switch (response.kind) {
-      case "error":
-        throw new Error(response.error);
-      case "missing":
-        return false;
-      case "value":
-        return response.value === true;
-    }
-    throw new Error("the WebKit probe returned an unsupported reply case");
+    if (response.kind === "missing")
+      throw new Error(`no attached WebKit child for ${marker} to fail`);
   };
   return { bundle, failChild, probe };
 }

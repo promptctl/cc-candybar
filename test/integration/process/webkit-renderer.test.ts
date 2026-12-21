@@ -324,7 +324,7 @@ import { eventually, testDir } from "../../helpers/test-end";
         b,
         "window.originalBar=document.querySelector('main');return true",
       );
-      expect(await failChild(a)).toBe(true);
+      await failChild(a);
       await eventually(
         async () => (await probe(a, scope(a))) !== previousA,
         () => "a new attachment after child failure",

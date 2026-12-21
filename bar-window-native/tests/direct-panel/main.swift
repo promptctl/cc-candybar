@@ -3,14 +3,32 @@
 import AppKit
 import WebKit
 
-// [LAW:types-are-the-program] The probe operations the suite sends; any other name fails to decode.
-// Only an opener carries a script, and an opener without one is refused where it runs.
-private enum Operation: String, Decodable { case opener, failChild }
+// [LAW:types-are-the-program] The requests the suite sends. An opener carries the script it runs; a failure of an attached child carries none. Any other operation, or a script sent with a failure, fails to decode.
 private struct Probe: Decodable {
+    enum Request {
+        case opener(script: String)
+        case failChild
+    }
     let id: String
     let marker: String
-    let operation: Operation
-    let script: String?
+    let request: Request
+    private enum Keys: String, CodingKey { case id, marker, operation, script }
+    init(from decoder: Decoder) throws {
+        let keys = try decoder.container(keyedBy: Keys.self)
+        id = try keys.decode(String.self, forKey: .id)
+        marker = try keys.decode(String.self, forKey: .marker)
+        switch try keys.decode(String.self, forKey: .operation) {
+        case "opener":
+            request = .opener(script: try keys.decode(String.self, forKey: .script))
+        case "failChild":
+            guard !keys.contains(.script) else {
+                throw DecodingError.dataCorruptedError(forKey: .script, in: keys, debugDescription: "a failChild probe takes no script")
+            }
+            request = .failChild
+        default:
+            throw DecodingError.dataCorruptedError(forKey: .operation, in: keys, debugDescription: "unknown probe operation")
+        }
+    }
 }
 private final class Driver {
     let folder: URL
@@ -40,24 +58,24 @@ private final class Driver {
             guard responseID == probe.id else {
                 throw LocationFailure("Missing direct-panel probe ID")
             }
-            switch probe.operation {
-            case .opener: try inspectOpener(probe)
+            switch probe.request {
+            case let .opener(script): inspectOpener(probe, script: script)
             case .failChild: failChild(probe)
             }
         } catch { finish(["error": error.localizedDescription]) }
     }
 
-    // The child's WebKit content process ends here, so RendererPeer reports the child lost, as it would for a real termination.
+    // The child's WebKit content process is ended here, as a real termination would end it. RendererPeer then reports the child lost, and the page keeps running until the daemon detaches it.
     private func failChild(_ probe: Probe) {
         // [LAW:one-source-of-truth] RendererPeer owns the attached child views; select that authoritative collection by session marker.
         guard let view = attachedPanel(for: probe.marker) else {
             finish(["missing": true]); return
         }
+        // [LAW:no-silent-failure] exception: a child the peer already failed is still listed until the daemon detaches it, so this answers true for it and changes nothing. No suite probe does that, and excluding such children would change the shipped helper's source.
         lose(view)
         finish(["value": true])
     }
-    private func inspectOpener(_ probe: Probe) throws {
-        guard let script = probe.script else { throw LocationFailure("An opener probe names no script") }
+    private func inspectOpener(_ probe: Probe, script: String) {
         // [LAW:effects-at-boundaries] Run JavaScript diagnostics through RendererPeer's opener, which remains responsive while its child is hidden.
         let view = opener
         view.callAsyncJavaScript(script, arguments: ["marker": probe.marker], in: nil, in: .page) { result in
