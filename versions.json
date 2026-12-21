@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1217",
+      "ref": "refs/pull/1217/merge",
+      "sha": "f4fde2e2146461dfc69e5c4317ec144faa30b39d",
+      "timestamp": "2026-12-21T16:59:58.837Z",
+      "commits": [
+        {
+          "sha": "f4fde2e2146461dfc69e5c4317ec144faa30b39d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T09:58:24-07:00",
+          "message": "Merge 5e30c4d5425daa89f637b38d1e4627e88f800327 into 15622b841ec3fc3657a7d013e165f1f305552c9c\n"
+        },
+        {
+          "sha": "5e30c4d5425daa89f637b38d1e4627e88f800327",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T09:58:07-07:00",
+          "message": "docs(motion): trace a contribution through the physical step and presentation\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "15622b841ec3fc3657a7d013e165f1f305552c9c",
