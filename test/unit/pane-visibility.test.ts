@@ -112,16 +112,16 @@ const placed = (pane: string, top: number, rows: number, session = "$1") =>
 // each session it is linked into.
 const WINDOW = "W @1|b25d,80x23,0,0,1";
 
-test("the layout rows are kept whole, and place each pane once however many sessions link its window", () => {
+test("the layout places each pane once however many sessions link its window", () => {
   const layout = [
     placed("%1", 0, 23),
     placed("%1", 0, 23, "$2"),
     WINDOW,
     WINDOW,
-    "K /dev/ttys9|9|$1|@1|0|0|0|bottom|on",
+    "K /dev/ttys9|9|$1|@1|0|0|0|bottom|on|42",
   ];
   const read = readOf(snapshot(7, row, ...layout));
-  expect(read.layout).toBe(layout.join("\n"));
+  expect(read.layout).toBe(layout.join("\n").replace("|42", ""));
   expect(read.view).toEqual(readServerView(snapshot(7, row)));
   expect(read.geometry.kind === "ok" && read.geometry.value.panes).toEqual(
     new Map([
@@ -323,9 +323,29 @@ test("a follower is woken when its layout rows differ, not on every read", () =>
   a!.events.snapshot(snapshot(7, row, pane(90), WINDOW));
   expect(moved).toHaveBeenCalledTimes(2);
   a!.events.snapshot(
-    snapshot(7, row, pane(90), WINDOW, "K /dev/ttys9|9|$1|@1|0|4|0|bottom|on"),
+    snapshot(
+      7,
+      row,
+      pane(90),
+      WINDOW,
+      "K /dev/ttys9|9|$1|@1|0|4|0|bottom|on|42",
+    ),
   );
   expect(moved).toHaveBeenCalledTimes(3);
+  a!.events.snapshot(
+    snapshot(
+      7,
+      row,
+      pane(90),
+      WINDOW,
+      "K /dev/ttys9|9|$1|@1|0|4|0|bottom|on|43",
+    ),
+  );
+  expect(moved).toHaveBeenCalledTimes(3);
+  expect(visibility.panels("/a")).toMatchObject({
+    kind: "ok",
+    value: { clients: [{ activity: 43 }] },
+  });
 });
 
 test("a read that changes a pane's facts and its place is heard with the place it read", () => {
