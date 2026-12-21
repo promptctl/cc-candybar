@@ -55,7 +55,7 @@ export function terminalDrawing(
       return glyph.run.at;
     return undefined;
   }
-  return { ...drawing, hit, revision: frame.revision };
+  return { ...drawing, hit, revision: frame.revision, cell };
 }
 
 export function terminalProjection(
@@ -69,15 +69,15 @@ export function terminalProjection(
   const rows = fitted.map(({ runs }, row) => ({
     runs: runs.map((run, x) => ({ ...run, at: { row, run: x } })),
   }));
-  const picture = inPixels(
-    pictureOf(rows, palette(bar)),
-    ({ row, from, to }) => ({
-      x: (CLAUDE_STATUSLINE_INSET + from) * cell.width,
-      y: row * h,
-      w: (to - from) * cell.width,
-      h,
-    }),
-  );
+  // [LAW:one-source-of-truth] The picture is drawn in these colours, and the drawing
+  // reports them, so a caller that compares colours compares what was drawn.
+  const colours = palette(bar);
+  const picture = inPixels(pictureOf(rows, colours), ({ row, from, to }) => ({
+    x: (CLAUDE_STATUSLINE_INSET + from) * cell.width,
+    y: row * h,
+    w: (to - from) * cell.width,
+    h,
+  }));
   for (const line of picture.lines)
     for (const glyph of line) {
       const { text, box, run } = glyph;
@@ -100,5 +100,5 @@ export function terminalProjection(
       });
       element.append(span);
     }
-  return { element, picture };
+  return { element, picture, colours };
 }

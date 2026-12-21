@@ -5,9 +5,10 @@ import type { CheckedRenderRequest } from "../renderer-interface/request-context
 import { paneHint, type TmuxHint } from "../tmux-hint.js";
 import type { Frame, Row } from "./frame.js";
 
-// [LAW:single-enforcer] The one gate on which a request's statusline is printed
-// in a tmux pane. Whoever marks its rows there or looks for them after takes the
-// pane from here, so no other check decides it.
+// [LAW:single-enforcer] The one predicate on which a Claude statusline is taken to
+// print in a tmux pane. A frame's terminal parts, which the juiced marks use, take
+// the pane from here. An answer also needs an ANSI encoding to print there, which
+// the answer path checks, because a frame is drawn by its client.
 export const claudePane = ({
   sighting,
   hints,
@@ -72,8 +73,9 @@ export function reserveStatusline<Link>(
   minimumRows: number,
   available = Infinity,
 ): Frame<Link> {
-  // Keep both markers inside Claude's footer even if the native menu alone
-  // would overflow it. WebKit retains the full, scrollable menu.
+  // [LAW:dataflow-not-control-flow] exception: with no room in Claude's footer
+  // there is no bound to clip to, so the frame is left to Claude. WebKit keeps the
+  // full, scrollable menu either way.
   if (available < 1) return frame;
   // [LAW:one-source-of-truth] Claude clips its footer's bottom, so these are
   // the rows it shows of a taller frame on its own, and the ones WebKit shows

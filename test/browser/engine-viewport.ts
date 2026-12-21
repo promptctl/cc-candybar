@@ -3,7 +3,10 @@ import { graphical } from "../../src/window-app/impact.js";
 import { viewportOf } from "../../src/window-app/geometry.js";
 import type { PanelRow } from "../../src/render/picture.js";
 import type { CanvasDocument } from "../../src/window-app/paint.js";
-import type { RendererBridge, RendererPage } from "../../src/window-app/renderer-bridge.js";
+import type {
+  RendererBridge,
+  RendererPage,
+} from "../../src/window-app/renderer-bridge.js";
 import type {
   PanelView,
   WindowEngine,
@@ -86,7 +89,11 @@ function viewOf(current: readonly PanelRow[]): PanelView {
 // a browser's is. The engine arms the next query inside that delivery, so a second
 // move reaches a listener only if the engine re-armed it.
 interface ResolutionQuery {
-  addEventListener(type: string, listener: () => void, options?: { once?: boolean }): void;
+  addEventListener(
+    type: string,
+    listener: () => void,
+    options?: { once?: boolean },
+  ): void;
   fire(): void;
 }
 
@@ -122,7 +129,11 @@ async function measure(): Promise<string> {
   let rows: PanelRow[] = Array.from({ length: ROWS }, (_, index) =>
     line(
       `row ${index}`,
-      index === POINTER_ROW ? "first" : index === SCROLLED_ROW ? "second" : undefined,
+      index === POINTER_ROW
+        ? "first"
+        : index === SCROLLED_ROW
+          ? "second"
+          : undefined,
     ),
   );
   // Holders, so the engine's callbacks fill them and narrowing does not hide that.
@@ -132,7 +143,9 @@ async function measure(): Promise<string> {
     seen.ports = ports;
     return engine;
   };
-  Object.defineProperty(window, "CandybarRenderer", { value: { windowEngineOf } });
+  Object.defineProperty(window, "CandybarRenderer", {
+    value: { windowEngineOf },
+  });
 
   // The bridge binds the page. The probe attaches the child itself, in place of
   // the related window the page would open.
@@ -171,7 +184,10 @@ async function measure(): Promise<string> {
   // display itself: the ratio changes, and the query armed for the old ratio fires.
   // The engine arms its first query when it attaches, so the wrap goes in first.
   let ratio = 1;
-  Object.defineProperty(child, "devicePixelRatio", { configurable: true, get: () => ratio });
+  Object.defineProperty(child, "devicePixelRatio", {
+    configurable: true,
+    get: () => ratio,
+  });
   const armed: ResolutionQuery[] = [];
   const matchMedia = child.matchMedia.bind(child);
   child.matchMedia = (media: string) => {
@@ -194,36 +210,68 @@ async function measure(): Promise<string> {
   const panel = page.attach(child, source, tell);
   // The controls the host has been told lie under the pointer, in order.
   const reports = () =>
-    told.flatMap((event) => (event.kind === "panelPointer" ? [event.action] : []));
+    told.flatMap((event) =>
+      event.kind === "panelPointer" ? [event.action] : [],
+    );
 
-  // [LAW:no-ambient-temporal-coupling] Each wait below ends on what the browser
-  // reports, or on rendering updates. A frame callback runs before the observers
-  // that update raised, so a wait for an observer's effect takes one more update.
-  await nextFrame();
-  panel.update({ ...source, kind: "panelMetrics", metrics: { height: CELL, width: CELL_WIDTH } });
-  await nextFrame();
+  // [LAW:no-ambient-temporal-coupling] Each wait ends on what the page does. A wait
+  // for something the page must not do (a canvas asked for, a report sent) takes one
+  // rendering update after its event, so a late request would show.
   const sheet = need(
     doc.querySelector<HTMLLinkElement>('link[rel="stylesheet"]'),
     "panel stylesheet",
   );
   await until("the panel's stylesheet to load", () => sheet.sheet !== null);
-  await nextFrame();
-  // The panel is on screen. Its state change installs the palette, which asks
-  // for its two named layers.
-  panel.update({ ...source, kind: "panelState", state: "ready", reason: "on screen" });
-  await nextFrame();
-  await nextFrame();
+  const bar = need(doc.querySelector("main"), "bar");
+  panel.update({
+    ...source,
+    kind: "panelMetrics",
+    metrics: { height: CELL, width: CELL_WIDTH },
+  });
+  await until(
+    "the bar to take the cell's line height",
+    () => bar.style.lineHeight === `${CELL}px`,
+  );
+  // The panel is on screen. Its state change installs the palette, which asks for
+  // its two named layers. A late load of the sheet or of the fonts measures again and
+  // asks once more, so the page has settled when its requests hold still for two
+  // rendering updates.
+  panel.update({
+    ...source,
+    kind: "panelState",
+    state: "ready",
+    reason: "on screen",
+  });
+  let held = -1;
+  let still = 0;
+  await until("the palette's two named layers to settle", () => {
+    if (
+      !requests.includes("candybar-ink") ||
+      !requests.includes("candybar-paper")
+    )
+      return false;
+    still = requests.length === held ? still + 1 : 0;
+    held = requests.length;
+    return still >= 2;
+  });
   const initial = [...requests];
 
-  const bar = need(doc.querySelector("main"), "bar");
   const box = (): [number, number] => [bar.clientWidth, bar.clientHeight];
   const rowRun = (row: number) =>
-    need(doc.querySelector(`[data-row="${row}"] [data-run]`), `run of row ${row}`);
+    need(
+      doc.querySelector(`[data-row="${row}"] [data-run]`),
+      `run of row ${row}`,
+    );
   const pointAt = (element: Element) => {
     const { left, top, width, height } = element.getBoundingClientRect();
-    return { clientX: left + width / 2, clientY: top + height / 2, bubbles: true };
+    return {
+      clientX: left + width / 2,
+      clientY: top + height / 2,
+      bubbles: true,
+    };
   };
-  bar.dispatchEvent(new PointerEvent("pointermove", pointAt(rowRun(POINTER_ROW))));
+  const pointed = pointAt(rowRun(POINTER_ROW));
+  bar.dispatchEvent(new PointerEvent("pointermove", pointed));
   const hovered = reports();
 
   // [LAW:one-source-of-truth] A switch's copy is measured from the viewport and
@@ -245,9 +293,13 @@ async function measure(): Promise<string> {
   const body = doc.body;
   const requestsBeforeScroll = requests.length;
   let scrolled = false;
-  body.addEventListener("scroll", () => {
-    scrolled = true;
-  }, { once: true });
+  body.addEventListener(
+    "scroll",
+    () => {
+      scrolled = true;
+    },
+    { once: true },
+  );
   body.scrollTop = SCROLLED_ROW * CELL;
   await until("the body to scroll", () => scrolled);
   await nextFrame();
@@ -262,9 +314,13 @@ async function measure(): Promise<string> {
   const requestsBeforeResize = requests.length;
   const boxBeforeResize = box();
   let resized = false;
-  child.addEventListener("resize", () => {
-    resized = true;
-  }, { once: true });
+  child.addEventListener(
+    "resize",
+    () => {
+      resized = true;
+    },
+    { once: true },
+  );
   frame.style.height = `${TALL}px`;
   await until("the viewport to resize", () => resized);
   await nextFrame();
@@ -274,25 +330,39 @@ async function measure(): Promise<string> {
   };
 
   // A change to the bar's rows asks for its canvases again.
-  rows = rows.map((row, index) => (index === CHANGED_ROW ? line(`row ${index} changed`) : row));
+  rows = rows.map((row, index) =>
+    index === CHANGED_ROW ? line(`row ${index} changed`) : row,
+  );
   const requestsBeforeContent = requests.length;
   need(seen.ports, "engine ports").changed(SESSION);
-  await until("the bar to repaint its changed row", () => requests.length > requestsBeforeContent);
+  await until(
+    "the bar to repaint its changed row",
+    () => requests.length > requestsBeforeContent,
+  );
   const content = {
     requests: [requestsBeforeContent, requests.length],
-    text: need(doc.querySelector(`[data-row="${CHANGED_ROW}"]`), "changed row").textContent,
+    text: need(doc.querySelector(`[data-row="${CHANGED_ROW}"]`), "changed row")
+      .textContent,
   };
 
   // A bar shorter than the viewport is pushed to its bottom edge, off the origin.
   rows = rows.slice(0, 2);
   const requestsBeforeShort = requests.length;
   need(seen.ports, "engine ports").changed(SESSION);
-  await until("the bar to repaint at two rows", () => requests.length > requestsBeforeShort);
+  await until(
+    "the bar to repaint at two rows",
+    () => requests.length > requestsBeforeShort,
+  );
   await nextFrame();
   const bottomPlacement = placed();
   // [LAW:single-enforcer] A press in the spare rows above the bar is the page's
   // press, so the page suppresses its own menu there, as it does over the bar.
-  const menu = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 8, clientY: 8 });
+  const menu = new MouseEvent("contextmenu", {
+    bubbles: true,
+    cancelable: true,
+    clientX: 8,
+    clientY: 8,
+  });
   need(doc.elementFromPoint(8, 8), "spare row").dispatchEvent(menu);
   const spareMenuSuppressed = menu.defaultPrevented;
 
@@ -303,14 +373,60 @@ async function measure(): Promise<string> {
     return [canvas.width, canvas.height];
   };
   const inkBefore = inkSize();
-  const moves: Array<{ to: number; requests: [number, number]; ink: [number, number] }> = [];
+  const moves: Array<{
+    to: number;
+    requests: [number, number];
+    ink: [number, number];
+  }> = [];
   for (const to of [2, 3]) {
     const requestsBeforeMove = requests.length;
     ratio = to;
     need(armed.at(-1), "resolution query").fire();
-    await nextFrame();
-    moves.push({ to, requests: [requestsBeforeMove, requests.length], ink: inkSize() });
+    await until(
+      `the bar to repaint at ratio ${to}`,
+      () => requests.length > requestsBeforeMove,
+    );
+    moves.push({
+      to,
+      requests: [requestsBeforeMove, requests.length],
+      ink: inkSize(),
+    });
   }
+
+  // A cell change moves the rows under the pointer, which has not moved, so the control
+  // now under it is reported again. The pointer first rests on a control the page shows
+  // now, since the scroll and the resize moved the first point off every control.
+  const resting = Array.from(
+    doc.querySelectorAll<HTMLElement>("[data-run][data-action]"),
+  ).find((run) => {
+    const { left, top, width, height } = run.getBoundingClientRect();
+    return (
+      doc
+        .elementFromPoint(left + width / 2, top + height / 2)
+        ?.closest("[data-run]") === run
+    );
+  });
+  const rest = pointAt(need(resting, "a control the page shows"));
+  bar.dispatchEvent(new PointerEvent("pointermove", rest));
+  const hoverBefore = reports().at(-1) ?? null;
+  const underPointer = (): string | null =>
+    doc
+      .elementFromPoint(rest.clientX, rest.clientY)
+      ?.closest<HTMLElement>("[data-run]")?.dataset.action ?? null;
+  panel.update({
+    ...source,
+    kind: "panelMetrics",
+    metrics: { height: CELL * 2, width: CELL_WIDTH },
+  });
+  await until(
+    "the bar to take the doubled cell height",
+    () => bar.style.lineHeight === `${CELL * 2}px`,
+  );
+  const hover = {
+    before: hoverBefore,
+    under: underPointer(),
+    reported: reports().at(-1) ?? null,
+  };
 
   return JSON.stringify({
     initial,
@@ -322,6 +438,7 @@ async function measure(): Promise<string> {
     placed: { scrolled: scrolledPlacement, bottom: bottomPlacement },
     spareMenuSuppressed,
     ratio: { before: inkBefore, moves },
+    hover,
   });
 }
 

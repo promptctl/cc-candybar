@@ -88,9 +88,9 @@ function play(
   doc.addEventListener("keydown", stop, { signal });
   doc.addEventListener("visibilitychange", stop, { signal });
   // [LAW:one-source-of-truth] The stage is placed once, from the bar's box. A
-  // resize moves the bar, which sits at the foot of the viewport, and a change of
-  // the bar's box moves its rows. Neither moves the stage, so either ends the
-  // preview, as a resize ends a switch.
+  // window resize moves the bar, which sits at the foot of the viewport, and a
+  // change of the bar's box moves its rows. Neither moves the stage, so either
+  // ends the preview.
   win.addEventListener("resize", stop, { signal });
   const moved = new ResizeObserver(() => {
     const box = bar.getBoundingClientRect();

@@ -331,7 +331,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         );
       });
       flushSync(() => root.render(<Bar />));
-      const remeasure = () => {
+      const refit = () => {
         // [LAW:dataflow-not-control-flow] exception: a bar with no width or no
         // rows has nothing to fit, so it keeps its last paint until it has both.
         if (!bar.clientWidth || !bar.clientHeight) return;
@@ -346,16 +346,26 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         if (previous && !paint) redraw();
         else handoff.present();
       };
+      // [LAW:single-enforcer] Every refit reports the hover again after it. The rows
+      // under a pointer that has not moved change with the cell height, the bar's
+      // rows, the fonts, the palette and the display's scale, and a refit can end a
+      // switch, so the report comes after it.
+      const remeasure = (): void => {
+        refit();
+        reportPointer();
+      };
       // [LAW:one-source-of-truth] The bar's own box is its rows at the cell
       // height, so only its rows and its width move what is painted. The
-      // ResizeObserver hears of those. A viewport resize moves the bar, which sits
-      // at the foot of the viewport, under a pointer that has not moved, so the
-      // hover report is sent again, as a scroll sends it.
+      // ResizeObserver hears of those.
       const resize = new ResizeObserver(remeasure);
       resize.observe(bar);
+      // [LAW:no-ambient-temporal-coupling] A viewport resize moves the bar, which sits
+      // at the foot of the viewport, under a pointer that has not moved. The switch
+      // is presented first, since presenting can end it, and the hover is reported
+      // from the state it leaves.
       const viewportMoved = (): void => {
-        reportPointer();
         handoff.present();
+        reportPointer();
       };
       child.addEventListener("resize", viewportMoved, on);
       // [LAW:one-source-of-truth] The canvases are drawn at the display's
@@ -381,8 +391,8 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       sheet.addEventListener("load", remeasure, on);
       // [LAW:one-source-of-truth] Scrolling moves the viewport over the bar,
       // whose paint and motion stay where they are. What lies under the
-      // pointer changes, and so does where a switch playing in the viewport
-      // finds the bar, which re-measures nothing unless one is playing.
+      // pointer changes, and a switch in the viewport is presented again, placed
+      // from the viewport's box.
       doc.body.addEventListener("scroll", viewportMoved, on);
       child
         .matchMedia("(prefers-color-scheme: dark)")

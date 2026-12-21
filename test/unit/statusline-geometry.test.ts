@@ -156,9 +156,24 @@ test("a blank row at either edge carries its marker", () => {
     printedEdges(composeBar(markStatusline(cut, "poll")).trimEnd().split("\n")),
   ).toEqual([0, 1]);
   // A menu whose first row is blank, with room for every row.
-  const top = reserveStatusline<string>(frame([row("   "), row("menu")]), 0, Infinity);
+  const top = reserveStatusline<string>(
+    frame([row("   "), row("menu")]),
+    0,
+    Infinity,
+  );
   expect(
     printedEdges(composeBar(markStatusline(top, "poll")).trimEnd().split("\n")),
+  ).toEqual([0, 1]);
+  // A row with no text at all has no cell to mark, so its marker takes a cell of its own.
+  const empty = reserveStatusline<string>(
+    frame([row(""), row("menu")]),
+    0,
+    Infinity,
+  );
+  expect(
+    printedEdges(
+      composeBar(markStatusline(empty, "poll")).trimEnd().split("\n"),
+    ),
   ).toEqual([0, 1]);
 });
 

@@ -35,6 +35,13 @@ interface Report {
   ratio: { before: Box; moves: [toTwo: Move, toThree: Move] };
   placed: { scrolled: Placement; bottom: Placement };
   spareMenuSuppressed: boolean;
+  // The control reported last, the control under the pointer after a cell change,
+  // and the control reported after it.
+  hover: {
+    before: string | null;
+    under: string | null;
+    reported: string | null;
+  };
 }
 
 // [LAW:one-source-of-truth] The bar's own box is its rows at the cell height, so
@@ -54,7 +61,10 @@ describeChrome("The window page's engine", () => {
       // The panel's production bundle defines the same.
       define: { "process.env.NODE_ENV": '"production"' },
     });
-    copyFileSync(path.resolve("src/window-app/panel.css"), path.join(site, "panel.css"));
+    copyFileSync(
+      path.resolve("src/window-app/panel.css"),
+      path.join(site, "panel.css"),
+    );
     const landed = await runChrome(site, {
       html: () =>
         '<!doctype html><meta charset="utf-8"><body style="margin:0;overflow:hidden"><script src="probe.js"></script>',
@@ -64,7 +74,9 @@ describeChrome("The window page's engine", () => {
     const report: Report = JSON.parse(landed);
     // The counts mean something only if the palette's install asked for both of
     // its named layers and painted without a warning.
-    expect(report.initial).toEqual(expect.arrayContaining(["candybar-ink", "candybar-paper"]));
+    expect(report.initial).toEqual(
+      expect.arrayContaining(["candybar-ink", "candybar-paper"]),
+    );
     expect(report.warnings).toEqual([]);
     expect(report.hovered.at(-1)).toBe("first");
     // A scroll asks for no canvas, and reports the control now under the pointer.
@@ -75,7 +87,9 @@ describeChrome("The window page's engine", () => {
     expect(report.resize.requests[1]).toBe(report.resize.requests[0]);
     // A change to the bar's rows asks for its canvases again.
     expect(report.content.text).toBe("row 3 changed");
-    expect(report.content.requests[1]).toBeGreaterThan(report.content.requests[0]);
+    expect(report.content.requests[1]).toBeGreaterThan(
+      report.content.requests[0],
+    );
     // A switch's copy stands where the bar shows, whether the bar is scrolled under
     // the viewport (its top above the origin) or pushed to the bottom edge.
     expect(report.placed.scrolled.bar[1]).toBeLessThan(0);
@@ -91,8 +105,18 @@ describeChrome("The window page's engine", () => {
     expect(report.ratio.before[1]).toBeGreaterThan(0);
     const [toTwo, toThree] = report.ratio.moves;
     expect(toTwo.requests[1]).toBeGreaterThan(toTwo.requests[0]);
-    expect(toTwo.ink).toEqual([2 * report.ratio.before[0], 2 * report.ratio.before[1]]);
+    expect(toTwo.ink).toEqual([
+      2 * report.ratio.before[0],
+      2 * report.ratio.before[1],
+    ]);
     expect(toThree.requests[1]).toBeGreaterThan(toThree.requests[0]);
-    expect(toThree.ink).toEqual([3 * report.ratio.before[0], 3 * report.ratio.before[1]]);
+    expect(toThree.ink).toEqual([
+      3 * report.ratio.before[0],
+      3 * report.ratio.before[1],
+    ]);
+    // A cell change moves the rows under a pointer that has not moved. The control now
+    // under it differs from the one reported, and is reported again.
+    expect(report.hover.under).not.toBe(report.hover.before);
+    expect(report.hover.reported).toBe(report.hover.under);
   }, 30_000);
 });

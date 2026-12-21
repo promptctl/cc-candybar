@@ -474,8 +474,9 @@ export async function answerStatusline(
     const encodeFrom = clock.monotonic();
     // The tmux pane Claude prints this answer's marked rows in. A client that
     // draws the frame itself has none, and neither has one outside tmux.
-    // [LAW:single-enforcer] claudePane is the one gate on which an answer prints
-    // in a tmux pane. The marks and the early read both take the pane from here.
+    // [LAW:single-enforcer] claudePane decides the pane. An answer prints in it only
+    // as ANSI, so the encoding is the one condition added here, and the marks and the
+    // early read both take the pane from this line.
     const pane = req.encoding === "ansi" ? claudePane(req) : null;
     let resp: Response;
     let rows: number;
@@ -520,6 +521,8 @@ export async function answerStatusline(
         // marked only in a tmux pane. The host hears of those rows alone.
         // [LAW:no-defensive-null-guards] The pane is absent by design, so this is
         // the type's own case, not a guard against a value that should be there.
+        // [LAW:dataflow-not-control-flow] exception: a delivery that was not taken
+        // printed no rows, so there is no height to record for it.
         if (pane && delivery.kind === "taken") recipient.took(pane, rows);
       },
     };
