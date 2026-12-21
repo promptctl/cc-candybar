@@ -93,13 +93,7 @@ export function stagePanel(root: string, extraProbe = "") {
   const probe = async (
     marker: string,
     script: string,
-    operation?:
-      | "close"
-      | "geometry"
-      | "reference"
-      | "painted"
-      | "opener"
-      | "child",
+    operation?: "close" | "opener",
   ): Promise<unknown> => {
     let value: unknown;
     const probeOperation = operation ?? "opener";
@@ -107,9 +101,7 @@ export function stagePanel(root: string, extraProbe = "") {
     const probeScript =
       probeOperation === "opener"
         ? `const opener=globalThis;const attachment=opener.testAttachments.get(marker)?.attachment;const window=Array.from(opener.testChildWindows.entries()).find(([id,child])=>!child.closed&&(id===attachment||child.document.body?.textContent.includes(marker)))?.[1];if(!window)return "__CANDYBAR_PROBE_MISSING__";const document=window.document;const webkit=window.webkit;const PointerEvent=window.PointerEvent;const MouseEvent=window.MouseEvent;const Event=window.Event;const getComputedStyle=window.getComputedStyle.bind(window);${script}`
-        : probeOperation === "child"
-          ? `const opener=window.opener;${script}`
-          : script;
+        : script;
     // [LAW:no-ambient-temporal-coupling] The fixture answers when WebKit does,
     // which a child's replacement after its content process ends can hold
     // past any budget a test could name: both waits end at the answer or at

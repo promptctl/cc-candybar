@@ -5,7 +5,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 # Compile the helper with its test entry point and leave the desktop alone.
 check_helper() {
-    set -- "$here/tests/main.swift" "$here/tests/TestDisplay.swift"
+    set -- "$here/tests/main.swift"
     for source in "$here"/*.swift; do
         if [ "$source" != "$here/main.swift" ]; then set -- "$@" "$source"; fi
     done

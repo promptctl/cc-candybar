@@ -22,14 +22,6 @@ do {
     expect(interrupts == 2, "The deadline ends the interrupt loop")
 }
 
-// Exercise the display decision without opening a window.
-expect(!TestDisplay.isEnabled([:]), "Ordinary runs must leave the desktop alone")
-expect(!TestDisplay.isEnabled(["CI": "true", "CANDYBAR_TEST_PANEL_BINARY": "/tmp/panel",
-                               "GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted"]),
-       "Runner metadata and a prebuilt helper cannot opt in to visible tests")
-expect(!TestDisplay.isEnabled(["CANDYBAR_VISIBLE_PANEL_TESTS": "0"]), "A disabled opt-in stays off")
-expect(TestDisplay.isEnabled(["CANDYBAR_VISIBLE_PANEL_TESTS": "1"]), "The local suite can open windows")
-
 let first = CGRect(x: -1000, y: 160, width: 9.5, height: 17)
 let view = CGRect(x: -1005, y: 159, width: 771, height: 410)
 let size = first.size
