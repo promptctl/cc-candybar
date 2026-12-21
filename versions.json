@@ -2,80 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1204",
-      "ref": "refs/pull/1204/merge",
-      "sha": "6edbb46e0b15e291117da24fd23deb84f2638d95",
-      "timestamp": "2026-12-21T08:04:21.111Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "de2c814a40ec4f101548e64cdbf988569d5a836c",
+      "timestamp": "2026-12-21T08:09:29.030Z",
       "commits": [
         {
-          "sha": "6edbb46e0b15e291117da24fd23deb84f2638d95",
+          "sha": "de2c814a40ec4f101548e64cdbf988569d5a836c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T08:02:33Z",
-          "message": "Merge 0fa541a4ca8cf90c62cabc28efffbc2641236795 into 558258391bdeb365308925f737a3c7da70d6e069\n"
-        },
-        {
-          "sha": "0fa541a4ca8cf90c62cabc28efffbc2641236795",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T01:02:13-07:00",
-          "message": "fix(webkit): resume short animations and restore the scrolled panel before accepting input\n"
-        },
-        {
-          "sha": "3ec6183437e13d0fc37ca8b8652a20e644cef2dd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T00:52:52-07:00",
-          "message": "Merge main to preserve scrolling and early row reads on reused statuslines\n"
-        },
-        {
-          "sha": "cac9fd0013b87384d40dd0d282e316132ecf8093",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T19:11:38-07:00",
-          "message": "perf(webkit): isolate statusline turns from panel paint (candybar-poll-latency-vg7b.d4w)\n"
-        },
-        {
-          "sha": "55161571f75aabacc97d1f5998a9e81dfbd61efc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T19:11:00-07:00",
-          "message": "perf(daemon): count queued turns by kind and share presentation state in click tests (candybar-poll-latency-vg7b)\n"
-        },
-        {
-          "sha": "9fc6b58148e01c00c552be74de604cc68eefe256",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T18:54:42-07:00",
-          "message": "fix(daemon): preserve deadline evidence and invalidate failed actions before reuse (candybar-poll-latency-vg7b)\n"
-        },
-        {
-          "sha": "f8bcf184dc5df40911dfbe73a607902dbba6e83d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T18:14:05-07:00",
-          "message": "perf(renderer): allocate computed variables on first read and reuse identifier matching (candybar-poll-latency-vg7b.e9g)\n"
-        },
-        {
-          "sha": "d505292395e71fb871d61621af132ff654fd85ee",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T18:03:01-07:00",
-          "message": "perf(webkit): release hidden panel documents and remount before input (candybar-poll-latency-vg7b.qyv)\n"
-        },
-        {
-          "sha": "167bbc7a527fb9208a47ddb1764a8b3e4725aa65",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T17:53:48-07:00",
-          "message": "perf(daemon): serve unchanged polls from confirmed frames (candybar-poll-latency-vg7b.f5w)\n"
-        },
-        {
-          "sha": "cea0eeaaf2ee4e542e95d6a0acd66ba0885d3c32",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T17:41:55-07:00",
-          "message": "feat(daemon): record the renderer turns behind missed statusline polls (candybar-poll-latency-vg7b.9py)\n"
+          "timestamp": "2026-12-21T01:07:56-07:00",
+          "message": "perf(webkit): reuse unchanged statuslines and isolate renderer turns from panel paint (#1204)\n\nServe confirmed statusline frames without renderer turns, log missed poll timings, and isolate panel paint from statusline work. Release hidden WebKit documents and resume scrolled panels with current input."
         }
       ]
     },
@@ -112,21 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T21:25:38-07:00",
           "message": "test(window): delete direct-panel paths that could show a window\n\nThe direct-panel harness had three paths to a real window: the visible\nterminal mode, the placeTerminal covered placement with its cover\nfixture, and the capture subcommand. Nothing in the repo reached them,\nand the probe protocol never named placeTerminal, so no test could\ntrigger them. Remove them, with the probe operations and build links\nthat only they used. The opener and close probes and the DOM-only\nobserver, which the one live process test drives, stay.\n\nPremise check: the plan said the harness orders its window at startup.\nIt does not. That call sits in TestTerminal.init, which is built only\nwhen a fixture-terminal file exists beside the page, and no tracked\nfile writes one. The default path orders nothing, so the plan's\nstartup slice is folded into this one.\n\nLaw markers that sat on deleted code went with it: the\none-source-of-truth ordering marker on the visible terminal and the\nparse-dont-validate marker on capture parsing.\n\nThe native check suite no longer compiles TestDisplay or asserts the\nlocal opt-in. TestDisplay, FixtureTerminal and MarkerCapture stay for\nthe benchmark, whose opt-in gate is unchanged. The benchmark's\nplaced notification had no poster once the test path was gone, so its\nobserver went too.\n\nVerified without opening a window: the harness builds through its\nbuild script; check.sh exits 0; the benchmark's native sources\ntypecheck against production code; pnpm typecheck and pnpm lint exit\n0. Not verified: the darwin process tier. CI runs it on ubuntu, where\nit skips, and it must not run locally.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "558258391bdeb365308925f737a3c7da70d6e069",
-      "timestamp": "2026-12-21T03:46:04.748Z",
-      "commits": [
-        {
-          "sha": "558258391bdeb365308925f737a3c7da70d6e069",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-21T03:43:56Z",
-          "message": "chore(release): set `package.json` to 1.305.1\n\n## [1.305.1](https://github.com/promptctl/cc-candybar/compare/v1.305.0...v1.305.1) (2026-12-21)\n\n### Bug Fixes\n\n* **window:** scroll WebKit menus without repainting and follow Claude's rows sooner ([#1179](https://github.com/promptctl/cc-candybar/issues/1179)) ([430b606](https://github.com/promptctl/cc-candybar/commit/430b6067fdf94d1e639d8188ffe9c09a2dec7859))\n"
         }
       ]
     },
