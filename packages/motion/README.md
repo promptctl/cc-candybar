@@ -51,6 +51,21 @@ A pin follows the slot plus an offset in metres. A rail follows layout across it
 
 Read `view.frame.get().pose(sample)` for the accumulated vector `normalImpulse`, total magnitude `normalTotal` in N·s, and `lastContact` in view seconds. These measure solved normal impulses over the body's lifetime, including sustained pressure. Compare `lastContact` with `tow.requestedAt` to detect a hit after attaching the tow. Each attachment records the simulation time of its request, which can be ahead of the last paint. An untouched body has no contact time.
 
+## Carry liquid on a moving control
+
+```ts
+import { liquid, value } from "@promptctl/motion"
+
+const fill = value(0.42)
+const vessel = view.attach(liquid(sample, { fill }))
+fill.set(0.67)
+const read = () => view.frame.get().pose(sample)?.liquid
+```
+
+One placement in one view has one fill owner. A second attachment throws `AttachmentConflict` even before the first fit. A clipped vessel keeps moving. A quick return during exit resumes the tank and reads the current amount. `vessel.detach()` removes the payload, leaving the shell in motion. A bad reactive value fails the view and leaves its last accepted sample available.
+
+Use a fraction from 0 to 1. A sealed tank is 300 mm long and 50 mm high. Its default 4 mm breadth holds 60 g of water. Set `breadth` in metres for a lighter load. The full water mass must be at most 56.25% of the dry mass for the supported contact response. Use horizontal travel with mild tilt (up to ±0.16 rad). The tank models a single shallow surface. Empty and full tanks have no relative flow. The central port transfers water at the shell's velocity. Read the immutable `depths` in metres and `speeds` at their faces in m/s from the accepted pose. Each host fits the same gauge to its own label. Set `--motion-liquid` to style the fill.
+
 ## Move air between controls
 
 ```ts

@@ -9,6 +9,7 @@ import type { Point } from "./geometry.js";
 import { fixed, hinge, slide, type Support } from "./constraints.js";
 import type { Atmosphere, Medium } from "./air.js";
 import { readBurst, type Launch } from "./particles.js";
+import { capacity, fraction, fillLevel } from "./liquid.js";
 import type { Part } from "./rigid.js";
 
 // [LAW:locality-or-seam] Behavior construction names placements. Only the
@@ -17,6 +18,12 @@ export const bind = Symbol("bind");
 type Change = (apply: () => void) => void;
 export interface Behavior {
   readonly controls: readonly Control[];
+  readonly claim?: {
+    readonly control: Control;
+    readonly property: symbol;
+    sync(site: Part): boolean;
+    clear(site: Part): void;
+  };
   [bind](
     sites: readonly Part[],
     change: Change,
@@ -40,6 +47,29 @@ export function follow(part: Control, { frequency = 2.1 } = {}) {
   if (!Number.isFinite(frequency) || frequency <= 0)
     throw new RangeError("Expected a positive spring frequency in Hz");
   return on(part, (site) => site.follow(frequency));
+}
+
+export function liquid(
+  part: Control,
+  { fill, breadth = 0.004 }: { fill: Input<number>; breadth?: number },
+): Behavior {
+  const full = capacity(breadth, part.mass);
+  const level = source(typeof fill === "number" ? fraction(fill) : fill);
+  const sync = (site: Part) => site.fill(full, fraction(level.get()));
+  return {
+    ...on(part, (site, change) => {
+      sync(site);
+      // [LAW:composability] Losing the slot releases the input. The
+      // physical contents belong to this vessel until retirement or detach.
+      return level.subscribe(() => change(() => sync(site)));
+    }),
+    claim: {
+      control: part,
+      property: fillLevel,
+      sync,
+      clear: (site) => site.unload(),
+    },
+  };
 }
 
 function resistance(value: number) {
@@ -214,6 +244,6 @@ export const impulse = (
     pushes.subscribe(({ x, y }) => {
       if (!Number.isFinite(x) || !Number.isFinite(y))
         throw new RangeError("Expected a finite impulse in N·s");
-      change(() => site.body.applyImpulse({ x, y }, true));
+      change(() => site.push({ x, y }));
     }),
   );

@@ -1,5 +1,5 @@
 import { add, difference, rotate, scale, type Point } from "./geometry.js";
-import { siteAt, type Kinematics } from "./loads.js";
+import { gravity, siteAt, type Kinematics } from "./loads.js";
 import type { AirGrid } from "./air-grid.js";
 import { drag } from "./exposure.js";
 import { sweep, type Collector } from "./sweep.js";
@@ -163,7 +163,6 @@ function crossing(
   return first;
 }
 
-const gravity = 9.81;
 const stride = 4;
 export interface Impact {
   at: number;

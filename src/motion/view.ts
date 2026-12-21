@@ -35,6 +35,15 @@ type Live =
   | { world: Mechanics; status: Unavailable };
 type Phase = { status: { state: "pending" } | End } | Live;
 export type Status = Phase["status"];
+export class AttachmentConflict extends Error {
+  constructor(
+    readonly control: Control,
+    readonly property: symbol,
+  ) {
+    super("Placement already has an owner for " + String(property));
+    this.name = "AttachmentConflict";
+  }
+}
 export interface View {
   readonly status: Source<Status>;
   readonly frame: Source<Sample>;
@@ -69,6 +78,7 @@ function pictureOf(world: Mechanics) {
       normalTotal: part.normalTotal,
       lastContact: part.lastContact,
       airLoad: part.airLoad,
+      liquid: part.tank?.snapshot(),
     };
     drawings.set(control, {
       content: part.content,
@@ -140,7 +150,11 @@ export function mount(
       world?.joints.close();
       for (const binding of bindings) binding.detach();
       world?.dispose();
-      frame.end(empty);
+      frame.end(
+        status.state === "failed"
+          ? { ...frame.read.get(), awake: false }
+          : empty,
+      );
     });
   }
 
@@ -318,6 +332,16 @@ export function mount(
       current.status.state === "failed"
     )
       throw Error("The view has ended");
+    // [LAW:single-enforcer] The binding reserves a property even while
+    // its control has no slot. Distinct views own distinct reservations.
+    const claim = recipe.claim;
+    if (claim)
+      for (const { recipe: other } of bindings)
+        if (
+          other.claim?.control === claim.control &&
+          other.claim.property === claim.property
+        )
+          throw new AttachmentConflict(claim.control, claim.property);
     const participation = state<Participation>("waiting");
     let stop: Dispose | undefined;
     // [LAW:one-source-of-truth] Record the command after catch-up on the
@@ -330,7 +354,13 @@ export function mount(
       recipe,
       state: participation.read,
       activate(world) {
-        if (stop) return;
+        if (stop) {
+          // [LAW:one-source-of-truth] A layout subscription can run first.
+          // Accept content and its physical reading in the same picture.
+          if (claim && claim.sync(world.parts.get(claim.control)!))
+            disturb(world, now());
+          return;
+        }
         const sites = recipe.controls
           .map((c) => world.parts.get(c))
           .filter((p): p is Part => !!p && p.presence !== "exiting");
@@ -348,10 +378,15 @@ export function mount(
       detach() {
         if (!bindings.delete(handle)) return;
         const owner = phase();
-        if (stop) {
-          if ("world" in owner) change(stop);
-          else stop();
-        }
+        if ("world" in owner && (stop || claim)) {
+          change(() => {
+            stop?.();
+            if (claim) {
+              const site = owner.world.parts.get(claim.control);
+              if (site) claim.clear(site);
+            }
+          });
+        } else stop?.();
         stop = undefined;
         if (
           hand &&

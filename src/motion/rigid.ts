@@ -5,6 +5,7 @@ import {
   metres,
   scale,
   difference,
+  rotate,
   geometryChange,
   type Box,
   type Slot,
@@ -12,6 +13,7 @@ import {
 } from "./geometry.js";
 import {
   combinedLoad,
+  restitution,
   subdivisions,
   type Spring,
   type Load,
@@ -20,6 +22,7 @@ import {
   type BodyState,
 } from "./loads.js";
 import type { Control, ControlContent } from "./inputs.js";
+import { Tank } from "./liquid.js";
 import { Atmosphere } from "./air.js";
 import { Constraints } from "./constraints.js";
 import { stepSeconds } from "./time.js";
@@ -106,7 +109,7 @@ export class Part {
         R.ColliderDesc.cuboid(b.width / 2, b.height / 2)
           .setTranslation(b.x + b.width / 2, b.y + b.height / 2)
           .setMass((this.control.mass * b.width * b.height) / total)
-          .setRestitution(0.28)
+          .setRestitution(restitution)
           .setSensor(!this.contact),
         this.body,
       );
@@ -196,6 +199,49 @@ export class Part {
       damping: 0.88,
       upright: false,
     });
+  }
+
+  tank?: Tank;
+
+  // [LAW:one-source-of-truth] Keep dry mass on the fitted colliders.
+  // A later impulse on this turn must see the updated total immediately.
+  private payload(mass: number) {
+    this.body.setAdditionalMass(mass, true);
+    this.body.recomputeMassPropertiesFromColliders();
+  }
+
+  fill(capacity: number, level: number) {
+    if (this.tank?.fill === level) return false;
+    const tank = (this.tank ??= new Tank(capacity));
+    const reaction = tank.supply(level);
+    this.payload(tank.mass);
+    if (reaction)
+      this.body.applyImpulse(
+        rotate({ x: reaction, y: 0 }, this.body.rotation()),
+        true,
+      );
+    return true;
+  }
+
+  unload() {
+    this.tank = undefined;
+    this.payload(0);
+  }
+
+  push(impulse: Point) {
+    this.body.applyImpulse(
+      this.tank ? this.tank.push(this.state(), impulse) : impulse,
+      true,
+    );
+  }
+
+  react(dt: number, before: BodyState) {
+    if (!this.tank) return true;
+    const response = this.tank.advance(dt, before, this.state());
+    if (!response) return true;
+    const { impulse, quiet } = response;
+    if (impulse.x || impulse.y) this.body.applyImpulse(impulse, true);
+    return quiet;
   }
 
   airLoad: Load = noLoad;
@@ -342,7 +388,9 @@ export class Mechanics {
         springs: p.springs,
       }));
       const exchange = this.air.prepare(sites);
-      const dt = remaining / subdivisions(sites, remaining, exchange.rate);
+      let rate = exchange.rate;
+      for (const { p } of sites) if (p.tank) rate = Math.max(rate, p.tank.rate);
+      const dt = remaining / subdivisions(sites, remaining, rate);
       remaining -= dt;
       this.world.timestep = dt;
       if (this.joints.advance(dt)) quiet = false;
@@ -361,6 +409,9 @@ export class Mechanics {
         return solids.sort((a, b) => a.order - b.order);
       });
       if (!calm) quiet = false;
+      // [LAW:no-ambient-temporal-coupling] Read the solved wall after
+      // contacts AND collection, then return one reaction for this interval.
+      for (const { p, state } of sites) if (!p.react(dt, state)) quiet = false;
       for (const { p } of sites) p.contacts(this.seconds + stepSeconds);
       for (const { p, state } of sites) if (!p.quiet(state, dt)) quiet = false;
     }

@@ -73,10 +73,10 @@ export function StationPanel({app,home}:{app:Station;home?:string}){
   const present=row.includes(app.shuttle);
   const travel=useReading(app.travel),stop=useReading(app.receiver),position=useReading(app.position);
   return <main>
-    <div className="brand"><span>{home?<a href={home}>← CC-CANDYBAR</a>:<b>CC-CANDYBAR</b>} &nbsp;/&nbsp; MOTION LAB</span><span>F06 &nbsp;·&nbsp; 0.4.0</span></div>
+    <div className="brand"><span>{home?<a href={home}>← CC-CANDYBAR</a>:<b>CC-CANDYBAR</b>} &nbsp;/&nbsp; MOTION LAB</span><span>F07 &nbsp;·&nbsp; 0.5.0</span></div>
     <div className="title">
       <div><p className="eyebrow">Sample transfer station</p><h1>Crosswind</h1></div>
-      <p>Turn up the lift fan and release the tracers. Watch the grains fall while the fibers catch the current. Drag the vane to change their path in flight.</p>
+      <p>Send the sample into the stop. Catch it mid-flight or cut the tow. The water pushes back on its container. Try the same trip with an empty tank.</p>
     </div>
     <div className="bench">
       <div className="views" key={trial.id}>
@@ -89,6 +89,11 @@ export function StationPanel({app,home}:{app:Station;home?:string}){
       </div>
       <aside>
         <h2>Interventions</h2>
+        <label>Sample fill <output>{fill}%</output>
+          <input className="fill" type="range" min="0" max="100" value={fill} onChange={event=>app.fill(event.currentTarget.valueAsNumber)}/>
+        </label>
+        <button className="send" disabled={!present} onClick={app.transfer}>{travel==="home"?"Send A17":"Return to intake"} <span>⇄</span></button>
+        <button className="cut" disabled={travel!=="linked"} onClick={app.cut}>Cut tow <span>✂</span></button>
         <label>Lift fan <output>{fan}%</output>
           <input className="fan" type="range" min="0" max="100" value={fan} onChange={event=>app.setFan(event.currentTarget.valueAsNumber)}/>
         </label>
@@ -101,14 +106,9 @@ export function StationPanel({app,home}:{app:Station;home?:string}){
         <button className="replay" onClick={replay}>Replay from rest <span>↻</span></button>
         <button className="swap" aria-pressed={swap} onClick={()=>setSwap(!swap)}>Swap materials <span>{swap?"On":"Off"}</span></button>
         <div className="legend">Next{mixture(swap).map(({ink,label})=><span key={ink.hue}><i style={{background:"oklch(87% .15 "+ink.hue+")"}}/>{label}</span>)}</div>
-        <label>Sample fill <output>{fill}%</output>
-          <input className="fill" type="range" min="0" max="99" value={fill} onChange={event=>app.fill(event.currentTarget.valueAsNumber)}/>
-        </label>
         <label>Panel width <output>{width}%</output>
           <input className="width" type="range" min="25" max="100" value={width} onChange={event=>setWidth(event.currentTarget.valueAsNumber)}/>
         </label>
-        <button className="send" disabled={!present} onClick={app.transfer}>{travel==="home"?"Send A17":"Return to intake"} <span>⇄</span></button>
-        <button className="cut" disabled={travel!=="linked"} onClick={app.cut}>Cut tow <span>✂</span></button>
         <fieldset className="receiver"><legend>Stop</legend>
           {(["pinned","raised","free"] as const).map(kind=><button key={kind} aria-pressed={kind===stop}
              onClick={()=>app.setStop(kind)}>{kind}</button>)}

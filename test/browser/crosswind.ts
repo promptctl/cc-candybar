@@ -69,7 +69,22 @@ async function station(){
   check(idleFrames===0,"rest scheduled extra work");
   const strip=()=>get("#strip .sample span");
   const panel=()=>get("#panel .sample span");
+  // Integrate the displayed polygon. Each view's wake may tilt its own surface.
+  function profile(sample:HTMLElement){
+    const fill=getComputedStyle(sample.querySelector("[data-motion-liquid]")!).clipPath;
+    const points=Array.from(fill.matchAll(/([\d.]+)% ([\d.]+)%/g),m=>({x:+m[1]!,y:100-Number(m[2])})).slice(1,-1);
+    let amount=0;
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1]!,b=points[i]!;
+      amount+=(b.x-a.x)*(b.y+a.y)/200;
+    }
+    const depths=points.map(p=>p.y);
+    return {amount,spread:Math.max(...depths)-Math.min(...depths)};
+  }
+  check([strip(),panel()].every(s=>Math.abs(profile(s).amount-42)<.1),"wrong initial amount");
   await press(strip());
+  await until("the liquid moves behind the label",()=>[strip(),panel()].every(s=>profile(s).spread>3));
+  app.moveStop(-30);
   await until("Inspect in both hosts",()=>settled() && panel().innerText.includes("Inspect") && strip().innerText.includes("Inspect"));
   const p95=(samples:Map<number,number>)=>Array.from(samples.values()).sort((a,b)=>a-b)[Math.ceil(samples.size*.95)-1]!;
   check(costs.size>0,"no transfer measured");
@@ -129,6 +144,9 @@ async function station(){
   await move(pulled);
   await until("a diagonal pull moves along the rail",()=>panel().getBoundingClientRect().left>before.left+5);
   check(Math.abs(panel().getBoundingClientRect().top-before.top)<1,"the grip pulled the shuttle off its rail");
+  await until("the payload responds while held",()=>profile(panel()).spread>3);
+  app.fill(54);
+  await until("a new amount under the grip",()=>[panel(),strip()].every(n=>n.innerText.includes("54%")&&Math.abs(profile(n).amount-54)<.1));
   await up(pulled);
   await until("the panel has returned",settled);
   check(panel().innerText.includes("Send"),"drag activated the control");
