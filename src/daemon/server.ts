@@ -208,7 +208,7 @@ async function boot(): Promise<void> {
     region: systemRegion(),
     rendererName: DEFAULT_RENDERER_NAME,
     rendererEntry: processEntry(),
-    ...productionAdapters(paths, daemonLog, world.clock, world.footprint),
+    ...productionAdapters(paths, daemonLog, world.clock, world.kernel),
     // [LAW:one-type-per-behavior] The renderer runs in a process of its own,
     // launched through the process's launcher: the daemon's close aborts its
     // own launches before the renderer's last steps of it.

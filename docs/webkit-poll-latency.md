@@ -231,6 +231,31 @@ environment handshake and output flush preceded the two Git commands,
 the tmux name read and the subsequent foreground check. The next two
 changed answers took 13.8 and 12.6 ms with the same WebKit process.
 
+## Foreground checks under sustained load
+
+The first clean interval missed a later regression. With 29 moving clients
+on the same Mac, a subsequent 90 seconds recorded 2,729 requests, 14
+hangups and 293 starts of `ps`. The daemon and WebKit PIDs stayed up.
+There were 11 starts within one two-second timeout window. The 75 ms
+batch grouped nearby requests but allowed successive listings to overlap.
+The spawn trace measured time to *start* each child. It missed the time
+those children spent competing for CPU.
+
+One complete listing of 1,962 processes took 2.32 seconds, including
+2.13 seconds of system time. Dropping the unused start date took 3.65
+seconds and limiting the five fields to processes with terminals took
+6.16 seconds. These individual samples under varying load all exceeded
+the two-second deadline. They do not isolate the cost of a particular
+field or explain every late poll.
+
+The pane check needs one terminal's parents and process groups. On this
+host a direct `KERN_PROC_TTY` read took 0.22 ms for one terminal and
+3.39 ms in total for 29 distinct terminals with 81 processes. A full
+kernel snapshot took about 1 ms but would need filtering and batching.
+The per-terminal read fits the common single check and avoids launching
+a child. The same private terminal test checks a real foreground process,
+rejection on another terminal and handoff to the next session.
+
 ## How to check a live interval
 
 1. Read `cc-candybar daemon-stats --json` at both ends. Check the build,

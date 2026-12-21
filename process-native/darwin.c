@@ -1,7 +1,9 @@
 #include <errno.h>
 #include <libproc.h>
 #include <node_api.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/sysctl.h>
 #include <sys/resource.h>
 #include <unistd.h>
 
@@ -41,9 +43,57 @@ static napi_value footprint(napi_env env, napi_callback_info call) {
     return bytes;
 }
 
+static void pid_field(napi_env env, napi_value row, const char *name, pid_t pid) {
+    napi_value value;
+    napi_create_int32(env, pid, &value);
+    napi_set_named_property(env, row, name, value);
+}
+
+// [LAW:effects-at-boundaries] One terminal's process groups and parents
+// from the same kernel snapshot. A partial read cannot establish ownership.
+static napi_value terminal(napi_env env, napi_callback_info call) {
+    napi_value args[2], rows;
+    size_t count = 2;
+    int32_t device, capacity;
+    if (napi_get_cb_info(env, call, &count, args, NULL, NULL) != napi_ok ||
+        count != 2 || napi_get_value_int32(env, args[0], &device) != napi_ok ||
+        napi_get_value_int32(env, args[1], &capacity) != napi_ok || capacity <= 0) {
+        napi_throw_type_error(env, NULL, "Expected a terminal device and process limit");
+        return NULL;
+    }
+    int mib[] = { CTL_KERN, KERN_PROC, KERN_PROC_TTY, device };
+    size_t size = sizeof(struct kinfo_proc) * capacity;
+    struct kinfo_proc *table = malloc(size);
+    if (!table) {
+        napi_throw_error(env, NULL, "Cannot allocate terminal process table");
+        return NULL;
+    }
+    if (sysctl(mib, 4, table, &size, NULL, 0) < 0) {
+        int saved = errno;
+        free(table);
+        napi_throw_error(env, NULL, strerror(saved));
+        return NULL;
+    }
+    count = size / sizeof(*table);
+    napi_create_array_with_length(env, count, &rows);
+    for (size_t i = 0; i < count; ++i) {
+        const struct kinfo_proc *entry = &table[i];
+        napi_value row;
+        napi_create_object(env, &row);
+        pid_field(env, row, "pid", entry->kp_proc.p_pid);
+        pid_field(env, row, "parent", entry->kp_eproc.e_ppid);
+        pid_field(env, row, "group", entry->kp_eproc.e_pgid);
+        pid_field(env, row, "foreground", entry->kp_eproc.e_tpgid);
+        napi_set_element(env, rows, i, row);
+    }
+    free(table);
+    return rows;
+}
+
 NAPI_MODULE_INIT() {
     const napi_property_descriptor properties[] = {
         {.utf8name = "info", .method = info},
+        {.utf8name = "terminal", .method = terminal},
         {.utf8name = "footprint", .method = footprint},
     };
     napi_define_properties(env, exports, sizeof properties / sizeof *properties, properties);

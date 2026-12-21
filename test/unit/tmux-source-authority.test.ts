@@ -115,7 +115,7 @@ test("a new server, changed pane root or retired observer invalidates an outstan
 
 test("only foreground descendants on the full source tty can own the pane", () => {
   const row = (pid: number, parent: number, grp: number, tty = "pts/8") =>
-    `${pid} ${parent} ${grp} 62 ${tty} Fri Nov 27 03:53:47 2026`;
+    `${pid} ${parent} ${grp} 62 ${tty}`;
   const listing = [
     row(51, 1, 51),
     row(62, 51, 62),
@@ -142,7 +142,7 @@ test("a listing that cannot be read answers with its cause", () => {
   });
   const crowded = Array.from(
     { length: 129 },
-    (_, i) => `${51 + i} 51 51 51 pts/8 Fri Nov 27 03:53:47 2026`,
+    (_, i) => `${51 + i} 51 51 51 pts/8`,
   );
   expect(
     foregroundMembers(process, processesByTty(crowded.join("\n"))),

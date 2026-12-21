@@ -1,5 +1,6 @@
 import { once } from "node:events";
 import { createInterface } from "node:readline";
+import { kernelFor } from "../../src/proc/kernel";
 import { privatePty } from "../helpers/private-pty";
 import { processLauncher } from "../helpers/host";
 import path from "node:path";
@@ -51,8 +52,10 @@ test("a reported process confirms only its own private pane, and a new session o
       };
     }),
   );
+  const terminal = kernelFor(path.resolve("dist/index.mjs"))?.terminal;
+  const launch = jest.fn(processLauncher.launch);
   const authority = new TmuxSourceAuthority({
-    ...createTmuxSourceEdges(processLauncher),
+    ...createTmuxSourceEdges({ clock: processLauncher.clock, launch }, terminal),
     confirmed,
     log: () => {},
   });
@@ -82,6 +85,7 @@ test("a reported process confirms only its own private pane, and a new session o
     // as after a /clear: no record is read and nothing is watched.
     await authority.report(a!.source, { sid: next, pid });
     await handoff.promise;
+    if (terminal) expect(launch).not.toHaveBeenCalled();
     expect(authority.session(a!.source)).toBe(next);
   } finally {
     authority.close();
