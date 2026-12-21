@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1220",
+      "ref": "refs/pull/1220/merge",
+      "sha": "ed345669ff41510d2cf95c4412e82ea8880e0cf0",
+      "timestamp": "2026-12-21T20:10:44.342Z",
+      "commits": [
+        {
+          "sha": "ed345669ff41510d2cf95c4412e82ea8880e0cf0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T13:09:01-07:00",
+          "message": "Merge f60466eea297f7b616518287bdc14ce3480fc84a into bf9ab4a8469c6401b0753f754f9a055989c28837\n"
+        },
+        {
+          "sha": "f60466eea297f7b616518287bdc14ce3480fc84a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T13:08:38-07:00",
+          "message": "feat(motion): exchange momentum between local air, the vane and the shuttle\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "bf9ab4a8469c6401b0753f754f9a055989c28837",
