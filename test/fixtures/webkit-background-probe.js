@@ -12,6 +12,19 @@ const work = {
   flush() {
     for (const deliver of this.held.splice(0)) deliver();
   },
+  // [LAW:behavior-not-structure] Have a local page script exercise both
+  // compilers. The native probe only asks for the result.
+  async scriptPolicy(page) {
+    const emptyModule = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0);
+    await page.WebAssembly.instantiate(emptyModule);
+    try {
+      page.eval("1");
+      return "WebAssembly and eval";
+    } catch (error) {
+      if (error instanceof page.EvalError) return "WebAssembly only";
+      throw error;
+    }
+  },
 };
 const count = (map, session) => map.set(session, (map.get(session) ?? 0) + 1);
 Object.defineProperty(window, "panelWork", { value: work });
