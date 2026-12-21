@@ -1,80 +1,36 @@
-/* global window, MessageChannel, MessageEvent */
-// Count the renderer's view reads and change notices per session. A test can
-// hold the tasks a change posts, so a native state change lands before them.
-const work = {
-  views: new Map(),
-  notices: new Map(),
-  empty: new Set(),
-  holds: new Map(),
-  /** @type {(() => void)[]} */
-  held: [],
-  holding: false,
-  flush() {
-    for (const deliver of this.held.splice(0)) deliver();
-  },
-  // [LAW:behavior-not-structure] Have a local page script exercise both
-  // compilers. The native probe only asks for the result.
-  async scriptPolicy(page) {
-    const emptyModule = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0);
-    await page.WebAssembly.instantiate(emptyModule);
-    try {
-      page.eval("1");
-      return "WebAssembly and eval";
-    } catch (error) {
-      if (error instanceof page.EvalError) return "WebAssembly only";
-      throw error;
-    }
-  },
-};
-const count = (map, session) => map.set(session, (map.get(session) ?? 0) + 1);
-Object.defineProperty(window, "panelWork", { value: work });
+// Count real link reads while a session has no child. An empty first
+// measurement keeps that session subscribed until it has rows to show.
 function observeLink(page) {
+  const work = {
+    views: new Map(),
+    empty: new Set(),
+    changed(session) {
+      page.receiveLink(JSON.stringify([{ session }]));
+    },
+    // [LAW:behavior-not-structure] Have a local page script exercise both
+    // compilers. The native probe only asks for the result.
+    async scriptPolicy() {
+      const emptyModule = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0);
+      await page.WebAssembly.instantiate(emptyModule);
+      try {
+        page.eval("1");
+        return "WebAssembly and eval";
+      } catch (error) {
+        if (error instanceof page.EvalError) return "WebAssembly only";
+        throw error;
+      }
+    },
+  };
+  Object.defineProperty(page, "panelWork", { value: work });
   const link = page.webkit.messageHandlers.toRenderer;
-  if (link) {
-    const send = link.postMessage.bind(link);
-    const pending = new Set();
-    work.settled = async () => {
-      while (pending.size) await Promise.all(pending);
-      await new Promise((resolve) => page.setTimeout(resolve, 0));
-    };
-    work.changed = (session, leaving) => {
-      count(work.notices, session);
-      page.receiveLink(JSON.stringify([{ session, leaving }]));
-    };
-    link.postMessage = (text) => {
-      const request = JSON.parse(text);
-      if (!["height", "view"].includes(request.kind)) return send(text);
-      const { session } = request;
-      count(work.views, session);
-      const reply = send(text).then((value) => {
-        const result = JSON.parse(value);
-        if (request.kind === "height")
-          return work.empty.has(session) ? "0" : value;
-        const hold = work.holds.get(session);
-        if (hold !== undefined) {
-          result.sampledAt =
-            page.performance.timeOrigin + page.performance.now();
-          result.nextChangeMs = hold;
-        }
-        return JSON.stringify(result);
-      });
-      pending.add(reply);
-      return reply.finally(() => pending.delete(reply));
-    };
-  }
+  if (!link) return;
+  const send = link.postMessage.bind(link);
+  link.postMessage = async (text) => {
+    const { kind, session } = JSON.parse(text);
+    if (kind !== "height" && kind !== "view") return send(text);
+    work.views.set(session, (work.views.get(session) ?? 0) + 1);
+    const result = await send(text);
+    return kind === "height" && work.empty.has(session) ? "0" : result;
+  };
 }
-observeLink(window);
-const Channel = MessageChannel;
-window.MessageChannel = class extends Channel {
-  constructor() {
-    super();
-    const post = this.port2.postMessage.bind(this.port2);
-    this.port2.postMessage = (data) => {
-      if (work.holding)
-        work.held.push(() =>
-          this.port1.dispatchEvent(new MessageEvent("message", { data })),
-        );
-      else post(data);
-    };
-  }
-};
+observeLink(globalThis);

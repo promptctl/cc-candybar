@@ -9,7 +9,8 @@ import { observer } from "mobx-react-lite";
 import { useLayoutEffect } from "react";
 import { panelHeight, type PanelPaint } from "../bar-window/page-engine.js";
 import type { PanelPresence } from "../bar-window/panel-protocol.js";
-import { scheduleAnimation } from "./animation-scheduler.js";
+import { animatePanel } from "./animation-scheduler.js";
+import { panelRefresh } from "./panel-refresh.js";
 import { mountPrismWake } from "./prism-wake.js";
 import { preparePalette } from "./paint.js";
 import { paintWarnings } from "../render/paint-failure.js";
@@ -161,10 +162,8 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       let reportedHover: string | null = null;
       let pointer: { x: number; y: number } | undefined;
       let metrics: CellSize | undefined;
-      let changes = 0;
-      const sample = async (previous: Sample): Promise<Sample> => {
+      const sample = async (previous: Sample, at: number): Promise<Sample> => {
         const revision = previous.revision + 1;
-        const at = changes;
         try {
           const view = await engine.view(source.session, hover);
           const height = panelHeight(
@@ -208,12 +207,6 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       // reader inside an observer still tracks these three boxes.
       const phase = () =>
         panelPhase(presence.get(), freezing.get(), result.get().height);
-      // A change counted since the sample is owed a redraw by a posted task.
-      // [LAW:no-ambient-temporal-coupling] A covered view has no animation
-      // clock to renew an elapsed hold. Once live, only the clock renews it.
-      const owed = () => result.get().at !== changes;
-      const stale = () =>
-        owed() || (!phase().clock && now() >= result.get().until);
       // [LAW:types-are-the-program] With no measured painter, React owns
       // the display and the next animation tick draws a fitted view.
       let paint: Painter | undefined;
@@ -253,53 +246,36 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         paint?.restore();
         paint = painterOf(view, current);
       }
-      // [LAW:single-enforcer] Every input to the phase lands here, and after
-      // the first sample at attach only here is the view sampled. A frozen bar
-      // samples nothing, so its palette and accepted text stay together until
-      // the handoff thaws it.
-      let pending: Promise<void> | undefined;
+      // WebKit suspends animation frames in a hidden document. A posted
+      // change still needs to reach a returning panel before its first press.
+      const tasks = new MessageChannel();
+      const refresh = panelRefresh({
+        now,
+        phase,
+        sample,
+        closed: () => events.signal.aborted,
+        displayed: () => result.get(),
+        display(next) {
+          const previous = result.get();
+          paint?.restore();
+          paint = undefined;
+          flushSync(() => runInAction(() => result.set(next)));
+          previous.view?.release();
+        },
+        post: () => tasks.port2.postMessage(null),
+      });
       function settle(change: () => void = nothing) {
         flushSync(() => runInAction(change));
-        if (pending || !phase().samples || !stale() || events.signal.aborted)
-          return;
-        pending = sample(result.get())
-          .then((next) => {
-            if (
-              events.signal.aborted ||
-              !phase().samples ||
-              next.at !== changes
-            ) {
-              next.view?.release();
-              return;
-            }
-            const previous = result.get();
-            paint?.restore();
-            paint = undefined;
-            flushSync(() => runInAction(() => result.set(next)));
-            previous.view?.release();
-          })
-          .finally(() => {
-            pending = undefined;
-            if (owed()) settle();
-          });
+        refresh.settle();
       }
       const redraw = () => {
-        changes++;
+        refresh.changed();
         settle();
       };
-      // [LAW:no-ambient-temporal-coupling] A burst needs one task. An idle
-      // panel settles the same debt on return. WebKit suspends animation
-      // frames in a hidden document, even when the panel must stay current.
-      const tasks = new MessageChannel();
       tasks.port1.onmessage = () => {
-        if (owed()) settle();
+        if (refresh.owed()) settle();
       };
       let heldByHost = false;
-      const owe = () => {
-        const pending = owed();
-        changes++;
-        if (phase().samples && !pending) tasks.port2.postMessage(null);
-      };
       const freeze = (leaving?: SwitchAnimation) =>
         settle(() =>
           freezing.set({
@@ -326,28 +302,17 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       // [LAW:no-ambient-temporal-coupling] Only a live view owns a clock.
       // Its visibility listener and its one outstanding tick end together.
       function animate(until: number) {
-        // A return or a visibility change only owes the remaining hold.
-        const start = () => scheduleAnimation(child, until - now(), tick);
-        const tick = () => {
-          if (owed()) return;
-          const taken = now();
+        return animatePanel(child, now, until, () => {
+          if (refresh.owed()) return;
           const frame = paint?.paintNext();
-          if (!frame) return redraw();
-          until = taken + frame.nextChangeMs;
+          if (!frame) {
+            redraw();
+            return;
+          }
           frame.commit?.();
           handoff.present();
-          cancel = start();
-        };
-        let cancel = start();
-        const restart = () => {
-          cancel();
-          cancel = start();
-        };
-        doc.addEventListener("visibilitychange", restart);
-        return () => {
-          doc.removeEventListener("visibilitychange", restart);
-          cancel();
-        };
+          return frame.nextChangeMs;
+        });
       }
       const reportPointer = () => {
         const hit =
@@ -582,28 +547,21 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         // A renderer departure can precede the host hold. Its replacement
         // cancels that early freeze, but cannot end an actual host handoff.
         if (leaving && presence.get() === "ready" && result.get().view) {
-          changes++;
+          refresh.changed();
           freeze(leaving);
         } else {
-          owe();
+          refresh.owe();
           if (!heldByHost && freezing.get())
             settle(() => freezing.set(undefined));
         }
       });
-      // [LAW:no-ambient-temporal-coupling] Renew an expired hold once on
-      // return. Wait through any replacements owed to changed inputs, but
-      // a hold shorter than its own delivery must still reach the live clock.
-      async function current() {
-        settle();
-        while (pending) await pending;
-      }
       return {
         async ready() {
           await styled;
           if (events.signal.aborted) return;
           await doc.fonts.load('12px "Candybar Powerline"', "\uE0B0");
           if (events.signal.aborted) return;
-          await current();
+          await refresh.current();
           if (!events.signal.aborted) remeasure();
         },
         update(event): void | Promise<void> {
@@ -631,12 +589,11 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
               settle(() => presence.set(event.state));
               handoff.present();
             };
-            if (event.state === "ready" && phase().samples && stale())
-              return current().then(show);
+            if (event.state === "ready") return refresh.ready(show);
             show();
           } else if (event.action === reportedHover && event.action !== hover) {
             hover = event.action;
-            owe();
+            refresh.owe();
           }
         },
         dispose() {

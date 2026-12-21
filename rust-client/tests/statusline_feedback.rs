@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 use std::fs;
 use std::io::{ErrorKind, Read, Write};
 use std::os::unix::net::UnixListener;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
@@ -18,11 +18,16 @@ struct Client {
 
 impl Client {
     fn new() -> Self {
-        // Reserve a short socket directory atomically, even when both tests
-        // start on the same clock tick or a previous run left a directory.
+        // Socket tests need a short path.
+        Self::under(Path::new("/tmp"))
+    }
+
+    fn under(root: &Path) -> Self {
+        // Reserve a directory atomically, even when tests start together
+        // or a previous run left a directory.
         let mut slot = 0;
         loop {
-            let home = PathBuf::from(format!("/tmp/ccb-feedback-{}-{slot}", std::process::id()));
+            let home = root.join(format!("ccb-feedback-{}-{slot}", std::process::id()));
             match fs::create_dir(&home) {
                 Ok(()) => return Self { home },
                 Err(error) if error.kind() == ErrorKind::AlreadyExists => slot += 1,
@@ -338,7 +343,11 @@ fn a_checkout_forwards_to_the_installed_command_before_dispatch() {
 
 #[test]
 fn a_legacy_record_naming_this_checkout_keeps_its_native_dispatch() {
-    let client = Client::new();
+    // [LAW:no-ambient-temporal-coupling] A concurrent fork can inherit a
+    // copy's open writer and block exec with ETXTBSY. A hard link on the
+    // binary's filesystem keeps the checkout path after canonicalization.
+    let binary = Path::new(env!("CARGO_BIN_EXE_cc-candybar"));
+    let client = Client::under(binary.parent().unwrap());
     let bundle = client.install().canonicalize().unwrap();
     fs::write(
         client.state().join("host-bundle"),
@@ -347,7 +356,7 @@ fn a_legacy_record_naming_this_checkout_keeps_its_native_dispatch() {
     .unwrap();
     let checkout = client.home.join("installed/bin/cc-candybar-native");
     fs::create_dir_all(checkout.parent().unwrap()).unwrap();
-    fs::copy(env!("CARGO_BIN_EXE_cc-candybar"), &checkout).unwrap();
+    fs::hard_link(binary, &checkout).unwrap();
     let output = Command::new(&checkout)
         .env_clear()
         .env("HOME", &client.home)

@@ -2,8 +2,7 @@ import AppKit
 
 // Only terminal discovery is supplied by the fixture. Stacking, JS evaluation,
 // acknowledgements and row projection still pass through the production panel.
-final class FixtureTerminal: NSObject, TerminalObservationSource {
-    static let placed = Notification.Name("candybarTestTerminalPlaced")
+final class FixtureTerminal: TerminalObservationSource {
     let window: NSPanel
     let report: (TerminalObservation) -> Void
 
@@ -13,12 +12,10 @@ final class FixtureTerminal: NSObject, TerminalObservationSource {
     }
 
     func start(onClientExit: @escaping () -> Void) {
-        NotificationCenter.default.addObserver(self, selector: #selector(publish),
-                                               name: Self.placed, object: window)
         publish()
     }
 
-    @objc private func publish() {
+    private func publish() {
         guard window.isVisible else { report(.hidden("Test terminal ordered out")); return }
         let screen = NSScreen.screens[0]
         let frame = window.frame

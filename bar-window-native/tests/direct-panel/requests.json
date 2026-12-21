@@ -1,0 +1,9 @@
+[
+  {"id":"1","operation":"opener","marker":"alpha","script":"return marker"},
+  {"id":"2","operation":"show","marker":"alpha"},
+  {"id":"3","operation":"children"},
+  {"id":"4","operation":"acceptsInput","marker":"alpha"},
+  {"id":"5","operation":"blockPaint","marker":"alpha"},
+  {"id":"6","operation":"hide","marker":"alpha"},
+  {"id":"7","operation":"failChild","marker":"beta"}
+]
