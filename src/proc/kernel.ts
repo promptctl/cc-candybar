@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { macBinary, PROCESS_READER } from "../install/platforms.js";
 
@@ -6,9 +7,26 @@ interface ProcessInfo {
   readonly start: number;
 }
 
+export interface TerminalProcess {
+  readonly pid: number;
+  readonly parent: number;
+  readonly group: number;
+  readonly foreground: number;
+}
+
+interface DarwinReader {
+  info(pid: number): ProcessInfo;
+  footprint(): number;
+  terminal(device: number, capacity: number): readonly TerminalProcess[];
+}
+
 export interface Kernel {
   info(pid: number): ProcessInfo | Promise<ProcessInfo>;
   readonly footprint?: () => number;
+  readonly terminal?: (
+    tty: string,
+    capacity: number,
+  ) => readonly TerminalProcess[];
 }
 
 // Linux /proc/<pid>/stat names can contain spaces and closing parentheses.
@@ -69,17 +87,22 @@ export function kernelFor(bundle: string): Kernel | undefined {
   // [LAW:no-silent-failure] Loading is part of reading the first identity.
   // The daemon has installed its boot logger by then, so an unloadable
   // module reaches the same refusal log as an unreadable kernel record.
-  let reader: Required<Kernel> | undefined;
+  let reader: DarwinReader | undefined;
   const load = () => {
     if (!reader) {
       const addon = { exports: {} };
       process.dlopen(addon, file);
-      reader = addon.exports as Required<Kernel>;
+      reader = addon.exports as DarwinReader;
     }
     return reader;
   };
   return {
     info: (pid) => load().info(pid),
     footprint: () => load().footprint(),
+    terminal(tty, capacity) {
+      const device = statSync(tty);
+      if (!device.isCharacterDevice()) throw new Error("Not a terminal device");
+      return load().terminal(device.rdev, capacity);
+    },
   };
 }

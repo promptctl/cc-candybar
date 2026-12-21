@@ -5,10 +5,7 @@ import { heldClock } from "../helpers/held-clock";
 
 const pane = { pid: 100, tty: "/dev/ttys001" };
 const claim = { sid: sessionIdOf("muse-session"), pid: 200 };
-const listing = [
-  "100 1 100 100 ttys001 Mon Dec  9 14:00:00 2026",
-  "200 100 100 100 ttys001 Mon Dec  9 14:00:01 2026",
-].join("\n");
+const listing = ["100 1 100 100 ttys001", "200 100 100 100 ttys001"].join("\n");
 const read = (stdout: string): LaunchResult => ({
   ok: true,
   stdout,
@@ -16,11 +13,33 @@ const read = (stdout: string): LaunchResult => ({
   exitCode: 0,
 });
 
+test("a failed terminal read leaves the claim unconfirmed until a fresh read succeeds without ps", async () => {
+  const launch = jest.fn(async () => read(listing));
+  const terminal = jest
+    .fn(() => [
+      { pid: 100, parent: 1, group: 100, foreground: 200 },
+      { pid: 200, parent: 100, group: 200, foreground: 200 },
+    ])
+    .mockImplementationOnce(() => {
+      throw new Error("terminal unavailable");
+    });
+  const edges = createTmuxSourceEdges(
+    { launch, clock: heldClock(new Date(0)) },
+    terminal,
+  );
+  expect((await edges.inspect(pane, [claim])).kind).toBe("unknown");
+  expect(await edges.inspect(pane, [claim])).toEqual({
+    kind: "confirmed",
+    sid: claim.sid,
+  });
+  expect(launch).not.toHaveBeenCalled();
+});
+
 test("nearby checks share one read and decide each pane and claim independently", async () => {
   const clock = heldClock(new Date(0));
   const crowded = Array.from(
     { length: 129 },
-    (_, i) => `${500 + i} 500 500 500 ttys002 Mon Dec  9 14:00:01 2026`,
+    (_, i) => `${500 + i} 500 500 500 ttys002`,
   );
   const launch = jest.fn(async () => read([listing, ...crowded].join("\n")));
   const edges = createTmuxSourceEdges({ launch, clock });
@@ -61,7 +80,13 @@ test("a later verification gets a fresh foreground even while the old read is pe
   await started.promise;
   const after = edges.inspect(pane, [claim]);
   clock.advance(75);
+  // Let the completed 75 ms wait resume while the original read is held.
+  await Promise.resolve();
+  expect(launch).toHaveBeenCalledTimes(1);
+  const joined = edges.inspect(pane, [claim]);
   first.resolve(read(listing));
   expect(await before).toEqual({ kind: "confirmed", sid: claim.sid });
   expect((await after).kind).toBe("unknown");
+  expect(await joined).toEqual(await after);
+  expect(launch).toHaveBeenCalledTimes(2);
 });

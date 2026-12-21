@@ -57,7 +57,7 @@ export const daemonClock = (): ReportingClock => reportingClock(systemTimers);
 // goes nowhere, so its world's launch warnings are said in that log.
 export interface DaemonWorld extends World<ReportingClock> {
   readonly log: DaemonLog;
-  readonly footprint?: () => number;
+  readonly kernel?: Kernel;
 }
 export function daemonWorld(
   logOf: (host: Host, clock: ReportingClock) => DaemonLog,
@@ -73,7 +73,7 @@ export function daemonWorld(
   return {
     ...worldOver(clock, host, intoLog, kernel),
     log,
-    footprint: kernel?.footprint,
+    kernel,
   };
 }
 

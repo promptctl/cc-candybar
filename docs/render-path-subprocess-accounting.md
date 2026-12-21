@@ -47,6 +47,15 @@ when measuring a cold invocation. A local backup can reach the terminal while
 the renderer is still starting. Verify the configured output and renderer
 identity before counting a fast answer.
 
+To confirm which session owns a pane, Candybar needs the terminal's
+foreground group and the parent chain from the reported process to the
+pane root. The macOS module reads these together with `KERN_PROC_TTY`.
+If the read fails or exceeds 128 processes, ownership stays unconfirmed
+until another report. Linux and source builds without the module use
+`ps` in the `process-fingerprint` category. They group nearby reports
+for 75 ms and wait for any previous scan to finish. Each group gets a
+snapshot taken after its last request.
+
 Native panel placement shares the host's existing `frames.visibility`
 connection per tmux server. Opening another session or moving its panel uses
 the same observation. The `bar-pane.tmux` category belongs to a separate

@@ -12,6 +12,7 @@ import { SessionDirs } from "./session-dirs.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import fs from "node:fs";
 import { productionClaudeInputEdge } from "../claude-input/edge.js";
+import type { Kernel } from "../proc/kernel.js";
 import { systemLauncher } from "../proc/system-launcher";
 import type { Timekeeper } from "../time";
 import type { DaemonAdapters } from "./daemon.js";
@@ -37,7 +38,7 @@ export function productionAdapters(
   paths: DaemonPaths,
   daemonLog: DaemonLog,
   machine: Timekeeper,
-  footprint?: () => number,
+  kernel?: Kernel,
 ): DaemonAdapters {
   let accountHome: string | undefined;
   // [LAW:single-enforcer] One holder of the root of session directories,
@@ -68,11 +69,12 @@ export function productionAdapters(
     claudeInput: productionClaudeInputEdge,
     barPaneEdge: productionBarPaneEdge,
     tmuxObserver: productionTmuxServerObserver,
-    tmuxSourceEdges: createTmuxSourceEdges,
+    tmuxSourceEdges: (launcher) =>
+      createTmuxSourceEdges(launcher, kernel?.terminal),
     nativeWindowSupported: process.platform === "darwin",
     limits: ({ startedAtMs, exit, launcher, log }) =>
       realLimitsDeps(startedAtMs, exit, {
-        footprint,
+        footprint: kernel?.footprint,
         launcher,
         log,
         clock: machine,
