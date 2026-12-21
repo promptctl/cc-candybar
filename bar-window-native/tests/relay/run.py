@@ -41,6 +41,10 @@ def check_generation(listener, generation, page):
                 conn.sendall(line[split:] + b"\n\t{ }  \n")
                 assert stream.readline() == line + b"\n"
                 assert stream.readline() == b"\t{ }  \n"
+                conn.sendall(b"hold completion\n")
+                assert stream.readline() == b"hold completion\n"
+                conn.sendall(b"release completion\n")
+                assert stream.readline() == b"release completion\n"
                 for name in ("alpha", "beta"):
                     source = dict(generation=generation, attachment=name + "-1", session=name)
                     command(peer, "attachPanel", source)
