@@ -4,26 +4,26 @@
 
 ## What lives together
 
-One mount simulates **one independent layout**. At 60 columns the earlier React panel wrapped a control that RichJS kept on the first row. Only the panel should pull its control downward. A second camera on that panel can consume the same completed samples. Its paint rate has no say in physics.
+`mount` returns the `View` that owns **one independent layout** and its simulation. Rapier’s `World` is the rigid solver inside that simulation. At 60 columns the earlier React panel wrapped a control that RichJS kept on the first row. Only the panel should pull its control downward. A second camera on that panel can consume the same completed samples. Its paint rate has no say in physics.
 
 | Owner | Data and lifetime |
 | --- | --- |
 | Application | A subject, its current reading and a stable action per operation on that subject. Share them across views. One `control` per use in a layout. Two placements may read the same subject. |
-| Host adapter | One committed fit per revision. Input piece key → placement, zero or more disjoint spans, local geometry and support. React measures untransformed slots after commit. RichJS 0.37 keeps `FlexStrip.fit` and the final anchored lines from the same draw. |
-| Mount | Membership by placement, an input lifetime per admission, attachments and one world clock. A placement owns a set of physical pieces. Its first real slot establishes a body frame. |
-| Physical solver | A body handle per physical piece. It alone updates pose, velocity and mass properties. Geometry is expressed relative to the body. Several fitted rectangles can move rigidly together. A fracture can give one drawing several bodies. |
+| Host adapter | One committed fit per revision. Fit entry key → placement, zero or more disjoint spans, local geometry and support. React measures untransformed slots after commit. RichJS 0.37 keeps `FlexStrip.fit` and the final anchored lines from the same draw. |
+| View | Membership by placement, an input lifetime per admission, attachments and one world clock. A placement owns a set of physical pieces. Its first real slot establishes a body frame. |
+| Physical solver | One body handle per physical piece, including each separate fragment. It alone updates pose, velocity and mass properties. Geometry is expressed relative to the body. Several fitted rectangles can move rigidly together. A fracture can give one drawing several bodies. |
 | Presenter | One accepted picture per output. Preserve its revision, fit, transforms, clip, depth order and binding per action range together. Keep inert exit artwork separate from live targets. |
 
 A support is a target in world space. Convert adapter lengths once at the boundary, starting at 480 CSS px/m for Crosswind. Cells and device pixels are display units. Use metres, kilograms, seconds, radians, x right, y down, positive rotation clockwise. Store local grip coordinates in the body frame. Body sites move at `v + ω × r`. Render each span with its own offset from the same frame. Empty space between spans has no surface. An observer can change zoom without changing a force.
 
 ## From a reading to a press
 
-1. Subscribe once per attachment or host input. Plain constants, setters and MobX selectors supply **values**. Coalesce dirtiness, read a consistent committed value, and retain the last valid order on a duplicate key error. A change to the action binding immediately cancels its old press, even if the old operation returns before release. A percentage change alone keeps the binding.
+1. Reserve any [property claim](authoring.md#start-with-one-button) before subscribing. Subscribe once per attachment or host input. Plain constants, setters and MobX selectors supply **values**. Coalesce dirtiness, read a consistent committed value, and treat a missing fit entry or duplicate key as a failed update under step 6. Keep the last valid order. A change to the action binding immediately cancels its old press, even if the old operation returns before release. A percentage change alone keeps the binding.
 2. Reconcile committed membership and support changes in input order. Refit on a changed reading, resize or validity deadline. Give duplicate placements separate `control` instances. Compare physical geometry, so an unchanged support applies no new force. A redraw of the same order cannot restart an exit.
-3. A member with no visible spans cannot act. With no previous slot, its attachments wait. Clipping an established body preserves motion and the last supported geometry where the host supplies no new target. When a grip loses its visible target, release the capture and grip. A packed row can let reordering controls pass in front, restoring contact in that row only at clearance. Use that rule for layout peers. A shuttle on a physical rail still hits an obstacle on the rail.
+3. A present fit entry with an empty span list reports deliberate clipping. A member with no visible spans cannot act. With no previous slot, its attachments wait. Clipping an established body preserves motion and the last supported geometry where the host supplies no new target. When a grip loses its visible target, release the capture and grip. A packed row can let reordering controls pass in front, restoring contact only when the reordering shapes have separated from their peers by the solver's contact tolerance. Use that rule for layout peers. A shuttle on a physical rail still hits an obstacle on the rail.
 4. Removal ends the input lifetime immediately and releases capture. Attachments that require this member wait. Retain any exiting body in isolation, with its last inert image, until its exit ends in simulation time. No exit means immediate retirement. A return before retirement can reclaim the body with its velocity, new artwork and a fresh input lifetime. After retirement, allocate from the new support.
 5. Stage a picture from one committed fit and one completed world sample. Publish the hit map **after** the output commits the pixels. Invert its displayed transform at the pointer, test the actual clipped spans front to back and resolve the final anchor against that fit. A join retains its adjacent owners. Route only declared actions. Recheck hover under a stationary pointer. Keyboard activation goes through the same current binding.
-6. Press and release must agree on membership lifetime, target and action, with no intervening revocation, drag or stale display. Consume the press once. If presenting Inspect fails after pressing Send, retain the last accepted geometry, mark this presenter stale with the cause and cancel its input. Neither action fires. The world keeps advancing. Recover by committing the latest valid picture on a new invalidation. A late completion from an older request cannot publish over it.
+6. Press and release must agree on membership lifetime, target and action, with no intervening revocation, drag or stale display. Consume the press once. If presenting Inspect fails after pressing Send, retain the last accepted geometry and [apply the stale input rule](authoring.md#change-one-thing-in-flight). Report the cause through the affected output's status. Neither action fires. The world keeps advancing. Recover by committing the latest valid picture on a new invalidation. A late completion from an older request cannot publish over it.
 
 The renderer's accepted layout in `src/renderer/presented-frames.ts` establishes what it sent. In `src/window-app/panel.tsx` the panel reports its revision after DOM commit. This second boundary matters for every independent output. A stale mirror cannot disable the other presenter.
 
@@ -31,7 +31,7 @@ The renderer's accepted layout in `src/renderer/presented-frames.ts` establishes
 
 Use a monotonic clock per mount. On a timed change, first finish elapsed whole steps under the old inputs. Carry fractional time across calls. Apply the change at the next available step boundary, preserving arrival order for changes sharing that boundary. Take `h = 1/240 s` initially. Eight steps in 1/30 s and two successive 1/60 s intervals of four steps each must agree given the same dated inputs. Sampling a settled result or presenting it again consumes no time.
 
-**Occurrences** take the ordered path even inside a value transaction. At emission snapshot each payload for each then-active attachment and its particular piece lifetime. Apply these at the boundary in sequence with attach, detach and membership operations. Resolve any earlier accepted impulse on its original body before allowing retirement. Update participation synchronously for subsequent inputs. An implementation can drain immediately when outside a step.
+**Occurrences** take the ordered path even inside a value transaction. At emission snapshot each payload for each then-active attachment and its particular piece lifetime. Apply these at the boundary in sequence with attach, detach and membership operations. Resolve any earlier accepted impulse on its original body before allowing retirement. Update participation synchronously for subsequent inputs. Drain only after catching up. For example, a push exactly 3/240 s after the last completed step leaves those three steps unchanged and affects the fourth. An input emitted during a step waits for its completion.
 
 | Between paints | Effect |
 | --- | --- |
@@ -49,13 +49,15 @@ The mounted world owns this order. Each stage reads a completed predecessor. Wit
 | Feedback | Reconcile relative liquid motion against that body step using saved columns. Commit one reaction through the body owner. The next contact solve sees it. Account for contact work, change bonds, split or reunite pieces, transfer heat and construct emitters. |
 | Publish | Expose one coherent sample `n + 1`. Geometry, normals and sources describe that revision. Invalidate the presenter. Staged debris participates in the next exchange. |
 
-Sum simultaneous contributions in stable physical order, independent of registration. For a reproducible reduction, group by destination and order terms by value before summing. Allocate solver rows in stable participant and constraint order. Distinguish commands with a causal order from simultaneous forces. With several stiff relationships, bound the **combined** load per participant or subdivide the coupled step. Stability of one isolated pair gives no guarantee for many.
+Distinguish commands with a causal order from simultaneous forces. Group contributions by destination and sum scalar terms in ascending value order. A bulk kernel can use a fixed traversal of physical cells and particle slots instead. Both orders are independent of relationship registration. Allocate rigid bodies in admitted layout order, and constraints by participant identities, kind, anchors and parameters. Identical constraints are interchangeable.
+
+The simulation clock subdivides a coupled step uniformly to satisfy the shortest interval required by the assembled loads and transport solvers. Use the minimum whole number of equal substeps that fits that limit. Run exchange through feedback at each substep. An occurrence belongs to one boundary. Continuous loads apply over each subinterval. A single damper's limit need not hold for a network.
 
 ## Try a new relationship
 
 A contributor adds a function that evaluates a force between two sites. In the [author API](authoring.md) a behavior binds those sites to placements. Each `view.attach` gets its own binding. When both sites are active, the exchange stage supplies a fresh sample and accumulates the result at one end and its negative at the other. Detach drops that binding. No force callback gets a mutable body.
 
-Here is the x-axis case on a free rail. For positive closing speed, a linear damper slows the first end. The example runs the numerical part of one step in isolation. The free-body momentum equation gives an independent check on what the rigid solver should receive.
+Here is the x-axis case on a free rail. For positive closing speed, a linear damper slows the first end. The example runs the numerical part of one step in isolation. Check the impulses against the free-body result below before feeding them to the rigid solver.
 
 ```ts
 type Ends = Readonly<{ a: number, b: number }> // m/s
@@ -69,28 +71,38 @@ function transfer(sites: Ends, forces: readonly AxialForce[], seconds: number) {
   // [LAW:dataflow-not-control-flow] Each force sees the same starting velocities.
   const loads = forces.map(read => read(sites)).sort((x, y) => x - y)
   const impulse = seconds * loads.reduce((sum, load) => sum + load, 0)
-  return { a: impulse, b: -impulse } // N·s
+  return { impulseA: impulse, impulseB: -impulse } // N·s
 }
 
 const first = damper(0.12), second = damper(0.36)
+const mass = { a: 0.005, b: 0.020 } // kg
 const before = { a: 0.6, b: 0.1 }
 const h = 1 / 240
 const pair = transfer(before, [first, second], h)
-const reversed = transfer(before, [second, first], h)
-const after = { a: before.a + pair.a / 0.005, b: before.b + pair.b / 0.020 }
+const after = {
+  a: before.a + pair.impulseA / mass.a,
+  b: before.b + pair.impulseB / mass.b
+}
 const remaining = transfer(after, [first], h)
 
 function near(actual: number, expected: number) {
   if (!(Math.abs(actual - expected) < 1e-12)) throw Error(actual + " != " + expected)
 }
-near(pair.a, -0.001)
-near(pair.b, 0.001)
-near(reversed.a, pair.a)
+near(pair.impulseA, -0.001)
+near(pair.impulseB, 0.001)
 near(after.a, 0.4)
 near(after.b, 0.15)
-near(remaining.a, -0.000125)
-near(0.005 * after.a + 0.020 * after.b, 0.005)
-near((0.005 * after.a ** 2 + 0.020 * after.b ** 2) / 2, 0.000625)
+near(remaining.impulseA, -0.000125)
+near(mass.a * after.a + mass.b * after.b, 0.005)
+near((mass.a * after.a ** 2 + mass.b * after.b ** 2) / 2, 0.000625)
+
+// Two small loads together change the result. Adding each to 1 separately loses both.
+const small = () => Number.EPSILON / 2, large = () => 1
+for (const order of [[large, small, small], [small, small, large]]) {
+  if (transfer(before, order, 1).impulseA !== 1 + Number.EPSILON) {
+    throw Error("lost a simultaneous load")
+  }
+}
 ```
 
 For the author, bind the same function as a relationship. This sketch uses the types in the author walkthrough. The package implements the binding with its first two-ended force. Only the function and the recipe change when a contributor adds a second kind of load.
@@ -101,31 +113,13 @@ declare function axialLoad(a: Control, b: Control, force: AxialForce): Behavior
 function couple(view: View, a: Control, b: Control) {
   const low = view.attach(axialLoad(a, b, first))
   const high = view.attach(axialLoad(a, b, second))
-  return { soften: () => high.detach(), release: () => low.detach() }
+  return { soften: () => high.detach(), disconnectLow: () => low.detach() }
 }
 ```
 
-Kinetic energy fell from 1.0 to 0.625 mJ. The relative speed multiplier in this explicit step is `1 − h Σc (1/mₐ + 1/mᵦ) = 0.5`. Subdivide before this multiplier goes negative for the isolated damper. Use the assembled system's stability limit for connected loads. The drawing code stays unchanged.
+Kinetic energy fell from 1.0 to 0.625 mJ. The relative speed multiplier in this explicit step is `1 − h Σc (1/mₐ + 1/mᵦ) = 0.5`. Keep this multiplier nonnegative to avoid overshooting in a purely dissipative pair. The assembled solver evaluates its own bound for connected loads. The drawing code stays unchanged.
 
-Run the numerical example and check the call sites together from the repository root.
-
-```sh
-(
-  set -eu
-  example=$(mktemp -d)
-  trap 'rm -f "$example/step.ts" "$example/examples.tsx" "$example/node_modules" && rmdir "$example"' EXIT
-  awk '/^```ts$/ {copy=1; next} /^```$/ {copy=0} copy' \
-    design-docs/motion/architecture.md > "$example/step.ts"
-  test -s "$example/step.ts"
-  ln -s "$PWD/node_modules" "$example/node_modules"
-  cp "$example/step.ts" "$example/examples.tsx"
-  awk '/^```tsx$/ {copy=1; next} /^```$/ {copy=0} copy' \
-    design-docs/motion/authoring.md design-docs/motion/architecture.md >> "$example/examples.tsx"
-  pnpm exec tsc --strict --noEmit --skipLibCheck --target es2022 --jsx react-jsx \
-    --module esnext --moduleResolution bundler "$example/examples.tsx"
-  node --experimental-strip-types "$example/step.ts"
-)
-```
+[Run the exchange and check both documents together](authoring.md#check-the-examples).
 
 ## Where a new system fits
 
@@ -142,7 +136,7 @@ A finite population uses arrays for position, velocity, material index and remai
 
 **Moving liquid.** For the upright rail experiment start with shallow columns of volume and relative axial momentum. A sealed wall has zero through-flow. Sum volume to obtain water mass `m` using density. Rapier carries `M = dry mass + m` once. Along the rail, total momentum is `M V + q`, where `V` is shell velocity and `q` is summed liquid momentum relative to the shell. Add or withdraw mass at the port's current world velocity and include both its carried momentum and the resulting change to `q` before the step.
 
-After contact gives trial velocity `V*`, solve the columns from the **same saved state** under the trial wall acceleration. Recompute `V = V* − (q_new − q_old)/M` and repeat from that saved state until the residual fits the physical tolerance. Commit the columns once and apply `−Δq` once to the free axis. Recompute a failed trial at a smaller coupled interval from the pre-step state or report a solver failure. A fixed support absorbs its share of the reaction. This split corrects velocity after the pose step. Position responds on the next step. With 30 g aboard including shell, `V* = 0.30 m/s` and `Δq = 0.0006 N·s`, expect `V = 0.28 m/s`. Check independently from column centroids against empty and rigidly carried controls. This axial model assumes mild tilt and a single free surface. Overturning and angular flow require additional state.
+After contact gives trial velocity `V*`, solve the columns from the **same saved state** under the trial wall acceleration. Recompute `V = V* − (q_new − q_old)/M` and repeat from that saved state until the residual fits the physical tolerance. Commit the columns once and apply `−Δq` once to the free axis. If the iteration budget is exhausted, stop this simulation and report a solver failure with its residual. Keep the last completed picture stale and retire the failed solver. Do not replay the contact. A fixed support absorbs its share of the reaction. This split corrects velocity after the pose step. Position responds on the next step. With 30 g aboard including shell, `V* = 0.30 m/s` and `Δq = 0.0006 N·s`, expect `V = 0.28 m/s`. Check independently from column centroids against empty and rigidly carried controls. This axial model assumes mild tilt and a single free surface. Overturning and angular flow require additional state.
 
 **Elasticity, fracture and reassembly.** Store rest lengths, stiffness, failure work and stored strain energy on bonds between material sites. Extension gives opposite restoring forces. A magnetic field can attract susceptible sites regardless of the text. Breaking bonds separates connected pieces. Give each the parent velocity at its centroid, including spin, and distribute mass and inertia from the same geometry. Resolve any additional separation impulses in balanced pairs using available energy.
 
@@ -150,12 +144,12 @@ For a head-on impact at a stationary stop, take a 20 g plate entering at 0.4 m/s
 
 | Destination | mJ | Independent check |
 | --- | ---: | --- |
-| Separation | 0.10 | Two collinear 10 g pieces at −0.3 and −0.1 m/s carry the same net momentum and 0.50 mJ together. |
+| Kinetic energy returned to the pieces | 0.10 | Two collinear 10 g pieces at −0.3 and −0.1 m/s carry the same net momentum and 0.50 mJ together. |
 | Broken bonds | 0.30 | Retire the damaged bonds. |
 | Heating | 0.70 | Divide by heat capacities to obtain temperature changes. |
 | Direct flash | 0.10 | A brief source draws this allocation once. |
 
-This example starts unstrained. For a coupled collision, balance the solved group once, including rotation, changes to stored elastic energy, motor work and moving boundaries. Exclude losses already spent elsewhere and numerical residuals. When separable contact work cannot be established, withhold that allocation. A chip leaving carries its own mass, momentum, kinetic and thermal energy out. Emitting debris subtracts it from the parent. An external heater or motor may add work explicitly.
+This example starts unstrained. For a coupled collision, balance the solved group once, including rotation, changes to stored elastic energy, motor work and moving boundaries. Exclude losses already spent elsewhere and numerical residuals. Record any unresolved balance on the group as unallocated energy with its cause. Only known losses can fund an effect. A chip leaving carries its own mass, momentum, kinetic and thermal energy out. Emitting debris subtracts it from the parent. An external heater or motor may add work explicitly.
 
 Clip the outgoing impression into inert material pieces. Keep one live, accessible control at the support while the artwork is disjoint. A new label or action updates that control. Rebuild by driving the sites toward the latest support with external work, rebond on capture and account for remaining relative motion. Retire the impressions and display the current label. During and after reassembly only one control can act.
 
@@ -165,9 +159,9 @@ Clip the outgoing impression into inert material pieces. Keep one live, accessib
 
 F03 needs the package boundary, input and presentation lifetimes, one fixed-step clock, the two adapters and **one** rigid owner. Start with Rapier 2D for the first moving body. Initialize its embedded WASM once per loaded runtime and create one world per mount. Until ready, keep the view pending and attachments waiting. Surface initialization errors. Free each world on disposal. Keep application declarations and optional MobX bindings outside the solver. Put each further abstraction into the package with the first use in the table.
 
-- **Scale.** The earlier rail study (Lit `candybar-physical-motion-hmcb.m77`) found a false hit across 3 CSS px. Start with Rapier's `lengthUnit = 0.08` at the stated scale. Repeat the near miss, a true hit and a removed stop at UI size. Measure callbacks and presentation separately. Its 1.2 ms p95 for two JS callbacks excluded paint.
-- **Scheduling.** Use the display's clock and one cancellable wake per world. For a hidden document driving a visible panel, use a timer as in `src/window-app/animation-scheduler.ts`. An explicit suspension pauses simulation time. Bound catch-up after an unsignalled stall to 100 ms and count the omitted time as suspended. Keep the fractional step. Report comparisons across normal cadences within that bound.
-- **Rest.** Sleep when loads balance, speeds and field changes are below the system's physical tolerances, and exits and input queues are empty. Keep the earliest outstanding layout validity deadline including hidden holds (`src/render/strip.ts`). Wake on a changed source, command, layout or interaction. Start elapsed time at wake. A stale display reports failure without a retry loop. Disposal invalidates pending completion tokens, cancels work and capture, unsubscribes, releases resources, publishes detached and disposed states once and ends observation.
+- **Scale.** The earlier rail study (Lit `candybar-physical-motion-hmcb.m77`) found a false hit across 3 CSS px. Start with Rapier's `lengthUnit = 0.08` at the stated scale. Repeat the near miss, a true hit and a removed stop at UI size. Measure callbacks and presentation separately. Its 1.2 ms p95 for both views’ JS animation callbacks excluded paint.
+- **Scheduling.** Use the display's clock and one cancellable wake per world. For a hidden document driving a visible panel, reuse the timer path of `scheduleAnimation` in `src/window-app/animation-scheduler.ts`. An explicit suspension pauses simulation time. Bound catch-up after an unsignalled stall to 100 ms and count the omitted time as suspended. Keep the fractional step. Report comparisons across normal cadences within that bound.
+- **Rest.** Sleep when loads balance, speeds and field changes are below the system's physical tolerances, and exits and input queues are empty. Use `frameDeadline` (`src/render/frame-deadline.ts`) for the earliest layout validity including hidden holds. Extract shared scheduling functions with their existing callers when packaging. Wake on a changed source, command, layout or interaction. At rest discard the substep remainder, since the whole interval will be idle. Start elapsed time at wake. A suspension of a moving world instead keeps its fraction. A stale display reports failure without a retry loop. Disposal invalidates pending completion tokens, cancels work and capture, unsubscribes, releases resources, publishes detached and disposed states once and ends observation.
 - **Residency.** Keep coupled state on CPU, including WASM. Transfer changed geometry, normals, materials and sources to a shared GPU renderer at presentation. F08 compares Three.js with direct drawing for a shared illumination pass. Batch by world with isolated targets. Reuse device resources across controls and release them with their owner. Stage asynchronous results by output, world and revision. Discard superseded results before display. Measure upload, compute and actual drawing. Avoid a GPU round trip in the step.
 - **Host constraints.** The runtime probe (Lit `candybar-physical-motion-hmcb.g3a`) measured 16 WebGL contexts shared across panels on one machine. WebGPU compute readback left drawing unproven. The local script policy in `src/window-app/index.html` now allows embedded WASM. Bundle it with the local script for the packaged page. The probe's file URL could load classic scripts but failed sibling module imports and fetches. Use the main thread without requiring shared memory or a worker. Surface unavailable graphics capabilities on the presenter.
 

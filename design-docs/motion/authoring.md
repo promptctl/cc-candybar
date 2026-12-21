@@ -23,7 +23,11 @@ function showSample(bar: HTMLElement, send: Action, inspect: Action) {
 
 The operator still has a button after releasing the spring. Every relationship starts with `attach` and ends with its own `detach` or the view's `dispose`. Keep a handle only when you need to remove or inspect a relationship. Both cleanup operations are idempotent.
 
-**Each attachment is independent.** Two springs exert two forces. The solver applies constraints together. A grip can pull against a spring. Detach the spring for free travel. Perform each setup once per intended relationship. Where a property has a single owner, such as the fill of one vessel, a conflicting second owner fails at attachment. Change the fill through its input.
+**Each attachment is independent.** Two springs exert two forces. The solver applies constraints together. A grip can pull against a spring. Detach the spring for free travel. Perform each setup once per intended relationship. For a physical property with a single value, change the input on its owner.
+
+**One writer per property.** A behavior declares its claim on a placement. In these examples `liquid` owns the fill, `thermal` the initial thermal state, `brittle` the bond law and `surface` the roughness. All other declarations are contributions or requests for a capability. For example, two lights add radiance and two requests for dragging enable the same gesture until both detach.
+
+`attach` reserves a claim in this view, including while waiting for a slot. A duplicate is a setup error. It throws `AttachmentConflict` synchronously with the placement and property, before creating a handle or changing anything. The first owner remains in effect until it detaches or its view closes. Another view has its own claims.
 
 A plain input stays constant. `value` adds a setter. `fromMobx` tracks a selector and provides the same read and subscription interface. An action is a binding to one operation on one subject. Create it with `action(run)` when binding that operation. Reuse it across percentage changes. A new operation gets a new binding.
 
@@ -148,7 +152,7 @@ The mount retires removed state when its exit ends in simulation time, immediate
 
 `spring.state` reports participation. `view.status` reports presentation. Both are subscribable. The view starts pending and becomes current after its first successful presentation. A rejected update, including a duplicate placement, reports a stale view with the cause. Disposal ends both subscriptions.
 
-**Try an interrupted press.** Press Send, change the operation to Inspect during motion and let the strip fail to present the replacement. The host reports the fault, marks the old display stale and suspends its input. Its last accepted geometry stays intact. The simulation keeps its state and advances on its own clock. The panel can still show Inspect. Release of the old press invokes neither action. A fresh activation on a view that has presented Inspect invokes it once. Recovery presents the latest state. Keyboard input uses the same binding.
+**Try an interrupted press.** Press Send, change the operation to Inspect during motion and let the strip fail to present the replacement. The host reports the fault, marks the old display stale, cancels the press and grip, and suspends new input until recovery. Its last accepted geometry stays intact. The simulation keeps its state and advances on its own clock. The panel can still show Inspect. Release of the old press invokes neither action. A fresh activation on a view that has presented Inspect invokes it once. Recovery presents the latest state. Keyboard input uses the same binding.
 
 ## Tow, release and catch
 
@@ -264,12 +268,20 @@ declare function control(input: Input<ControlContent>): Control
 type LayoutHost = { readonly layout: unique symbol }
 declare function richStrip(root: HTMLElement): LayoutHost
 declare function flexSlots(root: HTMLElement): LayoutHost
-type Behavior = { readonly behavior: unique symbol }
+type Claim = {
+  readonly control: Control
+  readonly property: "fill" | "initialKelvin" | "bondLaw" | "roughness"
+}
+type Behavior = { readonly behavior: unique symbol, readonly claim?: Claim }
+declare class AttachmentConflict extends Error {
+  readonly claim: Claim
+}
 interface Attachment {
   readonly state: Source<"waiting" | "active" | "detached">
   detach(): void
 }
 interface View {
+  /** @throws AttachmentConflict if the view already holds this claim. */
   attach(behavior: Behavior): Attachment
   readonly status: Source<{ state: "current" | "pending" | "disposed" } |
                           { state: "stale", cause: unknown }>
@@ -313,20 +325,24 @@ type Rig = ReturnType<Station["crosswind"]>
 
 </details>
 
-From the repository root, type-check the design as one exercise. To include the adapter, run with `WITH_RICH=1` in a checkout that has `@promptctl/rich-js@0.37.0` installed.
+From the repository root, run the [damper example](architecture.md#try-a-new-relationship) and type-check both documents as one exercise. To include the adapter, run with `WITH_RICH=1` in a checkout that has `@promptctl/rich-js@0.37.0` installed.
 
 ```sh
 (
   set -eu
   scratch=$(mktemp -d)
-  trap 'rm -f "$scratch/example.tsx" "$scratch/node_modules" && rmdir "$scratch"' EXIT
+  trap 'rm -f "$scratch/example.tsx" "$scratch/step.ts" "$scratch/node_modules" && rmdir "$scratch"' EXIT
   ln -s "$PWD/node_modules" "$scratch/node_modules"
+  awk '/^```ts$/ {copy=1; next} /^```$/ {copy=0} copy' \
+    design-docs/motion/architecture.md > "$scratch/step.ts"
+  test -s "$scratch/step.ts"
+  cp "$scratch/step.ts" "$scratch/example.tsx"
   awk -v rich="${WITH_RICH:-0}" '
-    /^```tsx$/ || (rich && /^```ts$/) {show=1; next}
+    /^```tsx$/ || (rich && FILENAME ~ /authoring.md$/ && /^```ts$/) {show=1; next}
     /^```$/ {show=0}
-    show' design-docs/motion/authoring.md > "$scratch/example.tsx"
-  test -s "$scratch/example.tsx"
+    show' design-docs/motion/authoring.md design-docs/motion/architecture.md >> "$scratch/example.tsx"
   pnpm exec tsc --strict --noEmit --skipLibCheck --jsx react-jsx --module esnext \
     --target es2022 --moduleResolution bundler "$scratch/example.tsx"
+  pnpm exec tsx "$scratch/step.ts"
 )
 ```
