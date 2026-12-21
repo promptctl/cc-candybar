@@ -1,0 +1,105 @@
+{
+  "//": "The backup statusline, asserted by both runtimes: test/contract/unit/backup-statusline-cases.test.ts (src/render/backup-statusline.ts formatBackupStatusline) and rust-client/src/backup_statusline.rs (format_backup_statusline). A case is one hook, as it arrives on a client's stdin, and the exact text the client draws for it: one row and its newline, or nothing. The cases pin which pieces are read and their order, that the workspace's directory is read before the hook's own, that a piece of the wrong kind or out of range is left out with the others kept, that hook text is sanitized, and that the percentage rounds half up.",
+  "cases": [
+    {
+      "name": "all three pieces",
+      "hook": {"cwd": "/elsewhere", "workspace": {"current_dir": "/Users/someone/code/cc-candybar"}, "model": {"id": "m", "display_name": "Opus 4.5"}, "context_window": {"context_window_size": 200000, "used_percentage": 42}},
+      "row": "cc-candybar · Opus 4.5 · 42% context used\n"
+    },
+    {
+      "name": "the hook's own directory when the workspace names none",
+      "hook": {"cwd": "/Users/someone/code/other/", "model": {"display_name": "Sonnet"}},
+      "row": "other · Sonnet\n"
+    },
+    {
+      "name": "a null workspace directory reads the hook's own",
+      "hook": {"cwd": "/a/b", "workspace": {"current_dir": null}},
+      "row": "b\n"
+    },
+    {
+      "name": "a workspace directory of the wrong kind draws no directory",
+      "hook": {"cwd": "/a/b", "workspace": {"current_dir": 7}, "model": {"display_name": "Haiku"}},
+      "row": "Haiku\n"
+    },
+    {
+      "name": "an empty workspace directory draws no directory",
+      "hook": {"cwd": "/a/b", "workspace": {"current_dir": ""}, "model": {"display_name": "Haiku"}},
+      "row": "Haiku\n"
+    },
+    {
+      "name": "the root is its own name",
+      "hook": {"cwd": "/"},
+      "row": "/\n"
+    },
+    {
+      "name": "a relative directory with no separator",
+      "hook": {"cwd": "project"},
+      "row": "project\n"
+    },
+    {
+      "name": "hook text is sanitized",
+      "hook": {"cwd": "/tmp/a\u001b[31mb\nc", "model": {"display_name": "  M\u009b0m‮ x  "}},
+      "row": "a [31mb c · M 0m x\n"
+    },
+    {
+      "name": "text that sanitizes to nothing is left out",
+      "hook": {"cwd": "/tmp/\n", "model": {"display_name": " \t "}, "context_window": {"used_percentage": 0}},
+      "row": "0% context used\n"
+    },
+    {
+      "name": "a half rounds up",
+      "hook": {"context_window": {"used_percentage": 12.5}},
+      "row": "13% context used\n"
+    },
+    {
+      "name": "under a half rounds down",
+      "hook": {"context_window": {"used_percentage": 99.49}},
+      "row": "99% context used\n"
+    },
+    {
+      "name": "the whole window",
+      "hook": {"context_window": {"used_percentage": 100}},
+      "row": "100% context used\n"
+    },
+    {
+      "name": "a percentage past the window draws nothing",
+      "hook": {"model": {"display_name": "M"}, "context_window": {"used_percentage": 100.5}},
+      "row": "M\n"
+    },
+    {
+      "name": "a negative percentage draws nothing",
+      "hook": {"context_window": {"used_percentage": -1}},
+      "row": ""
+    },
+    {
+      "name": "a null percentage and a null section draw nothing",
+      "hook": {"cwd": "/x", "context_window": {"used_percentage": null}, "model": null},
+      "row": "x\n"
+    },
+    {
+      "name": "a percentage of the wrong kind draws nothing",
+      "hook": {"context_window": {"used_percentage": "42"}},
+      "row": ""
+    },
+    {
+      "name": "sections of the wrong kind draw nothing",
+      "hook": {"cwd": ["/a"], "workspace": "/a", "model": "M", "context_window": 42},
+      "row": ""
+    },
+    {
+      "name": "an empty hook draws no row",
+      "hook": {},
+      "row": ""
+    },
+    {
+      "name": "a hook that is no record draws no row",
+      "hook": ["cwd"],
+      "row": ""
+    },
+    {
+      "name": "a null hook draws no row",
+      "hook": null,
+      "row": ""
+    }
+  ]
+}
