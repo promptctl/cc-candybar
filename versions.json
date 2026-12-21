@@ -4,15 +4,22 @@
     {
       "version": "pr-1223",
       "ref": "refs/pull/1223/merge",
-      "sha": "2d29b049cb257e16e79e69543f9272b8920efff5",
-      "timestamp": "2026-12-21T21:54:08.091Z",
+      "sha": "d5adeb2b3ef813749fcc20bda860a2fab078da95",
+      "timestamp": "2026-12-21T22:08:36.793Z",
       "commits": [
         {
-          "sha": "2d29b049cb257e16e79e69543f9272b8920efff5",
+          "sha": "d5adeb2b3ef813749fcc20bda860a2fab078da95",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T14:52:42-07:00",
-          "message": "Merge 7cb63e8cc497edf8e9917e69428c2e0ba7dd0914 into 7593aa7ad0275997aff4e57e214bdb2d0f50cc4d\n"
+          "timestamp": "2026-12-21T22:07:05Z",
+          "message": "Merge b3ddc30aac00494784548d3ba0f2f850b409b6cd into 7593aa7ad0275997aff4e57e214bdb2d0f50cc4d\n"
+        },
+        {
+          "sha": "b3ddc30aac00494784548d3ba0f2f850b409b6cd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T15:06:45-07:00",
+          "message": "fix(motion): bind one fill writer and conserve momentum through unload\n"
         },
         {
           "sha": "7cb63e8cc497edf8e9917e69428c2e0ba7dd0914",
