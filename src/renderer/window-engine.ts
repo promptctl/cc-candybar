@@ -1,4 +1,3 @@
-import type { PaintWarning } from "../render/paint-failure.js";
 import type { LogLine } from "../utils/logger.js";
 import type { WindowEngineFactory } from "../bar-window/page-engine.js";
 import { sessionIdOf } from "../daemon/foundations/session-id.js";
@@ -30,9 +29,9 @@ const actionOf = (link: DrawnLink) =>
 
 export const windowEngineOf: WindowEngineFactory = (ports) => {
   // [LAW:effects-at-boundaries] The panel paints between renderer turns.
-  // Only a turn can reach the daemon log. Keep one example per cause until
-  // the next answer, even if panels reattach while the renderer is idle.
-  const pending = new Map<PaintWarning["why"], LogLine>();
+  // The next answer carries one example per session and cause, even if
+  // panels reattach while the renderer is idle.
+  const pending = new Map<string, LogLine>();
   const origins = new Map<string, string>();
   let read: WindowReader | undefined;
   let choice: SwitchChoice;
@@ -146,8 +145,9 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
   return {
     receive,
     paintFailed(session, warning) {
-      if (!pending.has(warning.why))
-        pending.set(warning.why, {
+      const key = JSON.stringify([session, warning.why]);
+      if (!pending.has(key))
+        pending.set(key, {
           level: "warn",
           line: `${warning.line} (session=${JSON.stringify(session)})`,
         });
