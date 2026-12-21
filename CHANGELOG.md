@@ -1,3 +1,9 @@
+## [1.311.0](https://github.com/promptctl/cc-candybar/compare/v1.310.0...v1.311.0) (2026-12-21)
+
+### Features
+
+* **motion:** let the vane and shuttle exchange momentum with local air ([#1220](https://github.com/promptctl/cc-candybar/issues/1220)) ([9cdb44e](https://github.com/promptctl/cc-candybar/commit/9cdb44ee076cea469777fa8d222badb81d90c1da))
+
 ## [1.310.0](https://github.com/promptctl/cc-candybar/compare/v1.309.0...v1.310.0) (2026-12-21)
 
 ### Features
