@@ -8,15 +8,18 @@ export type Slot = Readonly<{
   center: Point;
   spans: readonly Run[];
 }>;
+export type Presence = "visible" | "hidden" | "exiting";
 export type Fit = Readonly<{
   // Every member has an entry. No spans means hidden. A missing entry
   // is an invalid fit, and a measurement failure throws.
   /** Physical width and height in metres for fields that occupy this view. */
-  extent?: Point;
+  extent: Point;
   slots: ReadonlyMap<Control, Slot | undefined>;
   owns(control: Control, point: Point): boolean;
   validUntil: number;
 }>;
+
+export type SlotFit = Omit<Fit, "extent">;
 
 // [LAW:one-source-of-truth] The area centroid is the body origin. Both
 // fitted ink and contact shapes keep their offsets, even across rows.

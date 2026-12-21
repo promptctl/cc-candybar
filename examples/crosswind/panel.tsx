@@ -15,16 +15,21 @@ function Status({app,view}:{app:Station;view:StationView}) {
     if(pose?.presence!=="visible")return undefined;
     return pose.lastContact!==undefined && pose.lastContact>baseline;
   });
+  const vane=useReading(app.fin);
+  const outside=useSyncExternalStore(view.frame.subscribe,()=>view.frame.get().air(app.air)?.outsideSources);
   const load=useSyncExternalStore(view.frame.subscribe,()=>{
-    const force=view.frame.get().pose(app.vane)?.airLoad?.force;
-    return force?Math.hypot(force.x,force.y)*1000:undefined;
+    const pose=view.frame.get().pose(app.vane);
+    if(pose?.presence!=="visible")return;
+    const {x,y}=pose.airLoad.force;
+    return (Math.hypot(x,y)*1000).toFixed(1);
   });
   const status=useReading(view.status);
   const moving=useSyncExternalStore(view.frame.subscribe,()=>view.frame.get().awake);
   if(status.state==="stale"||status.state==="failed") return <span role="alert">{String(status.cause)}</span>;
   const text=status.state==="current" ? (moving?"In motion":"At rest") : status.state;
   return <div className="reading">
-    {load!==undefined && <output className="wind">Vane {load.toFixed(1)} mN</output>}
+    {!!outside && <output className="outlet">{outside} fan{outside>1?"s":""} out of range</output>}
+    {vane!=="bypass" && load!==undefined && <output className="wind">Vane {load} mN</output>}
     {(travel==="linked"||travel==="released") && <output data-contact={contact}>{contact===undefined?"Out of view":contact?"Contact":"No contact"}</output>}
     <span className="activity" data-awake={status.state==="current"?moving:undefined}>{text}</span>
   </div>;

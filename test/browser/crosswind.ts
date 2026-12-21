@@ -275,7 +275,7 @@ async function gestures(make:(root:HTMLElement)=>LayoutHost){
 // gripped fixed while only the ancestor's display scale changes.
 async function scaled(make:(root:HTMLElement)=>LayoutHost,zoom:number){
   const root=document.body.appendChild(document.createElement("div"));
-  root.style.cssText="position:fixed;top:0;left:0;transform-origin:0 0;width:400px;height:160px;font:16px/32px monospace;transform:scale("+zoom+")";
+  root.style.cssText="position:fixed;top:0;left:0;transform-origin:0 0;width:400.5px;height:160.25px;font:16px/32px monospace;transform:scale("+zoom+")";
   const display=handClock(),c=control({label:"Blade",action:action(()=>{})});
   const view=mount({...make(root),clock:display.clock},[c]),air=medium();
   const support=view.attach(pin(c));

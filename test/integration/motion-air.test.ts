@@ -77,11 +77,13 @@ test("an unpowered plate leaves moving air behind, even after it leaves the view
   await initialize();
   const start=read().mass,trail={x:.46,y:.16};
   push.emit({x:.3,y:0});
-  r.advance(50);
+  let received=0;
+  for(let i=0;i<50;i++){r.advance(1);received+=r.pose(a).airLoad.force.x/240;}
   const carried=read();
+  expect(received).toBeCloseTo(carried.delivered.x,10);
   expect(carried.momentum.x).toBeGreaterThan(0);
   expect(r.pose(a).center.x-70/480).toBeGreaterThan(trail.x-.05);
-  expect(r.pose(a).velocity.x*r.pose(a).mass+carried.delivered.x*-1).toBeCloseTo(.3,5);
+  expect(r.pose(a).velocity.x*r.pose(a).mass-carried.delivered.x).toBeCloseTo(.3,5);
   expect(carried.delivered.x).toBeLessThan(-.001);
   balance(carried,start);
   r.order.set([]);
@@ -168,11 +170,13 @@ test("hidden non-solid participants withdraw and wake on reappearance",async()=>
   r.host.invalidate();
   r.settle(4);
   const carried=r.view.frame.get().air(air)!.input;
+  expect(r.view.frame.get().air(air)!.outsideSources).toBe(1);
   r.positions.set(a,box(0));
   r.host.invalidate();
   expect(r.pending).toBe(1);
   r.advance(12);
   expect(r.view.frame.get().air(air)!.input.x).toBeGreaterThan(carried.x);
+  expect(r.view.frame.get().air(air)!.outsideSources).toBe(0);
   r.view.dispose();
 });
 

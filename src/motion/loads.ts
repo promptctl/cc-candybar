@@ -70,7 +70,13 @@ export function combinedLoad(
 ): Load {
   return reduceLoads(Array.from(springs, (spring) => response(state, spring)));
 }
+export const noLoad: Load = Object.freeze({
+  force: Object.freeze({ x: 0, y: 0 }),
+  torque: 0,
+});
 export function reduceLoads(loads: readonly Load[]): Load {
+  if (!loads.length) return noLoad;
+  if (loads.length === 1) return loads[0]!;
   return {
     force: {
       x: sum(loads.map((l) => l.force.x)),
@@ -82,12 +88,8 @@ export function reduceLoads(loads: readonly Load[]): Load {
 
 // [LAW:single-enforcer] Bound the assembled spring and damping rates.
 // Off-center forces accelerate the site by translation AND rotation.
-export function subdivisions(
-  state: BodyState,
-  springs: ReadonlySet<Spring>,
-  seconds: number,
-  exchangeRate = 0,
-) {
+function springRate(state: BodyState, springs: ReadonlySet<Spring>) {
+  if (!springs.size) return 0;
   const k: number[] = [],
     c: number[] = [];
   for (const { local, frequency, damping } of springs) {
@@ -97,8 +99,20 @@ export function subdivisions(
     k.push(factor * w * w);
     c.push(factor * 2 * damping * w);
   }
-  return Math.max(
-    1,
-    Math.ceil(seconds * (Math.max(Math.sqrt(sum(k)), sum(c)) + exchangeRate)),
-  );
+  return Math.max(Math.sqrt(sum(k)), sum(c));
+}
+
+// [LAW:single-enforcer] Even a field without rigid riders has a Courant
+// limit. Add the largest spring rate before rounding to whole intervals.
+export function subdivisions(
+  sites: ReadonlyArray<{ state: BodyState; springs: ReadonlySet<Spring> }>,
+  seconds: number,
+  exchangeRate: number,
+) {
+  let fastest = 0;
+  for (const { state, springs } of sites)
+    fastest = Math.max(fastest, springRate(state, springs));
+  const count = Math.max(1, Math.ceil(seconds * (fastest + exchangeRate)));
+  if (!Number.isSafeInteger(count)) throw Error("Invalid coupled step rate");
+  return count;
 }

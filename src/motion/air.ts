@@ -1,8 +1,14 @@
 import { AirGrid, type AirSample } from "./air-grid.js";
 import { perimeter, exposed } from "./exposure.js";
 import type { Control } from "./inputs.js";
-import { reduceLoads, siteAt, type BodyState, type Load } from "./loads.js";
-import type { Point, Slot } from "./geometry.js";
+import {
+  reduceLoads,
+  noLoad,
+  siteAt,
+  type BodyState,
+  type Load,
+} from "./loads.js";
+import type { Point, Slot, Presence } from "./geometry.js";
 
 // [LAW:no-shared-mutable-globals] A recipe shares only this identity.
 // Each view independently evolves the gas addressed by that identity.
@@ -12,14 +18,12 @@ interface Surface {
   control: Control;
   coefficient: number;
 }
-interface Fan {
-  origin: Control | Point;
-  offset: Point;
+type Fan = ({ at: Point } | { origin: Control; offset: Point }) & {
   force(): Point;
-}
+};
 
 interface Site {
-  p: { control: Control; admission: number; slot: Slot; presence: string };
+  p: { control: Control; admission: number; slot: Slot; presence: Presence };
   state: BodyState;
 }
 
@@ -28,24 +32,30 @@ class Field {
   readonly fans = new Set<Fan>();
   readonly surfaces = new Set<Surface>();
   private readonly shapes = new WeakMap<Slot, ReturnType<typeof perimeter>>();
-  powered = false;
+  private outside = 0;
+  snapshot(): AirSample {
+    return this.grid.snapshot(this.outside);
+  }
 
   // [LAW:no-ambient-temporal-coupling] Deposit sources in spatial order
   // and visit surfaces in body admission order, regardless of subscription.
   prepare(sites: Map<Control, Site>, loads: Map<Control, Load[]>) {
     const grid = this.grid;
     grid.begin();
-    this.powered = false;
+    this.outside = 0;
     const jets = [];
     for (const fan of this.fans) {
       const force = fan.force();
       if (!force.x && !force.y) continue;
       let at: Point;
-      if ("content" in fan.origin) {
+      if ("origin" in fan) {
         const site = sites.get(fan.origin);
-        if (!site) continue;
+        if (!site) {
+          this.outside++;
+          continue;
+        }
         at = siteAt(site.state, fan.offset).point;
-      } else at = fan.origin;
+      } else at = fan.at;
       jets.push({ at, force });
     }
     jets.sort(
@@ -56,7 +66,7 @@ class Field {
         a.force.y - b.force.y,
     );
     for (const { at, force } of jets)
-      if (grid.supply(at, force)) this.powered = true;
+      if (!grid.supply(at, force)) this.outside++;
     const surfaces = [];
     for (const { control, coefficient } of this.surfaces) {
       const site = sites.get(control);
@@ -90,21 +100,18 @@ class Field {
 
 export class Atmosphere {
   private fields = new Map<Medium, Field>();
-  private size: Point | undefined;
+  private size: Point = { x: 0, y: 0 };
 
-  resize(size: Point | undefined) {
+  resize(size: Point) {
     this.size = size;
     let changed = false;
-    if (size)
-      for (const { grid } of this.fields.values())
-        if (grid.resize(size)) changed = true;
+    for (const { grid } of this.fields.values())
+      if (grid.resize(size)) changed = true;
     return changed;
   }
   private field(key: Medium) {
     let field = this.fields.get(key);
     if (!field) {
-      if (!this.size)
-        throw Error("An air field needs a fitted physical extent");
       field = new Field();
       field.grid.resize(this.size);
       this.fields.set(key, field);
@@ -127,7 +134,7 @@ export class Atmosphere {
   }
 
   prepare(all: readonly Site[]) {
-    if (!this.fields.size) return;
+    if (!this.fields.size) return { rate: 0, load: () => noLoad };
     const sites = new Map<Control, Site>();
     for (const site of all)
       if (site.p.presence === "visible") sites.set(site.p.control, site);
@@ -141,17 +148,21 @@ export class Atmosphere {
       travel = Math.max(travel, result.travel);
       transport = Math.max(transport, field.grid.frequency);
     }
-    const bodies = new Map<Control, Load>();
-    for (const [key, list] of loads) bodies.set(key, reduceLoads(list));
-    // Bound both ends of every simultaneous exchange plus face transport.
-    return { bodies, rate: Math.max(travel, (damping + transport) / 0.8) };
+    // [LAW:single-enforcer] Allow 20% headroom for exchange and
+    // transport together. Surface travel can require a shorter interval.
+    return {
+      load: (control: Control) => reduceLoads(loads.get(control) ?? []),
+      rate: Math.max(travel, (damping + transport) / 0.8),
+    };
   }
 
   advance(dt: number) {
     let quiet = true;
     for (const [key, field] of this.fields) {
       field.grid.advance(dt);
-      if (!field.grid.quiet || field.powered) quiet = false;
+      if (!field.grid.quiet) quiet = false;
+      // [LAW:carrying-cost] Keep a disconnected wake through decay.
+      // Retirement ends this field lifetime and its accounting totals.
       else if (!field.fans.size && !field.surfaces.size)
         this.fields.delete(key);
     }
@@ -160,8 +171,7 @@ export class Atmosphere {
 
   snapshot() {
     const samples = new Map<Medium, AirSample>();
-    for (const [key, field] of this.fields)
-      samples.set(key, field.grid.snapshot());
+    for (const [key, field] of this.fields) samples.set(key, field.snapshot());
     return samples;
   }
 }

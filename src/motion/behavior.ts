@@ -16,7 +16,11 @@ export const bind = Symbol("bind");
 type Change = (apply: () => void) => void;
 export interface Behavior {
   readonly controls: readonly Control[];
-  [bind](sites: readonly Part[], change: Change, air: Atmosphere): Dispose;
+  [bind](
+    sites: readonly Part[],
+    change: Change,
+    air: Pick<Atmosphere, "flow" | "expose">,
+  ): Dispose;
 }
 
 function on(
@@ -94,15 +98,16 @@ export function flow(
   options: { force?: Input<Point>; offset?: Point } = {},
 ): Behavior {
   const offset = position(options.offset ?? { x: 0, y: 0 });
-  const anchor =
+  const site =
     "content" in origin
-      ? origin
-      : position({ x: origin.x + offset.x, y: origin.y + offset.y });
+      ? { origin, offset }
+      : { at: position({ x: origin.x + offset.x, y: origin.y + offset.y }) };
+  const force = options.force ?? { x: 0.06, y: 0 };
   return {
-    controls: "content" in anchor ? [anchor] : [],
+    controls: site.origin ? [site.origin] : [],
     [bind](_, change, air) {
-      return livePoint(options.force ?? { x: 0.06, y: 0 }, change, (force) =>
-        air.flow(field, { origin: anchor, offset, force }),
+      return livePoint(force, change, (read) =>
+        air.flow(field, { ...site, force: read }),
       );
     },
   };

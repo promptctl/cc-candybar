@@ -32,7 +32,9 @@ test("both loads see the same point velocity, rotation and support displacement"
   expect(result.force).toEqual({x:1,y:-1});
   expect(result.torque).toBeCloseTo(-.7);
   expect(combinedLoad(body,new Set([grip,spring]))).toEqual(result);
-  expect(subdivisions(body,loads,stepSeconds)).toBe(1);
+  expect(subdivisions([{state:body,springs:loads}],stepSeconds,0)).toBe(1);
   const stiff={...grip,frequency:24};
-  expect(subdivisions(body,new Set([stiff]),stepSeconds)).toBeGreaterThan(1);
+  expect(subdivisions([{state:body,springs:new Set([stiff])}],stepSeconds,0)).toBeGreaterThan(1);
+  expect(subdivisions([],stepSeconds,480)).toBe(2);
+  expect(subdivisions([{state:body,springs:loads}],stepSeconds,480)).toBe(3);
 });

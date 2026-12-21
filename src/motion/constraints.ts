@@ -7,6 +7,7 @@ import {
   scale,
   type Point,
   type Slot,
+  type Presence,
 } from "./geometry.js";
 import type { Dispose } from "./inputs.js";
 import type { Fixture } from "./host.js";
@@ -20,7 +21,7 @@ interface Site {
   readonly body: R.RigidBody;
   readonly admission: number;
   readonly slot: Slot;
-  readonly presence: "visible" | "hidden" | "exiting";
+  readonly presence: Presence;
 }
 
 interface Ground {

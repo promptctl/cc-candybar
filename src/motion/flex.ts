@@ -37,10 +37,7 @@ export function flexSlots(root: HTMLElement) {
       space.replaceChildren(...order);
       const local = localSpace(space.parentElement!);
       const base = local.size(space.getBoundingClientRect());
-      const top = Math.max(
-        0,
-        (space.parentElement!.clientHeight - base.height) / 2,
-      );
+      const top = Math.max(0, (local.height - base.height) / 2);
       const slots = new Map<Control, Slot | undefined>();
       for (const [i, { control, content }] of entries.entries()) {
         const b = order[i]!.getBoundingClientRect();

@@ -8,7 +8,7 @@ import { localSpace } from "./coordinates.js";
 import { drawingValidity } from "../render/frame-validity.js";
 import {
   type Entry,
-  type Fit,
+  type SlotFit,
   type Point,
   type Slot,
   slot,
@@ -30,7 +30,7 @@ export function fitStrip(
   cell: Point,
   width: number,
   measureHeight: (rowsHeight: number) => number,
-): Fit {
+): SlotFit {
   const validity = drawingValidity();
   const fit = FlexStrip.fit(
     entries.map(({ content }, key) => ({ key, content })),
@@ -82,10 +82,9 @@ export function richStrip(root: HTMLElement) {
     space.append(ruler);
     observe(ruler);
     return (entries: readonly Entry[], time: number) => {
-      const rect = localSpace(space.parentElement!).size(
-        ruler.getBoundingClientRect(),
-      );
-      const width = space.clientWidth;
+      const local = localSpace(space.parentElement!);
+      const rect = local.size(ruler.getBoundingClientRect());
+      const width = local.width;
       const cell = { x: rect.width / 10, y: rect.height };
       if (!cell.x || !cell.y)
         return {
@@ -106,7 +105,7 @@ export function richStrip(root: HTMLElement) {
           // [LAW:one-source-of-truth] The new rows establish intrinsic
           // height before the host allocates the remaining space.
           space.style.height = height + "px";
-          return space.parentElement!.clientHeight;
+          return localSpace(space.parentElement!).height;
         },
       );
     };

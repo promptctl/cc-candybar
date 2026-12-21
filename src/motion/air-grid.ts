@@ -95,6 +95,8 @@ export interface AirSample {
   /** Net outward flux, including matter removed or added on resize. */
   readonly exported: Point;
   readonly exportedMass: number;
+  /** Powered sources missing this field on the last interval. */
+  readonly outsideSources: number;
   /** Visit cell centers in metres and velocities in m/s without allocating per cell. */
   visit(read: (x: number, y: number, u: number, v: number) => void): void;
   at(point: Point): Wind | undefined;
@@ -172,6 +174,7 @@ export class AirGrid {
   private filled = false;
   private speed = 0;
   private rate = 0;
+  private supplied = false;
   quiet = true;
 
   resize(size: Point) {
@@ -214,6 +217,7 @@ export class AirGrid {
     this.fy.fill(0);
     this.damping.fill(0);
     this.force = zero;
+    this.supplied = false;
     this.reaction = zero;
     this.rate = 0;
   }
@@ -232,6 +236,7 @@ export class AirGrid {
     const site = this.sample(point);
     if (!site) return false;
     this.spread(site, force, 0);
+    this.supplied = true;
     this.force = add(this.force, force);
     return true;
   }
@@ -278,10 +283,10 @@ export class AirGrid {
     this.old = next;
     this.next = old;
     this.speed = fastest;
-    this.quiet = fastest < 0.001 && sound * pressure < 0.001;
+    this.quiet = !this.supplied && fastest < 0.001 && sound * pressure < 0.001;
   }
 
-  snapshot(): AirSample {
+  snapshot(outsideSources: number): AirSample {
     // [LAW:one-source-of-truth] An accepted sample survives both rotating
     // buffers, later resizes and even a presentation failure.
     const { columns, rows } = this.old;
@@ -296,6 +301,7 @@ export class AirGrid {
       delivered: { ...this.delivered },
       exported: { ...this.exported },
       exportedMass: this.exportedMass,
+      outsideSources,
       visit(read) {
         for (let j = 0; j < rows; j++)
           for (let i = 0; i < columns; i++) {

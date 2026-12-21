@@ -15,6 +15,7 @@ import {
   type Spring,
   type Load,
   reduceLoads,
+  noLoad,
   type BodyState,
 } from "./loads.js";
 import type { Control, ControlContent } from "./inputs.js";
@@ -127,16 +128,17 @@ export class Part {
   }
 
   retarget(slot: Slot | undefined): boolean {
-    const returning = this.presence !== (slot ? "visible" : "hidden");
+    // [LAW:composability] A nonsolid member can still expose a surface or a fan.
+    const visibilityChanged = this.presence !== (slot ? "visible" : "hidden");
     const active = this.contact;
     this.placement = slot ? "visible" : "hidden";
     const surfaceChanged = active !== this.contact;
     if (surfaceChanged) this.updateContact();
-    if (!slot) return returning || surfaceChanged;
+    if (!slot) return visibilityChanged || surfaceChanged;
     const change = geometryChange(this.slot, slot);
     this.slot = slot;
     if (change === "shape") this.shape();
-    return change !== "none" || returning || surfaceChanged;
+    return change !== "none" || visibilityChanged || surfaceChanged;
   }
 
   state(): BodyState {
@@ -177,14 +179,20 @@ export class Part {
     });
   }
 
-  airLoad: Load | undefined;
-  apply(state: BodyState, dt: number, air: Load | undefined) {
-    this.airLoad = air;
-    if (!this.springs.size && !air) return;
-    const spring = combinedLoad(state, this.springs);
-    const load = air ? reduceLoads([spring, air]) : spring;
-    this.body.applyImpulse(scale(load.force, dt), true);
-    this.body.applyTorqueImpulse(load.torque * dt, true);
+  airLoad: Load = noLoad;
+
+  apply(state: BodyState, dt: number, air: Load) {
+    // [LAW:one-source-of-truth] The step's mean reports the same impulse
+    // the body received, even when transport demanded shorter intervals.
+    const weight = dt / stepSeconds;
+    this.airLoad = {
+      force: add(this.airLoad.force, scale(air.force, weight)),
+      torque: this.airLoad.torque + air.torque * weight,
+    };
+    const load = reduceLoads([combinedLoad(state, this.springs), air]);
+    if (load.force.x || load.force.y)
+      this.body.applyImpulse(scale(load.force, dt), true);
+    if (load.torque) this.body.applyTorqueImpulse(load.torque * dt, true);
   }
 
   normalImpulse: Point = { x: 0, y: 0 };
@@ -259,7 +267,7 @@ export class Mechanics {
   fit(
     slots: ReadonlyMap<Control, Slot | undefined>,
     contents: ReadonlyMap<Control, ControlContent>,
-    extent?: Point,
+    extent: Point,
   ) {
     let changed = this.air.resize(extent);
     for (const [control, part] of this.parts) {
@@ -303,6 +311,7 @@ export class Mechanics {
 
   step() {
     this.joints.begin();
+    for (const p of this.parts.values()) p.airLoad = noLoad;
     let remaining = stepSeconds;
     let quiet = true;
     while (remaining > 0) {
@@ -311,23 +320,16 @@ export class Mechanics {
       const sites = Array.from(this.parts.values(), (p) => ({
         p,
         state: p.state(),
+        springs: p.springs,
       }));
       const exchange = this.air.prepare(sites);
-      const rate = exchange?.rate ?? 0;
-      let count = Math.max(1, Math.ceil(remaining * rate));
-      for (const { p, state } of sites)
-        count = Math.max(
-          count,
-          subdivisions(state, p.springs, remaining, rate),
-        );
-      if (!Number.isFinite(count)) throw Error("Invalid coupled step rate");
-      const dt = remaining / count;
+      const dt = remaining / subdivisions(sites, remaining, exchange.rate);
       remaining -= dt;
       this.world.timestep = dt;
       if (this.joints.advance(dt)) quiet = false;
       if (!this.air.advance(dt)) quiet = false;
       for (const { p, state } of sites)
-        p.apply(state, dt, exchange?.bodies.get(p.control));
+        p.apply(state, dt, exchange.load(p.control));
       this.world.step();
       for (const { p } of sites) p.contacts(this.seconds + stepSeconds);
       for (const { p, state } of sites) if (!p.quiet(state, dt)) quiet = false;

@@ -252,6 +252,11 @@ export function mount(
         Array.from(contents, ([control, content]) => ({ control, content })),
         at / 1000,
       );
+      // [LAW:parse-dont-validate] A rejected fit cannot resize an active
+      // medium independently of its controls and support geometry.
+      const { x, y } = measured.extent;
+      if (!Number.isFinite(x + y) || x < 0 || y < 0)
+        throw new RangeError("Invalid layout extent");
       fit = {
         slots: measured.slots,
         extent: measured.extent,

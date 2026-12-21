@@ -3,15 +3,16 @@ import {
   metres,
   pixelsPerMetre,
   type Entry,
-  type Fit,
+  type SlotFit,
   type Slot,
 } from "./geometry.js";
+import { localSpace } from "./coordinates.js";
 import { windPlot } from "./air-ink.js";
 import { drawGuides } from "./guides.js";
 import { gestures } from "./gestures.js";
 import type { LayoutHost } from "./host.js";
 
-type Measure = (entries: readonly Entry[], seconds: number) => Fit;
+type Measure = (entries: readonly Entry[], seconds: number) => SlotFit;
 type Layout = (
   space: HTMLElement,
   observe: (node: Element, active?: boolean) => void,
@@ -82,9 +83,10 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
       return {
         fit(entries, seconds) {
           const fit = measure(entries, seconds);
+          const { width, height } = localSpace(stage);
           return {
             ...fit,
-            extent: metres({ x: stage.clientWidth, y: stage.clientHeight }),
+            extent: metres({ x: width, y: height }),
           };
         },
         present(picture) {
