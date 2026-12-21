@@ -4,15 +4,22 @@
     {
       "version": "pr-1203",
       "ref": "refs/pull/1203/merge",
-      "sha": "278b619664eb78cd369cfd4033e3d7d6d13a4336",
-      "timestamp": "2026-12-21T05:01:10.172Z",
+      "sha": "fec56990ee02c1e1548116050b8e0030ba74cdc0",
+      "timestamp": "2026-12-21T05:26:44.141Z",
       "commits": [
         {
-          "sha": "278b619664eb78cd369cfd4033e3d7d6d13a4336",
+          "sha": "fec56990ee02c1e1548116050b8e0030ba74cdc0",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:59:20Z",
-          "message": "Merge 8d3c1d38f18047d5748499a58966a1cf48def07a into 558258391bdeb365308925f737a3c7da70d6e069\n"
+          "timestamp": "2026-12-21T05:25:12Z",
+          "message": "Merge 202022777c89c78ab82192b6415331fae6aae476 into 558258391bdeb365308925f737a3c7da70d6e069\n"
+        },
+        {
+          "sha": "202022777c89c78ab82192b6415331fae6aae476",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T22:25:00-07:00",
+          "message": "test(window): fail a child by one write, and drop the shipped-source change\n\nThe probe requests are a sum on both sides of the wire. An opener carries\nthe script it runs. A failure of an attached child carries none, and a\nscript sent with it fails to decode. The decoder refuses an opener that\nhas no script, so the runner does not need its own guard.\n\nA child failure is sent once, and it throws when no attached child matches\nthe marker, naming the marker. A retry could fail a child attached after\nthe caller meant this one. The request is published through the shared\natomic publish rule, not a hand-written rename.\n\nThe peer's failed-child filter is reverted. It was the only change to a\ntop-level Swift source in this branch. Any top-level source edit rebuilds\nthe window helper, and a rebuilt helper costs every user their Accessibility\napproval. A child the peer already failed is still listed until the daemon\ndetaches it, so a probe for it answers true and changes nothing. The suite\nnever asks that, and the harness says so with a law exception.\n\nThe check script no longer typechecks the benchmark's native sources. The\nmac-apps build runs the check only when its cache key changes, and that key\ndoes not cover the benchmark, so the check could not catch a benchmark-only\nbreak. The check now typechecks the direct-panel harness under its own flag,\nwhich no other step defines.\n\nThe sustained report's window reader and its test class are gone. The reader\ntook control and loops files that nothing writes, with keys from the geometry\nprobe this branch deleted.\n\nVerified: the harness builds through its build script. check.sh exits 0,\nincluding the harness typecheck. pnpm typecheck and pnpm lint exit 0. The\nsustained report's unit tests pass. The probe decoder, compiled alone from\nthe harness source, accepts the two wire shapes the suite sends and refuses\na script on failChild, an opener without one, and an unknown operation.\nNot verified: the probe at runtime. Only the darwin webkit-renderer test\ndrives it, and that test must not run locally.\n"
         },
         {
           "sha": "8d3c1d38f18047d5748499a58966a1cf48def07a",
