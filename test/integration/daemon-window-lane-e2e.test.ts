@@ -258,13 +258,7 @@ test("the first configured reply precedes command reads and new tmux observation
     const other = await ask("second");
     other.settled(TAKEN);
     previous.settled(TAKEN);
-    const late = await ask(
-      "first",
-      moved,
-      "%8",
-      "/tmp/another-server",
-      olderBody,
-    );
+    const late = await ask("first", project, "%7", socket, olderBody);
     late.settled(TAKEN);
     expect(
       current.resp.ok &&
@@ -275,6 +269,7 @@ test("the first configured reply precedes command reads and new tmux observation
     expect(names).toEqual(["%7"]);
     expect(observed).toEqual([socket]);
     current.settled(TAKEN);
+    expect(names).toEqual(["%7", "%8"]);
     await eventually(
       () =>
         names.includes("%8") &&

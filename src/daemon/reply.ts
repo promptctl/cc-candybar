@@ -758,6 +758,7 @@ const replyToRender = async (
         order,
         sessionArrival,
         {
+          latest: parts.frameFeeds.latest(checked.req.sighting.sessionId),
           clientEndsAt,
           // [LAW:no-ambient-temporal-coupling] Loss of the only recipient
           // comes from the connection's phase or its reply deadline.
