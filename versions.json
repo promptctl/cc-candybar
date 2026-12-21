@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1216",
+      "ref": "refs/pull/1216/merge",
+      "sha": "6414a2c313e598503b45470b341afe43a61adf82",
+      "timestamp": "2026-12-21T16:23:32.300Z",
+      "commits": [
+        {
+          "sha": "6414a2c313e598503b45470b341afe43a61adf82",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T09:21:36-07:00",
+          "message": "Merge 4069276d8426c4ded7e1129da1ed9eaf641682ee into 5c63c6b6f522998ebd91cd1f2b489234a4aac360\n"
+        },
+        {
+          "sha": "4069276d8426c4ded7e1129da1ed9eaf641682ee",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T09:21:19-07:00",
+          "message": "test(renderer): preserve payload exports in the named renderer fixture\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1215",
       "ref": "refs/pull/1215/merge",
       "sha": "dc58a5883fe16558b3b096a790b27cec10c136c4",
