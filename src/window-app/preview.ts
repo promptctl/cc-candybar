@@ -79,7 +79,9 @@ function play(
     },
     { once: true },
   );
-  bar.addEventListener("pointerdown", stop, { signal });
+  // [LAW:single-enforcer] A press on the spare rows above the bar is a press on
+  // the page, so it stops the preview as a press over the bar does.
+  doc.addEventListener("pointerdown", stop, { signal });
   bar.addEventListener("keydown", stop, { signal });
   doc.addEventListener("visibilitychange", stop, { signal });
   const start = win.performance.now();
