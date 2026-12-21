@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1223",
+      "ref": "refs/pull/1223/merge",
+      "sha": "2d29b049cb257e16e79e69543f9272b8920efff5",
+      "timestamp": "2026-12-21T21:54:08.091Z",
+      "commits": [
+        {
+          "sha": "2d29b049cb257e16e79e69543f9272b8920efff5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T14:52:42-07:00",
+          "message": "Merge 7cb63e8cc497edf8e9917e69428c2e0ba7dd0914 into 7593aa7ad0275997aff4e57e214bdb2d0f50cc4d\n"
+        },
+        {
+          "sha": "7cb63e8cc497edf8e9917e69428c2e0ba7dd0914",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T14:52:17-07:00",
+          "message": "feat(motion): couple Crosswind’s liquid to live shuttle motion\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "7593aa7ad0275997aff4e57e214bdb2d0f50cc4d",
