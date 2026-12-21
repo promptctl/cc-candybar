@@ -27,7 +27,7 @@ The operator still has a button after releasing the spring. Every relationship s
 
 **One writer per property.** A behavior declares its claim on a placement. In these examples `liquid` owns the fill, `thermal` the initial thermal state, `brittle` the bond law and `surface` the roughness. All other declarations are contributions or requests for a capability. For example, two lights add radiance and two requests for dragging enable the same gesture until both detach.
 
-Each owning factory supplies its own unique property symbol. Its one `control` field identifies both the recipient and the placement to reserve. `attach` checks that pair in this view at runtime, including while waiting for a slot. A duplicate is a setup error. It throws `AttachmentConflict` synchronously with the placement and property, before creating a handle or changing anything. The first owner remains in effect until it detaches or its view closes. Another view has its own claims. Setup errors go to the caller. Invalid reactive updates can arrive later, so those go to the view’s status.
+Each physical property has one symbol, declared by the system that stores it. Every writer of that property uses the same symbol. A behavior’s one `control` field identifies both the recipient and the placement to reserve. `attach` checks that pair in this view at runtime, including while waiting for a slot. A duplicate is a setup error. It throws `AttachmentConflict` synchronously with the placement and property, before creating a handle or changing anything. The first owner remains in effect until it detaches or its view closes. Another view has its own claims. For instance, attaching `measuredFill(sample, read)` while `liquid(sample, { fill })` is attached conflicts even though the functions differ. A new key addresses separate state. Only the vessel can commit its fill. Setup errors go to the caller. Invalid reactive updates can arrive later, so those go to the view’s status.
 
 A plain input stays constant. `value` adds a setter. `fromMobx` tracks a selector and provides the same read and subscription interface. An action is a binding to one operation on one subject. Create it with `action(run)` when binding that operation. Reuse it across percentage changes. A new operation gets a new binding.
 
@@ -152,7 +152,7 @@ function editRow({ row, drive, test, sample, stop }: Station) {
 
 `spring.state` reports participation. `view.status` reports presentation. Both are subscribable. The view starts pending and becomes current after its first successful presentation. A rejected update, including a duplicate placement, reports a stale view with the cause. Disposal ends both subscriptions.
 
-**Try an interrupted press.** Press Send, change the operation to Inspect during motion and let the strip fail to present the replacement. The host reports the fault, marks the old display stale, cancels the press and grip, and suspends new input until recovery. Its last accepted geometry stays intact. The simulation keeps its state and advances on its own clock. The panel can still show Inspect. Release of the old press invokes neither action. A fresh activation on a view that has presented Inspect invokes it once. Recovery presents the latest state. Keyboard input uses the same binding.
+**Try an interrupted press.** Press Send, change the operation to Inspect during motion and let the strip fail to present the replacement. The host reports the fault, marks the old display stale, cancels the press and grip, and suspends new gestures until recovery. Application changes still arrive. Its last accepted geometry stays intact. The simulation keeps its state and advances on its own clock. The panel can still show Inspect. Release of the old press invokes neither action. A fresh activation on a view that has presented Inspect invokes it once. Recovery presents the latest state. Keyboard input uses the same binding.
 
 ## Tow, release and catch
 
@@ -305,8 +305,12 @@ declare function impulse(part: Control, pushes: Events<Impulse>): Contribution
 declare function link(a: Control, b: Control): Contribution
 declare function attract(part: Control, target: Control): Contribution
 declare function rail(part: Control, guide: { axis: "x" | "y" }): Contribution
+// [LAW:single-enforcer] The vessel owns this key. Both writers address the same slot.
 declare const fillLevel: unique symbol
 declare function liquid<C extends Control>(part: C, liquid: { fill: Input<number> }): Owner<C, typeof fillLevel>
+function measuredFill<C extends Control>(part: C, read: () => number): Owner<C, typeof fillLevel> {
+  return liquid(part, { fill: fromMobx(read) })
+}
 declare function light(part: Control, lamp: { watts: Input<number> }): Contribution
 declare function flow(air: Medium, source: Control): Contribution
 declare function airDrag(part: Control, air: Medium): Contribution

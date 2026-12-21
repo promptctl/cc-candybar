@@ -39,62 +39,93 @@ Use a monotonic clock per mount. On a timed change, first finish elapsed whole s
 | Read the fill twice and present twice | Latest fill once per change. No impulse. No replay to an attachment that was waiting. |
 | Cut the tow while a pointer holds the corner | Remove the joint at the boundary. The grip force at its local site still produces torque. Releasing the grip removes only that load. Velocity and spin survive both edits. |
 
-The mounted world owns this order. Each stage reads a completed predecessor. Within a stage contributors get read-only samples and produce contributions. Only the receiving owner commits the reduction.
+The view drains boundary inputs **once per fixed step**. Then it runs one or more complete intervals within that step. Each interval reads its predecessor's completed state. Contributors get read-only samples and produce contributions. Only the receiving owner commits the reduction.
 
 | Stage | Reads → writes |
 | --- | --- |
-| Boundary | Drain dated inputs. Update supports, dimensions, mass flux, constraints and impulses. Freeze body sites, material and field values at step `n`. |
-| Exchange | Sample springs, grips, attraction, exposed surfaces and particles from `n`. Evaluate each relationship once. Accumulate external work, paired loads and transport fluxes in separate destination buffers. |
-| Advance | Reduce per site and cell, including torque at offset sites. Update populations and fields from their old buffers. Supply body impulses to Rapier, then solve joints and contacts once. Read its resulting velocities and contacts. |
-| Feedback | Reconcile relative liquid motion against that body step using saved columns. Commit one reaction through the body owner. The next contact solve sees it. Account for contact work, change bonds, split or reunite pieces, transfer heat and construct emitters. |
-| Publish | Expose one coherent sample `n + 1`. Geometry, normals and sources describe that revision. Invalidate the presenter. Staged debris participates in the next exchange. |
+| Boundary, once | Drain dated inputs. Update supports, dimensions, mass flux, constraints and impulses. The result is the initial state of interval 1. |
+| Exchange, each interval | Freeze current body sites, materials and fields. Sample springs, grips, attraction, exposed surfaces and particles from that snapshot. Evaluate each relationship once per interval. Accumulate external work, paired loads and transport fluxes in separate destination buffers. |
+| Advance, each interval | Reduce per site and cell, including torque at offset sites. Update populations and fields from their old buffers. Supply body impulses to Rapier, then solve joints and contacts once. Read its resulting velocities and contacts. |
+| Feedback, each interval | Reconcile relative liquid motion against that body step using saved columns. Commit one reaction through the body owner. The next contact solve sees it. Account for contact work, change bonds, split or reunite pieces, transfer heat and construct emitters. |
+| Publish, once | Expose the last interval's result. Geometry, normals and sources describe that revision. Invalidate the presenter. |
 
-Distinguish commands with a causal order from simultaneous forces. Group contributions by destination and sum scalar terms in ascending value order. A bulk kernel can use a fixed traversal of physical cells and particle slots instead. Both orders are independent of relationship registration. Allocate rigid bodies in admitted layout order, and constraints by participant identities, kind, anchors and parameters. Identical constraints are interchangeable.
+Distinguish commands with a causal order from simultaneous forces. Group contributions by destination and sum scalar terms in ascending value order. A bulk kernel can use a fixed traversal of physical cells and particle slots instead. Both orders are independent of relationship registration. Allocate rigid bodies in admitted layout order, and constraints by the resulting body indices, kind, anchors and parameters. Identical constraints are interchangeable.
 
-The simulation clock subdivides a coupled step uniformly to satisfy the shortest interval required by the assembled loads and transport solvers. Use the minimum whole number of equal substeps that fits that limit. Run exchange through feedback at each substep. An occurrence belongs to one boundary. Continuous loads apply over each subinterval. A single damper's limit need not hold for a network.
+The simulation clock subdivides a coupled step uniformly to satisfy the shortest interval required by the assembled loads and transport solvers. Use the minimum whole number of equal substeps that fits that limit. For each such interval, the full output of Feedback, including new debris, supplies the next Exchange snapshot. The example's `advance` gives this order. Every solver gets the same interval duration. An occurrence belongs to one boundary. Continuous loads apply over each subinterval. A single damper's limit need not hold for a network.
 
 ## Try a new relationship
 
-A contributor adds a function that evaluates a force between two sites. In the [author API](authoring.md) a behavior binds those sites to placements. Each `view.attach` gets its own binding. When both sites are active, the exchange stage supplies a fresh sample and accumulates the result at one end and its negative at the other. Detach drops that binding. No force callback gets a mutable body.
+A relationship reads two sites at the start of the same interval. Each site can be a point on a body, a moving support or a pointer. Sample the world position and point velocity including spin. Apply the force at the first site, with the opposite reaction at the other. For an external support, account for that impulse as external exchange. At a body, the lever arm also gives torque.
 
-Here is the x-axis case on a free rail. For positive closing speed, a linear damper slows the first end. The example runs the numerical part of one step in isolation. Check the impulses against the free-body result below before feeding them to the rigid solver.
+Here a spring reads displacement and a damper reads velocity. For a grip or a spring following a support, bind both functions to the same sites. Change one binding while the other continues. The projection below works on each Cartesian component separately for an isotropic spring and damper.
 
 ```ts
-type Ends = Readonly<{ a: number, b: number }> // m/s
-type AxialForce = (sites: Ends) => number // N on a
+type Site = Readonly<{ position: number, velocity: number }> // m, m/s on this axis
+type Ends = Readonly<{ a: Site, b: Site }>
+type Load = (ends: Ends) => number // N on a along this axis
 
-function damper(kgPerSecond: number): AxialForce {
-  return ({ a, b }) => kgPerSecond * (b - a)
+function damper(kgPerSecond: number): Load {
+  return ({ a, b }) => kgPerSecond * (b.velocity - a.velocity)
 }
 
-function transfer(sites: Ends, forces: readonly AxialForce[], seconds: number) {
-  // [LAW:dataflow-not-control-flow] Each force sees the same starting velocities.
+function spring(newtonsPerMetre: number): Load {
+  return ({ a, b }) => newtonsPerMetre * (b.position - a.position)
+}
+
+function transfer(sites: Ends, forces: readonly Load[], seconds: number) {
+  // [LAW:dataflow-not-control-flow] Read one snapshot, then reduce in canonical order.
   const loads = forces.map(read => read(sites)).sort((x, y) => x - y)
   const impulse = seconds * loads.reduce((sum, load) => sum + load, 0)
   return { impulseA: impulse, impulseB: -impulse } // N·s
 }
 
+// [LAW:one-source-of-truth] Only the completed interval supplies the next sites.
+function advance<S>(start: S, h: number, count: number,
+                    interval: (current: S, seconds: number) => S): S {
+  let current = start
+  for (let i = 0; i < count; ++i) current = interval(current, h / count)
+  return current
+}
+
 const first = damper(0.12), second = damper(0.36)
 const mass = { a: 0.005, b: 0.020 } // kg
-const before = { a: 0.6, b: 0.1 }
+const before: Ends = {
+  a: { position: 0, velocity: 0.6 },
+  b: { position: 0.1, velocity: 0.1 }
+}
 const h = 1 / 240
 const pair = transfer(before, [first, second], h)
-const after = {
-  a: before.a + pair.impulseA / mass.a,
-  b: before.b + pair.impulseB / mass.b
+const va = before.a.velocity + pair.impulseA / mass.a
+const vb = before.b.velocity + pair.impulseB / mass.b
+const after: Ends = {
+  a: { position: before.a.position + va * h, velocity: va },
+  b: { position: before.b.position + vb * h, velocity: vb }
 }
-const remaining = transfer(after, [first], h)
 
 function near(actual: number, expected: number) {
   if (!(Math.abs(actual - expected) < 1e-12)) throw Error(actual + " != " + expected)
 }
 near(pair.impulseA, -0.001)
 near(pair.impulseB, 0.001)
-near(after.a, 0.4)
-near(after.b, 0.15)
-near(remaining.impulseA, -0.000125)
-near(mass.a * after.a + mass.b * after.b, 0.005)
-near((mass.a * after.a ** 2 + mass.b * after.b ** 2) / 2, 0.000625)
+near(va, 0.4)
+near(vb, 0.15)
+near(transfer(after, [first], h).impulseA, -0.000125)
+near(mass.a * va + mass.b * vb, 0.005)
+near((mass.a * va ** 2 + mass.b * vb ** 2) / 2, 0.000625)
+
+// The second interval reads the updated velocities. Reusing the initial sites gives 0.5.
+const result = advance(before, h, 2, (sites, dt) => {
+  const { impulseA, impulseB } = transfer(sites, [first, second], dt)
+  const move = (site: Site, dv: number) => {
+    const velocity = site.velocity + dv
+    return { position: site.position + velocity * dt, velocity }
+  }
+  return { a: move(sites.a, impulseA / mass.a), b: move(sites.b, impulseB / mass.b) }
+})
+near(result.a.velocity, 0.425)
+near(result.b.velocity, 0.14375)
+near(transfer(before, [spring(3), first], h).impulseA, 0.001)
+near(spring(3)(after), 0.296875)
 
 // Two small loads together change the result. Adding each to 1 separately loses both.
 const small = () => Number.EPSILON / 2, large = () => 1
@@ -105,19 +136,20 @@ for (const order of [[large, small, small], [small, small, large]]) {
 }
 ```
 
-For the author, bind the same function as a relationship. This sketch uses the types in the author walkthrough. The package implements the binding with its first two-ended force. Only the function and the recipe change when a contributor adds a second kind of load.
+Here is how to bind the functions with the [author API](authoring.md). This axial binding uses the x component at each control's center. The view resolves sites at each interval. Detaching removes only the selected relationship.
 
 ```tsx
-declare function axialLoad(a: Control, b: Control, force: AxialForce): Contribution
+declare function axialLoad(a: Control, b: Control, force: Load): Contribution
 
 function couple(view: View, a: Control, b: Control) {
   const low = view.attach(axialLoad(a, b, first))
   const high = view.attach(axialLoad(a, b, second))
-  return { soften: () => high.detach(), disconnectLow: () => low.detach() }
+  const returnSpring = view.attach(axialLoad(a, b, spring(3)))
+  return { soften: () => high.detach(), low, returnSpring }
 }
 ```
 
-Kinetic energy fell from 1.0 to 0.625 mJ. The relative speed multiplier in this explicit step is `1 − h Σc (1/mₐ + 1/mᵦ) = 0.5`. Keep this multiplier nonnegative to avoid overshooting in a purely dissipative pair. The assembled solver evaluates its own bound for connected loads. The drawing code stays unchanged.
+For the single interval with both dampers alone, kinetic energy fell from 1.0 to 0.625 mJ. The relative speed multiplier in this explicit step is `1 − h Σc (1/mₐ + 1/mᵦ) = 0.5`. Keep this multiplier nonnegative to avoid overshooting in a purely dissipative pair. The assembled solver evaluates its own bound for connected loads. The drawing code stays unchanged.
 
 [Run the exchange and check both documents together](authoring.md#check-the-examples).
 
@@ -125,7 +157,7 @@ Kinetic energy fell from 1.0 to 0.625 mJ. The relative speed multiplier in this 
 
 | Addition | Change | First need |
 | --- | --- | --- |
-| A material | Supply mass, area, friction, heat capacity or optical properties to the mechanisms that use them. Swap properties under identical styling to separate appearance from behavior. | Body mass in F03, surface contact in F04 |
+| A material | Supply mass, area, contact friction, heat capacity or optical properties (including the distinct optical roughness) to the mechanisms that use them. Swap properties under identical styling to separate appearance from behavior. | Body mass in F03, surface contact in F04 |
 | A relationship | For a force defined by sampled displacement or speed, bind a load like the damper. For a geometric restriction on admissible motion, give the rigid owner a constraint with endpoint handles and anchors. A pin transfers reaction to the support. | Follow and grip in F03, tow and rail in F04, contributor trial in F09 |
 | A solver | Own its state, step and convergence checks. Define the sites or cells it samples and the paired exchanges it contributes. Add the necessary dependency to the step order once. | Air in F05, bulk transport in F06, liquid in F07 |
 | A presenter | Consume completed geometry, content and optional light data. Stage and acknowledge its own picture and route its own actions. | Two layouts in F03, shared optics in F08 |
