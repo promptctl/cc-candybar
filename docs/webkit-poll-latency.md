@@ -218,7 +218,18 @@ its independent awk guard and WebKit before settling the lost request.
 The Git and tmux commands and the fact launcher's own guard followed that
 failed write. There was no startup ps or footprint call. The preload sees
 Node launches. It cannot count descendants created inside WebKit or by tmux.
-See [the accounting boundaries](render-path-subprocess-accounting.md).
+See [the accounting boundaries](https://github.com/promptctl/cc-candybar/blob/main/docs/render-path-subprocess-accounting.md).
+
+A separate run used the installed Rust client against the isolated socket.
+A macOS process filter watched the client from exec through exit. It
+detected a fork in a positive control and none in the four client runs.
+The first cold call printed a backup with a timeout. That backup **also
+contained the new model label**. The check therefore required both the
+label and a prefix present only in the test layout. The first session on
+the running service returned both in 38.5 ms including the monitor. Its
+environment handshake and output flush preceded the two Git commands,
+the tmux name read and the subsequent foreground check. The next two
+changed answers took 13.8 and 12.6 ms with the same WebKit process.
 
 ## How to check a live interval
 
