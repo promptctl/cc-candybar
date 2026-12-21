@@ -4,15 +4,22 @@
     {
       "version": "pr-1224",
       "ref": "refs/pull/1224/merge",
-      "sha": "ca74a117c72da4ed5735a0eacff779fc12b6240d",
-      "timestamp": "2026-12-21T22:17:48.190Z",
+      "sha": "684393c123c2667c8143567ba4ddbc44c88e2d83",
+      "timestamp": "2026-12-21T22:20:58.485Z",
       "commits": [
         {
-          "sha": "ca74a117c72da4ed5735a0eacff779fc12b6240d",
+          "sha": "684393c123c2667c8143567ba4ddbc44c88e2d83",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T15:15:37-07:00",
-          "message": "Merge d1b868f6d933c1d8b2867452f6dba7af52ec5e42 into 7593aa7ad0275997aff4e57e214bdb2d0f50cc4d\n"
+          "timestamp": "2026-12-21T22:19:01Z",
+          "message": "Merge f827f192d1bf5cd3da4718de50701aa45c9704c4 into 7593aa7ad0275997aff4e57e214bdb2d0f50cc4d\n"
+        },
+        {
+          "sha": "f827f192d1bf5cd3da4718de50701aa45c9704c4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T15:18:41-07:00",
+          "message": "fix(window): retire failed observers and withhold panels across terminal switches\n"
         },
         {
           "sha": "d1b868f6d933c1d8b2867452f6dba7af52ec5e42",
