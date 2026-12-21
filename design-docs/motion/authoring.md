@@ -2,7 +2,7 @@
 
 **F01 · Proposed TypeScript API.** A station operator can grab a moving sample, cut the tow and inspect a new reading before the sample settles. The application owns the reading and the action. The layout host supplies destinations. The motion library owns the physical response.
 
-The examples form one TypeScript design exercise. [Check them together](#check-the-examples) against the proposed signatures below. The library implementation starts in F03.
+The examples form one TypeScript design exercise. [Check them together](#check-the-examples) against the proposed signatures below. See [adding a physical system](architecture.md) for the step order, data owners and a runnable exchange. The library implementation starts in F03.
 
 ## Start with one button
 
@@ -23,7 +23,7 @@ function showSample(bar: HTMLElement, send: Action, inspect: Action) {
 
 The operator still has a button after releasing the spring. Every relationship starts with `attach` and ends with its own `detach` or the view's `dispose`. Keep a handle only when you need to remove or inspect a relationship. Both cleanup operations are idempotent.
 
-**Each attachment is independent.** Two springs exert two forces. The solver applies constraints together. A grip can pull against a spring. Detach the spring for free travel. A second call to `attach` always adds another relationship. Perform each setup once per intended relationship.
+**Each attachment is independent.** Two springs exert two forces. The solver applies constraints together. A grip can pull against a spring. Detach the spring for free travel. Perform each setup once per intended relationship. Where a property has a single owner, such as the fill of one vessel, a conflicting second owner fails at attachment. Change the fill through its input.
 
 A plain input stays constant. `value` adds a setter. `fromMobx` tracks a selector and provides the same read and subscription interface. An action is a binding to one operation on one subject. Create it with `action(run)` when binding that operation. Reuse it across percentage changes. A new operation gets a new binding.
 
@@ -68,7 +68,7 @@ function station(store: Store) {
 }
 ```
 
-`doublePush` delivers **two** impulses during a single MobX transaction. Each call to `emit` is a distinct occurrence, even with the same object. Each active attachment listening at emission receives it once, in order. The value binding can coalesce the fill changes. A redraw or a late subscriber gets no past occurrences.
+`doublePush` delivers **two** impulses during a single MobX transaction. Each call to `emit` is a distinct occurrence, even with the same object. Each active attachment listening at emission receives it once, in order. Detaching after the second push leaves both impulses on the original body and stops subsequent ones. The value binding can coalesce the fill changes. A redraw or a late subscriber gets no past occurrences.
 
 ```tsx
 function openStation(bar: HTMLElement, store: Store) {
