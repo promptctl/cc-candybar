@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1215",
+      "ref": "refs/pull/1215/merge",
+      "sha": "a25b247444797630afe50cd8c2576491d5ebf6e0",
+      "timestamp": "2026-12-21T16:31:42.232Z",
+      "commits": [
+        {
+          "sha": "a25b247444797630afe50cd8c2576491d5ebf6e0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T16:30:03Z",
+          "message": "Merge 90dbfcbdfbc4635f4d2aa17ae10953757f70c80d into 60d555b5a71cc1f5ca141ce4ed6fc7b2f3af3e9b\n"
+        },
+        {
+          "sha": "90dbfcbdfbc4635f4d2aa17ae10953757f70c80d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T09:29:51-07:00",
+          "message": "docs(motion): give each relationship a handle and check the shared vocabulary\n"
+        },
+        {
+          "sha": "d56ece01958611983779ec892093ce78b91020a6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T09:13:34-07:00",
+          "message": "docs(motion): design physical behavior for live controls in two layouts\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "60d555b5a71cc1f5ca141ce4ed6fc7b2f3af3e9b",
@@ -13,28 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T09:26:37-07:00",
           "message": "test(renderer): preserve payload exports in the named renderer fixture (#1216)"
-        }
-      ]
-    },
-    {
-      "version": "pr-1215",
-      "ref": "refs/pull/1215/merge",
-      "sha": "dc58a5883fe16558b3b096a790b27cec10c136c4",
-      "timestamp": "2026-12-21T16:15:43.883Z",
-      "commits": [
-        {
-          "sha": "dc58a5883fe16558b3b096a790b27cec10c136c4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T09:13:58-07:00",
-          "message": "Merge bb4c6ccb75c37e9147db7ea2b97b58588dce90cc into 5c63c6b6f522998ebd91cd1f2b489234a4aac360\n"
-        },
-        {
-          "sha": "bb4c6ccb75c37e9147db7ea2b97b58588dce90cc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T09:13:34-07:00",
-          "message": "docs(motion): design physical behavior for live controls in two layouts\n"
         }
       ]
     }
