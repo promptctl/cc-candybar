@@ -2,6 +2,77 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1204",
+      "ref": "refs/pull/1204/merge",
+      "sha": "62ac270c43cb2cb8c1f822fe626e7f511d33c701",
+      "timestamp": "2026-12-21T07:55:50.703Z",
+      "commits": [
+        {
+          "sha": "62ac270c43cb2cb8c1f822fe626e7f511d33c701",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T00:53:33-07:00",
+          "message": "Merge 3ec6183437e13d0fc37ca8b8652a20e644cef2dd into 558258391bdeb365308925f737a3c7da70d6e069\n"
+        },
+        {
+          "sha": "3ec6183437e13d0fc37ca8b8652a20e644cef2dd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T00:52:52-07:00",
+          "message": "Merge main to preserve scrolling and early row reads on reused statuslines\n"
+        },
+        {
+          "sha": "cac9fd0013b87384d40dd0d282e316132ecf8093",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T19:11:38-07:00",
+          "message": "perf(webkit): isolate statusline turns from panel paint (candybar-poll-latency-vg7b.d4w)\n"
+        },
+        {
+          "sha": "55161571f75aabacc97d1f5998a9e81dfbd61efc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T19:11:00-07:00",
+          "message": "perf(daemon): count queued turns by kind and share presentation state in click tests (candybar-poll-latency-vg7b)\n"
+        },
+        {
+          "sha": "9fc6b58148e01c00c552be74de604cc68eefe256",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T18:54:42-07:00",
+          "message": "fix(daemon): preserve deadline evidence and invalidate failed actions before reuse (candybar-poll-latency-vg7b)\n"
+        },
+        {
+          "sha": "f8bcf184dc5df40911dfbe73a607902dbba6e83d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T18:14:05-07:00",
+          "message": "perf(renderer): allocate computed variables on first read and reuse identifier matching (candybar-poll-latency-vg7b.e9g)\n"
+        },
+        {
+          "sha": "d505292395e71fb871d61621af132ff654fd85ee",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T18:03:01-07:00",
+          "message": "perf(webkit): release hidden panel documents and remount before input (candybar-poll-latency-vg7b.qyv)\n"
+        },
+        {
+          "sha": "167bbc7a527fb9208a47ddb1764a8b3e4725aa65",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T17:53:48-07:00",
+          "message": "perf(daemon): serve unchanged polls from confirmed frames (candybar-poll-latency-vg7b.f5w)\n"
+        },
+        {
+          "sha": "cea0eeaaf2ee4e542e95d6a0acd66ba0885d3c32",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T17:41:55-07:00",
+          "message": "feat(daemon): record the renderer turns behind missed statusline polls (candybar-poll-latency-vg7b.9py)\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1203",
       "ref": "refs/pull/1203/merge",
       "sha": "fec56990ee02c1e1548116050b8e0030ba74cdc0",
