@@ -1,3 +1,9 @@
+## [1.310.0](https://github.com/promptctl/cc-candybar/compare/v1.309.0...v1.310.0) (2026-12-21)
+
+### Features
+
+* **motion:** release the Crosswind tow and measure physical contact ([#1219](https://github.com/promptctl/cc-candybar/issues/1219)) ([72665db](https://github.com/promptctl/cc-candybar/commit/72665dba2d2e0dd772e0a174570cdfc3e100f896))
+
 ## [1.309.0](https://github.com/promptctl/cc-candybar/compare/v1.308.1...v1.309.0) (2026-12-21)
 
 ### Features
