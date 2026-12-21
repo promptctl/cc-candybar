@@ -179,6 +179,17 @@ private enum CaptureInvocation {
     }
 }
 
+// Signal the start of the interval from the panel event loop itself. The
+// test can ask the daemon for a changed frame while that loop is blocked.
+private final class PaintSignal: NSObject, WKScriptMessageHandler {
+    let file: URL
+    init(folder: URL) { file = folder.appendingPathComponent("paint-started") }
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        do { try Data().write(to: file, options: .atomic) }
+        catch { fputs("Paint signal: " + error.localizedDescription + "\n", stderr); exit(EXIT_FAILURE) }
+    }
+}
+
 private final class Driver {
     let folder: URL
     let opener: WKWebView
@@ -397,6 +408,8 @@ do {
             throw LocationFailure("The DOM fixture has no terminal window")
         }
     }
+    peer.directPanelTestOpener.configuration.userContentController.add(
+        PaintSignal(folder: page.deletingLastPathComponent()), name: "paintStarted")
     let driver = Driver(page.deletingLastPathComponent(), opener: peer.directPanelTestOpener,
                         attachedPanels: { peer.directPanelTestChildren },
                         display:peer.directPanelTestDisplay,

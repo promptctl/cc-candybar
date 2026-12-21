@@ -16,18 +16,19 @@ type PanelUpdate = Exclude<
 interface AttachedView {
   ready(): Promise<void>;
   dispose(): void;
-  update(message: PanelUpdate): void;
+  update(message: PanelUpdate): void | Promise<void>;
 }
 export interface RendererPage {
-  line(text: string): void;
   measure(source: Attach, tell: (event: Height) => void): () => void;
   attach(
     child: Window,
     source: Attach,
     tell: (event: PageEvent) => void,
     nextPress: () => number,
+    previousRows: number,
   ): AttachedView;
 }
+export type PageOwner = RendererPage | { line(text: string): void };
 
 interface Attachment {
   source: Attach;
@@ -43,15 +44,17 @@ interface Attachment {
 // keeps the cell size and press sequence, never a hidden DOM or its handlers.
 export class RendererBridge {
   private renderer?: RendererPage;
+  private line?: (text: string) => void;
   private readonly panels = new Map<string, Attachment>();
 
   get bound(): boolean {
-    return this.renderer !== undefined;
+    return this.renderer !== undefined || this.line !== undefined;
   }
 
-  bind(renderer: RendererPage): (line: string) => void {
-    if (this.renderer) throw new Error("This page already owns a renderer");
-    this.renderer = renderer;
+  bind(renderer: PageOwner): (line: string) => void {
+    if (this.bound) throw new Error("This page already owns a renderer");
+    if ("line" in renderer) this.line = renderer.line;
+    if ("attach" in renderer) this.renderer = renderer;
     return (line) =>
       window.webkit.messageHandlers.renderer.postMessage({
         kind: "rendererLine",
@@ -93,14 +96,16 @@ export class RendererBridge {
           child.webkit.messageHandlers.renderer.postMessage(event);
         },
         () => ++panel.sequence,
+        panel.rows,
       );
       panel.document = { child, view };
-      if (panel.metrics) view.update(panel.metrics);
+      if (panel.metrics) await view.update(panel.metrics);
       if (panel.handoff) {
-        view.update(panel.handoff);
+        const handoff = panel.handoff;
         panel.handoff = undefined;
+        await view.update(handoff);
       }
-      view.update(state);
+      await view.update(state);
       await view.ready();
     } catch (error) {
       if (panel.document?.child === child) this.close(panel);
@@ -112,9 +117,11 @@ export class RendererBridge {
   receive(
     message: Exclude<PageCommand, { kind: "frame" | "metrics" }>,
   ): void | Promise<void> {
-    if (!this.renderer) throw new Error("Renderer page has no engine");
-    if (message.kind === "rendererLine")
-      return this.renderer.line(message.line);
+    if (message.kind === "rendererLine") {
+      if (!this.line) throw new Error("This page cannot receive host lines");
+      return this.line(message.line);
+    }
+    if (!this.renderer) throw new Error("This page cannot open panels");
     const panel = this.panels.get(message.attachment);
     if (message.kind === "attachPanel") {
       if (panel) throw new Error("Duplicate panel attachment");
@@ -128,6 +135,8 @@ export class RendererBridge {
       this.measure(attached);
       return;
     }
+    // [LAW:single-enforcer] No control for an old attachment can reach
+    // the next document in the same session.
     if (
       panel?.source.session !== message.session ||
       panel.source.generation !== message.generation
@@ -157,6 +166,6 @@ export class RendererBridge {
       if (!panel.document && message.state === "covered")
         return this.open(panel, message);
     }
-    panel.document?.view.update(message);
+    return panel.document?.view.update(message);
   }
 }

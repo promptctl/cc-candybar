@@ -5,6 +5,7 @@ import { transitions } from "../render/frame.js";
 import { panelRows } from "../bar-window/panel-rows.js";
 import { type Instant, type Tick, type Readings } from "../utils/instant.js";
 import {
+  type Pointer,
   BUTTONS,
   MODIFIERS,
   gestureName,
@@ -118,21 +119,30 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
       throw new Error("WebKit does not expose JavaScriptCore heap snapshots");
     },
   });
+  // [LAW:one-source-of-truth] Placement and display use the same fit.
+  // A measurement needs no colors, gesture targets or presentation receipt.
+  function fit(session: string, pointer: Pointer) {
+    const sampledAt = ports.monotonic();
+    const elapsed = last ? Math.max(0, sampledAt - last.local) / 1000 : 0;
+    const readings = last && {
+      at: (last.at + elapsed) as Instant,
+      tick: (last.tick + elapsed) as Tick,
+    };
+    const draw = readings && read?.(sessionIdOf(session), readings, pointer);
+    return { draw, readings, sampledAt };
+  }
   return {
     receive,
+    height(session, pointer) {
+      return fit(session, pointer).draw?.frame.rows.length ?? 0;
+    },
     view(session, pointer) {
-      const elapsed = last
-        ? Math.max(0, ports.monotonic() - last.local) / 1000
-        : 0;
-      const readings = last && {
-        at: (last.at + elapsed) as Instant,
-        tick: (last.tick + elapsed) as Tick,
-      };
-      const draw = readings && read?.(sessionIdOf(session), readings, pointer);
+      const { draw, readings, sampledAt } = fit(session, pointer);
       const sample = draw?.sample;
       const anchor = last;
       const frame = draw?.frame;
       return {
+        sampledAt,
         transitions: frame?.[transitions] === true,
         preview: draw?.preview,
         switchAnimation: choice(sessionIdOf(session)),
@@ -144,10 +154,9 @@ export const windowEngineOf: WindowEngineFactory = (ports) => {
           sample && anchor
             ? {
                 kind: "sampled",
-                sample: () => {
+                sample: (atMs = ports.monotonic()) => {
                   const at = (anchor.at +
-                    Math.max(0, ports.monotonic() - anchor.local) /
-                      1000) as Instant;
+                    Math.max(0, atMs - anchor.local) / 1000) as Instant;
                   const painted = sample(at);
                   return (
                     painted && {

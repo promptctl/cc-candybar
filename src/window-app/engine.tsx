@@ -7,18 +7,20 @@ import { flushSync } from "react-dom";
 import { observable, runInAction } from "mobx";
 import { observer } from "mobx-react-lite";
 import { useLayoutEffect } from "react";
-import {
-  WINDOW_GESTURES,
-  panelHeight,
-  type PanelPaint,
-  type PanelView,
-} from "../bar-window/page-engine.js";
+import { panelHeight, type PanelPaint } from "../bar-window/page-engine.js";
 import type { PanelPresence } from "../bar-window/panel-protocol.js";
 import { scheduleAnimation } from "./animation-scheduler.js";
 import { mountPrismWake } from "./prism-wake.js";
 import { preparePalette } from "./paint.js";
 import { nothing } from "../utils/nothing.js";
 import { FrameRows } from "./rows.js";
+import {
+  changesTo,
+  receiveChanges,
+  remoteViews,
+  serveViews,
+  type DisplayView,
+} from "./renderer-link.js";
 import type { RendererBridge } from "./renderer-bridge.js";
 import { panelPhase, type PanelFreeze } from "./panel-phase.js";
 import type { CellSize } from "./terminal.js";
@@ -27,6 +29,7 @@ interface Painter {
   paintNext(): PanelPaint | undefined;
   presented(): PanelPaint;
   restore(): void;
+  replay(): void;
 }
 
 // [LAW:types-are-the-program] A view is current for the changes counted when
@@ -37,8 +40,8 @@ type Sample = {
   readonly at: number;
   readonly until: number;
 } & (
-  | { readonly view: PanelView; readonly height: number }
-  | { readonly view: undefined; readonly height: 1; readonly error: string }
+  | { readonly view: DisplayView; readonly height: number }
+  | { readonly view: undefined; readonly height: 0 | 1; readonly error: string }
 );
 
 export function bindWebKitEngine(bridge: RendererBridge): void {
@@ -58,41 +61,64 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       if (!reading.size) views.delete(session);
     };
   };
-  const engine = window.CandybarRenderer.windowEngineOf({
-    send: (line) => send(line),
-    monotonic: () => window.performance.now(),
-    warn,
-    ended: (reason) => {
-      throw new Error(reason);
-    },
-    changed: (session, leaving) => {
-      for (const changed of views.get(session) ?? []) changed(leaving);
-    },
+  const { toPanels, toRenderer } = window.webkit.messageHandlers;
+  const now = () => window.performance.timeOrigin + window.performance.now();
+  if (toPanels) {
+    const engine = window.CandybarRenderer.windowEngineOf({
+      send: (line) => send(line),
+      monotonic: now,
+      warn,
+      ended: (reason) => {
+        throw new Error(reason);
+      },
+      changed: changesTo((text) => toPanels.postMessage(text), warn),
+    });
+    window.receiveLink = serveViews(engine);
+    const send = bridge.bind({ line: engine.receive });
+    return;
+  }
+  window.receiveLink = receiveChanges((session, leaving) => {
+    for (const changed of views.get(session) ?? []) changed(leaving);
   });
-  const send = bridge.bind({
-    line: engine.receive,
+  const engine = remoteViews((text) => toRenderer.postMessage(text), now, warn);
+  bridge.bind({
     // [LAW:effects-at-boundaries] A follower needs the first nonempty
     // height before it can locate the bar. Measurement commits no picture.
     measure(source, tell) {
-      const measure = () => {
-        let rows: number;
-        try {
-          rows = engine.view(source.session, {
-            gestures: WINDOW_GESTURES,
-            hover: null,
-          }).rows.length;
-        } catch (error) {
-          warn(String(error));
-          rows = 1; // The error row drawn by the page.
-        }
-        tell({ ...source, kind: "contentHeight", rows });
-        if (rows) stop();
+      let stopped = false;
+      let busy = false;
+      let dirty = false;
+      const close = () => {
+        stopped = true;
+        stop();
       };
-      const stop = listen(source.session, measure);
-      measure();
-      return stop;
+      const measure = async () => {
+        dirty = true;
+        if (busy) return;
+        busy = true;
+        while (dirty && !stopped) {
+          dirty = false;
+          let rows: number;
+          try {
+            rows = await engine.height(source.session);
+          } catch (error) {
+            warn(String(error));
+            rows = 1;
+          }
+          if (stopped || dirty) continue;
+          tell({ ...source, kind: "contentHeight", rows });
+          if (rows) close();
+        }
+        busy = false;
+      };
+      const request = () => {
+        measure().catch((error) => warn(String(error)));
+      };
+      const stop = listen(source.session, request);
+      request();
+      return close;
     },
-    attach(child, source, tell, nextPress) {
+    attach(child, source, tell, nextPress, previousRows) {
       const events = new AbortController();
       const doc = child.document;
       doc.title = "Claude Code statusline";
@@ -121,21 +147,19 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       let pointer: { x: number; y: number } | undefined;
       let metrics: CellSize | undefined;
       let changes = 0;
-      const now = () => window.performance.now();
-      const sample = (previous?: Sample): Sample => {
-        const revision = (previous?.revision ?? 0) + 1;
+      const sample = async (previous: Sample): Promise<Sample> => {
+        const revision = previous.revision + 1;
         const at = changes;
-        const taken = now();
         try {
-          const view = engine.view(source.session, {
-            gestures: WINDOW_GESTURES,
-            hover,
-          });
-          const height = panelHeight(view.rows, previous?.height ?? 0);
+          const view = await engine.view(source.session, hover);
+          const height = panelHeight(
+            view.rows,
+            previous.revision ? previous.height : previousRows,
+          );
           return {
             revision,
             at,
-            until: taken + view.nextChangeMs,
+            until: view.sampledAt + view.nextChangeMs,
             view,
             height,
           };
@@ -150,7 +174,17 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           };
         }
       };
-      const result = observable.box(sample(), { deep: false });
+      const result = observable.box<Sample>(
+        {
+          revision: 0,
+          at: -1,
+          until: Infinity,
+          height: 0,
+          view: undefined,
+          error: "",
+        },
+        { deep: false },
+      );
       const presence = observable.box<PanelPresence>("hidden");
       const freezing = observable.box<PanelFreeze | undefined>(undefined, {
         deep: false,
@@ -170,7 +204,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       // warned of once, so a bar drawn through React for good is visible.
       const warned = new Set<string>();
       function painterOf(
-        view: PanelView,
+        view: DisplayView,
         current?: PanelPaint,
       ): Painter | undefined {
         const { canvas } = view;
@@ -190,6 +224,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         }
         return {
           presented: palette.presented,
+          replay: palette.replay,
           paintNext: () => {
             const frame = canvas.sample();
             return frame && palette.paint(frame) ? frame : undefined;
@@ -197,7 +232,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           restore: palette.restore,
         };
       }
-      function installPalette(view: PanelView, current?: PanelPaint) {
+      function installPalette(view: DisplayView, current?: PanelPaint) {
         paint?.restore();
         paint = painterOf(view, current);
       }
@@ -205,16 +240,31 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       // the first sample at attach only here is the view sampled. A frozen bar
       // samples nothing, so its palette and accepted text stay together until
       // the handoff thaws it.
+      let pending: Promise<void> | undefined;
       function settle(change: () => void = nothing) {
-        flushSync(() =>
-          runInAction(() => {
-            change();
-            if (!phase().samples || !stale()) return;
+        flushSync(() => runInAction(change));
+        if (pending || !phase().samples || !stale() || events.signal.aborted)
+          return;
+        pending = sample(result.get())
+          .then((next) => {
+            if (
+              events.signal.aborted ||
+              !phase().samples ||
+              next.at !== changes
+            ) {
+              next.view?.release();
+              return;
+            }
+            const previous = result.get();
             paint?.restore();
             paint = undefined;
-            result.set(sample(result.get()));
-          }),
-        );
+            flushSync(() => runInAction(() => result.set(next)));
+            previous.view?.release();
+          })
+          .finally(() => {
+            pending = undefined;
+            if (owed()) settle();
+          });
       }
       const redraw = () => {
         changes++;
@@ -227,14 +277,11 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       tasks.port1.onmessage = () => {
         if (owed()) settle();
       };
-      const owe = (leaving?: SwitchAnimation) => {
+      let heldByHost = false;
+      const owe = () => {
         const pending = owed();
         changes++;
-        const { samples } = phase();
-        // A hold can arrive before the renderer commits its departure.
-        if (leaving && presence.get() === "ready" && result.get().view)
-          freeze(leaving);
-        else if (samples && !pending) tasks.port2.postMessage(null);
+        if (phase().samples && !pending) tasks.port2.postMessage(null);
       };
       const freeze = (leaving?: SwitchAnimation) =>
         settle(() =>
@@ -305,7 +352,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         sample: { view, until },
         phase,
       }: {
-        sample: Extract<Sample, { view: PanelView }>;
+        sample: Extract<Sample, { view: DisplayView }>;
         phase: ReturnType<typeof panelPhase>;
       }) {
         const { samples, clock } = phase;
@@ -349,9 +396,11 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           bar.dataset.phase = duty.kind;
         }, [duty]);
         useLayoutEffect(() => {
-          tell({ ...source, kind: "contentHeight", rows });
-        }, [rows]);
+          if (current.revision)
+            tell({ ...source, kind: "contentHeight", rows });
+        }, [rows, !!current.revision]);
         useLayoutEffect(reportPointer, [current]);
+        if (!current.revision) return null;
         return current.view ? (
           <Content sample={current} phase={duty} />
         ) : (
@@ -368,11 +417,13 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         // Refit the accepted frame without advancing the clock.
         const previous = paint;
         installPalette(view, previous?.presented());
-        // [LAW:no-ambient-temporal-coupling] If the canvas can no longer fit
-        // the frame, draw synchronously before the browser can show the
-        // older React text restored for measurement.
-        if (previous && !paint) redraw();
-        else handoff.present();
+        // The replacement crosses the link. Preserve the last accepted
+        // glyphs while waiting, including a spinner advanced by the canvas.
+        if (previous && !paint) {
+          previous.replay();
+          paint = previous;
+          redraw();
+        } else handoff.present();
       };
       const resize = new ResizeObserver(remeasure);
       resize.observe(bar);
@@ -404,6 +455,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         (event) => event.preventDefault(),
         on,
       );
+      let presses = Promise.resolve();
       bar.addEventListener(
         "pointerdown",
         (event) => {
@@ -436,8 +488,8 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           )
             return;
           event.preventDefault();
-          view.commit("press");
-          const target = view.target({
+          const sequence = nextPress();
+          const target = view.activate({
             kind: "press",
             revision,
             at: {
@@ -446,31 +498,59 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             },
             ...gesture,
           });
-          if (target !== undefined)
-            tell({
-              ...source,
-              kind: "panelActivate",
-              revision,
-              sequence: nextPress(),
-              target,
-            });
+          // [LAW:no-ambient-temporal-coupling] Capture the view at pointer-down. Deliver replies in press
+          // order even when a replacement becomes current in between.
+          presses = presses
+            .then(async () => {
+              const action = await target;
+              if (action !== undefined && !events.signal.aborted)
+                tell({
+                  ...source,
+                  kind: "panelActivate",
+                  revision,
+                  sequence,
+                  target: action,
+                });
+            })
+            .catch((error) => warn(String(error)));
         },
         on,
       );
-      const stop = listen(source.session, owe);
+      const stop = listen(source.session, (leaving) => {
+        // A renderer departure can precede the host hold. Its replacement
+        // cancels that early freeze, but cannot end an actual host handoff.
+        if (leaving && presence.get() === "ready" && result.get().view) {
+          changes++;
+          freeze(leaving);
+        } else {
+          owe();
+          if (!heldByHost && freezing.get())
+            settle(() => freezing.set(undefined));
+        }
+      });
+      // [LAW:no-ambient-temporal-coupling] Both the stylesheet and the
+      // native order-in can outlive a reply. Keep the panel covered while
+      // renewing an expired hold, even when no change notice arrived.
+      async function current() {
+        while (!events.signal.aborted && phase().samples && stale()) {
+          settle();
+          await pending;
+        }
+      }
       return {
         async ready() {
           await styled;
           if (events.signal.aborted) return;
           await doc.fonts.load('12px "Candybar Powerline"', "\uE0B0");
           if (events.signal.aborted) return;
-          settle();
-          remeasure();
+          await current();
+          if (!events.signal.aborted) remeasure();
         },
-        update(event) {
+        update(event): void | Promise<void> {
           if (event.kind === "panelHandoff") {
             const { direction } = event.handoff;
-            if (direction === "hold" || direction === "juiced") freeze();
+            heldByHost = direction === "hold" || direction === "juiced";
+            if (heldByHost) freeze();
             else settle(() => freezing.set(undefined));
             handoff.update(event.handoff);
             if (direction === "juiced" && event.handoff.frame)
@@ -486,11 +566,15 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             bar.style.fontSize = metrics.width / 0.60205 + "px";
             remeasure();
           } else if (event.kind === "panelState") {
-            // Native orders a returning panel in once this returns, so the
-            // page has drawn its latest view before anyone can see it.
-            settle(() => presence.set(event.state));
-            handoff.present();
-          } else if (event.action !== hover) {
+            const show = () => {
+              if (events.signal.aborted) return;
+              settle(() => presence.set(event.state));
+              handoff.present();
+            };
+            if (event.state === "ready" && phase().samples && stale())
+              return current().then(show);
+            show();
+          } else if (event.action === reportedHover && event.action !== hover) {
             hover = event.action;
             owe();
           }
@@ -504,6 +588,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
           resize.disconnect();
           stop();
           paint = undefined;
+          result.get().view?.release();
           root.unmount();
           doc.body.replaceChildren();
         },

@@ -455,14 +455,26 @@ export function preparePalette(
   bar.classList.add("painted");
   // [LAW:one-source-of-truth] Reflow reads the same frame as palette reuse.
   let published = current;
+  // [LAW:effects-at-boundaries] Fitting another row can fail after earlier
+  // glyphs changed. Reapply the accepted text before yielding to the page.
+  const replay = () => {
+    for (const [i, row] of rows.entries())
+      updateText(row, joinRunText(published.rows[i]!.runs));
+    paint(published);
+    bar.classList.add("painted");
+  };
   return {
     kind: "painter" as const,
     paint(next: PanelPaint): boolean {
-      if (!paint(next, published.rows)) return false;
+      if (!paint(next, published.rows)) {
+        replay();
+        return false;
+      }
       published = next;
       return true;
     },
     presented: (): PanelPaint => published,
+    replay,
     restore,
   };
 }

@@ -204,7 +204,7 @@ final class PanelStacking {
             panel.level = level
             order(panel)
         }
-        // A sibling can uncover the panel without moving the terminal.
+        // [LAW:effects-at-boundaries] A sibling can uncover the panel without moving the terminal.
         // Keep the order observation even after releasing its document.
         if !panel.occlusionState.contains(.visible) {
             comeback = .unasked

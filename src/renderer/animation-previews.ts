@@ -54,7 +54,7 @@ export class AnimationPreviews {
         ? {
             target,
             kind: "impact",
-            playback: { motion: group.examples[id]!.motion, seed, rate },
+            playback: { id, seed, rate },
           }
         : {
             target,

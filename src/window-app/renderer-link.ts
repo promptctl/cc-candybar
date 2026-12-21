@@ -1,0 +1,267 @@
+import {
+  WINDOW_GESTURES,
+  type PanelPaint,
+  type PanelView,
+  type WindowEngine,
+} from "../bar-window/page-engine.js";
+import type { SwitchAnimation } from "../config/animation-settings.js";
+import { MOVING_FPS } from "../render/encodings.js";
+import { partKey, partOf, type Part } from "../render/part.js";
+
+type Press = Parameters<PanelView["target"]>[0];
+type Query =
+  | { kind: "height"; session: string }
+  | { kind: "view"; session: string; hover: string | null }
+  | { kind: "sample"; id: number; atMs: number }
+  | { kind: "commit"; id: number }
+  | { kind: "release"; id: number }
+  | { kind: "press"; id: number; press: Press };
+interface Change {
+  session: string;
+  leaving?: SwitchAnimation;
+}
+type Link = (text: string) => Promise<string>;
+
+// [LAW:locality-or-seam] Private to two pages loaded from the same bundle.
+// A symbol is lost over JSON, and an indefinite hold crosses as null.
+type Run = PanelPaint["rows"][number]["runs"][number];
+interface Picture {
+  rows: Array<{
+    role: PanelPaint["rows"][number]["role"];
+    runs: Array<Run & { part?: Part }>;
+  }>;
+  nextChangeMs: number | null;
+}
+type View = Picture &
+  Pick<
+    PanelView,
+    "sampledAt" | "preview" | "transitions" | "switchAnimation"
+  > & {
+    id: number;
+    sampled: boolean;
+  };
+const picture = (frame: PanelPaint): Picture => ({
+  rows: frame.rows.map(({ role, runs }) => ({
+    role,
+    runs: runs.map((run) => ({ ...run, part: partOf(run) })),
+  })),
+  nextChangeMs: Number.isFinite(frame.nextChangeMs) ? frame.nextChangeMs : null,
+});
+function paint({ rows, nextChangeMs }: Picture): PanelPaint {
+  for (const row of rows)
+    for (const run of row.runs)
+      if (run.part) Object.assign(run, { [partKey]: run.part });
+  return { rows, nextChangeMs: nextChangeMs ?? Infinity };
+}
+
+// A quarter second spans the observed 100 ms GC pause, with half the
+// buffer still available when the next refill is requested.
+const LEAD_MS = 250;
+const FRAME_MS = 1000 / MOVING_FPS;
+// Zero means continuous motion. A positive hold, however short, can
+// end with a different template and different action targets.
+const paintHold = (ms: number) => (ms === 0 ? FRAME_MS : ms);
+interface TimedPaint {
+  atMs: number;
+  picture: Picture;
+}
+
+// [LAW:one-source-of-truth] Only the fitted scene knows how long its text
+// and targets are valid. Stop at its first refusal, even mid-batch.
+function upcoming(view: PanelView, atMs: number) {
+  const frames: TimedPaint[] = [];
+  if (view.canvas.kind !== "sampled") return frames;
+  const end = atMs + LEAD_MS;
+  while (atMs < end && frames.length < Math.ceil(LEAD_MS / FRAME_MS)) {
+    const next = view.canvas.sample(atMs);
+    if (!next) break;
+    frames.push({ atMs, picture: picture(next) });
+    atMs += paintHold(next.nextChangeMs);
+  }
+  return frames;
+}
+
+// [LAW:types-are-the-program] Each operation fixes the shape returned from
+// the paired owner. Neither page negotiates with any other bundle version.
+interface Replies {
+  height: number;
+  view: View;
+  commit: null;
+  release: boolean;
+  press: string | null;
+  sample: TimedPaint[];
+}
+
+export function serveViews(engine: WindowEngine) {
+  const views = new Map<number, PanelView>();
+  let sequence = 0;
+  function answer(query: Query): Replies[Query["kind"]] {
+    if (query.kind === "height")
+      return engine.height(query.session, {
+        gestures: WINDOW_GESTURES,
+        hover: null,
+      });
+    if (query.kind === "view") {
+      const view = engine.view(query.session, {
+        gestures: WINDOW_GESTURES,
+        hover: query.hover,
+      });
+      const id = ++sequence;
+      const reply: View = {
+        ...picture(view),
+        id,
+        sampledAt: view.sampledAt,
+        preview: view.preview,
+        transitions: view.transitions,
+        switchAnimation: view.switchAnimation,
+        sampled: view.canvas.kind === "sampled",
+      };
+      views.set(id, view);
+      return reply;
+    }
+    if (query.kind === "release") return views.delete(query.id);
+    const view = views.get(query.id);
+    if (!view) throw new Error(`No live panel view ${query.id}`);
+    switch (query.kind) {
+      case "press":
+        view.commit("press");
+        return view.target(query.press) ?? null;
+      case "commit":
+        view.commit("presentation");
+        return null;
+      case "sample":
+        return upcoming(view, query.atMs);
+    }
+  }
+  return (text: string) => JSON.stringify(answer(JSON.parse(text)));
+}
+
+// Keep only the newest debt per session while the opener is busy, including
+// a cancellation when a newer selection has retired the departure.
+export function changesTo(send: Link, warn: (reason: string) => void) {
+  const pending = new Map<string, Change>();
+  let busy = false;
+  async function drain() {
+    busy = true;
+    while (pending.size) {
+      const text = JSON.stringify([...pending.values()]);
+      pending.clear();
+      try {
+        await send(text);
+      } catch (error) {
+        warn(`Panel changes failed: ${String(error)}`);
+      }
+    }
+    busy = false;
+  }
+  return (session: string, leaving?: SwitchAnimation) => {
+    pending.set(session, { session, leaving });
+    if (!busy) drain().catch((error) => warn(String(error)));
+  };
+}
+export function receiveChanges(
+  changed: (session: string, leaving?: SwitchAnimation) => void,
+) {
+  return (text: string) => {
+    for (const { session, leaving } of JSON.parse(text) as Change[])
+      changed(session, leaving);
+    return "";
+  };
+}
+
+export interface DisplayView extends Omit<PanelView, "target"> {
+  activate(press: Press): Promise<string | undefined>;
+  release(): void;
+}
+
+export function remoteViews(
+  send: Link,
+  now: () => number,
+  warn: (reason: string) => void,
+) {
+  const ask = async <Q extends Query>(query: Q): Promise<Replies[Q["kind"]]> =>
+    JSON.parse(await send(JSON.stringify(query)));
+  const report = (error: unknown) =>
+    warn(`Panel view failed: ${String(error)}`);
+  return {
+    height: (session: string) => ask({ kind: "height", session }),
+    async view(session: string, hover: string | null): Promise<DisplayView> {
+      const reply = await ask({ kind: "view", session, hover });
+      const { id, sampledAt, preview, transitions, switchAnimation } = reply;
+      const first = paint(reply);
+      const nextChangeMs = paintHold(first.nextChangeMs);
+      let released = false;
+      let busy = false;
+      let until = sampledAt + nextChangeMs;
+      let ended = false;
+      const queue: Array<{ at: number; frame: PanelPaint }> = [];
+      // [LAW:no-ambient-temporal-coupling] The two performance clocks have
+      // different origins. Query and display each sample at the same absolute
+      // instant, regardless of how long delivery took in either direction.
+      async function fill() {
+        busy = true;
+        try {
+          const batch = await ask({ kind: "sample", id, atMs: until });
+          if (released) return;
+          for (const item of batch) {
+            const frame = paint(item.picture);
+            queue.push({ at: item.atMs, frame });
+            // Cadence can skip intermediate paints, never extend the last
+            // picture past the scene's own deadline.
+            until = item.atMs + paintHold(frame.nextChangeMs);
+          }
+          ended = !batch.length;
+        } finally {
+          busy = false;
+        }
+      }
+      function refill() {
+        if (busy || ended || released || !Number.isFinite(until)) return;
+        // Prefetch the next picture even across a long first hold.
+        if (queue.length > 1 && until - now() > LEAD_MS / 2) return;
+        fill().catch(report);
+      }
+      return {
+        ...first,
+        sampledAt,
+        nextChangeMs,
+        preview,
+        transitions,
+        switchAnimation,
+        canvas: reply.sampled
+          ? {
+              kind: "sampled",
+              sample() {
+                const at = now();
+                while (queue.length > 1 && queue[1]!.at <= at) queue.shift();
+                if (released || at >= until) return undefined;
+                refill();
+                const head = queue[0];
+                if (!head || head.at > at)
+                  return {
+                    rows: first.rows,
+                    nextChangeMs: (head?.at ?? until) - at,
+                  };
+                return {
+                  rows: head.frame.rows,
+                  nextChangeMs: Math.max(0, (queue[1]?.at ?? until) - at),
+                };
+              },
+            }
+          : { kind: "still" },
+        commit() {
+          ask({ kind: "commit", id }).catch(report);
+          if (reply.sampled) refill();
+        },
+        async activate(press) {
+          return (await ask({ kind: "press", id, press })) ?? undefined;
+        },
+        release() {
+          released = true;
+          queue.length = 0;
+          void ask({ kind: "release", id }).catch(report);
+        },
+      };
+    },
+  };
+}

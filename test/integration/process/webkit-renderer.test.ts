@@ -35,7 +35,7 @@ import { eventually, testDir } from "../../helpers/test-end";
     fs.writeFileSync(
       config,
       JSON.stringify({
-        globals: { renderer: "web" },
+        globals: { renderer: "web", nativeEngine: "webkit" },
         variables: {
           marker: { kind: "input", path: "model.display_name" },
           picked: { kind: "state", key: "picked", default: "untouched" },
@@ -152,6 +152,21 @@ import { eventually, testDir } from "../../helpers/test-end";
       const show = (session: string) => probe(session, "", "show");
       const hide = (session: string) => probe(session, "", "hide");
       await show(a);
+      // A changed hook forces a request to the WebKit renderer. A cached
+      // answer here could pass even if the two event loops were shared.
+      const paint = probe(a, `
+        const start = performance.now();
+        opener.webkit.messageHandlers.paintStarted.postMessage("start");
+        while (performance.now() - start < 200) {}
+        return Date.now();
+      `, "child");
+      const started = path.join(root, "dist/bar-window/paint-started");
+      await eventually(() => fs.existsSync(started), "the child to enter its long paint");
+      const changed = await draw(a, "inside-paint");
+      const answered = Date.now();
+      expect(textOf(changed)).toContain("inside-paint");
+      expect(answered).toBeLessThan(Number(await paint));
+      await draw(a);
       await panel(a, `work.empty.add("${b}"); return true;`);
       await draw(b);
       await eventually(async () => (await probe(b, "return panelWork.views.has(marker)", "owner")) === true,
@@ -177,6 +192,7 @@ import { eventually, testDir } from "../../helpers/test-end";
           work.changed(marker);work.changed(marker);
           const pending=work.held.length;
           work.flush();
+          await work.settled();
           const current=views()-before;
           state("ready");
           return {pending,current,shown:views()-before};
@@ -197,6 +213,7 @@ import { eventually, testDir } from "../../helpers/test-end";
           work.holds.set(marker, 10000);
           work.changed(marker);
           state("covered");
+          await work.settled();
           time += 9000;
           state("covered");
           state("ready");
@@ -210,6 +227,27 @@ import { eventually, testDir } from "../../helpers/test-end";
           work.changed(marker);
         }`);
       expect(deadlines).toEqual([1000, 600]);
+      // The reply can age while native orders the window in, even if the
+      // renderer never sends a second change notice.
+      const expired = await panel(b, `
+        const clock = opener.performance;
+        let time = clock.now();
+        Object.defineProperty(clock, "now", {configurable:true, value:()=>time});
+        try {
+          work.holds.set(marker, 40);
+          work.changed(marker);
+          state("covered");
+          await work.settled();
+          const seen = views();
+          time += 80;
+          work.holds.delete(marker);
+          await state("ready");
+          return [views()-seen,document.querySelector("main").dataset.phase];
+        } finally {
+          delete clock.now;
+          work.holds.delete(marker);
+        }`);
+      expect(expired).toEqual([1, "live"]);
       const rest = await parity(a);
       await parity(b);
       expect(
@@ -272,7 +310,7 @@ import { eventually, testDir } from "../../helpers/test-end";
       const before = await probe(b, "return panelWork.views.get(marker)", "owner");
       expect(textOf(await draw(b, "returned"))).toContain("returned");
       expect(await probe(b, "return panelWork.views.get(marker)", "owner")).toEqual(before);
-      // Native must observe the current layout before accepting a press.
+      // [LAW:no-ambient-temporal-coupling] Native must observe the current layout before accepting a press.
       // Sequences belong to the attachment even across replacement documents.
       await show(b);
       const revealed = await panel(b, `
