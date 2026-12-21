@@ -120,16 +120,22 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
   };
   // Deliveries begun and not yet settled, which standing down awaits.
   const inFlight = new Set<Promise<void>>();
-  // [LAW:nothing-unseen] Why the last delivery failed, while deliveries fail:
-  // a failure is said when it first differs from the one before, and the
-  // first delivery after says they succeed again, so a daemon that stays
-  // down costs one line, not one a delivery.
-  let failing: string | null = null;
-  const delivered = (failure: string | null): void => {
-    if (failure !== null && failure !== failing) opts.log("warn", failure);
-    if (failure === null && failing !== null)
-      opts.log("info", "muse-feed: deliveries succeed again");
-    failing = failure;
+  // [LAW:nothing-unseen] Why each session's last delivery failed, while its
+  // deliveries fail: a failure is said when it first differs from the one
+  // before, and the first delivery after says they succeed again, so a
+  // daemon that stays down costs a session one line, not one a delivery.
+  const failing = new Map<string, string>();
+  const delivered = (sessionId: string, failure: string | null): void => {
+    const was = failing.get(sessionId);
+    if (failure !== null && failure !== was)
+      opts.log("warn", `muse-feed: session ${sessionId}: ${failure}`);
+    if (failure === null && was !== undefined)
+      opts.log(
+        "info",
+        `muse-feed: session ${sessionId}: deliveries succeed again`,
+      );
+    if (failure === null) failing.delete(sessionId);
+    else failing.set(sessionId, failure);
   };
   // [LAW:carrying-cost] What each log under the root said when it was last
   // read, by its size and the time it was last written: a log unchanged
@@ -140,6 +146,7 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
   let readings = new Map<string, Reading>();
 
   const deliver = (
+    sessionId: string,
     hook: MuseHook,
     tmuxEnv: string | undefined,
     paneId: string | undefined,
@@ -163,13 +170,15 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
       .then(
         (result) =>
           delivered(
+            sessionId,
             result.ok
               ? null
-              : `muse-feed: delivery failed (${result.reason}): ${result.stderr.trim().slice(0, 200)}`,
+              : `delivery failed (${result.reason}): ${result.stderr.trim().slice(0, 200)}`,
           ),
         (error: unknown) =>
           delivered(
-            `muse-feed: delivery spawn failed: ${error instanceof Error ? error.message : String(error)}`,
+            sessionId,
+            `delivery spawn failed: ${error instanceof Error ? error.message : String(error)}`,
           ),
       )
       .finally(() => inFlight.delete(delivery));
@@ -218,6 +227,7 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
         : null;
     read.set(file, { ...written, state: over === null ? state : OVER });
     if (over !== null) {
+      failing.delete(sessionId);
       if (held) {
         tracked.delete(sessionId);
         opts.log(
@@ -288,7 +298,7 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
       (paneId !== undefined && state.pane !== undefined
         ? await opts.tmuxEnvForPane(state.pane.socketPath, paneId)
         : undefined);
-    deliver(hook, tmuxEnv, paneId);
+    deliver(sessionId, hook, tmuxEnv, paneId);
     tracked.set(sessionId, {
       deliveredJson: json,
       deliveredAt: now,

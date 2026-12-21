@@ -307,7 +307,7 @@ test("says a failing delivery once until one succeeds, and that they succeed aga
     await pass();
     await settle();
     expect(logged.filter((l) => l.includes("succeed again"))).toEqual([
-      "info muse-feed: deliveries succeed again",
+      "info muse-feed: session current: deliveries succeed again",
     ]);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

@@ -244,7 +244,7 @@ test.each([
   ["its lease", "lease.json"],
   ["its starts", "starts"],
 ])(
-  "acts on nothing of %s it cannot read, says so once, and steps again",
+  "acts on nothing of %s it cannot read, says so while it lasts, and steps again",
   async (_label, name) => {
     const s = made();
     started(s.place, s.probe, MUSE);
@@ -252,22 +252,59 @@ test.each([
     await s.step();
     const relayed = s.passes.length;
     const file = path.join(s.dir, name);
-    // A lease that is a directory, or starts that are a file.
-    fs.rmSync(file, { recursive: true, force: true });
-    if (name === "lease.json") fs.mkdirSync(file);
-    else fs.writeFileSync(file, "");
+    const breakIt = (): void => {
+      // A lease that is a directory, or starts that are a file.
+      fs.rmSync(file, { recursive: true, force: true });
+      if (name === "lease.json") fs.mkdirSync(file);
+      else fs.writeFileSync(file, "");
+    };
+    const unread = () =>
+      s.lines.filter((l) => l.includes("could not read its place"));
+    breakIt();
     await s.step();
     await s.step();
     expect(s.end()).toBeNull();
     expect(s.passes).toHaveLength(relayed);
-    expect(s.lines.filter((l) => l.includes("a step failed"))).toHaveLength(1);
-    // Read again, the place relays as before.
+    expect(unread()).toHaveLength(1);
+    // Read again, the place relays as before, and says so.
     fs.rmSync(file, { recursive: true, force: true });
     started(s.place, s.probe, MUSE);
     await s.step();
     expect(s.passes.at(-1)).toEqual([MUSE.pid]);
+    expect(s.lines).toContain("its place reads again");
+    // The same failure, come back, is said again.
+    breakIt();
+    await s.step();
+    expect(unread()).toHaveLength(2);
   },
 );
+
+// A defect is no read to wait out: the feeder ends failed, so the next
+// start replaces it rather than finding it holding.
+test("ends failed on a throw that is no failed read of its place", async () => {
+  const s = made();
+  started(s.place, s.probe, MUSE);
+  const clock = heldClock(new Date(0));
+  const end = holdPlace(
+    {
+      probe: s.probe,
+      clock,
+      self: SELF,
+      bundleChange: () => {
+        throw new Error("a defect");
+      },
+      handOver: () => ({ kind: "started" }),
+      log: () => {},
+    },
+    s.place,
+    { pass: async () => {}, settled: async () => {} },
+  );
+  await expect(end).resolves.toMatchObject({
+    kind: "failed",
+    reason: expect.stringContaining("a defect"),
+  });
+  expect(readFeeders(s.place).named).toEqual([]);
+});
 
 test("forgets the start of a process that exited, never a start another process made under its pid", async () => {
   const s = made();

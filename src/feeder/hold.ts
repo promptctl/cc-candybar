@@ -25,6 +25,7 @@ import type { DaemonLogger } from "../utils/logger.js";
 import {
   forgetStart,
   holderOf,
+  PlaceUnreadable,
   readFeeders,
   readLease,
   readStarts,
@@ -75,6 +76,25 @@ const failed = (error: unknown): HoldEnd => ({
   reason: (error as Error).stack ?? String(error),
 });
 
+// [LAW:nothing-unseen] A failure that stands from step to step: said when
+// it starts or changes (by its message, whatever its stack), and its end
+// said, so a failure that clears and comes back is said again.
+function standing(log: DaemonLogger, cleared: string) {
+  let current: string | null = null;
+  return {
+    failed: (error: unknown, what: string): void => {
+      const fact = String(error);
+      if (fact !== current)
+        log("warn", `${what}: ${(error as Error).stack ?? fact}`);
+      current = fact;
+    },
+    ok: (): void => {
+      if (current !== null) log("info", cleared);
+      current = null;
+    },
+  };
+}
+
 // Whether a named process runs: judged by its start time the first time it
 // is asked of (process-fingerprint.ts), and by `kill(pid, 0)` after, which
 // every step asks of every start and every feeder it reads. A pid is reused
@@ -104,14 +124,15 @@ export function holdPlace(
 ): Promise<HoldEnd> {
   const runs = livenessOf(world.probe);
   // [LAW:nothing-unseen] A fact that stands from step to step is said when
-  // it is first seen, not once a step. A failure is the same fact while its
-  // message is, whatever its stack.
+  // it is first seen, not once a step.
   const said = new Set<string>();
-  const sayOnce = (line: string, fact = line): void => {
-    if (said.has(fact)) return;
-    said.add(fact);
+  const sayOnce = (line: string): void => {
+    if (said.has(line)) return;
+    said.add(line);
     world.log("warn", line);
   };
+  const reads = standing(world.log, "its place reads again");
+  const passes = standing(world.log, "its passes run again");
   // An entry no start or feeder of this build wrote names no process, so it
   // holds nothing: it is said, and left as it is.
   const named = (listing: Listing): readonly Named[] => {
@@ -172,7 +193,13 @@ export function holdPlace(
       if (live.length === 0) return { kind: "idle" };
       writeLease(place, "holding", world.self);
     }
-    await run.pass(live);
+    // [LAW:no-silent-failure] A pass that threw is said, and the next one
+    // runs: one bad pass ends no relay.
+    await run
+      .pass(live)
+      .then(passes.ok, (error: unknown) =>
+        passes.failed(error, "a pass threw"),
+      );
     return null;
   };
 
@@ -189,23 +216,26 @@ export function holdPlace(
   };
 
   return new Promise((resolve) => {
+    const again = (): void =>
+      void world.clock.after("feeder pass", PASS_MS, next);
+    // An end resolves the life; `ended` never rejects.
+    const finish = (end: HoldEnd): Promise<void> => ended(end).then(resolve);
     const next = (): void => {
       step().then(
-        (end) =>
-          end === null
-            ? void world.clock.after("feeder pass", PASS_MS, next)
-            : void ended(end).then(resolve),
-        // [LAW:no-silent-failure] A step that threw (a file of the place it
-        // could not read or write, a pass) acted on nothing it would have
-        // read, and is said once; the next step runs. One bad step ends no
-        // relay, and a feeder that can never read its place cannot tell
-        // that its processes ended, so it holds on, said.
+        (end) => {
+          reads.ok();
+          return end === null ? again() : finish(end);
+        },
         (error: unknown) => {
-          sayOnce(
-            `a step failed: ${(error as Error).stack ?? String(error)}`,
-            String(error),
-          );
-          world.clock.after("feeder pass", PASS_MS, next);
+          // [LAW:no-silent-failure] A file of the place that could not be
+          // read acted on nothing it would have said: the step is said and
+          // tried again, so one failed read darkens no session. A feeder
+          // whose place stays unreadable cannot tell that its processes
+          // ended, so it holds on, said. Any other throw is a defect, and
+          // ends the feeder failed, so the next start replaces it.
+          if (!(error instanceof PlaceUnreadable)) return finish(failed(error));
+          reads.failed(error, "a step could not read its place");
+          return again();
         },
       );
     };

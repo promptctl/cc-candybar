@@ -55,8 +55,8 @@ export type LeaseState = "holding" | "ending";
 
 // [LAW:parse-dont-validate] What a read of the lease found. A lease that
 // names no feeder whole, in a state this build knows, is `malformed` with
-// why, and is no holder. A read that failed throws: it says nothing about
-// the lease, so nothing may act on it.
+// why, and is no holder. A read that failed throws PlaceUnreadable: it says
+// nothing about the lease, so nothing may act on it.
 export type LeaseRead =
   | { readonly kind: "absent" }
   | { readonly kind: "malformed"; readonly detail: string }
@@ -65,6 +65,12 @@ export type LeaseRead =
       readonly state: LeaseState;
       readonly feeder: Named;
     };
+
+// [LAW:types-are-the-program] A file of the place that could not be read,
+// for a reason other than its absence: a read that says nothing of what the
+// file holds, told apart from every other failure, since a reader may wait
+// it out where it would end on a defect.
+export class PlaceUnreadable extends Error {}
 
 export interface FeederPlace {
   readonly dir: string;
@@ -96,7 +102,7 @@ export function readLease(place: FeederPlace): LeaseRead {
     case "absent":
       return read;
     case "failed":
-      throw new Error(`${file}: ${read.detail}`);
+      throw new PlaceUnreadable(`${file}: ${read.detail}`);
     case "malformed":
       return { kind: "malformed", detail: `${file}: ${read.detail}` };
     case "named": {
@@ -173,7 +179,7 @@ function listed(dir: string): Listing {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT")
       return { named: [], strays: [] };
-    throw new Error(`${dir}: ${(error as Error).message}`);
+    throw new PlaceUnreadable(`${dir}: ${(error as Error).message}`);
   }
   const named: Named[] = [];
   const strays: string[] = [];
