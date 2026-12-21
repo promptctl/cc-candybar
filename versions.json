@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1213",
+      "ref": "refs/pull/1213/merge",
+      "sha": "3303d2f7ea6eb1b00c656f62a2f4cfb4b2570a20",
+      "timestamp": "2026-12-21T12:56:25.572Z",
+      "commits": [
+        {
+          "sha": "3303d2f7ea6eb1b00c656f62a2f4cfb4b2570a20",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T05:54:34-07:00",
+          "message": "Merge 4ab349756f9baa29152f80adb7f772483ba2e48a into 9b6906d80b67e4e51b61f8facb8cbacb47ab109e\n"
+        },
+        {
+          "sha": "4ab349756f9baa29152f80adb7f772483ba2e48a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T05:54:10-07:00",
+          "message": "fix(tmux): stop overlapping process listings during foreground checks\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "9b6906d80b67e4e51b61f8facb8cbacb47ab109e",
