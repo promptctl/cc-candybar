@@ -4,15 +4,22 @@
     {
       "version": "pr-1204",
       "ref": "refs/pull/1204/merge",
-      "sha": "62ac270c43cb2cb8c1f822fe626e7f511d33c701",
-      "timestamp": "2026-12-21T07:55:50.703Z",
+      "sha": "6edbb46e0b15e291117da24fd23deb84f2638d95",
+      "timestamp": "2026-12-21T08:04:21.111Z",
       "commits": [
         {
-          "sha": "62ac270c43cb2cb8c1f822fe626e7f511d33c701",
+          "sha": "6edbb46e0b15e291117da24fd23deb84f2638d95",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T00:53:33-07:00",
-          "message": "Merge 3ec6183437e13d0fc37ca8b8652a20e644cef2dd into 558258391bdeb365308925f737a3c7da70d6e069\n"
+          "timestamp": "2026-12-21T08:02:33Z",
+          "message": "Merge 0fa541a4ca8cf90c62cabc28efffbc2641236795 into 558258391bdeb365308925f737a3c7da70d6e069\n"
+        },
+        {
+          "sha": "0fa541a4ca8cf90c62cabc28efffbc2641236795",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T01:02:13-07:00",
+          "message": "fix(webkit): resume short animations and restore the scrolled panel before accepting input\n"
         },
         {
           "sha": "3ec6183437e13d0fc37ca8b8652a20e644cef2dd",
