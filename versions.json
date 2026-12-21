@@ -2,82 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "e12cfef09f07d718d396170bae06fd04da109d01",
-      "timestamp": "2026-12-21T12:10:02.260Z",
-      "commits": [
-        {
-          "sha": "e12cfef09f07d718d396170bae06fd04da109d01",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T05:07:37-07:00",
-          "message": "fix(motion): failures in the draw and the window say what went wrong (#1183)\n\n* fix(motion): failures in the draw and the window say what went wrong\n\n- A NaN next-change fails the draw instead of reaching the window as\n  \"never changes\".\n- A webTrace whose target no webSignal names is a ⚠ warning.\n- Window measurement names the row and the disagreement in its\n  \"cannot paint\" warning, and a short DOM no longer throws.\n- A concealed run draws no underline, so the panel and the motion\n  picture agree.\n- Seeds reduce to a range through one helper, and the choreography\n  plan keeps rest paint as data and drops its unused origin.\n\n* Send paint failures to the daemon and reject invalid panel deadlines\n\nRelay a concise, bounded diagnostic over the private WebKit link and append it to the next renderer answer. Preserve the existing daemon protocol. Only positive infinity can become an indefinite hold during startup and on the initial or sampled panel view.\n\n* Name seed operations by the Unicode units they consume\n\nKeep both established sequences for non-BMP keys and lock them down with one emoji using the same starting value.\n\n* Keep each session’s first paint diagnostic per cause\n\nTwo panels may report the same cause before the renderer answers again. Retain each session's example, including across reattachment."
-        }
-      ]
-    },
-    {
-      "version": "pr-1212",
-      "ref": "refs/pull/1212/merge",
-      "sha": "946f5a53d92979be4b13544b74615c09d71f8c39",
-      "timestamp": "2026-12-21T12:02:03.023Z",
-      "commits": [
-        {
-          "sha": "946f5a53d92979be4b13544b74615c09d71f8c39",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T11:59:51Z",
-          "message": "Merge 383fd589e992f9c8b10aeddb9fa499dda746ee98 into 998801562458955100b21ecbed7f26b64534c501\n"
-        },
-        {
-          "sha": "383fd589e992f9c8b10aeddb9fa499dda746ee98",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:59:40-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/in-process-startup\n"
-        },
-        {
-          "sha": "6939bb5437e10a933b06a81f4dbf4ba9fa4e4ba4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:57:47-07:00",
-          "message": "docs: verify the installed client and link the accounting notes on GitHub\n"
-        },
-        {
-          "sha": "a2549024a40b2d35518eae950d28c6b6123d08a9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:54:57-07:00",
-          "message": "fix(window): register the panel before its first height receipt\n"
-        },
-        {
-          "sha": "20f92e423caab3254e8140f2cf87a6c84e7d4b40",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:53:22-07:00",
-          "message": "perf(daemon): serve first polls before starting command reads\n"
-        },
-        {
-          "sha": "82e2f8a2ce258849e16341f3b2557db189f70456",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:45:26-07:00",
-          "message": "perf(daemon): read lease identity and the first memory charge in process\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1203",
       "ref": "refs/pull/1203/merge",
-      "sha": "acc66faf094d277bd9d76eca9e5047ea6b47cc49",
-      "timestamp": "2026-12-21T11:51:38.054Z",
+      "sha": "57899608c159ff553d17b9a2311bcfcc4a42da46",
+      "timestamp": "2026-12-21T12:10:34.205Z",
       "commits": [
         {
-          "sha": "acc66faf094d277bd9d76eca9e5047ea6b47cc49",
+          "sha": "57899608c159ff553d17b9a2311bcfcc4a42da46",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T11:49:32Z",
-          "message": "Merge 4b4479d0218473818f389eb78c5c3e82d9a5fa09 into 09fa004f8720a6d661a832d1b879b0da7d97ec14\n"
+          "timestamp": "2026-12-21T12:08:03Z",
+          "message": "Merge 5c0d66d75abeee69b2df88e3fe04e1336cfcb9bb into e12cfef09f07d718d396170bae06fd04da109d01\n"
+        },
+        {
+          "sha": "5c0d66d75abeee69b2df88e3fe04e1336cfcb9bb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T05:07:52-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/pr-1203-window\n"
         },
         {
           "sha": "4b4479d0218473818f389eb78c5c3e82d9a5fa09",
@@ -141,6 +83,71 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T21:25:38-07:00",
           "message": "test(window): delete direct-panel paths that could show a window\n\nThe direct-panel harness had three paths to a real window: the visible\nterminal mode, the placeTerminal covered placement with its cover\nfixture, and the capture subcommand. Nothing in the repo reached them,\nand the probe protocol never named placeTerminal, so no test could\ntrigger them. Remove them, with the probe operations and build links\nthat only they used. The opener and close probes and the DOM-only\nobserver, which the one live process test drives, stay.\n\nPremise check: the plan said the harness orders its window at startup.\nIt does not. That call sits in TestTerminal.init, which is built only\nwhen a fixture-terminal file exists beside the page, and no tracked\nfile writes one. The default path orders nothing, so the plan's\nstartup slice is folded into this one.\n\nLaw markers that sat on deleted code went with it: the\none-source-of-truth ordering marker on the visible terminal and the\nparse-dont-validate marker on capture parsing.\n\nThe native check suite no longer compiles TestDisplay or asserts the\nlocal opt-in. TestDisplay, FixtureTerminal and MarkerCapture stay for\nthe benchmark, whose opt-in gate is unchanged. The benchmark's\nplaced notification had no poster once the test path was gone, so its\nobserver went too.\n\nVerified without opening a window: the harness builds through its\nbuild script; check.sh exits 0; the benchmark's native sources\ntypecheck against production code; pnpm typecheck and pnpm lint exit\n0. Not verified: the darwin process tier. CI runs it on ubuntu, where\nit skips, and it must not run locally.\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "e12cfef09f07d718d396170bae06fd04da109d01",
+      "timestamp": "2026-12-21T12:10:02.260Z",
+      "commits": [
+        {
+          "sha": "e12cfef09f07d718d396170bae06fd04da109d01",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T05:07:37-07:00",
+          "message": "fix(motion): failures in the draw and the window say what went wrong (#1183)\n\n* fix(motion): failures in the draw and the window say what went wrong\n\n- A NaN next-change fails the draw instead of reaching the window as\n  \"never changes\".\n- A webTrace whose target no webSignal names is a ⚠ warning.\n- Window measurement names the row and the disagreement in its\n  \"cannot paint\" warning, and a short DOM no longer throws.\n- A concealed run draws no underline, so the panel and the motion\n  picture agree.\n- Seeds reduce to a range through one helper, and the choreography\n  plan keeps rest paint as data and drops its unused origin.\n\n* Send paint failures to the daemon and reject invalid panel deadlines\n\nRelay a concise, bounded diagnostic over the private WebKit link and append it to the next renderer answer. Preserve the existing daemon protocol. Only positive infinity can become an indefinite hold during startup and on the initial or sampled panel view.\n\n* Name seed operations by the Unicode units they consume\n\nKeep both established sequences for non-BMP keys and lock them down with one emoji using the same starting value.\n\n* Keep each session’s first paint diagnostic per cause\n\nTwo panels may report the same cause before the renderer answers again. Retain each session's example, including across reattachment."
+        }
+      ]
+    },
+    {
+      "version": "pr-1212",
+      "ref": "refs/pull/1212/merge",
+      "sha": "946f5a53d92979be4b13544b74615c09d71f8c39",
+      "timestamp": "2026-12-21T12:02:03.023Z",
+      "commits": [
+        {
+          "sha": "946f5a53d92979be4b13544b74615c09d71f8c39",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T11:59:51Z",
+          "message": "Merge 383fd589e992f9c8b10aeddb9fa499dda746ee98 into 998801562458955100b21ecbed7f26b64534c501\n"
+        },
+        {
+          "sha": "383fd589e992f9c8b10aeddb9fa499dda746ee98",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:59:40-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/in-process-startup\n"
+        },
+        {
+          "sha": "6939bb5437e10a933b06a81f4dbf4ba9fa4e4ba4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:57:47-07:00",
+          "message": "docs: verify the installed client and link the accounting notes on GitHub\n"
+        },
+        {
+          "sha": "a2549024a40b2d35518eae950d28c6b6123d08a9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:54:57-07:00",
+          "message": "fix(window): register the panel before its first height receipt\n"
+        },
+        {
+          "sha": "20f92e423caab3254e8140f2cf87a6c84e7d4b40",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:53:22-07:00",
+          "message": "perf(daemon): serve first polls before starting command reads\n"
+        },
+        {
+          "sha": "82e2f8a2ce258849e16341f3b2557db189f70456",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:45:26-07:00",
+          "message": "perf(daemon): read lease identity and the first memory charge in process\n"
         }
       ]
     },
