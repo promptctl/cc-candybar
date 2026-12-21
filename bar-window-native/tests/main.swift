@@ -269,6 +269,20 @@ func checkObservation() {
     expect(finished && observer == nil, "The main queue must retire the viewer while its read is blocked")
 }
 
+// A client without a local terminal is still alive. Its failed attachment
+// releases the viewer immediately, without waiting for that process to exit.
+func checkFailedAttachment() {
+    var observer: WindowObserver?
+    var failure: TerminalObservation?
+    observer = WindowObserver(pid: getpid(), client: {
+        throw LocationFailure("No local terminal")
+    }, report: { failure = $0 })
+    observer!.start { observer = nil }
+    runUntil { observer == nil }
+    expect(observer == nil && failure == .unavailable("No local terminal"),
+           "A failed attachment reports its cause and retires its monitors")
+}
+
 // An old order cannot put a panel back after a hide or a move. Ticks while
 // waiting don't start another read. The replacement can be read immediately.
 func checkOrderRead() {
@@ -295,5 +309,6 @@ func checkOrderRead() {
 }
 
 checkObservation()
+checkFailedAttachment()
 checkOrderRead()
 print("Terminal and window order observation expectations passed")

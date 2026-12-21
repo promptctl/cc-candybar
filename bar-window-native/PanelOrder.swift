@@ -166,6 +166,9 @@ final class PanelStacking {
             return report(.hidden("Fitting terminal cells"))
         }
         if let target, target == (terminal, area) { return }
+        // The old terminal may float above a window that covers the new one.
+        // Keep its fitted drawing off screen until the new order is known.
+        if let target, target.terminal != terminal, panel.isVisible { panel.orderOut(nil) }
         orders.invalidate()
         target = (terminal, area)
         refresh()
@@ -193,6 +196,7 @@ final class PanelStacking {
 
     private func refresh() {
         guard let target else { return }
+        // [LAW:effects-at-boundaries] Only the main thread reads the panel.
         let number = panel.windowNumber
         orders.read { [executable] in
             let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)

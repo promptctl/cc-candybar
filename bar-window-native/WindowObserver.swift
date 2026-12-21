@@ -63,12 +63,16 @@ final class WindowObserver: TerminalObservationSource {
 
     func start(onClientExit: @escaping () -> Void) {
         let watch = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .main)
-        watch.setEventHandler { [weak self] in
-            guard let self else { return }
+        // [LAW:single-enforcer] Either a failed attachment or the end of
+        // its client retires the viewer's event monitors and pending reports.
+        let finish = { [weak self] (reason: String) in
+            guard let self, let watch = self.exitWatch else { return }
+            watch.cancel()
             self.exitWatch = nil
-            self.report(.unavailable("Attaching tmux client exited"))
+            self.report(.unavailable(reason))
             onClientExit()
         }
+        watch.setEventHandler { finish("Attaching tmux client exited") }
         watch.activate()
         exitWatch = watch
         let deliver: (TerminalObservation) -> Void = { [weak self] value in
@@ -83,7 +87,10 @@ final class WindowObserver: TerminalObservationSource {
                 let sampler = TerminalSampler(client: try client(), displays: displays, report: deliver)
                 subscription.sampler = sampler
                 sampler.start()
-            } catch { deliver(.unavailable(error.localizedDescription)) }
+            } catch {
+                let reason = error.localizedDescription
+                DispatchQueue.main.async { finish(reason) }
+            }
         }
         let workspace = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
@@ -117,8 +124,8 @@ final class WindowObserver: TerminalObservationSource {
         for (center, token) in listeners { center.removeObserver(token) }
         exitWatch?.cancel()
         if let drag { NSEvent.removeMonitor(drag) }
-        // AX holds an unretained callback context. Retire it on its own
-        // run loop, after any callback already using it has returned.
+        // [LAW:no-ambient-temporal-coupling] AX holds an unretained
+        // context. Retire it on its own loop after the current callback.
         ObservationLoop.submit { [subscription] in subscription.sampler = nil }
     }
 }

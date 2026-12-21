@@ -1,8 +1,8 @@
 import Foundation
 
-// AX delivers notices on the run loop that registered its source. Its
-// callbacks, even the ones that just identify a window, can block on the
-// terminal. Keep the whole observation on one thread away from WebKit.
+// [LAW:no-ambient-temporal-coupling] AX delivers notices on the run
+// loop that registered its source. Even identifying a window can block
+// on the terminal. Keep the entire observation off WebKit's main thread.
 final class ObservationLoop: NSObject {
     private static let thread: Thread = {
         let thread = Thread {

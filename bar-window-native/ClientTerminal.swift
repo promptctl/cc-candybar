@@ -102,6 +102,7 @@ struct Display: Equatable {
 
     private let bounds: CGRect
 
+    // [LAW:effects-at-boundaries] Capture AppKit display values on main.
     static func screens() -> [Display] {
         NSScreen.screens.compactMap { screen in
             guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? UInt32 else { return nil }
