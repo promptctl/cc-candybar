@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "f4585bbca7a44f7bc744dcffa23d8c148af266c6",
+      "timestamp": "2026-12-21T12:21:08.901Z",
+      "commits": [
+        {
+          "sha": "f4585bbca7a44f7bc744dcffa23d8c148af266c6",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-21T12:19:17Z",
+          "message": "chore(release): set `package.json` to 1.307.4\n\n## [1.307.4](https://github.com/promptctl/cc-candybar/compare/v1.307.3...v1.307.4) (2026-12-21)\n\n### Bug Fixes\n\n* **motion:** failures in the draw and the window say what went wrong ([#1183](https://github.com/promptctl/cc-candybar/issues/1183)) ([e12cfef](https://github.com/promptctl/cc-candybar/commit/e12cfef09f07d718d396170bae06fd04da109d01))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1209",
       "ref": "refs/pull/1209/merge",
       "sha": "dcd1795ca72fc3387c0a69bc0a5314d4c0ec8b8e",
@@ -112,21 +127,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T04:45:26-07:00",
           "message": "perf(daemon): read lease identity and the first memory charge in process\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "26885b329b4a10883d07646caddd3dbedc941fe7",
-      "timestamp": "2026-12-21T12:16:41.129Z",
-      "commits": [
-        {
-          "sha": "26885b329b4a10883d07646caddd3dbedc941fe7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T05:13:44-07:00",
-          "message": "test(window): delete direct-panel paths that could show a window (#1203)\n\n* test(window): delete direct-panel paths that could show a window\n\nThe direct-panel harness had three paths to a real window: the visible\nterminal mode, the placeTerminal covered placement with its cover\nfixture, and the capture subcommand. Nothing in the repo reached them,\nand the probe protocol never named placeTerminal, so no test could\ntrigger them. Remove them, with the probe operations and build links\nthat only they used. The opener and close probes and the DOM-only\nobserver, which the one live process test drives, stay.\n\nPremise check: the plan said the harness orders its window at startup.\nIt does not. That call sits in TestTerminal.init, which is built only\nwhen a fixture-terminal file exists beside the page, and no tracked\nfile writes one. The default path orders nothing, so the plan's\nstartup slice is folded into this one.\n\nLaw markers that sat on deleted code went with it: the\none-source-of-truth ordering marker on the visible terminal and the\nparse-dont-validate marker on capture parsing.\n\nThe native check suite no longer compiles TestDisplay or asserts the\nlocal opt-in. TestDisplay, FixtureTerminal and MarkerCapture stay for\nthe benchmark, whose opt-in gate is unchanged. The benchmark's\nplaced notification had no poster once the test path was gone, so its\nobserver went too.\n\nVerified without opening a window: the harness builds through its\nbuild script; check.sh exits 0; the benchmark's native sources\ntypecheck against production code; pnpm typecheck and pnpm lint exit\n0. Not verified: the darwin process tier. CI runs it on ubuntu, where\nit skips, and it must not run locally.\n\n* test(window): remove the probe and gate leftovers from the window-path deletion\n\nThe probe protocol now has two operations. An opener runs a script in the\nattached child. failChild ends the child's WebKit content process, as a\nreal termination would, and takes no script. A failed child is no longer\nattached, so a probe for it answers missing rather than true. A session\nmarker selects its child with no single-child fallback. failChild is sent\nonce: a missing child is the answer, not a retry that could fail a child\nattached later.\n\nCANDYBAR_TEST_PANEL_BINARY is gone. Nothing in the tree sets it, and it\ncould run a helper built before the deletion, with its visible-terminal\npaths. The sampleColors mode of the benchmark's window observer is gone\ntoo: only the deleted capture subcommand passed true.\n\nThe check suite compiles TestDisplay again. It asserts the benchmark's\nexact opt-in and no longer asserts that the local suite can open windows.\nIt also typechecks the benchmark's native sources, which no CI job\ncompiled before or after this change. FixtureTerminal no longer inherits\nNSObject. The sustained doc no longer names a visible panel test.\n\nVerified: the harness builds through its build script; check.sh exits 0,\nincluding the benchmark typecheck; pnpm typecheck and pnpm lint exit 0.\nNot verified: the probe changes. They run only on darwin, in the\nwebkit-renderer test, which must not run locally and which CI skips.\n\n* test(window): fail a child by one write, and drop the shipped-source change\n\nThe probe requests are a sum on both sides of the wire. An opener carries\nthe script it runs. A failure of an attached child carries none, and a\nscript sent with it fails to decode. The decoder refuses an opener that\nhas no script, so the runner does not need its own guard.\n\nA child failure is sent once, and it throws when no attached child matches\nthe marker, naming the marker. A retry could fail a child attached after\nthe caller meant this one. The request is published through the shared\natomic publish rule, not a hand-written rename.\n\nThe peer's failed-child filter is reverted. It was the only change to a\ntop-level Swift source in this branch. Any top-level source edit rebuilds\nthe window helper, and a rebuilt helper costs every user their Accessibility\napproval. A child the peer already failed is still listed until the daemon\ndetaches it, so a probe for it answers true and changes nothing. The suite\nnever asks that, and the harness says so with a law exception.\n\nThe check script no longer typechecks the benchmark's native sources. The\nmac-apps build runs the check only when its cache key changes, and that key\ndoes not cover the benchmark, so the check could not catch a benchmark-only\nbreak. The check now typechecks the direct-panel harness under its own flag,\nwhich no other step defines.\n\nThe sustained report's window reader and its test class are gone. The reader\ntook control and loops files that nothing writes, with keys from the geometry\nprobe this branch deleted.\n\nVerified: the harness builds through its build script. check.sh exits 0,\nincluding the harness typecheck. pnpm typecheck and pnpm lint exit 0. The\nsustained report's unit tests pass. The probe decoder, compiled alone from\nthe harness source, accepts the two wire shapes the suite sends and refuses\na script on failChild, an opener without one, and an unknown operation.\nNot verified: the probe at runtime. Only the darwin webkit-renderer test\ndrives it, and that test must not run locally.\n\n* Keep WebKit wire samples in the native cache and verify hidden measurements stop\n\n* test(client): avoid racing exec with a writable checkout fixture\n\nThe legacy dispatch case needs a distinct executable path. Hard-link Cargo’s binary into the isolated checkout on the same volume so a concurrent fork cannot inherit a writable descriptor for it."
         }
       ]
     }
