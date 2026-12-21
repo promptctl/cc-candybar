@@ -89,6 +89,7 @@ export interface CollectorDeps {
   // The owners every lane is read from, and the log for those whose owner
   // does not log.
   readonly owners: RenderPayloadDeps;
+  readonly commandsReady?: (session: SessionId) => void;
   // What the host observes of each session's displays, observed: a move
   // restamps that session.
   readonly displays: (session: SessionId) => DisplayFacts;
@@ -274,6 +275,47 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
 
   constructor(private readonly deps: CollectorDeps) {}
 
+  // [LAW:single-enforcer] A session's first polls can overlap. Start its
+  // command reads after a reply reaches a client, or after the last attempt
+  // ends if all clients went away. A launch's explicit warmup has no poll.
+  private readonly starting = new Map<SessionId, { polls: number }>();
+
+  startingSession(session: SessionId): boolean {
+    return this.starting.has(session);
+  }
+
+  beginPoll(session: SessionId): ((delivered: boolean) => void) | undefined {
+    let first = this.starting.get(session);
+    if (!first) {
+      if (this.records.get(session)?.phase.kind === "live") return;
+      first = { polls: 0 };
+      this.starting.set(session, first);
+    }
+    first.polls++;
+    return (delivered) => {
+      if (this.starting.get(session) !== first) return;
+      if (--first.polls > 0 && !delivered) return;
+      this.starting.delete(session);
+      const record = this.records.get(session);
+      if (record?.phase.kind !== "live") return;
+      // [LAW:no-ambient-temporal-coupling] Use the newest request and the
+      // subscriptions its renderer actually chose, including a config reload.
+      runInAction(() => this.redeclare(record));
+      this.deps.commandsReady?.(session);
+    };
+  }
+
+  private redeclare(record: SessionRecord<Context>): void {
+    const { phase } = record;
+    if (phase.kind === "live")
+      phase.declared.set(
+        this.declared(
+          { ...record, request: phase.declared.get() },
+          phase.references,
+        ),
+      );
+  }
+
   // [LAW:one-source-of-truth] The daemon's facts, derived once for every
   // session, and moved only when what they say moved.
   private readonly daemon = computed(() => this.deps.daemon(), {
@@ -385,14 +427,7 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
               `subscription refused sid=${JSON.stringify(record.session)} kind=${valueOf(kind)} reason=${valueOf(noFormFor("daemon", "subscription", kind))}`,
             );
         record.subscriptions = next;
-        const { phase } = record;
-        if (phase.kind === "live")
-          phase.declared.set(
-            this.declared(
-              { ...record, request: phase.declared.get() },
-              phase.references,
-            ),
-          );
+        this.redeclare(record);
       }
     });
   }
@@ -474,6 +509,7 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
     for (const { phase } of this.records.values())
       if (phase.kind === "live") release(phase);
     runInAction(() => this.records.clear());
+    this.starting.clear();
     this.lifetimes.clear();
   }
 
@@ -636,6 +672,7 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
           references,
           locatorOf(request),
           subscriptions,
+          this.startingSession(session) ? "cached" : references,
         ),
       );
       for (const fault of faults)
@@ -742,6 +779,7 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
   // from the retiring period this retire began: a record a request revived,
   // or one retired again since, is not this retire's to remove.
   private retire(record: SessionRecord<Context>, live: Live<Context>): void {
+    this.starting.delete(record.session);
     release(live);
     const retiring = { kind: "retiring" } as const;
     runInAction(() => (record.phase = retiring));

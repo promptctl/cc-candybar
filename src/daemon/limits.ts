@@ -685,6 +685,7 @@ export function realLimitsDeps(
     readonly clock: Pick<Timekeeper, "now" | "monotonic" | "after" | "detach">;
     // The daemon's state directory, which its post-mortems are written to.
     readonly snapshotDir: string;
+    readonly footprint?: () => number;
     // What the log holds, written before the loop blocks (log.ts).
     readonly writeLogNow: () => void;
   },
@@ -703,7 +704,11 @@ export function realLimitsDeps(
       const mem = process.memoryUsage();
       return { rss: mem.rss, heapTotal: mem.heapTotal };
     },
-    memoryCharge: chargeProbe(owner.launcher, process.platform),
+    memoryCharge: chargeProbe(
+      owner.launcher,
+      process.platform,
+      owner.footprint,
+    ),
     captureMemoryReport: (pid) =>
       memoryReport(platformProbes(owner.launcher, process.platform, pid)),
     // 0600 like the heap snapshot v8 writes beside it: the pair shares an

@@ -5,7 +5,7 @@ import { RSS_LIMIT_ENV } from "../../../src/daemon/limits";
 import { waitForExit } from "../../../scripts/lib/daemon/wire";
 import { prepareIsolatedDaemonEnv } from "../../helpers/spawn-isolated-daemon";
 import { daemonPool, spawnTestDaemon } from "../../helpers/spawn-test-daemon";
-import { HAND_RUN_SOURCE } from "../../../scripts/lib/daemon/process";
+import { daemonAt, HAND_RUN_SOURCE } from "../../../scripts/lib/daemon/process";
 
 // [LAW:behavior-not-structure] The claim under test is an ORDERING of the real
 // binary's boot: a malformed memory budget is refused through daemon.log before
@@ -63,19 +63,21 @@ test("a lease that cannot be written is refused through daemon.log", async () =>
 
 // [LAW:no-silent-failure] A daemon that cannot read its own start time could
 // write no lease or registry entry that tells it from a process reusing its
-// pid, so the boot is refused with the reason. An empty PATH leaves it no
-// `ps`.
+// pid, so the boot is refused with the reason. Fail the kernel read
+// independently of the platform and the commands installed on the machine.
 test("a daemon that cannot read its own start time is refused through daemon.log", async () => {
   const iso = prepareIsolatedDaemonEnv("ccb-boot-start");
-  const { child } = await spawnTestDaemon({
-    ...iso.env,
-    PATH: path.join(iso.stateDir, "no-bin"),
-  });
+  const { child } = await spawnTestDaemon(
+    iso.env,
+    daemonPool,
+    daemonAt(path.resolve(__dirname, "../../fixtures/boot-unreadable.ts")),
+  );
   const exit = await waitForExit(child);
   expect(exit.code).toBe(1);
   const log = fs.readFileSync(path.join(iso.stateDir, "daemon.log"), "utf8");
   expect(log).toMatch(
     /\[error\] refusing to boot: Error: cannot read this process's own start time: /,
   );
+  expect(log).toContain("process record unavailable");
   expect(log).not.toMatch(/daemon up/);
 });

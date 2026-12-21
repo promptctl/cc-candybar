@@ -265,6 +265,7 @@ function endedRender(
   took: number,
   arrived: Arrived,
   poll?: PollTrace,
+  finishPoll?: (delivered: boolean) => void,
 ): Reply {
   const { stats } = parts;
   const { reply } = rendered;
@@ -285,7 +286,13 @@ function endedRender(
             : null,
         parts.pollMiss,
       );
-      reply.settled(delivery);
+      // [LAW:no-ambient-temporal-coupling] The socket has settled. Open
+      // the selected panel before its first ANSI receipt reports the height.
+      try {
+        finishPoll?.(reply.resp.ok && delivery.kind === "taken");
+      } finally {
+        reply.settled(delivery);
+      }
       timed(parts, arrived, delivery);
       // [LAW:nothing-unseen] How its reply fared: whether the client was told
       // TIMEOUT while the render ran on, whether it hung up before the answer
@@ -636,6 +643,7 @@ const replyToRender = async (
   // daemon's own delay and the client's sending of its frame both count,
   // so a round trip longer than `took` is time spent there.
   let poll: PollTrace | undefined;
+  let finishPoll: ((delivered: boolean) => void) | undefined;
   const recorded = (rendered: RenderRecord, lateness: Lateness): Reply => {
     noteFacts(facts, { queued: `${queuedMs}ms` });
     return endedRender(
@@ -647,6 +655,7 @@ const replyToRender = async (
       elapsedMs(clock, t0),
       { at: t0, lateness },
       poll,
+      finishPoll,
     );
   };
   const failedDraw = (error: unknown, stated: Rendered["stated"]) => {
@@ -717,6 +726,7 @@ const replyToRender = async (
       // [LAW:one-source-of-truth] Its answer is its own client's, drawn for
       // a request and never pushed: its `encoding` says how that answer is
       // spelled, and no feed reads it (src/daemon/frame-feed.ts).
+      finishPoll = parts.collector.beginPoll(checked.req.sighting.sessionId);
       const sessionArrival = takeUp(parts, checked, order);
       const clientEndsAt = clientEndsOf(checked.req.deadline, arrival);
       const trace = new PollTrace(

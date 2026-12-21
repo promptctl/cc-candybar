@@ -9,6 +9,7 @@ export function packagedRuntime(root: string, version = "fixture"): void {
   const files: Record<string, string> = {
     ["dist/" + RUNTIME_MANIFEST]: JSON.stringify({ cli: rendererDigest(fs.readFileSync(path.join(root,"dist","index.mjs"))), renderer: digest }) + "\n",
     ["dist/" + rendererAssetName(digest)]: renderer,
+    "bin/cc-candybar-process.node": "process reader " + version,
     "bin/cc-candybar-window": "fixture image",
     "bin/cc-candybar-window.source": "a".repeat(64) + "\n",
     "bin/terminal-adapters/kitty_geometry.py": "# fixture",

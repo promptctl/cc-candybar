@@ -933,6 +933,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     publishFrame,
     acknowledgeDisplayed,
     requestChanged: (session) => {
+      if (collector.startingSession(session)) return;
       declaredSurfaces.reported();
       const req = frameFeeds.latest(session);
       // An evicted session's request is gone, which is no word from it.
@@ -1005,6 +1006,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   );
 
   function reportSource(req: CheckedRenderRequest, incoming = false): void {
+    if (collector.startingSession(req.sighting.sessionId)) return;
     const pane = paneHint(req.hints.tmux);
     // [LAW:types-are-the-program] The claim is built once, as one value:
     // the session and the agent process that stands for it, its launch's when
@@ -1058,6 +1060,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       if (!sources.has(key)) authority.release(pane);
     const sockets = new Set([...sources.values()].map((pane) => pane.socket));
     for (const req of frameFeeds.watchedRequests()) {
+      if (collector.startingSession(req.sighting.sessionId)) continue;
       const pane = paneHint(req.hints.tmux);
       if (pane) sockets.add(pane.socket);
     }
@@ -1090,6 +1093,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // after a request, so the parts exist by then.
   const collector = new Collector<CheckedRenderRequest>({
     owners: payloadProviders,
+    commandsReady: (session) => aggregate(session),
     displays: (session) => {
       // [LAW:one-source-of-truth] The strips the session's bar panes stand
       // in, read against the host's one observer of each tmux server.
@@ -1191,9 +1195,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       readonly managedFolders: ReadonlySet<string>;
     }
   >();
-  const aggregate = (): void => {
+  const aggregate = (ready?: SessionId): void => {
     const sources: Record<SessionId, Subscriptions["sources"][SessionId]> = {};
     const lanes: Record<SessionId, Subscriptions["lanes"][SessionId]> = {};
+    const surfaces: typeof lanes = {};
     const folders = new Set<string>();
     // [LAW:one-source-of-truth] A whole declaration only replaces its own
     // renderer's part. Shared providers see the current owner's demands.
@@ -1209,19 +1214,30 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
             subscription.managedFolders.has(source.folder),
         );
       }
-      for (const [id, values] of Object.entries(subscription.lanes))
-        if (nameOf(id as SessionId) === name) lanes[id as SessionId] = values;
+      // A reconnecting feed must respect the selected lane immediately.
+      // Only starting a panel or a tmux observation waits for delivery.
+      for (const [id, values] of Object.entries(subscription.lanes)) {
+        const sid = id as SessionId;
+        if (nameOf(sid) !== name) continue;
+        lanes[sid] = values;
+        if (!collector.startingSession(sid)) surfaces[sid] = values;
+      }
     }
     managedStorage.follow(folders);
     collector.subscribed({ sources });
     sessionsUsingTerminalPanes = new Set(
-      (Object.keys(lanes) as SessionId[]).filter(
-        (sid) => lanes[sid]?.lane === "pane" || lanes[sid]?.lane === "window",
+      (Object.keys(surfaces) as SessionId[]).filter(
+        (sid) =>
+          surfaces[sid]?.lane === "pane" || surfaces[sid]?.lane === "window",
       ),
     );
-    declaredSurfaces.declare(lanes);
+    declaredSurfaces.declare(surfaces);
     frameFeeds.switched(lanes);
-    reconcileTmux();
+    const req = ready && frameFeeds.latest(ready);
+    reconcileTmux(
+      req ? paneHint(req.hints.tmux)?.socket : undefined,
+      req ?? undefined,
+    );
   };
 
   // [LAW:single-enforcer] A session a renderer no longer draws, whyever: the

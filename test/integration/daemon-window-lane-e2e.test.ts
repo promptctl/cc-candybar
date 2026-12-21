@@ -1,11 +1,17 @@
-import { writeFileSync } from "node:fs";
+import { sessionIdOf } from "../../src/daemon/foundations/session-id";
+import { textOf } from "../../src/render/frame";
+import { decodeAnsi } from "@promptctl/rich-js";
+import { renderRequestOf } from "../../scripts/lib/daemon/requests";
+import { hungUpBefore, TAKEN } from "../../src/daemon/foundations/delivery";
+import { exits, shell } from "../../src/proc/spawner-fake";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { scriptedPrograms } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { logLines } from "../../scripts/lib/daemon/log";
 import type { TmuxServerObserver } from "../../src/daemon/tmux-server-observer";
 import { daemonClock } from "../../src/host";
 import { tmuxCall } from "../helpers/tmux-guard";
-import { render } from "../helpers/daemon-e2e";
+import { render, renderBody } from "../helpers/daemon-e2e";
 import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../helpers/test-end";
@@ -108,5 +114,122 @@ test("new sessions and alternating pane targets share a single observer without 
     );
   } finally {
     await daemon?.stop();
+  }
+});
+
+// [LAW:verifiable-goals] Hold the real reply between drawing and delivery.
+// A source that launches asynchronously before that point still costs a fork.
+test("the first configured reply precedes command reads and new tmux observation", async () => {
+  const isolated = prepareIsolatedDaemonEnv("ccb-first");
+  const project = testDir("ccb-first-");
+  const clock = daemonClock();
+  const { started, launcher, spawner } = scriptedPrograms(clock);
+  const observed: string[] = [];
+  const command = "printf gathered";
+  spawner.program(shell(command), exits(0, "gathered"));
+  const running = startDaemon(isolated.env, {
+    clock,
+    launcher,
+    nativeWindowSupported: true,
+    tmuxObserver: () => ({
+      observe(socket) {
+        observed.push(socket);
+        return { readEarly() {}, close() {} };
+      },
+    }),
+  });
+  try {
+    mkdirSync(path.join(project, ".git/refs/heads"), { recursive: true });
+    const config = path.join(project, "bar.json5");
+    writeFileSync(
+      config,
+      `{
+      globals: { renderer: "web" },
+      variables: { fact: {kind: "shell", command: "${command}", cache: {never: true}} },
+      segments: { mark: {template: "configured"}, value: {template: "{{ .fact }}"} },
+      root: { h: ["mark", "value"] }
+    }`,
+    );
+    const { daemon } = running;
+    const ask = (session: string) =>
+      daemon.reply(
+        renderRequestOf(
+          renderBody(
+            session,
+            project,
+            {
+              termCols: 130,
+              termRows: 36,
+              tmux: { socket, pane: "%7", server: 9, truecolor: null },
+            },
+            ["cc-candybar", "--config-only", config],
+          ),
+        ),
+        () => false,
+        daemon.stats.accept(),
+        () => false,
+      );
+    // A reconnecting feed learns the selected lane as soon as the
+    // configuration is known, even with the initial poll still open.
+    const refused = jest.fn();
+    const frame = jest.fn((_json: string, done: (taken: boolean) => void) =>
+      done(true),
+    );
+    const leave = daemon.subscribe(sessionIdOf("first"), {
+      lane: "statusline",
+      owner: null,
+      drawing: () => true,
+      display: { kind: "over-session" },
+      frame,
+      refused,
+    });
+    const first = await ask("first");
+    const next = await ask("first");
+    first.settled(hungUpBefore("the client left"));
+    const early = [...started().map(({ bin }) => bin), ...observed];
+    const switched = refused.mock.calls.length;
+    next.settled(TAKEN);
+    leave();
+    expect(switched).toBe(1);
+    expect(frame).not.toHaveBeenCalled();
+    expect(
+      next.resp.ok &&
+        "output" in next.resp &&
+        decodeAnsi(next.resp.output).plain,
+    ).toContain("configured");
+    expect(early).toEqual([]);
+    const read = () =>
+      started().filter(({ bin, args }) => shell(command)(bin, args));
+    await eventually(
+      () =>
+        observed.length === 1 &&
+        read().length === 1 &&
+        ["git", "tmux"].every((name) =>
+          started().some(({ bin }) => bin === name),
+        ),
+      "all initial reads and one observer without another request",
+    );
+    const warm = await render(
+      running,
+      "first",
+      project,
+      {
+        termCols: 130,
+        termRows: 36,
+        tmux: { socket, pane: "%7", server: 9, truecolor: null },
+      },
+      ["cc-candybar", "--config-only", config],
+    );
+    expect(textOf(warm)).toContain("gathered");
+    const shared = await ask("second");
+    shared.settled(TAKEN);
+    expect(
+      shared.resp.ok &&
+        "output" in shared.resp &&
+        decodeAnsi(shared.resp.output).plain,
+    ).toContain("gathered");
+    expect(read()).toHaveLength(1);
+  } finally {
+    await running.stop();
   }
 });

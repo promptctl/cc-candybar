@@ -9,7 +9,7 @@ import { scriptedPrograms } from "../../scripts/lib/draw-fixtures/fake-launcher"
 import type { ReaderRenderRequest } from "../../src/daemon/foundations/protocol";
 import { daemonClock } from "../../src/host";
 import { exits } from "../../src/proc/spawner-fake";
-import { configFlag, render, renderBody } from "../helpers/daemon-e2e";
+import { configFlag, renderBody } from "../helpers/daemon-e2e";
 import { replyOf, startDaemon } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../helpers/test-end";
@@ -105,19 +105,16 @@ test("a statusline Claude takes in a followed pane asks its tmux server for an e
       return resp.output;
     };
 
-    // The session's first render, a frame rather than a statusline answer, makes
-    // the session follow the pane its statusline prints in.
-    await render(daemon, sid, projectDir, { tmux: pane }, configFlag(bar));
+    // [LAW:behavior-not-structure] A real first poll has no prior frame
+    // that could prime its follower or report its height.
+    expect(readEarly).not.toHaveBeenCalled();
+    const first = await statuslineTaken(opus);
     await eventually(
       () => observed.has(socket),
       "the follower's server observed",
     );
     expect(followers()).toHaveLength(0);
-    expect(readEarly).not.toHaveBeenCalled();
 
-    // The first answer Claude takes in the pane changes the height from none
-    // read yet, so it makes one early read, whose reason names its rows.
-    const first = await statuslineTaken(opus);
     expect(rowsOf(first)).toHaveLength(3);
     expect(readEarly).toHaveBeenCalledTimes(1);
     await logged(isolated.env, `early read asked sid=${JSON.stringify(sid)} pane=%7 rows=3 was=-`);

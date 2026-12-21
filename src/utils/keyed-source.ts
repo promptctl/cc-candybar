@@ -1,4 +1,4 @@
-import { failed, type Outcome } from "./outcome";
+import { failed, PENDING, type Outcome } from "./outcome";
 import type {
   RefreshLedger,
   RefreshTrigger,
@@ -146,13 +146,19 @@ export class KeyedSource<I, T> {
   // and a refresh that throws past it is its clock task's, which every bar
   // shows, so its caller reports none. A declaration that THROWS is a bug
   // neither saw, reported by the session's declaration (declareLanes).
-  declare(references: References, input: I): Lane<T> {
+  declare(references: References | "cached", input: I): Lane<T> {
     // [LAW:single-enforcer] A closed source builds no entry: one declared
     // after close (a render that was mid-wait) would be referenced, and its period
     // re-arms after every read with no close left to end it.
     if (this.closed)
       return settledLane(failed(`${this.spec.name} closed`, "read"));
     const key = this.spec.keyOf(input);
+    // [LAW:no-ambient-temporal-coupling] A first frame may use a shared
+    // reading without acquiring the key and triggering its first or owed read.
+    if (references === "cached") {
+      const entry = this.entries.get(key);
+      return { current: () => (entry ? currentOf(entry) : PENDING) };
+    }
     const entry = this.touched(key) ?? this.firstRead(this.created(key, input));
     references.take(`${this.spec.name}:${key}`, () => this.reference(entry));
     return { current: () => currentOf(entry) };

@@ -39,5 +39,6 @@ bin/cc-candybar-url-handler-native
 
 bin/cc-candybar-window
 bin/cc-candybar-window.source
+bin/cc-candybar-process.node
 
 /bin/terminal-adapters/

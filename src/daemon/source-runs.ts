@@ -443,7 +443,7 @@ export class SourceRuns {
   // says why. A shell run for a session whose environment the host does not
   // reference is refused the same way: the host's own is never a session's.
   declare(
-    references: References,
+    references: References | "cached",
     judged: Judged,
     environment: SessionEnvironment,
   ): SourceLane {
@@ -497,11 +497,20 @@ export function declareRuns(
   runs: ReadonlyMap<string, Judged>,
   environment: SessionEnvironment,
   take: (digest: string, declare: () => SourceLane) => SourceLane,
+  commands: References | "cached" = references,
 ): ReadonlyMap<string, SourceLane> {
   return new Map(
     [...runs].map(([digest, judged]) => [
       digest,
-      take(digest, () => sourceRuns.declare(references, judged, environment)),
+      take(digest, () =>
+        sourceRuns.declare(
+          judged.kind !== "refused" && judged.run.identity.read.kind === "shell"
+            ? commands
+            : references,
+          judged,
+          environment,
+        ),
+      ),
     ]),
   );
 }

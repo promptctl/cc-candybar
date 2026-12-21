@@ -31,6 +31,10 @@ runs:
       shell: bash
       run: ./url-handler/build.sh build/cc-candybar-url-handler
 
+    - name: Build and load the universal process reader
+      shell: bash
+      run: ./process-native/build.sh build/cc-candybar-process.node
+
     - name: Check terminal geometry
       shell: bash
       run: ./bar-window-native/check.sh

@@ -24,6 +24,7 @@ env:
     build/cc-candybar-url-handler
     build/cc-candybar-window
     build/cc-candybar-window.source
+    build/cc-candybar-process.node
 
 jobs:
   # [LAW:single-enforcer] The checks a commit must pass run as parallel jobs,
@@ -469,7 +470,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.MAC_APPS }}
-          key: mac-apps-${{ env.RUNNER }}-${{ hashFiles('url-handler/**', 'bar-window-native/**', '.github/actions/mac-apps/**') }}
+          key: mac-apps-${{ env.RUNNER }}-${{ hashFiles('url-handler/**', 'bar-window-native/**', 'process-native/**', '.github/actions/mac-apps/**') }}
           lookup-only: true
 
   # The URL handler app (url-handler/): a resident macOS agent that forwards a

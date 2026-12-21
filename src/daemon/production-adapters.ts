@@ -37,6 +37,7 @@ export function productionAdapters(
   paths: DaemonPaths,
   daemonLog: DaemonLog,
   machine: Timekeeper,
+  footprint?: () => number,
 ): DaemonAdapters {
   let accountHome: string | undefined;
   // [LAW:single-enforcer] One holder of the root of session directories,
@@ -71,6 +72,7 @@ export function productionAdapters(
     nativeWindowSupported: process.platform === "darwin",
     limits: ({ startedAtMs, exit, launcher, log }) =>
       realLimitsDeps(startedAtMs, exit, {
+        footprint,
         launcher,
         log,
         clock: machine,

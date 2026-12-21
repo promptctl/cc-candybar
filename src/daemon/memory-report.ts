@@ -142,38 +142,59 @@ export type Charges = (process: ReadProcess) => MemoryCharge;
 export function chargeProbe(
   launcher: Launcher,
   platform: NodeJS.Platform,
+  footprint?: () => number,
 ): ChargeProbe {
-  return platform === "darwin"
-    ? webkitFootprint(
-        footprintCharge((args) =>
-          launcher.launch({
-            ...OWNER_CONTEXT,
-            bin: FOOTPRINT,
-            args,
-            timeoutMs: PROBE_TIMEOUT_MS,
-            category: "limits.charge",
-          }),
-        ),
-        async (pid) => {
-          const result = await launcher.launch({
-            ...OWNER_CONTEXT,
-            bin: "/bin/launchctl",
-            args: ["print", `pid/${pid}`],
-            timeoutMs: PROBE_TIMEOUT_MS,
-            category: "limits.charge",
-          });
-          if (!result.ok)
-            throw new Error(
-              `cannot read WebKit process domain of pid ${pid}: ${result.reason}`,
-            );
-          return domainServices(result.stdout);
-        },
-      )
-    : async () =>
-        ({ usage }) =>
-          usage.kind === "read"
-            ? { kind: "charged", measure: "rss", bytes: usage.sizes.rss }
-            : { kind: "unread", unread: usage.why };
+  if (platform !== "darwin")
+    return async () =>
+      ({ usage }) =>
+        usage.kind === "read"
+          ? { kind: "charged", measure: "rss", bytes: usage.sizes.rss }
+          : { kind: "unread", unread: usage.why };
+  const grouped = webkitFootprint(
+    footprintCharge((args) =>
+      launcher.launch({
+        ...OWNER_CONTEXT,
+        bin: FOOTPRINT,
+        args,
+        timeoutMs: PROBE_TIMEOUT_MS,
+        category: "limits.charge",
+      }),
+    ),
+    async (pid) => {
+      const result = await launcher.launch({
+        ...OWNER_CONTEXT,
+        bin: "/bin/launchctl",
+        args: ["print", `pid/${pid}`],
+        timeoutMs: PROBE_TIMEOUT_MS,
+        category: "limits.charge",
+      });
+      if (!result.ok)
+        throw new Error(
+          `cannot read WebKit process domain of pid ${pid}: ${result.reason}`,
+        );
+      return domainServices(result.stdout);
+    },
+  );
+  // The immediate sample precedes renderer startup. Once any other
+  // process is present, measure the whole group together as before.
+  return async (processes) => {
+    if (
+      !footprint ||
+      processes.length !== 1 ||
+      processes[0]!.pid !== process.pid
+    )
+      return grouped(processes);
+    try {
+      const bytes = footprint();
+      return () => ({ kind: "charged", measure: "phys_footprint", bytes });
+    } catch (error) {
+      const unread = String(error);
+      return ({ usage }) =>
+        usage.kind === "read"
+          ? { kind: "stand-in", rss: usage.sizes.rss, unread }
+          : { kind: "unread", unread: unread + ", and " + usage.why };
+    }
+  };
 }
 
 // launchd is the parent of WebKit XPC processes. Its domain for this exact
