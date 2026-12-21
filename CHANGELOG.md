@@ -1,3 +1,9 @@
+## [1.313.1](https://github.com/promptctl/cc-candybar/compare/v1.313.0...v1.313.1) (2026-12-21)
+
+### Performance Improvements
+
+* **window:** keep the detached statusline renderer scheduled ([#1227](https://github.com/promptctl/cc-candybar/issues/1227)) ([aa1fcfe](https://github.com/promptctl/cc-candybar/commit/aa1fcfe51d1416b5b01c5caac15df8817755a623))
+
 ## [1.313.0](https://github.com/promptctl/cc-candybar/compare/v1.312.0...v1.313.0) (2026-12-21)
 
 ### Features
