@@ -2,31 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1221",
-      "ref": "refs/pull/1221/merge",
-      "sha": "ac23c7473a6073d08a03b88cd6aa24d7b320ac50",
-      "timestamp": "2026-12-21T21:10:29.951Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "54bb3889412d85d529c11af3e403bac19b9d2b14",
+      "timestamp": "2026-12-21T21:14:45.279Z",
       "commits": [
         {
-          "sha": "ac23c7473a6073d08a03b88cd6aa24d7b320ac50",
+          "sha": "54bb3889412d85d529c11af3e403bac19b9d2b14",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T14:07:20-07:00",
-          "message": "Merge 09b11b65e35ff7705bb6a21a69ec6fa88581a529 into 75b2ee2e8b6f3c35b49d20b7dc66ab5c62153888\n"
-        },
-        {
-          "sha": "09b11b65e35ff7705bb6a21a69ec6fa88581a529",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T14:07:04-07:00",
-          "message": "fix(daemon): keep late poll bodies from reverting active subscriptions\n"
-        },
-        {
-          "sha": "74e733f086caa0b17e46d7688230ba19930cc6b5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T14:03:47-07:00",
-          "message": "perf(daemon): share tmux control reads and keep commands off live polls\n"
+          "timestamp": "2026-12-21T14:12:53-07:00",
+          "message": "perf(daemon): share tmux control reads and keep commands off live polls (#1221)\n\n* perf(daemon): share tmux control reads and keep commands off live polls\n\n* fix(daemon): keep late poll bodies from reverting active subscriptions"
         }
       ]
     },
@@ -49,21 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T14:06:38-07:00",
           "message": "feat(motion): release mixed tracers into Crosswind’s live air\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "75b2ee2e8b6f3c35b49d20b7dc66ab5c62153888",
-      "timestamp": "2026-12-21T20:58:43.056Z",
-      "commits": [
-        {
-          "sha": "75b2ee2e8b6f3c35b49d20b7dc66ab5c62153888",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-21T20:55:24Z",
-          "message": "chore(release): set `package.json` to 1.311.0\n\n## [1.311.0](https://github.com/promptctl/cc-candybar/compare/v1.310.0...v1.311.0) (2026-12-21)\n\n### Features\n\n* **motion:** let the vane and shuttle exchange momentum with local air ([#1220](https://github.com/promptctl/cc-candybar/issues/1220)) ([9cdb44e](https://github.com/promptctl/cc-candybar/commit/9cdb44ee076cea469777fa8d222badb81d90c1da))\n"
         }
       ]
     }
