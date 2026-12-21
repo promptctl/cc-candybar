@@ -52,7 +52,7 @@ async function windowLane(
       tmuxObserver: () => ({
         observe(socket, _format, events) {
           observed.set(socket, events);
-          return () => {};
+          return { readEarly() {}, close() {} };
         },
       }),
       launcher,

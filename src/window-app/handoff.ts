@@ -2,7 +2,8 @@ import type { PanelHandoff } from "../bar-window/panel-protocol.js";
 import type { PanelPaint } from "../bar-window/page-engine.js";
 import type { SwitchAnimation } from "../config/animation-settings.js";
 import { switchMotion } from "../render/animations.js";
-import { graphical, mountImpact, settledBodies } from "./impact.js";
+import { viewportOf } from "./geometry.js";
+import { graphical, mountImpact, palette, settledBodies } from "./impact.js";
 import { terminalDrawing, type CellSize } from "./terminal.js";
 import { scheduleAnimation } from "./animation-scheduler.js";
 
@@ -94,15 +95,32 @@ export function installedHandoff(
     if (!current?.rows.length) return;
     if (!transitions) return finish("motion disabled");
     if (command.direction === "hold" || !command.frame) return;
-    const width = bar.clientWidth,
-      height = bar.clientHeight;
+    // [LAW:one-source-of-truth] The stage is fixed over the viewport: the
+    // rows Claude printed, where the terminal's own cells are. The bar can
+    // stand taller than the viewport and scrolled under it, so the switch
+    // plays in the viewport and takes the bar as it shows there. This box is
+    // the one statement of that: the stage and the copy are placed from it.
+    const viewport = viewportOf(win);
+    const width = viewport.right - viewport.left,
+      height = viewport.bottom - viewport.top;
     if (!metrics || !width || !height) return;
     try {
       if (playing && (width !== playing.width || height !== playing.height))
         return finish("resized");
       const intoTerminal = command.direction === "juiced";
-      if (!terminal || terminal.revision !== command.frame.revision)
+      // [LAW:one-source-of-truth] The terminal's drawing is measured at one frame
+      // revision, one cell and one palette. A change to any of them redraws it. The
+      // palette is the bar's own colours, which a colour scheme changes.
+      const colours = palette(bar);
+      if (
+        !terminal ||
+        terminal.revision !== command.frame.revision ||
+        terminal.cell !== metrics ||
+        terminal.colours.foreground !== colours.foreground ||
+        terminal.colours.background !== colours.background
+      ) {
         terminal = terminalDrawing(bar, command.frame, metrics);
+      }
       // The native window waits for metrics delivery before ordering in.
       // Install the old drawing then. Visibility alone starts its clock.
       if (!ready) {
@@ -114,7 +132,7 @@ export function installedHandoff(
         }
         return;
       }
-      const web = () => graphical(bar, current.rows);
+      const web = () => graphical(bar, current.rows, viewport);
       const destination = intoTerminal ? terminal : web();
       if (!destination) return finish("unmeasured destination");
       if (playing) {
@@ -139,7 +157,12 @@ export function installedHandoff(
         stage,
         before,
         destination,
-        { x: 0, y: 0, w: width, h: height },
+        {
+          x: viewport.left,
+          y: viewport.top,
+          w: width,
+          h: height,
+        },
         {
           motion: selected,
           seed: command.seed,

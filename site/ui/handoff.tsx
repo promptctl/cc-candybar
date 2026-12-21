@@ -12,9 +12,10 @@ import { windowRows } from "./presentation";
 // same pane coordinates. A wrap can put the two first rows at different heights.
 function capture(links: HTMLElement, map: HitMap): Projection | undefined {
   const { style } = map;
+  const bar = links.querySelector<HTMLElement>(".bar")!;
   const drawing = map.cells
     ? map.cells.project()
-    : graphical(links.querySelector<HTMLElement>(".bar")!, windowRows(map.display));
+    : graphical(bar, windowRows(map.display), bar.getBoundingClientRect());
   if (!drawing) return;
   const element = links.cloneNode(false) as HTMLElement;
   element.append(drawing.element);

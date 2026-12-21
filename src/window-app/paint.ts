@@ -159,9 +159,9 @@ function measure(
   bar: HTMLElement,
   source: PanelPaint["rows"],
 ): PlacedRow[] | undefined {
-  const measured = measureBar(bar, pictureOf(source));
-  if (!measured) return;
   const base = bar.getBoundingClientRect();
+  const measured = measureBar(bar, pictureOf(source), base);
+  if (!measured) return;
   const placed: PlacedRow[] = [];
   const positions: Array<{ element: HTMLElement; x: number; y: number }> = [];
   const offsets: Array<{

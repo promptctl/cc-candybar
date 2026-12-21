@@ -31,6 +31,7 @@ import type { Continued, SessionContinuity } from "./session-continuity.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { LaunchedSessions } from "./launched-sessions.js";
 import type { Failure } from "./foundations/verb-error.js";
+import type { TmuxHint } from "../tmux-hint.js";
 
 // The renderer a signed link's click goes to, or why none takes it.
 export type ClickTarget =
@@ -99,6 +100,10 @@ export interface DaemonParts {
     session: SessionId,
   ) => ClickTarget;
   readonly selectedAfterContext: SelectedAfterContext;
+  // Hears that Claude's statusline in `pane` took an answer `rows` rows tall.
+  // [LAW:one-way-deps] The answer path reaches the window followers only through
+  // this seam, so it imports none of them.
+  readonly statuslineTaken: (pane: TmuxHint, rows: number) => void;
   // The renderer a statusline request is drawn by: the one its session is
   // routed to, or the one it names.
   readonly rendererFor: (

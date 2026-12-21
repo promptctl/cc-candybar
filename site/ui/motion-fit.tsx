@@ -64,7 +64,7 @@ function webProjection(host: HTMLElement, guide: Guide, display: Display) {
   try {
     flushSync(() => root.render(<Bar surface={pageBar(display)} player={player} />));
     const bar = host.querySelector<HTMLElement>(".bar")!;
-    const web = graphical(bar, windowRows(display));
+    const web = graphical(bar, windowRows(display), bar.getBoundingClientRect());
     if (!web) throw Error("Could not measure WebKit rows.");
     return web;
   } finally {

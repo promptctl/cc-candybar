@@ -14,6 +14,14 @@ export interface CellSize {
   width: number;
   height: number;
 }
+
+// [LAW:one-source-of-truth] The one rule that sizes a bar's type from the
+// terminal's cell: a line is the cell's height, and the type is the cell's
+// width over the font's advance ratio.
+export function sizeBar(bar: HTMLElement, cell: CellSize): void {
+  bar.style.lineHeight = cell.height + "px";
+  bar.style.fontSize = cell.width / 0.60205 + "px";
+}
 type TerminalFrame = NonNullable<PanelHandoff["frame"]>;
 
 // [LAW:parse-dont-validate] The panel wire carries run identities as text.
@@ -36,17 +44,18 @@ export function terminalDrawing(
     ...row,
     runs: row.runs.map((run) => ({ ...run, [partKey]: placement(run) })),
   }));
-  const height = Math.min(cell.height, bar.clientHeight / rows.length);
-  const drawing = terminalProjection(bar, rows, { ...cell, height });
+  // [LAW:one-source-of-truth] The terminal's cell is a row's height, whatever
+  // the viewport holds of the rows.
+  const drawing = terminalProjection(bar, rows, cell);
   function hit(x: number, y: number, live: ReadonlySet<string | null>) {
-    const glyph = drawing.picture.lines[Math.floor(y / height)]?.find(
+    const glyph = drawing.picture.lines[Math.floor(y / cell.height)]?.find(
       ({ box }) => box.x <= x && x < box.x + box.w,
     );
     if (glyph?.run.clickable && live.has(bodyOf(glyph.run) ?? null))
       return glyph.run.at;
     return undefined;
   }
-  return { ...drawing, hit, revision: frame.revision };
+  return { ...drawing, hit, revision: frame.revision, cell };
 }
 
 export function terminalProjection(
@@ -60,15 +69,15 @@ export function terminalProjection(
   const rows = fitted.map(({ runs }, row) => ({
     runs: runs.map((run, x) => ({ ...run, at: { row, run: x } })),
   }));
-  const picture = inPixels(
-    pictureOf(rows, palette(bar)),
-    ({ row, from, to }) => ({
-      x: (CLAUDE_STATUSLINE_INSET + from) * cell.width,
-      y: row * h,
-      w: (to - from) * cell.width,
-      h,
-    }),
-  );
+  // [LAW:one-source-of-truth] The picture is drawn in these colours, and the drawing
+  // reports them, so a caller that compares colours compares what was drawn.
+  const colours = palette(bar);
+  const picture = inPixels(pictureOf(rows, colours), ({ row, from, to }) => ({
+    x: (CLAUDE_STATUSLINE_INSET + from) * cell.width,
+    y: row * h,
+    w: (to - from) * cell.width,
+    h,
+  }));
   for (const line of picture.lines)
     for (const glyph of line) {
       const { text, box, run } = glyph;
@@ -91,5 +100,5 @@ export function terminalProjection(
       });
       element.append(span);
     }
-  return { element, picture };
+  return { element, picture, colours };
 }
