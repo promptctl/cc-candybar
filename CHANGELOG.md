@@ -1,3 +1,9 @@
+## [1.307.4](https://github.com/promptctl/cc-candybar/compare/v1.307.3...v1.307.4) (2026-12-21)
+
+### Bug Fixes
+
+* **motion:** failures in the draw and the window say what went wrong ([#1183](https://github.com/promptctl/cc-candybar/issues/1183)) ([e12cfef](https://github.com/promptctl/cc-candybar/commit/e12cfef09f07d718d396170bae06fd04da109d01))
+
 ## [1.307.3](https://github.com/promptctl/cc-candybar/compare/v1.307.2...v1.307.3) (2026-12-21)
 
 ### Performance Improvements
