@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1210",
+      "ref": "refs/pull/1210/merge",
+      "sha": "7cab1a13b9dde6ce14da909d52a393adc84c0ed2",
+      "timestamp": "2026-12-21T11:16:58.494Z",
+      "commits": [
+        {
+          "sha": "7cab1a13b9dde6ce14da909d52a393adc84c0ed2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:14:56-07:00",
+          "message": "Merge 596646483f11f12844b5260d00f1a1edb2200149 into 9197ca9b08bc4f01b411f85ef01e40ba5fb0df78\n"
+        },
+        {
+          "sha": "596646483f11f12844b5260d00f1a1edb2200149",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:14:46-07:00",
+          "message": "fix(webkit): allow embedded WebAssembly in the statusline without JavaScript eval\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1208",
       "ref": "refs/pull/1208/merge",
       "sha": "dd1930f2a1b584e2e6005e490cedec3d5bf2ecaf",
