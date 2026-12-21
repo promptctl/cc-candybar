@@ -78,6 +78,7 @@ import {
   stripSeamCols,
 } from "../render/strip.js";
 import { fittedRow, type FittedRow } from "../render/fill.js";
+import { frameDeadline } from "../render/frame-deadline.js";
 import type { Frame } from "../render/frame.js";
 import {
   wornBy,
@@ -1253,6 +1254,14 @@ export type RenderWarning =
       readonly error: string;
       readonly message: string;
     }
+  // A placement's webTrace whose target names no webSignal in the frame, so
+  // the window has nowhere to draw the trace to.
+  | {
+      readonly kind: "trace";
+      readonly placement: string;
+      readonly target: string;
+      readonly message: string;
+    }
   // A session's pick its setting cannot hold, which decided what the frame
   // wears, so the bar wears what lies beneath it (src/dsl/stale-warnings.ts).
   | StaleWarning;
@@ -1618,6 +1627,10 @@ export function drawDsl(
     display !== undefined || !isPolled(selection.drawingRenderer);
   const templateUntil = drawClock.heard();
   const retain = selection.retainScene === true && templateUntil > at;
+  // [LAW:no-silent-failure] A trace can address a signal on a later row.
+  // Resolve after fitting all rows, once per placement even across wraps.
+  const signals = new Set<string>();
+  const traces = new Map<string, string>();
   const rendered = lines
     // A row fits its width here and nowhere else: this is the one place a
     // composed row and that width are both in hand.
@@ -1633,6 +1646,9 @@ export function drawDsl(
       );
       fitted.set(line.row, row);
       row.cells.forEach((cell, i) => {
+        const { id, motion } = line.cells[i]!.placement;
+        if (motion?.signal) signals.add(motion.signal.name);
+        if (motion?.trace) traces.set(id, motion.trace.target);
         const size = row.sized.get(cell);
         if (size) sizes.set(line.cells[i]!, size);
         const widths = row.wrapped.get(cell);
@@ -1659,6 +1675,15 @@ export function drawDsl(
         cellBreaks: items.length - line.cells.length,
       };
     });
+  for (const [placement, target] of traces) {
+    if (!signals.has(target))
+      warn({
+        kind: "trace",
+        placement,
+        target,
+        message: `webTrace "${placement}": missing webSignal ${JSON.stringify(target)}`,
+      });
+  }
   const left = motion.memory();
   // [LAW:no-ambient-temporal-coupling] An effect may outlive the text
   // it was placed on. Re-enter the template walk when that text expires.
@@ -1699,7 +1724,7 @@ export function drawDsl(
           });
           return {
             rows: sampled.flatMap((row) => row.rows),
-            nextChange: Math.min(
+            nextChange: frameDeadline(
               until,
               ...sampled.map((row) => row.nextChange),
             ),
@@ -1737,7 +1762,7 @@ export function drawDsl(
   // rows does, or of the holds its templates told the draw without a cell to
   // stamp (`bindClock`): rich-js's hold of a frame is both. Its motion is that
   // one value read as a word, so the two cannot disagree.
-  const nextChange = Math.min(
+  const nextChange = frameDeadline(
     drawClock.heard(),
     ...rendered.map((row) => row.nextChange),
   );

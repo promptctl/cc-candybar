@@ -17,8 +17,11 @@ type PaintedRun = Pick<
   FittedRun;
 
 // [LAW:one-source-of-truth] The panel draws an underline exactly when
-// the fitted run specifies its style, including under a blank cell.
-export const isUnderlined = (run: PaintedRun) => run.underline !== undefined;
+// the fitted run specifies its style, including under a blank cell, and the
+// run is not concealed: conceal hides every mark of the cell, and an
+// underline with its own colour would otherwise survive the transparent ink.
+export const isUnderlined = (run: PaintedRun) =>
+  run.underline !== undefined && !run.attrs?.includes("conceal");
 
 interface Palette {
   readonly foreground?: string;

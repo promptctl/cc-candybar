@@ -19,8 +19,8 @@ function play(
   // in and the stage is placed from.
   const bounds = bar.getBoundingClientRect();
   const original = graphical(bar, rows, bounds);
-  if (!original)
-    throw Error("Cannot measure the displayed bar for animation preview");
+  if ("unmeasured" in original)
+    throw Error(`Preview failed. ${original.unmeasured}`);
   const moving = new Set(preview.barRows);
   const regions = Array.from(bar.querySelectorAll("[data-row]"), (row) => {
     const box = row.getBoundingClientRect();

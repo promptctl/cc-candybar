@@ -134,7 +134,8 @@ export function installedHandoff(
       }
       const web = () => graphical(bar, current.rows, viewport);
       const destination = intoTerminal ? terminal : web();
-      if (!destination) return finish("unmeasured destination");
+      if ("unmeasured" in destination)
+        return finish(`Destination: ${destination.unmeasured}`);
       if (playing) {
         cancel();
         const ms = now() - playing.start;
@@ -148,7 +149,7 @@ export function installedHandoff(
       );
       if (!selected) return finish("motion disabled");
       const before = intoTerminal ? web() : terminal;
-      if (!before) return finish("unmeasured source");
+      if ("unmeasured" in before) return finish(`Source: ${before.unmeasured}`);
       stage.style.fontSize = bar.style.fontSize;
       stage.replaceChildren();
       stage.style.background = "Canvas";
