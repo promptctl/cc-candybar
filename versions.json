@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1225",
+      "ref": "refs/pull/1225/merge",
+      "sha": "ccd05e58fdffc6716def619d22a80a8505b4e822",
+      "timestamp": "2026-12-21T22:46:14.981Z",
+      "commits": [
+        {
+          "sha": "ccd05e58fdffc6716def619d22a80a8505b4e822",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T15:43:29-07:00",
+          "message": "Merge 82175cf615004ab25bd7268575db709b1168d727 into 8f62e9e3b2df1341781267da498858f0be335a0e\n"
+        },
+        {
+          "sha": "82175cf615004ab25bd7268575db709b1168d727",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T15:43:06-07:00",
+          "message": "docs(motion): design from the shipped statusline and record rendering lessons\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "8f62e9e3b2df1341781267da498858f0be335a0e",
