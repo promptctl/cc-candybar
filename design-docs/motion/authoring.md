@@ -27,7 +27,7 @@ The operator still has a button after releasing the spring. Every relationship s
 
 **One writer per property.** A behavior declares its claim on a placement. In these examples `liquid` owns the fill, `thermal` the initial thermal state, `brittle` the bond law and `surface` the roughness. All other declarations are contributions or requests for a capability. For example, two lights add radiance and two requests for dragging enable the same gesture until both detach.
 
-`attach` reserves a claim in this view, including while waiting for a slot. A duplicate is a setup error. It throws `AttachmentConflict` synchronously with the placement and property, before creating a handle or changing anything. The first owner remains in effect until it detaches or its view closes. Another view has its own claims.
+Each owning factory supplies its own unique property symbol. Its one `control` field identifies both the recipient and the placement to reserve. `attach` checks that pair in this view at runtime, including while waiting for a slot. A duplicate is a setup error. It throws `AttachmentConflict` synchronously with the placement and property, before creating a handle or changing anything. The first owner remains in effect until it detaches or its view closes. Another view has its own claims. Setup errors go to the caller. Invalid reactive updates can arrive later, so those go to the view’s status.
 
 A plain input stays constant. `value` adds a setter. `fromMobx` tracks a selector and provides the same read and subscription interface. An action is a binding to one operation on one subject. Create it with `action(run)` when binding that operation. Reuse it across percentage changes. A new operation gets a new binding.
 
@@ -108,7 +108,7 @@ import { FlexStrip, Segment, type StyledRenderable } from "@promptctl/rich-js"
 function fitPieces<P>(pieces: readonly { owner: P, content: StyledRenderable }[], maxWidth: number) {
   const entries = pieces.map(({ content }, key) => ({ key, content }))
   const fit = FlexStrip.fit(entries, { maxWidth })
-  const lines = Segment.splitLines(fit.segments)
+  const lines = fit.lines.map(row => row.map(run => run.segment))
   return {
     lines, spans: fit.spansByKey,
     hit(x: number, y: number) {
@@ -148,7 +148,7 @@ function editRow({ row, drive, test, sample, stop }: Station) {
 | Return | Reuse retained motion with fresh content and a fresh input lifetime. After retirement, or with a new placement, start at the new slot. |
 | Dispose | Release that mount's resources and scheduled work. The other mount continues. |
 
-The mount retires removed state when its exit ends in simulation time, immediately if it has no exit. Repeating the same ordered placements cannot advance that deadline. A new reading or layout leaves membership intact. A reload that replaces the mount discards its history.
+[Retirement](architecture.md#from-a-reading-to-a-press) bounds how long a return can reclaim motion. Repeating the same ordered placements cannot advance that deadline. A new reading or layout leaves membership intact. A reload that replaces the mount discards its history.
 
 `spring.state` reports participation. `view.status` reports presentation. Both are subscribable. The view starts pending and becomes current after its first successful presentation. A rejected update, including a duplicate placement, reports a stale view with the cause. Disposal ends both subscriptions.
 
@@ -268,13 +268,16 @@ declare function control(input: Input<ControlContent>): Control
 type LayoutHost = { readonly layout: unique symbol }
 declare function richStrip(root: HTMLElement): LayoutHost
 declare function flexSlots(root: HTMLElement): LayoutHost
-type Claim = {
-  readonly control: Control
-  readonly property: "fill" | "initialKelvin" | "bondLaw" | "roughness"
+type Contribution = { readonly kind: "contribution", readonly behavior: unique symbol }
+type Owner<C extends Control, P extends symbol> = {
+  readonly kind: "owner"
+  readonly control: C
+  readonly property: P
+  readonly behavior: unique symbol
 }
-type Behavior = { readonly behavior: unique symbol, readonly claim?: Claim }
+type Behavior = Contribution | Owner<Control, symbol>
 declare class AttachmentConflict extends Error {
-  readonly claim: Claim
+  readonly claim: Pick<Owner<Control, symbol>, "control" | "property">
 }
 interface Attachment {
   readonly state: Source<"waiting" | "active" | "detached">
@@ -293,24 +296,28 @@ type Impulse = { x: number, y: number }
 type Medium = { readonly medium: unique symbol }
 type Material = { readonly material: unique symbol }
 declare function medium(): Medium
-type OnControl = (part: Control) => Behavior
+type OnControl = (part: Control) => Contribution
 declare const follow: OnControl, draggable: OnControl, pin: OnControl, solid: OnControl
 declare const glass: OnControl, incandescence: OnControl
-declare function thermal(part: Control, settings: { initialKelvin: number }): Behavior
-declare function impulse(part: Control, pushes: Events<Impulse>): Behavior
-declare function link(a: Control, b: Control): Behavior
-declare function attract(part: Control, target: Control): Behavior
-declare function rail(part: Control, guide: { axis: "x" | "y" }): Behavior
-declare function liquid(part: Control, liquid: { fill: Input<number> }): Behavior
-declare function light(part: Control, lamp: { watts: Input<number> }): Behavior
-declare function flow(air: Medium, source: Control): Behavior
-declare function airDrag(part: Control, air: Medium): Behavior
+declare const initialKelvin: unique symbol
+declare function thermal<C extends Control>(part: C, settings: { initialKelvin: number }): Owner<C, typeof initialKelvin>
+declare function impulse(part: Control, pushes: Events<Impulse>): Contribution
+declare function link(a: Control, b: Control): Contribution
+declare function attract(part: Control, target: Control): Contribution
+declare function rail(part: Control, guide: { axis: "x" | "y" }): Contribution
+declare const fillLevel: unique symbol
+declare function liquid<C extends Control>(part: C, liquid: { fill: Input<number> }): Owner<C, typeof fillLevel>
+declare function light(part: Control, lamp: { watts: Input<number> }): Contribution
+declare function flow(air: Medium, source: Control): Contribution
+declare function airDrag(part: Control, air: Medium): Contribution
 declare function particles(part: Control, settings: {
   air: Medium, material: Material, bursts: Events<number>
-}): Behavior
-declare function brittle(part: Control, settings: { material: Material }): Behavior
-declare function surface(part: Control, settings: { roughness: Input<number> }): Behavior
-declare function assemble(part: Control, requests: Events<void>): Behavior
+}): Contribution
+declare const bondLaw: unique symbol
+declare function brittle<C extends Control>(part: C, settings: { material: Material }): Owner<C, typeof bondLaw>
+declare const roughness: unique symbol
+declare function surface<C extends Control>(part: C, settings: { roughness: Input<number> }): Owner<C, typeof roughness>
+declare function assemble(part: Control, requests: Events<void>): Contribution
 
 interface Store {
   fillFraction: number
@@ -325,7 +332,7 @@ type Rig = ReturnType<Station["crosswind"]>
 
 </details>
 
-From the repository root, run the [damper example](architecture.md#try-a-new-relationship) and type-check both documents as one exercise. To include the adapter, run with `WITH_RICH=1` in a checkout that has `@promptctl/rich-js@0.37.0` installed.
+From the repository root, run the [damper example](architecture.md#try-a-new-relationship) and type-check both documents as one exercise. Until F03 installs RichJS 0.37, include the adapter with `WITH_RICH=1` in a checkout with that dependency. F03 can then check it unconditionally.
 
 ```sh
 (
@@ -338,9 +345,11 @@ From the repository root, run the [damper example](architecture.md#try-a-new-rel
   test -s "$scratch/step.ts"
   cp "$scratch/step.ts" "$scratch/example.tsx"
   awk -v rich="${WITH_RICH:-0}" '
-    /^```tsx$/ || (rich && FILENAME ~ /authoring.md$/ && /^```ts$/) {show=1; next}
+    /^```tsx$/ {found[FILENAME]++; show=1; next}
+    rich && FILENAME ~ /authoring.md$/ && /^```ts$/ {adapter=1; show=1; next}
     /^```$/ {show=0}
-    show' design-docs/motion/authoring.md design-docs/motion/architecture.md >> "$scratch/example.tsx"
+    show
+    END { if (!found[ARGV[1]] || !found[ARGV[2]] || (rich && !adapter)) exit 1 }' design-docs/motion/authoring.md design-docs/motion/architecture.md >> "$scratch/example.tsx"
   pnpm exec tsc --strict --noEmit --skipLibCheck --jsx react-jsx --module esnext \
     --target es2022 --moduleResolution bundler "$scratch/example.tsx"
   pnpm exec tsx "$scratch/step.ts"
