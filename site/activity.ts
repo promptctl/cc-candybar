@@ -12,7 +12,7 @@ export const qwenModels = [
   qwen("4B", "2.4 GB"),
 ] as const;
 export type QwenModel = (typeof qwenModels)[number];
-export const qwenContext = 4096;
+export const qwenContext = 16384;
 export type LiveSource = "claude" | "qwen";
 
 // [LAW:types-are-the-program] Both producers supply observations. No producer
