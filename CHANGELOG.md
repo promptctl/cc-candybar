@@ -1,3 +1,9 @@
+## [1.309.0](https://github.com/promptctl/cc-candybar/compare/v1.308.1...v1.309.0) (2026-12-21)
+
+### Features
+
+* **motion:** ship Crosswind through two live layouts ([#1218](https://github.com/promptctl/cc-candybar/issues/1218)) ([e71db0d](https://github.com/promptctl/cc-candybar/commit/e71db0d9c14140e1dc39ffbfbde3327703d8e617))
+
 ## [1.308.1](https://github.com/promptctl/cc-candybar/compare/v1.308.0...v1.308.1) (2026-12-21)
 
 ### Bug Fixes
