@@ -2,82 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1212",
-      "ref": "refs/pull/1212/merge",
-      "sha": "946f5a53d92979be4b13544b74615c09d71f8c39",
-      "timestamp": "2026-12-21T12:02:03.023Z",
-      "commits": [
-        {
-          "sha": "946f5a53d92979be4b13544b74615c09d71f8c39",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T11:59:51Z",
-          "message": "Merge 383fd589e992f9c8b10aeddb9fa499dda746ee98 into 998801562458955100b21ecbed7f26b64534c501\n"
-        },
-        {
-          "sha": "383fd589e992f9c8b10aeddb9fa499dda746ee98",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:59:40-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/in-process-startup\n"
-        },
-        {
-          "sha": "6939bb5437e10a933b06a81f4dbf4ba9fa4e4ba4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:57:47-07:00",
-          "message": "docs: verify the installed client and link the accounting notes on GitHub\n"
-        },
-        {
-          "sha": "a2549024a40b2d35518eae950d28c6b6123d08a9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:54:57-07:00",
-          "message": "fix(window): register the panel before its first height receipt\n"
-        },
-        {
-          "sha": "20f92e423caab3254e8140f2cf87a6c84e7d4b40",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:53:22-07:00",
-          "message": "perf(daemon): serve first polls before starting command reads\n"
-        },
-        {
-          "sha": "82e2f8a2ce258849e16341f3b2557db189f70456",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:45:26-07:00",
-          "message": "perf(daemon): read lease identity and the first memory charge in process\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "998801562458955100b21ecbed7f26b64534c501",
-      "timestamp": "2026-12-21T12:01:19.571Z",
-      "commits": [
-        {
-          "sha": "998801562458955100b21ecbed7f26b64534c501",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-21T11:59:13Z",
-          "message": "chore(release): set `package.json` to 1.307.3\n\n## [1.307.3](https://github.com/promptctl/cc-candybar/compare/v1.307.2...v1.307.3) (2026-12-21)\n\n### Performance Improvements\n\n* **window:** place native panels without per-session subprocesses ([#1211](https://github.com/promptctl/cc-candybar/issues/1211)) ([07a13d9](https://github.com/promptctl/cc-candybar/commit/07a13d985c27e9250cc132ff081ad69a2cbebfda))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1183",
       "ref": "refs/pull/1183/merge",
-      "sha": "47a281b7ca05650910cbe0c36c5e047eaf4aa826",
-      "timestamp": "2026-12-21T11:55:43.982Z",
+      "sha": "5519f80d23089f367d840ed3a3e994932ae321c3",
+      "timestamp": "2026-12-21T12:03:51.600Z",
       "commits": [
         {
-          "sha": "47a281b7ca05650910cbe0c36c5e047eaf4aa826",
+          "sha": "5519f80d23089f367d840ed3a3e994932ae321c3",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:53:27-07:00",
-          "message": "Merge 113c59768d57da930920e151d69d19286002d97d into 07a13d985c27e9250cc132ff081ad69a2cbebfda\n"
+          "timestamp": "2026-12-21T05:00:21-07:00",
+          "message": "Merge de1a6afc58daf0844620591ff5491305e2e2faae into 998801562458955100b21ecbed7f26b64534c501\n"
+        },
+        {
+          "sha": "de1a6afc58daf0844620591ff5491305e2e2faae",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T05:00:12-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/pr-1183-diagnostics\n"
         },
         {
           "sha": "113c59768d57da930920e151d69d19286002d97d",
@@ -141,6 +83,71 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-19T18:34:57-07:00",
           "message": "fix(motion): failures in the draw and the window say what went wrong\n\n- A NaN next-change fails the draw instead of reaching the window as\n  \"never changes\".\n- A webTrace whose target no webSignal names is a ⚠ warning.\n- Window measurement names the row and the disagreement in its\n  \"cannot paint\" warning, and a short DOM no longer throws.\n- A concealed run draws no underline, so the panel and the motion\n  picture agree.\n- Seeds reduce to a range through one helper, and the choreography\n  plan keeps rest paint as data and drops its unused origin.\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1212",
+      "ref": "refs/pull/1212/merge",
+      "sha": "946f5a53d92979be4b13544b74615c09d71f8c39",
+      "timestamp": "2026-12-21T12:02:03.023Z",
+      "commits": [
+        {
+          "sha": "946f5a53d92979be4b13544b74615c09d71f8c39",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T11:59:51Z",
+          "message": "Merge 383fd589e992f9c8b10aeddb9fa499dda746ee98 into 998801562458955100b21ecbed7f26b64534c501\n"
+        },
+        {
+          "sha": "383fd589e992f9c8b10aeddb9fa499dda746ee98",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:59:40-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/in-process-startup\n"
+        },
+        {
+          "sha": "6939bb5437e10a933b06a81f4dbf4ba9fa4e4ba4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:57:47-07:00",
+          "message": "docs: verify the installed client and link the accounting notes on GitHub\n"
+        },
+        {
+          "sha": "a2549024a40b2d35518eae950d28c6b6123d08a9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:54:57-07:00",
+          "message": "fix(window): register the panel before its first height receipt\n"
+        },
+        {
+          "sha": "20f92e423caab3254e8140f2cf87a6c84e7d4b40",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:53:22-07:00",
+          "message": "perf(daemon): serve first polls before starting command reads\n"
+        },
+        {
+          "sha": "82e2f8a2ce258849e16341f3b2557db189f70456",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:45:26-07:00",
+          "message": "perf(daemon): read lease identity and the first memory charge in process\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "998801562458955100b21ecbed7f26b64534c501",
+      "timestamp": "2026-12-21T12:01:19.571Z",
+      "commits": [
+        {
+          "sha": "998801562458955100b21ecbed7f26b64534c501",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-21T11:59:13Z",
+          "message": "chore(release): set `package.json` to 1.307.3\n\n## [1.307.3](https://github.com/promptctl/cc-candybar/compare/v1.307.2...v1.307.3) (2026-12-21)\n\n### Performance Improvements\n\n* **window:** place native panels without per-session subprocesses ([#1211](https://github.com/promptctl/cc-candybar/issues/1211)) ([07a13d9](https://github.com/promptctl/cc-candybar/commit/07a13d985c27e9250cc132ff081ad69a2cbebfda))\n"
         }
       ]
     },
