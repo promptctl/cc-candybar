@@ -759,6 +759,7 @@ const replyToRender = async (
             if (gone) trace.capture();
             return gone;
           },
+          took: parts.statuslineTaken,
         },
         facts,
         parts.selectedAfterContext,

@@ -49,10 +49,7 @@ import {
   type RenderWarning,
 } from "../dsl/render.js";
 import { partOf } from "../render/part.js";
-import {
-  inClaudePane,
-  reserveStatusline,
-} from "../render/printed-statusline.js";
+import { claudePane, reserveStatusline } from "../render/printed-statusline.js";
 import { standIn, transitions, type Frame } from "../render/frame.js";
 import {
   renderOptionsOf,
@@ -283,7 +280,7 @@ export function renderFrame(
         bar,
         handoff,
         ...(declared.lane === "statusline" &&
-          inClaudePane(setup.req) && {
+          claudePane(setup.req) && {
             terminal: {
               transitions: statusline[transitions] === true,
               parts: statusline.rows.map((row) =>

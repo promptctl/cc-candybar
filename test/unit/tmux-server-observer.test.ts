@@ -29,13 +29,20 @@ function observed() {
     end = jest.fn();
   const snapshots: string[] = [];
   const lost: ObservationLoss[] = [];
-  const close = productionTmuxServerObserver({
-    clock: handTimers().clock,
-    launchChannel: (given) => {
-      opts = given;
-      return { pid: 41, write, end, ended: exit.promise };
+  const logged: string[] = [];
+  const timers = handTimers();
+  const { close, readEarly } = productionTmuxServerObserver(
+    {
+      clock: timers.clock,
+      launchChannel: (given) => {
+        opts = given;
+        return { pid: 41, write, end, ended: exit.promise };
+      },
     },
-  }).observe("/tmp/tmux-1/default", FORMAT, {
+    (_level, line) => {
+      logged.push(line);
+    },
+  ).observe("/tmp/tmux-1/default", FORMAT, {
     snapshot: (raw) => snapshots.push(raw),
     lost: (why) => lost.push(why),
   });
@@ -47,7 +54,10 @@ function observed() {
     end,
     snapshots,
     lost,
+    logged,
     close,
+    readEarly,
+    timers,
     say,
     finish: async (result: LaunchResult) => {
       exit.resolve(result);
@@ -55,6 +65,31 @@ function observed() {
     },
   };
 }
+
+test("early reads asked for while one waits are that one read, and a closed observation makes none", () => {
+  const { write, timers, readEarly, close, logged } = observed();
+  const socket = JSON.stringify("/tmp/tmux-1/default");
+  readEarly();
+  readEarly();
+  expect(timers.due()).toEqual([50]);
+  expect(write.mock.calls).toEqual([[SUBSCRIBE]]);
+  timers.fire();
+  // The read adds the subscription again, as a focus read does.
+  expect(write.mock.calls).toEqual([[SUBSCRIBE], [EXPAND + SUBSCRIBE]]);
+  // [LAW:nothing-unseen] The one read is logged where its timer makes it.
+  expect(logged).toEqual([`visibility socket=${socket} early read ran`]);
+  readEarly();
+  expect(timers.due()).toEqual([50]);
+  close();
+  expect(timers.due()).toEqual([]);
+  // [LAW:nothing-unseen] A read dropped with its observation says so.
+  expect(logged.at(-1)).toBe(
+    `visibility socket=${socket} early read dropped with its observation`,
+  );
+  readEarly();
+  expect(timers.due()).toEqual([]);
+  expect(write).toHaveBeenCalledTimes(2);
+});
 
 test("one control client per server, which moves no size, takes no pane output and is no session's nested client, subscribes to the format", () => {
   const { opts, write } = observed();

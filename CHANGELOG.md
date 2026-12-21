@@ -1,3 +1,9 @@
+## [1.305.1](https://github.com/promptctl/cc-candybar/compare/v1.305.0...v1.305.1) (2026-12-21)
+
+### Bug Fixes
+
+* **window:** scroll WebKit menus without repainting and follow Claude's rows sooner ([#1179](https://github.com/promptctl/cc-candybar/issues/1179)) ([430b606](https://github.com/promptctl/cc-candybar/commit/430b6067fdf94d1e639d8188ffe9c09a2dec7859))
+
 ## [1.305.0](https://github.com/promptctl/cc-candybar/compare/v1.304.11...v1.305.0) (2026-12-20)
 
 ### Features

@@ -10,7 +10,8 @@ import {
 } from "../bar-window/panel-protocol.js";
 import { mountPrismWake } from "./prism-wake.js";
 import { FrameRows } from "./rows.js";
-import { bindWebKitEngine } from "./engine.js";
+import { bindWebKitEngine, suppressPageMenu } from "./engine.js";
+import { sizeBar } from "./terminal.js";
 import { RendererBridge } from "./renderer-bridge.js";
 
 const legacyCanvas = document.querySelector<HTMLCanvasElement>("#prism-wake");
@@ -68,10 +69,7 @@ const Bar = observer(function Bar() {
 const root = createRoot(bar);
 flushSync(() => root.render(<Bar />));
 window.present = (next) => flushSync(() => runInAction(() => frame.set(next)));
-window.metrics = (height, width) => {
-  bar.style.lineHeight = height + "px";
-  bar.style.fontSize = width / 0.60205 + "px";
-};
+window.metrics = (height, width) => sizeBar(bar, { height, width });
 const peer = new RendererBridge();
 Object.defineProperty(window, "rendererIsBound", { get: () => peer.bound });
 window.bindRenderer = (renderer) => peer.bind(renderer);
@@ -112,7 +110,8 @@ document.documentElement.addEventListener("mouseleave", () => {
   pointer = null;
   hover();
 });
-bar.addEventListener("contextmenu", (event) => event.preventDefault());
+// [LAW:single-enforcer] The spare rows above the bar are this page too.
+suppressPageMenu(document);
 bar.addEventListener("mousedown", (event) => {
   const target = hit(event.target);
   if (!target) return;

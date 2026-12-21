@@ -3,7 +3,8 @@
 // returned, and answers the client with the one frame presented for it, in the
 // encoding the client asked for.
 
-import { inClaudePane, markStatusline } from "../render/printed-statusline.js";
+import { claudePane, markStatusline } from "../render/printed-statusline.js";
+import type { TmuxHint } from "../tmux-hint.js";
 import { nothing } from "../utils/nothing.js";
 import type {
   Notification,
@@ -247,6 +248,9 @@ export async function answerStatusline(
     // that states no deadline.
     readonly clientEndsAt: number | null;
     readonly gone: () => boolean;
+    // Hears that it took an answer `rows` rows tall, which it prints in
+    // `pane`.
+    readonly took: (pane: TmuxHint, rows: number) => void;
   },
   facts: RequestFacts,
   selectedAfterContext: SelectedAfterContext,
@@ -496,16 +500,23 @@ export async function answerStatusline(
   ): StatuslineAnswer {
     const stated = { session, checkoutError, trouble: presented.trouble };
     const encodeFrom = clock.monotonic();
+    // The tmux pane Claude prints this answer's marked rows in. A client that
+    // draws the frame itself has none, and neither has one outside tmux.
+    // [LAW:single-enforcer] claudePane decides the pane. An answer prints in it only
+    // as ANSI, so the encoding is the one condition added here, and the marks and the
+    // early read both take the pane from this line.
+    const pane = req.encoding === "ansi" ? claudePane(req) : null;
     let resp: Response;
+    let rows: number;
     try {
       // [LAW:one-source-of-truth] The mailbox that presented this frame is
       // the authority on its publisher, independent of later session moves.
       const frame = publish(presented.frame, { renderer: host.name, session });
-      resp = RENDER_ANSWERS[req.encoding](
-        req.encoding === "ansi" && inClaudePane(req)
-          ? markStatusline(frame, "poll")
-          : frame,
-      );
+      // [LAW:dataflow-not-control-flow] exception: only a tmux pane reads these
+      // marks, so a frame drawn anywhere else goes out unmarked.
+      const printed = pane ? markStatusline(frame, "poll") : frame;
+      rows = printed.rows.length;
+      resp = RENDER_ANSWERS[req.encoding](printed);
     } catch (e) {
       const failure = failureOf(e);
       done(`encoding its frame threw: ${failure.message}`);
@@ -513,7 +524,12 @@ export async function answerStatusline(
     }
     // [LAW:nothing-unseen] The bytes' share of the draw's time, beside
     // `drew=`.
-    noteFacts(facts, { encoded: `${elapsedMs(clock, encodeFrom)}ms` });
+    // [LAW:nothing-unseen] The rows the answer printed, beside `took`: what a
+    // report of a window trailing the footer needs first.
+    noteFacts(facts, {
+      encoded: `${elapsedMs(clock, encodeFrom)}ms`,
+      rows: String(rows),
+    });
     return {
       outcome: { kind: "ok" },
       resp,
@@ -522,12 +538,23 @@ export async function answerStatusline(
       // that still draws a value pending is no plain render.
       clean: presented.frame.pending.length === 0,
       stated,
-      settled: (delivery) =>
+      settled: (delivery) => {
         done(
           delivery.kind === "taken"
             ? null
             : `the client did not take the answer: ${delivery.lost}`,
-        ),
+        );
+        // An answer Claude takes from its client sets the pane's rows, and those
+        // rows are marked only in a tmux pane. The host hears of those rows alone.
+        // [LAW:no-defensive-null-guards] The pane is absent by design, so this is
+        // the type's own case, not a guard against a value that should be there.
+        // [LAW:dataflow-not-control-flow] exception: a delivery that was not taken
+        // records no height. One that timed out still prints a one-row notice
+        // (RENDER_TIMED_OUT, src/outcome-plan.ts), which the host does not hear of,
+        // so the height it last recorded goes stale until the subscription reports
+        // the pane, about a second later.
+        if (pane && delivery.kind === "taken") recipient.took(pane, rows);
+      },
     };
   }
 }

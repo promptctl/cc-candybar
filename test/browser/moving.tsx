@@ -6,7 +6,7 @@ import { pageBar } from "../../site/ui/controls";
 import { Player } from "../../site/ui/player";
 import { cssColors } from "../../src/render/picture";
 import { POWERLINE } from "../helpers/powerline";
-import { barHost, handClock, nextFrame } from "./runner";
+import { barHost, handClock, nextFrame, until } from "./runner";
 
 const EDGES = Object.values(POWERLINE);
 
@@ -68,13 +68,17 @@ export async function moving(guide: Guide) {
       // Only the always-settled bar is available, as during a renderer switch.
       if (turn === 2) player.controls.show(new Set([null]));
       const before = inks.at(-1);
-      // A change's timer asks for a display frame, and that frame samples.
-      for (let steps = 1; ; steps++) {
-        await step(steps === 1 ? 60_000 : 0);
-        const shown = ink();
-        if (bar.classList.contains("sampled") && shown !== before) { inks.push(shown); break; }
-        if (steps === 3) throw Error(`The wheel did not move after turn ${turn}, with ${hand.pending()} ticks scheduled`);
-      }
+      // A change's timer asks for a display frame, and that frame samples. The
+      // timer can come later than any fixed count of frames, so the clock turns
+      // once a timer is waiting for it.
+      await until(`the bar to schedule a change after turn ${turn}`, () => hand.pending() > 0);
+      await step(60_000);
+      await until(`the wheel to move after turn ${turn}`, async () => {
+        if (bar.classList.contains("sampled") && ink() !== before) return true;
+        await step();
+        return false;
+      });
+      inks.push(ink());
       if (turn >= 2 && !bar.querySelector("button[data-action]:disabled"))
         throw Error("The action stayed available after the settled set left it out");
       // [LAW:one-source-of-truth] The renderer's committed sample says what

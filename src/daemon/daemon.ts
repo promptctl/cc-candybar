@@ -223,7 +223,10 @@ export interface DaemonAdapters {
   readonly claudeInput: (launcher: ContextualLauncher) => ClaudeInputEdge;
   readonly nativeWindowSupported: boolean;
   readonly barPaneEdge: (launcher: Launcher) => BarPaneEdge;
-  readonly tmuxObserver: (launcher: Launcher) => TmuxServerObserver;
+  readonly tmuxObserver: (
+    launcher: Launcher,
+    log: DaemonLogger,
+  ) => TmuxServerObserver;
   readonly tmuxSourceEdges: typeof createTmuxSourceEdges;
   // [LAW:one-source-of-truth] The host uses one key to publish and admit
   // terminal clicks.
@@ -962,7 +965,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     log,
   });
   const paneVisibility = new PaneVisibility(
-    inputs.tmuxObserver(launcher),
+    inputs.tmuxObserver(launcher, log),
     {
       changed: (socket, view) => {
         authority.observed(socket, view);
@@ -1840,6 +1843,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       return { kind: "host", host: publisher.renderer };
     },
     rendererFor,
+    statuslineTaken: (pane, rows) =>
+      windowFollowers.statuslineTaken(pane, rows),
     selectedAfterContext: async (session, first, turn, contextNotice, poll) => {
       const previous = renderers.get(first.name);
       const route = routes.get(session);
