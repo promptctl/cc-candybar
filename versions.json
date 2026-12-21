@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3",
-      "timestamp": "2026-12-21T22:38:50.761Z",
+      "sha": "8f62e9e3b2df1341781267da498858f0be335a0e",
+      "timestamp": "2026-12-21T22:44:59.487Z",
       "commits": [
         {
-          "sha": "67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T15:37:06-07:00",
-          "message": "feat(motion): couple Crosswind’s liquid to live shuttle motion (#1223)\n\n* feat(motion): couple Crosswind’s liquid to live shuttle motion\n\n* fix(motion): bind one fill writer and conserve momentum through unload\n\n* fix(motion): keep turning tanks live and make writer refresh mandatory\n\n* docs(motion): look back at the Crosswind API from the call site"
+          "sha": "8f62e9e3b2df1341781267da498858f0be335a0e",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-21T22:42:39Z",
+          "message": "chore(release): set `package.json` to 1.313.0\n\n## [1.313.0](https://github.com/promptctl/cc-candybar/compare/v1.312.0...v1.313.0) (2026-12-21)\n\n### Features\n\n* **motion:** couple Crosswind’s liquid to live shuttle motion ([#1223](https://github.com/promptctl/cc-candybar/issues/1223)) ([67fe224](https://github.com/promptctl/cc-candybar/commit/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3))\n\n### Performance Improvements\n\n* **window:** keep terminal observation off WebKit’s main thread ([#1224](https://github.com/promptctl/cc-candybar/issues/1224)) ([509cbeb](https://github.com/promptctl/cc-candybar/commit/509cbebc6d6f35f4822ad5aba65d591c968f0b4c))\n"
         }
       ]
     }
