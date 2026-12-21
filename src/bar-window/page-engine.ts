@@ -1,5 +1,6 @@
 import { ALL_GESTURES, HOVER, type Pointer } from "../click/gesture.js";
 import type { PanelEvent } from "./panel-protocol.js";
+import type { PaintWarning } from "../render/paint-failure.js";
 import type { PanelRow } from "../render/picture.js";
 import type { SwitchAnimation } from "../config/animation-settings.js";
 import type { WindowPreview } from "../render/animations.js";
@@ -54,6 +55,7 @@ export interface PanelView extends PanelPaint {
 }
 export interface WindowEngine {
   receive(line: string): void;
+  paintFailed(session: string, warning: PaintWarning): void;
   height(session: string, pointer: Pointer): number;
   view(session: string, pointer: Pointer): PanelView;
 }

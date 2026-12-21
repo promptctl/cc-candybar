@@ -39,15 +39,61 @@ function fixture(name: string, commits: string[]): PanelView {
   };
 }
 
+function servePanel(view: () => PanelView) {
+  return serveViews({
+    receive() {},
+    paintFailed() {},
+    height: () => 1,
+    view,
+  });
+}
+
+test("an invalid initial deadline cannot cross the panel link as a permanent frame", async () => {
+  const serve = servePanel(() => ({
+    ...fixture("invalid", []),
+    nextChangeMs: NaN,
+  }));
+  const engine = remoteViews(
+    async (text) => serve(text),
+    () => 0,
+    (reason) => {
+      throw Error(reason);
+    },
+  );
+  await expect(engine.view("a", null)).rejects.toThrow(
+    "Invalid frame deadline: NaN",
+  );
+});
+
+test("the panel reports a bad sample and never displays it", async () => {
+  const serve = servePanel(() => ({
+    ...fixture("initial", []),
+    nextChangeMs: 40,
+    canvas: { kind: "sampled", sample: () => frame("invalid", NaN) },
+  }));
+  const warning = Promise.withResolvers<string>();
+  let now = 0;
+  const engine = remoteViews(
+    async (text) => serve(text),
+    () => now,
+    warning.resolve,
+  );
+  const view = await engine.view("a", null);
+  if (view.canvas.kind !== "sampled") throw Error("Missing sampler");
+  view.commit();
+  await expect(warning.promise).resolves.toContain(
+    "Invalid frame deadline: NaN",
+  );
+  now = 40;
+  expect(view.canvas.sample()).toBeUndefined();
+  view.release();
+});
+
 test("measurement never commits and a press uses the displayed view while its replacement is in flight", async () => {
   const commits: string[] = [];
   const warnings: string[] = [];
   let label = "first";
-  const serve = serveViews({
-    receive() {},
-    height: () => 1,
-    view: () => fixture(label, commits),
-  });
+  const serve = servePanel(() => fixture(label, commits));
   const blocked = Promise.withResolvers<void>();
   const engine = remoteViews(
     async (text) => {
@@ -106,7 +152,7 @@ test("a fitted animation keeps painting during a stopped renderer and expires wi
       sample: (at = now) => (at < 280 ? frame(String(at), 40) : undefined),
     },
   };
-  const serve = serveViews({ receive() {}, height: () => 1, view: () => view });
+  const serve = servePanel(() => view);
   const paused = Promise.withResolvers<void>();
   let batches = 0;
   const engine = remoteViews(
@@ -181,7 +227,7 @@ test("a queued refill samples the promised instant and cannot extend the scene's
         at < 205 ? frame(String(at), 205 - at) : undefined,
     },
   };
-  const serve = serveViews({ receive() {}, height: () => 1, view: () => view });
+  const serve = servePanel(() => view);
   const engine = remoteViews(
     (text) => {
       if (JSON.parse(text).kind === "sample") {
@@ -219,7 +265,7 @@ test("continuous motion schedules a paint without waiting for a positive templat
     canvas: { kind: "sampled", sample: () => frame("moving", 0) },
   };
   let now = 0;
-  const serve = serveViews({ receive() {}, height: () => 1, view: () => view });
+  const serve = servePanel(() => view);
   const engine = remoteViews(
     async (text) => serve(text),
     () => now,
@@ -239,16 +285,12 @@ test("continuous motion schedules a paint without waiting for a positive templat
 
 test("waiting to enter the renderer costs none of a fresh picture's first hold", async () => {
   let now = 0;
-  const serve = serveViews({
-    receive() {},
-    height: () => 1,
-    view: () => ({
-      ...fixture("fresh", []),
-      sampledAt: now,
-      nextChangeMs: 40,
-      canvas: { kind: "sampled", sample: (at = now) => frame(String(at), 40) },
-    }),
-  });
+  const serve = servePanel(() => ({
+    ...fixture("fresh", []),
+    sampledAt: now,
+    nextChangeMs: 40,
+    canvas: { kind: "sampled", sample: (at = now) => frame(String(at), 40) },
+  }));
   const engine = remoteViews(
     async (text) => {
       if (JSON.parse(text).kind === "view") now += 50;

@@ -982,9 +982,6 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     clock,
   );
   const windowFollowers = new WindowFollowers(
-    launcher,
-    { bundle: bundle.path, node: bundle.node, socket: paths.socket },
-    clock,
     log,
     inputs.nativeWindowSupported,
     paneVisibility,

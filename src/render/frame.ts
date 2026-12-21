@@ -21,6 +21,7 @@ import {
   type DiagnosticColors,
 } from "./diagnostic-style.js";
 import { sanitizeText } from "./diagnostic-text.js";
+import { frameDeadline } from "./frame-deadline.js";
 import type { DrawnMotion } from "./drawn-motion.js";
 import type { RowKind } from "./effect.js";
 import type { WithParts } from "./part.js";
@@ -123,7 +124,7 @@ export function standIn(
   return {
     depth: frame.depth,
     rows,
-    nextChange,
+    nextChange: frameDeadline(nextChange),
     motion: Number.isFinite(nextChange)
       ? "moves"
       : frame.motion === "still"

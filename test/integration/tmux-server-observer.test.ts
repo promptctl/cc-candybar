@@ -96,23 +96,19 @@ function observe(socket: string, inherited = process.env) {
   const observer = productionTmuxServerObserver(launcher, (_level, line) => {
     logged.push(line);
   });
-  const { close, readEarly } = observer.observe(
-    socket,
-    SERVER_READ,
-    {
-      // As visibility does, a read that does not parse loses the server.
-      snapshot: (raw) => {
-        const read = readServer(raw);
-        if (read.kind === "read") reads.push(read);
-        else lost.push(read);
-        heard.notify();
-      },
-      lost: (why) => {
-        lost.push(why);
-        heard.notify();
-      },
+  const { close, readEarly } = observer.observe(socket, SERVER_READ, {
+    // As visibility does, a read that does not parse loses the server.
+    snapshot: (raw) => {
+      const read = readServer(raw);
+      if (read.kind === "read") reads.push(read);
+      else lost.push(read);
+      heard.notify();
     },
-  );
+    lost: (why) => {
+      lost.push(why);
+      heard.notify();
+    },
+  });
   atTestEnd("the observation", close);
   return {
     reads,
@@ -249,7 +245,7 @@ test("the read gives every pane's facts, and only a client that takes pane outpu
         ];
       }),
   );
-  const { view, geometry } = await observe(s.socket).read(
+  const { view, geometry, panels } = await observe(s.socket).read(
     "a read of every pane",
     ({ view }) => isDeepStrictEqual(view.panes, panes),
   );
@@ -271,6 +267,14 @@ test("the read gives every pane's facts, and only a client that takes pane outpu
     .map((row) => row.split(" "));
   const panesIn = (cell: LayoutCell): string[] =>
     cell.kind === "pane" ? [cell.pane] : cell.cells.flatMap(panesIn);
+  expect(panels).toMatchObject({
+    kind: "ok",
+    value: {
+      clients: expect.arrayContaining([
+        expect.objectContaining({ activity: expect.any(Number) }),
+      ]),
+    },
+  });
   expect(geometry.kind === "ok" && geometry.value.serverPid).toBe(
     view.serverPid,
   );

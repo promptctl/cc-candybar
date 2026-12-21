@@ -50,6 +50,7 @@ import {
 } from "../dsl/render.js";
 import { partOf } from "../render/part.js";
 import { claudePane, reserveStatusline } from "../render/printed-statusline.js";
+import { frameDeadline } from "../render/frame-deadline.js";
 import { standIn, transitions, type Frame } from "../render/frame.js";
 import {
   renderOptionsOf,
@@ -1246,7 +1247,7 @@ export function drawRender(
             const next = sample(instant);
             return (
               next && {
-                nextChange: Math.min(next.nextChange, projectedUntil),
+                nextChange: frameDeadline(next.nextChange, projectedUntil),
                 rows: rowsInClickMode(next.rows, mode),
               }
             );

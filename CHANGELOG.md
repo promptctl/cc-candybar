@@ -1,3 +1,9 @@
+## [1.307.3](https://github.com/promptctl/cc-candybar/compare/v1.307.2...v1.307.3) (2026-12-21)
+
+### Performance Improvements
+
+* **window:** place native panels without per-session subprocesses ([#1211](https://github.com/promptctl/cc-candybar/issues/1211)) ([07a13d9](https://github.com/promptctl/cc-candybar/commit/07a13d985c27e9250cc132ff081ad69a2cbebfda))
+
 ## [1.307.2](https://github.com/promptctl/cc-candybar/compare/v1.307.1...v1.307.2) (2026-12-21)
 
 ### Bug Fixes

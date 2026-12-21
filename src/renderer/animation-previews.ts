@@ -9,7 +9,7 @@ import type { Frame } from "../render/frame.js";
 import type { GlyphAnimation } from "../render/glyph-motion.js";
 import type { Subscriptions } from "../renderer-interface/interface.js";
 import type { Readings } from "../utils/instant.js";
-import { textHash } from "../utils/seed.js";
+import { hashUtf16 } from "../utils/seed.js";
 import { drawEntrance, type GlyphClock } from "./terminal-startup.js";
 
 export type PreviewRequest =
@@ -47,7 +47,7 @@ export class AnimationPreviews {
             PREVIEW_RATES[0]
           ).rate
         : 1;
-    const seed = textHash(session);
+    const seed = hashUtf16(session);
     this.active.set(
       session,
       group.kind === "impact"

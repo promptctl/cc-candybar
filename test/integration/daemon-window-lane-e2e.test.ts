@@ -1,14 +1,10 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import {
-  scriptedPrograms,
-  type ScriptedPrograms,
-} from "../../scripts/lib/draw-fixtures/fake-launcher";
+import { scriptedPrograms } from "../../scripts/lib/draw-fixtures/fake-launcher";
 import { logLines } from "../../scripts/lib/daemon/log";
-import { SOURCE_PANE_CLOSED } from "../../src/bar-window/exit";
 import type { TmuxServerObserver } from "../../src/daemon/tmux-server-observer";
 import { daemonClock } from "../../src/host";
-import { exits, readsStdin, type Behaviour } from "../../src/proc/spawner-fake";
+import { tmuxCall } from "../helpers/tmux-guard";
 import { render } from "../helpers/daemon-e2e";
 import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
@@ -18,21 +14,7 @@ type Events = Parameters<TmuxServerObserver["observe"]>[2];
 
 const socket = "/tmp/window-lane-e2e";
 const sid = "window-lane";
-const isFollower = (args: readonly string[]) => args.includes("bar-window");
-
-// [LAW:behavior-not-structure] The window lane alone, no pane lane and no
-// watched feed: its follower hears its tmux server only through the host.
-async function windowLane(
-  follower: Behaviour,
-  body: (lane: {
-    env: NodeJS.ProcessEnv;
-    // The session's statusline request, as Claude sends it from its pane.
-    speak: () => Promise<unknown>;
-    observed: Map<string, Events>;
-    followers: () => ReturnType<ScriptedPrograms["started"]>;
-    behave: (behaviour: Behaviour) => void;
-  }) => Promise<void>,
-) {
+test("new sessions and alternating pane targets share a single observer without starting placement commands", async () => {
   const isolated = prepareIsolatedDaemonEnv("ccb-window-lane");
   const projectDir = testDir("ccb-window-lane-");
   let daemon: InWorkerDaemon | undefined;
@@ -44,25 +26,26 @@ async function windowLane(
     );
     const observed = new Map<string, Events>();
     const clock = daemonClock();
-    const { started, spawner, launcher } = scriptedPrograms(clock);
-    spawner.program((_bin, args) => isFollower(args), follower);
+    const { started, launcher } = scriptedPrograms(clock);
+    const opened: string[] = [];
     daemon = startDaemon(isolated.env, {
       clock,
       nativeWindowSupported: true,
       tmuxObserver: () => ({
         observe(socket, _format, events) {
+          opened.push(socket);
           observed.set(socket, events);
           return { readEarly() {}, close() {} };
         },
       }),
       launcher,
     });
-    const speak = () =>
+    const speak = (session = sid, pane = "%7") =>
       render(
         daemon!,
-        sid,
+        session,
         projectDir,
-        { tmux: { socket, pane: "%7", server: 9, truecolor: null } },
+        { tmux: { socket, pane, server: 9, truecolor: null } },
         ["cc-candybar", "--config", config],
       );
     await speak();
@@ -70,82 +53,60 @@ async function windowLane(
       () => observed.has(socket),
       "the follower's server observed",
     );
-    await body({
-      env: isolated.env,
-      speak,
-      observed,
-      followers: () => started().filter((spawn) => isFollower(spawn.args)),
-      behave: (behaviour) =>
-        spawner.program((_bin, args) => isFollower(args), behaviour),
-    });
+    const log = (message: string) =>
+      eventually(
+        () => logLines(isolated.env).some((line) => line.includes(message)),
+        message,
+      );
+    const events = observed.get(socket)!;
+    const panels = Array.from({ length: 29 }, (_, i) => i + 7);
+    const snapshot = (ids: number[]) =>
+      events.snapshot(
+        [
+          "B 9",
+          ...ids.flatMap((id) => [
+            `W @${id}|b25d,80x24,0,0,${id}|`,
+            `P %${id} $0 1 0 1 1 ${id + 10} /dev/pts/${id}`,
+            `L %${id}|$0|@${id}|0|0|80|24|0|1|1|`,
+            `R %${id} 22:0:23`,
+          ]),
+          "C $0 terminal",
+          "C $9 no-output",
+          "E 9",
+        ].join("\t"),
+      );
+    snapshot(panels);
+    for (const id of panels.slice(1)) await speak("session-" + id, "%" + id);
+    await log('window sid="session-35" pane=%35 printed rows=2');
+    await speak(sid, "%8");
+    await log('window sid="window-lane" pane=%8 printed rows=2');
+    await speak();
+    expect(opened).toEqual([socket]);
+    expect(started().filter(({ args }) => args.includes("bar-window"))).toEqual(
+      [],
+    );
+    const tmux = started()
+      .filter(({ bin }) => bin === "tmux")
+      .flatMap(({ args }) =>
+        args.includes("if-shell") ? tmuxCall(args).commands : [args],
+      );
+    expect(
+      tmux.filter(
+        ([command, flag, format]) =>
+          command === "list-clients" ||
+          (command === "list-panes" && flag === "-a" && format === "-F"),
+      ),
+    ).toEqual([]);
+    snapshot(panels.slice(1));
+    await log(`window sid="${sid}" Claude's tmux pane closed`);
+    snapshot(panels);
+    await speak();
+    await log(`window sid="${sid}" ready`);
+    events.lost({ kind: "failed", reason: "server exited" });
+    await log(
+      `window sid="${sid}" The host cannot observe this tmux server: server exited`,
+    );
   } finally {
     await daemon?.stop();
   }
-}
-
-const logged = (env: NodeJS.ProcessEnv, text: string) =>
-  eventually(
-    () => logLines(env).some((line) => line.includes(text)),
-    `the log says: ${text}`,
-  );
-
-const read = (events: Events, width: number) =>
-  events.snapshot(
-    `B 9\tW @0|b25d,${width}x24,0,0,7\tP %7 $0 1 0 1 1 10 /dev/pts/1\tL %7|$0|@0|0|0|${width}|24|0|1|1|\tC $0 terminal\tC $9 no-output\tE 9`,
-  );
-
-test("a window follower's tmux server is observed by the host, whose layout changes and loss reach it and whose loss shows on the bar", async () => {
-  await windowLane(
-    readsStdin("until-end"),
-    async ({ env, observed, followers }) => {
-      const follower = () => followers()[0];
-      await eventually(
-        () => follower() !== undefined,
-        "a window follower started",
-      );
-      expect(follower()!.args).toEqual(expect.arrayContaining([socket, "%7"]));
-
-      const wakes = () =>
-        follower()!.stdin.split('{"kind":"tmux"}\n').length - 1;
-      read(observed.get(socket)!, 80);
-      await eventually(
-        () => wakes() === 1,
-        "the host's first read reached the follower",
-      );
-      // A read that moved nothing the follower lays out from wakes nothing, so
-      // only the next read's change reaches it.
-      read(observed.get(socket)!, 80);
-      read(observed.get(socket)!, 90);
-      await eventually(
-        () => wakes() === 2,
-        "a layout change reached the follower",
-      );
-      expect(wakes()).toBe(2);
-
-      observed.get(socket)!.lost({ kind: "failed", reason: "server exited" });
-      await eventually(() => wakes() === 3, "the loss reached the follower");
-      await logged(
-        env,
-        `window sid="${sid}" The host cannot observe this tmux server: server exited`,
-      );
-    },
-  );
-});
-
-test("a session parked on its follower's report that Claude's pane closed follows again once it speaks from that pane while the host reads a process in it", async () => {
-  await windowLane(
-    exits(SOURCE_PANE_CLOSED),
-    async ({ env, observed, followers, behave, speak }) => {
-      await logged(env, `window sid="${sid}" Claude's tmux pane closed`);
-      expect(followers()).toHaveLength(1);
-      behave(readsStdin("until-end"));
-      read(observed.get(socket)!, 80);
-      await speak();
-      // The start waits out the first restart delay, 5 s.
-      await eventually(
-        () => followers().length === 2,
-        "a follower started again for the pane the session spoke from",
-      );
-    },
-  );
 });

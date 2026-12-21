@@ -97,7 +97,8 @@ export function productionTmuxServerObserver(
         bin: "tmux",
         args: [
           ...["-S", socket, "-N", "-C", "attach-session", "-E"],
-          ...["-f", "ignore-size,no-output,no-detach-on-destroy"],
+          // tmux 3.8's legacy control format omits floating panes.
+          ...["-f", "ignore-size,no-output,no-detach-on-destroy,new-layouts"],
         ],
         // The daemon's environment is the shell's that spawned it, often one
         // in a tmux pane. tmux refuses as nested a client whose `$TMUX` is

@@ -17,6 +17,7 @@ export type PanelFrame = Tagged<"frame">;
 export type PanelEvent = Tagged<"presented" | "hover" | "press">;
 export type PanelLayout = Tagged<"layout">;
 export type NativeCommand = Tagged<"clients" | "layout" | "frame">;
+export type GeometryCommand = Tagged<"clients" | "layout">;
 export type PanelHandoff = RecordOf<"Handoff">;
 export type PanelControl = Tagged<
   "panelClients" | "panelLayout" | "panelPointer" | "panelHandoff"
