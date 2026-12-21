@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1222",
+      "ref": "refs/pull/1222/merge",
+      "sha": "fe705cff08f9e1854bfbd7cdfdf9b7d75072b1c5",
+      "timestamp": "2026-12-21T21:09:39.625Z",
+      "commits": [
+        {
+          "sha": "fe705cff08f9e1854bfbd7cdfdf9b7d75072b1c5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T14:07:01-07:00",
+          "message": "Merge e527b76328f97a7f16dd9cb3502d451734e41f35 into 75b2ee2e8b6f3c35b49d20b7dc66ab5c62153888\n"
+        },
+        {
+          "sha": "e527b76328f97a7f16dd9cb3502d451734e41f35",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T14:06:38-07:00",
+          "message": "feat(motion): release mixed tracers into Crosswind’s live air\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1221",
       "ref": "refs/pull/1221/merge",
       "sha": "cf4e89e91759d0b5b06064c271d3138c88ab627d",
