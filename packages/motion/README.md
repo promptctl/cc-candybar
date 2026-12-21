@@ -62,9 +62,9 @@ fill.set(0.67)
 const read = () => view.frame.get().pose(sample)?.liquid
 ```
 
-One placement in one view has one fill owner. A second attachment throws `AttachmentConflict` even before the first fit. A clipped vessel keeps moving. A quick return during exit resumes the tank and reads the current amount. `vessel.detach()` removes the payload, leaving the shell in motion. A bad reactive value fails the view and leaves its last accepted sample available.
+One placement in one view has one fill owner. A second attachment throws `AttachmentConflict` even before the first fit. A clipped vessel keeps moving. A quick return during exit resumes the tank and reads the current amount. `vessel.detach()` drains the remaining liquid through the port and removes the chamber. A bad reactive value fails the view and leaves its last accepted sample available.
 
-Use a fraction from 0 to 1. A sealed tank is 300 mm long and 50 mm high. Its default 4 mm breadth holds 60 g of water. Set `breadth` in metres for a lighter load. The full water mass must be at most 56.25% of the dry mass for the supported contact response. Use horizontal travel with mild tilt (up to ±0.16 rad). The tank models a single shallow surface. Empty and full tanks have no relative flow. The central port transfers water at the shell's velocity. Read the immutable `depths` in metres and `speeds` at their faces in m/s from the accepted pose. Each host fits the same gauge to its own label. Set `--motion-liquid` to style the fill.
+Use a fraction from 0 to 1. A sealed tank is 300 mm long and 50 mm high. Its default 4 mm breadth holds 60 g of water. Set `breadth` in metres for a lighter load. The full water mass must be at most 56.25% of the dry mass for the supported contact response. Use horizontal travel with mild tilt (up to ±0.16 rad). The tank models a single shallow surface. Empty and full tanks have no relative flow. The central port transfers water at the shell's velocity. Read the immutable `depths` in metres and `velocities` at their faces in m/s from the accepted pose. Each host fits the same gauge to its own label. Set `--motion-liquid` to style the fill.
 
 ## Move air between controls
 

@@ -11,7 +11,7 @@ const dt=h/1000;
 const dry=(mass:number)=>control({label:"carriage",action:action(()=>{})},{mass});
 
 // [LAW:verifiable-goals] Reconstruct the liquid centroid using only the
-// rendered distribution. No velocity or impulse reported by the solver.
+// sampled depths. No velocity or impulse reported by the solver.
 function centroid(p:Pose) {
   const {depths:d,length}=p.liquid!;
   const total=d.reduce((s,x)=>s+x,0);
@@ -21,7 +21,7 @@ function centroid(p:Pose) {
 // Independent kinetic + hydrostatic energy relative to the level state.
 // Wall half cells have zero relative speed.
 function budget(p:Pose){
-  const {mass:m,speeds:u,height,fill,depths:d}=p.liquid!;
+  const {mass:m,velocities:u,height,fill,depths:d}=p.liquid!;
   const n=d.length,v=p.velocity.x;
   const momentum=p.mass*v+m*u.reduce((s,x)=>s+x,0)/n;
   const head=height*fill;
@@ -120,8 +120,24 @@ test("a jolt followed immediately by a fill only accelerates the water already a
     expect(b.center).toEqual(a.center);
     expect(b.mass).toBeCloseTo(.2+next*.06,6);
     expect(budget(b).momentum-budget(a).momentum).toBeCloseTo(.06*(next-a.liquid!.fill)*a.velocity.x,6);
-    if(!next||next===1)expect(b.liquid!.speeds.every(u=>u===0)).toBe(true);
+    if(!next||next===1)expect(b.liquid!.velocities.every(u=>u===0)).toBe(true);
   }
+  r.view.dispose();
+});
+
+test("detaching a sloshing tank removes the payload through the moving port",async()=>{
+  const c=item("loaded"),r=rig([c]),push=events<Impulse>();
+  r.view.attach(impulse(c,push));
+  const load=r.view.attach(liquid(c,{fill:.72}));
+  await initialize();
+  push.emit({x:.035,y:0});r.advance(12);
+  const p=r.pose(c);
+  expect(Math.abs(centroid(p))).toBeGreaterThan(.002);
+  load.detach();r.turn(0);
+  const released=r.pose(c);
+  expect(released.liquid).toBeUndefined();
+  expect(released.velocity.x).not.toBeCloseTo(p.velocity.x,4);
+  expect(released.velocity.x*released.mass+p.velocity.x*p.liquid!.mass).toBeCloseTo(.035,6);
   r.view.dispose();
 });
 

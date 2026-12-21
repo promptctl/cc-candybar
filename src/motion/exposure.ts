@@ -1,5 +1,6 @@
 import {
   difference,
+  dot,
   metres,
   pixelsPerMetre,
   rotate,
@@ -74,9 +75,7 @@ export function drag(
   normal?: Point,
 ) {
   const u = difference(air.velocity, speed);
-  const incident = normal
-    ? Math.max(0, -u.x * normal.x - u.y * normal.y)
-    : Math.hypot(u.x, u.y);
+  const incident = normal ? Math.max(0, -dot(u, normal)) : Math.hypot(u.x, u.y);
   const k = 0.5 * air.density * coefficient * area * incident;
   const force = scale(u, k);
   grid.exchange(air, force, k);

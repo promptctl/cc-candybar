@@ -1,6 +1,6 @@
 import { displayWake } from "../render/animation-scheduler.js";
 import { frameDeadline } from "../render/frame-deadline.js";
-import { bind, type Behavior } from "./behavior.js";
+import { bind, type Active, type Behavior } from "./behavior.js";
 import type { Drawing, Hand, LayoutHost, Presenter, Sample } from "./host.js";
 import {
   type Control,
@@ -78,7 +78,7 @@ function pictureOf(world: Mechanics) {
       normalTotal: part.normalTotal,
       lastContact: part.lastContact,
       airLoad: part.airLoad,
-      liquid: part.tank?.snapshot(),
+      liquid: part.liquid,
     };
     drawings.set(control, {
       content: part.content,
@@ -334,16 +334,17 @@ export function mount(
       throw Error("The view has ended");
     // [LAW:single-enforcer] The binding reserves a property even while
     // its control has no slot. Distinct views own distinct reservations.
-    const claim = recipe.claim;
-    if (claim)
+    const writer = "property" in recipe ? recipe : undefined;
+    if (writer)
       for (const { recipe: other } of bindings)
         if (
-          other.claim?.control === claim.control &&
-          other.claim.property === claim.property
+          "property" in other &&
+          other.controls[0] === writer.controls[0] &&
+          other.property === writer.property
         )
-          throw new AttachmentConflict(claim.control, claim.property);
+          throw new AttachmentConflict(writer.controls[0], writer.property);
     const participation = state<Participation>("waiting");
-    let stop: Dispose | undefined;
+    let active: Active | undefined;
     // [LAW:one-source-of-truth] Record the command after catch-up on the
     // simulation clock. A pending view has yet to take its first step.
     let requestedAt = 0;
@@ -354,40 +355,41 @@ export function mount(
       recipe,
       state: participation.read,
       activate(world) {
-        if (stop) {
-          // [LAW:one-source-of-truth] A layout subscription can run first.
-          // Accept content and its physical reading in the same picture.
-          if (claim && claim.sync(world.parts.get(claim.control)!))
-            disturb(world, now());
-          return;
+        const starting = !active;
+        if (!active) {
+          const sites = recipe.controls
+            .map((c) => world.parts.get(c))
+            .filter((p): p is Part => !!p && p.presence !== "exiting");
+          if (sites.length !== recipe.controls.length) return;
+          active = recipe[bind](sites, change, world.air);
+          participation.set("active");
         }
-        const sites = recipe.controls
-          .map((c) => world.parts.get(c))
-          .filter((p): p is Part => !!p && p.presence !== "exiting");
-        if (sites.length !== recipe.controls.length) return;
-        stop = recipe[bind](sites, change, world.air);
-        participation.set("active");
-        disturb(world, now());
+        // [LAW:one-source-of-truth] Initial binding, refit and input
+        // invalidation all read the same value before publishing.
+        if (active.refresh?.() || starting) disturb(world, now());
       },
       deactivate() {
-        if (!stop) return;
-        stop();
-        stop = undefined;
+        if (!active) return;
+        active.stop();
+        active = undefined;
         participation.set("waiting");
       },
       detach() {
         if (!bindings.delete(handle)) return;
         const owner = phase();
-        if ("world" in owner && (stop || claim)) {
+        // [LAW:composability] A short exit drops only the subscription.
+        // Detach releases even a retained property. On close the world
+        // itself is leaving and only the subscription needs cleanup.
+        if ("world" in owner && (active || writer)) {
           change(() => {
-            stop?.();
-            if (claim) {
-              const site = owner.world.parts.get(claim.control);
-              if (site) claim.clear(site);
+            active?.stop();
+            if (writer) {
+              const site = owner.world.parts.get(writer.controls[0]);
+              if (site) writer.clear(site);
             }
           });
-        } else stop?.();
-        stop = undefined;
+        } else active?.stop();
+        active = undefined;
         if (
           hand &&
           "world" in owner &&

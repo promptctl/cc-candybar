@@ -33,35 +33,36 @@ function placeInk(button: HTMLButtonElement, slot: Slot) {
     top: -oy + "px",
     transformOrigin: ox + "px " + oy + "px",
   });
+  const panes = slot.spans.map((b) => {
+    const run = button.ownerDocument.createElement("span");
+    run.dataset.motionRun = "";
+    run.textContent = b.text;
+    run.style.cssText =
+      "position:absolute;box-sizing:border-box;display:grid;place-content:center;white-space:pre;overflow:hidden;pointer-events:auto;isolation:isolate";
+    Object.assign(run.style, {
+      left: b.x - x + "px",
+      top: b.y - y + "px",
+      width: b.width + "px",
+      height: b.height + "px",
+    });
+    return { run, span: b };
+  });
+  button.replaceChildren(...panes.map((p) => p.run));
+  let previous: LiquidSample | undefined;
   const gauges: HTMLElement[] = [];
-  button.replaceChildren(
-    ...slot.spans.map((b) => {
-      const run = button.ownerDocument.createElement("span");
-      run.dataset.motionRun = "";
-      run.textContent = b.text;
-      run.style.cssText =
-        "position:absolute;box-sizing:border-box;display:grid;place-content:center;white-space:pre;overflow:hidden;pointer-events:auto;isolation:isolate";
-      Object.assign(run.style, {
-        left: b.x - x + "px",
-        top: b.y - y + "px",
-        width: b.width + "px",
-        height: b.height + "px",
-      });
-      return run;
-    }),
-  );
   // [LAW:one-source-of-truth] The spans are windows into one tank.
   // The gauge sits inside the existing clip, underneath live text.
   return {
     slot,
     paint(water?: LiquidSample) {
+      if (previous === water) return;
+      previous = water;
       if (!water) {
         while (gauges.length) gauges.pop()!.remove();
         return;
       }
       if (!gauges.length)
-        slot.spans.forEach((span, index) => {
-          const run = button.children[index]!;
+        panes.forEach(({ span, run }) => {
           const ink = button.ownerDocument.createElement("i");
           ink.dataset.motionLiquid = "";
           ink.setAttribute("aria-hidden", "true");
@@ -82,7 +83,7 @@ function placeInk(button: HTMLButtonElement, slot: Slot) {
   };
 }
 
-// [LAW:effects-at-boundaries] Linear interpolation between column
+// [LAW:one-source-of-truth] Linear interpolation between column
 // centers and constant half cells at the walls preserve the plotted area.
 function surface({ depths, height }: LiquidSample) {
   const y = (i: number) => (1 - depths[i]! / height) * 100 + "%";

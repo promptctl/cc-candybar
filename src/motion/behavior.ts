@@ -16,19 +16,44 @@ import type { Part } from "./rigid.js";
 // mount can resolve a recipe to live bodies and its own dated inputs.
 export const bind = Symbol("bind");
 type Change = (apply: () => void) => void;
-export interface Behavior {
+type Fields = Pick<Atmosphere, "flow" | "expose" | "emitter">;
+export interface Active {
+  stop: Dispose;
+  refresh?: () => boolean;
+}
+interface Recipe {
+  [bind](sites: readonly Part[], change: Change, air: Fields): Active;
+}
+// [LAW:types-are-the-program] A writer reserves its one and only
+// recipient. Both roles bind to exactly the sites requested.
+interface Writer extends Recipe {
+  readonly controls: readonly [Control];
+  readonly property: symbol;
+  clear(site: Part): void;
+}
+interface Contribution extends Recipe {
   readonly controls: readonly Control[];
-  readonly claim?: {
-    readonly control: Control;
-    readonly property: symbol;
-    sync(site: Part): boolean;
-    clear(site: Part): void;
+}
+export type Behavior = Contribution | Writer;
+
+function writer<T>(
+  control: Control,
+  property: symbol,
+  input: Input<T>,
+  install: (site: Part) => (read: T) => boolean,
+  clear: (site: Part) => void,
+): Writer {
+  const values = source(input);
+  return {
+    controls: [control],
+    property,
+    clear,
+    [bind](sites, change) {
+      const assign = install(sites[0]!);
+      const refresh = () => assign(values.get());
+      return { refresh, stop: values.subscribe(() => change(refresh)) };
+    },
   };
-  [bind](
-    sites: readonly Part[],
-    change: Change,
-    air: Pick<Atmosphere, "flow" | "expose" | "emitter">,
-  ): Dispose;
 }
 
 function on(
@@ -37,7 +62,7 @@ function on(
 ): Behavior {
   return {
     controls: [part],
-    [bind]: (sites, change) => install(sites[0]!, change),
+    [bind]: (sites, change) => ({ stop: install(sites[0]!, change) }),
   };
 }
 
@@ -54,22 +79,16 @@ export function liquid(
   { fill, breadth = 0.004 }: { fill: Input<number>; breadth?: number },
 ): Behavior {
   const full = capacity(breadth, part.mass);
-  const level = source(typeof fill === "number" ? fraction(fill) : fill);
-  const sync = (site: Part) => site.fill(full, fraction(level.get()));
-  return {
-    ...on(part, (site, change) => {
-      sync(site);
-      // [LAW:composability] Losing the slot releases the input. The
-      // physical contents belong to this vessel until retirement or detach.
-      return level.subscribe(() => change(() => sync(site)));
-    }),
-    claim: {
-      control: part,
-      property: fillLevel,
-      sync,
-      clear: (site) => site.unload(),
+  return writer(
+    part,
+    fillLevel,
+    typeof fill === "number" ? fraction(fill) : fill,
+    (site) => {
+      const supply = site.carry(full);
+      return (value) => supply(fraction(value));
     },
-  };
+    (site) => site.unload(),
+  );
 }
 
 function resistance(value: number) {
@@ -156,9 +175,11 @@ export function particles(
           ),
         );
       });
-      return () => {
-        stop();
-        emitter.detach();
+      return {
+        stop: () => {
+          stop();
+          emitter.detach();
+        },
       };
     },
   };
@@ -179,9 +200,11 @@ export function flow(
   return {
     controls: site.controls,
     [bind](_, change, air) {
-      return livePoint(force, change, (read) =>
-        air.flow(field, { ...placement, force: read }),
-      );
+      return {
+        stop: livePoint(force, change, (read) =>
+          air.flow(field, { ...placement, force: read }),
+        ),
+      };
     },
   };
 }
@@ -195,7 +218,9 @@ export function airDrag(
     throw new RangeError("Expected non-negative drag coefficient");
   return {
     controls: [part],
-    [bind]: (_, __, air) => air.expose(field, { control: part, coefficient }),
+    [bind]: (_, __, air) => ({
+      stop: air.expose(field, { control: part, coefficient }),
+    }),
   };
 }
 
@@ -222,7 +247,7 @@ export function link(a: Control, b: Control): Behavior {
   return {
     controls: [a, b],
     [bind](sites) {
-      return sites[0]!.joints.link(sites[0]!, sites[1]!);
+      return { stop: sites[0]!.joints.link(sites[0]!, sites[1]!) };
     },
   };
 }

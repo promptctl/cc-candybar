@@ -61,6 +61,7 @@ export const difference = (a: Point, b: Point): Point => ({
   x: a.x - b.x,
   y: a.y - b.y,
 });
+export const dot = (a: Point, b: Point) => a.x * b.x + a.y * b.y;
 export function rotate(p: Point, angle: number): Point {
   const c = Math.cos(angle),
     s = Math.sin(angle);
