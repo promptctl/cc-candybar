@@ -2,24 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1216",
-      "ref": "refs/pull/1216/merge",
-      "sha": "6414a2c313e598503b45470b341afe43a61adf82",
-      "timestamp": "2026-12-21T16:23:32.300Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "60d555b5a71cc1f5ca141ce4ed6fc7b2f3af3e9b",
+      "timestamp": "2026-12-21T16:28:20.699Z",
       "commits": [
         {
-          "sha": "6414a2c313e598503b45470b341afe43a61adf82",
+          "sha": "60d555b5a71cc1f5ca141ce4ed6fc7b2f3af3e9b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T09:21:36-07:00",
-          "message": "Merge 4069276d8426c4ded7e1129da1ed9eaf641682ee into 5c63c6b6f522998ebd91cd1f2b489234a4aac360\n"
-        },
-        {
-          "sha": "4069276d8426c4ded7e1129da1ed9eaf641682ee",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T09:21:19-07:00",
-          "message": "test(renderer): preserve payload exports in the named renderer fixture\n"
+          "timestamp": "2026-12-21T09:26:37-07:00",
+          "message": "test(renderer): preserve payload exports in the named renderer fixture (#1216)"
         }
       ]
     },
@@ -42,21 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T09:13:34-07:00",
           "message": "docs(motion): design physical behavior for live controls in two layouts\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "5c63c6b6f522998ebd91cd1f2b489234a4aac360",
-      "timestamp": "2026-12-21T14:46:23.194Z",
-      "commits": [
-        {
-          "sha": "5c63c6b6f522998ebd91cd1f2b489234a4aac360",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T07:43:26-07:00",
-          "message": "fix(renderer): a session whose agent shows no statusline draws on the tmux pane (#1214)\n\n* fix(renderer): a session whose agent shows no statusline draws on the tmux pane\n\nA feeder runs the statusline client and discards what it prints, so a\nMuse session on the default `native` renderer was drawn and shown\nnowhere. Whether an agent shows its statusline is now read off its\ndefinition (`client.kind`), and each renderer states whether it draws\nin or over that statusline (native, juiced, web) or in a pane of its\nown (tmux).\n\nThe lane a session declares is the setting's preference met by what\nits agent can draw on: a relayed session declares the tmux pane\nwhatever `globals.renderer` says. The setting itself keeps the\npreference, so a renderer picked for Claude Code sessions stays theirs\nand a relayed session counts no draft. The picker says why native,\njuiced and web cannot be chosen for such a session, the readout beside\nit follows the lane that draws, `--help` says what such a session draws\non, and the render event records whether the statusline is shown.\n\nThe Muse process test now draws its bar under the default config.\n\n* fix(renderer): declare a session's lane by its agent's statusline alone, read once per session\n\nThe lane declaration read the statusline fact off the session's sighting,\nwhich every request replaces, so every statusline tick of any session\nwoke it. The fact is the agent's and never changes, so the session source\nderives it as its own computed. The payload golden carries the two new\ndisplay facts.\n\n* fix(renderer): derive a session's declared lane once, and name its renderer in the payload by it\n\nThe payload's displays.renderer was derived from the level-cut globals while\nthe lane was declared from the whole bar's, so a view at one level read out a\nrenderer other than the one drawing. The session source now derives the lane\nonce; the draw, the host's surface and the payload read it.\n\nAlso: the help's list of statusline renderers joins through Intl.ListFormat,\nthe menu-path law marker sits over its constant again, the renderer table's\nrow type is the constructor's, and the protocol check reads renderer names by\nkey rather than by the constructor's spelling.\n\n* fix(menu): a session whose agent shows no statusline offers no renderer pick\n\nThe renderer setting is shared by every agent's sessions and decides nothing\nfor a session whose agent shows no statusline, which draws on the tmux pane\nwhatever it prefers. Its picks there acted only on the other agents' sessions.\nThe control is now gated there, through the menu's one control gate, and says\nwhy; the per-row statusline reason it replaces is gone.\n\nThe payload names the renderer a session's lane is declared for as\ndisplays.declaredRenderer, so it is not read as the renderer drawing. The\nhost's lane check takes one path through the session source's rule.\n\n* refactor(agents): read whether an agent shows its statusline over every relation kind"
         }
       ]
     }
