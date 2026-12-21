@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "303ec0ca3acac389880b00a56e8dfa7e3dd29d30",
+      "timestamp": "2026-12-21T11:29:52.329Z",
+      "commits": [
+        {
+          "sha": "303ec0ca3acac389880b00a56e8dfa7e3dd29d30",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-21T11:27:38Z",
+          "message": "chore(release): set `package.json` to 1.307.1\n\n## [1.307.1](https://github.com/promptctl/cc-candybar/compare/v1.307.0...v1.307.1) (2026-12-21)\n\n### Bug Fixes\n\n* **webkit:** keep panels alive and reduce waits on statusline polls ([#1208](https://github.com/promptctl/cc-candybar/issues/1208)) ([fb4b520](https://github.com/promptctl/cc-candybar/commit/fb4b520fed642e4196dda07783305fe98dc67c96))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1211",
       "ref": "refs/pull/1211/merge",
       "sha": "b4f16ea5e3a0c77a73c1c48b7e5ce6db67ae6d81",
@@ -56,21 +71,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T04:14:46-07:00",
           "message": "fix(webkit): allow embedded WebAssembly in the statusline without JavaScript eval\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "fb4b520fed642e4196dda07783305fe98dc67c96",
-      "timestamp": "2026-12-21T11:20:00.651Z",
-      "commits": [
-        {
-          "sha": "fb4b520fed642e4196dda07783305fe98dc67c96",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:18:21-07:00",
-          "message": "fix(webkit): keep panels alive and reduce waits on statusline polls (#1208)\n\n* fix(webkit): place deferred panels before they have a window number\n\n* perf(webkit): read the next turn after submitting the socket line\n\n* perf(daemon): share fresh foreground checks across simultaneous pane reports\n\n* docs: distinguish fewer process launches from successful live polls\n\n* docs: publish the WebKit measurements linked from the architecture guide"
         }
       ]
     },
