@@ -34,6 +34,7 @@ interface Report {
   // The ink canvas before any move, then the two moves: to ratio 2, then to 3.
   ratio: { before: Box; moves: [toTwo: Move, toThree: Move] };
   placed: { scrolled: Placement; bottom: Placement };
+  spareMenuSuppressed: boolean;
 }
 
 // [LAW:one-source-of-truth] The bar's own box is its rows at the cell height, so
@@ -80,6 +81,8 @@ describeChrome("The window page's engine", () => {
     expect(report.placed.scrolled.copy).toEqual(report.placed.scrolled.bar);
     expect(report.placed.bottom.bar[1]).toBeGreaterThan(0);
     expect(report.placed.bottom.copy).toEqual(report.placed.bottom.bar);
+    // A press in the spare rows above the bar gets no page menu from WebKit.
+    expect(report.spareMenuSuppressed).toBe(true);
     // A move to another display ratio repaints the bar at that ratio. The second
     // move repaints too, so the query was re-armed for the ratio the first set.
     // Doubled and tripled sizes say nothing unless the bar had ink to scale.

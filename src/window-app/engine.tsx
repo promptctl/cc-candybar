@@ -391,7 +391,9 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         },
         on,
       );
-      bar.addEventListener(
+      // [LAW:single-enforcer] The spare rows above the bar lie outside it, so the
+      // page suppresses its own menu everywhere, not only over the bar.
+      doc.addEventListener(
         "contextmenu",
         (event) => event.preventDefault(),
         on,

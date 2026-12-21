@@ -288,6 +288,11 @@ async function measure(): Promise<string> {
   await until("the bar to repaint at two rows", () => requests.length > requestsBeforeShort);
   await nextFrame();
   const bottomPlacement = placed();
+  // [LAW:single-enforcer] A press in the spare rows above the bar is the page's
+  // press, so the page suppresses its own menu there, as it does over the bar.
+  const menu = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 8, clientY: 8 });
+  need(doc.elementFromPoint(8, 8), "spare row").dispatchEvent(menu);
+  const spareMenuSuppressed = menu.defaultPrevented;
 
   // [LAW:dataflow-not-control-flow] Each move runs the same steps; only the ratio it
   // moves to differs. The second move repaints only if the first re-armed the query.
@@ -313,6 +318,7 @@ async function measure(): Promise<string> {
     resize,
     content,
     placed: { scrolled: scrolledPlacement, bottom: bottomPlacement },
+    spareMenuSuppressed,
     ratio: { before: inkBefore, moves },
   });
 }
