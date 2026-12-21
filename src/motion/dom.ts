@@ -10,6 +10,7 @@ import { localSpace } from "./coordinates.js";
 import { windPlot } from "./air-ink.js";
 import { drawGuides } from "./guides.js";
 import { gestures } from "./gestures.js";
+import type { LiquidSample } from "./liquid.js";
 import type { LayoutHost } from "./host.js";
 
 type Measure = (entries: readonly Entry[], seconds: number) => SlotFit;
@@ -32,21 +33,74 @@ function placeInk(button: HTMLButtonElement, slot: Slot) {
     top: -oy + "px",
     transformOrigin: ox + "px " + oy + "px",
   });
-  button.replaceChildren(
-    ...slot.spans.map((b) => {
-      const run = button.ownerDocument.createElement("span");
-      run.dataset.motionRun = "";
-      run.textContent = b.text;
-      run.style.cssText =
-        "position:absolute;box-sizing:border-box;display:grid;place-content:center;white-space:pre;overflow:hidden;pointer-events:auto";
-      Object.assign(run.style, {
-        left: b.x - x + "px",
-        top: b.y - y + "px",
-        width: b.width + "px",
-        height: b.height + "px",
-      });
-      return run;
-    }),
+  const panes = slot.spans.map((b) => {
+    const run = button.ownerDocument.createElement("span");
+    run.dataset.motionRun = "";
+    run.textContent = b.text;
+    run.style.cssText =
+      "position:absolute;box-sizing:border-box;display:grid;place-content:center;white-space:pre;overflow:hidden;pointer-events:auto;isolation:isolate";
+    Object.assign(run.style, {
+      left: b.x - x + "px",
+      top: b.y - y + "px",
+      width: b.width + "px",
+      height: b.height + "px",
+    });
+    return { run, span: b };
+  });
+  button.replaceChildren(...panes.map((p) => p.run));
+  let previous: LiquidSample | undefined;
+  const gauges: HTMLElement[] = [];
+  // [LAW:one-source-of-truth] The spans are windows into one tank.
+  // The gauge sits inside the existing clip, underneath live text.
+  return {
+    slot,
+    paint(water?: LiquidSample) {
+      if (previous === water) return;
+      previous = water;
+      if (!water) {
+        while (gauges.length) gauges.pop()!.remove();
+        return;
+      }
+      if (!gauges.length)
+        panes.forEach(({ span, run }) => {
+          const ink = button.ownerDocument.createElement("i");
+          ink.dataset.motionLiquid = "";
+          ink.setAttribute("aria-hidden", "true");
+          ink.style.cssText =
+            "position:absolute;z-index:-1;pointer-events:none;background:var(--motion-liquid,oklch(80% 0.12 205))";
+          Object.assign(ink.style, {
+            left: x - span.x + "px",
+            top: y - span.y + "px",
+            width: width + "px",
+            height: height + "px",
+          });
+          run.append(ink);
+          gauges.push(ink);
+        });
+      const shape = surface(water);
+      for (const ink of gauges) {
+        ink.style.clipPath = shape;
+        ink.style.transform = water.floor === "top" ? "scaleY(-1)" : "";
+      }
+    },
+  };
+}
+
+// [LAW:one-source-of-truth] Linear interpolation between column
+// centers and constant half cells at the walls preserve the plotted area.
+function surface({ depths, height }: LiquidSample) {
+  const y = (i: number) => (1 - depths[i]! / height) * 100 + "%";
+  const right = depths.length - 1;
+  return (
+    "polygon(0% 100%,0% " +
+    y(0) +
+    "," +
+    depths
+      .map((_, i) => ((i + 0.5) * 100) / depths.length + "% " + y(i))
+      .join(",") +
+    ",100% " +
+    y(right) +
+    ",100% 100%)"
   );
 }
 
@@ -75,7 +129,10 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
         active ? observer.observe(node) : observer.unobserve(node),
       );
       const buttons = new Map<Control, HTMLButtonElement>();
-      const shown = new WeakMap<HTMLButtonElement, Slot>();
+      const shown = new WeakMap<
+        HTMLButtonElement,
+        ReturnType<typeof placeInk>
+      >();
       const guides = drawGuides(stage);
       const plot = windPlot(stage);
       const handler = gestures(stage, buttons, input);
@@ -117,12 +174,14 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
             if (previous.nextElementSibling !== node)
               stage.insertBefore(node, previous.nextElementSibling);
             previous = node;
-            if (shown.get(node) !== draw.slot) {
-              placeInk(node, draw.slot);
+            let ink = shown.get(node);
+            if (ink?.slot !== draw.slot) {
+              ink = placeInk(node, draw.slot);
               node.className = draw.content.className ?? "";
               node.setAttribute("aria-label", draw.content.label);
-              shown.set(node, draw.slot);
+              shown.set(node, ink);
             }
+            ink.paint(draw.pose.liquid);
             const exiting = draw.pose.presence === "exiting";
             node.disabled = exiting;
             node.inert = exiting;

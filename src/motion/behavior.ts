@@ -9,29 +9,81 @@ import type { Point } from "./geometry.js";
 import { fixed, hinge, slide, type Support } from "./constraints.js";
 import type { Atmosphere, Medium } from "./air.js";
 import { readBurst, type Launch } from "./particles.js";
+import { capacity, fraction, fillLevel } from "./liquid.js";
 import type { Part } from "./rigid.js";
 
 // [LAW:locality-or-seam] Behavior construction names placements. Only the
 // mount can resolve a recipe to live bodies and its own dated inputs.
 export const bind = Symbol("bind");
 type Change = (apply: () => void) => void;
-export interface Behavior {
+type Fields = Pick<Atmosphere, "flow" | "expose" | "emitter">;
+type Installation = [sites: readonly Part[], change: Change, air: Fields];
+interface Subscription {
+  kind: "contribution";
+  stop: Dispose;
+}
+interface Assignment {
+  kind: "writer";
+  stop: Dispose;
+  refresh(): boolean;
+}
+export type Active = Subscription | Assignment;
+
+// [LAW:types-are-the-program] The recipe and its live binding have the
+// same role. A writer must refresh the reserved property at every refit.
+interface Recipe<T extends Active> {
+  readonly kind: T["kind"];
   readonly controls: readonly Control[];
-  [bind](
-    sites: readonly Part[],
-    change: Change,
-    air: Pick<Atmosphere, "flow" | "expose" | "emitter">,
-  ): Dispose;
+  [bind](...args: Installation): T;
+}
+interface Writer extends Recipe<Assignment> {
+  readonly controls: readonly [Control];
+  readonly property: symbol;
+  clear(site: Part): void;
+}
+export type Behavior = Recipe<Subscription> | Writer;
+
+function contribution(
+  controls: readonly Control[],
+  install: (...args: Installation) => Dispose,
+): Behavior {
+  return {
+    kind: "contribution",
+    controls,
+    [bind]: (...args) => ({ kind: "contribution", stop: install(...args) }),
+  };
+}
+
+function writer<T>(
+  control: Control,
+  property: symbol,
+  input: Input<T>,
+  install: (site: Part) => (read: T) => boolean,
+  clear: (site: Part) => void,
+): Writer {
+  const values = source(input);
+  return {
+    kind: "writer",
+    controls: [control],
+    property,
+    clear,
+    [bind](sites, change) {
+      const assign = install(sites[0]!);
+      const refresh = () => assign(values.get());
+      return {
+        kind: "writer",
+        refresh,
+        stop: values.subscribe(() => change(refresh)),
+      };
+    },
+  };
 }
 
 function on(
   part: Control,
   install: (site: Part, change: Change) => Dispose,
 ): Behavior {
-  return {
-    controls: [part],
-    [bind]: (sites, change) => install(sites[0]!, change),
-  };
+  return contribution([part], (sites, change) => install(sites[0]!, change));
 }
 
 // [LAW:parse-dont-validate] Check fixed parameters when the author builds
@@ -40,6 +92,23 @@ export function follow(part: Control, { frequency = 2.1 } = {}) {
   if (!Number.isFinite(frequency) || frequency <= 0)
     throw new RangeError("Expected a positive spring frequency in Hz");
   return on(part, (site) => site.follow(frequency));
+}
+
+export function liquid(
+  part: Control,
+  { fill, breadth = 0.004 }: { fill: Input<number>; breadth?: number },
+): Behavior {
+  const full = capacity(breadth, part.mass);
+  return writer(
+    part,
+    fillLevel,
+    typeof fill === "number" ? fraction(fill) : fill,
+    (site) => {
+      const supply = site.carry(full);
+      return (value) => supply(fraction(value));
+    },
+    (site) => site.unload(),
+  );
 }
 
 function resistance(value: number) {
@@ -109,29 +178,26 @@ export function particles(
   }: { air: Medium; bursts: Pick<Events<readonly Launch[]>, "subscribe"> },
 ): Behavior {
   const site = nozzle(origin);
-  return {
-    controls: site.controls,
-    [bind](sites, change, fields) {
-      const emitter = fields.emitter(air);
-      const stop = bursts.subscribe((items) => {
-        const snapshot = readBurst(items);
-        // [LAW:no-ambient-temporal-coupling] Read one nozzle pose after
-        // catch-up. A mixed burst always shares one physical instant.
-        change(() =>
-          emitter.emit(
-            site.kind === "fixed"
-              ? { center: site.at, angle: 0, velocity: { x: 0, y: 0 }, spin: 0 }
-              : sites[0]!.state(),
-            snapshot,
-          ),
-        );
-      });
-      return () => {
-        stop();
-        emitter.detach();
-      };
-    },
-  };
+  return contribution(site.controls, (sites, change, fields) => {
+    const emitter = fields.emitter(air);
+    const stop = bursts.subscribe((items) => {
+      const snapshot = readBurst(items);
+      // [LAW:no-ambient-temporal-coupling] Read one nozzle pose after
+      // catch-up. A mixed burst always shares one physical instant.
+      change(() =>
+        emitter.emit(
+          site.kind === "fixed"
+            ? { center: site.at, angle: 0, velocity: { x: 0, y: 0 }, spin: 0 }
+            : sites[0]!.state(),
+          snapshot,
+        ),
+      );
+    });
+    return () => {
+      stop();
+      emitter.detach();
+    };
+  });
 }
 
 export function flow(
@@ -146,14 +212,11 @@ export function flow(
       ? { origin: site.origin, offset }
       : { at: position({ x: site.at.x + offset.x, y: site.at.y + offset.y }) };
   const force = options.force ?? { x: 0.06, y: 0 };
-  return {
-    controls: site.controls,
-    [bind](_, change, air) {
-      return livePoint(force, change, (read) =>
-        air.flow(field, { ...placement, force: read }),
-      );
-    },
-  };
+  return contribution(site.controls, (_, change, air) =>
+    livePoint(force, change, (read) =>
+      air.flow(field, { ...placement, force: read }),
+    ),
+  );
 }
 
 export function airDrag(
@@ -163,10 +226,9 @@ export function airDrag(
 ): Behavior {
   if (!Number.isFinite(coefficient) || coefficient < 0)
     throw new RangeError("Expected non-negative drag coefficient");
-  return {
-    controls: [part],
-    [bind]: (_, __, air) => air.expose(field, { control: part, coefficient }),
-  };
+  return contribution([part], (_, __, air) =>
+    air.expose(field, { control: part, coefficient }),
+  );
 }
 
 export function pin(part: Control, options: { offset?: Input<Point> } = {}) {
@@ -189,12 +251,9 @@ export function pivot(
 
 export function link(a: Control, b: Control): Behavior {
   if (a === b) throw Error("A link needs two distinct placements");
-  return {
-    controls: [a, b],
-    [bind](sites) {
-      return sites[0]!.joints.link(sites[0]!, sites[1]!);
-    },
-  };
+  return contribution([a, b], (sites) =>
+    sites[0]!.joints.link(sites[0]!, sites[1]!),
+  );
 }
 export const solid = (part: Control) => on(part, (site) => site.solid());
 export const draggable = (part: Control) =>
@@ -214,6 +273,6 @@ export const impulse = (
     pushes.subscribe(({ x, y }) => {
       if (!Number.isFinite(x) || !Number.isFinite(y))
         throw new RangeError("Expected a finite impulse in N·s");
-      change(() => site.body.applyImpulse({ x, y }, true));
+      change(() => site.push({ x, y }));
     }),
   );

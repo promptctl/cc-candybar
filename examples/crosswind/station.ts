@@ -1,7 +1,7 @@
 import { observable, runInAction } from "mobx";
 import {
   airDrag, flow, medium, action, control, draggable, events, follow, impulse, link, mount, pin,
-  particles, pivot, rail, solid, value, type Launch, type Attachment, type Control, type Impulse, type LayoutHost
+  particles, liquid, pivot, rail, solid, value, type Launch, type Attachment, type Control, type Impulse, type LayoutHost
 } from "@promptctl/motion";
 import { fromMobx } from "@promptctl/motion/mobx";
 import {tracers,pairsPerRelease} from "./tracers.js";
@@ -19,6 +19,8 @@ export function station() {
   const last=value("A17 ready for transfer");
   const pushes=events<Impulse>();
   const outlets=new Set<ReturnType<typeof events<readonly Launch[]>>>();
+  const filled=fromMobx(()=>sample.fill);
+  const level=fromMobx(()=>filled.get()/100);
   const travel=fromMobx(()=>sample.travel);
   const fin=fromMobx(()=>sample.fin);
   const lift=fromMobx(()=>({x:.0005*sample.fan,y:-.001*sample.fan}));
@@ -34,7 +36,7 @@ export function station() {
   const shuttle=control(fromMobx(()=>{
     const home=sample.travel==="home";
     return {
-      label:"A17 · "+String(sample.fill).padStart(2,"0")+"% · "+(home?"Send   ":"Inspect"),
+      label:"A17 · "+String(sample.fill).padStart(3,"\u2007")+"% · "+(home?"Send   ":"Inspect"),
       className:"sample",action:home?send:inspect
     };
   }));
@@ -71,6 +73,7 @@ export function station() {
     view.attach(follow(tag));
     view.attach(rail(shuttle,{axis:"x",resistance:.24}));
     view.attach(solid(shuttle));
+    view.attach(liquid(shuttle,{fill:level}));
     view.attach(solid(stop));
     const outlet=events<readonly Launch[]>();
     outlets.add(outlet);
@@ -154,7 +157,7 @@ export function station() {
     setFan(force:number){runInAction(()=>{sample.fan=force;});},
     crossflow(){runInAction(()=>{sample.side=!sample.side;});},
     setVane(mode:Fin){runInAction(()=>{sample.fin=mode;});},
-    filled:fromMobx(()=>sample.fill),position:fromMobx(()=>sample.position),
+    filled,position:fromMobx(()=>sample.position),
     fill(percent:number){runInAction(()=>{sample.fill=percent;});},
     moveStop(mm:number){runInAction(()=>{sample.position=mm;});},
     setStop(kind:Receiver){runInAction(()=>{sample.receiver=kind;});},

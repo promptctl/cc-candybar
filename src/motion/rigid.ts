@@ -12,6 +12,7 @@ import {
 } from "./geometry.js";
 import {
   combinedLoad,
+  restitution,
   subdivisions,
   type Spring,
   type Load,
@@ -20,6 +21,13 @@ import {
   type BodyState,
 } from "./loads.js";
 import type { Control, ControlContent } from "./inputs.js";
+import {
+  tank,
+  tankAxis,
+  type Tank,
+  type Capacity,
+  type Fraction,
+} from "./liquid.js";
 import { Atmosphere } from "./air.js";
 import { Constraints } from "./constraints.js";
 import { stepSeconds } from "./time.js";
@@ -33,6 +41,7 @@ export function initialize() {
 }
 
 const exitSeconds = 0.18;
+const restSpeed = 0.45 / pixelsPerMetre;
 
 export class Part {
   readonly body: R.RigidBody;
@@ -106,7 +115,7 @@ export class Part {
         R.ColliderDesc.cuboid(b.width / 2, b.height / 2)
           .setTranslation(b.x + b.width / 2, b.y + b.height / 2)
           .setMass((this.control.mass * b.width * b.height) / total)
-          .setRestitution(0.28)
+          .setRestitution(restitution)
           .setSensor(!this.contact),
         this.body,
       );
@@ -198,6 +207,61 @@ export class Part {
     });
   }
 
+  private contents?: Tank;
+
+  get liquid() {
+    return this.contents?.snapshot(this.body.rotation());
+  }
+  get surface(): Tank["surface"] {
+    return this.contents?.surface;
+  }
+
+  // [LAW:single-enforcer] A drain, fill and complete detachment all use
+  // the same center port. Keep dry colliders and return displaced flow
+  // momentum once. A later push on this turn sees the new mass.
+  private replace(next?: Tank) {
+    const reaction =
+      (this.surface?.momentum ?? 0) - (next?.surface?.momentum ?? 0);
+    this.contents = next;
+    this.body.setAdditionalMass(next?.mass ?? 0, true);
+    this.body.recomputeMassPropertiesFromColliders();
+    if (reaction !== 0)
+      this.body.applyImpulse(
+        scale(tankAxis(this.body.rotation()), reaction),
+        true,
+      );
+  }
+
+  carry(full: Capacity) {
+    return (level: Fraction) => {
+      if (this.contents?.fill === level) return false;
+      this.replace(tank(full, level, this.liquid));
+      return true;
+    };
+  }
+
+  unload() {
+    this.replace();
+  }
+
+  push(impulse: Point) {
+    const surface = this.surface;
+    this.body.applyImpulse(
+      surface ? surface.push(this.state(), impulse) : impulse,
+      true,
+    );
+  }
+
+  react(dt: number, before: BodyState) {
+    const surface = this.surface;
+    if (!surface) return true;
+    const { impulse, peak } = surface.advance(dt, before, this.state());
+    // [LAW:carrying-cost] A resting liquid need not wake Rapier.
+    if (impulse.x !== 0 || impulse.y !== 0)
+      this.body.applyImpulse(impulse, true);
+    return peak < restSpeed;
+  }
+
   airLoad: Load = noLoad;
 
   apply(state: BodyState, dt: number, air: Load) {
@@ -249,7 +313,7 @@ export class Part {
       spin = this.body.angvel();
     // Include the solver's reactions. A loaded support can be in equilibrium.
     return (
-      Math.hypot(v.x, v.y) * pixelsPerMetre < 0.45 &&
+      Math.hypot(v.x, v.y) < restSpeed &&
       Math.abs(spin) < 0.003 &&
       Math.hypot(v.x - before.velocity.x, v.y - before.velocity.y) *
         pixelsPerMetre <
@@ -342,7 +406,11 @@ export class Mechanics {
         springs: p.springs,
       }));
       const exchange = this.air.prepare(sites);
-      const dt = remaining / subdivisions(sites, remaining, exchange.rate);
+      // [LAW:one-source-of-truth] Independent wave travel limits share
+      // one interval. Both media advance once over that same duration.
+      let rate = exchange.rate;
+      for (const { p } of sites) rate = Math.max(rate, p.surface?.rate ?? 0);
+      const dt = remaining / subdivisions(sites, remaining, rate);
       remaining -= dt;
       this.world.timestep = dt;
       if (this.joints.advance(dt)) quiet = false;
@@ -361,6 +429,9 @@ export class Mechanics {
         return solids.sort((a, b) => a.order - b.order);
       });
       if (!calm) quiet = false;
+      // [LAW:no-ambient-temporal-coupling] Read the solved wall after
+      // contacts AND collection, then return one reaction for this interval.
+      for (const { p, state } of sites) if (!p.react(dt, state)) quiet = false;
       for (const { p } of sites) p.contacts(this.seconds + stepSeconds);
       for (const { p, state } of sites) if (!p.quiet(state, dt)) quiet = false;
     }

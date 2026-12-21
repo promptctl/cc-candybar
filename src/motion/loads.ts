@@ -1,5 +1,9 @@
 import { add, difference, rotate, type Point } from "./geometry.js";
 
+// [LAW:one-source-of-truth] All gravity-driven media use SI units.
+export const gravity = 9.81;
+export const restitution = 0.28;
+
 export interface Kinematics {
   readonly center: Point;
   readonly velocity: Point;
