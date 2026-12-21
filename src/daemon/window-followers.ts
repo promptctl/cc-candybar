@@ -88,7 +88,8 @@ interface Following {
   // The rows of the last statusline answer Claude took in its pane, once it
   // has taken one there. [LAW:one-source-of-truth] exception: this is what
   // Claude printed, not what tmux reads. The two differ while the pane hides
-  // its rows, as in copy mode, so this decides only when an early read is asked.
+  // its rows, as in copy mode, and after a timed-out answer's notice, which is
+  // not recorded here. So this decides only when an early read is asked.
   takenRows: number | null;
   // Says where the host reads Claude's statusline printed in its pane, once
   // for each change of that, and the reading the follower starts from.

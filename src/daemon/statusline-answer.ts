@@ -517,12 +517,15 @@ export async function answerStatusline(
             ? null
             : `the client did not take the answer: ${delivery.lost}`,
         );
-        // Claude prints only an answer its client took, and its rows are
-        // marked only in a tmux pane. The host hears of those rows alone.
+        // An answer Claude takes from its client sets the pane's rows, and those
+        // rows are marked only in a tmux pane. The host hears of those rows alone.
         // [LAW:no-defensive-null-guards] The pane is absent by design, so this is
         // the type's own case, not a guard against a value that should be there.
         // [LAW:dataflow-not-control-flow] exception: a delivery that was not taken
-        // printed no rows, so there is no height to record for it.
+        // records no height. One that timed out still prints a one-row notice
+        // (RENDER_TIMED_OUT, src/outcome-plan.ts), which the host does not hear of,
+        // so the height it last recorded goes stale until the subscription reports
+        // the pane, about a second later.
         if (pane && delivery.kind === "taken") recipient.took(pane, rows);
       },
     };
