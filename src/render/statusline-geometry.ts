@@ -1,28 +1,28 @@
-// How many rows can fit in Claude Code 2.1.332. The actual row numbers
-// come from the printed statusline (printed-statusline.ts).
-//
-// A statusline command is not told whether Claude Code runs fullscreen, and
-// outside fullscreen its footer has more room, so the fullscreen account
-// bounds both modes.
+// How many rows of a statusline an agent shows in its terminal. Each agent's
+// definition states its own footer, measured on the agent; the actual row
+// numbers come from the printed statusline (printed-statusline.ts).
 
-// Claude Code's footer is `floor(rows / 2) − 1` rows of its terminal, and it is
-// taken to clip the footer's bottom past that (no capture backs this yet, see
-// .claude/memory/frames-and-lanes.md). The prompt box and the hint line share
-// the footer with the statusline, so of half the terminal the statusline goes
-// without the footer's one row and theirs.
-// Claude insets each terminal row on both sides.
-export const CLAUDE_STATUSLINE_INSET = 2;
-const PROMPT_BOX_ROWS = 3;
-const HINT_ROWS = 1;
-const UNSHOWN_ROWS = 1 + PROMPT_BOX_ROWS + HINT_ROWS;
-
-// The rows Claude Code shows of a statusline in a terminal `termRows` tall,
-// none in a terminal too short to hold it beside the prompt box.
-export function statuslineRows(termRows: number): number {
-  return Math.max(0, Math.floor(termRows / 2) - UNSHOWN_ROWS);
+// [LAW:types-are-the-program] How an agent shows a statusline: a footer of
+// the terminal's rows over `divisor`, rounded down, of which `kept` rows are
+// the agent's own (its prompt box, a hint line) and the rest the statusline's.
+export interface StatuslineFooter {
+  readonly divisor: number;
+  readonly kept: number;
 }
 
-// [LAW:types-are-the-program] The rows Claude's pane and its strip hold
+// Claude Code insets each terminal row on both sides.
+export const CLAUDE_STATUSLINE_INSET = 2;
+
+// The rows an agent shows of a statusline in a terminal `termRows` tall, none
+// in a terminal too short to hold one beside the agent's own rows.
+export function statuslineRows(
+  { divisor, kept }: StatuslineFooter,
+  termRows: number,
+): number {
+  return Math.max(0, Math.floor(termRows / divisor) - kept);
+}
+
+// [LAW:types-are-the-program] The rows the agent's pane and its strip hold
 // together, the border between them aside, while the two trade rows across
 // that border alone (`stripSizing`): the split holds still as the strip grows
 // and shrinks. Each holds a row at least, so a split is two rows at least.
@@ -38,14 +38,17 @@ export function paneSplitOf(rows: number): PaneSplit {
 }
 
 // The tallest strip a split leaves room for: one no taller than the
-// statusline Claude Code would show in the rows the strip leaves Claude's
-// pane, so the tallest `s` with `s ≤ floor((split − s) / 2) − UNSHOWN_ROWS`,
-// which is `3s ≤ split − 2 · UNSHOWN_ROWS`. So the bar stands at one height on
-// every surface, and the strip leaves Claude's pane its prompt box and hint
-// line beside a footer of its own height. A strip is a pane, so it stands a
+// statusline the agent would show in the rows the strip leaves its pane, so
+// the tallest `s` with `s ≤ floor((split − s) / divisor) − kept`, which is
+// `(divisor + 1) · s ≤ split − divisor · kept`. So the bar stands at one
+// height on every surface, and the strip leaves the agent's pane its own rows
+// beside a footer of the strip's height. A strip is a pane, so it stands a
 // row at least.
-export function splitStatuslineRows(split: PaneSplit): number {
-  return Math.max(1, Math.floor((split - 2 * UNSHOWN_ROWS) / 3));
+export function splitStatuslineRows(
+  { divisor, kept }: StatuslineFooter,
+  split: PaneSplit,
+): number {
+  return Math.max(1, Math.floor((split - divisor * kept) / (divisor + 1)));
 }
 
 // [LAW:types-are-the-program] The most rows a session's bar may stand in the
@@ -63,15 +66,17 @@ export function stripRowsOf(rows: number): StripRows {
 }
 
 // The rows every surface showing the bar may fill. While a strip bounds the
-// bar, the client's terminal may be Claude's pane trading rows with that
-// strip, so the bound is the strips' alone. Otherwise it is what Claude Code
+// bar, the client's terminal may be the agent's pane trading rows with that
+// strip, so the bound is the strips' alone. Otherwise it is what the agent
 // shows of a statusline in the client's terminal. Neither known bounds
 // nothing.
 export function statuslineBound(
+  footer: StatuslineFooter,
   termRows: number | undefined,
   strips: StripRows | undefined,
 ): number {
   return (
-    strips ?? (termRows === undefined ? Infinity : statuslineRows(termRows))
+    strips ??
+    (termRows === undefined ? Infinity : statuslineRows(footer, termRows))
   );
 }

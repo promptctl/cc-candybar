@@ -3,6 +3,7 @@ import {
   splitStatuslineRows,
   statuslineRows,
   stripRowsOf,
+  type StatuslineFooter,
   type StripRows,
 } from "../render/statusline-geometry.js";
 import { paneIn, type TmuxHint } from "../tmux-hint.js";
@@ -36,16 +37,19 @@ function tiled(strip: Strip, read: ServerGeometry | null): Tiled | undefined {
 }
 
 // [LAW:one-source-of-truth] What one strip leaves the bar, by how its height
-// meets Claude's pane: the tallest strip a trade leaves room for, or the rows
-// a held strip stands, no more than Claude Code shows of a statusline beside
-// it. A strip apart from Claude's pane leaves Claude's pane its rows, which
-// bound the bar as the client measures them.
-function rowsBeside({ claude, own, sizing }: Tiled): number | undefined {
+// meets the agent's pane: the tallest strip a trade leaves room for, or the
+// rows a held strip stands, no more than the agent shows of a statusline
+// beside it. A strip apart from the agent's pane leaves that pane its rows,
+// which bound the bar as the client measures them.
+function rowsBeside(
+  { claude, own, sizing }: Tiled,
+  footer: StatuslineFooter,
+): number | undefined {
   switch (sizing.kind) {
     case "trades":
-      return splitStatuslineRows(sizing.split);
+      return splitStatuslineRows(footer, sizing.split);
     case "held":
-      return Math.min(statuslineRows(claude.height), own.height);
+      return Math.min(statuslineRows(footer, claude.height), own.height);
     case "apart":
       return undefined;
   }
@@ -53,14 +57,16 @@ function rowsBeside({ claude, own, sizing }: Tiled): number | undefined {
 
 // [LAW:dataflow-not-control-flow] The rows a session's strips leave its bar:
 // the least over them, so the bar fits beside each, as each server last tiled
-// its panes; none while no strip bounds it.
+// its panes, by the footer of the session's agent; none while no strip bounds
+// it.
 export function stripBound(
   strips: readonly Strip[],
   geometry: (socket: string) => ServerGeometry | null,
+  footer: StatuslineFooter,
 ): StripRows | undefined {
   const bounds = strips.flatMap((strip) => {
     const at = tiled(strip, geometry(strip.source.socket));
-    const rows = at && rowsBeside(at);
+    const rows = at && rowsBeside(at, footer);
     return rows === undefined ? [] : [rows];
   });
   return bounds.length ? stripRowsOf(Math.min(...bounds)) : undefined;

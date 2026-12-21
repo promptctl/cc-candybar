@@ -54,6 +54,8 @@ A type size or row count taken from the rows Claude printed lets a short footer 
 
 Of a native frame taller than Claude's footer, the statusline keeps the first rows. Claude is taken to clip the footer's bottom (no capture backs this yet), so those are the rows it shows on its own, and the rows the window shows before any scrolling. Keeping the last rows would put different rows under the panel than in it.
 
+Antigravity CLI cuts the other way: it shows every row up to its whole terminal, anchored at the bottom, and pushes its prompt box off the top first. Keeping the first rows is right there only because its bound, the rows under the prompt box, keeps every frame inside what it shows. It runs the statusline command with every stream on a pipe, so the client reads its rows from the controlling terminal; without that the session has no rows and no bound.
+
 tmux reports a subscription's change late, so a panel trails a footer that changed height. An early read of the server closes that gap, and nothing may depend on it: a read that lands before Claude repaints finds the old rows, and the subscription still reports the new ones. It is asked for a change in the height of the answers Claude takes, never for each answer, and never by comparing an answer with the rows last read: copy mode or a scrolled transcript can hide a pane's rows for as long, so a read per answer would find them no sooner than the subscription does.
 
 ## Strips

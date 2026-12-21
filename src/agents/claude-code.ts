@@ -3,7 +3,10 @@
 // contract as Muse and Antigravity CLI, never a privileged branch in core code.
 
 import path from "path-browserify";
-import { CLAUDE_STATUSLINE_INSET } from "../render/statusline-geometry.js";
+import {
+  CLAUDE_STATUSLINE_INSET,
+  type StatuslineFooter,
+} from "../render/statusline-geometry.js";
 import {
   CLAUDE_CONFIG_DIR_ENV,
   claudeConfigDir,
@@ -170,6 +173,19 @@ export function claudeTodayTarget(dirs: readonly string[]): TodayTarget {
 // 2.1.332; re-measure if Claude Code's gutter changes.
 export const CLAUDE_STATUSLINE_RESERVE = 2 * CLAUDE_STATUSLINE_INSET;
 
+// Claude Code's footer is `floor(rows / 2) − 1` rows of its terminal, and it is
+// taken to clip the footer's bottom past that (no capture backs this yet, see
+// .claude/memory/frames-and-lanes.md). The prompt box (3 rows) and the hint
+// line share the footer with the statusline, so of half the terminal the
+// statusline goes without the footer's one row and theirs. A statusline
+// command is not told whether Claude Code runs fullscreen, and outside
+// fullscreen its footer has more room, so the fullscreen account bounds both
+// modes. Measured against Claude Code 2.1.332.
+export const CLAUDE_STATUSLINE_FOOTER: StatuslineFooter = {
+  divisor: 2,
+  kept: 1 + 3 + 1,
+};
+
 export const CLAUDE_CODE_AGENT: AgentDefinition<typeof CLAUDE_CODE_AGENT_ID> &
   LaunchableAgent = {
   id: CLAUDE_CODE_AGENT_ID,
@@ -184,6 +200,7 @@ export const CLAUDE_CODE_AGENT: AgentDefinition<typeof CLAUDE_CODE_AGENT_ID> &
   // CLAUDE_CODE_CHILD_SESSION (which disables transcript saving).
   spawnedVariables: ["BUN_BE_BUN", "CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION"],
   statuslineReserve: CLAUDE_STATUSLINE_RESERVE,
+  statuslineFooter: CLAUDE_STATUSLINE_FOOTER,
   client: { kind: "child" },
   hook: {
     // A payload no other profile claims and that names no agent is Claude

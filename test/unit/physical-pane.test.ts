@@ -1,3 +1,4 @@
+import { CLAUDE_STATUSLINE_FOOTER } from "../../src/agents/claude-code";
 import type {
   PaneFacts,
   ServerGeometry,
@@ -130,7 +131,8 @@ function rig(
     edge,
     feeds,
     surfaces,
-    bound: (sid: SessionId) => stripBound(surfaces.strips(sid), () => placed),
+    bound: (sid: SessionId) =>
+      stripBound(surfaces.strips(sid), () => placed, CLAUDE_STATUSLINE_FOOTER),
     observe,
     // The server tiles its panes anew, and no pane's facts change.
     tile: (layout: Cell) => {

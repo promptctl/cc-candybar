@@ -59,6 +59,7 @@ import { RENDERER_NAMES, RENDERERS } from "./config/lanes";
 import { NODE_FLAGS, PRINT_BUNDLE_ENV, printedBundle } from "./cli-flags";
 import { PACKAGE_VERSION } from "./version";
 import { terminalObservation } from "./client-hints";
+import { clientTerminal } from "./client-terminal";
 import { nodeClientHint } from "./client-hint";
 import { runFrames } from "./frames-cli";
 import { runBarPane } from "./bar-pane";
@@ -422,7 +423,10 @@ echo '{"session_id":"test-session","workspace":{"project_dir":"/path/to/project"
     //
     // Terminal dimensions and client identity belong to this tick. The host
     // can derive the other hints from the environment it holds for the session.
-    const terminal = terminalObservation(host.env, process.stderr);
+    const terminal = terminalObservation(
+      host.env,
+      clientTerminal(process.stderr),
+    );
     const outcome = await tryRenderViaDaemon(
       world,
       hookData,

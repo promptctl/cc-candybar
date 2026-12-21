@@ -392,6 +392,12 @@ export const ANTIGRAVITY_AGENT_DEF: AgentDefinition<typeof ANTIGRAVITY_AGENT> =
     // Antigravity CLI renders custom statuslines flush at column 0 across the
     // full terminal width.
     statuslineReserve: 0,
+    // Antigravity CLI draws the statusline right below its prompt box (3
+    // rows), with nothing under it, and shows every row it prints up to its
+    // whole terminal: past the rows under the prompt box it pushes the prompt
+    // box off the top. So the bar is bounded to the rows under the prompt box,
+    // and never hides the prompt. Measured against Antigravity CLI 1.6.1.
+    statuslineFooter: { divisor: 1, kept: 3 },
     client: { kind: "child" },
     hook: {
       match: isAntigravityHook,
