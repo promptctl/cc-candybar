@@ -5,6 +5,7 @@ export const IDENTIFIER = new RegExp(`^${IDENTIFIER_TOKEN}(?![\\s\\S])`);
 
 // The marker that opens an escape, and so the one letter never kept as itself.
 const ESCAPE = "Z";
+const ESCAPED_POINT = new RegExp(`${ESCAPE}([0-9a-f]{6})`, "g");
 const MAX_CODE_POINT = 0x10ffff;
 
 // [LAW:one-source-of-truth] A name spelled injectively as an identifier, by
@@ -27,12 +28,10 @@ export function escapedIdent(name: string): string {
 export function unescapedIdent(spelled: string): string | undefined {
   // [LAW:parse-dont-validate] An escape past the last code point is left as
   // written, and its `ESCAPE` then fails the round trip below.
-  const name = spelled.replace(
-    new RegExp(`${ESCAPE}([0-9a-f]{6})`, "g"),
-    (escape, hex: string) =>
-      parseInt(hex, 16) > MAX_CODE_POINT
-        ? escape
-        : String.fromCodePoint(parseInt(hex, 16)),
+  const name = spelled.replace(ESCAPED_POINT, (escape, hex: string) =>
+    parseInt(hex, 16) > MAX_CODE_POINT
+      ? escape
+      : String.fromCodePoint(parseInt(hex, 16)),
   );
   return escapedIdent(name) === spelled ? name : undefined;
 }

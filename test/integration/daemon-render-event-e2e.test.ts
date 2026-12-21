@@ -89,7 +89,7 @@ describe("a render's event", () => {
           renderBody(
             session,
             projectDir,
-            {},
+            throwNext ? { termCols: 99 } : {},
             configFlag(path.join(projectDir, "mark.json5")),
           ),
         ),

@@ -66,8 +66,9 @@ export function stagePanel(root: string, extraProbe = "") {
       window.receiveWindow = command => {
         if (command.kind === 'attachPanel') {
           window.testAttachments.set(command.session, command);
-          openingAttachment = command.attachment;
         }
+        if (command.kind === 'panelState' && command.state === 'covered') openingAttachment = command.attachment;
+        if (command.kind === 'panelState' && ['unavailable','hidden'].includes(command.state)) window.testChildWindows.delete(command.attachment);
         if (command.kind === 'detachPanel') window.testChildWindows.delete(command.attachment);
         try { return receive(command); }
         finally { openingAttachment = undefined; }
@@ -99,6 +100,7 @@ export function stagePanel(root: string, extraProbe = "") {
       | "reference"
       | "painted"
       | "opener"
+      | "show" | "hide" | "children" | "owner"
       | "child",
   ): Promise<unknown> => {
     let value: unknown;
@@ -125,7 +127,7 @@ export function stagePanel(root: string, extraProbe = "") {
             id,
             marker,
             script: probeScript,
-            operation: probeOperation,
+            operation: probeOperation === "owner" ? "opener" : probeOperation,
           }),
         );
         fs.renameSync(request + ".new", request);

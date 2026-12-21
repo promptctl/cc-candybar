@@ -279,7 +279,7 @@ test("a reply on an ordinary turn is reported and its declaration still lands", 
     reply: { kind: "close-journal" },
   });
   expect(
-    await host.answer(() => ({ kind: "event", event: { kind: "due" } })),
+    await host.answer("due", () => ({ kind: "event", event: { kind: "due" } })),
   ).toMatchObject({
     kind: "answered",
   });
@@ -300,7 +300,7 @@ test("a failed diagnostic sink cannot discard a completed notification's writes"
       throw new Error("log unavailable");
     },
   );
-  const turn = await host.answer(() => ({
+  const turn = await host.answer("due", () => ({
     kind: "event",
     event: { kind: "due" },
   }));
@@ -421,7 +421,7 @@ test("a start heads the mailbox, behind only the slot in progress", async () => 
     { ...NO_ACTS, configs: { ...NO_ACTS.configs, follow: followed } },
   );
   const asked = host.command({ kind: "close-journal" });
-  const waiting = host.deliver(
+  const waiting = host.deliver("retire",
     () => ({ kind: "event", event: { kind: "retire", session: "s" as never } }),
     [],
   );
@@ -467,11 +467,11 @@ test("every turn's record reaches `recorded`, whatever input it took and however
     }),
     [],
   );
-  await host.answer(() => ({
+  await host.answer("retire", () => ({
     kind: "event",
     event: { kind: "retire", session: "s" as never },
   }));
-  await host.deliver(
+  await host.deliver("retire",
     () => ({ kind: "event", event: { kind: "retire", session: "t" as never } }),
     [],
   );
@@ -503,12 +503,12 @@ test("an input carries the clock's two readings as its slot comes, never as it w
     },
     NO_ACTS,
   );
-  const first = host.deliver(
+  const first = host.deliver("due",
     () => ({ kind: "event", event: { kind: "due" } }),
     [],
   );
   // Asked while the first holds the mailbox, at the clock as it stands.
-  const second = host.deliver(
+  const second = host.deliver("due",
     () => ({ kind: "event", event: { kind: "due" } }),
     [],
   );
@@ -563,7 +563,7 @@ test("a taker that throws fails no turn that answered: it is said on every bar, 
     },
     { ...NO_ACTS, unheard: (text) => void unheard.push(text) },
   );
-  const turn = await host.answer(() => ({
+  const turn = await host.answer("due", () => ({
     kind: "event",
     event: { kind: "due" },
   }));
@@ -621,7 +621,7 @@ function faultingHost(fault: (event: Event) => Failure | null) {
       [],
     );
   const deliver = (event: Exclude<Notification, { kind: "start" }>) =>
-    host.deliver(() => ({ kind: "event", event }), []);
+    host.deliver(event.kind, () => ({ kind: "event", event }), []);
   return { start, deliver, reported };
 }
 
@@ -711,12 +711,12 @@ test("a delayed presentation receipt belongs to the worker that drew the frame",
       }),
       [],
     );
-    await host.answer(() => ({ kind: "event", event: { kind: "due" } }));
+    await host.answer("due", () => ({ kind: "event", event: { kind: "due" } }));
   }
   expect(writes).toHaveLength(2);
   writes[0]!(true);
   writes[1]!(true);
-  await host.answer(() => ({
+  await host.answer("viewers", () => ({
     kind: "event",
     event: { kind: "viewers", viewers: {} },
   }));
@@ -776,7 +776,7 @@ test("a failed record and a rejected act leave the answer and both effect acknow
       },
     },
   );
-  const turn = await host.answer(() => ({
+  const turn = await host.answer("due", () => ({
     kind: "event",
     event: { kind: "due" },
   }));
@@ -847,7 +847,7 @@ test("a config named by a command reaches the renderer before the next queued ev
     },
   );
   const due = () =>
-    host.answer(() => ({ kind: "event", event: { kind: "due" } }));
+    host.answer("due", () => ({ kind: "event", event: { kind: "due" } }));
   const first = due();
   await entered.promise;
   const command = host.command({ kind: "close-journal" });
@@ -993,8 +993,8 @@ test("failed replacement starts leave the accepted declaration until a complete 
     },
   );
   const due = () => ({ kind: "event", event: { kind: "due" } }) as const;
-  await host.answer(due);
-  await host.answer(due);
+  await host.answer("due", due);
+  await host.answer("due", due);
   expect(read).toEqual(["/p"]);
   expect(taken).toEqual([previous]);
   const start = () =>
@@ -1022,7 +1022,7 @@ test("failed replacement starts leave the accepted declaration until a complete 
     });
     expect(heldPaths).toEqual(new Set([origin.cwd]));
     expect(selected).toBe(true);
-    expect(await host.answer(due)).toMatchObject({ kind: "threw" });
+    expect(await host.answer("due", due)).toMatchObject({ kind: "threw" });
     await expect(host.command({ kind: "stats" })).rejects.toThrow(reason);
   }
   expect(taken).toEqual([previous]);
@@ -1101,7 +1101,7 @@ test("a declared wake is handed in as a `due`, and none is made after the wake c
     },
     NO_ACTS,
   );
-  await host.deliver(
+  await host.deliver("retire",
     () => ({ kind: "event", event: { kind: "retire", session: "s" as never } }),
     [],
   );
@@ -1111,7 +1111,7 @@ test("a declared wake is handed in as a `due`, and none is made after the wake c
   await settled();
   expect(heard).toEqual(["retire", "due"]);
   // Declared again, then closed: the timer that fires makes no `due`.
-  await host.deliver(
+  await host.deliver("retire",
     () => ({ kind: "event", event: { kind: "retire", session: "s" as never } }),
     [],
   );
@@ -1158,7 +1158,7 @@ test("the wake arms its next `due` once the renderer answered, while an act its 
       },
     },
   );
-  await host.deliver(
+  await host.deliver("retire",
     () => ({ kind: "event", event: { kind: "retire", session: "s" as never } }),
     [],
   );
@@ -1207,7 +1207,7 @@ test("a scheduled turn gives a short burst of queued input its turn first", asyn
     NO_ACTS,
   );
   const retire = (session: string) =>
-    host.deliver(
+    host.deliver("retire",
       () => ({
         kind: "event",
         event: { kind: "retire", session: session as never },
@@ -1292,7 +1292,7 @@ test("a scheduled frame is published while ordinary renderer turns replenish the
     NO_ACTS,
   );
   const submit = () =>
-    host.deliver(
+    host.deliver("viewers",
       () => ({ kind: "event", event: { kind: "viewers", viewers: {} } }),
       [],
     );
@@ -1303,7 +1303,7 @@ test("a scheduled frame is published while ordinary renderer turns replenish the
     }),
     [],
   );
-  const blocked = host.deliver(
+  const blocked = host.deliver("retire",
     () => ({ kind: "event", event: { kind: "retire", session } }),
     [],
   );
@@ -1410,7 +1410,7 @@ test("each input carries the move its ledger made for it, by its kind", async ()
     return answered();
   });
   const deliver = (event: Exclude<Notification, { kind: "start" }>) =>
-    host.deliver(() => ({ kind: "event", event }), []);
+    host.deliver(event.kind, () => ({ kind: "event", event }), []);
   const state: Notification = {
     kind: "world-state",
     worldState: worldStateOf(s1),
@@ -1475,7 +1475,7 @@ test("a hand-off whose input was never answered is let go of, and handed again b
     [],
   );
   const state = () =>
-    host.deliver(
+    host.deliver("world-state",
       () => ({
         kind: "event",
         event: { kind: "world-state", worldState: worldStateOf(s1) },
@@ -1512,14 +1512,14 @@ test("an input refused in its slot moves nothing", async () => {
       [],
     )
     .catch(() => {});
-  await host.deliver(
+  await host.deliver("retire",
     () => ({ kind: "event", event: { kind: "retire", session: s1 } }),
     [],
   );
   expect(moves).toEqual(["restart "]);
 });
 
-test("a clock that fails as the renderer's answer is timed leaves the hop untimed: the turn answers, says so on every bar, and lets its session go", async () => {
+test.each(["round-trip", "landing"])("a failed %s timing read preserves the answer, reports the fault and lets the session go", async (when) => {
   const session = sessionIdOf("timed-session");
   const unheard: string[] = [];
   const released: SessionId[] = [];
@@ -1536,7 +1536,7 @@ test("a clock that fails as the renderer's answer is timed leaves the hop untime
     }),
     held({
       answer: async () => {
-        failNextRead = true;
+        failNextRead = when === "round-trip";
         return answered();
       },
     }),
@@ -1545,12 +1545,12 @@ test("a clock that fails as the renderer's answer is timed leaves the hop untime
       subscribed: () => {},
       frames: () => {},
       stores: NO_STORES,
-      recorded: () => {},
+      recorded: () => { failNextRead = when === "landing"; },
       referenceSession: (held) => () => void released.push(held),
     },
     { ...NO_ACTS, unheard: (line) => void unheard.push(line) },
   );
-  const turn = await host.answer(() => ({
+  const turn = await host.answer("effect-done", () => ({
     kind: "event",
     event: {
       kind: "effect-done",
@@ -1559,14 +1559,14 @@ test("a clock that fails as the renderer's answer is timed leaves the hop untime
       outcome: { kind: "ok" },
     },
   }));
-  expect(turn).toMatchObject({ kind: "answered", hopMs: null });
+  expect(turn).toMatchObject({ kind: "answered", hopMs: when === "round-trip" ? null : 0 });
   expect(unheard).toEqual([
-    expect.stringContaining("renderer round-trip timing could not be taken"),
+    expect.stringContaining(`renderer ${when} timing could not be taken`),
   ]);
   expect(released).toEqual([session]);
   // The generation goes on: the next input is answered.
   expect(
-    await host.answer(() => ({ kind: "event", event: { kind: "due" } })),
+    await host.answer("due", () => ({ kind: "event", event: { kind: "due" } })),
   ).toMatchObject({ kind: "answered" });
 });
 
@@ -1648,7 +1648,7 @@ describe("the daemon events a frame showed", () => {
     // The request's draw, its statusline frame taken by its client or not,
     // and the receipt's own turn let through the mailbox.
     const deliver = async (reason: string | null) => {
-      const turn = await host.answer(() => ({
+      const turn = await host.answer("request", () => ({
         kind: "event",
         event: {
           kind: "request",
@@ -1658,7 +1658,7 @@ describe("the daemon events a frame showed", () => {
       }));
       for (const effect of turn.effects)
         if (effect.kind === "present") turn.settlePresentation(effect, reason);
-      await host.answer(() => ({ kind: "event", event: { kind: "due" } }));
+      await host.answer("due", () => ({ kind: "event", event: { kind: "due" } }));
     };
     return { deliver, acknowledged, framed };
   }

@@ -52,7 +52,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     private let panel: NSPanel
     private lazy var stacking = PanelStacking(panel, fit: fit) { [weak self] in self?.state($0) }
     private let page: URL?
-    private let web: WKWebView
+    private(set) var web: WKWebView?
     private let observeTerminal: ObserveTerminal
     private var lock: Int32 = -1
     private var availability: (WindowAvailability) -> Void = { writeWindow(.availability($0)) }
@@ -80,7 +80,8 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         lock = open(lockPath, O_RDWR | O_CREAT | O_EXLOCK | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard lock >= 0 else { throw LocationFailure("Cannot own session window: \(String(cString: strerror(errno)))") }
         configuration.websiteDataStore = .nonPersistent()
-        web = WKWebView(frame: .zero, configuration: configuration)
+        let web = WKWebView(frame: .zero, configuration: configuration)
+        self.web = web
         panel = BarPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                          backing: .buffered, defer: false)
         // [LAW:types-are-the-program] The standalone page draws every frame.
@@ -114,19 +115,21 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         writeWindow(.owned(WindowOwned()))
     }
 
-    // The related child already owns its DOM and navigation policy. Both
-    // kinds of panel use the same WindowServer ordering and terminal grid.
-    init(related web: WKWebView, observeTerminal: @escaping ObserveTerminal,
+    // A placement can follow its terminal for its whole life without ever
+    // needing a document. A returning placement installs its own content.
+    init(observeTerminal: @escaping ObserveTerminal,
          availability: @escaping (WindowAvailability) -> Void, presence: @escaping (PanelPresence) -> Void,
          metrics: @escaping PanelFit.Send) {
-        self.web = web
         self.page = nil
         self.observeTerminal = observeTerminal
         self.availability = availability
         self.presence = presence
-        panel = BarPanel(contentRect: web.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel = BarPanel(contentRect: NSRect(x: 0, y: 0, width: 640, height: 24), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         super.init()
         fit = PanelFit(metrics)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.ignoresMouseEvents = true
         preparePanel()
     }
 
@@ -137,6 +140,21 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         panel.animationBehavior = .none
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .ignoresCycle]
         panel.contentView = web
+    }
+
+    func install(_ configuration: WKWebViewConfiguration) -> WKWebView {
+        let child = WKWebView(frame: NSRect(origin: .zero, size: panel.frame.size), configuration: configuration)
+        web = child
+        panel.contentView = child
+        return child
+    }
+
+    func acceptsInput(_ ready: Bool) { panel.ignoresMouseEvents = !ready }
+
+    func removeDocument() {
+        panel.ignoresMouseEvents = true
+        panel.contentView = nil
+        web = nil
     }
 
     func contentPresented() {
@@ -266,6 +284,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     }
 
     private func deliver(_ message: WindowWire, then done: @escaping () -> Void = {}) {
+        guard let web else { return fail("Standalone panel has no document") }
         message.deliver(to: web) { [weak self] result in
             switch result {
             case .success: done()

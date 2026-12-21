@@ -552,6 +552,7 @@ export function drawRender(
   retainScene: boolean | symbol = false,
 ): {
   sample?: SceneSample;
+  pollUntil?: number;
   drawn: DrawnBar;
   evaluated: number;
   cellBreaks: number;
@@ -1204,8 +1205,24 @@ export function drawRender(
   });
   // Some values age outside the template clock. Reproject them at the same
   // boundaries as a full draw, even when no host input arrives.
+  // [LAW:one-source-of-truth] Autonomous feeds and panels can change
+  // warnings or the trailing frame rate without a host input. A receipt
+  // that changes the next draw also needs a fresh poll.
+  // The first accepted menu starts its idle clock. Only a subsequent
+  // draw knows the closing flash's first deadline.
+  const hasMenu = frame.rows.some((row) => row.kind === "menu");
+  const reusable =
+    drawing.by === "request" &&
+    (!hasMenu || idleSince !== null || debug.open) &&
+    !warningsNew &&
+    !startup &&
+    !lagMs &&
+    clickHold.kind !== "owed" &&
+    !daemonEvents.some(({ hold }) => hold === "owed") &&
+    following.size === 0 &&
+    Object.values(feeds).every(({ subscribers }) => subscribers === 0);
   const projectedUntil =
-    retain === true && sample && !panel && !preview
+    (reusable || (retain === true && sample)) && !panel && !preview
       ? Math.min(
           clickHold.kind === "held"
             ? eventExpiresAt(clickHold.error, CLICK_ERROR_HOLD_S)
@@ -1221,6 +1238,7 @@ export function drawRender(
         )
       : at;
   return {
+    pollUntil: reusable && projectedUntil > at ? projectedUntil : undefined,
     sample:
       sample && projectedUntil > at
         ? (instant) => {
@@ -1279,11 +1297,7 @@ export function drawRender(
           // [LAW:no-ambient-temporal-coupling] A click mode the user left on,
           // and a level view held, are open state as a menu is: the same idle
           // period ends them.
-          shown:
-            !debug.open &&
-            (frame.rows.some((row) => row.kind === "menu") ||
-              modeIsOpen(mode) ||
-              levelHeld),
+          shown: !debug.open && (hasMenu || modeIsOpen(mode) || levelHeld),
           timeoutS: effective.menuTimeout,
         },
       },
@@ -1482,15 +1496,22 @@ export function answerRequest(
   const toStatusline = !DRAWS_BAR_ITSELF[client];
   const following = new Set(feeds.following(sessionId));
   if (setup.view.source.facts().displays.windowShown) following.add("window");
-  const { drawn, clickShown, eventsShown, declared, candidate, trouble } =
-    drawRender(
-      parts,
-      setup,
-      { by: "request", client },
-      following,
-      feeds.feedsOf(sessionId, time.tick),
-      null,
-    );
+  const {
+    drawn,
+    clickShown,
+    eventsShown,
+    declared,
+    candidate,
+    trouble,
+    pollUntil,
+  } = drawRender(
+    parts,
+    setup,
+    { by: "request", client },
+    following,
+    feeds.feedsOf(sessionId, time.tick),
+    null,
+  );
   const elsewhere = handedOffTo(declared, following);
   const frame = toStatusline
     ? statuslineOf(setup, drawn, elsewhere, parts.settingsTransactions)
@@ -1508,6 +1529,7 @@ export function answerRequest(
       order: parts.renderCache.presentations.nextOrder(),
       candidate,
       clickShown,
+      pollUntil,
     },
   };
 }
@@ -1515,6 +1537,7 @@ export function answerRequest(
 // What a frame that reached its client showed, which its delivery records:
 // what its copy clicks copy and the session's click error.
 export interface Delivery {
+  readonly pollUntil?: number;
   readonly order: number;
   readonly candidate: FrameCandidate;
   readonly clickShown: ClickErrorRecord | null;

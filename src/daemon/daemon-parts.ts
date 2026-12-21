@@ -55,6 +55,7 @@ export interface DaemonParts {
   readonly checkoutLocation: Locate;
   readonly launcher: Launcher;
   readonly log: DaemonLogger;
+  readonly pollMiss: (record: string) => void;
   readonly bundle: string;
   readonly sourceDigest: string | null;
   readonly sessionBook: SessionBook;
@@ -95,6 +96,7 @@ export interface DaemonParts {
     readonly renderer: RendererHost;
     readonly process: RendererProcessState;
   }>;
+  readonly rendererProcess: (name: RendererName) => RendererProcessState;
   readonly rendererForClick: (
     name: RendererName,
     session: SessionId,

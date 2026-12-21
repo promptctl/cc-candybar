@@ -2,6 +2,7 @@
 
 import {
   FEED_ENCODINGS,
+  MOVING_FPS,
   type AnimationRenderer,
   type FeedEncoding,
 } from "../render/encodings.js";
@@ -253,10 +254,7 @@ export type DeclaredLane =
 export const ownsPointer = (lane: Lane): boolean =>
   FEED_ENCODINGS[LANES[lane].encoding].pointer;
 
-// [LAW:one-source-of-truth] The animation rate for a visible surface. The feed and
-// the spinner share this cadence. A click that changes the session view can
-// publish an additional frame immediately.
-export const MOVING_FPS = 30;
+export { MOVING_FPS };
 
 // [LAW:nothing-unseen] What one lane of a session's frames is doing, as the
 // daemon's feed sees it: how many subscribers of that lane follow the session,

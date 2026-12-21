@@ -54,7 +54,7 @@ import { readingsAt } from "../utils/instant.js";
 import type { DaemonEvent } from "../utils/event-hold.js";
 import type { StoreReport } from "./foundations/stored-file.js";
 import type { StoreWrite } from "../renderer-interface/stored-state.js";
-import { elapsedMs, type Monotonic, type Timekeeper } from "../time.js";
+import { elapsedMs, spanMs, type Monotonic, type Timekeeper } from "../time.js";
 import {
   stagerOver,
   UNTIMED,
@@ -96,6 +96,15 @@ import { outlives, type HostAct, type HostOutcome } from "./acts.js";
 import type { RequestedRun, RunAct } from "./foundations/run-authorization.js";
 import type { RunEvidence } from "../click/wire.js";
 import type { Asked } from "../utils/outcome.js";
+import {
+  MailboxHistory,
+  type InputKind,
+  type PollTrace,
+} from "./poll-misses.js";
+import { isPollFact } from "../renderer-interface/poll-validity.js";
+import { PollFrames, type PollFrame } from "./poll-frames.js";
+import type { WorldState } from "../facts/world-state.js";
+import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import { RendererWake } from "./renderer-wake.js";
 import { isEnvironmentOutput } from "./environment-output.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
@@ -208,6 +217,12 @@ export interface HostWorld {
 }
 
 export interface RendererHost {
+  forgetPolls(session: SessionId | null): void;
+  reuse(
+    req: CheckedRenderRequest,
+    world: WorldState,
+    poll?: PollTrace,
+  ): (PollFrame & { taken(): void }) | undefined;
   readonly name: RendererName;
   // [LAW:no-ambient-temporal-coupling] Begin or end a recording between
   // complete turns. Replacing the worker here cannot interrupt a draw.
@@ -216,7 +231,11 @@ export interface RendererHost {
   // turns on the request's render event. `make` is called as the input's
   // slot comes up, and answers the input, or why there is none to send,
   // which is the turn's failure.
-  answer(make: () => Made): Promise<HostTurn>;
+  answer<K extends BeforeDiscovery["kind"]>(
+    kind: K,
+    make: () => Made<Extract<BeforeDiscovery, { kind: K }>>,
+    poll?: PollTrace,
+  ): Promise<HostTurn>;
   // A click keeps its session busy until its mailbox slot lands. `actsOn` is
   // where its acts go: asked of every click, never assumed.
   answerClick(
@@ -227,7 +246,11 @@ export interface RendererHost {
   // One turn no one waits on the answer of, recorded on its own line, its
   // fault said on every bar. `about` is what the host knows of the input
   // beyond its session, for that line.
-  deliver(make: () => Made, about: TurnRecord): Promise<Delivered>;
+  deliver<K extends BeforeDiscovery["kind"]>(
+    kind: K,
+    make: () => Made<Extract<BeforeDiscovery, { kind: K }>>,
+    about: TurnRecord,
+  ): Promise<Delivered>;
   // A fresh renderer's start, recorded on its own line: it heads the
   // mailbox, behind only the slot in progress, since every input after it is
   // about the sessions it hands in.
@@ -453,7 +476,8 @@ export function rendererHost(
   // [LAW:nothing-unseen] The input whose slot holds the mailbox, and since
   // when: its answer, its changes landing and their `effect-done` turns.
   let holder: { input: string; readonly since: Monotonic } | null = null;
-  let queued = 0;
+  const history = new MailboxHistory(name);
+  const polls = new PollFrames();
   // [LAW:one-source-of-truth] A due observes the sessions of admitted clicks
   // whose slots have yet to land. Outliving effects do not keep a menu busy.
   const pendingClicks = new Map<SessionId, { count: number }>();
@@ -543,23 +567,23 @@ export function rendererHost(
   };
 
   // [LAW:single-enforcer] The one way into the renderer's turn: `slot` once
-  // every slot asked for before it has ended, handed how long it waited and
-  // a way to name the input holding it.
+  // every slot asked for before it has ended. The admission names its
+  // holder even during preparation, before the input exists.
   const inMailbox = <T>(
-    slot: (queuedMs: number, holds: (input: string) => void) => Promise<T>,
+    kind: InputKind,
+    slot: (queuedMs: number, since: Monotonic) => Promise<T>,
     at: Place = "last",
   ): Promise<T> => {
     const asked = clock.monotonic();
-    queued++;
+    const dequeue = history.enqueue(kind);
     return mailbox.run(
       name,
       async () => {
-        queued--;
+        dequeue();
         const queuedMs = elapsedMs(clock, asked);
-        const held = { input: "-", since: clock.monotonic() };
-        holder = held;
+        holder = { input: kind, since: clock.monotonic() };
         try {
-          return await slot(queuedMs, (input) => void (held.input = input));
+          return await slot(queuedMs, holder.since);
         } finally {
           holder = null;
         }
@@ -622,113 +646,134 @@ export function rendererHost(
     const session = sessionOfEvent(input.event);
     let release = (): void => {};
     let answered: Timed<RendererOutput>;
-    let sentAt: Monotonic;
+    let span: ReturnType<MailboxHistory["begin"]> | undefined;
+    let landedFrom: Monotonic | null = null;
     try {
-      if (session !== null) release = collector.referenceSession(session);
-      sentAt = clock.monotonic();
-      answered = await renderer.answer(input);
-    } catch (thrown) {
-      recordTaken("session release", release);
-      // [LAW:one-source-of-truth] No renderer answered, so none is counted
-      // as holding what this input handed.
-      for (const { session: handed } of input.handed)
-        recordTaken("undo hand-off", () => collector.stores.released(handed));
-      const failure = failureOf(thrown);
-      if (input.event.kind === "start") endedStart({ kind: "threw", failure });
-      return unanswered(failure, queuedMs);
-    }
-    // [LAW:parse-dont-validate] Every transport's answer arrives here, so
-    // here its frames are read: past this line each holds its events as a list.
-    let output = heardOutput(answered);
-    recordDiagnostics(output.diagnostics);
-    if (isCommand(input.event)) {
-      if (output.kind === "answered") requireReply(input.event, output.reply);
-      if (output.frames.length > 0 || output.effects.length > 0) {
-        // [LAW:effects-at-boundaries] Commands can finalize stores and
-        // declarations. Their replies cannot publish a frame or act.
-        const problem = `${commandLabel(input.event)} returned a frame or effect`;
-        if (output.kind === "answered") throw new Error(problem);
-        recordDiagnostics([{ level: "error", line: problem }]);
-        output = { ...output, frames: [], effects: [] };
+      let sentAt: Monotonic;
+      try {
+        if (session !== null) release = collector.referenceSession(session);
+        polls.sending(input, session);
+        sentAt = clock.monotonic();
+        span = history.begin(input.event.kind, session, queuedMs, sentAt);
+        answered = await renderer.answer(input);
+      } catch (thrown) {
+        polls.forget(null);
+        recordTaken("session release", release);
+        // [LAW:one-source-of-truth] No renderer answered, so none is counted
+        // as holding what this input handed.
+        for (const { session: handed } of input.handed)
+          recordTaken("undo hand-off", () => collector.stores.released(handed));
+        const failure = failureOf(thrown);
+        if (input.event.kind === "start")
+          endedStart({ kind: "threw", failure });
+        return unanswered(failure, queuedMs);
       }
-    } else if (output.kind === "answered" && output.reply !== undefined) {
-      recordDiagnostics([
-        {
-          level: "error",
-          line: `renderer ${name} returned an unasked command reply to ${input.event.kind}`,
-        },
-      ]);
-    }
-    if (input.event.kind === "config" && startFailure === null) {
-      const key = originKey(input.event.origin);
-      if (deliveryOf(key).kind !== "unfollowed")
-        configs.set(key, { kind: "received", config: input.event.config });
-    }
-    const {
-      subscriptions,
-      wake,
-      frames,
-      stored,
-      diagnostics: _diagnostics,
-      turnMs,
-      ...answer
-    } = output;
-    const finalization = finalizationFields(answer);
-    const turn: TakenTurn = {
-      ...answer,
-      // The renderer's own record leads: a render's line opens with its
-      // session, as every reader of the log finds it.
-      record: [...answer.record, ...finalization, ...movedFacts(input)],
-      settlePresentation: settling(receipt),
-      queuedMs,
-      turnMs,
-      // [LAW:no-silent-failure] A clock that cannot be read leaves the hop
-      // untimed and the turn, which the renderer answered, goes on.
-      hopMs:
-        turnMs === null
-          ? null
-          : recordTaken(
-              "renderer round-trip timing",
-              () => elapsedMs(clock, sentAt) - turnMs,
-            ),
-    };
-    // [LAW:nothing-unseen] The turn's own time first, then the landing's.
-    stages.add("turn", turn.turnMs);
-    stages.add("hop", turn.hopMs);
-    // [LAW:one-source-of-truth] Profilers use the transport's own timing and
-    // mailbox wait. The values describe the entire turn, including its feeds.
-    if (world.turnTrace?.hasSubscribers)
-      world.turnTrace.publish({
-        renderer: name,
-        kind: input.event.kind,
-        frames: frames.length,
+      // [LAW:parse-dont-validate] Every transport's answer arrives here, so
+      // here its frames are read: past this line each holds its events as a list.
+      landedFrom = recordTaken("renderer round-trip timing", () =>
+        clock.monotonic(),
+      );
+      let output = heardOutput(answered);
+      polls.answered(input, output);
+      recordDiagnostics(output.diagnostics);
+      if (isCommand(input.event)) {
+        if (output.kind === "answered") requireReply(input.event, output.reply);
+        if (output.frames.length > 0 || output.effects.length > 0) {
+          // [LAW:effects-at-boundaries] Commands can finalize stores and
+          // declarations. Their replies cannot publish a frame or act.
+          const problem = `${commandLabel(input.event)} returned a frame or effect`;
+          if (output.kind === "answered") throw new Error(problem);
+          recordDiagnostics([{ level: "error", line: problem }]);
+          output = { ...output, frames: [], effects: [] };
+        }
+      } else if (output.kind === "answered" && output.reply !== undefined) {
+        recordDiagnostics([
+          {
+            level: "error",
+            line: `renderer ${name} returned an unasked command reply to ${input.event.kind}`,
+          },
+        ]);
+      }
+      if (input.event.kind === "config" && startFailure === null) {
+        const key = originKey(input.event.origin);
+        if (deliveryOf(key).kind !== "unfollowed")
+          configs.set(key, { kind: "received", config: input.event.config });
+      }
+      const {
+        subscriptions,
+        wake,
+        frames,
+        stored,
+        diagnostics: _diagnostics,
+        turnMs,
+        ...answer
+      } = output;
+      const finalization = finalizationFields(answer);
+      const turn: TakenTurn = {
+        ...answer,
+        // The renderer's own record leads: a render's line opens with its
+        // session, as every reader of the log finds it.
+        record: [...answer.record, ...finalization, ...movedFacts(input)],
+        settlePresentation: settling(receipt),
         queuedMs,
         turnMs,
-        hopMs: turn.hopMs,
-      });
-    if (input.event.kind === "start")
-      endedStart(
-        turn.kind === "threw" ? turn : { kind: "answered", event: input.event },
+        // [LAW:no-silent-failure] A clock that cannot be read leaves the hop
+        // untimed and the turn, which the renderer answered, goes on.
+        hopMs:
+          turnMs === null || landedFrom === null
+            ? null
+            : spanMs(sentAt, landedFrom) - turnMs,
+      };
+      span.turnMs = turnMs;
+      span.hopMs = turn.hopMs;
+      // [LAW:nothing-unseen] The turn's own time first, then the landing's.
+      stages.add("turn", turn.turnMs);
+      stages.add("hop", turn.hopMs);
+      // [LAW:one-source-of-truth] Profilers use the transport's own timing and
+      // mailbox wait. The values describe the entire turn, including its feeds.
+      if (world.turnTrace?.hasSubscribers)
+        world.turnTrace.publish({
+          renderer: name,
+          kind: input.event.kind,
+          frames: frames.length,
+          queuedMs,
+          turnMs,
+          hopMs: turn.hopMs,
+        });
+      if (input.event.kind === "start")
+        endedStart(
+          turn.kind === "threw"
+            ? turn
+            : { kind: "answered", event: input.event },
+        );
+      recordTaken("turn record", () => collector.recorded(turn.record));
+      const { settled, configFailure } = await landInSlot(
+        input.event,
+        output,
+        captures,
+        receipt,
+        actsOn,
+        stages,
       );
-    recordTaken("turn record", () => collector.recorded(turn.record));
-    const { settled, configFailure } = await landInSlot(
-      input.event,
-      output,
-      captures,
-      receipt,
-      actsOn,
-      stages,
-    );
-    return {
-      received: true,
-      turn: {
-        ...turn,
-        ...(configFailure === null ? {} : { configFailure }),
-      },
-      settled: settled.finally(
-        () => void recordTaken("session release", release),
-      ),
-    };
+      return {
+        received: true,
+        turn: {
+          ...turn,
+          ...(configFailure === null ? {} : { configFailure }),
+        },
+        settled: settled.finally(
+          () => void recordTaken("session release", release),
+        ),
+      };
+    } finally {
+      // [LAW:no-silent-failure] Even if timing fails, pop the holder and
+      // keep the answer that already landed.
+      if (span)
+        history.end(
+          recordTaken("renderer landing timing", () => clock.monotonic()),
+          landedFrom,
+        );
+    }
   };
 
   // [LAW:types-are-the-program] What each way a landing ends means for the
@@ -1227,6 +1272,7 @@ export function rendererHost(
       const retired = "the renderer that drew the frame has ended";
       unawaited("frame receipt", () =>
         deliver(
+          "effect-done",
           () =>
             issuer === generation
               ? doneOf(
@@ -1266,7 +1312,12 @@ export function rendererHost(
     // part of it is done. What the desktop then does is its own to tell.
     const outcome: EffectOutcome =
       ended.kind === "desktop" ? { kind: "ok" } : ended;
+    // [LAW:no-ambient-temporal-coupling] A later poll must see a failed
+    // act even when its effect-done is still queued behind another session.
+    if (outcome.kind === "failed" || outcome.kind === "refused")
+      polls.forget(effect.session);
     const delivered = await deliver(
+      "effect-done",
       () => doneOf(effect, outcome),
       [["effect", String(effect.id)]],
     );
@@ -1313,7 +1364,7 @@ export function rendererHost(
     ];
     switch (delivered.kind) {
       case "answered":
-        if (delivered.record.length > 0)
+        if (delivered.record.some((field) => !isPollFact(field)))
           log("info", eventLine("turn", [...head, ...delivered.record]));
         return;
       case "threw":
@@ -1353,109 +1404,113 @@ export function rendererHost(
   // settling. `event` is null when its make failed, so no input was made.
   const throughSlot = (
     make: () => Made<BeforeDiscovery | Command>,
-    { actsOn, at, pending, stages }: Admission,
+    { kind, actsOn, at, pending, stages }: Admission,
   ): Promise<{ readonly event: Event | null; readonly slotted: Slotted }> => {
     const release = pending();
-    return inMailbox(async (queuedMs, holds) => {
-      // Discovery a slot borrowed for its input, and what it gives back.
-      let borrowed: Borrowed = KEPT;
-      const borrow = (wanted: Subscriptions["configs"]): void => {
-        borrowed = { kind: "borrowed", restore: followedOrigins };
-        follow(wanted);
-      };
-      try {
-        // [LAW:no-silent-failure] A make that threw is the turn's failure.
-        let made: Made<Event>;
+    return inMailbox(
+      kind,
+      async (queuedMs) => {
+        // Discovery a slot borrowed for its input, and what it gives back.
+        let borrowed: Borrowed = KEPT;
+        const borrow = (wanted: Subscriptions["configs"]): void => {
+          borrowed = { kind: "borrowed", restore: followedOrigins };
+          follow(wanted);
+        };
         try {
-          const captured = make();
-          if (captured.kind === "event") {
-            const { event } = captured;
-            if (event.kind === "click") {
-              const restored = world.recovery.recover();
-              if (restored.length) {
-                for (const origin of world.configs.landed(restored)) {
-                  const reload = await configInSlot(
-                    origin,
-                    "config-landed",
-                    stages,
-                  );
-                  if (reload.failure) throw new CrossedFailure(reload.failure);
+          // [LAW:no-silent-failure] A make that threw is the turn's failure.
+          let made: Made<Event>;
+          try {
+            const captured = make();
+            if (captured.kind === "event") {
+              const { event } = captured;
+              if (event.kind === "click") {
+                const restored = world.recovery.recover();
+                if (restored.length) {
+                  for (const origin of world.configs.landed(restored)) {
+                    const reload = await configInSlot(
+                      origin,
+                      "config-landed",
+                      stages,
+                    );
+                    if (reload.failure)
+                      throw new CrossedFailure(reload.failure);
+                  }
                 }
               }
-            }
-            if (event.kind === "start") {
-              // Discovery can acquire some watches before it fails.
-              const ready = prepareStart(event, borrow);
-              made = { ...captured, event: ready };
-            } else if (
-              event.kind === "click" &&
-              event.context !== null &&
-              deliveryOf(originKey(event.context.durable.origin)).kind !==
-                "received"
-            ) {
-              const origin = event.context.durable.origin;
-              // [LAW:effects-at-boundaries] Borrow discovery until this click lands.
-              // Its renderer then declares the config it retained, as on a draw.
-              if (
-                !followedOrigins.some(
-                  (held) => originKey(held) === originKey(origin),
+              if (event.kind === "start") {
+                // Discovery can acquire some watches before it fails.
+                const ready = prepareStart(event, borrow);
+                made = { ...captured, event: ready };
+              } else if (
+                event.kind === "click" &&
+                event.context !== null &&
+                deliveryOf(originKey(event.context.durable.origin)).kind !==
+                  "received"
+              ) {
+                const origin = event.context.durable.origin;
+                // [LAW:effects-at-boundaries] Borrow discovery until this click lands.
+                // Its renderer then declares the config it retained, as on a draw.
+                if (
+                  !followedOrigins.some(
+                    (held) => originKey(held) === originKey(origin),
+                  )
                 )
-              )
-                borrow([...followedOrigins, origin]);
-              const config = configMade(origin)();
-              if (config.kind !== "event") made = config;
-              else
-                made = {
-                  ...captured,
-                  event: { ...event, coldConfig: config.event.config },
-                };
-            } else made = { ...captured, event };
-          } else made = captured;
-        } catch (thrown) {
-          made = failureOf(thrown);
+                  borrow([...followedOrigins, origin]);
+                const config = configMade(origin)();
+                if (config.kind !== "event") made = config;
+                else
+                  made = {
+                    ...captured,
+                    event: { ...event, coldConfig: config.event.config },
+                  };
+              } else made = { ...captured, event };
+            } else made = captured;
+          } catch (thrown) {
+            made = failureOf(thrown);
+          }
+          if (made.kind !== "event") {
+            // A start that was never made is known by its place alone.
+            if (at === "first") endedStart({ kind: "threw", failure: made });
+            return { event: null, slotted: unanswered(made, queuedMs) };
+          }
+          if (
+            startFailure !== null &&
+            made.event.kind !== "start" &&
+            made.event.kind !== "effect-done"
+          )
+            return { event: null, slotted: unanswered(startFailure, queuedMs) };
+          const slotted = await inSlot(
+            stamped(made),
+            queuedMs,
+            actsOn,
+            stages,
+            made.event.kind === "click" ? made.runEvidence : undefined,
+          );
+          // An answered start keeps what it borrowed. A click gives back to
+          // what its generation declares, or what it found when none.
+          if (made.event.kind === "start" && slotted.turn.kind === "answered")
+            borrowed = KEPT;
+          if (
+            made.event.kind === "click" &&
+            borrowed.kind === "borrowed" &&
+            origins.kind === "declared"
+          )
+            borrowed = { kind: "borrowed", restore: origins.value.configs };
+          return { event: made.event, slotted };
+        } finally {
+          // Config effects land inside the slot. Keep their discovery holds
+          // until then, and restore previous demand before another input.
+          if (borrowed.kind === "borrowed") {
+            const { restore } = borrowed;
+            recordTaken("restore config demand", () => follow(restore));
+          }
+          // [LAW:no-ambient-temporal-coupling] Release before the mailbox can
+          // select another slot, including when this click was refused.
+          release();
         }
-        if (made.kind !== "event") {
-          // A start that was never made is known by its place alone.
-          if (at === "first") endedStart({ kind: "threw", failure: made });
-          return { event: null, slotted: unanswered(made, queuedMs) };
-        }
-        if (
-          startFailure !== null &&
-          made.event.kind !== "start" &&
-          made.event.kind !== "effect-done"
-        )
-          return { event: null, slotted: unanswered(startFailure, queuedMs) };
-        holds(made.event.kind);
-        const slotted = await inSlot(
-          stamped(made),
-          queuedMs,
-          actsOn,
-          stages,
-          made.event.kind === "click" ? made.runEvidence : undefined,
-        );
-        // An answered start keeps what it borrowed. A click gives back to
-        // what its generation declares, or what it found when none.
-        if (made.event.kind === "start" && slotted.turn.kind === "answered")
-          borrowed = KEPT;
-        if (
-          made.event.kind === "click" &&
-          borrowed.kind === "borrowed" &&
-          origins.kind === "declared"
-        )
-          borrowed = { kind: "borrowed", restore: origins.value.configs };
-        return { event: made.event, slotted };
-      } finally {
-        // Config effects land inside the slot. Keep their discovery holds
-        // until then, and restore previous demand before another input.
-        if (borrowed.kind === "borrowed") {
-          const { restore } = borrowed;
-          recordTaken("restore config demand", () => follow(restore));
-        }
-        // [LAW:no-ambient-temporal-coupling] Release before the mailbox can
-        // select another slot, including when this click was refused.
-        release();
-      }
-    }, at);
+      },
+      at,
+    );
   };
   // One input from its arrival to its settling: its acts settled after its
   // slot.
@@ -1469,8 +1524,16 @@ export function rendererHost(
       turn: { ...slotted.turn, settled: await slotted.settled },
     };
   };
-  const answer = async (make: () => Made): Promise<HostTurn> =>
-    (await taken(make, daemonInput("last"))).turn;
+  const answer = async (
+    kind: BeforeDiscovery["kind"],
+    make: () => Made,
+    poll?: PollTrace,
+  ): Promise<HostTurn> => {
+    poll?.waiting(history);
+    const { turn } = await taken(make, daemonInput(kind, "last"));
+    poll?.took(name, kind, turn);
+    return turn;
+  };
   const answerClick = async (
     session: SessionId | null,
     actsOn: ActsOn,
@@ -1479,8 +1542,10 @@ export function rendererHost(
     // [LAW:nothing-unseen] One recorder takes every turn the click's slot
     // runs; no other input's event reads stages, so a tick that draws pays no
     // clock reads for them.
+    polls.forget(session);
     const { stager, stages } = stagerOver(clock, recordTaken);
     const { turn } = await taken(make, {
+      kind: "click",
       actsOn,
       at: "last",
       pending: session === null ? NO_PENDING_CLICK : pendingClick(session),
@@ -1491,19 +1556,22 @@ export function rendererHost(
   // [LAW:nothing-unseen] An input no event of its own records is recorded
   // here, as it was made in its slot.
   const recorded = async (
+    kind: BeforeDiscovery["kind"],
     at: Place,
     make: () => Made,
     about: TurnRecord,
   ): Promise<{ readonly event: Event | null; readonly turn: HostTurn }> => {
-    const taking = await taken(make, daemonInput(at));
+    const taking = await taken(make, daemonInput(kind, at));
     record(taking.event, about, taking.turn);
     return taking;
   };
   const deliver = async (
+    kind: BeforeDiscovery["kind"],
     make: () => Made,
     about: TurnRecord,
   ): Promise<Delivered> => {
-    const { event, turn } = await recorded("last", make, about);
+    if (kind === "config" || kind === "viewers") polls.forget(null);
+    const { event, turn } = await recorded(kind, "last", make, about);
     faultOnBars(event, turn);
     return deliveredOf(turn);
   };
@@ -1521,15 +1589,18 @@ export function rendererHost(
     // [LAW:no-ambient-temporal-coupling] An ask ends with its wait: one no one
     // waits for any more takes no turn of the renderer's.
     let made = true;
-    const { turn } = await taken(() => {
-      if (until?.aborted !== true) return { kind: "event", event };
-      made = false;
-      return {
-        kind: "abandoned",
-        message: "its asker stopped waiting",
-        detail: `${commandLabel(event)} was not made: its asker stopped waiting`,
-      };
-    }, daemonInput("last"));
+    const { turn } = await taken(
+      () => {
+        if (until?.aborted !== true) return { kind: "event", event };
+        made = false;
+        return {
+          kind: "abandoned",
+          message: "its asker stopped waiting",
+          detail: `${commandLabel(event)} was not made: its asker stopped waiting`,
+        };
+      },
+      daemonInput(event.kind, "last"),
+    );
     if (!made) throw until?.reason;
     if (turn.kind === "threw") {
       const label = commandLabel(event);
@@ -1549,15 +1620,16 @@ export function rendererHost(
     return turn.reply as ReplyTo<C["kind"]>;
   };
   const moved = (origins: readonly RenderOrigin[]): void => {
+    if (origins.length) polls.forget(null);
     for (const origin of origins)
       unawaited("config", () =>
-        deliver(configMade(origin), [["why", "config-moved"]]),
+        deliver("config", configMade(origin), [["why", "config-moved"]]),
       );
   };
   const stats = (): MailboxStats => ({
     holder: holder?.input ?? null,
     heldMs: holder === null ? 0 : elapsedMs(clock, holder.since),
-    queued,
+    queued: history.queued,
   });
   // [LAW:single-enforcer] The one timer the renderer's turns are scheduled
   // by: its `due` is an input like any other, made in its slot, and refused
@@ -1587,7 +1659,7 @@ export function rendererHost(
                   pendingClicks: [...pendingClicks.keys()],
                 },
               },
-        daemonInput("scheduled"),
+        daemonInput("due", "scheduled"),
       );
       unawaited("due acts", () => settled);
       record(event, [], turn);
@@ -1600,16 +1672,35 @@ export function rendererHost(
   });
   return {
     name,
+    forgetPolls: (session) => polls.forget(session),
+    reuse: (req, document, poll) => {
+      poll?.waiting(history);
+      const frame = polls.current(req, document, readingsAt(clock));
+      return (
+        frame && {
+          ...frame,
+          taken: () => world.acknowledgeDisplayed(frame.displayedEvents),
+        }
+      );
+    },
     recordingBoundary: (operation) =>
-      inMailbox(async (_queued, holds) => {
-        holds("recording");
-        return operation();
+      inMailbox("recording", async (queued, since) => {
+        polls.forget(null);
+        // [LAW:nothing-unseen] A recording restart occupies the mailbox
+        // without a renderer turn. Its remote timings stay null.
+        history.begin("recording", null, queued, since);
+        try {
+          return await operation();
+        } finally {
+          history.end(null, null);
+        }
       }),
     answer,
     answerClick,
     deliver,
     // Its caller holds its outcome, and ends the renderer on its fault.
-    start: async (make, about) => (await recorded("first", make, about)).turn,
+    start: async (make, about) =>
+      (await recorded("start", "first", make, about)).turn,
     command,
     moved,
     stats,
@@ -1626,6 +1717,7 @@ const listOf = (name: string, values: readonly string[]): TurnRecord =>
   values.length === 0 ? [] : [[name, values.join(",")]];
 
 interface Admission {
+  readonly kind: Event["kind"];
   readonly actsOn: ActsOn;
   readonly at: Place;
   // What the input holds until its slot ends: taking it returns its release.
@@ -1634,7 +1726,8 @@ interface Admission {
 }
 // An input that is no click holds no session's click pending.
 const NO_PENDING_CLICK = (): Release => () => {};
-const daemonInput = (at: Place): Admission => ({
+const daemonInput = (kind: Event["kind"], at: Place): Admission => ({
+  kind,
   actsOn: ACTS_ON_DAEMON,
   at,
   pending: NO_PENDING_CLICK,
