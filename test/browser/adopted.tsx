@@ -214,12 +214,14 @@ export async function adopted(guide: Guide) {
   const changed = await whole(recovery());
   if (changed.window) throw Error("Expected the Juiced feed");
   readable(changed, "As /health recovers");
-  // [LAW:no-ambient-temporal-coupling] The light on this change lasts 720 ms of real
-  // time, and this page reads the terminal's latest frame, so whether a read lands
-  // inside the light depends on the machine. A wait for it would never end once a read
-  // lands after it. The light, and the label's readability through it, are asserted at
-  // explicit instants by "a changed reading fades once in Juiced at a stable width" in
-  // placement-fade.test.ts.
+  // [LAW:no-ambient-temporal-coupling] This journey checks that the repaired /health
+  // prints whole and readable, not its light. The light lasts 720 ms of real time, and
+  // the guide renders on the page's own clock, so a wait for a frame inside the light
+  // ends only if a read lands there. placement-fade.test.ts asserts the fade's colours
+  // and the label's contrast at explicit instants, on a reading that test draws itself,
+  // not on this kit's row. Restoring the check on this row means holding the guide's
+  // wall clock for these frames, as moving.tsx does for its wheel; nothing yet shows
+  // that the terminal's light follows that clock.
 }
 
 // The /health reading's value in a frame, as Inspect reads it.

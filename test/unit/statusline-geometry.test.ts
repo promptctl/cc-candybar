@@ -122,7 +122,8 @@ test.each([
     expect(reserved.rows.slice(0, blank)).toEqual(
       Array(blank).fill({ kind: "bar", runs: [{ text: "\u2800" }] }),
     );
-    // Claude clips its footer's bottom, so its own first rows are the ones kept.
+    // Taken to be true, not captured yet: Claude clips its footer's bottom, so its own
+    // first rows are the ones kept (.claude/memory/frames-and-lanes.md).
     expect(reserved.rows.slice(blank)).toEqual(rows.slice(0, kept));
     const printed = composeBar(markStatusline(reserved, "poll"))
       .trimEnd()

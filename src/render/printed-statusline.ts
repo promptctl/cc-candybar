@@ -77,9 +77,10 @@ export function reserveStatusline<Link>(
   // there is no bound to clip to, so the frame is left to Claude. WebKit keeps the
   // full, scrollable menu either way.
   if (available < 1) return frame;
-  // [LAW:one-source-of-truth] Claude clips its footer's bottom, so these are
-  // the rows it shows of a taller frame on its own, and the ones WebKit shows
-  // of the same menu before any scrolling.
+  // [LAW:one-source-of-truth] Claude is taken to clip its footer's bottom, which no
+  // capture backs yet (.claude/memory/frames-and-lanes.md), so these are the rows it
+  // shows of a taller frame on its own, and the ones WebKit shows of the same menu
+  // before any scrolling.
   if (frame.rows.length > available)
     return { ...frame, rows: frame.rows.slice(0, available) };
   const extra = Math.min(available, minimumRows) - frame.rows.length;
