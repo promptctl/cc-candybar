@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1221",
+      "ref": "refs/pull/1221/merge",
+      "sha": "cf4e89e91759d0b5b06064c271d3138c88ab627d",
+      "timestamp": "2026-12-21T21:05:51.906Z",
+      "commits": [
+        {
+          "sha": "cf4e89e91759d0b5b06064c271d3138c88ab627d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T14:03:58-07:00",
+          "message": "Merge 74e733f086caa0b17e46d7688230ba19930cc6b5 into 75b2ee2e8b6f3c35b49d20b7dc66ab5c62153888\n"
+        },
+        {
+          "sha": "74e733f086caa0b17e46d7688230ba19930cc6b5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T14:03:47-07:00",
+          "message": "perf(daemon): share tmux control reads and keep commands off live polls\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "75b2ee2e8b6f3c35b49d20b7dc66ab5c62153888",
