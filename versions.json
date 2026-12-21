@@ -4,15 +4,22 @@
     {
       "version": "pr-1219",
       "ref": "refs/pull/1219/merge",
-      "sha": "d722c086a6745f296cbb76fd5c57e6913765e210",
-      "timestamp": "2026-12-21T19:34:25.070Z",
+      "sha": "3777021ff3175669d1b48eaaa0821b0a00e8bf48",
+      "timestamp": "2026-12-21T19:46:18.046Z",
       "commits": [
         {
-          "sha": "d722c086a6745f296cbb76fd5c57e6913765e210",
+          "sha": "3777021ff3175669d1b48eaaa0821b0a00e8bf48",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T19:32:28Z",
-          "message": "Merge d82d3eb6f15b6937763636cd71676f1a9bae7779 into 07eaed989d20b6811b18a9446b8cbd3a1151c105\n"
+          "timestamp": "2026-12-21T19:44:39Z",
+          "message": "Merge 73cc72ed53f2049ee553bb012f3a072e2c29448e into 07eaed989d20b6811b18a9446b8cbd3a1151c105\n"
+        },
+        {
+          "sha": "73cc72ed53f2049ee553bb012f3a072e2c29448e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T12:44:21-07:00",
+          "message": "fix(motion): measure attachments and contact on the same step boundary\n"
         },
         {
           "sha": "d82d3eb6f15b6937763636cd71676f1a9bae7779",
