@@ -4,117 +4,109 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fbf9f3">
-  <link rel="icon" href="./icon.svg">
-  <link rel="preload" as="font" href="./space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=cd5abc094f74">
-  <title>cc-candybar · A clickable statusline for Claude Code</title>
-  <meta name="description" content="Follow Claude Code's tool calls, context, Git changes and usage. Try a live Candybar, build a layout and take the JSON5 configuration to your terminal.">
-  <link rel="modulepreload" href="./transport.js?v=cd5abc094f74">
-  <link rel="modulepreload" href="./guide.js?v=cd5abc094f74">
-  <link rel="stylesheet" href="./xterm.css?v=cd5abc094f74">
-
+  <link rel="icon" href="../icon.svg">
+  <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../style.css?v=5126b1d53995">
+<title>What a renderer replacement can reconstruct · cc-candybar</title>
+    <link rel="stylesheet" href="../article.css">
+    <script type="module" src="../reader.js"></script>
 </head>
 <body>
-<a class="skip" href="#demo">Skip to main content</a>
+<a class="skip" href="#article">Skip to main content</a>
 <svg hidden xmlns="http://www.w3.org/2000/svg">
   <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1"/></symbol>
   <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
 </svg>
 <header class="wrap top">
-  <a class="brand" href="./"><img width="39" height="39" src="./icon.svg" alt="">cc-candybar</a>
+  <a class="brand" href="../"><img width="39" height="39" src="../icon.svg" alt="">cc-candybar</a>
   <nav aria-label="Main">
-    <a href="#demo">Live demo</a><a href="#recipes">Recipes</a><a href="?recipe=builder#demo" data-builder>Bar builder</a><a href="./docs/index.html">Docs</a>
+    <a href="../#demo">Live demo</a><a href="../#recipes">Recipes</a><a href="../?recipe=builder#demo" data-builder>Bar builder</a><a href="../docs/index.html">Docs</a>
   </nav>
   <a class="github" href="https://github.com/promptctl/cc-candybar">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.3c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7 0-.7 0-.7 1.2.1 1.9 1.3 1.9 1.3 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.3-3.2-.1-.3-.6-1.5.1-3.1 0 0 1-.4 3.3 1.2a11.4 11.4 0 0 1 6 0c2.2-1.6 3.3-1.2 3.3-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.2 0 4.5-2.7 5.5-5.4 5.8.5.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg>GitHub<svg class="icon" aria-hidden="true"><use href="#out"/></svg>
   </a>
 </header>
-<main>
-  <section class="wrap hero">
-    <div>
-      <h1>Claude Code,<br><em>at a glance.</em></h1>
-      <p>A clickable statusline for your terminal. Track tool calls, context, cost and Git changes while Claude works.</p>
-      <div class="actions">
-        <button class="command" data-copy type="button" aria-label="Copy the install command"><span>$</span><code>npx @promptctl/cc-candybar@latest install</code><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
-        <nav aria-label="Get started">
-          <a class="under" href="#guide">Setup guide ↓</a>
-          <a class="under" href="./motion.html">Motion playground →</a>
-        </nav>
-      </div>
-    </div>
-    <img class="chocolate" src="./candy.svg" width="480" height="300" alt="">
-  </section>
-  <div id="app" class="wrap">
-    <section class="loading" id="demo"><strong>Loading the live bar…</strong><p>Candybar runs in your browser.</p>
-      <p><a href="#guide">Setup guide</a> · <a href="./llms.txt">Recipes and reference</a></p>
-    </section>
-  </div>
-  <section id="guide" class="wrap split">
-    <div><span class="eyebrow">Setup guide</span><h2>In your terminal.</h2>
-      <p>You’ll need Git 2+ and Node.js 20.19+ on the 20.x line, or 22.12 or newer. A Nerd Font gives you the Powerline arrows.</p>
-      <a class="under" href="./docs/index.html#installation">Installation details →</a>
-    </div>
-    <ol class="steps">
-      <li><h3>Install once, then restart Claude Code</h3>
-        <p>The command at the top stages Candybar and sets up the statusline in your agent’s settings. It keeps custom commands. It also configures Antigravity CLI if installed. Use <code>install --antigravity</code> to target just that agent.</p>
-        <p>For the <code>cndy</code> shortcut used below, install the CLI on your path.</p>
-        <button type="button" class="command" data-copy aria-label="Copy the global CLI command"><code>npm install -g @promptctl/cc-candybar</code><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
-      </li>
-      <li><h3>Make a recipe your own</h3>
-        <p>The default layout works immediately. To customize it, download your recipe as <code>config.json5</code> and put it in <code>~/.config/cc-candybar/</code> or the equivalent under <code>$XDG_CONFIG_HOME</code>. Merge into an existing file to keep your settings. The bar reloads on save.</p>
-        <p><code>root.rows.status</code> changes just the status row. A whole <code>root</code> tree replaces the layout. Use <code>h</code> to place segments side by side and <code>v</code> to stack them.</p>
-        <details><summary>Share a layout with your team</summary><p>Commit <code>.cc-candybar.json5</code> at the project root. Keep personal overrides in <code>.cc-candybar.local.json5</code>. Values take precedence in that order over user settings. For a plugin kit, keep the <code>plugins/</code> folder beside the project file. In the project config change <code>plugins.checks.result</code> to <code>repo.checks.result</code> and use the same <code>repo.</code> prefix for other plugin references. Keep the file paths and the <code>plugins</code> list as they are. Review project files and plugins before approving them in the bar. They can run commands.</p></details>
-      </li>
-      <li><h3>Choose how to interact</h3>
-        <p>In the browser, click the chocolate bar. On macOS, Cmd-click it in a terminal with hyperlink support. Open <b>look → renderer</b> to change displays for this session. Save a setting to keep it.</p>
-        <p>In <a href="?recipe=qwen#demo">Afterglow</a>, ask Qwen to run the tests. While it works, switch from <b>WebKit window</b> to <b>juiced statusline</b>. Watch the same task move from browser effects to ANSI inside the terminal. Your conversation and draft stay put. <a href="./docs/live-sessions.html#compare-both-renderers-in-one-session">Compare both renderers →</a></p>
-        <details><summary>Plain clicks in tmux over SSH</summary>
-          <p>On the machine running Claude Code, enable mouse mode in a tmux version that supports <code>mouse_hyperlink</code>. Run this inside tmux. If you customized <code>MouseDown1Pane</code>, inspect the binding first with <code>cndy tmux-clicks</code>.</p>
-          <button type="button" class="command" data-copy aria-label="Copy tmux command"><code>cndy tmux-clicks | tmux source-file -</code><svg class="icon" aria-hidden="true"><use href="#copy"/></svg></button>
-          <p>Left-click the menu in the native statusline. Actions run on the remote host. For Cmd-click forwarding to a Mac, see the <a href="./docs/index.html#quick-start">SSH setup</a>.</p>
-        </details>
-        <details><summary>Animate the bar in a pane or a window</summary>
-          <p>The native statusline updates when Claude Code polls. Inside tmux, choose <b>tmux pane</b> for a separate bar that can refresh up to 30 times per second. In a local macOS tmux session, <b>WebKit window</b> follows your terminal and animates on display callbacks. It needs Accessibility permission to measure the grid.</p>
-          <a href="./docs/harmony.html">Tune the colors and motion →</a>
-        </details>
-      </li>
-    </ol>
-  </section>
-  <section class="wrap split" id="reference">
-    <div><span class="eyebrow">Reference</span><h2>Go further.</h2>
-      <p>Follow the data from your own program to a clickable segment. The same examples and schema are available as plain files for coding agents.</p>
-      <a class="under" href="./llms.txt">Agent guide · llms.txt ↗</a>
-    </div>
-    <div class="reference">
-      <a href="./docs/segment-authoring.html">Add your own data source <span>Segments →</span></a>
-      <a href="./docs/interaction-authoring.html">Wire up a click or menu <span>Actions →</span></a>
-      <a href="./docs/feeder-authoring.html">Connect another coding agent <span>Feeders →</span></a>
-      <a href="./schema/cc-candybar.schema.json">Get editor completion <span>JSON Schema ↗</span></a>
-      <a href="./docs/index.html#segments">Browse built-in segments and themes <span>Reference →</span></a>
-      <a id="landscape" hidden>Explore other statuslines <span>Landscape ↗</span></a>
-      <details><summary>Why is a segment missing?</summary>
-        <p>With Claude Code running, compare the merged configuration with the last values and template output. These commands query the running daemon.</p>
-        <pre>cndy config --json
-cndy vars --json
-cndy segments --json</pre>
-        <p>Check the row and the segment’s <code>when</code> condition. For example, <code>host</code> waits for SSH and <code>block</code> needs a five-hour usage window. Open ⚠ on the bar for config or source problems.</p>
-      </details>
-      <details><summary>How can I reproduce a display issue?</summary>
-        <p>Start a recording with a fresh filename, reproduce the issue and then stop. Replay with the same Candybar build. Recording can reset unsaved drafts and menu history. Keep the file private because it can contain paths, settings and displayed data.</p>
-        <pre>cndy record start ./bar.jsonl
-cndy record stop
-cndy replay ./bar.jsonl</pre>
-        <a href="./docs/index.html#record-and-replay-a-renderer">Recording details and limits →</a>
-      </details>
-    </div>
-  </section>
-</main>
-<script type="module">
-  import { boot } from "./guide.js?v=cd5abc094f74";
-  boot(import("./transport.js?v=cd5abc094f74").then(module => module.guide));
-</script>
+<main class="wrap reading" id="article">
+    <aside>
+      <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span><a href="./index.html">Using Candybar</a><a href="./live-sessions.html">Live sessions</a><a href="./segment-authoring.html">Segments &amp; plugins</a><a href="./interaction-authoring.html">Clicks &amp; menus</a><a href="./feeder-authoring.html">Agent integrations</a><a href="./harmony.html">Color &amp; motion</a></nav>
+      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#session-and-config">Session and config</a><a href="#draws-deliveries-and-effects">Draws, deliveries and effects</a><a href="#inputs-for-a-comparison">Inputs for a comparison</a></nav>
+    </aside>
+    <article><div class="trail"><span class="eyebrow">Reference / Project</span></div>
+    <h1 id="what-a-renderer-replacement-can-reconstruct">What a renderer replacement can reconstruct</h1><p>This inventory describes what the Node renderer retains between turns. A renderer restart keeps the host alive. A host restart additionally depends on which writes reached storage. A switch between named renderers reads the same session files, so it is handed what a restart is.</p>
+<h2 id="session-and-config"><a href="#session-and-config">Session and config</a></h2><div class="scroll-table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Retained value</th>
+<th>Owner, writer and cadence today</th>
+<th>Reconstruction and visible loss</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Hook input, hints, observed world, token counts and sample times</td>
+<td>The host collector updates session facts on observations. The host usage store appends a sample when the transcript stamp changes.</td>
+<td>Start supplies live contexts and worlds. Token rate and sparkline derive from the sample ring. Losing a previous observation changes the rate; replacing only the renderer preserves the host ring. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/daemon/cache/session-usage-store.ts">Usage store</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/render-payload.ts">Payload</a></td>
+</tr>
+<tr>
+<td>Committed settings, disclosures, confirmation arms, pointer state and click errors</td>
+<td>Session writes come from verbs, idle expiry and error handling. Each turn drains changed sessions to the host, which keeps them in the session&#39;s files. Request activity can move a session in recency order without changing its contents.</td>
+<td>The host hands each session&#39;s filtered picks in with the input that names it, a start every live session. An ordinary open menu and armed confirmation survive. Edit keys are filtered. The in-memory revision counter is regenerated during construction, so its numeric value cannot identify the same revision across peers. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/session-state.ts">SessionState</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer-interface/stored-state.ts">Persistence filter</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/unit/session-stores.test.ts">Host hand-off test</a></td>
+</tr>
+<tr>
+<td>Committed settings undo and redo</td>
+<td>A click journal records changed settings and layer contents in the session’s bounded past and future. The session&#39;s files hold the outliving steps alongside the picks.</td>
+<td>Restore both stacks from the session&#39;s files as it is handed in. The current file or pick alone cannot supply the previous value when Undo is clicked. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/settings-history.ts">SettingsHistory</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/unit/stored-outlives.test.ts">Storage tests</a></td>
+</tr>
+<tr>
+<td>Menu Back destinations</td>
+<td>Navigating clicks commit visits between menu views. Back moves a cursor and checks each destination against the current gate. Each turn drains the sessions whose visits moved to the host, which keeps them in the session&#39;s files.</td>
+<td>The host hands the visits and cursor in with the session, so Back steps through the same visits after a restart or a switch. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/navigation-history.ts">NavigationHistory</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/integration/navigation-history.test.ts">Back tests</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/integration/renderer-restart-state.test.ts">Restart test</a></td>
+</tr>
+<tr>
+<td>Open edit</td>
+<td>EditTransactions starts a draft at a config origin and base snapshot. Edits update a sparse set of writes and clears, staged file contents, private undo/redo and navigation. Discovery supplies the latest config for conflict checks. Save or Cancel ends the edit.</td>
+<td>Preserve the active draft, its base and histories for a peer to preview, undo, cancel or save the same work. Derive the normalized config and counts again. While editing, pointer and click-error records bypass the draft. Each turn drains a session&#39;s moved edit to the host, which keeps its origin, pinned base, writes, file texts and own steps in the session&#39;s files and hands them in with the session; the latest offered config reaches it as it reaches the bar. <a href="https://github.com/promptctl/cc-candybar/blob/main/test/integration/renderer-restart-state.test.ts">Restart test</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/edit-transaction.ts">Edit transactions</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/setting-drafts.ts">Draft projections</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/unit/edit-transaction.test.ts">Edit tests</a></td>
+</tr>
+<tr>
+<td>Config selection, variable stores, compiled templates and action gates</td>
+<td>Config offers and source results originate in the host. Opening or reloading a view builds or shares compiled config and derived MobX nodes. A rejected config can leave the last good input selected.</td>
+<td>Restore the selected input <strong>and</strong> the later rejected offer to reproduce the working bar with its diagnostic. Rebuild compiled objects, pins, reactions and derived values locally. To reproduce a source’s age or error timestamp, use the stamped input that changed it. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/render-cache.ts">RenderCache</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/src/var-system/sources.ts">SourceRegistry</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/daemon-render-cache.test.ts">Hot-reload tests</a></td>
+</tr>
+</tbody></table>
+</div><p>A document source can retain an earlier successful read while a later malformed observation waits for its settle deadline. A new observation can cancel that failure. To reproduce this interval, keep the last successfully parsed document, whether it was a real read, the outstanding observation and its deadline, or replay those observations with the original stamps. A peer that starts with only the malformed bytes can show a warning while the live bar still shows the document. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/var-system/sources.ts">Document publisher</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/var-sources.test.ts">Torn-write tests</a></p>
+<h2 id="draws-deliveries-and-effects"><a href="#draws-deliveries-and-effects">Draws, deliveries and effects</a></h2><div class="scroll-table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Retained value</th>
+<th>Owner, writer and cadence today</th>
+<th>Reconstruction and visible loss</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Accepted layout and diagnostics</td>
+<td>A draw creates a candidate. A successful host delivery receipt can advance the renderer’s accepted record for that session’s request or feed surface. Retired view targets and older same-surface receipts cannot replace it. View retirement also changes which layout and copy data remain available.</td>
+<td>Rebuild the surface’s accepted predecessor at its width, config, preset and revision, including previously drawn rows, rule choices, diagnostics and copy targets. A dropped draw cannot establish a new baseline. Without the predecessor a pending cell can change width or a copy link can lose its text. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/presented-frames.ts">PresentedFrames</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/src/render/frame-memory.ts">Frame memory</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/integration/renderer-request.test.ts">Request delivery tests</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/integration/renderer-frames.test.ts">Feed delivery tests</a></td>
+</tr>
+<tr>
+<td>Motion and menu idle</td>
+<td>The newest accepted draw across request and feed advances shared session motion and menu observations. Clicks reset the idle clock and due turns can expire it. A late receipt for the other surface can advance that surface’s layout while preserving the newer session timeline.</td>
+<td>Restore the timeline anchor/rate, effect start and placement history, row effect state and idle observations via ordered inputs and receipts. Loss restarts effects or changes when a menu flashes or closes. An object identity, function or rich-js instance in one heap cannot identify a checkpoint in another. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/render/effect.ts">Effects</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/menu-idle.ts">MenuIdle</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/pending-draw.test.ts">Pending draws</a></td>
+</tr>
+<tr>
+<td>Feed schedule and displayed rate</td>
+<td>The host owns viewer counts, visibility and pointer observations. The renderer records previous attempted frames, changed-draw ticks and due/retry times. The displayed rate uses a rolling second of changed draws.</td>
+<td>Reconstruct the history used by a visible rate from attempted draws, including ones that were never accepted. Operational counters and histogram objects can start cold. Identical session settings and wall time can still yield different FPS text. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/feeds.ts">Feeds</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/unit/feeds.test.ts">Rate tests</a></td>
+</tr>
+<tr>
+<td>Outstanding clicks, writes, presents and wakes</td>
+<td>The host orders turns, authorizes effects and reports outcomes. The renderer retains candidate deliveries, config-write continuations, owed act IDs and deadline callbacks until settlement or retirement. The host scopes receipts to the originating generation.</td>
+<td>Preserve the displayed origin and the host outcome of a live operation when switching. Apply that outcome once. An offline replay consumes recorded outcomes without an executor. Reconstruct semantic deadlines from the original stamps; live timers, mailbox callbacks, effect IDs and subscription handles belong to their generation. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/config-writes.ts">ConfigWrites</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/turn-time.ts">TurnTime</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/unit/renderer-process.test.ts">Late receipt tests</a></td>
+</tr>
+</tbody></table>
+</div><h2 id="inputs-for-a-comparison"><a href="#inputs-for-a-comparison">Inputs for a comparison</a></h2><p>The existing <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/replay.ts">recording replay</a> provides a reference for deterministic turns when a capture includes construction and the required ordered inputs. For example, layout insertion currently mints a placement ID inside the verb. Re-executing that gesture can mint a different ID even with the same timestamps. The peer determinism work (.5uc.3ft) must make the ID reproducible from the input or carry the committed ID. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/verbs/index.ts">Layout insertion</a> Start both peers from equivalent inputs and offer the same requests, config selections, source observations, gestures, time readings, draws and delivery outcomes. This also reconstructs inputs that are easy to overlook when taking a snapshot, such as a menu idle deadline and a previous feed frame that changed the displayed rate.</p>
+<p>A compact checkpoint must reproduce that history&#39;s effect on the chosen surface. Exercise it at a narrow width with a wrapped cell pending mid-transition. Deliver a newer request frame and an older feed receipt out of order. Compare whole frames, including links and hit targets, against full replay. A comparison must leave the live surface’s accepted predecessor and the host’s outstanding operations untouched.</p>
 
-<footer class="wrap"><a class="brand" href="./"><img width="32" height="32" src="./icon.svg" alt="">cc-candybar</a>
+    <div class="end"><a href="#article">Back to top ↑</a></div></article></main>
+<footer class="wrap"><a class="brand" href="../"><img width="32" height="32" src="../icon.svg" alt="">cc-candybar</a>
   <a href="https://github.com/promptctl/cc-candybar/blob/main/LICENSE">MIT license</a>
   <a href="https://www.npmjs.com/package/@promptctl/cc-candybar">npm ↗</a>
   <a href="https://github.com/promptctl/cc-candybar">GitHub ↗</a>
@@ -125,7 +117,7 @@ cndy replay ./bar.jsonl</pre>
 (function(){
   var MANIFEST_URL = "../versions.json";
   var INDEX_URL = "../_versions/";
-  var CURRENT = "pr-1202";
+  var CURRENT = "pr-1206";
   var ICON_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/><\/svg>";
   var LABEL_TEMPLATE = "{version}";
   var POSITION = "right 80%";

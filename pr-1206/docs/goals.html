@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=cd5abc094f74">
-<title>Contributing to CCCandybar · cc-candybar</title>
+  <link rel="stylesheet" href="../style.css?v=5126b1d53995">
+<title>Goals · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
 </head>
@@ -29,23 +29,56 @@
 <main class="wrap reading" id="article">
     <aside>
       <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span><a href="./index.html">Using Candybar</a><a href="./live-sessions.html">Live sessions</a><a href="./segment-authoring.html">Segments &amp; plugins</a><a href="./interaction-authoring.html">Clicks &amp; menus</a><a href="./feeder-authoring.html">Agent integrations</a><a href="./harmony.html">Color &amp; motion</a></nav>
-      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#getting-started">Getting started</a><a href="#submitting-changes">Submitting changes</a><a href="#reporting-issues">Reporting issues</a></nav>
+      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#the-two-goals">The two goals</a><a href="#the-constraints">The constraints</a><a href="#rulings">Rulings</a><a href="#noted-for-later">Noted for later</a></nav>
     </aside>
     <article><div class="trail"><span class="eyebrow">Reference / Project</span></div>
-    <h1 id="contributing-to-cccandybar">Contributing to CCCandybar</h1><p>Thanks for your interest in contributing.</p>
-<h2 id="getting-started"><a href="#getting-started">Getting started</a></h2><ol>
-<li>Fork the repo and clone your fork.</li>
-<li>Install dependencies: <code>pnpm install</code></li>
-<li>Build: <code>pnpm run build</code></li>
-<li>Run tests: <code>pnpm test</code></li>
-</ol>
-<h2 id="submitting-changes"><a href="#submitting-changes">Submitting changes</a></h2><ul>
-<li>Create a branch off <code>main</code> for your work.</li>
-<li>Keep changes focused — one concern per PR.</li>
-<li>Run <code>pnpm run lint</code> and <code>pnpm run typecheck</code> before opening a PR.</li>
-<li>Open a pull request against <code>main</code> with a clear description of what changed and why.</li>
+    <h1 id="goals">Goals</h1><p>What Brandon set for this work: each entry states the intent and its reason in plain technical language, so a reader can tell when it applies. A reason marked <em>(inferred)</em> is the design&#39;s reading of why, not a reason Brandon gave; he can strike it. The design documents answer to this file and cite entries by ID. Change an entry only when Brandon restates the goal it records.</p>
+<h2 id="the-two-goals"><a href="#the-two-goals">The two goals</a></h2><p>They are related and handled one at a time.</p>
+<ul>
+<li><strong>G-1. The browser is a fully supported surface for the bar,</strong> for any user with today&#39;s prerequisites: an Apple Silicon Mac, tmux and Claude Code. Every modern browser renders truecolor.</li>
+<li><strong>G-2. A session&#39;s bar can run off a worktree.</strong> The live bar may run off the main checkout, but most development happens on worktrees, and the bar is what is being developed. Each daemon may reserve about a gigabyte, so a naive second daemon would duplicate disk reads, processes and memory. The work may split the daemon into a part that reads the world into world state and a part that draws, so the drawing can be iterated alone.</li>
 </ul>
-<h2 id="reporting-issues"><a href="#reporting-issues">Reporting issues</a></h2><p>File bugs and feature requests at <a href="https://github.com/promptctl/cc-candybar/issues">https://github.com/promptctl/cc-candybar/issues</a>.</p>
+<h2 id="the-constraints"><a href="#the-constraints">The constraints</a></h2><ul>
+<li><strong>C-1. Build from generally useful primitives.</strong> A primitive is judged by its potential consumers, not its current ones: nothing can consume what does not exist, so having no consumer yet is expected and is no reason not to build it.</li>
+<li><strong>C-2. Variability is decided by data, not by inline checks.</strong> Different paths exist, but a value selects between them; no conditional path is kept beside another to maintain.</li>
+<li><strong>C-3. The design generally conforms to the laws of code.</strong> They are what has made the project work so far; how today&#39;s code happens to work is not the measure of how it must.</li>
+</ul>
+<h2 id="rulings"><a href="#rulings">Rulings</a></h2><h3 id="building-and-order"><a href="#building-and-order">Building and order</a></h3><ul>
+<li><strong>R-1. Nothing is decoded from rendered ANSI.</strong> <em>(Inferred:</em> state flows forward into a frame, and recovering it from one inverts the pipeline.)</li>
+<li><strong>R-2. Conclusions are drawn from the supported API, not from Brandon&#39;s own config.</strong> File and shell sources are the main way users get something into their bar, so they are the baseline a design is judged against.</li>
+<li><strong>R-3. No renderer but the ANSI one is built until the wire format is right,</strong> because the other surfaces should then follow with little work of their own.</li>
+<li><strong>R-4. Features that don&#39;t serve the goals may be removed,</strong> and reimplemented later in a form the laws allow. Removing the worst offenders is worth more than keeping them working.</li>
+</ul>
+<h3 id="the-payload"><a href="#the-payload">The payload</a></h3><ul>
+<li><strong>R-5. Metrics, activity and session are part of the payload, and the payload carries the data a template reads.</strong> Something beyond the payload may also exist. <em>(Inferred:</em> a value that reaches a template any other way is a second path to keep in step.)</li>
+</ul>
+<h3 id="clicks-and-effects"><a href="#clicks-and-effects">Clicks and effects</a></h3><ul>
+<li><strong>R-6. Clicks are isolated, and the URL handler may change substantially to make them so.</strong> A design that leaves the handler untouched is suspect of hiding a real problem.</li>
+<li><strong>R-7. Handling a click is pure.</strong> A click, a timer and a future webhook are each just a way something happens; which one it was does not matter. Handling one, including setting state or config, produces an event or a description of an effect for something downstream to perform. It never flips a switch directly, because that couples behaviour to timing.</li>
+<li><strong>R-8. One owner holds the world&#39;s inputs and side effects.</strong> Data flows one way, so a renderer never sends a message upstream, and a renderer is not the owner of side-effecting click handlers.</li>
+<li><strong>R-9. A click carries an address that decides where it goes,</strong> a renderer&#39;s name for example. Claude Code&#39;s request is answered by the renderer that session&#39;s client is talking to. <em>(Inferred:</em> an address in the click needs no routing table that could disagree with the frame or be lost on restart.)</li>
+</ul>
+<h3 id="draw-and-isolation"><a href="#draw-and-isolation">Draw and isolation</a></h3><ul>
+<li><strong>R-10. Reading the world into world state is one process, and Events → State machine → Draw runs in a separate process, or several,</strong> as Brandon reads the split. <em>(Inferred:</em> this serves G-2: drawing can be iterated, restarted and multiplied without a second reader of the world.)</li>
+<li><strong>R-11. Draw writes nothing; it only draws.</strong> <em>(Inferred:</em> a draw that writes cannot be replayed or tested without mocks, and its frame may show something that did not happen.)</li>
+<li><strong>R-12. There is no dev renderer and no dev mode.</strong> Every renderer draws and acts the same way. A worktree&#39;s renderer is isolated by where it reads and writes and is pointed to by a session&#39;s values; anything it shows that main does not comes from instrumentation, never from performing a subset of actions. An allow-list of verbs is a dev-mode toggle by another name, and the primitive is an isolated renderer.</li>
+<li><strong>R-13. No absolute path is stored in undo history;</strong> every stored path sits under the renderer&#39;s isolated state directory. <em>(Inferred:</em> a history copied between renderers must not be able to write the user&#39;s files.)</li>
+<li><strong>R-14. No surface is secondary.</strong> The statusline, the tmux row and the browser are peers. <em>(Inferred:</em> a surface ranked below another gets a branch that treats it differently.)</li>
+</ul>
+<h3 id="links"><a href="#links">Links</a></h3><ul>
+<li><strong>R-15. Links are minted, never written by hand.</strong> A config gets a link from a template function in the renderer, because no user will plausibly write one; the doctor builds its links with the same minter. A link to test the install is not worth having.</li>
+</ul>
+<h3 id="sessions"><a href="#sessions">Sessions</a></h3><ul>
+<li><strong>R-16. Moving a session to another renderer may restart Claude Code.</strong> Avoiding the restart was never a requirement.</li>
+</ul>
+<h3 id="how-designs-are-made"><a href="#how-designs-are-made">How designs are made</a></h3><ul>
+<li><strong>R-17. Decisions draw on how mature systems solved the same problem,</strong> Apple&#39;s among them, <em>(Inferred:</em> their shape has been tested where ours has not.)</li>
+<li><strong>R-18. A spec states its intent so it can be reviewed and falsified later.</strong> <em>(Inferred:</em> that is what each part is for, where its need came from, and the observation that would show the design fails it.)</li>
+</ul>
+<h2 id="noted-for-later"><a href="#noted-for-later">Noted for later</a></h2><ul>
+<li><strong>N-1. A floating window attached to the iTerm2 window</strong> is a surface Brandon wants to use eventually. Nothing here depends on it.</li>
+<li><strong>N-2. A richer surface than the ANSI bar,</strong> the browser first, is a direction Brandon asked about. The design should not close it off.</li>
+</ul>
 
     <div class="end"><a href="#article">Back to top ↑</a></div></article></main>
 <footer class="wrap"><a class="brand" href="../"><img width="32" height="32" src="../icon.svg" alt="">cc-candybar</a>
@@ -59,7 +92,7 @@
 (function(){
   var MANIFEST_URL = "../versions.json";
   var INDEX_URL = "../_versions/";
-  var CURRENT = "pr-1202";
+  var CURRENT = "pr-1206";
   var ICON_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/><\/svg>";
   var LABEL_TEMPLATE = "{version}";
   var POSITION = "right 80%";

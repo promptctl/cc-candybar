@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=cd5abc094f74">
+  <link rel="stylesheet" href="../style.css?v=5126b1d53995">
 <title>Feeder authoring: bring a coding agent to the bar · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -29,7 +29,7 @@
 <main class="wrap reading" id="article">
     <aside>
       <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span><a href="./index.html">Using Candybar</a><a href="./live-sessions.html">Live sessions</a><a href="./segment-authoring.html">Segments &amp; plugins</a><a href="./interaction-authoring.html">Clicks &amp; menus</a><a href="./feeder-authoring.html" aria-current="page">Agent integrations</a><a href="./harmony.html">Color &amp; motion</a></nav>
-      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#the-shape-of-the-job">The shape of the job</a><a href="#what-a-sighting-says">What a sighting says</a><a href="#capabilities-declare-never-invent">Capabilities: declare, never invent</a><a href="#make-the-agent-launchable">Make the agent launchable</a><a href="#the-pane-end-to-end">The pane, end to end</a><a href="#a-feeder-candybar-ships-starts-itself">A feeder candybar ships starts itself</a><a href="#versioning">Versioning</a><a href="#a-minimal-feeder-in-outline">A minimal feeder, in outline</a></nav>
+      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#the-shape-of-the-job">The shape of the job</a><a href="#what-a-sighting-says">What a sighting says</a><a href="#capabilities-declare-never-invent">Capabilities: declare, never invent</a><a href="#make-the-agent-launchable">Make the agent launchable</a><a href="#the-pane-end-to-end">The pane, end to end</a><a href="#versioning">Versioning</a><a href="#a-minimal-feeder-in-outline">A minimal feeder, in outline</a></nav>
     </aside>
     <article><div class="trail"><span class="eyebrow">Guide / Agent integrations</span><a class="return" href="../?recipe=session#demo">Try the live example →</a></div>
     <h1 id="feeder-authoring-bring-a-coding-agent-to-the-bar">Feeder authoring: bring a coding agent to the bar</h1><p>You are writing a <strong>feeder</strong>: a program that watches one coding agent — Codex,
@@ -208,13 +208,13 @@ each has exactly one owner:</p>
 <li>Your deliveries carry the pane in their environment, so the daemon
 sights the session <em>in</em> that pane.</li>
 <li>The session&#39;s config selects the <code>tmux</code> renderer (the pane lane). A
-feeder you run yourself can deliver with its own <code>--config</code> naming one,
-so the user&#39;s window-lane preference for their other agent is
-untouched. The feeder candybar ships delivers each session under the
-config its start named (below). Hand each client its config by an
+feeder usually delivers with its own <code>--config</code> naming one, as
+<code>muse-feed --config &lt;file&gt;</code> does, so the user&#39;s window-lane preference
+for their other agent is untouched. Hand each client its config by an
 absolute path, in <code>--config</code> and in <code>CC_CANDYBAR_CONFIG</code> alike: each
 delivery runs in its session&#39;s directory, which a relative path would
-be read against.</li>
+be read against. <code>muse-feed</code> resolves the ones it was given against the
+directory it was started in.</li>
 <li>Your sighting names the pane and the agent&#39;s pid, so the daemon can
 confirm that pane is really your session&#39;s (it will not split a bar over
 a stranger&#39;s pane on a feeder&#39;s say-so).</li>
@@ -222,33 +222,6 @@ a stranger&#39;s pane on a feeder&#39;s say-so).</li>
 daemon&#39;s business; if the bar does not split, the daemon log says which
 of confirmation, declaration and observation refused, by name.</li>
 </ol>
-<h2 id="a-feeder-candybar-ships-starts-itself"><a href="#a-feeder-candybar-ships-starts-itself">A feeder candybar ships starts itself</a></h2><p>A feeder that ships with candybar runs as a <code>cc-candybar</code> subcommand,
-<code>muse-feed</code> for Muse. Nobody starts it by hand.</p>
-<ul>
-<li><code>cc-candybar launch &lt;agent&gt;</code> starts it for the process it spawned, as the
-agent starts, so a launched session is fed from birth.</li>
-<li>For a session started outside candybar, install gives the agent a hook
-that runs when a session starts and calls <code>cc-candybar feed &lt;agent&gt; --for &lt;pid&gt; --data-dir &lt;dir&gt;</code> with the agent&#39;s own process and the directory it
-keeps its data in. Muse&#39;s hook is the <code>cc-candybar</code> plugin, which install
-writes, installs and approves; Muse runs it at a session&#39;s first prompt,
-after <code>/new</code> and on <code>muse resume</code>. Muse runs its hooks with neither the
-XDG locations nor candybar&#39;s variables, so the hook takes Muse&#39;s data
-directory from Muse&#39;s own plugin variables.</li>
-</ul>
-<p>Each start records its process&#39;s facts, the agent&#39;s data directory and the
-config its sessions draw under, then runs the feeder detached from the
-installed bundle. The first start for a process keeps its facts, so a
-launch&#39;s are not replaced by the hook that process runs later. One feeder
-relays every process it was started for, each by its own start&#39;s facts.
-Each feeder takes the lease as it starts, and one ends before its next pass
-once the lease names another, so one feeder delivers. A feeder ends itself
-once no process it was started for runs; when the bundle it runs from
-changes, it starts the installed one and ends. It keeps its lease, its
-starts and its log, <code>feeder.log</code>, in <code>feeders/&lt;command&gt;/</code> beside the
-daemon&#39;s socket (<code>/tmp/cc-candybar-&lt;uid&gt;/</code> unless <code>CC_CANDYBAR_SOCKET</code>
-moves it).</p>
-<p>A feeder of your own, one that names itself in its payload&#39;s <code>feeder</code>, is
-yours to run: candybar never starts it.</p>
 <h2 id="versioning"><a href="#versioning">Versioning</a></h2><p>Every sighting carries <code>v: 1</code>. The daemon refuses a version it does not
 speak, loudly, with the version named — feeders and daemon that ship with
 candybar move together in one release, and a third-party feeder gets a
@@ -285,7 +258,7 @@ a feeder-local workaround.</p>
 (function(){
   var MANIFEST_URL = "../versions.json";
   var INDEX_URL = "../_versions/";
-  var CURRENT = "pr-1202";
+  var CURRENT = "pr-1206";
   var ICON_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/><\/svg>";
   var LABEL_TEMPLATE = "{version}";
   var POSITION = "right 80%";
