@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1218",
-      "ref": "refs/pull/1218/merge",
-      "sha": "2516a004f51230de725cf04c32d3d74a55c53ea6",
-      "timestamp": "2026-12-21T18:52:33.965Z",
-      "commits": [
-        {
-          "sha": "2516a004f51230de725cf04c32d3d74a55c53ea6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T18:51:01Z",
-          "message": "Merge f9050537994e9bee32ad70c0eafd281b85a64877 into 01df5786db25fcfff9289eeb811da951a890f47f\n"
-        },
-        {
-          "sha": "f9050537994e9bee32ad70c0eafd281b85a64877",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T11:50:41-07:00",
-          "message": "fix(motion): measure the current row and unify placement lifetime\n"
-        },
-        {
-          "sha": "d637f4c059a34b50ea77ee34c3502d1166a421a4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T11:34:33-07:00",
-          "message": "fix(motion): publish one coherent view and retire hidden contact surfaces\n"
-        },
-        {
-          "sha": "822f1a4a88043934cba6881fa2dea17f835ac4ab",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T11:12:04-07:00",
-          "message": "feat(motion): ship a draggable control through two live layouts\n"
-        },
-        {
-          "sha": "a1035c8173d0450d16a5be857112b30c300f760f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:46:28-07:00",
-          "message": "chore(deps): update @promptctl/rich-js to 0.37.0\n\nUse the published FlexStrip packer and make keyed fit results available to consumers. Existing renderer entry points and peer dependencies stay unchanged.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "01df5786db25fcfff9289eeb811da951a890f47f",
-      "timestamp": "2026-12-21T17:45:26.619Z",
+      "sha": "e71db0d9c14140e1dc39ffbfbde3327703d8e617",
+      "timestamp": "2026-12-21T19:03:14.775Z",
       "commits": [
         {
-          "sha": "01df5786db25fcfff9289eeb811da951a890f47f",
+          "sha": "e71db0d9c14140e1dc39ffbfbde3327703d8e617",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T10:43:45-07:00",
-          "message": "docs(motion): define a physical step and test a contributor extension (#1217)\n\n* docs(motion): trace a contribution through the physical step and presentation\n\n* docs(motion): specify property conflicts and check order-sensitive loads\n\n* docs(motion): bind each property to its control and declaring behavior\n\n* docs(motion): bind loads to live sites and writers to storage"
+          "timestamp": "2026-12-21T12:01:29-07:00",
+          "message": "feat(motion): ship Crosswind through two live layouts (#1218)\n\n* chore(deps): update @promptctl/rich-js to 0.37.0\n\nUse the published FlexStrip packer and make keyed fit results available to consumers. Existing renderer entry points and peer dependencies stay unchanged.\n\n* feat(motion): ship a draggable control through two live layouts\n\n* fix(motion): publish one coherent view and retire hidden contact surfaces\n\n* fix(motion): measure the current row and unify placement lifetime"
         }
       ]
     }
