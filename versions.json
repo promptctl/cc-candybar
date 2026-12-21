@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1220",
-      "ref": "refs/pull/1220/merge",
-      "sha": "de5a95ababbfca2c425b1c94bfbb604bdd1e24fd",
-      "timestamp": "2026-12-21T20:38:59.869Z",
-      "commits": [
-        {
-          "sha": "de5a95ababbfca2c425b1c94bfbb604bdd1e24fd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T20:37:10Z",
-          "message": "Merge b54c85542cd76006e23538d0e5e7ac17c54327d9 into bf9ab4a8469c6401b0753f754f9a055989c28837\n"
-        },
-        {
-          "sha": "b54c85542cd76006e23538d0e5e7ac17c54327d9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T13:36:49-07:00",
-          "message": "fix(motion): suspend unmeasurable layouts without erasing the wake\n"
-        },
-        {
-          "sha": "fd01454f14fd1b9db74aa683aa9a4b11dd6b177d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T13:27:52-07:00",
-          "message": "feat(site): publish the live Crosswind motion lab alongside the guide\n"
-        },
-        {
-          "sha": "316e64e9adf29999ff3076f8338fc82db6f1dc71",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T13:23:13-07:00",
-          "message": "fix(motion): require fitted domains and assemble one shared interval\n"
-        },
-        {
-          "sha": "f60466eea297f7b616518287bdc14ce3480fc84a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T13:08:38-07:00",
-          "message": "feat(motion): exchange momentum between local air, the vane and the shuttle\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "bf9ab4a8469c6401b0753f754f9a055989c28837",
-      "timestamp": "2026-12-21T20:02:41.510Z",
+      "sha": "9cdb44ee076cea469777fa8d222badb81d90c1da",
+      "timestamp": "2026-12-21T20:50:16.445Z",
       "commits": [
         {
-          "sha": "bf9ab4a8469c6401b0753f754f9a055989c28837",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-21T19:59:28Z",
-          "message": "chore(release): set `package.json` to 1.310.0\n\n## [1.310.0](https://github.com/promptctl/cc-candybar/compare/v1.309.0...v1.310.0) (2026-12-21)\n\n### Features\n\n* **motion:** release the Crosswind tow and measure physical contact ([#1219](https://github.com/promptctl/cc-candybar/issues/1219)) ([72665db](https://github.com/promptctl/cc-candybar/commit/72665dba2d2e0dd772e0a174570cdfc3e100f896))\n"
+          "sha": "9cdb44ee076cea469777fa8d222badb81d90c1da",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T13:48:18-07:00",
+          "message": "feat(motion): let the vane and shuttle exchange momentum with local air (#1220)\n\n* feat(motion): exchange momentum between local air, the vane and the shuttle\n\n* fix(motion): require fitted domains and assemble one shared interval\n\n* feat(site): publish the live Crosswind motion lab alongside the guide\n\n* fix(motion): suspend unmeasurable layouts without erasing the wake"
         }
       ]
     }
