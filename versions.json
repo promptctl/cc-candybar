@@ -2,6 +2,77 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1212",
+      "ref": "refs/pull/1212/merge",
+      "sha": "5b6fad2d441db0ca94c632aed76c2027479c6e79",
+      "timestamp": "2026-12-21T12:22:33.323Z",
+      "commits": [
+        {
+          "sha": "5b6fad2d441db0ca94c632aed76c2027479c6e79",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T12:19:35Z",
+          "message": "Merge ba23c749ba04189c9e82f63447ea404018967b83 into f4585bbca7a44f7bc744dcffa23d8c148af266c6\n"
+        },
+        {
+          "sha": "ba23c749ba04189c9e82f63447ea404018967b83",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T05:19:32-07:00",
+          "message": "Merge branch 'main' into codex/in-process-startup"
+        },
+        {
+          "sha": "66c13e45fccd438d7d97559da6ee869b18524576",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T05:14:14-07:00",
+          "message": "Merge branch 'main' into codex/in-process-startup"
+        },
+        {
+          "sha": "f409667ff47c197467259ce6dd8bd76621d24942",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T05:09:10-07:00",
+          "message": "Merge branch 'main' into codex/in-process-startup"
+        },
+        {
+          "sha": "383fd589e992f9c8b10aeddb9fa499dda746ee98",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:59:40-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/in-process-startup\n"
+        },
+        {
+          "sha": "6939bb5437e10a933b06a81f4dbf4ba9fa4e4ba4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:57:47-07:00",
+          "message": "docs: verify the installed client and link the accounting notes on GitHub\n"
+        },
+        {
+          "sha": "a2549024a40b2d35518eae950d28c6b6123d08a9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:54:57-07:00",
+          "message": "fix(window): register the panel before its first height receipt\n"
+        },
+        {
+          "sha": "20f92e423caab3254e8140f2cf87a6c84e7d4b40",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:53:22-07:00",
+          "message": "perf(daemon): serve first polls before starting command reads\n"
+        },
+        {
+          "sha": "82e2f8a2ce258849e16341f3b2557db189f70456",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:45:26-07:00",
+          "message": "perf(daemon): read lease identity and the first memory charge in process\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "f4585bbca7a44f7bc744dcffa23d8c148af266c6",
@@ -63,70 +134,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T03:22:09-07:00",
           "message": "feat(launch): read a relayed report of a launched agent under its launch's environment\n\nA feeder's client reports the feeder's own environment, never its agent's,\nand the daemon runs a session's sources, clicks and tray launches in the\nenvironment its report carries. So every Node launch frame now says the\nenvironment its agent runs in (a new `environment` form of `launched`; the\nplain hold stays for the relaunch helper and earlier builds), the daemon keeps\nit on the standing launch in memory, and the render checkpoint reads a\nfeeder-relayed report of that agent's pid under it before resolving the\nrequest's own reference. A render's event says which environment it used.\n\nA tray window now takes TERM from tmux, the owner of the pane it opens, as it\ntakes TMUX and TMUX_PANE.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1212",
-      "ref": "refs/pull/1212/merge",
-      "sha": "b107ceac00a89857dff7c34e737fad6054c8cad7",
-      "timestamp": "2026-12-21T12:16:49.125Z",
-      "commits": [
-        {
-          "sha": "b107ceac00a89857dff7c34e737fad6054c8cad7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T12:14:17Z",
-          "message": "Merge 66c13e45fccd438d7d97559da6ee869b18524576 into 26885b329b4a10883d07646caddd3dbedc941fe7\n"
-        },
-        {
-          "sha": "66c13e45fccd438d7d97559da6ee869b18524576",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T05:14:14-07:00",
-          "message": "Merge branch 'main' into codex/in-process-startup"
-        },
-        {
-          "sha": "f409667ff47c197467259ce6dd8bd76621d24942",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T05:09:10-07:00",
-          "message": "Merge branch 'main' into codex/in-process-startup"
-        },
-        {
-          "sha": "383fd589e992f9c8b10aeddb9fa499dda746ee98",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:59:40-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/in-process-startup\n"
-        },
-        {
-          "sha": "6939bb5437e10a933b06a81f4dbf4ba9fa4e4ba4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:57:47-07:00",
-          "message": "docs: verify the installed client and link the accounting notes on GitHub\n"
-        },
-        {
-          "sha": "a2549024a40b2d35518eae950d28c6b6123d08a9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:54:57-07:00",
-          "message": "fix(window): register the panel before its first height receipt\n"
-        },
-        {
-          "sha": "20f92e423caab3254e8140f2cf87a6c84e7d4b40",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:53:22-07:00",
-          "message": "perf(daemon): serve first polls before starting command reads\n"
-        },
-        {
-          "sha": "82e2f8a2ce258849e16341f3b2557db189f70456",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:45:26-07:00",
-          "message": "perf(daemon): read lease identity and the first memory charge in process\n"
         }
       ]
     }
