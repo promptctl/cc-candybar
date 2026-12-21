@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=8946cc9a095d">
+  <link rel="stylesheet" href="../style.css?v=f2eeda49d5e9">
 <title>Feeder authoring: bring a coding agent to the bar · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -62,9 +62,14 @@ everything after that — rendering, menus, the bar pane, clicks — is the
 same machinery every agent gets.</li>
 </ol>
 <p>Deliver on every change you can see, plus a heartbeat at least every 30
-seconds. When the session ends, stop delivering; the daemon retires the
+seconds, and run each delivery&#39;s client in the directory the session works
+in: the daemon reads the session&#39;s directory, and its git state, from the
+client&#39;s working directory, as it does for Claude Code&#39;s own client. When the
+session ends, stop delivering; the daemon retires the
 session and its bar by silence, within its sweep. If your agent tells you
-the session ended, stopping early is the whole retirement protocol. An agent
+the session ended, stopping early is the whole retirement protocol, and it
+matters most when the agent&#39;s process runs on into another session: deliver
+only the session each process is in now. An agent
 started with <code>cc-candybar launch</code> needs none of this to end: its session
 retires the moment its process exits.</p>
 <h2 id="what-a-sighting-says"><a href="#what-a-sighting-says">What a sighting says</a></h2><p>Only the facts with a named consumer are in the shape. Yours must carry:</p>
@@ -138,7 +143,10 @@ restart a session, since a restart that finds nothing saved starts the same
 session again under its id.
 <code>{ by: &quot;process&quot;, prefix }</code> is for an agent that names a session with no
 conversation yet by its own process: <code>prefix</code> then the process id, exactly
-as its hook names it.</li>
+as its hook names it.
+<code>{ by: &quot;agent&quot; }</code> is for an agent that chooses its session&#39;s id itself and
+takes none: the bar sees its launch stand from the start, and holds the
+session its first report names.</li>
 </ul>
 <p><code>launch</code> is <code>null</code> for an agent candybar cannot start.</p>
 <p>candybar applies the rest the same way for every agent. The command runs in
@@ -161,9 +169,11 @@ adds no reporting path. candybar names the launch in the agent&#39;s environment
 (<code>CC_CANDYBAR_LAUNCH_ID</code>), and a report that carries the agent&#39;s environment,
 as a hook or statusline command the agent runs does, says which launch its
 session belongs to, as long as the process it names is the one candybar
-started or runs under it. That is how the bar ends the session the moment the
-agent exits. A report that doesn&#39;t carry it still lands, and its session
-ends by silence like any other.</p>
+started or runs under it. A feeder&#39;s report doesn&#39;t carry the agent&#39;s
+environment, since the feeder runs in its own, but one that names the process
+candybar started as its <code>pid</code> belongs to that launch too. That is how the bar
+ends the session the moment the agent exits. A report that does neither still
+lands, and its session ends by silence like any other.</p>
 <p>Here are the launch facts of <code>tern</code>, an imaginary agent that starts with
 <code>tern chat</code>, keeps its data under the directory <code>TERN_HOME</code> names, cannot
 resume, and starts under an id passed with <code>--session</code>:</p>
@@ -200,7 +210,11 @@ sights the session <em>in</em> that pane.</li>
 <li>The session&#39;s config selects the <code>tmux</code> renderer (the pane lane). A
 feeder usually delivers with its own <code>--config</code> naming one, as
 <code>muse-feed --config &lt;file&gt;</code> does, so the user&#39;s window-lane preference
-for their other agent is untouched.</li>
+for their other agent is untouched. Hand each client its config by an
+absolute path, in <code>--config</code> and in <code>CC_CANDYBAR_CONFIG</code> alike: each
+delivery runs in its session&#39;s directory, which a relative path would
+be read against. <code>muse-feed</code> resolves the ones it was given against the
+directory it was started in.</li>
 <li>Your sighting names the pane and the agent&#39;s pid, so the daemon can
 confirm that pane is really your session&#39;s (it will not split a bar over
 a stranger&#39;s pane on a feeder&#39;s say-so).</li>

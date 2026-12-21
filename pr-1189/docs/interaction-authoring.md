@@ -1028,7 +1028,7 @@ Paste this into a fresh session with the WebKit window. Click **Deploy failing**
 
 `webSignal name value` tracks one reading in a placement. Append the previous value, the new value and one or more effects. `flash` lights the reading, `recoil` moves it and nearby labels, and `reflection` lights its neighbors. Keep just `"recoil"` to try movement alone. A new name establishes a baseline. Unchanged values stay quiet and other changes keep the ordinary sweep. Juiced and Tmux Pane briefly light changed readings. Turn off the drawing renderer’s transitions to keep just the label updates.
 
-For a real feed, [try the deployment and health examples](live-sessions.md#show-what-changed).
+For a real feed, [try the deployment and health examples](live-sessions.md#show-what-changed). To carry a reading's effect into another project, start from [the tested minimal example](live-sessions.md#reuse-a-moving-reading).
 
 ### Deal an editable look
 
