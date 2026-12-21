@@ -98,8 +98,8 @@ place missed 39 of 1,972 polls on the default policy and 79 of 1,972 on
 `.none`. Changing the policy alone left the completion wait in place.
 This comparison doesn't establish which policy is faster.
 
-The fix for that wait kept the default policy. Swift submits each socket line on the
-main thread and listens for failures asynchronously. The host already
+The fix for that wait kept the default policy. Swift submits each socket
+line on the main thread and listens for failures asynchronously. The host already
 waits for the numbered reply before issuing the next turn. The separate
 panel control stream still waits for completion. The relay test in
 `bar-window-native/tests/relay/run.py` makes the first call's completion
@@ -297,9 +297,9 @@ requests returned both strings in budget, with p99 54.4 ms and maximum
 
 With the completion wait gone and terminal observations off main,
 the detached renderer still served 29 live sessions on v1.313.0.
-In a 15-second sample, 98 of 1,503 main-thread samples were in
-WebKit preparing to suspend and asking RunningBoard how much time
-remained. That synchronous call can delay the next socket turn.
+In 15 seconds, 101 of 1,503 main-thread samples caught WebKit
+preparing to suspend. Of those, 96 were in a synchronous call to
+RunningBoard for remaining runtime that can delay the next socket turn.
 
 On macOS 14 and later the socket owner uses normal scheduling
 (`.none`) even when detached. The panel opener keeps WebKit's default.
@@ -308,8 +308,10 @@ removed the prepare-to-suspend calls from the sample. Across 891
 echoes per setting, p99 went from 16.5 to 6.4 ms.
 
 Three private helpers then echoed concurrently for 102 seconds under
-heavy load, observing the same ten terminal viewers. Each waited
-37 ms after a reply before sending its next request.
+heavy load. Each started with the same ten terminal viewers and waited
+37 ms after a reply before sending its next request. All reported a
+visible grid and nine hidden tabs. The candidate also reported one
+unavailable viewer. The viewer events had no timestamps.
 
 | Build | Echoes | p99 | Over 150 ms | Maximum |
 |---|---:|---:|---:|---:|
@@ -318,8 +320,7 @@ heavy load, observing the same ten terminal viewers. Each waited
 | v1.313.0 with normal scheduling | 2,156 | 64.8 ms | 9 | 584.5 ms |
 
 These are bridge round trips. The helpers do no panel painting or
-statusline drawing. The remaining misses include delays shared by
-the machine, and the sample cannot attribute an individual long wait.
+statusline drawing. The sample cannot attribute an individual long wait.
 
 ## How to check a live interval
 
