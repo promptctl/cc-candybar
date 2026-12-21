@@ -4,15 +4,29 @@
     {
       "version": "pr-1179",
       "ref": "refs/pull/1179/merge",
-      "sha": "f98765ee41c5f01a72cb37553e49460aee7e0d48",
-      "timestamp": "2026-12-21T01:23:08.361Z",
+      "sha": "892fd6652e6df42fcb2164cf9406358f37270f9b",
+      "timestamp": "2026-12-21T01:48:11.349Z",
       "commits": [
         {
-          "sha": "f98765ee41c5f01a72cb37553e49460aee7e0d48",
+          "sha": "892fd6652e6df42fcb2164cf9406358f37270f9b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T01:21:42Z",
-          "message": "Merge a831257b613d5e6f987e5687939c104f6ef88c01 into 3f94fc6f23d2bd0f640ed702393dd80e88a0430e\n"
+          "timestamp": "2026-12-21T01:46:20Z",
+          "message": "Merge 104417251f777f37466eab0d89db51fce28a6e86 into 3f94fc6f23d2bd0f640ed702393dd80e88a0430e\n"
+        },
+        {
+          "sha": "104417251f777f37466eab0d89db51fce28a6e86",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T18:46:08-07:00",
+          "message": "test(window): the Qwen probe names a frame that stays pending, and the page's frame count\n\nTemporary diagnostic for the adopted journey's stall on CI at a831257b6: the\nprobe's last wait stood on a bar that never changed. Every two seconds the page\nnow logs how many frames it ran and how many it asked for, and a frame still\npending after two seconds is named. The page log prints only when the test\nfails. Remove this with the stall's cause.\n"
+        },
+        {
+          "sha": "b09aa824048998ae06bc4a311ec7ac8e2092e7cc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T18:43:27-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into worktree-shiny-jumping-star\n"
         },
         {
           "sha": "a831257b613d5e6f987e5687939c104f6ef88c01",
