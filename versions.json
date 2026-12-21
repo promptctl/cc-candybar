@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1226",
+      "ref": "refs/pull/1226/merge",
+      "sha": "d5e4ddd1522cbead84ecda519a1d763e65b6303a",
+      "timestamp": "2026-12-21T23:51:47.022Z",
+      "commits": [
+        {
+          "sha": "d5e4ddd1522cbead84ecda519a1d763e65b6303a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T23:49:56Z",
+          "message": "Merge abf35eddc9eea8e177cb4562e984fb51cd7017b1 into 042a83a6f5c89b89bc82fc7050de611a46fe6cfc\n"
+        },
+        {
+          "sha": "abf35eddc9eea8e177cb4562e984fb51cd7017b1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T16:49:43-07:00",
+          "message": "fix(motion): keep lighting failures recoverable and paint one ordered picture\n"
+        },
+        {
+          "sha": "e077019d4034bb1724512ad964e1142e8e4a413b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T16:17:05-07:00",
+          "message": "feat(motion): light live controls and moving water together in Three.js\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "042a83a6f5c89b89bc82fc7050de611a46fe6cfc",
@@ -13,28 +42,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-21T23:46:04Z",
           "message": "chore(release): set `package.json` to 1.313.1\n\n## [1.313.1](https://github.com/promptctl/cc-candybar/compare/v1.313.0...v1.313.1) (2026-12-21)\n\n### Performance Improvements\n\n* **window:** keep the detached statusline renderer scheduled ([#1227](https://github.com/promptctl/cc-candybar/issues/1227)) ([aa1fcfe](https://github.com/promptctl/cc-candybar/commit/aa1fcfe51d1416b5b01c5caac15df8817755a623))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1226",
-      "ref": "refs/pull/1226/merge",
-      "sha": "9fdcc39a75a37ac19674b94950159cf75413d1dd",
-      "timestamp": "2026-12-21T23:19:13.749Z",
-      "commits": [
-        {
-          "sha": "9fdcc39a75a37ac19674b94950159cf75413d1dd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T16:17:32-07:00",
-          "message": "Merge e077019d4034bb1724512ad964e1142e8e4a413b into 105306f368f9e2f10b6dfe45f5c9e2badcde985e\n"
-        },
-        {
-          "sha": "e077019d4034bb1724512ad964e1142e8e4a413b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T16:17:05-07:00",
-          "message": "feat(motion): light live controls and moving water together in Three.js\n"
         }
       ]
     }
