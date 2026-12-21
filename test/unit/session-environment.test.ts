@@ -35,7 +35,7 @@ function check(
     } as never,
     { firstSightOfUnknownHookField: () => false },
     () => {},
-    { reportedFor: () => null, accountHome },
+    { reportedFor: () => null, launchedEnvironment: () => null, accountHome },
   );
 }
 

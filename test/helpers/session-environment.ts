@@ -72,5 +72,6 @@ export function readingsIn(env: Environment, at = instantOf(new Date(0))): HostR
 // A host that has heard no session yet, on an account whose home is `home`.
 export const nothingHeard = (home: string): EnvironmentLookup => ({
   reportedFor: () => null,
+  launchedEnvironment: () => null,
   accountHome: () => home,
 });

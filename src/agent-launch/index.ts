@@ -180,7 +180,7 @@ export async function runLaunch(
     agent: agent.id,
     pid: started.pid,
     launchId,
-    opening: openingOf(fresh.session, started.pid, place, agentEnv),
+    ...framesOf(fresh.session, started.pid, place, agentEnv),
   });
   const ended = await started.ended;
   handBack();
@@ -197,34 +197,41 @@ export async function runLaunch(
 }
 
 type Launched = LaunchRequest["launched"];
-const HOLD: Launched = { kind: "hold" };
 
 interface LaunchFrames extends Omit<LaunchRequest, "launched"> {
   // What the launch's first frame says of it.
   readonly opening: Launched;
+  // What every later frame says of it.
+  readonly holding: Launched;
 }
 
 // [LAW:dataflow-not-control-flow] The session the agent is born as decides
 // the launch's first frame: a birth that sights it, or, for an agent that
-// names its own, the hold that says only that the launch stands.
-function openingOf(
+// names its own, a hold. Every frame says the environment the agent runs in,
+// since a report a feeder relays for the agent carries the feeder's own.
+function framesOf(
   session: BornSession,
   pid: number,
   place: LaunchPlace,
   env: Readonly<Record<string, string>>,
-): Launched {
+): Pick<LaunchFrames, "opening" | "holding"> {
+  const envKey = environmentKey(env);
+  const holding: Launched = { kind: "environment", env, envKey };
   switch (session.kind) {
     case "known":
       return {
-        kind: "birth",
-        sessionId: session.of(pid),
-        cwd: place.projectDir,
-        addedDirs: [...place.addedDirs],
-        env,
-        envKey: environmentKey(env),
+        opening: {
+          kind: "birth",
+          sessionId: session.of(pid),
+          cwd: place.projectDir,
+          addedDirs: [...place.addedDirs],
+          env,
+          envKey,
+        },
+        holding,
       };
     case "reported":
-      return HOLD;
+      return { opening: holding, holding };
   }
 }
 
@@ -249,8 +256,8 @@ function holdLifeline(
   world: Pick<LaunchWorld, "connect" | "clock">,
   frames: LaunchFrames,
 ): { close(): Promise<readonly string[]> } {
-  const { opening, ...launch } = frames;
-  const holdFrame: LaunchRequest = { ...launch, launched: HOLD };
+  const { opening, holding, ...launch } = frames;
+  const holdFrame: LaunchRequest = { ...launch, launched: holding };
   const openingFrame: LaunchRequest = { ...launch, launched: opening };
   // Whether a daemon has held the launch, on its opening frame or on the one
   // hold that tells it the agent ended. Until one has, every connection

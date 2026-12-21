@@ -21,6 +21,7 @@ import type { Timekeeper } from "../time.js";
 import { eventLine } from "../utils/logfmt.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import { SESSION_SWEEP_MS } from "./collector.js";
+import type { KeyedEnvironment } from "./foundations/session-env.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { SessionSighting } from "./foundations/session-sighting.js";
 import type { SourceClaim } from "./tmux-source-authority.js";
@@ -36,6 +37,9 @@ export interface LaunchFacts {
   readonly pid: number;
   readonly launchId: string;
   readonly born: SessionId | null;
+  // The environment the agent runs in, from a birth or a hold that says it;
+  // null from a hold that says none.
+  readonly environment: KeyedEnvironment | null;
 }
 
 // [LAW:types-are-the-program] Whether a report is taken. Only a report from
@@ -89,6 +93,9 @@ interface Launch {
   // an earlier one then judges nothing.
   lifeline: number;
   phase: Phase;
+  // The environment its agent runs in, as the latest frame that said one
+  // said it.
+  environment: KeyedEnvironment | null;
 }
 
 // [LAW:types-are-the-program] Where a launch stands, as one value: held on
@@ -199,8 +206,10 @@ export class LaunchedSessions {
         agents: new Map([[facts.pid, AGENT]]),
         lifeline: 0,
         phase: { kind: "standing" },
+        environment: null,
       });
     launch.lifeline += 1;
+    launch.environment = facts.environment ?? launch.environment;
     const lifeline = launch.lifeline;
     if (known === undefined && facts.born !== null)
       this.placed(launch, this.sighted(facts.born));
@@ -272,6 +281,16 @@ export class LaunchedSessions {
       : sighting.pid === undefined
         ? null
         : { sid: sighting.sessionId, pid: sighting.pid };
+  }
+
+  // [LAW:one-source-of-truth] The environment the agent a standing launch
+  // started runs in: a report a feeder relays for that agent carries the
+  // feeder's own, so the launch is the one source of the agent's. Null for a
+  // process no standing launch started, or one whose frames said none.
+  environmentOf(pid: number): KeyedEnvironment | null {
+    this.forget();
+    const launch = this.launchedAs(pid);
+    return launch?.phase.kind === "standing" ? launch.environment : null;
   }
 
   // Whether a launch holds this session, which stays while its agent runs,

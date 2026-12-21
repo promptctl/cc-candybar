@@ -29,14 +29,19 @@ export interface AgentWindowDeps {
   readonly environmentOf: (session: SessionId) => SessionEnvironment;
 }
 
+// [LAW:one-source-of-truth] What tmux sets afresh for the pane it opens:
+// where the pane is, and the terminal it emulates. A session's report may
+// carry neither as the pane's own (a feeder's carries the feeder's), so the
+// pane takes them from tmux alone.
+const PANE_OWN = [TMUX_ENV.socket, TMUX_ENV.pane, "TERM"] as const;
+
 // [LAW:one-source-of-truth] The variables that place the clicked session
-// and must not reach the agent: what any agent leaves in what it spawns, and
-// the attach launcher's mark. tmux sets its own afresh for the pane it opens,
-// and the shell's record of where the client was before is the client's.
+// and must not reach the agent: what any agent leaves in what it spawns, the
+// attach launcher's mark, what tmux sets for the new pane, and the shell's
+// record of where the client was before, which is the client's.
 const NOT_GIVEN: ReadonlySet<string> = new Set([
   ...FRESH_AGENT_UNSET,
-  TMUX_ENV.socket,
-  TMUX_ENV.pane,
+  ...PANE_OWN,
   "OLDPWD",
 ]);
 
@@ -44,7 +49,7 @@ const NOT_GIVEN: ReadonlySet<string> = new Set([
 // and cannot clear it, so the program starts from `env -i` with the session's
 // environment alone, beside tmux's own for this pane. Every variable word is
 // a positional argument; the script itself is constant.
-const WINDOW_SCRIPT = `exec /usr/bin/env -i ${TMUX_ENV.socket}="$${TMUX_ENV.socket}" ${TMUX_ENV.pane}="$${TMUX_ENV.pane}" "$@"`;
+const WINDOW_SCRIPT = `exec /usr/bin/env -i ${PANE_OWN.map((name) => `${name}="$${name}"`).join(" ")} "$@"`;
 
 // The program a launch window runs: the client's `cc-candybar launch` in the
 // session's environment, whose working directory is the project's.

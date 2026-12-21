@@ -1,6 +1,6 @@
 // [LAW:verifiable-goals] The program a launch window runs, run as tmux runs
-// it: in the server's environment, with tmux's TMUX and TMUX_PANE for the new
-// pane. The launch gets the session's environment alone, less every variable
+// it: in the server's environment, with tmux's TMUX, TMUX_PANE and TERM for
+// the new pane. The launch gets the session's environment alone, less every variable
 // that places the clicked session, in the project.
 
 import { spawnSync } from "node:child_process";
@@ -19,6 +19,7 @@ const SERVER_ENV = {
   CLAUDE_CONFIG_DIR: "/server-shell/.claude",
   TMUX: "/fixture/tmux.sock,1,0",
   TMUX_PANE: "%9",
+  TERM: "tmux-256color",
 };
 // What the clicked session reported: the person's own variables, beside
 // every variable that places the clicked session (what its agent leaves in
@@ -30,6 +31,8 @@ const SESSION_ENV = {
   CLAUDE_CONFIG_DIR: "/home/me/.claude-work",
   TMUX: "/fixture/tmux.sock,1,0",
   TMUX_PANE: "%7",
+  // A relayed session reports its feeder's terminal, or none.
+  TERM: "xterm-kitty",
   PWD: "/home/me/elsewhere",
   OLDPWD: "/home/me",
 };
@@ -73,6 +76,7 @@ test("the launch runs in the session's environment alone, in the project", () =>
     PWD: PROJECT,
     TMUX: "/fixture/tmux.sock,1,0",
     TMUX_PANE: "%9",
+    TERM: "tmux-256color",
   });
   expect(launch.args).toEqual(["launch", "claude-code", PROJECT]);
   expect(ran.status).toBe(3);

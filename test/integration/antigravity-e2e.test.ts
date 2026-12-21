@@ -91,6 +91,7 @@ function envLookupFor(home: string): EnvironmentLookup {
   return {
     accountHome: () => home,
     reportedFor: () => null,
+    launchedEnvironment: () => null,
   };
 }
 

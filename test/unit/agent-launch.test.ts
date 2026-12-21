@@ -19,6 +19,7 @@ import {
 } from "../../src/agent-launch";
 import type { StreamEnd } from "../../src/daemon/client-frames";
 import { RECONNECT_FIRST_MS } from "../../src/daemon/frame-follow";
+import { environmentKey } from "../../src/daemon/foundations/session-env";
 import {
   PROTOCOL_VERSION,
   type LaunchRequest,
@@ -152,7 +153,13 @@ describe("cc-candybar launch", () => {
       agent: "muse",
       pid: spawn!.pid,
       launchId: LAUNCH,
-      launched: { kind: "hold" },
+      // The environment the agent was spawned in, which a report its feeder
+      // relays does not carry.
+      launched: {
+        kind: "environment",
+        env: spawn!.options.env,
+        envKey: environmentKey(spawn!.options.env!),
+      },
     });
     l.connections[0]!.ack();
     await l.advance(1000);
@@ -264,7 +271,11 @@ describe("cc-candybar launch", () => {
       agent: "claude-code",
       pid: born.pid,
       launchId: LAUNCH,
-      launched: { kind: "hold" },
+      launched: {
+        kind: "environment",
+        env: (born.launched as { env: Record<string, string> }).env,
+        envKey: (born.launched as { envKey: string }).envKey,
+      },
     });
     l.connections[1]!.ack();
     l.signals.get("SIGTERM")!();
@@ -330,7 +341,7 @@ describe("cc-candybar launch", () => {
     await l.advance();
     await l.advance(RECONNECT_FIRST_MS);
     const last = l.connections[1]!;
-    expect(last.reach().launched).toEqual({ kind: "hold" });
+    expect(last.reach().launched).toMatchObject({ kind: "environment" });
     expect(last.closed).toBe(false);
     last.ack();
     expect(last.closed).toBe(true);
@@ -347,7 +358,7 @@ describe("cc-candybar launch", () => {
     l.signals.get("SIGTERM")!();
     await l.advance();
     await l.advance(RECONNECT_FIRST_MS);
-    expect(l.connections[1]!.reach().launched.kind).toBe("hold");
+    expect(l.connections[1]!.reach().launched.kind).toBe("environment");
     l.connections[1]!.ack();
     expect(await exited).toBe(128 + 15);
     expect(l.said).toEqual([]);
