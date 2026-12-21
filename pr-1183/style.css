@@ -351,6 +351,9 @@ body:has(.lab) #notice:not(:empty){top:64px;bottom:auto}
 .window-bar .switch-speed{margin-left:12px}
 .switch-speed select{min-width:54px;height:29px;padding:2px 5px;font:600 13px var(--mono);color:inherit;background:transparent;border:1px solid #9994ba77;border-radius:7px}
 .switch-speed select:hover{background:#9994ba33}
+.model-switch{display:flex;flex:none;align-items:center}
+.model-switch select{height:29px;padding:2px 5px;font:600 13px var(--mono);color:inherit;background:#333140;border:1px solid #9994ba77;border-radius:7px}
+.window-bar .model-switch select{background:var(--pane)}
 @media(max-width:740px){.switch-speed span,.floating-name{display:none}.window-bar .switch-speed{margin-left:0}}
 .lab .titlebar [data-inspect]{flex:none;width:36px;height:36px;justify-content:center;padding:0;border-radius:7px;color:#f2eeff;font:900 29px/1 system-ui;-webkit-text-stroke:1px currentColor}
 .lab .titlebar [data-inspect]:is(:hover,[aria-pressed=true]){color:white;background:#4a4560;text-decoration:none}

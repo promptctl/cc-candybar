@@ -2,6 +2,70 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1183",
+      "ref": "refs/pull/1183/merge",
+      "sha": "e9808a569537159f99b26e5ba5d5c22ca6dadfeb",
+      "timestamp": "2026-12-21T11:06:15.731Z",
+      "commits": [
+        {
+          "sha": "e9808a569537159f99b26e5ba5d5c22ca6dadfeb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T11:03:17Z",
+          "message": "Merge 836bfab5fd111411628ac302ef8459935976cdd9 into 9197ca9b08bc4f01b411f85ef01e40ba5fb0df78\n"
+        },
+        {
+          "sha": "836bfab5fd111411628ac302ef8459935976cdd9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:02:42-07:00",
+          "message": "Keep each session’s first paint diagnostic per cause\n\nTwo panels may report the same cause before the renderer answers again. Retain each session's example, including across reattachment.\n"
+        },
+        {
+          "sha": "e6225b2572f865425e7f55e5eaf090efbdcfdc08",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:02:01-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/pr-1183-diagnostics\n"
+        },
+        {
+          "sha": "5a2fdbcd334b23ad7a7d31f4bc82c34edd6a6305",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:01:20-07:00",
+          "message": "Name seed operations by the Unicode units they consume\n\nKeep both established sequences for non-BMP keys and lock them down with one emoji using the same starting value.\n"
+        },
+        {
+          "sha": "ecc462d9f474029e22e45b0ecc62bd28fe63873a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:01:19-07:00",
+          "message": "Send paint failures to the daemon and reject invalid panel deadlines\n\nRelay a concise, bounded diagnostic over the private WebKit link and append it to the next renderer answer. Preserve the existing daemon protocol. Only positive infinity can become an indefinite hold during startup and on the initial or sampled panel view.\n"
+        },
+        {
+          "sha": "493bec79b8a7809b6237d3fe99f36200f0cfa73a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T03:55:53-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/pr-1183-diagnostics\n"
+        },
+        {
+          "sha": "2a089330873b10678b023b98badd7a83bc481125",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T03:55:52-07:00",
+          "message": "Merge main and report concise frame and viewport paint failures\n\nRetain the scrolled viewport and the removal of the old WebKit replay suite. Carry failure locations through handoff and preview, and report each palette failure cause once per panel. Reject invalid deadlines for fitted and sampled frames.\n"
+        },
+        {
+          "sha": "80b910de2f81ef882e70c8e99c431f20f355002b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T18:34:57-07:00",
+          "message": "fix(motion): failures in the draw and the window say what went wrong\n\n- A NaN next-change fails the draw instead of reaching the window as\n  \"never changes\".\n- A webTrace whose target no webSignal names is a ⚠ warning.\n- Window measurement names the row and the disagreement in its\n  \"cannot paint\" warning, and a short DOM no longer throws.\n- A concealed run draws no underline, so the panel and the motion\n  picture agree.\n- Seeds reduce to a range through one helper, and the choreography\n  plan keeps rest paint as data and drops its unused origin.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1203",
       "ref": "refs/pull/1203/merge",
       "sha": "365b57bb47d75c627c17729b19a1cb88e97bddde",
@@ -106,28 +170,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T01:33:43-07:00",
           "message": "docs(motion): measure what a motion library can use in browsers and the bar's WebKit\n\nA capability matrix for the motion library, each cell tagged measured,\ntraced, documented or untested, with the probes that produced it.\n\n- A clean TypeScript consumer (Rapier 0.21 compat, WebGPU types) bundled\n  as split ESM and IIFE, run headless in Chrome and Playwright WebKit.\n- The same probe inside the packaged bar through the real renderer peer,\n  under the shipped CSP, with WebAssembly allowed, with workers allowed,\n  and with no CSP, so WebKit's file:// rules separate from our settings.\n- A WKWebView frame count in window placements nobody can see.\n\nOur CSP, bundle format, opaque panel and macOS floor are listed as\nchanges in our code, not platform limits.\n\nRefs candybar-physical-motion-hmcb.g3a\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1183",
-      "ref": "refs/pull/1183/merge",
-      "sha": "be1998a75cea58787f4d5a0726d5742ddc77958e",
-      "timestamp": "2026-12-20T01:37:14.452Z",
-      "commits": [
-        {
-          "sha": "be1998a75cea58787f4d5a0726d5742ddc77958e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T18:35:26-07:00",
-          "message": "Merge 80b910de2f81ef882e70c8e99c431f20f355002b into 44dd98eebd8b50bf37fca4216a6a603bfee2eb9c\n"
-        },
-        {
-          "sha": "80b910de2f81ef882e70c8e99c431f20f355002b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T18:34:57-07:00",
-          "message": "fix(motion): failures in the draw and the window say what went wrong\n\n- A NaN next-change fails the draw instead of reaching the window as\n  \"never changes\".\n- A webTrace whose target no webSignal names is a ⚠ warning.\n- Window measurement names the row and the disagreement in its\n  \"cannot paint\" warning, and a short DOM no longer throws.\n- A concealed run draws no underline, so the panel and the motion\n  picture agree.\n- Seeds reduce to a range through one helper, and the choreography\n  plan keeps rest paint as data and drops its unused origin.\n"
         }
       ]
     }
