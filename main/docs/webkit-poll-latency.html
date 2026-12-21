@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=7593aa7ad027">
+  <link rel="stylesheet" href="../style.css?v=509cbebc6d6f">
 <title>WebKit statusline latency · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -29,7 +29,7 @@
 <main class="wrap reading" id="article">
     <aside>
       <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span><a href="./index.html">Using Candybar</a><a href="./live-sessions.html">Live sessions</a><a href="./segment-authoring.html">Segments &amp; plugins</a><a href="./interaction-authoring.html">Clicks &amp; menus</a><a href="./feeder-authoring.html">Agent integrations</a><a href="./harmony.html">Color &amp; motion</a><a href="../crosswind.html">Crosswind motion lab →</a></nav>
-      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#what-the-first-benchmark-missed">What the first benchmark missed</a><a href="#why-the-median-fell-to-2-ms">Why the median fell to 2 ms</a><a href="#isolating-the-delay">Isolating the delay</a><a href="#where-the-next-turn-waited">Where the next turn waited</a><a href="#when-polls-arrive-together">When polls arrive together</a><a href="#placement-on-the-shared-observer">Placement on the shared observer</a><a href="#first-poll-in-a-git-checkout-inside-tmux">First poll in a Git checkout inside tmux</a><a href="#foreground-checks-under-sustained-load">Foreground checks under sustained load</a><a href="#how-to-check-a-live-interval">How to check a live interval</a></nav>
+      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#what-the-first-benchmark-missed">What the first benchmark missed</a><a href="#why-the-median-fell-to-2-ms">Why the median fell to 2 ms</a><a href="#isolating-the-delay">Isolating the delay</a><a href="#where-the-next-turn-waited">Where the next turn waited</a><a href="#when-polls-arrive-together">When polls arrive together</a><a href="#placement-on-the-shared-observer">Placement on the shared observer</a><a href="#first-poll-in-a-git-checkout-inside-tmux">First poll in a Git checkout inside tmux</a><a href="#foreground-checks-under-sustained-load">Foreground checks under sustained load</a><a href="#terminal-observations-on-the-webkit-main-queue">Terminal observations on the WebKit main queue</a><a href="#how-to-check-a-live-interval">How to check a live interval</a></nav>
     </aside>
     <article><div class="trail"><span class="eyebrow">Reference / Project</span></div>
     <h1 id="webkit-statusline-latency">WebKit statusline latency</h1><p>The native client gives a poll 150 ms, including connection and any retry
@@ -278,6 +278,36 @@ kernel snapshot took about 1 ms but would need filtering and batching.
 The per-terminal read fits the common single check and avoids launching
 a child. The same private terminal test checks a real foreground process,
 rejection on another terminal and handoff to the next session.</p>
+<h2 id="terminal-observations-on-the-webkit-main-queue"><a href="#terminal-observations-on-the-webkit-main-queue">Terminal observations on the WebKit main queue</a></h2><p>On December 21 at 21:55 UTC, a five-minute live interval on v1.311.1
+with 29 native statuslines recorded 226 hang-ups in 8,999 requests.
+The surrounding turn trace had a maximum context hop of 321 ms and a
+maximum timed context of 6 ms. A hop includes waiting for the native
+main thread to submit the call and to receive the answer.</p>
+<p>To isolate that wait, the production relay echoed a line about every
+12 ms on a private socket. One unplaced panel observed the ten real
+attaching clients. It never opened a document or drew a statusline.
+Temporary timestamps at socket read, main queue entry and synchronous
+terminal reads showed a 252 ms wait for main during a 260 ms refresh.
+Finding the accessible window took 135 ms and measuring its grid took
+123 ms. Notifications such as AXUIElementDestroyed reached multiple
+observers together. A separate timing of the on-screen window list and
+owner lookup reached 88 ms after startup.</p>
+<p>The helper now registers and handles Accessibility events, samples
+terminal geometry and retires observers on one shared observation
+thread. The main thread supplies display metadata and owns the panels.
+Window order is read asynchronously, with at most one query per panel.
+A move, hide or newly completed drawing invalidates an outstanding result.</p>
+<p>In two 105-second echo intervals, both helpers located one measured
+visible grid and nine hidden tabs. The original answered 7,168 echoes
+with p99 12.3 ms and maximum 339.6 ms. The candidate answered 7,718
+with p99 1.8 ms and maximum 20.6 ms. Each echo waited for the previous
+reply. This isolates the bridge and leaves the actual statusline and
+its 150 ms budget to the changed-label and live checks.</p>
+<p>The candidate also ran the 29-session changed-label schedule above for
+52 seconds, checking a configured template prefix and the current label.
+The first cold-start request timed out during setup. All 1,508 measured
+requests returned both strings in budget, with p99 54.4 ms and maximum
+78.2 ms. The daemon and helper PIDs remained stable.</p>
 <h2 id="how-to-check-a-live-interval"><a href="#how-to-check-a-live-interval">How to check a live interval</a></h2><ol>
 <li>Read <code>cc-candybar daemon-stats --json</code> at both ends. Check the build,
 daemon PID, WebKit PID, active client ages and renderer activity.

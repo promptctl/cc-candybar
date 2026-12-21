@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "509cbebc6d6f35f4822ad5aba65d591c968f0b4c",
+      "timestamp": "2026-12-21T22:26:34.481Z",
+      "commits": [
+        {
+          "sha": "509cbebc6d6f35f4822ad5aba65d591c968f0b4c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T15:24:59-07:00",
+          "message": "perf(window): keep terminal observation off WebKit’s main thread (#1224)\n\n* perf(window): keep terminal observation off WebKit’s main thread\n\n* fix(window): retire failed observers and withhold panels across terminal switches"
+        }
+      ]
+    },
+    {
       "version": "pr-1223",
       "ref": "refs/pull/1223/merge",
       "sha": "95d6e725f447afdd7e74fa97735ec67eb5c01833",
@@ -41,50 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T14:52:17-07:00",
           "message": "feat(motion): couple Crosswind’s liquid to live shuttle motion\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1224",
-      "ref": "refs/pull/1224/merge",
-      "sha": "684393c123c2667c8143567ba4ddbc44c88e2d83",
-      "timestamp": "2026-12-21T22:20:58.485Z",
-      "commits": [
-        {
-          "sha": "684393c123c2667c8143567ba4ddbc44c88e2d83",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T22:19:01Z",
-          "message": "Merge f827f192d1bf5cd3da4718de50701aa45c9704c4 into 7593aa7ad0275997aff4e57e214bdb2d0f50cc4d\n"
-        },
-        {
-          "sha": "f827f192d1bf5cd3da4718de50701aa45c9704c4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T15:18:41-07:00",
-          "message": "fix(window): retire failed observers and withhold panels across terminal switches\n"
-        },
-        {
-          "sha": "d1b868f6d933c1d8b2867452f6dba7af52ec5e42",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T15:14:44-07:00",
-          "message": "perf(window): keep terminal observation off WebKit’s main thread\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "7593aa7ad0275997aff4e57e214bdb2d0f50cc4d",
-      "timestamp": "2026-12-21T21:42:04.895Z",
-      "commits": [
-        {
-          "sha": "7593aa7ad0275997aff4e57e214bdb2d0f50cc4d",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-21T21:39:22Z",
-          "message": "chore(release): set `package.json` to 1.312.0\n\n## [1.312.0](https://github.com/promptctl/cc-candybar/compare/v1.311.1...v1.312.0) (2026-12-21)\n\n### Features\n\n* **motion:** release mixed tracers into Crosswind’s live air ([#1222](https://github.com/promptctl/cc-candybar/issues/1222)) ([9068eaa](https://github.com/promptctl/cc-candybar/commit/9068eaa2df2fb1ebaac59cbc14e5fd224307ccd1))\n"
         }
       ]
     }
