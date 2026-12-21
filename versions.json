@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "509cbebc6d6f35f4822ad5aba65d591c968f0b4c",
-      "timestamp": "2026-12-21T22:26:34.481Z",
-      "commits": [
-        {
-          "sha": "509cbebc6d6f35f4822ad5aba65d591c968f0b4c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T15:24:59-07:00",
-          "message": "perf(window): keep terminal observation off WebKit’s main thread (#1224)\n\n* perf(window): keep terminal observation off WebKit’s main thread\n\n* fix(window): retire failed observers and withhold panels across terminal switches"
-        }
-      ]
-    },
-    {
       "version": "pr-1223",
       "ref": "refs/pull/1223/merge",
-      "sha": "95d6e725f447afdd7e74fa97735ec67eb5c01833",
-      "timestamp": "2026-12-21T22:22:50.074Z",
+      "sha": "a3dee73c68c1c06d77479d8cccd887561c414155",
+      "timestamp": "2026-12-21T22:33:42.423Z",
       "commits": [
         {
-          "sha": "95d6e725f447afdd7e74fa97735ec67eb5c01833",
+          "sha": "a3dee73c68c1c06d77479d8cccd887561c414155",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T15:20:54-07:00",
-          "message": "Merge 7e6dfd9b3182855f745b42746cb488c8399540ee into 7593aa7ad0275997aff4e57e214bdb2d0f50cc4d\n"
+          "timestamp": "2026-12-21T15:31:12-07:00",
+          "message": "Merge 095d329a55ef211bfe45d614523b9fa21eaca8f4 into 509cbebc6d6f35f4822ad5aba65d591c968f0b4c\n"
+        },
+        {
+          "sha": "095d329a55ef211bfe45d614523b9fa21eaca8f4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T15:31:00-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/crosswind-liquid\n"
         },
         {
           "sha": "7e6dfd9b3182855f745b42746cb488c8399540ee",
@@ -56,6 +48,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T14:52:17-07:00",
           "message": "feat(motion): couple Crosswind’s liquid to live shuttle motion\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "509cbebc6d6f35f4822ad5aba65d591c968f0b4c",
+      "timestamp": "2026-12-21T22:26:34.481Z",
+      "commits": [
+        {
+          "sha": "509cbebc6d6f35f4822ad5aba65d591c968f0b4c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T15:24:59-07:00",
+          "message": "perf(window): keep terminal observation off WebKit’s main thread (#1224)\n\n* perf(window): keep terminal observation off WebKit’s main thread\n\n* fix(window): retire failed observers and withhold panels across terminal switches"
         }
       ]
     }
