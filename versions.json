@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1218",
+      "ref": "refs/pull/1218/merge",
+      "sha": "dfaba4ac78d64f26bc7aa00a44ce5196aa765a62",
+      "timestamp": "2026-12-21T18:14:20.012Z",
+      "commits": [
+        {
+          "sha": "dfaba4ac78d64f26bc7aa00a44ce5196aa765a62",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T11:12:24-07:00",
+          "message": "Merge 822f1a4a88043934cba6881fa2dea17f835ac4ab into 01df5786db25fcfff9289eeb811da951a890f47f\n"
+        },
+        {
+          "sha": "822f1a4a88043934cba6881fa2dea17f835ac4ab",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T11:12:04-07:00",
+          "message": "feat(motion): ship a draggable control through two live layouts\n"
+        },
+        {
+          "sha": "a1035c8173d0450d16a5be857112b30c300f760f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:46:28-07:00",
+          "message": "chore(deps): update @promptctl/rich-js to 0.37.0\n\nUse the published FlexStrip packer and make keyed fit results available to consumers. Existing renderer entry points and peer dependencies stay unchanged.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "01df5786db25fcfff9289eeb811da951a890f47f",

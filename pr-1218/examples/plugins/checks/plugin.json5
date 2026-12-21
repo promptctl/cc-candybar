@@ -1,0 +1,16 @@
+{
+  data: "./checks.json",
+  segments: {
+    result: {
+      description: "Last local check, including its working directory and exit code",
+      when: '{{ hasKey .self.data "state" }}',
+      template: '{{ with .self.data }}{{ .project }} · \
+        {{- if eq .state "running" }} … testing\
+        {{- else if eq .state "passed" }} ✓ passed in {{ .seconds }}s\
+        {{- else if eq .state "stopped" }} Stopped · {{ .signal }}\
+        {{- else if eq .state "error" }} Cannot start · {{ .reason }}\
+        {{- else }} ✗ failed · exit {{ .code }}{{ end }}{{ end }}',
+      bg: '{{ if or (eq .self.data.state "failed") (eq .self.data.state "error") }}error{{ else }}{{ tint }}{{ end }}',
+    },
+  },
+}
