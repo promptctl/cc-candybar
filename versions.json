@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "fb4b520fed642e4196dda07783305fe98dc67c96",
+      "timestamp": "2026-12-21T11:20:00.651Z",
+      "commits": [
+        {
+          "sha": "fb4b520fed642e4196dda07783305fe98dc67c96",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:18:21-07:00",
+          "message": "fix(webkit): keep panels alive and reduce waits on statusline polls (#1208)\n\n* fix(webkit): place deferred panels before they have a window number\n\n* perf(webkit): read the next turn after submitting the socket line\n\n* perf(daemon): share fresh foreground checks across simultaneous pane reports\n\n* docs: distinguish fewer process launches from successful live polls\n\n* docs: publish the WebKit measurements linked from the architecture guide"
+        }
+      ]
+    },
+    {
       "version": "pr-1210",
       "ref": "refs/pull/1210/merge",
       "sha": "7cab1a13b9dde6ce14da909d52a393adc84c0ed2",
@@ -20,56 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T04:14:46-07:00",
           "message": "fix(webkit): allow embedded WebAssembly in the statusline without JavaScript eval\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1208",
-      "ref": "refs/pull/1208/merge",
-      "sha": "dd1930f2a1b584e2e6005e490cedec3d5bf2ecaf",
-      "timestamp": "2026-12-21T11:13:17.132Z",
-      "commits": [
-        {
-          "sha": "dd1930f2a1b584e2e6005e490cedec3d5bf2ecaf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T11:10:28Z",
-          "message": "Merge 72aee1a836733da732a73adcf8c55cbe441bf1c1 into 9197ca9b08bc4f01b411f85ef01e40ba5fb0df78\n"
-        },
-        {
-          "sha": "72aee1a836733da732a73adcf8c55cbe441bf1c1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:10:07-07:00",
-          "message": "docs: publish the WebKit measurements linked from the architecture guide\n"
-        },
-        {
-          "sha": "b4382b9708682b87f9106660de18a17e2c531471",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:07:38-07:00",
-          "message": "docs: distinguish fewer process launches from successful live polls\n"
-        },
-        {
-          "sha": "6fc9e7b5c59b99effed705c56442e12818b11696",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:01:18-07:00",
-          "message": "perf(daemon): share fresh foreground checks across simultaneous pane reports\n"
-        },
-        {
-          "sha": "2b3fb45aeff54ad383edc7b218d21ced90bb8f90",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T03:47:51-07:00",
-          "message": "perf(webkit): read the next turn after submitting the socket line\n"
-        },
-        {
-          "sha": "f47c6148c42240d8e6b53e268a6537b82fb79e3a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T03:29:22-07:00",
-          "message": "fix(webkit): place deferred panels before they have a window number\n"
         }
       ]
     },
@@ -234,21 +199,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-19T18:34:57-07:00",
           "message": "fix(motion): failures in the draw and the window say what went wrong\n\n- A NaN next-change fails the draw instead of reaching the window as\n  \"never changes\".\n- A webTrace whose target no webSignal names is a ⚠ warning.\n- Window measurement names the row and the disagreement in its\n  \"cannot paint\" warning, and a short DOM no longer throws.\n- A concealed run draws no underline, so the panel and the motion\n  picture agree.\n- Seeds reduce to a range through one helper, and the choreography\n  plan keeps rest paint as data and drops its unused origin.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "9197ca9b08bc4f01b411f85ef01e40ba5fb0df78",
-      "timestamp": "2026-12-21T11:02:40.663Z",
-      "commits": [
-        {
-          "sha": "9197ca9b08bc4f01b411f85ef01e40ba5fb0df78",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-21T10:59:55Z",
-          "message": "chore(release): set `package.json` to 1.307.0\n\n## [1.307.0](https://github.com/promptctl/cc-candybar/compare/v1.306.0...v1.307.0) (2026-12-21)\n\n### Features\n\n* **client:** draw a backup statusline from the hook when the daemon gives no frame ([#1189](https://github.com/promptctl/cc-candybar/issues/1189)) ([54f2b15](https://github.com/promptctl/cc-candybar/commit/54f2b15b7c702885a45cc7e01b72c04c72fe1a2b))\n* **site:** switch Qwen models in place with 16K context ([#1207](https://github.com/promptctl/cc-candybar/issues/1207)) ([5105880](https://github.com/promptctl/cc-candybar/commit/510588098d329c8450396476b4f6b9fd23bd42b1))\n"
         }
       ]
     },

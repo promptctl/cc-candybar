@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="en">
-<head><!-- gh-pages-multiplexer:noindex --><meta name="robots" content="noindex,nofollow">
+<head><!-- gh-pages-multiplexer:canonical --><link rel="canonical" href="https://promptctl.github.io/cc-candybar/main/docs/webkit-poll-latency.html">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=dd1930f2a1b5">
-<title>What a renderer replacement can reconstruct · cc-candybar</title>
+  <link rel="stylesheet" href="../style.css?v=fb4b520fed64">
+<title>WebKit statusline latency · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
 </head>
@@ -29,81 +29,197 @@
 <main class="wrap reading" id="article">
     <aside>
       <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span><a href="./index.html">Using Candybar</a><a href="./live-sessions.html">Live sessions</a><a href="./segment-authoring.html">Segments &amp; plugins</a><a href="./interaction-authoring.html">Clicks &amp; menus</a><a href="./feeder-authoring.html">Agent integrations</a><a href="./harmony.html">Color &amp; motion</a></nav>
-      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#session-and-config">Session and config</a><a href="#draws-deliveries-and-effects">Draws, deliveries and effects</a><a href="#inputs-for-a-comparison">Inputs for a comparison</a></nav>
+      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#what-the-first-benchmark-missed">What the first benchmark missed</a><a href="#why-the-median-fell-to-2-ms">Why the median fell to 2 ms</a><a href="#isolating-the-delay">Isolating the delay</a><a href="#where-the-next-turn-waited">Where the next turn waited</a><a href="#when-polls-arrive-together">When polls arrive together</a><a href="#how-to-check-a-live-interval">How to check a live interval</a></nav>
     </aside>
     <article><div class="trail"><span class="eyebrow">Reference / Project</span></div>
-    <h1 id="what-a-renderer-replacement-can-reconstruct">What a renderer replacement can reconstruct</h1><p>This inventory describes what the Node renderer retains between turns. A renderer restart keeps the host alive. A host restart additionally depends on which writes reached storage. A switch between named renderers reads the same session files, so it is handed what a restart is.</p>
-<h2 id="session-and-config"><a href="#session-and-config">Session and config</a></h2><div class="scroll-table" tabindex="0"><table>
+    <h1 id="webkit-statusline-latency">WebKit statusline latency</h1><p>The native client gives a poll 150 ms, including connection and any retry
+with the session environment. A useful answer must arrive in time and carry
+the current statusline. A quick error leaves the user without a working bar.</p>
+<h2 id="what-the-first-benchmark-missed"><a href="#what-the-first-benchmark-missed">What the first benchmark missed</a></h2><p>On December 21, 2026, the v1.305.2 development benchmark completed 1,500
+warmed polls in a minute, with a maximum of 21.26 ms. It staggered 25
+sessions over each second, reused their hook data and animated one panel.
+The turn trace shows only 143 WebKit requests. The other polls mostly
+exercised frame reuse. That run establishes the cost of a cache hit far
+better than the cost of a burst of changed frames.</p>
+<p>On the live host from 09:35:24 to 09:36:50 UTC, the daemon counted 2,476
+requests. The miss log recorded 975 distinct poll IDs across 28 sessions.
+In 532 of those records the sum of the poll&#39;s queue waits exceeded 150 ms.
+In 237 the host first read the poll after its deadline. Of those, 118
+also had over 150 ms of queue waits. The mailbox snapshot freezes at
+loss, but the poll&#39;s own waits include work completed later. The median
+context turn in the missed polls ran for 1 ms and
+waited 88 ms to start. Waiting is a symptom. The time between handing a
+turn to WebKit and receiving its answer includes both processes and the
+transport.</p>
+<h2 id="why-the-median-fell-to-2-ms"><a href="#why-the-median-fell-to-2-ms">Why the median fell to 2 ms</a></h2><p>At 09:38:48 UTC the native renderer crashed. In 25 macOS reports for the
+same daemon, the helper trapped in <code>PanelStacking.refresh()</code> after AppKit
+returned −1 for <code>windowNumber</code>. A deferred panel can be fitted before
+WindowServer assigns it a number. Narrowing −1 to an unsigned window ID
+trapped. Comparing the signed number to each row lets an unnumbered panel
+go through its usual first placement. Skipping placement would leave it
+waiting for the very action that gives it a number.</p>
+<p>By 10:27 UTC the daemon&#39;s median was 2 ms, with 90,312 errors in 97,287
+requests and the WebKit process down. Discard that interval for latency
+comparisons. Keep it as an availability failure.</p>
+<h2 id="isolating-the-delay"><a href="#isolating-the-delay">Isolating the delay</a></h2><p>With the signed comparison installed, the daemon and WebKit helper stayed
+alive from 10:32:52 to 10:33:52 UTC. There were 29 recent moving
+statuslines at the start. Counter differences showed 1,815 requests,
+1,731 plain replies, 39 errors, 54 hang-ups and no late arrivals. The
+renderer published these measurements on <code>cc-candybar.renderer.turn</code>.</p>
+<div class="scroll-table" tabindex="0"><table>
 <thead>
 <tr>
-<th>Retained value</th>
-<th>Owner, writer and cadence today</th>
-<th>Reconstruction and visible loss</th>
+<th>Turn</th>
+<th align="right">Count</th>
+<th align="right">p99 queue</th>
+<th align="right">p99 JavaScript</th>
+<th align="right">p99 round trip excluding JavaScript</th>
+<th align="right">Max round trip excluding JavaScript</th>
 </tr>
 </thead>
 <tbody><tr>
-<td>Hook input, hints, observed world, token counts and sample times</td>
-<td>The host collector updates session facts on observations. The host usage store appends a sample when the transcript stamp changes.</td>
-<td>Start supplies live contexts and worlds. Token rate and sparkline derive from the sample ring. Losing a previous observation changes the rate; replacing only the renderer preserves the host ring. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/daemon/cache/session-usage-store.ts">Usage store</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/render-payload.ts">Payload</a></td>
+<td>Context</td>
+<td align="right">1,799</td>
+<td align="right">163 ms</td>
+<td align="right">1 ms</td>
+<td align="right">27 ms</td>
+<td align="right">235 ms</td>
 </tr>
 <tr>
-<td>Committed settings, disclosures, confirmation arms, pointer state and click errors</td>
-<td>Session writes come from verbs, idle expiry and error handling. Each turn drains changed sessions to the host, which keeps them in the session&#39;s files. Request activity can move a session in recency order without changing its contents.</td>
-<td>The host hands each session&#39;s filtered picks in with the input that names it, a start every live session. An ordinary open menu and armed confirmation survive. Edit keys are filtered. The in-memory revision counter is regenerated during construction, so its numeric value cannot identify the same revision across peers. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/session-state.ts">SessionState</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer-interface/stored-state.ts">Persistence filter</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/unit/session-stores.test.ts">Host hand-off test</a></td>
+<td>Draw</td>
+<td align="right">1,760</td>
+<td align="right">40 ms</td>
+<td align="right">6 ms</td>
+<td align="right">114 ms</td>
+<td align="right">362 ms</td>
 </tr>
 <tr>
-<td>Committed settings undo and redo</td>
-<td>A click journal records changed settings and layer contents in the session’s bounded past and future. The session&#39;s files hold the outliving steps alongside the picks.</td>
-<td>Restore both stacks from the session&#39;s files as it is handed in. The current file or pick alone cannot supply the previous value when Undo is clicked. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/settings-history.ts">SettingsHistory</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/unit/stored-outlives.test.ts">Storage tests</a></td>
+<td>Receipt</td>
+<td align="right">1,760</td>
+<td align="right">42 ms</td>
+<td align="right">1 ms</td>
+<td align="right">7 ms</td>
+<td align="right">58 ms</td>
 </tr>
 <tr>
-<td>Menu Back destinations</td>
-<td>Navigating clicks commit visits between menu views. Back moves a cursor and checks each destination against the current gate. Each turn drains the sessions whose visits moved to the host, which keeps them in the session&#39;s files.</td>
-<td>The host hands the visits and cursor in with the session, so Back steps through the same visits after a restart or a switch. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/navigation-history.ts">NavigationHistory</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/integration/navigation-history.test.ts">Back tests</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/integration/renderer-restart-state.test.ts">Restart test</a></td>
-</tr>
-<tr>
-<td>Open edit</td>
-<td>EditTransactions starts a draft at a config origin and base snapshot. Edits update a sparse set of writes and clears, staged file contents, private undo/redo and navigation. Discovery supplies the latest config for conflict checks. Save or Cancel ends the edit.</td>
-<td>Preserve the active draft, its base and histories for a peer to preview, undo, cancel or save the same work. Derive the normalized config and counts again. While editing, pointer and click-error records bypass the draft. Each turn drains a session&#39;s moved edit to the host, which keeps its origin, pinned base, writes, file texts and own steps in the session&#39;s files and hands them in with the session; the latest offered config reaches it as it reaches the bar. <a href="https://github.com/promptctl/cc-candybar/blob/main/test/integration/renderer-restart-state.test.ts">Restart test</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/edit-transaction.ts">Edit transactions</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/setting-drafts.ts">Draft projections</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/unit/edit-transaction.test.ts">Edit tests</a></td>
-</tr>
-<tr>
-<td>Config selection, variable stores, compiled templates and action gates</td>
-<td>Config offers and source results originate in the host. Opening or reloading a view builds or shares compiled config and derived MobX nodes. A rejected config can leave the last good input selected.</td>
-<td>Restore the selected input <strong>and</strong> the later rejected offer to reproduce the working bar with its diagnostic. Rebuild compiled objects, pins, reactions and derived values locally. To reproduce a source’s age or error timestamp, use the stamped input that changed it. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/render-cache.ts">RenderCache</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/src/var-system/sources.ts">SourceRegistry</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/daemon-render-cache.test.ts">Hot-reload tests</a></td>
+<td>World state</td>
+<td align="right">255</td>
+<td align="right">150 ms</td>
+<td align="right">1 ms</td>
+<td align="right">32 ms</td>
+<td align="right">273 ms</td>
 </tr>
 </tbody></table>
-</div><p>A document source can retain an earlier successful read while a later malformed observation waits for its settle deadline. A new observation can cancel that failure. To reproduce this interval, keep the last successfully parsed document, whether it was a real read, the outstanding observation and its deadline, or replay those observations with the original stamps. A peer that starts with only the malformed bytes can show a warning while the live bar still shows the document. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/var-system/sources.ts">Document publisher</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/var-sources.test.ts">Torn-write tests</a></p>
-<h2 id="draws-deliveries-and-effects"><a href="#draws-deliveries-and-effects">Draws, deliveries and effects</a></h2><div class="scroll-table" tabindex="0"><table>
-<thead>
-<tr>
-<th>Retained value</th>
-<th>Owner, writer and cadence today</th>
-<th>Reconstruction and visible loss</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>Accepted layout and diagnostics</td>
-<td>A draw creates a candidate. A successful host delivery receipt can advance the renderer’s accepted record for that session’s request or feed surface. Retired view targets and older same-surface receipts cannot replace it. View retirement also changes which layout and copy data remain available.</td>
-<td>Rebuild the surface’s accepted predecessor at its width, config, preset and revision, including previously drawn rows, rule choices, diagnostics and copy targets. A dropped draw cannot establish a new baseline. Without the predecessor a pending cell can change width or a copy link can lose its text. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/presented-frames.ts">PresentedFrames</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/src/render/frame-memory.ts">Frame memory</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/integration/renderer-request.test.ts">Request delivery tests</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/integration/renderer-frames.test.ts">Feed delivery tests</a></td>
-</tr>
-<tr>
-<td>Motion and menu idle</td>
-<td>The newest accepted draw across request and feed advances shared session motion and menu observations. Clicks reset the idle clock and due turns can expire it. A late receipt for the other surface can advance that surface’s layout while preserving the newer session timeline.</td>
-<td>Restore the timeline anchor/rate, effect start and placement history, row effect state and idle observations via ordered inputs and receipts. Loss restarts effects or changes when a menu flashes or closes. An object identity, function or rich-js instance in one heap cannot identify a checkpoint in another. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/render/effect.ts">Effects</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/menu-idle.ts">MenuIdle</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/pending-draw.test.ts">Pending draws</a></td>
-</tr>
-<tr>
-<td>Feed schedule and displayed rate</td>
-<td>The host owns viewer counts, visibility and pointer observations. The renderer records previous attempted frames, changed-draw ticks and due/retry times. The displayed rate uses a rolling second of changed draws.</td>
-<td>Reconstruct the history used by a visible rate from attempted draws, including ones that were never accepted. Operational counters and histogram objects can start cold. Identical session settings and wall time can still yield different FPS text. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/feeds.ts">Feeds</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/unit/feeds.test.ts">Rate tests</a></td>
-</tr>
-<tr>
-<td>Outstanding clicks, writes, presents and wakes</td>
-<td>The host orders turns, authorizes effects and reports outcomes. The renderer retains candidate deliveries, config-write continuations, owed act IDs and deadline callbacks until settlement or retirement. The host scopes receipts to the originating generation.</td>
-<td>Preserve the displayed origin and the host outcome of a live operation when switching. Apply that outcome once. An offline replay consumes recorded outcomes without an executor. Reconstruct semantic deadlines from the original stamps; live timers, mailbox callbacks, effect IDs and subscription handles belong to their generation. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/config-writes.ts">ConfigWrites</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/turn-time.ts">TurnTime</a> · <a href="https://github.com/promptctl/cc-candybar/blob/main/test/unit/renderer-process.test.ts">Late receipt tests</a></td>
-</tr>
-</tbody></table>
-</div><h2 id="inputs-for-a-comparison"><a href="#inputs-for-a-comparison">Inputs for a comparison</a></h2><p>The existing <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/replay.ts">recording replay</a> provides a reference for deterministic turns when a capture includes construction and the required ordered inputs. For example, layout insertion currently mints a placement ID inside the verb. Re-executing that gesture can mint a different ID even with the same timestamps. The peer determinism work (.5uc.3ft) must make the ID reproducible from the input or carry the committed ID. <a href="https://github.com/promptctl/cc-candybar/blob/main/src/renderer/verbs/index.ts">Layout insertion</a> Start both peers from equivalent inputs and offer the same requests, config selections, source observations, gestures, time readings, draws and delivery outcomes. This also reconstructs inputs that are easy to overlook when taking a snapshot, such as a menu idle deadline and a previous feed frame that changed the displayed rate.</p>
-<p>A compact checkpoint must reproduce that history&#39;s effect on the chosen surface. Exercise it at a narrow width with a wrapped cell pending mid-transition. Deliver a newer request frame and an older feed receipt out of order. Compare whole frames, including links and hit targets, against full replay. A comparison must leave the live surface’s accepted predecessor and the host’s outstanding operations untouched.</p>
+</div><p>The renderer processes one turn at a time. A slow draw round trip can
+hold up the next session&#39;s context. Of 59 round trips with over 40 ms
+outside the turn, 11 overlapped a delayed host timer. A separate sample
+of the renderer&#39;s WebContent main thread found 81 of 1,861 samples in
+timer-driven full garbage collection. These observations alone do not
+locate the missing time in an individual round trip.</p>
+<h2 id="where-the-next-turn-waited"><a href="#where-the-next-turn-waited">Where the next turn waited</a></h2><p>On a private socket, 29 sessions each sent one poll per second. The
+WebKit engine drew the native statusline with shimmer at 1×. Ten polls
+arrived 4 ms apart, ten more 5 ms apart half a second later, with nine
+spaced across the second.
+Every poll changed the displayed model label. The client decoded the
+ANSI output and required that poll&#39;s label within 150 ms. It kept the
+arrival schedule even during stalls. Each run had one cold start failure
+before the measured interval.</p>
+<p>Temporary timestamps at the host write, Swift read, WebKit call, page
+entry and reply, native reply and socket write separated the stages.
+The page posts its answer to Swift. Separately, WebKit calls the
+completion handler for the JavaScript invocation. The native reader
+waited for this second signal even after the host had received the
+answer and sent the next turn.</p>
+<p>In 52 seconds, 57 of 1,508 changed polls failed. All 57 overlapped a
+wait of at least 100 ms. Across the 17 such round trips, 2,693 of
+2,728 ms elapsed between the next host write and the prior completion.
+The previous turn was a context update 16 times and a ping once.
+Optimizing the draw or changing the mailbox order would leave this
+wait in place.</p>
+<p>An experimental build let the socket reader continue once the main
+thread submitted the line. Over the same first 52 rounds the client
+p99 fell from 151.3 to 77.6 ms. One of 1,508 polls failed. Its reply
+spent 148 ms between the page posting it and Swift receiving it. Both
+runs kept the original daemon and renderer and produced a fresh answer
+for each counted success.</p>
+<p>Disabling inactive scheduling on just the renderer page left the same
+delay in place. Two 68-second runs with the completion wait still in
+place missed 39 of 1,972 polls on the default policy and 79 of 1,972 on
+<code>.none</code>. This comparison rules out that policy change as a fix. It
+doesn&#39;t establish which policy is faster.</p>
+<p>The fix keeps the default policy. Swift submits each socket line on the
+main thread and listens for failures asynchronously. The host already
+waits for the numbered reply before issuing the next turn. The separate
+panel control stream still waits for completion. The relay test in
+<code>bar-window-native/tests/relay/run.py</code> makes the first call&#39;s completion
+depend on receiving a second line after the first reply.</p>
+<h2 id="when-polls-arrive-together"><a href="#when-polls-arrive-together">When polls arrive together</a></h2><p>After installing the socket change, the live daemon and renderer stayed
+up from 10:50:38 to 10:52:08 UTC. The daemon counted 2,729 requests and
+1,189 hang-ups. There were 1,281 distinct missed poll IDs, 1,111 of
+which never started a draw. In this interval the longest draw hop was
+46 ms, yet the median context waited 47 ms. The estimated peak number
+of contexts entering the mailbox in 150 ms each second rose from a
+median of 12 in the earlier live sample to 24. Estimate enqueue time by
+subtracting queue, hop and execution times from the turn timestamp.
+Twenty-three sessions accounted for 1,146 of the misses.</p>
+<p>With the installed helper on a private socket, six changed polls in
+62 ms followed by 23 in 87 ms each second returned 1,740 fresh replies
+in a minute. The p99 was 66.9 ms and the maximum 88.1 ms. That test
+reproduces the timing of the two groups but skips pane discovery.</p>
+<p>In the live interval, 46 of the 56 hops over 40 ms overlapped a delayed
+host timer. A sample of the daemon caught 469 of 3,971 main-thread
+samples in <code>__posix_spawn</code>. A subsequent 40-second Node CPU profile
+attributed 2.4 seconds of sampled time to spawning <code>ps</code> from the pane
+foreground check. Sixteen panes had unconfirmed claims. Each repeated
+report could launch another process. Even when the result is awaited
+asynchronously, starting the child runs on the thread that must read
+WebKit&#39;s answer. The private run cannot measure that cost.</p>
+<p>At 10:56:30 UTC a separate live minute on the same processes recorded
+1,005 launches in <code>subprocesses.byCategory[&quot;process-fingerprint&quot;]</code> and
+54 hang-ups in 1,806 requests. That category includes other process
+lookups too. The number of misses varied with the burst timing and
+machine load.</p>
+<p>The host now collects checks for 75 ms and starts one fresh <code>ps</code>
+listing. Grouping the sampled launch times into 75 ms windows suggested
+about three launches per second. Doubling the delay saved fewer than
+one additional launch per second. Each pane still checks its own
+foreground, ancestry and claims. A later report can recover a failed
+lookup, and a check arriving after launch waits for a new listing.</p>
+<p>From 11:03:48 to 11:05:18 UTC the combined build kept 29 moving
+statuslines, the original daemon and the original helper. It completed
+2,639 draws and 2,642 receipts in the trace. Turns can cross either end
+of the recording. The surrounding stats reads counted 208 process
+fingerprints in 90.6 seconds, down from 1,005 in 60.6 seconds (2.3/s
+versus 16.6/s). The same 16 panes still reported unconfirmed claims.
+There were 75 hang-ups in 2,728 requests, 68 errors and zero late
+arrivals. The hang-up rate was 2.7% versus 3.0% in the comparison
+minute. The launch reduction is clear. The live samples still miss the
+150 ms goal and cannot establish a precise effect on latency.</p>
+<p>Window followers also started 132 times in that 90-second sample.
+The daemon log shows a single session reporting from two different
+panes in alternation. A change of target retires the session&#39;s follower
+and starts another. Those launches and the initial follower per session
+are separate from the foreground proof.</p>
+<h2 id="how-to-check-a-live-interval"><a href="#how-to-check-a-live-interval">How to check a live interval</a></h2><ol>
+<li>Read <code>cc-candybar daemon-stats --json</code> at both ends. Check the build,
+daemon PID, WebKit PID, active client ages and renderer activity.
+Look for exits and starts in <code>daemon.log</code>. A down or replaced renderer
+invalidates a steady-state comparison.</li>
+<li>Difference request counters, including <code>errored</code>, <code>hungUpOn</code>,
+<code>arrivedLate</code> and <code>timedOut</code>. The counters can overlap. The duration
+percentiles cover the daemon lifetime and cannot be subtracted.</li>
+<li>Read <code>poll-misses.log</code> and its rotations for the interval. Count each
+poll ID once per daemon. A turn can appear in many waiting polls&#39;
+mailbox histories. Count it once per renderer and start time. A missing
+turn duration means no duration was observed.</li>
+<li>Compare changed frames as well as cache hits. Check that the renderer
+actually produced the expected new content before counting a fast reply.
+A client&#39;s local backup statusline can appear during a daemon failure.</li>
+<li>Difference <code>subprocesses.byCategory</code> and divide by elapsed time
+between the reads. The counter covers the daemon&#39;s metered launcher.
+Early startup and child processes&#39; own launches require separate
+observation.</li>
+</ol>
 
     <div class="end"><a href="#article">Back to top ↑</a></div></article></main>
 <footer class="wrap"><a class="brand" href="../"><img width="32" height="32" src="../icon.svg" alt="">cc-candybar</a>
@@ -117,7 +233,7 @@
 (function(){
   var MANIFEST_URL = "../versions.json";
   var INDEX_URL = "../_versions/";
-  var CURRENT = "pr-1208";
+  var CURRENT = "main";
   var ICON_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/><\/svg>";
   var LABEL_TEMPLATE = "{version}";
   var POSITION = "right 80%";
