@@ -206,7 +206,7 @@ export async function settleLanes(inputs: LanedInputs): Promise<void> {
 // The renderer a session's view source says it draws on, by the same
 // functions (src/renderer/session-source.ts): a fixture's config is one level,
 // so its globals are the whole bar's.
-export const rendererDrawn = (
+export const declaredRendererOf = (
   effective: EffectiveGlobals,
   sighting: Parameters<typeof statuslineShown>[0],
 ): Renderer =>
@@ -217,7 +217,7 @@ export const rendererDrawn = (
 // composed from it, over the sources its lanes declare.
 export function payloadOf(
   inputs: LanedInputs,
-  draw: Omit<DrawInputs, "sources" | "renderer">,
+  draw: Omit<DrawInputs, "sources" | "declaredRenderer">,
 ) {
   return composePayload(
     documentOf(inputs),
@@ -231,7 +231,7 @@ export function payloadOf(
     {
       ...draw,
       sources: [...inputs.lanes().sources.keys()],
-      renderer: rendererDrawn(draw.effective, inputs.sighting),
+      declaredRenderer: declaredRendererOf(draw.effective, inputs.sighting),
     },
   );
 }

@@ -112,12 +112,12 @@ import type { LayerRole } from "../config/layer-role.js";
 // What can draw a session's bar, as its payload carries it: the host's
 // observations of its displays and what its hints say of the attach launcher.
 // `statusline` is whether the session's agent shows its statusline, and
-// `renderer` the one the session draws on (DrawInputs).
+// `declaredRenderer` the one its lane is declared for (DrawInputs).
 export type PayloadDisplays = DisplayFacts & {
   readonly attached: boolean;
   readonly relaunchPid?: number;
   readonly statusline: boolean;
-  readonly renderer: Renderer;
+  readonly declaredRenderer: Renderer;
 };
 
 // [LAW:one-source-of-truth] Whether a session's agent shows its statusline,
@@ -882,9 +882,9 @@ export type ConfigFileFacts = SettingCounts & {
 export interface DrawInputs {
   readonly sources: readonly string[];
   readonly effective: EffectiveGlobals;
-  // [LAW:one-source-of-truth] The renderer the session draws on: its declared
-  // lane's, which the whole bar decides whatever level `effective` is cut to.
-  readonly renderer: Renderer;
+  // [LAW:one-source-of-truth] The renderer the session's lane is declared
+  // for, which the whole bar decides whatever level `effective` is cut to.
+  readonly declaredRenderer: Renderer;
   readonly configFacts: ConfigFileFacts;
   readonly history: HistoryDepth;
   readonly back: number;
@@ -1084,7 +1084,7 @@ export function composePayload(
       attached: launcherFollows(hints),
       ...(restart.kind === "restartable" && { relaunchPid: restart.pid }),
       statusline: statuslineShown(sighting),
-      renderer: draw.renderer,
+      declaredRenderer: draw.declaredRenderer,
     },
     ...(tmuxPane !== null && {
       tmux: {

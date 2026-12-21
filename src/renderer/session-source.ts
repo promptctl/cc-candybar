@@ -83,14 +83,16 @@ export interface SessionSource extends ViewSource {
   // was not composed from.
   readonly hints: () => ComposeInputs["hints"];
   readonly sighting: () => ComposeInputs["sighting"];
-  // Whether the session's agent shows its statusline (statuslineShown): a
-  // fact of the agent, which a request never changes, so what declares the
-  // session's lane by it is not woken by each request.
-  readonly statuslineShown: () => boolean;
+  // The lane these globals declare for the session, by whether its agent
+  // shows its statusline: a fact of the agent, which a request never
+  // changes, so what declares the lane by it is not woken by each request.
+  readonly declaredLaneOf: (
+    effective: Parameters<typeof declaredLane>[0],
+  ) => DeclaredLane;
   // [LAW:one-source-of-truth] The lane the session's bar is drawn on, by the
   // whole bar's renderer and its agent's statusline: what its draw selects
   // its renderer by, the host runs, and its payload names as
-  // `displays.renderer`, whatever level the view draws.
+  // `displays.declaredRenderer`, whatever level the view draws.
   readonly declaredLane: () => DeclaredLane;
   // Why the host's last stamp of the session failed, or null when it held:
   // while it is set the bar is drawn from the last document that stamped,
@@ -180,8 +182,10 @@ export function sessionSource(
     const statusline = store.derive("session.statuslineShown", "computed", () =>
       statuslineShown(compose.read().sighting),
     );
+    const declaredLaneOf = (effective: Parameters<typeof declaredLane>[0]) =>
+      declaredLane(effective, statusline.read());
     const declared = store.derive("session.declaredLane", "computed", () =>
-      declaredLane(wholeEffective.read(), statusline.read()),
+      declaredLaneOf(wholeEffective.read()),
     );
     const draw = store.derive(
       "session.draw",
@@ -189,7 +193,7 @@ export function sessionSource(
       (): DrawInputs => ({
         sources: [...state.sources.keys()],
         effective: settings.read().globals,
-        renderer: declaredRenderer(declared.read()),
+        declaredRenderer: declaredRenderer(declared.read()),
         configFacts: {
           ...settingCounts(
             whole().config,
@@ -231,7 +235,7 @@ export function sessionSource(
       env: (name) => ownValue(document().env, name) ?? UNREAD_ENV,
       hints: () => compose.read().hints,
       sighting: () => compose.read().sighting,
-      statuslineShown: () => statusline.read(),
+      declaredLaneOf,
       declaredLane: () => declared.read(),
       failure: () => document().stampFailure,
       selections: () => draw.read().effective,

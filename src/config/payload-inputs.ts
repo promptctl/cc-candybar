@@ -18,7 +18,7 @@ import {
   NEEDS_LAUNCH,
   NEEDS_TMUX,
   RELAUNCH_PID_VAR,
-  RENDERER_DRAWN_VAR,
+  DECLARED_RENDERER_VAR,
   SLASH_UNAVAILABLE,
   STATUSLINE_SHOWN_VAR,
   UNFOLLOWED,
@@ -281,9 +281,9 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
     type: "boolean",
     default: true,
   },
-  [RENDERER_DRAWN_VAR]: {
+  [DECLARED_RENDERER_VAR]: {
     kind: "input",
-    path: RENDERER_DRAWN_VAR,
+    path: DECLARED_RENDERER_VAR,
     default: LANELESS,
   },
 

@@ -73,6 +73,7 @@ import {
   RENDERERS,
   RENDERER_NAMES,
   RENDERER_SETTING,
+  RENDERER_SETTING_UNAVAILABLE,
   type Renderer,
 } from "./lanes.js";
 import type {
@@ -686,7 +687,10 @@ export const GLOBAL_FIELDS = {
   renderer: enumSetting(
     HOST_RENDERERS,
     DEFAULT_RENDERER,
-    control(RENDERER_LABEL, "look", { line: 1 }),
+    control(RENDERER_LABEL, "look", {
+      line: 1,
+      unavailable: RENDERER_SETTING_UNAVAILABLE,
+    }),
     {
       optionDomain: "renderers",
       labelOf: (option) => RENDERERS[option].label,

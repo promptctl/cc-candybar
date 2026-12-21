@@ -50,7 +50,7 @@ describe("a level view", () => {
       JSON.stringify({
         globals: { menuTimeout: 15 },
         segments: {
-          said: { template: "USER-SAYS on {{ .displays.renderer }}" },
+          said: { template: "USER-SAYS on {{ .displays.declaredRenderer }}" },
         },
         root: { h: ["said", ...ASKER_GROUPS] },
       }),

@@ -28,7 +28,10 @@ import {
   renderOptionsOf,
   type PayloadDisplays,
 } from "../../src/renderer/render-payload";
-import { resolveEffectiveGlobals } from "../../src/config/effective-globals";
+import {
+  declaredLane,
+  resolveEffectiveGlobals,
+} from "../../src/config/effective-globals";
 import type { VerbContext } from "../../src/renderer/verbs";
 import { settingCounts } from "../../src/renderer/setting-drafts";
 import {
@@ -46,7 +49,7 @@ import type { ValidatedConfig } from "../../src/config/dsl-types";
 import { instantOf, type Instant } from "../../src/utils/instant";
 import {
   UNFOLLOWED_FEEDS,
-  drawableRenderer,
+  declaredRenderer,
   type Drawing,
   type LaneFeeds,
 } from "../../src/config/lanes";
@@ -82,7 +85,10 @@ export const PINNING_PRESET_NAMED = `{
 // from the session's last render.
 // What a test says of the session's displays: the host's observations and
 // the attach launcher's, without what the rig derives (statusline, renderer).
-export type RigDisplays = Omit<PayloadDisplays, "statusline" | "renderer">;
+export type RigDisplays = Omit<
+  PayloadDisplays,
+  "statusline" | "declaredRenderer"
+>;
 
 export function settingsMenuRig(
   source: string,
@@ -254,12 +260,15 @@ export function settingsMenuRig(
           feeds,
           tmux: { pane: tmuxPane },
           candybarBin,
-          // The daemon composes these from the session's agent and its
-          // resolved renderer (render-payload.ts), through the same function.
+          // The daemon composes these from the session's agent and the lane
+          // its whole bar declares (session-source.ts), by the same functions:
+          // the rig's config is one level, so its globals are the whole bar's.
           displays: {
             ...displays,
             statusline,
-            renderer: drawableRenderer(effective.renderer, statusline),
+            declaredRenderer: declaredRenderer(
+              declaredLane(effective, statusline),
+            ),
           } satisfies PayloadDisplays,
           // What the daemon sets beside the payload (draw-bar.ts).
           drawing,

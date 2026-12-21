@@ -27,7 +27,7 @@ import { settledWorld } from "../../scripts/lib/draw-fixtures/settled";
 import type { Readings } from "../../src/daemon/readings";
 import {
   readTranscriptLanes,
-  rendererDrawn,
+  declaredRendererOf,
 } from "../../scripts/lib/draw-fixtures/payload-owners";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { instantOf } from "../../src/utils/instant";
@@ -335,7 +335,7 @@ describe("the all-pending document", () => {
             {
               sources: [],
               effective,
-              renderer: rendererDrawn(effective, requestOf().sighting),
+              declaredRenderer: declaredRendererOf(effective, requestOf().sighting),
               configFacts: {
                 unsaved: 0,
                 picked: 0,

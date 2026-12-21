@@ -19,7 +19,7 @@ import {
 } from "./sample-session";
 import { sessionIdOf } from "../../../src/daemon/foundations/session-id";
 import { checkedHook } from "../hook-data";
-import { rendererDrawn } from "./payload-owners";
+import { declaredRendererOf } from "./payload-owners";
 import {
   composePayload,
   instantFacts,
@@ -85,7 +85,7 @@ export function samplePayload(
     {
       sources: Object.keys(document.sources),
       effective,
-      renderer: rendererDrawn(effective, hook.sighting),
+      declaredRenderer: declaredRendererOf(effective, hook.sighting),
       configFacts: {
         unsaved: 1,
         picked: 1,

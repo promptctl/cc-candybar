@@ -154,7 +154,7 @@ import {
   RENDERERS,
   RENDERER_NAMES,
   PAGE_HOST,
-  RENDERER_DRAWN_VAR,
+  DECLARED_RENDERER_VAR,
   RENDERER_SETTING,
   MOVING_FPS,
   type Drawing,
@@ -454,7 +454,7 @@ const laneReadout = (lane: Lane): string => {
 const rendererReadout = (): string =>
   LANE_NAMES.map(
     (lane) =>
-      `{{ if eq .${RENDERER_DRAWN_VAR} ${JSON.stringify(rendererOf(lane))} }} ${laneReadout(lane)}{{ end }}`,
+      `{{ if eq .${DECLARED_RENDERER_VAR} ${JSON.stringify(rendererOf(lane))} }} ${laneReadout(lane)}{{ end }}`,
   ).join("");
 // [LAW:nothing-unseen] Every bar says how it is redrawn, in the cell beside the
 // door. On a frame the feed drew: the most frames a second the feed draws it

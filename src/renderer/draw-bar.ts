@@ -68,7 +68,6 @@ import type { WindowPreview } from "../render/animations.js";
 import { PACKAGE_VERSION } from "../version.js";
 import { isPending } from "../utils/outcome.js";
 import {
-  declaredLane,
   drawnGlobals,
   inForceInputs,
   resolveEffectiveGlobals,
@@ -332,18 +331,16 @@ export function viewLanes(
   // pane or engine draws it: with no draft, the view's own resolution of the
   // whole bar, which its draw selects its lane by.
   const { source } = reference.view;
-  if (committed === null)
-    return {
-      declaration: source.declaredLane(),
-      animation: source.wholeEffective().switchAnimation,
-    };
-  const effective = resolveEffectiveGlobals(
-    committed.state.config,
-    (key) => committed.settings.get(sessionId, key),
-    (preset) => committed.state.authoredRoots.has(preset),
-  );
+  const effective =
+    committed === null
+      ? source.wholeEffective()
+      : resolveEffectiveGlobals(
+          committed.state.config,
+          (key) => committed.settings.get(sessionId, key),
+          (preset) => committed.state.authoredRoots.has(preset),
+        );
   return {
-    declaration: declaredLane(effective, source.statuslineShown()),
+    declaration: source.declaredLaneOf(effective),
     animation: effective.switchAnimation,
   };
 }

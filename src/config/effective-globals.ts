@@ -164,8 +164,9 @@ function staleOnDraw(
   ];
 }
 
-// [LAW:single-enforcer] The lane declaration selects by preference. Animation
-// and templates select by the renderer actually drawing the session.
+// [LAW:single-enforcer] The lane declaration selects by the renderer the
+// session can draw on (declaredLane). Animation and templates select by the
+// renderer actually drawing the session.
 export function inForce<R extends Renderer, Values extends MemberValues>(
   effective: Values,
   renderer: R,

@@ -4,11 +4,13 @@ import { linksOf } from "../../src/click/read";
 import { linkUrls } from "../helpers/frame";
 import { durableConfig } from "../helpers/durable-config";
 import { POLLED } from "../../src/config/settings-menu";
+import { SETTINGS } from "../../src/config/setting-projections";
 import { effectsOf } from "../helpers/click";
 import { instantOf } from "../../src/utils/instant";
 import {
   RENDERERS,
   RENDERER_NAMES,
+  RENDERER_SETTING,
   MOVING_FPS,
   type Renderer,
   UNFOLLOWED_FEEDS,
@@ -149,22 +151,36 @@ describe("the renderer", () => {
     }
   });
 
-  test("for an agent that shows no statusline, only the tmux pane is offered, and the readout follows it", async () => {
-    // Everything else a renderer can ask for is there: only the statusline is
-    // missing.
+  // The renderer's session key, which every pick and the ↺ write.
+  const RENDERER_KEY = SETTINGS[RENDERER_SETTING].sessionKey;
+
+  test("for an agent that shows no statusline, no click chooses a renderer, the control says why, and the readout follows the pane", async () => {
+    // Everything a renderer can ask of a session is there but the statusline.
     const { r } = await openRenderer({ ...EVERYWHERE, statusline: false });
     try {
       const frame = r.render();
-      for (const name of ["native", "juiced", "web"] as const) {
-        expect(rowOf(frame, name)).toContain(
-          "needs an agent that shows its statusline",
-        );
+      // The setting is shared with every other agent's sessions and decides
+      // nothing here, so nothing on the menu, open or closed, writes it.
+      expect(writesTo(r.config, frame, RENDERER_KEY)).toEqual([]);
+      for (const name of RENDERER_NAMES)
         expect(linkOf(frame, name)).toBeUndefined();
-      }
-      expect(linkOf(frame, "tmux")).toBeDefined();
-      // The setting still prefers the native statusline, and the bar is drawn
-      // by the tmux pane, which no subscriber follows yet.
+      expect(textOf(frame)).toContain(
+        "this session's agent shows no statusline, so it draws on the tmux pane",
+      );
+      // The setting still prefers the native statusline, and the bar's lane
+      // is the tmux pane's, which no subscriber follows yet.
       expect(textOf(frame)).toContain("no subscriber");
+    } finally {
+      r.dispose();
+    }
+  });
+
+  test("for an agent that shows its statusline, the renderer is chosen by a click and the control gives no reason", async () => {
+    const { r } = await openRenderer(EVERYWHERE);
+    try {
+      const frame = r.render();
+      expect(writesTo(r.config, frame, RENDERER_KEY)).not.toEqual([]);
+      expect(textOf(frame)).not.toContain("shows no statusline");
     } finally {
       r.dispose();
     }
