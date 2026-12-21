@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1209",
+      "ref": "refs/pull/1209/merge",
+      "sha": "9fece01104c7674a2ad5ea4a929ec0f3372f11ba",
+      "timestamp": "2026-12-21T11:12:35.069Z",
+      "commits": [
+        {
+          "sha": "9fece01104c7674a2ad5ea4a929ec0f3372f11ba",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:10:14-07:00",
+          "message": "Merge cec1529829eb1b4c074d795f206275896a074a81 into 9197ca9b08bc4f01b411f85ef01e40ba5fb0df78\n"
+        },
+        {
+          "sha": "cec1529829eb1b4c074d795f206275896a074a81",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T03:45:40-07:00",
+          "message": "feat(feeder): start the Muse feeder from a launch or Muse's own hook, in install's recorded environment\n\nA shipped feeder is declared in its agent's definition. One feeder runs per\nMuse data directory, in a place Muse gives candybar's plugin; a launch and\nMuse's SessionStart hook (the plugin install writes and trusts) both make the\nsame start, and the feeder runs detached in the environment install recorded,\nholding the place by a lease ordered through the place's own state.\n"
+        },
+        {
+          "sha": "3ff309559387cd1a77f172b58f0fcd4a4236a733",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T03:22:09-07:00",
+          "message": "feat(launch): read a relayed report of a launched agent under its launch's environment\n\nA feeder's client reports the feeder's own environment, never its agent's,\nand the daemon runs a session's sources, clicks and tray launches in the\nenvironment its report carries. So every Node launch frame now says the\nenvironment its agent runs in (a new `environment` form of `launched`; the\nplain hold stays for the relaunch helper and earlier builds), the daemon keeps\nit on the standing launch in memory, and the render checkpoint reads a\nfeeder-relayed report of that agent's pid under it before resolving the\nrequest's own reference. A render's event says which environment it used.\n\nA tray window now takes TERM from tmux, the owner of the pane it opens, as it\ntakes TMUX and TMUX_PANE.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1203",
       "ref": "refs/pull/1203/merge",
       "sha": "d9049185b29758c72caf8e294fcad85beb3e9a4b",
