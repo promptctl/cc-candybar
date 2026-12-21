@@ -670,6 +670,7 @@ const CHECKS = [
     label: "host-bundle filename",
     ts: lit(TS_PATHS, /const HOST_BUNDLE_FILE = "((?:[^"\\]|\\.)*)";/),
     rust: lit(RS_MAIN, /const HOST_BUNDLE_FILE: &str = "((?:[^"\\]|\\.)*)";/),
+    shell: lit("bin/cc-candybar", /record=.*\/cc-candybar\/([a-z-]+)/),
   },
   {
     label: "glyph host bundle unrecorded",
@@ -776,6 +777,7 @@ const CHECKS = [
 // --- runner ----------------------------------------------------------------
 
 const MIRRORS = {
+  shell: "shell launcher",
   rust: "Rust",
   push: "statusline push",
   launcher: "attach launcher",

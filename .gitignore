@@ -24,7 +24,7 @@ rust-client/target/
 npm/*/bin/
 
 # Native fast-path binary staged by `just install-rust`. Never committed —
-# the committed entry is the node shim at bin/cc-candybar.
+# the committed entry is the launcher at bin/cc-candybar.
 bin/cc-candybar-native
 .claude/*.lock
 

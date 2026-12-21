@@ -1,18 +1,38 @@
-#!/usr/bin/env node
-// The package's one committed entry point. Dynamic import is deliberate: this
-// same file runs from two homes with two module systems — inside the npm
-// package (nearest package.json says type:module, so the extensionless entry
-// runs as ESM) and staged at the support dir with no package.json above it
-// (so it runs as CommonJS) — and import() is the one construct that reaches
-// the ESM bundle from either, resolving relative to this file no matter the cwd.
-// [LAW:composability] No install scripts, no staging ritual — this works the
-// moment any package manager lays the tarball on disk. The native fast-path
-// binary is a deploy-time optimization staged by `cc-candybar install`
-// (published) or `just install-rust` (source checkout, bin/cc-candybar-native).
-import("../dist/index.mjs").catch((err) => {
-  console.error(
-    "cc-candybar: failed to load dist/index.mjs — " +
-      (err && err.message ? err.message : String(err)),
-  );
-  process.exit(1);
-});
+#!/bin/sh
+# A package supplies the installer. Every ordinary invocation follows the
+# installed command, including native-only verbs. exec keeps the terminal,
+# signals and exit status with the command that owns them.
+set -eu
+
+# npm links both command names into a bin directory outside the package.
+self=$0
+while [ -L "$self" ]; do
+  link=$(command -p readlink "$self")
+  case "$link" in
+    "/"*) self=$link ;;
+    *) self=${self%/*}/$link ;;
+  esac
+done
+root=${self%/*}/..
+case "${1-}" in
+  install|install-url-handler) ;;
+  *)
+    # [LAW:one-source-of-truth] The same host-bundle record the cold-start
+    # clients use. The staged Node fallback has no package.json and always
+    # loads its own JS, including when verifying an upgrade before commit.
+    record=${XDG_STATE_HOME:-"$HOME/.local/state"}/cc-candybar/host-bundle
+    if [ -f "$root/package.json" ] && [ -z "${CC_CANDYBAR_SOCKET:-}" ] &&
+       [ -z "${CC_CANDYBAR_NAME:-}" ] && [ -f "$record" ]; then
+      IFS= read -r bundle < "$record" || {
+        echo "cc-candybar: cannot read runtime from $record. Run cc-candybar install." >&2
+        exit 1
+      }
+      case "$bundle" in
+        "/"*/dist/index.mjs)
+          installed=${bundle%/dist/index.mjs}/bin/cc-candybar
+          if ! [ "$installed" -ef "$self" ]; then exec "$installed" "$@"; fi ;;
+        *) echo "cc-candybar: invalid runtime in $record. Run cc-candybar install." >&2; exit 1 ;;
+      esac
+    fi ;;
+esac
+exec node "$root/dist/index.mjs" "$@"
