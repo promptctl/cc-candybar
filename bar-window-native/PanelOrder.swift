@@ -7,7 +7,7 @@ enum PanelOrder: Equatable {
     // WindowServer supplies front-to-back order. A sibling session's panel can
     // sit between us and the terminal without either session needing to move.
     // `area` is the statusline the panel covers, in WindowServer coordinates.
-    static func resolve(windows: [[String: Any]]?, terminal: CGWindowID, panel: CGWindowID, area: CGRect,
+    static func resolve(windows: [[String: Any]]?, terminal: CGWindowID, panel: Int, area: CGRect,
                         isHelper: (pid_t) -> Bool) -> PanelOrder {
         guard let windows else { return .unavailable }
         // [LAW:one-source-of-truth] Neighbours in normal-window order
@@ -26,7 +26,9 @@ enum PanelOrder: Equatable {
                 if area.isHidden(by: covers) { return .statuslineCovered }
                 return .relative(alreadyPlaced: abovePanel == above)
             }
-            if id == panel { abovePanel = above; continue }
+            // [LAW:types-are-the-program] A deferred AppKit panel can still
+            // have windowNumber -1. It matches no row until first ordered in.
+            if Int(id) == panel { abovePanel = above; continue }
             guard row[kCGWindowLayer as String] as? Int == NSWindow.Level.normal.rawValue,
                   let pid = row[kCGWindowOwnerPID as String] as? pid_t, !isHelper(pid) else { continue }
             // Every such window stands above the terminal and orders the panel.
@@ -165,7 +167,7 @@ final class PanelStacking {
         guard let target else { return }
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
         let order = PanelOrder.resolve(windows: windows as? [[String: Any]], terminal: target.terminal,
-                                       panel: CGWindowID(panel.windowNumber), area: target.area) { pid in
+                                       panel: panel.windowNumber, area: target.area) { pid in
             guard let executable = self.executable else { return false }
             return NSRunningApplication(processIdentifier: pid)?.executableURL == executable
         }
