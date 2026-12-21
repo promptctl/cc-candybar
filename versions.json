@@ -4,15 +4,22 @@
     {
       "version": "pr-1214",
       "ref": "refs/pull/1214/merge",
-      "sha": "bed7cc187a8265faf983246031fe647205f4bce1",
-      "timestamp": "2026-12-21T14:20:13.024Z",
+      "sha": "98aa359fca0c07e3d026286d0706f4d2243f8676",
+      "timestamp": "2026-12-21T14:38:57.142Z",
       "commits": [
         {
-          "sha": "bed7cc187a8265faf983246031fe647205f4bce1",
+          "sha": "98aa359fca0c07e3d026286d0706f4d2243f8676",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T14:18:29Z",
-          "message": "Merge fdd7311e97e3e5ee8cc8e393e177d571cfcf8cc0 into 4b60c682428ff7395087a5521d1de058c23d8037\n"
+          "timestamp": "2026-12-21T14:37:22Z",
+          "message": "Merge da065b6ac7b7c9ccdadf2ecac1e918d9de810f78 into 4b60c682428ff7395087a5521d1de058c23d8037\n"
+        },
+        {
+          "sha": "da065b6ac7b7c9ccdadf2ecac1e918d9de810f78",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T07:37:11-07:00",
+          "message": "fix(menu): a session whose agent shows no statusline offers no renderer pick\n\nThe renderer setting is shared by every agent's sessions and decides nothing\nfor a session whose agent shows no statusline, which draws on the tmux pane\nwhatever it prefers. Its picks there acted only on the other agents' sessions.\nThe control is now gated there, through the menu's one control gate, and says\nwhy; the per-row statusline reason it replaces is gone.\n\nThe payload names the renderer a session's lane is declared for as\ndisplays.declaredRenderer, so it is not read as the renderer drawing. The\nhost's lane check takes one path through the session source's rule.\n"
         },
         {
           "sha": "fdd7311e97e3e5ee8cc8e393e177d571cfcf8cc0",
