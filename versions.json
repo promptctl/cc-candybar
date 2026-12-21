@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1224",
+      "ref": "refs/pull/1224/merge",
+      "sha": "ca74a117c72da4ed5735a0eacff779fc12b6240d",
+      "timestamp": "2026-12-21T22:17:48.190Z",
+      "commits": [
+        {
+          "sha": "ca74a117c72da4ed5735a0eacff779fc12b6240d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T15:15:37-07:00",
+          "message": "Merge d1b868f6d933c1d8b2867452f6dba7af52ec5e42 into 7593aa7ad0275997aff4e57e214bdb2d0f50cc4d\n"
+        },
+        {
+          "sha": "d1b868f6d933c1d8b2867452f6dba7af52ec5e42",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T15:14:44-07:00",
+          "message": "perf(window): keep terminal observation off WebKit’s main thread\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1223",
       "ref": "refs/pull/1223/merge",
       "sha": "d5adeb2b3ef813749fcc20bda860a2fab078da95",
