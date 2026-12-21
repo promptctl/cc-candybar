@@ -4,15 +4,22 @@
     {
       "version": "pr-1214",
       "ref": "refs/pull/1214/merge",
-      "sha": "4373558dee45fc2cf2a31785242627bf178789b9",
-      "timestamp": "2026-12-21T13:59:45.117Z",
+      "sha": "bed7cc187a8265faf983246031fe647205f4bce1",
+      "timestamp": "2026-12-21T14:20:13.024Z",
       "commits": [
         {
-          "sha": "4373558dee45fc2cf2a31785242627bf178789b9",
+          "sha": "bed7cc187a8265faf983246031fe647205f4bce1",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T06:58:10-07:00",
-          "message": "Merge 849f220cc00d5e81293d46748841c33e8baa4238 into 4b60c682428ff7395087a5521d1de058c23d8037\n"
+          "timestamp": "2026-12-21T14:18:29Z",
+          "message": "Merge fdd7311e97e3e5ee8cc8e393e177d571cfcf8cc0 into 4b60c682428ff7395087a5521d1de058c23d8037\n"
+        },
+        {
+          "sha": "fdd7311e97e3e5ee8cc8e393e177d571cfcf8cc0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T07:18:16-07:00",
+          "message": "fix(renderer): derive a session's declared lane once, and name its renderer in the payload by it\n\nThe payload's displays.renderer was derived from the level-cut globals while\nthe lane was declared from the whole bar's, so a view at one level read out a\nrenderer other than the one drawing. The session source now derives the lane\nonce; the draw, the host's surface and the payload read it.\n\nAlso: the help's list of statusline renderers joins through Intl.ListFormat,\nthe menu-path law marker sits over its constant again, the renderer table's\nrow type is the constructor's, and the protocol check reads renderer names by\nkey rather than by the constructor's spelling.\n"
         },
         {
           "sha": "849f220cc00d5e81293d46748841c33e8baa4238",
