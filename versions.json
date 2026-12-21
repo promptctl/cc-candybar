@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1210",
+      "ref": "refs/pull/1210/merge",
+      "sha": "289bed58fe30bb1eb038ed1b820122364b9068b0",
+      "timestamp": "2026-12-21T11:30:24.469Z",
+      "commits": [
+        {
+          "sha": "289bed58fe30bb1eb038ed1b820122364b9068b0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T11:27:59Z",
+          "message": "Merge 0359bb44f6c4d0532a2e64fc7fd574c88ceb1d84 into 303ec0ca3acac389880b00a56e8dfa7e3dd29d30\n"
+        },
+        {
+          "sha": "0359bb44f6c4d0532a2e64fc7fd574c88ceb1d84",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:27:48-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/bar-wasm-csp\n"
+        },
+        {
+          "sha": "55ca74f6745de6ecde5f60ea728b4d540a41cfa9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:27:23-07:00",
+          "message": "docs(webkit): distinguish JavaScript string evaluation from WebAssembly in policy notes\n"
+        },
+        {
+          "sha": "5dd49dbd340883f14b9ec6e2371a4de5dbdeb3e1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:21:21-07:00",
+          "message": "test(webkit): ask the owner page to exercise both compilers\n"
+        },
+        {
+          "sha": "c8661352c647b6410fdaf2711d79693a2cbd769e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:19:05-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/bar-wasm-csp\n"
+        },
+        {
+          "sha": "596646483f11f12844b5260d00f1a1edb2200149",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:14:46-07:00",
+          "message": "fix(webkit): allow embedded WebAssembly in the statusline without JavaScript eval\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "303ec0ca3acac389880b00a56e8dfa7e3dd29d30",
@@ -35,42 +85,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T04:23:39-07:00",
           "message": "perf(window): place native panels from the shared tmux observation\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1210",
-      "ref": "refs/pull/1210/merge",
-      "sha": "e1f71bae576c2df6028e882677fa762bc14e13d6",
-      "timestamp": "2026-12-21T11:23:02.834Z",
-      "commits": [
-        {
-          "sha": "e1f71bae576c2df6028e882677fa762bc14e13d6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T11:21:31Z",
-          "message": "Merge 5dd49dbd340883f14b9ec6e2371a4de5dbdeb3e1 into fb4b520fed642e4196dda07783305fe98dc67c96\n"
-        },
-        {
-          "sha": "5dd49dbd340883f14b9ec6e2371a4de5dbdeb3e1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:21:21-07:00",
-          "message": "test(webkit): ask the owner page to exercise both compilers\n"
-        },
-        {
-          "sha": "c8661352c647b6410fdaf2711d79693a2cbd769e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:19:05-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/bar-wasm-csp\n"
-        },
-        {
-          "sha": "596646483f11f12844b5260d00f1a1edb2200149",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:14:46-07:00",
-          "message": "fix(webkit): allow embedded WebAssembly in the statusline without JavaScript eval\n"
         }
       ]
     },
