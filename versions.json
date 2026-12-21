@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1214",
+      "ref": "refs/pull/1214/merge",
+      "sha": "5171cbac443cd71e74f7682593df22999692ab77",
+      "timestamp": "2026-12-21T14:47:33.434Z",
+      "commits": [
+        {
+          "sha": "5171cbac443cd71e74f7682593df22999692ab77",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T14:42:56Z",
+          "message": "Merge 6f1dc0f03975f2a7ca759f71984a1f9254d4eb4a into 4b60c682428ff7395087a5521d1de058c23d8037\n"
+        },
+        {
+          "sha": "6f1dc0f03975f2a7ca759f71984a1f9254d4eb4a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T07:42:45-07:00",
+          "message": "refactor(agents): read whether an agent shows its statusline over every relation kind\n"
+        },
+        {
+          "sha": "da065b6ac7b7c9ccdadf2ecac1e918d9de810f78",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T07:37:11-07:00",
+          "message": "fix(menu): a session whose agent shows no statusline offers no renderer pick\n\nThe renderer setting is shared by every agent's sessions and decides nothing\nfor a session whose agent shows no statusline, which draws on the tmux pane\nwhatever it prefers. Its picks there acted only on the other agents' sessions.\nThe control is now gated there, through the menu's one control gate, and says\nwhy; the per-row statusline reason it replaces is gone.\n\nThe payload names the renderer a session's lane is declared for as\ndisplays.declaredRenderer, so it is not read as the renderer drawing. The\nhost's lane check takes one path through the session source's rule.\n"
+        },
+        {
+          "sha": "fdd7311e97e3e5ee8cc8e393e177d571cfcf8cc0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T07:18:16-07:00",
+          "message": "fix(renderer): derive a session's declared lane once, and name its renderer in the payload by it\n\nThe payload's displays.renderer was derived from the level-cut globals while\nthe lane was declared from the whole bar's, so a view at one level read out a\nrenderer other than the one drawing. The session source now derives the lane\nonce; the draw, the host's surface and the payload read it.\n\nAlso: the help's list of statusline renderers joins through Intl.ListFormat,\nthe menu-path law marker sits over its constant again, the renderer table's\nrow type is the constructor's, and the protocol check reads renderer names by\nkey rather than by the constructor's spelling.\n"
+        },
+        {
+          "sha": "849f220cc00d5e81293d46748841c33e8baa4238",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T06:57:39-07:00",
+          "message": "fix(renderer): declare a session's lane by its agent's statusline alone, read once per session\n\nThe lane declaration read the statusline fact off the session's sighting,\nwhich every request replaces, so every statusline tick of any session\nwoke it. The fact is the agent's and never changes, so the session source\nderives it as its own computed. The payload golden carries the two new\ndisplay facts.\n"
+        },
+        {
+          "sha": "a3e1d77529141ddbd5235e77036d4b6ba0433ec5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T06:40:03-07:00",
+          "message": "fix(renderer): a session whose agent shows no statusline draws on the tmux pane\n\nA feeder runs the statusline client and discards what it prints, so a\nMuse session on the default `native` renderer was drawn and shown\nnowhere. Whether an agent shows its statusline is now read off its\ndefinition (`client.kind`), and each renderer states whether it draws\nin or over that statusline (native, juiced, web) or in a pane of its\nown (tmux).\n\nThe lane a session declares is the setting's preference met by what\nits agent can draw on: a relayed session declares the tmux pane\nwhatever `globals.renderer` says. The setting itself keeps the\npreference, so a renderer picked for Claude Code sessions stays theirs\nand a relayed session counts no draft. The picker says why native,\njuiced and web cannot be chosen for such a session, the readout beside\nit follows the lane that draws, `--help` says what such a session draws\non, and the render event records whether the statusline is shown.\n\nThe Muse process test now draws its bar under the default config.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "5c63c6b6f522998ebd91cd1f2b489234a4aac360",
