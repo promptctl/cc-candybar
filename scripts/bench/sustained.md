@@ -107,4 +107,4 @@ The built-host recovery fixture also passed through an existing noninteractive l
 
 ## Evidence limits
 
-Local sampling measures JavaScript progress. The visible panel test checks geometry and visibility, and the terminal runner ends at delivery. Neither counts physical scanouts. There is no verified 60 or 120 Hz presentation rate, 99% presentation ratio, GPU utilization or 0.1 ms incremental CPU per presented frame. WindowServer covers the entire machine. The WebKit GPU process figure describes CPU work by that process. The release retains the existing terminal rate and makes no display-rate or near-idle CPU guarantee.
+Local sampling measures JavaScript progress, and the terminal runner ends at delivery. Neither counts physical scanouts. There is no verified 60 or 120 Hz presentation rate, 99% presentation ratio, GPU utilization or 0.1 ms incremental CPU per presented frame. WindowServer covers the entire machine. The WebKit GPU process figure describes CPU work by that process. The release retains the existing terminal rate and makes no display-rate or near-idle CPU guarantee.

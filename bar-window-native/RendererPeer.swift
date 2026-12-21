@@ -67,8 +67,9 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
 #if DIRECT_PANEL_TEST
     // [LAW:effects-at-boundaries] Expose owned views only to the isolated native test helper.
     var directPanelTestOpener: WKWebView { web }
+    // [LAW:no-silent-failure] A failed child is no longer attached, so a probe for it finds nothing rather than a child that cannot answer.
     var directPanelTestChildren: [(session: String, web: WKWebView)] {
-        panels.values.map { ($0.source.session, $0.web) }
+        panels.values.filter { !$0.failed }.map { ($0.source.session, $0.web) }
     }
 #endif
     private let writes = DispatchQueue(label: "cc-candybar.renderer-writes")

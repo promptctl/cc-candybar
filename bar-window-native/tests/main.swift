@@ -22,6 +22,13 @@ do {
     expect(interrupts == 2, "The deadline ends the interrupt loop")
 }
 
+// Exercise the benchmark's display gate without opening a window.
+expect(!TestDisplay.isEnabled([:]), "Ordinary runs must leave the desktop alone")
+expect(!TestDisplay.isEnabled(["CI": "true", "GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted"]),
+       "Runner metadata cannot opt in to the benchmark's windows")
+expect(!TestDisplay.isEnabled(["CANDYBAR_VISIBLE_PANEL_TESTS": "0"]), "A disabled opt-in stays off")
+expect(TestDisplay.isEnabled(["CANDYBAR_VISIBLE_PANEL_TESTS": "1"]), "The benchmark's exact opt-in enables its windows")
+
 let first = CGRect(x: -1000, y: 160, width: 9.5, height: 17)
 let view = CGRect(x: -1005, y: 159, width: 771, height: 410)
 let size = first.size

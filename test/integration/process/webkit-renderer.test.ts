@@ -27,7 +27,7 @@ import { eventually, testDir } from "../../helpers/test-end";
   "direct WebKit panels suspend hidden draws and accept the displayed link in the right session",
   async () => {
     const root = testDir("ccb-direct-panel-");
-    const { bundle, probe } = stagePanel(
+    const { bundle, failChild, probe } = stagePanel(
       root,
       fs.readFileSync("test/fixtures/webkit-background-probe.js", "utf8"),
     );
@@ -324,7 +324,7 @@ import { eventually, testDir } from "../../helpers/test-end";
         b,
         "window.originalBar=document.querySelector('main');return true",
       );
-      expect(await probe(a, "", "close")).toBe(true);
+      expect(await failChild(a)).toBe(true);
       await eventually(
         async () => (await probe(a, scope(a))) !== previousA,
         () => "a new attachment after child failure",

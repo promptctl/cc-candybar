@@ -85,61 +85,67 @@ export function stagePanel(root: string, extraProbe = "") {
   );
   const bin = path.join(root, "bin", "cc-candybar-window");
   fs.mkdirSync(path.dirname(bin));
-  const built = process.env.CANDYBAR_TEST_PANEL_BINARY;
-  if (built) fs.copyFileSync(built, bin);
-  else
-    execFileSync("sh", ["bar-window-native/tests/direct-panel/build.sh", bin]);
+  execFileSync("sh", ["bar-window-native/tests/direct-panel/build.sh", bin]);
+  // [LAW:types-are-the-program] A probe is a script for the opener or the failure of an attached child. Only the opener takes a script, so no call can hand a script to the operation that never runs it.
+  type ProbeRequest =
+    | { operation: "opener"; script: string }
+    | { operation: "failChild" };
+  // [LAW:effects-at-boundaries] The hidden child may suspend evaluation; run JavaScript reads in the opener and pass child-realm objects explicitly.
+  const openerScript = (script: string) =>
+    `const opener=globalThis;const attachment=opener.testAttachments.get(marker)?.attachment;const window=Array.from(opener.testChildWindows.entries()).find(([id,child])=>!child.closed&&(id===attachment||child.document.body?.textContent.includes(marker)))?.[1];if(!window)return "__CANDYBAR_PROBE_MISSING__";const document=window.document;const webkit=window.webkit;const PointerEvent=window.PointerEvent;const MouseEvent=window.MouseEvent;const Event=window.Event;const getComputedStyle=window.getComputedStyle.bind(window);${script}`;
   let probeSequence = 0;
-  const probe = async (
+  // One write and its answer. A missing answer is returned as data, never retried here.
+  const exchange = async (
     marker: string,
-    script: string,
-    operation?: "close" | "opener",
-  ): Promise<unknown> => {
-    let value: unknown;
-    const probeOperation = operation ?? "opener";
-    // [LAW:effects-at-boundaries] The hidden child may suspend evaluation; run JavaScript reads in the opener and pass child-realm objects explicitly.
-    const probeScript =
-      probeOperation === "opener"
-        ? `const opener=globalThis;const attachment=opener.testAttachments.get(marker)?.attachment;const window=Array.from(opener.testChildWindows.entries()).find(([id,child])=>!child.closed&&(id===attachment||child.document.body?.textContent.includes(marker)))?.[1];if(!window)return "__CANDYBAR_PROBE_MISSING__";const document=window.document;const webkit=window.webkit;const PointerEvent=window.PointerEvent;const MouseEvent=window.MouseEvent;const Event=window.Event;const getComputedStyle=window.getComputedStyle.bind(window);${script}`
-        : script;
-    // [LAW:no-ambient-temporal-coupling] The fixture answers when WebKit does,
-    // which a child's replacement after its content process ends can hold
-    // past any budget a test could name: both waits end at the answer or at
-    // the test's end.
-    await eventually(
-      async () => {
-        const request = path.join(assets, "probe.json"),
-          reply = path.join(assets, "reply.json");
-        const id = `${process.pid}-${++probeSequence}`;
-        fs.writeFileSync(
-          request + ".new",
-          JSON.stringify({
+    request: ProbeRequest,
+  ): Promise<ProbeReply> => {
+    const id = `${process.pid}-${++probeSequence}`;
+    const wire =
+      request.operation === "opener"
+        ? {
             id,
             marker,
-            script: probeScript,
-            operation: probeOperation,
-          }),
-        );
-        fs.renameSync(request + ".new", request);
-        let result: ProbeReply | undefined;
-        await eventually(
-          () => {
-            if (!fs.existsSync(reply)) return false;
-            const received = parseProbeReply(fs.readFileSync(reply, "utf8"));
-            if (received.id !== id) {
-              fs.unlinkSync(reply);
-              return false;
-            }
-            fs.unlinkSync(reply);
-            result = received;
-            if (received.kind === "error") throw new Error(received.error);
-            return true;
-          },
-          () => `the WebKit ${probeOperation} probe to answer ${marker}`,
-        );
-        const response = result;
-        if (!response)
-          throw new Error("the WebKit probe answered without a response");
+            operation: request.operation,
+            script: openerScript(request.script),
+          }
+        : { id, marker, operation: request.operation };
+    const requestFile = path.join(assets, "probe.json"),
+      replyFile = path.join(assets, "reply.json");
+    fs.writeFileSync(requestFile + ".new", JSON.stringify(wire));
+    fs.renameSync(requestFile + ".new", requestFile);
+    let result: ProbeReply | undefined;
+    await eventually(
+      () => {
+        if (!fs.existsSync(replyFile)) return false;
+        const received = parseProbeReply(fs.readFileSync(replyFile, "utf8"));
+        if (received.id !== id) {
+          fs.unlinkSync(replyFile);
+          return false;
+        }
+        fs.unlinkSync(replyFile);
+        result = received;
+        if (received.kind === "error") throw new Error(received.error);
+        return true;
+      },
+      () => `the WebKit ${request.operation} probe to answer ${marker}`,
+    );
+    const response = result;
+    if (!response)
+      throw new Error("the WebKit probe answered without a response");
+    return response;
+  };
+  // [LAW:no-ambient-temporal-coupling] The fixture answers when WebKit does,
+  // which a child's replacement after its content process ends can hold
+  // past any budget a test could name: both waits end at the answer or at
+  // the test's end. A read may be asked again; a missing child is retried.
+  const probe = async (marker: string, script: string): Promise<unknown> => {
+    let value: unknown;
+    await eventually(
+      async () => {
+        const response = await exchange(marker, {
+          operation: "opener",
+          script,
+        });
         switch (response.kind) {
           case "error":
             throw new Error(response.error);
@@ -151,10 +157,22 @@ export function stagePanel(root: string, extraProbe = "") {
         }
         throw new Error("the WebKit probe returned an unsupported reply case");
       },
-      () =>
-        `an attached WebKit child for ${probeOperation} containing ${marker}`,
+      () => `an attached WebKit child for opener containing ${marker}`,
     );
     return value;
   };
-  return { assets, bundle, probe };
+  // A child failure is a write, so it is sent once. A retry could fail a child attached after the caller meant this one.
+  const failChild = async (marker: string): Promise<boolean> => {
+    const response = await exchange(marker, { operation: "failChild" });
+    switch (response.kind) {
+      case "error":
+        throw new Error(response.error);
+      case "missing":
+        return false;
+      case "value":
+        return response.value === true;
+    }
+    throw new Error("the WebKit probe returned an unsupported reply case");
+  };
+  return { bundle, failChild, probe };
 }

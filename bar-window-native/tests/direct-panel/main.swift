@@ -4,12 +4,13 @@ import AppKit
 import WebKit
 
 // [LAW:types-are-the-program] The probe operations the suite sends; any other name fails to decode.
-private enum Operation: String, Decodable { case opener, close }
+// Only an opener carries a script, and an opener without one is refused where it runs.
+private enum Operation: String, Decodable { case opener, failChild }
 private struct Probe: Decodable {
     let id: String
     let marker: String
     let operation: Operation
-    let script: String
+    let script: String?
 }
 private final class Driver {
     let folder: URL
@@ -40,13 +41,14 @@ private final class Driver {
                 throw LocationFailure("Missing direct-panel probe ID")
             }
             switch probe.operation {
-            case .opener: inspectOpener(probe)
-            case .close: closeChild(probe)
+            case .opener: try inspectOpener(probe)
+            case .failChild: failChild(probe)
             }
         } catch { finish(["error": error.localizedDescription]) }
     }
 
-    private func closeChild(_ probe: Probe) {
+    // The child's WebKit content process ends here, so RendererPeer reports the child lost, as it would for a real termination.
+    private func failChild(_ probe: Probe) {
         // [LAW:one-source-of-truth] RendererPeer owns the attached child views; select that authoritative collection by session marker.
         guard let view = attachedPanel(for: probe.marker) else {
             finish(["missing": true]); return
@@ -54,10 +56,11 @@ private final class Driver {
         lose(view)
         finish(["value": true])
     }
-    private func inspectOpener(_ probe: Probe) {
+    private func inspectOpener(_ probe: Probe) throws {
+        guard let script = probe.script else { throw LocationFailure("An opener probe names no script") }
         // [LAW:effects-at-boundaries] Run JavaScript diagnostics through RendererPeer's opener, which remains responsive while its child is hidden.
         let view = opener
-        view.callAsyncJavaScript(probe.script, arguments: ["marker": probe.marker], in: nil, in: .page) { result in
+        view.callAsyncJavaScript(script, arguments: ["marker": probe.marker], in: nil, in: .page) { result in
             switch result {
             case let .success(value) where value as? String == "__CANDYBAR_PROBE_MISSING__":
                 self.finish(["missing": true])
@@ -68,11 +71,9 @@ private final class Driver {
             }
         }
     }
-    // [LAW:one-source-of-truth] A session marker selects its owned child; single-panel fixtures may use a non-session label.
+    // [LAW:one-source-of-truth] A session marker selects its owned child. A session that is not attached is missing, never a different child.
     private func attachedPanel(for marker: String) -> WKWebView? {
-        let children = attachedPanels()
-        if let matching = children.first(where: { $0.session == marker }) { return matching.web }
-        return children.count == 1 ? children.first?.web : nil
+        attachedPanels().first(where: { $0.session == marker })?.web
     }
     private func finish(_ payload: [String: Any]) {
         do {
@@ -86,7 +87,10 @@ private final class Driver {
     }
 }
 let args = CommandLine.arguments
-guard args.count == 5, args[1] == "renderer" else { exit(EX_USAGE) }
+guard args.count == 5, args[1] == "renderer" else {
+    fputs("usage: direct-panel renderer <page> <socket> <generation>\n", stderr)
+    exit(EX_USAGE)
+}
 let page = URL(fileURLWithPath: args[2])
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)

@@ -1,7 +1,7 @@
 import Foundation
 
 // [LAW:effects-at-boundaries] These helpers can cover other applications.
-// Require the suite's explicit opt-in even when launched outside Jest.
+// Require the benchmark's explicit opt-in even when launched by hand.
 enum TestDisplay {
     static func isEnabled(_ environment: [String: String]) -> Bool {
         environment["CANDYBAR_VISIBLE_PANEL_TESTS"] == "1"

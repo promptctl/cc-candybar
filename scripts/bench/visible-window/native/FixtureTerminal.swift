@@ -2,7 +2,7 @@ import AppKit
 
 // Only terminal discovery is supplied by the fixture. Stacking, JS evaluation,
 // acknowledgements and row projection still pass through the production panel.
-final class FixtureTerminal: NSObject, TerminalObservationSource {
+final class FixtureTerminal: TerminalObservationSource {
     let window: NSPanel
     let report: (TerminalObservation) -> Void
 
