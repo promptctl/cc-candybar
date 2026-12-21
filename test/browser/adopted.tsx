@@ -44,20 +44,9 @@ type Step = () => readonly string[];
 // same outcome, a repair that takes it from 503 to 200 plays the bound
 // landing on it, light and a recoil, and another observation of the
 // repaired outcome replays nothing. The kit's config shows no agent control
-// until a report carries an agent. In a terminal, Juiced lights the change
-// while the label stays readable.
+// until a report carries an agent. In a terminal, Juiced prints the repaired
+// /health whole, and readable.
 export async function adopted(guide: Guide) {
-  // [LAW:nothing-unseen] DIAG (temporary, remove with the stall's cause): every 2 s the
-  // page names how many frames it has run and how many frames it has asked for, so a
-  // stalled wait shows whether the page still runs frames at all.
-  let diagDraws = 0;
-  let diagFrames = 0;
-  const diagBeat = () => {
-    diagFrames += 1;
-    requestAnimationFrame(diagBeat);
-  };
-  requestAnimationFrame(diagBeat);
-  setInterval(() => console.info(`frames ${diagFrames}, draws ${diagDraws}`), 2000);
   const copied = await (await read(ADOPTED.config)).text();
   const kit = unzipSync(new Uint8Array(await (await read(ADOPTED.kit)).arrayBuffer()));
   const files = kitPlugin(kit, "service");
@@ -88,28 +77,12 @@ export async function adopted(guide: Guide) {
   // Waits for the guide to draw a frame that shows every part, through
   // `draw`. A painter's failure ends the wait at once, and a wait the
   // test's end cuts off names what the bar showed last.
-  // [LAW:nothing-unseen] A frame still pending is named in the page's log, apart from a
-  // frame that arrives with the same text: the first stops a wait with no frame to read,
-  // the second stops one that keeps reading a frame it has already seen. DIAG (temporary).
-  const frameOf = async (shows: readonly string[], draw: () => Promise<Display>) => {
-    diagDraws += 1;
-    const started = performance.now();
-    const pending = setInterval(
-      () => console.info(`the frame for ${shows.join(" and ")} is pending after ${Math.round(performance.now() - started)} ms`),
-      2000,
-    );
-    try {
-      return await draw();
-    } finally {
-      clearInterval(pending);
-    }
-  };
   const drawing = async (shows: readonly string[], draw: () => Promise<Display>) => {
     let drawn: Display | undefined;
     let last = "";
     await until(`the bar shows ${shows.join(" and ")}`, async () => {
       stage.reported();
-      const text = shownOf((drawn = await frameOf(shows, draw)));
+      const text = shownOf((drawn = await draw()));
       if (text !== last) console.info("the bar shows " + JSON.stringify((last = text)));
       return shows.every((part) => text.includes(part));
     });
@@ -241,14 +214,12 @@ export async function adopted(guide: Guide) {
   const changed = await whole(recovery());
   if (changed.window) throw Error("Expected the Juiced feed");
   readable(changed, "As /health recovers");
-  // [LAW:verifiable-goals] The change frame is lit: a later frame prints the
-  // same label in other colours as the light fades. Every frame until then
-  // prints it readably.
-  await until("Juiced to fade the light on the recovered /health", async () => {
-    const next = await printed();
-    readable(next, "While the change plays");
-    return printedText(next) === printedText(changed) && coloursOf(next) !== coloursOf(changed);
-  });
+  // [LAW:no-ambient-temporal-coupling] The light on this change lasts 720 ms of real
+  // time, and this page reads the terminal's latest frame, so whether a read lands
+  // inside the light depends on the machine. A wait for it would never end once a read
+  // lands after it. The light, and the label's readability through it, are asserted at
+  // explicit instants by "a changed reading fades once in Juiced at a stable width" in
+  // placement-fade.test.ts.
 }
 
 // The /health reading's value in a frame, as Inspect reads it.
@@ -274,7 +245,6 @@ function printedRuns(frame: Display) {
   if (cells.length !== 1) throw Error(`${cells.length} cells print /health on ${shownOf(frame)}`);
   return cells[0]!.runs.filter((run) => run.text.trim());
 }
-const coloursOf = (frame: Display) => JSON.stringify(printedRuns(frame).map(({ text, fg, bg }) => [text, fg, bg]));
 
 // [LAW:verifiable-goals] Readable as a terminal prints it: every run of
 // /health at the text floor.
