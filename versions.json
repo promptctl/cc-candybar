@@ -4,15 +4,22 @@
     {
       "version": "pr-1217",
       "ref": "refs/pull/1217/merge",
-      "sha": "467338e914343db679aa5be023cb4f48c5b0139c",
-      "timestamp": "2026-12-21T17:13:29.258Z",
+      "sha": "c5e7c3c8dec745f9a0b70aad80508419cf391baf",
+      "timestamp": "2026-12-21T17:22:30.395Z",
       "commits": [
         {
-          "sha": "467338e914343db679aa5be023cb4f48c5b0139c",
+          "sha": "c5e7c3c8dec745f9a0b70aad80508419cf391baf",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T17:11:53Z",
-          "message": "Merge d391c83ba269497b90236db2143de451be716fe8 into 15622b841ec3fc3657a7d013e165f1f305552c9c\n"
+          "timestamp": "2026-12-21T17:20:48Z",
+          "message": "Merge cd698a9da301b42edc204d00303c815459c47bee into 15622b841ec3fc3657a7d013e165f1f305552c9c\n"
+        },
+        {
+          "sha": "cd698a9da301b42edc204d00303c815459c47bee",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T10:20:37-07:00",
+          "message": "docs(motion): bind each property to its control and declaring behavior\n"
         },
         {
           "sha": "d391c83ba269497b90236db2143de451be716fe8",
