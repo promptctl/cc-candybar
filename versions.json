@@ -4,15 +4,22 @@
     {
       "version": "pr-1179",
       "ref": "refs/pull/1179/merge",
-      "sha": "892fd6652e6df42fcb2164cf9406358f37270f9b",
-      "timestamp": "2026-12-21T01:48:11.349Z",
+      "sha": "9ef13e6073a6e8148a33600ee17a580dd596bc48",
+      "timestamp": "2026-12-21T02:24:24.342Z",
       "commits": [
         {
-          "sha": "892fd6652e6df42fcb2164cf9406358f37270f9b",
+          "sha": "9ef13e6073a6e8148a33600ee17a580dd596bc48",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T01:46:20Z",
-          "message": "Merge 104417251f777f37466eab0d89db51fce28a6e86 into 3f94fc6f23d2bd0f640ed702393dd80e88a0430e\n"
+          "timestamp": "2026-12-21T02:22:36Z",
+          "message": "Merge ba23b61da65c9ad0ef318ecae9453e206f19b90a into 3f94fc6f23d2bd0f640ed702393dd80e88a0430e\n"
+        },
+        {
+          "sha": "ba23b61da65c9ad0ef318ecae9453e206f19b90a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T19:22:22-07:00",
+          "message": "test(browser): the adopted journey stops waiting on the Juiced light, and moving waits for its timer\n\nThe adopted journey waited for the terminal's change light to show in a frame\nthe page read. The light lasts 720 ms of real time, and the page reads the\nterminal's latest frame, so a read that landed after the light had faded never\nsaw a change of colour, and the wait ran until the test's 90 s end. The\njourney now checks that the repaired /health prints whole and readable. The\nlight's colours, and the label's readability through the light, are asserted at\nexplicit instants in the Juiced fade test, which now checks each glyph's\ncontrast at the change, mid-fade and at rest.\n\nThe moving phase gave the bar three frames to schedule its next change. It now\nwaits for that timer instead of counting frames.\n\nThe temporary frame-count diagnostic added for the stall is removed.\n"
         },
         {
           "sha": "104417251f777f37466eab0d89db51fce28a6e86",
