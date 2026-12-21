@@ -2,68 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "3f94fc6f23d2bd0f640ed702393dd80e88a0430e",
-      "timestamp": "2026-12-21T00:47:02.208Z",
-      "commits": [
-        {
-          "sha": "3f94fc6f23d2bd0f640ed702393dd80e88a0430e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T17:45:15-07:00",
-          "message": "test(menu): cover capabilities across state, DSL and rendering (#1181)\n\n* Test menu capabilities across state, DSL and rendering\n\n* Update recorded About glyph for window replay"
-        }
-      ]
-    },
-    {
-      "version": "pr-1202",
-      "ref": "refs/pull/1202/merge",
-      "sha": "f5e5098c9fb51be878a9ffa7e5c37319156db33a",
-      "timestamp": "2026-12-21T00:42:33.230Z",
-      "commits": [
-        {
-          "sha": "f5e5098c9fb51be878a9ffa7e5c37319156db33a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T17:39:58-07:00",
-          "message": "Merge 42e4051c49c702b7dcee2e9ffbc7318e8597ffcd into c86e8e51ad13ba45987b959c5cdfad08cbfe0d46\n"
-        },
-        {
-          "sha": "42e4051c49c702b7dcee2e9ffbc7318e8597ffcd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T17:30:36-07:00",
-          "message": "docs(feeder): Muse runs its hooks without the XDG locations or candybar's variables\n"
-        },
-        {
-          "sha": "94781aa18aeff01599a97b7da415a2887743f1eb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T17:25:04-07:00",
-          "message": "feat(install): Muse is given a plugin whose session-start hook starts its feeder\n\nA whole install on a machine with Muse writes the cc-candybar Muse plugin\nbeside the staged runtime, then installs and approves it. Its hook runs the\nstaged entry's `feed muse --for $PPID`, so every Muse session, started any\nway, is fed. A muse command that fails is said and fails the exit, and the\nrest of the install stands.\n"
-        },
-        {
-          "sha": "cd2104bf1e57eade47d85115475b17f96144fd2d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T17:21:05-07:00",
-          "message": "feat(feeder): a feeder candybar ships starts for its agent's process, holds one lease, and ends once nothing is live\n\nThe agent's definition names the subcommand of the feeder candybar ships\nfor it. `cc-candybar feed <agent> --for <pid>` and every launch start it\ndetached from the installed bundle, without any variable that names one\nsession. The newest start takes the lease; a feeder ends before its next\npass once the lease names another, when its bundle changes, or when no\nsession is live and no agent it was started for runs. Its log is its own,\nrotated as the daemon's is.\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1179",
       "ref": "refs/pull/1179/merge",
-      "sha": "1891c3f764f201f247d844dadbc2f52d86f266c7",
-      "timestamp": "2026-12-21T00:18:09.068Z",
+      "sha": "1b4e5e5495a9de4af83fee9f48caac090cae029c",
+      "timestamp": "2026-12-21T00:52:42.312Z",
       "commits": [
         {
-          "sha": "1891c3f764f201f247d844dadbc2f52d86f266c7",
+          "sha": "1b4e5e5495a9de4af83fee9f48caac090cae029c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T00:15:42Z",
-          "message": "Merge 6d5033800a3191eb9ecfa3fc32b50a86efe30d3a into c86e8e51ad13ba45987b959c5cdfad08cbfe0d46\n"
+          "timestamp": "2026-12-21T00:50:53Z",
+          "message": "Merge 83d5411722a5a3604fe9805b8d80335dba51811a into 3f94fc6f23d2bd0f640ed702393dd80e88a0430e\n"
+        },
+        {
+          "sha": "83d5411722a5a3604fe9805b8d80335dba51811a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T17:50:34-07:00",
+          "message": "fix(window): pass 5 findings: the page's input and placement follow the page\n\nA press, a key or a resize of the window reaches the places the spare rows\nabove the bar do, and each rule is enforced in one place:\n\n- The frozen-phase press is one listener on the document, so a control in the\n  frozen picture that stands above the bar answers a press.\n- A playing preview stops on a key, on a window resize and on a change of the\n  bar's box, since its stage is placed once from the bar.\n- A viewport resize reports the pointer again, as a scroll does.\n- The page's menu suppression is one helper for each document the page owns.\n- A follower logs the rows its pane prints as it starts.\n- The terminal drawing is measured again when the cell size changes.\n- A closed observation logs an early read it drops.\n- Callers state the box a copy or a measure is placed in.\n- Citations and comments that claimed more than the code does are corrected.\n"
         },
         {
           "sha": "6d5033800a3191eb9ecfa3fc32b50a86efe30d3a",
@@ -162,6 +118,57 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-18T07:08:47-07:00",
           "message": "feat(webkit): lay out the whole bar and scroll the viewport over it\n\nKeep every fitted row one terminal cell tall whatever Claude has printed. The body is the viewport and scrolls over the bar, so a menu taller than the footer is reachable and a viewport catching up with the printed rows repaints nothing. Play the renderer switch in the viewport, where the terminal's cells are.\n\nLit: brandon-window-apps-tz22.ugr\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "3f94fc6f23d2bd0f640ed702393dd80e88a0430e",
+      "timestamp": "2026-12-21T00:47:02.208Z",
+      "commits": [
+        {
+          "sha": "3f94fc6f23d2bd0f640ed702393dd80e88a0430e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T17:45:15-07:00",
+          "message": "test(menu): cover capabilities across state, DSL and rendering (#1181)\n\n* Test menu capabilities across state, DSL and rendering\n\n* Update recorded About glyph for window replay"
+        }
+      ]
+    },
+    {
+      "version": "pr-1202",
+      "ref": "refs/pull/1202/merge",
+      "sha": "f5e5098c9fb51be878a9ffa7e5c37319156db33a",
+      "timestamp": "2026-12-21T00:42:33.230Z",
+      "commits": [
+        {
+          "sha": "f5e5098c9fb51be878a9ffa7e5c37319156db33a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T17:39:58-07:00",
+          "message": "Merge 42e4051c49c702b7dcee2e9ffbc7318e8597ffcd into c86e8e51ad13ba45987b959c5cdfad08cbfe0d46\n"
+        },
+        {
+          "sha": "42e4051c49c702b7dcee2e9ffbc7318e8597ffcd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T17:30:36-07:00",
+          "message": "docs(feeder): Muse runs its hooks without the XDG locations or candybar's variables\n"
+        },
+        {
+          "sha": "94781aa18aeff01599a97b7da415a2887743f1eb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T17:25:04-07:00",
+          "message": "feat(install): Muse is given a plugin whose session-start hook starts its feeder\n\nA whole install on a machine with Muse writes the cc-candybar Muse plugin\nbeside the staged runtime, then installs and approves it. Its hook runs the\nstaged entry's `feed muse --for $PPID`, so every Muse session, started any\nway, is fed. A muse command that fails is said and fails the exit, and the\nrest of the install stands.\n"
+        },
+        {
+          "sha": "cd2104bf1e57eade47d85115475b17f96144fd2d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T17:21:05-07:00",
+          "message": "feat(feeder): a feeder candybar ships starts for its agent's process, holds one lease, and ends once nothing is live\n\nThe agent's definition names the subcommand of the feeder candybar ships\nfor it. `cc-candybar feed <agent> --for <pid>` and every launch start it\ndetached from the installed bundle, without any variable that names one\nsession. The newest start takes the lease; a feeder ends before its next\npass once the lease names another, when its bundle changes, or when no\nsession is live and no agent it was started for runs. Its log is its own,\nrotated as the daemon's is.\n"
         }
       ]
     },
