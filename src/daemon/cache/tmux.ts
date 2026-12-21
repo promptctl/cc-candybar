@@ -68,7 +68,7 @@ export class TmuxService {
   // [LAW:types-are-the-program] Takes the pane to ask about. "Not in tmux" is
   // the caller's fact (the hint is null), so there is no pane-less call to
   // answer.
-  declare(references: References, hint: TmuxHint): Lane<string> {
+  declare(references: References | "cached", hint: TmuxHint): Lane<string> {
     return this.names.declare(references, hint);
   }
 

@@ -195,6 +195,31 @@ trace Node's process launch diagnostics still saw 284 `ps`, 63 Git,
 cover this daemon's own children. They exclude launch attempts before
 the trace and commands in other processes.
 
+## First poll in a Git checkout inside tmux
+
+On December 21 a private daemon used two independent Git repositories and
+two panes on a private tmux server. Each request changed the displayed
+model label. A Node client checked the label after decoding the ANSI
+response. A preload recorded the daemon's child process starts and the
+socket end callback on the same monotonic clock.
+
+For the second session, with WebKit running, two Git reads and a tmux name
+read started 2, 4 and 7 ms after arrival. The configured reply took 65 ms.
+With the collector reading cached values until delivery, the new session's
+configured two-row reply flushed at 41 ms. The first Git read began 1.05 ms
+after the flush, the second at 2.84 ms and tmux at 7.07 ms. The branch was
+pending. Both runs returned four more changed frames with the same daemon
+and helper PIDs. This pair tests launch ordering. It cannot establish a
+typical latency improvement.
+
+The first session on each fresh daemon timed out at 152 ms. Neither counts
+as a successful draw. In the second trace the daemon started a Node renderer,
+its independent awk guard and WebKit before settling the lost request.
+The Git and tmux commands and the fact launcher's own guard followed that
+failed write. There was no startup ps or footprint call. The preload sees
+Node launches. It cannot count descendants created inside WebKit or by tmux.
+See [the accounting boundaries](render-path-subprocess-accounting.md).
+
 ## How to check a live interval
 
 1. Read `cc-candybar daemon-stats --json` at both ends. Check the build,

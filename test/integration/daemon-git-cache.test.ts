@@ -450,6 +450,11 @@ describe("GitDataProvider and the holds that come and go", () => {
     expect(svc.getStats().referenced).toBe(0);
     inner.stubInfo = { ...inner.stubInfo, branch: "feature" };
     svc.changed("/repo");
+    // The first frame of a new session must not link to the previous
+    // branch's PR or start a read before delivery.
+    expect(svc.declare("cached", "/repo").current()).toEqual({ kind: "pending" });
+    expect(inner.computeCalls).toHaveLength(1);
+    expect(svc.getStats().referenced).toBe(0);
     // Past the PR's period: a resumed period would tick at once — before the
     // pass, held here as a real git read is, can move the key.
     await jest.advanceTimersByTimeAsync(PR_PERIOD.okMs * 2);

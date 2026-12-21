@@ -8,6 +8,7 @@ import {
 import { type GitService } from "./git-service";
 import {
   ABSENT,
+  PENDING,
   failed,
   ok,
   type Outcome,
@@ -468,39 +469,29 @@ export class GitDataProvider {
   // bar shows. So its caller reports none. A declaration that THROWS is a bug
   // neither saw, reported by the view's declaration (declareLanes).
   declare(
-    references: References,
+    references: References | "cached",
     workingDir: string,
     projectDir?: string,
   ): Lane<GitInfo> {
-    const asked = this.asked(references, workingDir, projectDir);
-    if (asked.kind === "settled") return settledLane(asked.outcome);
-    const { state } = asked;
+    if (this.closed) return settledLane(CLOSED);
+    const dir = this.resolution(workingDir, projectDir);
+    if (dir.kind !== "ok") return settledLane(dir);
+    // A first draw can show a shared repo and its PR. Taking a reference
+    // here would also queue any reads owed since the last watch event.
+    if (references === "cached") {
+      const cached = this.repos.get(dir.value);
+      return {
+        current: () =>
+          cached && !cached.value.missed ? composed(cached) : PENDING,
+      };
+    }
+    const state = this.ask(dir.value, references);
     // A declaration finding the value stored is a hit; one that must wait
     // for its first read is a miss. A lane's reads count nothing: a frame
     // reads at its own rate.
     if (state.value.reading.get().kind === "pending") this.misses++;
     else this.hits++;
     return { current: () => composed(state) };
-  }
-
-  // [LAW:one-source-of-truth] The one place a home asks a repo by directory:
-  // the effective gitDir is the state + watch identity, and an absent (not a
-  // repo) or failed resolution is the answer. [LAW:single-enforcer] A closed
-  // provider builds no state: a declaration landing after close (a render
-  // that was mid-wait) would otherwise build a repo, and its watch, that
-  // nothing drops, whose period re-arms after every pass while that home
-  // references it.
-  private asked(
-    references: References,
-    workingDir: string,
-    projectDir: string | undefined,
-  ):
-    | { readonly kind: "settled"; readonly outcome: Outcome<never> }
-    | { readonly kind: "asked"; readonly state: RepoState } {
-    if (this.closed) return { kind: "settled", outcome: CLOSED };
-    const dir = this.resolution(workingDir, projectDir);
-    if (dir.kind !== "ok") return { kind: "settled", outcome: dir };
-    return { kind: "asked", state: this.ask(dir.value, references) };
   }
 
   // A watch's window, whatever it says: the repo changed since any read in

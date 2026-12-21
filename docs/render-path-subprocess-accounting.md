@@ -50,5 +50,18 @@ identity before counting a fast answer.
 Native panel placement shares the host's existing `frames.visibility`
 connection per tmux server. Opening another session or moving its panel uses
 the same observation. The `bar-pane.tmux` category belongs to a separate
-physical strip. Git, foreground process checks and other fact reads have
-their own launch sites and can still occur during a poll.
+physical strip.
+
+A session's first poll can read Git, tmux names and configured shell values
+that the daemon already holds. A missing value stays pending. An idle repo
+that changed under its watch stays pending too, so its old PR link cannot
+appear on the new branch. The renderer can select the right feed immediately.
+The collector takes command references and starts new tmux observation after
+the first delivered reply. If every initial client goes away, it does so
+when the last attempt settles, using the latest configuration. This also
+lets a subscribed display update without waiting for a second poll.
+
+An explicit launch that warms a session before it has a client still fetches
+its facts. A new renderer engine can still require its own service. Ordinary
+polls, watches and refresh timers can still cause commands to run. Separate
+those costs from work started to serve a session's first request.

@@ -690,6 +690,7 @@ const replyToRender = async (
   // await: the close waits for every counted render to be judged, so one
   // admitted before it is never missed.
   stats.requestsTotal++;
+  let finishPoll: ((delivered: boolean) => void) | undefined;
   const draw = async (): Promise<RenderRecord> => {
     let answered: StatuslineAnswer | undefined;
     try {
@@ -717,6 +718,7 @@ const replyToRender = async (
       // [LAW:one-source-of-truth] Its answer is its own client's, drawn for
       // a request and never pushed: its `encoding` says how that answer is
       // spelled, and no feed reads it (src/daemon/frame-feed.ts).
+      finishPoll = parts.collector.beginPoll(checked.req.sighting.sessionId);
       const sessionArrival = takeUp(parts, checked, order);
       const clientEndsAt = clientEndsOf(checked.req.deadline, arrival);
       const trace = new PollTrace(
@@ -784,7 +786,19 @@ const replyToRender = async (
       return failedDraw(error, answered?.stated ?? null);
     }
   };
-  return recorded(await draw(), lateness);
+  const reply = recorded(await draw(), lateness);
+  const finish = finishPoll;
+  if (!finish) return reply;
+  return {
+    ...reply,
+    settled(delivery) {
+      try {
+        reply.settled(delivery);
+      } finally {
+        finish(reply.resp.ok && delivery.kind === "taken");
+      }
+    },
+  };
 };
 
 const replyToStats = async ({ parts }: ReplyCall): Promise<Reply> => {

@@ -289,6 +289,7 @@ export function declareLanes(
   references: References,
   facts: Locator,
   sources: Subscribed,
+  commands: References | "cached" = references,
 ): Declaration {
   const { environment } = facts;
   const pane = paneHint(facts.hints.tmux);
@@ -305,12 +306,12 @@ export function declareLanes(
   };
   const lanes: DeclaredLanes = {
     git: declare("git", () =>
-      owners.gitProvider.declare(references, ...gitAt(facts)),
+      owners.gitProvider.declare(commands, ...gitAt(facts)),
     ),
     tmux:
       pane === null
         ? settledLane(ABSENT)
-        : declare("tmux", () => owners.tmuxService.declare(references, pane)),
+        : declare("tmux", () => owners.tmuxService.declare(commands, pane)),
     hostName: declare("host.name", () =>
       owners.hostService.declareName(references),
     ),
@@ -363,6 +364,7 @@ export function declareLanes(
         fault: () => null,
         ...declare(`run ${shortDigest(digest)}`, take),
       }),
+      commands,
     ),
     // [LAW:one-source-of-truth] Each named variable as the session's
     // environment holds it: set, unset, or why the host holds none.
