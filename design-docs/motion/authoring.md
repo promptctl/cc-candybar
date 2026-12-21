@@ -1,0 +1,332 @@
+# Adding physical behavior to a live control
+
+**F01 · Proposed TypeScript API.** A station operator can grab a moving sample, cut the tow and inspect a new reading before the sample settles. The application owns the reading and the action. The layout host supplies destinations. The motion library owns the physical response.
+
+The examples form one TypeScript design exercise. [Check them together](#check-the-examples) against the proposed signatures below. The library implementation starts in F03.
+
+## Start with one button
+
+```tsx
+function showSample(bar: HTMLElement, send: Action, inspect: Action) {
+  const reading = value({ label: "A17 · Send", action: send })
+  const sample = control(reading)
+  const view = mount(richStrip(bar), [sample])
+  const spring = view.attach(follow(sample))
+
+  return {
+    ready: () => reading.set({ label: "A17 · Inspect", action: inspect }),
+    release: () => spring.detach(),
+    dispose: () => view.dispose()
+  }
+}
+```
+
+The operator still has a button after releasing the spring. Every relationship starts with `attach` and ends with its own `detach` or the view's `dispose`. Keep a handle only when you need to remove or inspect a relationship. Both cleanup operations are idempotent.
+
+**Each attachment is independent.** Two springs exert two forces. The solver applies constraints together. A grip can pull against a spring. Detach the spring for free travel. A second call to `attach` always adds another relationship. Perform each setup once per intended relationship.
+
+A plain input stays constant. `value` adds a setter. `fromMobx` tracks a selector and provides the same read and subscription interface. An action is a binding to one operation on one subject. Create it with `action(run)` when binding that operation. Reuse it across percentage changes. A new operation gets a new binding.
+
+## One station, two layouts
+
+Create one station per application instance. Its declarations survive paints. The plain row and impulse source belong to that station. Both layouts can receive them.
+
+```tsx
+function station(store: Store) {
+  const fill = fromMobx(() => store.fillFraction)
+  const sample = control(fromMobx(() => ({
+    label: `A17 · ${Math.round(fill.get() * 100)}% · ${store.operation.label}`,
+    action: store.operation.action
+  })))
+  const drive = control(store.drive)
+  const stop = control(store.stop)
+  const test = control(store.test)
+  const row = value([drive, sample, stop])
+  const pushes = events<Impulse>()
+
+  function crosswind(host: LayoutHost) {
+    const view = mount(host, row)
+    view.attach(follow(drive))
+    view.attach(follow(test))
+    view.attach(draggable(sample))
+    view.attach(impulse(sample, pushes))
+    const home = view.attach(follow(sample))
+    const brake = view.attach(pin(stop))
+    return { view, home, brake }
+  }
+
+  function doublePush() {
+    const push = { x: 0.06, y: 0 } // N·s
+    runInAction(() => {
+      store.fillFraction = 0.62
+      pushes.emit(push)
+      pushes.emit(push)
+    })
+  }
+
+  return { crosswind, doublePush, row, drive, sample, stop, test, fill }
+}
+```
+
+`doublePush` delivers **two** impulses during a single MobX transaction. Each call to `emit` is a distinct occurrence, even with the same object. Each active attachment listening at emission receives it once, in order. The value binding can coalesce the fill changes. A redraw or a late subscriber gets no past occurrences.
+
+```tsx
+function openStation(bar: HTMLElement, store: Store) {
+  const app = station(store)
+  const strip = app.crosswind(richStrip(bar))
+
+  // React 19 owns the panel node. Give React a stable callback ref.
+  function mountPanel(node: HTMLDivElement | null) {
+    if (node === null) return
+    const panel = app.crosswind(flexSlots(node))
+    return () => panel.view.dispose()
+  }
+  return {
+    app, strip, panel: <div className="station" ref={mountPanel} />,
+    closeStrip: () => strip.view.dispose()
+  }
+}
+```
+
+The application renders `panel` in React and calls `closeStrip` when the strip closes. Each mount owns its own poses, captures, subscriptions and display clock. The flex adapter owns native controls inside the root and measures in-flow slots independently of transformed content. The RichJS adapter fits in cells. A wrap in the panel alone moves only that sample. An extra observer reading either view never advances time.
+
+### Three identities
+
+1. A call to `control` creates one placement. Create two for two copies of the same reading. A station reuses the same control when it reorders or returns. A duplicate in one row is an error. A Candybar adapter can intern controls by `placementKeyScope` from `src/config/placement-identity.ts`, which includes preset, ID and segment.
+2. A mount indexes its physical history by placement. A resize can invalidate a drawing without discarding that history. A fresh mount starts its own history.
+3. The host gives each fitted piece a unique key within its drawing. A piece can span several rows. The owner of each span is still the original placement. Fracture adds moving material pieces with identities local to that break. They do not become new UI controls.
+
+The following adapter detail uses the **published RichJS 0.37** API, separate from the proposed calls. Candybar's 0.36 dependency at the start of F01 predates it. Here the position in the exact input array is the fit key. Even two pieces of one placement have distinct keys.
+
+```ts
+import { FlexStrip, Segment, type StyledRenderable } from "@promptctl/rich-js"
+
+function fitPieces<P>(pieces: readonly { owner: P, content: StyledRenderable }[], maxWidth: number) {
+  const entries = pieces.map(({ content }, key) => ({ key, content }))
+  const fit = FlexStrip.fit(entries, { maxWidth })
+  const lines = Segment.splitLines(fit.segments)
+  return {
+    lines, spans: fit.spansByKey,
+    hit(x: number, y: number) {
+      const part = fit.partAt(Segment.anchorAt(lines, x, y))
+      if (part?.kind === "body") return { kind: part.kind, owner: pieces[part.key].owner }
+      if (part?.kind === "join") return {
+        kind: part.kind,
+        left: part.left === null ? null : pieces[part.left].owner,
+        right: part.right === null ? null : pieces[part.right].owner
+      }
+      return part
+    }
+  }
+}
+```
+
+Keep this lookup with the accepted drawing. Use the final anchored lines if the host adds padding or crops. Map a pointer through the displayed transform first. A join has its own adjacent owners. A gap between two spans gives neither a body hit. The full adapter carries action ranges and takes the earliest of segment validity and reported holds, including hidden ones, from one draw.
+
+## Change one thing in flight
+
+```tsx
+function editRow({ row, drive, test, sample, stop }: Station) {
+  return {
+    insert: () => row.set([drive, test, sample, stop]),
+    reorder: () => row.set([test, drive, sample, stop]),
+    remove: () => row.set([test, drive, stop]),
+    restore: () => row.set([test, drive, sample, stop])
+  }
+}
+```
+
+| Change | What the operator gets |
+| --- | --- |
+| Insert, reorder or resize | Layout supplies new destinations. Existing controls retain their velocity and contents. |
+| Clip | A hidden member cannot be pressed. Its existing body can still participate. Before the first real slot, an attachment waits and takes no impulses. |
+| Remove | Revoke the action and grip immediately. The attachment waits for membership. An inert exit may keep physical history until it finishes. A redundant row update leaves that exit alone. |
+| Return | Reuse retained motion with fresh content and a fresh input lifetime. After retirement, or with a new placement, start at the new slot. |
+| Dispose | Release that mount's resources and scheduled work. The other mount continues. |
+
+The mount retires removed state when its exit ends in simulation time, immediately if it has no exit. Repeating the same ordered placements cannot advance that deadline. A new reading or layout leaves membership intact. A reload that replaces the mount discards its history.
+
+`spring.state` reports participation. `view.status` reports presentation. Both are subscribable. The view starts pending and becomes current after its first successful presentation. A rejected update, including a duplicate placement, reports a stale view with the cause. Disposal ends both subscriptions.
+
+**Try an interrupted press.** Press Send, change the operation to Inspect during motion and let the strip fail to present the replacement. The host reports the fault, marks the old display stale and suspends its input. Its last accepted geometry stays intact. The simulation keeps its state and advances on its own clock. The panel can still show Inspect. Release of the old press invokes neither action. A fresh activation on a view that has presented Inspect invokes it once. Recovery presents the latest state. Keyboard input uses the same binding.
+
+## Tow, release and catch
+
+```tsx
+function loadRail(app: Station, strip: Rig) {
+  const { sample, drive, stop, test, row, fill } = app
+  const { view, home, brake } = strip
+  view.attach(rail(sample, { axis: "x" }))
+  view.attach(solid(stop))
+  view.attach(solid(sample))
+  view.attach(liquid(sample, { fill }))
+
+  home.detach()
+  const tow = view.attach(link(drive, sample))
+  row.set([test, sample, drive, stop])
+
+  return {
+    cut: () => tow.detach(),
+    returnHome: () => view.attach(follow(sample)),
+    freeReceiver(watts: Source<number>) {
+      brake.detach()
+      view.attach(rail(stop, { axis: "x" }))
+      view.attach(light(stop, { watts }))
+    }
+  }
+}
+```
+
+Changing the shared row refits both layouts. Only the strip gets the tow. Cut it while the drive is moving. The rail and liquid remain. Grab the sample off center and resize. The grip constrains that local point on that view while layout updates the destination. Releasing that pointer ends only its own constraint. Call `returnHome()` to reconnect the spring. Neither action copies velocity or resets the water.
+
+For the final variation, call `freeReceiver` before impact. The same stop can now recoil with its lamp. Compare with `strip.view.attach(pin(app.stop))` restored. The new impulse changes the slosh and the moving light reaches its neighbors without a collision callback knowing about either effect.
+
+## Exercise the other materials
+
+These sketches use the same attachment rules for the five creative studies. The inputs below come from the application. The controls are members of the view's layout.
+
+```tsx
+function tunnel(view: View, fan: Control, fin: Control, nozzle: Control,
+                fiber: Material, grit: Material) {
+  const air = medium()
+  const bursts = events<number>()
+  const source = view.attach(flow(air, fan))
+  view.attach(airDrag(fin, air))
+  view.attach(particles(nozzle, { air, material: fiber, bursts }))
+  view.attach(particles(nozzle, { air, material: grit, bursts }))
+  return { release: () => bursts.emit(20), stopFan: () => source.detach() }
+}
+```
+
+One burst creates twenty of **each** material. The medium identifies the shared field within the view. Turning off a fan removes its input. The field can keep moving, the vane can keep turning and the material can keep drifting.
+
+```tsx
+function sign(host: LayoutHost, initial: ControlContent, target: Control,
+              steel: Material, initialKelvin: number) {
+  const text = value(initial)
+  const label = control(text)
+  const view = mount(host, [label, target])
+  const pull = view.attach(attract(label, target))
+  const rebuilds = events<void>()
+  view.attach(solid(label))
+  view.attach(solid(target))
+  view.attach(pin(target))
+  view.attach(brittle(label, { material: steel }))
+  view.attach(thermal(label, { initialKelvin }))
+  view.attach(incandescence(label))
+  view.attach(surface(target, { roughness: 0.4 }))
+  view.attach(assemble(label, rebuilds))
+  return {
+    change: (next: ControlContent) => text.set(next),
+    rebuild: () => rebuilds.emit(),
+    release: () => pull.detach(),
+    dispose: () => view.dispose()
+  }
+}
+
+function inspectVessel(view: View, sample: Control, lamp: Control, watts: Source<number>) {
+  view.attach(glass(sample))
+  return view.attach(light(lamp, { watts }))
+}
+```
+
+Call `change(next)` while attraction is active. For this welding trial the workpiece is already hot when mounted. Compare 1,200 K and 300 K under the same attraction with a break threshold below the impact energy. If the label breaks, each fragment carries a clipped impression of the outgoing artwork and inherits the material, temperature and emission behavior. The initial heat came from outside the scene. Splitting the plate distributes that energy across the fragments. A hot fragment lights nearby surfaces through the shared light field. A cool one contributes less. Changing the target's finish changes the reflection.
+
+Fragments can collide and return. They have no UI action. Keep one current, accessible reading on the live layer. An update during the break changes that reading immediately. Reassembly retires the returning artwork and reveals the current text. For the moving vessel, set the fill, interrupt the tow and move the lamp independently.
+
+The ordinary button needs one binding and one relationship. The station adds shared inputs and removable relationships. Neither caller schedules frames, manages a simulation step or handles solver objects.
+
+## Check the examples
+
+<details>
+<summary>Proposed public vocabulary and application inputs for this exercise</summary>
+
+These signatures describe the call sites. They have no runtime implementation. The application supplies `Store`, with bound operations created once per action and subject. An `Impulse` here is linear momentum in N·s. `Input` parameters accept constants or live sources. Initial conditions such as temperature and choices of axis apply at attachment.
+
+```tsx
+import { runInAction } from "mobx"
+
+interface Source<T> {
+  get(): T
+  subscribe(changed: () => void): () => void
+}
+type Input<T> = T | Source<T>
+declare function value<T>(initial: T): Source<T> & { set(next: T): void }
+declare function fromMobx<T>(read: () => T): Source<T>
+interface Events<T> { emit(event: T): void }
+declare function events<T>(): Events<T>
+
+type Action = { readonly operation: unique symbol }
+declare function action(run: () => void): Action
+type ControlContent = { label: string, action: Action }
+type Control = { readonly placement: unique symbol }
+declare function control(input: Input<ControlContent>): Control
+type LayoutHost = { readonly layout: unique symbol }
+declare function richStrip(root: HTMLElement): LayoutHost
+declare function flexSlots(root: HTMLElement): LayoutHost
+type Behavior = { readonly behavior: unique symbol }
+interface Attachment {
+  readonly state: Source<"waiting" | "active" | "detached">
+  detach(): void
+}
+interface View {
+  attach(behavior: Behavior): Attachment
+  readonly status: Source<{ state: "current" | "pending" | "disposed" } |
+                          { state: "stale", cause: unknown }>
+  dispose(): void
+}
+declare function mount(host: LayoutHost, order: Input<readonly Control[]>): View
+
+type Impulse = { x: number, y: number }
+type Medium = { readonly medium: unique symbol }
+type Material = { readonly material: unique symbol }
+declare function medium(): Medium
+type OnControl = (part: Control) => Behavior
+declare const follow: OnControl, draggable: OnControl, pin: OnControl, solid: OnControl
+declare const glass: OnControl, incandescence: OnControl
+declare function thermal(part: Control, settings: { initialKelvin: number }): Behavior
+declare function impulse(part: Control, pushes: Events<Impulse>): Behavior
+declare function link(a: Control, b: Control): Behavior
+declare function attract(part: Control, target: Control): Behavior
+declare function rail(part: Control, guide: { axis: "x" | "y" }): Behavior
+declare function liquid(part: Control, liquid: { fill: Input<number> }): Behavior
+declare function light(part: Control, lamp: { watts: Input<number> }): Behavior
+declare function flow(air: Medium, source: Control): Behavior
+declare function airDrag(part: Control, air: Medium): Behavior
+declare function particles(part: Control, settings: {
+  air: Medium, material: Material, bursts: Events<number>
+}): Behavior
+declare function brittle(part: Control, settings: { material: Material }): Behavior
+declare function surface(part: Control, settings: { roughness: Input<number> }): Behavior
+declare function assemble(part: Control, requests: Events<void>): Behavior
+
+interface Store {
+  fillFraction: number
+  operation: ControlContent
+  drive: ControlContent
+  stop: ControlContent
+  test: ControlContent
+}
+type Station = ReturnType<typeof station>
+type Rig = ReturnType<Station["crosswind"]>
+```
+
+</details>
+
+From the repository root, type-check the design as one exercise. To include the adapter, run with `WITH_RICH=1` in a checkout that has `@promptctl/rich-js@0.37.0` installed.
+
+```sh
+(
+  set -eu
+  scratch=$(mktemp -d)
+  trap 'rm -f "$scratch/example.tsx" "$scratch/node_modules" && rmdir "$scratch"' EXIT
+  ln -s "$PWD/node_modules" "$scratch/node_modules"
+  awk -v rich="${WITH_RICH:-0}" '
+    /^```tsx$/ || (rich && /^```ts$/) {show=1; next}
+    /^```$/ {show=0}
+    show' design-docs/motion/authoring.md > "$scratch/example.tsx"
+  test -s "$scratch/example.tsx"
+  pnpm exec tsc --strict --noEmit --skipLibCheck --jsx react-jsx --module esnext \
+    --target es2022 --moduleResolution bundler "$scratch/example.tsx"
+)
+```
