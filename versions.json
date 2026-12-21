@@ -2,53 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1215",
-      "ref": "refs/pull/1215/merge",
-      "sha": "07414b19dc69e97c19a079e0dba9efc9c89b97a5",
-      "timestamp": "2026-12-21T16:41:24.577Z",
-      "commits": [
-        {
-          "sha": "07414b19dc69e97c19a079e0dba9efc9c89b97a5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T16:39:23Z",
-          "message": "Merge ea4d39c44c9afd009e796d91aed01e8a6cb7385c into e830c84c3e1c3363305d2d7b0c49a58007f44ef5\n"
-        },
-        {
-          "sha": "ea4d39c44c9afd009e796d91aed01e8a6cb7385c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T09:39:11-07:00",
-          "message": "docs(motion): clarify simultaneous attachments and presentation failures\n"
-        },
-        {
-          "sha": "d1125f4ef7e616cc0b2045b9354792f35da24e8a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T09:29:51-07:00",
-          "message": "docs(motion): give each relationship a handle and check the shared vocabulary\n"
-        },
-        {
-          "sha": "f476ac90cd44245d4714b76fe0a5512c3f5dd798",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T09:13:34-07:00",
-          "message": "docs(motion): design physical behavior for live controls in two layouts\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "e830c84c3e1c3363305d2d7b0c49a58007f44ef5",
-      "timestamp": "2026-12-21T16:36:42.572Z",
+      "sha": "15622b841ec3fc3657a7d013e165f1f305552c9c",
+      "timestamp": "2026-12-21T16:50:16.839Z",
       "commits": [
         {
-          "sha": "e830c84c3e1c3363305d2d7b0c49a58007f44ef5",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-21T16:33:07Z",
-          "message": "chore(release): set `package.json` to 1.308.1\n\n## [1.308.1](https://github.com/promptctl/cc-candybar/compare/v1.308.0...v1.308.1) (2026-12-21)\n\n### Bug Fixes\n\n* **renderer:** a session whose agent shows no statusline draws on the tmux pane ([#1214](https://github.com/promptctl/cc-candybar/issues/1214)) ([5c63c6b](https://github.com/promptctl/cc-candybar/commit/5c63c6b6f522998ebd91cd1f2b489234a4aac360))\n"
+          "sha": "15622b841ec3fc3657a7d013e165f1f305552c9c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T09:48:35-07:00",
+          "message": "docs(motion): design physical behavior for live controls in two layouts (#1215)\n\n* docs(motion): design physical behavior for live controls in two layouts\n\n* docs(motion): give each relationship a handle and check the shared vocabulary\n\n* docs(motion): clarify simultaneous attachments and presentation failures"
         }
       ]
     }
