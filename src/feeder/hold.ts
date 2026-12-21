@@ -17,11 +17,14 @@
 
 import {
   sameLiveProcess,
+  sameProcess,
+  type ProcessIdentity,
   type ProcessProbe,
 } from "../proc/process-fingerprint.js";
 import type { Timekeeper } from "../time.js";
 import {
   forgetStart,
+  forgetUnreadable,
   readFeeders,
   readLease,
   readStarts,
@@ -39,7 +42,7 @@ export const PASS_MS = 1_000;
 // What one feeder relays: a pass over the processes it was started for that
 // run now, and the settling of every delivery its passes began.
 export interface FeederRun {
-  pass(running: readonly Named[]): Promise<void>;
+  pass(running: readonly ProcessIdentity[]): Promise<void>;
   settled(): Promise<void>;
 }
 
@@ -48,8 +51,9 @@ export interface HoldWorld {
   readonly clock: Pick<Timekeeper, "after">;
   // This feeder.
   readonly self: Named;
-  // Whether the bundle this feeder runs from is still the one installed.
-  readonly bundleChanged: () => boolean;
+  // The installed bundle's stamp, when it is no longer the one this feeder
+  // runs from; null while it is.
+  readonly bundleChange: () => string | null;
   // Starts the installed feeder in this place, as a start does.
   readonly handOver: () => StartOutcome;
   readonly log: (line: string) => void;
@@ -59,21 +63,26 @@ export interface HoldWorld {
 // the feeder's to exit non-zero on.
 export type HoldEnd =
   | { readonly kind: "idle" }
-  | { readonly kind: "taken"; readonly by: Named }
+  | { readonly kind: "taken"; readonly by: ProcessIdentity }
   | { readonly kind: "handed-over" }
   | { readonly kind: "failed"; readonly reason: string };
 
-const key = (process: Named): string => `${process.pid}@${process.startTime}`;
-const same = (a: Named, b: Named): boolean => key(a) === key(b);
+const key = (process: ProcessIdentity): string =>
+  `${process.pid}@${process.startTime}`;
+const same = (a: ProcessIdentity, b: ProcessIdentity): boolean =>
+  sameProcess(a, b) === "same";
 
-// [LAW:single-enforcer] Whether a named process runs: judged by its start
-// time the first time it is asked of, and by its pid alone after, since a
-// process found live keeps its pid until it exits. A process found gone
-// stays gone, so a file left by a feeder that died costs one read, ever.
+// Whether a named process runs: judged by its start time the first time it
+// is asked of (process-fingerprint.ts), and by `kill(pid, 0)` after, which
+// every step asks of every start and every feeder it reads. A pid is reused
+// only after its process exits, so a verified process is taken for another
+// only when its pid is reused between two steps a second apart. A process
+// found gone stays gone, so a file left by a feeder that died costs one
+// read, ever.
 function livenessOf(probe: HoldWorld["probe"]) {
   const verified = new Set<string>();
   const gone = new Set<string>();
-  return async (process: Named): Promise<boolean> => {
+  return async (process: ProcessIdentity): Promise<boolean> => {
     const id = key(process);
     if (gone.has(id)) return false;
     const live = verified.has(id)
@@ -91,27 +100,62 @@ export function holdPlace(
   run: FeederRun,
 ): Promise<HoldEnd> {
   const runs = livenessOf(world.probe);
-  const running = async (): Promise<readonly Named[]> => {
+  // [LAW:nothing-unseen] A fact that stands from step to step is said when
+  // it is first seen, not once a step.
+  const said = new Set<string>();
+  const sayOnce = (line: string): void => {
+    if (said.has(line)) return;
+    said.add(line);
+    world.log(line);
+  };
+  // The installed stamp a hand-over was refused for: tried again only once
+  // the install changes again.
+  let refusedFor: string | null = null;
+  const running = async (): Promise<readonly ProcessIdentity[]> => {
     const { named, unreadable } = readStarts(place);
-    for (const file of unreadable) world.log(`start ${file} names no process`);
-    const live: Named[] = [];
+    // A start that names no process can relay nothing: it is said and
+    // removed by the feeder holding the place, the one remover of starts.
+    for (const file of unreadable) {
+      world.log(
+        `start ${file.file} names no process (${file.detail}); removed`,
+      );
+      forgetUnreadable(file);
+    }
+    const live: ProcessIdentity[] = [];
     for (const process of named) {
       if (await runs(process)) live.push(process);
-      else forgetStart(place, process.pid);
+      else forgetStart(place, process);
     }
     return live;
   };
+  // [LAW:no-ambient-temporal-coupling] Whether another feeder may still be
+  // delivering. A registration that names no process is judged by the pid
+  // its file is named for: while that runs, its deliveries may too.
   const othersRun = async (): Promise<boolean> => {
-    for (const feeder of readFeeders(place).named)
+    const { named, unreadable } = readFeeders(place);
+    for (const feeder of named)
       if (!same(feeder, world.self) && (await runs(feeder))) return true;
+    for (const file of unreadable) {
+      const live =
+        file.pid !== null &&
+        file.pid !== world.self.pid &&
+        world.probe.alive(file.pid);
+      sayOnce(
+        `registration ${file.file} names no process (${file.detail}); ${live ? `held as a feeder while ${file.pid} runs` : "no feeder runs under its name"}`,
+      );
+      if (live) return true;
+    }
     return false;
   };
 
   // One step of the feeder's life: an end, or nothing, to step again after.
   const step = async (): Promise<HoldEnd | null> => {
     const lease = readLease(place);
+    // [LAW:no-silent-failure] A lease that names no feeder is replaced like
+    // an absent one, and said: a start that read it started this feeder,
+    // and no feeder holds the place until one writes its own.
     if (lease.kind === "unreadable")
-      return { kind: "failed", reason: `its lease: ${lease.detail}` };
+      sayOnce(`its lease named no feeder (${lease.detail}); replaced`);
     const mine =
       lease.kind === "named" &&
       lease.state === "holding" &&
@@ -126,11 +170,15 @@ export function holdPlace(
     if (!mine) writeLease(place, "holding", world.self);
     // Another feeder still delivering: its deliveries come first.
     if (await othersRun()) return null;
-    if (world.bundleChanged()) {
+    const installed = world.bundleChange();
+    if (installed !== null && installed !== refusedFor) {
       writeLease(place, "ending", world.self);
       const handed = world.handOver();
       if (handed.kind !== "refused") return { kind: "handed-over" };
-      world.log(`the installed feeder could not take over: ${handed.reason}`);
+      refusedFor = installed;
+      world.log(
+        `the installed feeder could not take over: ${handed.reason}; this one holds on until the install changes again`,
+      );
       writeLease(place, "holding", world.self);
     }
     let live = await running();

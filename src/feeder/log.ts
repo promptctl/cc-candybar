@@ -7,7 +7,9 @@ import fs from "node:fs";
 import type { FeederPlace } from "./place.js";
 
 // [LAW:no-silent-failure] A line that cannot be written is said on the
-// writer's own stderr, the one place left to say it.
+// writer's own stderr, the one place left to say it: a hook's reaches
+// wherever its agent keeps hook output, and a detached feeder's goes
+// nowhere, so a feeder whose place cannot be written relays unseen.
 export function appendFeederLog(
   place: FeederPlace,
   now: number,

@@ -61,7 +61,7 @@ function setUp() {
   probe.start(SELF.pid, SELF.startTime);
   const clock = heldClock(new Date(0));
   const lines: string[] = [];
-  let changed = false;
+  let installed: string | null = null;
   let handOver: StartOutcome = { kind: "started" };
   const handed: number[] = [];
   const { run, passes, gate, release } = recordingRun();
@@ -72,7 +72,7 @@ function setUp() {
         probe,
         clock,
         self: SELF,
-        bundleChanged: () => changed,
+        bundleChange: () => installed,
         handOver: () => {
           handed.push(1);
           return handOver;
@@ -99,7 +99,7 @@ function setUp() {
     step,
     handed,
     end: () => end,
-    changeBundle: () => (changed = true),
+    changeBundle: (stamp = "v2") => (installed = stamp),
     refuseHandOver: () => (handOver = { kind: "refused", reason: "no" }),
   };
 }
@@ -197,13 +197,68 @@ test("takes a place whose lease names a feeder that has exited", async () => {
   expect(s.passes.at(-1)).toEqual([MUSE.pid]);
 });
 
-test("ends as failed on a lease it cannot read", async () => {
+test.each([
+  ["broken JSON", "{"],
+  ["JSON null", "null"],
+  ["a state no build knows", JSON.stringify({ ...OTHER, state: "paused" })],
+])(
+  "replaces a lease that names no feeder (%s), and says so once",
+  async (_label, text) => {
+    const s = made();
+    started(s.place, s.probe, MUSE);
+    fs.writeFileSync(path.join(s.dir, "lease.json"), text);
+    s.hold();
+    await s.step();
+    expect(s.end()).toBeNull();
+    expect(s.passes.at(-1)).toEqual([MUSE.pid]);
+    expect(readLease(s.place)).toMatchObject({
+      state: "holding",
+      feeder: SELF,
+    });
+    expect(s.lines.filter((l) => l.includes("lease named no feeder"))).toHaveLength(1);
+  },
+);
+
+test("holds a registration that names no process as a feeder while the pid it is named for runs", async () => {
   const s = made();
   started(s.place, s.probe, MUSE);
-  fs.writeFileSync(path.join(s.dir, "lease.json"), "{");
+  fs.mkdirSync(path.join(s.dir, "feeders"), { recursive: true });
+  fs.writeFileSync(path.join(s.dir, "feeders", `${OTHER.pid}.json`), "{");
+  s.probe.start(OTHER.pid, OTHER.startTime);
   s.hold();
   await s.step();
-  expect(s.end()).toMatchObject({ kind: "failed" });
+  await s.step();
+  expect(s.passes).toEqual([]);
+  expect(s.lines.filter((l) => l.includes("names no process"))).toHaveLength(1);
+  s.probe.end(OTHER.pid);
+  await s.step();
+  expect(s.passes).toEqual([[MUSE.pid]]);
+});
+
+test("removes a start that names no process, and says so", async () => {
+  const s = made();
+  started(s.place, s.probe, MUSE);
+  const broken = path.join(s.dir, "starts", "9-broken.json");
+  fs.writeFileSync(broken, "{");
+  s.hold();
+  await s.step();
+  expect(s.passes.at(-1)).toEqual([MUSE.pid]);
+  expect(fs.existsSync(broken)).toBe(false);
+  expect(s.lines.join("\n")).toContain(`start ${broken} names no process`);
+});
+
+test("forgets the start of a process that exited, never a start another process made under its pid", async () => {
+  const s = made();
+  started(s.place, s.probe, MUSE);
+  // MUSE exits and a new process takes its pid and records its own start,
+  // before the feeder first looks.
+  s.probe.end(MUSE.pid);
+  const reused: Named = { pid: MUSE.pid, startTime: "reused" };
+  started(s.place, s.probe, reused);
+  s.hold();
+  await s.step();
+  expect(readStarts(s.place).named).toEqual([reused]);
+  expect(s.passes.at(-1)).toEqual([reused.pid]);
 });
 
 test("hands over to the installed bundle, and holds on when the hand-over is refused", async () => {
@@ -217,6 +272,14 @@ test("hands over to the installed bundle, and holds on when the hand-over is ref
   expect(s.end()).toBeNull();
   expect(s.lines.join("\n")).toContain("could not take over");
   expect(readLease(s.place)).toMatchObject({ state: "holding", feeder: SELF });
+  // The same install is not tried again, nor said again; a new one is.
+  await s.step();
+  await s.step();
+  expect(s.handed).toEqual([1]);
+  expect(s.lines.filter((l) => l.includes("could not take over"))).toHaveLength(1);
+  s.changeBundle("v3");
+  await s.step();
+  expect(s.handed).toEqual([1, 1]);
   const s2 = made();
   started(s2.place, s2.probe, MUSE);
   s2.changeBundle();
@@ -241,7 +304,7 @@ test("runs the next pass after a thrown one, and never two at once", async () =>
       probe: s.probe,
       clock,
       self: SELF,
-      bundleChanged: () => false,
+      bundleChange: () => null,
       handOver: () => ({ kind: "started" }),
       log: (line) => void s.lines.push(line),
     },

@@ -4,6 +4,7 @@
 // refuses, in the place's own log too, what it cannot record. Whoever
 // starts it, the feeder runs in the record's environment alone.
 
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -18,12 +19,14 @@ import type { ShippedFeeder } from "../../src/agents/types";
 import { hostBundlePath } from "../../src/daemon/paths";
 import { hostBundleRecordText } from "../../src/daemon/host-bundle";
 import { startFeeder } from "../../src/feeder/start";
+import { feedWords, runFeed } from "../../src/feeder/run";
+import { museFeederInstall } from "../../src/install/targets";
 import {
   feederPlace,
   readStarts,
   recordedEnvironment,
+  recordText,
   writeLease,
-  writeRecord,
 } from "../../src/feeder/place";
 
 const MUSE_PID = 700;
@@ -46,10 +49,14 @@ function setUp() {
     signal: new AbortController().signal,
   });
   fake.spawner.program(program("node"), hangs());
+  // `feed` starts a feeder under its own interpreter.
+  fake.spawner.program(program(process.execPath), hangs());
   const probe = fakeProbe();
   probe.start(MUSE_PID, "muse");
   const install = (): void => {
-    writeRecord(place, record);
+    // As install's transaction writes it.
+    fs.mkdirSync(place.dir, { recursive: true });
+    fs.writeFileSync(place.record, recordText(record));
     fs.mkdirSync(path.dirname(bundle), { recursive: true });
     fs.writeFileSync(bundle, "");
     const host = { env: record, home: root, tmp: root };
@@ -69,7 +76,24 @@ function setUp() {
       MUSE_PID,
       dataDir,
     );
-  return { root, dataDir, place, record, bundle, fake, probe, install, start };
+  const world = {
+    host: { home: root, tmp: root },
+    probe,
+    launcher: fake.launcher,
+    clock,
+  };
+  return {
+    root,
+    dataDir,
+    place,
+    record,
+    bundle,
+    fake,
+    probe,
+    install,
+    start,
+    world,
+  };
 }
 
 let roots: string[] = [];
@@ -115,6 +139,25 @@ test("starts none while a feeder holds the place, and one when the holder says i
   expect(s.fake.started()).toEqual([]);
   writeLease(s.place, "ending", FEEDER);
   expect(await s.start()).toEqual({ kind: "started" });
+  // Every start is said, so a hook that ran is told from one that never did.
+  const log = fs.readFileSync(s.place.log, "utf8");
+  expect(log).toContain(`start for ${MUSE_PID}: held by feeder ${FEEDER.pid}`);
+  expect(log).toContain(`start for ${MUSE_PID}: started a feeder`);
+});
+
+test("starts a feeder over a lease that names none, and never rejects", async () => {
+  const s = made();
+  s.install();
+  fs.writeFileSync(path.join(s.place.dir, "lease.json"), "null");
+  expect(await s.start()).toEqual({ kind: "started" });
+  // A start that throws inside comes back as a refusal: a launch holds its
+  // start's promise for the agent's whole life.
+  s.probe.startTime = async () => {
+    throw new Error("probe broke");
+  };
+  const outcome = await s.start();
+  expect(outcome).toMatchObject({ kind: "refused" });
+  expect((outcome as { reason: string }).reason).toContain("probe broke");
 });
 
 test("refuses a place install never recorded, and says so in the place's log", async () => {
@@ -125,8 +168,11 @@ test("refuses a place install never recorded, and says so in the place's log", a
     "cc-candybar install",
   );
   expect(fs.readFileSync(s.place.log, "utf8")).toContain(
-    `start for ${MUSE_PID} refused`,
+    `start for ${MUSE_PID}: refused`,
   );
+  // It names the data directory it looked for, which install's own
+  // environment may not name.
+  expect((outcome as { reason: string }).reason).toContain(s.dataDir);
   expect(s.fake.started()).toEqual([]);
 });
 
@@ -140,8 +186,8 @@ test("refuses a process whose start time cannot be read, recording nothing", asy
 
 test("a launch and Muse's hook name one place for one data directory", () => {
   // A launch reads Muse's data directory from the person's environment; the
-  // hook strips its MUSE_PLUGIN_DATA_DIR, `<data dir>/plugins/data/<id>`
-  // (checked live on Muse 1.5.1, under XDG_DATA_HOME=/x).
+  // hook is handed its MUSE_PLUGIN_DATA_DIR, `<data dir>/plugins/data/
+  // cc-candybar` (checked live on Muse 1.5.1, under XDG_DATA_HOME=/x).
   const launched = MUSE_AGENT_DEF.dataDirOf(
     { XDG_DATA_HOME: "/x", HOME: "/home/u" },
     {} as never,
@@ -149,9 +195,97 @@ test("a launch and Muse's hook name one place for one data directory", () => {
   );
   expect(launched).toBe("/x/muse");
   expect(feeder.placeOf(launched!)).toBe("/x/muse/plugins/data/cc-candybar");
+  expect(feeder.dataDirOfPlace("/x/muse/plugins/data/cc-candybar")).toBe(
+    launched,
+  );
   expect(MUSE_AGENT_DEF.dataDirOf({ HOME: "/home/u" }, {} as never, "/w")).toBe(
     "/home/u/.local/share/muse",
   );
+  // A relative XDG_DATA_HOME is ignored, so no starter resolves it against
+  // the directory it happens to run in.
+  expect(
+    MUSE_AGENT_DEF.dataDirOf(
+      { XDG_DATA_HOME: "rel", HOME: "/home/u" },
+      {} as never,
+      "/w",
+    ),
+  ).toBe("/home/u/.local/share/muse");
+});
+
+test.each([
+  ["another plugin's data", "/x/muse/plugins/data/other"],
+  ["the plugin data root", "/x/muse/plugins/data"],
+  ["a relative place", "x/muse/plugins/data/cc-candybar"],
+  ["an empty place", ""],
+])("names no data directory for %s", (_label, place) => {
+  expect(feeder.dataDirOfPlace(place)).toBeNull();
+});
+
+test.each([
+  [["muse", "--for", "7", "--place", "/x/muse/plugins/data/cc-candybar"], null],
+  [["muse", "--for", "7"], "usage"],
+  [["muse", "--for", "7", "--for", "8", "--place", "/x/muse/plugins/data/cc-candybar"], null],
+  [["muse", "--for", "seven", "--place", "/x/muse/plugins/data/cc-candybar"], "usage"],
+  [["muse", "--for", "7", "--place", "/x/muse/plugins/data/other"], "no place"],
+  [["muse", "--for", "7", "--place", "/p", "--data-dir", "/x"], "Unknown option"],
+  [["muse", "extra", "--for", "7", "--place", "/x/muse/plugins/data/cc-candybar"], "usage"],
+  [["claude-code", "--for", "7", "--place", "/x/muse/plugins/data/cc-candybar"], "no feeder"],
+])("feed's words %j", (args, problem) => {
+  const words = feedWords(args);
+  if (problem === null)
+    expect(words).toMatchObject({ pid: expect.any(Number), dataDir: "/x/muse" });
+  else expect((words as { problem: string }).problem).toContain(problem);
+});
+
+test("feed exits 0 once a feeder is started or holds, 1 when refused, 2 for its words", async () => {
+  const s = made();
+  const err = jest.spyOn(process.stderr, "write").mockReturnValue(true);
+  try {
+    const words = ["muse", "--for", String(MUSE_PID), "--place", s.place.dir];
+    expect(await runFeed(["muse"], s.world as never)).toBe(2);
+    expect(await runFeed(words, s.world as never)).toBe(1);
+    s.install();
+    expect(await runFeed(words, s.world as never)).toBe(0);
+  } finally {
+    err.mockRestore();
+  }
+});
+
+test("the hook install writes hands feed Muse's process and the place Muse gives the plugin", () => {
+  const s = made();
+  // A stand-in for the staged command that prints the words it is run with.
+  const entry = path.join(s.root, "entry.sh");
+  fs.writeFileSync(entry, '#!/bin/sh\nprintf "%s\\n" "$@"\n', { mode: 0o755 });
+  const supportDir = path.join(s.root, "support");
+  const install = museFeederInstall({
+    host: { env: { HOME: s.root }, home: s.root, tmp: s.root },
+  } as never);
+  for (const { file, text } of install.files(entry, supportDir)) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  }
+  const hookDir = path.join(supportDir, "muse-plugin");
+  // As Muse runs it: `sh hooks/feed.sh` in the plugin, given only its data
+  // directory's variable.
+  const printed = execFileSync("sh", ["hooks/feed.sh"], {
+    cwd: hookDir,
+    env: { PATH: "/usr/bin:/bin", MUSE_PLUGIN_DATA_DIR: s.place.dir },
+    encoding: "utf8",
+  })
+    .trim()
+    .split("\n");
+  expect(printed).toEqual([
+    "feed",
+    "muse",
+    "--for",
+    String(process.pid),
+    "--place",
+    s.place.dir,
+  ]);
+  expect(feedWords(printed.slice(1))).toMatchObject({
+    pid: process.pid,
+    dataDir: s.dataDir,
+  });
 });
 
 test("install's record keeps the machine's places and none of a session's facts", () => {

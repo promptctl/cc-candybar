@@ -39,7 +39,7 @@ import {
   feederInstallsFor,
   installTargetsFor,
   planSettings,
-  presentTargets,
+  absentFrom,
   type FeederInstall,
   type InstallTarget,
 } from "./targets";
@@ -761,14 +761,22 @@ export async function install(
   const targets = installTargetsFor(world);
   const feeders = feederInstallsFor(world);
   const { force, alone } = installOptions(args, [...targets, ...feeders]);
-  // [LAW:dataflow-not-control-flow] An install configures every agent on
-  // this machine, or the one its flag names.
+  // An install configures every agent on this machine, or the one its flag
+  // names wherever that agent is. [LAW:no-silent-failure] An agent an
+  // install passes by for not being here is said, with what told it so.
+  const skipped: string[] = [];
   const chosen = <T extends InstallTarget | FeederInstall>(
     all: readonly T[],
   ): readonly T[] =>
-    alone === null
-      ? presentTargets(all)
-      : all.filter((target) => target === alone);
+    all.filter((target) => {
+      if (alone !== null) return target === alone;
+      const absent = absentFrom(target);
+      if (absent !== null)
+        skipped.push(
+          `Skipped ${target.agent.displayName}: ${absent} does not exist, so it is not on this machine.\n`,
+        );
+      return absent === null;
+    });
   return changeInstallation(world, async (changes) => {
     const dir = supportDir(world.host, platform);
     const binPath = candybarCommandIn(dir);
@@ -792,6 +800,7 @@ export async function install(
         statusLine: target.sessionStatusLine(settings.leaves),
       };
     });
+    for (const line of skipped) changes.report(line);
     const finish = await prepareInstallation(
       bundle,
       world,
@@ -820,6 +829,8 @@ export async function install(
     return async () => {
       const checks = await finish();
       const feederFailures: string[] = [];
+      // Each command takes the one before it as done (a plugin is approved
+      // once installed), so an agent's commands stop at the first that fails.
       for (const feeder of feeding)
         for (const command of feeder.commands(dir)) {
           const ran = await world.launcher.launch({
@@ -828,10 +839,11 @@ export async function install(
             args: command.args,
             category: "install.agent-plugin",
           });
-          if (!ran.ok)
-            feederFailures.push(
-              `${feeder.agent.displayName}: \`${[command.bin, ...command.args].join(" ")}\` failed (${ran.reason}): ${ran.stderr.trim()}`,
-            );
+          if (ran.ok) continue;
+          feederFailures.push(
+            `${feeder.agent.displayName}: \`${[command.bin, ...command.args].join(" ")}\` failed (${ran.reason}): ${ran.stderr.trim()}`,
+          );
+          break;
         }
       return { checks, feederFailures };
     };

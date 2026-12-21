@@ -1,11 +1,13 @@
 // A launch's lifeline: the daemon connection that holds the session a
 // launched agent runs for as long as it runs. The daemon ends it the moment
 // the connection closes and the agent's process is gone, so this process
-// holds it open and lets it close only by exiting. It mirrors the Node
-// launcher's (src/agent-launch/index.ts): every connection opens with one
-// `hold`, a connection that ends is opened again on the stream's backoff, and
-// the hold stands once the daemon's ack is read; any other frame the daemon
-// sends on it is its refusal, kept for the agent's exit.
+// holds it open and lets it close only by exiting. It keeps the Node
+// launcher's lifeline (src/agent-launch/index.ts) in its plain form: every
+// connection opens with one plain `hold`, which says the launch stands and
+// nothing of the environment its agent runs in (the Node launcher's frames
+// say that too); a connection that ends is opened again on the stream's
+// backoff, and the hold stands once the daemon's ack is read; any other frame
+// the daemon sends on it is its refusal, kept for the agent's exit.
 
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};

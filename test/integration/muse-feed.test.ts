@@ -256,14 +256,18 @@ test("relays only a process it was started for, and one once a start names it", 
   }
 });
 
-// [LAW:no-silent-failure] Only a root that is not there is no sessions yet;
-// one that cannot be read is said, once.
-test("says once a sessions directory it cannot read, and nothing of one not there", async () => {
+// [LAW:no-silent-failure] Only a root that is not there is no sessions yet,
+// said once as that, so a feeder on another data directory is seen; one that
+// cannot be read is said, once, as a failure.
+test("says once a sessions directory it cannot read, and once that there are no logs yet", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-muse-feed-unit-"));
   try {
     const { logged, pass, sessions } = feeder(root);
     await pass();
-    expect(logged).toEqual([]);
+    await pass();
+    expect(logged).toEqual([
+      `info muse-feed: no session logs under ${sessions} yet`,
+    ]);
     fs.mkdirSync(sessions, { mode: 0o000 });
     await pass();
     await pass();

@@ -25,7 +25,7 @@ import {
   feederPlace,
   readLease,
   recordedEnvironment,
-  writeRecord,
+  recordText,
 } from "../../../src/feeder/place";
 
 const run = promisify(execFile);
@@ -114,7 +114,8 @@ test("a Muse session's bar pane opens over its tmux pane", async () => {
   const place = feederPlace(
     (MUSE_AGENT_DEF.client as { shipped: ShippedFeeder }).shipped.placeOf(root),
   );
-  writeRecord(place, recordedEnvironment(daemonEnv.env));
+  fs.mkdirSync(place.dir, { recursive: true });
+  fs.writeFileSync(place.record, recordText(recordedEnvironment(daemonEnv.env)));
   const installed = { env: daemonEnv.env, home: os.homedir(), tmp: os.tmpdir() };
   fs.mkdirSync(path.dirname(hostBundlePath(installed)), { recursive: true });
   fs.writeFileSync(hostBundlePath(installed), hostBundleRecordText(bundle));
@@ -144,8 +145,8 @@ test("a Muse session's bar pane opens over its tmux pane", async () => {
       "muse",
       "--for",
       String(panePid),
-      "--data-dir",
-      root,
+      "--place",
+      place.dir,
     ],
     { env: hookEnv },
   );

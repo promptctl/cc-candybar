@@ -99,38 +99,53 @@ export const MUSE_PLUGIN_ID = "cc-candybar";
 
 // [LAW:one-source-of-truth] Muse's data directory, absolute, default
 // included: `$XDG_DATA_HOME/muse`, else `~/.local/share/muse` (checked live
-// on Muse 1.5.1: its hooks' MUSE_PLUGIN_DATA_DIR sits under it). Undefined
-// only for an environment that names neither, where Muse would not know it
-// either.
+// on Muse 1.5.1: its hooks' MUSE_PLUGIN_DATA_DIR sits under it). A relative
+// XDG_DATA_HOME is ignored, as the XDG Base Directory spec has it, so every
+// starter resolves one environment to one directory, wherever it runs.
+// Undefined only for an environment that names no home, where Muse would not
+// know it either.
 export function museDataDir(
   env: Readonly<Record<string, string | undefined>>,
-  cwd: string,
   home: string,
 ): string;
 export function museDataDir(
   env: Readonly<Record<string, string | undefined>>,
-  cwd: string,
   home: string | undefined,
 ): string | undefined;
 export function museDataDir(
   env: Readonly<Record<string, string | undefined>>,
-  cwd: string,
   home: string | undefined,
 ): string | undefined {
+  const xdg = env.XDG_DATA_HOME;
   const base =
-    nonEmpty(env.XDG_DATA_HOME) ??
-    (home === undefined ? undefined : path.join(home, ".local", "share"));
-  return base === undefined ? undefined : path.resolve(cwd, base, "muse");
+    xdg !== undefined && path.isAbsolute(xdg)
+      ? xdg
+      : home === undefined
+        ? undefined
+        : path.join(home, ".local", "share");
+  return base === undefined ? undefined : path.join(base, "muse");
 }
 
 const nonEmpty = (value: string | undefined): string | undefined =>
   value === undefined || value === "" ? undefined : value;
 
+// Where Muse puts a plugin's own data, under its data directory (checked live
+// on Muse 1.5.1: MUSE_PLUGIN_DATA_DIR is `<data dir>/plugins/data/<plugin
+// name>`, the name the plugin's manifest gives).
+const PLUGIN_DATA = path.join("plugins", "data", MUSE_PLUGIN_ID);
+
 // The feeder candybar ships for Muse. Its place is the directory Muse gives
 // candybar's plugin inside Muse's data directory.
 export const MUSE_FEEDER: ShippedFeeder = {
   command: "muse-feed",
-  placeOf: (dataDir) => path.join(dataDir, "plugins", "data", MUSE_PLUGIN_ID),
+  placeOf: (dataDir) => path.join(dataDir, PLUGIN_DATA),
+  dataDirOfPlace: (place) => {
+    const normal = path.normalize(place);
+    return path.isAbsolute(normal) &&
+      normal.endsWith(`${path.sep}${PLUGIN_DATA}`)
+      ? normal.slice(0, -PLUGIN_DATA.length - 1)
+      : null;
+  },
 };
 
 // [LAW:locality-or-seam] Muse is an external feeder whose launch facts are
@@ -153,5 +168,5 @@ export const MUSE_AGENT_DEF = externalFeederDefinition(
     birth: { by: "agent" },
   },
   MUSE_FEEDER,
-  (env, _hints, cwd) => museDataDir(env, cwd, nonEmpty(env.HOME)),
+  (env) => museDataDir(env, nonEmpty(env.HOME)),
 );

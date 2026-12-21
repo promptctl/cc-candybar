@@ -261,7 +261,7 @@ export type AgentInstall =
 export function museFeederInstall(world: RecordWorld): FeederInstall {
   // [LAW:one-source-of-truth] Install's own home is its host's.
   const { home } = world.host;
-  const dataDir = museDataDir(world.host.env, home, home);
+  const dataDir = museDataDir(world.host.env, home);
   const place = feederPlace(MUSE_FEEDER.placeOf(dataDir));
   const pluginDir = (supportDir: string) =>
     path.join(supportDir, "muse-plugin");
@@ -301,9 +301,8 @@ export function museFeederInstall(world: RecordWorld): FeederInstall {
         text: [
           "#!/bin/sh",
           "# Written by `cc-candybar install`: starts the feeder that relays this",
-          "# Muse process's sessions to the bar. Muse's data directory is the one",
-          "# its plugin data directory sits in.",
-          `exec ${singleQuoted(entry)} feed ${MUSE_AGENT_DEF.id} --for "$PPID" --data-dir "\${MUSE_PLUGIN_DATA_DIR%/plugins/data/*}"`,
+          "# Muse process's sessions to the bar, in the place Muse gives this plugin.",
+          `exec ${singleQuoted(entry)} feed ${MUSE_AGENT_DEF.id} --for "$PPID" --place "$MUSE_PLUGIN_DATA_DIR"`,
           "",
         ].join("\n"),
       },
@@ -361,12 +360,13 @@ export function feederInstallsFor(
   );
 }
 
-// [LAW:effects-at-boundaries] The targets on this machine, asked of the disk
-// where install acts on them.
-export function presentTargets<T extends { readonly requires: string | null }>(
-  targets: readonly T[],
-): readonly T[] {
-  return targets.filter(
-    (target) => target.requires === null || fs.existsSync(target.requires),
-  );
+// [LAW:effects-at-boundaries] Whether each agent is on this machine, asked of
+// the disk where install acts on it. An agent is absent while the directory
+// its presence is told by does not exist.
+export function absentFrom<T extends { readonly requires: string | null }>(
+  target: T,
+): string | null {
+  return target.requires === null || fs.existsSync(target.requires)
+    ? null
+    : target.requires;
 }

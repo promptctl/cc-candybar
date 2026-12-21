@@ -6,7 +6,7 @@ import {
 } from "../../src/claude-settings-read";
 import { printedBundle, PRINT_BUNDLE_ENV } from "../../src/cli-flags";
 import { checkStatusLines } from "../../src/install/record";
-import { installTargetsFor, presentTargets } from "../../src/install/targets";
+import { absentFrom, installTargetsFor } from "../../src/install/targets";
 import type { RecordWorld } from "../../src/install/world";
 import type { LaunchOpts } from "../../src/proc/launcher";
 
@@ -32,7 +32,9 @@ export function stagedClientOutput(opts: LaunchOpts): string {
 // Exercise the real command probes in a fixture with settings already in
 // place. Publication and the host record are tested by the installer suite.
 export async function checkConfiguredClients(bundle: string, world: RecordWorld) {
-  const targets = presentTargets(installTargetsFor(world)).map((target) => {
+  const targets = installTargetsFor(world)
+    .filter((target) => absentFrom(target) === null)
+    .map((target) => {
     const file = target.settingsFile;
     const text = readClaudeSettingsText(file);
     const level =

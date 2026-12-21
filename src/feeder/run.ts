@@ -5,9 +5,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-import { agentOf, REGISTERED_AGENTS } from "../agents/registry.js";
-import type { ShippedFeeder, ShippedFeederCommand } from "../agents/types.js";
-import { readHostBundle } from "../daemon/host-bundle.js";
+import { agentOf } from "../agents/registry.js";
+import type { ShippedFeeder } from "../agents/types.js";
+import { mtimeOf, sameStamp } from "../daemon/binary-watch.js";
+import { watchedFiles } from "../daemon/host-bundle.js";
 import { sanitizePid } from "../daemon/foundations/protocol.js";
 import type { World } from "../host.js";
 import { readOwnStartTime } from "../proc/process-fingerprint.js";
@@ -17,19 +18,7 @@ import { feederPlace, readRecord, type FeederPlace } from "./place.js";
 import { spawnFeeder, startFeeder, type StartWorld } from "./start.js";
 
 export const FEED_USAGE =
-  "usage: cc-candybar feed <agent> --for <pid> --data-dir <absolute directory>";
-
-// [LAW:one-source-of-truth] The feeder a command runs, as the definition
-// that declares it states it.
-export function shippedFeederOf(command: ShippedFeederCommand): ShippedFeeder {
-  for (const agent of REGISTERED_AGENTS)
-    if (
-      agent.client.kind === "feeder" &&
-      agent.client.shipped?.command === command
-    )
-      return agent.client.shipped;
-  throw new Error(`no registered agent declares the feeder ${command}`);
-}
+  "usage: cc-candybar feed <agent> --for <pid> --place <the agent's plugin data directory>";
 
 // The shipped feeder an agent's definition declares, or why it has none.
 function shippedOf(id: string): ShippedFeeder | string {
@@ -40,7 +29,9 @@ function shippedOf(id: string): ShippedFeeder | string {
 }
 
 // [LAW:parse-dont-validate] `feed`'s words: an agent with a shipped feeder,
-// the process the start is for, and the agent's data directory, absolute.
+// the process the start is for, and the place the agent gave the feeder's
+// plugin, whose data directory is read through the definition's own inverse
+// of its place.
 export function feedWords(args: readonly string[]):
   | {
       readonly feeder: ShippedFeeder;
@@ -48,25 +39,33 @@ export function feedWords(args: readonly string[]):
       readonly dataDir: string;
     }
   | { readonly problem: string } {
-  const [id, ...rest] = args;
-  const flags = new Map<string, string>();
-  for (let i = 0; i < rest.length; i += 2) {
-    const [flag, value] = [rest[i]!, rest[i + 1]];
-    if ((flag !== "--for" && flag !== "--data-dir") || value === undefined)
-      return { problem: FEED_USAGE };
-    flags.set(flag, value);
+  let parsed: ReturnType<typeof parseFeedArgs>;
+  try {
+    parsed = parseFeedArgs(args);
+  } catch (error) {
+    return { problem: `${(error as Error).message}\n${FEED_USAGE}` };
   }
-  const pid = sanitizePid(Number(flags.get("--for")));
-  const dataDir = flags.get("--data-dir");
-  if (id === undefined || pid === undefined || dataDir === undefined)
+  const { values, positionals } = parsed;
+  const [id, ...extra] = positionals;
+  const pid = sanitizePid(Number(values.for));
+  const place = values.place;
+  if (id === undefined || extra.length > 0 || pid === undefined || !place)
     return { problem: FEED_USAGE };
-  if (!path.isAbsolute(dataDir))
-    return { problem: `--data-dir is not absolute: ${dataDir}` };
   const feeder = shippedOf(id);
-  return typeof feeder === "string"
-    ? { problem: feeder }
+  if (typeof feeder === "string") return { problem: feeder };
+  const dataDir = feeder.dataDirOfPlace(place);
+  return dataDir === null
+    ? { problem: `--place ${place} is no place of ${id}'s feeder` }
     : { feeder, pid, dataDir };
 }
+
+const parseFeedArgs = (args: readonly string[]) =>
+  parseArgs({
+    args: [...args],
+    options: { for: { type: "string" }, place: { type: "string" } },
+    allowPositionals: true,
+    strict: true,
+  });
 
 // The start a world makes: the process's own interpreter, home and launcher.
 export const startWorldOf = (world: World): StartWorld => ({
@@ -99,22 +98,18 @@ export async function runFeed(
   return 1;
 }
 
-// What a feeder process knows of the bundle it runs from: the file and its
-// identity when it started, so an install that replaces it, or repoints the
-// install's record, is seen.
-function bundleWatch(world: World, bundle: string): () => boolean {
-  const identity = (): string => {
-    const stat = fs.statSync(bundle, { throwIfNoEntry: false });
-    return stat === undefined ? "gone" : `${stat.ino}:${stat.mtimeMs}`;
-  };
-  const started = identity();
+// [LAW:one-source-of-truth] The installed bundle's stamp when it is no longer
+// the one this feeder started from, else null: the files and stamps the
+// daemon ends a host on (host-bundle.ts, binary-watch.ts).
+function bundleWatch(world: World, bundle: string): () => string | null {
+  const targets = watchedFiles(world.host, bundle, undefined);
+  const stamps = () => targets.map((target) => mtimeOf(target, fs.statSync));
+  const started = stamps();
   return () => {
-    const recorded = readHostBundle(world.host);
-    return (
-      identity() !== started ||
-      recorded.kind !== "ok" ||
-      recorded.value !== bundle
-    );
+    const now = stamps();
+    return now.every((stamp, i) => sameStamp(started[i]!, stamp))
+      ? null
+      : JSON.stringify(now);
   };
 }
 
@@ -123,13 +118,12 @@ function bundleWatch(world: World, bundle: string): () => boolean {
 // its place's log, since its stderr goes nowhere.
 export async function runFeeder(
   world: World,
-  command: ShippedFeederCommand,
+  feeder: ShippedFeeder,
   args: readonly string[],
   bundle: string,
   dataDir: string,
   runOf: (place: FeederPlace, log: (line: string) => void) => FeederRun,
 ): Promise<number> {
-  const feeder = shippedFeederOf(command);
   const place = feederPlace(feeder.placeOf(dataDir));
   const log = (line: string): void =>
     appendFeederLog(place, world.clock.now(), `[${process.pid}] ${line}`);
@@ -145,18 +139,12 @@ export async function runFeeder(
         probe: world.probe,
         clock: world.clock,
         self,
-        bundleChanged: bundleWatch(world, bundle),
+        bundleChange: bundleWatch(world, bundle),
         handOver: () => {
-          const record = readRecord(place);
+          const record = readRecord(place, dataDir);
           return record.kind === "ok"
             ? spawnFeeder(startWorldOf(world), feeder, record.value, dataDir)
-            : {
-                kind: "refused",
-                reason:
-                  record.kind === "failed"
-                    ? record.reason
-                    : `${place.record} is missing`,
-              };
+            : { kind: "refused", reason: record.reason };
         },
         log,
       },

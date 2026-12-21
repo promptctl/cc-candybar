@@ -17,7 +17,7 @@ export type BundleStat = (path: string) => { readonly mtimeMs: number };
 // its mtime: `absent` is the file (or a directory above it) no longer
 // existing — the bundle the daemon runs is no longer on disk; `failed` is
 // every other stat failure (EACCES, EIO), which says nothing about the bundle.
-function mtimeOf(path: string, stat: BundleStat): Outcome<number> {
+export function mtimeOf(path: string, stat: BundleStat): Outcome<number> {
   try {
     return ok(stat(path).mtimeMs);
   } catch (e) {
@@ -28,7 +28,9 @@ function mtimeOf(path: string, stat: BundleStat): Outcome<number> {
   }
 }
 
-function sameStamp(a: Outcome<number>, b: Outcome<number>): boolean {
+// [LAW:one-source-of-truth] Whether a target is unchanged: what the daemon
+// and a shipped feeder both take as "the bundle changed".
+export function sameStamp(a: Outcome<number>, b: Outcome<number>): boolean {
   return a.kind === "ok" && b.kind === "ok"
     ? a.value === b.value
     : a.kind === b.kind;

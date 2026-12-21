@@ -72,7 +72,8 @@ import { museFeed } from "./muse-feed/index.js";
 import { feederDataDir, runFeed, runFeeder } from "./feeder/run.js";
 import type { FeederRun } from "./feeder/hold.js";
 import type { FeederPlace } from "./feeder/place.js";
-import type { ShippedFeederCommand } from "./agents/types.js";
+import { REGISTERED_AGENTS } from "./agents/registry.js";
+import type { ShippedFeeder, ShippedFeederCommand } from "./agents/types.js";
 import { tmuxEnvValue } from "./muse-feed/parse.js";
 
 // [LAW:one-source-of-truth] The bundle this process runs: the file this entry
@@ -197,20 +198,32 @@ const SHIPPED_FEEDER_RUNS: {
 
 // A shipped feeder's process: its place, held while it relays.
 async function runShippedFeeder(
-  command: ShippedFeederCommand,
+  feeder: ShippedFeeder,
   args: readonly string[],
 ): Promise<number> {
   const world = commandWorld();
   const dataDir = feederDataDir(args);
-  return runFeeder(
-    world,
-    command,
-    args,
-    RUNNING_BUNDLE,
-    dataDir,
-    (place, log) => SHIPPED_FEEDER_RUNS[command](world, dataDir, place, log),
+  return runFeeder(world, feeder, args, RUNNING_BUNDLE, dataDir, (place, log) =>
+    SHIPPED_FEEDER_RUNS[feeder.command](world, dataDir, place, log),
   );
 }
+
+const feederSubcommand = (feeder: ShippedFeeder): [string, Subcommand] => [
+  feeder.command,
+  async (args) => {
+    process.exit(await runShippedFeeder(feeder, args));
+  },
+];
+
+// [LAW:one-source-of-truth] Each shipped feeder's command, as the definition
+// that declares it names it, run by its row in the table above.
+const SHIPPED_FEEDER_SUBCOMMANDS: Subcommands = Object.fromEntries(
+  REGISTERED_AGENTS.flatMap((agent) =>
+    agent.client.kind === "feeder" && agent.client.shipped !== null
+      ? [feederSubcommand(agent.client.shipped)]
+      : [],
+  ),
+);
 
 const SUBCOMMANDS = commandTable(
   {
@@ -292,12 +305,10 @@ const SUBCOMMANDS = commandTable(
     feed: async (args) => {
       process.exit(await runFeed(args, commandWorld()));
     },
-    // The Muse feeder, which a start runs detached. Runs until no process it
-    // was started for runs.
-    "muse-feed": async (args) => {
-      process.exit(await runShippedFeeder("muse-feed", args));
-    },
   },
+  // Each shipped feeder, which a start runs detached. Runs until no process
+  // it was started for runs.
+  SHIPPED_FEEDER_SUBCOMMANDS,
   // [LAW:one-source-of-truth] A renderer's name is its command, from the one
   // table of renderers.
   Object.fromEntries(

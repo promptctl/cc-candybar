@@ -170,8 +170,11 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
     try {
       const { size, mtimeMs } = fs.statSync(file);
       written = { size, mtimeMs };
-    } catch {
-      return; // removed since it was listed
+    } catch (error) {
+      // Removed since it was listed: no session to relay. Any other failure
+      // is the pass's to say.
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+      throw error;
     }
     const known = readings.get(file);
     // What the log said when it was last read, if it is unwritten since.
@@ -242,7 +245,13 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
       sessionId,
       state.usage.length > 0 ? transcriptPath : "",
     );
-    if (hook === null) return;
+    if (hook === null) {
+      sayOnce(
+        "info",
+        `muse-feed: session ${sessionId}'s log names no workspace or model yet, so it draws nothing yet`,
+      );
+      return;
+    }
     const json = JSON.stringify(hook);
     const now = world.clock.now();
     if (
@@ -279,6 +288,10 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
       const { files, unreadable } = sessionFiles(sessionsRoot);
       for (const dir of unreadable)
         sayOnce("warn", `muse-feed: cannot read ${dir}`);
+      // [LAW:nothing-unseen] A pass that found no log is told from one that
+      // relayed nothing: a feeder started on another data directory says so.
+      if (files.length === 0)
+        sayOnce("info", `muse-feed: no session logs under ${sessionsRoot} yet`);
       const read = new Map<string, Reading>();
       for (const file of files) {
         try {

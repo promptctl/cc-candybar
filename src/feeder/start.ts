@@ -12,6 +12,7 @@
 import { OWNER_CONTEXT, type Launcher } from "../proc/launcher.js";
 import {
   sameLiveProcess,
+  type ProcessIdentity,
   type ProcessProbe,
 } from "../proc/process-fingerprint.js";
 import type { Host } from "../host.js";
@@ -25,7 +26,6 @@ import {
   readRecord,
   writeStart,
   type FeederPlace,
-  type Named,
 } from "./place.js";
 import { appendFeederLog } from "./log.js";
 
@@ -34,14 +34,16 @@ export interface StartWorld {
   readonly probe: Pick<ProcessProbe, "alive" | "startTime">;
   readonly launcher: Pick<Launcher, "launchDetachedSync">;
   readonly clock: Pick<Timekeeper, "now">;
-  // The interpreter a feeder runs under: the starter's own.
+  // The interpreter a feeder runs under: the starter's own, so a feeder a
+  // launch starts and one a hook starts may run under different Nodes. The
+  // bundle it runs, and the environment, are install's.
   readonly node: string;
 }
 
 // [LAW:types-are-the-program] What a start came to: a feeder already holds
 // the place, one was started, or the start was refused with why.
 export type StartOutcome =
-  | { readonly kind: "held"; readonly feeder: Named }
+  | { readonly kind: "held"; readonly feeder: ProcessIdentity }
   | { readonly kind: "started" }
   | { readonly kind: "refused"; readonly reason: string };
 
@@ -60,17 +62,36 @@ export async function startFeeder(
   dataDir: string,
 ): Promise<StartOutcome> {
   const place = feederPlace(feeder.placeOf(dataDir));
-  const outcome = await started(world, feeder, place, pid, dataDir);
-  // [LAW:no-silent-failure] A hook's stderr goes wherever its agent puts it,
-  // so every refusal is said in the place's own log too.
-  if (outcome.kind === "refused")
-    appendFeederLog(
-      place,
-      world.clock.now(),
-      `start for ${pid} refused: ${outcome.reason}`,
-    );
+  // [LAW:no-silent-failure] A start ends in an outcome, never a throw: a
+  // launch holds its start's promise while its agent runs, and a hook's
+  // `feed` says the outcome in its exit code.
+  const outcome = await started(world, feeder, place, pid, dataDir).catch(
+    (error: unknown): StartOutcome => ({
+      kind: "refused",
+      reason: (error as Error).stack ?? String(error),
+    }),
+  );
+  // [LAW:nothing-unseen] Every start is said in the place's own log, since a
+  // hook's stderr goes wherever its agent puts it: a start that found a
+  // feeder holding is told from one that never ran.
+  appendFeederLog(
+    place,
+    world.clock.now(),
+    `start for ${pid}: ${outcomeLine(outcome)}`,
+  );
   return outcome;
 }
+
+const outcomeLine = (outcome: StartOutcome): string => {
+  switch (outcome.kind) {
+    case "held":
+      return `held by feeder ${outcome.feeder.pid}`;
+    case "started":
+      return "started a feeder";
+    case "refused":
+      return `refused: ${outcome.reason}`;
+  }
+};
 
 async function started(
   world: StartWorld,
@@ -79,15 +100,9 @@ async function started(
   pid: number,
   dataDir: string,
 ): Promise<StartOutcome> {
-  const record = readRecord(place);
-  if (record.kind !== "ok")
-    return {
-      kind: "refused",
-      reason:
-        record.kind === "failed"
-          ? record.reason
-          : `${place.record} is missing: run \`cc-candybar install\``,
-    };
+  const record = readRecord(place, dataDir);
+  if (record.kind === "failed")
+    return { kind: "refused", reason: record.reason };
   const read = await world.probe.startTime(pid);
   // [LAW:no-silent-failure] A process the place cannot tell from another
   // under its pid is never recorded.
@@ -121,7 +136,8 @@ async function started(
 // [LAW:one-source-of-truth] A feeder runs detached, in its own session so
 // it outlives the hook and the agent that started it, in install's recorded
 // environment alone, from the home, and from the bundle the install records,
-// as a client's cold start of the daemon does: never the starter's own.
+// as a client's cold start of the daemon does: never the starter's
+// environment or bundle. Only the interpreter is the starter's.
 export function spawnFeeder(
   world: StartWorld,
   feeder: ShippedFeeder,

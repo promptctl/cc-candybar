@@ -752,7 +752,7 @@ describe("an install on a machine with Muse", () => {
     // The hook starts the feeder through the staged command, for Muse's own
     // process and the data directory Muse's plugin directory sits in.
     expect(fs.readFileSync(path.join(pluginDir(), "hooks", "feed.sh"), "utf8")).toContain(
-      `exec '${linuxStaged("bin/cc-candybar")}' feed muse --for "$PPID" --data-dir "\${MUSE_PLUGIN_DATA_DIR%/plugins/data/*}"`,
+      `exec '${linuxStaged("bin/cc-candybar")}' feed muse --for "$PPID" --place "$MUSE_PLUGIN_DATA_DIR"`,
     );
     expect(
       JSON.parse(fs.readFileSync(path.join(place(), "install.json"), "utf8")),
@@ -769,8 +769,12 @@ describe("an install on a machine with Muse", () => {
       muse: { ok: false, reason: "non-zero", stderr: "not trusted" } as never,
     });
     const installed = await install([], checkout("v1"), w.world, "linux");
-    expect(installed.feederFailures).toHaveLength(2);
+    // The approval waits on the install it approves, so only the first runs.
+    expect(installed.feederFailures).toHaveLength(1);
     expect(installed.feederFailures[0]).toContain("not trusted");
+    expect(w.commands.filter((c) => c.startsWith("muse "))).toEqual([
+      `muse plugins install ${pluginDir()} --scope user`,
+    ]);
     expect(readHostBundle(w.world.host).kind).toBe("ok");
     expect(fs.existsSync(path.join(place(), "install.json"))).toBe(true);
   });
@@ -788,9 +792,17 @@ describe("an install on a machine with Muse", () => {
     expect(fs.existsSync(settingsFile())).toBe(false);
   });
 
-  test("installs nothing for Muse where Muse has never run", async () => {
+  test("installs nothing for Muse where Muse has never run, and says so", async () => {
     const w = world();
-    await install([], checkout("v1"), w.world, "linux");
+    const out = jest.spyOn(process.stdout, "write").mockReturnValue(true);
+    try {
+      await install([], checkout("v1"), w.world, "linux");
+      expect(out.mock.calls.map(([text]) => String(text)).join("")).toContain(
+        `Skipped Muse: ${museData()} does not exist`,
+      );
+    } finally {
+      out.mockRestore();
+    }
     expect(fs.existsSync(pluginDir())).toBe(false);
     expect(w.commands.filter((c) => c.startsWith("muse "))).toEqual([]);
   });

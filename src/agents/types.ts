@@ -128,6 +128,10 @@ export type ShippedFeederCommand = (typeof SHIPPED_FEEDER_COMMANDS)[number];
 export interface ShippedFeeder {
   readonly command: ShippedFeederCommand;
   placeOf(dataDir: string): string;
+  // [LAW:one-source-of-truth] The inverse of `placeOf`, stated beside it: the
+  // data directory a place sits in, for the agent's hook, which is handed
+  // its place by the agent. Null for a path that is no place of this feeder.
+  dataDirOfPlace(place: string): string | null;
 }
 
 // How the statusline client relates to the agent: spawned by the agent
