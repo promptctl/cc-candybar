@@ -4,15 +4,22 @@
     {
       "version": "pr-1179",
       "ref": "refs/pull/1179/merge",
-      "sha": "230321269bcc1bc68c673aebec0988d99a4c9cdd",
-      "timestamp": "2026-12-21T00:15:41.790Z",
+      "sha": "1891c3f764f201f247d844dadbc2f52d86f266c7",
+      "timestamp": "2026-12-21T00:18:09.068Z",
       "commits": [
         {
-          "sha": "230321269bcc1bc68c673aebec0988d99a4c9cdd",
+          "sha": "1891c3f764f201f247d844dadbc2f52d86f266c7",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T00:13:41Z",
-          "message": "Merge 8c4a7f8d3f12aafafbcdddc627205a35dfada91b into c86e8e51ad13ba45987b959c5cdfad08cbfe0d46\n"
+          "timestamp": "2026-12-21T00:15:42Z",
+          "message": "Merge 6d5033800a3191eb9ecfa3fc32b50a86efe30d3a into c86e8e51ad13ba45987b959c5cdfad08cbfe0d46\n"
+        },
+        {
+          "sha": "6d5033800a3191eb9ecfa3fc32b50a86efe30d3a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T17:15:27-07:00",
+          "message": "fix(window): a press on the spare rows stops a playing preview\n\nThe preview's press listener sat on the bar, so a press in the rows above a\nshrunken menu did not stop the preview. It is on the document now, as the\nvisibility listener already was. The probe does not yet cover a preview.\n"
         },
         {
           "sha": "8c4a7f8d3f12aafafbcdddc627205a35dfada91b",
