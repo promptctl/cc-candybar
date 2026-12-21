@@ -4,15 +4,22 @@
     {
       "version": "pr-1179",
       "ref": "refs/pull/1179/merge",
-      "sha": "d63f69e6b3dbcda47bf7fc530f58bdf680892367",
-      "timestamp": "2026-12-21T02:55:27.514Z",
+      "sha": "ee3a27f425991709f6e4631caf7cdfabebbc7870",
+      "timestamp": "2026-12-21T03:16:51.084Z",
       "commits": [
         {
-          "sha": "d63f69e6b3dbcda47bf7fc530f58bdf680892367",
+          "sha": "ee3a27f425991709f6e4631caf7cdfabebbc7870",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T02:53:19Z",
-          "message": "Merge 9ca8e8e701644a4a2373c0b7f6ef9af80d9333d2 into 3f94fc6f23d2bd0f640ed702393dd80e88a0430e\n"
+          "timestamp": "2026-12-21T03:14:56Z",
+          "message": "Merge 8e6b26e3feffe5b9a11d9d4fda0e1fc972c56016 into 3f94fc6f23d2bd0f640ed702393dd80e88a0430e\n"
+        },
+        {
+          "sha": "8e6b26e3feffe5b9a11d9d4fda0e1fc972c56016",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T20:14:44-07:00",
+          "message": "fix(window): pass 9 findings: the comments say what the record misses\n\nA timed-out answer still prints a one-row notice that the host does not record,\nso the recorded rows of a pane can go stale until the subscription reports the\npane. The settled-answer comment and the takenRows comment now say so.\n\nThe clipping premise in statusline-geometry.ts is taken to be true, as\nprinted-statusline.ts already says, rather than stated as fact.\n\nComment-only change; no behaviour changes.\n"
         },
         {
           "sha": "9ca8e8e701644a4a2373c0b7f6ef9af80d9333d2",
