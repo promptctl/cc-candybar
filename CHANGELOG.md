@@ -1,3 +1,9 @@
+## [1.307.5](https://github.com/promptctl/cc-candybar/compare/v1.307.4...v1.307.5) (2026-12-21)
+
+### Performance Improvements
+
+* **daemon:** keep process probes and command reads off session startup ([#1212](https://github.com/promptctl/cc-candybar/issues/1212)) ([9b6906d](https://github.com/promptctl/cc-candybar/commit/9b6906d80b67e4e51b61f8facb8cbacb47ab109e))
+
 ## [1.307.4](https://github.com/promptctl/cc-candybar/compare/v1.307.3...v1.307.4) (2026-12-21)
 
 ### Bug Fixes
