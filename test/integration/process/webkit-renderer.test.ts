@@ -27,7 +27,7 @@ import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
 import { eventually, testDir } from "../../helpers/test-end";
 
 (process.platform === "darwin" ? test : test.skip)(
-  "direct WebKit panels release hidden documents and accept the displayed link in the right session",
+  "direct WebKit panels release hidden documents, allow WebAssembly without eval and route links to the right session",
   async () => {
     const root = testDir("ccb-direct-panel-");
     const {
@@ -183,6 +183,9 @@ import { eventually, testDir } from "../../helpers/test-end";
     try {
       await draw(a);
       await measured(a, "initial");
+      expect(await owner(a, "return panelWork.scriptPolicy()")).toBe(
+        "WebAssembly only",
+      );
       await show(a);
       // The hook change requires a fresh reply from the renderer. Hold
       // the panel's event loop until that reply arrives.

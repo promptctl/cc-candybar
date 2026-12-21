@@ -142,7 +142,7 @@ print("Geometry expectations passed")
 let statusline = CGRect(x: 0, y: 90, width: 100, height: 10)
 // Window 6 is a normal window whose bounds WindowServer did not report, and
 // windows 7 and 8 are transparent and translucent respectively.
-func windowOrder(_ ids: [Int], frames: [Int: CGRect] = [:]) -> PanelOrder {
+func windowOrder(_ ids: [Int], panel: Int = 2, frames: [Int: CGRect] = [:]) -> PanelOrder {
     let rows = ids.map { id -> [String: Any] in
         var row: [String: Any] = [kCGWindowNumber as String: CGWindowID(id), kCGWindowLayer as String: id == 9 ? 3 : 0,
                                   kCGWindowOwnerPID as String: pid_t(id == 3 ? 300 : 100),
@@ -152,11 +152,14 @@ func windowOrder(_ ids: [Int], frames: [Int: CGRect] = [:]) -> PanelOrder {
         }
         return row
     }
-    return PanelOrder.resolve(windows: rows, terminal: 1, panel: 2, area: statusline) { $0 == 300 }
+    return PanelOrder.resolve(windows: rows, terminal: 1, panel: panel, area: statusline) { $0 == 300 }
 }
 let whole = CGRect(x: -20, y: 0, width: 200, height: 200)
 let left = CGRect(x: 0, y: 80, width: 60, height: 30)
 let right = CGRect(x: 50, y: 80, width: 60, height: 30)
+expect(windowOrder([1], panel: -1) == .floating, "A deferred panel can first appear over the front terminal")
+expect(windowOrder([4, 1], panel: -1) == .relative(alreadyPlaced: false),
+       "A panel without a window number still needs placement above a background terminal")
 expect(windowOrder([4, 1], frames: [4: whole]) == .statuslineCovered, "A window over the whole statusline orders the bar out")
 expect(windowOrder([4, 2, 1], frames: [4: whole]) == .statuslineCovered, "A bar already under a cover leaves too")
 expect(windowOrder([4, 5, 1], frames: [4: left, 5: right]) == .statuslineCovered, "Two windows that together hide the statusline cover it")

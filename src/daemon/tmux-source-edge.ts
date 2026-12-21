@@ -2,6 +2,7 @@ import { OWNER_CONTEXT, type Launcher } from "../proc/launcher.js";
 import type { PaneProcess } from "./pane-visibility.js";
 import type { SourceEdges, SourceProof } from "./tmux-source-authority.js";
 import { PROCESS_START_ENV, PS_BOUND } from "../proc/process-fingerprint.js";
+import { sleep } from "../time.js";
 
 interface Member {
   readonly pid: number;
@@ -31,38 +32,55 @@ function rooted(
   return false;
 }
 
-// [LAW:parse-dont-validate] ps -t reads one controlling terminal. Both the
-// terminal and the ancestry back to tmux's exact pane root must agree.
-// [LAW:no-silent-failure] A listing that names no foreground is a state of
-// the pane, returned with its cause; a throw from here is a defect.
-export type Foreground =
-  | { readonly ok: true; readonly members: readonly Member[] }
-  | { readonly ok: false; readonly reason: string };
-export function foregroundMembers(
-  pane: PaneProcess,
-  listing: string,
-): Foreground {
-  const lines = listing.trim().split("\n");
-  if (lines.length > MAX_TTY_PROCESSES)
-    return { ok: false, reason: "too many processes on the source tty" };
-  const members = new Map<number, Member>();
-  for (const line of lines) {
+interface Unread {
+  readonly ok: false;
+  readonly reason: string;
+}
+type Processes =
+  | { readonly ok: true; readonly terminals: Map<string, Map<number, Member>> }
+  | Unread;
+
+// [LAW:parse-dont-validate] Partition once, so a parent on another tty
+// cannot complete this pane's ancestry or count towards its process limit.
+export function processesByTty(listing: string): Processes {
+  const terminals = new Map<string, Map<number, Member>>();
+  for (const line of listing.trim().split("\n")) {
     const match =
       /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(-?\d+)\s+(\S+)\s+(.+?)\s*$/.exec(line);
     if (!match)
       return { ok: false, reason: "invalid source tty process metadata" };
     const [, id, parent, group, foreground, tty, start] = match;
+    const path = `/dev/${tty}`;
+    let members = terminals.get(path);
+    if (!members) {
+      members = new Map();
+      terminals.set(path, members);
+    }
     members.set(Number(id), {
       pid: Number(id),
       parent: Number(parent),
       group: Number(group),
       foreground: Number(foreground),
-      tty: `/dev/${tty}`,
+      tty: path,
       start: start!,
     });
   }
-  const root = members.get(pane.pid);
-  if (!root || root.tty !== pane.tty || root.foreground < 1)
+  return { ok: true, terminals };
+}
+
+export type Foreground =
+  | { readonly ok: true; readonly members: readonly Member[] }
+  | Unread;
+export function foregroundMembers(
+  pane: PaneProcess,
+  listing: Processes,
+): Foreground {
+  if (!listing.ok) return listing;
+  const members = listing.terminals.get(pane.tty);
+  if (members && members.size > MAX_TTY_PROCESSES)
+    return { ok: false, reason: "too many processes on the source tty" };
+  const root = members?.get(pane.pid);
+  if (!members || !root || root.foreground < 1)
     return {
       ok: false,
       reason: "source pane root has no matching foreground tty",
@@ -71,7 +89,6 @@ export function foregroundMembers(
     ok: true,
     members: [...members.values()].filter(
       (p) =>
-        p.tty === pane.tty &&
         p.group === root.foreground &&
         p.foreground === root.foreground &&
         rooted(p.pid, pane.pid, members),
@@ -80,28 +97,34 @@ export function foregroundMembers(
 }
 
 export function createTmuxSourceEdges(
-  launcher: Pick<Launcher, "launch">,
+  launcher: Pick<Launcher, "launch" | "clock">,
 ): SourceEdges {
+  // [LAW:no-ambient-temporal-coupling] Collect nearby reports for one
+  // fresh read. Seal the group before spawning. A later verification
+  // must never use a process snapshot started before it was requested.
+  let pending: Promise<Processes> | undefined;
+  async function read(): Promise<Processes> {
+    await sleep(launcher.clock, "collect pane foreground checks", 75);
+    pending = undefined;
+    // A vanished tty makes ps -t reject the whole list on macOS.
+    const result = await launcher.launch({
+      ...OWNER_CONTEXT,
+      bin: "ps",
+      args: ["-A", "-o", "pid=,ppid=,pgid=,tpgid=,tty=,lstart="],
+      category: "process-fingerprint",
+      timeoutMs: PS_BOUND,
+      envOverlay: PROCESS_START_ENV,
+    });
+    return result.ok
+      ? processesByTty(result.stdout)
+      : { ok: false, reason: `source tty lookup failed: ${result.reason}` };
+  }
   return {
     async inspect(pane, claims) {
       if (!/^\/dev\/(?:tty[a-zA-Z0-9]+|pts\/\d+)$/.test(pane.tty))
         return unknown("invalid source pane tty");
-      const result = await launcher.launch({
-        ...OWNER_CONTEXT,
-        bin: "ps",
-        args: [
-          "-t",
-          pane.tty.slice(5),
-          "-o",
-          "pid=,ppid=,pgid=,tpgid=,tty=,lstart=",
-        ],
-        category: "process-fingerprint",
-        timeoutMs: PS_BOUND,
-        envOverlay: PROCESS_START_ENV,
-      });
-      if (!result.ok)
-        return unknown(`source tty lookup failed: ${result.reason}`);
-      const foreground = foregroundMembers(pane, result.stdout);
+      pending ??= read();
+      const foreground = foregroundMembers(pane, await pending);
       if (!foreground.ok) return unknown(foreground.reason);
       const table = new Map(foreground.members.map((p) => [p.pid, p]));
       // [LAW:one-source-of-truth] The one bar, for every agent: the agent

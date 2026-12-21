@@ -260,7 +260,11 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
         follow(socket.fileDescriptor) { bytes, done in
             let line = String(decoding: bytes, as: UTF8.self)
             guard line.utf8.elementsEqual(bytes) else { throw LocationFailure("Invalid UTF-8 renderer line") }
-            self.deliver(.rendererLine(WindowRendererLine(line: line)), done)
+            // [LAW:single-enforcer] The host mailbox waits for the page's
+            // reply. WebKit can defer the call's completion long after that
+            // reply, so use it only to report errors on this stream.
+            self.deliver(.rendererLine(WindowRendererLine(line: line))) {}
+            done()
         }
         follow(STDIN_FILENO) { bytes, done in
             let command = try JSONDecoder().decode(WindowWire.self, from: bytes)
@@ -320,8 +324,8 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
             done()
         }
     }
-    // Backpressure is per input stream. The next line is read only once the
-    // main thread has received this line's WebKit completion.
+    // Each stream waits independently for its main-thread receiver. Panel
+    // commands can hold their reader until WebKit finishes the operation.
     private func follow(_ fd: Int32, receive: @escaping (Data, @escaping () -> Void) throws -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
             do {

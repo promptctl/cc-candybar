@@ -4,7 +4,10 @@ import {
   type SourceEdges,
 } from "../../src/daemon/tmux-source-authority";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import { foregroundMembers } from "../../src/daemon/tmux-source-edge";
+import {
+  foregroundMembers,
+  processesByTty,
+} from "../../src/daemon/tmux-source-edge";
 import type { PaneProcess } from "../../src/daemon/pane-visibility";
 
 const source = {
@@ -121,16 +124,19 @@ test("only foreground descendants on the full source tty can own the pane", () =
     row(65, 62, 62, "pts/18"),
     row(66, 1, 62),
   ].join("\n");
-  const found = foregroundMembers(process, listing);
+  const table = processesByTty(listing);
+  const found = foregroundMembers(process, table);
   expect(found.ok && found.members.map((x) => x.pid)).toEqual([62, 63]);
-  expect(foregroundMembers({ pid: 51, tty: "/dev/pts/18" }, listing)).toEqual({
+  expect(foregroundMembers({ pid: 51, tty: "/dev/pts/18" }, table)).toEqual({
     ok: false,
     reason: "source pane root has no matching foreground tty",
   });
 });
 
 test("a listing that cannot be read answers with its cause", () => {
-  expect(foregroundMembers(process, "51 1 51 not-a-row")).toEqual({
+  expect(
+    foregroundMembers(process, processesByTty("51 1 51 not-a-row")),
+  ).toEqual({
     ok: false,
     reason: "invalid source tty process metadata",
   });
@@ -138,7 +144,9 @@ test("a listing that cannot be read answers with its cause", () => {
     { length: 129 },
     (_, i) => `${51 + i} 51 51 51 pts/8 Fri Nov 27 03:53:47 2026`,
   );
-  expect(foregroundMembers(process, crowded.join("\n"))).toEqual({
+  expect(
+    foregroundMembers(process, processesByTty(crowded.join("\n"))),
+  ).toEqual({
     ok: false,
     reason: "too many processes on the source tty",
   });

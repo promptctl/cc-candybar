@@ -1,0 +1,183 @@
+# WebKit statusline latency
+
+The native client gives a poll 150 ms, including connection and any retry
+with the session environment. A useful answer must arrive in time and carry
+the current statusline. A quick error leaves the user without a working bar.
+
+## What the first benchmark missed
+
+On December 21, 2026, the v1.305.2 development benchmark completed 1,500
+warmed polls in a minute, with a maximum of 21.26 ms. It staggered 25
+sessions over each second, reused their hook data and animated one panel.
+The turn trace shows only 143 WebKit requests. The other polls mostly
+exercised frame reuse. That run establishes the cost of a cache hit far
+better than the cost of a burst of changed frames.
+
+On the live host from 09:35:24 to 09:36:50 UTC, the daemon counted 2,476
+requests. The miss log recorded 975 distinct poll IDs across 28 sessions.
+In 532 of those records the sum of the poll's queue waits exceeded 150 ms.
+In 237 the host first read the poll after its deadline. Of those, 118
+also had over 150 ms of queue waits. The mailbox snapshot freezes at
+loss, but the poll's own waits include work completed later. The median
+context turn in the missed polls ran for 1 ms and
+waited 88 ms to start. Waiting is a symptom. The time between handing a
+turn to WebKit and receiving its answer includes both processes and the
+transport.
+
+## Why the median fell to 2 ms
+
+At 09:38:48 UTC the native renderer crashed. In 25 macOS reports for the
+same daemon, the helper trapped in `PanelStacking.refresh()` after AppKit
+returned −1 for `windowNumber`. A deferred panel can be fitted before
+WindowServer assigns it a number. Narrowing −1 to an unsigned window ID
+trapped. Comparing the signed number to each row lets an unnumbered panel
+go through its usual first placement. Skipping placement would leave it
+waiting for the very action that gives it a number.
+
+By 10:27 UTC the daemon's median was 2 ms, with 90,312 errors in 97,287
+requests and the WebKit process down. Discard that interval for latency
+comparisons. Keep it as an availability failure.
+
+## Isolating the delay
+
+With the signed comparison installed, the daemon and WebKit helper stayed
+alive from 10:32:52 to 10:33:52 UTC. There were 29 recent moving
+statuslines at the start. Counter differences showed 1,815 requests,
+1,731 plain replies, 39 errors, 54 hang-ups and no late arrivals. The
+renderer published these measurements on `cc-candybar.renderer.turn`.
+
+| Turn | Count | p99 queue | p99 JavaScript | p99 round trip excluding JavaScript | Max round trip excluding JavaScript |
+|---|---:|---:|---:|---:|---:|
+| Context | 1,799 | 163 ms | 1 ms | 27 ms | 235 ms |
+| Draw | 1,760 | 40 ms | 6 ms | 114 ms | 362 ms |
+| Receipt | 1,760 | 42 ms | 1 ms | 7 ms | 58 ms |
+| World state | 255 | 150 ms | 1 ms | 32 ms | 273 ms |
+
+The renderer processes one turn at a time. A slow draw round trip can
+hold up the next session's context. Of 59 round trips with over 40 ms
+outside the turn, 11 overlapped a delayed host timer. A separate sample
+of the renderer's WebContent main thread found 81 of 1,861 samples in
+timer-driven full garbage collection. These observations alone do not
+locate the missing time in an individual round trip.
+
+## Where the next turn waited
+
+On a private socket, 29 sessions each sent one poll per second. The
+WebKit engine drew the native statusline with shimmer at 1×. Ten polls
+arrived 4 ms apart, ten more 5 ms apart half a second later, with nine
+spaced across the second.
+Every poll changed the displayed model label. The client decoded the
+ANSI output and required that poll's label within 150 ms. It kept the
+arrival schedule even during stalls. Each run had one cold start failure
+before the measured interval.
+
+Temporary timestamps at the host write, Swift read, WebKit call, page
+entry and reply, native reply and socket write separated the stages.
+The page posts its answer to Swift. Separately, WebKit calls the
+completion handler for the JavaScript invocation. The native reader
+waited for this second signal even after the host had received the
+answer and sent the next turn.
+
+In 52 seconds, 57 of 1,508 changed polls failed. All 57 overlapped a
+wait of at least 100 ms. Across the 17 such round trips, 2,693 of
+2,728 ms elapsed between the next host write and the prior completion.
+The previous turn was a context update 16 times and a ping once.
+Optimizing the draw or changing the mailbox order would leave this
+wait in place.
+
+An experimental build let the socket reader continue once the main
+thread submitted the line. Over the same first 52 rounds the client
+p99 fell from 151.3 to 77.6 ms. One of 1,508 polls failed. Its reply
+spent 148 ms between the page posting it and Swift receiving it. Both
+runs kept the original daemon and renderer and produced a fresh answer
+for each counted success.
+
+Disabling inactive scheduling on just the renderer page left the same
+delay in place. Two 68-second runs with the completion wait still in
+place missed 39 of 1,972 polls on the default policy and 79 of 1,972 on
+`.none`. This comparison rules out that policy change as a fix. It
+doesn't establish which policy is faster.
+
+The fix keeps the default policy. Swift submits each socket line on the
+main thread and listens for failures asynchronously. The host already
+waits for the numbered reply before issuing the next turn. The separate
+panel control stream still waits for completion. The relay test in
+`bar-window-native/tests/relay/run.py` makes the first call's completion
+depend on receiving a second line after the first reply.
+
+## When polls arrive together
+
+After installing the socket change, the live daemon and renderer stayed
+up from 10:50:38 to 10:52:08 UTC. The daemon counted 2,729 requests and
+1,189 hang-ups. There were 1,281 distinct missed poll IDs, 1,111 of
+which never started a draw. In this interval the longest draw hop was
+46 ms, yet the median context waited 47 ms. The estimated peak number
+of contexts entering the mailbox in 150 ms each second rose from a
+median of 12 in the earlier live sample to 24. Estimate enqueue time by
+subtracting queue, hop and execution times from the turn timestamp.
+Twenty-three sessions accounted for 1,146 of the misses.
+
+With the installed helper on a private socket, six changed polls in
+62 ms followed by 23 in 87 ms each second returned 1,740 fresh replies
+in a minute. The p99 was 66.9 ms and the maximum 88.1 ms. That test
+reproduces the timing of the two groups but skips pane discovery.
+
+In the live interval, 46 of the 56 hops over 40 ms overlapped a delayed
+host timer. A sample of the daemon caught 469 of 3,971 main-thread
+samples in `__posix_spawn`. A subsequent 40-second Node CPU profile
+attributed 2.4 seconds of sampled time to spawning `ps` from the pane
+foreground check. Sixteen panes had unconfirmed claims. Each repeated
+report could launch another process. Even when the result is awaited
+asynchronously, starting the child runs on the thread that must read
+WebKit's answer. The private run cannot measure that cost.
+
+At 10:56:30 UTC a separate live minute on the same processes recorded
+1,005 launches in `subprocesses.byCategory["process-fingerprint"]` and
+54 hang-ups in 1,806 requests. That category includes other process
+lookups too. The number of misses varied with the burst timing and
+machine load.
+
+The host now collects checks for 75 ms and starts one fresh `ps`
+listing. Grouping the sampled launch times into 75 ms windows suggested
+about three launches per second. Doubling the delay saved fewer than
+one additional launch per second. Each pane still checks its own
+foreground, ancestry and claims. A later report can recover a failed
+lookup, and a check arriving after launch waits for a new listing.
+
+From 11:03:48 to 11:05:18 UTC the combined build kept 29 moving
+statuslines, the original daemon and the original helper. It completed
+2,639 draws and 2,642 receipts in the trace. Turns can cross either end
+of the recording. The surrounding stats reads counted 208 process
+fingerprints in 90.6 seconds, down from 1,005 in 60.6 seconds (2.3/s
+versus 16.6/s). The same 16 panes still reported unconfirmed claims.
+There were 75 hang-ups in 2,728 requests, 68 errors and zero late
+arrivals. The hang-up rate was 2.7% versus 3.0% in the comparison
+minute. The launch reduction is clear. The live samples still miss the
+150 ms goal and cannot establish a precise effect on latency.
+
+Window followers also started 132 times in that 90-second sample.
+The daemon log shows a single session reporting from two different
+panes in alternation. A change of target retires the session's follower
+and starts another. Those launches and the initial follower per session
+are separate from the foreground proof.
+
+## How to check a live interval
+
+1. Read `cc-candybar daemon-stats --json` at both ends. Check the build,
+   daemon PID, WebKit PID, active client ages and renderer activity.
+   Look for exits and starts in `daemon.log`. A down or replaced renderer
+   invalidates a steady-state comparison.
+2. Difference request counters, including `errored`, `hungUpOn`,
+   `arrivedLate` and `timedOut`. The counters can overlap. The duration
+   percentiles cover the daemon lifetime and cannot be subtracted.
+3. Read `poll-misses.log` and its rotations for the interval. Count each
+   poll ID once per daemon. A turn can appear in many waiting polls'
+   mailbox histories. Count it once per renderer and start time. A missing
+   turn duration means no duration was observed.
+4. Compare changed frames as well as cache hits. Check that the renderer
+   actually produced the expected new content before counting a fast reply.
+   A client's local backup statusline can appear during a daemon failure.
+5. Difference `subprocesses.byCategory` and divide by elapsed time
+   between the reads. The counter covers the daemon's metered launcher.
+   Early startup and child processes' own launches require separate
+   observation.

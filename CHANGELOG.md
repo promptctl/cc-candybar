@@ -1,3 +1,15 @@
+## [1.307.2](https://github.com/promptctl/cc-candybar/compare/v1.307.1...v1.307.2) (2026-12-21)
+
+### Bug Fixes
+
+* **webkit:** allow embedded WebAssembly in the statusline without JavaScript eval ([#1210](https://github.com/promptctl/cc-candybar/issues/1210)) ([97a4af7](https://github.com/promptctl/cc-candybar/commit/97a4af7653f51907be0ac8cbf5424f9024c2f683))
+
+## [1.307.1](https://github.com/promptctl/cc-candybar/compare/v1.307.0...v1.307.1) (2026-12-21)
+
+### Bug Fixes
+
+* **webkit:** keep panels alive and reduce waits on statusline polls ([#1208](https://github.com/promptctl/cc-candybar/issues/1208)) ([fb4b520](https://github.com/promptctl/cc-candybar/commit/fb4b520fed642e4196dda07783305fe98dc67c96))
+
 ## [1.307.0](https://github.com/promptctl/cc-candybar/compare/v1.306.0...v1.307.0) (2026-12-21)
 
 ### Features
