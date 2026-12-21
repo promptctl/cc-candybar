@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1223",
+      "ref": "refs/pull/1223/merge",
+      "sha": "95d6e725f447afdd7e74fa97735ec67eb5c01833",
+      "timestamp": "2026-12-21T22:22:50.074Z",
+      "commits": [
+        {
+          "sha": "95d6e725f447afdd7e74fa97735ec67eb5c01833",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T15:20:54-07:00",
+          "message": "Merge 7e6dfd9b3182855f745b42746cb488c8399540ee into 7593aa7ad0275997aff4e57e214bdb2d0f50cc4d\n"
+        },
+        {
+          "sha": "7e6dfd9b3182855f745b42746cb488c8399540ee",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T15:20:43-07:00",
+          "message": "docs(motion): look back at the Crosswind API from the call site\n"
+        },
+        {
+          "sha": "c58d9500a11e7345854bb8e9777af1e70b10f7e4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T15:20:01-07:00",
+          "message": "fix(motion): keep turning tanks live and make writer refresh mandatory\n"
+        },
+        {
+          "sha": "b3ddc30aac00494784548d3ba0f2f850b409b6cd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T15:06:45-07:00",
+          "message": "fix(motion): bind one fill writer and conserve momentum through unload\n"
+        },
+        {
+          "sha": "7cb63e8cc497edf8e9917e69428c2e0ba7dd0914",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T14:52:17-07:00",
+          "message": "feat(motion): couple Crosswind’s liquid to live shuttle motion\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1224",
       "ref": "refs/pull/1224/merge",
       "sha": "684393c123c2667c8143567ba4ddbc44c88e2d83",
@@ -27,35 +70,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T15:14:44-07:00",
           "message": "perf(window): keep terminal observation off WebKit’s main thread\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1223",
-      "ref": "refs/pull/1223/merge",
-      "sha": "d5adeb2b3ef813749fcc20bda860a2fab078da95",
-      "timestamp": "2026-12-21T22:08:36.793Z",
-      "commits": [
-        {
-          "sha": "d5adeb2b3ef813749fcc20bda860a2fab078da95",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T22:07:05Z",
-          "message": "Merge b3ddc30aac00494784548d3ba0f2f850b409b6cd into 7593aa7ad0275997aff4e57e214bdb2d0f50cc4d\n"
-        },
-        {
-          "sha": "b3ddc30aac00494784548d3ba0f2f850b409b6cd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T15:06:45-07:00",
-          "message": "fix(motion): bind one fill writer and conserve momentum through unload\n"
-        },
-        {
-          "sha": "7cb63e8cc497edf8e9917e69428c2e0ba7dd0914",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T14:52:17-07:00",
-          "message": "feat(motion): couple Crosswind’s liquid to live shuttle motion\n"
         }
       ]
     },
