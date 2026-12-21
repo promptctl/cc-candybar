@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1227",
+      "ref": "refs/pull/1227/merge",
+      "sha": "a3e40762aa1380807bb32ea77cdd9a950782c793",
+      "timestamp": "2026-12-21T23:28:06.782Z",
+      "commits": [
+        {
+          "sha": "a3e40762aa1380807bb32ea77cdd9a950782c793",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T16:25:51-07:00",
+          "message": "Merge 7c4fd2fe44fd3299a9b152c4ab13f5195206c1d8 into 105306f368f9e2f10b6dfe45f5c9e2badcde985e\n"
+        },
+        {
+          "sha": "7c4fd2fe44fd3299a9b152c4ab13f5195206c1d8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T16:24:35-07:00",
+          "message": "perf(window): keep the detached statusline renderer scheduled\n\nWebKit prepared to suspend the socket owner between live terminal polls, blocking the main thread on RunningBoard. On macOS 14 and later let just that owner run normally when no panel is visible. Check both owners in the relay fixture and record the controlled comparison.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1226",
       "ref": "refs/pull/1226/merge",
       "sha": "9fdcc39a75a37ac19674b94950159cf75413d1dd",
