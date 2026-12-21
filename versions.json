@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1208",
+      "ref": "refs/pull/1208/merge",
+      "sha": "dd1930f2a1b584e2e6005e490cedec3d5bf2ecaf",
+      "timestamp": "2026-12-21T11:13:17.132Z",
+      "commits": [
+        {
+          "sha": "dd1930f2a1b584e2e6005e490cedec3d5bf2ecaf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T11:10:28Z",
+          "message": "Merge 72aee1a836733da732a73adcf8c55cbe441bf1c1 into 9197ca9b08bc4f01b411f85ef01e40ba5fb0df78\n"
+        },
+        {
+          "sha": "72aee1a836733da732a73adcf8c55cbe441bf1c1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:10:07-07:00",
+          "message": "docs: publish the WebKit measurements linked from the architecture guide\n"
+        },
+        {
+          "sha": "b4382b9708682b87f9106660de18a17e2c531471",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:07:38-07:00",
+          "message": "docs: distinguish fewer process launches from successful live polls\n"
+        },
+        {
+          "sha": "6fc9e7b5c59b99effed705c56442e12818b11696",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:01:18-07:00",
+          "message": "perf(daemon): share fresh foreground checks across simultaneous pane reports\n"
+        },
+        {
+          "sha": "2b3fb45aeff54ad383edc7b218d21ced90bb8f90",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T03:47:51-07:00",
+          "message": "perf(webkit): read the next turn after submitting the socket line\n"
+        },
+        {
+          "sha": "f47c6148c42240d8e6b53e268a6537b82fb79e3a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T03:29:22-07:00",
+          "message": "fix(webkit): place deferred panels before they have a window number\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1209",
       "ref": "refs/pull/1209/merge",
       "sha": "9fece01104c7674a2ad5ea4a929ec0f3372f11ba",
