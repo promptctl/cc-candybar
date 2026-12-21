@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1202",
+      "ref": "refs/pull/1202/merge",
+      "sha": "f5e5098c9fb51be878a9ffa7e5c37319156db33a",
+      "timestamp": "2026-12-21T00:42:33.230Z",
+      "commits": [
+        {
+          "sha": "f5e5098c9fb51be878a9ffa7e5c37319156db33a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T17:39:58-07:00",
+          "message": "Merge 42e4051c49c702b7dcee2e9ffbc7318e8597ffcd into c86e8e51ad13ba45987b959c5cdfad08cbfe0d46\n"
+        },
+        {
+          "sha": "42e4051c49c702b7dcee2e9ffbc7318e8597ffcd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T17:30:36-07:00",
+          "message": "docs(feeder): Muse runs its hooks without the XDG locations or candybar's variables\n"
+        },
+        {
+          "sha": "94781aa18aeff01599a97b7da415a2887743f1eb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T17:25:04-07:00",
+          "message": "feat(install): Muse is given a plugin whose session-start hook starts its feeder\n\nA whole install on a machine with Muse writes the cc-candybar Muse plugin\nbeside the staged runtime, then installs and approves it. Its hook runs the\nstaged entry's `feed muse --for $PPID`, so every Muse session, started any\nway, is fed. A muse command that fails is said and fails the exit, and the\nrest of the install stands.\n"
+        },
+        {
+          "sha": "cd2104bf1e57eade47d85115475b17f96144fd2d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T17:21:05-07:00",
+          "message": "feat(feeder): a feeder candybar ships starts for its agent's process, holds one lease, and ends once nothing is live\n\nThe agent's definition names the subcommand of the feeder candybar ships\nfor it. `cc-candybar feed <agent> --for <pid>` and every launch start it\ndetached from the installed bundle, without any variable that names one\nsession. The newest start takes the lease; a feeder ends before its next\npass once the lease names another, when its bundle changes, or when no\nsession is live and no agent it was started for runs. Its log is its own,\nrotated as the daemon's is.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1181",
       "ref": "refs/pull/1181/merge",
       "sha": "a464702cc973a980ce719353f1577ccddf13bb13",
