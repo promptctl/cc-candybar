@@ -21,8 +21,10 @@ import type { DaemonLogger } from "../utils/logger.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import {
   type EffectiveGlobals,
+  declaredLane,
   resolveEffectiveGlobals,
 } from "../config/effective-globals.js";
+import { declaredRenderer, type DeclaredLane } from "../config/lanes.js";
 import type { ValidatedConfig } from "../config/dsl-types.js";
 import type { ViewSource } from "../dsl/view-source.js";
 import {
@@ -39,6 +41,7 @@ import {
 } from "./render-cache.js";
 import {
   composePayload,
+  statuslineShown,
   type ComposeInputs,
   type DrawInputs,
   type ViewPayload,
@@ -80,6 +83,18 @@ export interface SessionSource extends ViewSource {
   // was not composed from.
   readonly hints: () => ComposeInputs["hints"];
   readonly sighting: () => ComposeInputs["sighting"];
+  // The lane these globals declare for the session, by whether its agent
+  // shows its statusline: a fact of the session's agent, which changes only
+  // when another agent resumes the session, so what declares the lane by it
+  // is not woken by every request.
+  readonly declaredLaneOf: (
+    effective: Parameters<typeof declaredLane>[0],
+  ) => DeclaredLane;
+  // [LAW:one-source-of-truth] The lane the session's bar is drawn on, by the
+  // whole bar's renderer and its agent's statusline: what its draw selects
+  // its renderer by, the host runs, and its payload names as
+  // `displays.declaredRenderer`, whatever level the view draws.
+  readonly declaredLane: () => DeclaredLane;
   // Why the host's last stamp of the session failed, or null when it held:
   // while it is set the bar is drawn from the last document that stamped,
   // and says so.
@@ -165,12 +180,21 @@ export function sessionSource(
         };
       },
     );
+    const statusline = store.derive("session.statuslineShown", "computed", () =>
+      statuslineShown(compose.read().sighting),
+    );
+    const declaredLaneOf = (effective: Parameters<typeof declaredLane>[0]) =>
+      declaredLane(effective, statusline.read());
+    const declared = store.derive("session.declaredLane", "computed", () =>
+      declaredLaneOf(wholeEffective.read()),
+    );
     const draw = store.derive(
       "session.draw",
       "computed",
       (): DrawInputs => ({
         sources: [...state.sources.keys()],
         effective: settings.read().globals,
+        declaredRenderer: declaredRenderer(declared.read()),
         configFacts: {
           ...settingCounts(
             whole().config,
@@ -212,6 +236,8 @@ export function sessionSource(
       env: (name) => ownValue(document().env, name) ?? UNREAD_ENV,
       hints: () => compose.read().hints,
       sighting: () => compose.read().sighting,
+      declaredLaneOf,
+      declaredLane: () => declared.read(),
       failure: () => document().stampFailure,
       selections: () => draw.read().effective,
     };

@@ -19,6 +19,7 @@ import {
 } from "./sample-session";
 import { sessionIdOf } from "../../../src/daemon/foundations/session-id";
 import { checkedHook } from "../hook-data";
+import { declaredRendererOf } from "./payload-owners";
 import {
   composePayload,
   instantFacts,
@@ -65,12 +66,13 @@ export function samplePayload(
     at,
     NO_DISPLAY_ISSUES,
   );
+  const hook = checkedHook(
+    sampleHook(at, SAMPLE_SESSION, `${SAMPLE_HOME}/code/cc-candybar`),
+  );
   const { term: _term, ...payload } = composePayload(
     document,
     {
-      ...checkedHook(
-        sampleHook(at, SAMPLE_SESSION, `${SAMPLE_HOME}/code/cc-candybar`),
-      ),
+      ...hook,
       location: {
         main: `${SAMPLE_HOME}/code/cc-candybar`,
         worktree: "",
@@ -83,6 +85,7 @@ export function samplePayload(
     {
       sources: Object.keys(document.sources),
       effective,
+      declaredRenderer: declaredRendererOf(effective, hook.sighting),
       configFacts: {
         unsaved: 1,
         picked: 1,

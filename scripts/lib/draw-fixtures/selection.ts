@@ -32,11 +32,12 @@ export type RenderSelection = Omit<
   } & EffectiveGlobals;
 
 // [LAW:one-source-of-truth] The draw's selection for a fixture's. A fixture's
-// session is followed by no lane, so the renderer drawing it is the one
-// `drawingRenderer` names for a session no lane follows; and one holding no
-// effect memory draws with a fresh one, the effect's calm first frame.
+// session is a Claude Code session, whose statusline is shown, followed by no
+// lane, so the renderer drawing it is the one `drawingRenderer` names for a
+// session no lane follows; and one holding no effect memory draws with a
+// fresh one, the effect's calm first frame.
 export function drawnSelection(selection: RenderSelection): DrawSelection {
-  const drawnBy = selection.drawingRenderer ?? drawingRenderer(declaredLane(selection), new Set());
+  const drawnBy = selection.drawingRenderer ?? drawingRenderer(declaredLane(selection, true), new Set());
   return {
     display: {},
     ...drawnGlobals(selection, drawnBy),

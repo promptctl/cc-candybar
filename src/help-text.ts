@@ -22,10 +22,20 @@ import {
   rendererDescription,
   RENDERER_SETTING,
   rendererOf,
+  OFF_STATUSLINE,
   type Renderer,
 } from "./config/lanes";
 import { SETTINGS } from "./config/setting-projections";
 
+// [LAW:one-source-of-truth] What a session whose agent shows no statusline
+// draws on, said from the renderer table's `onStatusline` column.
+const ON_STATUSLINE = new Intl.ListFormat("en").format(
+  RENDERER_NAMES.filter((name) => RENDERERS[name].onStatusline).map(
+    (name) => RENDERERS[name].label,
+  ),
+);
+const STATUSLINE_DRAWN = `${ON_STATUSLINE} draw on the agent's own statusline.
+  A session whose agent shows none, as one a feeder relays, draws on the ${RENDERERS[OFF_STATUSLINE].label}.`;
 // [LAW:one-source-of-truth] Where the renderer is chosen, as the menu draws it.
 const RENDERER_PLACE = `${settingMenuPath(RENDERER_SETTING)} › ${SETTINGS[RENDERER_SETTING].label}`;
 
@@ -128,6 +138,7 @@ ${RENDERER_NAMES.map((name) => `  ${name.padEnd(8)}${rendererLine(name)}`).join(
 ${RENDERER_NAMES.filter((name) => RENDERERS[name].needs !== "")
   .map((name) => `    ${RENDERERS[name].label} needs ${RENDERERS[name].needs}`)
   .join("\n")}
+  ${STATUSLINE_DRAWN}
 
 Subcommands:
   ${RENDERER_NAMES.join("|").padEnd(25)}Set the renderer of the Claude Code or Antigravity CLI

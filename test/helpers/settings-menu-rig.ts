@@ -28,7 +28,10 @@ import {
   renderOptionsOf,
   type PayloadDisplays,
 } from "../../src/renderer/render-payload";
-import { resolveEffectiveGlobals } from "../../src/config/effective-globals";
+import {
+  declaredLane,
+  resolveEffectiveGlobals,
+} from "../../src/config/effective-globals";
 import type { VerbContext } from "../../src/renderer/verbs";
 import { settingCounts } from "../../src/renderer/setting-drafts";
 import {
@@ -46,6 +49,7 @@ import type { ValidatedConfig } from "../../src/config/dsl-types";
 import { instantOf, type Instant } from "../../src/utils/instant";
 import {
   UNFOLLOWED_FEEDS,
+  declaredRenderer,
   type Drawing,
   type LaneFeeds,
 } from "../../src/config/lanes";
@@ -79,6 +83,13 @@ export const PINNING_PRESET_NAMED = `{
 // same two facts a real render leaves behind for a real click. Without one the
 // rig records a plain render origin, since every click resolves its config
 // from the session's last render.
+// What a test says of the session's displays: the host's observations and
+// the attach launcher's, without what the rig derives (statusline, renderer).
+export type RigDisplays = Omit<
+  PayloadDisplays,
+  "statusline" | "declaredRenderer"
+>;
+
 export function settingsMenuRig(
   source: string,
   durable?: DurableConfig,
@@ -101,8 +112,12 @@ export function settingsMenuRig(
   // none — the `candybarBin` input every render's payload carries.
   candybarBin: string;
   // What the host observes of the session's displays — the `displays`
-  // every render's payload carries.
-  displays: PayloadDisplays;
+  // every render's payload carries, beside what the rig derives of the
+  // session's agent.
+  displays: RigDisplays;
+  // Whether the session's agent shows its statusline: true for an agent
+  // that spawns its statusline client, false for a feeder's.
+  statusline: boolean;
 } {
   const sessionState = new SessionState();
   durable?.write(source);
@@ -137,7 +152,8 @@ export function settingsMenuRig(
   const entry = load(source);
   let tmuxPane = "";
   let candybarBin = "";
-  let displays: PayloadDisplays = { ...NO_DISPLAY_ISSUES, attached: false };
+  let displays: RigDisplays = { ...NO_DISPLAY_ISSUES, attached: false };
+  let statusline = true;
   const logs: string[] = [];
   const reloads: { text: string; picks: Record<string, string | null> }[] = [];
   const ctx: VerbContext = verbContextWith(
@@ -171,8 +187,14 @@ export function settingsMenuRig(
     get displays() {
       return displays;
     },
-    set displays(facts: PayloadDisplays) {
+    set displays(facts: RigDisplays) {
       displays = facts;
+    },
+    get statusline() {
+      return statusline;
+    },
+    set statusline(shown: boolean) {
+      statusline = shown;
     },
     set tmuxPane(pane: string) {
       tmuxPane = pane;
@@ -238,7 +260,16 @@ export function settingsMenuRig(
           feeds,
           tmux: { pane: tmuxPane },
           candybarBin,
-          displays,
+          // The daemon composes these from the session's agent and the lane
+          // its whole bar declares (session-source.ts), by the same functions:
+          // the rig's config is one level, so its globals are the whole bar's.
+          displays: {
+            ...displays,
+            statusline,
+            declaredRenderer: declaredRenderer(
+              declaredLane(effective, statusline),
+            ),
+          } satisfies PayloadDisplays,
           // What the daemon sets beside the payload (draw-bar.ts).
           drawing,
         },

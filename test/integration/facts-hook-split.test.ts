@@ -36,6 +36,7 @@ import { hostOf } from "../../scripts/lib/host";
 import {
   absentOwners,
   readTranscriptLanes,
+  declaredRendererOf,
   type FixtureOwners,
   withTranscriptLanes,
 } from "../../scripts/lib/draw-fixtures/payload-owners";
@@ -189,7 +190,7 @@ test("two hooks that differ only in their instantaneous fields read one document
         hints: inputs.hints,
         home: inputs.deps.home,
       },
-      DRAW,
+      { ...DRAW, declaredRenderer: declaredRendererOf(DRAW.effective, inputs.sighting) },
     );
   const first = payloadOf(one);
   const second = payloadOf(two);

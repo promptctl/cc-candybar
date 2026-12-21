@@ -4,12 +4,13 @@ import { linksOf } from "../../src/click/read";
 import { linkUrls } from "../helpers/frame";
 import { durableConfig } from "../helpers/durable-config";
 import { POLLED } from "../../src/config/settings-menu";
-import type { PayloadDisplays } from "../../src/renderer/render-payload";
+import { SETTINGS } from "../../src/config/setting-projections";
 import { effectsOf } from "../helpers/click";
 import { instantOf } from "../../src/utils/instant";
 import {
   RENDERERS,
   RENDERER_NAMES,
+  RENDERER_SETTING,
   MOVING_FPS,
   type Renderer,
   UNFOLLOWED_FEEDS,
@@ -25,6 +26,7 @@ import {
   TWO_SEGMENT_ROOT,
   settingsMenuRig as rig,
   showTab,
+  type RigDisplays,
   writesTo,
 } from "../helpers/settings-menu-rig";
 
@@ -32,11 +34,16 @@ import {
 describe("the renderer", () => {
   // The settings menu open on 🎨 look with the renderer's list open.
   const openRenderer = async (
-    facts: { tmuxPane?: string; displays?: PayloadDisplays } = {},
+    facts: {
+      tmuxPane?: string;
+      displays?: RigDisplays;
+      statusline?: boolean;
+    } = {},
   ) => {
     const r = rig(TWO_SEGMENT_ROOT);
     r.tmuxPane = facts.tmuxPane ?? "";
     r.displays = facts.displays ?? { ...NO_DISPLAY_ISSUES, attached: false };
+    r.statusline = facts.statusline ?? true;
     await r.click(writesTo(r.config, r.render(), "candybar.menu")[0]!);
     await showTab(r, "look");
     const opener = linksOf(r.render()).find((l) =>
@@ -139,6 +146,50 @@ describe("the renderer", () => {
       for (const name of ["juiced", "tmux", "web"] as const)
         expect(linkOf(frame, name)).toBeUndefined();
       expect(linkOf(frame, "native")).toBeDefined();
+    } finally {
+      r.dispose();
+    }
+  });
+
+  // The renderer's session key, which every pick and the ↺ write.
+  const RENDERER_KEY = SETTINGS[RENDERER_SETTING].sessionKey;
+
+  test("for an agent that shows no statusline, no click chooses a renderer, the control says why, and the readout follows the pane", async () => {
+    // Everything a renderer can ask of a session is there but the statusline.
+    const { r } = await openRenderer({ ...EVERYWHERE, statusline: false });
+    try {
+      const frame = r.render();
+      // The setting is shared with every other agent's sessions and decides
+      // nothing here, so nothing on the menu, open or closed, writes it.
+      expect(writesTo(r.config, frame, RENDERER_KEY)).toEqual([]);
+      for (const name of RENDERER_NAMES)
+        expect(linkOf(frame, name)).toBeUndefined();
+      expect(textOf(frame)).toContain(
+        "this session's agent shows no statusline, so it draws on the tmux pane",
+      );
+      // The setting still prefers the native statusline, and the bar's lane
+      // is the tmux pane's, which no subscriber follows yet.
+      expect(textOf(frame)).toContain("no subscriber");
+    } finally {
+      r.dispose();
+    }
+  });
+
+  test("for an agent that shows its statusline, the renderer is chosen by a click and the control gives no reason", async () => {
+    const { r } = await openRenderer(EVERYWHERE);
+    try {
+      const frame = r.render();
+      expect(writesTo(r.config, frame, RENDERER_KEY)).not.toEqual([]);
+      expect(textOf(frame)).not.toContain("shows no statusline");
+    } finally {
+      r.dispose();
+    }
+  });
+
+  test("for an agent that shows its statusline, the native statusline has no lane to read out", async () => {
+    const { r } = await openRenderer(EVERYWHERE);
+    try {
+      expect(textOf(r.render())).not.toContain("no subscriber");
     } finally {
       r.dispose();
     }

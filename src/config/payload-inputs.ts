@@ -18,7 +18,9 @@ import {
   NEEDS_LAUNCH,
   NEEDS_TMUX,
   RELAUNCH_PID_VAR,
+  DECLARED_RENDERER_VAR,
   SLASH_UNAVAILABLE,
+  STATUSLINE_SHOWN_VAR,
   UNFOLLOWED,
   type Drawing,
   type LaneFeed,
@@ -269,6 +271,20 @@ export const PAYLOAD_INPUTS: Readonly<Record<string, VariableDecl>> = {
     kind: "input",
     path: "displays.windowIssue",
     default: "",
+  },
+  // Whether the session's agent shows its statusline, and the renderer the
+  // session draws on: its setting's, or the one drawing off a statusline its
+  // agent does not show (drawableRenderer).
+  [STATUSLINE_SHOWN_VAR]: {
+    kind: "input",
+    path: STATUSLINE_SHOWN_VAR,
+    type: "boolean",
+    default: true,
+  },
+  [DECLARED_RENDERER_VAR]: {
+    kind: "input",
+    path: DECLARED_RENDERER_VAR,
+    default: LANELESS,
   },
 
   // Claude Code's auto-compact window as its `/autocompact` last wrote it

@@ -40,7 +40,8 @@ import {
 describe("a level view", () => {
   // The user's file and, handed in over it, a project file that chooses the
   // engine and says its own words: a bar a view at the user level draws
-  // differently, followed by a feed.
+  // differently, followed by a feed. The user's words name the renderer the
+  // payload says the session draws on.
   async function levelBar(verbs?: RendererVerbs) {
     const t = renderer(verbs);
     const context = checked(undefined, "level.json5");
@@ -48,7 +49,9 @@ describe("a level view", () => {
       path.join(dir, "level.json5"),
       JSON.stringify({
         globals: { menuTimeout: 15 },
-        segments: { said: { template: "USER-SAYS" } },
+        segments: {
+          said: { template: "USER-SAYS on {{ .displays.declaredRenderer }}" },
+        },
         root: { h: ["said", ...ASKER_GROUPS] },
       }),
     );
@@ -106,8 +109,9 @@ describe("a level view", () => {
 
   // The project's file hands the bar to a tmux pane, and the session follows
   // that pane. A view at the user level leaves the project's file out, but the
-  // pane still draws the bar, so the statusline still says where it went, and
-  // offers no reset the project's pin would undo.
+  // pane still draws the bar, so the statusline still says where it went,
+  // offers no reset the project's pin would undo, and the payload names the
+  // pane's renderer.
   test("a level view hands the bar to the lane the whole bar chooses, and says what a reset leaves", async () => {
     const t = await levelBar();
     const { r } = t;
@@ -177,7 +181,7 @@ describe("a level view", () => {
       }),
     );
     const atUser = await dueFrame(t.r, 2);
-    expect(textOf(parseFrame(atUser.bar))).toContain("USER-SAYS");
+    expect(textOf(parseFrame(atUser.bar))).toContain("USER-SAYS on tmux");
     expect(handoffText(atUser)).toBe(handoffText(whole));
   });
 
