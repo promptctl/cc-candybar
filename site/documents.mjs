@@ -24,6 +24,7 @@ const sources = [
   ...guides.map(({ file }) => file),
   "CONTRIBUTORS.md",
   "docs/design/host-and-renderer.md",
+  "docs/webkit-poll-latency.md",
   "docs/design/gather-and-renderer.md",
   "docs/design/goals.md",
   "docs/design/inventory/renderer-state.md",

@@ -2,6 +2,8 @@
 // and retires each unplaced attachment and carries each opaque line.
 /** @type {Map<string, () => void>} */
 const reportFor = new Map();
+/** @type {() => void} */
+let finishCall;
 /** @type {(line: string) => void} */
 const send = window.bindRenderer({
   line(text) {
@@ -11,6 +13,14 @@ const send = window.bindRenderer({
       void link.postMessage(text);
     }
     send(text);
+    // [LAW:behavior-not-structure] WebKit can hold a call's completion
+    // after its reply reaches the host. Only the next line releases it.
+    if (text === "hold completion")
+      return new Promise((resolve) => {
+        finishCall = () => resolve(undefined);
+      });
+    if (text === "release completion") finishCall();
+    return undefined;
   },
   measure(source, tell) {
     tell({ ...source, kind: "contentHeight", rows: 1 });

@@ -1,54 +1,67 @@
 import { createTmuxSourceEdges } from "../../src/daemon/tmux-source-edge";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
-import type { Launcher } from "../../src/proc/launcher";
+import type { LaunchResult } from "../../src/proc/launcher";
+import { heldClock } from "../helpers/held-clock";
 
-// A ps listing for one pane tty: the pane's root shell (pid 100, foreground
-// group 100) and the agent process (pid 200) in the same group.
-const LISTING = [
+const pane = { pid: 100, tty: "/dev/ttys001" };
+const claim = { sid: sessionIdOf("muse-session"), pid: 200 };
+const listing = [
   "100 1 100 100 ttys001 Mon Dec  9 14:00:00 2026",
   "200 100 100 100 ttys001 Mon Dec  9 14:00:01 2026",
 ].join("\n");
+const read = (stdout: string): LaunchResult => ({
+  ok: true,
+  stdout,
+  stderr: "",
+  exitCode: 0,
+});
 
-const launcher = {
-  launch: async () => ({
-    ok: true as const,
-    stdout: LISTING,
-    stderr: "",
-    exitCode: 0,
-    signal: null,
-  }),
-} as unknown as Pick<Launcher, "launch">;
+test("nearby checks share one read and decide each pane and claim independently", async () => {
+  const clock = heldClock(new Date(0));
+  const crowded = Array.from(
+    { length: 129 },
+    (_, i) => `${500 + i} 500 500 500 ttys002 Mon Dec  9 14:00:01 2026`,
+  );
+  const launch = jest.fn(async () => read([listing, ...crowded].join("\n")));
+  const edges = createTmuxSourceEdges({ launch, clock });
+  const present = edges.inspect(pane, [claim]);
+  clock.advance(30);
+  const outside = edges.inspect(pane, [{ ...claim, pid: 999 }]);
+  const missing = edges.inspect({ ...pane, tty: "/dev/ttys009" }, [claim]);
+  const full = edges.inspect({ pid: 500, tty: "/dev/ttys002" }, [claim]);
+  clock.advance(75);
+  expect(await present).toEqual({ kind: "confirmed", sid: claim.sid });
+  expect((await outside).kind).toBe("unknown");
+  expect(await missing).toEqual({
+    kind: "unknown",
+    reason: "source pane root has no matching foreground tty",
+  });
+  expect(await full).toEqual({
+    kind: "unknown",
+    reason: "too many processes on the source tty",
+  });
+  expect(launch).toHaveBeenCalledTimes(1);
+});
 
-describe("a reported pid claim", () => {
-  it("confirms the session whose process stands in the pane foreground", async () => {
-    const edges = createTmuxSourceEdges(launcher);
-    const proof = await edges.inspect({ pid: 100, tty: "/dev/ttys001" }, [
-      { sid: sessionIdOf("muse-session"), pid: 200 },
-    ]);
-    expect(proof).toEqual({
-      kind: "confirmed",
-      sid: sessionIdOf("muse-session"),
+test("a later verification gets a fresh foreground even while the old read is pending", async () => {
+  const clock = heldClock(new Date(0));
+  // [LAW:behavior-not-structure] The process changes foreground after
+  // ps has started and before its old listing reaches the caller.
+  const started = Promise.withResolvers<void>();
+  const first = Promise.withResolvers<LaunchResult>();
+  const launch = jest
+    .fn(async () => read(listing.replace("200 100 100", "200 100 200")))
+    .mockImplementationOnce(() => {
+      started.resolve();
+      return first.promise;
     });
-  });
-
-  it("does not confirm a pid outside the pane foreground", async () => {
-    const edges = createTmuxSourceEdges(launcher);
-    const proof = await edges.inspect({ pid: 100, tty: "/dev/ttys001" }, [
-      { sid: sessionIdOf("muse-session"), pid: 999 },
-    ]);
-    expect(proof.kind).not.toBe("confirmed");
-  });
-
-  // A caller tells the person why a pane was not confirmed, so a pane the
-  // listing cannot place answers with its cause rather than rejecting.
-  it("answers a pane whose root is not on the listed tty as unknown, with the cause", async () => {
-    const edges = createTmuxSourceEdges(launcher);
-    const proof = await edges.inspect({ pid: 100, tty: "/dev/ttys009" }, [
-      { sid: sessionIdOf("muse-session"), pid: 200 },
-    ]);
-    expect(proof).toEqual({
-      kind: "unknown",
-      reason: "source pane root has no matching foreground tty",
-    });
-  });
+  const edges = createTmuxSourceEdges({ launch, clock });
+  const before = edges.inspect(pane, [claim]);
+  clock.advance(75);
+  await started.promise;
+  const after = edges.inspect(pane, [claim]);
+  clock.advance(75);
+  first.resolve(read(listing));
+  expect(await before).toEqual({ kind: "confirmed", sid: claim.sid });
+  expect((await after).kind).toBe("unknown");
 });
