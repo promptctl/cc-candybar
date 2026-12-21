@@ -1,4 +1,3 @@
-import type { PollTrace } from "./poll-misses.js";
 // A render request answered by its renderer: the host delivers the session's
 // context, then the request's one draw, performs the effects that draw's turn
 // returned, and answers the client with the one frame presented for it, in the
@@ -30,6 +29,8 @@ import type { FrameSeen } from "./foundations/sightings";
 import type { Collector } from "./collector.js";
 import type { SessionEnvironment } from "./foundations/session-env.js";
 import type { SessionId } from "./foundations/session-id.js";
+import type { PollFrame } from "./poll-frames.js";
+import type { PollTrace } from "./poll-misses.js";
 import type { HeardPresent } from "./heard-frames.js";
 import type { HostTurn, Made, RendererHost } from "./renderer-host.js";
 import { noteFacts, type RequestFacts } from "./foundations/request-event.js";
@@ -372,6 +373,18 @@ export async function answerStatusline(
     };
     let ending: Ending;
     try {
+      // [LAW:effects-at-boundaries] The collector has seen even a hit. A
+      // confirmed frame owes no second renderer receipt. Its events are
+      // still acknowledged only if this client takes the answer.
+      if (arrival.kind === "known" && !closing.aborted && !abandoned()) {
+        const cached = host.reuse(req, collector.documentOf(session), poll);
+        if (cached) {
+          noteFacts(facts, { sid: session, renderer: host.name, cached: "Y" });
+          return encode(cached, (reason) => {
+            if (reason === null) cached.taken();
+          });
+        }
+      }
       // [LAW:no-ambient-temporal-coupling] The host owns the order: the
       // session's context goes first, and its output's subscriptions reach the
       // collector as the turn answers, so the draw covers every run the view
@@ -475,9 +488,16 @@ export async function answerStatusline(
         failureOf(new Error(`presented no statusline frame for request ${id}`)),
         stated,
       );
-    const done = (present: HeardPresent, reason: string | null): void =>
-      settle(ending.turn, present, reason);
-    const presented = ending.answer;
+    return encode(ending.answer, (reason) =>
+      settle(ending.turn, ending.answer, reason),
+    );
+  }
+
+  function encode(
+    presented: PollFrame,
+    done: (reason: string | null) => void,
+  ): StatuslineAnswer {
+    const stated = { session, checkoutError, trouble: presented.trouble };
     const encodeFrom = clock.monotonic();
     let resp: Response;
     try {
@@ -491,7 +511,7 @@ export async function answerStatusline(
       );
     } catch (e) {
       const failure = failureOf(e);
-      done(presented, `encoding its frame threw: ${failure.message}`);
+      done(`encoding its frame threw: ${failure.message}`);
       return failed(host, failure, stated, "its frame could not be encoded: ");
     }
     // [LAW:nothing-unseen] The bytes' share of the draw's time, beside
@@ -504,10 +524,9 @@ export async function answerStatusline(
       // [LAW:single-enforcer] Clean is a frame drawn with nothing pending: one
       // that still draws a value pending is no plain render.
       clean: presented.frame.pending.length === 0,
-      stated: { session, checkoutError, trouble: presented.trouble },
+      stated,
       settled: (delivery) =>
         done(
-          presented,
           delivery.kind === "taken"
             ? null
             : `the client did not take the answer: ${delivery.lost}`,

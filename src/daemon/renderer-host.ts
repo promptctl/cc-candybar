@@ -101,6 +101,10 @@ import {
   type InputKind,
   type PollTrace,
 } from "./poll-misses.js";
+import { isPollFact } from "../renderer-interface/poll-validity.js";
+import { PollFrames, type PollFrame } from "./poll-frames.js";
+import type { WorldState } from "../facts/world-state.js";
+import type { CheckedRenderRequest } from "../renderer-interface/request-context.js";
 import { RendererWake } from "./renderer-wake.js";
 import { isEnvironmentOutput } from "./environment-output.js";
 import { originKey, type RenderOrigin } from "../config-hint.js";
@@ -213,6 +217,12 @@ export interface HostWorld {
 }
 
 export interface RendererHost {
+  forgetPolls(session: SessionId | null): void;
+  reuse(
+    req: CheckedRenderRequest,
+    world: WorldState,
+    poll?: PollTrace,
+  ): (PollFrame & { taken(): void }) | undefined;
   readonly name: RendererName;
   // [LAW:no-ambient-temporal-coupling] Begin or end a recording between
   // complete turns. Replacing the worker here cannot interrupt a draw.
@@ -467,6 +477,7 @@ export function rendererHost(
   // when: its answer, its changes landing and their `effect-done` turns.
   let holder: { input: string; readonly since: Monotonic } | null = null;
   const history = new MailboxHistory(name);
+  const polls = new PollFrames();
   // [LAW:one-source-of-truth] A due observes the sessions of admitted clicks
   // whose slots have yet to land. Outliving effects do not keep a menu busy.
   const pendingClicks = new Map<SessionId, { count: number }>();
@@ -647,9 +658,11 @@ export function rendererHost(
       let sentAt: Monotonic;
       try {
         if (session !== null) release = collector.referenceSession(session);
+        polls.sending(input, session);
         sentAt = clock.monotonic();
         answered = await renderer.answer(input);
       } catch (thrown) {
+        polls.forget(null);
         recordTaken("session release", release);
         // [LAW:one-source-of-truth] No renderer answered, so none is counted
         // as holding what this input handed.
@@ -666,6 +679,7 @@ export function rendererHost(
         clock.monotonic(),
       );
       let output = heardOutput(answered);
+      polls.answered(input, output);
       recordDiagnostics(output.diagnostics);
       if (isCommand(input.event)) {
         if (output.kind === "answered") requireReply(input.event, output.reply);
@@ -1345,7 +1359,7 @@ export function rendererHost(
     ];
     switch (delivered.kind) {
       case "answered":
-        if (delivered.record.length > 0)
+        if (delivered.record.some((field) => !isPollFact(field)))
           log("info", eventLine("turn", [...head, ...delivered.record]));
         return;
       case "threw":
@@ -1524,6 +1538,7 @@ export function rendererHost(
     // [LAW:nothing-unseen] One recorder takes every turn the click's slot
     // runs; no other input's event reads stages, so a tick that draws pays no
     // clock reads for them.
+    polls.forget(session);
     const { stager, stages } = stagerOver(clock, recordTaken);
     const { turn } = await taken(make, {
       kind: "click",
@@ -1551,6 +1566,7 @@ export function rendererHost(
     make: () => Made,
     about: TurnRecord,
   ): Promise<Delivered> => {
+    if (kind === "config" || kind === "viewers") polls.forget(null);
     const { event, turn } = await recorded(kind, "last", make, about);
     faultOnBars(event, turn);
     return deliveredOf(turn);
@@ -1600,6 +1616,7 @@ export function rendererHost(
     return turn.reply as ReplyTo<C["kind"]>;
   };
   const moved = (origins: readonly RenderOrigin[]): void => {
+    if (origins.length) polls.forget(null);
     for (const origin of origins)
       unawaited("config", () =>
         deliver("config", configMade(origin), [["why", "config-moved"]]),
@@ -1651,8 +1668,20 @@ export function rendererHost(
   });
   return {
     name,
+    forgetPolls: (session) => polls.forget(session),
+    reuse: (req, document, poll) => {
+      poll?.waiting(history);
+      const frame = polls.current(req, document, readingsAt(clock));
+      return (
+        frame && {
+          ...frame,
+          taken: () => world.acknowledgeDisplayed(frame.displayedEvents),
+        }
+      );
+    },
     recordingBoundary: (operation) =>
       inMailbox("recording", async (_queued, holds) => {
+        polls.forget(null);
         holds("recording");
         return operation();
       }),

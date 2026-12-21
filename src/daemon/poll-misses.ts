@@ -30,7 +30,7 @@ export class MailboxHistory {
   private readonly queue = new Set<{ kind: InputKind }>();
   private readonly turns: Turn[] = [];
   private sequence = 0;
-  private readonly stack: { turn: Turn; nestedMs: number }[] = [];
+  private readonly stack: Array<{ turn: Turn; nestedMs: number }> = [];
 
   constructor(readonly renderer: RendererName) {}
 

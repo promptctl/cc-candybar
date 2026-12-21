@@ -689,6 +689,60 @@ describe("a connection to a daemon built in this worker", () => {
     ]);
   });
 
+  test("a confirmed session answers past another session's blocked renderer turn", async () => {
+    const clock = heldClock(new Date(), reportingClock);
+    const calls: string[] = [];
+    let release = (): void => {};
+    let entered = (): void => {};
+    const blocked = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const renderer = inProcessRenderer((real) => {
+      const gate = holdable(real);
+      return hearingEvents(gate.renderer, ({ event }) => {
+        calls.push(event.kind);
+        if (
+          event.kind === "request" &&
+          event.context.sighting.sessionId === "busy"
+        ) {
+          release = gate.hold();
+          entered();
+        }
+      });
+    });
+    const running = startDaemon(process.env, { clock, renderer });
+    started = running;
+    await answeredBy(running, clock, "idle");
+    await clock.settle(LOADS_MS);
+    const visible = drawn(await answeredBy(running, clock, "idle"));
+    await clock.settle(0);
+    const busy = answeredBy(running, clock, "busy");
+    await blocked;
+    calls.length = 0;
+    let answer: string | undefined;
+    const poll = answeredBy(running, clock, "idle").then((reply) => {
+      answer = drawn(reply);
+    });
+    try {
+      // [LAW:verifiable-goals] Drain runnable work with the gate still shut.
+      await clock.settle(1);
+      expect(answer).toEqual(visible);
+      expect(calls).toEqual([]);
+    } finally {
+      release();
+      await Promise.all([busy, poll]);
+    }
+    const changed = await running.daemon.reply(
+      renderRequest("idle", clock.now() + 2_000, 42),
+      () => false,
+      running.daemon.stats.accept(),
+      () => false,
+    );
+    changed.settled(TAKEN);
+    expect(drawn(changed.resp)).toContain("42");
+    expect(calls).toContain("request");
+  });
+
   // [LAW:verifiable-goals] Hold a real render at the renderer boundary so the
   // connection's backstop can win without blocking the process or waiting.
   // The held render is the session's second, which would have gone plainly

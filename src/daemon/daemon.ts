@@ -1231,12 +1231,14 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     runtime: RendererRuntime,
     session: SessionId,
     about: TurnRecord,
-  ) =>
-    runtime.renderer.deliver(
+  ) => {
+    runtime.renderer.forgetPolls(session);
+    return runtime.renderer.deliver(
       "retire",
       () => ({ kind: "event", event: { kind: "retire", session } }),
       about,
     );
+  };
 
   function prepareRenderer(
     name: RendererName,
@@ -1411,6 +1413,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         }
       },
       ended: (event) => {
+        renderer.forgetPolls(null);
         // [LAW:types-are-the-program] A later exit can have the same text and
         // instant as an earlier one, even as an old reply is still writing.
         frameFeeds.unavailable(
@@ -1514,6 +1517,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     // turns.
     stores.connect({
       configured: (session, text) => {
+        renderer.forgetPolls(session);
         // A session-local selection is also a binding input. Its next probe
         // reloads the committed files even when the owner is unavailable.
         const probe = bindingProbes.get(session);
@@ -1532,15 +1536,19 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           ),
         );
       },
-      removed: (session) =>
-        void renderer.deliver(
-          "session-removed",
-          () => ({
-            kind: "event",
-            event: { kind: "session-removed", session },
-          }),
-          [["why", "session-removed"]],
-        ),
+      removed: (session) => {
+        renderer.forgetPolls(session);
+        clock.detach(`renderer ${name} session removed`, () =>
+          renderer.deliver(
+            "session-removed",
+            () => ({
+              kind: "event",
+              event: { kind: "session-removed", session },
+            }),
+            [["why", "session-removed"]],
+          ),
+        );
+      },
     });
     return { bundleName, engine, reported, entry, stores, link, renderer };
   };
