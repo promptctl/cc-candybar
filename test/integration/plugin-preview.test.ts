@@ -118,9 +118,16 @@ test("a cold retry shares its payload and each compared config gets its own sess
   }, "");
 });
 
+// The client writes its backup statusline above the line that says it is
+// waiting, so the preview reads that line wherever the answer ends.
+const BACKUP = "project · Model · 42% context used\n";
+const WAITING = planOutcome({ kind: "transient", cause: "unreachable", message: "" }, undefined, 120).output;
+const BUSY = planOutcome({ kind: "busy", phase: "backstop", message: "" }, "/state", 120).output;
+
 test.each([
-  ["waiting", planOutcome({ kind: "transient", cause: "unreachable", message: "" }, undefined, 120).output],
-  ["busy", planOutcome({ kind: "busy", phase: "backstop", message: "" }, "/state", 120).output],
+  ["waiting", `${BACKUP}${WAITING}`],
+  ["busy", `${BACKUP}${BUSY}`],
+  ["waiting with no backup row", WAITING],
 ])("the preview waits for the requested bar after a %s response", (_, feedback) => {
   withPreview((run) => {
     const result = run([`--config-only=${FILE}`]);

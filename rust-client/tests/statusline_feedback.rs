@@ -35,6 +35,12 @@ impl Client {
         self.home.join(".cache/cc-candybar/last-render/feedback")
     }
 
+    // The backup statusline of this client's hook, which names only its
+    // directory: the row a tick with no frame draws above its failure's line.
+    fn backup(&self) -> String {
+        format!("{}\n", self.home.file_name().unwrap().to_str().unwrap())
+    }
+
     fn state(&self) -> PathBuf {
         self.home.join(".local/state/cc-candybar")
     }
@@ -148,7 +154,10 @@ fn timeout() -> Option<Value> {
 fn absent_daemon_uses_one_waiting_line_until_a_good_frame_is_available() {
     let client = Client::new();
     client.install();
-    assert_eq!(client.tick(None, None), WAIT);
+    assert_eq!(
+        client.tick(None, None),
+        format!("{}{WAIT}", client.backup())
+    );
     assert!(!client.cache().exists());
     assert_eq!(
         fs::read_to_string(client.state().join("spawn.backoff")).unwrap(),
@@ -171,7 +180,10 @@ fn a_cold_host_starts_from_the_recorded_bundle() {
     let client = Client::new();
     let bundle = client.install();
     let log = client.node_that_records_its_arguments();
-    assert_eq!(client.tick(None, None), WAIT);
+    assert_eq!(
+        client.tick(None, None),
+        format!("{}{WAIT}", client.backup())
+    );
 
     // node runs detached, after the client has exited: wait for the line it
     // wrote. The file exists before its line does, so a read of the file alone
@@ -198,6 +210,7 @@ fn with_no_record_the_bar_names_the_install_and_nothing_is_started() {
     let client = Client::new();
     let log = client.node_that_records_its_arguments();
     let shown = client.tick(None, None);
+    assert!(shown.starts_with(&client.backup()), "{shown:?}");
     assert!(shown.contains("no host bundle recorded — run: cc-candybar install"));
     assert!(!shown.contains("waiting for daemon"));
     // A spawn records its attempt before it forks.
@@ -208,15 +221,22 @@ fn with_no_record_the_bar_names_the_install_and_nothing_is_started() {
 #[test]
 fn timeouts_show_a_copyable_hint_and_keep_only_successful_frames() {
     let client = Client::new();
-    assert_eq!(client.tick(timeout(), None), DEFAULT_TIMEOUT);
-    assert_eq!(client.tick(timeout(), Some("")), DEFAULT_TIMEOUT);
+    // With no frame saved, the backup statusline stands above the hint.
+    let backed = |hint: &str| format!("{}{hint}", client.backup());
+    assert_eq!(client.tick(timeout(), None), backed(DEFAULT_TIMEOUT));
+    assert_eq!(client.tick(timeout(), Some("")), backed(DEFAULT_TIMEOUT));
     let untrusted = client.home.join("path with \"quote\"\n\x1b[31m");
-    assert_eq!(client.tick(timeout(), untrusted.to_str()), XDG_TIMEOUT);
+    assert_eq!(
+        client.tick(timeout(), untrusted.to_str()),
+        backed(XDG_TIMEOUT)
+    );
     assert!(!client.cache().exists());
     assert!(!client.state().exists());
     assert!(!untrusted.exists());
 
-    for frame in ["first row\nsecond row", "new row\n"] {
+    // The hint is the row under the frame's last drawn one, however the
+    // frame ended.
+    for frame in ["first row\nsecond row", "new row\n", "open row\n\n"] {
         assert_eq!(
             client.tick(Some(json!({"ok": true, "output": frame})), None),
             frame
@@ -225,7 +245,36 @@ fn timeouts_show_a_copyable_hint_and_keep_only_successful_frames() {
         assert_eq!(client.tick(timeout(), None), expected);
         assert_eq!(fs::read_to_string(client.cache()).unwrap(), frame);
     }
+    // A saved frame that drew nothing is no bar to keep: the backup
+    // statusline stands above the hint, as with no frame saved.
+    assert_eq!(
+        client.tick(Some(json!({"ok": true, "output": "\n"})), None),
+        "\n"
+    );
+    assert_eq!(client.tick(timeout(), None), backed(DEFAULT_TIMEOUT));
     assert!(!client.state().join("spawn.cooldown").exists());
+}
+
+// A render the host refuses is no bar to wait for: the backup statusline
+// stands above the refusal's line, even with a frame saved.
+#[test]
+fn a_refused_render_shows_its_reason_under_the_backup_statusline() {
+    let client = Client::new();
+    let frame = "saved row\n";
+    assert_eq!(
+        client.tick(Some(json!({"ok": true, "output": frame})), None),
+        frame
+    );
+    let refused = json!({"ok": false, "code": "BAD_REQUEST", "error": "fixture"});
+    let shown = client.tick(Some(refused), None);
+    let line = shown
+        .strip_prefix(&client.backup())
+        .unwrap_or_else(|| panic!("no backup row first: {shown:?}"));
+    assert!(
+        line.contains("cc-candybar") && line.contains("fixture"),
+        "{line:?}"
+    );
+    assert!(!shown.contains("saved row"), "{shown:?}");
 }
 
 // An install asks the statusline's client which bundle it runs. The shipped
