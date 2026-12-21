@@ -84,8 +84,9 @@ export interface SessionSource extends ViewSource {
   readonly hints: () => ComposeInputs["hints"];
   readonly sighting: () => ComposeInputs["sighting"];
   // The lane these globals declare for the session, by whether its agent
-  // shows its statusline: a fact of the agent, which a request never
-  // changes, so what declares the lane by it is not woken by each request.
+  // shows its statusline: a fact of the session's agent, which changes only
+  // when another agent resumes the session, so what declares the lane by it
+  // is not woken by every request.
   readonly declaredLaneOf: (
     effective: Parameters<typeof declaredLane>[0],
   ) => DeclaredLane;
