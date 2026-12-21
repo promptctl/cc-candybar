@@ -12,6 +12,7 @@ import type { PanelPresence } from "../bar-window/panel-protocol.js";
 import { scheduleAnimation } from "./animation-scheduler.js";
 import { mountPrismWake } from "./prism-wake.js";
 import { preparePalette } from "./paint.js";
+import { paintWarnings } from "../render/paint-failure.js";
 import { nothing } from "../utils/nothing.js";
 import { FrameRows } from "./rows.js";
 import {
@@ -59,7 +60,7 @@ export function suppressPageMenu(
 }
 
 export function bindWebKitEngine(bridge: RendererBridge): void {
-  // The page's one warning path, the engine's port and the painter's alike.
+  // Transport failures can only be reported locally.
   const warn = (reason: string): void => console.warn(reason);
   const views = new Map<string, Set<(leaving?: SwitchAnimation) => void>>();
   const listen = (
@@ -216,9 +217,11 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       // [LAW:types-are-the-program] With no measured painter, React owns
       // the display and the next animation tick draws a fitted view.
       let paint: Painter | undefined;
-      // [LAW:no-silent-failure] Each lasting reason the canvas cannot paint is
-      // warned of once, so a bar drawn through React for good is visible.
-      const warned = new Set<string>();
+      const reportFailure = paintWarnings((warning) => {
+        engine
+          .paintFailed(source.session, warning)
+          .catch((error) => warn(String(error)));
+      });
       function painterOf(
         view: DisplayView,
         current?: PanelPaint,
@@ -233,9 +236,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         );
         if (palette.kind === "passing") return undefined;
         if (palette.kind === "lasting") {
-          if (!warned.has(palette.why))
-            warn(`the window bar cannot paint on its canvas: ${palette.why}`);
-          warned.add(palette.why);
+          reportFailure(palette);
           return undefined;
         }
         return {

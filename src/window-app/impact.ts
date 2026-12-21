@@ -8,6 +8,7 @@ import {
 } from "../render/picture.js";
 import type { Section } from "../render/sections.js";
 import { measureBar, type Bounds } from "./geometry.js";
+import { describeFailure } from "../render/paint-failure.js";
 import { motionContext } from "./paint.js";
 import { styleOf } from "./rows.js";
 import { sparks } from "./sparks.js";
@@ -64,9 +65,9 @@ export function graphical(
   bar: HTMLElement,
   rows: Parameters<typeof pictureOf>[0],
   base: Bounds,
-): Projection | undefined {
+): Projection | { readonly unmeasured: string } {
   const picture = measureBar(bar, pictureOf(rows, palette(bar)), base);
-  if (!picture) return;
+  if ("why" in picture) return { unmeasured: describeFailure(picture) };
   const { left, top } = bar.getBoundingClientRect();
   const element = copyDrawing(bar);
   element.style.translate = `${left - base.left}px ${top - base.top}px`;

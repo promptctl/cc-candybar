@@ -335,3 +335,24 @@ test("painted blanks, transparent gaps and accents across a link boundary", () =
   ]);
   expect(line![1]).toMatchObject({ from: 1, to: 1, run: { clickable: true } });
 });
+
+test.each([
+  ["tests", []],
+  ["typo", ['webTrace "result": missing webSignal "typo"']],
+] as const)("webTrace resolves %s across rows and warns once per placement", (target, expected) => {
+  const rig = buildRig({
+    source: `{
+      segments: {
+        result: { template: '{{ webTrace "7" "${target}" "pass" }}Test result' },
+        status: { template: '{{ webSignal "tests" "1" }}Passed' },
+      },
+      root: { v: ["result", "status"] },
+    }`,
+  });
+  try {
+    const { warnings } = rig.draw({ opts: { width: 6 } });
+    expect(warnings.filter((w) => w.kind === "trace").map((w) => w.message)).toEqual(expected);
+  } finally {
+    rig.dispose();
+  }
+});

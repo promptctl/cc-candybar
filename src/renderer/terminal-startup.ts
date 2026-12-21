@@ -1,6 +1,7 @@
 import type { Lane, TerminalLane } from "../config/lanes.js";
 import type { DrawnGlobals } from "../config/effective-globals.js";
 import type { AnimationRenderer } from "../render/encodings.js";
+import { frameDeadline } from "../render/frame-deadline.js";
 import type { Frame } from "../render/frame.js";
 import type { GlyphAnimation } from "../render/glyph-motion.js";
 import { startupMotion } from "../render/animations.js";
@@ -155,7 +156,7 @@ export function drawEntrance(
     frame: {
       ...painted,
       motion: "moves",
-      nextChange: Math.min(
+      nextChange: frameDeadline(
         frame.nextChange,
         readings.at + (nextSolid - elapsed) / (1000 * rate),
       ),

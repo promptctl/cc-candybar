@@ -39,7 +39,7 @@ import {
   type PlacementEndcaps,
 } from "../themes/policy.js";
 import type { AnimationTime, Instant } from "../utils/instant.js";
-import { textHash } from "../utils/seed.js";
+import { seedFraction, hashUtf16 } from "../utils/seed.js";
 import { CLOSING_FLASH, flashBegins } from "../config/menu-timeout.js";
 import type {
   Drawing,
@@ -442,7 +442,7 @@ function paintedOn(effect: Effect, owners: readonly object[]): Effect {
 // effect's noise, so two sessions' bars — and two rows of one bar — do not move
 // in lockstep.
 function noiseOffset(text: string): number {
-  return textHash(text) / 0x1_0000_0000;
+  return seedFraction(hashUtf16(text));
 }
 
 // How far apart in the noise two elements' `z` may land: wide enough that two
