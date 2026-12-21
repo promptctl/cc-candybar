@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "c86e8e51ad13ba45987b959c5cdfad08cbfe0d46",
-      "timestamp": "2026-12-20T23:59:28.552Z",
-      "commits": [
-        {
-          "sha": "c86e8e51ad13ba45987b959c5cdfad08cbfe0d46",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-20T23:56:37Z",
-          "message": "chore(release): set `package.json` to 1.305.0\n\n## [1.305.0](https://github.com/promptctl/cc-candybar/compare/v1.304.11...v1.305.0) (2026-12-20)\n\n### Features\n\n* **launch:** launch Muse from the bar, its session held from its first report and ended when it exits ([#1201](https://github.com/promptctl/cc-candybar/issues/1201)) ([7f01e43](https://github.com/promptctl/cc-candybar/commit/7f01e43276ad7e98df46606b3fce4c51812cd7e3))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1179",
       "ref": "refs/pull/1179/merge",
-      "sha": "0b7e174e196ee2dd2d1a619be4679508e8b57d38",
-      "timestamp": "2026-12-20T23:54:25.341Z",
+      "sha": "230321269bcc1bc68c673aebec0988d99a4c9cdd",
+      "timestamp": "2026-12-21T00:15:41.790Z",
       "commits": [
         {
-          "sha": "0b7e174e196ee2dd2d1a619be4679508e8b57d38",
+          "sha": "230321269bcc1bc68c673aebec0988d99a4c9cdd",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T23:52:26Z",
-          "message": "Merge 6d6c8c5914d27410ec193be07027f16ec332dc82 into 7f01e43276ad7e98df46606b3fce4c51812cd7e3\n"
+          "timestamp": "2026-12-21T00:13:41Z",
+          "message": "Merge 8c4a7f8d3f12aafafbcdddc627205a35dfada91b into c86e8e51ad13ba45987b959c5cdfad08cbfe0d46\n"
+        },
+        {
+          "sha": "8c4a7f8d3f12aafafbcdddc627205a35dfada91b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T17:13:30-07:00",
+          "message": "fix(window): suppress the page's context menu over the spare rows too\n\nThe contextmenu listener sat on the bar, but the rows above a shrunken menu\nlie in the body. A right-click there opened the web view's default menu. The\nlistener is on the document now, and the probe checks a press in those rows.\n"
         },
         {
           "sha": "6d6c8c5914d27410ec193be07027f16ec332dc82",
@@ -112,6 +104,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-18T07:08:47-07:00",
           "message": "feat(webkit): lay out the whole bar and scroll the viewport over it\n\nKeep every fitted row one terminal cell tall whatever Claude has printed. The body is the viewport and scrolls over the bar, so a menu taller than the footer is reachable and a viewport catching up with the printed rows repaints nothing. Play the renderer switch in the viewport, where the terminal's cells are.\n\nLit: brandon-window-apps-tz22.ugr\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "c86e8e51ad13ba45987b959c5cdfad08cbfe0d46",
+      "timestamp": "2026-12-20T23:59:28.552Z",
+      "commits": [
+        {
+          "sha": "c86e8e51ad13ba45987b959c5cdfad08cbfe0d46",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-20T23:56:37Z",
+          "message": "chore(release): set `package.json` to 1.305.0\n\n## [1.305.0](https://github.com/promptctl/cc-candybar/compare/v1.304.11...v1.305.0) (2026-12-20)\n\n### Features\n\n* **launch:** launch Muse from the bar, its session held from its first report and ended when it exits ([#1201](https://github.com/promptctl/cc-candybar/issues/1201)) ([7f01e43](https://github.com/promptctl/cc-candybar/commit/7f01e43276ad7e98df46606b3fce4c51812cd7e3))\n"
         }
       ]
     },
