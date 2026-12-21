@@ -1,6 +1,8 @@
 import R from "@dimforge/rapier2d-compat";
 import {
   pixelsPerMetre,
+  add,
+  metres,
   scale,
   difference,
   geometryChange,
@@ -14,6 +16,7 @@ import {
   type BodyState,
 } from "./loads.js";
 import type { Control, ControlContent } from "./inputs.js";
+import { Constraints } from "./constraints.js";
 import { stepSeconds } from "./time.js";
 
 // [LAW:no-shared-mutable-globals] exception: Rapier initializes the WASM
@@ -24,7 +27,6 @@ export function initialize() {
 }
 
 const exitSeconds = 0.18;
-export const metres = (pixels: Point) => scale(pixels, 1 / pixelsPerMetre);
 
 export class Part {
   readonly body: R.RigidBody;
@@ -65,6 +67,8 @@ export class Part {
     public slot: Slot,
     public content: ControlContent,
     private world: R.World,
+    readonly joints: Constraints,
+    readonly admission: number,
   ) {
     const at = metres(slot.center);
     this.body = world.createRigidBody(
@@ -73,6 +77,7 @@ export class Part {
         .setCanSleep(false)
         .setCcdEnabled(true),
     );
+    this.body.userData = this;
     this.shape();
   }
 
@@ -150,11 +155,11 @@ export class Part {
     };
   }
 
-  follow() {
+  follow(frequency: number) {
     return this.add({
       local: { x: 0, y: 0 },
       target: () => metres(this.slot.center),
-      frequency: 2.1,
+      frequency,
       damping: 0.77,
       upright: true,
     });
@@ -174,6 +179,35 @@ export class Part {
     const load = combinedLoad(state, this.springs);
     this.body.applyImpulse(scale(load.force, dt), true);
     this.body.applyTorqueImpulse(load.torque * dt, true);
+  }
+
+  normalImpulse: Point = { x: 0, y: 0 };
+  normalTotal = 0;
+  lastContact: number | undefined;
+
+  // [LAW:one-source-of-truth] Only solved normal impulses count. Read a
+  // pair once while the manifold lives and give each body its own sign.
+  contacts(end: number) {
+    if (!this.contact) return;
+    for (const shape of this.shapes) {
+      this.world.contactPairsWith(shape, (other) => {
+        if (other.handle <= shape.handle) return;
+        const peer = other.parent()!.userData as Part;
+        if (!peer.contact) return;
+        this.world.contactPair(shape, other, (points, flipped) => {
+          let amount = 0;
+          for (let i = 0; i < points.numContacts(); i++)
+            amount += points.contactImpulse(i);
+          if (amount <= 0) return;
+          const push = scale(points.normal(), flipped ? amount : -amount);
+          this.normalImpulse = add(this.normalImpulse, push);
+          peer.normalImpulse = difference(peer.normalImpulse, push);
+          this.normalTotal += amount;
+          peer.normalTotal += amount;
+          this.lastContact = peer.lastContact = end;
+        });
+      });
+    }
   }
 
   quiet(before: BodyState, dt: number) {
@@ -196,11 +230,16 @@ export class Part {
 export class Mechanics {
   readonly world = new R.World({ x: 0, y: 0 });
   readonly parts = new Map<Control, Part>();
+  readonly joints = new Constraints(this.world);
+  private admission = 0;
   private still = 0;
   seconds = 0;
 
   constructor() {
     this.world.lengthUnit = 0.08;
+    // A drive loaded against a supported stop couples several joints.
+    // Three constraint passes keep residual speed below the rest threshold.
+    this.world.numInternalPgsIterations = 3;
   }
 
   private remove(control: Control, part: Part) {
@@ -231,7 +270,17 @@ export class Mechanics {
         this.parts.delete(control);
         this.parts.set(control, existing);
       } else if (slot) {
-        this.parts.set(control, new Part(control, slot, content, this.world));
+        this.parts.set(
+          control,
+          new Part(
+            control,
+            slot,
+            content,
+            this.world,
+            this.joints,
+            this.admission++,
+          ),
+        );
         changed = true;
       }
     }
@@ -243,6 +292,7 @@ export class Mechanics {
   }
 
   step() {
+    this.joints.begin();
     let count = 1;
     for (const p of this.parts.values())
       count = Math.max(count, subdivisions(p.state(), p.springs, stepSeconds));
@@ -254,8 +304,10 @@ export class Mechanics {
         p,
         state: p.state(),
       }));
+      if (this.joints.advance(dt)) quiet = false;
       for (const { p, state } of sites) p.apply(state, dt);
       this.world.step();
+      for (const { p } of sites) p.contacts(this.seconds + stepSeconds);
       for (const { p, state } of sites) if (!p.quiet(state, dt)) quiet = false;
     }
     this.seconds += stepSeconds;

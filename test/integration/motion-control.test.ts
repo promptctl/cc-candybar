@@ -1,84 +1,10 @@
 import {observable,runInAction} from "mobx";
 import {fromMobx} from "../../src/motion/mobx";
 import {control, action, events, value, type Control} from "../../src/motion/inputs";
-import {mount} from "../../src/motion/view";
-import {slot, type Box} from "../../src/motion/geometry";
 import {draggable, follow, impulse, solid, type Impulse} from "../../src/motion/behavior";
-import type {Interaction, LayoutHost, Picture} from "../../src/motion/host";
-import {stepSeconds} from "../../src/motion/time";
 import {initialize} from "../../src/motion/rigid";
 
-const item = (label:string)=>control({label,action:action(()=>{})},{mass:0.2});
-const box=(x:number,y=0):Box=>({x,y,width:140,height:38});
-const h=1000*stepSeconds;
-
-// [LAW:effects-at-boundaries] The host commits real boxes and confirms
-// presentation independently. The clock only moves on a dated input or turn.
-function rig(initial:readonly Control[]){
-  const order=value(initial);
-  const positions=new Map<Control,Box|undefined>();
-  let time=0,id=0,accepted:Picture|undefined,failed=false,draws=0;
-  const jobs=new Map<number,()=>void>();
-  const document=Object.assign(new EventTarget(),{visibilityState:"visible" as "visible"|"hidden"});
-  let validUntil=Infinity;
-  const timers=new Map<number,number>();
-  const post=(fn:()=>void)=>{ jobs.set(++id,fn); return id; };
-  const cancel=(job:number)=>{ jobs.delete(job);timers.delete(job); };
-  let ui:Interaction;
-  const host:LayoutHost={
-    clock:{
-      document, performance:{now:()=>time},
-      requestAnimationFrame:post, setTimeout:(run,ms)=>{
-        const job=post(run);
-        timers.set(job,time+ms);
-        return job;
-      }, cancelAnimationFrame:cancel,clearTimeout:cancel
-    },
-    connect(input) {
-      ui=input;
-      return {
-        fit(entries){
-          const slots=new Map(entries.map(({control:c},i)=>{
-            const target=positions.has(c)?positions.get(c):box(i*155);
-            return [c,target?slot([{...target,text:c.content.get().label}]):undefined] as const;
-          }));
-          return {slots,validUntil,owns:()=>false};
-        },
-        present(picture){
-          draws++;
-          if(failed) throw Error("No display");
-          accepted=picture;
-        },
-        cancel(){},dispose(){}
-      };
-    }
-  };
-  const view=mount(host,order);
-  function turn(elapsed=h) {
-    time+=elapsed;
-    for (const [job,tick] of [...jobs])if((timers.get(job)??0)<=time){
-      cancel(job);
-      tick();
-    }
-  }
-  function settle(){
-    // Bound one physical run in simulation time.
-    for(let i=0;i<120 && jobs.size;i++)turn(1000/60);
-    expect(jobs.size).toBe(0);
-  }
-  return {view,order,positions,turn,settle,
-    pose:(c:Control)=>view.frame.get().pose(c)!,
-    get accepted(){return accepted;},
-    get pending(){return jobs.size;},
-    get nextTimer(){return [...timers.values()][0];},
-    document,
-    deadline(seconds:number){validUntil=seconds;},
-    get draws(){return draws;},
-    get host(){return ui;},
-    elapse(ms:number){time+=ms;},
-    fail(value:boolean){failed=value;}
-  };
-}
+import {rig,item,box,h} from "../helpers/motion";
 
 test("two equal occurrences cross a transaction and a detach once per active listener",async()=>{
   const c=item("sample"),e=events<Impulse>();

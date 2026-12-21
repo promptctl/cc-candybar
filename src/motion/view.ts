@@ -12,7 +12,8 @@ import {
   source,
 } from "./inputs.js";
 import type { Fit, Point } from "./geometry.js";
-import { Mechanics, type Part, initialize, metres } from "./rigid.js";
+import { Mechanics, type Part, initialize } from "./rigid.js";
+import { metres } from "./geometry.js";
 import { Timeline } from "./time.js";
 
 type Participation = "waiting" | "active" | "detached";
@@ -59,6 +60,9 @@ function pictureOf(world: Mechanics) {
       ...part.state(),
       support: metres(part.slot.center),
       presence: part.presence,
+      normalImpulse: part.normalImpulse,
+      normalTotal: part.normalTotal,
+      lastContact: part.lastContact,
     };
     drawings.set(control, {
       content: part.content,
@@ -209,7 +213,11 @@ export function mount(
   function publish(world: Mechanics, fit: Fit, retry: boolean) {
     const drawings = pictureOf(world);
     try {
-      presenter.present({ drawings, fit });
+      presenter.present({
+        drawings,
+        fit,
+        fixtures: Array.from(world.joints.fixtures),
+      });
     } catch (cause) {
       reject(world, cause, retry);
       return;

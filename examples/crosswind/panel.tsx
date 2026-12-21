@@ -1,22 +1,28 @@
 import { useState, useSyncExternalStore } from "react";
-import { flexSlots, type LayoutHost, type Source, type View } from "@promptctl/motion";
+import { flexSlots, type LayoutHost, type Source } from "@promptctl/motion";
 import { richStrip } from "@promptctl/motion/rich";
-import type { Station } from "./station.js";
+import type { Station, StationView } from "./station.js";
 
 function useReading<T>(source:Source<T>) {
   return useSyncExternalStore(source.subscribe,source.get);
 }
 
-function Status({view}:{view:View}) {
+function Status({app,view}:{app:Station;view:StationView}) {
+  const travel=useReading(app.travel);
+  const baseline=useReading(view.baseline);
+  const touched=useSyncExternalStore(view.frame.subscribe,()=>(view.frame.get().pose(app.shuttle)?.lastContact??0)>baseline);
   const status=useReading(view.status);
   const moving=useSyncExternalStore(view.frame.subscribe,()=>view.frame.get().awake);
   if(status.state==="stale"||status.state==="failed") return <span role="alert">{String(status.cause)}</span>;
   const text=status.state==="current" ? (moving?"In motion":"At rest") : status.state;
-  return <span className="activity" data-awake={status.state==="current"?moving:undefined}>{text}</span>;
+  return <div className="reading">
+    {travel!=="home" && <output data-contact={touched}>{touched?"Contact":"No contact"}</output>}
+    <span className="activity" data-awake={status.state==="current"?moving:undefined}>{text}</span>
+  </div>;
 }
 
 function Layout({app, name, layout, id}:{app:Station;name:string;layout:(root:HTMLElement)=>LayoutHost;id:string}) {
-  const [view,setView] = useState<View>();
+  const [view,setView] = useState<StationView>();
   const [attach]=useState(()=> (node:HTMLDivElement|null)=>{
     if(!node) return;
     const mounted=app.open(layout(node));
@@ -24,7 +30,7 @@ function Layout({app, name, layout, id}:{app:Station;name:string;layout:(root:HT
     return ()=>mounted.dispose();
   });
   return <section className="instrument" id={id}>
-    <header><h2>{name}</h2>{view && <Status view={view}/>}</header>
+    <header><h2>{name}</h2>{view && <Status app={app} view={view}/>}</header>
     <div className="track"><div className="mount" ref={attach}/></div>
   </section>;
 }
@@ -33,15 +39,22 @@ export function StationPanel({app}:{app:Station}){
   const fill=useReading(app.filled);
   const row=useReading(app.row);
   const [width,setWidth]=useState(100);
+  const [trial,setTrial]=useState(0);
+  function reset(){
+    app.reset();
+    setWidth(100);
+    setTrial(t=>t+1);
+  }
   const present=row.includes(app.shuttle);
+  const travel=useReading(app.travel),stop=useReading(app.receiver),position=useReading(app.position);
   return <main>
-    <div className="brand"><span><b>↳</b> CANDYBAR &nbsp;/&nbsp; MOTION LAB</span><span>F03 &nbsp;·&nbsp; 0.1.0</span></div>
+    <div className="brand"><span><b>↳</b> CANDYBAR &nbsp;/&nbsp; MOTION LAB</span><span>F04 &nbsp;·&nbsp; 0.2.0</span></div>
     <div className="title">
       <div><p className="eyebrow">Sample transfer station</p><h1>Crosswind</h1></div>
-      <p>Grab the amber sample by a corner. Send it to inspection, then change the fill or move a control before it settles.</p>
+      <p>Send A17 down the rail. Cut the tow while it moves, lift the stop or drag the vane. Each instrument measures contact independently.</p>
     </div>
     <div className="bench">
-      <div className="views">
+      <div className="views" key={trial}>
         <div className="scale" aria-hidden="true"><span>00</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
         <Layout app={app} name="RichJS strip" id="strip" layout={richStrip}/>
         <div style={{width:width+"%"}} className="panel-size">
@@ -57,10 +70,19 @@ export function StationPanel({app}:{app:Station}){
         <label>Panel width <output>{width}%</output>
           <input type="range" min="25" max="100" value={width} onChange={event=>setWidth(event.currentTarget.valueAsNumber)}/>
         </label>
-        <button disabled={!present} onClick={app.transfer}>Swap destinations <span>⇄</span></button>
+        <button className="send" disabled={!present} onClick={app.transfer}>{travel==="home"?"Send A17":"Return to intake"} <span>⇄</span></button>
+        <button className="cut" disabled={travel!=="linked"} onClick={app.cut}>Cut tow <span>✂</span></button>
+        <fieldset><legend>Stop</legend>
+          {(["pinned","raised","free"] as const).map(kind=><button key={kind} aria-pressed={kind===stop}
+             onClick={()=>app.setStop(kind)}>{kind}</button>)}
+        </fieldset>
+        <label>Stop offset <output>{position} mm</output>
+          <input type="range" disabled={stop==="free"} min="-130" max="90" value={position} onChange={event=>app.moveStop(event.currentTarget.valueAsNumber)}/>
+        </label>
         <button disabled={!present} onClick={app.strike}>Double push <span>×2</span></button>
         <button onClick={app.insert}>{row.includes(app.tag)?"Remove":"Insert"} QC tag <span>↕</span></button>
         <button onClick={app.toggle}>{present?"Remove":"Restore"} sample <span>{present?"−":"+"}</span></button>
+        <button className="reset" onClick={reset}>New trial <span>↺</span></button>
       </aside>
     </div>
     <footer>One sample in two layouts. Both receive the same commands. Dragging affects only the view you touch.</footer>

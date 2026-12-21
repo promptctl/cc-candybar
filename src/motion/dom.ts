@@ -1,5 +1,6 @@
 import type { Control } from "./inputs.js";
 import { pixelsPerMetre, type Entry, type Fit, type Slot } from "./geometry.js";
+import { drawGuides } from "./guides.js";
 import { gestures } from "./gestures.js";
 import type { LayoutHost } from "./host.js";
 
@@ -67,6 +68,7 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
       );
       const buttons = new Map<Control, HTMLButtonElement>();
       const shown = new WeakMap<HTMLButtonElement, Slot>();
+      const guides = drawGuides(stage);
       const handler = gestures(stage, buttons, input);
 
       return {
@@ -118,6 +120,7 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
               angle +
               "rad)";
           }
+          guides(picture);
           handler.accept(picture);
         },
         cancel() {

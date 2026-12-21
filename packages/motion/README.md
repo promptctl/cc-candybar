@@ -28,3 +28,25 @@ Keep a control across layout changes. Use a new action binding when the operatio
 Read or subscribe to `view.status`, `view.frame` and each attachment's `state`. An attachment waits for its participants' first visible slots. Events only reach active listeners. Each `emit` returns the number of recipients. A pose has one `presence` value, either `visible`, `hidden` or `exiting`. When a view is stale, fix the reported cause and supply a corrected input. The last accepted frame stays readable while the world follows committed layout changes. A failed world releases its resources and reports the cause. Dispose the view when its owner closes. Each view has its own clock, body state and input lifetime.
 
 Lengths in a sampled pose are metres, angles are radians, mass is in kg and time is in seconds. The display uses 480 CSS pixels per metre, with positive y down. A fitted control has mass 0.16 kg by default. Contact requires `solid` on both participants. Ordinary layout siblings can pass each other when their destinations swap.
+
+## Release one relationship
+
+Use a spring to pull one control toward its current layout target. A rigid link captures two controls' relative position and angle at activation. Cutting it leaves each control in its current motion.
+
+```ts
+view.attach(follow(drive, { frequency: 0.8 }))
+view.attach(rail(sample, { axis: "x", resistance: 0.24 }))
+view.attach(solid(sample))
+view.attach(solid(stop))
+const offset = value({ x: -0.038, y: 0 })
+const support = view.attach(pin(stop, { offset }))
+const tow = view.attach(link(drive, sample))
+// Change the drive's destination through layout, then call one of these during travel.
+const cut = () => tow.detach()
+const lift = () => offset.set({ x: -0.038, y: -0.15 })
+const releaseStop = () => support.detach()
+```
+
+A pin follows the slot plus an offset in metres. A rail follows layout across its axis and leaves travel along it free. A pivot lets the part rotate about a local anchor. Its target is the slot centre plus that anchor and any offset. The supports travel at up to 1.25 m/s. The optional resistance opposes sliding or turning. A prescribed support can supply or absorb momentum. Drag, link and support have separate lifetimes.
+
+Read `view.frame.get().pose(sample)` for the accumulated vector `normalImpulse`, total magnitude `normalTotal` in N·s, and `lastContact` in view seconds. These measure solved normal impulses over the body's lifetime, including sustained pressure. Compare `lastContact` with the frame time at the start of an operation to detect a hit even between paints. An untouched body has no contact time.

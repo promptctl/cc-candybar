@@ -6,19 +6,21 @@ Send a sample from intake to inspection. Both layouts show the same A17 reading 
 
 From the Candybar repository root with dependencies installed, run `pnpm crosswind`. Open `examples/crosswind/dist/index.html` directly. The build packs [the library](../../packages/motion/README.md), installs the tarball and the example's dependencies in a temporary directory, checks [a single control](one-button.ts) and the station with strict TypeScript and bundles a local script. Building may need npm access. The page runs offline. This creates a local package without publishing to a registry.
 
-- Press **Send**. While it moves, change the fill. Press **Inspect** to report the current reading.
+- Begin with **New trial**. Press **Send A17** at full width. The gold tow pulls the sample until the pinned stop takes the load. **Inspect** reports the current fill, even if it changed during travel.
+- Repeat with **Raised** and wait for the stop to clear before sending. Watch the contact readings. Try **Cut tow** as the drive starts to move. Only the tow goes away. A17 coasts along its rail. Change the stop offset to move it into or out of reach.
+- In a fresh trial choose **Free** before sending. Compare the stop's recoil with the pinned run. For a repeatable timed cut, use the [controlled test](../../test/integration/motion-constraints.test.ts) which releases after 48 steps (0.2 s), reverses the drive and compares the intact run.
 - Narrow the React panel until a control wraps. Watch the RichJS strip hold its position.
-- Drag a corner, change a destination and let go. **Double push** sends two equal impulses to each view, even inside one MobX transaction.
+- Drag the end of the blue vane to turn it around the dot. Pull A17 diagonally to feel the horizontal constraint. **Double push** sends two equal impulses to each view, even inside one MobX transaction.
 - Insert the two-line QC tag. Remove and immediately restore A17 to interrupt its 180 ms retirement. Let it retire fully for a fresh placement.
 
-[The application](station.ts) connects `control`, `action`, `value`, `fromMobx` and `events` to `follow`, `draggable` and `impulse`. [The panel](panel.tsx) mounts the two layouts and reads status without a render loop. [The design exercises](../../design-docs/motion/authoring.md) explore the rest of the library.
+[The application](station.ts) connects `control`, `action`, `value`, `fromMobx` and `events` to the package's springs, joints, contact, grip and impulses. [The panel](panel.tsx) mounts the two layouts and reads status without a render loop. [The design exercises](../../design-docs/motion/authoring.md) explore the rest of the library.
 
 ## Check behavior and cost offscreen
 
 ```sh
 pnpm test:unit --runInBand --runTestsByPath test/unit/motion-step.test.ts
-pnpm test:worker --runInBand --runTestsByPath test/integration/motion-control.test.ts
+pnpm test:worker --runInBand --runTestsByPath test/integration/motion-control.test.ts test/integration/motion-constraints.test.ts
 pnpm test:process --runInBand --runTestsByPath test/integration/process/crosswind.test.ts
 ```
 
-The last command needs the repository's headless Chrome runner. It reports the first transfer at 1100 × 820. The [browser exercise](../../test/browser/crosswind.ts) adds both views' scheduled callback times for each display timestamp. It also times the presentation calls inside those callbacks. Neither number includes later browser paint. The first local sample had 55 active frames, 1.1 ms p95 combined and 0.3 ms p95 in presentation. During two display opportunities at rest there were zero motion callbacks. The controlled clock test also checks the pending queue. Compare the same intervention and viewport on the same machine when adding a system.
+The last command needs the repository's headless Chrome runner. It reports the first transfer at 1100 × 820. The [browser exercise](../../test/browser/crosswind.ts) adds both views' scheduled callback times for each display timestamp. It also times the presentation calls inside those callbacks. Neither number includes later browser paint. The local pinned trial at 0.2.0 had 72 active frames, 1.9 ms p95 combined and 0.6 ms p95 in presentation. During two display opportunities at rest there were zero motion callbacks. The controlled clock test also checks the pending queue. Compare the same intervention and viewport on the same machine when adding a system.
