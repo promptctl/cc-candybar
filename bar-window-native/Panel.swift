@@ -39,7 +39,6 @@ private struct Viewer: Hashable {
 protocol TerminalObservationSource: AnyObject {
     func start(onClientExit: @escaping () -> Void)
 }
-extension WindowObserver: TerminalObservationSource {}
 typealias ObserveTerminal = (pid_t, String, @escaping (TerminalObservation) -> Void) throws -> TerminalObservationSource
 
 private final class WatchedViewer {
@@ -67,9 +66,7 @@ final class WindowPanel: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     private var revision = 0
     private var lastState: (WindowPanelStateState, String)?
     init(page: URL, lockPath: String, configuration: WKWebViewConfiguration = WKWebViewConfiguration(),
-         observeTerminal: @escaping ObserveTerminal = { pid, tty, report in
-        try WindowObserver(client: AttachedClient(pid: pid, tty: tty), report: report)
-    }) throws {
+         observeTerminal: @escaping ObserveTerminal = WindowObserver.observe) throws {
         self.observeTerminal = observeTerminal
         self.page = page.standardizedFileURL
         guard FileManager.default.isReadableFile(atPath: page.path) else {

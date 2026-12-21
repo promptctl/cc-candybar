@@ -110,6 +110,31 @@ final class PanelFit {
     }
 }
 
+// [LAW:types-are-the-program] One outstanding WindowServer query per
+// panel. Timer ticks can share it. A move, hide or finished drawing needs
+// a fresh answer even when the panel returns to exactly the same position.
+final class PanelOrderReader {
+    private enum State { case idle, reading, superseded }
+    private var state = State.idle
+
+    func invalidate() {
+        if state == .reading { state = .superseded }
+    }
+
+    func read(_ query: @escaping () -> PanelOrder, then apply: @escaping (PanelOrder?) -> Void) {
+        guard state == .idle else { return }
+        state = .reading
+        DispatchQueue.global(qos: .userInitiated).async {
+            let answer = query()
+            DispatchQueue.main.async {
+                let current = self.state == .reading
+                self.state = .idle
+                apply(current ? answer : nil)
+            }
+        }
+    }
+}
+
 final class PanelStacking {
     // [LAW:types-are-the-program] How far the page has come toward the panel's
     // next return. An ordered-out or fully obscured panel needs a fresh
@@ -120,6 +145,7 @@ final class PanelStacking {
     private let fit: PanelFit
     private let report: (PanelPresence) -> Void
     private let executable = NSRunningApplication.current.executableURL
+    private let orders = PanelOrderReader()
     private var timer: Timer?
     private var target: (terminal: CGWindowID, area: CGRect)?
     private var comeback = Return.unasked
@@ -140,6 +166,7 @@ final class PanelStacking {
             return report(.hidden("Fitting terminal cells"))
         }
         if let target, target == (terminal, area) { return }
+        orders.invalidate()
         target = (terminal, area)
         refresh()
         if timer == nil {
@@ -154,6 +181,7 @@ final class PanelStacking {
     func hide() {
         timer?.invalidate()
         timer = nil
+        orders.invalidate()
         target = nil
         leave()
     }
@@ -165,16 +193,26 @@ final class PanelStacking {
 
     private func refresh() {
         guard let target else { return }
-        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-        let order = PanelOrder.resolve(windows: windows as? [[String: Any]], terminal: target.terminal,
-                                       panel: panel.windowNumber, area: target.area) { pid in
-            guard let executable = self.executable else { return false }
-            return NSRunningApplication(processIdentifier: pid)?.executableURL == executable
+        let number = panel.windowNumber
+        orders.read { [executable] in
+            let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            return PanelOrder.resolve(windows: windows as? [[String: Any]], terminal: target.terminal,
+                                      panel: number, area: target.area) { pid in
+                guard let executable else { return false }
+                return NSRunningApplication(processIdentifier: pid)?.executableURL == executable
+            }
+        } then: { [weak self] order in
+            guard let self else { return }
+            guard let order else { return self.refresh() }
+            self.apply(order, to: target.terminal)
         }
+    }
+
+    private func apply(_ order: PanelOrder, to terminal: CGWindowID) {
         switch order {
         case .floating: show(.floating, placed: true) { $0.orderFrontRegardless() }
         case let .relative(alreadyPlaced):
-            show(.normal, placed: alreadyPlaced) { $0.order(.above, relativeTo: Int(target.terminal)) }
+            show(.normal, placed: alreadyPlaced) { $0.order(.above, relativeTo: Int(terminal)) }
         case .statuslineCovered: depart(.hidden("Claude's statusline is covered by another window"))
         case .hidden: depart(.hidden("Terminal window is off screen"))
         case .unavailable: depart(.unavailable("WindowServer could not read window order"))
@@ -196,6 +234,7 @@ final class PanelStacking {
                 return report(.returning { [weak self] in
                     guard let self, self.comeback == request else { return }
                     self.comeback = .drawn
+                    self.orders.invalidate()
                     self.refresh()
                 })
             case .drawing: return

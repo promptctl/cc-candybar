@@ -7,7 +7,7 @@ private enum Refresh: Int {
 
 private let onAXEvent: AXObserverCallback = { _, element, notification, context in
     guard let context else { return }
-    let observer = Unmanaged<WindowObserver>.fromOpaque(context).takeUnretainedValue()
+    let observer = Unmanaged<TerminalSampler>.fromOpaque(context).takeUnretainedValue()
     observer.received(element, notification as String)
 }
 
@@ -25,18 +25,113 @@ func screenFrame(_ id: CGWindowID, pid: pid_t, onscreenOnly: Bool = true) throws
     return frame
 }
 
-final class WindowObserver {
+// [LAW:effects-at-boundaries] The main thread owns the viewer and AppKit
+// event sources. Only the observation loop ever touches its sampler.
+final class WindowObserver: TerminalObservationSource {
+    private final class Subscription {
+        var sampler: TerminalSampler?
+    }
+
+    private let pid: pid_t
+    private let client: () throws -> AttachedClient
+    private let report: (TerminalObservation) -> Void
+    private let subscription = Subscription()
+    private var listeners = [(NotificationCenter, NSObjectProtocol)]()
+    private var exitWatch: DispatchSourceProcess?
+    private var drag: Any?
+
+    init(pid: pid_t, client: @escaping () throws -> AttachedClient, report: @escaping (TerminalObservation) -> Void) {
+        self.pid = pid
+        self.client = client
+        self.report = report
+    }
+
+    static func observe(pid: pid_t, tty: String, report: @escaping (TerminalObservation) -> Void) -> TerminalObservationSource {
+        WindowObserver(pid: pid, client: { try AttachedClient(pid: pid, tty: tty) }, report: report)
+    }
+
+    private func listen(_ center: NotificationCenter, _ name: Notification.Name,
+                        _ effect: @escaping (Notification) -> Void) {
+        listeners.append((center, center.addObserver(forName: name, object: nil, queue: .main, using: effect)))
+    }
+
+    private func send(_ action: @escaping (TerminalSampler) -> Void) {
+        ObservationLoop.submit { [subscription] in
+            if let sampler = subscription.sampler { action(sampler) }
+        }
+    }
+
+    func start(onClientExit: @escaping () -> Void) {
+        let watch = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .main)
+        watch.setEventHandler { [weak self] in
+            guard let self else { return }
+            self.exitWatch = nil
+            self.report(.unavailable("Attaching tmux client exited"))
+            onClientExit()
+        }
+        watch.activate()
+        exitWatch = watch
+        let deliver: (TerminalObservation) -> Void = { [weak self] value in
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.exitWatch != nil else { return }
+                self.report(value)
+            }
+        }
+        let displays = Display.screens()
+        ObservationLoop.submit { [client, subscription] in
+            do {
+                let sampler = TerminalSampler(client: try client(), displays: displays, report: deliver)
+                subscription.sampler = sampler
+                sampler.start()
+            } catch { deliver(.unavailable(error.localizedDescription)) }
+        }
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
+                     NSWorkspace.didHideApplicationNotification, NSWorkspace.didUnhideApplicationNotification,
+                     NSWorkspace.didActivateApplicationNotification, NSWorkspace.didDeactivateApplicationNotification] {
+            listen(workspace, name) { [weak self] note in
+                guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+                self?.send { $0.applicationChanged(app) }
+            }
+        }
+        for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.sessionDidBecomeActiveNotification,
+                     NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.screensDidWakeNotification] {
+            listen(workspace, name) { [weak self] _ in self?.send { $0.tabMayHaveMoved() } }
+        }
+        listen(.default, NSApplication.didChangeScreenParametersNotification) { [weak self] _ in
+            let displays = Display.screens()
+            self?.send { $0.screensChanged(displays) }
+        }
+        for name in ["com.apple.screenIsLocked", "com.apple.screenIsUnlocked"] {
+            listen(DistributedNotificationCenter.default(), Notification.Name(name)) { [weak self] _ in
+                self?.send { $0.tabMayHaveMoved() }
+            }
+        }
+        drag = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDragged) { [weak self] _ in
+            let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+            self?.send { $0.dragged(front) }
+        }
+    }
+
+    deinit {
+        for (center, token) in listeners { center.removeObserver(token) }
+        exitWatch?.cancel()
+        if let drag { NSEvent.removeMonitor(drag) }
+        // AX holds an unretained callback context. Retire it on its own
+        // run loop, after any callback already using it has returned.
+        ObservationLoop.submit { [subscription] in subscription.sampler = nil }
+    }
+}
+
+private final class TerminalSampler {
     private let client: AttachedClient
     private var tty: String { client.tty }
     private var terminal: LocalTerminal { client.terminal }
     private var previousDisplay: Display?
     private var targetWindow: AXUIElement?
     private var scrollBar: AXUIElement?
-    private var exitWatch: DispatchSourceProcess?
     private let report: (TerminalObservation) -> Void
-    private var listeners = [(NotificationCenter, NSObjectProtocol)]()
     private var poll: Timer?
-    private var drag: Any?
     private var ax: AXObserver?
     private var axApp: AXUIElement?
     // The terminal process its AX observer and lookups follow.
@@ -47,49 +142,29 @@ final class WindowObserver {
     private var remeasurementStarted: TimeInterval?
     private var last: TerminalObservation?
     private var scheduled: Refresh?
-    private var lockRetry: DispatchWorkItem?
+    private var lockRetry: Timer?
+    private var displays: [Display]
 
-    init(client: AttachedClient, report: @escaping (TerminalObservation) -> Void) {
+    init(client: AttachedClient, displays: [Display], report: @escaping (TerminalObservation) -> Void) {
         self.client = client
+        self.displays = displays
         self.report = report
     }
 
-    private func listen(_ center: NotificationCenter, _ name: Notification.Name,
-                        _ effect: @escaping (Notification) -> Void) {
-        listeners.append((center, center.addObserver(forName: name, object: nil, queue: .main, using: effect)))
+    func applicationChanged(_ app: NSRunningApplication) {
+        if app.bundleIdentifier == terminal.rawValue { tabMayHaveMoved() }
     }
 
-    func start(onClientExit: @escaping () -> Void) {
-        let watch = DispatchSource.makeProcessSource(identifier: client.pid, eventMask: .exit, queue: .main)
-        watch.setEventHandler { [weak self] in
-            self?.report(.unavailable("Attaching tmux client exited"))
-            onClientExit()
-        }
-        watch.activate()
-        exitWatch = watch
-        let workspace = NSWorkspace.shared.notificationCenter
-        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
-                     NSWorkspace.didHideApplicationNotification, NSWorkspace.didUnhideApplicationNotification,
-                     NSWorkspace.didActivateApplicationNotification, NSWorkspace.didDeactivateApplicationNotification] {
-            listen(workspace, name) { [weak self] note in
-                guard let self, let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-                      app.bundleIdentifier == self.terminal.rawValue else { return }
-                self.tabMayHaveMoved()
-            }
-        }
-        for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.sessionDidBecomeActiveNotification,
-                     NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.screensDidWakeNotification] {
-            listen(workspace, name) { [weak self] _ in self?.tabMayHaveMoved() }
-        }
-        listen(.default, NSApplication.didChangeScreenParametersNotification) { [weak self] _ in self?.invalidate(.grid) }
-        for name in ["com.apple.screenIsLocked", "com.apple.screenIsUnlocked"] {
-            listen(DistributedNotificationCenter.default(), Notification.Name(name)) { [weak self] _ in self?.tabMayHaveMoved() }
-        }
-        drag = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDragged) { [weak self] _ in
-            guard let self, self.preferred != nil, self.pid == NSWorkspace.shared.frontmostApplication?.processIdentifier
-            else { return }
-            self.invalidate(.position)
-        }
+    func screensChanged(_ displays: [Display]) {
+        self.displays = displays
+        invalidate(.grid)
+    }
+
+    func dragged(_ front: pid_t?) {
+        if preferred != nil, pid == front { invalidate(.position) }
+    }
+
+    func start() {
         if terminal.requiresSessionPolling {
             // Native GPU tabs and scrollback are not consistently exposed as AX
             // events. Refresh their authoritative session data without hiding
@@ -99,34 +174,31 @@ final class WindowObserver {
                 self.lookup(self.tab.poll(at: self.moment()))
             }
             timer.tolerance = 0.05
-            RunLoop.main.add(timer, forMode: .common)
+            RunLoop.current.add(timer, forMode: .common)
             poll = timer
         }
         refresh(.grid)
     }
 
     deinit {
-        for (center, token) in listeners { center.removeObserver(token) }
-        exitWatch?.cancel()
-        lockRetry?.cancel()
+        lockRetry?.invalidate()
         poll?.invalidate()
-        if let drag { NSEvent.removeMonitor(drag) }
         detachAX()
     }
 
     // Asks the terminal again and samples meanwhile from the standing answer.
-    fileprivate func tabMayHaveMoved() {
+    func tabMayHaveMoved() {
         lookup(tab.moved(at: moment()))
         invalidate(.grid)
     }
 
-    fileprivate func invalidate(_ change: Refresh) {
+    private func invalidate(_ change: Refresh) {
         if let previous = scheduled {
             if change.rawValue > previous.rawValue { scheduled = change }
             return
         }
         scheduled = change
-        DispatchQueue.main.async { [weak self] in
+        ObservationLoop.submit { [weak self] in
             guard let self, let change = self.scheduled else { return }
             self.scheduled = nil
             self.refresh(change)
@@ -134,7 +206,7 @@ final class WindowObserver {
     }
 
     private func detachAX() {
-        if let ax { CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(ax), .commonModes) }
+        if let ax { CFRunLoopRemoveSource(CFRunLoopGetCurrent(), AXObserverGetRunLoopSource(ax), .commonModes) }
         scrollBar = nil
         targetWindow = nil
         ax = nil
@@ -169,7 +241,7 @@ final class WindowObserver {
         }
         ax = observer
         axApp = element
-        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
+        CFRunLoopAddSource(CFRunLoopGetCurrent(), AXObserverGetRunLoopSource(observer), .commonModes)
     }
 
     fileprivate func received(_ element: AXUIElement, _ notice: String) {
@@ -204,17 +276,18 @@ final class WindowObserver {
         guard let question else { return }
         let pid = question.process
         let (terminal, tty, preferred, client) = (self.terminal, self.tty, self.preferred, self.client)
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+        let land = { [weak self] (result: Result<TerminalLocation, Error>) in
+            guard let self, case let .landed(next) = self.tab.land(result, for: question, at: self.moment())
+            else { return }
+            self.lookup(next)
+            self.invalidate(.grid)
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
             let result = Result {
                 try client.verify()
                 return try terminal.session(tty: tty, clientPID: client.pid, pid: pid, preferred: preferred)
             }
-            DispatchQueue.main.async { [weak self] in
-                guard let self, case let .landed(next) = self.tab.land(result, for: question, at: self.moment())
-                else { return }
-                self.lookup(next)
-                self.invalidate(.grid)
-            }
+            ObservationLoop.submit { land(result) }
         }
     }
 
@@ -247,7 +320,7 @@ final class WindowObserver {
         guard !session.minimized, !app.isHidden, let frame = try screenFrame(session.window, pid: app.processIdentifier) else {
             return .hidden("Terminal window is hidden, minimized or on another Space")
         }
-        let display = Display.containing(frame)
+        let display = Display.containing(frame, in: displays)
         let sameDisplay = previousDisplay == display
         previousDisplay = display
         if change == .position, sameDisplay, case let .visible(id, old, grid) = last,
@@ -283,7 +356,7 @@ final class WindowObserver {
         if moment.sessionLock == .unknown {
             scheduleLockRetry()
         } else {
-            lockRetry?.cancel()
+            lockRetry?.invalidate()
             lockRetry = nil
         }
         var snapshot: TerminalObservation
@@ -306,12 +379,12 @@ final class WindowObserver {
     // [LAW:no-silent-failure] Keep an unknown lock snapshot unavailable, then retry until the system provides a classifiable state.
     private func scheduleLockRetry() {
         guard lockRetry == nil else { return }
-        let retry = DispatchWorkItem { [weak self] in
+        let retry = Timer(timeInterval: 0.5, repeats: false) { [weak self] _ in
             guard let self else { return }
             self.lockRetry = nil
             self.refresh(.grid)
         }
         lockRetry = retry
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: retry)
+        RunLoop.current.add(retry, forMode: .common)
     }
 }
