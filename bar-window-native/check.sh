@@ -18,7 +18,7 @@ helper_with() {
 # Compile the helper with its test entry point and leave the desktop alone.
 check_helper() {
     helper_with "$here/tests/main.swift" "$here/tests/TestDisplay.swift" "$here/tests/direct-panel/Probe.swift" -o "$work/expectations"
-    "$work/expectations" "$here/../test/fixtures/direct-panel.json"
+    "$work/expectations" "$here/tests/direct-panel/requests.json"
 }
 swiftc -target "$(uname -m)-apple-macos12.0" -typecheck "$here"/*.swift
 # [LAW:single-enforcer] Every WebKit test uses the same terminal-less entry.

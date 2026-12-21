@@ -1,4 +1,4 @@
-import requests from "../../fixtures/direct-panel.json";
+import requests from "../../../bar-window-native/tests/direct-panel/requests.json";
 import { panelProbes, parseProbeReply } from "../../helpers/direct-panel-probe";
 
 test("the page owner is addressable without a child and transitions carry only their session", async () => {

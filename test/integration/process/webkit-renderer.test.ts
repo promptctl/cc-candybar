@@ -200,6 +200,16 @@ import { eventually, testDir } from "../../helpers/test-end";
       );
       await measured(b, "initial");
       expect(await children()).toEqual([a]);
+      // The first real height must retire the opener's measurement
+      // subscription even though this session has never owned a document.
+      const hiddenReads = await owner(
+        b,
+        `const before = panelWork.views.get(marker);
+        panelWork.changed(marker);
+        panelWork.changed(marker);
+        return panelWork.views.get(marker) - before;`,
+      );
+      expect(hiddenReads).toBe(0);
       await show(b);
       expect(await children()).toEqual([a, b]);
       const rest = await parity(a);
