@@ -16,7 +16,29 @@ export interface Declared<R> {
   readonly released: number;
 }
 
+// [LAW:single-enforcer] A poll can keep its active command sources and
+// draw shared readings at new keys. Only activation has to wait for delivery.
+export type CommandReferences =
+  | References
+  | "cached"
+  | ((key: string) => References | "cached");
+
+export function forKey(
+  references: CommandReferences,
+  key: string,
+): References | "cached" {
+  return typeof references === "function" ? references(key) : references;
+}
+
 export class References {
+  deferNew(deferred: () => void): CommandReferences {
+    return (key) => {
+      if (this.references.has(key)) return this;
+      deferred();
+      return "cached";
+    };
+  }
+
   private readonly references = new Map<string, Release>();
   // The keys the declaration in progress has taken, and how many of them it
   // acquired.

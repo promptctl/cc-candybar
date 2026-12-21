@@ -25,7 +25,7 @@ test("a failed terminal read leaves the claim unconfirmed until a fresh read suc
     });
   const edges = createTmuxSourceEdges(
     { launch, clock: heldClock(new Date(0)) },
-    terminal,
+    { terminal },
   );
   expect((await edges.inspect(pane, [claim])).kind).toBe("unknown");
   expect(await edges.inspect(pane, [claim])).toEqual({
@@ -89,4 +89,29 @@ test("a later verification gets a fresh foreground even while the old read is pe
   expect((await after).kind).toBe("unknown");
   expect(await joined).toEqual(await after);
   expect(launch).toHaveBeenCalledTimes(2);
+});
+
+test("Linux shares a fresh process table for nearby pane reports without launching ps", async () => {
+  const clock = heldClock(new Date(0));
+  const launch = jest.fn(async () => read(listing));
+  const terminals = jest.fn(async (ttys: ReadonlySet<string>) => {
+    expect([...ttys]).toEqual([pane.tty, "/dev/pts/9"]);
+    return new Map([
+      [
+        pane.tty,
+        new Map([
+          [100, { pid: 100, parent: 1, group: 100, foreground: 200 }],
+          [200, { pid: 200, parent: 100, group: 200, foreground: 200 }],
+        ]),
+      ],
+    ]);
+  });
+  const edges = createTmuxSourceEdges({ launch, clock }, { terminals });
+  const a = edges.inspect(pane, [claim]);
+  const b = edges.inspect({ ...pane, tty: "/dev/pts/9" }, [claim]);
+  clock.advance(75);
+  expect(await a).toEqual({ kind: "confirmed", sid: claim.sid });
+  expect((await b).kind).toBe("unknown");
+  expect(terminals).toHaveBeenCalledTimes(1);
+  expect(launch).not.toHaveBeenCalled();
 });

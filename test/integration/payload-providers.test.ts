@@ -1,3 +1,4 @@
+import { noTmuxReads } from "../helpers/tmux-reads";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
 import { unscriptedLauncher } from "../helpers/scripted-launcher";
 import { manualDirectoryWatches, noCounters } from "../../scripts/lib/draw-fixtures/directory-watches";
@@ -25,7 +26,7 @@ function providers() {
     logger: log,
   });
   const ledger = new RefreshLedger(log);
-  const built = createPayloadProviders({ parser: inProcessParser(),
+  const built = createPayloadProviders({ tmux: noTmuxReads, parser: inProcessParser(),
     timeZone: SAMPLE_REGION.timeZone,
     prices: settledPrices,
     clock: systemTimekeeper,

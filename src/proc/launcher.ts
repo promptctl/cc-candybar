@@ -15,9 +15,8 @@ export const LAUNCH_CATEGORIES = [
   // future rate limit can target it without throttling local git.
   "forge",
   "user-shell",
-  // A pane's session name (src/daemon/cache/tmux.ts): a pane's first read, then
-  // once per NAME_PERIOD_MS (30 s) while a render-cache entry holds it — so
-  // bounded by held panes × one per period, and not rate-limited.
+  // Earlier daemons recorded a launch for each pane name lookup. Keep the
+  // category readable across an upgrade. Control reads share frames.visibility.
   "tmux",
   "click.pbcopy",
   "click.open",
@@ -72,8 +71,8 @@ export const LAUNCH_CATEGORIES = [
   // (src/plugin-install.ts): two git calls per install, in the CLI's own
   // process, apart from the daemon's per-render "git".
   "plugin.git",
-  // Which panes each watched tmux server shows (pane-visibility.ts): one
-  // control client per server, held open, so no rate limit.
+  // One shared tmux control client per socket for visibility, session
+  // names and managed pane discovery (tmux-server-observer.ts).
   "frames.visibility",
   // `cc-candybar bar-pane` (src/bar-pane), in its own process: where the
   // session's pane sits, twice a second, and the pane's height when the frame's

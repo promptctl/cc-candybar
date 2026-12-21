@@ -1,3 +1,4 @@
+import { noTmuxReads } from "../helpers/tmux-reads";
 import { watchClock } from "../helpers/watch-clock";
 import { decodeAnsi } from "@promptctl/rich-js";
 import { textOf, type Frame } from "../../src/render/frame";
@@ -155,6 +156,7 @@ describe("tmux panes follow effective display settings", () => {
     daemon = startDaemon(env, {
       watchClock: poll,
       tmuxObserver: () => ({
+      ...noTmuxReads,
         observe(socket, _format, events) {
           const s = servers.get(socket)!;
           s.snapshot = events.snapshot;

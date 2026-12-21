@@ -1,5 +1,11 @@
 import { OWNER_CONTEXT, whyFailed, type Launcher } from "../proc/launcher.js";
-import { saysServerAbsent, spelled } from "../proc/tmux.js";
+import {
+  saysServerAbsent,
+  spelled,
+  TMUX_BOUND,
+  type Command,
+} from "../proc/tmux.js";
+import { SERVER_REPLACED, type TmuxHint } from "../tmux-hint.js";
 import { lineSplitter } from "../renderer-interface/wire.js";
 import type { DaemonLogger } from "../utils/logger.js";
 
@@ -50,89 +56,224 @@ const FOCUS = new Set([
   "%client-session-changed",
 ]);
 
-// [LAW:effects-at-boundaries] The daemon's edge to a tmux server: one
-// control-mode client per server, which writes nothing into it and ends with
-// the daemon. It is still an attached client: it counts in its session's
-// `session_attached` and runs `client-attached` hooks. `ignore-size` keeps it
-// out of window sizes, `no-output` from pane bytes, and `-E` from the
-// session's environment. [LAW:nothing-unseen] Each early read it runs or drops
-// is traced through `log`.
-export function productionTmuxServerObserver(
-  launcher: Pick<Launcher, "launchChannel" | "clock">,
-  log: DaemonLogger,
-): TmuxServerObserver {
+export interface TmuxReads {
+  retain(socket: string): () => void;
+  name(hint: TmuxHint): Promise<string>;
+  managed(hint: TmuxHint, marker: string): Promise<string>;
+}
+
+type Events = Parameters<TmuxServerObserver["observe"]>[2];
+interface Subscription {
+  readonly events: Events;
+  read(): void;
+}
+interface Server {
+  users: number;
+  subscription?: Subscription;
+  client?: ReturnType<typeof connect>;
+}
+
+type ClientLauncher = Pick<Launcher, "launchChannel" | "clock">;
+type Reply = (rows: string[], error?: string) => void;
+
+// [LAW:single-enforcer] tmux frames each command sent over stdin with
+// %begin ... 1 and %end (or %error). Attach and hooks have flag 0. Every
+// stdin command has one slot, including commands that print nothing, so a
+// focus read can never satisfy a pending discovery or vice versa.
+function connect(launcher: ClientLauncher, socket: string, server: Server) {
+  const pending: Reply[] = [];
+  const lifetime = new AbortController();
+  let open = true;
+  function stop(loss: ObservationLoss) {
+    if (!open) return;
+    open = false;
+    delete server.client;
+    channel.end();
+    for (const answer of pending.splice(0)) answer([], loss.reason);
+    server.subscription?.events.lost(loss);
+  }
+  let block: { client: boolean; rows: string[] } | undefined;
+  const stdout = lineSplitter((line) => {
+    if (!open) return;
+    const word = line.split(" ", 1)[0]!;
+    if (word === "%begin") {
+      block = { client: line.endsWith(" 1"), rows: [] };
+    } else if (block) {
+      if (word !== "%end" && word !== "%error") {
+        block.rows.push(line);
+        return;
+      }
+      const { client, rows } = block;
+      block = undefined;
+      const error = word === "%error" ? rows.join("\n") || line : undefined;
+      if (client) pending.shift()?.(rows, error);
+      else if (error) stop({ kind: "failed", reason: error });
+    } else if (word === "%subscription-changed") {
+      server.subscription?.events.snapshot(line.slice(line.indexOf(" : ") + 3));
+    } else if (FOCUS.has(word)) server.subscription?.read();
+  });
+  let said = "";
+  // An attached client counts in session_attached and runs client-attached
+  // hooks. Leave its environment, size and output alone. ':' chooses the
+  // current session even when a less recent session is unattached.
+  const channel = launcher.launchChannel({
+    ...OWNER_CONTEXT,
+    bin: "tmux",
+    args: [
+      "-S",
+      socket,
+      "-N",
+      "-C",
+      "attach-session",
+      "-E",
+      "-t",
+      ":",
+      // tmux 3.8's legacy control format omits floating panes.
+      "-f",
+      "ignore-size,no-output,no-detach-on-destroy,new-layouts",
+    ],
+    envOverlay: { TMUX: null, TMUX_PANE: null },
+    category: "frames.visibility",
+    signal: lifetime.signal,
+    heard: { stdout: stdout.push, stderr: (text) => (said += text) },
+  });
+  launcher.clock.detach("tmux control client " + socket, async () => {
+    const ended = { ...(await channel.ended), stderr: said };
+    stop({
+      kind: saysServerAbsent(ended, socket) ? "gone" : "failed",
+      reason:
+        said.trim() ||
+        (ended.ok ? "tmux control client ended" : whyFailed(ended)),
+    });
+  });
   return {
+    stop,
+    send(text: string, ...answers: Reply[]) {
+      pending.push(...answers);
+      channel.write(text);
+    },
+    query(command: Command): Promise<string[]> {
+      return new Promise((resolve, reject) => {
+        // [LAW:no-ambient-temporal-coupling] A timed-out command may still
+        // answer. Retire the stream with all its outstanding reads together.
+        const cancel = launcher.clock.after(
+          "tmux " + command[0],
+          TMUX_BOUND,
+          () => {
+            // Closing stdin alone needs a responsive server to retire the client.
+            lifetime.abort();
+            stop({
+              kind: "failed",
+              reason: "tmux " + command[0] + " timed out",
+            });
+          },
+          { unref: true },
+        );
+        pending.push((rows, error) => {
+          cancel();
+          if (error) reject(new Error(error));
+          else resolve(rows);
+        });
+        channel.write(spelled([command]) + "\n");
+      });
+    },
+  };
+}
+
+// [LAW:one-source-of-truth] One control client per referenced socket.
+// Terminal-only sessions can ask for a name without asking tmux to expand
+// visibility formats. The final consumer closes the client.
+export function productionTmuxServerObserver(
+  launcher: ClientLauncher,
+  log: DaemonLogger,
+): TmuxServerObserver & TmuxReads {
+  const servers = new Map<string, Server>();
+  function retain(socket: string) {
+    const server: Server = servers.get(socket) ?? { users: 0 };
+    servers.set(socket, server);
+    server.users++;
+    return () => {
+      if (--server.users === 0) {
+        servers.delete(socket);
+        server.client?.stop({
+          kind: "gone",
+          reason: "tmux control client released",
+        });
+      }
+    };
+  }
+  function client(socket: string) {
+    const server = servers.get(socket)!;
+    return (server.client ??= connect(launcher, socket, server));
+  }
+  // Each reply identifies the server that actually answered, on the same
+  // queue as the read. A temporary lease also covers a last discovery as a
+  // surface retires.
+  async function query(hint: TmuxHint, command: Command) {
+    const release = retain(hint.socket);
+    try {
+      const rows = await client(hint.socket).query(command);
+      const prefix = `Q ${hint.server} `;
+      return rows.map((row) => {
+        if (!row.startsWith(prefix)) throw new Error(SERVER_REPLACED);
+        return row.slice(prefix.length);
+      });
+    } finally {
+      release();
+    }
+  }
+  return {
+    retain,
+    async name(hint) {
+      const [row] = await query(hint, [
+        "display-message",
+        "-p",
+        "-t",
+        hint.pane,
+        "Q #{pid} #{pane_id} #S",
+      ]);
+      if (row === " ") return "";
+      if (!row?.startsWith(hint.pane + " "))
+        throw new Error("tmux did not report the requested pane");
+      return row.slice(hint.pane.length + 1);
+    },
+    async managed(hint, marker) {
+      // A replacement must report its pid even if it has no matching panes.
+      const rows = await query(hint, [
+        "list-panes",
+        "-a",
+        "-f",
+        `#{||:#{!=:#{pid},${hint.server}},#{m:*${marker} *,#{pane_start_command}}}`,
+        "-F",
+        "Q #{pid} #{pane_id} #{pane_pid} #{pane_start_command}",
+      ]);
+      return rows.join("\n");
+    },
     observe(socket, format, events) {
-      let open = true;
-      const lost = (loss: ObservationLoss) => {
-        if (open) events.lost(loss);
-      };
-      // tmux expands a subscription each second and sends it when it differs
-      // from what it last sent, so a change in any session arrives within a
-      // second. Added again under its name, it sends at its next tick.
+      const release = retain(socket);
+      const server = servers.get(socket)!;
+      const connection = client(socket);
       const subscribe =
         spelled([["refresh-client", "-B", `ccb::${format}`]]) + "\n";
       const expand = spelled([["display-message", "-p", format]]) + "\n";
-      // [LAW:one-source-of-truth] A read hands over the server between two
-      // ticks, and a change tmux announces to no control client can then
-      // take it back to what the subscription last sent, which the
-      // subscription never sends again. Added again with every read, the
-      // subscription sends what the server then holds.
-      const read = () => channel.write(expand + subscribe);
-      let reply: string | undefined;
-      let said = "";
-      const stdout = lineSplitter((line) => {
-        if (!open) return;
-        const word = line.split(" ", 1)[0]!;
-        if (word === "%subscription-changed")
-          events.snapshot(line.slice(line.indexOf(" : ") + 3));
-        else if (word === "%end" && reply !== undefined) events.snapshot(reply);
-        else if (word === "%error")
-          lost({ kind: "failed", reason: reply ?? line });
-        else if (FOCUS.has(word)) read();
-        reply = word.startsWith("%") ? undefined : line;
-      });
-      const channel = launcher.launchChannel({
-        ...OWNER_CONTEXT,
-        bin: "tmux",
-        args: [
-          ...["-S", socket, "-N", "-C", "attach-session", "-E"],
-          // tmux 3.8's legacy control format omits floating panes.
-          ...["-f", "ignore-size,no-output,no-detach-on-destroy,new-layouts"],
-        ],
-        // The daemon's environment is the shell's that spawned it, often one
-        // in a tmux pane. tmux refuses as nested a client whose `$TMUX` is
-        // set when its tty is a pane's, and a client on pipes has no tty, as
-        // an empty pane has none.
-        envOverlay: { TMUX: null },
-        category: "frames.visibility",
-        heard: { stdout: stdout.push, stderr: (text) => (said += text) },
-      });
-      channel.write(subscribe);
-      launcher.clock.detach("tmux control client " + socket, async () => {
-        // A channel's end carries no output, since all of it was heard, so
-        // its end is judged with what it said.
-        const ended = { ...(await channel.ended), stderr: said };
-        lost({
-          kind: saysServerAbsent(ended, socket) ? "gone" : "failed",
-          reason:
-            said.trim() ||
-            (ended.ok ? "tmux control client ended" : whyFailed(ended)),
-        });
-      });
-      // [LAW:no-ambient-temporal-coupling] The observation owns its one early
-      // read: asked for while it waits, it is that read, and it goes with the
-      // observation. The delay only brings a change sooner. A change later
-      // than it is the subscription's to report.
+      const answer: Reply = (rows, error) => {
+        if (server.subscription !== subscription) return;
+        if (error) connection.stop({ kind: "failed", reason: error });
+        else if (rows.length) events.snapshot(rows.join("\n"));
+      };
+      // A change right after a focus read can restore the last subscription
+      // value. Re-subscribe so tmux will send that value on its next tick.
+      const subscription: Subscription = {
+        events,
+        read: () => connection.send(expand + subscribe, answer, answer),
+      };
+      server.subscription = subscription;
+      connection.send(subscribe, answer);
       let early: (() => void) | undefined;
-      // [LAW:nothing-unseen] The read is logged where the timer makes it, so a
-      // read that ran is told from one that was dropped with its observation.
       const label = `visibility socket=${JSON.stringify(socket)} early read`;
       return {
         readEarly() {
-          // [LAW:nothing-unseen] A read asked of a closed observation is dropped,
-          // and the log says so, as close() does for a read it cancels.
-          if (!open) {
+          if (server.subscription !== subscription) {
             log("info", `${label} dropped with its observation`);
             return;
           }
@@ -142,19 +283,23 @@ export function productionTmuxServerObserver(
             () => {
               early = undefined;
               log("info", `${label} ran`);
-              read();
+              subscription.read();
             },
             { unref: true },
           );
         },
         close() {
-          open = false;
+          if (server.subscription !== subscription) return;
+          delete server.subscription;
           if (early) {
             early();
-            early = undefined;
             log("info", `${label} dropped with its observation`);
           }
-          channel.end();
+          release();
+          server.client?.send(
+            spelled([["refresh-client", "-B", "ccb"]]) + "\n",
+            answer,
+          );
         },
       };
     },

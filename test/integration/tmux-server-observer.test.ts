@@ -111,6 +111,7 @@ function observe(socket: string, inherited = process.env) {
   });
   atTestEnd("the observation", close);
   return {
+    observer,
     reads,
     lost,
     logged,
@@ -421,4 +422,60 @@ test("closing the observation ends its client and loses nothing", async () => {
     "the observer's client gone",
   );
   expect(o.lost).toEqual([]);
+});
+
+test("names and managed panes share one live client and reject another server generation", async () => {
+  const { socket, tmux, clients } = await server();
+  const serverPid = Number(await tmux("display-message", "-p", "#{pid}"));
+  const pane = await tmux("display-message", "-p", "#{pane_id}");
+  const hint = { socket, server: serverPid, pane, truecolor: null };
+  await tmux("new-session", "-d", "-s", "linked", "-t", "a");
+  const expected = await tmux("display-message", "-p", "-t", pane, "#S");
+  const { observer, close, readEarly, lost } = observe(socket, {
+    ...process.env,
+    TMUX: "/other,1,1",
+    TMUX_PANE: "%88",
+  });
+  const release = observer.retain(socket);
+  try {
+    readEarly();
+    const [name, missing, absent] = await Promise.all([
+      observer.name(hint),
+      observer.managed(hint, "candybar-pane-missing"),
+      observer.name({ ...hint, pane: "%99999" }),
+    ]);
+    expect([name, missing, absent]).toEqual([expected, "", ""]);
+    const marker = "candybar-pane-test";
+    const added = await tmux(
+      "new-window",
+      "-d",
+      "-P",
+      "-F",
+      "#{pane_id}",
+      "exec sleep 30 # " + marker + " instance",
+    );
+    expect(await observer.managed(hint, marker)).toContain(added + " ");
+    const attached = await clients();
+    expect(attached).toHaveLength(1);
+    const stale = { ...hint, server: serverPid + 1 };
+    await expect(observer.name(stale)).rejects.toThrow("server was replaced");
+    await expect(
+      observer.managed(stale, "candybar-pane-missing"),
+    ).rejects.toThrow("server was replaced");
+    close();
+    await tmux("rename-session", "-t", expected, "renamed");
+    expect(await observer.name(hint)).toBe(
+      await tmux("display-message", "-p", "-t", pane, "#S"),
+    );
+    expect((await clients())[0]?.split(" ")[0]).toEqual(
+      attached[0]?.split(" ")[0],
+    );
+    expect(lost).toEqual([]);
+  } finally {
+    release();
+  }
+  await eventually(
+    async () => (await clients()).length === 0,
+    "last name reference released",
+  );
 });

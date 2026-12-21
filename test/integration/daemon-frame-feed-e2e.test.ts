@@ -1,3 +1,4 @@
+import { noTmuxReads } from "../helpers/tmux-reads";
 import { RENDERERS } from "../../src/config/lanes";
 import { watchClock } from "../helpers/watch-clock";
 // candybar-animation-wbxz.jmm.usl, measured on a daemon: a subscriber
@@ -419,6 +420,7 @@ describe("a subscriber receives a session's frames as the bar moves", () => {
       watchClock: poll,
       transcriptParser: parser.port,
       tmuxObserver: () => ({
+      ...noTmuxReads,
         observe(_socket, _format, events) {
           // The source exists in a detached session and has no viewer.
           events.snapshot("B 10\tP %7 $1 1 0 1 0 22 /dev/tty7\tC $9 no-output\tE 10");

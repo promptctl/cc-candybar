@@ -1,3 +1,4 @@
+import { noTmuxReads } from "../helpers/tmux-reads";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { textOf } from "../../src/render/frame";
 import { decodeAnsi } from "@promptctl/rich-js";
@@ -38,6 +39,7 @@ test("new sessions and alternating pane targets share a single observer without 
       clock,
       nativeWindowSupported: true,
       tmuxObserver: () => ({
+        ...noTmuxReads,
         observe(socket, _format, events) {
           opened.push(socket);
           observed.set(socket, events);
@@ -125,6 +127,7 @@ test("the first configured reply precedes command reads and new tmux observation
   const clock = daemonClock();
   const { started, launcher, spawner } = scriptedPrograms(clock);
   const observed: string[] = [];
+  const names: string[] = [];
   const command = "printf gathered";
   spawner.program(shell(command), exits(0, "gathered"));
   const running = startDaemon(isolated.env, {
@@ -132,6 +135,11 @@ test("the first configured reply precedes command reads and new tmux observation
     launcher,
     nativeWindowSupported: true,
     tmuxObserver: () => ({
+      ...noTmuxReads,
+      async name(hint) {
+        names.push(hint.pane);
+        return "first";
+      },
       observe(socket) {
         observed.push(socket);
         return { readEarly() {}, close() {} };
@@ -151,22 +159,28 @@ test("the first configured reply precedes command reads and new tmux observation
     }`,
     );
     const { daemon } = running;
-    const ask = (session: string) =>
+    const ask = (
+      session: string,
+      cwd = project,
+      pane = "%7",
+      serverSocket = socket,
+      accepted = daemon.stats.accept(),
+    ) =>
       daemon.reply(
         renderRequestOf(
           renderBody(
             session,
-            project,
+            cwd,
             {
               termCols: 130,
               termRows: 36,
-              tmux: { socket, pane: "%7", server: 9, truecolor: null },
+              tmux: { socket: serverSocket, pane, server: 9, truecolor: null },
             },
             ["cc-candybar", "--config-only", config],
           ),
         ),
         () => false,
-        daemon.stats.accept(),
+        accepted,
         () => false,
       );
     // A reconnecting feed learns the selected lane as soon as the
@@ -186,7 +200,7 @@ test("the first configured reply precedes command reads and new tmux observation
     const first = await ask("first");
     const next = await ask("first");
     first.settled(hungUpBefore("the client left"));
-    const early = [...started().map(({ bin }) => bin), ...observed];
+    const early = [...started().map(({ bin }) => bin), ...observed, ...names];
     const switched = refused.mock.calls.length;
     next.settled(TAKEN);
     leave();
@@ -204,11 +218,12 @@ test("the first configured reply precedes command reads and new tmux observation
       () =>
         observed.length === 1 &&
         read().length === 1 &&
-        ["git", "tmux"].every((name) =>
-          started().some(({ bin }) => bin === name),
-        ),
+        names.length === 1 &&
+        started().some(({ bin }) => bin === "git"),
       "all initial reads and one observer without another request",
     );
+    expect(names).toEqual(["%7"]);
+    expect(started().filter(({ bin }) => bin === "tmux")).toEqual([]);
     const warm = await render(
       running,
       "first",
@@ -229,6 +244,47 @@ test("the first configured reply precedes command reads and new tmux observation
         decodeAnsi(shared.resp.output).plain,
     ).toContain("gathered");
     expect(read()).toHaveLength(1);
+
+    // The session changes directories and panes while its previous answer
+    // is in transit. Only the new answer can release the new keys.
+    const moved = testDir("ccb-moved-");
+    mkdirSync(path.join(moved, ".git/refs/heads"), { recursive: true });
+    const previous = await ask("first");
+    const olderBody = daemon.stats.accept();
+    const before = started().length;
+    const current = await ask("first", moved, "%8", "/tmp/another-server");
+    // A different session refreshes the shared window list while the
+    // changed reply is held. The old placement still owns the window.
+    const other = await ask("second");
+    other.settled(TAKEN);
+    previous.settled(TAKEN);
+    const late = await ask(
+      "first",
+      moved,
+      "%8",
+      "/tmp/another-server",
+      olderBody,
+    );
+    late.settled(TAKEN);
+    expect(
+      current.resp.ok &&
+        "output" in current.resp &&
+        decodeAnsi(current.resp.output).plain,
+    ).toContain("configured");
+    expect(started()).toHaveLength(before);
+    expect(names).toEqual(["%7"]);
+    expect(observed).toEqual([socket]);
+    current.settled(TAKEN);
+    await eventually(
+      () =>
+        names.includes("%8") &&
+        observed.includes("/tmp/another-server") &&
+        started()
+          .slice(before)
+          .some(({ bin }) => bin === "git") &&
+        read().length === 2,
+      "new Git, shell and tmux reads after a changed reply",
+    );
   } finally {
     await running.stop();
   }

@@ -1,7 +1,7 @@
 // One tmux invocation against a session's recorded server.
 //
-// [LAW:one-source-of-truth] The slash edge, pane renderer and tmux
-// segment's session lookup all address the pane a client reported
+// [LAW:one-source-of-truth] The slash edge and pane renderer address
+// the pane a client reported
 // (src/tmux-hint.ts); this is the one place that spells `tmux -S <socket>` for
 // a call that answers, its timeout, how a failure reads, and that a pane is
 // addressed only on the server its hint names. The observer's control client is
@@ -23,7 +23,7 @@ import { singleQuoted } from "../shell-word.js";
 import { SERVER_REPLACED, type TmuxHint } from "../tmux-hint.js";
 
 // How long one tmux command, or finding tmux on PATH, may take.
-const TMUX_BOUND = span(2000);
+export const TMUX_BOUND = span(2000);
 
 // `rate-limited`: launch.ts refused to spawn, so tmux never ran — a fact about
 // the caller's cadence, not about tmux. `gone`: the server this call addresses

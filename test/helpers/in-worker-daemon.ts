@@ -1,3 +1,4 @@
+import { noTmuxReads } from "../helpers/tmux-reads";
 import { WatcherRegistry, type WatchDirectory } from "../../src/daemon/cache/watchers";
 import { type Timekeeper, timeoutSignal } from "../../src/time";
 import type { HeldClock } from "./held-clock";
@@ -205,6 +206,7 @@ export function prepareDaemon(
         watchDirectory: watchDirectory ?? manualDirectoryWatches().open,
       }),
       tmuxObserver: () => ({
+      ...noTmuxReads,
         observe(_socket, _format, events) {
           events.lost({ kind: "gone", reason: "no tmux server in this fixture" });
           return { readEarly() {}, close() {} };

@@ -40,7 +40,7 @@ import {
   type DeliveryNotice,
   type FileEvents,
 } from "./cache/file-events.js";
-import type { References } from "../utils/references.js";
+import type { CommandReferences, References } from "../utils/references.js";
 import { KeyedSource, NO_WATCH } from "../utils/keyed-source.js";
 import {
   failed,
@@ -443,7 +443,7 @@ export class SourceRuns {
   // says why. A shell run for a session whose environment the host does not
   // reference is refused the same way: the host's own is never a session's.
   declare(
-    references: References | "cached",
+    references: CommandReferences,
     judged: Judged,
     environment: SessionEnvironment,
   ): SourceLane {
@@ -497,7 +497,7 @@ export function declareRuns(
   runs: ReadonlyMap<string, Judged>,
   environment: SessionEnvironment,
   take: (digest: string, declare: () => SourceLane) => SourceLane,
-  commands: References | "cached" = references,
+  commands: CommandReferences = references,
 ): ReadonlyMap<string, SourceLane> {
   return new Map(
     [...runs].map(([digest, judged]) => [

@@ -25,6 +25,7 @@ import type { RenderPayloadDeps } from "./readings";
 import { ContextProvider } from "./cache/context-provider.js";
 import { MetricsProvider } from "./cache/metrics-provider.js";
 import { ActivityProvider } from "../segments/activity.js";
+import type { TmuxReads } from "./tmux-server-observer.js";
 import { TmuxService } from "./cache/tmux.js";
 import { HostService, MACHINE_HOST_READS } from "./cache/host-identity.js";
 import { AutoCompactProvider } from "./cache/autocompact.js";
@@ -40,7 +41,7 @@ import type { TranscriptParser } from "../utils/transcript-parser.js";
 // [LAW:single-enforcer] Every provider records its refreshes in the caller's
 // one ledger, so its stats read every source in one place.
 export function createPayloadProviders(opts: {
-  // Who the git and tmux reads belong to.
+  readonly tmux: Pick<TmuxReads, "name" | "retain">;
   readonly launcher: Launcher;
   // The machine the providers read: where transcripts and settings live.
   readonly host: Host;
@@ -100,7 +101,7 @@ export function createPayloadProviders(opts: {
       logger,
       ledger,
     }),
-    tmuxService: new TmuxService({ launcher, clock, ledger }),
+    tmuxService: new TmuxService({ tmux: opts.tmux, clock, ledger }),
     transcriptLanes: new TranscriptLanes({
       owners: lanes,
       watchers: opts.watchers,

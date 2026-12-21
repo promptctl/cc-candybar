@@ -1,3 +1,4 @@
+import { noTmuxReads } from "../../helpers/tmux-reads";
 import { privatePty } from "../../helpers/private-pty";
 import { randomUUID } from "node:crypto";
 import net from "node:net";
@@ -140,7 +141,7 @@ test("the live follower handles resize, zoom, mouse and refusal on one addressed
       ...tmuxEnvOf({ ...source, pane: drawing }),
       PATH: peer.path,
     };
-    const edge = productionBarPaneEdge(fixtureLauncher({ inherited: env }));
+    const edge = productionBarPaneEdge(fixtureLauncher({ inherited: env }), noTmuxReads);
     const opened = await edge.open(
       source,
       {

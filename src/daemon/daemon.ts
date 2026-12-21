@@ -66,7 +66,7 @@ import { StatedTroubles } from "./stated-troubles";
 import { Collector } from "./collector.js";
 import { FrameFeeds } from "./frame-feed.js";
 import { PaneVisibility } from "./pane-visibility.js";
-import type { TmuxServerObserver } from "./tmux-server-observer.js";
+import type { TmuxReads, TmuxServerObserver } from "./tmux-server-observer.js";
 import {
   TmuxSourceAuthority,
   type SourceClaim,
@@ -222,11 +222,11 @@ export interface DaemonAdapters {
   ) => ListedSessionFileStorage<DurableContext>;
   readonly claudeInput: (launcher: ContextualLauncher) => ClaudeInputEdge;
   readonly nativeWindowSupported: boolean;
-  readonly barPaneEdge: (launcher: Launcher) => BarPaneEdge;
+  readonly barPaneEdge: (launcher: Launcher, tmux: TmuxReads) => BarPaneEdge;
   readonly tmuxObserver: (
     launcher: Launcher,
     log: DaemonLogger,
-  ) => TmuxServerObserver;
+  ) => TmuxServerObserver & TmuxReads;
   readonly tmuxSourceEdges: typeof createTmuxSourceEdges;
   // [LAW:one-source-of-truth] The host uses one key to publish and admit
   // terminal clicks.
@@ -766,7 +766,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // DSL-state-per-config; these serve the augmented payload that flows through
   // every render.
   const transcriptParser = inputs.transcriptParser({ log });
+  const tmux = inputs.tmuxObserver(launcher, log);
   const payloadProviders = createPayloadProviders({
+    tmux,
     timeZone: inputs.region.timeZone,
     launcher,
     host,
@@ -856,10 +858,17 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   });
   const panelOf = (session: SessionId) =>
     handoffs.owner(session) ?? nameOf(session);
+  // [LAW:one-source-of-truth] A neighboring poll or visibility update can
+  // refresh every window while a move is in flight. All readers of placement
+  // keep using the last released target until that move settles.
+  function placementOf(session: SessionId) {
+    const held = collector.pendingPlacement(session);
+    return held ? held.previous : frameFeeds.latest(session);
+  }
   const declaredSurfaces = new DeclaredSurfaces({
     presenting: () => handoffs.sessions(),
     paneOf: (session) => {
-      const latest = frameFeeds.latest(session);
+      const latest = placementOf(session);
       return latest === null
         ? {
             kind: "refused",
@@ -869,7 +878,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         : tmuxPaneOf(latest.hints.tmux);
     },
     host: { bundle: bundle.path, node: bundle.node, socket: paths.socket },
-    edge: inputs.barPaneEdge(launcher),
+    edge: inputs.barPaneEdge(launcher, tmux),
     inPane: (source, act) => acts.inPaneTurn(source, act),
     geometry: (socket) => paneVisibility.geometry(socket),
     interest: (source) => {
@@ -933,7 +942,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     publishFrame,
     acknowledgeDisplayed,
     requestChanged: (session) => {
-      if (collector.startingSession(session)) return;
+      if (collector.pendingPlacement(session)) return;
       declaredSurfaces.reported();
       const req = frameFeeds.latest(session);
       // An evicted session's request is gone, which is no word from it.
@@ -966,7 +975,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     log,
   });
   const paneVisibility = new PaneVisibility(
-    inputs.tmuxObserver(launcher, log),
+    tmux,
     {
       changed: (socket, view) => {
         authority.observed(socket, view);
@@ -1006,7 +1015,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   );
 
   function reportSource(req: CheckedRenderRequest, incoming = false): void {
-    if (collector.startingSession(req.sighting.sessionId)) return;
+    if (collector.pendingPlacement(req.sighting.sessionId)) return;
     const pane = paneHint(req.hints.tmux);
     // [LAW:types-are-the-program] The claim is built once, as one value:
     // the session and the agent process that stands for it, its launch's when
@@ -1036,7 +1045,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     const sources = new Map<string, TmuxHint>();
     for (const pane of physical.keys()) sources.set(paneKey(pane), pane);
     for (const sid of sessionsUsingTerminalPanes) {
-      const latest = frameFeeds.latest(sid);
+      const latest = placementOf(sid);
       const pane = latest ? paneHint(latest.hints.tmux) : null;
       if (pane) sources.set(paneKey(pane), pane);
     }
@@ -1060,8 +1069,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       if (!sources.has(key)) authority.release(pane);
     const sockets = new Set([...sources.values()].map((pane) => pane.socket));
     for (const req of frameFeeds.watchedRequests()) {
-      if (collector.startingSession(req.sighting.sessionId)) continue;
-      const pane = paneHint(req.hints.tmux);
+      const visible = placementOf(req.sighting.sessionId);
+      const pane = visible && paneHint(visible.hints.tmux);
       if (pane) sockets.add(pane.socket);
     }
     for (const socket of windowFollowers.sockets()) sockets.add(socket);
@@ -1220,7 +1229,8 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         const sid = id as SessionId;
         if (nameOf(sid) !== name) continue;
         lanes[sid] = values;
-        if (!collector.startingSession(sid)) surfaces[sid] = values;
+        if (collector.pendingPlacement(sid)?.previous !== null)
+          surfaces[sid] = values;
       }
     }
     managedStorage.follow(folders);

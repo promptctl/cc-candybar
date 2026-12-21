@@ -1,3 +1,4 @@
+import { noTmuxReads } from "../helpers/tmux-reads";
 import { keepsHost } from "../helpers/keeps-host";
 // [LAW:behavior-not-structure] A plugin's `sources`, through what a session
 // sees and what the daemon reports: the bar a session's view draws, the holds
@@ -239,7 +240,7 @@ function rig(): Rig {
   const providers = withTranscriptLanes({
     ledger,
     environment: TEST_ENVIRONMENT,
-    ...createPayloadProviders({
+    ...createPayloadProviders({ tmux: noTmuxReads,
       parser: inProcessParser(),
       timeZone: SAMPLE_REGION.timeZone,
       prices: settledPrices,
