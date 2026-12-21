@@ -144,6 +144,23 @@ one additional launch per second. Each pane still checks its own
 foreground, ancestry and claims. A later report can recover a failed
 lookup, and a check arriving after launch waits for a new listing.
 
+From 11:03:48 to 11:05:18 UTC the combined build kept 29 moving
+statuslines, the original daemon and the original helper. It completed
+2,639 draws and 2,642 receipts in the trace. Turns can cross either end
+of the recording. The surrounding stats reads counted 208 process
+fingerprints in 90.6 seconds, down from 1,005 in 60.6 seconds (2.3/s
+versus 16.6/s). The same 16 panes still reported unconfirmed claims.
+There were 75 hang-ups in 2,728 requests, 68 errors and zero late
+arrivals. The hang-up rate was 2.7% versus 3.0% in the comparison
+minute. The launch reduction is clear. The live samples still miss the
+150 ms goal and cannot establish a precise effect on latency.
+
+Window followers also started 132 times in that 90-second sample.
+The daemon log shows a single session reporting from two different
+panes in alternation. A change of target retires the session's follower
+and starts another. Those launches and the initial follower per session
+are separate from the foreground proof.
+
 ## How to check a live interval
 
 1. Read `cc-candybar daemon-stats --json` at both ends. Check the build,
@@ -159,3 +176,8 @@ lookup, and a check arriving after launch waits for a new listing.
    turn duration means no duration was observed.
 4. Compare changed frames as well as cache hits. Check that the renderer
    actually produced the expected new content before counting a fast reply.
+   A client's local backup statusline can appear during a daemon failure.
+5. Difference `subprocesses.byCategory` and divide by elapsed time
+   between the reads. The counter covers the daemon's metered launcher.
+   Early startup and child processes' own launches require separate
+   observation.
