@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1226",
+      "ref": "refs/pull/1226/merge",
+      "sha": "9fdcc39a75a37ac19674b94950159cf75413d1dd",
+      "timestamp": "2026-12-21T23:19:13.749Z",
+      "commits": [
+        {
+          "sha": "9fdcc39a75a37ac19674b94950159cf75413d1dd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T16:17:32-07:00",
+          "message": "Merge e077019d4034bb1724512ad964e1142e8e4a413b into 105306f368f9e2f10b6dfe45f5c9e2badcde985e\n"
+        },
+        {
+          "sha": "e077019d4034bb1724512ad964e1142e8e4a413b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T16:17:05-07:00",
+          "message": "feat(motion): light live controls and moving water together in Three.js\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "105306f368f9e2f10b6dfe45f5c9e2badcde985e",
