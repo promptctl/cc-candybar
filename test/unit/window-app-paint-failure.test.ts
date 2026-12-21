@@ -1,8 +1,8 @@
-import { paintWarnings } from "../../src/window-app/paint-failure";
+import { paintWarnings } from "../../src/render/paint-failure";
 
 test("the panel reports the first affected row once per cause", () => {
   const warnings: string[] = [];
-  const report = paintWarnings((message) => warnings.push(message));
+  const report = paintWarnings(({ line }) => warnings.push(line));
 
   report({ why: "run-count", row: 1, expected: 8, found: 7 });
   report({ why: "run-count", row: 3, expected: 5, found: 2 });

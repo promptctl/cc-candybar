@@ -16,7 +16,8 @@ function capture(links: HTMLElement, map: HitMap): Projection | undefined {
   const drawing = map.cells
     ? map.cells.project()
     : graphical(bar, windowRows(map.display), bar.getBoundingClientRect());
-  if (!drawing || "unmeasured" in drawing) return;
+  if (!drawing) return;
+  if ("unmeasured" in drawing) throw Error(drawing.unmeasured);
   const element = links.cloneNode(false) as HTMLElement;
   element.append(drawing.element);
   const picture = inPixels(drawing.picture, ({ box }) => ({

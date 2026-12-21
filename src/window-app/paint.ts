@@ -9,7 +9,7 @@ import type { PanelPaint } from "../bar-window/page-engine.js";
 
 import { colorStops } from "./motion-ink.js";
 import { measureBar } from "./geometry.js";
-import type { PaintFailure } from "./paint-failure.js";
+import type { PaintFailure } from "../render/paint-failure.js";
 
 // [LAW:effects-at-boundaries] Keep the authored chroma until the browser
 // maps it to the display. A terminal's truecolor hex would clip it to sRGB.

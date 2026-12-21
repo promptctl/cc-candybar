@@ -5,11 +5,14 @@ import {
   type WindowEngine,
 } from "../bar-window/page-engine.js";
 import type { SwitchAnimation } from "../config/animation-settings.js";
+import { frameDeadline } from "../render/frame-deadline.js";
+import type { PaintWarning } from "../render/paint-failure.js";
 import { MOVING_FPS } from "../render/encodings.js";
 import { partKey, partOf, type Part } from "../render/part.js";
 
 type Press = Parameters<PanelView["target"]>[0];
 type Query =
+  | { kind: "paint-failed"; session: string; warning: PaintWarning }
   | { kind: "height"; session: string }
   | { kind: "view"; session: string; hover: string | null }
   | { kind: "sample"; id: number; atMs: number }
@@ -45,7 +48,8 @@ const picture = (frame: PanelPaint): Picture => ({
     role,
     runs: runs.map((run) => ({ ...run, part: partOf(run) })),
   })),
-  nextChangeMs: Number.isFinite(frame.nextChangeMs) ? frame.nextChangeMs : null,
+  nextChangeMs:
+    frame.nextChangeMs === Infinity ? null : frameDeadline(frame.nextChangeMs),
 });
 function paint({ rows, nextChangeMs }: Picture): PanelPaint {
   for (const row of rows)
@@ -84,6 +88,7 @@ function upcoming(view: PanelView, atMs: number) {
 // [LAW:types-are-the-program] Each operation fixes the shape returned from
 // the paired owner. Neither page negotiates with any other bundle version.
 interface Replies {
+  "paint-failed": null;
   height: number;
   view: View;
   commit: null;
@@ -96,6 +101,10 @@ export function serveViews(engine: WindowEngine) {
   const views = new Map<number, PanelView>();
   let sequence = 0;
   function answer(query: Query): Replies[Query["kind"]] {
+    if (query.kind === "paint-failed") {
+      engine.paintFailed(query.session, query.warning);
+      return null;
+    }
     if (query.kind === "height")
       return engine.height(query.session, {
         gestures: WINDOW_GESTURES,
@@ -184,6 +193,8 @@ export function remoteViews(
   const report = (error: unknown) =>
     warn(`Panel view failed: ${String(error)}`);
   return {
+    paintFailed: (session: string, warning: PaintWarning) =>
+      ask({ kind: "paint-failed", session, warning }),
     height: (session: string) => ask({ kind: "height", session }),
     async view(session: string, hover: string | null): Promise<DisplayView> {
       const reply = await ask({ kind: "view", session, hover });

@@ -50,12 +50,8 @@ import {
 } from "../dsl/render.js";
 import { partOf } from "../render/part.js";
 import { claudePane, reserveStatusline } from "../render/printed-statusline.js";
-import {
-  frameDeadline,
-  standIn,
-  transitions,
-  type Frame,
-} from "../render/frame.js";
+import { frameDeadline } from "../render/frame-deadline.js";
+import { standIn, transitions, type Frame } from "../render/frame.js";
 import {
   renderOptionsOf,
   renderWidth,

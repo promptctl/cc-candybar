@@ -3,9 +3,9 @@
 // in for it.
 
 import { linksOf } from "../../src/click/read";
+import { frameDeadline } from "../../src/render/frame-deadline";
 import {
   composeBar,
-  frameDeadline,
   parseFrame,
   retainedTerminalBar,
   standIn,

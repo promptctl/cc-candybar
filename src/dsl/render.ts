@@ -78,7 +78,8 @@ import {
   stripSeamCols,
 } from "../render/strip.js";
 import { fittedRow, type FittedRow } from "../render/fill.js";
-import { frameDeadline, type Frame } from "../render/frame.js";
+import { frameDeadline } from "../render/frame-deadline.js";
+import type { Frame } from "../render/frame.js";
 import {
   wornBy,
   type MenuFlash,

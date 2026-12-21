@@ -70,13 +70,21 @@ export function describeFailure(failure: PaintFailure): string {
   }
 }
 
+export interface PaintWarning {
+  readonly why: PaintFailure["why"];
+  readonly line: string;
+}
+
 // [LAW:no-silent-failure] Report each cause once per panel, even as the
 // affected row or glyph count changes on every animation frame.
-export function paintWarnings(warn: (message: string) => void) {
+export function paintWarnings(warn: (warning: PaintWarning) => void) {
   const seen = new Set<PaintFailure["why"]>();
   return (failure: PaintFailure) => {
     if (seen.has(failure.why)) return;
     seen.add(failure.why);
-    warn(`Canvas paint failed. ${describeFailure(failure)}`);
+    warn({
+      why: failure.why,
+      line: `Canvas paint failed. ${describeFailure(failure)}`,
+    });
   };
 }

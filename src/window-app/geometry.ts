@@ -1,4 +1,4 @@
-import type { Unmeasured } from "./paint-failure.js";
+import type { Unmeasured } from "../render/paint-failure.js";
 import type { Glyph, Picture, Rect } from "../render/picture.js";
 
 // [LAW:domain-language] An edge clips visible material, never the font's

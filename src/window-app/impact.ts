@@ -8,7 +8,7 @@ import {
 } from "../render/picture.js";
 import type { Section } from "../render/sections.js";
 import { measureBar, type Bounds } from "./geometry.js";
-import { describeFailure } from "./paint-failure.js";
+import { describeFailure } from "../render/paint-failure.js";
 import { motionContext } from "./paint.js";
 import { styleOf } from "./rows.js";
 import { sparks } from "./sparks.js";

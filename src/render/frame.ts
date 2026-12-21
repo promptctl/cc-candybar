@@ -21,6 +21,7 @@ import {
   type DiagnosticColors,
 } from "./diagnostic-style.js";
 import { sanitizeText } from "./diagnostic-text.js";
+import { frameDeadline } from "./frame-deadline.js";
 import type { DrawnMotion } from "./drawn-motion.js";
 import type { RowKind } from "./effect.js";
 import type { WithParts } from "./part.js";
@@ -105,15 +106,6 @@ export type WireFrame<Link = DrawnLink> = Omit<
 > & {
   readonly nextChange: number | null;
 };
-
-// [LAW:single-enforcer] JSON writes all non-finite numbers as null. Only
-// positive Infinity means that no row or template has scheduled a change.
-export function frameDeadline(...times: number[]): number {
-  const next = Math.min(...times);
-  if (next !== Infinity && !Number.isFinite(next))
-    throw new RangeError(`Invalid frame deadline: ${next}`);
-  return next;
-}
 
 // [LAW:parse-dont-validate] The receiving edge of a Frame. A reply that never
 // crossed a socket holds its Infinity, and reads the same way.

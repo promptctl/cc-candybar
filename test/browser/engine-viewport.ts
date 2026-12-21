@@ -20,8 +20,8 @@ import { land, nextFrame, until } from "./runner";
 // native message transport, the child's named CSS canvases, which WebKit provides
 // and Chrome does not, and the display's ratio with the resolution query that
 // reports its change. The engine's own listeners, remeasure and handoff run as
-// shipped. The probe also reads the engine's warnings from the console, which is
-// how a warning reaches its report.
+// shipped. Collect paint warnings at the renderer and local transport errors
+// at the console.
 // [LAW:locality-or-seam] The fake is exactly the engine's four borders.
 
 const WIDTH = 320;
@@ -140,6 +140,7 @@ async function measure(): Promise<string> {
   const seen: { page?: RendererPage } = {};
   const engine: WindowEngine = {
     receive() {},
+    paintFailed: (_, { line }) => warnings.push(line),
     height: () => rows.length,
     view: () => viewOf(rows),
   };
