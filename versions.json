@@ -4,15 +4,22 @@
     {
       "version": "pr-1203",
       "ref": "refs/pull/1203/merge",
-      "sha": "e606abbf7089200ac9301f7601a91d83c761a2cd",
-      "timestamp": "2026-12-21T04:27:52.893Z",
+      "sha": "278b619664eb78cd369cfd4033e3d7d6d13a4336",
+      "timestamp": "2026-12-21T05:01:10.172Z",
       "commits": [
         {
-          "sha": "e606abbf7089200ac9301f7601a91d83c761a2cd",
+          "sha": "278b619664eb78cd369cfd4033e3d7d6d13a4336",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T21:26:01-07:00",
-          "message": "Merge 0bb0bdae0ce2e7a14f237a6f91f26410bff5272e into 558258391bdeb365308925f737a3c7da70d6e069\n"
+          "timestamp": "2026-12-21T04:59:20Z",
+          "message": "Merge 8d3c1d38f18047d5748499a58966a1cf48def07a into 558258391bdeb365308925f737a3c7da70d6e069\n"
+        },
+        {
+          "sha": "8d3c1d38f18047d5748499a58966a1cf48def07a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T21:59:07-07:00",
+          "message": "test(window): remove the probe and gate leftovers from the window-path deletion\n\nThe probe protocol now has two operations. An opener runs a script in the\nattached child. failChild ends the child's WebKit content process, as a\nreal termination would, and takes no script. A failed child is no longer\nattached, so a probe for it answers missing rather than true. A session\nmarker selects its child with no single-child fallback. failChild is sent\nonce: a missing child is the answer, not a retry that could fail a child\nattached later.\n\nCANDYBAR_TEST_PANEL_BINARY is gone. Nothing in the tree sets it, and it\ncould run a helper built before the deletion, with its visible-terminal\npaths. The sampleColors mode of the benchmark's window observer is gone\ntoo: only the deleted capture subcommand passed true.\n\nThe check suite compiles TestDisplay again. It asserts the benchmark's\nexact opt-in and no longer asserts that the local suite can open windows.\nIt also typechecks the benchmark's native sources, which no CI job\ncompiled before or after this change. FixtureTerminal no longer inherits\nNSObject. The sustained doc no longer names a visible panel test.\n\nVerified: the harness builds through its build script; check.sh exits 0,\nincluding the benchmark typecheck; pnpm typecheck and pnpm lint exit 0.\nNot verified: the probe changes. They run only on darwin, in the\nwebkit-renderer test, which must not run locally and which CI skips.\n"
         },
         {
           "sha": "0bb0bdae0ce2e7a14f237a6f91f26410bff5272e",
