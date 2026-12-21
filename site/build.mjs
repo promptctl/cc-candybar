@@ -68,6 +68,7 @@ async function connector(outputs) {
 }
 const page = path.join(here, "..", "scripts", "bar-web");
 
+const crosswind=path.join(here,"..","examples","crosswind");
 const explorer = landscapeDir();
 const landscape = explorer === null ? null : explorer + "/";
 
@@ -96,7 +97,13 @@ const parserBundle = await build({
 const bundledParser = parserBundle.outputFiles.map(file => file.text).join("");
 const asset = file => file === parser ? bundledParser : readFileSync(file, "utf8");
 const ctx = await context({
+  tsconfig:path.join(here,"..","tsconfig.browser.json"),
   entryPoints: [
+    // [LAW:one-source-of-truth] Build the actual station and its public
+    // imports as a separate entry. The guide never loads its physics engine.
+    {out:"crosswind",in:path.join(crosswind,"main.tsx")},
+    {out:"crosswind",in:path.join(crosswind,"station.css")},
+    {out:"crosswind",in:path.join(here,"crosswind.html")},
     ...Object.entries({
     transport: path.join(here, "transport.ts"),
     // The page and its font are entry points copied as they are, so the watch sees an edit to them as it sees one to the sources.
@@ -133,6 +140,9 @@ const ctx = await context({
   plugins: [pages.plugin, {
     name: "downloads",
     setup(build) {
+      build.onLoad({ filter: /crosswind\.html$/ }, ({path:file}) => ({
+        loader:"copy",contents:readFileSync(file,"utf8").replaceAll("{{tag}}",tag)
+      }));
       // [LAW:effects-at-boundaries] WebLLM is already a browser ESM bundle.
       // Injecting the daemon's process shim selects its Node WASM loader.
       build.onResolve({ filter: /^@mlc-ai\/web-llm$/ }, () => ({ path: "./web-llm.js" + tag, external: true }));

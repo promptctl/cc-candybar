@@ -49,7 +49,7 @@ function Layout({app, name, layout, id}:{app:Station;name:string;layout:(root:HT
   </section>;
 }
 
-export function StationPanel({app}:{app:Station}){
+export function StationPanel({app,home}:{app:Station;home?:string}){
   const fill=useReading(app.filled);
   const fan=useReading(app.mainFan),side=useReading(app.sideFan),vane=useReading(app.fin);
   const row=useReading(app.row);
@@ -63,7 +63,7 @@ export function StationPanel({app}:{app:Station}){
   const present=row.includes(app.shuttle);
   const travel=useReading(app.travel),stop=useReading(app.receiver),position=useReading(app.position);
   return <main>
-    <div className="brand"><span><b>↳</b> CANDYBAR &nbsp;/&nbsp; MOTION LAB</span><span>F05 &nbsp;·&nbsp; 0.3.0</span></div>
+    <div className="brand"><span>{home?<a href={home}>← CC-CANDYBAR</a>:<b>CC-CANDYBAR</b>} &nbsp;/&nbsp; MOTION LAB</span><span>F05 &nbsp;·&nbsp; 0.3.0</span></div>
     <div className="title">
       <div><p className="eyebrow">Sample transfer station</p><h1>Crosswind</h1></div>
       <p>Turn up the lift fan, then send A17. Drag the blue vane through the current. Watch its load as you hold it or let the air pass through.</p>

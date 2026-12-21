@@ -22,7 +22,9 @@ p, h1, h2 { margin: 0; }
   font: 12px/1.5 var(--mono); color: var(--mute);
 }
 .brand { padding-bottom: 14px; border-bottom: 1px solid var(--line); letter-spacing: .08em; }
-.brand b { font-size: 18px; color: var(--mint); }
+.brand b, a { color: var(--mint); }
+.brand a { text-decoration: none; }
+.brand a:hover { text-decoration: underline; }
 .title { align-items: end; margin: clamp(24px, 5vw, 56px) 0 32px; }
 .eyebrow { color: var(--mint); text-transform: uppercase; letter-spacing: .18em; }
 h1 { line-height: 1.1; font-size: clamp(42px, 6vw, 80px); font-weight: 560; letter-spacing: -.06em; }
