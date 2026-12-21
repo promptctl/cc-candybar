@@ -217,14 +217,27 @@ class Projected<T> implements Derived<T> {
 // or derived at every read (projection). Its freshness is what it read, so it
 // has no age.
 class DerivedNode implements VarNode {
+  private cell?: Derived<VarValue>;
+
   constructor(
     readonly name: string,
     readonly type: VarType,
     readonly kind: Derivation,
-    private readonly cell: Derived<VarValue>,
+    private readonly deriver: (read: (other: string) => VarValue) => VarValue,
+    private readonly bind: (node: DerivedNode) => Derived<VarValue>,
   ) {}
 
+  evaluate(read: (other: string) => VarValue): VarValue {
+    const value = this.deriver(read);
+    assertType(this.name, this.type, value, `${this.kind} result`);
+    return value;
+  }
+
   read(): VarValue {
+    // A session declares every settings variable, but only those a
+    // template reads need a MobX cell. Bind before evaluating so recursive
+    // reads reach that same cell and MobX can report a cycle.
+    this.cell ??= this.bind(this);
     return this.cell.read();
   }
 
@@ -460,23 +473,20 @@ export class VariableStore {
     derivation: Derivation,
     deriver: (read: (other: string) => VarValue) => VarValue,
   ): void {
-    const reader = (other: string): VarValue => this.read(other);
-    const checked = (): VarValue => {
-      const v = deriver(reader);
-      assertType(name, type, v, `${derivation} result`);
-      return v;
-    };
     this.declare(
       name,
-      () =>
-        new DerivedNode(
-          name,
-          type,
-          derivation,
-          this.hold(`Variable "${name}"`, derivation, checked),
-        ),
+      () => new DerivedNode(name, type, derivation, deriver, this.bindVariable),
     );
   }
+
+  private readonly reader = (name: string): VarValue => this.read(name);
+  private readonly bindVariable = (node: DerivedNode): Derived<VarValue> => {
+    const checked = () => node.evaluate(this.reader);
+    // [LAW:no-ambient-temporal-coupling] A first read after disposal must
+    // answer uncached too, without creating a subscription after teardown.
+    if (this.disposed) return new Projected(checked);
+    return this.hold(`Variable "${node.name}"`, node.kind, checked);
+  };
 
   // A derived value of this store that is no variable — a template a draw
   // evaluates (src/dsl/parts.ts) — held as a variable's would be: kept until
