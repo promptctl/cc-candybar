@@ -1,0 +1,15 @@
+{
+  "name": "motion-runtime-consumer",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@dimforge/rapier2d-compat": "0.21.0",
+    "@dimforge/rapier2d": "0.21.0"
+  },
+  "devDependencies": {
+    "@webgpu/types": "0.1.74",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.65.0",
+    "typescript": "5.9.3"
+  }
+}

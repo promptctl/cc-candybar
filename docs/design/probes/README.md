@@ -15,6 +15,7 @@ To reproduce the recorded measurements, use the source tree that accompanied the
 | `sse.mjs`, `ws.mjs` | Recorded frames to a real page over SSE and over a hand-written WebSocket |
 | `api.json5`, `empty.json5`, `sparkle.json5` | Configs: every source kind, the bundled default, sparkle |
 | `float.swift` | The floating WebKit panel |
+| `motion-runtime/` | What a motion library can use in a clean consumer, headless browsers and the bar's WebKit. Has its own package; run `motion-runtime/run.sh` |
 
 `p7.mts` must start its daemons from the patched copy. `test/helpers` defaults to the current directory, so it passes its own entry.
 
