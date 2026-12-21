@@ -12,11 +12,14 @@ import {
   source,
 } from "./inputs.js";
 import type { Fit, Point } from "./geometry.js";
-import { Mechanics, type Part, initialize, metres } from "./rigid.js";
+import { Mechanics, type Part, initialize } from "./rigid.js";
+import { metres } from "./geometry.js";
 import { Timeline } from "./time.js";
 
 type Participation = "waiting" | "active" | "detached";
 export interface Attachment {
+  /** Simulation seconds at the request boundary, even while waiting for a slot. */
+  readonly requestedAt: number;
   readonly state: Source<Participation>;
   detach(): void;
 }
@@ -59,6 +62,9 @@ function pictureOf(world: Mechanics) {
       ...part.state(),
       support: metres(part.slot.center),
       presence: part.presence,
+      normalImpulse: part.normalImpulse,
+      normalTotal: part.normalTotal,
+      lastContact: part.lastContact,
     };
     drawings.set(control, {
       content: part.content,
@@ -124,6 +130,8 @@ export function mount(
       row.dispose();
       presenter.dispose();
       hand = undefined;
+      // [LAW:single-enforcer] World teardown owns all remaining joints.
+      world?.joints.close();
       for (const binding of bindings) binding.detach();
       world?.dispose();
       frame.end(empty);
@@ -209,7 +217,11 @@ export function mount(
   function publish(world: Mechanics, fit: Fit, retry: boolean) {
     const drawings = pictureOf(world);
     try {
-      presenter.present({ drawings, fit });
+      presenter.present({
+        drawings,
+        fit,
+        fixtures: world.joints.fixtures(),
+      });
     } catch (cause) {
       reject(world, cause, retry);
       return;
@@ -286,7 +298,13 @@ export function mount(
       throw Error("The view has ended");
     const participation = state<Participation>("waiting");
     let stop: Dispose | undefined;
+    // [LAW:one-source-of-truth] Record the command after catch-up on the
+    // simulation clock. A pending view has yet to take its first step.
+    let requestedAt = 0;
     const handle: Binding = {
+      get requestedAt() {
+        return requestedAt;
+      },
       recipe,
       state: participation.read,
       activate(world) {
@@ -324,7 +342,10 @@ export function mount(
     };
     bindings.add(handle);
     if ("world" in current)
-      turn(current.world, () => handle.activate(current.world));
+      turn(current.world, () => {
+        requestedAt = current.world.seconds;
+        handle.activate(current.world);
+      });
     return handle;
   }
 

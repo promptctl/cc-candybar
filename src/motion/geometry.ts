@@ -47,6 +47,11 @@ export const scale = (p: Point, factor: number): Point => ({
   x: p.x * factor,
   y: p.y * factor,
 });
+export const metres = (pixels: Point) => scale(pixels, 1 / pixelsPerMetre);
+export const add = (a: Point, b: Point): Point => ({
+  x: a.x + b.x,
+  y: a.y + b.y,
+});
 export const difference = (a: Point, b: Point): Point => ({
   x: a.x - b.x,
   y: a.y - b.y,

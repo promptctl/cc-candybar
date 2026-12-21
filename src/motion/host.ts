@@ -1,10 +1,22 @@
 import type { DisplayClock } from "../render/animation-scheduler.js";
 import type { Control, ControlContent, Dispose } from "./inputs.js";
 import type { Entry, Fit, Point, Slot } from "./geometry.js";
+
+// [LAW:one-way-deps] A presentation receives sampled geometry in metres.
+// It needs no solver handles or access to live constraints.
+export type Fixture =
+  | { kind: "rail"; axis: "x" | "y"; at: Point }
+  | { kind: "pivot"; at: Point }
+  | { kind: "link"; from: Point; to: Point };
 import type { BodyState } from "./loads.js";
 
 export interface Pose extends BodyState {
   readonly support: Point;
+  /** Accumulated signed impulse and sum of normal impulse magnitudes in N·s. */
+  readonly normalImpulse: Point;
+  readonly normalTotal: number;
+  /** End of the last step with a nonzero normal impulse in view seconds. */
+  readonly lastContact: number | undefined;
   readonly presence: "visible" | "hidden" | "exiting";
 }
 
@@ -23,6 +35,7 @@ export interface Drawing {
 }
 
 export interface Picture {
+  readonly fixtures: readonly Fixture[];
   readonly fit: Fit;
   readonly drawings: ReadonlyMap<Control, Drawing>;
 }
