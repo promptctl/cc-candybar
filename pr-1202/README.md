@@ -60,6 +60,8 @@ Preview choices leave your settings and edits alone.
 
 While Candybar starts, the statusline shows **Candybar · waiting for daemon…**. If a render times out, the bar shows a `tail` command you can run in your terminal to read the daemon log. The command works even while the daemon is unresponsive. The next successful render replaces the message.
 
+For a missed poll, look up the request number in `poll-misses.log` beside `daemon.log`. Each warning ends with a JSON record. `own` shows the poll's waits and turns. `mailboxes` shows which turns were running, how many inputs were queued by kind, and how many earlier turns fell outside the history. A large `hopMs` beside a small `turnMs` means most of the delay was outside the renderer's measured work. `landingMs` measures the host's work after each answer. The file rotates separately at 5 MiB and keeps three previous files.
+
 ## Customization
 
 Config layers load in this order, with each layer overriding the ones before it.
@@ -119,7 +121,7 @@ If a floating tmux pane covers the statusline, Candybar hides the window until t
 
 Sweep the pointer across the window to draw a **prism wake**. Three strands of light braid behind the pointer and dissolve when it stops. The window respects the macOS Reduce Motion setting.
 
-WebKit uses the terminal’s text size. When a menu needs more space, Candybar reserves extra rows on Claude’s next statusline refresh. Switching to a shorter tab keeps the same height so the transcript stays put. Closing the menu releases the extra rows. If the menu exceeds Claude’s footer limit, scroll inside the bar to reach the remaining controls.
+WebKit uses the terminal’s text size, and every menu row stays one terminal cell tall. When a menu needs more space, Candybar reserves extra rows on Claude’s next statusline refresh. Switching to a shorter tab keeps the same height so the transcript stays put. Closing the menu releases the extra rows. Until Claude prints the extra rows, and whenever the menu exceeds Claude’s footer limit, scroll inside the bar to reach the remaining controls.
 
 The **WebKit window** follows Claude’s printed rows as the transcript grows. The helper uses macOS Accessibility to measure terminal cells. When a window cannot be placed, Claude Code keeps its interactive bar and diagnostics show the reason. Existing configs can remove `windowPlacement`.
 

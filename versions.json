@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1202",
+      "ref": "refs/pull/1202/merge",
+      "sha": "cd5abc094f74e476449be16ca613e6284bc848d9",
+      "timestamp": "2026-12-21T09:18:34.364Z",
+      "commits": [
+        {
+          "sha": "cd5abc094f74e476449be16ca613e6284bc848d9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T09:17:08Z",
+          "message": "Merge fe758286d6bd1df302ecedd3d3706ef15471b370 into 2802eb342116a02cccfe240029b0deba8ed3e5be\n"
+        },
+        {
+          "sha": "fe758286d6bd1df302ecedd3d3706ef15471b370",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T01:56:26-07:00",
+          "message": "fix(feeder): each Muse session is fed by its own start's facts, from one lease every starter agrees on\n\nA launch runs in the person's environment and Muse's hook in an allowlist\nwith no XDG locations and no candybar variables. A feeder that took its\nfacts from whichever start ran last served every session by that one\nstart's environment, so a person with XDG_DATA_HOME or CC_CANDYBAR_CONFIG\nset lost a launched session's bar at its first prompt, and one with\nXDG_STATE_HOME set could run two feeders.\n\n- Each start records its process (pid and start time), the agent's data\n  directory and the config, one file per process; the first start for a\n  process keeps its facts. The hook takes Muse's data directory from Muse's\n  own plugin variable.\n- The lease, starts and log sit beside the daemon's socket, which no XDG\n  location moves.\n- A feeder lives while a process it was started for runs, and delivers each\n  session under its own process's start. A session that fails is said once\n  and stops no other.\n- When its bundle changes it starts the installed one and ends, so open\n  sessions keep their bars across an upgrade.\n- The shipped feeder per agent is a host table keyed by registered id, and\n  install's per-agent rows carry each agent's hook, so neither the command\n  table nor install names Muse.\n- `feed` refuses an unknown agent and a relative data directory, and writes\n  a refusal to the feeder's log. A feeder exits non-zero when it ended on a\n  failure.\n"
+        },
+        {
+          "sha": "cf2ae776b1cee5acdc9f99caa4b310699102c2d7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T17:30:36-07:00",
+          "message": "docs(feeder): Muse runs its hooks without the XDG locations or candybar's variables\n"
+        },
+        {
+          "sha": "0a2ddb68d79c6dff3350c21c36c5317b38f53e1f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T17:25:04-07:00",
+          "message": "feat(install): Muse is given a plugin whose session-start hook starts its feeder\n\nA whole install on a machine with Muse writes the cc-candybar Muse plugin\nbeside the staged runtime, then installs and approves it. Its hook runs the\nstaged entry's `feed muse --for $PPID`, so every Muse session, started any\nway, is fed. A muse command that fails is said and fails the exit, and the\nrest of the install stands.\n"
+        },
+        {
+          "sha": "1d2548766ce60c9dce466f66b6df12dfbe55fe12",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T17:21:05-07:00",
+          "message": "feat(feeder): a feeder candybar ships starts for its agent's process, holds one lease, and ends once nothing is live\n\nThe agent's definition names the subcommand of the feeder candybar ships\nfor it. `cc-candybar feed <agent> --for <pid>` and every launch start it\ndetached from the installed bundle, without any variable that names one\nsession. The newest start takes the lease; a feeder ends before its next\npass once the lease names another, when its bundle changes, or when no\nsession is live and no agent it was started for runs. Its log is its own,\nrotated as the daemon's is.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1205",
       "ref": "refs/pull/1205/merge",
       "sha": "0b3560b4a7e075b488535c8c513dfb474e0ef84a",
@@ -78,42 +121,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T21:25:38-07:00",
           "message": "test(window): delete direct-panel paths that could show a window\n\nThe direct-panel harness had three paths to a real window: the visible\nterminal mode, the placeTerminal covered placement with its cover\nfixture, and the capture subcommand. Nothing in the repo reached them,\nand the probe protocol never named placeTerminal, so no test could\ntrigger them. Remove them, with the probe operations and build links\nthat only they used. The opener and close probes and the DOM-only\nobserver, which the one live process test drives, stay.\n\nPremise check: the plan said the harness orders its window at startup.\nIt does not. That call sits in TestTerminal.init, which is built only\nwhen a fixture-terminal file exists beside the page, and no tracked\nfile writes one. The default path orders nothing, so the plan's\nstartup slice is folded into this one.\n\nLaw markers that sat on deleted code went with it: the\none-source-of-truth ordering marker on the visible terminal and the\nparse-dont-validate marker on capture parsing.\n\nThe native check suite no longer compiles TestDisplay or asserts the\nlocal opt-in. TestDisplay, FixtureTerminal and MarkerCapture stay for\nthe benchmark, whose opt-in gate is unchanged. The benchmark's\nplaced notification had no poster once the test path was gone, so its\nobserver went too.\n\nVerified without opening a window: the harness builds through its\nbuild script; check.sh exits 0; the benchmark's native sources\ntypecheck against production code; pnpm typecheck and pnpm lint exit\n0. Not verified: the darwin process tier. CI runs it on ubuntu, where\nit skips, and it must not run locally.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1202",
-      "ref": "refs/pull/1202/merge",
-      "sha": "f5e5098c9fb51be878a9ffa7e5c37319156db33a",
-      "timestamp": "2026-12-21T00:42:33.230Z",
-      "commits": [
-        {
-          "sha": "f5e5098c9fb51be878a9ffa7e5c37319156db33a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T17:39:58-07:00",
-          "message": "Merge 42e4051c49c702b7dcee2e9ffbc7318e8597ffcd into c86e8e51ad13ba45987b959c5cdfad08cbfe0d46\n"
-        },
-        {
-          "sha": "42e4051c49c702b7dcee2e9ffbc7318e8597ffcd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T17:30:36-07:00",
-          "message": "docs(feeder): Muse runs its hooks without the XDG locations or candybar's variables\n"
-        },
-        {
-          "sha": "94781aa18aeff01599a97b7da415a2887743f1eb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T17:25:04-07:00",
-          "message": "feat(install): Muse is given a plugin whose session-start hook starts its feeder\n\nA whole install on a machine with Muse writes the cc-candybar Muse plugin\nbeside the staged runtime, then installs and approves it. Its hook runs the\nstaged entry's `feed muse --for $PPID`, so every Muse session, started any\nway, is fed. A muse command that fails is said and fails the exit, and the\nrest of the install stands.\n"
-        },
-        {
-          "sha": "cd2104bf1e57eade47d85115475b17f96144fd2d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-20T17:21:05-07:00",
-          "message": "feat(feeder): a feeder candybar ships starts for its agent's process, holds one lease, and ends once nothing is live\n\nThe agent's definition names the subcommand of the feeder candybar ships\nfor it. `cc-candybar feed <agent> --for <pid>` and every launch start it\ndetached from the installed bundle, without any variable that names one\nsession. The newest start takes the lease; a feeder ends before its next\npass once the lease names another, when its bundle changes, or when no\nsession is live and no agent it was started for runs. Its log is its own,\nrotated as the daemon's is.\n"
         }
       ]
     },

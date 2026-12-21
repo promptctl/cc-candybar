@@ -199,13 +199,12 @@ each has exactly one owner:
    sights the session *in* that pane.
 2. The session's config selects the `tmux` renderer (the pane lane). A
    feeder you run yourself can deliver with its own `--config` naming one,
-   as `muse-feed --config <file>` does, so the user's window-lane preference
-   for their other agent is untouched; the feeder candybar starts for an
-   agent (below) delivers under the person's own config. Hand each client
-   its config by an absolute path, in `--config` and in `CC_CANDYBAR_CONFIG`
-   alike: each delivery runs in its session's directory, which a relative
-   path would be read against. `muse-feed` resolves the ones it was given
-   against the directory it was started in.
+   so the user's window-lane preference for their other agent is
+   untouched. The feeder candybar ships delivers each session under the
+   config its start named (below). Hand each client its config by an
+   absolute path, in `--config` and in `CC_CANDYBAR_CONFIG` alike: each
+   delivery runs in its session's directory, which a relative path would
+   be read against.
 3. Your sighting names the pane and the agent's pid, so the daemon can
    confirm that pane is really your session's (it will not split a bar over
    a stranger's pane on a feeder's say-so).
@@ -215,27 +214,32 @@ each has exactly one owner:
 
 ## A feeder candybar ships starts itself
 
-A feeder that ships with candybar is named in its agent's definition: the
-client relation `{ kind: "feeder", command }`, where `command` is the
-`cc-candybar` subcommand that runs it. Nobody starts it by hand.
+A feeder that ships with candybar runs as a `cc-candybar` subcommand,
+`muse-feed` for Muse. Nobody starts it by hand.
 
 - `cc-candybar launch <agent>` starts it for the process it spawned, as the
   agent starts, so a launched session is fed from birth.
 - For a session started outside candybar, install gives the agent a hook
   that runs when a session starts and calls `cc-candybar feed <agent> --for
-  <pid>` with the agent's own process. Muse's hook is the `cc-candybar`
-  plugin, which install writes, installs and approves; Muse runs it at a
-  session's first prompt, after `/new` and on `muse resume`.
+  <pid> --data-dir <dir>` with the agent's own process and the directory it
+  keeps its data in. Muse's hook is the `cc-candybar` plugin, which install
+  writes, installs and approves; Muse runs it at a session's first prompt,
+  after `/new` and on `muse resume`. Muse runs its hooks with neither the
+  XDG locations nor candybar's variables, so the hook takes Muse's data
+  directory from Muse's own plugin variables.
 
-Each start runs the feeder detached, from the installed bundle, with no
-variable that names one session, since one feeder relays every session of
-its agent. The newest start takes the feeder's lease, and a feeder ends
-before its next pass once the lease names another, so one feeder delivers.
-A feeder ends itself once no session is live and no process it was started
-for still runs, which covers an agent that has not written its session's
-log yet, and when the bundle it runs from changes; the next session's start
-brings it back. It logs to `cc-candybar/feeders/<command>/feeder.log` under
-the state directory (`$XDG_STATE_HOME`, by default `~/.local/state`).
+Each start records its process's facts, the agent's data directory and the
+config its sessions draw under, then runs the feeder detached from the
+installed bundle. The first start for a process keeps its facts, so a
+launch's are not replaced by the hook that process runs later. One feeder
+relays every process it was started for, each by its own start's facts.
+Each feeder takes the lease as it starts, and one ends before its next pass
+once the lease names another, so one feeder delivers. A feeder ends itself
+once no process it was started for runs; when the bundle it runs from
+changes, it starts the installed one and ends. It keeps its lease, its
+starts and its log, `feeder.log`, in `feeders/<command>/` beside the
+daemon's socket (`/tmp/cc-candybar-<uid>/` unless `CC_CANDYBAR_SOCKET`
+moves it).
 
 A feeder of your own, one that names itself in its payload's `feeder`, is
 yours to run: candybar never starts it.

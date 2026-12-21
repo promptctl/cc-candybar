@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=f5e5098c9fb5">
+  <link rel="stylesheet" href="../style.css?v=cd5abc094f74">
 <title>Feeder authoring: bring a coding agent to the bar · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -209,13 +209,12 @@ each has exactly one owner:</p>
 sights the session <em>in</em> that pane.</li>
 <li>The session&#39;s config selects the <code>tmux</code> renderer (the pane lane). A
 feeder you run yourself can deliver with its own <code>--config</code> naming one,
-as <code>muse-feed --config &lt;file&gt;</code> does, so the user&#39;s window-lane preference
-for their other agent is untouched; the feeder candybar starts for an
-agent (below) delivers under the person&#39;s own config. Hand each client
-its config by an absolute path, in <code>--config</code> and in <code>CC_CANDYBAR_CONFIG</code>
-alike: each delivery runs in its session&#39;s directory, which a relative
-path would be read against. <code>muse-feed</code> resolves the ones it was given
-against the directory it was started in.</li>
+so the user&#39;s window-lane preference for their other agent is
+untouched. The feeder candybar ships delivers each session under the
+config its start named (below). Hand each client its config by an
+absolute path, in <code>--config</code> and in <code>CC_CANDYBAR_CONFIG</code> alike: each
+delivery runs in its session&#39;s directory, which a relative path would
+be read against.</li>
 <li>Your sighting names the pane and the agent&#39;s pid, so the daemon can
 confirm that pane is really your session&#39;s (it will not split a bar over
 a stranger&#39;s pane on a feeder&#39;s say-so).</li>
@@ -223,26 +222,31 @@ a stranger&#39;s pane on a feeder&#39;s say-so).</li>
 daemon&#39;s business; if the bar does not split, the daemon log says which
 of confirmation, declaration and observation refused, by name.</li>
 </ol>
-<h2 id="a-feeder-candybar-ships-starts-itself"><a href="#a-feeder-candybar-ships-starts-itself">A feeder candybar ships starts itself</a></h2><p>A feeder that ships with candybar is named in its agent&#39;s definition: the
-client relation <code>{ kind: &quot;feeder&quot;, command }</code>, where <code>command</code> is the
-<code>cc-candybar</code> subcommand that runs it. Nobody starts it by hand.</p>
+<h2 id="a-feeder-candybar-ships-starts-itself"><a href="#a-feeder-candybar-ships-starts-itself">A feeder candybar ships starts itself</a></h2><p>A feeder that ships with candybar runs as a <code>cc-candybar</code> subcommand,
+<code>muse-feed</code> for Muse. Nobody starts it by hand.</p>
 <ul>
 <li><code>cc-candybar launch &lt;agent&gt;</code> starts it for the process it spawned, as the
 agent starts, so a launched session is fed from birth.</li>
 <li>For a session started outside candybar, install gives the agent a hook
-that runs when a session starts and calls <code>cc-candybar feed &lt;agent&gt; --for &lt;pid&gt;</code> with the agent&#39;s own process. Muse&#39;s hook is the <code>cc-candybar</code>
-plugin, which install writes, installs and approves; Muse runs it at a
-session&#39;s first prompt, after <code>/new</code> and on <code>muse resume</code>.</li>
+that runs when a session starts and calls <code>cc-candybar feed &lt;agent&gt; --for &lt;pid&gt; --data-dir &lt;dir&gt;</code> with the agent&#39;s own process and the directory it
+keeps its data in. Muse&#39;s hook is the <code>cc-candybar</code> plugin, which install
+writes, installs and approves; Muse runs it at a session&#39;s first prompt,
+after <code>/new</code> and on <code>muse resume</code>. Muse runs its hooks with neither the
+XDG locations nor candybar&#39;s variables, so the hook takes Muse&#39;s data
+directory from Muse&#39;s own plugin variables.</li>
 </ul>
-<p>Each start runs the feeder detached, from the installed bundle, with no
-variable that names one session, since one feeder relays every session of
-its agent. The newest start takes the feeder&#39;s lease, and a feeder ends
-before its next pass once the lease names another, so one feeder delivers.
-A feeder ends itself once no session is live and no process it was started
-for still runs, which covers an agent that has not written its session&#39;s
-log yet, and when the bundle it runs from changes; the next session&#39;s start
-brings it back. It logs to <code>cc-candybar/feeders/&lt;command&gt;/feeder.log</code> under
-the state directory (<code>$XDG_STATE_HOME</code>, by default <code>~/.local/state</code>).</p>
+<p>Each start records its process&#39;s facts, the agent&#39;s data directory and the
+config its sessions draw under, then runs the feeder detached from the
+installed bundle. The first start for a process keeps its facts, so a
+launch&#39;s are not replaced by the hook that process runs later. One feeder
+relays every process it was started for, each by its own start&#39;s facts.
+Each feeder takes the lease as it starts, and one ends before its next pass
+once the lease names another, so one feeder delivers. A feeder ends itself
+once no process it was started for runs; when the bundle it runs from
+changes, it starts the installed one and ends. It keeps its lease, its
+starts and its log, <code>feeder.log</code>, in <code>feeders/&lt;command&gt;/</code> beside the
+daemon&#39;s socket (<code>/tmp/cc-candybar-&lt;uid&gt;/</code> unless <code>CC_CANDYBAR_SOCKET</code>
+moves it).</p>
 <p>A feeder of your own, one that names itself in its payload&#39;s <code>feeder</code>, is
 yours to run: candybar never starts it.</p>
 <h2 id="versioning"><a href="#versioning">Versioning</a></h2><p>Every sighting carries <code>v: 1</code>. The daemon refuses a version it does not
