@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "9068eaa2df2fb1ebaac59cbc14e5fd224307ccd1",
-      "timestamp": "2026-12-21T21:35:28.783Z",
+      "sha": "7593aa7ad0275997aff4e57e214bdb2d0f50cc4d",
+      "timestamp": "2026-12-21T21:42:04.895Z",
       "commits": [
         {
-          "sha": "9068eaa2df2fb1ebaac59cbc14e5fd224307ccd1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T14:33:22-07:00",
-          "message": "feat(motion): release mixed tracers into Crosswind’s live air (#1222)\n\n* feat(motion): release mixed tracers into Crosswind’s live air\n\n* fix(motion): repeat mixed launches from rest and stop exchange at first touch"
+          "sha": "7593aa7ad0275997aff4e57e214bdb2d0f50cc4d",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-21T21:39:22Z",
+          "message": "chore(release): set `package.json` to 1.312.0\n\n## [1.312.0](https://github.com/promptctl/cc-candybar/compare/v1.311.1...v1.312.0) (2026-12-21)\n\n### Features\n\n* **motion:** release mixed tracers into Crosswind’s live air ([#1222](https://github.com/promptctl/cc-candybar/issues/1222)) ([9068eaa](https://github.com/promptctl/cc-candybar/commit/9068eaa2df2fb1ebaac59cbc14e5fd224307ccd1))\n"
         }
       ]
     }
