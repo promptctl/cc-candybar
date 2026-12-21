@@ -47,6 +47,17 @@ type Step = () => readonly string[];
 // until a report carries an agent. In a terminal, Juiced lights the change
 // while the label stays readable.
 export async function adopted(guide: Guide) {
+  // [LAW:nothing-unseen] DIAG (temporary, remove with the stall's cause): every 2 s the
+  // page names how many frames it has run and how many frames it has asked for, so a
+  // stalled wait shows whether the page still runs frames at all.
+  let diagDraws = 0;
+  let diagFrames = 0;
+  const diagBeat = () => {
+    diagFrames += 1;
+    requestAnimationFrame(diagBeat);
+  };
+  requestAnimationFrame(diagBeat);
+  setInterval(() => console.info(`frames ${diagFrames}, draws ${diagDraws}`), 2000);
   const copied = await (await read(ADOPTED.config)).text();
   const kit = unzipSync(new Uint8Array(await (await read(ADOPTED.kit)).arrayBuffer()));
   const files = kitPlugin(kit, "service");
@@ -77,12 +88,28 @@ export async function adopted(guide: Guide) {
   // Waits for the guide to draw a frame that shows every part, through
   // `draw`. A painter's failure ends the wait at once, and a wait the
   // test's end cuts off names what the bar showed last.
+  // [LAW:nothing-unseen] A frame still pending is named in the page's log, apart from a
+  // frame that arrives with the same text: the first stops a wait with no frame to read,
+  // the second stops one that keeps reading a frame it has already seen. DIAG (temporary).
+  const frameOf = async (shows: readonly string[], draw: () => Promise<Display>) => {
+    diagDraws += 1;
+    const started = performance.now();
+    const pending = setInterval(
+      () => console.info(`the frame for ${shows.join(" and ")} is pending after ${Math.round(performance.now() - started)} ms`),
+      2000,
+    );
+    try {
+      return await draw();
+    } finally {
+      clearInterval(pending);
+    }
+  };
   const drawing = async (shows: readonly string[], draw: () => Promise<Display>) => {
     let drawn: Display | undefined;
     let last = "";
     await until(`the bar shows ${shows.join(" and ")}`, async () => {
       stage.reported();
-      const text = shownOf((drawn = await draw()));
+      const text = shownOf((drawn = await frameOf(shows, draw)));
       if (text !== last) console.info("the bar shows " + JSON.stringify((last = text)));
       return shows.every((part) => text.includes(part));
     });
