@@ -237,3 +237,78 @@ let relaunched = tab.attach(200, at: open)
 expect(relaunched != nil && tab.land(tabNamed("stale"), for: beforeRelaunch, at: open) == .dropped,
        "An answer asked before a detach never lands, even from a process with the same pid")
 print("Tab question expectations passed")
+
+func runUntil(_ finished: () -> Bool) {
+    let deadline = Date().addingTimeInterval(6)
+    while !finished() && Date() < deadline {
+        _ = RunLoop.current.run(mode: .default, before: deadline)
+    }
+}
+
+// [LAW:behavior-not-structure] A terminal read can outlive its viewer.
+// Only the main queue can release this one, after retiring that viewer.
+func checkObservation() {
+    let release = DispatchSemaphore(value: 0)
+    var finished = false
+    var observer: WindowObserver?
+    observer = WindowObserver(pid: getpid(), client: {
+        DispatchQueue.main.async {
+            observer = nil
+            release.signal()
+        }
+        expect(release.wait(timeout: .now() + 5) == .success, "Terminal observation held the main queue")
+        throw LocationFailure("Old viewer")
+    }, report: { _ in
+        fatalError("A retired viewer received a terminal observation")
+    })
+    observer!.start { fatalError("The test process exited") }
+    ObservationLoop.submit {
+        DispatchQueue.main.async { finished = true }
+    }
+    runUntil { finished }
+    expect(finished && observer == nil, "The main queue must retire the viewer while its read is blocked")
+}
+
+// A client without a local terminal is still alive. Its failed attachment
+// releases the viewer immediately, without waiting for that process to exit.
+func checkFailedAttachment() {
+    var observer: WindowObserver?
+    var failure: TerminalObservation?
+    observer = WindowObserver(pid: getpid(), client: {
+        throw LocationFailure("No local terminal")
+    }, report: { failure = $0 })
+    observer!.start { observer = nil }
+    runUntil { observer == nil }
+    expect(observer == nil && failure == .unavailable("No local terminal"),
+           "A failed attachment reports its cause and retires its monitors")
+}
+
+// An old order cannot put a panel back after a hide or a move. Ticks while
+// waiting don't start another read. The replacement can be read immediately.
+func checkOrderRead() {
+    let reader = PanelOrderReader()
+    let release = DispatchSemaphore(value: 0)
+    var finished = false
+    reader.read {
+        DispatchQueue.main.async {
+            reader.invalidate()
+            reader.read { fatalError("Overlapping order reads") } then: { _ in fatalError("Overlapping reply") }
+            release.signal()
+        }
+        expect(release.wait(timeout: .now() + 5) == .success, "WindowServer query held the main queue")
+        return .floating
+    } then: { answer in
+        expect(Thread.isMainThread && answer == nil, "Do not apply the prior placement's order")
+        reader.read { .hidden } then: { next in
+            expect(Thread.isMainThread && next == .hidden, "Apply the new order on the main thread")
+            finished = true
+        }
+    }
+    runUntil { finished }
+    expect(finished, "Order observation must resume for the new placement")
+}
+
+checkObservation()
+checkFailedAttachment()
+checkOrderRead()
+print("Terminal and window order observation expectations passed")
