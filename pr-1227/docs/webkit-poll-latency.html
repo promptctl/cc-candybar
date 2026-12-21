@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=a3e40762aa13">
+  <link rel="stylesheet" href="../style.css?v=d2b81c6da5fa">
 <title>WebKit statusline latency · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -147,8 +147,8 @@ delay in place. Two 68-second runs with the completion wait still in
 place missed 39 of 1,972 polls on the default policy and 79 of 1,972 on
 <code>.none</code>. Changing the policy alone left the completion wait in place.
 This comparison doesn&#39;t establish which policy is faster.</p>
-<p>The fix for that wait kept the default policy. Swift submits each socket line on the
-main thread and listens for failures asynchronously. The host already
+<p>The fix for that wait kept the default policy. Swift submits each socket
+line on the main thread and listens for failures asynchronously. The host already
 waits for the numbered reply before issuing the next turn. The separate
 panel control stream still waits for completion. The relay test in
 <code>bar-window-native/tests/relay/run.py</code> makes the first call&#39;s completion
@@ -310,17 +310,19 @@ requests returned both strings in budget, with p99 54.4 ms and maximum
 78.2 ms. The daemon and helper PIDs remained stable.</p>
 <h2 id="suspension-between-socket-replies"><a href="#suspension-between-socket-replies">Suspension between socket replies</a></h2><p>With the completion wait gone and terminal observations off main,
 the detached renderer still served 29 live sessions on v1.313.0.
-In a 15-second sample, 98 of 1,503 main-thread samples were in
-WebKit preparing to suspend and asking RunningBoard how much time
-remained. That synchronous call can delay the next socket turn.</p>
+In 15 seconds, 101 of 1,503 main-thread samples caught WebKit
+preparing to suspend. Of those, 96 were in a synchronous call to
+RunningBoard for remaining runtime that can delay the next socket turn.</p>
 <p>On macOS 14 and later the socket owner uses normal scheduling
 (<code>.none</code>) even when detached. The panel opener keeps WebKit&#39;s default.
 In a private echo with no viewers, switching only this preference
 removed the prepare-to-suspend calls from the sample. Across 891
 echoes per setting, p99 went from 16.5 to 6.4 ms.</p>
 <p>Three private helpers then echoed concurrently for 102 seconds under
-heavy load, observing the same ten terminal viewers. Each waited
-37 ms after a reply before sending its next request.</p>
+heavy load. Each started with the same ten terminal viewers and waited
+37 ms after a reply before sending its next request. All reported a
+visible grid and nine hidden tabs. The candidate also reported one
+unavailable viewer. The viewer events had no timestamps.</p>
 <div class="scroll-table" tabindex="0"><table>
 <thead>
 <tr>
@@ -354,8 +356,7 @@ heavy load, observing the same ten terminal viewers. Each waited
 </tr>
 </tbody></table>
 </div><p>These are bridge round trips. The helpers do no panel painting or
-statusline drawing. The remaining misses include delays shared by
-the machine, and the sample cannot attribute an individual long wait.</p>
+statusline drawing. The sample cannot attribute an individual long wait.</p>
 <h2 id="how-to-check-a-live-interval"><a href="#how-to-check-a-live-interval">How to check a live interval</a></h2><ol>
 <li>Read <code>cc-candybar daemon-stats --json</code> at both ends. Check the build,
 daemon PID, WebKit PID, active client ages and renderer activity.

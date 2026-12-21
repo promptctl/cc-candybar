@@ -4,15 +4,22 @@
     {
       "version": "pr-1227",
       "ref": "refs/pull/1227/merge",
-      "sha": "a3e40762aa1380807bb32ea77cdd9a950782c793",
-      "timestamp": "2026-12-21T23:28:06.782Z",
+      "sha": "d2b81c6da5faada801f30f33243ef1839b7ea00e",
+      "timestamp": "2026-12-21T23:30:31.925Z",
       "commits": [
         {
-          "sha": "a3e40762aa1380807bb32ea77cdd9a950782c793",
+          "sha": "d2b81c6da5faada801f30f33243ef1839b7ea00e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T16:25:51-07:00",
-          "message": "Merge 7c4fd2fe44fd3299a9b152c4ab13f5195206c1d8 into 105306f368f9e2f10b6dfe45f5c9e2badcde985e\n"
+          "timestamp": "2026-12-21T16:27:15-07:00",
+          "message": "Merge 30147a0af84faa147fa3a57dda42852c24304156 into 105306f368f9e2f10b6dfe45f5c9e2badcde985e\n"
+        },
+        {
+          "sha": "30147a0af84faa147fa3a57dda42852c24304156",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T16:26:49-07:00",
+          "message": "docs(window): count all suspension stacks and qualify the viewer sample\n"
         },
         {
           "sha": "7c4fd2fe44fd3299a9b152c4ab13f5195206c1d8",
