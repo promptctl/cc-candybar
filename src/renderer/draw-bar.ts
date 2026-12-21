@@ -331,19 +331,19 @@ export function viewLanes(
   // Save lands, and a level view changes what is drawn, never which window,
   // pane or engine draws it: with no draft, the view's own resolution of the
   // whole bar, which its draw selects its lane by.
-  const effective =
-    committed === null
-      ? reference.view.source.wholeEffective()
-      : resolveEffectiveGlobals(
-          committed.state.config,
-          (key) => committed.settings.get(sessionId, key),
-          (preset) => committed.state.authoredRoots.has(preset),
-        );
+  const { source } = reference.view;
+  if (committed === null)
+    return {
+      declaration: source.declaredLane(),
+      animation: source.wholeEffective().switchAnimation,
+    };
+  const effective = resolveEffectiveGlobals(
+    committed.state.config,
+    (key) => committed.settings.get(sessionId, key),
+    (preset) => committed.state.authoredRoots.has(preset),
+  );
   return {
-    declaration: declaredLane(
-      effective,
-      reference.view.source.statuslineShown(),
-    ),
+    declaration: declaredLane(effective, source.statuslineShown()),
     animation: effective.switchAnimation,
   };
 }
@@ -607,10 +607,7 @@ export function drawRender(
   // [LAW:one-source-of-truth] The lane the session's renderer selects, by
   // the whole bar: a level view changes what is drawn, never which engine
   // draws it, so the host's surface (`viewLanes`) and the draw agree.
-  const declared = declaredLane(
-    view.source.wholeEffective(),
-    view.source.statuslineShown(),
-  );
+  const declared = view.source.declaredLane();
   const drawnBy = drawingRenderer(declared, following);
   const runs = runsEffects(drawing, drawnBy);
   // [LAW:one-source-of-truth] Reels can change paint, never the rate

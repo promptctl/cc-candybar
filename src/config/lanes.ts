@@ -179,17 +179,7 @@ export const RENDERERS = {
     unavailable: `${NEEDS_TMUX}{{ if ${IN_TMUX} }}{{ .displays.windowIssue }}{{ end }}`,
   }),
 } as const satisfies Readonly<
-  Record<
-    string,
-    {
-      readonly lane: Lane | null;
-      readonly label: string;
-      readonly about: string;
-      readonly onStatusline: boolean;
-      readonly needs: string;
-      readonly unavailable: TemplateVarDecl;
-    }
-  >
+  Record<string, ReturnType<typeof renderer<StatedRenderer>>>
 >;
 export type Renderer = keyof typeof RENDERERS;
 export type PerRenderer<T> = Readonly<Record<Renderer, T>>;

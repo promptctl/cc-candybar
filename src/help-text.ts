@@ -27,14 +27,16 @@ import {
 } from "./config/lanes";
 import { SETTINGS } from "./config/setting-projections";
 
-// [LAW:one-source-of-truth] Where the renderer is chosen, as the menu draws it.
 // [LAW:one-source-of-truth] What a session whose agent shows no statusline
 // draws on, said from the renderer table's `onStatusline` column.
-const ON_STATUSLINE = RENDERER_NAMES.filter(
-  (name) => RENDERERS[name].onStatusline,
-).map((name) => RENDERERS[name].label);
-const STATUSLINE_DRAWN = `${ON_STATUSLINE.slice(0, -1).join(", ")} and ${ON_STATUSLINE.at(-1)} draw on the agent's own statusline.
+const ON_STATUSLINE = new Intl.ListFormat("en").format(
+  RENDERER_NAMES.filter((name) => RENDERERS[name].onStatusline).map(
+    (name) => RENDERERS[name].label,
+  ),
+);
+const STATUSLINE_DRAWN = `${ON_STATUSLINE} draw on the agent's own statusline.
   A session whose agent shows none, as one a feeder relays, draws on the ${RENDERERS[OFF_STATUSLINE].label}.`;
+// [LAW:one-source-of-truth] Where the renderer is chosen, as the menu draws it.
 const RENDERER_PLACE = `${settingMenuPath(RENDERER_SETTING)} › ${SETTINGS[RENDERER_SETTING].label}`;
 
 // The labels of the tabs the menu's line leads, in order.

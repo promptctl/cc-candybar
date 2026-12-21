@@ -25,7 +25,10 @@ import { assembleFacts } from "../../src/daemon/facts-assembly";
 import { composePayload } from "../../src/renderer/render-payload";
 import { settledWorld } from "../../scripts/lib/draw-fixtures/settled";
 import type { Readings } from "../../src/daemon/readings";
-import { readTranscriptLanes } from "../../scripts/lib/draw-fixtures/payload-owners";
+import {
+  readTranscriptLanes,
+  rendererDrawn,
+} from "../../scripts/lib/draw-fixtures/payload-owners";
 import { sessionIdOf } from "../../src/daemon/foundations/session-id";
 import { instantOf } from "../../src/utils/instant";
 import { ok, PENDING } from "../../src/utils/outcome";
@@ -332,6 +335,7 @@ describe("the all-pending document", () => {
             {
               sources: [],
               effective,
+              renderer: rendererDrawn(effective, requestOf().sighting),
               configFacts: {
                 unsaved: 0,
                 picked: 0,

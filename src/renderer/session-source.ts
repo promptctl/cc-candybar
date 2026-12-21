@@ -21,8 +21,10 @@ import type { DaemonLogger } from "../utils/logger.js";
 import type { SessionId } from "../daemon/foundations/session-id.js";
 import {
   type EffectiveGlobals,
+  declaredLane,
   resolveEffectiveGlobals,
 } from "../config/effective-globals.js";
+import { declaredRenderer, type DeclaredLane } from "../config/lanes.js";
 import type { ValidatedConfig } from "../config/dsl-types.js";
 import type { ViewSource } from "../dsl/view-source.js";
 import {
@@ -85,6 +87,11 @@ export interface SessionSource extends ViewSource {
   // fact of the agent, which a request never changes, so what declares the
   // session's lane by it is not woken by each request.
   readonly statuslineShown: () => boolean;
+  // [LAW:one-source-of-truth] The lane the session's bar is drawn on, by the
+  // whole bar's renderer and its agent's statusline: what its draw selects
+  // its renderer by, the host runs, and its payload names as
+  // `displays.renderer`, whatever level the view draws.
+  readonly declaredLane: () => DeclaredLane;
   // Why the host's last stamp of the session failed, or null when it held:
   // while it is set the bar is drawn from the last document that stamped,
   // and says so.
@@ -170,12 +177,19 @@ export function sessionSource(
         };
       },
     );
+    const statusline = store.derive("session.statuslineShown", "computed", () =>
+      statuslineShown(compose.read().sighting),
+    );
+    const declared = store.derive("session.declaredLane", "computed", () =>
+      declaredLane(wholeEffective.read(), statusline.read()),
+    );
     const draw = store.derive(
       "session.draw",
       "computed",
       (): DrawInputs => ({
         sources: [...state.sources.keys()],
         effective: settings.read().globals,
+        renderer: declaredRenderer(declared.read()),
         configFacts: {
           ...settingCounts(
             whole().config,
@@ -191,9 +205,6 @@ export function sessionSource(
         history: deps.history(sessionId),
         back: deps.navigation(sessionId, state.config),
       }),
-    );
-    const statusline = store.derive("session.statuslineShown", "computed", () =>
-      statuslineShown(compose.read().sighting),
     );
     const document = (): WorldState => deps.worldStates.of(sessionId);
     // [LAW:dataflow-not-control-flow] The payload is derived on every read:
@@ -221,6 +232,7 @@ export function sessionSource(
       hints: () => compose.read().hints,
       sighting: () => compose.read().sighting,
       statuslineShown: () => statusline.read(),
+      declaredLane: () => declared.read(),
       failure: () => document().stampFailure,
       selections: () => draw.read().effective,
     };

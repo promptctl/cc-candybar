@@ -114,12 +114,12 @@ function nativeNamesNodeLacks() {
     /export const DEBUG_WHATS = \[[^\]]+\]/,
     /"([a-z]+)"/g,
   )();
-  // Each renderer's name is a Node subcommand too, spread from its table,
-  // where each entry is stated through the table's one constructor.
+  // Each renderer's name is a Node subcommand too, spread from its table:
+  // every key at the table's own indent, however its entry is spelled.
   const renderers = memberSet(
     TS_LANES,
     /export const RENDERERS = \{[\s\S]*?\n\} as const/,
-    /^ {2}([a-z]+): renderer\(\{/gm,
+    /^ {2}([a-z]+): /gm,
   )();
   return reads.without(native, node, debug, renderers);
 }

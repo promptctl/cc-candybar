@@ -212,6 +212,8 @@ export function declaredLane(
   if (lane === "window")
     return {
       lane,
+      // [LAW:types-are-the-program] The window lane's own renderer, named by
+      // the lane, so its engine is typed as the window's.
       engine: inForce(effective, rendererOf(lane)).engine,
       windowPlacement: "inset",
     };

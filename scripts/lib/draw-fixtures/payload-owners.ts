@@ -63,6 +63,7 @@ import { instantOf } from "../../../src/utils/instant";
 import { settledWorld } from "./settled";
 import {
   composePayload,
+  statuslineShown,
   todayOf,
   type ConfigFileFacts,
   type DrawInputs,
@@ -75,10 +76,17 @@ import {
   type PayloadInputs,
   type RenderPayloadDeps,
 } from "../../../src/daemon/readings";
-import type { EffectiveGlobals } from "../../../src/config/effective-globals";
+import {
+  declaredLane,
+  type EffectiveGlobals,
+} from "../../../src/config/effective-globals";
 import type { ClientHints } from "../../../src/daemon/foundations/protocol";
 import { EMPTY_HISTORY_DEPTH } from "../../../src/renderer/settings-history";
-import { UNFOLLOWED_FEEDS } from "../../../src/config/lanes";
+import {
+  UNFOLLOWED_FEEDS,
+  declaredRenderer,
+  type Renderer,
+} from "../../../src/config/lanes";
 import { CacheExpiryProvider } from "../../../src/segments/cache";
 import { RefreshFaults } from "../../../src/daemon/refresh-faults";
 import { systemTimekeeper } from "../system-clock";
@@ -195,12 +203,21 @@ export async function settleLanes(inputs: LanedInputs): Promise<void> {
   );
 }
 
+// The renderer a session's view source says it draws on, by the same
+// functions (src/renderer/session-source.ts): a fixture's config is one level,
+// so its globals are the whole bar's.
+export const rendererDrawn = (
+  effective: EffectiveGlobals,
+  sighting: Parameters<typeof statuslineShown>[0],
+): Renderer =>
+  declaredRenderer(declaredLane(effective, statuslineShown(sighting)));
+
 // The payload a view's source derives, over the owners and lanes the inputs
 // name: the world state stamped from what the owners hold, and the payload
 // composed from it, over the sources its lanes declare.
 export function payloadOf(
   inputs: LanedInputs,
-  draw: Omit<DrawInputs, "sources">,
+  draw: Omit<DrawInputs, "sources" | "renderer">,
 ) {
   return composePayload(
     documentOf(inputs),
@@ -211,7 +228,11 @@ export function payloadOf(
       hints: inputs.hints,
       home: inputs.deps.home,
     },
-    { ...draw, sources: [...inputs.lanes().sources.keys()] },
+    {
+      ...draw,
+      sources: [...inputs.lanes().sources.keys()],
+      renderer: rendererDrawn(draw.effective, inputs.sighting),
+    },
   );
 }
 

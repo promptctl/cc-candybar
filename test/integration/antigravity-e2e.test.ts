@@ -28,6 +28,7 @@ import { eventually } from "../helpers/test-end";
 import { composePayload, renderWidth } from "../../src/renderer/render-payload";
 import {
   absentOwners,
+  rendererDrawn,
   withTranscriptLanes,
   type FixtureOwners,
 } from "../../scripts/lib/draw-fixtures/payload-owners";
@@ -395,6 +396,10 @@ describe("Antigravity CLI checkpoint, transcript resolution, and today scan", ()
         {
           sources: [],
           effective: globalsFor(DEFAULT_DSL_CONFIG),
+          renderer: rendererDrawn(
+            globalsFor(DEFAULT_DSL_CONFIG),
+            req.sighting,
+          ),
           configFacts: NO_CONFIG_FILE,
           history: EMPTY_HISTORY_DEPTH,
           back: 0,

@@ -41,11 +41,7 @@ import {
   type EffectiveInputsOf,
   type EffectiveGlobals,
 } from "../config/effective-globals.js";
-import {
-  drawableRenderer,
-  type LaneFeeds,
-  type Renderer,
-} from "../config/lanes.js";
+import type { LaneFeeds, Renderer } from "../config/lanes.js";
 import { showsStatusline } from "../agents/types.js";
 import {
   PLUGIN_SCOPES,
@@ -116,7 +112,7 @@ import type { LayerRole } from "../config/layer-role.js";
 // What can draw a session's bar, as its payload carries it: the host's
 // observations of its displays and what its hints say of the attach launcher.
 // `statusline` is whether the session's agent shows its statusline, and
-// `renderer` the one the session draws on (drawableRenderer).
+// `renderer` the one the session draws on (DrawInputs).
 export type PayloadDisplays = DisplayFacts & {
   readonly attached: boolean;
   readonly relaunchPid?: number;
@@ -886,6 +882,9 @@ export type ConfigFileFacts = SettingCounts & {
 export interface DrawInputs {
   readonly sources: readonly string[];
   readonly effective: EffectiveGlobals;
+  // [LAW:one-source-of-truth] The renderer the session draws on: its declared
+  // lane's, which the whole bar decides whatever level `effective` is cut to.
+  readonly renderer: Renderer;
   readonly configFacts: ConfigFileFacts;
   readonly history: HistoryDepth;
   readonly back: number;
@@ -1068,7 +1067,6 @@ export function composePayload(
   // The supported hosts report POSIX paths. A backslash in one is data.
   const { home, location } = inputs;
   const resumeCommand = resumeLineOf(agentOf(sighting.agent), sighting);
-  const statusline = statuslineShown(sighting);
   const bundle = hints.client?.bundle;
   // [LAW:dataflow-not-control-flow] Without the Mac keyboard no session here
   // can be restarted, so none is offered.
@@ -1085,8 +1083,8 @@ export function composePayload(
       ...facts.displays,
       attached: launcherFollows(hints),
       ...(restart.kind === "restartable" && { relaunchPid: restart.pid }),
-      statusline,
-      renderer: drawableRenderer(effective.renderer, statusline),
+      statusline: statuslineShown(sighting),
+      renderer: draw.renderer,
     },
     ...(tmuxPane !== null && {
       tmux: {
