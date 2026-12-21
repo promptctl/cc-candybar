@@ -2,6 +2,77 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1183",
+      "ref": "refs/pull/1183/merge",
+      "sha": "69b2fdf26f9ce41bbfb790c5f3c764ae565f3792",
+      "timestamp": "2026-12-21T11:50:41.196Z",
+      "commits": [
+        {
+          "sha": "69b2fdf26f9ce41bbfb790c5f3c764ae565f3792",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:47:37-07:00",
+          "message": "Merge a25dc5a1a1ba165d876ca8cc3a62e6b0bb046de5 into 09fa004f8720a6d661a832d1b879b0da7d97ec14\n"
+        },
+        {
+          "sha": "a25dc5a1a1ba165d876ca8cc3a62e6b0bb046de5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:47:02-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/pr-1183-diagnostics\n"
+        },
+        {
+          "sha": "836bfab5fd111411628ac302ef8459935976cdd9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:02:42-07:00",
+          "message": "Keep each session’s first paint diagnostic per cause\n\nTwo panels may report the same cause before the renderer answers again. Retain each session's example, including across reattachment.\n"
+        },
+        {
+          "sha": "e6225b2572f865425e7f55e5eaf090efbdcfdc08",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:02:01-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/pr-1183-diagnostics\n"
+        },
+        {
+          "sha": "5a2fdbcd334b23ad7a7d31f4bc82c34edd6a6305",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:01:20-07:00",
+          "message": "Name seed operations by the Unicode units they consume\n\nKeep both established sequences for non-BMP keys and lock them down with one emoji using the same starting value.\n"
+        },
+        {
+          "sha": "ecc462d9f474029e22e45b0ecc62bd28fe63873a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:01:19-07:00",
+          "message": "Send paint failures to the daemon and reject invalid panel deadlines\n\nRelay a concise, bounded diagnostic over the private WebKit link and append it to the next renderer answer. Preserve the existing daemon protocol. Only positive infinity can become an indefinite hold during startup and on the initial or sampled panel view.\n"
+        },
+        {
+          "sha": "493bec79b8a7809b6237d3fe99f36200f0cfa73a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T03:55:53-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/pr-1183-diagnostics\n"
+        },
+        {
+          "sha": "2a089330873b10678b023b98badd7a83bc481125",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T03:55:52-07:00",
+          "message": "Merge main and report concise frame and viewport paint failures\n\nRetain the scrolled viewport and the removal of the old WebKit replay suite. Carry failure locations through handoff and preview, and report each palette failure cause once per panel. Reject invalid deadlines for fitted and sampled frames.\n"
+        },
+        {
+          "sha": "80b910de2f81ef882e70c8e99c431f20f355002b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-19T18:34:57-07:00",
+          "message": "fix(motion): failures in the draw and the window say what went wrong\n\n- A NaN next-change fails the draw instead of reaching the window as\n  \"never changes\".\n- A webTrace whose target no webSignal names is a ⚠ warning.\n- Window measurement names the row and the disagreement in its\n  \"cannot paint\" warning, and a short DOM no longer throws.\n- A concealed run draws no underline, so the panel and the motion\n  picture agree.\n- Seeds reduce to a range through one helper, and the choreography\n  plan keeps rest paint as data and drops its unused origin.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1211",
       "ref": "refs/pull/1211/merge",
       "sha": "2d48a41ea15cdefb0fa6435257f6940724f34c4b",
@@ -177,70 +248,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-20T21:25:38-07:00",
           "message": "test(window): delete direct-panel paths that could show a window\n\nThe direct-panel harness had three paths to a real window: the visible\nterminal mode, the placeTerminal covered placement with its cover\nfixture, and the capture subcommand. Nothing in the repo reached them,\nand the probe protocol never named placeTerminal, so no test could\ntrigger them. Remove them, with the probe operations and build links\nthat only they used. The opener and close probes and the DOM-only\nobserver, which the one live process test drives, stay.\n\nPremise check: the plan said the harness orders its window at startup.\nIt does not. That call sits in TestTerminal.init, which is built only\nwhen a fixture-terminal file exists beside the page, and no tracked\nfile writes one. The default path orders nothing, so the plan's\nstartup slice is folded into this one.\n\nLaw markers that sat on deleted code went with it: the\none-source-of-truth ordering marker on the visible terminal and the\nparse-dont-validate marker on capture parsing.\n\nThe native check suite no longer compiles TestDisplay or asserts the\nlocal opt-in. TestDisplay, FixtureTerminal and MarkerCapture stay for\nthe benchmark, whose opt-in gate is unchanged. The benchmark's\nplaced notification had no poster once the test path was gone, so its\nobserver went too.\n\nVerified without opening a window: the harness builds through its\nbuild script; check.sh exits 0; the benchmark's native sources\ntypecheck against production code; pnpm typecheck and pnpm lint exit\n0. Not verified: the darwin process tier. CI runs it on ubuntu, where\nit skips, and it must not run locally.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1183",
-      "ref": "refs/pull/1183/merge",
-      "sha": "e9808a569537159f99b26e5ba5d5c22ca6dadfeb",
-      "timestamp": "2026-12-21T11:06:15.731Z",
-      "commits": [
-        {
-          "sha": "e9808a569537159f99b26e5ba5d5c22ca6dadfeb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T11:03:17Z",
-          "message": "Merge 836bfab5fd111411628ac302ef8459935976cdd9 into 9197ca9b08bc4f01b411f85ef01e40ba5fb0df78\n"
-        },
-        {
-          "sha": "836bfab5fd111411628ac302ef8459935976cdd9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:02:42-07:00",
-          "message": "Keep each session’s first paint diagnostic per cause\n\nTwo panels may report the same cause before the renderer answers again. Retain each session's example, including across reattachment.\n"
-        },
-        {
-          "sha": "e6225b2572f865425e7f55e5eaf090efbdcfdc08",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:02:01-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/pr-1183-diagnostics\n"
-        },
-        {
-          "sha": "5a2fdbcd334b23ad7a7d31f4bc82c34edd6a6305",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:01:20-07:00",
-          "message": "Name seed operations by the Unicode units they consume\n\nKeep both established sequences for non-BMP keys and lock them down with one emoji using the same starting value.\n"
-        },
-        {
-          "sha": "ecc462d9f474029e22e45b0ecc62bd28fe63873a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:01:19-07:00",
-          "message": "Send paint failures to the daemon and reject invalid panel deadlines\n\nRelay a concise, bounded diagnostic over the private WebKit link and append it to the next renderer answer. Preserve the existing daemon protocol. Only positive infinity can become an indefinite hold during startup and on the initial or sampled panel view.\n"
-        },
-        {
-          "sha": "493bec79b8a7809b6237d3fe99f36200f0cfa73a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T03:55:53-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/pr-1183-diagnostics\n"
-        },
-        {
-          "sha": "2a089330873b10678b023b98badd7a83bc481125",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T03:55:52-07:00",
-          "message": "Merge main and report concise frame and viewport paint failures\n\nRetain the scrolled viewport and the removal of the old WebKit replay suite. Carry failure locations through handoff and preview, and report each palette failure cause once per panel. Reject invalid deadlines for fitted and sampled frames.\n"
-        },
-        {
-          "sha": "80b910de2f81ef882e70c8e99c431f20f355002b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-19T18:34:57-07:00",
-          "message": "fix(motion): failures in the draw and the window say what went wrong\n\n- A NaN next-change fails the draw instead of reaching the window as\n  \"never changes\".\n- A webTrace whose target no webSignal names is a ⚠ warning.\n- Window measurement names the row and the disagreement in its\n  \"cannot paint\" warning, and a short DOM no longer throws.\n- A concealed run draws no underline, so the panel and the motion\n  picture agree.\n- Seeds reduce to a range through one helper, and the choreography\n  plan keeps rest paint as data and drops its unused origin.\n"
         }
       ]
     }
