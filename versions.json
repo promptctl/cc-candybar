@@ -4,15 +4,22 @@
     {
       "version": "pr-1218",
       "ref": "refs/pull/1218/merge",
-      "sha": "dfaba4ac78d64f26bc7aa00a44ce5196aa765a62",
-      "timestamp": "2026-12-21T18:14:20.012Z",
+      "sha": "ad5a08478ecfb93310853f47a3ac5cbdbce6a1df",
+      "timestamp": "2026-12-21T18:36:43.034Z",
       "commits": [
         {
-          "sha": "dfaba4ac78d64f26bc7aa00a44ce5196aa765a62",
+          "sha": "ad5a08478ecfb93310853f47a3ac5cbdbce6a1df",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T11:12:24-07:00",
-          "message": "Merge 822f1a4a88043934cba6881fa2dea17f835ac4ab into 01df5786db25fcfff9289eeb811da951a890f47f\n"
+          "timestamp": "2026-12-21T18:34:52Z",
+          "message": "Merge d637f4c059a34b50ea77ee34c3502d1166a421a4 into 01df5786db25fcfff9289eeb811da951a890f47f\n"
+        },
+        {
+          "sha": "d637f4c059a34b50ea77ee34c3502d1166a421a4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T11:34:33-07:00",
+          "message": "fix(motion): publish one coherent view and retire hidden contact surfaces\n"
         },
         {
           "sha": "822f1a4a88043934cba6881fa2dea17f835ac4ab",
