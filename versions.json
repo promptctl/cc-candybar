@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1217",
-      "ref": "refs/pull/1217/merge",
-      "sha": "4d00cb49bb18997e613f81ffea4a2ee8439d8201",
-      "timestamp": "2026-12-21T17:34:16.738Z",
-      "commits": [
-        {
-          "sha": "4d00cb49bb18997e613f81ffea4a2ee8439d8201",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T17:32:12Z",
-          "message": "Merge 0beee63539f6ad73cf31e119f4055520809344b3 into 15622b841ec3fc3657a7d013e165f1f305552c9c\n"
-        },
-        {
-          "sha": "0beee63539f6ad73cf31e119f4055520809344b3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T10:32:01-07:00",
-          "message": "docs(motion): bind loads to live sites and writers to storage\n"
-        },
-        {
-          "sha": "cd698a9da301b42edc204d00303c815459c47bee",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T10:20:37-07:00",
-          "message": "docs(motion): bind each property to its control and declaring behavior\n"
-        },
-        {
-          "sha": "d391c83ba269497b90236db2143de451be716fe8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T10:11:39-07:00",
-          "message": "docs(motion): specify property conflicts and check order-sensitive loads\n"
-        },
-        {
-          "sha": "5e30c4d5425daa89f637b38d1e4627e88f800327",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T09:58:07-07:00",
-          "message": "docs(motion): trace a contribution through the physical step and presentation\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "15622b841ec3fc3657a7d013e165f1f305552c9c",
-      "timestamp": "2026-12-21T16:50:16.839Z",
+      "sha": "01df5786db25fcfff9289eeb811da951a890f47f",
+      "timestamp": "2026-12-21T17:45:26.619Z",
       "commits": [
         {
-          "sha": "15622b841ec3fc3657a7d013e165f1f305552c9c",
+          "sha": "01df5786db25fcfff9289eeb811da951a890f47f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T09:48:35-07:00",
-          "message": "docs(motion): design physical behavior for live controls in two layouts (#1215)\n\n* docs(motion): design physical behavior for live controls in two layouts\n\n* docs(motion): give each relationship a handle and check the shared vocabulary\n\n* docs(motion): clarify simultaneous attachments and presentation failures"
+          "timestamp": "2026-12-21T10:43:45-07:00",
+          "message": "docs(motion): define a physical step and test a contributor extension (#1217)\n\n* docs(motion): trace a contribution through the physical step and presentation\n\n* docs(motion): specify property conflicts and check order-sensitive loads\n\n* docs(motion): bind each property to its control and declaring behavior\n\n* docs(motion): bind loads to live sites and writers to storage"
         }
       ]
     }
