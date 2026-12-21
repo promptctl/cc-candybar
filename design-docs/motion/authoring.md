@@ -2,7 +2,7 @@
 
 **F01 · Proposed TypeScript API.** A station operator can grab a moving sample, cut the tow and inspect a new reading before the sample settles. The application owns the reading and the action. The layout host supplies destinations. The motion library owns the physical response.
 
-The examples form one TypeScript design exercise. [Check them together](#check-the-examples) against the proposed signatures below. See [adding a physical system](architecture.md) for the step order, data owners and a runnable exchange. The library implementation starts in F03.
+The examples form one TypeScript design exercise. [Check them together](#check-the-examples) against the proposed signatures below. See [adding a physical system](architecture.md) for the step order, data owners and a runnable exchange. The [running station](../../examples/crosswind/README.md) lists the capabilities available today. Its clean build checks [the button below](../../examples/crosswind/one-button.ts) and both hosts against the packed library.
 
 ## Start with one button
 
@@ -100,7 +100,7 @@ The application renders `panel` in React and calls `closeStrip` when the strip c
 2. A mount indexes its physical history by placement. A resize can invalidate a drawing without discarding that history. A fresh mount starts its own history.
 3. The host gives each fitted piece a unique key within its drawing. A piece can span several rows. The owner of each span is still the original placement. Fracture adds moving material pieces with identities local to that break. They do not become new UI controls.
 
-The following adapter detail uses the **published RichJS 0.37** API, separate from the proposed calls. Candybar's 0.36 dependency at the start of F01 predates it. Here the position in the exact input array is the fit key. Even two pieces of one placement have distinct keys.
+The following adapter detail uses the **published RichJS 0.37** API. Here the position in the exact input array is the fit key. Even two pieces of one placement have distinct keys.
 
 ```ts
 import { FlexStrip, Segment, type StyledRenderable } from "@promptctl/rich-js"
@@ -143,14 +143,14 @@ function editRow({ row, drive, test, sample, stop }: Station) {
 | Change | What the operator gets |
 | --- | --- |
 | Insert, reorder or resize | Layout supplies new destinations. Existing controls retain their velocity and contents. |
-| Clip | A hidden member cannot be pressed. Its existing body can still participate. Before the first real slot, an attachment waits and takes no impulses. |
+| Clip | A hidden member cannot be pressed. Its body continues to move. Contact resumes when it has fitted spans again. Before the first real slot, an attachment waits and takes no impulses. |
 | Remove | Revoke the action and grip immediately. The attachment waits for membership. An inert exit may keep physical history until it finishes. A redundant row update leaves that exit alone. |
 | Return | Reuse retained motion with fresh content and a fresh input lifetime. After retirement, or with a new placement, start at the new slot. |
 | Dispose | Release that mount's resources and scheduled work. The other mount continues. |
 
 [Retirement](architecture.md#from-a-reading-to-a-press) bounds how long a return can reclaim motion. Repeating the same ordered placements cannot advance that deadline. A new reading or layout leaves membership intact. A reload that replaces the mount discards its history.
 
-`spring.state` reports participation. `view.status` reports presentation. Both are subscribable. The view starts pending and becomes current after its first successful presentation. A rejected update, including a duplicate placement, reports a stale view with the cause. Disposal ends both subscriptions.
+`spring.state` reports participation. `view.status` reports presentation. Both are subscribable. The view starts pending and becomes current after its first successful presentation. A rejected update, including a duplicate placement, reports a stale view with the cause. An unrecoverable initialization or solver error reports `failed` and releases the world. Disposal ends both subscriptions.
 
 **Try an interrupted press.** Press Send, change the operation to Inspect during motion and let the strip fail to present the replacement. The host reports the fault, marks the old display stale, cancels the press and grip, and suspends new gestures until recovery. Application changes still arrive. Its last accepted geometry stays intact. The simulation keeps its state and advances on its own clock. The panel can still show Inspect. Release of the old press invokes neither action. A fresh activation on a view that has presented Inspect invokes it once. Recovery presents the latest state. Keyboard input uses the same binding.
 
@@ -287,7 +287,8 @@ interface View {
   /** @throws AttachmentConflict if the view already holds this claim. */
   attach(behavior: Behavior): Attachment
   readonly status: Source<{ state: "current" | "pending" | "disposed" } |
-                          { state: "stale", cause: unknown }>
+                          { state: "stale", cause: unknown, retry: boolean } |
+                          { state: "failed", cause: unknown }>
   dispose(): void
 }
 declare function mount(host: LayoutHost, order: Input<readonly Control[]>): View
@@ -336,7 +337,7 @@ type Rig = ReturnType<Station["crosswind"]>
 
 </details>
 
-From the repository root, run the [damper example](architecture.md#try-a-new-relationship) and type-check both documents as one exercise. Until F03 installs RichJS 0.37, include the adapter with `WITH_RICH=1` in a checkout with that dependency. F03 can then check it unconditionally.
+From the repository root, run the [damper example](architecture.md#try-a-new-relationship) and type-check both documents as one exercise.
 
 ```sh
 (
@@ -348,12 +349,12 @@ From the repository root, run the [damper example](architecture.md#try-a-new-rel
     design-docs/motion/architecture.md > "$scratch/step.ts"
   test -s "$scratch/step.ts"
   cp "$scratch/step.ts" "$scratch/example.tsx"
-  awk -v rich="${WITH_RICH:-0}" '
+  awk '
     /^```tsx$/ {found[FILENAME]++; show=1; next}
-    rich && FILENAME ~ /authoring.md$/ && /^```ts$/ {adapter=1; show=1; next}
+    FILENAME ~ /authoring.md$/ && /^```ts$/ {adapter=1; show=1; next}
     /^```$/ {show=0}
     show
-    END { if (!found[ARGV[1]] || !found[ARGV[2]] || (rich && !adapter)) exit 1 }' design-docs/motion/authoring.md design-docs/motion/architecture.md >> "$scratch/example.tsx"
+    END { if (!found[ARGV[1]] || !found[ARGV[2]] || !adapter) exit 1 }' design-docs/motion/authoring.md design-docs/motion/architecture.md >> "$scratch/example.tsx"
   pnpm exec tsc --strict --noEmit --skipLibCheck --jsx react-jsx --module esnext \
     --target es2022 --moduleResolution bundler "$scratch/example.tsx"
   pnpm exec tsx "$scratch/step.ts"

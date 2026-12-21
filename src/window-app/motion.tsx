@@ -15,7 +15,7 @@ import { glowBrush } from "./sparks.js";
 import {
   scheduleAnimation,
   type AnimationClock,
-} from "./animation-scheduler.js";
+} from "../render/animation-scheduler.js";
 import { TRACE_MS, traceCall } from "./tool-trace.js";
 
 const meter = ramp(

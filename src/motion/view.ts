@@ -1,0 +1,365 @@
+import { displayWake } from "../render/animation-scheduler.js";
+import { frameDeadline } from "../render/frame-deadline.js";
+import { bind, type Behavior } from "./behavior.js";
+import type { Drawing, Hand, LayoutHost, Presenter, Sample } from "./host.js";
+import {
+  type Control,
+  type Input,
+  type Dispose,
+  type Source,
+  type ControlContent,
+  observations,
+  source,
+} from "./inputs.js";
+import type { Fit, Point } from "./geometry.js";
+import { Mechanics, type Part, initialize, metres } from "./rigid.js";
+import { Timeline } from "./time.js";
+
+type Participation = "waiting" | "active" | "detached";
+export interface Attachment {
+  readonly state: Source<Participation>;
+  detach(): void;
+}
+type End = { state: "disposed" } | { state: "failed"; cause: unknown };
+// [LAW:types-are-the-program] A current display has exactly one accepted
+// fit. A stale display can keep simulating, but it cannot paint or act on
+// that fit. An unrecoverable solver failure releases the world.
+type Live =
+  | { world: Mechanics; status: { state: "current" }; fit: Fit }
+  | {
+      world: Mechanics;
+      status: { state: "stale"; cause: unknown; retry: boolean };
+    };
+type Phase = { status: { state: "pending" } | End } | Live;
+export type Status = Phase["status"];
+export interface View {
+  readonly status: Source<Status>;
+  readonly frame: Source<Sample>;
+  attach(behavior: Behavior): Attachment;
+  dispose(): void;
+}
+
+interface Binding extends Attachment {
+  recipe: Behavior;
+  activate(world: Mechanics): void;
+  deactivate(): void;
+}
+
+const empty: Sample = {
+  seconds: 0,
+  suspendedSeconds: 0,
+  awake: false,
+  pose: () => undefined,
+};
+
+function pictureOf(world: Mechanics) {
+  const drawings = new Map<Control, Drawing>();
+  for (const [control, part] of world.parts) {
+    const pose = {
+      ...part.state(),
+      support: metres(part.slot.center),
+      presence: part.presence,
+    };
+    drawings.set(control, {
+      content: part.content,
+      slot: part.slot,
+      pose,
+      aperture: part.aperture,
+    });
+  }
+  return drawings;
+}
+
+// [LAW:decomposition] Watch the requested row before its first read. An
+// invalid reading can repair itself even if no fit has been accepted yet.
+function readings(order: Input<readonly Control[]>, invalidate: Dispose) {
+  const row = source(order);
+  const subscriptions = new Map<Control, Dispose>();
+  const unsubscribe = row.subscribe(invalidate);
+  return {
+    read() {
+      const controls = row.get();
+      const active = new Set(controls);
+      if (active.size !== controls.length)
+        throw Error("Duplicate placement in one layout");
+      for (const [c, stop] of subscriptions)
+        if (!active.has(c)) {
+          stop();
+          subscriptions.delete(c);
+        }
+      for (const c of active)
+        if (!subscriptions.has(c))
+          subscriptions.set(c, c.content.subscribe(invalidate));
+      return new Map(controls.map((c) => [c, c.content.get()]));
+    },
+    dispose() {
+      unsubscribe();
+      for (const stop of subscriptions.values()) stop();
+      subscriptions.clear();
+    },
+  };
+}
+
+export function mount(
+  host: LayoutHost,
+  order: Input<readonly Control[]>,
+): View {
+  const now = () => host.clock.performance.now();
+  const timeline = new Timeline();
+  const { state, commit } = observations();
+  const lifecycle = state<Phase>({ status: { state: "pending" } });
+  const phase = lifecycle.read.get;
+  const frame = state(empty);
+  const bindings = new Set<Binding>();
+  let hand: { owner: Control; release: Dispose } | undefined;
+
+  const presenter: Presenter = host.connect({ grab, invalidate });
+  const row = readings(order, invalidate);
+  const wake = displayWake(host.clock, now, paint);
+
+  function close(status: End, world?: Mechanics) {
+    commit(() => {
+      lifecycle.end({ status });
+      wake.dispose();
+      row.dispose();
+      presenter.dispose();
+      hand = undefined;
+      for (const binding of bindings) binding.detach();
+      world?.dispose();
+      frame.end(empty);
+    });
+  }
+
+  function schedule(at: number) {
+    const current = phase();
+    if (!("world" in current)) return;
+    if (timeline.awake) wake.request(at);
+    else if ("fit" in current) wake.request(current.fit.validUntil * 1000);
+    else wake.request(current.status.retry ? at : Infinity);
+  }
+
+  // [LAW:single-enforcer] Every dated turn catches up once under the old
+  // inputs. A failed world cannot be resumed from a partial solver step.
+  function turn(world: Mechanics, apply: (at: number) => void) {
+    commit(() => {
+      try {
+        const at = now();
+        timeline.advance(at, () => world.step());
+        apply(at);
+        schedule(at);
+      } catch (cause) {
+        close({ state: "failed", cause }, world);
+      }
+    });
+  }
+  function disturb(world: Mechanics, at: number) {
+    world.wake();
+    timeline.wake(at);
+  }
+  function change(apply: Dispose) {
+    const current = phase();
+    if ("world" in current)
+      turn(current.world, (at) => {
+        apply();
+        disturb(current.world, at);
+      });
+  }
+
+  function grab(
+    control: Control,
+    local: Point,
+    point: Point,
+  ): Hand | undefined {
+    const current = phase();
+    if (!("fit" in current)) return;
+    const site = current.world.parts.get(control);
+    if (!site?.draggable || site.presence !== "visible") return;
+    hand?.release();
+    let target = point;
+    let spring: Dispose;
+    const grip = {
+      owner: control,
+      release() {
+        if (hand !== grip) return;
+        hand = undefined;
+        change(spring);
+      },
+      move(next: Point) {
+        if (hand === grip)
+          change(() => {
+            target = next;
+          });
+      },
+    };
+    change(() => {
+      spring = site.hold(local, () => target);
+      hand = grip;
+    });
+    return grip;
+  }
+
+  // [LAW:no-silent-failure] An input or display fault revokes gestures.
+  // Give a new failure one display tick. A failed retry needs a new cause.
+  function reject(world: Mechanics, cause: unknown, retry: boolean) {
+    lifecycle.set({ world, status: { state: "stale", cause, retry } });
+    presenter.cancel();
+    hand?.release();
+  }
+
+  function publish(world: Mechanics, fit: Fit, retry: boolean) {
+    const drawings = pictureOf(world);
+    try {
+      presenter.present({ drawings, fit });
+    } catch (cause) {
+      reject(world, cause, retry);
+      return;
+    }
+    const current = phase();
+    // Readiness changes once. Subsequent layouts publish through frame.
+    if ("fit" in current) current.fit = fit;
+    else lifecycle.set({ world, status: { state: "current" }, fit });
+    frame.set({
+      seconds: world.seconds,
+      suspendedSeconds: timeline.suspendedSeconds,
+      awake: timeline.awake,
+      pose: (c) => drawings.get(c)?.pose,
+    });
+  }
+
+  function refit(world: Mechanics, at: number, retry: boolean) {
+    let contents: Map<Control, ControlContent>;
+    let fit: Fit;
+    try {
+      contents = row.read();
+      const measured = presenter.fit(
+        Array.from(contents, ([control, content]) => ({ control, content })),
+        at / 1000,
+      );
+      fit = {
+        slots: measured.slots,
+        owns: (c, at) => measured.owns(c, at),
+        validUntil: frameDeadline(measured.validUntil),
+      };
+      if (fit.slots.size !== contents.size)
+        throw Error("Unexpected layout membership");
+      for (const c of contents.keys())
+        if (!fit.slots.has(c)) throw Error("Missing layout entry");
+    } catch (cause) {
+      reject(world, cause, retry);
+      return;
+    }
+
+    // [LAW:one-source-of-truth] A valid layout commits physical targets.
+    // Rendering may fail independently. Only a successful presentation
+    // publishes its geometry, hit bindings and frame to observers.
+    if (hand && !fit.slots.get(hand.owner)) hand.release();
+    for (const binding of bindings)
+      if (binding.recipe.controls.some((c) => !contents.has(c)))
+        binding.deactivate();
+    if (world.fit(fit.slots, contents)) disturb(world, at);
+    for (const binding of bindings) binding.activate(world);
+    publish(world, fit, retry);
+  }
+
+  function paint() {
+    const current = phase();
+    if (!("world" in current)) return;
+    turn(current.world, (at) => {
+      if ("fit" in current) {
+        if (at >= current.fit.validUntil * 1000) refit(current.world, at, true);
+        else publish(current.world, current.fit, true);
+      } else if (current.status.retry) refit(current.world, at, false);
+    });
+  }
+  function invalidate() {
+    const current = phase();
+    if ("world" in current)
+      turn(current.world, (at) => refit(current.world, at, true));
+  }
+
+  function attach(recipe: Behavior): Attachment {
+    const current = phase();
+    if (
+      current.status.state === "disposed" ||
+      current.status.state === "failed"
+    )
+      throw Error("The view has ended");
+    const participation = state<Participation>("waiting");
+    let stop: Dispose | undefined;
+    const handle: Binding = {
+      recipe,
+      state: participation.read,
+      activate(world) {
+        if (stop) return;
+        const sites = recipe.controls
+          .map((c) => world.parts.get(c))
+          .filter((p): p is Part => !!p && p.presence !== "exiting");
+        if (sites.length !== recipe.controls.length) return;
+        stop = recipe[bind](sites, change);
+        participation.set("active");
+        disturb(world, now());
+      },
+      deactivate() {
+        if (!stop) return;
+        stop();
+        stop = undefined;
+        participation.set("waiting");
+      },
+      detach() {
+        if (!bindings.delete(handle)) return;
+        const owner = phase();
+        if (stop) {
+          if ("world" in owner) change(stop);
+          else stop();
+        }
+        stop = undefined;
+        if (
+          hand &&
+          "world" in owner &&
+          !owner.world.parts.get(hand.owner)?.draggable
+        )
+          hand.release();
+        participation.end("detached");
+      },
+    };
+    bindings.add(handle);
+    if ("world" in current)
+      turn(current.world, () => handle.activate(current.world));
+    return handle;
+  }
+
+  initialize().then(
+    () => {
+      if (phase().status.state !== "pending") return;
+      let world: Mechanics;
+      try {
+        world = new Mechanics();
+      } catch (cause) {
+        close({ state: "failed", cause });
+        return;
+      }
+      turn(world, (at) => refit(world, at, true));
+    },
+    (cause: unknown) => {
+      if (phase().status.state === "pending") close({ state: "failed", cause });
+    },
+  );
+
+  return {
+    status: { get: () => phase().status, subscribe: lifecycle.read.subscribe },
+    frame: frame.read,
+    attach,
+    dispose() {
+      const current = phase();
+      if (
+        current.status.state === "failed" ||
+        current.status.state === "disposed"
+      )
+        return;
+      close(
+        { state: "disposed" },
+        "world" in current ? current.world : undefined,
+      );
+    },
+  };
+}

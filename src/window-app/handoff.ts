@@ -5,7 +5,7 @@ import { switchMotion } from "../render/animations.js";
 import { viewportOf } from "./geometry.js";
 import { graphical, mountImpact, palette, settledBodies } from "./impact.js";
 import { terminalDrawing, type CellSize } from "./terminal.js";
-import { scheduleAnimation } from "./animation-scheduler.js";
+import { scheduleAnimation } from "../render/animation-scheduler.js";
 
 interface View {
   ready: boolean;
