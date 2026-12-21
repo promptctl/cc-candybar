@@ -4,15 +4,22 @@
     {
       "version": "pr-1179",
       "ref": "refs/pull/1179/merge",
-      "sha": "1b4e5e5495a9de4af83fee9f48caac090cae029c",
-      "timestamp": "2026-12-21T00:52:42.312Z",
+      "sha": "f98765ee41c5f01a72cb37553e49460aee7e0d48",
+      "timestamp": "2026-12-21T01:23:08.361Z",
       "commits": [
         {
-          "sha": "1b4e5e5495a9de4af83fee9f48caac090cae029c",
+          "sha": "f98765ee41c5f01a72cb37553e49460aee7e0d48",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T00:50:53Z",
-          "message": "Merge 83d5411722a5a3604fe9805b8d80335dba51811a into 3f94fc6f23d2bd0f640ed702393dd80e88a0430e\n"
+          "timestamp": "2026-12-21T01:21:42Z",
+          "message": "Merge a831257b613d5e6f987e5687939c104f6ef88c01 into 3f94fc6f23d2bd0f640ed702393dd80e88a0430e\n"
+        },
+        {
+          "sha": "a831257b613d5e6f987e5687939c104f6ef88c01",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T18:21:22-07:00",
+          "message": "fix(window): pass 6 findings: a refit re-reports the hover, the terminal drawing follows the palette\n\nA refit moves the rows under a pointer that has not moved, so every refit now\nreports the hover again, after it, and a viewport resize presents a switch\nbefore it reports. The terminal drawing is measured at one revision, one cell\nand one palette, so a colour scheme change redraws it.\n\nComments that claimed one gate or a footer that is always clipped now say what\nthe code does. The probe's waits end on what the page does, and it checks the\nhover after a cell change. Preview stops on a change of the bar's box are\nchecked, and a row with no text gets a marker in a unit test.\n"
         },
         {
           "sha": "83d5411722a5a3604fe9805b8d80335dba51811a",
