@@ -51,6 +51,8 @@ exports[`a sample session payload preset compact: the payload and its day 1`] = 
     "cwd": "/home/tester/code/cc-candybar/src",
     "displays": {
       "attached": false,
+      "renderer": "native",
+      "statusline": true,
       "windowIssue": "",
     },
     "effort": {
@@ -315,6 +317,8 @@ exports[`a sample session payload preset default: the payload and its day 1`] = 
     "cwd": "/home/tester/code/cc-candybar/src",
     "displays": {
       "attached": false,
+      "renderer": "native",
+      "statusline": true,
       "windowIssue": "",
     },
     "effort": {
@@ -579,6 +583,8 @@ exports[`a sample session payload preset dense: the payload and its day 1`] = `
     "cwd": "/home/tester/code/cc-candybar/src",
     "displays": {
       "attached": false,
+      "renderer": "native",
+      "statusline": true,
       "windowIssue": "",
     },
     "effort": {
@@ -843,6 +849,8 @@ exports[`a sample session payload preset git: the payload and its day 1`] = `
     "cwd": "/home/tester/code/cc-candybar/src",
     "displays": {
       "attached": false,
+      "renderer": "native",
+      "statusline": true,
       "windowIssue": "",
     },
     "effort": {
@@ -1107,6 +1115,8 @@ exports[`a sample session payload preset usage: the payload and its day 1`] = `
     "cwd": "/home/tester/code/cc-candybar/src",
     "displays": {
       "attached": false,
+      "renderer": "native",
+      "statusline": true,
       "windowIssue": "",
     },
     "effort": {
@@ -1371,6 +1381,8 @@ exports[`a sample session payload preset verbose: the payload and its day 1`] = 
     "cwd": "/home/tester/code/cc-candybar/src",
     "displays": {
       "attached": false,
+      "renderer": "native",
+      "statusline": true,
       "windowIssue": "",
     },
     "effort": {
@@ -1635,6 +1647,8 @@ exports[`a sample session payload preset zen: the payload and its day 1`] = `
     "cwd": "/home/tester/code/cc-candybar/src",
     "displays": {
       "attached": false,
+      "renderer": "native",
+      "statusline": true,
       "windowIssue": "",
     },
     "effort": {
@@ -1900,6 +1914,8 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset com
   "cwd": "/home/tester/code/project",
   "displays": {
     "attached": false,
+    "renderer": "native",
+    "statusline": true,
     "windowIssue": "",
   },
   "effort": {
@@ -2156,6 +2172,8 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset def
   "cwd": "/home/tester/code/project",
   "displays": {
     "attached": false,
+    "renderer": "native",
+    "statusline": true,
     "windowIssue": "",
   },
   "effort": {
@@ -2412,6 +2430,8 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset den
   "cwd": "/home/tester/code/project",
   "displays": {
     "attached": false,
+    "renderer": "native",
+    "statusline": true,
     "windowIssue": "",
   },
   "effort": {
@@ -2668,6 +2688,8 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset git
   "cwd": "/home/tester/code/project",
   "displays": {
     "attached": false,
+    "renderer": "native",
+    "statusline": true,
     "windowIssue": "",
   },
   "effort": {
@@ -2924,6 +2946,8 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset nul
   "cwd": "/home/tester/code/project",
   "displays": {
     "attached": false,
+    "renderer": "native",
+    "statusline": true,
     "windowIssue": "",
   },
   "effort": {
@@ -3181,6 +3205,8 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset usa
   "cwd": "/home/tester/code/project",
   "displays": {
     "attached": false,
+    "renderer": "native",
+    "statusline": true,
     "windowIssue": "",
   },
   "effort": {
@@ -3439,6 +3465,8 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset ver
   "cwd": "/home/tester/code/project",
   "displays": {
     "attached": false,
+    "renderer": "native",
+    "statusline": true,
     "windowIssue": "",
   },
   "effort": {
@@ -3692,6 +3720,8 @@ exports[`a session's view, drawn from fixed owners at a fixed instant preset zen
   "cwd": "/home/tester/code/project",
   "displays": {
     "attached": false,
+    "renderer": "native",
+    "statusline": true,
     "windowIssue": "",
   },
   "effort": {

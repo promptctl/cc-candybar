@@ -96,9 +96,11 @@ export const RENDERER_DRAWN_VAR = "displays.renderer";
 
 // A renderer as the table states it: `onStatusline` is whether it draws in or
 // over the agent's own statusline, and `needs` and `unavailable` are what it
-// asks of a session beyond that. `needs` is what `--help` and
-// `cc-candybar NAME` say, which only an agent naming its session runs, and
-// every such agent shows its statusline.
+// asks of a session beyond that. `needs` is what `--help` lists and what
+// `cc-candybar NAME` says after its write; that command names its session
+// from a variable the agent sets in its shells, which a feeder-relayed agent
+// sets none of (externalFeederDefinition, src/agents/muse.ts), so it never
+// runs for a session whose statusline is not shown.
 interface StatedRenderer {
   readonly lane: Lane | null;
   readonly label: string;

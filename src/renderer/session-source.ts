@@ -39,6 +39,7 @@ import {
 } from "./render-cache.js";
 import {
   composePayload,
+  statuslineShown,
   type ComposeInputs,
   type DrawInputs,
   type ViewPayload,
@@ -80,6 +81,10 @@ export interface SessionSource extends ViewSource {
   // was not composed from.
   readonly hints: () => ComposeInputs["hints"];
   readonly sighting: () => ComposeInputs["sighting"];
+  // Whether the session's agent shows its statusline (statuslineShown): a
+  // fact of the agent, which a request never changes, so what declares the
+  // session's lane by it is not woken by each request.
+  readonly statuslineShown: () => boolean;
   // Why the host's last stamp of the session failed, or null when it held:
   // while it is set the bar is drawn from the last document that stamped,
   // and says so.
@@ -187,6 +192,9 @@ export function sessionSource(
         back: deps.navigation(sessionId, state.config),
       }),
     );
+    const statusline = store.derive("session.statuslineShown", "computed", () =>
+      statuslineShown(compose.read().sighting),
+    );
     const document = (): WorldState => deps.worldStates.of(sessionId);
     // [LAW:dataflow-not-control-flow] The payload is derived on every read:
     // composition is pure, so a throw reaches the draw.
@@ -212,6 +220,7 @@ export function sessionSource(
       env: (name) => ownValue(document().env, name) ?? UNREAD_ENV,
       hints: () => compose.read().hints,
       sighting: () => compose.read().sighting,
+      statuslineShown: () => statusline.read(),
       failure: () => document().stampFailure,
       selections: () => draw.read().effective,
     };

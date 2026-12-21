@@ -59,7 +59,6 @@ import {
   sourceFieldsOf,
   sourceSummaryOf,
   instantFacts,
-  statuslineShown,
 } from "./render-payload.js";
 import { type SessionSource } from "./session-source.js";
 import { runInAction } from "mobx";
@@ -343,7 +342,7 @@ export function viewLanes(
   return {
     declaration: declaredLane(
       effective,
-      statuslineShown(reference.view.source.sighting()),
+      reference.view.source.statuslineShown(),
     ),
     animation: effective.switchAnimation,
   };
@@ -610,7 +609,7 @@ export function drawRender(
   // draws it, so the host's surface (`viewLanes`) and the draw agree.
   const declared = declaredLane(
     view.source.wholeEffective(),
-    statuslineShown(view.source.sighting()),
+    view.source.statuslineShown(),
   );
   const drawnBy = drawingRenderer(declared, following);
   const runs = runsEffects(drawing, drawnBy);
