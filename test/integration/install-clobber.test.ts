@@ -3,7 +3,7 @@ import path from "node:path";
 import os from "node:os";
 import { __test__ } from "../../src/install";
 import { PLATFORM_PACKAGES } from "../../src/install/platforms";
-import type { Recording } from "../../src/install/record";
+import type { StatusLineCheck } from "../../src/install/record";
 import { shellWord } from "../../src/shell-word";
 import {
   antigravityInstallTarget,
@@ -218,32 +218,35 @@ describe("a settings file that is not the shape install reads", () => {
 });
 
 describe("installMessage", () => {
-  const claude = (recording: Recording) => [{ target: CLAUDE, recording }];
+  const claude = (check: StatusLineCheck) => [{ target: CLAUDE, check }];
   const statusLine = {
     kind: "command",
     command: shellWord(BIN),
     from: FILE,
     env: {},
   } as const;
-  const recorded = { kind: "recorded", bundle: "/b", statusLine } as const;
+  const verified = { kind: "verified", bundle: "/b", statusLine } as const;
 
   test("names the selected runtime and the settings file", () => {
-    expect(installMessage(claude(recorded))).toContain(recorded.bundle + "\n");
-    expect(installMessage(claude(recorded))).toContain(FILE);
-    expect(installMessage(claude(recorded))).toMatch(
+    expect(installMessage(claude(verified))).toContain(verified.bundle + "\n");
+    expect(installMessage(claude(verified))).toContain(FILE);
+    expect(installMessage(claude(verified))).toMatch(
       /Installation complete\.\n$/,
     );
   });
 
-  test("identifies an existing installation selected by the configured command", () => {
+  test("identifies a command that bypasses the installed runtime", () => {
     const message = installMessage(claude({
-      kind: "runs-another",
+      kind: "mismatch",
+      installed: "/installed",
       statusLine,
       runs: "/other",
     }));
     expect(message).toContain(statusLine.command);
     expect(message).toContain(FILE);
     expect(message).toContain("/other");
+    expect(message).toContain("/installed");
+    expect(message).not.toContain("Installation complete.");
   });
 
   test("reports an inconclusive probe with the reason and a recovery step", () => {

@@ -56,17 +56,15 @@ import {
 } from "../helpers/click";
 import { VERB_SLASH, effectsUrl } from "../../src/click/wire";
 import { install, runInstall } from "../../src/install/index";
-import { recordIfInstall, recordingMessage } from "../../src/install/record";
+import { statusLineReport, verificationFailed } from "../../src/install/record";
 import type { RecordWorld } from "../../src/install/world";
 import { readHostBundle } from "../../src/daemon/host-bundle";
 import { printedBundle } from "../../src/cli-flags";
 import { shellWord } from "../../src/shell-word";
 import { packagedRuntime } from "../helpers/packaged-runtime";
 import { installerProbe, stagedClientOutput } from "../helpers/installer-probe";
-import { PACKAGE_VERSION } from "../../src/version";
 import type { LaunchOpts, LaunchResult } from "../../src/proc/launcher";
 import type { TmuxHint } from "../../src/tmux-hint";
-import { worldOf } from "../helpers/host";
 import { parseAndValidate } from "../../scripts/lib/draw-fixtures/parse-and-validate";
 import { listResolvablePaletteNames } from "../../src/themes/policy";
 import { EMPTY_ENV_HINTS } from "../../scripts/lib/draw-fixtures/view-facts";
@@ -569,7 +567,7 @@ describe("Antigravity CLI installer and host-bundle recording", () => {
     return path.join(dir, "dist", "index.mjs");
   }
 
-  function installWorld(root: string) {
+  function installWorld(root: string, legacy?: string) {
     const home = path.join(root, "home");
     fs.mkdirSync(home, { recursive: true });
     const stagedBin = path.join(
@@ -598,10 +596,9 @@ describe("Antigravity CLI installer and host-bundle recording", () => {
     const launcher: RecordWorld["launcher"] = {
       launch: async (opts: LaunchOpts): Promise<LaunchResult> => {
         const bin = path.basename(opts.bin);
-        const stdout =
-          bin === "sh" && opts.args?.[1] === shellWord(stagedBin)
-            ? printedBundle(stagedDist)
-            : stagedClientOutput(opts);
+        const stdout = bin !== "sh"
+          ? stagedClientOutput(opts)
+          : printedBundle(legacy && opts.args?.[1] === "legacy" ? legacy : stagedDist);
         return {
           ok: true,
           stdout,
@@ -637,7 +634,7 @@ describe("Antigravity CLI installer and host-bundle recording", () => {
 
     const out = jest.spyOn(process.stdout, "write").mockReturnValue(true);
     try {
-      const recordings = await install(
+      const checks = await install(
         [],
         fakeCheckout(root, "v1"),
         world,
@@ -645,10 +642,10 @@ describe("Antigravity CLI installer and host-bundle recording", () => {
       );
       // Both statuslines are asked, and both run the staged client.
       expect(
-        recordings.map(({ target, recording }) => [target.agent.id, recording.kind]),
+        checks.map(({ target, check }) => [target.agent.id, check.kind]),
       ).toEqual([
-        ["claude-code", "recorded"],
-        ["antigravity", "recorded"],
+        ["claude-code", "verified"],
+        ["antigravity", "verified"],
       ]);
     } finally {
       out.mockRestore();
@@ -676,9 +673,6 @@ describe("Antigravity CLI installer and host-bundle recording", () => {
         printed.push(String(chunk));
         return true;
       });
-    const fetchSpy = jest
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValue(Response.json({ latest: PACKAGE_VERSION }));
     try {
       const code = await runInstall(
         ["--antigravity"],
@@ -688,7 +682,6 @@ describe("Antigravity CLI installer and host-bundle recording", () => {
       );
       expect(code).toBe(0);
     } finally {
-      fetchSpy.mockRestore();
       out.mockRestore();
     }
 
@@ -704,119 +697,54 @@ describe("Antigravity CLI installer and host-bundle recording", () => {
     expect(printed.join("")).toContain("Antigravity settings");
   });
 
-  test("a deploy where Claude Code and Antigravity CLI run different installations records the first and reports the other", async () => {
+  test("a stale command cannot redirect the host shared by both agents", async () => {
     const root = mkRoot("agy-record-two-");
-    const home = path.join(root, "home");
-    fs.mkdirSync(home, { recursive: true });
-    // A checkout whose client names its own bundle.
-    const checkout = (name: string) => {
-      const dist = path.join(root, name, "dist");
-      fs.mkdirSync(dist, { recursive: true });
-      const bundle = path.join(dist, "index.mjs");
-      fs.writeFileSync(bundle, "");
-      const bin = path.join(root, name, "bin");
-      fs.mkdirSync(bin, { recursive: true });
-      const client = path.join(bin, "cc-candybar");
-      fs.writeFileSync(
-        client,
-        `#!/bin/sh\n[ -n "$CC_CANDYBAR_PRINT_BUNDLE" ] && printf %s '${printedBundle(bundle)}'\n`,
-        { mode: 0o755 },
-      );
-      return { bundle: fs.realpathSync(bundle), client };
-    };
-    const ours = checkout("ours");
-    const other = checkout("other");
-    const claudeUser = path.join(home, ".claude", "settings.json");
-    const agySettings = path.join(home, ".gemini", "antigravity-cli", "settings.json");
-    for (const [file, client] of [
-      [claudeUser, ours.client],
-      [agySettings, other.client],
-    ] as const) {
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(
-        file,
-        JSON.stringify({ statusLine: { type: "command", command: shellWord(client) } }),
-      );
-    }
-    const host = hostOf({ ...process.env, XDG_STATE_HOME: root }, { home, tmp: root });
-    const world: RecordWorld = {
-      ...worldOf(host),
-      claudeSettings: { userFile: claudeUser, managedDir: path.join(root, "managed") },
-      antigravitySettings: agySettings,
-    };
-
+    const legacy = fakeCheckout(root, "old");
+    const { agySettings, world, stagedDist } = installWorld(root, legacy);
+    fs.mkdirSync(path.dirname(agySettings), { recursive: true });
+    fs.writeFileSync(
+      agySettings,
+      JSON.stringify({ statusLine: { type: "command", command: "legacy" } }),
+    );
     const out = jest.spyOn(process.stdout, "write").mockReturnValue(true);
     try {
-      const outcome = await recordIfInstall(ours.bundle, world);
-      expect(outcome.map(({ recording }) => recording)).toMatchObject([
-        { kind: "recorded", bundle: ours.bundle },
-        { kind: "runs-another", runs: other.bundle },
+      const checks = await install([], fakeCheckout(root, "new"), world, "darwin");
+      expect(checks.map(({ check }) => check)).toMatchObject([
+        { kind: "verified", bundle: stagedDist },
+        { kind: "mismatch", installed: stagedDist, runs: legacy },
       ]);
-      expect(readHostBundle(host)).toEqual({ kind: "ok", value: ours.bundle });
-      expect(recordingMessage(outcome)).toContain(
-        `Antigravity CLI uses a separate installation.\n  Runtime   ${other.bundle}\n`,
+      expect(verificationFailed(checks)).toBe(true);
+      expect(readHostBundle(world.host)).toEqual({ kind: "ok", value: stagedDist });
+      expect(statusLineReport(checks)).toContain(
+        "The Antigravity CLI statusline points to a different bundle.",
       );
     } finally {
       out.mockRestore();
     }
   });
 
-  test("a deploy asks every agent's statusline: Claude Code with none, Antigravity CLI's records the bundle", async () => {
+  test("a disabled managed Claude statusline leaves Antigravity on the installed bundle", async () => {
     const root = mkRoot("agy-record-");
-    const home = path.join(root, "home");
-    fs.mkdirSync(home, { recursive: true });
-    const distDir = path.join(root, "checkout", "dist");
-    fs.mkdirSync(distDir, { recursive: true });
-    const bundle = path.join(distDir, "index.mjs");
-    fs.writeFileSync(bundle, "");
-
-    const binDir = path.join(root, "checkout", "bin");
-    fs.mkdirSync(binDir, { recursive: true });
-    const client = path.join(binDir, "cc-candybar");
+    const { world, stagedDist, agySettings, claudeUser } = installWorld(root);
+    const { managedDir } = world.claudeSettings;
+    fs.mkdirSync(managedDir);
     fs.writeFileSync(
-      client,
-      `#!/bin/sh\n[ -n "$CC_CANDYBAR_PRINT_BUNDLE" ] && printf %s '${printedBundle(bundle)}'\n`,
-      { mode: 0o755 },
-    );
-
-    const agySettings = path.join(
-      home,
-      ".gemini",
-      "antigravity-cli",
-      "settings.json",
+      path.join(managedDir, "managed-settings.json"),
+      JSON.stringify({ statusLine: {} }),
     );
     fs.mkdirSync(path.dirname(agySettings), { recursive: true });
-    fs.writeFileSync(
-      agySettings,
-      JSON.stringify({
-        statusLine: { type: "command", command: shellWord(client) },
-      }),
-    );
-
-    const host = hostOf(
-      { ...process.env, XDG_STATE_HOME: root },
-      { home, tmp: root },
-    );
-    const world: RecordWorld = {
-      ...worldOf(host),
-      claudeSettings: {
-        userFile: path.join(home, ".claude", "settings.json"),
-        managedDir: path.join(root, "managed"),
-      },
-      antigravitySettings: agySettings,
-    };
-
     const out = jest.spyOn(process.stdout, "write").mockReturnValue(true);
     try {
-      const outcome = await recordIfInstall(bundle, world);
-      expect(outcome.map(({ recording }) => recording.kind)).toEqual([
+      const checks = await install([], fakeCheckout(root, "new"), world, "darwin");
+      expect(checks.map(({ check }) => check.kind)).toEqual([
         "no-statusline",
-        "recorded",
+        "verified",
       ]);
-      expect(readHostBundle(host)).toEqual({ kind: "ok", value: bundle });
-      expect(recordingMessage(outcome)).toBe(
-        `No Claude Code statusline is configured in ${world.claudeSettings.userFile} or ${world.claudeSettings.managedDir}.\n` +
-          `Antigravity CLI is configured to use ${bundle}\n  Antigravity settings  ${agySettings}\n`,
+      expect(verificationFailed(checks)).toBe(false);
+      expect(fs.existsSync(claudeUser)).toBe(false);
+      expect(readHostBundle(world.host)).toEqual({ kind: "ok", value: stagedDist });
+      expect(statusLineReport(checks)).toContain(
+        `Antigravity CLI is configured to use ${stagedDist}\n  Antigravity settings  ${agySettings}\n`,
       );
     } finally {
       out.mockRestore();

@@ -34,10 +34,10 @@ test("Ctrl-C during the install's question ends the installer and everything the
       "--input-type=module",
       "-e",
       `import { processWorld } from "./src/host.ts";
-       import { recordIfInstall } from "./src/install/record.ts";
+       import { checkConfiguredClients } from "./test/helpers/installer-probe.ts";
        const [home, userFile, managedDir, bundle] = process.argv.slice(1);
        const world = processWorld();
-       await recordIfInstall(bundle, {
+       await checkConfiguredClients(bundle, {
          ...world,
          host: { ...world.host, home },
          claudeSettings: { userFile, managedDir },

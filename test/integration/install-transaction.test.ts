@@ -18,6 +18,10 @@ import {
 import type { RecordWorld } from "../../src/install/world";
 import { hostBundlePath, remoteSocketDir } from "../../src/daemon/paths";
 import { readHostBundle } from "../../src/daemon/host-bundle";
+import {
+  machinePlatform,
+  PLATFORM_PACKAGES,
+} from "../../src/install/platforms";
 import { printedBundle } from "../../src/cli-flags";
 import { shellWord } from "../../src/shell-word";
 import type { LaunchOpts, LaunchResult } from "../../src/proc/launcher";
@@ -35,12 +39,14 @@ async function installCommand(
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(Response.json({ latest: PACKAGE_VERSION }));
   try {
-    return await runInstall(
+    const exitCode = await runInstall(
       args,
       bundle,
       { ...w, clock: systemTimekeeper },
       "darwin",
     );
+    expect(registry).not.toHaveBeenCalled();
+    return exitCode;
   } finally {
     registry.mockRestore();
   }
@@ -136,7 +142,12 @@ function world(
       probe: installerProbe(),
       claudeSettings: { managedDir: managedDir(), userFile: settingsFile() },
       // Antigravity CLI is not on this machine: its directory is never made.
-      antigravitySettings: path.join(home, ".gemini", "antigravity-cli", "settings.json"),
+      antigravitySettings: path.join(
+        home,
+        ".gemini",
+        "antigravity-cli",
+        "settings.json",
+      ),
     },
   };
 }
@@ -254,6 +265,55 @@ describe("an install that lands", () => {
     expect(fs.existsSync(stale)).toBe(false);
     expect(Object.keys(tree()).filter((k) => k.endsWith(".tmp"))).toEqual([]);
   });
+
+  test("the package and checkout take turns upgrading the same native client and cold host", async () => {
+    const { world: w } = world();
+    const source = checkout("local");
+    const pkg = checkout("published");
+    const packageRoot = path.resolve(pkg, "../..");
+    fs.rmdirSync(path.join(packageRoot, "src"));
+    const native = path.join(
+      packageRoot,
+      "node_modules",
+      PLATFORM_PACKAGES[machinePlatform("linux")]!,
+      "bin/cc-candybar",
+    );
+    fs.mkdirSync(path.dirname(native), { recursive: true });
+    fs.writeFileSync(native, "published client", { mode: 0o755 });
+    fs.writeFileSync(
+      path.resolve(source, "../../bin/cc-candybar-native"),
+      "local client",
+      { mode: 0o755 },
+    );
+    const staged = linuxStaged("dist/index.mjs");
+    const client = linuxStaged("bin/cc-candybar");
+    const registry = jest
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(Response.json({ latest: PACKAGE_VERSION }));
+    try {
+      for (const [entry, build] of [
+        [source, "local"],
+        [pkg, "published"],
+        [source, "local"],
+      ] as const) {
+        expect(
+          await runInstall(
+            [],
+            entry,
+            { ...w, clock: systemTimekeeper },
+            "linux",
+          ),
+        ).toBe(0);
+        expect(readHostBundle(w.host)).toEqual({ kind: "ok", value: staged });
+        expect(statusLineCommand()).toBe(shellWord(client));
+        expect(fs.readFileSync(staged, "utf8")).toBe(`// bundle ${build}\n`);
+        expect(fs.readFileSync(client, "utf8")).toBe(`${build} client`);
+      }
+      expect(registry).toHaveBeenCalledTimes(1);
+    } finally {
+      registry.mockRestore();
+    }
+  });
 });
 
 // The rule install states: the command it writes is the staged entry alone,
@@ -285,14 +345,14 @@ describe("what install does to a command it did not write", () => {
     expect(statusLineCommand()).toBe(shellWord(stagedBin()));
   });
 
-  test("a command that does not say which bundle it runs is kept, and no bundle is recorded", async () => {
+  test("a command that cannot identify itself is kept and the installed bundle is recorded", async () => {
     const { world: w } = world();
     writeSettings({
       statusLine: { type: "command", command: "/usr/bin/other" },
     });
     expect(await installCommand(checkout("v1"), w)).toBe(1);
     expect(statusLineCommand()).toBe("/usr/bin/other");
-    expect(readHostBundle(w.host).kind).toBe("absent");
+    expect(readHostBundle(w.host)).toEqual({ kind: "ok", value: stagedDist() });
     expect(out.join("")).toContain("install --force");
     expect(out.join("")).toContain(
       "Could not verify the Claude Code statusline.",
@@ -307,34 +367,42 @@ describe("what install does to a command it did not write", () => {
       "elsewhere",
       "/gone/dist/index.mjs",
     ],
-  ] as const)("managed settings select %s", async (_, selected, previous) => {
-    const source = checkout("source");
-    const active = selected === "source" ? source : checkout(selected);
-    const command = "/opt/managed/cc-candybar";
-    const { world: w } = world({}, {}, { [command]: active });
-    const settings = path.join(managedDir(), "managed-settings.json");
-    fs.mkdirSync(managedDir());
-    fs.writeFileSync(
-      settings,
-      JSON.stringify({ statusLine: { type: "command", command } }),
-    );
-    if (previous !== null) {
-      fs.mkdirSync(path.dirname(record()), { recursive: true });
-      fs.writeFileSync(record(), previous + "\n");
-      writeSettings({
-        statusLine: { type: "command", command: "my-personal-launcher" },
+  ] as const)(
+    "a managed command naming %s cannot redirect the cold host",
+    async (_, selected, previous) => {
+      const source = checkout("source");
+      const active = selected === "source" ? source : checkout(selected);
+      const command = "/opt/managed/cc-candybar";
+      const { world: w } = world({}, {}, { [command]: active });
+      const settings = path.join(managedDir(), "managed-settings.json");
+      fs.mkdirSync(managedDir());
+      fs.writeFileSync(
+        settings,
+        JSON.stringify({ statusLine: { type: "command", command } }),
+      );
+      if (previous !== null) {
+        fs.mkdirSync(path.dirname(record()), { recursive: true });
+        fs.writeFileSync(record(), previous + "\n");
+        writeSettings({
+          statusLine: { type: "command", command: "my-personal-launcher" },
+        });
+      }
+      expect(await installCommand(source, w, ["--force"])).toBe(1);
+      if (previous === null) expect(fs.existsSync(settingsFile())).toBe(false);
+      else expect(statusLineCommand()).toBe("my-personal-launcher");
+      expect(readHostBundle(w.host)).toEqual({
+        kind: "ok",
+        value: stagedDist(),
       });
-    }
-    expect(await installCommand(source, w, ["--force"])).toBe(0);
-    if (previous === null) expect(fs.existsSync(settingsFile())).toBe(false);
-    else expect(statusLineCommand()).toBe("my-personal-launcher");
-    expect(readHostBundle(w.host)).toEqual({ kind: "ok", value: active });
-    const report = out.join("");
-    expect(report).toContain(`Managed settings  ${settings}`);
-    expect(report).toContain(active);
-    expect(report).toMatch(/Installation complete\.\n$/);
-    expect(report).not.toContain("install --force");
-  });
+      const report = out.join("");
+      expect(report).toContain(`Managed settings  ${settings}`);
+      expect(report).toContain(active);
+      expect(report).toContain(stagedDist());
+      expect(report).toContain("points to a different bundle");
+      expect(report).not.toContain("Installation complete.");
+      expect(report).not.toContain("install --force");
+    },
+  );
 
   test("a disabled managed statusline needs no activation or personal settings change", async () => {
     const { world: w } = world();
@@ -344,7 +412,7 @@ describe("what install does to a command it did not write", () => {
 
     expect(await installCommand(checkout("source"), w, ["--force"])).toBe(0);
     expect(fs.existsSync(settingsFile())).toBe(false);
-    expect(readHostBundle(w.host).kind).toBe("absent");
+    expect(readHostBundle(w.host)).toEqual({ kind: "ok", value: stagedDist() });
     expect(out.join("")).toContain(
       `No statusline command is configured in ${settings}`,
     );
@@ -352,7 +420,7 @@ describe("what install does to a command it did not write", () => {
 
   // A statusline that never answers says nothing of which bundle the bar runs,
   // and nothing else the install does rests on the answer.
-  test("a statusline that gives no answer leaves the record as it was, and the install stands", async () => {
+  test("a statusline that gives no answer cannot keep a stale host record", async () => {
     const { world: w } = world({
       sh: {
         ok: false,
@@ -368,7 +436,7 @@ describe("what install does to a command it did not write", () => {
 
     expect(statusLineCommand()).toBe(shellWord(stagedBin()));
     expect(fs.readFileSync(stagedDist(), "utf8")).toBe("// bundle v1\n");
-    expect(fs.readFileSync(record(), "utf8")).toBe("/old/dist/index.mjs\n");
+    expect(readHostBundle(w.host)).toEqual({ kind: "ok", value: stagedDist() });
     expect(out.join("")).toContain("timed out after 10000ms");
   });
 
@@ -389,6 +457,48 @@ describe("what install does to a command it did not write", () => {
 // write over (a legacy command, a record naming other code), so a failure
 // after any step has something to put back.
 describe("an install that fails", () => {
+  test("a first checkout migration restores the active client, record and existing shell commands", async () => {
+    const previous = checkout("active");
+    const root = path.resolve(previous, "../..");
+    const entry = path.join(root, "bin/cc-candybar-native");
+    fs.writeFileSync(entry, "native A", { mode: 0o755 });
+    const next = checkout("commit");
+    fs.writeFileSync(
+      path.resolve(next, "../../bin/cc-candybar-native"),
+      "native B",
+      { mode: 0o755 },
+    );
+    fs.mkdirSync(path.dirname(record()), { recursive: true });
+    fs.writeFileSync(record(), previous + "\n");
+    const bin = path.join(home, ".local/bin");
+    fs.mkdirSync(bin, { recursive: true });
+    const existing = path.join(bin, "cndy");
+    fs.writeFileSync(existing, "personal command", { mode: 0o755 });
+    const before = tree();
+    const { world: w } = world(
+      { lsregister: { ok: false, reason: "non-zero", exitCode: 1 } },
+      {
+        lsregister: () => {
+          expect(fs.readFileSync(entry, "utf8")).toBe("native B");
+          expect(fs.readlinkSync(path.join(bin, "cc-candybar"))).toBe(
+            stagedBin(),
+          );
+          expect(fs.readFileSync(existing, "utf8")).toBe("personal command");
+        },
+      },
+    );
+    const host = hostOf(
+      { CC_CANDYBAR_DEPLOY_CHECKOUT: root, PATH: bin },
+      { home, tmp: root },
+    );
+    await expect(install([], next, { ...w, host }, "darwin")).rejects.toThrow(
+      /lsregister failed[^]*All file changes were rolled back/,
+    );
+    expect(fs.readFileSync(entry, "utf8")).toBe("native A");
+    expect(fs.readFileSync(previous, "utf8")).toBe("// bundle active\n");
+    expect(tree()).toEqual(before);
+  });
+
   async function installedThenStale() {
     await install([], checkout("v1"), world().world, "darwin");
     writeSettings({
@@ -428,7 +538,10 @@ describe("an install that fails", () => {
     const before = await installedThenStale();
     const { world: w } = world(
       {},
-      { sh: () => fs.writeFileSync(record(), "/theirs/dist/index.mjs\n") },
+      {
+        "cc-candybar": () =>
+          fs.writeFileSync(record(), "/theirs/dist/index.mjs\n"),
+      },
     );
     await expect(install([], checkout("v2"), w, "darwin")).rejects.toThrow(
       `${record()} changed while the install ran, so the install did not write it`,
@@ -439,7 +552,7 @@ describe("an install that fails", () => {
     });
   });
 
-  // The statusline the record follows is read before the first change.
+  // Managed settings are read before the first change.
   test("a managed settings file that does not parse refuses the install, naming it, before anything changes", async () => {
     const before = await installedThenStale();
     const broken = path.join(managedDir(), "managed-settings.json");

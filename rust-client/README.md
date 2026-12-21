@@ -3,8 +3,8 @@
 Tiny Rust binary that replaces `node dist/index.mjs` on the statusline render
 hot path. Distributed via per-platform npm packages
 (`@promptctl/cc-candybar-<platform>`) declared as `optionalDependencies` of
-the main package; the host's matching package is selected at install time
-and the binary is staged to `bin/cc-candybar` by `scripts/postinstall.mjs`.
+the main package. The installer places the matching binary at
+`bin/cc-candybar` in the user's runtime directory.
 
 ## What it does
 
@@ -33,9 +33,10 @@ cargo build --release
 # Binary at: target/release/cc-candybar (~365 KB stripped on aarch64-apple-darwin)
 ```
 
-From a source checkout, `just install-rust` stages the built executable at
-`bin/cc-candybar-native`. It replaces the executable in one rename so existing
-processes can finish using the copy they launched.
+From a source checkout, `just deploy` builds and installs the full runtime.
+`just install-rust` only builds `bin/cc-candybar-native` in the checkout.
+Existing statusline commands that name that path forward to the installed
+client. Use an isolated `CC_CANDYBAR_SOCKET` for local client tests.
 
 To test locally with the binary in its production layout (so the
 `<bin>/../dist/index.mjs` resolution works):

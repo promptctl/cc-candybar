@@ -17,14 +17,17 @@ import {
 import { canonical, regularFileWith } from "../path-search.js";
 import { attachBundleOf, sourceCheckoutOf } from "../daemon/build-currency.js";
 import { candybarCommandIn, packageRootOf } from "../package-layout.js";
+import { stageShellCommands } from "./shell-commands.js";
 import fs from "node:fs";
 import path from "node:path";
 import { stageWindow } from "./window-runtime.js";
 import {
   checkOwnedPrivateDir,
+  hostBundlePath,
   locations,
   remoteSocketDir,
 } from "../daemon/paths";
+import { hostBundleRecordText } from "../daemon/host-bundle.js";
 import type { Host, World } from "../host";
 import { tryClickViaDaemon } from "../daemon/client";
 import type { BusyPhase, FailureOutcome } from "../daemon/client-transport";
@@ -51,11 +54,12 @@ import {
   machinePlatform,
 } from "./platforms";
 import {
-  recordingFails,
-  recordingMessage,
-  recordingStep,
+  checkStatusLines,
+  statusLineReport,
+  verificationFailed,
   verifyStagedClient,
-  type TargetRecording,
+  type ConfiguredTarget,
+  type TargetCheck,
 } from "./record";
 import { readTextIfPresent } from "../utils/regular-text";
 import {
@@ -84,31 +88,29 @@ function ensureMacOS(platform: NodeJS.Platform): void {
   }
 }
 
-// [LAW:one-source-of-truth] The staged runtime lives at ONE stable path per
-// platform, outside any package manager's store — pnpm cache pruning or a
-// version bump can never yank the files the statusline and daemon run from.
-// The platform is the machine's, handed down by the process main.
+// [LAW:one-source-of-truth] Package managers can prune their stores and a
+// checkout can switch branches. Neither owns the runtime serving a user.
 function supportDir(host: Host, platform: NodeJS.Platform): string {
-  if (platform === "darwin") {
-    return path.join(host.home, "Library", "Application Support", "CCCandybar");
-  }
-  return path.join(locations(host).dataHome, "cc-candybar");
+  return platform === "darwin"
+    ? path.join(host.home, "Library", "Application Support", "CCCandybar")
+    : path.join(locations(host).dataHome, "cc-candybar");
 }
 
-function stagedDistPath(dir: string): string {
-  return path.join(dir, "dist", "index.mjs");
-}
+const stagedDistPath = (dir: string): string =>
+  path.join(dir, "dist", "index.mjs");
 
-// The attach preload a user can keep typing across upgrades: a checkout's
-// own build, else the staged runtime's — never a package manager's store
-// path, which an upgrade removes.
+// [LAW:one-source-of-truth] Saved commands follow upgrades. A development
+// socket or named renderer can still use its checkout's preload.
 export function stableAttachPreload(
   runningBundle: string,
   host: Host,
   platform: NodeJS.Platform,
 ): string {
+  const installed = stagedDistPath(supportDir(host, platform));
   return attachPreloadOf(
-    attachBundleOf(runningBundle, stagedDistPath(supportDir(host, platform))),
+    host.env.CC_CANDYBAR_SOCKET || host.env.CC_CANDYBAR_NAME
+      ? attachBundleOf(runningBundle, installed)
+      : installed,
   );
 }
 
@@ -529,14 +531,17 @@ async function registerUrlHandler({
   }
 }
 
-// Both installer commands prepare the same runtime and platform-owned app: the
-// runtime staged, and the app registered once it is in place.
+// [LAW:single-enforcer] Every installation publishes the same runtime, cold
+// start record and (on macOS) handler. Only a full install configures agents.
 async function prepareInstallation(
   bundle: string,
   world: InstallWorld,
   platform: NodeJS.Platform,
   changes: InstallChanges,
-): Promise<{ verify: Finish<StagedRuntime>; register: Finish<void> }> {
+  targets: readonly ConfiguredTarget[],
+): Promise<Finish<readonly TargetCheck[]>> {
+  const record = hostBundlePath(world.host);
+  const was = readTextIfPresent(record);
   const forwarder =
     platform === "darwin"
       ? resolveForwarder(bundle, platform, world.host)
@@ -552,14 +557,32 @@ async function prepareInstallation(
     world.launcher,
     world.host.home,
   );
+  stageShellCommands(world.host, dir, changes);
   if (forwarder !== null) await buildUrlHandler(forwarder, world, changes);
-  return {
-    verify,
-    register: async () => {
-      if (forwarder === null) return;
+  return async () => {
+    const { distPath } = await verify();
+    const installed = fs.realpathSync(distPath);
+    // [LAW:no-ambient-temporal-coupling] A managed command may name the
+    // original checkout's native entry. Upgrade it with the verified client
+    // in this same transaction, leaving the checkout's old dist untouched.
+    const checkout = world.host.env.CC_CANDYBAR_DEPLOY_CHECKOUT;
+    if (checkout && sourceCheckoutOf(bundle) !== null) {
+      changes.replaceFile(
+        path.join(checkout, "bin", "cc-candybar-native"),
+        sources.entry.bytes,
+        0o755,
+      );
+    }
+    // [LAW:no-ambient-temporal-coupling] Only the verified entry selects the
+    // host. Existing launchers read the record, so publish it before asking
+    // which bundle they run. Rollback restores it with the runtime.
+    changes.writeText(record, was, hostBundleRecordText(installed));
+    const checks = await checkStatusLines(installed, targets, world);
+    if (forwarder !== null) {
       await registerUrlHandler(world);
       changes.report(`Registered ${URL_SCHEME}:// links with macOS.\n`);
-    },
+    }
+    return checks;
   };
 }
 
@@ -571,18 +594,9 @@ export async function runInstallUrlHandler(
   // Preconditions before any side effect: on a non-mac this fails with zero
   // files written, not after staging the runtime.
   ensureMacOS(platform);
-  await changeInstallation(world, async (changes) => {
-    const { verify, register } = await prepareInstallation(
-      bundle,
-      world,
-      platform,
-      changes,
-    );
-    return async () => {
-      await verify();
-      await register();
-    };
-  });
+  await changeInstallation(world, (changes) =>
+    prepareInstallation(bundle, world, platform, changes, []),
+  );
 }
 
 // [LAW:single-enforcer] The URL handler sends the raw link to the host and
@@ -684,13 +698,11 @@ function formatPermanent(outcome: PermanentOutcome): string {
   }
 }
 
-// [LAW:no-silent-failure] Report the runtime the launcher identified. A
-// higher-priority setting can point to a working installation elsewhere.
-function installMessage(recordings: readonly TargetRecording[]): string {
-  const result = recordingFails(recordings)
+function installMessage(checks: readonly TargetCheck[]): string {
+  const result = verificationFailed(checks)
     ? "Runtime installed. Check the statusline command and run install again."
     : "Installation complete.";
-  return recordingMessage(recordings) + result + "\n";
+  return statusLineReport(checks) + result + "\n";
 }
 
 // [LAW:effects-at-boundaries] The install's arguments, read before anything
@@ -723,14 +735,13 @@ function installOptions(
 // The install, whole or not at all: every precondition is read before the
 // first change, and a step that fails puts back each change before it
 // (src/install/changes.ts). It configures every agent on this machine, or the
-// one its flag names, and each configured statusline identifies the host
-// bundle. Without an answer, the existing record survives.
+// one its flag names, and checks each command against the installed runtime.
 export async function install(
   args: readonly string[],
   bundle: string,
   world: RecordWorld,
   platform: NodeJS.Platform,
-): Promise<readonly TargetRecording[]> {
+): Promise<readonly TargetCheck[]> {
   const targets = installTargetsFor(world);
   const { force, alone } = installOptions(args, targets);
   return changeInstallation(world, async (changes) => {
@@ -754,13 +765,12 @@ export async function install(
         };
       },
     );
-    const record = recordingStep(null, planned, world, changes);
-
-    const { verify, register } = await prepareInstallation(
+    const finish = await prepareInstallation(
       bundle,
       world,
       platform,
       changes,
+      planned,
     );
 
     for (const { target, settings, statusLine } of planned) {
@@ -777,20 +787,12 @@ export async function install(
         );
       }
     }
-    // [LAW:no-ambient-temporal-coupling] The record is a file, so it lands
-    // before the app is registered: no file step follows an effect outside
-    // the user's files.
-    return async () => {
-      await verify();
-      const recording = await record();
-      await register();
-      return recording;
-    };
+    return finish;
   });
 }
 
-// The install's exit code: non-zero when its host bundle could not be
-// recorded, though the rest of it stands.
+// A source checkout deploys exactly its build, including unpublished commits.
+// Only a package install needs the warning about a stale registry version.
 export async function runInstall(
   args: readonly string[],
   bundle: string,
@@ -798,20 +800,27 @@ export async function runInstall(
   platform: NodeJS.Platform,
 ): Promise<number> {
   process.stdout.write(`Installing cc-candybar ${PACKAGE_VERSION}…\n`);
-  const recordings = await install(args, bundle, world, platform);
-  const fails = recordingFails(recordings);
+  const checks = await install(args, bundle, world, platform);
+  const fails = verificationFailed(checks);
 
   // [LAW:no-silent-failure] The staged runtime works either way; the verdict
   // is shown, and it never fails the install.
-  const report = currencyReport(
-    PACKAGE_NAME,
-    assessCurrency(
-      PACKAGE_VERSION,
-      await fetchLatestVersion(PACKAGE_NAME, fetch, REGISTRY_URL, world.clock),
-    ),
-  );
-  process[report.stream].write(report.text);
-  process[fails ? "stderr" : "stdout"].write(installMessage(recordings));
+  if (sourceCheckoutOf(bundle) === null) {
+    const report = currencyReport(
+      PACKAGE_NAME,
+      assessCurrency(
+        PACKAGE_VERSION,
+        await fetchLatestVersion(
+          PACKAGE_NAME,
+          fetch,
+          REGISTRY_URL,
+          world.clock,
+        ),
+      ),
+    );
+    process[report.stream].write(report.text);
+  }
+  process[fails ? "stderr" : "stdout"].write(installMessage(checks));
   return fails ? 1 : 0;
 }
 
