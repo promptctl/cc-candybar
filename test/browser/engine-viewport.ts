@@ -440,6 +440,25 @@ async function measure(): Promise<string> {
     reported: reports().at(-1) ?? null,
   };
 
+  // A pointer in the spare rows comes to rest over a control when the
+  // menu grows. Replace the pending layout while it crosses the link.
+  const point = { ...rest, clientY: CELL };
+  body.dispatchEvent(new PointerEvent("pointermove", point));
+  const spare = reports().at(-1) ?? null;
+  const state = (state: "covered" | "ready") =>
+    panel.update({ ...source, kind: "panelState", state, reason: "return" });
+  await state("covered");
+  changed(SESSION);
+  const showing = state("ready");
+  rows = [line("returned", "replacement"), ...rows, line("last")];
+  changed(SESSION);
+  await showing;
+  const returned = {
+    spare,
+    hover: reports().at(-1) ?? null,
+    text: rowRun(0).textContent,
+  };
+
   return JSON.stringify({
     initial,
     warnings,
@@ -451,6 +470,7 @@ async function measure(): Promise<string> {
     spareMenuSuppressed,
     ratio: { before: inkBefore, moves },
     hover,
+    returned,
   });
 }
 

@@ -284,6 +284,7 @@ private final class Driver {
                 let panelIndex = windowOrder.firstIndex(of: window.windowNumber)
                 let terminalIndex = self.terminal.flatMap { windowOrder.firstIndex(of: $0.target.windowNumber) }
                 self.finish(["value": ["number": window.windowNumber, "visible": window.isVisible,
+                                        "acceptsInput": !window.ignoresMouseEvents,
                                         "x": window.frame.minX, "y": window.frame.minY,
                                         "frame": NSStringFromRect(window.frame),
                                         "level": window.level.rawValue,

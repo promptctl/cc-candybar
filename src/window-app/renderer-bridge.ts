@@ -34,6 +34,9 @@ interface Attachment {
   source: Attach;
   sequence: number;
   rows: number;
+  // [LAW:one-source-of-truth] A hidden panel keeps the offset until a
+  // returning document has taken it. A cancelled return cannot replace it.
+  scrollTop?: number;
   stopMeasuring: () => void;
   metrics?: Extract<PanelUpdate, { kind: "panelMetrics" }>;
   handoff?: Extract<PanelUpdate, { kind: "panelHandoff" }>;
@@ -107,6 +110,12 @@ export class RendererBridge {
       }
       await view.update(state);
       await view.ready();
+      // [LAW:no-ambient-temporal-coupling] The browser can clamp a saved
+      // offset to the new content only after the rows have been laid out.
+      if (panel.document?.child === child && panel.scrollTop !== undefined) {
+        child.document.body.scrollTop = panel.scrollTop;
+        delete panel.scrollTop;
+      }
     } catch (error) {
       if (panel.document?.child === child) this.close(panel);
       else child.close();
@@ -158,6 +167,7 @@ export class RendererBridge {
     if (message.kind === "panelState") {
       if (message.state === "hidden" || message.state === "unavailable") {
         if (panel.document) {
+          panel.scrollTop ??= panel.document.child.document.body.scrollTop;
           this.close(panel);
           if (!panel.rows) this.measure(panel);
         }

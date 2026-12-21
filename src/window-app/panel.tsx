@@ -102,7 +102,11 @@ window.receiveWindow = (value) => {
     window.metrics(message.height, message.width);
   else return peer.receive(message);
 };
-bar.addEventListener("mousemove", (event) => {
+// [LAW:one-source-of-truth] The pointer belongs to the viewport. The bar
+// can move under a stationary pointer or leave spare rows above it.
+document.body.addEventListener("scroll", hover);
+window.addEventListener("resize", hover);
+document.addEventListener("mousemove", (event) => {
   pointer = { x: event.clientX, y: event.clientY };
   hover();
 });

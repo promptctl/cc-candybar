@@ -208,9 +208,11 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       const phase = () =>
         panelPhase(presence.get(), freezing.get(), result.get().height);
       // A change counted since the sample is owed a redraw by a posted task.
-      // A view also goes stale on its own once its frame's next change is due.
+      // [LAW:no-ambient-temporal-coupling] A covered view has no animation
+      // clock to renew an elapsed hold. Once live, only the clock renews it.
       const owed = () => result.get().at !== changes;
-      const stale = () => owed() || now() >= result.get().until;
+      const stale = () =>
+        owed() || (!phase().clock && now() >= result.get().until);
       // [LAW:types-are-the-program] With no measured painter, React owns
       // the display and the next animation tick draws a fitted view.
       let paint: Painter | undefined;
@@ -431,8 +433,8 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         // Refit the accepted frame without advancing the clock.
         const previous = paint;
         installPalette(view, previous?.presented());
-        // The replacement crosses the link. Preserve the last accepted
-        // glyphs while waiting, including a spinner advanced by the canvas.
+        // [LAW:no-ambient-temporal-coupling] Preserve the last accepted glyphs
+        // while the replacement crosses the link, including canvas advances.
         if (previous && !paint) {
           previous.replay();
           paint = previous;
@@ -490,7 +492,9 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       child
         .matchMedia("(prefers-color-scheme: dark)")
         .addEventListener("change", remeasure, on);
-      bar.addEventListener(
+      // [LAW:one-source-of-truth] A menu can grow into spare rows under
+      // a stationary pointer. Track its position across the viewport.
+      doc.addEventListener(
         "pointermove",
         (event) => {
           pointer = { x: event.clientX, y: event.clientY };
@@ -498,7 +502,7 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
         },
         on,
       );
-      bar.addEventListener(
+      doc.documentElement.addEventListener(
         "pointerleave",
         () => {
           pointer = undefined;
@@ -585,14 +589,12 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
             settle(() => freezing.set(undefined));
         }
       });
-      // [LAW:no-ambient-temporal-coupling] Both the stylesheet and the
-      // native order-in can outlive a reply. Keep the panel covered while
-      // renewing an expired hold, even when no change notice arrived.
+      // [LAW:no-ambient-temporal-coupling] Renew an expired hold once on
+      // return. Wait through any replacements owed to changed inputs, but
+      // a hold shorter than its own delivery must still reach the live clock.
       async function current() {
-        while (!events.signal.aborted && phase().samples && stale()) {
-          settle();
-          await pending;
-        }
+        settle();
+        while (pending) await pending;
       }
       return {
         async ready() {

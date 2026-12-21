@@ -35,6 +35,7 @@ interface Report {
   ratio: { before: Box; moves: [toTwo: Move, toThree: Move] };
   placed: { scrolled: Placement; bottom: Placement };
   spareMenuSuppressed: boolean;
+  returned: { spare: string | null; hover: string | null; text: string };
   // The control reported last, the control under the pointer after a cell change,
   // and the control reported after it.
   hover: {
@@ -118,5 +119,10 @@ describeChrome("The window page's engine", () => {
     // under it differs from the one reported, and is reported again.
     expect(report.hover.under).not.toBe(report.hover.before);
     expect(report.hover.reported).toBe(report.hover.under);
+    expect(report.returned).toEqual({
+      spare: null,
+      hover: "replacement",
+      text: "returned",
+    });
   }, 30_000);
 });

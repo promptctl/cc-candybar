@@ -248,6 +248,31 @@ import { eventually, testDir } from "../../helpers/test-end";
           work.holds.delete(marker);
         }`);
       expect(expired).toEqual([1, "live"]);
+      // A one-millisecond hold can expire on every return trip. Force the
+      // panel clock past it on each read. End the short holds after three
+      // retries so a regression reports the excess reads instead of hanging.
+      const short = await panel(b, `
+        const clock = opener.performance;
+        let time = clock.now();
+        const seen = views();
+        Object.defineProperty(clock, "now", {configurable:true, value:()=>{
+          if (views()-seen > 3) work.holds.delete(marker);
+          return time += 2;
+        }});
+        try {
+          work.holds.set(marker, 1);
+          work.changed(marker);
+          await state("covered");
+          await work.settled();
+          const before = views();
+          await state("ready");
+          return [views()-before,document.querySelector("main").dataset.phase];
+        } finally {
+          delete clock.now;
+          work.holds.delete(marker);
+          work.changed(marker);
+        }`);
+      expect(short).toEqual([1, "live"]);
       const rest = await parity(a);
       await parity(b);
       expect(
@@ -269,7 +294,7 @@ import { eventually, testDir } from "../../helpers/test-end";
       );
       await probe(
         a,
-        "document.querySelector('main').dispatchEvent(new PointerEvent('pointerleave')); return true",
+        "document.documentElement.dispatchEvent(new PointerEvent('pointerleave')); return true",
       );
       const door =
         "Array.from(document.querySelectorAll('[role=button]')).find(el=>el.textContent.includes('🍫'))";
@@ -286,6 +311,13 @@ import { eventually, testDir } from "../../helpers/test-end";
       expect(await parity(a)).toBeGreaterThan(rest);
       expect(await probe(a, "return window.markNode.isConnected")).toBe(true);
       expect(await parity(b)).toBe(rest);
+      // An ordered-out menu loses its document. Its replacement still
+      // shows the scrolled rows and accepts the next press in sequence.
+      const offset = await probe(a, "document.body.scrollTop = 16; return document.body.scrollTop");
+      expect(offset).toBeGreaterThan(0);
+      await hide(a);
+      await show(a);
+      expect(await probe(a, "return document.body.scrollTop")).toBe(offset);
 
       // Reject a replay, a retired attachment, an old generation and an input
       // claiming the sibling's scope. The next genuine modified press is an
@@ -312,7 +344,23 @@ import { eventually, testDir } from "../../helpers/test-end";
       expect(await probe(b, "return panelWork.views.get(marker)", "owner")).toEqual(before);
       // [LAW:no-ambient-temporal-coupling] Native must observe the current layout before accepting a press.
       // Sequences belong to the attachment even across replacement documents.
+      await probe(b, `
+        const receive = window.receiveWindow;
+        const gate = new Promise(resolve => { window.allowReady = resolve; });
+        window.receiveWindow = message => {
+          if (message.session !== marker || message.state !== "ready") return receive(message);
+          window.receiveWindow = receive;
+          return gate.then(() => receive(message));
+        };
+        return true;`, "owner");
       await show(b);
+      expect(await probe(b, "", "geometry")).toMatchObject({ acceptsInput: false });
+      await probe(b, "window.allowReady(); delete window.allowReady; return true", "owner");
+      await eventually(async () => {
+        const geometry = await probe(b, "", "geometry");
+        return !!geometry && typeof geometry === "object" &&
+          "acceptsInput" in geometry && geometry.acceptsInput === true;
+      }, "the native panel to accept input after the page is ready");
       const revealed = await panel(b, `
         const accepted = !document.querySelector('[data-action=markModified]')
           .dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,button:0}));
