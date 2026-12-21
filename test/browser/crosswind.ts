@@ -71,7 +71,11 @@ async function station(){
   root.render(createElement(StationPanel,{app:{...app,open}}));
   const get=(selector:string)=>document.querySelector<HTMLElement>(selector)!;
   const settled=()=>document.querySelectorAll('.activity[data-awake=false]').length===2;
-  await until("both layouts at rest",settled);
+  await until("both layouts at rest",()=>{
+    const failure=document.querySelector('[role="alert"]');
+    if(failure)throw Error(failure.textContent??"Station display unavailable");
+    return settled();
+  });
   costs.clear();
   updates.clear();
   await nextFrame();
@@ -80,42 +84,21 @@ async function station(){
   check(idleFrames===0,"rest scheduled extra work");
   const strip=()=>get("#strip .sample span");
   const panel=()=>get("#panel .sample span");
-  // [LAW:behavior-not-structure] Read the composited cyan and gold
-  // faces, away from the ink. Each face has a 4 mm deep projected rim.
+  // Integrate the displayed polygon. Each view's wake may tilt its own surface.
   function profile(sample:HTMLElement){
-    const scene=sample.closest(".mount")!.querySelector<HTMLCanvasElement>("[data-motion-scene]")!;
-    const rect=sample.getBoundingClientRect(),stage=scene.getBoundingClientRect();
-    const scale=scene.width/stage.width;
-    const height=Math.round(rect.height*scale),w=Math.round(rect.width*scale);
-    const rows=scene.getContext("2d")!.getImageData(Math.round((rect.x-stage.x)*scale),Math.round((rect.y-stage.y)*scale),w,height);
-    const depths:number[]=[];
-    for(let x=3;x<w-3;x+=2){
-      let surface=height;
-      for(let i=0;i<height;i++){
-        const offset=4*(i*w+x);
-        if(rows.data[offset+2]!-rows.data[offset]!>32){surface=i;break;}
-      }
-      depths.push(height-surface);
+    const fill=getComputedStyle(sample.querySelector("[data-motion-liquid]")!).clipPath;
+    const points=Array.from(fill.matchAll(/([\d.]+)% ([\d.]+)%/g),m=>({x:+m[1]!,y:100-Number(m[2])})).slice(1,-1);
+    let amount=0;
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1]!,b=points[i]!;
+      amount+=(b.x-a.x)*(b.y+a.y)/200;
     }
-    depths.sort((a,b)=>a-b);
-    return {amount:(depths[Math.floor(depths.length/2)]!-Math.sqrt(3)*.004*480*scale)*100/height,
-      spread:depths[Math.floor(depths.length*.9)]!-depths[Math.floor(depths.length*.1)]!};
+    const depths=points.map(p=>p.y);
+    return {amount,spread:Math.max(...depths)-Math.min(...depths)};
   }
-  check([strip(),panel()].every(s=>Math.abs(profile(s).amount-42)<5),"wrong initial displayed amount");
-  const baseline=strip().getBoundingClientRect();
-  const first=()=>{const canvas=get("#strip canvas[data-motion-scene]") as HTMLCanvasElement;
-    const b=canvas.getBoundingClientRect();
-    return canvas.getContext("2d")!.getImageData(baseline.x-b.x+8,baseline.y-b.y+4,1,1).data[0]!;
-  };
-  const beforeLamp=first();
-  app.moveLamp(540);
-  await until("the independent lamp relights the tank",()=>first()>beforeLamp+15);
-  check(settled()&&baseline.x===strip().getBoundingClientRect().x,"light disturbed motion at rest");
-  app.moveLamp(960);
-  await nextFrame();
-  costs.clear(); updates.clear();
+  check([strip(),panel()].every(s=>Math.abs(profile(s).amount-42)<.1),"wrong initial amount");
   await press(strip());
-  await until("the liquid moves behind the label",()=>[strip(),panel()].every(s=>profile(s).spread>2));
+  await until("the liquid moves behind the label",()=>[strip(),panel()].every(s=>profile(s).spread>3));
   app.moveStop(-30);
   await until("Inspect in both hosts",()=>settled() && panel().innerText.includes("Inspect") && strip().innerText.includes("Inspect"));
   const p95=(samples:Map<number,number>)=>Array.from(samples.values()).sort((a,b)=>a-b)[Math.ceil(samples.size*.95)-1]!;
@@ -176,9 +159,9 @@ async function station(){
   await move(pulled);
   await until("a diagonal pull moves along the rail",()=>panel().getBoundingClientRect().left>before.left+5);
   check(Math.abs(panel().getBoundingClientRect().top-before.top)<1,"the grip pulled the shuttle off its rail");
-  await until("the payload responds while held",()=>profile(panel()).spread>2);
+  await until("the payload responds while held",()=>profile(panel()).spread>3);
   app.fill(54);
-  await until("a new amount under the grip",()=>[panel(),strip()].every(n=>n.innerText.includes("54%")&&Math.abs(profile(n).amount-54)<9));
+  await until("a new amount under the grip",()=>[panel(),strip()].every(n=>n.innerText.includes("54%")&&Math.abs(profile(n).amount-54)<.1));
   await up(pulled);
   await finish("the panel has returned",settled);
   check(panel().innerText.includes("Send"),"drag activated the control");
@@ -433,7 +416,7 @@ async function overlap(){
   const x=(c:typeof a)=>v.frame.get().pose(c)!.center.x;
   v.attach(pin(a,{offset:{x:x(b)-x(a),y:0}}));
   v.attach(pin(b));
-  for(let i=0;i<24&&display.pending();i++)display.turn(30);
+  for(let i=0;i<8&&display.pending();i++)display.turn(90);
   const [first,second]=root.querySelectorAll("button");
   const point=aimAt(first!.querySelector("span")!);
   await click(point);
@@ -449,12 +432,94 @@ async function overlap(){
   v.dispose();root.remove();
 }
 
+// [LAW:verifiable-goals] Sample both real outputs at the same simulation
+// times. CPU-only drivers need only draw the frames we inspect. The full
+// interaction run above checks every settling turn on the plain DOM output.
+async function litStation(){
+  const app=createStation(),display=handClock(0);
+  app.setVane("held");
+  const root=createRoot(document.getElementById("app")!);
+  const open:typeof app.open=(host,replay)=>app.open({...host,clock:display.clock},replay);
+  root.render(createElement(StationPanel,{app:{...app,open},output:threeDevice()}));
+  const get=(selector:string)=>document.querySelector<HTMLElement>(selector)!;
+  await until("both illuminated layouts",()=>{
+    const failure=document.querySelector('[role="alert"]');
+    if(failure)throw Error(failure.textContent??"Station display unavailable");
+    return document.querySelectorAll(".sample span").length===2;
+  });
+  display.turn(90);
+  display.turn(90);
+  const strip=()=>get("#strip .sample span");
+  const panel=()=>get("#panel .sample span");
+  // [LAW:behavior-not-structure] Read the composited cyan and gold
+  // faces. A difference cancels the projection of the upper rim.
+  function profile(sample:HTMLElement){
+    const scene=sample.closest(".mount")!.querySelector<HTMLCanvasElement>("[data-motion-scene]")!;
+    const rect=sample.getBoundingClientRect(),stage=scene.getBoundingClientRect();
+    const scale=scene.width/stage.width;
+    const height=Math.round(rect.height*scale),w=Math.round(rect.width*scale);
+    const rows=scene.getContext("2d")!.getImageData(Math.round((rect.x-stage.x)*scale),Math.round((rect.y-stage.y)*scale),w,height);
+    const depths:number[]=[];
+    for(let x=3;x<w-3;x+=2){
+      let surface=height;
+      for(let i=0;i<height;i++){
+        const offset=4*(i*w+x);
+        if(rows.data[offset+2]!-rows.data[offset]!>32){surface=i;break;}
+      }
+      depths.push(height-surface);
+    }
+    depths.sort((a,b)=>a-b);
+    return {height,depth:depths[Math.floor(depths.length/2)]!,
+      spread:depths[Math.floor(depths.length*.9)]!-depths[Math.floor(depths.length*.1)]!};
+  }
+  const initial=[strip(),panel()].map(profile);
+  app.fill(64);
+  display.turn(17);
+  check([strip(),panel()].every((s,i)=>Math.abs(profile(s).depth-initial[i]!.depth-.22*initial[i]!.height)<=1),
+    "illuminated gauge rose by the wrong number of pixels");
+  app.fill(42);
+  display.turn(17);
+  const baseline=strip().getBoundingClientRect();
+  const first=()=>{const canvas=get("#strip canvas[data-motion-scene]") as HTMLCanvasElement;
+    const b=canvas.getBoundingClientRect();
+    return canvas.getContext("2d")!.getImageData(baseline.x-b.x+8,baseline.y-b.y+4,1,1).data[0]!;
+  };
+  const beforeLamp=first();
+  app.moveLamp(540);
+  display.turn(17);
+  check(first()>beforeLamp+15 && baseline.x===strip().getBoundingClientRect().x,"lamp did not relight the stationary vessel");
+  app.moveLamp(960);
+  await press(strip());
+  // Each layout has a different stroke. Observe the first 200 ms of
+  // the pull so the surfaces needn't crest on the same simulation step.
+  const excursion=[0,0];
+  for(let step=0;step<4;step++){
+    display.turn(50);
+    [strip(),panel()].forEach((s,i)=>{excursion[i]=Math.max(excursion[i]!,profile(s).spread);});
+  }
+  check(excursion.every(px=>px>2),"the illuminated liquid did not respond to transfer "+excursion);
+  app.fill(64);
+  app.cut();
+  display.turn(42);
+  check([strip(),panel()].every((s,i)=>s.innerText.includes("64%") && profile(s).depth>initial[i]!.depth),
+    "the lit faces lost their reading or liquid during release");
+  get("#panel .sample").focus();
+  await key("Enter");
+  check(app.last.get().includes("A17 reading · 64%"),"illuminated surface lost the current action");
+  root.unmount();
+  check(!display.pending(),"unmounted scenes kept a display callback");
+}
+
 async function visit(){
+  if(location.search==="?light"){
+    await litStation();
+    await gestures(richStrip);
+    await gestures(flexSlots);
+    await overlap();
+    return JSON.stringify(inspect(document));
+  }
   hiddenHold();
   const measurement=await station();
-  await gestures(richStrip);
-  await gestures(flexSlots);
-  await overlap();
   for(const make of [richStrip,flexSlots]){
     const early=await replay(make,0),late=await replay(make,2700);
     check(early.length===late.length && early.every((v,i)=>Math.abs(v-late[i]!)<1e-8),"operator delay changed the launch");
@@ -462,7 +527,7 @@ async function visit(){
     check(Math.abs(normal[3]!)>.0001 && Math.abs(normal[6]!)>.01,"missing air load or off-axis grip");
     check(normal.every((n,i)=>Math.abs(n-half[i]!)<.0001),"display scale altered exchange or grip "+normal+" / "+half);
   }
-  return JSON.stringify({...measurement,lighting:inspect(document)});
+  return JSON.stringify(measurement);
 }
 
 land(visit());

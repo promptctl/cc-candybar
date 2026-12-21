@@ -101,6 +101,49 @@ test("a light follows a visible admission, stays dark during retirement and reco
  expect(r.pending).toBe(0);
 });
 
+test("invalid live optics withdraw only the picture until a corrected reading arrives",async()=>{
+ const c=item("live"),r=rig([c]),settings=value(beam),coating=value({roughness:.4});
+ r.view.attach(liquid(c,{fill:.42}));
+ r.view.attach(surface(c,coating));
+ r.view.attach(light(c,settings));
+ await initialize(); r.settle();
+ const pose=r.pose(c),accepted=r.accepted;
+ settings.set({...beam,candela:-1});
+ r.turn(); r.turn();
+ expect(r.view.status.get()).toMatchObject({state:"stale",cause:expect.any(RangeError)});
+ expect(r.accepted).toBe(accepted);
+ expect(r.pending).toBe(0);
+ settings.set(beam);
+ r.turn();
+ expect(r.view.status.get().state).toBe("current");
+ coating.set({roughness:NaN});
+ r.turn();
+ expect(r.view.status.get().state).toBe("stale");
+ coating.set({roughness:.5});
+ r.turn();
+ expect(r.view.status.get().state).toBe("current");
+ expect(r.accepted!.drawings.get(c)!.finish.roughness).toBe(.5);
+ expect(r.pose(c)).toEqual(pose);
+ expect(r.pending).toBe(0);
+ r.view.dispose();
+});
+
+test("a hidden carrier keeps its body while withdrawing its light and its visible surface",async()=>{
+ const c=item("carrier"),r=rig([c]);
+ const handle=r.view.attach(light(c,beam));
+ await initialize();r.settle();
+ r.positions.set(c,undefined);
+ r.host.invalidate();
+ expect(r.pose(c).presence).toBe("hidden");
+ expect(r.accepted!.lights).toEqual([]);
+ expect(r.accepted!.drawings.has(c)).toBe(false);
+ expect(handle.state.get()).toBe("active");
+ r.positions.set(c,box(0));
+ r.host.invalidate();
+ expect(r.accepted!.lights).toHaveLength(1);
+ r.view.dispose();
+});
+
 test("invalid optical properties are rejected before installation",()=>{
  expect(()=>surface(item("jar"),{roughness:NaN})).toThrow(RangeError);
  expect(()=>light({x:0,y:0},{...beam,candela:-1})).toThrow(RangeError);

@@ -11,9 +11,11 @@ import { localSpace } from "./coordinates.js";
 import { windPlot } from "./air-ink.js";
 import { drawGuides } from "./guides.js";
 import { gestures } from "./gestures.js";
-import type { LiquidSample } from "./liquid.js";
+import { waterline, type LiquidSample } from "./liquid.js";
 import type { Picture, LayoutHost } from "./host.js";
 
+/** Present synchronously before the host accepts input. Invalidate to
+ * request a refit (e.g. after context restoration). Dispose on disconnect. */
 export interface Output {
   connect(
     stage: HTMLElement,
@@ -30,7 +32,11 @@ type Layout = (
   observe: (node: Element, active?: boolean) => void,
 ) => Measure;
 
-function placeInk(button: HTMLButtonElement, slot: Slot) {
+function placeInk(
+  button: HTMLButtonElement,
+  slot: Slot,
+  scene?: ReturnType<Output["connect"]>,
+) {
   const { x, y, width, height } = bounds(slot.spans);
   const ox = slot.center.x - x,
     oy = slot.center.y - y;
@@ -56,6 +62,12 @@ function placeInk(button: HTMLButtonElement, slot: Slot) {
     return { run, span: b };
   });
   button.replaceChildren(...panes.map((p) => p.run));
+  // A custom output owns all visible ink. Keep the native spans as
+  // focus and pointer targets, with no DOM gauge behind them.
+  if (scene) {
+    button.style.color = "transparent";
+    return { slot };
+  }
   let previous: LiquidSample | undefined;
   const gauges: HTMLElement[] = [];
   // [LAW:one-source-of-truth] The spans are windows into one tank.
@@ -94,22 +106,11 @@ function placeInk(button: HTMLButtonElement, slot: Slot) {
   };
 }
 
-// [LAW:one-source-of-truth] Linear interpolation between column
-// centers and constant half cells at the walls preserve the plotted area.
-function surface({ depths, height }: LiquidSample) {
-  const y = (i: number) => (1 - depths[i]! / height) * 100 + "%";
-  const right = depths.length - 1;
-  return (
-    "polygon(0% 100%,0% " +
-    y(0) +
-    "," +
-    depths
-      .map((_, i) => ((i + 0.5) * 100) / depths.length + "% " + y(i))
-      .join(",") +
-    ",100% " +
-    y(right) +
-    ",100% 100%)"
+function surface(water: LiquidSample) {
+  const edge = waterline(water).map(
+    ({ x, depth }) => x * 100 + "% " + (1 - depth / water.height) * 100 + "%",
   );
+  return "polygon(0% 100%," + edge.join(",") + ",100% 100%)";
 }
 
 // [LAW:effects-at-boundaries] Both layouts have one DOM presenter. The
@@ -134,13 +135,13 @@ export function layoutHost(
       space.style.cssText =
         "position:relative;visibility:hidden;width:100%;min-width:0";
       stage.append(space);
+      const scene = output?.connect(stage, input.invalidate);
       root.append(stage);
       const observer = new win.ResizeObserver(() => input.invalidate());
       observer.observe(stage);
       const measure = layout(space, (node, active = true) =>
         active ? observer.observe(node) : observer.unobserve(node),
       );
-      const scene = output?.connect(stage, input.invalidate);
       const buttons = new Map<Control, HTMLButtonElement>();
       const shown = new WeakMap<
         HTMLButtonElement,
@@ -165,15 +166,13 @@ export function layoutHost(
         present(picture) {
           scene?.present(picture);
           for (const [control, node] of buttons) {
-            const draw = picture.drawings.get(control);
-            if (!draw || draw.pose.presence === "hidden") {
+            if (!picture.drawings.has(control)) {
               node.remove();
               buttons.delete(control);
             }
           }
-          let previous: Element = space;
+          let depth = 0;
           for (const [control, draw] of picture.drawings) {
-            if (draw.pose.presence === "hidden") continue;
             let node = buttons.get(control);
             if (!node) {
               node = doc.createElement("button");
@@ -184,19 +183,15 @@ export function layoutHost(
               stage.append(node);
               buttons.set(control, node);
             }
-            // Tab order follows layout even when a surface rises in front.
-            if (previous.nextElementSibling !== node)
-              stage.insertBefore(node, previous.nextElementSibling);
-            previous = node;
+            node.style.zIndex = String(++depth);
             let ink = shown.get(node);
             if (ink?.slot !== draw.slot) {
-              ink = placeInk(node, draw.slot);
+              ink = placeInk(node, draw.slot, scene);
               node.className = draw.content.className ?? "";
               node.setAttribute("aria-label", draw.content.label);
               shown.set(node, ink);
             }
-            if (!scene) ink.paint(draw.pose.liquid);
-            else node.style.color = "transparent";
+            ink.paint?.(draw.pose.liquid);
             const exiting = draw.pose.presence === "exiting";
             node.disabled = exiting;
             node.inert = exiting;
@@ -213,9 +208,16 @@ export function layoutHost(
               angle +
               "rad)";
           }
-          picture.layers.forEach(([c], i) => {
-            buttons.get(c)!.style.zIndex = String(i + 1);
-          });
+          // Native tab order follows the host's slots, independently of
+          // which surface covers a neighbor. Exits are inert.
+          let previous: Element = space;
+          for (const control of picture.fit.slots.keys()) {
+            const node = buttons.get(control);
+            if (!node) continue;
+            if (previous.nextElementSibling !== node)
+              stage.insertBefore(node, previous.nextElementSibling);
+            previous = node;
+          }
           plot(picture.fields.values(), picture.fit.extent);
           guides(picture);
           handler.accept(picture);

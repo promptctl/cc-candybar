@@ -94,7 +94,7 @@ function inspect(strip: HTMLElement, panel: HTMLElement, carrier: Control, tank:
 
 `light` accepts a fixed point or a control. Offset and aim rotate with the carrier. The aim is a displacement from the lamp's projected position to a target on the layout plane. Depth measures metres in front of that plane. Set candela to zero or detach to switch a light off. Lamps add. A control has one surface owner per view. Use roughness from 0 to 1, sRGB colors as `0xRRGGBB` and `castsShadow: false` to withdraw the casting surface while retaining the control.
 
-The GPU output draws the fitted faces, gauge and unlit ink. Give the stage its font and keep the native button spans transparent for focus and interaction. Pick order follows the visible depths. Tab order follows layout. A lost context makes the display stale until it can draw again. Disposal of the last connected view releases the renderer.
+The GPU output draws the fitted faces, gauge and unlit ink. Give the stage its font and keep the native button spans transparent for focus and interaction. Pick order follows the visible depths. Tab order follows layout. Invalid live light or surface properties and context loss both make the display stale. Correct the input or restore the context to resume with the same physical state. Plain DOM output keeps CSS styling and the gauge. Choose the Three.js output for the lighting model. Disposal of the last connected view releases the renderer.
 
 ## Move air between controls
 

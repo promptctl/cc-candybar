@@ -31,7 +31,7 @@ function active(d: Drawing | undefined): d is Drawing {
 // geometry. The solver may subsequently have advanced past that pose.
 export function hit(picture: Picture, at: Point): Hit | undefined {
   let result: Hit | undefined;
-  for (const [control, draw] of picture.layers) {
+  for (const [control, draw] of picture.drawings) {
     if (!active(draw)) continue;
     const offset = rotate(
       difference(at, scale(draw.pose.center, pixelsPerMetre)),

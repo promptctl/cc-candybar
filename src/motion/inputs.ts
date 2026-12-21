@@ -7,14 +7,17 @@ export interface Source<T> {
 
 export type Input<T> = T | Source<T>;
 
-export function source<T>(input: Input<T>): Source<T> {
-  if (
+export function isSource<T>(input: Input<T>): input is Source<T> {
+  return (
     typeof input === "object" &&
     input !== null &&
     "get" in input &&
     "subscribe" in input
-  )
-    return input as Source<T>;
+  );
+}
+
+export function source<T>(input: Input<T>): Source<T> {
+  if (isSource(input)) return input;
   return { get: () => input as T, subscribe: () => () => {} };
 }
 

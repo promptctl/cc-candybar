@@ -89,6 +89,7 @@ export function threeDevice(): Output {
           const w = Math.round(picture.fit.extent.x * pixelsPerMetre * scale);
           const h = Math.round(picture.fit.extent.y * pixelsPerMetre * scale);
           if (!w || !h) {
+            scene.dispose();
             canvas.width = canvas.height = 0;
             return;
           }

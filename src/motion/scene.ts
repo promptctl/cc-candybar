@@ -52,7 +52,11 @@ function ink(
   pen.textBaseline = "middle";
   pen.textAlign = "center";
   const lines = span.text.split("\n");
-  const lineHeight = parseFloat(font.lineHeight) || parseFloat(font.fontSize);
+  // Use the measured block when CSS leaves line height to the font.
+  const lineHeight =
+    font.lineHeight === "normal"
+      ? span.height / lines.length
+      : parseFloat(font.lineHeight);
   lines.forEach((text, i) =>
     pen.fillText(
       text,
@@ -119,7 +123,7 @@ function plate(
     transparent: true,
     depthTest: false,
     depthWrite: false,
-    stencilWrite: true,
+    stencilWrite: false,
     stencilRef: 1,
     stencilZPass: ReplaceStencilOp,
   });
@@ -130,22 +134,10 @@ function plate(
   let liquid: ReturnType<typeof gauge> | undefined;
   const count = draw.pose.liquid?.depths.length;
   if (count !== undefined) liquid = gauge(count, box);
-  // [LAW:single-enforcer] Submit the fitted faces, their wet area and
-  // their ink as one ordered layer. A liquid can only cover the pixels
-  // of its own visible faces. Reuse the same stencil for every vessel.
-  const masks = panes.map((p) => p.plate);
-  if (liquid) {
-    // The leftmost run survives every nonempty right-to-left exit.
-    // Even beyond the viewport its projected gauge may cross another face.
-    const first = boxes.reduce((a, b, i) => (b.x < boxes[a]!.x ? i : a), 0);
-    const mask = panes[first]!.plate;
-    mask.frustumCulled = false;
-    mask.onBeforeRender = (renderer) => renderer.clearStencil();
-    masks.splice(first, 1);
-    masks.unshift(mask);
-  }
+  // [LAW:single-enforcer] Each filled vessel draws all its faces into a
+  // clean mask. Its gauge owns the clear even if every run is clipped.
   group.add(
-    ...masks,
+    ...panes.map((p) => p.plate),
     ...(liquid?.meshes ?? []),
     ...panes.map((p) => p.letters),
   );
@@ -176,7 +168,10 @@ function plate(
         pane.letters.material.color.setHex(finish.ink);
         pane.crop(box.x + box.width * aperture);
       }
-      liquid?.set(pose.liquid);
+      if (liquid && pose.liquid) {
+        face.stencilWrite = pose.liquid.fill > 0;
+        liquid.set(pose.liquid);
+      }
     },
     dispose() {
       group.removeFromParent();
@@ -187,7 +182,7 @@ function plate(
   };
 }
 
-function inspectionLight(scene: Scene) {
+function spotlight(scene: Scene) {
   const light = new SpotLight(0xffffff, 1, 0, 1.05, 0.65, 2);
   light.castShadow = true;
   light.shadow.camera.near = 0.01;
@@ -233,17 +228,13 @@ export function stageScene(stage: HTMLElement) {
       const style = () => (font ??= doc.defaultView!.getComputedStyle(stage));
       for (const [c, prev] of plates) {
         const next = picture.drawings.get(c);
-        if (
-          !next ||
-          next.pose.presence === "hidden" ||
-          !prev.matches(next, ratio, style)
-        ) {
+        if (!next || !prev.matches(next, ratio, style)) {
           prev.dispose();
           plates.delete(c);
         }
       }
       let order = 0;
-      for (const [c, draw] of picture.layers) {
+      for (const [c, draw] of picture.drawings) {
         let item = plates.get(c);
         if (!item) {
           item = plate(doc, draw, ratio, style());
@@ -254,7 +245,7 @@ export function stageScene(stage: HTMLElement) {
       }
       trimLights(picture.lights.length);
       for (const [i, beam] of picture.lights.entries()) {
-        const light = lights[i] ?? (lights[i] = inspectionLight(scene));
+        const light = lights[i] ?? (lights[i] = spotlight(scene));
         light.color.setHex(beam.color);
         light.intensity = beam.candela;
         light.position.copy(projected(beam.at, beam.depth));

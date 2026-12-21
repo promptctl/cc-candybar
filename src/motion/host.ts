@@ -44,24 +44,11 @@ export interface Drawing {
 
 export interface Picture {
   readonly lights: readonly Beam[];
-  readonly layers: ReadonlyArray<readonly [Control, Drawing]>;
   readonly fields: ReadonlyMap<Medium, AirSample>;
   readonly fixtures: readonly Fixture[];
   readonly fit: Fit;
+  /** Visible and retiring surfaces only, in back-to-front order. */
   readonly drawings: ReadonlyMap<Control, Drawing>;
-}
-
-// [LAW:one-source-of-truth] Paint and picking share front order. A
-// closing aperture stays behind live controls. Ties follow layout order.
-export function layers(drawings: Picture["drawings"]) {
-  return Array.from(drawings)
-    .filter(([, d]) => d.pose.presence !== "hidden")
-    .sort(([, a], [, b]) => {
-      const retired =
-        Number(b.pose.presence === "exiting") -
-        Number(a.pose.presence === "exiting");
-      return retired || a.finish.depth - b.finish.depth;
-    });
 }
 
 export interface Hand {

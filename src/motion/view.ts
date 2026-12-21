@@ -1,8 +1,14 @@
 import { displayWake } from "../render/animation-scheduler.js";
 import { frameDeadline } from "../render/frame-deadline.js";
 import { bind, type Active, type Behavior } from "./behavior.js";
-import { layers } from "./host.js";
-import type { Drawing, Hand, LayoutHost, Presenter, Sample } from "./host.js";
+import type {
+  Drawing,
+  Hand,
+  LayoutHost,
+  Presenter,
+  Sample,
+  Pose,
+} from "./host.js";
 import {
   type Control,
   type Input,
@@ -12,7 +18,7 @@ import {
   observations,
   source,
 } from "./inputs.js";
-import type { Emitter } from "./optics.js";
+import { finish, type Emitter, type Beam } from "./optics.js";
 import type { Fit, Point } from "./geometry.js";
 import { Mechanics, type Part, initialize } from "./rigid.js";
 import { metres } from "./geometry.js";
@@ -57,6 +63,7 @@ export interface View {
 
 interface Binding extends Attachment {
   recipe: Behavior;
+  readonly emit: Emitter | undefined;
   activate(world: Mechanics): void;
   deactivate(): void;
 }
@@ -70,7 +77,8 @@ const empty: Sample = {
 };
 
 function pictureOf(world: Mechanics) {
-  const drawings = new Map<Control, Drawing>();
+  const poses = new Map<Control, Pose>();
+  const visible: Array<[Control, Drawing]> = [];
   for (const [control, part] of world.parts) {
     const pose = {
       ...part.state(),
@@ -82,15 +90,28 @@ function pictureOf(world: Mechanics) {
       airLoad: part.airLoad,
       liquid: part.liquid,
     };
-    drawings.set(control, {
-      content: part.content,
-      finish: part.finish,
-      slot: part.slot,
-      pose,
-      aperture: part.aperture,
-    });
+    poses.set(control, pose);
+    if (pose.presence === "hidden") continue;
+    visible.push([
+      control,
+      {
+        content: part.content,
+        finish: finish(part.material),
+        slot: part.slot,
+        pose,
+        aperture: part.aperture,
+      },
+    ]);
   }
-  return drawings;
+  // [LAW:one-source-of-truth] One order for paint, occlusion and
+  // picking. Layout breaks ties. An inert exit is behind every live face.
+  visible.sort(
+    ([, a], [, b]) =>
+      Number(b.pose.presence === "exiting") -
+        Number(a.pose.presence === "exiting") ||
+      a.finish.depth - b.finish.depth,
+  );
+  return { drawings: new Map(visible), poses };
 }
 
 // [LAW:decomposition] Watch the requested row before its first read. An
@@ -136,8 +157,7 @@ export function mount(
   const phase = lifecycle.read.get;
   const frame = state(empty);
   const bindings = new Set<Binding>();
-  const sources = new Set<Emitter>();
-  let dirty = false;
+  let repaint = false;
   let hand: { owner: Control; release: Dispose } | undefined;
 
   const presenter: Presenter = host.connect({ grab, invalidate });
@@ -167,7 +187,7 @@ export function mount(
     const current = phase();
     if (!("world" in current)) return;
     if (current.status.state === "suspended") wake.request(Infinity);
-    else if (timeline.awake || dirty) wake.request(at);
+    else if (timeline.awake || repaint) wake.request(at);
     else if ("fit" in current) wake.request(current.fit.validUntil * 1000);
     else wake.request(current.status.retry ? at : Infinity);
   }
@@ -193,20 +213,15 @@ export function mount(
   }
   // [LAW:no-ambient-temporal-coupling] A lamp edit schedules a picture.
   // Waking the solver would add elapsed time to an otherwise still view.
-  function redraw(apply: Dispose) {
-    const current = phase();
-    if ("world" in current)
-      turn(current.world, () => {
-        apply();
-        dirty = true;
-      });
+  function redraw() {
+    repaint = true;
   }
-  function change(apply: Dispose) {
+  function change(apply: Dispose | undefined, wake = disturb) {
     const current = phase();
     if ("world" in current)
       turn(current.world, (at) => {
-        apply();
-        disturb(current.world, at);
+        apply?.();
+        wake(current.world, at);
       });
   }
 
@@ -252,16 +267,22 @@ export function mount(
   }
 
   function publish(world: Mechanics, fit: Fit, retry: boolean) {
-    dirty = false;
-    const drawings = pictureOf(world);
+    repaint = false;
     const fields = world.air.snapshot();
+    let poses: ReadonlyMap<Control, Pose>;
     try {
+      // [LAW:no-silent-failure] Optical inputs belong to presentation.
+      // A rejected live value can be corrected on the same moving body.
+      const picture = pictureOf(world);
+      poses = picture.poses;
+      const lights: Beam[] = [];
+      for (const binding of bindings) {
+        const beam = binding.emit?.(picture.drawings);
+        if (beam) lights.push(beam);
+      }
       presenter.present({
-        drawings,
-        layers: layers(drawings),
-        lights: Array.from(sources, (f) => f(drawings)).filter(
-          (beam) => beam !== undefined,
-        ),
+        drawings: picture.drawings,
+        lights,
         fit,
         fixtures: world.joints.fixtures(),
         fields,
@@ -278,13 +299,13 @@ export function mount(
       seconds: world.seconds,
       suspendedSeconds: timeline.suspendedSeconds,
       awake: timeline.awake,
-      pose: (c) => drawings.get(c)?.pose,
+      pose: (c) => poses.get(c),
       air: (key) => fields.get(key),
     });
   }
 
   function refit(world: Mechanics, at: number, retry: boolean) {
-    dirty = false;
+    repaint = false;
     let contents: Map<Control, ControlContent>;
     let fit: Fit;
     try {
@@ -338,9 +359,9 @@ export function mount(
         else publish(current.world, current.fit, true);
       } else if (
         current.status.state === "stale" &&
-        (current.status.retry || dirty)
+        (current.status.retry || repaint)
       )
-        refit(current.world, at, dirty);
+        refit(current.world, at, false);
     });
   }
   function invalidate() {
@@ -371,13 +392,17 @@ export function mount(
     let active: Active | undefined;
     // [LAW:one-source-of-truth] Record the command after catch-up on the
     // simulation clock. A pending view has yet to take its first step.
-    const edit = recipe.optical ? redraw : change;
+    const request = recipe.affects === "motion" ? disturb : redraw;
+    const edit = (apply?: Dispose) => change(apply, request);
     let requestedAt = 0;
     const handle: Binding = {
       get requestedAt() {
         return requestedAt;
       },
       recipe,
+      get emit() {
+        return active?.kind === "contribution" ? active.emit : undefined;
+      },
       state: participation.read,
       activate(world) {
         const starting = !active;
@@ -386,16 +411,13 @@ export function mount(
             .map((c) => world.parts.get(c))
             .filter((p): p is Part => !!p && p.presence !== "exiting");
           if (sites.length !== recipe.controls.length) return;
-          active = recipe[bind](sites, edit, world.air, sources);
+          active = recipe[bind](sites, edit, world.air);
           participation.set("active");
         }
         // [LAW:one-source-of-truth] Initial binding, refit and input
         // invalidation all read the same value before publishing.
         const changed = active.kind === "writer" && active.refresh();
-        if (starting || changed) {
-          if (recipe.optical) dirty = true;
-          else disturb(world, now());
-        }
+        if (starting || changed) request(world, now());
       },
       // [LAW:composability] A short exit drops only the subscription.
       deactivate() {

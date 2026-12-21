@@ -3,7 +3,6 @@ import {
   airDrag, flow, medium, action, control, draggable, events, follow, impulse, link, mount, pin,
   surface, light, particles, liquid, pivot, rail, solid, value, type Launch, type Attachment, type Control, type Impulse, type LayoutHost
 } from "@promptctl/motion";
-import { threeDevice } from "@promptctl/motion/three";
 import { fromMobx } from "@promptctl/motion/mobx";
 import {tracers,pairsPerRelease} from "./tracers.js";
 
@@ -15,7 +14,6 @@ type Receiver="pinned"|"raised"|"free";
 // mount holds its own joints, support positions and contact measurements.
 export function station() {
   const air=medium();
-  const display=threeDevice();
   const defaults={lamp:960,second:false,fan:0, side:false, fin:"pivot" as Fin, fill:42, tagged:false, travel:"home" as Travel, receiver:"pinned" as Receiver, position:-38};
   const sample=observable({...defaults});
   const last=value("A17 ready for transfer");
@@ -161,7 +159,7 @@ export function station() {
   }
 
   return {
-    display,lamp,second,
+    lamp,second,
     moveLamp(mm:number){runInAction(()=>{sample.lamp=mm;});},
     toggleSecond(){runInAction(()=>{sample.second=!sample.second;});},
     open,last,row,shuttle,tag,travel,receiver,air,vane,fin,

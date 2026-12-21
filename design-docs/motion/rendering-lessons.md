@@ -72,6 +72,8 @@ The [F07 timing record](https://github.com/promptctl/cc-candybar/blob/67fe224bf7
 
 **Restoration changes resource ownership.** Forcing context loss revoked both views’ input. Initially the pictures came back, then closing a view produced invalid deletes in the restored context. Releasing each scene’s resources during loss fixed this. I forced loss at rest on Chrome and WebKit, restored both outputs, closed one, changed the light on the survivor and closed the last. One context served both views and was released at the end. A screenshot of the recovered frame alone would have missed the bug.
 
+**The physical world outlives a bad picture.** A negative lamp intensity initially destroyed both the lamp and the simulation. Now a bad live setting withdraws the picture and its actions. Correcting the setting restores the same vessel and reading. The [recovery exercise](../../test/integration/motion-light.test.ts) also hides the carrier without retiring its body. Separate the set of surviving physical objects from the ordered set of surfaces that can paint and receive input. Measure the cost of each independently. A CPU-only browser can exercise real GPU drawing commands at chosen simulation times while a second run checks every settling frame using the DOM.
+
 ## The Three.js-first study · Shatter + Assemble & Scramble
 
 **The first experiment needs the whole interaction.** The rupture spreads from the middle outward, turning solid material into dozens or hundreds of glowing-hot fragments. On the way in, the segment assembles **and** its glyphs scramble into the live reading. Watch the *same incoming segment* for both. A scramble elsewhere in the bar, or an assembled label that starts scrambling after the landing, would miss the combination.

@@ -80,7 +80,10 @@ export async function runChrome(site: string, page: Page): Promise<string> {
           "--headless",
           "--remote-debugging-pipe",
           "--force-device-scale-factor=1",
-          ...(page.webgl ? [] : ["--disable-gpu"]),
+          // [LAW:effects-at-boundaries] The Linux test host has no GPU.
+          // Request Chromium's software GLES driver for this local fixture.
+          ...(!page.webgl ? ["--disable-gpu"] : process.platform === "linux"
+            ? ["--use-gl=angle", "--use-angle=swiftshader"] : []),
           "--no-first-run",
           "--user-data-dir=" + profile,
           ...(page.size ? [`--window-size=${page.size.width},${page.size.height}`] : []),

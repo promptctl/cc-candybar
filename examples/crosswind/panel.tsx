@@ -40,11 +40,11 @@ function Status({app,view}:{app:Station;view:StationView}) {
   </div>;
 }
 
-function Layout({app, name, layout, id,replay}:{app:Station;name:string;layout:(root:HTMLElement, output:Output)=>LayoutHost;id:string;replay?:readonly Launch[]}) {
+function Layout({app, name, layout, id,replay,output}:{app:Station;name:string;layout:(root:HTMLElement, output?:Output)=>LayoutHost;output?:Output;id:string;replay?:readonly Launch[]}) {
   const [view,setView] = useState<StationView>();
   const [attach]=useState(()=> (node:HTMLDivElement|null)=>{
     if(!node) return;
-    const mounted=app.open(layout(node,app.display),replay);
+    const mounted=app.open(layout(node,output),replay);
     setView(mounted);
     return ()=>mounted.dispose();
   });
@@ -54,7 +54,7 @@ function Layout({app, name, layout, id,replay}:{app:Station;name:string;layout:(
   </section>;
 }
 
-export function StationPanel({app,home}:{app:Station;home?:string}){
+export function StationPanel({app,home,output}:{app:Station;home?:string;output?:Output}){
   const lamp=useReading(app.lamp),second=useReading(app.second);
   const fill=useReading(app.filled);
   const fan=useReading(app.mainFan),side=useReading(app.sideFan),vane=useReading(app.fin);
@@ -82,9 +82,9 @@ export function StationPanel({app,home}:{app:Station;home?:string}){
     <div className="bench">
       <div className="views" key={trial.id}>
         <div className="scale" aria-hidden="true"><span>00</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
-        <Layout app={app} name="RichJS strip" id="strip" layout={richStrip} replay={trial.replay}/>
+        <Layout app={app} output={output} name="RichJS strip" id="strip" layout={richStrip} replay={trial.replay}/>
         <div style={{width:width+"%"}} className="panel-size">
-          <Layout app={app} name="React panel" id="panel" layout={flexSlots} replay={trial.replay}/>
+          <Layout app={app} output={output} name="React panel" id="panel" layout={flexSlots} replay={trial.replay}/>
         </div>
         <div className="message"><span>Latest</span><output>{useReading(app.last)}</output></div>
       </div>

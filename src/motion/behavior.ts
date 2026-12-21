@@ -1,5 +1,6 @@
 import {
   source,
+  isSource,
   type Control,
   type Dispose,
   type Events,
@@ -25,16 +26,12 @@ import type { Part } from "./rigid.js";
 // [LAW:locality-or-seam] Behavior construction names placements. Only the
 // mount can resolve a recipe to live bodies and its own dated inputs.
 export const bind = Symbol("bind");
-type Change = (apply: () => void) => void;
+type Change = (apply?: () => void) => void;
 type Fields = Pick<Atmosphere, "flow" | "expose" | "emitter">;
-type Installation = [
-  sites: readonly Part[],
-  change: Change,
-  air: Fields,
-  sources: Set<Emitter>,
-];
+type Installation = [sites: readonly Part[], change: Change, air: Fields];
 interface Subscription {
   kind: "contribution";
+  emit?: Emitter;
   stop: Dispose;
 }
 interface Assignment {
@@ -48,7 +45,7 @@ export type Active = Subscription | Assignment;
 // same role. A writer must refresh the reserved property at every refit.
 interface Recipe<T extends Active> {
   readonly kind: T["kind"];
-  readonly optical?: true;
+  readonly affects: "motion" | "picture";
   readonly controls: readonly Control[];
   [bind](...args: Installation): T;
 }
@@ -65,6 +62,7 @@ function contribution(
 ): Behavior {
   return {
     kind: "contribution",
+    affects: "motion",
     controls,
     [bind]: (...args) => ({ kind: "contribution", stop: install(...args) }),
   };
@@ -73,6 +71,7 @@ function contribution(
 function writer<T>(
   control: Control,
   property: symbol,
+  affects: Writer["affects"],
   input: Input<T>,
   install: (site: Part) => (read: T) => boolean,
   clear: (site: Part) => void,
@@ -80,6 +79,7 @@ function writer<T>(
   const values = source(input);
   return {
     kind: "writer",
+    affects,
     controls: [control],
     property,
     clear,
@@ -118,6 +118,7 @@ export function liquid(
   return writer(
     part,
     fillLevel,
+    "motion",
     typeof fill === "number" ? fraction(fill) : fill,
     (site) => {
       const supply = site.carry(full);
@@ -192,46 +193,36 @@ export function surface(
   part: Control,
   material: Input<Partial<Finish>>,
 ): Behavior {
-  const input = "get" in material ? material : finish(material);
-  return {
-    ...writer(
-      part,
-      finishProperty,
-      input,
-      (site) => (value) => {
-        site.finish = finish(value);
-        return true;
-      },
-      (site) => {
-        site.finish = paper;
-      },
-    ),
-    optical: true,
-  };
+  return writer(
+    part,
+    finishProperty,
+    "picture",
+    isSource(material) ? material : finish(material),
+    (site) => (value) => {
+      if (site.material === value) return false;
+      site.material = value;
+      return true;
+    },
+    (site) => {
+      site.material = paper;
+    },
+  );
 }
 
 export function light(origin: Control | Point, input: Input<Lamp>): Behavior {
   const site = originOf(origin);
-  const settings = source("get" in input ? input : lamp(input));
+  const settings = isSource(input) ? input : source(lamp(input));
   return {
-    ...contribution(site.controls, (_, change, __, sources) => {
-      let current = lamp(settings.get());
-      const beam = emission(
-        site.kind === "fixed" ? site.at : site.origin,
-        () => current,
-      );
-      const cancel = settings.subscribe(() =>
-        change(() => {
-          current = lamp(settings.get());
-        }),
-      );
-      sources.add(beam);
-      return () => {
-        cancel();
-        sources.delete(beam);
+    kind: "contribution",
+    affects: "picture",
+    controls: site.controls,
+    [bind](_, change) {
+      return {
+        kind: "contribution",
+        emit: emission(site, () => settings.get()),
+        stop: settings.subscribe(() => change()),
       };
-    }),
-    optical: true,
+    },
   };
 }
 

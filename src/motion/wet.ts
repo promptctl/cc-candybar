@@ -8,7 +8,7 @@ import {
   MeshStandardMaterial,
 } from "three";
 import type { Box } from "./geometry.js";
-import type { LiquidSample } from "./liquid.js";
+import { waterline, type LiquidSample } from "./liquid.js";
 
 // [LAW:one-source-of-truth] A single gauge spans all windows of the
 // vessel. The face stencil cuts the same holes in it as in the lettering.
@@ -52,34 +52,36 @@ function strip(count: number, color: number, roughness: number) {
 export function gauge(count: number, box: Box) {
   const wet = strip(count + 1, 0x51c9de, 0.58);
   const top = strip(count + 1, 0x6bd4eb, 0.31);
+  // [LAW:one-source-of-truth] The front wall ends every wet pass.
+  // It is never culled, even when all the apertures are shut. Dry
+  // controls neither write nor read a mask.
+  wet.mesh.onAfterRender = (renderer) => renderer.clearStencil();
   let previous: LiquidSample | undefined;
   return {
-    meshes: [wet.mesh, top.mesh],
-    set(water: LiquidSample | undefined) {
+    meshes: [top.mesh, wet.mesh],
+    set(water: LiquidSample) {
       if (water === previous) return;
       previous = water;
-      wet.mesh.visible = !!water && water.fill > 0;
-      top.mesh.visible = !!water && water.fill > 0 && water.fill < 1;
-      if (!water || water.fill === 0) return;
-      const { depths, height, breadth, length, floor } = water;
+      wet.mesh.visible = water.fill > 0;
+      top.mesh.visible = water.fill > 0 && water.fill < 1;
+      if (water.fill === 0) return;
+      const { height, breadth, length, floor } = water;
       const up = floor === "bottom" ? 1 : -1;
       const base = -(box.y + (up === 1 ? box.height : 0));
-      // [LAW:one-source-of-truth] Constant half-cells against both walls
-      // and interpolation between centres keep the integral equal to fill.
-      const u = (i: number) => Math.max(0, Math.min(1, (i - 0.5) / count));
-      const d = (i: number) => depths[Math.max(0, Math.min(count - 1, i - 1))]!;
+      const line = waterline(water);
       for (let i = 0; i <= count; i++) {
-        const a = u(i),
-          b = u(i + 1);
+        const a = line[i]!,
+          b = line[i + 1]!;
         // [LAW:domain-language] Slope is rise over run in the physical
         // chamber. A wider label stretches its gauge, never the normal.
-        const slope = (d(i + 1) - d(i)) / ((b - a) * length);
+        const slope = (b.depth - a.depth) / ((b.x - a.x) * length);
         const norm = Math.hypot(1, slope);
         for (let k = 0; k < 6; k++) {
           const right = (k === 1 || k === 4 || k === 5) === (up === 1);
           const upper = k === 2 || k === 3 || k === 5;
-          const x = box.x + (right ? b : a) * box.width;
-          const y = base + (up * d(right ? i + 1 : i) * box.height) / height;
+          const edge = right ? b : a;
+          const x = box.x + edge.x * box.width;
+          const y = base + (up * edge.depth * box.height) / height;
           const v = 6 * i + k;
           wet.vertices.setXYZ(v, x, upper ? y : base, 0);
           wet.normals.setXYZ(v, 0, 0, 1);
