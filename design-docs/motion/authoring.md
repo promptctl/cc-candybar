@@ -23,6 +23,8 @@ function showSample(bar: HTMLElement, send: Action, inspect: Action) {
 
 The operator still has a button after releasing the spring. Every relationship starts with `attach` and ends with its own `detach` or the view's `dispose`. Keep a handle only when you need to remove or inspect a relationship. Both cleanup operations are idempotent.
 
+**Each attachment is independent.** Two springs exert two forces. The solver applies constraints together. A grip can pull against a spring. Detach the spring for free travel. A second call to `attach` always adds another relationship. Perform each setup once per intended relationship.
+
 A plain input stays constant. `value` adds a setter. `fromMobx` tracks a selector and provides the same read and subscription interface. An action is a binding to one operation on one subject. Create it with `action(run)` when binding that operation. Reuse it across percentage changes. A new operation gets a new binding.
 
 ## One station, two layouts
@@ -105,9 +107,15 @@ function fitPieces<P>(pieces: readonly { owner: P, content: StyledRenderable }[]
   const lines = Segment.splitLines(fit.segments)
   return {
     lines, spans: fit.spansByKey,
-    bodyAt(x: number, y: number) {
+    hit(x: number, y: number) {
       const part = fit.partAt(Segment.anchorAt(lines, x, y))
-      return part?.kind === "body" ? pieces[part.key].owner : undefined
+      if (part?.kind === "body") return { kind: part.kind, owner: pieces[part.key].owner }
+      if (part?.kind === "join") return {
+        kind: part.kind,
+        left: part.left === null ? null : pieces[part.left].owner,
+        right: part.right === null ? null : pieces[part.right].owner
+      }
+      return part
     }
   }
 }
@@ -135,6 +143,10 @@ function editRow({ row, drive, test, sample, stop }: Station) {
 | Remove | Revoke the action and grip immediately. The attachment waits for membership. An inert exit may keep physical history until it finishes. A redundant row update leaves that exit alone. |
 | Return | Reuse retained motion with fresh content and a fresh input lifetime. After retirement, or with a new placement, start at the new slot. |
 | Dispose | Release that mount's resources and scheduled work. The other mount continues. |
+
+The mount retires removed state when its exit ends in simulation time, immediately if it has no exit. Repeating the same ordered placements cannot advance that deadline. A new reading or layout leaves membership intact. A reload that replaces the mount discards its history.
+
+`spring.state` reports participation. `view.status` reports presentation. Both are subscribable. The view starts pending and becomes current after its first successful presentation. A rejected update, including a duplicate placement, reports a stale view with the cause. Disposal ends both subscriptions.
 
 **Try an interrupted press.** Press Send, change the operation to Inspect during motion and let the strip fail to present the replacement. The host reports the fault, marks the old display stale and suspends its input. Its last accepted geometry stays intact. The simulation keeps its state and advances on its own clock. The panel can still show Inspect. Release of the old press invokes neither action. A fresh activation on a view that has presented Inspect invokes it once. Recovery presents the latest state. Keyboard input uses the same binding.
 
@@ -179,7 +191,7 @@ function tunnel(view: View, fan: Control, fin: Control, nozzle: Control,
   const air = medium()
   const bursts = events<number>()
   const source = view.attach(flow(air, fan))
-  view.attach(drag(fin, air))
+  view.attach(airDrag(fin, air))
   view.attach(particles(nozzle, { air, material: fiber, bursts }))
   view.attach(particles(nozzle, { air, material: grit, bursts }))
   return { release: () => bursts.emit(20), stopFan: () => source.detach() }
@@ -189,7 +201,7 @@ function tunnel(view: View, fan: Control, fin: Control, nozzle: Control,
 One burst creates twenty of **each** material. The medium identifies the shared field within the view. Turning off a fan removes its input. The field can keep moving, the vane can keep turning and the material can keep drifting.
 
 ```tsx
-function sign(host: LayoutHost, initial: Reading, target: Control,
+function sign(host: LayoutHost, initial: ControlContent, target: Control,
               steel: Material, initialKelvin: number) {
   const text = value(initial)
   const label = control(text)
@@ -205,7 +217,7 @@ function sign(host: LayoutHost, initial: Reading, target: Control,
   view.attach(surface(target, { roughness: 0.4 }))
   view.attach(assemble(label, rebuilds))
   return {
-    change: (next: Reading) => text.set(next),
+    change: (next: ControlContent) => text.set(next),
     rebuild: () => rebuilds.emit(),
     release: () => pull.detach(),
     dispose: () => view.dispose()
@@ -229,7 +241,7 @@ The ordinary button needs one binding and one relationship. The station adds sha
 <details>
 <summary>Proposed public vocabulary and application inputs for this exercise</summary>
 
-These signatures describe the call sites. They have no runtime implementation. The application supplies `Store`, with bound operations created once per action and subject. An `Impulse` here is linear momentum in N·s.
+These signatures describe the call sites. They have no runtime implementation. The application supplies `Store`, with bound operations created once per action and subject. An `Impulse` here is linear momentum in N·s. `Input` parameters accept constants or live sources. Initial conditions such as temperature and choices of axis apply at attachment.
 
 ```tsx
 import { runInAction } from "mobx"
@@ -246,20 +258,21 @@ declare function events<T>(): Events<T>
 
 type Action = { readonly operation: unique symbol }
 declare function action(run: () => void): Action
-type Reading = { label: string, action: Action }
+type ControlContent = { label: string, action: Action }
 type Control = { readonly placement: unique symbol }
-declare function control(input: Input<Reading>): Control
+declare function control(input: Input<ControlContent>): Control
 type LayoutHost = { readonly layout: unique symbol }
 declare function richStrip(root: HTMLElement): LayoutHost
 declare function flexSlots(root: HTMLElement): LayoutHost
 type Behavior = { readonly behavior: unique symbol }
 interface Attachment {
-  state(): "waiting" | "active" | "detached"
+  readonly state: Source<"waiting" | "active" | "detached">
   detach(): void
 }
 interface View {
   attach(behavior: Behavior): Attachment
-  status(): { state: "current" | "pending" | "disposed" } | { state: "stale", cause: unknown }
+  readonly status: Source<{ state: "current" | "pending" | "disposed" } |
+                          { state: "stale", cause: unknown }>
   dispose(): void
 }
 declare function mount(host: LayoutHost, order: Input<readonly Control[]>): View
@@ -279,20 +292,20 @@ declare function rail(part: Control, guide: { axis: "x" | "y" }): Behavior
 declare function liquid(part: Control, liquid: { fill: Input<number> }): Behavior
 declare function light(part: Control, lamp: { watts: Input<number> }): Behavior
 declare function flow(air: Medium, source: Control): Behavior
-declare function drag(part: Control, air: Medium): Behavior
+declare function airDrag(part: Control, air: Medium): Behavior
 declare function particles(part: Control, settings: {
   air: Medium, material: Material, bursts: Events<number>
 }): Behavior
 declare function brittle(part: Control, settings: { material: Material }): Behavior
-declare function surface(part: Control, settings: { roughness: number }): Behavior
+declare function surface(part: Control, settings: { roughness: Input<number> }): Behavior
 declare function assemble(part: Control, requests: Events<void>): Behavior
 
 interface Store {
   fillFraction: number
-  operation: Reading
-  drive: Reading
-  stop: Reading
-  test: Reading
+  operation: ControlContent
+  drive: ControlContent
+  stop: ControlContent
+  test: ControlContent
 }
 type Station = ReturnType<typeof station>
 type Rig = ReturnType<Station["crosswind"]>
@@ -300,7 +313,7 @@ type Rig = ReturnType<Station["crosswind"]>
 
 </details>
 
-From the repository root, type-check all the TSX blocks as one exercise. The separate RichJS adapter example uses the types from `@promptctl/rich-js@0.37.0`.
+From the repository root, type-check the design as one exercise. To include the adapter, run with `WITH_RICH=1` in a checkout that has `@promptctl/rich-js@0.37.0` installed.
 
 ```sh
 (
@@ -308,7 +321,11 @@ From the repository root, type-check all the TSX blocks as one exercise. The sep
   scratch=$(mktemp -d)
   trap 'rm -f "$scratch/example.tsx" "$scratch/node_modules" && rmdir "$scratch"' EXIT
   ln -s "$PWD/node_modules" "$scratch/node_modules"
-  awk '/^```tsx$/ {show=1; next} /^```$/ {show=0} show' design-docs/motion/authoring.md > "$scratch/example.tsx"
+  awk -v rich="${WITH_RICH:-0}" '
+    /^```tsx$/ || (rich && /^```ts$/) {show=1; next}
+    /^```$/ {show=0}
+    show' design-docs/motion/authoring.md > "$scratch/example.tsx"
+  test -s "$scratch/example.tsx"
   pnpm exec tsc --strict --noEmit --skipLibCheck --jsx react-jsx --module esnext \
     --target es2022 --moduleResolution bundler "$scratch/example.tsx"
 )
