@@ -1,3 +1,9 @@
+## [1.311.1](https://github.com/promptctl/cc-candybar/compare/v1.311.0...v1.311.1) (2026-12-21)
+
+### Performance Improvements
+
+* **daemon:** share tmux control reads and keep commands off live polls ([#1221](https://github.com/promptctl/cc-candybar/issues/1221)) ([54bb388](https://github.com/promptctl/cc-candybar/commit/54bb3889412d85d529c11af3e403bac19b9d2b14))
+
 ## [1.311.0](https://github.com/promptctl/cc-candybar/compare/v1.310.0...v1.311.0) (2026-12-21)
 
 ### Features
