@@ -4,6 +4,7 @@
 
 import {
   RENDERERS,
+  drawableRenderer,
   rendererOf,
   type DeclaredLane,
   type Renderer,
@@ -200,17 +201,21 @@ export const inForceInputs = (settings: InForce) =>
 
 // [LAW:single-enforcer] The lane a session's renderer selects admits its
 // feed, however that renderer was chosen: a click, a config file or a preset.
+// The renderer is the one the session can draw on (drawableRenderer), given
+// whether its agent shows its statusline.
 export function declaredLane(
   effective: Pick<EffectiveGlobals, "renderer" | MemberField>,
+  statuslineShown: boolean,
 ): DeclaredLane {
-  const { lane } = RENDERERS[effective.renderer];
+  const renderer = drawableRenderer(effective.renderer, statuslineShown);
+  const { lane } = RENDERERS[renderer];
   if (lane === "window")
     return {
       lane,
       engine: inForce(effective, rendererOf(lane)).engine,
       windowPlacement: "inset",
     };
-  const { engine } = inForce(effective, effective.renderer);
+  const { engine } = inForce(effective, renderer);
   return engine === "webkit" ? { lane, engine } : { lane };
 }
 

@@ -4,7 +4,6 @@ import { linksOf } from "../../src/click/read";
 import { linkUrls } from "../helpers/frame";
 import { durableConfig } from "../helpers/durable-config";
 import { POLLED } from "../../src/config/settings-menu";
-import type { PayloadDisplays } from "../../src/renderer/render-payload";
 import { effectsOf } from "../helpers/click";
 import { instantOf } from "../../src/utils/instant";
 import {
@@ -25,6 +24,7 @@ import {
   TWO_SEGMENT_ROOT,
   settingsMenuRig as rig,
   showTab,
+  type RigDisplays,
   writesTo,
 } from "../helpers/settings-menu-rig";
 
@@ -32,11 +32,16 @@ import {
 describe("the renderer", () => {
   // The settings menu open on 🎨 look with the renderer's list open.
   const openRenderer = async (
-    facts: { tmuxPane?: string; displays?: PayloadDisplays } = {},
+    facts: {
+      tmuxPane?: string;
+      displays?: RigDisplays;
+      statusline?: boolean;
+    } = {},
   ) => {
     const r = rig(TWO_SEGMENT_ROOT);
     r.tmuxPane = facts.tmuxPane ?? "";
     r.displays = facts.displays ?? { ...NO_DISPLAY_ISSUES, attached: false };
+    r.statusline = facts.statusline ?? true;
     await r.click(writesTo(r.config, r.render(), "candybar.menu")[0]!);
     await showTab(r, "look");
     const opener = linksOf(r.render()).find((l) =>
@@ -139,6 +144,36 @@ describe("the renderer", () => {
       for (const name of ["juiced", "tmux", "web"] as const)
         expect(linkOf(frame, name)).toBeUndefined();
       expect(linkOf(frame, "native")).toBeDefined();
+    } finally {
+      r.dispose();
+    }
+  });
+
+  test("for an agent that shows no statusline, only the tmux pane is offered, and the readout follows it", async () => {
+    // Everything else a renderer can ask for is there: only the statusline is
+    // missing.
+    const { r } = await openRenderer({ ...EVERYWHERE, statusline: false });
+    try {
+      const frame = r.render();
+      for (const name of ["native", "juiced", "web"] as const) {
+        expect(rowOf(frame, name)).toContain(
+          "needs an agent that shows its statusline",
+        );
+        expect(linkOf(frame, name)).toBeUndefined();
+      }
+      expect(linkOf(frame, "tmux")).toBeDefined();
+      // The setting still prefers the native statusline, and the bar is drawn
+      // by the tmux pane, which no subscriber follows yet.
+      expect(textOf(frame)).toContain("no subscriber");
+    } finally {
+      r.dispose();
+    }
+  });
+
+  test("for an agent that shows its statusline, the native statusline has no lane to read out", async () => {
+    const { r } = await openRenderer(EVERYWHERE);
+    try {
+      expect(textOf(r.render())).not.toContain("no subscriber");
     } finally {
       r.dispose();
     }

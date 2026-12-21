@@ -86,56 +86,96 @@ export const NEEDS_LAUNCH =
   `${NEEDS_TMUX}{{ if not (or (${IN_TMUX}) (${NAMES_INSTALL})) }}; {{ end }}` +
   `{{ if not (${NAMES_INSTALL}) }}needs a cc-candybar client that names its install{{ end }}`;
 
+// What a renderer that draws on the agent's statusline needs of a session,
+// and the payload fact saying whether the session's agent shows one
+// (showsStatusline, src/agents/types.ts).
+const SHOWS_STATUSLINE = "an agent that shows its statusline";
+export const STATUSLINE_SHOWN_VAR = "displays.statusline";
+// The payload fact naming the renderer the session draws on (drawableRenderer).
+export const RENDERER_DRAWN_VAR = "displays.renderer";
+
+// A renderer as the table states it: `onStatusline` is whether it draws in or
+// over the agent's own statusline, and `needs` and `unavailable` are what it
+// asks of a session beyond that. `needs` is what `--help` and
+// `cc-candybar NAME` say, which only an agent naming its session runs, and
+// every such agent shows its statusline.
+interface StatedRenderer {
+  readonly lane: Lane | null;
+  readonly label: string;
+  readonly about: string;
+  readonly onStatusline: boolean;
+  readonly needs: string;
+  readonly unavailable: string;
+}
+
+// [LAW:one-source-of-truth] Every renderer's picker reason, composed once
+// from its `onStatusline` column: a renderer drawing on the statusline needs
+// an agent that shows one before anything else it needs, so its row says that
+// first.
+function renderer<const R extends StatedRenderer>(stated: R) {
+  const { unavailable, ...rest } = stated;
+  return {
+    ...rest,
+    unavailable: {
+      kind: "template",
+      template: stated.onStatusline
+        ? `{{ if not .${STATUSLINE_SHOWN_VAR} }}needs ${SHOWS_STATUSLINE}{{ else }}${unavailable}{{ end }}`
+        : unavailable,
+    } satisfies TemplateVarDecl,
+  };
+}
+
 // [LAW:one-source-of-truth] The ways a session's bar is drawn, in the order
 // 🎨 look lists them: the members of the one renderer setting
 // (globals.renderer). Each names the pushed lane it draws through (`native`
 // is Claude Code polling its statusline, which needs no lane), the long name
-// the menu shows, what it is, what it `needs` of any session ("" for
-// nothing), and `unavailable`: the variable declaration, a template over the
-// session's facts, saying what it needs before it can be chosen, empty when it
-// can. The setting's row, the picker's described rows, `--help`, the feed's
-// gate and its refusal all read this table.
+// the menu shows, what it is, whether it draws on the agent's statusline, what
+// else it `needs` of a session ("" for nothing), and `unavailable`: the variable
+// declaration, a template over the session's facts, saying what it needs
+// before it can be chosen, empty when it can. The setting's row, the picker's
+// described rows, `--help`, the feed's gate and its refusal all read this
+// table.
 // [LAW:one-type-per-behavior] A renderer is a value of this table, never a
 // switch of its own: one setting holds exactly one, so two displays switched
 // on at once is unrepresentable.
 export const RENDERERS = {
-  native: {
+  native: renderer({
     lane: null,
     label: "native statusline",
     about: "Claude Code polls the bar and draws it in its statusline",
+    onStatusline: true,
     needs: "",
-    unavailable: { kind: "template", template: "" },
-  },
-  juiced: {
+    unavailable: "",
+  }),
+  juiced: renderer({
     lane: "statusline",
     label: "juiced statusline",
     about:
       "animates the bar, restarting Claude if needed (unsent drafts are lost)",
+    onStatusline: true,
     needs: ATTACHED,
-    unavailable: {
-      kind: "template",
-      template: `{{ if and (not .displays.attached) (not .${RELAUNCH_PID_VAR}) }}needs ${ATTACHED}{{ end }}`,
-    },
-  },
-  tmux: {
+    unavailable: `{{ if and (not .displays.attached) (not .${RELAUNCH_PID_VAR}) }}needs ${ATTACHED}{{ end }}`,
+  }),
+  tmux: renderer({
     lane: "pane",
     label: "tmux pane",
     about: "animates the bar in a tmux pane split under this session's pane",
+    onStatusline: false,
     needs: IN_A_TMUX_PANE,
-    unavailable: { kind: "template", template: NEEDS_TMUX },
-  },
-  web: {
+    unavailable: NEEDS_TMUX,
+  }),
+  // The window lies over the rows the agent's statusline printed, found by
+  // the marks in them (src/render/printed-statusline.ts).
+  web: renderer({
     lane: "window",
     label: "WebKit window",
     about:
       "animates the bar over this session's statusline and follows its terminal window",
+    onStatusline: true,
     needs: IN_A_TMUX_PANE,
     // The window helper's own reason, once it has tried and cannot.
-    unavailable: {
-      kind: "template",
-      template: `${NEEDS_TMUX}{{ if ${IN_TMUX} }}{{ .displays.windowIssue }}{{ end }}`,
-    },
-  },
+    unavailable: `${NEEDS_TMUX}{{ if ${IN_TMUX} }}{{ .displays.windowIssue }}{{ end }}`,
+  }),
 } as const satisfies Readonly<
   Record<
     string,
@@ -143,6 +183,7 @@ export const RENDERERS = {
       readonly lane: Lane | null;
       readonly label: string;
       readonly about: string;
+      readonly onStatusline: boolean;
       readonly needs: string;
       readonly unavailable: TemplateVarDecl;
     }
@@ -152,6 +193,28 @@ export type Renderer = keyof typeof RENDERERS;
 export type PerRenderer<T> = Readonly<Record<Renderer, T>>;
 export const { names: RENDERER_NAMES, record: perRenderer } =
   keyedBy(RENDERERS);
+
+// [LAW:types-are-the-program] The renderer a session whose agent shows no
+// statusline draws on, whatever its setting prefers: the type admits only a
+// renderer the table says draws off the statusline.
+type OffStatusline = {
+  [R in Renderer]: (typeof RENDERERS)[R]["onStatusline"] extends false
+    ? R
+    : never;
+}[Renderer];
+export const OFF_STATUSLINE: OffStatusline = "tmux";
+
+// [LAW:single-enforcer] The renderer a session draws on: the one its setting
+// prefers, unless that one draws on a statusline its agent does not show.
+// The setting keeps the preference, which every other agent's sessions share,
+// and the lane declaration and the menu's readout both read this.
+export const drawableRenderer = (
+  preferred: Renderer,
+  statuslineShown: boolean,
+): Renderer =>
+  statuslineShown || !RENDERERS[preferred].onStatusline
+    ? preferred
+    : OFF_STATUSLINE;
 
 // [LAW:one-source-of-truth] Claude Code polls the statusline without a
 // lane roughly once a second. The feed pushes frames to every other renderer.

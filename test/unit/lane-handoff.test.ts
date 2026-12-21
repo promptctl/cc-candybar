@@ -34,12 +34,12 @@ test.each([
   ["web", { lane: "window", engine: "webkit", windowPlacement:"inset" }],
 ] as const)("the %s renderer declares exactly its own lane", (renderer, declared) => {
   expect(
-    declaredLane({ ...defaults, renderer }),
+    declaredLane({ ...defaults, renderer }, true),
   ).toEqual(declared);
 });
 
 test.each(["native", "juiced", "tmux"] as const)("the %s output can select WebKit", (renderer) => {
-  expect(declaredLane({ ...defaults, renderer, [PER_RENDERER.engine.key(renderer)]: "webkit" }))
+  expect(declaredLane({ ...defaults, renderer, [PER_RENDERER.engine.key(renderer)]: "webkit" }, true))
     .toEqual({lane:RENDERERS[renderer].lane, engine:"webkit"});
 });
 
@@ -51,7 +51,7 @@ test.each(
     LANE_NAMES.map((following) => [renderer, following] as const),
   ),
 )("renderer %s followed on %s hands off only a followed pane", (renderer, following) => {
-  const declared = declaredLane({ ...defaults, renderer });
+  const declared = declaredLane({ ...defaults, renderer }, true);
   expect(handedOffTo(declared, new Set([following]))).toBe(
     renderer === "tmux" && following === "pane" ? "pane" : null,
   );
@@ -69,7 +69,7 @@ test.each(
 )("renderer %s with %j drawing is drawn by its own renderer only while its lane draws", (renderer, following) => {
   const { lane } = RENDERERS[renderer];
   expect(
-    drawingRenderer(declaredLane({ ...defaults, renderer }), new Set(following)),
+    drawingRenderer(declaredLane({ ...defaults, renderer }, true), new Set(following)),
   ).toBe(lane !== null && following.includes(lane) ? renderer : "native");
 });
 

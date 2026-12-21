@@ -154,6 +154,7 @@ import {
   RENDERERS,
   RENDERER_NAMES,
   PAGE_HOST,
+  RENDERER_DRAWN_VAR,
   RENDERER_SETTING,
   MOVING_FPS,
   type Drawing,
@@ -446,12 +447,14 @@ const laneReadout = (lane: Lane): string => {
   );
 };
 // [LAW:dataflow-not-control-flow] The renderer's readout is its lane's, read
-// by the renderer in force: one test, the setting's value, picks which lane
-// the readout reads, and the native statusline, which has none, reads nothing.
+// by the renderer the session draws on: one test, that renderer, picks which
+// lane the readout reads, and the native statusline, which has none, reads
+// nothing. A session whose agent shows no statusline draws on another
+// renderer than its setting names, and its readout follows that one.
 const rendererReadout = (): string =>
   LANE_NAMES.map(
     (lane) =>
-      `{{ if eq .${SETTINGS[RENDERER_SETTING].effectiveVar} ${JSON.stringify(rendererOf(lane))} }} ${laneReadout(lane)}{{ end }}`,
+      `{{ if eq .${RENDERER_DRAWN_VAR} ${JSON.stringify(rendererOf(lane))} }} ${laneReadout(lane)}{{ end }}`,
   ).join("");
 // [LAW:nothing-unseen] Every bar says how it is redrawn, in the cell beside the
 // door. On a frame the feed drew: the most frames a second the feed draws it

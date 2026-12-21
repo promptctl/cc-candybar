@@ -177,12 +177,16 @@ export async function openedSession(
   {
     session = "s1",
     worldState = (clean) => clean,
+    request = contextOf,
   }: {
     readonly session?: string;
     readonly worldState?: (clean: WorldState) => WorldState;
+    // The request the session is heard with: a Claude Code statusline's by
+    // default.
+    readonly request?: (session: string) => CheckedRenderRequest;
   } = {},
 ) {
-  const context = contextOf(session);
+  const context = request(session);
   answered(
     await handIn(r, { kind: "start", viewers: {}, sessions: [], configs: [] }),
   );

@@ -141,6 +141,14 @@ export type ClientRelation =
   | { readonly kind: "child" }
   | { readonly kind: "feeder"; readonly shipped: ShippedFeeder | null };
 
+// [LAW:one-source-of-truth] Whether the agent shows what its statusline
+// client prints: an agent that spawns the client draws its output as its
+// statusline, and a feeder runs the client and discards what it prints. A
+// renderer that draws in or over that statusline (src/config/lanes.ts) can
+// draw only for an agent that shows it.
+export const showsStatusline = (client: ClientRelation): boolean =>
+  client.kind === "child";
+
 // One transcript the today scan found.
 export interface DiscoveredTranscript {
   readonly rawSessionId: string;

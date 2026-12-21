@@ -41,7 +41,12 @@ import {
   type EffectiveInputsOf,
   type EffectiveGlobals,
 } from "../config/effective-globals.js";
-import type { LaneFeeds } from "../config/lanes.js";
+import {
+  drawableRenderer,
+  type LaneFeeds,
+  type Renderer,
+} from "../config/lanes.js";
+import { showsStatusline } from "../agents/types.js";
 import {
   PLUGIN_SCOPES,
   type PluginScope,
@@ -110,10 +115,21 @@ import type { LayerRole } from "../config/layer-role.js";
 
 // What can draw a session's bar, as its payload carries it: the host's
 // observations of its displays and what its hints say of the attach launcher.
+// `statusline` is whether the session's agent shows its statusline, and
+// `renderer` the one the session draws on (drawableRenderer).
 export type PayloadDisplays = DisplayFacts & {
   readonly attached: boolean;
   readonly relaunchPid?: number;
+  readonly statusline: boolean;
+  readonly renderer: Renderer;
 };
+
+// [LAW:one-source-of-truth] Whether a session's agent shows its statusline,
+// read off its definition: what the payload says, and what the session's lane
+// is declared by.
+export const statuslineShown = (
+  sighting: Pick<SessionSighting, "agent">,
+): boolean => showsStatusline(agentOf(sighting.agent).client);
 
 export function renderOptionsOf(
   effective: EffectiveGlobals,
@@ -1052,6 +1068,7 @@ export function composePayload(
   // The supported hosts report POSIX paths. A backslash in one is data.
   const { home, location } = inputs;
   const resumeCommand = resumeLineOf(agentOf(sighting.agent), sighting);
+  const statusline = statuslineShown(sighting);
   const bundle = hints.client?.bundle;
   // [LAW:dataflow-not-control-flow] Without the Mac keyboard no session here
   // can be restarted, so none is offered.
@@ -1068,6 +1085,8 @@ export function composePayload(
       ...facts.displays,
       attached: launcherFollows(hints),
       ...(restart.kind === "restartable" && { relaunchPid: restart.pid }),
+      statusline,
+      renderer: drawableRenderer(effective.renderer, statusline),
     },
     ...(tmuxPane !== null && {
       tmux: {

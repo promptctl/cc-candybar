@@ -59,6 +59,7 @@ import {
   sourceFieldsOf,
   sourceSummaryOf,
   instantFacts,
+  statuslineShown,
 } from "./render-payload.js";
 import { type SessionSource } from "./session-source.js";
 import { runInAction } from "mobx";
@@ -340,7 +341,10 @@ export function viewLanes(
           (preset) => committed.state.authoredRoots.has(preset),
         );
   return {
-    declaration: declaredLane(effective),
+    declaration: declaredLane(
+      effective,
+      statuslineShown(reference.view.source.sighting()),
+    ),
     animation: effective.switchAnimation,
   };
 }
@@ -604,7 +608,10 @@ export function drawRender(
   // [LAW:one-source-of-truth] The lane the session's renderer selects, by
   // the whole bar: a level view changes what is drawn, never which engine
   // draws it, so the host's surface (`viewLanes`) and the draw agree.
-  const declared = declaredLane(view.source.wholeEffective());
+  const declared = declaredLane(
+    view.source.wholeEffective(),
+    statuslineShown(view.source.sighting()),
+  );
   const drawnBy = drawingRenderer(declared, following);
   const runs = runsEffects(drawing, drawnBy);
   // [LAW:one-source-of-truth] Reels can change paint, never the rate
@@ -648,6 +655,9 @@ export function drawRender(
   const configAccess = view.configAccess();
   noteFacts(facts, {
     renderer: effective.renderer,
+    // [LAW:nothing-unseen] Whether the session's agent shows its statusline,
+    // which decides whether its renderer can be one drawing on it.
+    statusline: String(payload.displays.statusline),
     // [LAW:nothing-unseen] The renderer drawing the session, whose speed the
     // animation clock runs at: the chosen one only while its lane draws.
     drawnBy,

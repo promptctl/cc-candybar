@@ -1,5 +1,7 @@
 // [LAW:verifiable-goals] A Muse session in a tmux pane gets the candybar
-// bar over that pane with no feeder started by hand: a start for its process,
+// bar over that pane, under the default config, with no renderer chosen and
+// no feeder started by hand: Muse shows no statusline, so its session draws on
+// the tmux pane whatever the setting prefers. A start for its process,
 // made from an environment as bare as Muse gives its hooks, runs the feeder
 // in install's recorded environment; the feeder sights the session from its
 // log, the daemon confirms the pane by the session's own process, and the
@@ -48,13 +50,6 @@ test("a Muse session's bar pane opens over its tmux pane", async () => {
 
   const workspace = path.join(root, "workspace");
   fs.mkdirSync(workspace, { recursive: true });
-  // The person's own config, where a session nobody launched finds it.
-  const configDir = path.join(daemonEnv.env.XDG_CONFIG_HOME!, "cc-candybar");
-  fs.mkdirSync(configDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(configDir, "config.json5"),
-    '{ globals: { renderer: "tmux" } }\n',
-  );
 
   await tmux("kill-server").catch(() => {});
   atTestEnd("the proof tmux server", async () => {
