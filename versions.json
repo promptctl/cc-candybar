@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "aa1fcfe51d1416b5b01c5caac15df8817755a623",
-      "timestamp": "2026-12-21T23:36:27.336Z",
+      "sha": "042a83a6f5c89b89bc82fc7050de611a46fe6cfc",
+      "timestamp": "2026-12-21T23:49:17.989Z",
       "commits": [
         {
-          "sha": "aa1fcfe51d1416b5b01c5caac15df8817755a623",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T16:34:38-07:00",
-          "message": "perf(window): keep the detached statusline renderer scheduled (#1227)\n\n* perf(window): keep the detached statusline renderer scheduled\n\nWebKit prepared to suspend the socket owner between live terminal polls, blocking the main thread on RunningBoard. On macOS 14 and later let just that owner run normally when no panel is visible. Check both owners in the relay fixture and record the controlled comparison.\n\n* docs(window): count all suspension stacks and qualify the viewer sample"
+          "sha": "042a83a6f5c89b89bc82fc7050de611a46fe6cfc",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-21T23:46:04Z",
+          "message": "chore(release): set `package.json` to 1.313.1\n\n## [1.313.1](https://github.com/promptctl/cc-candybar/compare/v1.313.0...v1.313.1) (2026-12-21)\n\n### Performance Improvements\n\n* **window:** keep the detached statusline renderer scheduled ([#1227](https://github.com/promptctl/cc-candybar/issues/1227)) ([aa1fcfe](https://github.com/promptctl/cc-candybar/commit/aa1fcfe51d1416b5b01c5caac15df8817755a623))\n"
         }
       ]
     },
