@@ -1,0 +1,12 @@
+// Follow real tool calls without inferring cost or quota from an incomplete hook.
+{
+  globals: { palette: "tokyo-night" },
+  segments: {
+    recorded: {
+      description: "Tokens recorded in this session",
+      when: "{{ gt .session.tokens 0 }}",
+      template: '{{ template "formatTokens" .session.tokens }}',
+    },
+  },
+  root: { h: ["model", "recorded", "activity"] },
+}

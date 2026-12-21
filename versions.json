@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1205",
+      "ref": "refs/pull/1205/merge",
+      "sha": "0b3560b4a7e075b488535c8c513dfb474e0ef84a",
+      "timestamp": "2026-12-21T08:48:35.673Z",
+      "commits": [
+        {
+          "sha": "0b3560b4a7e075b488535c8c513dfb474e0ef84a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T01:46:51-07:00",
+          "message": "Merge 1f48dafcfe13c8cdbc89eab1e6d717455eb42a95 into 2802eb342116a02cccfe240029b0deba8ed3e5be\n"
+        },
+        {
+          "sha": "1f48dafcfe13c8cdbc89eab1e6d717455eb42a95",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T01:46:22-07:00",
+          "message": "docs(motion): measure native load paths, two-element lifecycle and the shared WebGL budget\n\n- A detached WKWebView loads one directory three ways. A custom URL\n  scheme handler gives module imports, streamed WebAssembly and workers.\n  loadFileURL with default preferences, the bar's way, gives none of them.\n- Two elements settle, wake and dispose in Chrome, Playwright WebKit and\n  system WebKit at alpha 0, the one invisible placement with frames.\n- Each host runs the probe once over its two real windows. That shows the\n  16 WebGL contexts are shared by every window of a page, which in the bar\n  means every session panel of a renderer.\n- The doc tags traced and untested claims as such, and drops the\n  old-version API check.\n\nRefs candybar-physical-motion-hmcb.g3a\n"
+        },
+        {
+          "sha": "51d023b42388b4a82d80b32bd362915822e642e6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T01:33:43-07:00",
+          "message": "docs(motion): measure what a motion library can use in browsers and the bar's WebKit\n\nA capability matrix for the motion library, each cell tagged measured,\ntraced, documented or untested, with the probes that produced it.\n\n- A clean TypeScript consumer (Rapier 0.21 compat, WebGPU types) bundled\n  as split ESM and IIFE, run headless in Chrome and Playwright WebKit.\n- The same probe inside the packaged bar through the real renderer peer,\n  under the shipped CSP, with WebAssembly allowed, with workers allowed,\n  and with no CSP, so WebKit's file:// rules separate from our settings.\n- A WKWebView frame count in window placements nobody can see.\n\nOur CSP, bundle format, opaque panel and macOS floor are listed as\nchanges in our code, not platform limits.\n\nRefs candybar-physical-motion-hmcb.g3a\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "2802eb342116a02cccfe240029b0deba8ed3e5be",
