@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1203",
+      "ref": "refs/pull/1203/merge",
+      "sha": "e606abbf7089200ac9301f7601a91d83c761a2cd",
+      "timestamp": "2026-12-21T04:27:52.893Z",
+      "commits": [
+        {
+          "sha": "e606abbf7089200ac9301f7601a91d83c761a2cd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T21:26:01-07:00",
+          "message": "Merge 0bb0bdae0ce2e7a14f237a6f91f26410bff5272e into 558258391bdeb365308925f737a3c7da70d6e069\n"
+        },
+        {
+          "sha": "0bb0bdae0ce2e7a14f237a6f91f26410bff5272e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-20T21:25:38-07:00",
+          "message": "test(window): delete direct-panel paths that could show a window\n\nThe direct-panel harness had three paths to a real window: the visible\nterminal mode, the placeTerminal covered placement with its cover\nfixture, and the capture subcommand. Nothing in the repo reached them,\nand the probe protocol never named placeTerminal, so no test could\ntrigger them. Remove them, with the probe operations and build links\nthat only they used. The opener and close probes and the DOM-only\nobserver, which the one live process test drives, stay.\n\nPremise check: the plan said the harness orders its window at startup.\nIt does not. That call sits in TestTerminal.init, which is built only\nwhen a fixture-terminal file exists beside the page, and no tracked\nfile writes one. The default path orders nothing, so the plan's\nstartup slice is folded into this one.\n\nLaw markers that sat on deleted code went with it: the\none-source-of-truth ordering marker on the visible terminal and the\nparse-dont-validate marker on capture parsing.\n\nThe native check suite no longer compiles TestDisplay or asserts the\nlocal opt-in. TestDisplay, FixtureTerminal and MarkerCapture stay for\nthe benchmark, whose opt-in gate is unchanged. The benchmark's\nplaced notification had no poster once the test path was gone, so its\nobserver went too.\n\nVerified without opening a window: the harness builds through its\nbuild script; check.sh exits 0; the benchmark's native sources\ntypecheck against production code; pnpm typecheck and pnpm lint exit\n0. Not verified: the darwin process tier. CI runs it on ubuntu, where\nit skips, and it must not run locally.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "558258391bdeb365308925f737a3c7da70d6e069",
