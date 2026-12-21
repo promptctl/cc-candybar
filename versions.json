@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "97a4af7653f51907be0ac8cbf5424f9024c2f683",
-      "timestamp": "2026-12-21T11:38:22.689Z",
-      "commits": [
-        {
-          "sha": "97a4af7653f51907be0ac8cbf5424f9024c2f683",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:36:32-07:00",
-          "message": "fix(webkit): allow embedded WebAssembly in the statusline without JavaScript eval (#1210)\n\nPermit in-memory WebAssembly in the local WebKit page. Keep JavaScript string evaluation and external script sources blocked. Exercise both compilation paths in the packaged bar fixture."
-        }
-      ]
-    },
-    {
       "version": "pr-1211",
       "ref": "refs/pull/1211/merge",
-      "sha": "d15edbd4578c9bd59cf7b6101b9b15125f44f1de",
-      "timestamp": "2026-12-21T11:31:04.183Z",
+      "sha": "db82738cb81fd6e59fea46f88ac08dfac764a2b9",
+      "timestamp": "2026-12-21T11:40:30.141Z",
       "commits": [
         {
-          "sha": "d15edbd4578c9bd59cf7b6101b9b15125f44f1de",
+          "sha": "db82738cb81fd6e59fea46f88ac08dfac764a2b9",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T11:28:51Z",
-          "message": "Merge c7870fc0cb6d26116d102ec0b910e6a29e11135b into 303ec0ca3acac389880b00a56e8dfa7e3dd29d30\n"
+          "timestamp": "2026-12-21T11:37:04Z",
+          "message": "Merge f4509b061b900c42c79274e139a4784ad49e8cb9 into 97a4af7653f51907be0ac8cbf5424f9024c2f683\n"
+        },
+        {
+          "sha": "f4509b061b900c42c79274e139a4784ad49e8cb9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:37:00-07:00",
+          "message": "Merge branch 'main' into codex/shared-window-placement"
         },
         {
           "sha": "c7870fc0cb6d26116d102ec0b910e6a29e11135b",
@@ -49,6 +41,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T04:23:39-07:00",
           "message": "perf(window): place native panels from the shared tmux observation\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "97a4af7653f51907be0ac8cbf5424f9024c2f683",
+      "timestamp": "2026-12-21T11:38:22.689Z",
+      "commits": [
+        {
+          "sha": "97a4af7653f51907be0ac8cbf5424f9024c2f683",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:36:32-07:00",
+          "message": "fix(webkit): allow embedded WebAssembly in the statusline without JavaScript eval (#1210)\n\nPermit in-memory WebAssembly in the local WebKit page. Keep JavaScript string evaluation and external script sources blocked. Exercise both compilation paths in the packaged bar fixture."
         }
       ]
     },
