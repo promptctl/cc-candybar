@@ -50,3 +50,23 @@ const releaseStop = () => support.detach()
 A pin follows the slot plus an offset in metres. A rail follows layout across its axis and leaves travel along it free. A pivot lets the part rotate about a local anchor. Its target is the slot centre plus that anchor and any offset. A pin or rail keeps the part's angle at attachment. Rail directions stay in world coordinates. The supports travel at up to 1.25 m/s. The optional resistance opposes sliding or turning. A prescribed support can supply or absorb momentum. Drag, link and support have separate lifetimes.
 
 Read `view.frame.get().pose(sample)` for the accumulated vector `normalImpulse`, total magnitude `normalTotal` in N·s, and `lastContact` in view seconds. These measure solved normal impulses over the body's lifetime, including sustained pressure. Compare `lastContact` with `tow.requestedAt` to detect a hit after attaching the tow. Each attachment records the simulation time of its request, which can be ahead of the last paint. An untouched body has no contact time.
+
+## Move air between controls
+
+```ts
+import { airDrag, flow, medium, value } from "@promptctl/motion"
+
+const air = medium()
+const thrust = value({ x: 0.06, y: -0.075 })
+const fan = view.attach(flow(air, drive, { force: thrust, offset: { x: 0.47, y: -0.073 } }))
+view.attach(airDrag(vane, air))
+view.attach(airDrag(sample, air))
+const windAt = (x: number, y: number) => view.frame.get().air(air)?.at({ x, y })
+const turnOff = () => fan.detach()
+```
+
+A medium identifies a field inside each view. Multiple sources can drive it. `flow` takes either a control or a fixed point in metres. The offset turns with a control. Force is a world vector in newtons. The default supplies 0.06 N to the right. Change `thrust` to vary it during motion. `airDrag` samples the exposed edges of a control and applies the reaction to the air. It accepts a dimensionless `coefficient` (default 1.1). Read `pose(vane)?.airLoad` for mean force and torque over the latest full physics step. A body receiving no air load reports zero.
+
+The completed field exposes density in kg/m³, velocity in m/s and a cell visitor for plotting. The grid covers the physical view rounded up to 4 cm cells. The bound is open. Only surface patches inside it interact with the gas. Probes outside return `undefined`. `outsideSources` counts powered sources that missed the domain on the last interval. While a field lives, `momentum + delivered + exported` equals the external impulse `input`, allowing numerical roundoff. Open boundaries and cropping count in `exported`. Fan removal leaves the air moving. The field retires once it settles and loses its last participant.
+
+The DOM layouts plot vectors behind buttons and measure in local CSS pixels under positive axis-aligned display scaling. Each custom layout supplies a fitted `extent` with x and y lengths in metres. A real resize to zero crops the field. When the stage has no layout box, as with a collapsed parent, return `undefined` from `fit` and invalidate when measurement becomes possible again. The view reports `suspended`, releases gestures and preserves the simulation with no scheduled work until it can refit.

@@ -1,3 +1,4 @@
+import { localSpace } from "./coordinates.js";
 import { slot, contains, type Slot } from "./geometry.js";
 import type { Control } from "./inputs.js";
 import { layoutHost } from "./dom.js";
@@ -34,19 +35,16 @@ export function flexSlots(root: HTMLElement) {
           cells.delete(c);
         }
       space.replaceChildren(...order);
-      const base = space.getBoundingClientRect();
-      const top = Math.max(
-        0,
-        (space.parentElement!.clientHeight - base.height) / 2,
-      );
+      const local = localSpace(space.parentElement!);
+      const base = local.size(space.getBoundingClientRect());
+      const top = Math.max(0, (local.height - base.height) / 2);
       const slots = new Map<Control, Slot | undefined>();
       for (const [i, { control, content }] of entries.entries()) {
         const b = order[i]!.getBoundingClientRect();
         const box = {
-          x: b.left - base.left,
-          y: top + b.top - base.top,
-          width: b.width,
-          height: b.height,
+          x: local.point(b).x,
+          y: top + local.point(b).y,
+          ...local.size(b),
           text: content.label,
         };
         slots.set(

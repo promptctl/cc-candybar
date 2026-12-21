@@ -1,6 +1,9 @@
 import type { DisplayClock } from "../render/animation-scheduler.js";
 import type { Control, ControlContent, Dispose } from "./inputs.js";
-import type { Entry, Fit, Point, Slot } from "./geometry.js";
+import type { BodyState, Load } from "./loads.js";
+import type { Medium } from "./air.js";
+import type { AirSample } from "./air-grid.js";
+import type { Entry, Fit, Point, Slot, Presence } from "./geometry.js";
 
 // [LAW:one-way-deps] A presentation receives sampled geometry in metres.
 // It needs no solver handles or access to live constraints.
@@ -8,7 +11,6 @@ export type Fixture =
   | { kind: "rail"; axis: "x" | "y"; at: Point }
   | { kind: "pivot"; at: Point }
   | { kind: "link"; from: Point; to: Point };
-import type { BodyState } from "./loads.js";
 
 export interface Pose extends BodyState {
   readonly support: Point;
@@ -17,13 +19,16 @@ export interface Pose extends BodyState {
   readonly normalTotal: number;
   /** End of the last step with a nonzero normal impulse in view seconds. */
   readonly lastContact: number | undefined;
-  readonly presence: "visible" | "hidden" | "exiting";
+  /** Mean force and torque over the last completed step, in N and N·m. */
+  readonly airLoad: Load;
+  readonly presence: Presence;
 }
 
 export interface Sample {
   readonly seconds: number;
   readonly suspendedSeconds: number;
   readonly awake: boolean;
+  air(medium: Medium): AirSample | undefined;
   pose(control: Control): Pose | undefined;
 }
 
@@ -35,6 +40,7 @@ export interface Drawing {
 }
 
 export interface Picture {
+  readonly fields: ReadonlyMap<Medium, AirSample>;
   readonly fixtures: readonly Fixture[];
   readonly fit: Fit;
   readonly drawings: ReadonlyMap<Control, Drawing>;
@@ -51,7 +57,8 @@ export interface Interaction {
 }
 
 export interface Presenter {
-  fit(entries: readonly Entry[], seconds: number): Fit;
+  /** No layout box suspends this view until the host invalidates it. */
+  fit(entries: readonly Entry[], seconds: number): Fit | undefined;
   present(picture: Picture): void;
   cancel(): void;
   dispose: Dispose;

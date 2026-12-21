@@ -1,10 +1,18 @@
 import type { Control } from "./inputs.js";
-import { pixelsPerMetre, type Entry, type Fit, type Slot } from "./geometry.js";
+import {
+  metres,
+  pixelsPerMetre,
+  type Entry,
+  type SlotFit,
+  type Slot,
+} from "./geometry.js";
+import { localSpace } from "./coordinates.js";
+import { windPlot } from "./air-ink.js";
 import { drawGuides } from "./guides.js";
 import { gestures } from "./gestures.js";
 import type { LayoutHost } from "./host.js";
 
-type Measure = (entries: readonly Entry[], seconds: number) => Fit;
+type Measure = (entries: readonly Entry[], seconds: number) => SlotFit;
 type Layout = (
   space: HTMLElement,
   observe: (node: Element, active?: boolean) => void,
@@ -69,10 +77,21 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
       const buttons = new Map<Control, HTMLButtonElement>();
       const shown = new WeakMap<HTMLButtonElement, Slot>();
       const guides = drawGuides(stage);
+      const plot = windPlot(stage);
       const handler = gestures(stage, buttons, input);
 
       return {
-        fit: measure,
+        fit(entries, seconds) {
+          // [LAW:parse-dont-validate] A collapsed ancestor removes the
+          // stage's box. A real zero-width box still has a valid fit.
+          if (!stage.getClientRects().length) return;
+          const fit = measure(entries, seconds);
+          const { width, height } = localSpace(stage);
+          return {
+            ...fit,
+            extent: metres({ x: width, y: height }),
+          };
+        },
         present(picture) {
           for (const [control, node] of buttons) {
             const draw = picture.drawings.get(control);
@@ -120,6 +139,7 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
               angle +
               "rad)";
           }
+          plot(picture.fields.values(), picture.fit.extent);
           guides(picture);
           handler.accept(picture);
         },

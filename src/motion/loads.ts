@@ -1,4 +1,4 @@
-import { difference, rotate, type Point } from "./geometry.js";
+import { add, difference, rotate, type Point } from "./geometry.js";
 
 export interface BodyState {
   readonly center: Point;
@@ -23,16 +23,27 @@ export interface Load {
   readonly torque: number;
 }
 
-// [LAW:one-source-of-truth] A grip and an ordinary follow spring read
-// the same point velocity. Their lever arms determine the torque.
-function response(state: BodyState, spring: Spring): Load {
-  const arm = rotate(spring.local, state.angle);
-  const point = { x: state.center.x + arm.x, y: state.center.y + arm.y };
-  const delta = difference(spring.target(), point);
-  const speed = {
-    x: state.velocity.x - state.spin * arm.y,
-    y: state.velocity.y + state.spin * arm.x,
+// [LAW:one-source-of-truth] A grip, an exposed edge and a spring all
+// sample the same point velocity, including the moment arm of a turn.
+export function siteAt(state: BodyState, local: Point) {
+  const arm = rotate(local, state.angle);
+  return {
+    arm,
+    point: add(state.center, arm),
+    speed: {
+      x: state.velocity.x - state.spin * arm.y,
+      y: state.velocity.y + state.spin * arm.x,
+    },
   };
+}
+
+export function loadAt(arm: Point, force: Point, turn = 0): Load {
+  return { force, torque: arm.x * force.y - arm.y * force.x + turn };
+}
+
+function response(state: BodyState, spring: Spring): Load {
+  const { arm, point, speed } = siteAt(state, spring.local);
+  const delta = difference(spring.target(), point);
   const w = 2 * Math.PI * spring.frequency;
   const c = 2 * spring.damping * w;
   const force = {
@@ -42,7 +53,7 @@ function response(state: BodyState, spring: Spring): Load {
   const turn = spring.upright
     ? -state.inertia * (w * w * state.angle + c * state.spin)
     : 0;
-  return { force, torque: arm.x * force.y - arm.y * force.x + turn };
+  return loadAt(arm, force, turn);
 }
 
 // [LAW:composability] A fixed reduction order keeps the floating-point
@@ -57,7 +68,15 @@ export function combinedLoad(
   state: BodyState,
   springs: ReadonlySet<Spring>,
 ): Load {
-  const loads = Array.from(springs, (spring) => response(state, spring));
+  return reduceLoads(Array.from(springs, (spring) => response(state, spring)));
+}
+export const noLoad: Load = Object.freeze({
+  force: Object.freeze({ x: 0, y: 0 }),
+  torque: 0,
+});
+export function reduceLoads(loads: readonly Load[]): Load {
+  if (!loads.length) return noLoad;
+  if (loads.length === 1) return loads[0]!;
   return {
     force: {
       x: sum(loads.map((l) => l.force.x)),
@@ -69,11 +88,8 @@ export function combinedLoad(
 
 // [LAW:single-enforcer] Bound the assembled spring and damping rates.
 // Off-center forces accelerate the site by translation AND rotation.
-export function subdivisions(
-  state: BodyState,
-  springs: ReadonlySet<Spring>,
-  seconds: number,
-) {
+function springRate(state: BodyState, springs: ReadonlySet<Spring>) {
+  if (!springs.size) return 0;
   const k: number[] = [],
     c: number[] = [];
   for (const { local, frequency, damping } of springs) {
@@ -83,5 +99,20 @@ export function subdivisions(
     k.push(factor * w * w);
     c.push(factor * 2 * damping * w);
   }
-  return Math.max(1, Math.ceil(seconds * Math.max(Math.sqrt(sum(k)), sum(c))));
+  return Math.max(Math.sqrt(sum(k)), sum(c));
+}
+
+// [LAW:single-enforcer] Even a field without rigid riders has a Courant
+// limit. Add the largest spring rate before rounding to whole intervals.
+export function subdivisions(
+  sites: ReadonlyArray<{ state: BodyState; springs: ReadonlySet<Spring> }>,
+  seconds: number,
+  exchangeRate: number,
+) {
+  let fastest = 0;
+  for (const { state, springs } of sites)
+    fastest = Math.max(fastest, springRate(state, springs));
+  const count = Math.max(1, Math.ceil(seconds * (fastest + exchangeRate)));
+  if (!Number.isSafeInteger(count)) throw Error("Invalid coupled step rate");
+  return count;
 }

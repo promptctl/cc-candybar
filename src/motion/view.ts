@@ -24,15 +24,15 @@ export interface Attachment {
   detach(): void;
 }
 type End = { state: "disposed" } | { state: "failed"; cause: unknown };
+type Unavailable =
+  | { state: "suspended" }
+  | { state: "stale"; cause: unknown; retry: boolean };
 // [LAW:types-are-the-program] A current display has exactly one accepted
 // fit. A stale display can keep simulating, but it cannot paint or act on
 // that fit. An unrecoverable solver failure releases the world.
 type Live =
   | { world: Mechanics; status: { state: "current" }; fit: Fit }
-  | {
-      world: Mechanics;
-      status: { state: "stale"; cause: unknown; retry: boolean };
-    };
+  | { world: Mechanics; status: Unavailable };
 type Phase = { status: { state: "pending" } | End } | Live;
 export type Status = Phase["status"];
 export interface View {
@@ -53,6 +53,7 @@ const empty: Sample = {
   suspendedSeconds: 0,
   awake: false,
   pose: () => undefined,
+  air: () => undefined,
 };
 
 function pictureOf(world: Mechanics) {
@@ -65,6 +66,7 @@ function pictureOf(world: Mechanics) {
       normalImpulse: part.normalImpulse,
       normalTotal: part.normalTotal,
       lastContact: part.lastContact,
+      airLoad: part.airLoad,
     };
     drawings.set(control, {
       content: part.content,
@@ -141,7 +143,8 @@ export function mount(
   function schedule(at: number) {
     const current = phase();
     if (!("world" in current)) return;
-    if (timeline.awake) wake.request(at);
+    if (current.status.state === "suspended") wake.request(Infinity);
+    else if (timeline.awake) wake.request(at);
     else if ("fit" in current) wake.request(current.fit.validUntil * 1000);
     else wake.request(current.status.retry ? at : Infinity);
   }
@@ -152,7 +155,8 @@ export function mount(
     commit(() => {
       try {
         const at = now();
-        timeline.advance(at, () => world.step());
+        if (phase().status.state === "suspended") timeline.suspendThrough(at);
+        else timeline.advance(at, () => world.step());
         apply(at);
         schedule(at);
       } catch (cause) {
@@ -208,22 +212,24 @@ export function mount(
 
   // [LAW:no-silent-failure] An input or display fault revokes gestures.
   // Give a new failure one display tick. A failed retry needs a new cause.
-  function reject(world: Mechanics, cause: unknown, retry: boolean) {
-    lifecycle.set({ world, status: { state: "stale", cause, retry } });
+  function withdraw(world: Mechanics, status: Unavailable) {
+    lifecycle.set({ world, status });
     presenter.cancel();
     hand?.release();
   }
 
   function publish(world: Mechanics, fit: Fit, retry: boolean) {
     const drawings = pictureOf(world);
+    const fields = world.air.snapshot();
     try {
       presenter.present({
         drawings,
         fit,
         fixtures: world.joints.fixtures(),
+        fields,
       });
     } catch (cause) {
-      reject(world, cause, retry);
+      withdraw(world, { state: "stale", cause, retry });
       return;
     }
     const current = phase();
@@ -235,6 +241,7 @@ export function mount(
       suspendedSeconds: timeline.suspendedSeconds,
       awake: timeline.awake,
       pose: (c) => drawings.get(c)?.pose,
+      air: (key) => fields.get(key),
     });
   }
 
@@ -247,8 +254,18 @@ export function mount(
         Array.from(contents, ([control, content]) => ({ control, content })),
         at / 1000,
       );
+      if (!measured) {
+        withdraw(world, { state: "suspended" });
+        return;
+      }
+      // [LAW:parse-dont-validate] A rejected fit cannot resize an active
+      // medium independently of its controls and support geometry.
+      const { x, y } = measured.extent;
+      if (!Number.isFinite(x + y) || x < 0 || y < 0)
+        throw new RangeError("Invalid layout extent");
       fit = {
         slots: measured.slots,
+        extent: measured.extent,
         owns: (c, at) => measured.owns(c, at),
         validUntil: frameDeadline(measured.validUntil),
       };
@@ -257,7 +274,7 @@ export function mount(
       for (const c of contents.keys())
         if (!fit.slots.has(c)) throw Error("Missing layout entry");
     } catch (cause) {
-      reject(world, cause, retry);
+      withdraw(world, { state: "stale", cause, retry });
       return;
     }
 
@@ -268,7 +285,7 @@ export function mount(
     for (const binding of bindings)
       if (binding.recipe.controls.some((c) => !contents.has(c)))
         binding.deactivate();
-    if (world.fit(fit.slots, contents)) disturb(world, at);
+    if (world.fit(fit.slots, contents, fit.extent)) disturb(world, at);
     for (const binding of bindings) binding.activate(world);
     publish(world, fit, retry);
   }
@@ -280,7 +297,8 @@ export function mount(
       if ("fit" in current) {
         if (at >= current.fit.validUntil * 1000) refit(current.world, at, true);
         else publish(current.world, current.fit, true);
-      } else if (current.status.retry) refit(current.world, at, false);
+      } else if (current.status.state === "stale" && current.status.retry)
+        refit(current.world, at, false);
     });
   }
   function invalidate() {
@@ -313,7 +331,7 @@ export function mount(
           .map((c) => world.parts.get(c))
           .filter((p): p is Part => !!p && p.presence !== "exiting");
         if (sites.length !== recipe.controls.length) return;
-        stop = recipe[bind](sites, change);
+        stop = recipe[bind](sites, change, world.air);
         participation.set("active");
         disturb(world, now());
       },

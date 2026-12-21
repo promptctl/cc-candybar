@@ -17,6 +17,15 @@ export class Timeline {
     this.lastMs ??= nowMs;
   }
 
+  // [LAW:no-ambient-temporal-coupling] Preserve the unfinished fraction
+  // when the layout disappears, even through dated inputs during the gap.
+  suspendThrough(nowMs: number) {
+    if (this.lastMs === undefined) return;
+    const gap = Math.max(0, nowMs - this.lastMs);
+    this.suspendedSeconds += gap / 1000;
+    this.lastMs += gap;
+  }
+
   advance(nowMs: number, step: () => boolean) {
     if (this.lastMs === undefined) return;
     const delta = Math.max(0, nowMs - this.lastMs);

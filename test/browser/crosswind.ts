@@ -4,7 +4,7 @@ import { StationPanel } from "../../examples/crosswind/panel";
 import { station as createStation } from "../../examples/crosswind/station";
 import { fitStrip, richStrip } from "@promptctl/motion/rich";
 import { RichText } from "@promptctl/rich-js";
-import { action, control, draggable, flexSlots, follow, mount, value, type LayoutHost } from "@promptctl/motion";
+import { medium, flow, airDrag, pin, action, control, draggable, flexSlots, follow, mount, value, type LayoutHost } from "@promptctl/motion";
 import { aimAt, click, handClock, key, land, mouse, nextFrame, press, until, type Point } from "./runner";
 
 const down=(p:Point)=>mouse({type:"mousePressed",...p,button:"left",buttons:1,clickCount:1});
@@ -142,8 +142,44 @@ async function station(){
   check(Math.abs(strip().getBoundingClientRect().left-support.left)<.05,"drag leaked into the second view");
   await up(turn);
   await until("the vane rests",settled);
+  await press(get(".reset"));
+  await until("wide panel",()=>!!panel() && settled() && width.valueAsNumber===100);
+  const fan=get(".fan") as HTMLInputElement;
+  function thrust(percent:number){
+    fan.valueAsNumber=percent;
+    fan.dispatchEvent(new Event("input",{bubbles:true}));
+  }
+  const plot=()=>get("#panel canvas[data-motion-air]") as HTMLCanvasElement;
+  const area=()=>plot().width*plot().height;
+  async function measure(){
+    costs.clear();
+    updates.clear();
+    await until("32 display frames in airflow",()=>costs.size>=32);
+    return {panelPixels:area(),p95Ms:p95(costs),presentP95Ms:p95(updates)};
+  }
+  thrust(96);
+  await until("air loads both vanes",()=>count(".wind")===2 && Array.from(document.querySelectorAll(".wind")).every(node=>!node.textContent!.includes(" 0.0 ")));
+  await press(get("button.side"));
+  const full=await measure();
+  width.valueAsNumber=61;
+  width.dispatchEvent(new Event("input",{bubbles:true}));
+  await until("wind plot follows flex reflow",()=>area()!==full.panelPixels);
+  const resized=await measure();
+  await press(get(".fin button:nth-of-type(2)"));
+  await press(get(".send"));
+  await until("live actions under wind",()=>panel().innerText.includes("Inspect")&&links()===2);
+  await press(get(".fin button:last-child"));
+  await until("withdrawing the vane ends its load",()=>count(".bypass")===2 && !count(".wind"));
+  await press(get(".cut"));
+  await press(get("button.side"));
+  thrust(0);
+  await until("air and transfer settle",settled);
+  costs.clear();
+  await nextFrame();
+  await nextFrame();
+  check(!costs.size,"air kept a display loop alive");
   root.unmount();
-  return reading;
+  return {...reading,air:{full,resized}};
 }
 
 // [LAW:behavior-not-structure] Real trusted presses straddle refits.
@@ -235,11 +271,63 @@ async function gestures(make:(root:HTMLElement)=>LayoutHost){
   await nextFrame();
 }
 
+// [LAW:verifiable-goals] Keep layout, input dates and the local point
+// gripped fixed while only the ancestor's display scale changes.
+async function scaled(make:(root:HTMLElement)=>LayoutHost,zoom:number){
+  const root=document.body.appendChild(document.createElement("div"));
+  root.style.cssText="position:fixed;top:0;left:0;transform-origin:0 0;width:400.5px;height:160.25px;font:16px/32px monospace;transform:scale("+zoom+")";
+  const display=handClock(0),c=control({label:"Blade",action:action(()=>{})});
+  const view=mount({...make(root),clock:display.clock},[c]),air=medium();
+  const support=view.attach(pin(c));
+  view.attach(flow(air,{x:.4,y:.24},{force:{x:.025,y:-.08}}));
+  view.attach(airDrag(c,air));
+  view.attach(draggable(c));
+  await until("scaled sample",()=>view.status.get().state==="current");
+  display.turn(75);
+  const initial=view.frame.get(), load=initial.pose(c)!.airLoad!.force;
+  const probe=initial.air(air)!.at({x:.42,y:.16})!.velocity;
+  // [LAW:behavior-not-structure] Removing the entire layout box while
+  // blowing is a pause. Cropping the view to zero is exercised separately.
+  root.style.display="none";
+  await until("layout suspended",()=>view.status.get().state==="suspended");
+  check(display.pending()===0,"a collapsed layout still requests frames");
+  display.turn(500);
+  root.style.display="";
+  await until("reopened layout",()=>view.status.get().state==="current");
+  const restored=view.frame.get(), field=restored.air(air)!;
+  const after=field.at({x:.42,y:.16})!.velocity;
+  check(after.x===probe.x && after.y===probe.y && field.exportedMass===initial.air(air)!.exportedMass,
+    "collapsing an ancestor cropped the live wake");
+  check(restored.seconds===initial.seconds && restored.suspendedSeconds===.5 && display.pending()===1,
+    "reopening lost the wake or caught up hidden time");
+  // A second load displaces the same gripped site on a free body.
+  support.detach();
+  const node=root.querySelector("button span")!;
+  const center=aimAt(node);
+  const at={x:center.x+12*zoom,y:center.y};
+  await down(at);
+  await move({x:at.x,y:at.y-5*zoom});
+  display.turn(12.5);
+  const target={x:at.x+6*zoom,y:at.y-18*zoom};
+  await move(target);
+  display.turn(25);
+  await up(target);
+  const final=view.frame.get().pose(c)!;
+  view.dispose();
+  root.remove();
+  return [initial.pose(c)!.support.x,initial.pose(c)!.inertia,load.x,load.y,probe.x,probe.y,final.spin,final.velocity.y];
+}
+
 async function visit(){
   hiddenHold();
   const measurement=await station();
   await gestures(richStrip);
   await gestures(flexSlots);
+  for(const make of [richStrip,flexSlots]){
+    const normal=await scaled(make,1),half=await scaled(make,.5);
+    check(Math.abs(normal[3]!)>.0001 && Math.abs(normal[6]!)>.01,"missing air load or off-axis grip");
+    check(normal.every((n,i)=>Math.abs(n-half[i]!)<.0001),"display scale altered exchange or grip "+normal+" / "+half);
+  }
   return JSON.stringify(measurement);
 }
 
