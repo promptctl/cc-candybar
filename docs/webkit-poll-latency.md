@@ -62,9 +62,10 @@ locate the missing time in an individual round trip.
 
 ## Where the next turn waited
 
-On a private socket, 29 sessions each sent one poll per second using
-WebKit and the shimmer effect at 20×. Ten arrived 4 ms apart, ten more
-5 ms apart half a second later, with nine spaced across the second.
+On a private socket, 29 sessions each sent one poll per second. The
+WebKit engine drew the native statusline with shimmer at 1×. Ten polls
+arrived 4 ms apart, ten more 5 ms apart half a second later, with nine
+spaced across the second.
 Every poll changed the displayed model label. The client decoded the
 ANSI output and required that poll's label within 150 ms. It kept the
 arrival schedule even during stalls. Each run had one cold start failure
@@ -103,6 +104,45 @@ waits for the numbered reply before issuing the next turn. The separate
 panel control stream still waits for completion. The relay test in
 `bar-window-native/tests/relay/run.py` makes the first call's completion
 depend on receiving a second line after the first reply.
+
+## When polls arrive together
+
+After installing the socket change, the live daemon and renderer stayed
+up from 10:50:38 to 10:52:08 UTC. The daemon counted 2,729 requests and
+1,189 hang-ups. There were 1,281 distinct missed poll IDs, 1,111 of
+which never started a draw. In this interval the longest draw hop was
+46 ms, yet the median context waited 47 ms. The estimated peak number
+of contexts entering the mailbox in 150 ms each second rose from a
+median of 12 in the earlier live sample to 24. Estimate enqueue time by
+subtracting queue, hop and execution times from the turn timestamp.
+Twenty-three sessions accounted for 1,146 of the misses.
+
+With the installed helper on a private socket, six changed polls in
+62 ms followed by 23 in 87 ms each second returned 1,740 fresh replies
+in a minute. The p99 was 66.9 ms and the maximum 88.1 ms. That test
+reproduces the timing of the two groups but skips pane discovery.
+
+In the live interval, 46 of the 56 hops over 40 ms overlapped a delayed
+host timer. A sample of the daemon caught 469 of 3,971 main-thread
+samples in `__posix_spawn`. A subsequent 40-second Node CPU profile
+attributed 2.4 seconds of sampled time to spawning `ps` from the pane
+foreground check. Sixteen panes had unconfirmed claims. Each repeated
+report could launch another process. Even when the result is awaited
+asynchronously, starting the child runs on the thread that must read
+WebKit's answer. The private run cannot measure that cost.
+
+At 10:56:30 UTC a separate live minute on the same processes recorded
+1,005 launches in `subprocesses.byCategory["process-fingerprint"]` and
+54 hang-ups in 1,806 requests. That category includes other process
+lookups too. The number of misses varied with the burst timing and
+machine load.
+
+The host now collects checks for 75 ms and starts one fresh `ps`
+listing. Grouping the sampled launch times into 75 ms windows suggested
+about three launches per second. Doubling the delay saved fewer than
+one additional launch per second. Each pane still checks its own
+foreground, ancestry and claims. A later report can recover a failed
+lookup, and a check arriving after launch waits for a new listing.
 
 ## How to check a live interval
 
