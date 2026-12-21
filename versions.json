@@ -2,6 +2,56 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1211",
+      "ref": "refs/pull/1211/merge",
+      "sha": "2d48a41ea15cdefb0fa6435257f6940724f34c4b",
+      "timestamp": "2026-12-21T11:48:51.939Z",
+      "commits": [
+        {
+          "sha": "2d48a41ea15cdefb0fa6435257f6940724f34c4b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T11:43:26Z",
+          "message": "Merge 14e3ef30d62802660866677c328da4f113749268 into 09fa004f8720a6d661a832d1b879b0da7d97ec14\n"
+        },
+        {
+          "sha": "14e3ef30d62802660866677c328da4f113749268",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:43:22-07:00",
+          "message": "Merge branch 'main' into codex/shared-window-placement"
+        },
+        {
+          "sha": "f4509b061b900c42c79274e139a4784ad49e8cb9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:37:00-07:00",
+          "message": "Merge branch 'main' into codex/shared-window-placement"
+        },
+        {
+          "sha": "c7870fc0cb6d26116d102ec0b910e6a29e11135b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:28:39-07:00",
+          "message": "docs: report the live panel run and distinguish cold startup\n"
+        },
+        {
+          "sha": "ecb841da7d3d6420feb20e26f049e2c7de2a685d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:28:18-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/shared-window-placement\n"
+        },
+        {
+          "sha": "b6ea7124c2058f83bc114180752e1304b1c10804",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T04:23:39-07:00",
+          "message": "perf(window): place native panels from the shared tmux observation\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1209",
       "ref": "refs/pull/1209/merge",
       "sha": "cc0ba317d233c19b1675b27e6c995988c2bd06f7",
@@ -56,49 +106,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-21T11:42:47Z",
           "message": "chore(release): set `package.json` to 1.307.2\n\n## [1.307.2](https://github.com/promptctl/cc-candybar/compare/v1.307.1...v1.307.2) (2026-12-21)\n\n### Bug Fixes\n\n* **webkit:** allow embedded WebAssembly in the statusline without JavaScript eval ([#1210](https://github.com/promptctl/cc-candybar/issues/1210)) ([97a4af7](https://github.com/promptctl/cc-candybar/commit/97a4af7653f51907be0ac8cbf5424f9024c2f683))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1211",
-      "ref": "refs/pull/1211/merge",
-      "sha": "db82738cb81fd6e59fea46f88ac08dfac764a2b9",
-      "timestamp": "2026-12-21T11:40:30.141Z",
-      "commits": [
-        {
-          "sha": "db82738cb81fd6e59fea46f88ac08dfac764a2b9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T11:37:04Z",
-          "message": "Merge f4509b061b900c42c79274e139a4784ad49e8cb9 into 97a4af7653f51907be0ac8cbf5424f9024c2f683\n"
-        },
-        {
-          "sha": "f4509b061b900c42c79274e139a4784ad49e8cb9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:37:00-07:00",
-          "message": "Merge branch 'main' into codex/shared-window-placement"
-        },
-        {
-          "sha": "c7870fc0cb6d26116d102ec0b910e6a29e11135b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:28:39-07:00",
-          "message": "docs: report the live panel run and distinguish cold startup\n"
-        },
-        {
-          "sha": "ecb841da7d3d6420feb20e26f049e2c7de2a685d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:28:18-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/shared-window-placement\n"
-        },
-        {
-          "sha": "b6ea7124c2058f83bc114180752e1304b1c10804",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T04:23:39-07:00",
-          "message": "perf(window): place native panels from the shared tmux observation\n"
         }
       ]
     },
@@ -234,35 +241,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-19T18:34:57-07:00",
           "message": "fix(motion): failures in the draw and the window say what went wrong\n\n- A NaN next-change fails the draw instead of reaching the window as\n  \"never changes\".\n- A webTrace whose target no webSignal names is a ⚠ warning.\n- Window measurement names the row and the disagreement in its\n  \"cannot paint\" warning, and a short DOM no longer throws.\n- A concealed run draws no underline, so the panel and the motion\n  picture agree.\n- Seeds reduce to a range through one helper, and the choreography\n  plan keeps rest paint as data and drops its unused origin.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1205",
-      "ref": "refs/pull/1205/merge",
-      "sha": "0b3560b4a7e075b488535c8c513dfb474e0ef84a",
-      "timestamp": "2026-12-21T08:48:35.673Z",
-      "commits": [
-        {
-          "sha": "0b3560b4a7e075b488535c8c513dfb474e0ef84a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T01:46:51-07:00",
-          "message": "Merge 1f48dafcfe13c8cdbc89eab1e6d717455eb42a95 into 2802eb342116a02cccfe240029b0deba8ed3e5be\n"
-        },
-        {
-          "sha": "1f48dafcfe13c8cdbc89eab1e6d717455eb42a95",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T01:46:22-07:00",
-          "message": "docs(motion): measure native load paths, two-element lifecycle and the shared WebGL budget\n\n- A detached WKWebView loads one directory three ways. A custom URL\n  scheme handler gives module imports, streamed WebAssembly and workers.\n  loadFileURL with default preferences, the bar's way, gives none of them.\n- Two elements settle, wake and dispose in Chrome, Playwright WebKit and\n  system WebKit at alpha 0, the one invisible placement with frames.\n- Each host runs the probe once over its two real windows. That shows the\n  16 WebGL contexts are shared by every window of a page, which in the bar\n  means every session panel of a renderer.\n- The doc tags traced and untested claims as such, and drops the\n  old-version API check.\n\nRefs candybar-physical-motion-hmcb.g3a\n"
-        },
-        {
-          "sha": "51d023b42388b4a82d80b32bd362915822e642e6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T01:33:43-07:00",
-          "message": "docs(motion): measure what a motion library can use in browsers and the bar's WebKit\n\nA capability matrix for the motion library, each cell tagged measured,\ntraced, documented or untested, with the probes that produced it.\n\n- A clean TypeScript consumer (Rapier 0.21 compat, WebGPU types) bundled\n  as split ESM and IIFE, run headless in Chrome and Playwright WebKit.\n- The same probe inside the packaged bar through the real renderer peer,\n  under the shipped CSP, with WebAssembly allowed, with workers allowed,\n  and with no CSP, so WebKit's file:// rules separate from our settings.\n- A WKWebView frame count in window placements nobody can see.\n\nOur CSP, bundle format, opaque panel and macOS floor are listed as\nchanges in our code, not platform limits.\n\nRefs candybar-physical-motion-hmcb.g3a\n"
         }
       ]
     }
