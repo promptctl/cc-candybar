@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1249",
+      "ref": "refs/pull/1249/merge",
+      "sha": "48459815747f7e91fb8b80c63d8a1803f082f92b",
+      "timestamp": "2026-12-22T18:51:31.902Z",
+      "commits": [
+        {
+          "sha": "48459815747f7e91fb8b80c63d8a1803f082f92b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T11:49:49-07:00",
+          "message": "Merge 2177fcf9949271963ecc6b198391b4f01c6ac1cd into 30042c5b15a300f18b865effa3a537df6e209d09\n"
+        },
+        {
+          "sha": "2177fcf9949271963ecc6b198391b4f01c6ac1cd",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T11:49:04-07:00",
+          "message": "feat(motion): apply shared readings to composed settings and selectors in one step\n"
+        },
+        {
+          "sha": "5a86d79371293e0b875011fcd5ca9ddb0a05d0d3",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T11:44:36-07:00",
+          "message": "Retime moving pins and refresh collider conditions without replacing the support\n"
+        },
+        {
+          "sha": "3580524c8d91a4c412aa1647c4f916aab0f9bdab",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T11:42:32-07:00",
+          "message": "Exercise shared ownership and measured kicks from installed motion examples\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "30042c5b15a300f18b865effa3a537df6e209d09",
