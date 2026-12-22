@@ -1,3 +1,9 @@
+## [1.323.1](https://github.com/promptctl/cc-candybar/compare/v1.323.0...v1.323.1) (2026-12-22)
+
+### Bug Fixes
+
+* **geometry:** bound an Antigravity CLI session by the statusline rows Antigravity shows ([#1241](https://github.com/promptctl/cc-candybar/issues/1241)) ([38847a4](https://github.com/promptctl/cc-candybar/commit/38847a413d143a1f3fc58c0d3cbe55287633e734))
+
 ## [1.323.0](https://github.com/promptctl/cc-candybar/compare/v1.322.1...v1.323.0) (2026-12-22)
 
 ### Features
