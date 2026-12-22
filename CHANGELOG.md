@@ -1,3 +1,9 @@
+## [1.323.3](https://github.com/promptctl/cc-candybar/compare/v1.323.2...v1.323.3) (2026-12-22)
+
+### Bug Fixes
+
+* **feeder:** show a refused feeder start as a ⚠ on every bar until a start for its place succeeds ([#1245](https://github.com/promptctl/cc-candybar/issues/1245)) ([ad8677f](https://github.com/promptctl/cc-candybar/commit/ad8677fcb85816954e13d071acaa261ee1c1874a))
+
 ## [1.323.2](https://github.com/promptctl/cc-candybar/compare/v1.323.1...v1.323.2) (2026-12-22)
 
 ### Bug Fixes
