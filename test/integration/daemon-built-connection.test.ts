@@ -32,6 +32,7 @@ import { REQUEST_TIMEOUT_MS } from "../../src/daemon/foundations/request-deadlin
 import { inProcessRenderer } from "../../src/in-process-renderer";
 import type { LinkOwner } from "../../src/daemon/renderer-process";
 import { textOf } from "../../src/render/frame";
+import { asyncCheckoutFiles } from "../../src/utils/git-root";
 import { instantAt } from "../../src/utils/instant";
 import {
   DAEMON_EVENT_HOLD_S,
@@ -833,6 +834,51 @@ describe("a connection to a daemon built in this worker", () => {
     } finally {
       release();
     }
+  });
+
+  test("checkout time consumes the original deadline and appears in the missed poll", async () => {
+    const clock = heldClock(new Date(), reportingClock);
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const draws: string[] = [];
+    const running = startDaemon(process.env, {
+      clock,
+      checkoutFiles: {
+        ...asyncCheckoutFiles,
+        async realpath(file) {
+          entered.resolve();
+          await release.promise;
+          return asyncCheckoutFiles.realpath(file);
+        },
+      },
+      renderer: inProcessRenderer((real) => hearingEvents(real, ({ event }) => {
+        if (event.kind === "request") draws.push(event.context.sighting.sessionId);
+      })),
+    });
+    started = running;
+    const file = daemonPaths(HOST).pollMisses;
+    const opened = openedOn(running.connect());
+    opened.send(renderRequest("slow-checkout", clock.now() + 150));
+    try {
+      await entered.promise;
+      await clock.settle(151);
+    } finally {
+      release.resolve();
+    }
+    // Past the client's deadline and still inside the socket backstop.
+    expect(await answered(opened)).toMatchObject({ ok: false, code: "TIMEOUT" });
+    await landedEvents(process.env, "slow-checkout", 1);
+    await running.stop();
+    expect(draws).toEqual([]);
+    const line = logLines(file).at(-1)!;
+    expect(JSON.parse(line.slice(line.indexOf("{")))).toMatchObject({
+      session: "slow-checkout",
+      reason: "timeout",
+      preparation: expect.arrayContaining([
+        expect.objectContaining({ stage: "checkout", elapsedMs: 151, threadCpuMs: null }),
+      ]),
+      mailboxes: [],
+    });
   });
 
   test("an embedded client with no deadline can still take a draw", async () => {

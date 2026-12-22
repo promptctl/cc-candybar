@@ -1,6 +1,6 @@
 import { keepsHost } from "../helpers/keeps-host";
 import { placementSeedOf } from "../../src/config/layout-ops";
-import { checkoutLocation } from "../../src/utils/git-root";
+import { locatedOnDisk } from "../helpers/located";
 import { TEST_ENVIRONMENT } from "../helpers/session-environment";
 import { requestedDocument } from "../helpers/collected";
 import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
@@ -125,8 +125,7 @@ function productionAnswer(
         t.rig.served.collector,
         systemTimekeeper,
         closing,
-        checkoutLocation,
-        checked(),
+        locatedOnDisk(checked()),
         TEST_ENVIRONMENT,
         REQUEST,
         { kind: "known" },
@@ -298,8 +297,7 @@ describe("the session's config, ahead of its request", () => {
       t.rig.served.collector,
       systemTimekeeper,
       new AbortController().signal,
-      checkoutLocation,
-      checked(),
+      locatedOnDisk(checked()),
       TEST_ENVIRONMENT,
       REQUEST,
       { kind: "known" },
@@ -696,8 +694,7 @@ describe("two requests of one session at different keys", () => {
         t.rig.served.collector,
         systemTimekeeper,
         new AbortController().signal,
-        checkoutLocation,
-        drawingTmuxSession(checked(pane, `${id}.json5`)),
+        locatedOnDisk(drawingTmuxSession(checked(pane, `${id}.json5`))),
         TEST_ENVIRONMENT,
         id as RequestId,
         { kind: "known" },
@@ -786,8 +783,7 @@ test("overlapping requests each draw at their own client's width, then a feed an
       collector,
       systemTimekeeper,
       new AbortController().signal,
-      checkoutLocation,
-      context,
+      locatedOnDisk(context),
       TEST_ENVIRONMENT,
       id as RequestId,
       { kind: "known" },

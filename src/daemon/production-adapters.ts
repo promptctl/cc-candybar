@@ -26,7 +26,7 @@ import { linkKeyFile, linkKeyFromFile } from "./link-key.js";
 import { realLimitsDeps } from "./limits";
 import type { DaemonLog } from "./log";
 import type { DaemonPaths } from "./paths";
-import { checkoutFiles } from "../utils/git-root.js";
+import { asyncCheckoutFiles } from "../utils/git-root.js";
 import { writeConfigFile } from "./file-rewrites.js";
 import { GIT_BOUND, FORGE_BOUND } from "./cache/git-service.js";
 import { nativeCheckout } from "./cache/native-checkout.js";
@@ -120,7 +120,18 @@ export function productionAdapters(
       return entry;
     },
     stat: fs.statSync,
-    checkoutFiles,
+    checkoutFiles: asyncCheckoutFiles,
+    // [LAW:effects-at-boundaries] Older Node runtimes and the page lack a
+    // calling-thread clock. Process CPU would include unrelated worker jobs.
+    threadCpuMs: () => {
+      if (
+        !("threadCpuUsage" in process) ||
+        typeof process.threadCpuUsage !== "function"
+      )
+        return null;
+      const usage = process.threadCpuUsage();
+      return (usage.user + usage.system) / 1_000;
+    },
     writeConfigFile,
     fetchPricing: fetchPricing(machine),
   };

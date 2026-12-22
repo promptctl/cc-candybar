@@ -1,9 +1,10 @@
 import type { Timekeeper } from "../time.js";
 import {
-  checkoutLocation,
+  checkoutFiles,
+  readCheckoutLocation,
   checkoutOf,
   worktreeLink,
-  type CheckoutFiles,
+  type CheckoutReads,
 } from "../utils/git-root.js";
 import { oncePerPath } from "../utils/once-per-path.js";
 import type { Outcome } from "../utils/outcome.js";
@@ -24,13 +25,14 @@ function retainMetadata(read: Outcome<string>): boolean {
 }
 
 function observed<T>(
-  read: (file: string) => T,
+  read: (file: string) => T | Promise<T>,
+  discover: (file: string) => T,
   clock: Pick<Timekeeper, "monotonic">,
   retain: (value: T) => boolean = () => true,
 ) {
   const paths = new Map<string, { value: T; expires: number }>();
-  const refresh = (file: string): T => {
-    const value = read(file);
+  const pending = new Map<string, Promise<T>>();
+  const remember = (file: string, value: T): T => {
     paths.delete(file);
     // [LAW:carrying-cost] A path supplied by a session may hold much more
     // than Git's normal metadata. Keep its result local to this observation.
@@ -44,13 +46,29 @@ function observed<T>(
   };
   return {
     // [LAW:no-ambient-temporal-coupling] A redraw never extends freshness.
-    held: (file: string): T => {
+    held: (file: string): T | Promise<T> => {
       const seen = paths.get(file);
-      return seen !== undefined && clock.monotonic() < seen.expires
-        ? seen.value
-        : refresh(file);
+      if (seen !== undefined && clock.monotonic() < seen.expires)
+        return seen.value;
+      const reading = pending.get(file);
+      if (reading) return reading;
+      const next: Promise<T> = Promise.resolve(read(file))
+        .then((value) =>
+          pending.get(file) === next ? remember(file, value) : value,
+        )
+        .finally(() => {
+          if (pending.get(file) === next) pending.delete(file);
+        });
+      pending.set(file, next);
+      return next;
     },
-    fresh: () => oncePerPath(refresh),
+    // [LAW:no-ambient-temporal-coupling] A poll already in flight may use
+    // its own observation, but cannot overwrite fresher admission evidence.
+    fresh: () =>
+      oncePerPath((file) => {
+        pending.delete(file);
+        return remember(file, discover(file));
+      }),
   };
 }
 
@@ -58,13 +76,18 @@ function observed<T>(
 // names and session request history. The display canonicalizes directories
 // before asking for Git metadata, so aliases share physical probes.
 export function checkoutObservations(
-  files: CheckoutFiles,
+  files: CheckoutReads,
   clock: Pick<Timekeeper, "monotonic">,
 ) {
-  const stat = observed(files.stat, clock);
-  const lstat = observed(files.lstat, clock);
-  const realpath = observed(files.realpath, clock, retainMetadata);
-  const text = observed(files.text, clock, retainMetadata);
+  const stat = observed(files.stat, checkoutFiles.stat, clock);
+  const lstat = observed(files.lstat, checkoutFiles.lstat, clock);
+  const realpath = observed(
+    files.realpath,
+    checkoutFiles.realpath,
+    clock,
+    retainMetadata,
+  );
+  const text = observed(files.text, checkoutFiles.text, clock, retainMetadata);
   const held = {
     stat: stat.held,
     lstat: lstat.held,
@@ -72,7 +95,7 @@ export function checkoutObservations(
     text: text.held,
   };
   return {
-    location: (dir: string) => checkoutLocation(dir, held),
+    location: (dir: string) => readCheckoutLocation(dir, held),
     // [LAW:parse-dont-validate] Repository admission gets fresh proof for its
     // own batch. Its physical observations can warm display, never the reverse.
     discovery: () => {

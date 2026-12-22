@@ -7,20 +7,26 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { CHECKOUT_FRESH_MS } from "../../src/daemon/checkout-observations";
-import { textOf } from "../../src/render/frame";
-import { checkoutFiles, type CheckoutFiles } from "../../src/utils/git-root";
+import { renderRequestOf } from "../../scripts/lib/daemon/requests";
+import { openedOn } from "../helpers/opened-connection";
+import { testAnswer } from "../helpers/test-end";
+import { TOTAL_BUDGET_MS } from "../../src/daemon/foundations/protocol";
+import { linksOf } from "../../src/click/read";
+import { parseFrame, textOf } from "../../src/render/frame";
+import {
+  asyncCheckoutFiles,
+  type CheckoutReads,
+} from "../../src/utils/git-root";
 import {
   configFlag,
   frameRequest,
   hookData,
+  render,
   renderBody,
 } from "../helpers/daemon-e2e";
 import { loggedLines, renderLines } from "../helpers/logged-lines";
 import { heldClock, type HeldClock } from "../helpers/held-clock";
-import {
-  startDaemon,
-  type InWorkerDaemon,
-} from "../helpers/in-worker-daemon";
+import { startDaemon, type InWorkerDaemon } from "../helpers/in-worker-daemon";
 import { answerRepo } from "../helpers/repo-approval";
 import { prepareIsolatedDaemonEnv } from "../helpers/spawn-isolated-daemon";
 import { type TestDaemonEnv } from "../helpers/spawn-isolated-daemon";
@@ -50,6 +56,9 @@ function writeConfig(cells: readonly string[]): void {
     config,
     JSON.stringify({
       segments: {
+        change: {
+          template: '{{ link "https://example.org/choose" "choose" }}',
+        },
         location: {
           template:
             "{{ if .location.noRepo }}no repo{{ else if .location.main }}{{ .location.main }}|{{ .location.worktree }}|{{ .location.subpath }}{{ else }}location unknown{{ end }}",
@@ -92,7 +101,7 @@ function linkedCheckout() {
   return { main, linked };
 }
 
-function start(files: CheckoutFiles = checkoutFiles): InWorkerDaemon {
+function start(files: CheckoutReads = asyncCheckoutFiles): InWorkerDaemon {
   daemon = startDaemon(isolated.env, { clock, checkoutFiles: files });
   return daemon;
 }
@@ -121,6 +130,126 @@ async function label(
   );
 }
 
+// [LAW:behavior-not-structure] Each client submits one input. The clock
+// controls the budget, and the observation stays held until both replies.
+test.each(["display", "Git"])(
+  "a slow %s probe leaves other polls live and cannot roll back a newer workspace",
+  async (kind) => {
+    writeConfig(["location", "change"]);
+    const { main, linked } = linkedCheckout();
+    const slow = directory("linked/slow");
+    const other = directory("linked/other");
+    const newer = directory("linked/newer");
+    const gitDir = directory("linked/checkout");
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const hold = async () => {
+      entered.resolve();
+      await release.promise;
+    };
+    const running = start({
+      ...asyncCheckoutFiles,
+      async realpath(file) {
+        if (kind === "display" && file === slow) await hold();
+        return asyncCheckoutFiles.realpath(file);
+      },
+      async stat(file) {
+        if (kind === "Git" && file === path.join(gitDir, ".git")) await hold();
+        return asyncCheckoutFiles.stat(file);
+      },
+    });
+    const send = (sid: string, current: string, cwd = linked) => {
+      const socket = openedOn(running.connect());
+      const input = renderBody(sid, cwd, { termCols: 300 }, [
+        "cc-candybar",
+        "--config-only",
+        config,
+      ]);
+      const hook = input.hookData;
+      socket.send({
+        ...renderRequestOf({
+          ...input,
+          hookData: {
+            ...hook,
+            workspace: { ...hook.workspace, current_dir: current },
+          },
+        }),
+        deadline: clock.now() + TOTAL_BUDGET_MS,
+        encoding: "frame",
+      });
+      return async () => {
+        await socket.waitFor(
+          () => socket.received.length > 0,
+          "one current frame",
+        );
+        const answer = socket.received[0]!;
+        if (!answer.ok || !("frame" in answer))
+          throw new Error(JSON.stringify(answer));
+        return parseFrame(answer.frame);
+      };
+    };
+    await label(running, "alpha", linked, linked);
+    await label(running, "beta", linked, linked);
+    const late = send("alpha", slow, kind === "Git" ? gitDir : linked);
+    try {
+      await testAnswer(entered.promise, "the slow checkout read");
+      const frame = await send("beta", other)();
+      expect(textOf(frame)).toContain(`${main}|linked|/other`);
+      expect(linksOf(frame)).toContainEqual({
+        text: "choose",
+        url: "https://example.org/choose",
+      });
+      expect(textOf(await send("alpha", newer)())).toContain("|linked|/newer");
+    } finally {
+      release.resolve();
+    }
+    expect(textOf(await late())).toContain("|linked|/newer");
+  },
+);
+
+test("a slow poll cannot change which session the next /clear continues", async () => {
+  const slow = directory("first");
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const running = startDaemon(isolated.env, {
+    clock,
+    claudeProcessStart: () => "same-start",
+    checkoutFiles: {
+      ...asyncCheckoutFiles,
+      async realpath(file) {
+        if (file === slow) {
+          entered.resolve();
+          await release.promise;
+        }
+        return asyncCheckoutFiles.realpath(file);
+      },
+    },
+  });
+  daemon = running;
+  const draw = (session: string, cwd: string) =>
+    render(running, session, cwd, { parentPid: 7 }, [
+      "cc-candybar",
+      "--config-only",
+      config,
+    ]);
+  const first = draw("first", slow);
+  try {
+    await testAnswer(entered.promise, "first session waiting on its workspace");
+    await draw("second", root);
+  } finally {
+    release.resolve();
+  }
+  await first;
+  await draw("third", root);
+  const events = await loggedLines(
+    isolated.env,
+    (lines) => lines.filter((line) => line.includes("session new sid=third ")),
+    (lines) => lines.length > 0,
+    "the session created by /clear",
+  );
+  expect(events[0]).toContain("continues=second");
+});
+
 // [LAW:behavior-not-structure] Count actual filesystem observations at the
 // daemon's adapter while real requests select their own workspace paths.
 test("session requests share Git metadata by physical workspace, including aliases", async () => {
@@ -132,18 +261,18 @@ test("session requests share Git metadata by physical workspace, including alias
   const realpaths: string[] = [];
   const metadata: string[] = [];
   const running = start({
-    ...checkoutFiles,
+    ...asyncCheckoutFiles,
     stat(file) {
       stats.push(file);
-      return checkoutFiles.stat(file);
+      return asyncCheckoutFiles.stat(file);
     },
     realpath(file) {
       realpaths.push(file);
-      return checkoutFiles.realpath(file);
+      return asyncCheckoutFiles.realpath(file);
     },
     text(file) {
       metadata.push(file);
-      return checkoutFiles.text(file);
+      return asyncCheckoutFiles.text(file);
     },
   });
 

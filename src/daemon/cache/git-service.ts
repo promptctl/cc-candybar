@@ -17,7 +17,7 @@ import { FORGE_CLI } from "../../repository-cli";
 import {
   commonDirOf,
   gitDirNamed,
-  gitEntryAt,
+  effectiveGitDir,
   gitRootOf,
 } from "../../utils/git-root";
 import {
@@ -207,19 +207,9 @@ export class GitService {
     workingDir: string,
     projectDir?: string,
   ): Outcome<string> {
-    const working = gitEntryAt(workingDir);
-    if (working.kind === "failed") return working;
-    // [LAW:single-enforcer] A worktree stays the execution directory even
-    // when Claude Code names the repository's main checkout as its project.
-    if (working.kind === "ok" && working.value.isFile()) return ok(workingDir);
-    if (projectDir && projectDir !== workingDir) {
-      const project = gitEntryAt(projectDir);
-      if (project.kind === "ok") return ok(projectDir);
-      if (project.kind === "failed") return project;
-    }
-    return working.kind === "ok"
-      ? ok(workingDir)
-      : this.findGitRoot(workingDir);
+    return effectiveGitDir(workingDir, projectDir, () =>
+      this.findGitRoot(workingDir),
+    );
   }
 
   // [LAW:locality-or-seam] public so daemon-side caches can key on the

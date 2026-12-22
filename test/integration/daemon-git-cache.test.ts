@@ -28,6 +28,7 @@ import {
   type GitRead,
   type PullRequest,
 } from "../../src/segments/git";
+import { asyncCheckoutFiles } from "../../src/utils/git-root";
 import { GitService } from "../../src/daemon/cache/git-service";
 import { ABSENT, failed, ok, type Outcome } from "../../src/utils/outcome";
 import { References } from "../../src/utils/references";
@@ -785,6 +786,21 @@ describe("GitDataProvider gitDir resolution cache", () => {
     }
 
     expect(inner.resolveCalls).toHaveLength(1);
+  });
+
+  test("a poll keeps its Git answer across expiry while the display lookup waits", async () => {
+    jest.useFakeTimers();
+    const { svc, inner, references } = makeCache();
+    inner.repoRootByDir = { "/nowhere": null };
+    await gitOf(svc, references, "/nowhere");
+    jest.advanceTimersByTime(29_990);
+    const directory = await svc.prepare(asyncCheckoutFiles, "/nowhere");
+    inner.repoRootByDir = { "/nowhere": "/nowhere" };
+    jest.advanceTimersByTime(20);
+    const poll = svc.declare(references, "/nowhere", undefined, directory);
+    expect(poll.current().kind).toBe("absent");
+    expect(inner.resolveCalls).toHaveLength(1);
+    expect((await gitOf(svc, references, "/nowhere")).kind).toBe("ok");
   });
 
   test("an absent answer expires, so a directory that becomes a repo is seen", async () => {
