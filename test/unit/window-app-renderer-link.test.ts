@@ -3,6 +3,7 @@ import { previewMotion } from "../../src/render/animations";
 import type { PanelPaint, PanelView } from "../../src/bar-window/page-engine";
 import {
   changesTo,
+  listeners,
   receiveChanges,
   remoteViews,
   serveViews,
@@ -39,14 +40,23 @@ function fixture(name: string, commits: string[]): PanelView {
   };
 }
 
-function servePanel(view: () => PanelView) {
-  return serveViews({
-    receive() {},
-    paintFailed() {},
-    height: () => 1,
-    view,
-  });
+function servePanel(
+  view: () => PanelView,
+  watch: (sessions: readonly string[]) => void = () => {},
+) {
+  return serveViews(
+    {
+      receive() {},
+      paintFailed() {},
+      height: () => 1,
+      view,
+    },
+    watch,
+  );
 }
+
+const servePanelWith = (watch: (sessions: readonly string[]) => void) =>
+  servePanel(() => fixture("watched", []), watch);
 
 test("an invalid initial deadline cannot cross the panel link as a permanent frame", async () => {
   const serve = servePanel(() => ({
@@ -192,7 +202,7 @@ test("a blocked opener coalesces changes independently and drops superseded depa
   const receive = receiveChanges((session, leaving) =>
     heard.push(session + (leaving ?? "")),
   );
-  const changed = changesTo(
+  const { changed, watch } = changesTo(
     async (text) => {
       if (!heard.length) await gate.promise;
       const reply = receive(text);
@@ -203,6 +213,7 @@ test("a blocked opener coalesces changes independently and drops superseded depa
       throw new Error(reason);
     },
   );
+  watch(["one", "two", "three"]);
   changed("one");
   changed("two", "shatter");
   changed("two", "letters");
@@ -309,4 +320,72 @@ test("waiting to enter the renderer costs none of a fresh picture's first hold",
   now = 90;
   expect(displayed.canvas.sample()?.rows[0]!.runs[0]!.text).toBe("90");
   displayed.release();
+});
+
+// [LAW:behavior-not-structure] What crosses the link, counted: a renderer turn
+// names every session it touched, and only the ones the opener listens to
+// reach it.
+test("a change crosses to the opener only for a session the opener listens to", async () => {
+  const fail = (reason: string) => {
+    throw new Error(reason);
+  };
+  const heard: string[] = [];
+  const receive = receiveChanges((session) => heard.push(session));
+  const gate = Promise.withResolvers<void>();
+  let held = false;
+  let flight: Promise<string> = Promise.resolve("");
+  const changes = changesTo((text) => {
+    flight = (async () => {
+      if (held) await gate.promise;
+      return receive(text);
+    })();
+    return flight;
+  }, fail);
+  const serve = servePanelWith(changes.watch);
+  const opener = remoteViews(
+    async (text) => serve(text),
+    () => 0,
+    fail,
+  );
+
+  changes.changed("a");
+  expect(heard).toEqual([]);
+
+  await opener.watch(["a"]);
+  changes.changed("a");
+  changes.changed("b");
+  expect(heard).toEqual(["a"]);
+
+  // A session the opener stops listening to drops what was waiting for it.
+  await opener.watch(["a", "b"]);
+  held = true;
+  changes.changed("a");
+  changes.changed("b");
+  await opener.watch(["a"]);
+  held = false;
+  gate.resolve();
+  await flight;
+  expect(heard).toEqual(["a", "a"]);
+
+  await opener.watch([]);
+  changes.changed("a");
+  expect(heard).toEqual(["a", "a"]);
+});
+
+test("a listener stopped twice cannot end a later listener's watch", () => {
+  const declared: string[][] = [];
+  const heard: string[] = [];
+  const { listen, changed } = listeners((sessions) => declared.push(sessions));
+  const first = listen("s", () => heard.push("first"));
+  expect(declared).toEqual([["s"]]);
+  first();
+  expect(declared).toEqual([["s"], []]);
+
+  // A measure that finished stops again when its panel opens, after a new
+  // measure for the same session has started listening.
+  listen("s", () => heard.push("second"));
+  first();
+  changed("s");
+  expect(heard).toEqual(["second"]);
+  expect(declared).toEqual([["s"], [], ["s"]]);
 });

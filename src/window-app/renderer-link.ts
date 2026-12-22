@@ -18,7 +18,8 @@ type Query =
   | { kind: "sample"; id: number; atMs: number }
   | { kind: "commit"; id: number }
   | { kind: "release"; id: number }
-  | { kind: "press"; id: number; press: Press };
+  | { kind: "press"; id: number; press: Press }
+  | { kind: "watch"; sessions: readonly string[] };
 interface Change {
   session: string;
   leaving?: SwitchAnimation;
@@ -95,9 +96,13 @@ interface Replies {
   release: boolean;
   press: string | null;
   sample: TimedPaint[];
+  watch: null;
 }
 
-export function serveViews(engine: WindowEngine) {
+export function serveViews(
+  engine: WindowEngine,
+  watch: (sessions: readonly string[]) => void,
+) {
   const views = new Map<number, PanelView>();
   let sequence = 0;
   function answer(query: Query): Replies[Query["kind"]] {
@@ -129,6 +134,10 @@ export function serveViews(engine: WindowEngine) {
       return reply;
     }
     if (query.kind === "release") return views.delete(query.id);
+    if (query.kind === "watch") {
+      watch(query.sessions);
+      return null;
+    }
     const view = views.get(query.id);
     if (!view) throw new Error(`No live panel view ${query.id}`);
     switch (query.kind) {
@@ -147,8 +156,14 @@ export function serveViews(engine: WindowEngine) {
 
 // Keep only the newest debt per session while the opener is busy, including
 // a cancellation when a newer selection has retired the departure.
+// [LAW:no-ambient-temporal-coupling] A change crosses to the opener only for
+// a session the opener listens to (`listeners`). A listener's first read must
+// be posted after its declaration, which the helper's in-order relay then
+// delivers first, so a change dropped before the declaration arrives is one
+// that read already holds.
 export function changesTo(send: Link, warn: (reason: string) => void) {
   const pending = new Map<string, Change>();
+  let watched: ReadonlySet<string> = new Set();
   let busy = false;
   async function drain() {
     busy = true;
@@ -163,11 +178,50 @@ export function changesTo(send: Link, warn: (reason: string) => void) {
     }
     busy = false;
   }
-  return (session: string, leaving?: SwitchAnimation) => {
-    pending.set(session, { session, leaving });
-    if (!busy) drain().catch((error) => warn(String(error)));
+  return {
+    changed(session: string, leaving?: SwitchAnimation) {
+      if (!watched.has(session)) return;
+      pending.set(session, { session, leaving });
+      if (!busy) drain().catch((error) => warn(String(error)));
+    },
+    watch(sessions: readonly string[]) {
+      watched = new Set(sessions);
+      for (const session of pending.keys())
+        if (!watched.has(session)) pending.delete(session);
+    },
   };
 }
+type Listener = (leaving?: SwitchAnimation) => void;
+
+// [LAW:one-source-of-truth] Who on the opener page listens to each session.
+// Every change of the set is declared whole. The helper relays one page's
+// messages in order, so a listener's declaration reaches the renderer page
+// before its first read does.
+export function listeners(declare: (sessions: string[]) => void) {
+  const table = new Map<string, Set<{ change: Listener }>>();
+  return {
+    listen(session: string, change: Listener) {
+      const reading = table.get(session) ?? new Set();
+      // A stop removes only its own registration, and a repeated stop finds
+      // nothing, so it cannot end a later listener's watch.
+      const entry = { change };
+      reading.add(entry);
+      if (!table.has(session)) {
+        table.set(session, reading);
+        declare([...table.keys()]);
+      }
+      return () => {
+        if (!reading.delete(entry) || reading.size) return;
+        table.delete(session);
+        declare([...table.keys()]);
+      };
+    },
+    changed(session: string, leaving?: SwitchAnimation) {
+      for (const { change } of table.get(session) ?? []) change(leaving);
+    },
+  };
+}
+
 export function receiveChanges(
   changed: (session: string, leaving?: SwitchAnimation) => void,
 ) {
@@ -193,6 +247,7 @@ export function remoteViews(
   const report = (error: unknown) =>
     warn(`Panel view failed: ${String(error)}`);
   return {
+    watch: (sessions: readonly string[]) => ask({ kind: "watch", sessions }),
     paintFailed: (session: string, warning: PaintWarning) =>
       ask({ kind: "paint-failed", session, warning }),
     height: (session: string) => ask({ kind: "height", session }),

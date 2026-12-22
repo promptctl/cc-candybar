@@ -18,6 +18,7 @@ import { nothing } from "../utils/nothing.js";
 import { FrameRows } from "./rows.js";
 import {
   changesTo,
+  listeners,
   receiveChanges,
   remoteViews,
   serveViews,
@@ -63,23 +64,10 @@ export function suppressPageMenu(
 export function bindWebKitEngine(bridge: RendererBridge): void {
   // Transport failures can only be reported locally.
   const warn = (reason: string): void => console.warn(reason);
-  const views = new Map<string, Set<(leaving?: SwitchAnimation) => void>>();
-  const listen = (
-    session: string,
-    change: (leaving?: SwitchAnimation) => void,
-  ) => {
-    const reading =
-      views.get(session) ?? new Set<(leaving?: SwitchAnimation) => void>();
-    reading.add(change);
-    views.set(session, reading);
-    return () => {
-      reading.delete(change);
-      if (!reading.size) views.delete(session);
-    };
-  };
   const { toPanels, toRenderer } = window.webkit.messageHandlers;
   const now = () => window.performance.timeOrigin + window.performance.now();
   if (toPanels) {
+    const changes = changesTo((text) => toPanels.postMessage(text), warn);
     const engine = window.CandybarRenderer.windowEngineOf({
       send: (line) => send(line),
       monotonic: now,
@@ -87,16 +75,19 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       ended: (reason) => {
         throw new Error(reason);
       },
-      changed: changesTo((text) => toPanels.postMessage(text), warn),
+      changed: changes.changed,
     });
-    window.receiveLink = serveViews(engine);
+    window.receiveLink = serveViews(engine, changes.watch);
     const send = bridge.bind({ line: engine.receive });
     return;
   }
-  window.receiveLink = receiveChanges((session, leaving) => {
-    for (const changed of views.get(session) ?? []) changed(leaving);
-  });
   const engine = remoteViews((text) => toRenderer.postMessage(text), now, warn);
+  const { listen, changed } = listeners((sessions) => {
+    engine
+      .watch(sessions)
+      .catch((error) => warn(`Panel watch failed: ${String(error)}`));
+  });
+  window.receiveLink = receiveChanges(changed);
   bridge.bind({
     // [LAW:effects-at-boundaries] A follower needs the first nonempty
     // height before it can locate the bar. Measurement commits no picture.

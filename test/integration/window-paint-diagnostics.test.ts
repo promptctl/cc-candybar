@@ -37,7 +37,7 @@ test("paint failures reach the daemon once per session alongside turn diagnostic
   const { renderer } = host;
   try {
     const { context } = await openedSession(renderer, "{}");
-    const serve = serveViews(engine);
+    const serve = serveViews(engine, () => {});
     const panel = remoteViews(
       async (text) => serve(text),
       () => 0,
