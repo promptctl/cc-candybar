@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1237",
+      "ref": "refs/pull/1237/merge",
+      "sha": "5d1bb9f5cec2f152f356e18180dae507da2141b9",
+      "timestamp": "2026-12-22T09:17:12.695Z",
+      "commits": [
+        {
+          "sha": "5d1bb9f5cec2f152f356e18180dae507da2141b9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T02:14:56-07:00",
+          "message": "Merge 63de67cf882b88302953ccd03b8942e1c4923575 into d73ce4dc42e92765ef7e1237f622c69449d065cc\n"
+        },
+        {
+          "sha": "63de67cf882b88302953ccd03b8942e1c4923575",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T02:14:41-07:00",
+          "message": "feat(motion): connect live readings, impulses and removable behaviors\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "d73ce4dc42e92765ef7e1237f622c69449d065cc",
