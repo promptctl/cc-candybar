@@ -10,7 +10,7 @@ import {
 import { Contacts, type ContactSite } from "./contacts.js";
 import { coordinates, type Bounds, type Cut } from "./geometry.js";
 import type { Grips } from "./grip.js";
-import type { ContactProperties } from "./rules.js";
+import type { Surface } from "./values.js";
 
 export interface Solid {
   wakeNeighbors(): void;
@@ -204,7 +204,7 @@ export class Solids<K> {
     bounds: Bounds,
     radius: number,
     grips: Grips,
-    properties: ContactProperties,
+    properties: Surface,
   ): Solid {
     const { desc, vertices } = footprint(cut, bounds);
     const { solver, sites } = this;

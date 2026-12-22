@@ -14,6 +14,7 @@ import type { Setup } from "./rules.js";
 import type { Device, World } from "./browser.js";
 import { groups } from "./groups.js";
 import { timeline } from "./time.js";
+import { requireStrike } from "./values.js";
 import type { PickGrip } from "./surface.js";
 import { Viewport, type Sample } from "./view.js";
 
@@ -363,6 +364,7 @@ export function motion<K extends string>(
       active();
       if (dynamics.suspended)
         throw new MotionError("Motion world is suspended");
+      requireStrike(point, impulse);
       update((now) => dynamics.kick(now, key, point, impulse));
       wake();
     },

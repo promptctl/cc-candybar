@@ -30,7 +30,9 @@ export { motion } from "./motion.js";
 export { elements, type Elements } from "./elements.js";
 export { rich, type Geometry, type RichCommit } from "./rich.js";
 export { events, type Stream } from "./events.js";
+export { point, impulse, type ControlPoint, type Impulse } from "./values.js";
 export {
+  bindInputs,
   follow,
   free,
   grab,

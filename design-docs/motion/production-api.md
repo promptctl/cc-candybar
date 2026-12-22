@@ -2,6 +2,8 @@
 
 **Proposed TypeScript API.** Keep the control you already have. Give its drawing physical behavior. The host decides where it belongs and what it does. The simulation decides where its material is. The presenter records what the user could actually see and operate.
 
+See the [package README](../../packages/motion/README.md) for the shipped API and [schema design](schema-design.md) for the reasoning behind input types and ownership. The examples here share [one set of proposed types](#check-the-examples).
+
 Start with an existing build button. Invoke this once on mount and call the returned function on unmount.
 
 ```ts
@@ -19,19 +21,30 @@ function moveButton(button: HTMLButtonElement, device: Device) {
 
 Move a sibling. The button chases its layout target. Grab the edge, change the row order, then release. The grip ends at the old material point, with the body still moving toward its new target. The original button retains focus and activation.
 
-The examples share [one set of proposed types](#check-the-examples). They type-check independently of the prototype.
-
 ## The hard case first
 
 A renderer switch changes a whole drawing. The bar has several rows. Each segment is an independent piece of material. The new fit can have a different number of segments.
 
 ```ts
 const exit = shatter({ front: "left-to-right", speed: 0.5 })
-const enter = assemble({ supply: "new", ink: scramble() })
-const switches = signal<Changes>(chain(exit, "lastBreak", enter))
+const enter = assemble({ supply: "new" })
+const switches = signal<Policies<PanelKey>>({
+  defaults: { transition: chain(exit, "lastBreak", enter), ink: scramble() },
+  byKey: { badge: { ink: "instant" } }
+})
 ```
 
-Pass `switches` when mounting a layout. Show its first fit immediately. A chain supplies one exit and one entrance. A selection changing to null uses its exit. Null changing to a selection uses its entrance. Changing between selected drawings runs both at the chosen handoff. To animate just one side use `shatter` or `assemble` alone. On replacement the missing side retires instantly or appears upon clearance. `"instant"` (the default) switches selections immediately. It leaves the physical rules on the placements alone. Each run captures the setting at its start.
+**Proposed change policies.** Pass `switches` when mounting a layout. Show its first fit immediately. Resolve transition and ink independently. Each omitted property inherits its default, and an explicit `"instant"` suppresses that effect. Here the badge shows resolved lettering as its material arrives. It inherits the same chain as the other keys. The group's `lastBreak` trigger stays bound to their shared departure.
+
+The same policies can scramble one label without assembly while another control exits.
+
+```ts
+const keyed: Policies<"tokens" | "cost"> = {
+  byKey: { tokens: { ink: scramble() }, cost: { transition: exit } }
+}
+```
+
+A chain supplies one exit and one entrance. A selection changing to null uses its exit. Null changing to a selection uses its entrance. Changing between selected drawings runs both at the chosen handoff. To animate just one side use `shatter` or `assemble` alone. On replacement the missing side retires instantly or appears upon clearance. The default transition, `"instant"`, leaves the physical rules on the placements alone. Each run captures the setting at its start.
 
 Within one selection, changing readings, order, size and membership update the fit. Keep the current selection live while awaiting a new fit. Start the change only at a newer committed revision.
 
@@ -151,6 +164,8 @@ function queue(w: World<"out" | "retry" | "backlog">, sent: Stream<Launch>, dela
 }
 ```
 
+The proposed `backlogWake` example uses `flow` as shorthand. A live frame query needs [a reference to the installed medium](schema-design.md#4-separate-a-well-formed-link-from-a-live-one) in that world.
+
 ## Contributing a physical relationship
 
 Start with the simplest model containing the mechanisms the result needs. Compose and tune that one implementation. Reuse a solver when it already provides the relationship. Composition and cost come first, then visual quality, then additional precision. Substituting a cheaper response before the full physical baseline exists, or recognizing a particular material pair to create a bespoke effect, requires Brandon's explicit approval.
@@ -158,15 +173,13 @@ Start with the simplest model containing the mechanisms the result needs. Compos
 **One worked extension.** Give an exposed patch its projected area, drag coefficient and point velocity including rotation. Sample gas density and velocity there. The drag law returns the force on that patch and the maximum velocity slope. For relative speed `s`, the magnitude is `ρ C A s² / 2` and the slope is `ρ C A s`. Use the same law on the gate and on each member of a batch. Swap mass and area between two populations while keeping their ink. The response follows the material. A new source of warm air changes the sampled gas without knowing about either population.
 
 ```ts
-const drag: Response<Patch, Gas, Load> = (area, gas) => {
+const drag: DragLaw = (area, gas) => {
   const [u, v] = gas.velocity, [x, y] = area.velocityAtPoint
   const gain = gas.density * area.projected * area.drag * Math.hypot(u-x, v-y)
-  return { at: area.point, force: [gain * (u-x) / 2, gain * (v-y) / 2], slope: gain }
+  return { force: [gain * (u-x) / 2, gain * (v-y) / 2], slope: gain }
 }
 
-// Contributor side of expose. Keep the exact endpoints from sampling
-// through the paired commit. The response only chooses the load.
-function wind<K>(pairs: Pairs<K, Patch, Gas, Load>, law: Response<Patch, Gas, Load>) {
+function wind<K>(pairs: Pairs<K, Patch, Gas, DragResult>, law: DragLaw) {
   return exchange(pairs, law)
 }
 
@@ -177,7 +190,7 @@ function conduction<K>(contacts: Pairs<K, Surface, Surface, Heat>, conductance: 
 }
 ```
 
-`expose` supplies `wind` with moving patches and gas samples. It computes the world point from the local offset, and its velocity from centre velocity plus angular velocity crossed with that arm. Project area along the relative flow using the rotated unit normal (zero force at rest). Keep the gas cell indices and interpolation weights with the sample so the reaction uses exactly the same stencil. Weights must reproduce the point as well as sum to one. A boundary takes the missing reaction if the stencil crosses it. The law needs no grid access.
+`expose` supplies `wind` with moving patches and gas samples. It computes the world point from the local offset, and its velocity from centre velocity plus angular velocity crossed with that arm. Project area along the relative flow using the rotated unit normal (zero force at rest). The pair captures the application point before the law runs and builds the load from that point, the returned force and its slope. Keep the gas cell indices and interpolation weights with the sample so the reaction uses exactly the same stencil. Weights must reproduce the point as well as sum to one. A boundary takes the missing reaction if the stencil crosses it. The law needs no grid access.
 
 `exchange` evaluates each pair once per trial step. `maxSeconds` limits that pair. The ledger combines rates at common endpoints before accepting a step, since several individually stable loads can jointly overshoot. After rate limiting and any resampling, the owner commits the accepted result once through that pair. The commit records one signed transfer between its endpoints. For heat, positive watts flow into the first surface. For drag, the ledger derives the impulse and reaction from one load and uses the centre and stencil bound at sampling. After the solve it accounts for work using both endpoints' velocities. A transfer carries mass, momentum, energy and displaced volume together. Each exchange owner defines the admissible inputs, result and paired commit for its quantity. A load cannot stand in for a heat flow.
 
@@ -261,10 +274,15 @@ declare function rich<K extends string>(root: HTMLElement, commits: Reading<Rich
 
 type Breakup = { kind: "shatter"; front: "left-to-right" | "right-to-left"; speed: number }
 type Ink = { kind: "scramble" }
-type Arrival = { kind: "assemble"; supply: "new" | "recover"; ink?: Ink }
+type Arrival = { kind: "assemble"; supply: "new" | "recover"; ink?: never }
 type Trigger = "firstOpening" | "lastBreak" | "cold"
 type Chain = { kind: "chain"; exit: Breakup; at: Trigger; enter: Arrival }
-type Changes = "instant" | Breakup | Arrival | Chain
+type Transition = "instant" | Breakup | Arrival | Chain
+type Policy = Readonly<{ transition?: Transition; ink?: Ink | "instant" }>
+type Policies<K extends string> = Readonly<{
+  defaults?: Policy
+  byKey?: Readonly<Partial<Record<K, Policy>>>
+}>
 declare function shatter(options: Omit<Breakup, "kind">): Breakup
 declare function assemble(options: Omit<Arrival, "kind">): Arrival
 declare function scramble(): Ink
@@ -294,7 +312,7 @@ interface World<K> {
   dispose(): void
 }
 declare function motion<K extends string>(layout: Layout<K>, device: Device,
-  install: (world: World<K>) => void, changes?: Reading<Changes>): World<K>
+  install: (world: World<K>) => void, changes?: Reading<Policies<NoInfer<K>>>): World<K>
 
 // Rules carry the placement keys they require. The world resolves them locally.
 declare const definition: unique symbol
@@ -315,9 +333,11 @@ type Launch = { count: number; velocity: Vec }
 declare function air(settings: { density: number }): Air
 declare function population(material: { mass: number; face: Face }): Population
 declare function emit<K>(nozzle: K, into: Population, from: Stream<Launch>): Rule<K>
-type Patch = { point: Vec; velocityAtPoint: Vec; projected: number; drag: number }
-type Gas = { velocity: Vec; density: number }
-type Load = { at: Vec; force: Vec; slope: number }
+type Patch = Readonly<{ point: Vec; velocityAtPoint: Vec; projected: number; drag: number }>
+type Gas = Readonly<{ velocity: Vec; density: number }>
+type DragResult = Readonly<{ force: Vec; slope: number; at?: never }>
+type DragLaw = Response<Patch, Gas, DragResult>
+type Load = Omit<DragResult, "at"> & { readonly at: Vec }
 type Surface = { kelvin: number }
 type Heat = { watts: number; wattsPerKelvin: number }
 type Response<A, B, T> = (a: A, b: B) => T
@@ -339,11 +359,18 @@ interface Pairs<K, A, B, T> {
 declare function exchange<K, A, B, T>(pairs: Pairs<K, A, B, T>, law: Response<A, B, T>): Rule<K>
 
 function gasContact(body: BodyPoint, a: Patch, cells: Stencil, b: Gas,
-                    maxSeconds: (rate: Load) => number): Pair<Patch, Gas, Load> {
-  return { a, b, maxSeconds, commit: (ledger, load, dt) => ledger.impulse(body, cells, load, dt) }
+                    maxSeconds: (rate: DragResult) => number): Pair<Patch, Gas, DragResult> {
+  // [LAW:single-enforcer] The sampled point fixes the torque arm before any callback can move it.
+  const [x, y] = a.point
+  return {
+    a, b, maxSeconds,
+    commit(ledger, { force, slope }, dt) {
+      ledger.impulse(body, cells, { at: [x, y], force, slope }, dt)
+    }
+  }
 }
 declare function expose<K = never>(subject: { key: K; face: Face } | Population, medium: Air,
-  law: Response<Patch, Gas, Load>): Rule<K>
+  law: DragLaw): Rule<K>
 
 function checkBoundaries(world: World<PanelKey>, first: Breakup, next: Arrival, flow: Air) {
   // @ts-expect-error Missing placement in this host
@@ -352,6 +379,12 @@ function checkBoundaries(world: World<PanelKey>, first: Breakup, next: Arrival, 
   world.use(kick("context", signal<Vec>([1, 0])))
   // @ts-expect-error A different run cannot be used as a trigger
   chain(first, chain(first, "cold", next), next)
+  // @ts-expect-error The trigger must name an event on this departure
+  chain(first, "unknown", next)
+  // @ts-expect-error The policy owns ink, including on a chained entrance
+  chain(first, "cold", { ...next, ink: scramble() })
+  // @ts-expect-error Missing placement in this host
+  const unrelated: Policies<PanelKey> = { byKey: { meter: { ink: "instant" } } }
   // @ts-expect-error Exposing a surface requires geometry
   expose({ key: "badge" }, flow, drag)
   expose({ key: "badge", face: { area: 1, drag: 1, offset: [0, 0], normal: [1, 0] } },
@@ -359,6 +392,11 @@ function checkBoundaries(world: World<PanelKey>, first: Breakup, next: Arrival, 
     flow, (a, b) => ({ watts: 3, wattsPerKelvin: 1 }))
   // @ts-expect-error A force must have a point of application
   const load: Load = { force: [1, 0], slope: 1 }
+  // @ts-expect-error A law cannot redirect the sampled force
+  const redirect: DragLaw = (a, b) => ({ ...drag(a, b), at: [0, 0] })
+  const stored: Load = { at: [0, 0], force: [1, 0], slope: 1 }
+  // @ts-expect-error A stored load would also supply a point
+  const reuse: DragLaw = () => stored
 }
 ```
 

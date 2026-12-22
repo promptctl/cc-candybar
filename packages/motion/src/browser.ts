@@ -1,5 +1,6 @@
-import type { Camera, MotionError, Stop, Vec, View } from "./contract.js";
+import type { Camera, MotionError, Stop, View } from "./contract.js";
 import type { Setup } from "./rules.js";
+import type { ControlPoint, Impulse } from "./values.js";
 
 // [LAW:types-are-the-program] Only a successfully initialized device can
 // supply the renderer behind this public handle.
@@ -27,7 +28,7 @@ export interface World<K> extends Setup<K>, View<K> {
   /** Another camera over the same physical history, attached at the top left. */
   view(root: HTMLElement, scale?: number): Camera<K>;
   /** Local point in [0,1)² of the fitted control, impulse in N s. */
-  impulse(key: K, point: Vec, impulse: Vec): void;
+  impulse(key: K, point: ControlPoint, impulse: Impulse): void;
   /** Run synchronous changes in order at one instant of this world. */
   batch(commands: () => void): void;
   /** Pause the solver and display until every suspension is released. */
