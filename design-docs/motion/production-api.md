@@ -8,10 +8,11 @@ Start with an existing build button. Invoke this once on mount and call the retu
 function moveButton(button: HTMLButtonElement, device: Device) {
   const row = button.parentElement
   if (!row) throw Error("Mount the button in its row first")
-  const layout = elements<"build">(row)
-  layout.bind("build", button, "stable")
-  const world = motion(layout, device)
-  world.use(follow("build"), grab("build"))
+  const layout = elements<"build">(row, signal<string | null>("build"))
+  const world = motion(layout, device, w => {
+    layout.bind("build", button, "stable")
+    w.use(follow("build"), grab("build"))
+  })
   return () => world.dispose()
 }
 ```
@@ -27,10 +28,12 @@ A renderer switch changes a whole drawing. The bar has several rows. Each segmen
 ```ts
 const exit = shatter({ front: "left-to-right", speed: 0.5 })
 const enter = assemble({ supply: "new", ink: scramble() })
-const switches: Changes = { exit, enter, replace: chain(exit, "lastBreak", enter) }
+const switches = signal<Changes>(chain(exit, "lastBreak", enter))
 ```
 
-Pass `switches` when mounting a layout. Its first fit appears immediately. Subsequent **committed** revisions choose exactly one operation for the layout. A selection changing to null exits, null changing to a selection enters, and changing between two selected drawings replaces. An omitted operation snaps to the committed state. Changes within a selection update the fit, including its reading, width, order and membership. Ignore stale revisions. A request awaiting a destination fit leaves the current selection live.
+Pass `switches` when mounting a layout. Show its first fit immediately. A chain supplies one exit and one entrance. A selection changing to null uses its exit. Null changing to a selection uses its entrance. Changing between selected drawings runs both at the chosen handoff. To animate just one side use `shatter` or `assemble` alone. On replacement the missing side retires instantly or appears upon clearance. `"instant"` (the default) switches selections immediately. It leaves the physical rules on the placements alone. Each run captures the setting at its start.
+
+Within one selection, changing readings, order, size and membership update the fit. Keep the current selection live while awaiting a new fit. Start the change only at a newer committed revision.
 
 - Each replacement binds the trigger to its own departure. The front moves through each row from the left. A press loads one support, rupture travels out from its middle and reaching the tip loads its neighbor. The final support beginning to break starts the incoming left edge on that tick. Speed multiplies the speed of propagation at nominal load. It leaves gravity, cooling and arrival alone.
 - Substitute `firstOpening` to start sooner or `cold` to wait for the last ember. All three still enforce local clearance. Intersect each incoming footprint with **remaining attached** material at the current fit. A formerly clear footprint may be blocked after reflow. Loose chips travel across regions. They can collide. They reserve no layout space.
@@ -42,28 +45,30 @@ Pass `switches` when mounting a layout. Its first fit appears immediately. Subse
 
 ## Keep the host in charge
 
-The monitor below binds a changing reading to two fits. Plain callers pass `signal(0.42)` and call its setter. The dashboard uses MobX. A React 19 layout effect publishes the committed selection and increasing revision after its callback refs run. Bind an existing keyed button with the stable `ref={controls.meterRef}`. Without a selection feed, the DOM adapter observes committed layout changes directly. With either adapter, a selection change and its geometry must come from the same commit.
+The dashboard uses MobX, and plain callers can pass `signal(0.42)` and call its setter. In React 19, use the stable `ref={controls.meterRef}` on the existing keyed button. Publish the selected drawing in a layout effect after callback refs run. The DOM adapter measures the committed nodes with that selection, assigning a fresh revision on every measurement, including resize. Keep a constant selection for a single persistent drawing. The adapter coalesces ref changes within a commit.
 
-For RichJS, publish the return value below to a signal on every refit. `validity` is a fresh [Candybar drawing validity collector](../../src/render/frame-validity.ts). The RichJS host owns the next fit at its deadline, including holds with no visible cells.
+RichJS already produced the drawing. Publish that **completed** fit, including the original separator, into the strip's feed at each revision. The host keeps its rendering options, diagnostics and [validity handling](../../src/render/frame-validity.ts). It refits at the earliest deadline in host seconds, including hidden holds. Report a rejected fit through the same feed. For example, the host can publish these two outcomes.
 
 ```ts
-function fitted<K extends string>(
-  entries: readonly { key: K; content: StyledRenderable }[], options: RenderOptions,
-  placement: Stamp & { cellPx: Vec; originPx: Vec; actions: ReadonlyMap<K, Action> },
-  validity: { options: Pick<RenderOptions, "onValidity" | "onStyleError">
-              deadline(segments: FlexStripFit<K>["segments"]): number }
-): RichCommit<K> {
-  const fit = FlexStrip.fit(entries, { ...options, ...validity.options })
-  return { ...placement, fit, validUntil: validity.deadline(fit.segments) }
+function richFeed<K extends string>() {
+  const feed = signal<RichCommit<K>>({ state: "pending" })
+  return {
+    feed,
+    present(stamp: Stamp, fit: FlexStripFit<K>, geometry: Geometry, action: ActionAt<K>) {
+      const { selection, revision } = stamp
+      feed.set({ state: "ready", selection, revision, fit, geometry, action })
+    },
+    reject(revision: number, error: Error) { feed.set({ state: "failed", revision, error }) }
+  }
 }
 ```
 
-Read styled segments and half-open cell intervals from `fit.lines`. Each `StripPart<K>` is a body, a join naming its left and right owners (either can be null), or space. Use the same separator geometry for splitting paint and assigning physical footprints. Preserve zero-span keys in `fit.spansByKey`. An absent key means removal. Use the host’s action anchors within the body.
+Read styled segments and half-open cell intervals from `fit.lines`. A `StripPart<K>` is a body, a join naming its left and right owners (either can be null), or space. Use the same separator geometry for splitting paint and assigning physical footprints. Only `fit.spansByKey` determines membership, including zero-span keys. Resolve actions on the final anchors of those bodies at admission. A null action means display only.
 
 | Owner | Commitment |
 | --- | --- |
 | Application | Reading, semantic action and identity of that binding. An activation reads current state. Two equal kicks are two occurrences, even inside one reactive transaction. |
-| Layout adapter | Submit a coherent revision with selection, stable placement keys, ordered spans, advances, styled graphemes, clip, action regions and earliest validity including hidden holds. Measure unanimated layout. RichJS supplies final anchors. React supplies committed nodes and measured content. Limit the first DOM adapter to controls whose text and geometry it can reproduce. Keep the original drawing available when it cannot. |
+| Layout adapter | Submit a coherent revision with selection, stable placement keys, ordered spans, advances, styled graphemes, clip and action regions. The host invalidates the fit on its clock. Measure unanimated layout. RichJS supplies final anchors. React supplies committed nodes and measured content. Limit the first DOM adapter to controls whose text and geometry it can reproduce. Keep the original drawing available when it cannot. |
 | World | One history per independently fitted layout. A placement is addressed by key within that world. A body can span disjoint runs. A join is one measured footprint split into complementary areas for adjacent owners. It grants no extra action. Track each material piece in local coordinates through movement, splitting and pickup. |
 | Presenter | Draw the accepted sample and commit its camera, depth, coverage, readable regions and action bindings together. Map hits back through those transforms. Keep host keyboard order. Use the original DOM control as the accessible target. Suppress its duplicate paint and stale pointer box only while the replacement is active. |
 
@@ -71,7 +76,9 @@ Inserting or reordering moves targets. Resizing updates fitted coverage and targ
 
 **Input.** Enable an incoming region after seating, legibility and accepted presentation. `"stable"` promises one action for a node's whole binding. When its meaning can change, provide a generation reading instead. RichJS supplies a generation with each action. Increment on every semantic change, even twice in one MobX transaction. Reject regressions. Pressing Send, switching to Inspect and switching back cancels the press. A label change alone preserves it. Validate against the current binding, generation and presented hit on release.
 
-**Lifetime.** The caller creates one `three()` device and disposes it after its worlds. Refuse early device disposal. Each world consumes one layout and owns its observers, subscriptions, captures and drawing resources. A second camera can sample that world. Two independent fits have independent grips and histories. Removal callbacks and disposal are idempotent in either order. Reject new work after disposal. A lost context or failed submission withdraws input and reports `stale` with the cause. Restore or retry with a fresh frame even at rest. Unsupported DOM content leaves the original control visible and reports `failed` with the cause. Never accept a superseded submission.
+**Lifetime.** `motion` releases the entire mount if setup throws. The caller creates one `three(report)` device and closes it after its worlds. Closing prevents new acquisitions and releases shared resources after the last user exits. Each world consumes one layout and releases all bindings (including the button above), observers, subscriptions, captures and drawing resources. Individual stops and disposal are idempotent in either order. A second camera can sample the same world. Separate fits share each broadcast once per world, with independent grips and histories.
+
+**Failure.** Invalid synchronous commands, duplicate claims, foreign resources, expired reads and work after disposal throw `MotionError` before mutation. Device creation either succeeds or throws the same error. The device's required reporter receives asynchronous faults and traces skipped commands, stale revisions, interrupted runs and superseded submissions. Each submission names its host revision and sample. Only the latest can commit. Context loss invalidates the device's buffers, withdraws input and exposes `stale` with the last successful observation (null before first paint). Rebuild and repaint on restoration even at rest. Recoverable submission faults follow the same path on retry. A rejected fit or unsupported DOM content reports `failed` and leaves the original control visible until corrected.
 
 ## Independent lifetimes
 
@@ -79,23 +86,25 @@ Inserting or reordering moves targets. Resizing updates fitted coverage and targ
 type PanelKey = "context" | "badge" | "hook"
 type Panel = {
   strip: HTMLElement; fits: Reading<RichCommit<PanelKey>>
-  panel: HTMLElement; commits: Reading<Stamp>
+  panel: HTMLElement; selection: Reading<string | null>
 }
 
 function monitor(hosts: Panel, device: Device, fill: Reading<number>) {
   const bumps = events<Vec>(), linked = signal(true), light = signal(16)
   function equip(layout: Layout<PanelKey>) {
-    const w = motion(layout, device, switches)
-    w.use(follow("context"), grab("context"), vessel("context", { fill }),
-      solid("badge", { density: 755 }), grab("badge"),
-      hold("hook"), lamp("hook", light), kick("context", bumps))
-    w.select(linked, on => on ? [cord("hook", "badge")] : [])
-    return w
+    return motion(layout, device, w => {
+      w.use(follow("context"), grab("context"), vessel("context", { fill }),
+        solid("badge", { density: 755 }), grab("badge"),
+        hold("hook"), lamp("hook", light), kick("context", bumps))
+      w.select(linked, on => on ? [cord("hook", "badge")] : [])
+    }, switches)
   }
-  const html = elements<PanelKey>(hosts.panel, hosts.commits)
-  const a = equip(rich(hosts.strip, hosts.fits)), b = equip(html)
+  const html = elements<PanelKey>(hosts.panel, hosts.selection)
+  const a = equip(rich(hosts.strip, hosts.fits))
+  let b: World<PanelKey>
+  try { b = equip(html) } catch (error) { a.dispose(); throw error }
   const ref = (key: PanelKey) => (node: HTMLElement | null) => {
-    if (node) return html.bind(key, node, "stable")
+    return node === null ? undefined : html.bind(key, node, "stable")
   }
   return {
     meterRef: ref("context"), hookRef: ref("hook"), badgeRef: ref("badge"),
@@ -108,12 +117,14 @@ function monitor(hosts: Panel, device: Device, fill: Reading<number>) {
 function dashboard(hosts: Panel, device: Device, store: { used: number; capacity: number }) {
   return monitor(hosts, device, observe(() => {
     if (!(store.capacity > 0)) throw Error("The gauge needs a positive capacity")
-    return store.used / store.capacity
+    const fraction = store.used / store.capacity
+    if (!(fraction >= 0 && fraction <= 1)) throw Error("Usage is outside capacity")
+    return fraction
   }))
 }
 ```
 
-`use` installs rules and returns their shared removal function. Keys refer to this layout's current bindings. Installing before refs attach is valid. Rules await all their placements, suspend on removal and resolve fresh bindings on return. Reject duplicate live bindings and conflicting owners. A cleanup can release only its own binding. Air and populations must be installed in that world before use. Remove their dependents first.
+`use` installs rules and returns their shared removal function. Keys refer to this layout's current bindings. React 19 calls the returned cleanup on unmount. Installing before refs attach is valid. Rules await all their placements, suspend on removal and resolve fresh bindings on return. Reject duplicate live bindings and conflicting owners. A cleanup can release only its own binding. Air and populations must be installed in that world before use. Remove their dependents first.
 
 `select` replaces just its rules on change. Prepare and validate before releasing the previous installation. Report failure with the source and retain the previous rules. Several relationships can exert force. One source prescribes fill in [0, 1]. Changing it leaves grips, fluid history and attachments intact. Releasing a drive cannot recall delivered impulses.
 
@@ -134,11 +145,8 @@ function queue(w: World<"out" | "retry" | "backlog">, sent: Stream<Launch>, dela
   w.use(follow(gate.key), grab(gate.key), expose(gate, flow, drag))
   return {
     stopLaunching, stopCoupling,
-    backlogWake() {
-      const picture = w.presentation.get()
-      if (picture.state !== "current") return picture
-      return { state: "current" as const, velocity: picture.frame.velocity(flow, [0.3, 0.1]) }
-    }
+    presentation: w.presentation,
+    backlogWake: (frame: Frame) => frame.velocity(flow, [0.3, 0.1])
   }
 }
 ```
@@ -150,29 +158,36 @@ Start with the simplest model containing the mechanisms the result needs. Compos
 **One worked extension.** Give an exposed patch its projected area, drag coefficient and point velocity including rotation. Sample gas density and velocity there. The drag law returns the force on that patch and the maximum velocity slope. For relative speed `s`, the magnitude is `ρ C A s² / 2` and the slope is `ρ C A s`. Use the same law on the gate and on each member of a batch. Swap mass and area between two populations while keeping their ink. The response follows the material. A new source of warm air changes the sampled gas without knowing about either population.
 
 ```ts
-// [LAW:one-source-of-truth] Submit one force on the face. The exchange
-// owner applies the reaction to the sampled cells and measures the work.
-const drag: Exchange<Patch, Gas, Load> = {
-  response(area, gas) {
-    const [u, v] = gas.velocity, [x, y] = area.velocityAtPoint
-    // SI units. The steepest velocity derivative bounds explicit coupling.
-    const gain = gas.density * area.projected * area.drag * Math.hypot(u-x, v-y)
-    return { at: area.point, force: [gain * (u-x) / 2, gain * (v-y) / 2], slope: gain }
-  }
+const drag: Response<Patch, Gas, Load> = (area, gas) => {
+  const [u, v] = gas.velocity, [x, y] = area.velocityAtPoint
+  const gain = gas.density * area.projected * area.drag * Math.hypot(u-x, v-y)
+  return { at: area.point, force: [gain * (u-x) / 2, gain * (v-y) / 2], slope: gain }
+}
+
+// Contributor side of expose. Keep the exact endpoints from sampling
+// through the paired commit. The response only chooses the load.
+function wind<K>(pairs: Pairs<K, Patch, Gas, Load>, law: Response<Patch, Gas, Load>) {
+  return exchange(pairs, law)
+}
+
+function conduction<K>(contacts: Pairs<K, Surface, Surface, Heat>, conductance: number) {
+  return exchange(contacts, (a, b) => ({
+    watts: conductance * (b.kelvin - a.kelvin), wattsPerKelvin: conductance
+  }))
 }
 ```
 
-The exposure computes the world point from the local offset, and its velocity from centre velocity plus angular velocity crossed with that arm. Project area along the relative flow using the rotated unit normal (zero force at rest). Keep the gas cell indices and interpolation weights with the sample so the reaction uses exactly the same stencil. Weights must reproduce the point as well as sum to one. A boundary takes the missing reaction if the stencil crosses it. The law needs no grid access.
+`expose` supplies `wind` with moving patches and gas samples. It computes the world point from the local offset, and its velocity from centre velocity plus angular velocity crossed with that arm. Project area along the relative flow using the rotated unit normal (zero force at rest). Keep the gas cell indices and interpolation weights with the sample so the reaction uses exactly the same stencil. Weights must reproduce the point as well as sum to one. A boundary takes the missing reaction if the stencil crosses it. The law needs no grid access.
 
-A thermal relationship instead returns heat flow in watts for two sampled temperatures. A transfer carries mass, momentum, energy and displaced volume together. Each exchange owner defines the admissible inputs, result and paired commit for its quantity. A load cannot stand in for a heat flow.
+`exchange` evaluates each pair once per trial step. `maxSeconds` limits that pair. The ledger combines rates at common endpoints before accepting a step, since several individually stable loads can jointly overshoot. After rate limiting and any resampling, the owner commits the accepted result once through that pair. The commit records one signed transfer between its endpoints. For heat, positive watts flow into the first surface. For drag, the ledger derives the impulse and reaction from one load and uses the centre and stencil bound at sampling. After the solve it accounts for work using both endpoints' velocities. A transfer carries mass, momentum, energy and displaced volume together. Each exchange owner defines the admissible inputs, result and paired commit for its quantity. A load cannot stand in for a heat flow.
 
 | Stage in one physical interval | Contributor obligation |
 | --- | --- |
 | Admit | Validate dependencies in this world. Declare owned state, required physical inputs and units, outputs, exclusive claims and lifetime. Use metres, kilograms, seconds, radians and kelvin. Declare local or world coordinates. Resolve screen scale at the adapter. Reject invalid settings and nonfinite updates at the input boundary. Ordinary motion, including inversion, must leave a defined state. |
-| Sample | Advance elapsed time under previous inputs. Apply ordered commands at their dated boundary. A batch shares one instant. A value can coalesce. Every event goes to its then-active listeners exactly once. Start from a specified support pose before a local release, independent of whether the surrounding air sleeps. |
+| Sample | Advance elapsed time under previous inputs. Apply ordered commands at their dated boundary. A batch shares one instant. A value can coalesce. Every event goes to its then-active listeners exactly once. Trace an event sent to a suspended rule as skipped. Start from a specified support pose before a local release, independent of whether the surrounding air sleeps. |
 | Exchange | Read one frozen state. Sample moving points, overlap and field cells in a common frame. Give each contribution a destination. Bound the **assembled** explicit rates using both endpoints, effective mass, lever arms, slope and transport limits. Divide the interval together and reassess after contact. Use the rigid solver's own implicit constraint when it supplies the same law. |
 | Commit | Reduce simultaneous loads in stable source and material order. Apply one impulse at the patch and the opposite impulse through the sampling weights in the gas. Include torque about each centre. Account for work at actual velocities. Only the receiving system writes its state. Resolve contact, material transfer and reaction on the same physical interval. Publish solved impulses and actual contact times for subsequent responses. |
-| Present | Publish a consistent completed sample. Keep large arrays with their owner. Lend spans only within a step or draw. A frame references the last accepted sample until superseded or disposed. Copy small readings for retention. Reject expired frames, unregistered media and points outside the sample. Observing cannot advance time. |
+| Present | Publish a consistent completed sample. Keep large arrays with their owner. Lend spans only within a step or draw. A frame references the last accepted sample until replaced by a newer acceptance, invalidated by failure or disposed. Stale retains the previous physical sample. Copy small readings for retention. Reject expired frames, unregistered media and points outside the sample. Observing cannot advance time. |
 
 The world balances each accepted exchange. A drive, incoming mass or fan can supply momentum and work. At fracture inherit point velocity and angular motion. Pay for separation, damage, heat and emission once from available work and stored energy. Material leaving the domain exports its remaining balance. Crossing the screen cannot fund an earlier impulse.
 
@@ -217,7 +232,7 @@ From the repository root, type-check every TypeScript block on this page togethe
 <summary>Proposed types and signatures</summary>
 
 ```ts
-import { FlexStrip, type FlexStripFit, type StyledRenderable, type RenderOptions } from "@promptctl/rich-js"
+import type { FlexStripFit } from "@promptctl/rich-js"
 
 type Vec = readonly [number, number]
 type Stop = () => void
@@ -229,40 +244,48 @@ declare function events<T>(): Stream<T> & { emit(event: T): void }
 
 type Stamp = { revision: number; selection: string | null }
 type Action = { generation: number; activate(): void }
-type RichCommit<K> = Stamp & {
-  fit: FlexStripFit<K>; cellPx: Vec; originPx: Vec
-  actions: ReadonlyMap<K, Action>; validUntil: number
-}
+type ActionAt<K> = (key: K, row: number, column: number) => Action | null
+type Geometry = { cellPx: Vec; originPx: Vec }
+type RichCommit<K> =
+  | { state: "pending" }
+  | { state: "failed"; revision: number; error: Error }
+  | Stamp & { state: "ready"; fit: FlexStripFit<K>; geometry: Geometry; action: ActionAt<K> }
 type Layout<K> = { kind: "rich"; root: HTMLElement; commits: Reading<RichCommit<K>> } | Elements<K>
 type Elements<K> = {
   kind: "elements"
-  root: HTMLElement; commits?: Reading<Stamp>
+  root: HTMLElement; selection: Reading<string | null>
   bind(key: K, node: HTMLElement, action: "stable" | Reading<number>): Stop
 }
-declare function elements<K extends string>(root: HTMLElement, commits?: Reading<Stamp>): Elements<K>
+declare function elements<K extends string>(root: HTMLElement, selection: Reading<string | null>): Elements<K>
 declare function rich<K extends string>(root: HTMLElement, commits: Reading<RichCommit<K>>): Layout<K>
 
 type Breakup = { kind: "shatter"; front: "left-to-right" | "right-to-left"; speed: number }
 type Ink = { kind: "scramble" }
 type Arrival = { kind: "assemble"; supply: "new" | "recover"; ink?: Ink }
 type Trigger = "firstOpening" | "lastBreak" | "cold"
-type Chain = { exit: Breakup; at: Trigger; enter: Arrival }
-type Changes = { exit?: Breakup; enter?: Arrival; replace?: Chain }
+type Chain = { kind: "chain"; exit: Breakup; at: Trigger; enter: Arrival }
+type Changes = "instant" | Breakup | Arrival | Chain
 declare function shatter(options: Omit<Breakup, "kind">): Breakup
 declare function assemble(options: Omit<Arrival, "kind">): Arrival
 declare function scramble(): Ink
 declare function chain(exit: Breakup, at: Trigger, enter: Arrival): Chain
 
 interface Device { dispose(): void }
-declare function three(): Device
+declare class MotionError extends Error { readonly source: object }
+type Report =
+  | { kind: "fault"; error: MotionError }
+  | { kind: "skipped"; revision: number; reason: string }
+declare function three(report: (event: Report) => void): Device
 interface Frame {
-  readonly revision: number
+  readonly revision: number // Accepted host revision
+  readonly sample: number
   velocity(medium: Air, at: Vec): Vec
 }
 type Presentation =
   | { state: "pending" | "disposed" }
   | { state: "current"; frame: Frame; activity: "running" | "idle" }
-  | { state: "stale" | "failed"; previous?: Frame; cause: unknown }
+  | { state: "stale"; previous: Frame | null; error: MotionError }
+  | { state: "failed"; error: MotionError }
 interface World<K> {
   use(...rules: Rule<K>[]): Stop
   select<T>(input: Reading<T>, choose: (value: T) => Rule<K>[]): Stop
@@ -270,7 +293,8 @@ interface World<K> {
   readonly presentation: Reading<Presentation>
   dispose(): void
 }
-declare function motion<K extends string>(layout: Layout<K>, device: Device, changes?: Changes): World<K>
+declare function motion<K extends string>(layout: Layout<K>, device: Device,
+  install: (world: World<K>) => void, changes?: Reading<Changes>): World<K>
 
 // Rules carry the placement keys they require. The world resolves them locally.
 declare const definition: unique symbol
@@ -294,9 +318,32 @@ declare function emit<K>(nozzle: K, into: Population, from: Stream<Launch>): Rul
 type Patch = { point: Vec; velocityAtPoint: Vec; projected: number; drag: number }
 type Gas = { velocity: Vec; density: number }
 type Load = { at: Vec; force: Vec; slope: number }
-interface Exchange<A, B, Result> { response(a: A, b: B): Result }
+type Surface = { kelvin: number }
+type Heat = { watts: number; wattsPerKelvin: number }
+type Response<A, B, T> = (a: A, b: B) => T
+type BodyPoint = { id: number; centre: Vec }
+type Stencil = readonly { cell: number; weight: number }[]
+interface Ledger {
+  impulse(body: BodyPoint, cells: Stencil, load: Load, seconds: number): void
+  heat(a: number, b: number, heat: Heat, seconds: number): void
+}
+interface Pair<A, B, T> {
+  readonly a: A; readonly b: B
+  maxSeconds(rate: T): number
+  commit(ledger: Ledger, rate: T, seconds: number): void
+}
+interface Pairs<K, A, B, T> {
+  readonly keys: readonly K[]
+  sample(visit: (pair: Pair<A, B, T>) => void): void
+}
+declare function exchange<K, A, B, T>(pairs: Pairs<K, A, B, T>, law: Response<A, B, T>): Rule<K>
+
+function gasContact(body: BodyPoint, a: Patch, cells: Stencil, b: Gas,
+                    maxSeconds: (rate: Load) => number): Pair<Patch, Gas, Load> {
+  return { a, b, maxSeconds, commit: (ledger, load, dt) => ledger.impulse(body, cells, load, dt) }
+}
 declare function expose<K = never>(subject: { key: K; face: Face } | Population, medium: Air,
-  law: Exchange<Patch, Gas, Load>): Rule<K>
+  law: Response<Patch, Gas, Load>): Rule<K>
 
 function checkBoundaries(world: World<PanelKey>, first: Breakup, next: Arrival, flow: Air) {
   // @ts-expect-error Missing placement in this host
@@ -307,6 +354,9 @@ function checkBoundaries(world: World<PanelKey>, first: Breakup, next: Arrival, 
   chain(first, chain(first, "cold", next), next)
   // @ts-expect-error Exposing a surface requires geometry
   expose({ key: "badge" }, flow, drag)
+  expose({ key: "badge", face: { area: 1, drag: 1, offset: [0, 0], normal: [1, 0] } },
+    // @ts-expect-error Rate of heat transfer cannot act as a force
+    flow, (a, b) => ({ watts: 3, wattsPerKelvin: 1 }))
   // @ts-expect-error A force must have a point of application
   const load: Load = { force: [1, 0], slope: 1 }
 }
