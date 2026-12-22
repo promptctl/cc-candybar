@@ -2,46 +2,38 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1241",
-      "ref": "refs/pull/1241/merge",
-      "sha": "f48cadb7a733d7166936716f37a022f95887e776",
-      "timestamp": "2026-12-22T11:56:05.385Z",
+      "version": "pr-1240",
+      "ref": "refs/pull/1240/merge",
+      "sha": "c22217b7c89a1c900657a74d2c6ea8eebe520e76",
+      "timestamp": "2026-12-22T11:58:31.336Z",
       "commits": [
         {
-          "sha": "f48cadb7a733d7166936716f37a022f95887e776",
+          "sha": "c22217b7c89a1c900657a74d2c6ea8eebe520e76",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T11:54:39Z",
-          "message": "Merge 198f3d611b5a0ec712dc9c45cb8693b7287ff855 into 2b7eb5198f27ed27d424f85dcb5f457a94da3943\n"
+          "timestamp": "2026-12-22T04:56:19-07:00",
+          "message": "Merge d47f667169dc29c864ccbea05c8261359801ff1b into 2b7eb5198f27ed27d424f85dcb5f457a94da3943\n"
         },
         {
-          "sha": "198f3d611b5a0ec712dc9c45cb8693b7287ff855",
+          "sha": "d47f667169dc29c864ccbea05c8261359801ff1b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T04:55:45-07:00",
+          "message": "Bound compound contact travel by the whole footprint’s separating plane\n"
+        },
+        {
+          "sha": "bf29e075c7f2c51b49ae1b4fbea670c7aa717a51",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T04:54:39-07:00",
+          "message": "fix(motion): preserve pin displacement and unsampled contacts across fits\n"
+        },
+        {
+          "sha": "048e4084ebeb1542daa4972e34882e10345d9101",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T04:54:25-07:00",
-          "message": "fix(client): read a controlling terminal that cannot be opened as an unknown size in both clients\n"
-        },
-        {
-          "sha": "f6290b3f5a7beb100af5e527e5b57b658a7fb5c0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T08:00:48-07:00",
-          "message": "fix(geometry): bound an Antigravity CLI session by the statusline rows Antigravity shows\n\nEach agent definition now states its statusline footer, the rows it shows\nof a statusline in its terminal. Claude Code keeps its measured account;\nAntigravity CLI 1.6.1, measured live in tmux, draws the statusline right\nbelow a 3-row prompt box and shows every row up to its whole terminal,\npushing the prompt box off the top. Its bound is the rows under the prompt\nbox. The draw and the tmux strips read the session's agent's footer.\n\nAntigravity CLI runs the statusline command with every stream on a pipe,\nso neither client could read its rows and the bound never applied. Both\nclients now read the controlling terminal when stderr is no terminal.\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1240",
-      "ref": "refs/pull/1240/merge",
-      "sha": "5e1b7c7194d8ed023e4b4799d78c255ad4baab0a",
-      "timestamp": "2026-12-22T11:11:00.300Z",
-      "commits": [
-        {
-          "sha": "5e1b7c7194d8ed023e4b4799d78c255ad4baab0a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T04:09:10-07:00",
-          "message": "Merge ad68f5eda6bb610a9c2c23772620de9cf642f9c9 into 2b7eb5198f27ed27d424f85dcb5f457a94da3943\n"
+          "message": "Calculate contact work from the same point velocity for loads and pins\n"
         },
         {
           "sha": "ad68f5eda6bb610a9c2c23772620de9cf642f9c9",
@@ -70,6 +62,35 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T03:59:10-07:00",
           "message": "test(motion): measure solved contacts at bar and panel scale\n"
+        }
+      ]
+    },
+    {
+      "version": "pr-1241",
+      "ref": "refs/pull/1241/merge",
+      "sha": "f48cadb7a733d7166936716f37a022f95887e776",
+      "timestamp": "2026-12-22T11:56:05.385Z",
+      "commits": [
+        {
+          "sha": "f48cadb7a733d7166936716f37a022f95887e776",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T11:54:39Z",
+          "message": "Merge 198f3d611b5a0ec712dc9c45cb8693b7287ff855 into 2b7eb5198f27ed27d424f85dcb5f457a94da3943\n"
+        },
+        {
+          "sha": "198f3d611b5a0ec712dc9c45cb8693b7287ff855",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T04:54:25-07:00",
+          "message": "fix(client): read a controlling terminal that cannot be opened as an unknown size in both clients\n"
+        },
+        {
+          "sha": "f6290b3f5a7beb100af5e527e5b57b658a7fb5c0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T08:00:48-07:00",
+          "message": "fix(geometry): bound an Antigravity CLI session by the statusline rows Antigravity shows\n\nEach agent definition now states its statusline footer, the rows it shows\nof a statusline in its terminal. Claude Code keeps its measured account;\nAntigravity CLI 1.6.1, measured live in tmux, draws the statusline right\nbelow a 3-row prompt box and shows every row up to its whole terminal,\npushing the prompt box off the top. Its bound is the rows under the prompt\nbox. The draw and the tmux strips read the session's agent's footer.\n\nAntigravity CLI runs the statusline command with every stream on a pipe,\nso neither client could read its rows and the bound never applied. Both\nclients now read the controlling terminal when stderr is no terminal.\n"
         }
       ]
     },
