@@ -4,15 +4,22 @@
     {
       "version": "pr-1229",
       "ref": "refs/pull/1229/merge",
-      "sha": "e64d75e710dc0dc261204ae4611c2f11fa0d9f95",
-      "timestamp": "2026-12-22T01:51:01.718Z",
+      "sha": "fda03aa15c4f782b6de893ae3b92a6665aff537f",
+      "timestamp": "2026-12-22T02:04:58.913Z",
       "commits": [
         {
-          "sha": "e64d75e710dc0dc261204ae4611c2f11fa0d9f95",
+          "sha": "fda03aa15c4f782b6de893ae3b92a6665aff537f",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T01:48:07Z",
-          "message": "Merge 6ecd2f2efca65547d3acd2712379406d82483ec0 into 192388e66c959afe1d708d8555ad1b320063ceb7\n"
+          "timestamp": "2026-12-22T02:03:18Z",
+          "message": "Merge 4c2b949f620da925f3fdebfeb45064d71db21116 into 192388e66c959afe1d708d8555ad1b320063ceb7\n"
+        },
+        {
+          "sha": "4c2b949f620da925f3fdebfeb45064d71db21116",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T19:02:57-07:00",
+          "message": "fix(motion): snapshot each retirement and account for partial payloads\n"
         },
         {
           "sha": "6ecd2f2efca65547d3acd2712379406d82483ec0",
