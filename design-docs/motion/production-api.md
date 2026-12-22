@@ -211,7 +211,7 @@ Numbers refer to the original 33 outcomes preserved on Lit `candybar-motion-foun
 
 - [Actual joined runs](../../src/render/part.ts) and [the handoff](../../src/window-app/handoff.ts) motivate distinct historical and live drawings. [Shatter](rendering-lessons.md#the-threejs-first-study--shatter--assemble--scramble) tested simultaneous arrival and changing ink. Disposing a previous drawing once deleted buffers still in use by its successor.
 - [Crosswind 0.7.0 at 973863977](README.md#replay-the-retired-station) used its own measured React spans. It did not prove binding an existing React button. [The carriage comparison](https://github.com/promptctl/cc-candybar/blob/9738639776d82f68a712614c7ec78ed38382ca5f/design-docs/motion/architecture.md#f09--what-recomposition-changed) found that even a changed button label moved a pin. Its wake changed tracer flight by less than a pixel. The [sealed tank](https://github.com/promptctl/cc-candybar/blob/9738639776d82f68a712614c7ec78ed38382ca5f/src/motion/liquid.ts) proved feedback, leaving immersion and open water to prove separately.
-- [Two Three views](README.md#cost-of-two-active-views) with the moving lamp, both dampers and 72 launches each took 4.7 ms p95 for JS including submission in a local Chrome run. The resting views scheduled no frames. Compare at the same workload. A callback measurement cannot establish GPU completion or a portable frame budget.
+- [Timing two Three.js views](README.md#cost-of-two-active-views) required a distinct measurement from checking their pixels. The resting views scheduled no frames. Compare at the same workload. A callback measurement cannot establish GPU completion or a portable frame budget.
 
 ## Check the examples
 

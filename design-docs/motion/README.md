@@ -10,6 +10,8 @@
 
 ## Replay the retired station
 
+The [original experiments and observations](https://github.com/promptctl/cc-candybar/blob/9738639776d82f68a712614c7ec78ed38382ca5f/examples/crosswind/README.md#other-interventions) are archived with their code. The live link at the top of that historical page has retired. Use the local replay below.
+
 The last station build was [Crosswind 0.7.0](https://github.com/promptctl/cc-candybar/blob/9738639776d82f68a712614c7ec78ed38382ca5f/examples/crosswind/station.ts). From a clone with that commit, extract it into a temporary directory. The build packs its own library and installs that archive in a separate consumer. Installation may need network access. Open the printed HTML path in a WebGL2 browser. The built example runs offline.
 
 ```sh
@@ -31,12 +33,14 @@ Use **New trial** at full width. Wait for the two layouts to settle. Operate the
 
 | Change | What to look for |
 | --- | --- |
-| Narrow just the panel. Hold A17 during reflow. Change its fill and press Inspect. | Only the wrapping layout moves its target. The grip stays local and the action reads the new value. Double push delivers two impulses in each view. A return during the 180 ms exit reclaims the body. After retirement it starts fresh. |
+| Narrow just the panel. Send A17 and pull diagonally during reflow. While the water moves, change the fill and press the moving A17 label marked Inspect. | Only the wrapping layout moves its target. The rail resists the vertical pull. The grip stays local and the action reads the new value. Double push delivers two impulses in each view. A return during the 180 ms exit reclaims the body. After retirement it starts fresh. |
 | Send A17. Cut the tow in flight, raise the stop or move it out of reach. | A17 coasts after release. A missing collision produces no stop impulse. The [controlled cut](https://github.com/promptctl/cc-candybar/blob/9738639776d82f68a712614c7ec78ed38382ca5f/test/integration/motion-constraints.test.ts) reverses the drive after 0.2 s. |
-| Hold the vane, then bypass it without moving the fans. Move it with both fans off. | Compare the current through the same region. The moving plate leaves a wake even in initially still air. |
+| Hold the vane, then bypass it without moving the fans. Switch to Pivot and drag its tip with both fans off. | Compare the current through the same region. The moving plate leaves a wake even in initially still air. |
 | Replay from rest with Lift fan at 96%. Swap materials and replay the same 36 launch pairs. | The trajectories follow the new material properties. An in-flight batch keeps its original properties. Compare the [gas reaction and open edge](https://github.com/promptctl/cc-candybar/blob/9738639776d82f68a712614c7ec78ed38382ca5f/test/integration/motion-particles.test.ts). |
 | Send at 42% fill, then full. Replace liquid with equal rigid ballast on a free rail. | At full capacity the sealed tank has no free surface. With room for a wave, the shell recoils against the moving liquid centroid. [Ballast removes that motion](https://github.com/promptctl/cc-candybar/blob/9738639776d82f68a712614c7ec78ed38382ca5f/test/integration/motion-liquid.test.ts). This tank could not admit a falling object. |
 | Move the lamp across the held vane. Bypass the vane or enable a side light. | The shadow crosses surfaces. Changing one source leaves the other's contribution. The [pixel probe](https://github.com/promptctl/cc-candybar/blob/9738639776d82f68a712614c7ec78ed38382ca5f/test/browser/motion-light.ts) also checks opposite water slopes. |
+
+On a narrow panel a receiver can leave the lamp beam. A nozzle can also move outside the measured view. Check the offscreen count before comparing the active populations. Launched and visible counts can differ as grains cross the boundary.
 
 ### Free the receiver
 
@@ -48,15 +52,19 @@ Rapier's zero-stiffness spring coupled two moving anchors. With 0.2 and 0.4 kg, 
 
 ### Cost of two active views
 
-[Chrome measurements](https://github.com/promptctl/cc-candybar/blob/9738639776d82f68a712614c7ec78ed38382ca5f/test/browser/crosswind.ts) grouped JavaScript callbacks by display timestamp across both views. Times below are local p95 in milliseconds. Bursts used 72 or 360 tracers per view over 32 display frames. A dash indicates an unmeasured workload.
+The [measurement record](https://github.com/promptctl/cc-candybar/blob/9738639776d82f68a712614c7ec78ed38382ca5f/examples/crosswind/README.md#check-behavior-and-cost-offscreen) lists the workload, per-version timings and presentation split. The [process test](https://github.com/promptctl/cc-candybar/blob/9738639776d82f68a712614c7ec78ed38382ca5f/test/integration/process/crosswind.test.ts) runs the [browser checks](https://github.com/promptctl/cc-candybar/blob/9738639776d82f68a712614c7ec78ed38382ca5f/test/browser/crosswind.ts). In the extracted directory after installing dependencies, run the headless Chrome cases with
 
-| Version and load | First transfer | 72 | 360 |
-| --- | ---: | ---: | ---: |
-| 0.2 · pinned | 1.9 | — | — |
-| 0.3 · coupled air | 1.1 | — | — |
-| 0.4 · tracers | — | 2.2 | 3.8 |
-| 0.5 · water | 1.3 | 3.1 | 5.3 |
-| 0.6 · Three.js | 3.3 | 6.6 | 9.8 |
-| 0.7 · Three.js and moving supports | 4.8 | 4.3 | 5.8 |
+```sh
+pnpm build
+pnpm test:process --runInBand --runTestsByPath test/integration/process/crosswind.test.ts -t Crosswind
+```
 
-At 1100 × 820 the free lamp carrier with both dampers and 72 tracers per view took 4.7 ms including 1.8 ms for presentation calls. The resting station scheduled zero callbacks. These runs exclude later GPU completion and browser compositing. Compare a single intervention on the same build and machine. The [rendering notes](rendering-lessons.md) distinguish submission from visible work.
+The standard test times the DOM path and checks illuminated pixels separately. Linux CI uses software GLES for the latter. The Three.js timings came from separate local runs. Group both views' JavaScript callbacks by display timestamp. Record submission time separately. The 32-frame burst samples used 72 or 360 launches per view.
+
+At 1100 × 820 the first 0.7.0 transfer took 4.8 ms p95, including 1.9 ms of presentation calls. The free lamp carrier with both dampers and 72 launches per view measured 4.7 ms including 1.8 ms for presentation calls. The resting station scheduled zero callbacks. These observations exclude later GPU completion and browser compositing. Compare a single intervention on the same machine. The [rendering notes](rendering-lessons.md) distinguish submission from visible work.
+
+### Checks that caught plausible failures
+
+A visible native panel can have a hidden WebKit document. Check the timer path in [the shared scheduler](../../src/render/animation-scheduler.ts) when animation frames stop. Explicit suspension pauses time. The station bounded catch-up after a stall to 100 ms and counted omitted time as suspended. Verify that a moving payload can keep a still shell awake, both sleep below tolerance and an input or drawing deadline wakes them again.
+
+At UI scale a 3 CSS px gap produced a false contact in the earlier rail study. Check a true hit, a near miss and a removed stop at the same scale. Recheck the [original solver and scheduling assumptions](https://github.com/promptctl/cc-candybar/blob/9738639776d82f68a712614c7ec78ed38382ca5f/design-docs/motion/architecture.md) at the current dimensions before adopting a tolerance.
