@@ -485,8 +485,9 @@ jobs:
     # saved.
     if: needs.mac-apps-key.outputs.found != 'true'
     runs-on: ${{ needs.mac-apps-key.outputs.runner }}
-    # A cold native rebuild reached three minutes before attestation.
-    timeout-minutes: 5
+    # On Intel the checks and process reader alone took 4m30s before the
+    # universal window helper build, signing and attestation started.
+    timeout-minutes: 10
     # The attestation of this build: its signing identity, and where it is
     # kept. npm trusted publishing accepts this identity from any job of this
     # workflow, since the trusted publisher names no environment, so this job
