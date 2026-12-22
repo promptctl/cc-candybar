@@ -21,7 +21,7 @@ import {
   rendererLineOf,
   type RendererLine,
 } from "../../../src/renderer-interface/wire.js";
-import { asWebKit, type Workload } from "./workload.js";
+import { asWebKit, recordedSessions, type Workload } from "./workload.js";
 import { paced, processCpuMs, quantiles } from "./measure.js";
 
 // [LAW:types-are-the-program] Which documents the renderer's opener holds
@@ -61,11 +61,7 @@ const GENERATION = "webkit-terminal-bench";
 const workloadText = fs.readFileSync(values.workload, "utf8");
 const workload = JSON.parse(workloadText) as Workload;
 const [start, ...rest] = workload.turns;
-const ids = sessionsOf(start!);
-function sessionsOf(input: EventInput): string[] {
-  if (input.event.kind !== "start") throw new Error("not a start");
-  return input.event.sessions.map((s) => s.context.sighting.sessionId);
-}
+const ids = recordedSessions(workload);
 const sessionOfTurn = (input: EventInput): string | null => {
   const { event } = input;
   if (event.kind === "context" || event.kind === "request")
@@ -412,10 +408,10 @@ const before = await paced(
   ids,
   warmupS,
   measureS,
-  () => {
+  async () => {
     console.error(`measuring ${measureS}s: ${JSON.stringify(pids)}`);
     return {
-      cpu: cpuMs(),
+      cpu: await cpuMs(),
       driver: process.cpuUsage(),
       at: performance.now(),
     };
@@ -427,7 +423,6 @@ const after = {
   driver: process.cpuUsage(before.driver),
   at: performance.now(),
 };
-const first = await before.cpu;
 finished = true;
 child.kill();
 fs.rmSync(root, { recursive: true });
@@ -437,7 +432,7 @@ const wallS = (after.at - before.at) / 1000;
 const cpuS: Record<string, number> = Object.fromEntries(
   Object.entries(after.cpu).map(([role, ms]) => [
     role,
-    (ms - first[role]!) / 1000,
+    (ms - before.cpu[role]!) / 1000,
   ]),
 );
 const frames = new Map<string, Set<string>>();

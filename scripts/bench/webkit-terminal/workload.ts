@@ -27,6 +27,9 @@ export const RECORDED_CONFIG = {
 
 export const sessionId = (i: number) => `bench-${String(i).padStart(2, "0")}`;
 
+// The terminal every recorded and host-served statusline is drawn for.
+export const RECORDED_TERMINAL = { width: 62, rows: 36 } as const;
+
 // [LAW:one-source-of-truth] What a host said to its renderer for the
 // recorded sessions, read back through the recording's own format.
 export interface Workload {
@@ -36,6 +39,15 @@ export interface Workload {
   readonly rounds: number;
   readonly boot: RendererBoot;
   readonly turns: readonly EventInput[];
+}
+
+// [LAW:one-source-of-truth] The sessions a workload holds, as its opening
+// start names them: the replay and the host's share ask exactly these.
+export function recordedSessions(workload: Workload): string[] {
+  const start = workload.turns[0]!;
+  if (start.event.kind !== "start")
+    throw new Error(`the recording opens with ${start.event.kind}, not start`);
+  return start.event.sessions.map((s) => s.context.sighting.sessionId);
 }
 
 // The recorded config, read by the renderer as choosing WebKit.

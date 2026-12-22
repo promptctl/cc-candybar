@@ -32,14 +32,15 @@ export async function processCpuMs(
 
 // [LAW:one-source-of-truth] The comparison's pace, for the renderer replay
 // and the host alike: one statusline per session per second, the sessions
-// spread evenly over each second. `measuring` takes its readings as the
-// measured window opens, after the warmup, and they are returned once every
-// statusline has resolved.
+// spread evenly over each second. `measuring` takes its readings after the
+// warmup, before the measured window's first statusline is due, and they are
+// returned once every statusline has resolved. A failed reading ends the run
+// there.
 export async function paced<T>(
   ids: readonly string[],
   warmupS: number,
   measureS: number,
-  measuring: () => T,
+  measuring: () => Promise<T>,
   statusline: (session: string, second: number, dueAt: number) => Promise<void>,
 ): Promise<T> {
   const runStart = performance.now() + 100;
@@ -48,10 +49,11 @@ export async function paced<T>(
   for (let second = 0; second < warmupS + measureS; second++)
     for (let i = 0; i < ids.length; i++) {
       const dueAt = runStart + (second + i / ids.length) * 1000;
+      if (second === warmupS && i === 0)
+        readings = { taken: await measuring() };
       await new Promise((wake) =>
         setTimeout(wake, Math.max(0, dueAt - performance.now())),
       );
-      if (second === warmupS && i === 0) readings = { taken: measuring() };
       pending.push(statusline(ids[i]!, second, dueAt));
     }
   await Promise.all(pending);

@@ -156,9 +156,11 @@ export function serveViews(
 
 // Keep only the newest debt per session while the opener is busy, including
 // a cancellation when a newer selection has retired the departure.
-// [LAW:effects-at-boundaries] A change crosses to the opener only for a
-// session the opener listens to (`listeners`): every listener reads the
-// session as it starts, so a change before then has nobody to tell.
+// [LAW:no-ambient-temporal-coupling] A change crosses to the opener only for
+// a session the opener listens to (`listeners`). A listener's first read must
+// be posted after its declaration, which the helper's in-order relay then
+// delivers first, so a change dropped before the declaration arrives is one
+// that read already holds.
 export function changesTo(send: Link, warn: (reason: string) => void) {
   const pending = new Map<string, Change>();
   let watched: ReadonlySet<string> = new Set();

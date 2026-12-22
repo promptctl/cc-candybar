@@ -13,21 +13,27 @@ import { BUNDLE } from "../environment.js";
 import { realBarDaemon, startBar } from "../../lib/drive-bar.js";
 import { shellEnvironment } from "../../lib/shell.js";
 import { paced, processCpuMs, quantiles } from "./measure.js";
-import { RECORDED_CONFIG, sessionId } from "./workload.js";
+import {
+  RECORDED_CONFIG,
+  RECORDED_TERMINAL,
+  recordedSessions,
+  type Workload,
+} from "./workload.js";
 
 const { values } = parseArgs({
   options: {
-    sessions: { type: "string", default: "19" },
+    workload: { type: "string" },
     warmup: { type: "string", default: "60" },
     seconds: { type: "string", default: "20" },
     out: { type: "string" },
   },
 });
+if (!values.workload) throw new Error("--workload names a recorded workload");
 if (!values.out) throw new Error("--out names the report's directory");
 const warmupS = Number(values.warmup);
 const measureS = Number(values.seconds);
-const ids = Array.from({ length: Number(values.sessions) }, (_, i) =>
-  sessionId(i),
+const ids = recordedSessions(
+  JSON.parse(fs.readFileSync(values.workload, "utf8")) as Workload,
 );
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-wt-host-"));
@@ -36,8 +42,7 @@ fs.writeFileSync(config, JSON.stringify(RECORDED_CONFIG));
 let env: NodeJS.ProcessEnv | undefined;
 const bar = await startBar(
   {
-    width: 62,
-    rows: 36,
+    ...RECORDED_TERMINAL,
     config,
     cwd: scratch,
     ssh: false,
@@ -85,10 +90,10 @@ try {
     ids,
     warmupS,
     measureS,
-    () => {
+    async () => {
       console.error(`measuring ${measureS}s: ${JSON.stringify(pids)}`);
       return {
-        cpu: processCpuMs(pids),
+        cpu: await processCpuMs(pids),
         driver: process.cpuUsage(),
         at: performance.now(),
       };
@@ -112,13 +117,12 @@ try {
     driver: process.cpuUsage(before.driver),
     at: performance.now(),
   };
-  const first = await before.cpu;
   const measured = served.filter((s) => s.second >= warmupS);
   const wallS = (after.at - before.at) / 1000;
   const cpuS = Object.fromEntries(
     Object.entries(after.cpu).map(([role, ms]) => [
       role,
-      (ms - first[role]!) / 1000,
+      (ms - before.cpu[role]!) / 1000,
     ]),
   );
   const frames = new Map<string, Set<string>>();

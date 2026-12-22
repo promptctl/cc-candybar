@@ -10,7 +10,12 @@ import { parseArgs } from "node:util";
 import { realBarDaemon, startBar } from "../../lib/drive-bar.js";
 import { shellEnvironment } from "../../lib/shell.js";
 import { BUNDLE } from "../environment.js";
-import { RECORDED_CONFIG, sessionId, type Workload } from "./workload.js";
+import {
+  RECORDED_CONFIG,
+  RECORDED_TERMINAL,
+  sessionId,
+  type Workload,
+} from "./workload.js";
 
 const { values } = parseArgs({
   options: {
@@ -30,8 +35,7 @@ const recording = path.join(scratch, "turns.jsonl");
 let env: NodeJS.ProcessEnv | undefined;
 const bar = await startBar(
   {
-    width: 62,
-    rows: 36,
+    ...RECORDED_TERMINAL,
     config,
     cwd: scratch,
     ssh: false,

@@ -28,7 +28,7 @@ The renderer page settles into one of two garbage-collection regimes and keeps i
 ## The host's share
 
 ```sh
-pnpm exec tsx scripts/bench/webkit-terminal/host.ts --out host-report
+pnpm exec tsx scripts/bench/webkit-terminal/host.ts --workload workload.json --out host-report
 ```
 
-The replay has no host, so `host.ts` asks the same sessions for the same bar from the isolated daemon the workload is recorded from, at the same pace, and reports the daemon's CPU and each process it started. The daemon runs from this checkout's source, so a build's host is measured from that build's checkout.
+The replay has no host, so `host.ts` asks the workload's sessions for the same bar from the isolated daemon the workload is recorded from, at the same pace, and reports the daemon's CPU and each process it started. The daemon runs from this checkout's source, so a build's host is measured from that build's checkout.
