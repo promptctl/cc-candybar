@@ -1,3 +1,9 @@
+## [1.322.0](https://github.com/promptctl/cc-candybar/compare/v1.321.0...v1.322.0) (2026-12-22)
+
+### Features
+
+* **motion:** transfer momentum through fitted controls and moving stops ([#1240](https://github.com/promptctl/cc-candybar/issues/1240)) ([3ae69d2](https://github.com/promptctl/cc-candybar/commit/3ae69d2138ebb4fd75e9b234dd3ea565d12fae2a))
+
 ## [1.321.0](https://github.com/promptctl/cc-candybar/compare/v1.320.0...v1.321.0) (2026-12-22)
 
 ### Features

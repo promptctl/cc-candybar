@@ -1,5 +1,5 @@
 import { centre, click, handClock, key, mouse, nextFrame, send, type Point } from "./runner";
-import type { DisplayClock } from "../../packages/motion/src/index";
+import type { DisplayClock, Piece } from "../../packages/motion/src/index";
 import { drawingValidity } from "../../src/render/frame-validity";
 import type { Clock, Device, Elements, View, World, RichCommit } from "../../packages/motion/src/index";
 import type { RenderOptions } from "@promptctl/rich-js";
@@ -433,6 +433,92 @@ async function grips(device: Device) {
   root.remove();
 }
 
+// [LAW:behavior-not-structure] A tilted corner must clear the row too.
+function edges({ size: [w, h], centre: [, y], angle }: Piece<string>) {
+  const half = (Math.abs(w * Math.sin(angle)) + Math.abs(h * Math.cos(angle))) / 2;
+  return { top: y - half, bottom: y + half };
+}
+
+async function packedRow(device: Device) {
+  const bar = host(), panel = host(600, 168), detail = host(600, 168);
+  panel.className = "release";
+  const strip = row(device, bar);
+  const panelClock = handClock(0);
+  const ui = caller.panel(panel, device, panelClock.clock);
+  for (const { name, world, clock, root, render } of [
+    { name: "RichJS", world: strip.world, clock: strip.clock, root: bar, render: strip.draw },
+    { name: "React", world: ui.world, clock: panelClock, root: panel, render: ui.render },
+  ]) {
+    const actions: string[] = [];
+    const a = job("build", "Build", actions);
+    const b = job("tests", "Tests", actions);
+    const c = job("deploy", "Ship!", actions);
+    const jobs = [a, b, c];
+    world.use(api.grab(a.id), ...jobs.map(({ id }) => api.solid(id, { friction: 0.3, restitution: 0 })));
+    render(jobs);
+    clock.turn(0);
+    const camera = world.view(detail, 1.5);
+    const pose = ({ id }: Job) => part(world, id);
+    // Equal-width labels let each host supply its own three slots.
+    const slots = jobs.map(pose);
+    const at = (slot: Piece<string>) => local(root, slot.centre[0] * 1000, slot.centre[1] * 1000);
+    const first = at(slots[0]!), last = at(slots[2]!);
+    const dx = last.x - first.x;
+    const dy = 2 * slots[0]!.size[1] * 1000;
+    const across = Array.from({ length: 16 }, (_, i) => dx * (i + 1) / 16);
+
+    const push = await hold(clock, first);
+    const pair = (one: string, two: string) => [one, two].sort().join();
+    const impacts = new Set<string>();
+    for (const x of across) {
+      await push.move(x, 0);
+      const { contacts } = frame(world);
+      check(contacts === frame(camera).contacts, name + " cameras disagreed about contact");
+      for (const { a, b, normalImpulse } of contacts)
+        if (normalImpulse > 0) impacts.add(pair(a.key, b.key));
+      check(pose(a).centre[0] < pose(b).centre[0] && pose(b).centre[0] < pose(c).centre[0],
+        name + " pulled straight through a solid neighbor");
+    }
+    check(impacts.has(pair(a.id, b.id)) && impacts.has(pair(b.id, c.id)),
+      name + " did not transmit the push through the row " + [...impacts]);
+    await push.release();
+    settle(clock, name + " after the blocked pull");
+    camera.dispose();
+
+    const pull = await hold(clock, first);
+    const clear = () => edges(pose(a)).top > Math.max(edges(pose(b)).bottom, edges(pose(c)).bottom);
+    for (let step = 1; step <= 8 && !clear(); step++) await pull.move(0, dy * step / 8);
+    check(clear(), name + " could not lift Build clear of the row");
+    const order = [b, c, a];
+    render(order);
+    clock.turn(0);
+    check(clear() && pose(a).centre[0] < pose(b).centre[0], name + " jumped across the row on refit");
+    for (const x of across) {
+      await pull.move(x, dy);
+      check(clear(), name + " crossed without clearance " + JSON.stringify(frame(world).pieces));
+    }
+    settle(clock, name + " at the opening");
+    check(clear() && pose(a).centre[0] > pose(c).centre[0], name + " never passed the last neighbor");
+    await pull.move(dx, 0);
+    await pull.release();
+    settle(clock, name + " after reorder");
+    check(!actions.length, name + " activated a job during a drag");
+    for (const [i, job] of order.entries()) {
+      const point = at(pose(job)), slot = at(slots[i]!);
+      check(Math.hypot(point.x - slot.x, point.y - slot.y) < 0.5,
+        name + " missed the new slot for " + job.id + " " + JSON.stringify(pose(job)));
+    }
+    await click(last);
+    check(actions.join() === a.label, name + " lost the reordered action " + actions);
+    settle(clock, name + " after activation");
+  }
+  ui.dispose();
+  strip.world.dispose();
+  detail.remove();
+  panel.remove();
+  bar.remove();
+}
+
 async function bindingChanges(device: Device) {
   const root = host();
   root.className = "release";
@@ -747,6 +833,7 @@ export async function layouts(device: Device) {
   await joined(device);
   await membership(device);
   await grips(device);
+  await packedRow(device);
   await bindingChanges(device);
   await reflow(device);
 }
