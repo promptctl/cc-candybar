@@ -22,10 +22,9 @@ interface Host<K> {
 }
 
 type Source = Reading<unknown>;
-interface Group<K> {
-  readonly source?: Source;
-  choose(value: unknown): ReadonlyArray<Rule<K>>;
-}
+type Group<K> =
+  | { readonly rules: ReadonlyArray<Rule<K>> }
+  | { readonly source: Source; choose(value: unknown): ReadonlyArray<Rule<K>> };
 
 // Each schema can give the same reading a different unit and domain.
 class Sample {
@@ -147,55 +146,64 @@ export function groups<K>(host: Host<K>): Setup<K> & { dispose(): void } {
       return fresh;
     }
 
+    // [LAW:one-source-of-truth] A selector installed by another selector
+    // joins the same change. Reuse earlier choices only for the exact
+    // sample they saw, so a retry never repeats a callback.
+    const choices = new Map<
+      Group<K>,
+      { sample: Sample; rules: ReadonlyArray<Rule<K>> }
+    >();
+
+    function candidate() {
+      const base = installed;
+      const next = new Map(base);
+      const used = new Map<Source, Subscription>();
+      function take(source: Source) {
+        const current = used.get(source) ?? binding(source);
+        used.set(source, current);
+        return current.sample;
+      }
+      function choose(group: Group<K>) {
+        if ("rules" in group) return group.rules;
+        const sample = take(group.source);
+        const prior = choices.get(group);
+        if (prior) {
+          if (prior.sample !== sample)
+            throw new MotionError("A reading changed during installation");
+          return prior.rules;
+        }
+        const rules = [...group.choose(sample.value)];
+        choices.set(group, { sample, rules });
+        return rules;
+      }
+
+      if ("remove" in change) next.delete(change.remove);
+      if ("add" in change) next.set(change.add, choose(change.add));
+      for (const group of next.keys()) {
+        if ("rules" in group) continue;
+        if ("source" in change && group.source === change.source)
+          next.set(group, choose(group));
+        else take(group.source);
+        if (base !== installed) return;
+      }
+      const claims = resolve(next.values(), (input, path) =>
+        typeof input === "number"
+          ? input
+          : take(input.source).setting(input, path),
+      );
+      return base === installed ? { next, used, claims } : undefined;
+    }
+
     try {
-      const choices = new Map<Group<K>, ReadonlyArray<Rule<K>>>();
-      if ("add" in change) {
-        const group = change.add;
-        const value = group.source && binding(group.source).sample.value;
-        choices.set(group, [...group.choose(value)]);
-      } else if ("source" in change) {
-        for (const group of installed.keys()) {
-          if (group.source !== change.source || !installed.has(group)) continue;
-          choices.set(group, [...group.choose(change.sample.value)]);
-          if (!change.current()) return;
-        }
-      }
-
-      // A newly acquired setting can change another group in subscribe
-      // or get. Resolve against that change, reusing the samples already
-      // taken. Never call selectors twice for one notification.
-      function candidate() {
-        const base = installed;
-        const next = new Map(base);
-        if ("remove" in change) next.delete(change.remove);
-        for (const [group, rules] of choices)
-          if ("add" in change || next.has(group)) next.set(group, rules);
-        const used = new Map<Source, Subscription>();
-        function take(source: Source) {
-          const current = used.get(source) ?? binding(source);
-          used.set(source, current);
-          return current.sample;
-        }
-        for (const group of next.keys()) if (group.source) take(group.source);
-        const claims = resolve(next.values(), (input, path) =>
-          typeof input === "number"
-            ? input
-            : take(input.source).setting(input, path),
-        );
-        return { base, next, used, claims };
-      }
-
-      let result = candidate();
-      open();
-      while (result.base !== installed) {
-        if ("source" in change && !change.current()) return;
+      let result;
+      do {
         result = candidate();
         open();
-      }
-      if ("source" in change && !change.current()) return;
+        if ("source" in change && !change.current()) return;
+      } while (!result);
       const { next, used, claims } = result;
-      // A second getter can change the first before either is installed.
-      // Refuse that stale initial choice rather than publishing it forever.
+      // A staged subscription cannot publish yet. Its notification
+      // invalidates the initial sample even if no group was replaced.
       for (const [source, binding] of acquired)
         if (used.get(source) === binding && !binding.current())
           throw new MotionError("A reading changed during installation");
@@ -230,7 +238,7 @@ export function groups<K>(host: Host<K>): Setup<K> & { dispose(): void } {
 
   return {
     use(...rules) {
-      return install({ choose: () => rules });
+      return install({ rules });
     },
     select<T>(
       source: Reading<T>,

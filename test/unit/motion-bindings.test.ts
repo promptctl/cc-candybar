@@ -268,6 +268,47 @@ test("sampling a new speed preserves a change to an unrelated installation", () 
   expect(w.faults).toEqual([]);
 });
 
+test("a selector installed during a shared change joins that change once", () => {
+  const w = world(), locked = signal(false);
+  const seen: boolean[] = [];
+  let added = false;
+  w.select(locked, on => {
+    seen.push(on);
+    if (on && !added) {
+      added = true;
+      w.select(locked, active => active ? [hold("job")] : [follow("job")]);
+    }
+    return [];
+  });
+  const hits = events<Impulse>();
+  w.use(kick("job", hits));
+  w.fit(100);
+  locked.set(true);
+  hits.emit(impulse(0.001, 0));
+  expect(w.sample(0).job.velocity).toEqual([0, 0]);
+  expect(seen).toEqual([false, true]);
+  locked.set(false);
+  hits.emit(impulse(0.001, 0));
+  expect(w.sample(0).job.velocity[0]).toBeGreaterThan(0);
+  expect(w.faults).toEqual([]);
+});
+
+test("a new selector cannot install an old choice after a shared reading changes", () => {
+  const w = world(), locked = signal(false);
+  w.select(locked, on => on ? [hold("job")] : [follow("job")]);
+  const speed = {
+    subscribe() { return () => {}; },
+    get() { locked.set(true); return 0.5; },
+  };
+  expect(() => w.select(locked, on => on ? [] : [hold("stop", { speed })])).toThrow(/changed during installation/);
+  const hits = events<Impulse>();
+  w.use(hold("stop"), kick("job", hits));
+  w.fit(100);
+  hits.emit(impulse(0.001, 0));
+  expect(w.sample(0).job.velocity).toEqual([0, 0]);
+  expect(w.faults).toEqual([]);
+});
+
 test("a source changed during installation cannot leave a stale claim or a listener", () => {
   const w = world();
   const first = signal(0.2);

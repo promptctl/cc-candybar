@@ -2,8 +2,9 @@ import type { Contact } from "../../packages/motion/src/contract";
 import { Dynamics } from "../../packages/motion/src/dynamics";
 import { rectangle, type Bounds, type MaterialFit } from "../../packages/motion/src/geometry";
 import { ready } from "../../packages/motion/src/ready";
-import { follow, free, grab, hold, material, resolve, solid, type Rule } from "../../packages/motion/src/rules";
+import { follow, free, grab, hold, material, solid, type Rule } from "../../packages/motion/src/rules";
 import { impulse as makeImpulse, point } from "../../packages/motion/src/values";
+import { fixedSettings as resolve } from "../helpers/motion";
 import { atTestEnd } from "../helpers/test-end";
 
 beforeAll(() => {

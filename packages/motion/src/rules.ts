@@ -129,10 +129,7 @@ export interface Claims<K> {
 // An impulse contributes alongside any number of other impulses.
 export function resolve<K>(
   groups: Iterable<ReadonlyArray<Rule<K>>>,
-  read: ReadSetting = (input, path) =>
-    typeof input === "number"
-      ? input
-      : admit(input.schema, input.source.get(), path),
+  read: ReadSetting,
 ): Claims<K> & { kicks: Map<Stream<Impulse>, K[]> } {
   const drives = new Map<K, Drive>();
   const solids = new Map<K, Surface>();
