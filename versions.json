@@ -4,15 +4,22 @@
     {
       "version": "pr-1241",
       "ref": "refs/pull/1241/merge",
-      "sha": "6a8314ca0888a3727a45cc3c444f82a639b9999a",
-      "timestamp": "2026-12-22T11:52:48.377Z",
+      "sha": "f48cadb7a733d7166936716f37a022f95887e776",
+      "timestamp": "2026-12-22T11:56:05.385Z",
       "commits": [
         {
-          "sha": "6a8314ca0888a3727a45cc3c444f82a639b9999a",
+          "sha": "f48cadb7a733d7166936716f37a022f95887e776",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T04:50:53-07:00",
-          "message": "Merge f6290b3f5a7beb100af5e527e5b57b658a7fb5c0 into 2b7eb5198f27ed27d424f85dcb5f457a94da3943\n"
+          "timestamp": "2026-12-22T11:54:39Z",
+          "message": "Merge 198f3d611b5a0ec712dc9c45cb8693b7287ff855 into 2b7eb5198f27ed27d424f85dcb5f457a94da3943\n"
+        },
+        {
+          "sha": "198f3d611b5a0ec712dc9c45cb8693b7287ff855",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T04:54:25-07:00",
+          "message": "fix(client): read a controlling terminal that cannot be opened as an unknown size in both clients\n"
         },
         {
           "sha": "f6290b3f5a7beb100af5e527e5b57b658a7fb5c0",
