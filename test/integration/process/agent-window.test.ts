@@ -37,7 +37,9 @@ const SESSION_ENV = {
   TERM: "xterm-kitty",
   PWD: "/home/me/elsewhere",
   OLDPWD: "/home/me",
-  // A value holding what a shell reads specially, and an empty one.
+  // A value holding what a shell reads specially, an empty one, and a name
+  // that is no shell identifier, which only `env` itself can set.
+  "ccb-not.an_identifier": "kept",
   QUOTED: `it's "$HOME" \`id\` $(id) \\\n;`,
   EMPTY: "",
 };
@@ -117,6 +119,7 @@ test("the launch runs in the session's environment alone, in the project, and th
   expect(env).toEqual({
     PATH: "/usr/bin:/bin",
     CLAUDE_CONFIG_DIR: "/home/me/.claude-work",
+    "ccb-not.an_identifier": "kept",
     QUOTED: SESSION_ENV.QUOTED,
     EMPTY: "",
     PWD: PROJECT,

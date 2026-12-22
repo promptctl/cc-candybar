@@ -316,7 +316,7 @@ test("a session whose environment is far past what one tmux command carries laun
   // Many variables of a kilobyte each, so the whole is about five times what
   // one tmux command message carries while each stays far below the longest
   // single argument a kernel takes. Their values hold every character a shell
-  // reads specially, and one name is no shell identifier.
+  // reads specially.
   const hazards = `'"\\$HOME \`id\` $(id) ; & | * ? ~ # ! %\n\ttab é 🍬`;
   const large: Record<string, string> = Object.fromEntries(
     Array.from({ length: 80 }, (_, i) => [
@@ -325,7 +325,6 @@ test("a session whose environment is far past what one tmux command carries laun
     ]),
   );
   large["CCB_EMPTY"] = "";
-  large["ccb-not.an_identifier"] = "kept";
   large[ENV_RECORD] = record;
   const proof = await proofSession(large);
   const agent = await proof.launch("claude-code");
