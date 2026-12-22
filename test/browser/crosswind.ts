@@ -1,4 +1,5 @@
 import {threeDevice} from "@promptctl/motion/three";
+import {measureDevice} from "./motion-device";
 import {inspect} from "./motion-light";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -259,7 +260,7 @@ async function replay(make:(root:HTMLElement)=>LayoutHost,delay:number) {
 
 // [LAW:behavior-not-structure] Real trusted presses straddle refits.
 // Freeze display time only, so we can release on the exact retiring image.
-async function gestures(make:(root:HTMLElement,output:Output)=>LayoutHost){
+async function gestures(make:(root:HTMLElement,output?:Output)=>LayoutHost,output?:Output){
   const root=document.body.appendChild(document.createElement("div"));
   root.style.cssText="width:420px;height:140px;font:16px/30px monospace;position:fixed;top:0;left:0;background:black";
   const display=handClock();
@@ -267,7 +268,7 @@ async function gestures(make:(root:HTMLElement,output:Output)=>LayoutHost){
   const send=action(()=>{oldCalls++;}),inspect=action(()=>{newCalls++;});
   const reading=value({label:"A17 · 42%",action:send});
   const c=control(reading), order=value([c]);
-  const adapter=make(root,threeDevice());
+  const adapter=make(root,output);
   const view=mount({
     clock:display.clock,
     connect(input){
@@ -328,10 +329,12 @@ async function gestures(make:(root:HTMLElement,output:Output)=>LayoutHost){
     const top=spans[0]!.getBoundingClientRect();
     const bottom=spans[1]!.getBoundingClientRect();
     const gap={x:bottom.left+5,y:top.top+10};
-    const target=root.querySelector<HTMLCanvasElement>("[data-motion-scene]")!;
-    const bounds=target.getBoundingClientRect();
-    const pixel=target.getContext("2d")!.getImageData(gap.x-bounds.x,gap.y-bounds.y,1,1);
-    check(!pixel.data[3],"light or liquid bridged disjoint spans");
+    if(output){
+      const target=root.querySelector<HTMLCanvasElement>("[data-motion-scene]")!;
+      const bounds=target.getBoundingClientRect();
+      const pixel=target.getContext("2d")!.getImageData(gap.x-bounds.x,gap.y-bounds.y,1,1);
+      check(!pixel.data[3],"light or liquid bridged disjoint spans");
+    }
     await click(gap);
     check(newCalls===3,"gap or second span went to the wrong action");
     root.style.height="auto";
@@ -503,6 +506,12 @@ async function litStation(){
   display.turn(42);
   check([strip(),panel()].every((s,i)=>s.innerText.includes("64%") && profile(s).depth>initial[i]!.depth),
     "the lit faces lost their reading or liquid during release");
+  const beforeRefit=strip().getBoundingClientRect();
+  const panelFace=()=>get("#panel [data-motion-scene]") as HTMLCanvasElement;
+  const beforeWidth=panelFace().width;
+  get(".panel-size").style.width="61%";
+  await until("only the lit panel refits",()=>panelFace().width<beforeWidth);
+  check(strip().getBoundingClientRect().x===beforeRefit.x,"refitting one lit view displaced the other");
   get("#panel .sample").focus();
   await key("Enter");
   check(app.last.get().includes("A17 reading · 64%"),"illuminated surface lost the current action");
@@ -513,14 +522,15 @@ async function litStation(){
 async function visit(){
   if(location.search==="?light"){
     await litStation();
-    await gestures(richStrip);
-    await gestures(flexSlots);
+    await gestures(richStrip,threeDevice());
+    await gestures(flexSlots,threeDevice());
     await overlap();
-    return JSON.stringify(inspect(document));
+    return JSON.stringify({...inspect(document),usage:await measureDevice()});
   }
   hiddenHold();
   const measurement=await station();
   for(const make of [richStrip,flexSlots]){
+    await gestures(make);
     const early=await replay(make,0),late=await replay(make,2700);
     check(early.length===late.length && early.every((v,i)=>Math.abs(v-late[i]!)<1e-8),"operator delay changed the launch");
     const normal=await scaled(make,1),half=await scaled(make,.5);

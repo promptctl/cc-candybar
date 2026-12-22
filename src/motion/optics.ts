@@ -27,7 +27,6 @@ function checkSrgb(value: number) {
 }
 
 export function finish(properties: Partial<Finish>): Finish {
-  if (properties === paper) return paper;
   const result = { ...paper, ...properties };
   if (typeof result.castsShadow !== "boolean")
     throw new RangeError("Expected a boolean shadow setting");
@@ -78,17 +77,19 @@ export function lamp(reading: Lamp): Lamp {
       "Expected a lamp above the plane with finite coordinates and nonnegative intensity",
     );
   checkSrgb(reading.color);
-  return reading;
+  return { ...reading, offset: { ...reading.offset }, aim: { ...reading.aim } };
 }
 
 // [LAW:one-source-of-truth] The light samples the completed drawing. There
 // is no second read of a body after the view has sampled its receivers.
 export function emission(
   site: { kind: "fixed"; at: Point } | { kind: "attached"; origin: Control },
-  read: () => Lamp,
+  read: () => Lamp | undefined,
 ): Emitter {
   return (visible) => {
-    const { offset, aim, depth, candela, color } = lamp(read());
+    const current = read();
+    if (!current) return;
+    const { offset, aim, depth, candela, color } = current;
     if (candela === 0) return;
     if (site.kind === "fixed")
       return { at: add(site.at, offset), depth, candela, color, aim };

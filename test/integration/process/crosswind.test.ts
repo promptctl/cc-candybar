@@ -33,7 +33,7 @@ describeChrome("Crosswind",()=>{
   test("both illuminated views agree with the visible ink, water, shadows and active command",async()=>{
     const sample=await visit(true);
     expect(sample.pixels).toEqual([640,255]);
-    console.info("Crosswind · headless Chrome",sample);
+    console.info("Crosswind · headless Chrome",JSON.stringify(sample));
   }, 90000);
 });
 

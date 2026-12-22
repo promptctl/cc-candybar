@@ -31,6 +31,9 @@ function Status({app,view}:{app:Station;view:StationView}) {
   if(status.state==="stale"||status.state==="failed") return <span role="alert">{String(status.cause)}</span>;
   const text=status.state==="current" ? (moving?"In motion":"At rest") : status.state;
   return <div className="reading">
+    {status.state==="current" && status.rejected.length>0 && <span role="alert">
+      {status.rejected.map(issue=>"Rejected "+issue.kind+" setting · "+String(issue.cause)).join(" · ")}
+    </span>}
     {airborne>0 && <output className="airborne">{airborne} airborne</output>}
     {missed>0 && <output className="missed">{missed} launched offscreen</output>}
     {!!outside && <output className="outlet">{outside} fan{outside>1?"s":""} out of range</output>}

@@ -1,6 +1,11 @@
 import { displayWake } from "../render/animation-scheduler.js";
 import { frameDeadline } from "../render/frame-deadline.js";
-import { bind, type Active, type Behavior } from "./behavior.js";
+import {
+  bind,
+  type Active,
+  type Behavior,
+  type RejectedInput,
+} from "./behavior.js";
 import type {
   Drawing,
   Hand,
@@ -18,7 +23,7 @@ import {
   observations,
   source,
 } from "./inputs.js";
-import { finish, type Emitter, type Beam } from "./optics.js";
+import type { Beam } from "./optics.js";
 import type { Fit, Point } from "./geometry.js";
 import { Mechanics, type Part, initialize } from "./rigid.js";
 import { metres } from "./geometry.js";
@@ -39,7 +44,11 @@ type Unavailable =
 // fit. A stale display can keep simulating, but it cannot paint or act on
 // that fit. An unrecoverable solver failure releases the world.
 type Live =
-  | { world: Mechanics; status: { state: "current" }; fit: Fit }
+  | {
+      world: Mechanics;
+      status: { state: "current"; rejected: readonly RejectedInput[] };
+      fit: Fit;
+    }
   | { world: Mechanics; status: Unavailable };
 type Phase = { status: { state: "pending" } | End } | Live;
 export type Status = Phase["status"];
@@ -63,7 +72,7 @@ export interface View {
 
 interface Binding extends Attachment {
   recipe: Behavior;
-  readonly emit: Emitter | undefined;
+  readonly active: Active | undefined;
   activate(world: Mechanics): void;
   deactivate(): void;
 }
@@ -96,7 +105,7 @@ function pictureOf(world: Mechanics) {
       control,
       {
         content: part.content,
-        finish: finish(part.material),
+        finish: part.finish,
         slot: part.slot,
         pose,
         aperture: part.aperture,
@@ -216,11 +225,11 @@ export function mount(
   function redraw() {
     repaint = true;
   }
-  function change(apply: Dispose | undefined, wake = disturb) {
+  function change(apply: Dispose, wake = disturb) {
     const current = phase();
     if ("world" in current)
       turn(current.world, (at) => {
-        apply?.();
+        apply();
         wake(current.world, at);
       });
   }
@@ -258,7 +267,7 @@ export function mount(
     return grip;
   }
 
-  // [LAW:no-silent-failure] An input or display fault revokes gestures.
+  // [LAW:no-silent-failure] Untrusted geometry or a failed draw revokes gestures.
   // Give a new failure one display tick. A failed retry needs a new cause.
   function withdraw(world: Mechanics, status: Unavailable) {
     lifecycle.set({ world, status });
@@ -269,17 +278,18 @@ export function mount(
   function publish(world: Mechanics, fit: Fit, retry: boolean) {
     repaint = false;
     const fields = world.air.snapshot();
-    let poses: ReadonlyMap<Control, Pose>;
-    try {
-      // [LAW:no-silent-failure] Optical inputs belong to presentation.
-      // A rejected live value can be corrected on the same moving body.
-      const picture = pictureOf(world);
-      poses = picture.poses;
-      const lights: Beam[] = [];
-      for (const binding of bindings) {
-        const beam = binding.emit?.(picture.drawings);
+    const picture = pictureOf(world);
+    const lights: Beam[] = [];
+    const rejected: RejectedInput[] = [];
+    for (const { active } of bindings) {
+      if (active?.kind === "light") {
+        const beam = active.emit(picture.drawings);
         if (beam) lights.push(beam);
       }
+      if (active && "rejected" in active && active.rejected)
+        rejected.push(active.rejected);
+    }
+    try {
       presenter.present({
         drawings: picture.drawings,
         lights,
@@ -292,14 +302,20 @@ export function mount(
       return;
     }
     const current = phase();
-    // Readiness changes once. Subsequent layouts publish through frame.
-    if ("fit" in current) current.fit = fit;
-    else lifecycle.set({ world, status: { state: "current" }, fit });
+    // [LAW:no-silent-failure] Rejected settings are visible even while
+    // the last accepted properties keep the current picture interactive.
+    if (
+      "fit" in current &&
+      current.status.rejected.length === rejected.length &&
+      rejected.every((issue, i) => issue === current.status.rejected[i])
+    )
+      current.fit = fit;
+    else lifecycle.set({ world, status: { state: "current", rejected }, fit });
     frame.set({
       seconds: world.seconds,
       suspendedSeconds: timeline.suspendedSeconds,
       awake: timeline.awake,
-      pose: (c) => poses.get(c),
+      pose: (c) => picture.poses.get(c),
       air: (key) => fields.get(key),
     });
   }
@@ -393,15 +409,15 @@ export function mount(
     // [LAW:one-source-of-truth] Record the command after catch-up on the
     // simulation clock. A pending view has yet to take its first step.
     const request = recipe.affects === "motion" ? disturb : redraw;
-    const edit = (apply?: Dispose) => change(apply, request);
+    const edit = (apply: Dispose) => change(apply, request);
     let requestedAt = 0;
     const handle: Binding = {
       get requestedAt() {
         return requestedAt;
       },
       recipe,
-      get emit() {
-        return active?.kind === "contribution" ? active.emit : undefined;
+      get active() {
+        return active;
       },
       state: participation.read,
       activate(world) {

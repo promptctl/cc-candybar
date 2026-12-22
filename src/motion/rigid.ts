@@ -52,7 +52,7 @@ export class Part {
   private boxes: Box[] = [];
   private solidCount = 0;
   draggable = 0;
-  material: Partial<Finish> = paper;
+  finish: Finish = paper;
   // [LAW:types-are-the-program] An exit always has a visible image and
   // time left. A hidden member keeps its body but has no such image.
   private placement: "visible" | "hidden" | { remaining: number } = "visible";

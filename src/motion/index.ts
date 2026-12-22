@@ -23,7 +23,7 @@ export {
   surface,
   light,
 } from "./behavior.js";
-export type { Behavior, Impulse } from "./behavior.js";
+export type { Behavior, Impulse, RejectedInput } from "./behavior.js";
 export type { Lamp, Finish, Beam } from "./optics.js";
 export type { Output } from "./dom.js";
 export type { LayoutHost, Pose, Sample } from "./host.js";

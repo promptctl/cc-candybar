@@ -26,12 +26,11 @@ import type { Part } from "./rigid.js";
 // [LAW:locality-or-seam] Behavior construction names placements. Only the
 // mount can resolve a recipe to live bodies and its own dated inputs.
 export const bind = Symbol("bind");
-type Change = (apply?: () => void) => void;
+type Change = (apply: () => void) => void;
 type Fields = Pick<Atmosphere, "flow" | "expose" | "emitter">;
 type Installation = [sites: readonly Part[], change: Change, air: Fields];
 interface Subscription {
   kind: "contribution";
-  emit?: Emitter;
   stop: Dispose;
 }
 interface Assignment {
@@ -39,22 +38,39 @@ interface Assignment {
   stop: Dispose;
   refresh(): boolean;
 }
-export type Active = Subscription | Assignment;
+export interface RejectedInput {
+  readonly kind: "surface" | "light";
+  readonly cause: unknown;
+}
+interface Settings {
+  readonly rejected: RejectedInput | undefined;
+  stop: Dispose;
+}
+type Receiver = Settings & { kind: "surface" };
+type SourceLight = Settings & { kind: "light"; emit: Emitter };
+export type Active = Subscription | Assignment | Receiver | SourceLight;
 
-// [LAW:types-are-the-program] The recipe and its live binding have the
-// same role. A writer must refresh the reserved property at every refit.
-interface Recipe<T extends Active> {
-  readonly kind: T["kind"];
-  readonly affects: "motion" | "picture";
-  readonly controls: readonly Control[];
+// [LAW:types-are-the-program] Ownership and wakeup answer different
+// questions. A source contributes to the picture. Only a physical
+// assignment has to refresh its load when the layout changes.
+interface Recipe<K extends "motion" | "picture", T extends Active> {
+  readonly affects: K;
   [bind](...args: Installation): T;
 }
-interface Writer extends Recipe<Assignment> {
+interface Writer {
+  readonly kind: "writer";
   readonly controls: readonly [Control];
   readonly property: symbol;
   clear(site: Part): void;
 }
-export type Behavior = Recipe<Subscription> | Writer;
+interface Contribution {
+  readonly kind: "contribution";
+  readonly controls: readonly Control[];
+}
+export type Behavior =
+  | (Writer & (Recipe<"motion", Assignment> | Recipe<"picture", Receiver>))
+  | (Contribution &
+      (Recipe<"motion", Subscription> | Recipe<"picture", SourceLight>));
 
 function contribution(
   controls: readonly Control[],
@@ -71,15 +87,14 @@ function contribution(
 function writer<T>(
   control: Control,
   property: symbol,
-  affects: Writer["affects"],
   input: Input<T>,
   install: (site: Part) => (read: T) => boolean,
   clear: (site: Part) => void,
-): Writer {
+): Behavior {
   const values = source(input);
   return {
     kind: "writer",
-    affects,
+    affects: "motion",
     controls: [control],
     property,
     clear,
@@ -118,7 +133,6 @@ export function liquid(
   return writer(
     part,
     fillLevel,
-    "motion",
     typeof fill === "number" ? fraction(fill) : fill,
     (site) => {
       const supply = site.carry(full);
@@ -187,40 +201,94 @@ function originOf(origin: Control | Point) {
     : { controls: [], kind: "fixed" as const, at: position(origin) };
 }
 
+// [LAW:parse-dont-validate] A bad edit changes only the report, never
+// the accepted property. Each view reads on admission and notification.
+// Constant setup errors go to the author at recipe construction.
+function settings<T, V>(
+  kind: RejectedInput["kind"],
+  input: Input<T>,
+  parse: (value: T) => V,
+) {
+  if (!isSource(input)) {
+    const fixed = parse(input);
+    return (_: Change, accept: (v: V) => void): Settings => {
+      accept(fixed);
+      return { rejected: undefined, stop: () => {} };
+    };
+  }
+  return (change: Change, accept: (v: V) => void): Settings => {
+    let rejected: Settings["rejected"];
+    const read = () => {
+      let value: V;
+      try {
+        value = parse(input.get());
+      } catch (cause) {
+        rejected = { kind, cause };
+        return;
+      }
+      accept(value);
+      rejected = undefined;
+    };
+    const stop = input.subscribe(() => change(read));
+    read();
+    return {
+      get rejected() {
+        return rejected;
+      },
+      stop,
+    };
+  };
+}
+
 // [LAW:composability] One surface supplies optical properties. Any
 // number of independently attached lights can illuminate it.
 export function surface(
   part: Control,
   material: Input<Partial<Finish>>,
 ): Behavior {
-  return writer(
-    part,
-    finishProperty,
-    "picture",
-    isSource(material) ? material : finish(material),
-    (site) => (value) => {
-      if (site.material === value) return false;
-      site.material = value;
-      return true;
+  const watch = settings("surface", material, finish);
+  return {
+    kind: "writer",
+    affects: "picture",
+    controls: [part],
+    property: finishProperty,
+    clear(site) {
+      site.finish = paper;
     },
-    (site) => {
-      site.material = paper;
+    [bind](sites, change) {
+      const reading = watch(change, (next) => {
+        sites[0]!.finish = next;
+      });
+      return {
+        kind: "surface",
+        get rejected() {
+          return reading.rejected;
+        },
+        stop: reading.stop,
+      };
     },
-  );
+  };
 }
 
 export function light(origin: Control | Point, input: Input<Lamp>): Behavior {
   const site = originOf(origin);
-  const settings = isSource(input) ? input : source(lamp(input));
+  const watch = settings("light", input, lamp);
   return {
     kind: "contribution",
     affects: "picture",
     controls: site.controls,
     [bind](_, change) {
+      let current: Lamp | undefined;
+      const reading = watch(change, (next) => {
+        current = next;
+      });
       return {
-        kind: "contribution",
-        emit: emission(site, () => settings.get()),
-        stop: settings.subscribe(() => change()),
+        kind: "light",
+        get rejected() {
+          return reading.rejected;
+        },
+        stop: reading.stop,
+        emit: emission(site, () => current),
       };
     },
   };
