@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1242",
+      "ref": "refs/pull/1242/merge",
+      "sha": "66c0eed079a23c04cee24d306cbccb0640b674d2",
+      "timestamp": "2026-12-22T12:04:27.803Z",
+      "commits": [
+        {
+          "sha": "66c0eed079a23c04cee24d306cbccb0640b674d2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T12:02:43Z",
+          "message": "Merge 916ca7d101ce286e52f5d09deb0c387ec275defa into 2b7eb5198f27ed27d424f85dcb5f457a94da3943\n"
+        },
+        {
+          "sha": "916ca7d101ce286e52f5d09deb0c387ec275defa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T05:02:30-07:00",
+          "message": "fix(daemon): finish accepted client frames and renderer receipts before takeover\n\nWarm named renderers too. Keep a prepared WebKit renderer available until all its sessions have returned, and use their current environment on the first draw.\n"
+        },
+        {
+          "sha": "e94978e01ac2cace3cf3a70597e3335eb137fed6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T04:56:08-07:00",
+          "message": "test(daemon): apply required formatting to the session store suite\n"
+        },
+        {
+          "sha": "d0f51a491b2355bceba217d8e3d2a321b619b664",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T04:55:50-07:00",
+          "message": "fix(daemon): keep statusline polls responsive during upgrades\n\nPrepare active views on the installed build while the existing owner handles polls. Move the socket once the renderers and private measurements are ready. Release the successor after the final session writes and recheck those files on the first input.\n\nRefs candybar-upgrade-polls-utah.ity\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1240",
       "ref": "refs/pull/1240/merge",
       "sha": "9012ebc885e9b6972dcbbbcad1021489f524e24c",
@@ -69,35 +105,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T03:59:10-07:00",
           "message": "test(motion): measure solved contacts at bar and panel scale\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1242",
-      "ref": "refs/pull/1242/merge",
-      "sha": "5b736051795245b5bdcf2720bb8c5648e4c1b134",
-      "timestamp": "2026-12-22T11:59:17.881Z",
-      "commits": [
-        {
-          "sha": "5b736051795245b5bdcf2720bb8c5648e4c1b134",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T04:56:23-07:00",
-          "message": "Merge e94978e01ac2cace3cf3a70597e3335eb137fed6 into 2b7eb5198f27ed27d424f85dcb5f457a94da3943\n"
-        },
-        {
-          "sha": "e94978e01ac2cace3cf3a70597e3335eb137fed6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T04:56:08-07:00",
-          "message": "test(daemon): apply required formatting to the session store suite\n"
-        },
-        {
-          "sha": "d0f51a491b2355bceba217d8e3d2a321b619b664",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T04:55:50-07:00",
-          "message": "fix(daemon): keep statusline polls responsive during upgrades\n\nPrepare active views on the installed build while the existing owner handles polls. Move the socket once the renderers and private measurements are ready. Release the successor after the final session writes and recheck those files on the first input.\n\nRefs candybar-upgrade-polls-utah.ity\n"
         }
       ]
     },
