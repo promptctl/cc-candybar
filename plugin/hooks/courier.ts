@@ -5,10 +5,17 @@
 
 import { CLAIM_RENEW_MS, claims, type Observation } from "./observation";
 
+// The host's HTTP answer, as `$.http.fetch` resolves it for any status.
+export interface Answer {
+  readonly ok: boolean;
+  readonly status: number;
+  readonly text: string;
+}
+
 export interface Ports {
-  // Resolves once the host has answered, whatever it answered; rejects when
-  // no answer came (no host, a reset, Claude Code's 30 s abort).
-  readonly post: (observation: Observation) => Promise<void>;
+  // Resolves with the host's answer, whatever it answered; rejects when no
+  // answer came (no host, a reset, Claude Code's 30 s abort).
+  readonly post: (observation: Observation) => Promise<Answer>;
   readonly sleep: (ms: number) => Promise<void>;
   // [LAW:no-silent-failure] What went wrong in a send, said where the
   // instance can say it: a report that found no host, or a throw.
@@ -51,9 +58,19 @@ export class Courier {
     if (report !== null) this.report(report);
   }
 
+  // [LAW:single-enforcer] What delivered means: the host took the observation
+  // or answered it. A refusal (the host closing, a request it could not read)
+  // delivered nothing, and is treated as finding no host.
+  private deliver(observation: Observation): Promise<void> {
+    return this.ports.post(observation).then((answer) => {
+      if (!answer.ok)
+        throw new Error(`host refused (${answer.status}): ${answer.text}`);
+    });
+  }
+
   private report(observation: Observation): void {
     this.undelivered = null;
-    this.ports.post(observation).catch((error: unknown) => {
+    this.deliver(observation).catch((error: unknown) => {
       if (this.newest === observation) this.undelivered = observation;
       this.ports.failed(error);
     });
@@ -63,9 +80,10 @@ export class Courier {
     const mine = ++this.attempt;
     const live = (): boolean =>
       this.attempt === mine && this.newest === observation;
-    this.ports.post(observation).then(
-      // The host ended the live claim itself (it refused it): renewing would
-      // be refused the same way, so the claim rests until the next change.
+    this.deliver(observation).then(
+      // The host ended the live claim itself (a newer copy or seq stands):
+      // renewing would be ended the same way, so the claim rests until the
+      // next change.
       () => {
         if (live()) this.attempt += 1;
       },

@@ -1,10 +1,11 @@
 // [LAW:parse-dont-validate] The one reading of what a Claude Code instance
 // sent: untrusted JSON in, the plugin's own Observation type out, or why not.
 
-import type {
-  Focus,
-  Observation,
-  Said,
+import {
+  FOCUSES,
+  type Focus,
+  type Observation,
+  type Said,
 } from "../../plugin/hooks/observation.js";
 
 export type ParsedObservation =
@@ -17,11 +18,9 @@ export type ParsedObservation =
     }
   | { readonly ok: false; readonly problem: string };
 
-const FOCUS: ReadonlySet<string> = new Set<Focus>([
-  "unknown",
-  "focused",
-  "blurred",
-]);
+// [LAW:one-source-of-truth] The plugin's own list, so a focus it can send is
+// one this host reads.
+const FOCUS: ReadonlySet<string> = new Set(FOCUSES);
 // A copy id and a conversation id are short tokens; past this, the sender is
 // not the plugin.
 const MAX_TOKEN = 256;

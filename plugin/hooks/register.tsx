@@ -39,8 +39,7 @@ async function start($: Dollar): Promise<Started | null> {
           socketPath: socket,
           headers: { "content-type": "application/json" },
           body: JSON.stringify(observation),
-        })
-        .then(() => undefined),
+        }),
     sleep: (ms) => $.clock.sleep(ms),
     failed: (error) =>
       $.ui.log(`cc-candybar: focus observer: ${String(error)}`, {

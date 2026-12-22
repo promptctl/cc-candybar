@@ -29,34 +29,49 @@ export const NO_SOCKET_LINK: SocketLink = { place: () => {} };
 
 export function socketLink(socket: string, log: DaemonLogger): SocketLink {
   // Placed once per HOME per daemon life: the link outlives the daemon, and
-  // the socket it points at is the same for every daemon of this user.
+  // the socket it points at is the same for every daemon of this user. A HOME
+  // joins only once its link is right, so a placement that failed is tried
+  // again by the HOME's next request, at the cost of one readlink.
   const placed = new Set<string>();
+  // [LAW:no-silent-failure] Each HOME's last failure, said once, so a
+  // placement that keeps failing is in the log without a line every tick.
+  const failed = new Map<string, string>();
+  const warn = (home: string, message: string): void => {
+    if (failed.get(home) === message) return;
+    failed.set(home, message);
+    log("warn", message);
+  };
   return {
     place(env) {
       const home = env.HOME;
       if (env.CC_CANDYBAR_SOCKET || !home || !path.isAbsolute(home)) return;
       if (placed.has(home)) return;
-      placed.add(home);
       const link = path.join(home, SOCKET_LINK_UNDER_HOME);
-      if (Buffer.byteLength(link) > MAX_SOCKET_PATH) {
-        log(
-          "warn",
+      if (Buffer.byteLength(link) > MAX_SOCKET_PATH)
+        return warn(
+          home,
           `claude socket link ${JSON.stringify(link)} is past ${MAX_SOCKET_PATH} bytes, so the cc-candybar plugin cannot connect through it`,
         );
-        return;
-      }
       try {
-        if (readLink(link) === socket) return;
-        fs.mkdirSync(path.dirname(link), { recursive: true });
-        // Replaced whole by a rename, so a plugin never meets a missing link.
-        const next = `${link}.${process.pid}.tmp`;
-        fs.rmSync(next, { force: true });
-        fs.symlinkSync(socket, next);
-        fs.renameSync(next, link);
-        log("info", `claude socket link ${link} -> ${socket}`);
+        if (readLink(link) !== socket) {
+          fs.mkdirSync(path.dirname(link), { recursive: true });
+          // Replaced whole by a rename, so a plugin never meets a missing link.
+          const next = `${link}.${process.pid}.tmp`;
+          fs.rmSync(next, { force: true });
+          fs.symlinkSync(socket, next);
+          try {
+            fs.renameSync(next, link);
+          } catch (e) {
+            fs.rmSync(next, { force: true });
+            throw e;
+          }
+          log("info", `claude socket link ${link} -> ${socket}`);
+        }
+        placed.add(home);
+        failed.delete(home);
       } catch (e) {
-        log(
-          "warn",
+        warn(
+          home,
           `claude socket link ${link} not placed: ${(e as Error).message}`,
         );
       }

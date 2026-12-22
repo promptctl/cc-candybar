@@ -24,7 +24,8 @@ export const socketOf = (env: {
 // reports nothing, so `true` is `focused` only once the instance has seen a
 // `false`; until then, and while the person has collapsed the band the
 // observer draws in, it is `unknown`.
-export type Focus = "unknown" | "focused" | "blurred";
+export const FOCUSES = ["unknown", "focused", "blurred"] as const;
+export type Focus = (typeof FOCUSES)[number];
 
 // [LAW:types-are-the-program] An instance is present, with its focus and the
 // conversation it shows (null before Claude Code has named one), or it has

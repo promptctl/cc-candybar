@@ -3,7 +3,7 @@
 // of the cc-candybar plugin (plugin/hooks), driven by sights in the order
 // Claude Code 2.1.332 delivers them.
 
-import { Courier, retryWait } from "../../plugin/hooks/courier";
+import { Courier, retryWait, type Answer } from "../../plugin/hooks/courier";
 import {
   CLAIM_RENEW_MS,
   socketOf,
@@ -123,12 +123,13 @@ function deferred<T>() {
 }
 
 function harness() {
-  const posts: { o: Observation; d: ReturnType<typeof deferred<void>> }[] = [];
+  const posts: { o: Observation; d: ReturnType<typeof deferred<Answer>> }[] =
+    [];
   const sleeps: { ms: number; d: ReturnType<typeof deferred<void>> }[] = [];
   const failures: unknown[] = [];
   const courier = new Courier({
     post: (o) => {
-      const d = deferred<void>();
+      const d = deferred<Answer>();
       posts.push({ o, d });
       return d.promise;
     },
@@ -154,6 +155,11 @@ const observation = (seq: number, focus: "focused" | "blurred") =>
     seq,
     said: { kind: "present", focus, conversation: "c" },
   }) as const;
+
+// What the host answers an observation it took, and one it refused because
+// it is closing.
+const TAKEN: Answer = { ok: true, status: 200, text: '{"ok":true}' };
+const CLOSING: Answer = { ok: false, status: 500, text: '{"ok":false}' };
 
 describe("the courier", () => {
   it("sends a report once and holds nothing", async () => {
@@ -181,10 +187,21 @@ describe("the courier", () => {
     await flush();
     courier.again();
     expect(posts.map((p) => p.o)).toEqual([report, report]);
-    posts[1]!.d.resolve();
+    posts[1]!.d.resolve(TAKEN);
     await flush();
     courier.again();
     expect(posts).toHaveLength(2);
+  });
+
+  it("sends a report the host refused again at the next sight", async () => {
+    const { courier, posts, failures } = harness();
+    const report = observation(1, "blurred");
+    courier.send(report);
+    posts[0]!.d.resolve(CLOSING);
+    await flush();
+    expect(failures).toEqual([expect.objectContaining({ message: expect.stringContaining("500") })]);
+    courier.again();
+    expect(posts.map((p) => p.o)).toEqual([report, report]);
   });
 
   it("sends only the newest observation again", async () => {
@@ -207,7 +224,7 @@ describe("the courier", () => {
     expect(posts.map((p) => p.o)).toEqual([claim, claim]);
     // The host ends the renewed request when the renewal arrives; that answer
     // stops nothing.
-    posts[0]!.d.resolve();
+    posts[0]!.d.resolve(TAKEN);
     await flush();
     sleeps[1]!.d.resolve();
     await flush();
@@ -243,6 +260,18 @@ describe("the courier", () => {
     expect(retryWait(30)).toBe(30_000);
   });
 
+  it("retries a claim the host refused, as one that found no host", async () => {
+    const { courier, posts, sleeps } = harness();
+    const claim = observation(1, "focused");
+    courier.send(claim);
+    posts[0]!.d.resolve(CLOSING);
+    await flush();
+    expect(sleeps.map((s) => s.ms)).toEqual([CLAIM_RENEW_MS, retryWait(0)]);
+    sleeps[1]!.d.resolve();
+    await flush();
+    expect(posts.map((p) => p.o)).toEqual([claim, claim]);
+  });
+
   it("drops a pending retry once the instance blurs", async () => {
     const { courier, posts, sleeps } = harness();
     courier.send(observation(1, "focused"));
@@ -257,7 +286,7 @@ describe("the courier", () => {
   it("rests a claim the host answered while it was live", async () => {
     const { courier, posts, sleeps } = harness();
     courier.send(observation(1, "focused"));
-    posts[0]!.d.resolve();
+    posts[0]!.d.resolve(TAKEN);
     await flush();
     sleeps[0]!.d.resolve();
     await flush();

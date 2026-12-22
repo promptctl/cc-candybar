@@ -75,11 +75,17 @@ describe("the plugin's socket link", () => {
     ]);
   });
 
-  it("says why when the link's place holds something else", () => {
+  it("says once why the link's place holds something else, and places it once that is gone", () => {
     fs.mkdirSync(path.dirname(linked()));
     fs.writeFileSync(linked(), "a file");
-    link().place({ HOME: home });
+    const placing = link();
+    placing.place({ HOME: home });
+    placing.place({ HOME: home });
     expect(lines).toEqual([expect.stringContaining("not placed")]);
     expect(fs.readFileSync(linked(), "utf8")).toBe("a file");
+    fs.rmSync(linked());
+    placing.place({ HOME: home });
+    expect(fs.readlinkSync(linked())).toBe(socket);
+    expect(fs.readdirSync(path.dirname(linked()))).toEqual(["socket"]);
   });
 });
