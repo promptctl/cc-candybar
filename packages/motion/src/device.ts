@@ -1,12 +1,6 @@
 import { WebGLRenderer } from "three";
-import {
-  deviceBrand,
-  MotionError,
-  failure,
-  runAll,
-  type Device,
-  type Report,
-} from "./contract.js";
+import { MotionError, failure, runAll } from "./contract.js";
+import { deviceBrand, type Device, type Report } from "./browser.js";
 
 interface Client {
   lost(error: MotionError): void;

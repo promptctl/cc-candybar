@@ -1,0 +1,377 @@
+import type { Device, Frame, Report, RichCommit, Stop, Vec, World } from "../../packages/motion/src/index";
+import { frame } from "./motion-layout";
+import { handClock } from "./runner";
+
+declare const caller: Pick<typeof import("@promptctl/rich-js"), "RichText" | "FlexStrip" | "ColorDepth"> & {
+  api: typeof import("../../packages/motion/src/index");
+  observable: typeof import("mobx").observable;
+  runInAction: typeof import("mobx").runInAction;
+  observe: typeof import("../../packages/motion/src/mobx").observe;
+  jobFeed(settings: { notify: boolean }): { complete(): void; connect(world: World<"job">): Stop };
+};
+const { api, observable, observe, runInAction, RichText, FlexStrip, ColorDepth } = caller;
+const { motion, events, rich, follow, kick, material, signal } = api;
+
+function check(ok: unknown, message: string): asserts ok {
+  if (!ok) throw Error(message);
+}
+function near(actual: number, expected: number, why: string, epsilon = 1e-6) {
+  check(Math.abs(actual - expected) < epsilon, why + " expected " + expected + ", got " + actual);
+}
+function panel(width = 360) {
+  const root = document.body.appendChild(document.createElement("div"));
+  root.style.cssText = "position:relative;width:" + width + "px;height:120px";
+  return root;
+}
+function job(label: string, revision: number, cellWidth = 12): RichCommit<"job"> {
+  const content = new RichText(label, {
+    style: revision === 1 ? "#ffffff on #153080" : "#ffffff on #109343",
+    end: "",
+  });
+  const fit = FlexStrip.fit([{ key: "job" as const, content }], {
+    maxWidth: 50,
+    colorSystem: ColorDepth.TRUECOLOR,
+  });
+  return {
+    state: "ready",
+    selection: "jobs",
+    revision,
+    fit,
+    geometry: { cellPx: [cellWidth, 24], originPx: [20, 16] },
+    action: () => null,
+  };
+}
+function momentum(image: Frame<"job">) {
+  return image.pieces.reduce((sum, p) => sum + p.velocity[0] * p.mass, 0);
+}
+
+function broadcasts(device: Device) {
+  const settings = observable({ notify: true, count: 1 });
+  const feed = caller.jobFeed(settings);
+  function mount(width: number, cellWidth: number) {
+    const root = panel(width);
+    const display = handClock(0);
+    const readings: number[] = [];
+    const fits = observe(() => {
+      const value = settings.count;
+      readings.push(value);
+      return job("Build " + value, value, cellWidth);
+    });
+    const world = motion(rich(root, fits, display.clock), device, (w) =>
+      w.use(follow("job"), material("job", { density: 1, cuts: [0.25] })),
+    );
+    display.turn(0);
+    const stop = feed.connect(world);
+    const shown: Frame<"job">[] = [];
+    const off = world.presentation.subscribe(() => {
+      const current = world.presentation.get();
+      if (current.state === "current") shown.push(current.frame);
+    });
+    return {
+      root,
+      world,
+      display,
+      shown,
+      stop,
+      readings,
+      close() {
+        off();
+        world.dispose();
+        stop();
+        root.remove();
+      },
+    };
+  }
+  const strip = mount(480, 10),
+    dashboard = mount(960, 18);
+  const detail = panel(900);
+  const camera = strip.world.view(detail, 2);
+  runInAction(() => {
+    settings.count = 2;
+    feed.complete();
+    settings.count = 3;
+    feed.complete();
+  });
+  const late = mount(320, 10);
+  for (const host of [strip, dashboard]) {
+    check(host.display.pending() === 1, "Expected one display wake");
+    host.display.turn(0);
+    check(
+      host.shown.length === 1 && host.shown[0]!.revision === 3 && host.readings.join() === "1,3",
+      "Intermediate or repeated label arrived " + host.readings + " frames " + host.shown.length,
+    );
+    const image = frame(host.world);
+    near(momentum(image), 0.002, "A transaction lost or multiplied a push", 1e-8);
+    near(image.pieces[0]!.velocity[0], image.pieces[1]!.velocity[0], "Cuts changed the push");
+    const target = host.root.querySelector("canvas")!;
+    const pixel = target.getContext("2d")!.getImageData(21, 17, 1, 1).data;
+    check(pixel[1]! > pixel[2]!, "The accepted label still shows the old ink");
+  }
+  check(!late.display.pending() && momentum(frame(late.world)) === 0, "Replayed a previous push");
+  const sample = frame(strip.world);
+  camera.zoom(1.5);
+  check(frame(camera).pieces === sample.pieces && frame(strip.world) === sample, "A camera advanced its world");
+  strip.stop();
+  feed.complete();
+  strip.display.turn(0);
+  dashboard.display.turn(0);
+  late.display.turn(0);
+  near(momentum(frame(strip.world)), 0.002, "Detached listener still ran", 1e-8);
+  near(momentum(frame(dashboard.world)), 0.003, "Detaching a peer cancelled the surviving listener", 1e-8);
+  near(momentum(frame(late.world)), 0.001, "Late listener missed a new input", 1e-8);
+  runInAction(() => {
+    settings.notify = false;
+  });
+  feed.complete();
+  dashboard.display.turn(0);
+  near(momentum(frame(dashboard.world)), 0.003, "The selected group stayed active", 1e-8);
+  dashboard.display.turn(30);
+  strip.display.turn(15);
+  check(
+    frame(camera).pieces === frame(strip.world).pieces &&
+      frame(camera).simulatedSeconds < frame(dashboard.world).simulatedSeconds,
+    "Cameras and layouts lost separate time ownership",
+  );
+  camera.dispose();
+  detail.remove();
+  strip.close();
+  dashboard.close();
+  late.close();
+  runInAction(() => {
+    settings.count++;
+    settings.notify = true;
+  });
+  feed.complete();
+  check(
+    [strip, dashboard, late].every((h) => !h.display.pending() && h.readings.at(-1) === 3),
+    "Disposed host still observes changes",
+  );
+}
+
+function release(device: Device, reports: Report[]) {
+  const root = panel();
+  const display = handClock(0);
+  const commits = signal(job("Upload", 1));
+  const world = motion(rich(root, commits, display.clock), device, () => {});
+  const turn = (ms = 0) => {
+    display.turn(ms);
+    return frame(world);
+  };
+  turn();
+  const drive = signal(true);
+  world.select(drive, (on) => (on ? [follow("job")] : []));
+  const first = events<Vec>(),
+    second = events<Vec>();
+  const selection = signal(false);
+  world.select(selection, (swap) => (swap ? [kick("job", second), follow("job")] : [kick("job", first)]));
+  selection.set(true);
+  check(
+    reports.some(
+      (r) => r.kind === "fault" && r.source === selection && r.error.message.includes("Duplicate follow"),
+    ),
+    "Conflict did not identify its source",
+  );
+  first.emit([0.001, 0]);
+  second.emit([0.002, 0]);
+  near(momentum(turn()), 0.001, "Conflict leaked or replaced a kick", 1e-8);
+  world.impulse("job", [0.75, 0.1], [0.0001, 0]);
+  turn(12);
+  drive.set(false);
+  // Releasing splits a tick at 12 ms. A paint at 37 ms only sees the
+  // completed solver boundary at 4/120 s. The rest is still pending.
+  const released = turn();
+  const after = turn(25);
+  near(released.simulatedSeconds, 0.012, "Release missed the date of the input");
+  near(after.simulatedSeconds, 4 / 120, "Sampling moved the tick boundary");
+  const loose = released.pieces[0]!;
+  const falling = after.pieces[0]!;
+  check(Math.abs(loose.spin) > 0.01, "Off-centre strike did not rotate");
+  near(falling.spin, loose.spin, "Drive still damps spin");
+  near(falling.velocity[0], loose.velocity[0], "Drive still damps travel");
+  near(
+    falling.velocity[1] - loose.velocity[1],
+    9.81 * (after.simulatedSeconds - released.simulatedSeconds),
+    "Drive still supports the body",
+  );
+  const old = momentum(frame(world));
+  first.emit([0.001, 0]);
+  near(momentum(turn()), old + 0.001, "Drive release revoked the kick", 1e-8);
+  commits.set(job("Upload now", 2));
+  near(momentum(turn()), old + 0.001, "Released body lost momentum on resize", 1e-8);
+  drive.set(true);
+  for (let i = 0; i < 25 && display.pending(); i++) turn(60);
+  check(!display.pending(), "Reattached control never settled");
+  near(frame(world).pieces[0]!.centre[0], 0.08, "Reattached at the former layout");
+  const sample = frame(world);
+  turn(10000);
+  check(frame(world) === sample, "Idle world kept painting");
+  first.emit([0.001, 0]);
+  near(turn().simulatedSeconds, sample.simulatedSeconds, "Idle time moved the new impulse");
+  world.dispose();
+  root.remove();
+}
+
+function sharedDate(device: Device) {
+  const root = panel(),
+    display = handClock(0);
+  let now = 0,
+    stride = 0;
+  const clock = { ...display.clock, performance: { now: () => (now += stride) } };
+  const commits = signal(job("Upload", 1));
+  const input = events<Vec>();
+  let detach: Stop;
+  // Register the observer before either rule. Its edits affect only the
+  // next occurrence, even when that occurrence is nested.
+  input.listen((value) => {
+    if (value[0] === 0.001) {
+      // Changing registrations is a different command, hold the clock
+      // while detaching and advance it for each read during emission.
+      stride = 0;
+      detach();
+      stride = 12;
+      input.emit([0.0005, 0]);
+    }
+  });
+  const world = motion(rich(root, commits, clock), device, (w) => w.use(follow("job")));
+  display.turn(0);
+  detach = world.use(kick("job", input));
+  world.use(kick("job", input));
+  stride = 12;
+  input.emit([0.001, 0]);
+  stride = 0;
+  display.turn(0);
+  const image = frame(world);
+  // First occurrence at 12 ms kicks twice. At 24 ms the surviving
+  // listener kicks once. Three separate dates would yield 24 ms of travel.
+  near(image.simulatedSeconds, 0.012, "One broadcast got separate dates");
+  const control = panel(),
+    ref = handClock(0);
+  const compare = motion(rich(control, commits, ref.clock), device, (w) => w.use(follow("job")));
+  ref.turn(0);
+  compare.impulse("job", [0.5, 0.5], [0.002, 0]);
+  ref.turn(12);
+  compare.impulse("job", [0.5, 0.5], [0.0005, 0]);
+  ref.turn(0);
+  near(momentum(image), momentum(frame(compare)), "Reentrant delivery changed listeners or dates", 1e-8);
+  compare.dispose();
+  control.remove();
+  world.dispose();
+  root.remove();
+}
+
+function retainedMaterial(device: Device) {
+  const root = panel(),
+    display = handClock(0),
+    commits = signal(job("Upload", 1));
+  let release: Stop = () => {};
+  const world = motion(rich(root, commits, display.clock), device, (w) => {
+    release = w.use(material("job", { density: 2, cuts: [0.5] }));
+    w.use(follow("job"));
+  });
+  display.turn(0);
+  world.impulse("job", [0.25, 0.5], [0.001, 0]);
+  display.turn(25);
+  release();
+  let error: unknown;
+  try {
+    world.use(material("job", { density: 1, cuts: [] }));
+  } catch (cause) {
+    error = cause;
+  }
+  check(error instanceof api.MotionError, "Live material was redefined");
+  const before = frame(world);
+  commits.set(job("Upload now", 2));
+  display.turn(0);
+  const after = frame(world);
+  check(after.pieces.length === 2, "Removing an admission rule erased a cut");
+  near(after.pieces[0]!.mass, 2 * 0.06 * 0.024, "Resolved the wrong density", 1e-8);
+  near(momentum(after), momentum(before), "Resizing a detached material changed momentum", 1e-8);
+  world.dispose();
+  root.remove();
+}
+
+function intervals(device: Device, reports: Report[]) {
+  function flight(frames: number[]) {
+    const root = panel(),
+      display = handClock(0);
+    const commits = signal(job("Upload", 1));
+    const pushes = events<Vec>();
+    const world = motion(rich(root, commits, display.clock), device, (w) =>
+      w.use(follow("job"), kick("job", pushes)),
+    );
+    function turn(ms: number) {
+      display.turn(ms);
+      return frame(world);
+    }
+    turn(0);
+    pushes.emit([0.00075, 0]);
+    turn(7);
+    commits.set(job("Upload job", 2));
+    for (const ms of frames) turn(ms);
+    const image = frame(world);
+    world.dispose();
+    root.remove();
+    return image;
+  }
+  const a = flight([50]),
+    b = flight([12, 16, 22]);
+  check(JSON.stringify(a.pieces) === JSON.stringify(b.pieces), "Paint intervals changed the path");
+  near(a.simulatedSeconds, b.simulatedSeconds, "Paint intervals changed solver time");
+
+  const root = panel(),
+    display = handClock(0);
+  const inputs = events<Vec>(),
+    waiting = signal<RichCommit<"job">>({ state: "pending" });
+  const world = motion(rich(root, waiting, display.clock), device, (w) =>
+    w.use(follow("job"), kick("job", inputs)),
+  );
+  inputs.emit([0.01, 0]);
+  check(
+    reports.some((r) => r.kind === "skipped" && r.source === inputs && r.revision === null),
+    "Waiting event disappeared without a trace",
+  );
+  waiting.set(job("Audit", 1));
+  function turn(ms: number) {
+    display.turn(ms);
+    return frame(world);
+  }
+  turn(0);
+  world.batch(() => {
+    inputs.emit([0.0003, 0]);
+    world.batch(() => inputs.emit([0.0003, 0]));
+  });
+  const half = 1000 / 240;
+  const first = turn(half);
+  near(momentum(first), 0.0006, "Waiting event replayed", 1e-8);
+  const resume = world.suspend(),
+    again = world.suspend();
+  turn(300);
+  inputs.emit([0.002, 0]);
+  resume();
+  resume();
+  turn(200);
+  check(frame(world) === first && !display.pending(), "Suspension still paints");
+  check(
+    reports.some((r) => r.kind === "skipped" && r.source === inputs && r.revision === 1),
+    "Suspended input vanished",
+  );
+  again();
+  check(display.pending() === 1, "Resumption needs one wake");
+  const resumed = turn(0);
+  near(resumed.omittedSeconds, 0.5, "Suspension charged the wrong gap");
+  check(JSON.stringify(first.pieces) === JSON.stringify(resumed.pieces), "Suspended physics advanced");
+  const stalled = turn(1000);
+  near(stalled.omittedSeconds, 1.4, "Stall omitted the wrong time");
+  near(stalled.simulatedSeconds, 0.1, "Stall exceeded its catch-up budget");
+  near(turn(half).simulatedSeconds, 13 / 120, "Stall or pause dropped a half tick");
+  world.dispose();
+  root.remove();
+}
+
+export function behaviors(device: Device, reports: Report[]) {
+  broadcasts(device);
+  release(device, reports);
+  intervals(device, reports);
+  sharedDate(device);
+  retainedMaterial(device);
+}

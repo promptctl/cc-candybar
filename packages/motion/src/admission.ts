@@ -34,6 +34,7 @@ interface Receiver<K> {
 export function bind<K>(
   commits: Reading<LayoutCommit<K>>,
   receiver: Receiver<K>,
+  install: () => void,
 ) {
   let offered = -1;
   let closed = false;
@@ -128,8 +129,11 @@ export function bind<K>(
     });
   }
 
+  // [LAW:one-source-of-truth] Acquire the layout before setup so rollback
+  // owns its refs too. Only the final reading can admit initial material.
+  let ready = false;
   const stop = commits.subscribe(() => {
-    if (closed) return;
+    if (closed || !ready) return;
     let commit;
     try {
       commit = commits.get();
@@ -141,8 +145,11 @@ export function bind<K>(
     admit(commit);
   });
   try {
+    install();
+    ready = true;
     admit(commits.get());
   } catch (cause) {
+    closed = true;
     runAll([
       stop,
       () => {

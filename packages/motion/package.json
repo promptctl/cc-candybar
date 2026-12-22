@@ -8,6 +8,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./mobx": {
+      "types": "./dist/mobx.d.ts",
+      "default": "./dist/mobx.js"
     }
   },
   "types": "./dist/index.d.ts",
@@ -17,7 +21,11 @@
     "prepack": "pnpm run build"
   },
   "peerDependencies": {
-    "@promptctl/rich-js": "^0.37.0"
+    "@promptctl/rich-js": "^0.37.0",
+    "mobx": "^7.0.3"
+  },
+  "peerDependenciesMeta": {
+    "mobx": { "optional": true }
   },
   "dependencies": {
     "@dimforge/rapier2d-compat": "0.21.0",
@@ -26,6 +34,7 @@
   "devDependencies": {
     "@promptctl/rich-js": "^0.37.0",
     "@types/three": "0.187.0",
+    "mobx": "^7.0.6",
     "typescript": "^5.0.0"
   }
 }
