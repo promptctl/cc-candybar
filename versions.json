@@ -4,15 +4,22 @@
     {
       "version": "pr-1236",
       "ref": "refs/pull/1236/merge",
-      "sha": "8e4336fc32c65fd9db3e782ff8b1712483a8e0e0",
-      "timestamp": "2026-12-22T08:15:20.120Z",
+      "sha": "079bec140a8bbe06c658b08a7edb379e3ed722a5",
+      "timestamp": "2026-12-22T08:33:38.485Z",
       "commits": [
         {
-          "sha": "8e4336fc32c65fd9db3e782ff8b1712483a8e0e0",
+          "sha": "079bec140a8bbe06c658b08a7edb379e3ed722a5",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T08:13:20Z",
-          "message": "Merge cfb50a2a9f3495f6ee35c66dff02154b2b0a9c44 into a25cdafd261ef630a472c5bd5852c150a9d38be1\n"
+          "timestamp": "2026-12-22T08:31:52Z",
+          "message": "Merge 18d57f1ecc8db482be9d83e01ca6b4ca12b5ade2 into a25cdafd261ef630a472c5bd5852c150a9d38be1\n"
+        },
+        {
+          "sha": "18d57f1ecc8db482be9d83e01ca6b4ca12b5ade2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T01:31:34-07:00",
+          "message": "fix(motion): keep clipped membership distinct from measured material\n"
         },
         {
           "sha": "cfb50a2a9f3495f6ee35c66dff02154b2b0a9c44",
