@@ -8,6 +8,7 @@ import {
 } from "@dimforge/rapier2d-compat";
 import {
   MotionError,
+  type Contact,
   type MemberState,
   type Piece,
   type Vec,
@@ -25,7 +26,7 @@ import {
 } from "./geometry.js";
 import { Grips, type Grip } from "./grip.js";
 import type { Claims, Drive } from "./rules.js";
-import { Solids, type Solid } from "./solids.js";
+import { Solids, type SavedSolid, type Solid } from "./solids.js";
 import {
   defaultMaterial,
   type ControlPoint,
@@ -63,26 +64,54 @@ function pointPx([u, v]: Vec, [w, h]: Vec): Vec {
   return [u * w, v * h];
 }
 
+interface Pin {
+  goal: Vector;
+  remaining: number;
+}
+
+function copyPin(pin: Pin | undefined) {
+  return pin && { goal: { ...pin.goal }, remaining: pin.remaining };
+}
+
+interface SavedPortion {
+  readonly handle: number;
+  readonly shape: Cut;
+  readonly pin: Pin | undefined;
+  readonly solid: SavedSolid | undefined;
+}
+
 class Portion {
   private readonly body: RigidBody;
+  private shape: Cut;
   readonly grips: Grips;
   private pivot: Vec = [0, 0];
   private goal = { x: 0, y: 0 };
   private size: Vec = [0, 0];
   private radius = 0;
   private solid?: Solid;
-  private pin?: { goal: Vector; remaining: number };
+  private pin?: Pin;
   constructor(
     private readonly solver: Solver,
     origin: RigidBody,
     bounds: Bounds,
-    private shape: Cut,
     private readonly density: MaterialProperties["density"],
-    drive: Drive | undefined,
+    initial: SavedPortion | { shape: Cut; drive: Drive | undefined },
   ) {
-    const desc = drive ? RigidBodyDesc.dynamic() : RigidBodyDesc.fixed();
-    this.body = solver.createRigidBody(desc);
+    this.shape = initial.shape;
+    this.body =
+      "handle" in initial
+        ? solver.getRigidBody(initial.handle)
+        : solver.createRigidBody(
+            initial.drive ? RigidBodyDesc.dynamic() : RigidBodyDesc.fixed(),
+          );
     this.grips = new Grips(solver, this.body, origin);
+    if ("handle" in initial) {
+      this.pin = copyPin(initial.pin);
+      this.measure(bounds);
+      this.target(bounds);
+      return;
+    }
+    const { shape, drive } = initial;
     try {
       this.geometry(bounds, shape);
       this.target(bounds);
@@ -93,6 +122,17 @@ class Portion {
       this.retire();
       throw error;
     }
+  }
+
+  capture(): SavedPortion {
+    if (this.grips.held)
+      throw new MotionError("Cannot capture a body under an active grip");
+    return {
+      handle: this.body.handle,
+      shape: this.shape,
+      pin: copyPin(this.pin),
+      solid: this.solid?.capture(),
+    };
   }
 
   private geometry(bounds: Bounds, shape: Cut) {
@@ -116,6 +156,11 @@ class Portion {
     }
     body.recomputeMassPropertiesFromColliders();
     this.shape = shape;
+    this.measure(bounds);
+  }
+
+  private measure(bounds: Bounds) {
+    const { body, shape } = this;
     const [w, h] = bounds.sizePx,
       [a, b] = shape.interval;
     this.size = [((b - a) * w) / pixelsPerMetre, h / pixelsPerMetre];
@@ -164,8 +209,13 @@ class Portion {
     this.solver.removeRigidBody(this.body);
   }
 
-  expose<K>(solids: Solids<K>, key: K, bounds: Bounds, surface?: Surface) {
-    if (this.solid && surface) {
+  expose<K>(
+    solids: Solids<K>,
+    key: K,
+    bounds: Bounds,
+    surface?: Surface | SavedSolid,
+  ) {
+    if (this.solid && surface && !("handle" in surface)) {
       this.solid.update(surface);
       return;
     }
@@ -392,27 +442,31 @@ class Portion {
 
 // [LAW:types-are-the-program] A key can precede its first measurement.
 // Only measured material can coast. Only the coasting state has a deadline.
-interface Material<S extends Bounds> {
+interface Material<S extends Bounds, P = Portion> {
   readonly properties: MaterialProperties;
   readonly sheet: S;
-  readonly portions: Portion[];
+  readonly portions: P[];
 }
-type Attached<S extends Bounds> = Material<S> & {
+type Attached<S extends Bounds, P = Portion> = Material<S, P> & {
   readonly status: "fitted" | "clipped";
 };
-type Entry<S extends Bounds> =
+type Entry<S extends Bounds, P = Portion> =
   | { readonly status: "unmeasured" }
-  | Attached<S>
-  | (Material<S> & {
+  | Attached<S, P>
+  | (Material<S, P> & {
       readonly status: "retiring";
       readonly expires: number;
-      readonly from: Attached<S>["status"];
+      readonly from: Attached<S, P>["status"];
     });
 
+export interface Snapshot<K, S extends Bounds = Bounds> {
+  readonly open: (now?: number) => Dynamics<K, S>;
+}
+
 export class Dynamics<K, S extends Bounds = Bounds> {
-  private readonly solver = new Solver({ x: 0, y: gravity });
-  private readonly solids = new Solids<K>(this.solver);
-  private readonly origin = this.solver.createRigidBody(RigidBodyDesc.fixed());
+  private readonly solver: Solver;
+  private readonly solids: Solids<K>;
+  private readonly origin: RigidBody;
   private entries = new Map<K, Entry<S>>();
   private lastMs = 0;
   private remainder = 0;
@@ -428,17 +482,74 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   };
   private pauses = 0;
 
+  constructor(saved?: {
+    bytes: Uint8Array;
+    origin: number;
+    pending: ReadonlyArray<Contact<K>>;
+  }) {
+    this.solver = saved
+      ? Solver.restoreSnapshot(saved.bytes)
+      : new Solver({ x: 0, y: gravity });
+    this.solids = new Solids<K>(this.solver, saved?.pending);
+    this.origin = saved
+      ? this.solver.getRigidBody(saved.origin)
+      : this.solver.createRigidBody(RigidBodyDesc.fixed());
+  }
+
+  capture(): Snapshot<K, S> {
+    // [LAW:decomposition] Rapier saves the interacting bodies and their
+    // constraints. Keep only values and handles to reconnect Motion to them.
+    const entries = new Map<K, Entry<S, SavedPortion>>();
+    for (const [key, entry] of this.entries)
+      entries.set(
+        key,
+        entry.status === "unmeasured"
+          ? entry
+          : {
+              ...entry,
+              portions: entry.portions.map((p) => p.capture()),
+            },
+      );
+    const saved = {
+      bytes: this.solver.takeSnapshot(),
+      origin: this.origin.handle,
+      pending: this.solids.contacts.capture(),
+    };
+    const { drives, grabs, materials, solids } = this.claims;
+    const { lastMs, remainder, untilTick, simulated, omitted, pauses } = this;
+    return Object.freeze({
+      open(now = lastMs) {
+        const next = new Dynamics<K, S>(saved);
+        try {
+          next.claims = { drives, grabs, materials, solids };
+          next.lastMs = now;
+          next.remainder = remainder;
+          next.untilTick = untilTick;
+          next.simulated = simulated;
+          next.omitted = omitted;
+          next.pauses = pauses;
+          for (const [key, entry] of entries)
+            next.reconnect(key, entry, now - lastMs);
+          return next;
+        } catch (error) {
+          next.dispose();
+          throw error;
+        }
+      },
+    });
+  }
+
   get suspended() {
     return this.pauses > 0;
   }
 
   pause(now: number) {
-    this.advance(now);
+    this.elapse(now);
     this.pauses++;
   }
 
   resume(now: number) {
-    this.advance(now);
+    this.elapse(now);
     this.pauses--;
   }
 
@@ -540,7 +651,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
   // [LAW:no-ambient-temporal-coupling] Each input advances the old forces to
   // the host's current tick before the solver changes its material or goal.
-  private advance(nowMs: number) {
+  elapse(nowMs: number) {
     const elapsed = (nowMs - this.lastMs) / 1000;
     this.lastMs = nowMs;
     if (this.moving) {
@@ -604,7 +715,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   }
 
   private change(now: number) {
-    this.advance(now);
+    this.elapse(now);
     this.beforeChange();
   }
 
@@ -617,31 +728,47 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     this.untilTick = dt;
   }
 
-  private install(key: K, material: Material<S>) {
+  private reconnect(key: K, saved: Entry<S, SavedPortion>, offset: number) {
+    if (saved.status === "unmeasured") {
+      this.entries.set(key, saved);
+      return;
+    }
+    // [LAW:no-ambient-temporal-coupling] A stored instant does not
+    // consume any of a coasting support's remaining lifetime.
+    const entry =
+      saved.status === "retiring"
+        ? { ...saved, portions: [], expires: saved.expires + offset }
+        : { ...saved, portions: [] };
+    this.entries.set(key, entry);
+    this.install(key, entry, saved.portions);
+  }
+
+  private install(key: K, material: Material<S>, saved?: SavedPortion[]) {
     const { cuts, density } = material.properties;
-    for (const part of cut(material.sheet, cuts)) {
+    const initial =
+      saved ??
+      cut(material.sheet, cuts).map((shape) => ({
+        shape,
+        drive: this.claims.drives.get(key),
+        solid: this.claims.solids.get(key),
+      }));
+    for (const part of initial) {
       const portion = new Portion(
         this.solver,
         this.origin,
         material.sheet,
-        part,
         density,
-        this.claims.drives.get(key),
+        part,
       );
       material.portions.push(portion);
-      portion.expose(
-        this.solids,
-        key,
-        material.sheet,
-        this.claims.solids.get(key),
-      );
+      portion.expose(this.solids, key, material.sheet, part.solid);
     }
   }
 
   // [LAW:no-ambient-temporal-coupling] Build the next set before changing
   // any forces. Split once at a physical change, never for the ink alone.
   fit(now: number, fit: MaterialFit<K, S> | Retired) {
-    this.advance(now);
+    this.elapse(now);
     if (fit.kind !== "refit") {
       this.beforeChange();
       this.discard();
@@ -778,7 +905,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   }
 
   sample(now: number) {
-    this.advance(now);
+    this.elapse(now);
     const pieces: Array<Piece<K>> = [];
     const materials: Array<MaterialSample<K, S>> = [];
     const members: Array<MemberState<K>> = [];

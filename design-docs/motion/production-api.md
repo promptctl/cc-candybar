@@ -95,7 +95,9 @@ Inserting or reordering moves targets. Resizing updates fitted coverage and targ
 
 ## Undo a collision
 
-**P05c proposal for discussion.** Build is pinned beside Tests. Release Build with a push. It hits Tests. Later, the operator moves the stop and the host wraps the row. Undoing the release keeps the new layout.
+Build is pinned beside Tests. Release Build with a push. It hits Tests. Later, the operator moves the stop and the host wraps the row. Undoing the release keeps the new layout.
+
+The [installed example](../../packages/motion/README.md#undo-a-collision) exercises the first working slice against a moving stop. It supports atomic replacement and strikes with stable subscriptions, replay of later pushes and refits, and exact restore against matching geometry. The broader examples below also describe the intended API for continued development, including independent forks.
 
 | Caller intent | Call | Result |
 | --- | --- | --- |
@@ -432,7 +434,7 @@ type Presentation =
 // [LAW:types-are-the-program] Cleaning up a binding, editing it and replaying
 // a committed edit require different capabilities.
 declare const installation: unique symbol, operation: unique symbol, receipt: unique symbol
-type Installation<K> = Stop & { readonly [installation]: K }
+type Installation<K> = Stop & { readonly [installation]: (key: K) => void }
 type Operation<K> = { readonly [operation]: K }
 type Edit = { readonly [receipt]: true }
 declare function replace<K>(group: Installation<K>, ...rules: Rule<NoInfer<K>>[]): Operation<K>

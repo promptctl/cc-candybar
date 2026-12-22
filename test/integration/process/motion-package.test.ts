@@ -37,6 +37,7 @@ function installConsumer(site: string) {
   for (const [file, heading] of [
     ["feed", "Connect live inputs"],
     ["row", "Push through a row of jobs"],
+    ["undo", "Undo a collision"],
     ["stop", "Change a moving stop’s speed"],
   ] as const) {
     const source = example.split("## " + heading + "\n")[1]!.split("```ts\n")[1]!.split("```")[0]!;
@@ -122,6 +123,7 @@ function installConsumer(site: string) {
     export * as api from "@promptctl/motion";
     export { jobFeed } from "./feed";
     export { movingStop } from "./stop";
+    export { pinJob } from "./undo";
     export { observe, observable };
     export { runInAction } from "mobx";
     export { RichText, FlexStrip, ColorDepth, SEPARATOR_STYLES, DEFAULT_TERMINAL_THEME } from "@promptctl/rich-js";

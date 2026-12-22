@@ -13,6 +13,7 @@ import { fitted, type Layout, type Sheet } from "./layout.js";
 import type { Setup } from "./rules.js";
 import type { Device, World } from "./browser.js";
 import { groups } from "./groups.js";
+import { history } from "./history.js";
 import { timeline } from "./time.js";
 import { requireStrike } from "./values.js";
 import type { PickGrip } from "./surface.js";
@@ -85,11 +86,15 @@ export function motion<K extends string>(
 
   function accept(fit: Fit<K>) {
     try {
-      update((now) => dynamics.fit(now, fit));
+      update((now) => {
+        dynamics.fit(now, fit);
+        changes.fit(now, fit);
+      });
     } catch (cause) {
       // A solver failure can leave partially installed material. A host
       // rejection before installation leaves the previous supports intact.
       dynamics.discard();
+      changes.reset();
       reject(fit.revision, failure("Cannot apply this fit", cause));
       return;
     }
@@ -131,7 +136,11 @@ export function motion<K extends string>(
     const id = ++sample;
     let completed: Sample<K>;
     try {
-      const { materials, observation } = update((now) => dynamics.sample(now));
+      const { materials, observation } = update((now) => {
+        const result = dynamics.sample(now);
+        changes.sample(now);
+        return result;
+      });
       completed = {
         fit,
         materials,
@@ -192,7 +201,10 @@ export function motion<K extends string>(
         return grip.valid;
       },
       move(target) {
-        if (update((now) => grip.move(now, target))) wake();
+        if (update((now) => grip.move(now, target))) {
+          changes.reset();
+          wake();
+        }
       },
       release(reason) {
         if (session.state === "disposed" || !grip.valid) return;
@@ -255,6 +267,7 @@ export function motion<K extends string>(
     apply(claims) {
       open();
       const changed = update((now) => dynamics.configure(now, claims));
+      changes.reset();
       for (const view of views) view.recheckGrip();
       return changed;
     },
@@ -276,7 +289,18 @@ export function motion<K extends string>(
       try {
         const missed = suspended
           ? keys
-          : update((now) => dynamics.push(now, keys, impulse));
+          : update((now) => {
+              const skipped = dynamics.push(now, keys, impulse);
+              if (skipped.length !== keys.length)
+                changes.delivered(
+                  now,
+                  skipped.length
+                    ? keys.filter((key) => !skipped.includes(key))
+                    : keys,
+                  impulse,
+                );
+              return skipped;
+            });
         return () => {
           if (missed.length < keys.length) wake();
           for (const key of missed)
@@ -294,6 +318,33 @@ export function motion<K extends string>(
       }
     },
   });
+
+  const changes = history<K>(
+    {
+      update,
+      live: () => dynamics,
+      layout() {
+        const { fit } = active();
+        if (dynamics.suspended || fit.kind === "retired")
+          throw new MotionError("Physical edits require a live layout");
+        return fit;
+      },
+      publish(next, rules) {
+        const { fit } = active();
+        const previous = dynamics;
+        behaviors.adopt(rules);
+        dynamics = next;
+        // [LAW:one-source-of-truth] No camera can repaint a sample from
+        // the abandoned solver or finish an action pressed on that sample.
+        session = { state: "active", fit };
+        previous.dispose();
+        publish((view) => view.cancelPress());
+        publish((view) => view.pending(fit));
+        wake();
+      },
+    },
+    behaviors,
+  );
 
   const release = device.acquire({
     lost: stale,
@@ -321,6 +372,7 @@ export function motion<K extends string>(
       runAll(all.map((view) => () => view.dispose()));
     });
     cleanup.push(behaviors.dispose);
+    cleanup.push(changes.dispose);
     cleanup.push(
       bind(
         layout[fitted],
@@ -339,6 +391,7 @@ export function motion<K extends string>(
     throw failure("Cannot mount motion", cause);
   }
   return {
+    ...changes.editor,
     presentation: main.presentation,
     view: attach,
     use: behaviors.use,
@@ -350,6 +403,7 @@ export function motion<K extends string>(
     suspend() {
       open();
       update((now) => dynamics.pause(now));
+      changes.reset();
       loop.cancel();
       for (const view of views) view.cancelPress();
       let held = true;
@@ -365,7 +419,10 @@ export function motion<K extends string>(
       if (dynamics.suspended)
         throw new MotionError("Motion world is suspended");
       requireStrike(point, impulse);
-      update((now) => dynamics.kick(now, key, point, impulse));
+      update((now) => {
+        dynamics.kick(now, key, point, impulse);
+        changes.direct(now, key, point, impulse);
+      });
       wake();
     },
     retry,

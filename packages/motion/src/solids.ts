@@ -9,11 +9,19 @@ import {
   type World,
 } from "@dimforge/rapier2d-compat";
 import { Contacts, type ContactSite } from "./contacts.js";
+import type { Contact } from "./contract.js";
 import { coordinates, type Bounds, type Cut } from "./geometry.js";
 import type { Grips } from "./grip.js";
 import type { Surface } from "./values.js";
 
+export interface SavedSolid {
+  readonly handle: number;
+  readonly retuned: boolean;
+  readonly vertices: readonly Vector[] | undefined;
+}
+
 export interface Solid {
+  capture(): SavedSolid;
   update(properties: Surface): void;
   wakeNeighbors(): void;
   remove(): void;
@@ -192,12 +200,15 @@ export class Solids<K> {
   private readonly retuned = new Set<Collider>();
   readonly contacts: Contacts<K>;
 
-  constructor(private readonly solver: World) {
+  constructor(
+    private readonly solver: World,
+    pending?: ReadonlyArray<Contact<K>>,
+  ) {
     // Rapier's default tolerances are for metre-scale objects. Here an
     // ordinary 80 px control spans 0.08 m. Do not solve predicted contacts.
     solver.lengthUnit = 0.08;
     solver.integrationParameters.normalizedPredictionDistance = 0;
-    this.contacts = new Contacts(solver);
+    this.contacts = new Contacts(solver, pending);
   }
 
   add(
@@ -207,18 +218,29 @@ export class Solids<K> {
     bounds: Bounds,
     radius: number,
     grips: Grips,
-    properties: Surface,
+    properties: Surface | SavedSolid,
   ): Solid {
-    const { desc, vertices } = footprint(cut, bounds);
     const { solver, sites, retuned } = this;
-    const collider = solver.createCollider(
-      desc
-        .setDensity(0)
-        .setFriction(properties.friction)
-        .setRestitution(properties.restitution)
-        .setActiveEvents(ActiveEvents.CONTACT_FORCE_EVENTS),
-      body,
-    );
+    // [LAW:one-source-of-truth] Reattach the existing collider in place.
+    // Replacing it would discard its current contact manifolds.
+    let collider: Collider;
+    let vertices: Site<K>["vertices"];
+    if ("handle" in properties) {
+      collider = solver.getCollider(properties.handle);
+      vertices = properties.vertices;
+      if (properties.retuned) retuned.add(collider);
+    } else {
+      const shape = footprint(cut, bounds);
+      vertices = shape.vertices;
+      collider = solver.createCollider(
+        shape.desc
+          .setDensity(0)
+          .setFriction(properties.friction)
+          .setRestitution(properties.restitution)
+          .setActiveEvents(ActiveEvents.CONTACT_FORCE_EVENTS),
+        body,
+      );
+    }
     sites.set(collider.handle, {
       key,
       interval: cut.interval,
@@ -233,6 +255,11 @@ export class Solids<K> {
     const wakeNeighbors = () =>
       solver.contactPairsWith(collider, (other) => other.parent()?.wakeUp());
     return {
+      capture: () => ({
+        handle: collider.handle,
+        retuned: retuned.has(collider),
+        vertices,
+      }),
       wakeNeighbors,
       update(next) {
         const reducedGrip = Math.fround(next.friction) < collider.friction();

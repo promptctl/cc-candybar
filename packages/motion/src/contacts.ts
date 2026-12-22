@@ -63,9 +63,20 @@ class ContactPose {
 export class Contacts<K> {
   private readonly events = new EventQueue(true);
   private readonly starts = new WeakMap<Collider, ContactPose>();
-  private pending: Array<Contact<K>> = [];
+  private pending: Array<Contact<K>>;
 
-  constructor(private readonly solver: World) {}
+  constructor(
+    private readonly solver: World,
+    pending: ReadonlyArray<Contact<K>> = [],
+  ) {
+    this.pending = pending.slice();
+  }
+
+  // [LAW:one-source-of-truth] The queue drains inside step. Only observations
+  // waiting for the next sample survive between solver steps.
+  capture() {
+    return this.pending.slice();
+  }
 
   step(
     sites: ReadonlyMap<number, ContactSite<K>>,

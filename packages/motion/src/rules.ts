@@ -46,10 +46,22 @@ function rule<K>(key: K, evaluate: (read: ReadSetting) => Choice): Rule<K> {
   return { [definition]: { key, evaluate } };
 }
 
-// [LAW:types-are-the-program] Only resolved values reach the solver.
-// All worlds can install the same rule without sharing accepted state.
+// [LAW:types-are-the-program] Only a caller-owned installation can be
+// replaced. A selector's cleanup grants no authority over its choices.
+declare const installation: unique symbol;
+// A larger world can equip a helper that uses a subset of its keys.
+// The installation accepts those keys. Only rules produce them.
+export type Installation<K = never> = Stop & {
+  readonly [installation]: (key: K) => void;
+};
+
+export interface Replacement<K> {
+  readonly installation: Installation;
+  readonly rules: ReadonlyArray<Rule<K>>;
+}
+
 export interface Setup<K> {
-  use(...rules: Array<Rule<K>>): Stop;
+  use(...rules: Array<Rule<K>>): Installation<K>;
   select<T>(
     input: Reading<T>,
     choose: (value: T) => ReadonlyArray<Rule<K>>,
