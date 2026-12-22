@@ -4,18 +4,25 @@
     {
       "version": "pr-1245",
       "ref": "refs/pull/1245/merge",
-      "sha": "04d5923eea650e73169f122904bf5aba423513a4",
-      "timestamp": "2026-12-22T14:18:06.300Z",
+      "sha": "a6749c441ea37d940de23beaae0a0ed1c44bb929",
+      "timestamp": "2026-12-22T14:38:13.606Z",
       "commits": [
         {
-          "sha": "04d5923eea650e73169f122904bf5aba423513a4",
+          "sha": "a6749c441ea37d940de23beaae0a0ed1c44bb929",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T07:16:12-07:00",
-          "message": "Merge 6613ad0b0dda6a4b34a5d3a861a1717e1082fdb8 into fc9cbd2e3f714308052639036a47ac1ceb533449\n"
+          "timestamp": "2026-12-22T14:36:03Z",
+          "message": "Merge b046e882df13662146ef50c24379a98a0e98ec9e into fc9cbd2e3f714308052639036a47ac1ceb533449\n"
         },
         {
-          "sha": "6613ad0b0dda6a4b34a5d3a861a1717e1082fdb8",
+          "sha": "b046e882df13662146ef50c24379a98a0e98ec9e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T07:28:46-07:00",
+          "message": "fix(feeder): clear a refusal from both directories a start can name, and clear a row whose file is deleted by hand\n\nReview pass 1 of the feeder refusals: a success removed its place's file only\nfrom the directory install's record names, so a refusal left in the starter's\nown before install recorded the place stood forever; and the viewer said a\ndeleted file clears the row, which nothing re-read. The daemon now polls the\nfiles its rows stand for, and none while no refusal stands.\n"
+        },
+        {
+          "sha": "ae939e28aee08c969cfd9db5db75eff145c294b4",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T07:10:29-07:00",
