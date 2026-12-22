@@ -140,7 +140,7 @@ export interface FreshLaunch {
 // [LAW:no-silent-failure] An agent that cannot start under the id candybar
 // minted for it is a definition no launch can start, so it throws here,
 // before anything runs.
-function bornCommand(
+export function bornCommand(
   agent: LaunchableAgent,
   place: LaunchPlace,
   dataDir: string | undefined,

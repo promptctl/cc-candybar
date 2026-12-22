@@ -7,8 +7,9 @@ import path from "node:path";
 import { once } from "node:events";
 import { WebSocket } from "ws";
 import { qwenModels } from "../../site/activity";
-import { testDir } from "../helpers/test-end";
+import { atTestEnd, eventually, quotedInFailure, testAnswer, testChanges, testDir } from "../helpers/test-end";
 import { ROOT, buildSite, probed, withoutLandscape } from "../helpers/pages-site";
+import type { TerminalPacket } from "../../site/terminal-wire";
 
 jest.setTimeout(60_000);
 
@@ -345,4 +346,113 @@ describe("the dev server", () => {
     for (const [args, said] of refused) expect(() => buildSite([...args, out])).toThrow(said);
     expect(fs.existsSync(out)).toBe(false);
   });
+});
+
+// [LAW:verifiable-goals] Exercise the delivered file and its real PTY in an
+// empty directory. The only stand-ins are the installed Claude and the desktop.
+test("the downloaded demo opens a fresh interactive Claude terminal and follows its activity", async () => {
+  const built = testDir("ccb-terminal-build-");
+  const project = fs.realpathSync(testDir("ccb-claude-terminal-"));
+  buildSite([built]);
+  const cli = path.join(project, "candybar-connect.cjs");
+  fs.copyFileSync(path.join(built, "candybar-connect.cjs"), cli);
+  const bin = path.join(project, "bin");
+  const config = path.join(project, "claude-config");
+  const old = path.join(config, "projects", "another-project");
+  fs.mkdirSync(bin);
+  fs.mkdirSync(old, { recursive: true });
+  fs.writeFileSync(path.join(old, "old.jsonl"), JSON.stringify({
+    type: "assistant", timestamp: new Date().toISOString(),
+    message: { content: [{ type: "tool_use", id: "wrong", name: "Edit" }] },
+  }) + "\n");
+  const script = (file: string, code: string) =>
+    fs.writeFileSync(path.join(bin, file), "#!/usr/bin/env node\n" + code, { mode: 0o700 });
+  script("claude", fs.readFileSync(path.join(ROOT, "test/fixtures/claude-terminal.cjs"), "utf8"));
+  script(process.platform === "darwin" ? "open" : "xdg-open", `
+    const fs = require('node:fs');
+    fs.writeFileSync('opening', process.argv[2]);
+    fs.renameSync('opening', 'opened');
+  `);
+
+  const changes = testChanges();
+  const server = spawn(process.execPath, [cli], { cwd: project, env: {
+    ...process.env, CLAUDE_CONFIG_DIR: config, CLAUDECODE: "1", CLAUDE_CODE_CHILD_SESSION: "1",
+    CC_CANDYBAR_LAUNCH_ID: "other-launch", COLUMNS: "10", LINES: "10",
+    PATH: [bin, path.dirname(process.execPath), process.env.PATH].join(path.delimiter),
+  } });
+  const exited = once(server, "exit");
+  atTestEnd("the Claude launcher", () => { server.kill(); });
+  let spoken = "";
+  for (const stream of [server.stdout, server.stderr]) {
+    stream.on("data", chunk => { spoken += chunk; changes.notify(); });
+  }
+  quotedInFailure("the Claude launcher output", { mark: () => 0, since: () => [spoken] });
+  const opened = path.join(project, "opened");
+  await eventually(() => fs.existsSync(opened), "the launcher to hand its URL to the browser");
+  const url = new URL(fs.readFileSync(opened, "utf8"));
+  expect(url.hostname + url.search + url.hash).toBe("127.0.0.1?recipe=claude#demo");
+  expect((await fetch(url)).headers.get("x-candybar-connector")).toBe("terminal");
+  const endpoint = url.origin.replace("http:", "ws:") + "/terminal";
+  const refused = new WebSocket(endpoint, { origin: "https://outside.invalid" });
+  await expect(once(refused, "open")).rejects.toThrow("403");
+
+  const peer = new WebSocket(endpoint, { origin: url.origin });
+  atTestEnd("the browser terminal socket", () => peer.terminate());
+  let terminal = "";
+  const packets: TerminalPacket[] = [];
+  peer.on("message", (raw) => {
+    const packet = JSON.parse(String(raw)) as TerminalPacket;
+    packets.push(packet);
+    if (packet.type === "output") terminal += packet.text;
+    changes.notify();
+  });
+  quotedInFailure("the browser terminal output", { mark: () => 0, since: () => [terminal] });
+  await testAnswer(once(peer, "open"), "the browser terminal socket to open");
+  peer.send(JSON.stringify({ type: "resize", cols: 93, rows: 29 }));
+  await changes.waitFor(() => terminal.includes("Type a prompt"), "Claude to accept input before the transcript exists");
+  expect(terminal).toContain(`in ${project}`);
+  expect(terminal).toContain("Terminal size 93x29");
+  expect(packets.map(packet => packet.type)).not.toContain("events");
+
+  peer.send(JSON.stringify({ type: "resize", cols: 101, rows: 33 }));
+  peer.send(JSON.stringify({ type: "input", text: "\t\x1b\x03hello from xterm\r" }));
+  await changes.waitFor(() => terminal.includes("Terminal size 101x33"), "Claude to see the browser resize");
+  await changes.waitFor(() => terminal.includes("Claude received hello from xterm"), "Claude to receive browser input");
+  await changes.waitFor(() => packets.some(packet => packet.type === "events"), "Candybar to receive activity from the new transcript");
+  for (const key of [9, 27, 3]) expect(terminal).toContain("Key " + key);
+  expect(packets.find(packet => packet.type === "events")).toMatchObject({
+    reset: true, events: [
+      { kind: "prompt" },
+      { kind: "response", calls: [{ id: "read", name: "Read" }] },
+      { kind: "result", ids: ["read"] },
+    ],
+  });
+
+  const transcripts = path.join(config, "projects", "fixture-project");
+  const transcript = path.join(transcripts, fs.readdirSync(transcripts)[0]!);
+  const beforeLoss = packets.length;
+  fs.renameSync(transcript, transcript + ".away");
+  await changes.waitFor(() => packets.slice(beforeLoss).some(packet => packet.type === "error"),
+    "the bar to report an unavailable transcript");
+  const beforeRestore = packets.length;
+  fs.renameSync(transcript + ".away", transcript);
+  await changes.waitFor(() => packets.slice(beforeRestore).some(packet => packet.type === "events" && packet.reset),
+    "the bar to restore the activity feed on the same terminal socket");
+
+  const beforeClear = packets.length;
+  peer.send(JSON.stringify({ type: "input", text: "/clear\r" }));
+  await changes.waitFor(() => packets.slice(beforeClear).some(packet =>
+    packet.type === "events" && packet.reset && packet.events.length === 0,
+  ), "the bar to release the cleared conversation while Claude waits for input");
+  peer.send(JSON.stringify({ type: "input", text: "work in the next conversation\r" }));
+  await changes.waitFor(() => packets.slice(beforeClear).some(packet =>
+    packet.type === "events" && packet.events.some(event =>
+      event.kind === "response" && event.calls.some(call => call.name === "Glob"),
+    ),
+  ), "the bar to read the successor conversation reported by the same Claude process");
+
+  peer.close();
+  await eventually(() => fs.existsSync(path.join(project, "claude-stopped")), "the tab close to hang up Claude");
+  server.kill("SIGHUP");
+  await expect(testAnswer(exited, "the launcher to stop after a hangup")).resolves.toEqual([129, null]);
 });

@@ -13,6 +13,7 @@ import { Terminal } from "./terminal";
 import { Claude } from "./claude";
 import { Qwen } from "./qwen";
 import type { LiveSource } from "../activity";
+import type { ConnectorMode } from "../terminal-wire";
 
 let noticeTimer: number;
 function tell(text: string, persistent = false) {
@@ -42,7 +43,7 @@ async function copy(text: string) {
 
 interface Props {
   guide: Guide;
-  local: boolean;
+  local: ConnectorMode | null;
   files: Map<Recipe, string>;
   library: Examples["plugins"];
 }
@@ -267,7 +268,7 @@ function App({ guide, files, library, local }: Props) {
                 <i />
                 Live demo
               </span>
-              <span className="sim">{key === "claude" ? "Local connector" : "Simulated session"}</span>
+              <span className="sim">{key === "claude" ? "Local Claude Code" : "Simulated session"}</span>
             </div>
             <nav className="live-links" aria-label="Live sessions">
               <a href="?recipe=qwen#demo" onClick={(e) => follow(e.nativeEvent, "qwen")}>
@@ -280,7 +281,7 @@ function App({ guide, files, library, local }: Props) {
                 onClick={(e) => follow(e.nativeEvent, "claude")}
               >
                 <Icon name="claude" />
-                Connect Claude
+                Run Claude Code
               </a>
             </nav>
             {workflow}
@@ -309,6 +310,7 @@ function App({ guide, files, library, local }: Props) {
             <Claude
               guide={guide}
               local={local}
+              columns={columns}
               restart={() => apply(applied.current.get("claude")!, "claude", "claude")}
             />
           ) : null}
@@ -521,7 +523,8 @@ export async function boot(loading: Promise<Guide>) {
       }),
     );
     for (const name of Object.keys(library) as Plugin[]) guide.installPlugin(name, library[name]);
-    const local = response.headers.get("X-Candybar-Connector") === "1";
+    const mode = response.headers.get("X-Candybar-Connector");
+    const local = mode === "1" || mode === "terminal" ? mode : null;
     if (guide.landscape && !local) {
       const landscape = document.querySelector<HTMLAnchorElement>("#landscape")!;
       landscape.href = guide.landscape;

@@ -133,27 +133,53 @@ function claudeDirs(configDir: string | undefined, home: string): string[] {
     : [path.join(home, ".config", "claude"), path.join(home, ".claude")];
 }
 
+const transcriptExtension = ".jsonl";
+const projectsUnder = (dir: string) => path.join(dir, "projects");
+
+async function* projectDirectories(
+  roots: readonly string[],
+  fs: TranscriptListing,
+) {
+  for (const root of roots) {
+    for (const project of (await fs.readdir(root)) ?? []) {
+      if (project.isDirectory) yield path.join(root, project.name);
+    }
+  }
+}
+
+// [LAW:one-source-of-truth] Claude Code chooses the project directory name.
+// For a known ID, probe that filename without enumerating past sessions.
+export async function findClaudeTranscript(
+  dir: string,
+  id: string,
+  fs: TranscriptListing,
+  isFile: (file: string) => Promise<boolean>,
+): Promise<string | undefined> {
+  for await (const project of projectDirectories([projectsUnder(dir)], fs)) {
+    const file = path.join(project, id + transcriptExtension);
+    if (await isFile(file)) return file;
+  }
+  return undefined;
+}
+
 // The transcripts under Claude Code directories: `projects/<project>/<id>.jsonl`.
 export function claudeTodayTarget(dirs: readonly string[]): TodayTarget {
+  const roots = dirs.map(projectsUnder);
   return {
     key: `claude\0${dirs.join("\0")}`,
     label: dirs.join(","),
-    roots: dirs.map((dir) => path.join(dir, "projects") + path.sep),
+    roots: roots.map((root) => root + path.sep),
     format: CLAUDE_TRANSCRIPT_FORMAT,
     transcripts: async (fs: TranscriptListing) => {
       const found: DiscoveredTranscript[] = [];
-      for (const dir of dirs) {
-        const projectsDir = path.join(dir, "projects");
-        for (const project of (await fs.readdir(projectsDir)) ?? []) {
-          if (!project.isDirectory) continue;
-          const projectDir = path.join(projectsDir, project.name);
-          for (const file of (await fs.readdir(projectDir)) ?? []) {
-            if (file.isDirectory || !file.name.endsWith(".jsonl")) continue;
-            found.push({
-              rawSessionId: file.name.slice(0, -".jsonl".length),
-              path: path.join(projectDir, file.name),
-            });
-          }
+      for await (const project of projectDirectories(roots, fs)) {
+        for (const file of (await fs.readdir(project)) ?? []) {
+          if (file.isDirectory || !file.name.endsWith(transcriptExtension))
+            continue;
+          found.push({
+            rawSessionId: file.name.slice(0, -transcriptExtension.length),
+            path: path.join(project, file.name),
+          });
         }
       }
       return found;

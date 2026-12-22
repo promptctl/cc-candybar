@@ -5,9 +5,8 @@ import { parseSessionId, type SessionId } from "./foundations/session-id.js";
 
 const MAX_RECORD_BYTES = 64 * 1024;
 
-interface RecordFact {
+export interface ClaudeProcessIdentity {
   readonly sid: SessionId;
-  readonly pid: number;
   readonly start: string;
 }
 
@@ -22,10 +21,9 @@ export function claudeProcessStart(
   pid: number,
   log: DaemonLogger,
 ): string | null {
-  const file = path.join(recordDir, `${pid}.json`);
-  let fact: RecordFact | null;
+  let fact: ClaudeProcessIdentity | null;
   try {
-    fact = record(file);
+    fact = claudeProcessIdentity(recordDir, pid);
   } catch (e) {
     log(
       "warn",
@@ -33,7 +31,7 @@ export function claudeProcessStart(
     );
     return null;
   }
-  return fact !== null && fact.pid === pid ? fact.start : null;
+  return fact?.start ?? null;
 }
 
 // Whether the process record an agent writes for `pid`, in the directory its
@@ -43,13 +41,16 @@ export function recordNamesSession(
   pid: number,
   sid: SessionId,
 ): boolean {
-  const fact = record(path.join(recordDir, `${pid}.json`));
-  return fact?.pid === pid && fact.sid === sid;
+  return claudeProcessIdentity(recordDir, pid)?.sid === sid;
 }
 
 // No directory scan and no unbounded read. A missing PID file is ordinary for
 // every foreground helper that is not Claude.
-function record(file: string): RecordFact | null {
+export function claudeProcessIdentity(
+  recordDir: string,
+  pid: number,
+): ClaudeProcessIdentity | null {
+  const file = path.join(recordDir, `${pid}.json`);
   let fd: number;
   try {
     fd = openSync(
@@ -82,11 +83,7 @@ function record(file: string): RecordFact | null {
       typeof data.procStart !== "string"
     )
       throw new Error(`invalid identity in Claude record at ${file}`);
-    return {
-      sid: sid.id,
-      pid: data.pid,
-      start: data.procStart,
-    };
+    return data.pid === pid ? { sid: sid.id, start: data.procStart } : null;
   } finally {
     closeSync(fd);
   }

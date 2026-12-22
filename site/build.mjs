@@ -3,7 +3,8 @@ import { build, context } from "esbuild";
 import catalog from "./catalog.json" with { type: "json" };
 import { documentation } from "./documents.mjs";
 import { landscapeDir } from "./landscape-dir.mjs";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { gzipSync } from "node:zlib";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -50,21 +51,39 @@ const dist = path.resolve(positionals[0] ?? path.join(here, "dist"));
 rmSync(dist, { recursive: true, force: true });
 const version = JSON.stringify(JSON.parse(readFileSync(path.join(here, "..", "package.json"), "utf8")).version);
 
+function compressedFiles(root, files) {
+  return Object.fromEntries(files.map(file => [file.split(path.sep).join("/"),
+    gzipSync(readFileSync(path.join(root, file)), { level: 1 }).toString("base64")]));
+}
+
+// [LAW:effects-at-boundaries] Package the native terminal at build time so
+// opening the demo needs neither a package install nor a compiler.
+const ptyRoot = path.dirname(createRequire(import.meta.url).resolve("node-pty/package.json"));
+const ptyLibraries = readdirSync(path.join(ptyRoot, "lib"), { encoding: "utf8", recursive: true })
+  .filter(file => file.endsWith(".js") && !file.endsWith(".test.js"))
+  .map(file => path.join("lib", file));
+const ptyBindings = ["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64"].flatMap(platform => {
+  const dir = path.join("prebuilds", platform);
+  return [path.join(dir, "pty.node"), ...(platform.startsWith("darwin-") ? [path.join(dir, "spawn-helper")] : [])];
+});
+const ptyFiles = JSON.stringify(compressedFiles(ptyRoot, [...ptyLibraries, ...ptyBindings]));
+
 // [LAW:one-source-of-truth] A single portable Node file serves this build
-// of the guide. No package install, checkout or access to the operator's cwd.
+// of the guide and includes the terminal runtime for the supported hosts.
 async function connector(outputs) {
   const result = await build({
     entryPoints: [path.join(here, "connector.ts")], platform: "node", target: "node20",
     format: "cjs", bundle: true, write: false, minify: true, logLevel: "warning",
     define: { __PACKAGE_VERSION__: version, __SOURCE_DIGEST__: "undefined" },
   });
-  const assets = Object.fromEntries(Object.keys(outputs)
+  const assets = compressedFiles(dist, Object.keys(outputs)
     .filter(file => !file.endsWith(".map"))
-    .map(file => [path.relative(dist, file).split(path.sep).join("/"),
-      gzipSync(readFileSync(file), { level: 1 }).toString("base64")]));
-  const license = readFileSync(path.join(here, "..", "node_modules/ws/LICENSE"), "utf8");
+    .map(file => path.relative(dist, file)));
+  const wsLicense = readFileSync(path.join(here, "..", "node_modules/ws/LICENSE"), "utf8");
+  const ptyLicense = readFileSync(path.join(ptyRoot, "LICENSE"), "utf8");
   writeFileSync(path.join(dist, "candybar-connect.cjs"),
-    "/* ws\n" + license + "*/\nconst guideFiles=" + JSON.stringify(assets) + ";\n" + result.outputFiles.map(f => f.text).join(""));
+    "/* ws\n" + wsLicense + "*/\n/* node-pty\n" + ptyLicense + "*/\nconst guideFiles=" + JSON.stringify(assets) +
+    ";\nconst ptyFiles=" + ptyFiles + ";\n" + result.outputFiles.map(f => f.text).join(""));
 }
 const page = path.join(here, "..", "scripts", "bar-web");
 
