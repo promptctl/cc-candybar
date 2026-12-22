@@ -28,7 +28,7 @@ import { rendererHost } from "../../src/daemon/renderer-host";
 import type { Arrival } from "../../src/daemon/session-continuity";
 import {
   answerStatusline,
-  type Locate,
+  located,
   type SelectedAfterContext,
 } from "../../src/daemon/statusline-answer";
 import {
@@ -86,7 +86,6 @@ const CHECKED = checkRenderRequest(
 if (!CHECKED.ok) throw new Error(CHECKED.problems.join("; "));
 const REQ = CHECKED.req;
 const LOCATION = { main: "", worktree: "", subpath: "", noRepo: true };
-const locate = () => ABSENT;
 const CONTEXT = { ...REQ, location: LOCATION };
 // The world state the collector reads at the request's keys.
 const WORLD = { session: SESSION } as unknown as WorldState;
@@ -209,7 +208,7 @@ interface Meets {
   // Told the host before the request arrives, to queue inputs ahead of it.
   readonly beforeRequest?: (host: ReturnType<typeof rendererHost>) => void;
   // Where the request's directory sits in its repository.
-  readonly locate?: Locate;
+  readonly location?: Parameters<typeof located>[1];
   // What publishes the frame that answers it.
   readonly publish?: PublishFrame;
   // Where a refusal no renderer shows is said, on every bar.
@@ -264,8 +263,7 @@ async function answer(
     },
     CLOCK,
     meets.closing ?? NOT_CLOSING,
-    meets.locate ?? locate,
-    meets.request ?? REQ,
+    located(meets.request ?? REQ, meets.location ?? ABSENT),
     TEST_ENVIRONMENT,
     REQUEST,
     arrival,
@@ -871,7 +869,7 @@ describe("what an answer says its event is judged by", () => {
   test("a checkout that cannot be located is stated by why", async () => {
     const { renderer } = scripted(output([present(1)]));
     const { answered } = await answer(KNOWN, renderer, [], [], undefined, {
-      locate: () => failed("ELOOP: too many symbolic links", "read"),
+      location: failed("ELOOP: too many symbolic links", "read"),
     });
     expect({ clean: answered.clean, stated: answered.stated }).toMatchObject({
       clean: true,

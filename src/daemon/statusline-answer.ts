@@ -103,10 +103,6 @@ function failed(
   };
 }
 
-// Where a directory sits in its repository: the disk's answer for a session
-// on this machine, a fixture's for a faked one.
-export type Locate = (dir: string) => Outcome<CheckoutLocation>;
-
 const NO_REPOSITORY: CheckoutLocation = {
   main: "",
   worktree: "",
@@ -117,11 +113,11 @@ const NO_REPOSITORY: CheckoutLocation = {
 // [LAW:effects-at-boundaries] The request's context as both its turns take
 // it: the checkout its directory is in, read by the host, so the renderer
 // reads no file for it and the two turns read one location.
-function located(
+export function located(
   req: CheckedRenderRequest,
-  locate: Locate,
-): { readonly req: CheckedRenderRequest; readonly error: string | null } {
-  const found = locate(req.sighting.workspace.currentDir);
+  found: Outcome<CheckoutLocation>,
+  gitDirectory?: Outcome<string>,
+) {
   const location =
     found.kind === "ok"
       ? found.value
@@ -129,6 +125,7 @@ function located(
         ? NO_REPOSITORY
         : undefined;
   return {
+    gitDirectory,
     error: found.kind === "failed" ? found.reason : null,
     req: location === undefined ? req : { ...req, location },
   };
@@ -175,8 +172,9 @@ export function requestedTurn(
   >,
   req: CheckedRenderRequest,
   environment: SessionEnvironment,
+  gitDirectory?: Outcome<string>,
 ): () => void {
-  collector.requested(req, environment);
+  collector.requested(req, environment, gitDirectory);
   return collector.referenceSession(req.sighting.sessionId);
 }
 
@@ -238,15 +236,13 @@ export async function answerStatusline(
   clock: Pick<Timekeeper, "monotonic">,
   // The daemon's close, which refuses the request's turns.
   closing: AbortSignal,
-  locate: Locate,
-  request: CheckedRenderRequest,
+  prepared: ReturnType<typeof located>,
   environment: SessionEnvironment,
   id: RequestId,
   arrival: Arrival,
   recipient: {
-    // A newer accepted request may already own the session when this
-    // client's slower body finishes arriving.
-    readonly latest?: CheckedRenderRequest | null;
+    // The client may still be waiting when a newer poll takes the session.
+    readonly original?: CheckedRenderRequest;
     // When the client hangs up, on the monotonic clock; nothing for a client
     // that states no deadline.
     readonly clientEndsAt: number | null;
@@ -262,10 +258,10 @@ export async function answerStatusline(
   // [LAW:one-source-of-truth] Use the same session request as the book and
   // feeds for both the collector and renderer subscriptions. The waiting
   // client's own deadline, output encoding and printing pane stay its own.
-  const { req, error: checkoutError } = located(
-    recipient.latest ?? request,
-    locate,
-  );
+  const { req, error: checkoutError } = prepared;
+  const request = recipient.original ?? req;
+  const presentation =
+    request.hints === req.hints ? req : { ...req, hints: request.hints };
   const session = req.sighting.sessionId;
   // [LAW:single-enforcer] Each present a turn returned is settled once,
   // whichever path ends the request: a renderer is owed one `effect-done`
@@ -315,7 +311,13 @@ export async function answerStatusline(
     const abandoned = (): boolean => !closing.aborted && recipient.gone();
     // The request references its session from its context to its answer,
     // draw included.
-    const release = requestedTurn(collector, req, environment);
+    const release = requestedTurn(
+      collector,
+      req,
+      environment,
+      prepared.gitDirectory,
+    );
+    poll?.prepared("collector");
     let configured: HostTurn;
     // [LAW:types-are-the-program] Every present a turn returned, in its order,
     // is performed or refused: the first statusline frame for this request is
@@ -357,7 +359,7 @@ export async function answerStatusline(
       const draw = unlessClosing(closing, () => ({
         kind: "request",
         id,
-        context: req,
+        context: presentation,
       }));
       // [LAW:no-ambient-temporal-coupling] Admit the draw only while the reply
       // has a recipient. A closure or deadline can land while the mailbox is
@@ -387,7 +389,12 @@ export async function answerStatusline(
       // confirmed frame owes no second renderer receipt. Its events are
       // still acknowledged only if this client takes the answer.
       if (arrival.kind === "known" && !closing.aborted) {
-        const cached = host.reuse(req, collector.documentOf(session), poll);
+        const cached = host.reuse(
+          presentation,
+          collector.documentOf(session),
+          poll,
+        );
+        poll?.prepared("reuse");
         if (cached && !abandoned()) {
           noteFacts(facts, { sid: session, renderer: host.name, cached: "Y" });
           return encode(cached, (reason) => {

@@ -45,7 +45,13 @@ import type { Timekeeper } from "../time.js";
 import { instantAt, type Instant } from "../utils/instant.js";
 import { References } from "../utils/references.js";
 import type { DaemonLogger } from "../utils/logger.js";
-import { failed, ok, type Failed, type Ok } from "../utils/outcome.js";
+import {
+  failed,
+  ok,
+  type Failed,
+  type Ok,
+  type Outcome,
+} from "../utils/outcome.js";
 import { assembleFacts, failedStamp } from "./facts-assembly.js";
 import {
   declareLanes,
@@ -118,6 +124,7 @@ export interface CollectorDeps {
 interface CollectedRequest<Context extends LaneKeys> {
   readonly context: Context;
   readonly environment: SessionEnvironment;
+  readonly gitDirectory?: Outcome<string>;
 }
 
 // [LAW:one-source-of-truth] A declaration keeps its request beside the lanes
@@ -194,11 +201,13 @@ interface StampInputs {
 const locatorOf = ({
   context: { sighting, cwd, hints },
   environment,
+  gitDirectory,
 }: CollectedRequest<LaneKeys>): Locator => ({
   sighting,
   cwd,
   hints,
   environment,
+  gitDirectory,
 });
 
 // [LAW:single-enforcer] A set is judged where it arrives, and only for the
@@ -355,8 +364,12 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
   // alone. A request for a retiring session makes it live again. Nothing is
   // returned: the document a renderer takes is read at its slot by
   // `documentOf`, never carried from here.
-  requested(context: Context, environment: SessionEnvironment): void {
-    const request = { context, environment };
+  requested(
+    context: Context,
+    environment: SessionEnvironment,
+    gitDirectory?: Outcome<string>,
+  ): void {
+    const request = { context, environment, gitDirectory };
     const sessionId = context.sighting.sessionId;
     this.named(sessionId);
     runInAction(() => {

@@ -882,7 +882,9 @@ describe("the daemon is a value", () => {
         () => false,
       ),
     );
-    await clock.settle(0);
+    // The request can still be waiting on checkout I/O after the clock
+    // settles. Its frame confirms that the shell subscription is live.
+    expect(await render).toMatchObject({ kind: "reply", resp: { ok: true } });
     const child = spawner.spawned.find(({ bin, args }) => source(bin, args));
     expect(child).toMatchObject({ ended: null, signals: [] });
     expect(refused).not.toHaveBeenCalled();
@@ -895,9 +897,6 @@ describe("the daemon is a value", () => {
     expect(await settled).toEqual({ unreaped: [] });
     open = null;
     expect(child?.ended).toEqual({ code: null, signal: "SIGTERM" });
-    // The render drew once, from the world state it held, so it was answered
-    // before the close and nothing of it was left to refuse.
-    expect(await render).toMatchObject({ kind: "reply", resp: { ok: true } });
     // Drain continuations of the source's late result. Even a timer that
     // armed and cleared in this turn would have advanced the activity record.
     await clock.settle(0);

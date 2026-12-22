@@ -1,3 +1,9 @@
+## [1.327.1](https://github.com/promptctl/cc-candybar/compare/v1.327.0...v1.327.1) (2026-12-22)
+
+### Bug Fixes
+
+* **daemon:** keep polls moving while another session reads checkout metadata ([#1255](https://github.com/promptctl/cc-candybar/issues/1255)) ([dc7dd18](https://github.com/promptctl/cc-candybar/commit/dc7dd18b3826ea2122083d341c15767e9de994c5))
+
 ## [1.327.0](https://github.com/promptctl/cc-candybar/compare/v1.326.0...v1.327.0) (2026-12-22)
 
 ### Features
