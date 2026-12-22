@@ -59,7 +59,7 @@ class Portion {
     solver.removeRigidBody(this.body);
   }
 
-  fit(bounds: Bounds) {
+  change(bounds: Bounds) {
     const next = target(bounds, this.interval);
     const { width, height, x, y } = this.goal;
     if (
@@ -68,7 +68,12 @@ class Portion {
       width === next.width &&
       height === next.height
     )
-      return;
+      return null;
+    return next;
+  }
+
+  fit(next: ReturnType<typeof target>) {
+    const { width, height } = this.goal;
     const body = this.body;
     if (width !== next.width || height !== next.height) {
       // [LAW:one-source-of-truth] Change the actual shape. Reuse Rapier's
@@ -173,41 +178,53 @@ export class Dynamics<K> {
   private key: K | null = null;
   private lastMs = 0;
   private remainder = 0;
-  private ticks = 0;
+  private untilTick = dt;
+  private simulated = 0;
   private omitted = 0;
-
-  constructor() {
-    this.solver.timestep = dt;
-  }
 
   get moving() {
     return this.bodies.some((body) => body.moving);
   }
 
   advance(nowMs: number) {
+    if (!Number.isFinite(nowMs) || nowMs < this.lastMs)
+      throw new MotionError("The motion clock must be finite and monotonic");
     const elapsed = (nowMs - this.lastMs) / 1000;
     this.lastMs = nowMs;
     if (!this.moving) return;
     const admitted = Math.min(elapsed, maxElapsed);
     this.omitted += elapsed - admitted;
     this.remainder += admitted;
-    while (this.remainder + 1e-12 >= dt) {
-      for (const body of this.bodies) body.drive();
-      this.solver.step();
-      for (const body of this.bodies) body.settle();
-      this.remainder -= dt;
-      this.ticks++;
-      if (!this.moving) {
-        this.remainder = 0;
-        break;
-      }
+    while (this.remainder + 1e-12 >= this.untilTick) {
+      const interval = this.untilTick;
+      this.step(interval);
+      this.untilTick = dt;
+      this.remainder = this.moving ? Math.max(0, this.remainder - interval) : 0;
     }
+  }
+
+  private step(seconds: number) {
+    for (const body of this.bodies) body.drive();
+    this.solver.timestep = seconds;
+    this.solver.step();
+    for (const body of this.bodies) body.settle();
+    this.simulated += seconds;
+  }
+
+  // [LAW:no-ambient-temporal-coupling] Split a tick at a change of physical
+  // input. Neither a paint nor a change of ink moves that boundary.
+  private beforeChange() {
+    if (this.remainder <= 0) return;
+    this.step(this.remainder);
+    this.untilTick -= this.remainder;
+    this.remainder = 0;
   }
 
   install(bounds: Placement<K> | null, properties: (key: K) => Properties) {
     for (const body of this.bodies) body.retire(this.solver);
     this.bodies = [];
     this.remainder = 0;
+    this.untilTick = dt;
     this.key = bounds?.key ?? null;
     if (!bounds) return;
     const spec = properties(bounds.key);
@@ -219,7 +236,13 @@ export class Dynamics<K> {
   }
 
   refit(bounds: Bounds) {
-    for (const body of this.bodies) body.fit(bounds);
+    for (const body of this.bodies) {
+      const changed = body.change(bounds);
+      if (changed) {
+        this.beforeChange();
+        body.fit(changed);
+      }
+    }
   }
 
   kick(at: Vec, impulse: Vec, nowMs: number) {
@@ -235,6 +258,7 @@ export class Dynamics<K> {
         "Expected a point on a moving control and a finite impulse",
       );
     this.advance(nowMs);
+    this.beforeChange();
     body.impulse(at, impulse);
   }
 
@@ -242,7 +266,7 @@ export class Dynamics<K> {
     const key = this.key;
     return {
       pieces: key === null ? [] : this.bodies.map((body) => body.sample(key)),
-      simulatedSeconds: this.ticks * dt,
+      simulatedSeconds: this.simulated,
       omittedSeconds: this.omitted,
     };
   }

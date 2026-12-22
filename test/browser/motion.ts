@@ -132,6 +132,19 @@ function exerciseSubmissions(root: HTMLElement, device: Device, reports: Report[
   world.dispose();
 }
 
+function interruptStep(root: HTMLElement, device: Device) {
+  const { world, turn, commits } = setup(root, device);
+  commits.set(reading(1, () => {}));
+  const initial = turn().pieces[1]!;
+  // Start the solver. Strike the *other* piece 8 ms into an 8⅓ ms tick.
+  world.impulse("job", [0.25, 0.5], [0.001, 0]);
+  turn(8);
+  world.impulse("job", [0.75, 0.5], [initial.mass, 0]);
+  const travel = (turn(0.4).pieces[1]!.centre[0] - initial.centre[0]) * 1000;
+  check(travel > 0 && travel <= 0.4, "1 m/s push for at most 0.4 ms travelled " + travel + " px");
+  world.dispose();
+}
+
 function compareFlights(root: HTMLElement, device: Device) {
   const second = document.body.appendChild(document.createElement("div"));
   second.style.cssText = "position:relative;width:1024px;height:260px";
@@ -142,9 +155,9 @@ function compareFlights(root: HTMLElement, device: Device) {
     host.turn();
     host.world.impulse("job", [0.72, 0.35], [0.0012, -0.0007]);
   }
-  bar.turn(25);
+  bar.turn(21);
   bar.commits.set(reading(2, inactive, { next: true, generation: 2 }));
-  const changed = bar.turn(25), unchanged = panel.turn(50);
+  const changed = bar.turn(29), unchanged = panel.turn(50);
   check(JSON.stringify(changed.pieces) === JSON.stringify(unchanged.pieces), "Changing only ink changed the trajectory");
   const before = unchanged.pieces[1]!;
   panel.commits.set(reading(2, inactive, { size: 24 }));
@@ -178,6 +191,7 @@ async function visit() {
   }), device, w => w.use(follow("job"))));
   check(!subscriptions && !root.querySelector("canvas"), "Failed initial read leaked a binding");
   exerciseSubmissions(root, device, reports);
+  interruptStep(root, device);
   compareFlights(root, device);
   const { world, commits, turn, clock, pixels, attach } = setup(root, device);
   refuses(attach);
