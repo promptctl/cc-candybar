@@ -646,19 +646,6 @@ extension WindowEngineReady {
         generation = try fields.decode(String.self, forKey: .generation)
     }
 }
-struct WindowRendererLine: Codable, Equatable {
-    let line: String
-    enum CodingKeys: String, CodingKey { case line }
-    var webFields: [String: Any] {
-        ["line": line]
-    }
-}
-extension WindowRendererLine {
-    init(from decoder: Decoder) throws {
-        let fields = try decoder.container(keyedBy: CodingKeys.self)
-        line = try fields.decode(String.self, forKey: .line)
-    }
-}
 enum WindowWire: Codable {
     case clients(WindowClients)
     case layout(WindowLayout)
@@ -690,8 +677,7 @@ enum WindowWire: Codable {
     case panelActivate(WindowPanelActivate)
     case panelPointer(WindowPanelPointer)
     case engineReady(WindowEngineReady)
-    case rendererLine(WindowRendererLine)
-    private enum Tag: String, Codable { case clients, layout, frame, metrics, owned, ready, hidden, unavailable, availability, presented, hover, press, attachPanel, detachPanel, panelLost, panelDetached, attachedPress, attachedHover, attachedPresented, contentHeight, panelClients, panelLayout, panelHandoff, handoffEnded, panelAvailability, panelState, panelMetrics, panelActivate, panelPointer, engineReady, rendererLine }
+    private enum Tag: String, Codable { case clients, layout, frame, metrics, owned, ready, hidden, unavailable, availability, presented, hover, press, attachPanel, detachPanel, panelLost, panelDetached, attachedPress, attachedHover, attachedPresented, contentHeight, panelClients, panelLayout, panelHandoff, handoffEnded, panelAvailability, panelState, panelMetrics, panelActivate, panelPointer, engineReady }
     private enum Keys: String, CodingKey { case kind }
     var webObject: [String: Any] {
         let kind: Tag
@@ -727,7 +713,6 @@ enum WindowWire: Codable {
         case .panelActivate(let value): kind = .panelActivate; fields = value.webFields
         case .panelPointer(let value): kind = .panelPointer; fields = value.webFields
         case .engineReady(let value): kind = .engineReady; fields = value.webFields
-        case .rendererLine(let value): kind = .rendererLine; fields = value.webFields
         }
         fields["kind"] = kind.rawValue
         return fields
@@ -765,7 +750,6 @@ enum WindowWire: Codable {
         case .panelActivate: self = .panelActivate(try WindowPanelActivate(from: decoder))
         case .panelPointer: self = .panelPointer(try WindowPanelPointer(from: decoder))
         case .engineReady: self = .engineReady(try WindowEngineReady(from: decoder))
-        case .rendererLine: self = .rendererLine(try WindowRendererLine(from: decoder))
         }
     }
     func encode(to encoder: Encoder) throws {
@@ -801,7 +785,6 @@ enum WindowWire: Codable {
         case .panelActivate(let value): try fields.encode(Tag.panelActivate, forKey: .kind); try value.encode(to: encoder)
         case .panelPointer(let value): try fields.encode(Tag.panelPointer, forKey: .kind); try value.encode(to: encoder)
         case .engineReady(let value): try fields.encode(Tag.engineReady, forKey: .kind); try value.encode(to: encoder)
-        case .rendererLine(let value): try fields.encode(Tag.rendererLine, forKey: .kind); try value.encode(to: encoder)
         }
     }
 }

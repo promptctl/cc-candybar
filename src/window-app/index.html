@@ -2,11 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <!-- [LAW:single-enforcer] Both WebKit owners load this page. Compile WebAssembly embedded in local scripts without allowing network fetches. -->
+  <!-- [LAW:single-enforcer] Compile WebAssembly embedded in local scripts without allowing network fetches. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Claude Code statusline</title>
   <link rel="stylesheet" href="panel.css">
-  <script defer src="renderer.js"></script>
   <script defer src="panel.js"></script>
 </head>
 <body><main aria-label="Claude Code statusline"></main><canvas id="prism-wake" aria-hidden="true"></canvas></body>

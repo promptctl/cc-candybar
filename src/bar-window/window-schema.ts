@@ -118,7 +118,6 @@ export const windowRecords = {
     properties: { ...source, action: { ...text, nullable: true } },
   },
   EngineReady: { properties: { generation: text } },
-  RendererLine: { properties: { line: text } },
 } as const;
 
 export const windowMessages = {
@@ -152,5 +151,4 @@ export const windowMessages = {
   panelActivate: "PanelActivate",
   panelPointer: "PanelPointer",
   engineReady: "EngineReady",
-  rendererLine: "RendererLine",
 } as const;

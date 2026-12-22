@@ -1,5 +1,5 @@
 // What the WebKit renderer costs to serve terminal statuslines: the packaged
-// page in the direct-panel helper, on its own socket and with no daemon,
+// engine in the direct-panel helper, on its own socket and with no daemon,
 // replaying a recorded host's turns at Claude Code's pace, so another build
 // can be measured on exactly the same work. It reports and judges nothing.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
@@ -465,7 +465,7 @@ const report = {
   },
   includes:
     engine === "webkit"
-      ? "CPU time from ps, every thread, over the measured window: the helper (the native peer), the opener page's WebContent process and the renderer page's WebContent process. WebKit's GPU and networking services are not counted. The driver stands in for the host; its CPU is reported apart and is not the host's."
+      ? "CPU time from ps, every thread, over the measured window: the helper (including the JavaScriptCore renderer) and the opener page's WebContent process. WebKit's GPU and networking services are not counted. The driver stands in for the host; its CPU is reported apart and is not the host's."
       : "CPU time from ps, every thread, over the measured window: the Node renderer process. The driver stands in for the host; its CPU is reported apart and is not the host's.",
   measured: {
     wallS,

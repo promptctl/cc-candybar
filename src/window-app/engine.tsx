@@ -17,11 +17,9 @@ import { paintWarnings } from "../render/paint-failure.js";
 import { nothing } from "../utils/nothing.js";
 import { FrameRows } from "./rows.js";
 import {
-  changesTo,
   listeners,
   receiveChanges,
   remoteViews,
-  serveViews,
   type DisplayView,
 } from "./renderer-link.js";
 import type { RendererBridge } from "./renderer-bridge.js";
@@ -64,23 +62,8 @@ export function suppressPageMenu(
 export function bindWebKitEngine(bridge: RendererBridge): void {
   // Transport failures can only be reported locally.
   const warn = (reason: string): void => console.warn(reason);
-  const { toPanels, toRenderer } = window.webkit.messageHandlers;
+  const { toRenderer } = window.webkit.messageHandlers;
   const now = () => window.performance.timeOrigin + window.performance.now();
-  if (toPanels) {
-    const changes = changesTo((text) => toPanels.postMessage(text), warn);
-    const engine = window.CandybarRenderer.windowEngineOf({
-      send: (line) => send(line),
-      monotonic: now,
-      warn,
-      ended: (reason) => {
-        throw new Error(reason);
-      },
-      changed: changes.changed,
-    });
-    window.receiveLink = serveViews(engine, changes.watch);
-    const send = bridge.bind({ line: engine.receive });
-    return;
-  }
   const engine = remoteViews((text) => toRenderer.postMessage(text), now, warn);
   const { listen, changed } = listeners((sessions) => {
     engine
@@ -194,8 +177,6 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       const freezing = observable.box<PanelFreeze | undefined>(undefined, {
         deep: false,
       });
-      // The page's MobX is the renderer's subset, which has no computed. A
-      // reader inside an observer still tracks these three boxes.
       const phase = () =>
         panelPhase(presence.get(), freezing.get(), result.get().height);
       // [LAW:types-are-the-program] With no measured painter, React owns

@@ -8,7 +8,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$(dirname "$out")"
 work="$(mktemp -d "$(dirname "$out")/.bar-window.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
-(cd "$here" && shasum -a 256 ./*.swift build.sh) > "$work/inputs"
+(cd "$here" && shasum -a 256 ./*.swift build.sh renderer.entitlements) > "$work/inputs"
 shasum -a 256 < "$work/inputs" > "$work/digest-line"
 cut -d ' ' -f 1 "$work/digest-line" > "$work/source"
 adapter="$(dirname "$out")/terminal-adapters/kitty_geometry.py"
@@ -20,12 +20,24 @@ fi
 if [ -x "$out" ] && cmp -s "$work/source" "$out.source" && codesign --verify "$out" 2>/dev/null; then
     exit 0
 fi
-for arch in arm64 x86_64; do
-    swiftc -O -module-name CCCandybarWindow -target "${arch}-apple-macos12.0" \
-        -o "$work/$arch" "$here"/*.swift
-done
+build_slice() {
+    swiftc -O -module-name CCCandybarWindow -target "${1}-apple-macos12.0" \
+        -o "$work/$1" "$here"/*.swift
+}
+# [LAW:no-ambient-temporal-coupling] Compile the independent slices together.
+# Both must finish before lipo reads them or the exit trap removes their files.
+build_slice arm64 &
+arm=$!
+build_slice x86_64 &
+intel=$!
+status=0
+wait "$arm" || status=$?
+wait "$intel" || status=$?
+if [ "$status" -ne 0 ]; then exit "$status"; fi
 lipo -create "$work/arm64" "$work/x86_64" -output "$work/helper"
-codesign --force --sign - --identifier com.cccandybar.window --timestamp=none "$work/helper"
+# JavaScriptCore otherwise interprets the packaged renderer on Apple silicon.
+codesign --force --sign - --identifier com.cccandybar.window --timestamp=none \
+    --entitlements "$here/renderer.entitlements" "$work/helper"
 codesign --verify "$work/helper"
 chmod 0755 "$work/helper"
 # A valid signature alone cannot prove the loader can execute the image.

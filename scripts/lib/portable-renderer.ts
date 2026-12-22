@@ -29,7 +29,6 @@ export async function bundleRenderer(root: string, define: Record<string, string
     stdin: {
       contents: Object.entries(runtimeModules)
         .map(([module, name]) => `export { ${name} } from "./${module}";`)
-        .concat('export { _getGlobalState, getDependencyTree, Reaction, observable, runInAction } from "mobx"')
         .join("\n"),
       resolveDir: root,
     },
@@ -157,9 +156,7 @@ export function portableRenderer(root: string, define: Record<string, string>): 
         ? manifestOf(fs.readFileSync(manifest, "utf8"))?.renderer
         : undefined;
       publishByRename(path.join(dist, file), bytes, 0o644);
-      // [LAW:one-source-of-truth] WebKit's local page loads classic scripts.
-      // Wrap the already audited ES module once. Its MobX exports are the
-      // same objects used by the renderer and imported by React's observer.
+      // [LAW:one-source-of-truth] JavaScriptCore loads the audited ES module as a classic script.
       const classic = await transform(bytes, { format: "iife", globalName: "CandybarRenderer", target: "safari15", minify: true });
       this.emitFile({ type: "asset", fileName: "bar-window/renderer.js", source: classic.code });
       this.emitFile({

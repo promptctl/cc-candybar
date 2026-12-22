@@ -1,3 +1,4 @@
+import { WINDOW_ASSETS } from "../../src/install/window-runtime";
 import { RUNTIME_MANIFEST, rendererAssetName, rendererDigest, rendererAssetOf } from "../../src/install/renderer-asset";
 import fs from "node:fs";
 import path from "node:path";
@@ -14,14 +15,7 @@ export function packagedRuntime(root: string, version = "fixture"): void {
     "bin/cc-candybar-window.source": "a".repeat(64) + "\n",
     "bin/terminal-adapters/kitty_geometry.py": "# fixture",
   };
-  for (const name of [
-    "index.html",
-    "panel.css",
-    "panel.js",
-    "renderer.js",
-    "rich-powerline.woff2",
-    "FONT-LICENSE",
-  ])
+  for (const name of WINDOW_ASSETS)
     files["dist/bar-window/" + name] = name;
   for (const [relative, content] of Object.entries(files)) {
     const file = path.join(root, relative);

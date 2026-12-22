@@ -108,20 +108,28 @@ export default defineConfig([{
         { from: 'vendor/cc-extra', to: 'dist', flatten: false },
         { from: ['src/window-app/index.html', 'src/window-app/panel.css', 'scripts/bar-web/rich-powerline.woff2', 'scripts/bar-web/FONT-LICENSE'], to: 'dist/bar-window' },
     ],
-}, {
-    entry: { panel: 'src/window-app/panel.tsx' },
-    platform: 'browser',
+}, ...Object.entries({
+    panel: 'src/window-app/panel.tsx',
+    'terminal-engine': 'src/window-app/terminal-engine.ts',
+}).map(([name, entry]) => ({
+    entry: { [name]: entry },
+    // JavaScriptCore needs the encoding fallback. A browser build assumes native codecs.
+    platform: name === 'panel' ? 'browser' as const : 'neutral' as const,
+    // The codec package's declarations import Node globals into the DOM project.
+    inputOptions: name === 'panel' ? {} : {
+        transform: { inject: { terminalEncoding: ['@exodus/bytes/encoding-lite.js', '*'] as [string, string] } },
+    },
     target: 'safari15',
-    format: 'iife',
+    format: 'iife' as const,
     outDir: 'dist/bar-window',
     outExtensions: () => ({ js: '.js' }),
     tsconfig: 'tsconfig.browser.json',
     clean: false,
     minify: true,
     define: { 'process.env.NODE_ENV': '"production"' },
-    deps: { neverBundle: ['mobx'], alwaysBundle: [/^(?!mobx$).+/] },
-    outputOptions: { entryFileNames: '[name].js', globals: { mobx: 'CandybarRenderer' } },
-}, ...Object.entries({
+    deps: { alwaysBundle: [/.+/] },
+    outputOptions: { entryFileNames: '[name].js' },
+})), ...Object.entries({
 	'attach-preload': 'src/attach-preload-exec.ts',
 	'cc-extra/bun-supervisor': 'src/attach-bun-supervisor.ts',
 }).map(([name, file]) => ({

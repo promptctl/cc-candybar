@@ -12,7 +12,9 @@ function errorText(error: Error, key: "name" | "message"): string | undefined {
     // A DOMException keeps its name and message in internal slots that only
     // its prototype's getters read; any other text is a data property.
     const text: unknown =
-      source === DOMException.prototype && descriptor.get !== undefined
+      typeof DOMException !== "undefined" &&
+      source === DOMException.prototype &&
+      descriptor.get !== undefined
         ? descriptor.get.call(error)
         : descriptor.value;
     return typeof text === "string" ? text : undefined;
@@ -28,7 +30,7 @@ function errorText(error: Error, key: "name" | "message"): string | undefined {
 // portable renderer requires.
 export function isReportedError(value: unknown): value is Error {
   return (
-    value instanceof DOMException ||
+    (typeof DOMException !== "undefined" && value instanceof DOMException) ||
     (typeof value === "object" &&
       value !== null &&
       !(Symbol.toStringTag in value) &&
