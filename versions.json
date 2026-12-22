@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "82fff607ba5e0a67226120e0216a097b39bc9b45",
-      "timestamp": "2026-12-22T23:01:26.516Z",
-      "commits": [
-        {
-          "sha": "82fff607ba5e0a67226120e0216a097b39bc9b45",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T15:59:29-07:00",
-          "message": "feat(motion): undo a collision without losing later inputs (#1254)\n\n* feat(motion): undo a collision without losing later inputs\n\n* fix(motion): replay pushes that an undone pin had blocked"
-        }
-      ]
-    },
-    {
       "version": "pr-1255",
       "ref": "refs/pull/1255/merge",
-      "sha": "31f2945fa48581f6d6eb003ec5488ddef59e699a",
-      "timestamp": "2026-12-22T22:58:49.375Z",
+      "sha": "4ced946e818753f72085f41a75dac6eef630bc82",
+      "timestamp": "2026-12-22T23:03:24.162Z",
       "commits": [
         {
-          "sha": "31f2945fa48581f6d6eb003ec5488ddef59e699a",
+          "sha": "4ced946e818753f72085f41a75dac6eef630bc82",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T22:56:46Z",
-          "message": "Merge 4c498276a03d56af4573b84efa085ee45f3e0226 into a231735c162ae1ee38582f04e60bff7dd968b433\n"
+          "timestamp": "2026-12-22T23:00:19Z",
+          "message": "Merge 07b297bfcfdd651c39b9e0354c92f19f5b087447 into 82fff607ba5e0a67226120e0216a097b39bc9b45\n"
+        },
+        {
+          "sha": "07b297bfcfdd651c39b9e0354c92f19f5b087447",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T16:00:07-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/daemon-poll-dispatch\n"
         },
         {
           "sha": "4c498276a03d56af4573b84efa085ee45f3e0226",
@@ -42,6 +34,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T15:45:01-07:00",
           "message": "fix(daemon): keep other polls moving while a checkout read waits\n\nResolve display and Git paths asynchronously before publishing session state. Keep discovery synchronous and fresh, and include elapsed and calling-thread CPU measurements in missed-poll diagnostics. Exercise both paths while an unrelated poll and a newer directory change complete.\n\nRefs candybar-daemon-health-ajx0.jy9\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "82fff607ba5e0a67226120e0216a097b39bc9b45",
+      "timestamp": "2026-12-22T23:01:26.516Z",
+      "commits": [
+        {
+          "sha": "82fff607ba5e0a67226120e0216a097b39bc9b45",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T15:59:29-07:00",
+          "message": "feat(motion): undo a collision without losing later inputs (#1254)\n\n* feat(motion): undo a collision without losing later inputs\n\n* fix(motion): replay pushes that an undone pin had blocked"
         }
       ]
     },
