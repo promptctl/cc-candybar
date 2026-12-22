@@ -130,8 +130,8 @@ export type SessionRenderRequest = Pick<
 // [LAW:types-are-the-program] Each field is the strongest true theorem for
 // its own fact, and an optional one is absent for one reason only:
 //   • `termCols` / `termRows` absent — the client could not determine that
-//     extent (no COLUMNS/LINES, no TTY on stderr): no cap from the client, so
-//     the daemon's own ceiling applies.
+//     extent (no COLUMNS/LINES, no terminal it can read): no cap from the
+//     client, so the daemon's own ceiling applies.
 //   • `ssh` — whether the session's environment carries a variable sshd sets.
 //   • `tmux` — `null` outside tmux, `{malformed}` when the session's `$TMUX`
 //     names no server, else the tmux facts (src/tmux-hint.ts) an act reads to

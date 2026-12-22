@@ -451,7 +451,7 @@ describe("the viewer", () => {
 });
 
 describe("the viewer's row cap", () => {
-  test("is the lesser of its own ceiling and the rows Claude Code shows of a statusline", () => {
+  test("is the lesser of its own ceiling and the rows the agent shows of a statusline", () => {
     expect(viewerRowCap(Infinity)).toBe(20);
     expect(viewerRowCap(12)).toBe(12);
   });

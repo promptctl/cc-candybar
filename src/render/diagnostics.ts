@@ -399,8 +399,8 @@ export function viewedIndex(
 
 // [LAW:one-source-of-truth] The viewer's ceiling: a bar that eats the screen
 // is its own failure, so the viewer is at most this many rows, and at most
-// the rows Claude Code shows of a statusline (`statuslineBound`), so it
-// stands whole on every surface and gives up rows only to fit.
+// the rows the session's agent shows of a statusline (`statuslineBound`), so
+// it stands whole on every surface and gives up rows only to fit.
 export const MAX_VIEWER_ROWS = 20;
 export function viewerRowCap(bound: number): number {
   return Math.min(MAX_VIEWER_ROWS, bound);

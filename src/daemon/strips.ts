@@ -9,30 +9,30 @@ import {
 import { paneIn, type TmuxHint } from "../tmux-hint.js";
 import type { ServerGeometry, TiledPane } from "./pane-visibility.js";
 
-// A tmux bar pane, split off Claude's pane to draw the bar in.
+// A tmux bar pane, split off the agent's pane to draw the bar in.
 export interface Strip {
-  // Claude's pane, which the strip was split off.
+  // The agent's pane, which the strip was split off.
   readonly source: Pick<TmuxHint, "socket" | "server" | "pane">;
   readonly pane: string;
 }
 
 interface Tiled {
-  readonly claude: TiledPane;
+  readonly agent: TiledPane;
   readonly own: TiledPane;
   readonly sizing: StripSizing;
 }
 
-// [LAW:single-enforcer] Claude's pane and the strip as the strip's server last
-// tiled them, and how the strip's height meets Claude's pane there; none until
+// [LAW:single-enforcer] The agent's pane and the strip as the strip's server
+// last tiled them, and how the strip's height meets the agent's pane there; none until
 // the host has read both. A strip it has not read is neither resized nor
 // bounds the bar: how a resize would move it is unknown, and so is its height.
 function tiled(strip: Strip, read: ServerGeometry | null): Tiled | undefined {
-  const claude = read ? paneIn(read, strip.source) : undefined;
+  const agent = read ? paneIn(read, strip.source) : undefined;
   const own = read
     ? paneIn(read, { server: strip.source.server, pane: strip.pane })
     : undefined;
-  return claude && own
-    ? { claude, own, sizing: stripSizing(claude, own, claude.windowLayout) }
+  return agent && own
+    ? { agent, own, sizing: stripSizing(agent, own, agent.windowLayout) }
     : undefined;
 }
 
@@ -42,14 +42,14 @@ function tiled(strip: Strip, read: ServerGeometry | null): Tiled | undefined {
 // beside it. A strip apart from the agent's pane leaves that pane its rows,
 // which bound the bar as the client measures them.
 function rowsBeside(
-  { claude, own, sizing }: Tiled,
+  { agent, own, sizing }: Tiled,
   footer: StatuslineFooter,
 ): number | undefined {
   switch (sizing.kind) {
     case "trades":
       return splitStatuslineRows(footer, sizing.split);
     case "held":
-      return Math.min(statuslineRows(footer, claude.height), own.height);
+      return Math.min(statuslineRows(footer, agent.height), own.height);
     case "apart":
       return undefined;
   }

@@ -232,14 +232,19 @@ describe("a level view", () => {
 });
 
 // [LAW:verifiable-goals] Someone who opens the viewer sees all of it, on the
-// statusline Claude Code draws and on a feed's frame alike: every row Claude
-// Code shows of a statusline and no more, the toolbar on the last, and no row
-// past the columns Claude Code keeps, so the scrollbar's column stands.
-describe("the diagnostics viewer stands whole in what Claude Code shows of a statusline", () => {
+// statusline the agent draws and on a feed's frame alike: every row the
+// session's agent shows of a statusline and no more, the toolbar on the last,
+// and no row past the columns the agent keeps, so the scrollbar's column
+// stands.
+describe("the diagnostics viewer stands whole in what the session's agent shows of a statusline", () => {
   // Flags enough that their one message needs more rows than any bound.
   const flags = Array.from({ length: 100 }, (_, i) => `--unknown-${i}`);
   // The open viewer as the statusline draws it and as a feed's frame does.
-  async function viewers(termRows: number, strips: number | undefined) {
+  async function viewers(
+    termRows: number,
+    strips: number | undefined,
+    hook = rigHook(),
+  ) {
     const terminal = { termCols: 60, termRows };
     const t = renderer(undefined, undefined, undefined, () => ({
       ...NO_DISPLAY_ISSUES,
@@ -250,7 +255,7 @@ describe("the diagnostics viewer stands whole in what Claude Code shows of a sta
       "config.json5",
       terminal,
       PROJECT,
-      rigHook(),
+      hook,
       flags,
     );
     const statusline = async () =>
@@ -290,6 +295,18 @@ describe("the diagnostics viewer stands whole in what Claude Code shows of a sta
     for (const viewer of await viewers(10, undefined)) {
       expect(viewer.rows).toHaveLength(1);
       expect(plainOf(viewer.rows[0]!.runs)).toContain("[1/1]");
+    }
+  });
+  // [LAW:one-source-of-truth] The session's agent's own footer bounds it:
+  // Antigravity CLI shows every row under its 3-row prompt box, and keeps no
+  // columns, where Claude Code would show 3 rows of these 16.
+  test("in what Antigravity CLI shows, for a session it draws", async () => {
+    const agy = { ...rigHook(), product: "antigravity" };
+    for (const viewer of await viewers(16, undefined, agy)) {
+      expect(viewer.rows).toHaveLength(13);
+      expect(plainOf(viewer.rows.at(-1)!.runs)).toMatch(/\[1\/\d+\]/);
+      for (const row of viewer.rows)
+        expect(cellWidth(plainOf(row.runs))).toBe(60);
     }
   });
 });
