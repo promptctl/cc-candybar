@@ -72,7 +72,11 @@ function footprint({ triangles, interval }: Cut, { sizePx }: Bounds) {
 // [LAW:one-source-of-truth] A box's witness bounds its whole face.
 // A compound's witness only bounds one triangle. Project all vertices
 // onto the same normal in the collider's local frame.
-function support<K>({ vertices, collider }: Site<K>, n: Vector, witness: Vector) {
+function support<K>(
+  { vertices, collider }: Site<K>,
+  n: Vector,
+  witness: Vector,
+) {
   if (!vertices) return n.x * witness.x + n.y * witness.y;
   const origin = collider.translation(),
     angle = collider.rotation(),
