@@ -16,7 +16,7 @@ The last station build was [Crosswind 0.7.0](https://github.com/promptctl/cc-can
 
 ```sh
 (
-  set -e
+  set -eo pipefail
   replay=$(mktemp -d)
   git archive 9738639776d82f68a712614c7ec78ed38382ca5f | tar -x -C "$replay"
   cd "$replay"
