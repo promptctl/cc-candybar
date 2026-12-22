@@ -97,7 +97,8 @@ const NODE_APP = [
   "renderer-process",
   "parse-worker",
 ];
-const APP = [...NODE_APP, "window-app", "motion"];
+const CANDYBAR = [...NODE_APP, "window-app"];
+const APP = [...CANDYBAR, "motion"];
 export const ZONE_IMPORTS = {
   motion: ["motion"],
   "window-app": ["window-app", "shared", "start"],
@@ -108,8 +109,8 @@ export const ZONE_IMPORTS = {
   "renderer-process": rendererDependencies,
   "parse-worker": ["shared"],
   root: NODE_APP,
-  lib: [...APP, "lib"],
-  tools: [...APP, "lib", "tools"],
+  lib: [...CANDYBAR, "lib"],
+  tools: [...CANDYBAR, "lib", "tools"],
   test: [...APP, "lib", "tools", "test"],
 };
 // The zone of a path no row names: no zone imports it.
@@ -131,9 +132,10 @@ export const withoutExtension = (p) => p.replace(CODE_EXTENSION, "");
 const JS_EXTENSION = new RegExp(`\\.(?:${JS_EXTENSIONS.join("|")})$`);
 export const isJavaScript = (file) => JS_EXTENSION.test(file);
 const WEB_DECLARATION = new RegExp(`\\.d\\.(?:${DECLARATION_EXTENSIONS.join("|")})$`);
+const browserApp = [MOTION_ROOT, PANEL_ROOT];
+export const BROWSER_APP_FILES = browserApp.map(root => root + CODE_GLOB);
 export const BROWSER_FILES = [
-  MOTION_ROOT + CODE_GLOB,
-  PANEL_ROOT + CODE_GLOB,
+  ...BROWSER_APP_FILES,
   SITE_UI + CODE_GLOB,
   BAR_WEB_ROOT + JS_GLOB,
   `${BAR_WEB_ROOT}**/*.d.{${DECLARATION_EXTENSIONS.join(",")}}`,
@@ -174,7 +176,7 @@ export const coverageOf = (file) =>
   table.find(({row}) => row.endsWith("/") ? file.startsWith(row) : file === row);
 
 export function environmentOf(file, zone) {
-  if (zone === "motion" || file.startsWith(SITE_UI) || file.startsWith(PANEL_ROOT) || file.startsWith("test/browser/") ||
+  if (browserApp.some(root => file.startsWith(root)) || file.startsWith(SITE_UI) || file.startsWith("test/browser/") ||
       (file.startsWith(BAR_WEB_ROOT) && (isJavaScript(file) || WEB_DECLARATION.test(file))))
     return "browser";
   return zone === "test" ? "jest" : "node";

@@ -1,5 +1,13 @@
 import { init } from "@dimforge/rapier2d-compat";
 
-// [LAW:no-ambient-temporal-coupling] The first device imports this module.
-// Concurrent mounts share initialization, and importing the API alone starts no work.
-export const ready = init();
+// [LAW:no-shared-mutable-globals] exception: Rapier has one WASM module.
+// Only this loader starts it. Concurrent devices share an attempt. On a
+// failed attempt the next explicit device creation can try again.
+let starting: Promise<void> | undefined;
+export function ready() {
+  starting ??= init().catch((cause: unknown) => {
+    starting = undefined;
+    throw cause;
+  });
+  return starting;
+}

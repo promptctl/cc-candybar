@@ -1,6 +1,6 @@
 # Physical motion
 
-**[Start with the proposed production API](production-api.md)** and [its type-checked examples](production-api.md#check-the-examples). These describe the library to build.
+**[Try the motion package](../../packages/motion/README.md)** to move an existing RichJS control. The [proposed production API](production-api.md) and [type-checked examples](production-api.md#check-the-examples) describe the wider design.
 
 ## What Crosswind taught us
 

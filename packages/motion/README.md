@@ -13,20 +13,23 @@ Give the button a positioned parent that leaves room for travel. Keep the origin
 <style>
   #job { position: relative; width: 320px; height: 96px }
   #job:focus-within { outline: 2px solid royalblue }
-  #job[data-motion] > button { opacity: 0; pointer-events: none }
+  #job[data-motion-presented] > button { opacity: 0; pointer-events: none }
 </style>
 ```
 
 ```ts
 import { ColorDepth, FlexStrip, RichText } from "@promptctl/rich-js";
-import { follow, motion, rich, signal, three, type RichCommit } from "@promptctl/motion";
+import { follow, motion, rich, signal, three, type Device, type RichCommit } from "@promptctl/motion";
 
-export async function mount(root: HTMLElement, button: HTMLButtonElement) {
-  const commits = signal<RichCommit<"job">>({ state: "pending" });
-  const device = await three(event => {
-    if (event.kind === "fault") console.error(event.error);
-    else console.info(event.reason);
+export function graphics() {
+  return three(event => {
+    if (event.kind === "fault") console.error(event.root, event.error);
+    else console.info(event.root, event.reason);
   });
+}
+
+export function mount(root: HTMLElement, button: HTMLButtonElement, device: Device) {
+  const commits = signal<RichCommit<"job">>({ state: "pending" });
   const world = motion(rich(root, commits), device, w => w.use(follow("job")));
   let revision = 0;
   function update(label: string, x: number, generation: number) {
@@ -45,13 +48,13 @@ export async function mount(root: HTMLElement, button: HTMLButtonElement) {
   return {
     update,
     world,
-    dispose() { world.dispose(); device.dispose(); },
+    dispose() { world.dispose(); },
   };
 }
 ```
 
-Call `mount` once with the parent and button. Call `update("Build 42", 96, 1)` when a layout moves the control. The new reading appears on the moving material. Advance the generation whenever the action changes meaning. A press that straddles a generation change cannot fire. Pass a null action for a display-only cell. Publish a higher revision with a null selection to retire the control. Call `dispose()` on unmount.
+Create one device with `const device = await graphics()`. Call `mount(root, button, device)` for each parent and button. Call `update("Build 42", 96, 1)` when a layout moves the control. The new reading appears on the moving material. Advance the generation whenever the action changes meaning. A press must end on the same piece and fitted cell with the same action generation. A generation cannot go backwards within a binding. Pass a null action for a display-only cell. Keep the same selection to retain motion on a refit. Change it to start a fresh drawing, or publish a null selection to retire the control. Each commit is an immutable value with a strictly increasing revision, including failures. Pending keeps the last accepted fit live. Call the returned `dispose()` on unmount. Close the shared device with `device.dispose()` when finished.
 
-For two independently moving halves, import `material` and use `w.use(follow("job"), material("job", { density: 1, cuts: [0.5] }))`. Each cut is a fraction across the entire fitted inscription. `world.impulse("job", [0.75, 0.25], [0.001, -0.001])` strikes the upper half of the right piece. The point is relative to the uncut control, from zero inclusive to one exclusive. Density is kg/m², impulse is N·s and 1,000 CSS pixels represent a metre. Positive Y points down. Angles increase clockwise.
+For two independently moving halves, import `material` and use `w.use(follow("job"), material("job", { density: 1, cuts: [0.5] }))`. Each cut is a fraction across the entire fitted inscription. `world.impulse("job", [0.75, 0.25], [0.001, -0.001])` strikes the upper half of the right piece. The point is relative to the uncut control, from zero inclusive to one exclusive. The default sheet is uncut with density 1 kg/m². Density is kg/m², impulse is N·s and 1,000 CSS pixels represent a metre. Positive Y points down. Angles increase clockwise.
 
-The current adapter draws one opaque rectangular body on one row in monospace with colour, bold, italic and reverse video. Unsupported fits, including separators, produce a failed presentation and reveal the host control. Check `world.presentation.get()` or subscribe to changes. A stale presentation has no pointer target. Context restoration redraws automatically. Use `world.retry()` after resolving a drawing fault. Frame timings measure CPU work for simulation, WebGL submission and canvas copy. They do not measure elapsed GPU work or display latency.
+The current adapter draws one opaque rectangular body on one row in monospace with colour, bold, italic and reverse video. Use explicit foreground and background colours or pass the host’s `terminal` colours in the commit. A selected drawing without a visible body or with unsupported content such as separators produces a failed presentation and reveals the host control. Correct it with a newer revision. Check `world.presentation.get()` or subscribe to changes. During a stale presentation the last image stays visible without a pointer target. Keyboard input still goes to the host. Context restoration redraws automatically. Use `world.retry()` after resolving a drawing fault, including a container that temporarily had no area. The default clock uses the browser’s animation frames. Hosts that animate in a hidden document can pass their display scheduler as the third argument to `rich`. Frame timings measure CPU work for simulation, WebGL submission and canvas copy. They do not measure elapsed GPU work or display latency.

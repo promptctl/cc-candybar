@@ -6,6 +6,7 @@ import type { Placement } from "./layout.js";
 interface Press {
   pointer: number;
   index: number;
+  cell: number;
   generation: number;
 }
 
@@ -19,6 +20,8 @@ export class Surface<K> {
     private readonly root: HTMLElement,
     private readonly device: SharedDevice,
   ) {
+    // [LAW:single-enforcer] The live surface reserves the root even before
+    // the first frame. Disposing that surface releases the reservation.
     if (root.querySelector(":scope > canvas[data-motion-view]"))
       throw new MotionError("This root already has a motion view");
     const canvas = root.ownerDocument.createElement("canvas");
@@ -54,6 +57,7 @@ export class Surface<K> {
     this.press = {
       pointer: event.pointerId,
       index: hit.index,
+      cell: hit.cell,
       generation: hit.action.generation,
     };
   };
@@ -66,6 +70,7 @@ export class Surface<K> {
     if (
       hit &&
       hit.index === press.index &&
+      hit.cell === press.cell &&
       hit.action.generation === press.generation
     )
       hit.action.activate();
@@ -75,9 +80,12 @@ export class Surface<K> {
     if (this.press?.pointer === event.pointerId) this.press = null;
   };
 
-  withdraw(keepPress = false) {
+  withdraw() {
     this.accepted = null;
-    if (keepPress || !this.press) return;
+  }
+
+  cancelPress() {
+    if (!this.press) return;
     const { pointer } = this.press;
     this.press = null;
     const { canvas } = this.output;
@@ -87,27 +95,24 @@ export class Surface<K> {
 
   clear() {
     this.withdraw();
+    this.cancelPress();
     this.drawing?.dispose();
     this.drawing = null;
     this.output.canvas.hidden = true;
-    this.root.removeAttribute("data-motion");
+    this.root.removeAttribute("data-motion-presented");
   }
 
   submit(placement: Placement<K>, pieces: ReadonlyArray<Piece<K>>) {
-    const { renderer, canvas } = this.device;
+    const { renderer } = this.device;
     const { clientWidth: width, clientHeight: height } = this.root;
-    const scale = this.root.ownerDocument.defaultView!.devicePixelRatio;
+    const view = this.root.ownerDocument.defaultView;
+    if (!view) throw new MotionError("The motion root lost its window");
+    const scale = view.devicePixelRatio;
     const w = Math.round(width * scale),
       h = Math.round(height * scale);
     if (!w || !h) throw new MotionError("The presentation surface has no area");
-    if (!this.device.available)
-      throw new MotionError("Graphics context unavailable");
-    if (w !== canvas.width || h !== canvas.height)
-      renderer.setSize(w, h, false);
-    const gl = renderer.getContext();
+    this.device.viewport(w, h);
     if (
-      gl.drawingBufferWidth !== w ||
-      gl.drawingBufferHeight !== h ||
       placement.ink.width > renderer.capabilities.maxTextureSize ||
       placement.ink.height > renderer.capabilities.maxTextureSize
     )
@@ -121,18 +126,19 @@ export class Surface<K> {
     // Three can return successfully while a loss event is still queued.
     if (!this.device.available)
       throw new MotionError("Graphics context lost during submission");
+    return { w, h };
   }
 
-  commit() {
+  commit({ w, h }: { w: number; h: number }) {
     const source = this.device.canvas;
     const { canvas } = this.output;
-    if (canvas.width !== source.width) canvas.width = source.width;
-    if (canvas.height !== source.height) canvas.height = source.height;
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
     this.output.globalCompositeOperation = "copy";
-    this.output.drawImage(source, 0, 0);
+    this.output.drawImage(source, 0, 0, w, h, 0, 0, w, h);
     this.accepted = this.drawing;
     canvas.hidden = false;
-    this.root.setAttribute("data-motion", "");
+    this.root.setAttribute("data-motion-presented", "");
   }
 
   dispose() {

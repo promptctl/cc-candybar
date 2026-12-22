@@ -6,16 +6,17 @@ import {
   type RigidBody,
 } from "@dimforge/rapier2d-compat";
 import { MotionError, type Piece, type Vec } from "./contract.js";
-import { pixelsPerMetre, type Placement } from "./layout.js";
+import { pixelsPerMetre, type Bounds } from "./layout.js";
 import type { Properties } from "./rules.js";
 
 const gravity = 9.81;
 const frequency = 19; // angular frequency in rad/s
 const damping = 2 * 0.73 * frequency;
 const dt = 1 / 120;
+// [LAW:no-ambient-temporal-coupling] Admit at most twelve full ticks after a stalled
+// display. Expose the gap separately from simulated time.
 const maxElapsed = 0.1;
 
-type Bounds = Pick<Placement<string>, "originPx" | "sizePx">;
 function target({ originPx: [x, y], sizePx: [w, h] }: Bounds, [a, b]: Vec) {
   const width = (w * (b - a)) / pixelsPerMetre;
   const height = h / pixelsPerMetre;
@@ -35,7 +36,7 @@ class Portion {
     solver: Solver,
     bounds: Bounds,
     readonly interval: Vec,
-    readonly properties: Properties,
+    properties: Properties,
   ) {
     this.goal = target(bounds, interval);
     const { x, y, width, height } = this.goal;
@@ -77,21 +78,22 @@ class Portion {
     const body = this.body;
     if (width !== next.width || height !== next.height) {
       // [LAW:one-source-of-truth] Change the actual shape. Reuse Rapier's
-      // mass properties on both sides of the redistribution, even mid-spin.
+      // mass and inertia on both sides of redistribution, even mid-spin.
+      // Geometry remains the fitted target in CSS precision.
       const mass = body.mass(),
         inertia = body.principalInertia();
       const velocity = body.linvel(),
         spin = body.angvel();
       body.collider(0).setShape(new Cuboid(next.width / 2, next.height / 2));
       body.recomputeMassPropertiesFromColliders();
-      if (this.properties.follow) {
+      if (body.isDynamic()) {
         const ratio = mass / body.mass();
         body.setLinvel({ x: velocity.x * ratio, y: velocity.y * ratio }, true);
         body.setAngvel((spin * inertia) / body.principalInertia(), true);
       }
     }
     this.goal = next;
-    if (this.properties.follow) body.wakeUp();
+    if (body.isDynamic()) body.wakeUp();
     else body.setTranslation(next, false);
   }
 
@@ -111,8 +113,12 @@ class Portion {
     );
   }
 
+  get dynamic() {
+    return this.body.isDynamic();
+  }
+
   get moving() {
-    return this.properties.follow && !this.body.isSleeping();
+    return this.dynamic && !this.body.isSleeping();
   }
 
   drive() {
@@ -144,7 +150,8 @@ class Portion {
       vel = body.linvel();
     const { width, height, x, y } = this.goal;
     const radius = Math.hypot(width, height) / 2;
-    // Bound displacement at the furthest corner, including residual rotation.
+    // [LAW:domain-language] Rest discards subpixel residual motion only
+    // when the furthest corner, including spin, is within 0.04 CSS px.
     const displacement =
       Math.hypot(x - pos.x, y - pos.y) + radius * Math.abs(body.rotation());
     const speed = Math.hypot(vel.x, vel.y) + radius * Math.abs(body.angvel());
@@ -175,7 +182,6 @@ class Portion {
 export class Dynamics<K> {
   private readonly solver = new Solver({ x: 0, y: gravity });
   private bodies: Portion[] = [];
-  private key: K | null = null;
   private lastMs = 0;
   private remainder = 0;
   private untilTick = dt;
@@ -220,14 +226,15 @@ export class Dynamics<K> {
     this.remainder = 0;
   }
 
-  install(bounds: Placement<K> | null, properties: (key: K) => Properties) {
+  retire() {
     for (const body of this.bodies) body.retire(this.solver);
     this.bodies = [];
     this.remainder = 0;
     this.untilTick = dt;
-    this.key = bounds?.key ?? null;
-    if (!bounds) return;
-    const spec = properties(bounds.key);
+  }
+
+  install(bounds: Bounds, spec: Properties) {
+    this.retire();
     let left = 0;
     for (const right of [...spec.cuts, 1]) {
       this.bodies.push(new Portion(this.solver, bounds, [left, right], spec));
@@ -250,7 +257,7 @@ export class Dynamics<K> {
       ({ interval: [a, b] }) => a <= at[0] && at[0] < b,
     );
     if (
-      !body?.properties.follow ||
+      !body?.dynamic ||
       !(at[1] >= 0 && at[1] < 1) ||
       !impulse.every(Number.isFinite)
     )
@@ -262,8 +269,7 @@ export class Dynamics<K> {
     body.impulse(at, impulse);
   }
 
-  sample() {
-    const key = this.key;
+  sample(key: K | null) {
     return {
       pieces: key === null ? [] : this.bodies.map((body) => body.sample(key)),
       simulatedSeconds: this.simulated,

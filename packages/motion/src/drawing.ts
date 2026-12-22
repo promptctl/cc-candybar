@@ -79,7 +79,7 @@ export class Drawing<K> {
     const scale = new Matrix4();
     pieces.forEach(({ centre: [x, y], size: [w, h], angle }, i) => {
       // [LAW:one-source-of-truth] Reflect the downward physical Y axis once.
-      // Raycasting sees these very matrices, including depth at an overlap.
+      // Later pieces sit in front. Raycasting sees the same depth and pose.
       matrix
         .makeRotationZ(-angle)
         .multiply(scale.makeScale(w * pixelsPerMetre, h * pixelsPerMetre, 1));
@@ -101,8 +101,8 @@ export class Drawing<K> {
     const [a, b] = this.intervals[index]!;
     const { x: u, y: v } = first.uv;
     if (u >= 1 || v <= 0) return null;
-    const action = this.placement.actionAt(a + (b - a) * u, 1 - v);
-    return action && { index, action };
+    const region = this.placement.actionAt(a + (b - a) * u, 1 - v);
+    return region && { index, ...region };
   }
 
   dispose() {

@@ -14,21 +14,32 @@ function installConsumer(site: string) {
     execFileSync(program, args, { cwd: site, env, encoding: "utf8", stdio: "pipe" });
   const pkg = path.resolve("packages/motion");
   run("pnpm", "--dir", pkg, "pack", "--out", path.join(site, "motion.tgz"));
+  // Use the tested workspace versions without giving the consumer access
+  // to its node_modules or development-only dependencies.
+  const versions = Object.fromEntries(
+    ["@promptctl/rich-js","@promptctl/go-template-js","mobx","typescript","esbuild"].map(name => {
+      const manifest = JSON.parse(readFileSync(path.join("node_modules",name,"package.json"), "utf8"));
+      return [name,manifest.version];
+    }),
+  );
   writeFileSync(path.join(site, "package.json"), JSON.stringify({
     type: "module", private: true,
     dependencies: {
       "@promptctl/motion": "file:motion.tgz",
-      "@promptctl/rich-js": "0.37.0",
-      "@promptctl/go-template-js": "0.17.0",
-      "mobx": "7.0.6",
-      "esbuild": "0.28.2",
-      "typescript": "5.9.3",
+      ...versions,
     },
   }));
   run("pnpm", "install", "--prefer-offline", "--ignore-scripts", "--no-frozen-lockfile");
   const readme = readFileSync(path.join(site, "node_modules/@promptctl/motion/README.md"), "utf8");
   const block = (language: string) => readme.split("```" + language + "\n")[1]!.split("```")[0]!;
   writeFileSync(path.join(site, "example.ts"), block("ts") + `
+    import type { Rule, Layout } from "@promptctl/motion";
+    // @ts-expect-error A canvas alone does not prove device initialization.
+    const impostor: Device = { canvas: document.createElement("canvas"), dispose() {} };
+    // @ts-expect-error The constructor owns material validation.
+    const forged: Rule<"job"> = { kind: "material", key: "job", density: -1, cuts: [] };
+    // @ts-expect-error Prepared material comes from a layout adapter.
+    const unsupported: Layout<"job"> = { root:document.body, clock: window, commits: signal({state:"pending"}) };
     export * as api from "@promptctl/motion";
     export { RichText, FlexStrip, ColorDepth } from "@promptctl/rich-js";
   `);
@@ -52,5 +63,5 @@ describeChrome("Packed motion library", () => {
       query: "", size: { width: 1280, height: 700 }, webgl: true,
     });
     expect(result).toBe("live material");
-  }, 90_000);
+  });
 });

@@ -1,21 +1,46 @@
+import { bind, type Fit } from "./admission.js";
 import {
   MotionError,
   failure,
+  runAll,
   signal,
   type Device,
   type Frame,
   type Presentation,
   type Stop,
-  type Vec,
   type World,
 } from "./contract.js";
 import { SharedDevice } from "./device.js";
+import { display } from "./display.js";
 import { Dynamics } from "./dynamics.js";
-import type { LayoutCommit, Layout, Placement, Stamp } from "./layout.js";
+import { fitted, type Layout } from "./layout.js";
 import { configure, type Setup } from "./rules.js";
 import { Surface } from "./surface.js";
 
-type Fit<K> = Stamp & { placement: Placement<K> | null };
+type Image<K> = Extract<
+  Presentation<K>,
+  { state: "pending" | "current" | "stale" }
+>;
+interface Active<K> {
+  state: "active";
+  fit: Fit<K>;
+  lastGeneration: number | null;
+  image: Image<K>;
+}
+type Stage<K> =
+  | Active<K>
+  | Extract<Presentation<K>, { state: "pending" | "failed" | "disposed" }>;
+
+function previous<K>(image: Image<K>) {
+  switch (image.state) {
+    case "current":
+      return image.frame;
+    case "stale":
+      return image.previous;
+    case "pending":
+      return null;
+  }
+}
 
 export function motion<K extends string>(
   layout: Layout<K>,
@@ -25,214 +50,238 @@ export function motion<K extends string>(
   if (!(requested instanceof SharedDevice))
     throw new MotionError("Expected a motion device");
   const device = requested;
+  const { measure } = device;
+  const { root, clock } = layout;
   const properties = configure(install);
-  const { root, clock, commits } = layout;
-  const measure = root.ownerDocument.defaultView!.performance;
-  const presentation = signal<Presentation<K>>({ state: "pending" });
-  let lastFrame: Frame<K> | null = null;
-  let fit: Fit<K> | null = null;
-  let revision = -1,
-    generation = -1,
-    sample = 0;
-  let pending: number | null = null;
-  let disposed = false;
-  let version = 0;
-  let simulationMs = 0;
+  const loop = display(clock, draw);
+  const pending = { state: "pending" } as const;
+  const session = signal<Stage<K>>(pending);
+  let pendingCostMs = 0;
+  let sample = 0;
+
+  // [LAW:types-are-the-program] The visible image belongs to the active
+  // fit. A new host revision can replace its target before its first paint.
+  const presentation = {
+    get(): Presentation<K> {
+      const stage = session.get();
+      return stage.state === "active" ? stage.image : stage;
+    },
+    subscribe(refresh: () => void) {
+      let seen = presentation.get();
+      return session.subscribe(() => {
+        const value = presentation.get();
+        if (seen === value) return;
+        seen = value;
+        refresh();
+      });
+    },
+  };
+
+  function fault(revision: number | null, error: MotionError) {
+    device.report({ kind: "fault", root, revision, error });
+  }
+
+  function enter(stage: Stage<K>) {
+    try {
+      session.set(stage);
+    } catch (cause) {
+      fault(
+        stage.state === "active" ? stage.fit.revision : null,
+        failure("Presentation observer failed", cause),
+      );
+    }
+  }
+
+  function skipped(revision: number, reason: string, error?: MotionError) {
+    device.report({ kind: "skipped", root, revision, reason, error });
+  }
+
+  function stale(error: MotionError) {
+    const stage = session.get();
+    if (stage.state !== "active") return;
+    loop.cancel();
+    surface.withdraw();
+    surface.cancelPress();
+    const image = {
+      state: "stale" as const,
+      previous: previous(stage.image),
+      error,
+    };
+    enter({ ...stage, image });
+    fault(stage.fit.revision, error);
+  }
+
+  function wake() {
+    if (session.get().state !== "active") return;
+    if (!device.available) {
+      stale(new MotionError("Graphics context unavailable"));
+      return;
+    }
+    try {
+      loop.schedule();
+    } catch (error) {
+      stale(failure("Cannot schedule motion", error));
+    }
+  }
+
+  function accept(fit: Fit<K>) {
+    const prior = session.get();
+    const current = prior.state === "active" ? prior : null;
+    const before = current?.fit;
+    const start = measure.now();
+    dynamics.advance(clock.performance.now());
+    surface.withdraw();
+    let lastGeneration = null;
+    if (fit.kind === "retired") {
+      surface.cancelPress();
+      dynamics.retire();
+    } else {
+      const { placement } = fit;
+      const { generation } = placement;
+      lastGeneration = generation;
+      if (
+        current &&
+        before?.kind === "placed" &&
+        before.selection === fit.selection &&
+        before.placement.key === placement.key
+      ) {
+        const floor = current.lastGeneration;
+        if (generation !== null && floor !== null && generation < floor)
+          throw new MotionError("Action generation went backwards");
+        lastGeneration = generation ?? floor;
+        if (before.placement.generation !== generation) surface.cancelPress();
+        dynamics.refit(placement);
+      } else {
+        surface.cancelPress();
+        dynamics.install(placement, properties(placement.key));
+      }
+    }
+    pendingCostMs += measure.now() - start;
+    enter({
+      state: "active",
+      fit,
+      lastGeneration,
+      image: current?.image ?? pending,
+    });
+    wake();
+  }
+
+  function reject(revision: number | null, error: MotionError) {
+    loop.cancel();
+    surface.clear();
+    dynamics.retire();
+    pendingCostMs = 0;
+    enter({ state: "failed", revision, error });
+    fault(revision, error);
+  }
+
+  function draw() {
+    const stage = session.get();
+    if (stage.state !== "active") return;
+    const { fit } = stage;
+    const { revision } = fit;
+    const id = ++sample;
+    const superseded = () =>
+      session.get() !== stage || id !== sample || loop.queued;
+    let frame: Frame<K>;
+    try {
+      const begin = measure.now();
+      dynamics.advance(clock.performance.now());
+      const observation = dynamics.sample(
+        fit.kind === "placed" ? fit.placement.key : null,
+      );
+      const ready = measure.now();
+      const simulationMs = pendingCostMs + ready - begin;
+      pendingCostMs = 0;
+      surface.withdraw();
+      const area =
+        fit.kind === "placed"
+          ? surface.submit(fit.placement, observation.pieces)
+          : null;
+      const submitted = measure.now();
+      if (superseded()) {
+        skipped(revision, "Superseded during drawing");
+        return;
+      }
+      if (area) surface.commit(area);
+      else surface.clear();
+      frame = {
+        revision,
+        sample: id,
+        ...observation,
+        simulationMs,
+        submissionMs: submitted - ready,
+        copyMs: measure.now() - submitted,
+      };
+    } catch (cause) {
+      const error = failure("Cannot draw the motion sample", cause);
+      if (superseded())
+        skipped(revision, "Superseded submission failed", error);
+      else stale(error);
+      return;
+    }
+    const moving = dynamics.moving;
+    enter({
+      ...stage,
+      image: { state: "current", frame, activity: moving ? "running" : "idle" },
+    });
+    if (moving) wake();
+  }
+
   const release = device.acquire({
-    lost: (error) => {
-      if (!disposed && fit) stale(error);
+    lost(error) {
+      const stage = session.get();
+      // The browser can signal loss after a submission already observed it.
+      if (stage.state === "active" && stage.image.state !== "stale")
+        stale(error);
     },
-    restored: () => {
-      if (!disposed && fit) schedule();
-    },
+    restored: wake,
   });
   let dynamics: Dynamics<K>;
   let surface: Surface<K>;
   // [LAW:one-source-of-truth] Rollback and normal unmount unwind the same
-  // acquisitions. A failed initial read also releases the subscription.
+  // acquisitions, including a host subscription whose first read fails.
   const cleanup: Stop[] = [release];
   function dispose() {
-    if (disposed) return;
-    disposed = true;
-    cancel();
-    for (const stop of cleanup.reverse()) stop();
-    cleanup.length = 0;
-    fit = null;
-    lastFrame = null;
-    presentation.set({ state: "disposed" });
+    if (session.get().state === "disposed") return;
+    runAll([
+      () => enter({ state: "disposed" }),
+      loop.cancel,
+      ...cleanup.splice(0).reverse(),
+    ]);
   }
+
   try {
     dynamics = new Dynamics();
     cleanup.push(() => dynamics.dispose());
     surface = new Surface(root, device);
     cleanup.push(() => surface.dispose());
-    cleanup.push(commits.subscribe(refresh));
-    admit(commits.get());
+    cleanup.push(bind(layout[fitted], { accept, reject, skipped }));
   } catch (error) {
     dispose();
     throw failure("Cannot mount motion", error);
   }
-
-  function cancel() {
-    if (pending !== null) clock.cancelAnimationFrame(pending);
-    pending = null;
-  }
-
-  function schedule() {
-    if (!disposed && pending === null && device.available)
-      pending = clock.requestAnimationFrame(draw);
-  }
-
-  function stale(error: MotionError) {
-    version++;
-    cancel();
-    surface.withdraw();
-    presentation.set({ state: "stale", previous: lastFrame, error });
-  }
-
-  function skip(revision: number, reason: string) {
-    device.report({ kind: "skipped", revision, reason });
-  }
-
-  function reject(cause: unknown) {
-    const error = failure("Cannot present this fit", cause);
-    version++;
-    cancel();
-    surface.clear();
-    dynamics.install(null, properties);
-    fit = null;
-    generation = -1;
-    lastFrame = null;
-    simulationMs = 0;
-    presentation.set({ state: "failed", error });
-    device.report({ kind: "fault", error });
-  }
-
-  function refresh() {
-    if (disposed) return;
-    let commit;
-    try {
-      commit = commits.get();
-    } catch (error) {
-      reject(error);
-      return;
-    }
-    admit(commit);
-  }
-
-  function admit(commit: LayoutCommit<K>) {
-    if (commit.state === "pending") return;
-    if (!Number.isSafeInteger(commit.revision) || commit.revision < 0) {
-      reject(new MotionError("Expected a nonnegative revision"));
-      return;
-    }
-    if (commit.revision <= revision) {
-      skip(commit.revision, "Older or repeated revision");
-      return;
-    }
-    revision = commit.revision;
-    if (commit.state === "failed") {
-      reject(commit.error);
-      return;
-    }
-    try {
-      const next = commit.prepare();
-      // [LAW:effects-at-boundaries] A host action resolver can synchronously
-      // deliver a newer fit or unmount. No partial binding has escaped yet.
-      if (disposed || revision !== commit.revision) {
-        skip(commit.revision, "Superseded while resolving actions");
-        return;
-      }
-      const same =
-        next !== null &&
-        fit?.placement?.key === next.key &&
-        fit.selection === commit.selection;
-      if (same && next.generation !== null && next.generation < generation)
-        throw new MotionError("Action generation went backwards");
-      surface.withdraw(same && next.generation === fit?.placement?.generation);
-      const start = measure.now();
-      dynamics.advance(clock.performance.now());
-      if (same) dynamics.refit(next);
-      else dynamics.install(next, properties);
-      simulationMs += measure.now() - start;
-      generation = next?.generation ?? (same ? generation : -1);
-      fit = { selection: commit.selection, revision, placement: next };
-      version++;
-      if (device.available) schedule();
-      else stale(new MotionError("Graphics context unavailable"));
-    } catch (error) {
-      if (!disposed && commit.revision === revision) reject(error);
-      else skip(commit.revision, "Superseded fit failed");
-    }
-  }
-
-  function draw() {
-    pending = null;
-    if (disposed || !fit) return;
-    const { revision, placement } = fit;
-    const started = version;
-    const id = ++sample;
-    try {
-      const begin = measure.now();
-      dynamics.advance(clock.performance.now());
-      const observation = dynamics.sample();
-      const ready = measure.now();
-      const elapsed = simulationMs + ready - begin;
-      simulationMs = 0;
-      surface.withdraw(true);
-      if (placement) surface.submit(placement, observation.pieces);
-      const submitted = measure.now();
-      if (disposed || version !== started || id !== sample) {
-        skip(revision, "Superseded during drawing");
-        return;
-      }
-      if (placement) surface.commit();
-      else surface.clear();
-      const copied = measure.now();
-      lastFrame = {
-        revision,
-        sample: id,
-        ...observation,
-        simulationMs: elapsed,
-        submissionMs: submitted - ready,
-        copyMs: copied - submitted,
-      };
-      if (dynamics.moving) schedule();
-      presentation.set({
-        state: "current",
-        frame: lastFrame,
-        activity: dynamics.moving ? "running" : "idle",
-      });
-    } catch (cause) {
-      if (disposed || started !== version) {
-        skip(revision, "Superseded submission failed");
-        return;
-      }
-      const error = failure("Cannot draw the motion sample", cause);
-      stale(error);
-      device.report({ kind: "fault", error });
-    }
-  }
-
-  function live() {
-    if (disposed) throw new MotionError("World is disposed");
-  }
-
   return {
-    presentation: { get: presentation.get, subscribe: presentation.subscribe },
-    impulse(key: K, point: Vec, impulse: Vec) {
-      live();
-      if (fit?.placement?.key !== key)
+    presentation,
+    impulse(key, point, impulse) {
+      const stage = session.get();
+      if (
+        stage.state !== "active" ||
+        stage.fit.kind !== "placed" ||
+        stage.fit.placement.key !== key
+      )
         throw new MotionError(`No fitted control named ${key}`);
       const start = measure.now();
       dynamics.kick(point, impulse, clock.performance.now());
-      simulationMs += measure.now() - start;
-      version++;
-      schedule();
+      pendingCostMs += measure.now() - start;
+      wake();
     },
     retry() {
-      live();
-      if (fit) schedule();
+      if (session.get().state !== "active")
+        throw new MotionError(
+          "Retry needs a fit. Publish a new revision first.",
+        );
+      wake();
     },
     dispose,
   };

@@ -6,18 +6,24 @@ export class MotionError extends Error {
 }
 
 export function failure(message: string, cause: unknown): MotionError {
-  if (cause instanceof MotionError) return cause;
-  return new MotionError(message, { cause });
+  const detail =
+    cause instanceof Error ? `${message}: ${cause.message}` : message;
+  return new MotionError(detail, { cause });
 }
 
+// [LAW:types-are-the-program] Only a successfully initialized device can
+// supply the renderer behind this public handle.
+export const deviceBrand = Symbol("motion device");
 export interface Device {
+  readonly [deviceBrand]: true;
   readonly canvas: HTMLCanvasElement;
   dispose(): void;
 }
 
-export type Report =
-  | { kind: "fault"; error: MotionError }
-  | { kind: "skipped"; revision: number; reason: string };
+export type Report = { readonly root: HTMLElement } & (
+  | { kind: "fault"; revision: number | null; error: MotionError }
+  | { kind: "skipped"; revision: number; reason: string; error?: MotionError }
+);
 
 export interface Clock {
   readonly performance: { now(): number };
@@ -30,13 +36,31 @@ export interface Reading<T> {
   subscribe(refresh: () => void): Stop;
 }
 
+// [LAW:composability] A failing observer or disposer does not own the
+// lifetimes of the other observers or resources.
+export function runAll(work: Iterable<Stop>) {
+  const errors: unknown[] = [];
+  for (const run of work) {
+    try {
+      run();
+    } catch (cause) {
+      errors.push(cause);
+    }
+  }
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1)
+    throw new AggregateError(errors, "Motion callbacks failed");
+}
+
 export function signal<T>(initial: T): Reading<T> & { set(value: T): void } {
   const listeners = new Set<() => void>();
   let value = initial;
   return {
     get: () => value,
     subscribe(refresh) {
-      const notify = () => refresh();
+      const notify = () => {
+        if (listeners.has(notify)) refresh();
+      };
       listeners.add(notify);
       return () => {
         listeners.delete(notify);
@@ -45,7 +69,7 @@ export function signal<T>(initial: T): Reading<T> & { set(value: T): void } {
     set(next) {
       if (Object.is(value, next)) return;
       value = next;
-      for (const notify of [...listeners]) if (listeners.has(notify)) notify();
+      runAll([...listeners]);
     },
   };
 }
@@ -60,7 +84,7 @@ export type ActionAt<K> = (
   column: number,
 ) => Action | null;
 
-// [LAW:one-way-deps] Published poses are values in metres, seconds and radians.
+// [LAW:decomposition] Published poses are values in metres, seconds and radians.
 // Neither the renderer nor a consumer receives a handle into Rapier's heap.
 export interface Piece<K> {
   readonly key: K;
@@ -86,10 +110,11 @@ export interface Frame<K> {
 }
 
 export type Presentation<K> =
-  | { state: "pending" | "disposed" }
+  | { state: "pending" }
+  | { state: "disposed" }
   | { state: "current"; frame: Frame<K>; activity: "running" | "idle" }
   | { state: "stale"; previous: Frame<K> | null; error: MotionError }
-  | { state: "failed"; error: MotionError };
+  | { state: "failed"; revision: number | null; error: MotionError };
 
 export interface World<K> {
   readonly presentation: Reading<Presentation<K>>;

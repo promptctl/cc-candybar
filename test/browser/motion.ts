@@ -1,12 +1,13 @@
-import { click, handClock, key, land, mouse, until } from "./runner";
+import { click, drag, handClock, key, land, mouse, until } from "./runner";
 import type { Device, Report, RichCommit, World } from "../../packages/motion/src/index";
 
 // app.js is the README example bundled by the external consumer.
 declare const caller: Pick<typeof import("@promptctl/rich-js"), "FlexStrip" | "RichText" | "ColorDepth"> & {
   api: typeof import("../../packages/motion/src/index");
-  mount(root: HTMLElement, button: HTMLButtonElement): Promise<{
+  graphics(): Promise<Device>;
+  mount(root: HTMLElement, button: HTMLButtonElement, device: Device): {
     world: World<"job">; update(label: string, x: number, generation: number): void; dispose(): void;
-  }>;
+  };
 };
 
 const { api, FlexStrip, RichText, ColorDepth } = caller;
@@ -33,7 +34,8 @@ function frame(world: World<"job">) {
 async function ordinaryButton(root: HTMLElement, button: HTMLButtonElement) {
   const actions: string[] = [];
   button.onclick = () => actions.push(button.textContent!);
-  const job = await caller.mount(root, button);
+  const device = await caller.graphics();
+  const job = caller.mount(root, button, device);
   await until("the installed example's first paint", () => job.world.presentation.get().state !== "pending");
   frame(job.world);
   await click({ x: 40, y: 46 });
@@ -42,7 +44,8 @@ async function ordinaryButton(root: HTMLElement, button: HTMLButtonElement) {
   await key("Enter");
   check(actions.join(",") === "Build,Build 42", "The real control lost its pointer or keyboard action " + actions);
   job.dispose();
-  check(!root.querySelector("canvas") && !root.hasAttribute("data-motion"), "The button did not regain its surface");
+  device.dispose();
+  check(!root.querySelector("canvas") && !root.hasAttribute("data-motion-presented"), "The button did not regain its surface");
 }
 
 function reading(revision: number, activate: () => void, options: {
@@ -128,7 +131,7 @@ function exerciseSubmissions(root: HTMLElement, device: Device, reports: Report[
   const proposed = reading(6, inactive);
   check(proposed.state === "ready", "Bad rejection fixture");
   commits.set({ ...proposed, geometry: { cellPx: [NaN, 12], originPx: [0, 0] } });
-  check(world.presentation.get().state === "failed" && !root.hasAttribute("data-motion"), "Invalid geometry hid fallback");
+  check(world.presentation.get().state === "failed" && !root.hasAttribute("data-motion-presented"), "Invalid geometry hid fallback");
   world.dispose();
 }
 
@@ -159,6 +162,7 @@ function compareFlights(root: HTMLElement, device: Device) {
   bar.commits.set(reading(2, inactive, { next: true, generation: 2 }));
   const changed = bar.turn(29), unchanged = panel.turn(50);
   check(JSON.stringify(changed.pieces) === JSON.stringify(unchanged.pieces), "Changing only ink changed the trajectory");
+  check(panel.pixels()(95,40,3) === 255 && bar.pixels()(95,40,3) === 255, "A smaller viewport lost its material");
   const before = unchanged.pieces[1]!;
   panel.commits.set(reading(2, inactive, { size: 24 }));
   const after = panel.turn().pieces[1]!;
@@ -171,6 +175,49 @@ function compareFlights(root: HTMLElement, device: Device) {
   check(panel.clock.pending() === 1 && panel.turn().revision === 3 && !panel.clock.pending(), "Ink alone kept the solver awake");
   panel.world.dispose();
   second.remove();
+}
+
+async function bindingLifetime(root: HTMLElement, device: Device, reports: Report[]) {
+  const { world, turn, commits, clock } = setup(root, device);
+  refuses(() => world.retry());
+  const actions: number[] = [];
+  const placed = reading(1, () => {});
+  check(placed.state === "ready", "Bad action fixture");
+  const stop = world.presentation.subscribe(() => { throw Error("Observer"); });
+  let observed = 0;
+  const observe = world.presentation.subscribe(() => { observed++; });
+  const byCell = {
+    ...placed, action: (_key: string, _row: number, col: number) =>
+      ({generation: 2, activate() { actions.push(col); }}),
+  };
+  commits.set(byCell);
+  check(Number(observed) === 0, "An unpainted fit emitted an extra pending notification");
+  check(turn().revision === 1 && observed === 1 && reports.some(r =>
+    r.root === root && r.kind === "fault" && r.error.message.includes("Observer")),
+    "An observer prevented the committed frame reaching the next listener");
+  stop(); observe();
+  const press = {x: 87, y: 43};
+  await drag(press, {x: 104, y: 43});
+  check(actions.length === 0, "A release fired an action from a different cell");
+  await mouse({type:"mousePressed", ...press, button:"left",buttons:1});
+  commits.set({...byCell, revision: 2});
+  turn();
+  await mouse({type:"mouseReleased", ...press, button:"left",buttons:0});
+  check(actions.join() === "0", "A label-only revision lost the original press");
+  commits.set(reading(3, () => {}));
+  check(world.presentation.get().state === "failed", "An action generation went backwards");
+  const fit = (label: string) => FlexStrip.fit(
+    [{key:"job" as const, content:new RichText(label,{end:""})}],
+    {maxWidth:40,colorSystem:ColorDepth.TRUECOLOR});
+  commits.set({...placed, revision:4, fit:fit("Read")});
+  check(world.presentation.get().state === "failed", "Invented colours for an unstyled action");
+  commits.set({...placed, revision:5, fit:fit("")});
+  check(world.presentation.get().state === "failed", "An unfitted control became an empty success");
+  commits.set({...placed, revision:6, selection:null});
+  check(turn().pieces.length === 0 && clock.pending() === 0, "Deliberate retirement failed");
+  commits.set({...placed, revision:7});
+  check(turn().pieces.length === 2, "A new selection did not recover");
+  world.dispose();
 }
 
 async function visit() {
@@ -190,6 +237,7 @@ async function visit() {
     subscribe() { subscriptions++; return () => { subscriptions--; }; },
   }), device, w => w.use(follow("job"))));
   check(!subscriptions && !root.querySelector("canvas"), "Failed initial read leaked a binding");
+  await bindingLifetime(root, device, reports);
   exerciseSubmissions(root, device, reports);
   interruptStep(root, device);
   compareFlights(root, device);
@@ -206,7 +254,10 @@ async function visit() {
   check(clock.pending() === 0, "An invalid command woke the mount");
   world.impulse("job", [0.75, 0.5], [0.0015, 0]);
   check(clock.pending() === 1, "An impulse should wake one display frame");
-  const flight = turn(50).pieces;
+  const active = turn(50);
+  check([active.simulationMs, active.submissionMs, active.copyMs].every(n => Number.isFinite(n) && n >= 0) &&
+    active.omittedSeconds === 0, "Frame did not account for work");
+  const flight = active.pieces;
   const right = Math.round(flight[1]!.centre[0] * 1000 - 16);
   check(right > 130 && Math.abs(flight[1]!.angle) < 0.0001, "A centred impulse missed the selected centre");
   inkInBoth(pixels(), 0, right);
@@ -231,8 +282,9 @@ async function visit() {
   check(turn(25).pieces[1]!.velocity[0] < 0, "An interrupted target lost travel");
   commits.set(reading(5, act("new"), { selection: "replacement", opaqueRight: true }));
   check(turn().pieces[1]!.velocity[0] === 0 && clock.pending() === 0, "Replacement inherited the retired body");
+  const beforeLate = reports.length;
   commits.set(reading(4, act("late")));
-  check(clock.pending() === 0 && reports.some(r => r.kind === "skipped" && r.revision === 4), "Old fit revived");
+  check(clock.pending() === 0 && reports.slice(beforeLate).some(r => r.kind === "skipped" && r.revision === 4 && r.root === root), "Old fit revived");
 
   // The right display-only piece is closer and rotates over the left action.
   world.impulse("job", [0.75, 0.18], [-0.0011, 0]);
@@ -257,7 +309,10 @@ async function visit() {
   check(actions.at(-1) === "recover", "The restored piece did not activate");
 
   commits.set({ state: "failed", revision: 7, error: Error("Host declined") });
-  check(!root.hasAttribute("data-motion") && world.presentation.get().state === "failed", "No native fallback");
+  check(!root.hasAttribute("data-motion-presented") && world.presentation.get().state === "failed", "No native fallback");
+  check(reports.some(r => r.kind === "fault" && r.root === root && r.revision === 7 && r.error.message.includes("Host declined")),
+    "Rejected fit lost its scope or failure");
+  refuses(() => world.retry());
   commits.set(reading(8, act("remount")));
   world.dispose();
   world.dispose();
@@ -268,7 +323,9 @@ async function visit() {
   refuses(attach);
   clock.turn(0);
   check(frame(replacement).revision === 8, "Device close invalidated an active mount");
+  const gl = device.canvas.getContext("webgl2")!;
   replacement.dispose();
+  check(gl.isContextLost(), "The final lease kept its rendering context");
   return "live material";
 }
 
