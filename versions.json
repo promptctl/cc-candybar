@@ -4,15 +4,22 @@
     {
       "version": "pr-1232",
       "ref": "refs/pull/1232/merge",
-      "sha": "81c337584d9321b8ccbfd95d5c575b5db261bba6",
-      "timestamp": "2026-12-22T04:25:56.583Z",
+      "sha": "9c955e13a493653330e91f5c370681bce1e36088",
+      "timestamp": "2026-12-22T04:34:28.561Z",
       "commits": [
         {
-          "sha": "81c337584d9321b8ccbfd95d5c575b5db261bba6",
+          "sha": "9c955e13a493653330e91f5c370681bce1e36088",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T21:24:22-07:00",
-          "message": "Merge fbeefeda5fc9e2b1f0d3aa9a15b039e0739305ce into 8f49ac649b1635314bcf0ef8845c8d8ab4ac1d93\n"
+          "timestamp": "2026-12-22T04:32:49Z",
+          "message": "Merge 6d713e9fbd100f22294c513110a7509fecd4da5d into 8f49ac649b1635314bcf0ef8845c8d8ab4ac1d93\n"
+        },
+        {
+          "sha": "6d713e9fbd100f22294c513110a7509fecd4da5d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T21:32:29-07:00",
+          "message": "docs(motion): preserve original measurements and controls at the replay revision\n"
         },
         {
           "sha": "fbeefeda5fc9e2b1f0d3aa9a15b039e0739305ce",
