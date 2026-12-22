@@ -8,6 +8,8 @@ export {
   type Clock,
   type Contact,
   type ContactEndpoint,
+  type Exchange,
+  type Transport,
   type Frame,
   type MemberState,
   type Piece,
@@ -34,12 +36,19 @@ export {
   HistoryConflict,
   replace,
   strike,
+  transfer,
   type Checkpoint,
   type Edit,
   type Operation,
   type Recording,
 } from "./edit.js";
-export { point, impulse, type ControlPoint, type Impulse } from "./values.js";
+export {
+  point,
+  impulse,
+  type ControlPoint,
+  type Impulse,
+  type TransferOptions,
+} from "./values.js";
 export {
   follow,
   free,

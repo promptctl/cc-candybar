@@ -358,9 +358,11 @@ async function visit() {
   check(actions.join(",") === "first,next", "Gap or old press activated " + actions);
 
   commits.set(reading(3, act("moved"), { generation: 2, size: 24, x: 22 }));
+  const moving = flight[1]!;
   const resized = turn().pieces[1]!;
-  check(Math.abs(resized.velocity[0] * resized.mass - flight[1]!.velocity[0] * flight[1]!.mass) < 1e-9 &&
-    resized.mass > flight[1]!.mass && resized.centre[0] === flight[1]!.centre[0], "Refit reset linear momentum");
+  check(resized.size[0] > moving.size[0] && Math.abs(resized.mass - moving.mass) < 1e-9 &&
+    Math.abs(resized.velocity[0] - moving.velocity[0]) < 1e-6 && Math.abs(resized.centre[0] - moving.centre[0]) < 1e-8,
+    "Refitting a moving piece changed its mass, speed or position");
   turn(25);
   commits.set(reading(4, act("return"), { generation: 2 }));
   check(turn(25).pieces[1]!.velocity[0] < 0, "An interrupted target lost travel");

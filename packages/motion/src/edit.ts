@@ -1,6 +1,14 @@
 import { MotionError, type Stop } from "./contract.js";
 import type { Installation, Replacement, Rule } from "./rules.js";
-import { requireStrike, type ControlPoint, type Impulse } from "./values.js";
+import {
+  admit,
+  requireStrike,
+  transferSchema,
+  type ControlPoint,
+  type Impulse,
+  type Transfer,
+  type TransferOptions,
+} from "./values.js";
 
 interface Strike<K> {
   readonly key: K;
@@ -8,12 +16,17 @@ interface Strike<K> {
   readonly impulse: Impulse;
 }
 
+interface Supply<K> {
+  readonly key: K;
+  readonly flow: Transfer;
+}
+
 // [LAW:types-are-the-program] Only the constructors below produce operations.
 // A receipt identifies an accepted edit without holding on to its world.
 const operation = Symbol("physical operation");
 const receipt = Symbol("accepted edit");
 export interface Operation<K> {
-  readonly [operation]: Replacement<K> | Strike<K>;
+  readonly [operation]: Replacement<K> | Strike<K> | Supply<K>;
 }
 export interface Edit {
   readonly [receipt]: true;
@@ -39,16 +52,29 @@ export function strike<K extends string>(
   return { [operation]: { key, point, impulse } };
 }
 
+export function transfer<K extends string>(
+  key: K,
+  options: TransferOptions,
+): Operation<K> {
+  return {
+    [operation]: { key, flow: admit(transferSchema, options, "Transfer") },
+  };
+}
+
 export function edit<K>(operations: ReadonlyArray<Operation<K>>) {
   const changes: Array<Replacement<K>> = [];
-  const strikes: Array<Strike<K>> = [];
+  const actions: Array<Strike<K> | (Supply<K> & { admission: symbol })> = [];
   for (const item of operations) {
     const value = item?.[operation];
     if (!value) throw new MotionError("Expected a motion operation");
     if ("installation" in value) changes.push(value);
-    else strikes.push(value);
+    // The same reusable command can supply new matter many times. Replay
+    // uses the admission of this occurrence, never a freshly generated one.
+    else if ("flow" in value)
+      actions.push({ ...value, admission: Symbol("transfer") });
+    else actions.push(value);
   }
-  return { changes, strikes };
+  return { changes, actions };
 }
 
 export interface Recording {
