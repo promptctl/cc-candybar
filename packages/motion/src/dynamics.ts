@@ -809,7 +809,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       if (entry.status !== "unmeasured")
         for (const p of entry.portions) p.retire();
     this.entries.clear();
-    this.exchanges = [];
     this.remainder = 0;
     this.untilTick = dt;
   }
@@ -963,7 +962,15 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     // Own new portions before installation so a failed collider build
     // unwinds every portion already created through the usual discard.
     this.entries = next;
-    for (const change of changes) change();
+    // [LAW:no-ambient-temporal-coupling] Accepted exchanges belong to the
+    // next sample, even if the selection changes before the next paint.
+    const pending = this.exchanges.length;
+    try {
+      for (const change of changes) change();
+    } catch (error) {
+      this.exchanges.length = pending;
+      throw error;
+    }
   }
 
   private exchange(key: K, p: Portion, sheet: S, change: Redistribution) {
@@ -1082,6 +1089,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
   dispose() {
     this.discard();
+    this.exchanges = [];
     this.solids.contacts.dispose();
     this.solver.free();
   }

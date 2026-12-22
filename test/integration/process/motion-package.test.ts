@@ -67,10 +67,12 @@ function installConsumer(site: string) {
     } from "@promptctl/motion";
     import { observe } from "@promptctl/motion/mobx";
     import { observable } from "mobx";
+    import { loadJob } from "./load";
 
     // [LAW:types-are-the-program] Verify the declarations shipped to strict consumers.
     type Key = "job" | "stop";
     function inputs(world: World<Key>, setup: Setup<Key>) {
+      loadJob(world);
       const at: ControlPoint = point(0.75, 0.25);
       const push: Impulse = impulse(0.001, -0.001);
       world.impulse("job", at, push);
@@ -125,7 +127,7 @@ function installConsumer(site: string) {
     export { jobFeed } from "./feed";
     export { movingStop } from "./stop";
     export { pinJob } from "./undo";
-    export { loadJob } from "./load";
+    export function load(control: ReturnType<typeof mount>) { return loadJob(control.world); }
     export { observe, observable };
     export { runInAction } from "mobx";
     export { RichText, FlexStrip, ColorDepth, SEPARATOR_STYLES, DEFAULT_TERMINAL_THEME } from "@promptctl/rich-js";

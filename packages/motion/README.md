@@ -102,7 +102,7 @@ An 80 × 20 px rectangle at 1 kg/m² starts with 1.6 g of material. Shorten the 
 ```ts
 import { transfer, type World } from "@promptctl/motion";
 
-export function loadJob(world: World<string>) {
+export function loadJob(world: Pick<World<"job">, "commit">) {
   return world.commit(transfer("job", {
     add: { from: "hopper", mass: 0.0016, velocity: [0, 0] },
   }));

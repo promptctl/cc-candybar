@@ -118,6 +118,16 @@ test("cuts of equal area retain their unequal shares when matter leaves and a sp
   }
 });
 
+test("a new selection before paint still reports the old sheet's supply once", () => {
+  const world = mounted(free("job"));
+  world.transfer(0, "job", admit(transferSchema, { add: { from: "stock", mass } }, "Transfer"), Symbol());
+  world.fit(0, { ...fit(80), kind: "replace" });
+  const { pieces, exchanges } = world.sample(0).observation;
+  expect(pieces[0]!.mass / mass).toBeCloseTo(1, 5);
+  expect(exchanges.map(e => e.incoming?.mass)).toEqual([mass]);
+  expect(world.sample(0).observation.exchanges).toEqual([]);
+});
+
 test("a moving pin supplies the impulse and work to keep its course through an inflow", () => {
   const world = mounted(hold("job", { speed: 0.5 }));
   world.fit(0, fit(80, 100));
