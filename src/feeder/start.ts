@@ -34,8 +34,8 @@ import {
 import { appendFeederLog } from "./log.js";
 
 export interface StartWorld {
-  // The starter's own machine. Its environment names the daemon only where
-  // install recorded none (startFeeder).
+  // The starter's own machine. Its state directory holds a refusal only
+  // where install recorded none (startFeeder).
   readonly host: Host;
   readonly probe: Pick<ProcessProbe, "alive" | "startTime">;
   readonly launcher: Pick<Launcher, "launchDetachedSync">;
@@ -103,11 +103,13 @@ export async function startFeeder(
     outcome.kind === "refused" ? "warn" : "info",
     `start for ${pid}: ${outcomeLine(outcome)}`,
   );
-  // [LAW:one-source-of-truth] The daemon the feeder delivers to: the one
-  // install's record names, as the feeder runs in that environment alone.
+  // [LAW:one-source-of-truth] The environment the feeder delivers in: the one
+  // install's record names, as the feeder runs in it alone. Its socket is the
+  // daemon's, which is per user. Its state directory is the daemon's only
+  // where the daemon was spawned under the same one, which nothing a start
+  // can read says.
   // [LAW:one-source-of-truth] exception: a place install never recorded has
-  // no such daemon, so its refusal goes to the one the starter's own
-  // environment names, the only other the machine says.
+  // no such environment, so its refusal goes to the starter's own.
   const daemon: Host = {
     ...world.host,
     env: record.kind === "ok" ? record.value : world.host.env,
@@ -129,20 +131,23 @@ export async function startFeeder(
 // what could not be said is said in the place's own log. No daemon listening
 // is the ordinary case for a start, and the next daemon reads what was left.
 async function told(
-  world: Pick<StartWorld, "clock" | "tell">,
+  world: Pick<StartWorld, "host" | "clock" | "tell">,
   daemon: Host,
   place: FeederPlace,
   refusal: FeederRefusal | null,
 ): Promise<void> {
-  const dir = feederRefusalsDir(daemon);
+  const dirs = {
+    daemon: feederRefusalsDir(daemon),
+    starter: feederRefusalsDir(world.host),
+  };
   try {
-    leaveRefusal(dir, place.dir, refusal);
+    leaveRefusal(dirs, place.dir, refusal);
   } catch (error) {
     appendFeederLog(
       place,
       world.clock.now(),
       "warn",
-      `this start's outcome was not left for the bars in ${dir}: ${(error as Error).message}`,
+      `this start's outcome was not left for the bars in ${dirs.daemon}: ${(error as Error).message}`,
     );
   }
   const heard = await world.tell(daemon);

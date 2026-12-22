@@ -20,6 +20,7 @@ import {
   type TestDaemonEnv,
 } from "../helpers/spawn-isolated-daemon";
 import { indicatorOf, readDiagnostics } from "../helpers/diagnostics-viewer";
+import { eventually } from "../helpers/test-end";
 import { hostOf } from "../../scripts/lib/host";
 import { systemTimekeeper } from "../../scripts/lib/system-clock";
 import { exchangeOutcome } from "../../src/daemon/client-transport";
@@ -57,11 +58,15 @@ const REFUSAL: FeederRefusal = {
   reason: `${PLACE}/install.json is missing`,
 };
 
+// The daemon's directory is the one a start names, as its record and its own
+// environment agree.
+const dirs = () => ({ daemon: refusals, starter: refusals });
+
 const started = (): InWorkerDaemon => (daemon = startDaemon(isolated.env));
 
 // What a start does once it has an outcome: leave it, then tell the daemon.
 const startEnds = async (refusal: FeederRefusal | null): Promise<void> => {
-  leaveRefusal(refusals, PLACE, refusal);
+  leaveRefusal(dirs(), PLACE, refusal);
   await replyOf(daemon!.daemon, { v: PROTOCOL_VERSION, kind: "feeder-start" });
 };
 
@@ -99,7 +104,7 @@ test("a refusal stands on a bar already drawing and on one first drawn after it,
 });
 
 test("a refusal left while no daemon ran stands on the first bar of the daemon that starts after it", async () => {
-  leaveRefusal(refusals, PLACE, REFUSAL);
+  leaveRefusal(dirs(), PLACE, REFUSAL);
   started();
   expect(await indicator("first")).toBe("⚠ 1");
 });
@@ -135,7 +140,7 @@ test("a refusal file that cannot be read stands as its own message, naming the f
 // a connection: the frame is admitted, answered as heard, and the bar moves.
 test("a start's telling over a connection is heard, and the bars read the refusals again", async () => {
   started();
-  leaveRefusal(refusals, PLACE, REFUSAL);
+  leaveRefusal(dirs(), PLACE, REFUSAL);
   const heard = await exchangeOutcome(
     daemon!.connect(),
     systemTimekeeper,
@@ -145,4 +150,18 @@ test("a start's telling over a connection is heard, and the bars read the refusa
   );
   expect(heard).toEqual({ kind: "ok", value: true });
   expect(await indicator("drawing")).toBe("⚠ 1");
+});
+
+// The viewer says the file's deletion clears the row, so it does with no
+// start to tell the daemon: a place nobody starts again is cleared by hand.
+test("a refusal file deleted by hand clears from every bar with no start telling the daemon", async () => {
+  started();
+  await startEnds(REFUSAL);
+  expect(await indicator("drawing")).toBe("⚠ 1");
+  fs.rmSync(refusalFile(refusals, PLACE));
+  await eventually(
+    async () => (await indicator("drawing")) === null,
+    "the deleted refusal's row gone from the bar",
+  );
+  expect(await indicator("later")).toBeNull();
 });

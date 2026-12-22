@@ -126,6 +126,10 @@ import {
   type StoreUnsavedWarning,
 } from "./foundations/stored-file.js";
 import { readRefusals, refusalWarning } from "./feeder-refusals.js";
+import {
+  watchTargetsOf,
+  type WatchReference,
+} from "./foundations/watch-targets";
 import type { FeederRefusedWarning } from "./foundations/feeder-refused.js";
 import {
   environmentOutput,
@@ -591,8 +595,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     });
   // [LAW:one-source-of-truth] Each shipped feeder's place whose latest start
   // was refused, as its refusal file holds it (feeder-refusals.ts): read when
-  // the daemon starts serving and whenever a start says it left its outcome.
+  // the daemon starts serving, whenever a start says it left its outcome, and
+  // whenever a file a row stands for changes, so one deleted by hand clears.
   let feederRefusals: readonly FeederRefusedWarning[] = [];
+  // [LAW:dataflow-not-control-flow] The poll follows the rows: each file a
+  // row stands for, and none while no refusal stands, so a daemon with none
+  // reads nothing on a period.
+  let refusalsPolled: WatchReference | null = null;
   // [LAW:nothing-unseen] A row that appears, changes or goes is logged: the
   // bar alone would not say when a refusal began or ended.
   const readFeederRefusals = (): void => {
@@ -609,6 +618,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           `${file} is gone: its feeder's place has no refusal standing`,
         );
     feederRefusals = read;
+    refusalsPolled = watcherRegistry.follow(
+      refusalsPolled,
+      watchTargetsOf({ named: [...now], whole: [] }),
+      readFeederRefusals,
+    ).watch;
     restateOnceBuilt();
   };
   const rendererEnded = HeldSlot.single(clock, "renderer-ended", restateFaults);

@@ -338,6 +338,18 @@ test("a place install never recorded leaves its refusal for the daemon the start
   expect(s.told).toEqual([s.world.host.env]);
 });
 
+// The record names another state directory than the starter's own, so the
+// refusal left before install and the success after it land apart.
+test("a start that succeeds once install records the place clears the refusal left before it", async () => {
+  const s = made();
+  await s.start();
+  expect(fs.existsSync(s.ownRefusal)).toBe(true);
+  s.install();
+  expect(await s.start()).toEqual({ kind: "started" });
+  expect(fs.existsSync(s.ownRefusal)).toBe(false);
+  expect(fs.existsSync(s.recordedRefusal)).toBe(false);
+});
+
 test("a start that starts or finds a feeder clears its place's refusal, and tells the daemon", async () => {
   const s = made();
   s.install();

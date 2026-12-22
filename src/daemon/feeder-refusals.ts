@@ -2,7 +2,8 @@
 // refused, as files in the daemon's state directory: a start that is refused
 // writes its place's file, and one that holds or starts a feeder removes it.
 // The daemon reads them when it starts serving and whenever a start tells it
-// to, and each one stands on every bar.
+// to, and each one stands on every bar. It polls the files it shows, so a
+// file removed by hand clears its row within the poll's period.
 //
 // [LAW:one-source-of-truth] The file is the refusal. A refusal said only to
 // a running daemon would be lost to a daemon that starts later, or restarts
@@ -52,18 +53,31 @@ export const refusalFile = (dir: string, place: string): string =>
     `${createHash("sha256").update(place).digest("hex").slice(0, 32)}.json`,
   );
 
-// [LAW:single-enforcer] What a start leaves for its place: its refusal, or
-// nothing once a feeder holds or was started. Throws what the disk refuses.
+// Where a start can leave its outcome. A daemon reads the state directory of
+// whichever shell spawned it, which no starter can ask. The starter names the
+// one install's record gives (`daemon`), which is the environment its feeder
+// delivers in, and its own.
+export interface RefusalDirs {
+  readonly daemon: string;
+  readonly starter: string;
+}
+
+// [LAW:single-enforcer] What a start leaves for its place: its refusal, in
+// the daemon's directory, or nothing once a feeder holds or was started, in
+// either. A refusal left in the starter's own directory before install
+// recorded the place is cleared by the first start that succeeds there.
+// Throws what the disk refuses.
 export function leaveRefusal(
-  dir: string,
+  dirs: RefusalDirs,
   place: string,
   refusal: FeederRefusal | null,
 ): void {
-  const file = refusalFile(dir, place);
   if (refusal === null) {
-    fs.rmSync(file, { force: true });
+    for (const dir of [dirs.daemon, dirs.starter])
+      fs.rmSync(refusalFile(dir, place), { force: true });
     return;
   }
+  const file = refusalFile(dirs.daemon, place);
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   publishByRename(file, `${JSON.stringify(refusal, null, 2)}\n`, 0o600);
 }
@@ -125,7 +139,7 @@ export function refusalWarning(read: RefusalRead): FeederRefusedWarning {
   const message =
     read.kind === "refusal"
       ? `The ${read.refusal.feeder} feeder for ${read.refusal.place} could not start, so the sessions it was started for draw no bar: ${read.refusal.reason}\n` +
-        `This clears when a start for that place next succeeds, or when ${read.file} is deleted.`
+        `This clears when a start for that place next succeeds, or once ${read.file} is deleted.`
       : `A feeder's refusal at ${read.file} cannot be read: ${read.reason}\n` +
         `Delete it to clear this. The next refused start writes it again.`;
   return { kind: "feeder-refused", file: read.file, message };

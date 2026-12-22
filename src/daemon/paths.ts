@@ -292,8 +292,9 @@ export interface DaemonPaths {
 
 // [LAW:one-source-of-truth] Where each shipped feeder's place whose latest
 // start was refused leaves its refusal (src/daemon/feeder-refusals.ts): the
-// daemon is handed it, and a feeder's start reads it from the environment its
-// feeder delivers in, which names the same daemon.
+// daemon is handed its own, and a feeder's start derives it from the
+// environment its feeder delivers in, which is the same directory only when
+// the daemon was spawned under the same state directory.
 export function feederRefusalsDir(host: Host): string {
   return path.join(stateDir(host), "feeder-refusals");
 }
