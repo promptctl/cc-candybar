@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="./icon.svg">
   <link rel="preload" as="font" href="./space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=88f178052d39">
+  <link rel="stylesheet" href="./style.css?v=01e66dccdfbb">
   <title>cc-candybar · A clickable statusline for Claude Code</title>
   <meta name="description" content="Follow Claude Code's tool calls, context, Git changes and usage. Try a live Candybar, build a layout and take the JSON5 configuration to your terminal.">
-  <link rel="modulepreload" href="./transport.js?v=88f178052d39">
-  <link rel="modulepreload" href="./guide.js?v=88f178052d39">
-  <link rel="stylesheet" href="./xterm.css?v=88f178052d39">
+  <link rel="modulepreload" href="./transport.js?v=01e66dccdfbb">
+  <link rel="modulepreload" href="./guide.js?v=01e66dccdfbb">
+  <link rel="stylesheet" href="./xterm.css?v=01e66dccdfbb">
 
 </head>
 <body>
@@ -39,6 +39,7 @@
         <nav aria-label="Get started">
           <a class="under" href="#guide">Setup guide ↓</a>
           <a class="under" href="./motion.html">Motion playground →</a>
+          <a class="under" href="./shatter.html">Shatter study →</a>
           <a class="under" href="./crosswind.html">Crosswind lab →</a>
         </nav>
       </div>
@@ -111,8 +112,8 @@ cndy replay ./bar.jsonl</pre>
   </section>
 </main>
 <script type="module">
-  import { boot } from "./guide.js?v=88f178052d39";
-  boot(import("./transport.js?v=88f178052d39").then(module => module.guide));
+  import { boot } from "./guide.js?v=01e66dccdfbb";
+  boot(import("./transport.js?v=01e66dccdfbb").then(module => module.guide));
 </script>
 
 <footer class="wrap"><a class="brand" href="./"><img width="32" height="32" src="./icon.svg" alt="">cc-candybar</a>

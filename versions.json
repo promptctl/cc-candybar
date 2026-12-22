@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1228",
-      "ref": "refs/pull/1228/merge",
-      "sha": "18554240c129ac67ebcbe3cf887cae6ae4144347",
-      "timestamp": "2026-12-22T00:56:50.951Z",
-      "commits": [
-        {
-          "sha": "18554240c129ac67ebcbe3cf887cae6ae4144347",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T00:54:54Z",
-          "message": "Merge 19a74e0a5015c4576e8afbab661fc5b4a0e68672 into 88f178052d3957996b19938531c7c1313f24d03f\n"
-        },
-        {
-          "sha": "19a74e0a5015c4576e8afbab661fc5b4a0e68672",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T17:54:34-07:00",
-          "message": "fix(motion): align captured pieces and share the live label state\n"
-        },
-        {
-          "sha": "548e3ecef7569c47bf3c3a04f8e2fe045ac2702f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T17:42:47-07:00",
-          "message": "feat(motion): shatter and reassemble a live RichJS reading in Three.js\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "88f178052d3957996b19938531c7c1313f24d03f",
-      "timestamp": "2026-12-22T00:28:02.136Z",
+      "sha": "01e66dccdfbbf229e20a8455bac125191e00baca",
+      "timestamp": "2026-12-22T01:06:56.397Z",
       "commits": [
         {
-          "sha": "88f178052d3957996b19938531c7c1313f24d03f",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-22T00:24:48Z",
-          "message": "chore(release): set `package.json` to 1.314.0\n\n## [1.314.0](https://github.com/promptctl/cc-candybar/compare/v1.313.1...v1.314.0) (2026-12-22)\n\n### Features\n\n* **motion:** light live controls and moving water together in Three.js ([#1226](https://github.com/promptctl/cc-candybar/issues/1226)) ([ea39ab9](https://github.com/promptctl/cc-candybar/commit/ea39ab951f9908a83981c4eb6fff18c97fe635e2))\n"
+          "sha": "01e66dccdfbbf229e20a8455bac125191e00baca",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T18:04:44-07:00",
+          "message": "feat(motion): shatter and assemble a live statusline in Three.js (#1228)\n\n* feat(motion): shatter and reassemble a live RichJS reading in Three.js\n\n* fix(motion): align captured pieces and share the live label state"
         }
       ]
     }
