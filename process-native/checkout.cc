@@ -93,6 +93,17 @@ void Reading::checkout() {
     const bool branch = git_reference_is_branch(head.get()) != 0;
     text("branch", branch ? git_reference_shorthand(head.get()) : "detached");
     if (branch) {
+      // A gh checkout can track refs/pull/N/head under an unrelated local
+      // branch name. Preserve the actual source before resolving its ref.
+      git_buf merge = GIT_BUF_INIT;
+      const int merged = git_branch_upstream_merge(
+          &merge, repo.get(), git_reference_name(head.get()));
+      if (merged == 0)
+        text("mergeRef", merge.ptr);
+      git_buf_dispose(&merge);
+      if (merged < 0 && merged != GIT_ENOTFOUND)
+        throw std::runtime_error("branch merge ref");
+
       git_reference *up = nullptr;
       int rc = git_branch_upstream(&up, head.get());
       if (rc == GIT_ENOTFOUND) {

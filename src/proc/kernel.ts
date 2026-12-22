@@ -21,6 +21,7 @@ export interface Checkout {
   readonly oid?: string;
   readonly committedAt?: number;
   readonly upstream?: string;
+  readonly mergeRef?: string;
   readonly ahead?: number;
   readonly behind?: number;
   readonly staged: number;

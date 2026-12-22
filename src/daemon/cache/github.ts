@@ -5,19 +5,26 @@ import {
   type Span,
 } from "../../proc/launcher.js";
 import {
+  missingForge,
   parseGithubResponse,
   parseRemoteRef,
   type PullRequest,
 } from "../../segments/git.js";
 import type { Timekeeper } from "../../time.js";
-import { failed, type Outcome } from "../../utils/outcome.js";
+import { ABSENT, ok, failed, type Outcome } from "../../utils/outcome.js";
 
 export type GithubLookup = (
   remote: string,
-  branch: string,
+  branch: string | number,
 ) => Promise<Outcome<PullRequest>>;
 
-const query = `query($owner:String!, $name:String!, $branch:String!) {
+const byNumber = `query($owner:String!, $name:String!, $number:Int!) {
+  repository(owner:$owner, name:$name) {
+    pullRequest(number:$number) { number state url headRefOid }
+  }
+}`;
+
+const byBranch = `query($owner:String!, $name:String!, $branch:String!) {
   repository(owner:$owner, name:$name) {
     pullRequests(headRefName:$branch, first:30, orderBy:{field:CREATED_AT,direction:DESC}) {
       nodes { number state url headRefOid isCrossRepository }
@@ -29,16 +36,19 @@ const query = `query($owner:String!, $name:String!, $branch:String!) {
 // gh. Let gh read its own credential store once, lazily, when needed.
 export function githubLookup(opts: {
   env: Readonly<NodeJS.ProcessEnv>;
+  account: () => string;
   launcher: Pick<Launcher, "launch">;
   clock: Pick<Timekeeper, "after">;
   closing: AbortSignal;
   bound: Span;
   request: typeof fetch;
 }): GithubLookup {
-  let credential: Promise<string> | undefined;
-  async function token() {
-    const configured = opts.env.GH_TOKEN || opts.env.GITHUB_TOKEN;
-    if (configured) return configured;
+  const configured = opts.env.GH_TOKEN || opts.env.GITHUB_TOKEN;
+  let credential:
+    | { account: string; result: Promise<Outcome<string>> }
+    | undefined;
+  async function token(): Promise<Outcome<string>> {
+    if (configured) return ok(configured);
     const result = await opts.launcher.launch({
       ...OWNER_CONTEXT,
       bin: FORGE_CLI.github.cli,
@@ -47,7 +57,15 @@ export function githubLookup(opts: {
       category: "forge",
       signal: opts.closing,
     });
-    return result.ok ? result.stdout.trim() : "";
+    if (missingForge(result)) return ABSENT;
+    if (!result.ok)
+      return failed(
+        `GitHub credential lookup failed (${result.reason})`,
+        "read",
+      );
+    return result.stdout.trim()
+      ? ok(result.stdout.trim())
+      : failed("GitHub credentials unavailable. Run gh auth login.", "read");
   }
 
   return async (remote, branch) => {
@@ -56,30 +74,39 @@ export function githubLookup(opts: {
       ref?.path.replace(/\.git$/, "").split("/") ?? [];
     if (!owner || !name || extra.length)
       return failed("Invalid GitHub repository path", "parse");
-    const current = (credential ??= token());
-    const value = await current;
-    if (!value) {
-      if (credential === current) credential = undefined;
-      return failed(
-        "GitHub credentials unavailable. Run gh auth login.",
-        "read",
-      );
+    // [LAW:one-source-of-truth] gh updates hosts.yml on login, logout
+    // and account switch. A still-valid token alone cannot tell us that.
+    const account = configured ? "environment" : opts.account();
+    if (credential?.account !== account)
+      credential = { account, result: token() };
+    const current = credential;
+    const auth = await current.result;
+    if (auth.kind !== "ok") {
+      if (auth.kind === "failed" && credential === current)
+        credential = undefined;
+      return auth;
     }
-
+    if (opts.closing.aborted) return failed("GitHub reader closed", "read");
     const deadline = new AbortController();
-    const cancel = opts.clock.after("GitHub PR deadline", opts.bound, () =>
-      deadline.abort(),
-    );
+    const abort = () => deadline.abort();
+    // AbortSignal.any retains a dependency on a daemon-lifetime signal on
+    // supported Node versions. Each lookup removes its own listener.
+    opts.closing.addEventListener("abort", abort);
+    const cancel = opts.clock.after("GitHub PR deadline", opts.bound, abort);
+    const body =
+      typeof branch === "number"
+        ? { query: byNumber, variables: { owner, name, number: branch } }
+        : { query: byBranch, variables: { owner, name, branch } };
     try {
       const response = await opts.request("https://api.github.com/graphql", {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${value}`,
+          Authorization: `Bearer ${auth.value}`,
           "User-Agent": "cc-candybar",
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ query, variables: { owner, name, branch } }),
-        signal: AbortSignal.any([opts.closing, deadline.signal]),
+        body: JSON.stringify(body),
+        signal: deadline.signal,
       });
       if (!response.ok) {
         if (response.status === 401 && credential === current)
@@ -97,6 +124,7 @@ export function githubLookup(opts: {
         "read",
       );
     } finally {
+      opts.closing.removeEventListener("abort", abort);
       cancel();
     }
   };

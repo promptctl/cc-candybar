@@ -11,6 +11,7 @@ import { SessionFile } from "./session-state-file.js";
 import { SessionDirs } from "./session-dirs.js";
 import type { DaemonLogger } from "../utils/logger.js";
 import fs from "node:fs";
+import path from "node:path";
 import { productionClaudeInputEdge } from "../claude-input/edge.js";
 import type { Kernel } from "../proc/kernel.js";
 import { systemLauncher } from "../proc/system-launcher";
@@ -78,8 +79,20 @@ export function productionAdapters(
         kernel?.checkout &&
         nativeCheckout(kernel.checkout, machine, GIT_BOUND, closing),
       github:
-        kernel &&
+        kernel?.checkout &&
         githubLookup({
+          account: () => {
+            const config =
+              host.env.GH_CONFIG_DIR ||
+              path.join(
+                host.env.XDG_CONFIG_HOME || path.join(host.home, ".config"),
+                "gh",
+              );
+            const file = fs.statSync(path.join(config, "hosts.yml"), {
+              throwIfNoEntry: false,
+            });
+            return file ? `${file.ino}:${file.mtimeMs}:${file.size}` : "absent";
+          },
           launcher,
           env: host.env,
           clock: machine,

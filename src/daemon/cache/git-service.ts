@@ -110,6 +110,17 @@ function configIdentity(configPath: string): ConfigIdentity | null {
   }
 }
 
+// [LAW:one-source-of-truth] A quit can remove just the operation marker.
+// The same names determine the statusline and the checkout's watches.
+export const GIT_OPERATIONS = [
+  ["MERGE_HEAD", "MERGE"],
+  ["CHERRY_PICK_HEAD", "CHERRY-PICK"],
+  ["REVERT_HEAD", "REVERT"],
+  ["BISECT_LOG", "BISECT"],
+  ["rebase-merge", "REBASE"],
+  ["rebase-apply", "REBASE"],
+] as const;
+
 export interface RepositoryReads {
   readonly checkout?: ReadCheckout;
   readonly github?: GithubLookup;
@@ -125,9 +136,11 @@ export class GitService {
 
   // [LAW:one-source-of-truth] Read the PR target beside the Git value. The
   // browser URL in the payload can identify a different mirror.
-  async readCheckout(
-    root: string,
-  ): Promise<{ outcome: Outcome<GitRead>; remote: Outcome<string> }> {
+  async readCheckout(root: string): Promise<{
+    outcome: Outcome<GitRead>;
+    remote: Outcome<string>;
+    prNumber?: number;
+  }> {
     if (!this.reads.checkout) {
       const [outcome, remote] = await Promise.all([
         this.getGitInfo(root),
@@ -143,6 +156,7 @@ export class GitService {
     if (result.kind !== "ok") return { outcome: result, remote: result };
     const read = result.value;
     const remotes = ok(parseRemotes(read.remoteConfig));
+    const pull = read.mergeRef?.match(/^refs\/pull\/(\d+)\/head$/);
     return {
       outcome: this.details(
         found.value,
@@ -151,6 +165,7 @@ export class GitService {
         remotes,
       ),
       remote: derived(remotes, forgeRemoteUrl),
+      prNumber: pull ? Number(pull[1]) : undefined,
     };
   }
 
@@ -345,17 +360,8 @@ export class GitService {
     try {
       const gitDir = this.resolveGitDir(workingDir);
 
-      if (fs.existsSync(path.join(gitDir, "MERGE_HEAD"))) return ok("MERGE");
-      if (fs.existsSync(path.join(gitDir, "CHERRY_PICK_HEAD")))
-        return ok("CHERRY-PICK");
-      if (fs.existsSync(path.join(gitDir, "REVERT_HEAD"))) return ok("REVERT");
-      if (fs.existsSync(path.join(gitDir, "BISECT_LOG"))) return ok("BISECT");
-      if (
-        fs.existsSync(path.join(gitDir, "rebase-merge")) ||
-        fs.existsSync(path.join(gitDir, "rebase-apply"))
-      )
-        return ok("REBASE");
-
+      for (const [file, operation] of GIT_OPERATIONS)
+        if (fs.existsSync(path.join(gitDir, file))) return ok(operation);
       return ABSENT;
     } catch (e) {
       return failed(
@@ -688,7 +694,7 @@ export class GitService {
   async resolvePullRequest(
     workingDir: string,
     remoteUrl: string,
-    branch?: string,
+    branch?: string | number,
   ): Promise<Outcome<PullRequest>> {
     const forge = detectForge(remoteUrl);
     if (forge === "github") {

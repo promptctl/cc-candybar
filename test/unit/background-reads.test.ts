@@ -1,3 +1,4 @@
+import { spawnErrored } from "../../src/proc/launch";
 import { githubLookup } from "../../src/daemon/cache/github";
 import {
   nativeCheckout,
@@ -26,7 +27,9 @@ test("timeout ends delivery but native reads keep their slots until they really 
     finish = resolve;
   });
   let admitted!: () => void;
-  const both = new Promise<void>(resolve => { admitted = resolve; });
+  const both = new Promise<void>((resolve) => {
+    admitted = resolve;
+  });
   const read = jest.fn((root: string) => {
     if (root === "b") admitted();
     return slow;
@@ -101,7 +104,9 @@ function github(request: typeof fetch, env: NodeJS.ProcessEnv = {}) {
       exitCode: 0,
     }),
   );
+  const account = jest.fn(() => "first");
   const lookup = githubLookup({
+    account,
     clock,
     closing: new AbortController().signal,
     bound: span(5000),
@@ -109,14 +114,14 @@ function github(request: typeof fetch, env: NodeJS.ProcessEnv = {}) {
     env,
     launcher: { launch },
   });
-  return { lookup, launch, clock };
+  return { lookup, launch, clock, account };
 }
 
 test("lookups share credentials, snapshot the requested branch and forget rejected credentials", async () => {
   const request = jest.fn(async (_url: unknown, _init?: RequestInit) =>
     Response.json(reply()),
   );
-  const { lookup, launch } = github(request);
+  const { lookup, launch, account } = github(request);
   expect(
     await Promise.all([lookup(remote, branch), lookup(remote, "main")]),
   ).toEqual([ABSENT, ABSENT]);
@@ -146,11 +151,54 @@ test("lookups share credentials, snapshot the requested branch and forget reject
   });
   await lookup(remote, branch);
   expect(launch).toHaveBeenCalledTimes(2);
+  account.mockReturnValue("second");
+  request.mockResolvedValueOnce(
+    Response.json({
+      data: {
+        repository: {
+          pullRequest: { ...merged, number: 42, isCrossRepository: true },
+        },
+      },
+    }),
+  );
+  expect(await lookup(remote, 42)).toMatchObject({
+    kind: "ok",
+    value: { number: 42 },
+  });
+  expect(
+    JSON.parse(String(request.mock.calls.at(-1)![1]!.body)).variables,
+  ).toEqual({ owner: "owner", name: "repo", number: 42 });
+  expect(launch).toHaveBeenCalledTimes(3);
+});
+
+test("a missing GitHub integration stays absent, a broken one reports its failure", async () => {
+  const { lookup, launch, account } = github(jest.fn());
+  launch.mockResolvedValueOnce(
+    spawnErrored({ kind: "not-found", program: "gh" }),
+  );
+  expect(await lookup(remote, branch)).toEqual(ABSENT);
+  expect(await lookup(remote, "other")).toEqual(ABSENT);
+  expect(launch).toHaveBeenCalledTimes(1);
+  account.mockReturnValue("changed");
+  launch.mockResolvedValueOnce({
+    ok: false,
+    reason: "timeout",
+    exitCode: null,
+    signal: null,
+    stdout: "secret",
+    stderr: "secret",
+  });
+  expect(await lookup(remote, branch)).toMatchObject({
+    kind: "failed",
+    reason: "GitHub credential lookup failed (timeout)",
+  });
 });
 
 test("environment credentials avoid commands and the deadline aborts a stuck request", async () => {
   let started!: () => void;
-  const requested = new Promise<void>(resolve => { started = resolve; });
+  const requested = new Promise<void>((resolve) => {
+    started = resolve;
+  });
   const { lookup, launch, clock } = github(
     (_url, init) =>
       new Promise((_resolve, reject) => {

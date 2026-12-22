@@ -1393,11 +1393,35 @@ describe("GitDataProvider keeps a reference to the repo's watch across its value
       for (const [dir, file] of [[repo,"src/saved.ts"],[refs,"heads/main"],[refs,"remotes/origin/main"]] as const) {
         const before=inner.computeCalls.length;
         dirs.change(dir,file);
-        await clock.settle(1000);
+        await clock.settle(2000);
         expect(inner.computeCalls).toHaveLength(before+1);
       }
       await clock.settle(GIT_RECOVERY_MS);
       expect(inner.computeCalls).toHaveLength(5);
+      // A build can keep an ignored log hot for an entire period.
+      for (let second=0;second<30;second++) {
+        dirs.change(repo,"build.log");
+        await clock.settle(1000);
+      }
+      expect(inner.computeCalls).toHaveLength(5);
+      await clock.settle(100);
+      expect(inner.computeCalls).toHaveLength(6);
+      // A ref move after the new branch was read still needs a pass.
+      inner.stubInfo = {...inner.stubInfo, branch:"next"};
+      inner.infoGate=deferred();
+      svc.changed(repo);
+      await clock.settle(0);
+      dirs.change(refs,"heads/next");
+      await clock.settle(100);
+      inner.infoGate.resolve();
+      await clock.settle(0);
+      expect(inner.computeCalls).toHaveLength(8);
+      fs.writeFileSync(path.join(repo, ".git", "MERGE_HEAD"), "merge");
+      await clock.settle(1100);
+      expect(inner.computeCalls).toHaveLength(9);
+      fs.unlinkSync(path.join(repo, ".git", "MERGE_HEAD"));
+      await clock.settle(1100);
+      expect(inner.computeCalls).toHaveLength(10);
     } finally {
       svc.close();
       watchers.closeAll();

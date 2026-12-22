@@ -586,6 +586,14 @@ export function repoWebUrl(remotes: readonly GitRemote[]): string | null {
 //   spawn-error not-runnable/failed → failed        (CLI present but unlaunchable)
 //   non-zero (auth/net/not-a-repo)  → failed        (forge couldn't answer)
 //   timeout / signal / rate-limited → failed        (forge couldn't answer)
+export function missingForge(result: LaunchResult) {
+  return (
+    !result.ok &&
+    result.reason === "spawn-error" &&
+    NOTHING_TO_ASK[result.failure.kind]
+  );
+}
+
 export function classifyForgePr(
   label: string,
   result: LaunchResult,
@@ -593,8 +601,7 @@ export function classifyForgePr(
   parse: (stdout: string) => Outcome<PullRequest>,
 ): Outcome<PullRequest> {
   if (result.ok) return parse(result.stdout);
-  if (result.reason === "spawn-error" && NOTHING_TO_ASK[result.failure.kind])
-    return ABSENT;
+  if (missingForge(result)) return ABSENT;
   if (result.reason === "non-zero" && noPrPattern.test(result.stderr))
     return ABSENT;
   return failed(launchFailure(label, result), "read");
@@ -778,7 +785,10 @@ export function parseGithubResponse(reply: unknown): Outcome<PullRequest> {
       "GitHub could not read this repository's pull requests",
       "read",
     );
-  const list = reply.data.repository.pullRequests;
+  const repo = reply.data.repository;
+  if ("pullRequest" in repo)
+    return forgePr({ ...GITHUB_PR, cli: "GitHub" }, repo.pullRequest);
+  const list = repo.pullRequests;
   const invalid = failed(
     "GitHub returned an invalid pull request list",
     "parse",

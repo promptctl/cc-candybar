@@ -16,9 +16,11 @@ xcrun clang++ "$@" -std=c++17 -I"$stage/git/include" -bundle -undefined dynamic_
   -Wl,-sectcreate,__TEXT,__git2_license,"$stage/git/COPYING" \
   "$stage/static/libgit2.a" -lz -liconv -o "$stage/process.node"
 for arch in arm64 x86_64; do lipo "$stage/process.node" -verify_arch "$arch"; done
-if otool -L "$stage/process.node" | grep -E '^[[:space:]]' | grep -Ev '^[[:space:]]+(/usr/lib/|/System/Library/)'; then
+otool -arch all -L "$stage/process.node" > "$stage/dependencies"
+if grep -E '^[[:space:]]' "$stage/dependencies" | grep -Ev '^[[:space:]]+(/usr/lib/|/System/Library/)'; then
   echo "Unexpected runtime dependency in process reader" >&2
   exit 1
 fi
-node "$src/../scripts/check-process-reader.cjs" "$stage"
+HOME="$(cd "$stage" && pwd)" XDG_CONFIG_HOME="$(cd "$stage" && pwd)" \
+  node "$src/../scripts/check-process-reader.cjs" "$stage"
 mv "$stage/process.node" "$target"

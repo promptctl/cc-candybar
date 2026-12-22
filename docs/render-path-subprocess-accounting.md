@@ -90,14 +90,19 @@ of a new server once the latest reply reaches its client or the last
 attempt ends. Subscribed displays can then update without another poll.
 
 A launch that explicitly warms a session can fetch its facts before a
-client connects. The installed Mac reader watches working files, HEAD, index and relevant
-refs. A healthy watch has a five-minute recovery read. The portable reader,
-home-directory checkouts and failed watches keep the 30-second period.
-GitHub lookups use the API with `GH_TOKEN` or `GITHUB_TOKEN`. Otherwise
-the first lookup shares one `gh auth token` call across checkouts and reuses
-the credential until GitHub rejects it. GitLab uses `glab`. Renderer startup
-and configured shell commands can still start processes. Use request delivery times alongside the counters to
-distinguish them.
+client connects. The installed Mac reader watches working files, Git
+operation markers, HEAD, the index and relevant refs. It batches file saves
+until 1.5 seconds of quiet or 30 seconds of continuous writes. A healthy
+watch has a five-minute recovery read. The portable reader, home-directory
+checkouts and failed watches keep the 30-second period.
+
+On macOS the native checkout supplies the branch or explicit PR number
+for a GitHub API request. With no `GH_TOKEN` or `GITHUB_TOKEN`, the first
+lookup shares one `gh auth token` call across checkouts. A change to the
+CLI account file or a rejected token invalidates that credential. The
+portable reader uses `gh pr view`. GitLab uses `glab`. Renderer startup
+and configured shell commands can still start processes. Use request
+delivery times alongside the counters to distinguish them.
 
 ## Checking the change
 

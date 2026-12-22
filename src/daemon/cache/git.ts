@@ -6,7 +6,7 @@ import {
   type PullRequest,
 } from "../../segments/git";
 import type { FileEvents } from "./file-events.js";
-import { type GitService } from "./git-service";
+import { GIT_OPERATIONS, type GitService } from "./git-service";
 import {
   ABSENT,
   PENDING,
@@ -140,7 +140,7 @@ interface PrSource extends Readable<PullRequest> {
   readonly period: Period;
   readonly seen: Map<string, PrAnswer>;
   keyed: PrKey;
-  target: { branch: string; remote: Outcome<string> };
+  target: { branch: string | number; remote: Outcome<string> };
   // The keys whose lookups are out, which a read of the same key shares.
   readonly inFlight: Set<string>;
 }
@@ -205,6 +205,8 @@ interface RepoState {
   references: number;
   // The reasons a pass was asked for since the last one began.
   readonly asked: Set<PassReason>;
+  refsDuringRead?: Set<string>;
+  edits?: { since: Monotonic; cancel: Release };
 }
 
 interface ResolutionCacheEntry {
@@ -239,37 +241,26 @@ function watchSpec(
     polled: [
       path.join(gitDir, "HEAD"),
       path.join(gitDir, "index"),
+      ...GIT_OPERATIONS.map(([file]) => path.join(gitDir, file)),
       path.join(commonDir, "config"),
       path.join(commonDir, "packed-refs"),
     ],
   });
 }
 
-// [LAW:dataflow-not-control-flow] Filter the shared refs stream against
-// the latest reading, not the branch that first opened the watch.
-function affectsCheckout(
-  root: string,
-  commonDir: string,
-  read: Reading<GitRead>,
-  at: string,
-): boolean {
-  const refs = path.join(commonDir, "refs");
-  if (at.startsWith(refs + path.sep)) {
-    if (read.kind !== "ok") return true;
-    const name = at.slice(refs.length + 1);
-    const { branch, upstream } = read.value;
-    return (
-      name === "stash" ||
-      name === `heads/${branch}` ||
-      (upstream.kind === "ok" &&
-        (name === `remotes/${upstream.value}` ||
-          name === `heads/${upstream.value}`))
-    );
-  }
-  // The root stream also hears every object, log, lock and other linked
-  // checkout's metadata. The shared and checkout-specific names above
-  // have their own watches.
-  return !at.startsWith(path.join(root, ".git") + path.sep);
+// [LAW:dataflow-not-control-flow] Separate shared ref motion from worktree
+// writes. Git can check out another branch during a read. Judge a ref
+// heard then against the answer that lands, not the previous branch.
+function affectsRef(name: string, read: Reading<GitRead>): boolean {
+  if (read.kind !== "ok") return true;
+  const { branch, upstream } = read.value;
+  return (
+    name === "stash" ||
+    name === `heads/${branch}` ||
+    (upstream.kind === "ok" &&
+      (name === `remotes/${upstream.value}` ||
+        name === `heads/${upstream.value}`))
+  );
 }
 
 // [LAW:one-source-of-truth] The branch one pass read — never the stored one,
@@ -613,16 +604,21 @@ export class GitDataProvider {
     const followed = this.watchers.follow(reference, spec, (event) => {
       const state = this.repos.get(root);
       if (!state) return;
-      if (
-        event.kind === "changed" &&
-        !event.paths.some(
-          (at) =>
-            spec.targets.polled.includes(at) ||
-            affectsCheckout(root, commonDir, currentOf(state.value), at),
-        )
-      )
-        return;
-      this.changed(root);
+      if (event.kind !== "changed") return this.changed(root);
+      const refs = path.join(commonDir, "refs") + path.sep;
+      let edited = false;
+      for (const at of event.paths) {
+        if (spec.targets.polled.includes(at)) return this.changed(root);
+        if (at.startsWith(refs)) {
+          const ref = at.slice(refs.length);
+          if (state.refsDuringRead) state.refsDuringRead.add(ref);
+          else if (affectsRef(ref, currentOf(state.value)))
+            return this.changed(root);
+        } else if (!at.startsWith(path.join(root, ".git") + path.sep)) {
+          edited = true;
+        }
+      }
+      if (edited) this.edited(state);
     });
     // [LAW:nothing-unseen] A rebind is the fact that the directories moved,
     // and which the repo hears now: a change that fires nothing is read
@@ -634,6 +630,26 @@ export class GitDataProvider {
       );
     }
     return followed;
+  }
+
+  // File events include ignored build output. Coalesce the stream until
+  // quiet, bounded by the former polling interval even for a nonstop build.
+  // Ref and index changes bypass this wait.
+  private edited(state: RepoState): void {
+    if (state.references === 0) return this.changed(state.root);
+    const since = state.edits?.since ?? this.clock.monotonic();
+    state.edits?.cancel();
+    const remaining = GIT_PERIOD_MS - elapsedMs(this.clock, since);
+    if (remaining <= 0) return this.changed(state.root);
+    const cancel = this.clock.after(
+      state.period.task,
+      Math.min(1500, remaining),
+      () => {
+        state.edits = undefined;
+        this.changed(state.root);
+      },
+    );
+    state.edits = { since, cancel };
   }
 
   private changedPass(state: RepoState, reason: PassReason): void {
@@ -736,14 +752,19 @@ export class GitDataProvider {
     const startedAt = this.clock.monotonic();
     const asked = [...state.asked];
     state.asked.clear();
+    state.edits?.cancel();
+    state.edits = undefined;
     const followed = this.followWatch(state.root, state.watch);
     state.watch = followed.watch;
-    const { outcome, remote } = await this.inner
+    const refs = (state.refsDuringRead = new Set<string>());
+    const { outcome, remote, prNumber } = await this.inner
       .readCheckout(state.root)
       .catch((error) => ({
         outcome: threw("git fetch")(error),
+        prNumber: undefined,
         remote: ABSENT,
       }));
+    state.refsDuringRead = undefined;
     // Dropped or closed while the read was out: nothing of it is stored, and
     // [LAW:nothing-unseen] the read is its own abandoned event.
     if (this.repos.get(state.root) !== state)
@@ -755,6 +776,8 @@ export class GitDataProvider {
     const failures = new Set(failuresOf(outcome));
     state.value.missed = false;
     settle(state.value, outcome);
+    if ([...refs].some((ref) => affectsRef(ref, outcome)))
+      this.changed(state.root);
     // An `absent` repo — a removed worktree, a deleted `.git` — is stored as
     // absent like any outcome. A state has one lifetime rule: kept while in
     // use, and bounded by the LRU once nothing uses it.
@@ -762,7 +785,7 @@ export class GitDataProvider {
     const prMove: PrMove =
       branch === undefined
         ? unkeyedPr(state.pr, failures)
-        : this.movePr(state, branch, remote);
+        : this.movePr(state, prNumber ?? branch, remote);
     this.updatePeriods(state);
     // [LAW:no-silent-failure] Logged once, by the refresh that failed, every
     // reason it met on the one event; a read of the stored value never logs
@@ -784,7 +807,7 @@ export class GitDataProvider {
   // back the next local refresh.
   private movePr(
     state: RepoState,
-    branch: string,
+    branch: string | number,
     remote: Outcome<string>,
   ): PrMove {
     const { pr } = state;
@@ -854,7 +877,7 @@ export class GitDataProvider {
       const took = elapsedMs(this.clock, startedAt);
       if (this.repos.get(state.root) !== state)
         return this.prRefreshes.abandoned(
-          `${state.root} branch=${logfmtValue(branch)}`,
+          `${state.root} branch=${logfmtValue(String(branch))}`,
           by,
           took,
         );
@@ -879,7 +902,7 @@ export class GitDataProvider {
       // [LAW:no-ambient-temporal-coupling] Recorded after the answer is kept
       // and the period lands, so a throw in the record costs neither.
       this.prRefreshes.recorded(
-        `${state.root} branch=${logfmtValue(branch)}`,
+        `${state.root} branch=${logfmtValue(String(branch))}`,
         by,
         outcome,
         took,
@@ -896,6 +919,7 @@ export class GitDataProvider {
     answerPending(state.value, gone);
     answerPending(state.pr, gone);
     this.repos.delete(state.root);
+    state.edits?.cancel();
     state.refresh.clear();
     state.watch.handle.release();
     state.period.dispose();

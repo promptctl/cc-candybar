@@ -60,6 +60,7 @@ async function check() {
     oid: git("-C", linked, "rev-parse", "HEAD"),
     committedAt: Number(git("-C", linked, "log", "-1", "--format=%ct")),
     upstream: "origin/removed",
+    mergeRef: "refs/heads/removed",
     staged: 1,
     unstaged: 1,
     untracked: 1,
@@ -67,6 +68,8 @@ async function check() {
     remoteConfig: `remote.origin.url ${url}\n`,
   });
   assert.deepEqual(readFileSync(index), before);
+  git("-C", linked, "config", "branch.feature/one.merge", "refs/pull/42/head");
+  assert.equal((await mod.checkout(linked)).mergeRef, "refs/pull/42/head");
   await assert.rejects(mod.checkout(path.join(stage, "missing")));
 }
 check().catch((error) => {
