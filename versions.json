@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1251",
+      "ref": "refs/pull/1251/merge",
+      "sha": "2f0b9999694e8e78c939aeeecf64d45646503e17",
+      "timestamp": "2026-12-22T19:49:59.965Z",
+      "commits": [
+        {
+          "sha": "2f0b9999694e8e78c939aeeecf64d45646503e17",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T19:48:04Z",
+          "message": "Merge 624f1bf0535841ed360b6fa8a958c62259b7700e into 7aea3d33b9c3cdac8dfcd63b67440ca2181637b9\n"
+        },
+        {
+          "sha": "624f1bf0535841ed360b6fa8a958c62259b7700e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T12:47:38-07:00",
+          "message": "fix(claude): retry what a refusing host did not take, and a failed socket link\n\nReview pass 1 of the focus observer. `$.http.fetch` resolves for any\nstatus, so a host refusing while it closed was read as delivered: a\nfocused instance's claim rested for good and a report was lost. The\ncourier now judges the host's answer and treats a refusal as no host.\n\nA HOME's socket link is recorded only once it is right, so a failed\nplacement is tried again on that HOME's next request, warned once per\ndistinct failure, and a failed rename removes its staged link.\n\nThe host reads Focus values from the plugin's own list.\n"
+        },
+        {
+          "sha": "10b9dfbec2920431c3512a2f3d1b032a53f0f0d5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T12:10:49-07:00",
+          "message": "feat(claude): report idle focus and conversation from the Claude Code plugin\n\nThe cc-candybar plugin's hooks module observes window focus (an empty\nAbovePrompt Client) and the current conversation (StatusLine pass-through)\nand posts them over HTTP on the daemon's socket, routed by first byte.\nOnly the focused instance holds a renewed claim, whose close withdraws it.\nThe host keeps them in a MobX registry keyed by Claude's pid.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "7aea3d33b9c3cdac8dfcd63b67440ca2181637b9",
@@ -13,28 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T12:44:13-07:00",
           "message": "fix(webkit): keep terminal polls independent of UI stalls (#1250)\n\n* fix(webkit): keep terminal polls independent of UI stalls\n\nRun the portable renderer on a JavaScriptCore thread in the Mac helper. Keep the socket and its ordered replies independent of AppKit while serving panel views and clicks from the same state. Exercise the stall with changed simultaneous polls under a held UI.\n\nRefs candybar-webkit-bar-dq9j.bqq\n\n* Keep the renderer out of the opener and verify first replies at the native deadline\n\nShare the install asset list with the packaged test, gate control backpressure, and keep Node globals out of the browser type environment. Exercise the standalone panel probe with its explicit renderer and valid row attributes.\n\n* Build the two window helper architectures in parallel\n\nA serial rebuild reached the three-minute Mac gate before attestation. Join both independent compilers before assembling the signed universal helper and propagate either failure.\n\n* ci: build universal Mac apps on the macOS 26 Intel pool\n\nTwo main runs and the PR lost their arm64 jobs to capacity limits. Keep Xcode, target architectures, build checks and attestation intact. Allow time for a cold helper rebuild to finish signing and attestation.\n\n* ci: allow the Intel runner to finish the cold universal build\n\nThe checks and process reader took 4m30s before the final universal compile began. Allow headroom for both slices, attestation and artifact upload."
-        }
-      ]
-    },
-    {
-      "version": "pr-1251",
-      "ref": "refs/pull/1251/merge",
-      "sha": "501aaf78bd40e4926e6fb2541c9eabd7043bc45f",
-      "timestamp": "2026-12-22T19:34:45.725Z",
-      "commits": [
-        {
-          "sha": "501aaf78bd40e4926e6fb2541c9eabd7043bc45f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T12:33:04-07:00",
-          "message": "Merge 10b9dfbec2920431c3512a2f3d1b032a53f0f0d5 into 8c1442871faa574ba0424a9f3f3dd0cb03856999\n"
-        },
-        {
-          "sha": "10b9dfbec2920431c3512a2f3d1b032a53f0f0d5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T12:10:49-07:00",
-          "message": "feat(claude): report idle focus and conversation from the Claude Code plugin\n\nThe cc-candybar plugin's hooks module observes window focus (an empty\nAbovePrompt Client) and the current conversation (StatusLine pass-through)\nand posts them over HTTP on the daemon's socket, routed by first byte.\nOnly the focused instance holds a renewed claim, whose close withdraws it.\nThe host keeps them in a MobX registry keyed by Claude's pid.\n"
         }
       ]
     },
