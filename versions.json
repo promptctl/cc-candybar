@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1236",
-      "ref": "refs/pull/1236/merge",
-      "sha": "ba7d9b5312766970c6041f9db6d737381a4d2eab",
-      "timestamp": "2026-12-22T08:46:59.146Z",
-      "commits": [
-        {
-          "sha": "ba7d9b5312766970c6041f9db6d737381a4d2eab",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T08:45:16Z",
-          "message": "Merge 0f1161a1a2cdd5deca5a5d4668c6952b76fbd34a into a25cdafd261ef630a472c5bd5852c150a9d38be1\n"
-        },
-        {
-          "sha": "0f1161a1a2cdd5deca5a5d4668c6952b76fbd34a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T01:44:57-07:00",
-          "message": "refactor(motion): derive drives, retirement and drawing from one entry per key\n"
-        },
-        {
-          "sha": "18d57f1ecc8db482be9d83e01ca6b4ca12b5ade2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T01:31:34-07:00",
-          "message": "fix(motion): keep clipped membership distinct from measured material\n"
-        },
-        {
-          "sha": "cfb50a2a9f3495f6ee35c66dff02154b2b0a9c44",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T01:13:02-07:00",
-          "message": "fix(motion): preserve control history through clipping and expose the display clock\n"
-        },
-        {
-          "sha": "5b7f7ad760872c205283e0c03ba6ed6218cceb3a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T00:50:31-07:00",
-          "message": "feat(motion): refit live RichJS and React controls across shared views\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "a25cdafd261ef630a472c5bd5852c150a9d38be1",
-      "timestamp": "2026-12-22T07:32:04.384Z",
+      "sha": "b71c70354dce311df21dbd2924607550adb2e13d",
+      "timestamp": "2026-12-22T08:57:23.754Z",
       "commits": [
         {
-          "sha": "a25cdafd261ef630a472c5bd5852c150a9d38be1",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-22T07:28:32Z",
-          "message": "chore(release): set `package.json` to 1.318.0\n\n## [1.318.0](https://github.com/promptctl/cc-candybar/compare/v1.317.0...v1.318.0) (2026-12-22)\n\n### Features\n\n* **motion:** move two pieces of one live RichJS control ([#1234](https://github.com/promptctl/cc-candybar/issues/1234)) ([355513e](https://github.com/promptctl/cc-candybar/commit/355513e8d5431c00bef7de39237ac4bbc6eb3933))\n"
+          "sha": "b71c70354dce311df21dbd2924607550adb2e13d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T01:55:35-07:00",
+          "message": "feat(motion): refit live RichJS and React controls across shared views (#1236)\n\n* feat(motion): refit live RichJS and React controls across shared views\n\n* fix(motion): preserve control history through clipping and expose the display clock\n\n* fix(motion): keep clipped membership distinct from measured material\n\n* refactor(motion): derive drives, retirement and drawing from one entry per key"
         }
       ]
     },
