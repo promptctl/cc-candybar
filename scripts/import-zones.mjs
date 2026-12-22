@@ -13,8 +13,6 @@ import { isBuiltin } from "node:module";
 // Jest's packages are the test zone's too (packageZoneOf).
 const PANEL_ROOT = "src/window-app/";
 const SITE_UI = "site/ui/";
-const MOTION = "src/motion/";
-const CROSSWIND = "examples/crosswind/";
 const BAR_WEB_ROOT = "scripts/bar-web/";
 const ZONE_ROWS = {
   "src/renderer/": "renderer",
@@ -74,8 +72,6 @@ const ZONE_ROWS = {
   "candybar-lite.mjs": "tools",
   "tsdown.config.ts": "tools",
   [PANEL_ROOT]: "window-app",
-  [MOTION]: "motion",
-  [CROSSWIND]: "tools",
   "src/bar-window/page-engine.ts": "shared",
   "src/bar-window/motion.ts": "shared",
   "src/bar-window/panel-rows.ts": "shared",
@@ -99,9 +95,8 @@ const NODE_APP = [
   "renderer-process",
   "parse-worker",
 ];
-const APP = [...NODE_APP, "window-app", "motion"];
+const APP = [...NODE_APP, "window-app"];
 export const ZONE_IMPORTS = {
-  motion: ["motion", "shared"],
   "window-app": ["window-app", "shared", "start"],
   renderer: rendererDependencies,
   start: rendererDependencies,
@@ -134,8 +129,6 @@ const JS_EXTENSION = new RegExp(`\\.(?:${JS_EXTENSIONS.join("|")})$`);
 export const isJavaScript = (file) => JS_EXTENSION.test(file);
 const WEB_DECLARATION = new RegExp(`\\.d\\.(?:${DECLARATION_EXTENSIONS.join("|")})$`);
 export const BROWSER_FILES = [
-  MOTION + CODE_GLOB,
-  CROSSWIND + CODE_GLOB,
   PANEL_ROOT + CODE_GLOB,
   SITE_UI + CODE_GLOB,
   BAR_WEB_ROOT + JS_GLOB,
@@ -177,8 +170,7 @@ export const coverageOf = (file) =>
   table.find(({row}) => row.endsWith("/") ? file.startsWith(row) : file === row);
 
 export function environmentOf(file, zone) {
-  if (file.startsWith(SITE_UI) || file.startsWith(PANEL_ROOT) || file.startsWith(MOTION) ||
-      file.startsWith(CROSSWIND) || file.startsWith("test/browser/") ||
+  if (file.startsWith(SITE_UI) || file.startsWith(PANEL_ROOT) || file.startsWith("test/browser/") ||
       (file.startsWith(BAR_WEB_ROOT) && (isJavaScript(file) || WEB_DECLARATION.test(file))))
     return "browser";
   return zone === "test" ? "jest" : "node";
@@ -196,7 +188,7 @@ export const LIB_FILES = globsOf(ownershipRows.filter(({zone}) => zone === "lib"
 // Directory probes belonging to the Node project. Exact files and browser
 // roots have their own real-file probes.
 export const OUTSIDE_JEST_ROOTS = tools.map(({row}) => row)
-  .filter((row) => row.endsWith("/") && row !== PANEL_ROOT && row !== BAR_WEB_ROOT && row !== CROSSWIND);
+  .filter((row) => row.endsWith("/") && row !== PANEL_ROOT && row !== BAR_WEB_ROOT);
 
 const ZONE_KEYS = Object.entries(ZONE_ROWS)
   .map(([row, zone]) => ({

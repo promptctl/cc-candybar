@@ -19,11 +19,14 @@ test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a p
   for (const file of ["style.css", "xterm.css", "guide.js", "transport.js"])
     expect(deployed("index.html")).toContain(file + "?v=709f8b8c7c0f");
   expect(deployed("index.html")).toContain('href="./motion.html"');
-  expect(deployed("index.html")).toContain('href="./crosswind.html"');
-  expect(deployed("docs/index.html")).toContain('href="../crosswind.html"');
-  expect(deployed("motion-player.js")).toContain("./crosswind.html");
-  for (const file of ["crosswind.js", "crosswind.css"]) {
-    expect(deployed("crosswind.html")).toContain("./" + file + "?v=709f8b8c7c0f");
+  // [LAW:verifiable-goals] Each public entry to the study must reach the
+  // page whose assets were built for this revision.
+  expect(deployed("index.html")).toContain('href="./shatter.html"');
+  expect(deployed("llms.txt")).toContain("](./shatter.html)");
+  expect(deployed("docs/index.html")).toContain('href="../shatter.html"');
+  expect(deployed("motion-player.js")).toContain("./shatter.html");
+  for (const file of ["shatter.js", "shatter.css"]) {
+    expect(deployed("shatter.html")).toContain("./" + file + "?v=709f8b8c7c0f");
     expect(deployed(file)).not.toHaveLength(0);
   }
   for (const file of ["motion-player.js", "motion-style.css", "transport.js", "examples.json"]) {

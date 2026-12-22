@@ -1,12 +1,12 @@
 # If we designed the motion API again
 
-**Crosswind through F07 · 0.5.0** · [Try the station](https://promptctl.github.io/cc-candybar/main/crosswind.html) · [Run the same experiments locally](../../examples/crosswind/README.md)
+**Crosswind through F07 · 0.5.0** · [Replay and compare the final station](README.md#replay-the-retired-station)
 
 Start a transfer. Grab A17, change the fill, cut the tow and release your grip. While the water is still moving, press **Inspect**. Now ask what the application developer had to say to make all that happen.
 
-**I’d keep the small API we gave the first button. I’d redesign what happens when the application changes its mind.** The author should be able to say which relationships exist *now*, change one of them and leave everything else in flight. Today the physics allows this. The [station](../../examples/crosswind/station.ts) still has to do much of the bookkeeping.
+**I’d keep the small API we gave the first button. I’d redesign what happens when the application changes its mind.** The author should be able to say which relationships exist *now*, change one of them and leave everything else in flight. Today the physics allows this. The [station](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/examples/crosswind/station.ts) still has to do much of the bookkeeping.
 
-This is a design retrospective. The [package guide](../../packages/motion/README.md) describes what you can use. The [original authoring exercise](authoring.md) and [contributor design](architecture.md) record what we expected. The proposed calls below are experiments to try before more systems acquire callers.
+This is a design retrospective. The [package guide](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/packages/motion/README.md) describes what shipped in that experiment. The [original authoring exercise](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/design-docs/motion/authoring.md) and [contributor design](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/design-docs/motion/architecture.md) record what we expected. The proposed calls below are experiments to try before more systems acquire callers.
 
 ## The program I wish we had written
 
@@ -45,7 +45,7 @@ view.select(free, released => released
 
 The second call is the important one. Raising the pinned stop changes `offset`. It leaves `free` alone. Recreating the pin would recapture the body’s angle. **Changing a parameter and replacing a relationship have different physical meanings.** A generic “rerun setup whenever anything it read changes” would get this wrong.
 
-I’d keep `const tow = view.attach(link(drive, shuttle))` and `tow.detach()` for a direct cut. A change that must happen even if the same tow is requested again within one transaction is an event. A state selector can skip that intermediate value. The [single-button program](../../examples/crosswind/one-button.ts) should stay just as short.
+I’d keep `const tow = view.attach(link(drive, shuttle))` and `tow.detach()` for a direct cut. A change that must happen even if the same tow is requested again within one transaction is an event. A state selector can skip that intermediate value. The [single-button program](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/examples/crosswind/one-button.ts) should stay just as short.
 
 ## What survived contact with two layouts
 
@@ -55,7 +55,7 @@ Narrow only the React panel until something wraps. RichJS still fits its strip. 
 
 Keep the application's subject, a stable control for each placement, and a body per admitted placement in each view. Reordering moves a destination. Resizing changes fitted geometry. Inserting the two-line QC tag changes its neighbors’ targets without giving them an impulse. A spring or a support decides how each responds. Two siblings can trade places. Opt into contact with `solid` on both when an actual obstruction is wanted.
 
-A second camera on the *same* layout should read its completed sample. A second layout needs another world. Make this distinction at `mount` so the component author never manages simulation steps or a render loop. The [React adapter in the example](../../examples/crosswind/panel.tsx) needs a stable ref and cleanup.
+A second camera on the *same* layout should read its completed sample. A second layout needs another world. Make this distinction at `mount` so the component author never manages simulation steps or a render loop. The [React adapter in the example](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/examples/crosswind/panel.tsx) needs a stable ref and cleanup.
 
 ### Name the lifetimes separately
 
@@ -68,11 +68,11 @@ A second camera on the *same* layout should read its completed sample. A second 
 | Cut the tow while dragging | Keep the grip, rail, water and current velocities. |
 | Remove the nozzle | The launched particles belong to the world. They keep flying. |
 
-These distinctions make a single “component mounted” flag inadequate. They also explain why an action deserves an identity distinct from label text, and why a relationship handle should own only what it installed. See the [control](../../test/integration/motion-control.test.ts), [constraint](../../test/integration/motion-constraints.test.ts) and [particle](../../test/integration/motion-particles.test.ts) experiments.
+These distinctions make a single “component mounted” flag inadequate. They also explain why an action deserves an identity distinct from label text, and why a relationship handle should own only what it installed. See the [control](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/test/integration/motion-control.test.ts), [constraint](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/test/integration/motion-constraints.test.ts) and [particle](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/test/integration/motion-particles.test.ts) experiments.
 
 ## Values, events and observations have different clocks
 
-**Keep MobX at the edge.** A constant, a setter and a MobX selector can all supply the current fill. One observable edit feeds both the label and the vessel. There’s a trap here. Layout could read the new label before the tank’s subscriber ran. Refreshing the writer when accepting a fit closes that gap. The [test that makes layout observe first](../../test/integration/motion-liquid.test.ts) matters more than picking a convenient subscription order.
+**Keep MobX at the edge.** A constant, a setter and a MobX selector can all supply the current fill. One observable edit feeds both the label and the vessel. There’s a trap here. Layout could read the new label before the tank’s subscriber ran. Refreshing the writer when accepting a fit closes that gap. The [test that makes layout observe first](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/test/integration/motion-liquid.test.ts) matters more than picking a convenient subscription order.
 
 **Preserve every occurrence.** Double push emits two identical 0.06 N·s impulses inside one MobX action. Every active listener receives both. A late listener receives neither. Turning a push into a latest-value signal would silently erase work. The same distinction applies to a burst and a continuous fan setting.
 
@@ -86,23 +86,23 @@ Replay still makes the author work too hard. Today React remounts both views, th
 
 ### Make the interaction legible in the API
 
-The [air study](../../test/integration/motion-air.test.ts) is the strongest design precedent. The fan contributes to a medium. An exposed vane samples it and pushes back. A second source or an unrelated plate can join. In the [tracer study](../../examples/crosswind/tracers.ts), swapping material properties while retaining the marks changes which color falls first. The physics never needs to recognize a mint thread.
+The [air study](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/test/integration/motion-air.test.ts) is the strongest design precedent. The fan contributes to a medium. An exposed vane samples it and pushes back. A second source or an unrelated plate can join. In the [tracer study](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/examples/crosswind/tracers.ts), swapping material properties while retaining the marks changes which color falls first. The physics never needs to recognize a mint thread.
 
-The [liquid comparison](../../test/integration/motion-liquid.test.ts) is harder to fake. Load one carriage with 25.2 g of water and another with the same mass in rigid ballast. Give them the same impulse on a free rail. Measure the moving liquid centroid from sampled depths. The shell trades momentum with the water. An attractive wave painted over a rigid weight would fail that test.
+The [liquid comparison](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/test/integration/motion-liquid.test.ts) is harder to fake. Load one carriage with 25.2 g of water and another with the same mass in rigid ballast. Give them the same impulse on a free rail. Measure the moving liquid centroid from sampled depths. The shell trades momentum with the water. An attractive wave painted over a rigid weight would fail that test.
 
 From the first system I’d distinguish **contributions** that add, **claims** that require one owner, and **state** that outlives a cause. Two fans can run together. Two fill writers on one placement conflict even while waiting for its first fit. Removing power leaves moving air. Unloading a vessel transfers mass and momentum through its port. The system that owns the state must define the physical consequence of withdrawal. In an early version, detaching a tank lost the water’s relative momentum while draining it to zero returned that momentum to the shell. Now the same port handles both. A universal unsubscribe operation alone can’t do that.
 
-Give writers a distinct type from day one. Inferring ownership from the presence of a field let TypeScript accept a writer without the refresh step that keeps a refit consistent. The [binding types](../../src/motion/behavior.ts) now require that step.
+Give writers a distinct type from day one. Inferring ownership from the presence of a field let TypeScript accept a writer without the refresh step that keeps a refit consistent. The [binding types](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/src/motion/behavior.ts) now require that step.
 
 ### Know which failures belong to the author
 
 The first tank threw when its floor tilted past 0.16 radians. A user grabbing the end of a vessel on a pivot could end the entire view. We had turned a limit on the accuracy of wave timing into a precondition on every possible gesture.
 
-I’d ask of every proposed restriction, *can an ordinary action elsewhere in the world produce this condition?* A second owner of the same fill is a setup error. A bad reading from a selector is an input failure that should identify its source. A steep tilt is valid motion. The [tank](../../src/motion/liquid.ts) continues solving along its axis using the lower wall. It conserves volume even though it can’t describe tumbling. The [pivot test](../../test/integration/motion-liquid.test.ts) also pushes a neighbor to check the rest of the world survives.
+I’d ask of every proposed restriction, *can an ordinary action elsewhere in the world produce this condition?* A second owner of the same fill is a setup error. A bad reading from a selector is an input failure that should identify its source. A steep tilt is valid motion. The [tank](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/src/motion/liquid.ts) continues solving along its axis using the lower wall. It conserves volume even though it can’t describe tumbling. The [pivot test](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/test/integration/motion-liquid.test.ts) also pushes a neighbor to check the rest of the world survives.
 
 ### Give authors small readings and solvers bulk access
 
-Today adding water touches [the body](../../src/motion/rigid.ts), the [public pose](../../src/motion/host.ts), [picture assembly](../../src/motion/view.ts) and [presentation](../../src/motion/dom.ts). Adding air took a different route through `frame.air(medium)` and `pose.airLoad`. A growing list of optional fields on every pose will make the next system everybody’s concern.
+Today adding water touches [the body](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/src/motion/rigid.ts), the [public pose](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/src/motion/host.ts), [picture assembly](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/src/motion/view.ts) and [presentation](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/src/motion/dom.ts). Adding air took a different route through `frame.air(medium)` and `pose.airLoad`. A growing list of optional fields on every pose will make the next system everybody’s concern.
 
 I’d try typed readings owned by the system, taken from **one already accepted frame**. Here’s how I’d try reading the same transfer.
 
@@ -113,9 +113,9 @@ const water = frame.read(liquid.surface(shuttle))
 const wind = frame.read(air.velocityAt(probe))
 ```
 
-The question is whether adding a reading can become local while keeping the lifetime of the data obvious. A surface belongs to the vessel. A surviving burst belongs to the medium, so a nozzle attachment would be the wrong key. If this costs one subscription or allocation per grain, discard the design. Keep field and particle work in batches. The [measured runs](../../examples/crosswind/README.md#check-behavior-and-cost-offscreen) include 72 and 360 particles per view and zero scheduled frames after settling.
+The question is whether adding a reading can become local while keeping the lifetime of the data obvious. A surface belongs to the vessel. A surviving burst belongs to the medium, so a nozzle attachment would be the wrong key. If this costs one subscription or allocation per grain, discard the design. Keep field and particle work in batches. The [measured runs](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/examples/crosswind/README.md#check-behavior-and-cost-offscreen) include 72 and 360 particles per view and zero scheduled frames after settling.
 
-I’d also separate the package entry points earlier. The [root export](../../src/motion/index.ts) pulls in the flex host. The [behavior declarations](../../src/motion/behavior.ts) describe internal binding in terms of parts and atmosphere. A headless consumer should be able to type-check a control and an attachment without DOM declarations or knowledge of Rapier internals. Keep a typed internal path for contributors. An opaque public recipe needn’t be a general plugin API.
+I’d also separate the package entry points earlier. The [root export](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/src/motion/index.ts) pulls in the flex host. The [behavior declarations](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/src/motion/behavior.ts) describe internal binding in terms of parts and atmosphere. A headless consumer should be able to type-check a control and an attachment without DOM declarations or knowledge of Rapier internals. Keep a typed internal path for contributors. An opaque public recipe needn’t be a general plugin API.
 
 ## What would change my mind
 
