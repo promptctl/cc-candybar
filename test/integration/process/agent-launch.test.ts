@@ -26,6 +26,7 @@ import { UNMETERED } from "../../../src/proc/stats-handle";
 import { systemLauncher } from "../../../src/proc/system-launcher";
 import type { EffectId } from "../../../src/renderer-interface/interface";
 import type { TmuxHint } from "../../../src/tmux-hint";
+import { candybarCommandOf } from "../../../src/package-layout";
 import {
   prepareIsolatedDaemonEnv,
   spawnDaemonWithEnv,
@@ -63,18 +64,23 @@ const ENV_RECORD = "CCB_STUB_ENV_RECORD";
 // [LAW:one-source-of-truth] A stub for the program of every agent candybar
 // can start, named as its definition names it, that records its environment
 // where ENV_RECORD names, then answers each typed line with the line and the
-// terminal's size until it is interrupted.
+// terminal's size until it is interrupted. It is a Node program, not a shell
+// script: dash drops every name that is not a shell identifier from what it
+// passes on, so a shell stub would hide what the launch gave the agent.
 function stubAgent(root: string): string {
   const bin = path.join(root, "bin");
   fs.mkdirSync(bin, { recursive: true });
-  const record = `require("fs").writeFileSync(process.env.${ENV_RECORD}, JSON.stringify(process.env))`;
   for (const { launchable } of STARTABLE_AGENTS) {
     const agent = path.join(bin, launchable.launch.program);
     fs.writeFileSync(
       agent,
-      "#!/bin/sh\n" +
-        `[ -z "\${${ENV_RECORD}-}" ] || '${process.execPath}' -e '${record}'\n` +
-        'while read line; do echo "got:$line size:$(stty size)"; done\n',
+      `#!${process.execPath}\n` +
+        'const fs = require("fs");\n' +
+        `const record = process.env.${ENV_RECORD};\n` +
+        "if (record) fs.writeFileSync(record, JSON.stringify(process.env));\n" +
+        'require("readline").createInterface({ input: process.stdin }).on("line", (line) =>\n' +
+        "  console.log(`got:${line} size:${process.stdout.rows} ${process.stdout.columns}`),\n" +
+        ");\n",
     );
     fs.chmodSync(agent, 0o755);
   }
@@ -113,15 +119,10 @@ async function proofSession(
   fs.writeFileSync(configPath, '{ globals: { renderer: "tmux" } }\n');
   const stubs = stubAgent(root);
   const env = { ...daemonEnv.env, CC_CANDYBAR_CONFIG: configPath };
-  // The installed command a ▶ button names, here the source's.
-  const command = path.join(stubs, "cc-candybar");
-  fs.writeFileSync(
-    command,
-    `#!/bin/sh\nexec ${launchCommand
-      .slice(0, -1)
-      .map((word) => `'${word}'`)
-      .join(" ")} "$@"\n`,
-    { mode: 0o755 },
+  // The command a ▶ button names: the client of the built package, as an
+  // install runs it.
+  const command = candybarCommandOf(
+    path.join(process.cwd(), "dist", "index.mjs"),
   );
   // The clicked session's environment, the stubs first on its PATH.
   const sessionEnv = {
@@ -311,7 +312,7 @@ test("agents launched side by side each have the terminal and a bar pane of thei
   await proof.logged(/launch ended agent=antigravity/);
 }, 120_000);
 
-test("a session whose environment is far past what one tmux command carries launches its agent with every variable of it", async () => {
+test("a session whose environment is far past what one tmux command carries launches its agent with every variable of it, names no shell could set included", async () => {
   const record = path.join(testDir("ccb-launch-env-"), "env.json");
   // Many variables of a kilobyte each, so the whole is about five times what
   // one tmux command message carries while each stays far below the longest
@@ -325,6 +326,10 @@ test("a session whose environment is far past what one tmux command carries laun
     ]),
   );
   large["CCB_EMPTY"] = "";
+  // Names that are no shell identifier, which dash drops from what it passes
+  // on: an exported bash function, and a name with `-` and `.`.
+  large["BASH_FUNC_ccb_fn%%"] = "() {  echo ccb\n}";
+  large["ccb-not.an_identifier"] = "kept";
   large[ENV_RECORD] = record;
   const proof = await proofSession(large);
   const agent = await proof.launch("claude-code");
