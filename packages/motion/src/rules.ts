@@ -1,10 +1,9 @@
 import type * as z from "zod/mini";
 import { MotionError, type Reading, type Stop, type Vec } from "./contract.js";
 import { connect, type Stream } from "./events.js";
+import type { kickInput, pinSpeed } from "./values.js";
 import {
   admit,
-  kickInput,
-  pinSpeed,
   pinInputs,
   placementInputs,
   sheet,
@@ -34,6 +33,8 @@ type Connection<K, P extends Port> = P extends Port
     }
   : never;
 
+// [LAW:types-are-the-program] A prescribed motion, an unrestrained body
+// and a layout spring are different owners of the same degree of freedom.
 export type Drive =
   | { readonly kind: "follow" | "free" }
   | { readonly kind: "hold"; readonly speed: Speed };
@@ -45,6 +46,8 @@ type Choice =
   | { kind: "grab" }
   | { kind: "kick"; source: Stream<Vec> };
 
+// [LAW:parse-dont-validate] A rule packages a checked definition. The
+// public caller can compose rules without forging unchecked cut geometry.
 const definition = Symbol("rule");
 export interface Rule<K, P extends Port = Port> {
   readonly [definition]: {
@@ -142,9 +145,18 @@ export function material<K extends string>(
 /** One total impulse in N s, distributed by mass across the placement. */
 export function kick<K extends string>(
   key: K,
-  source: Stream<Vec>,
+  source: Connection<K, typeof kickInput>["source"],
 ): Placement<K> {
-  if (typeof source?.[connect] !== "function")
+  return kickRule(key, source);
+}
+
+function kickRule<K>(key: K, source: Connection<K, Port>["source"]) {
+  if (
+    !source ||
+    typeof source !== "object" ||
+    !(connect in source) ||
+    typeof source[connect] !== "function"
+  )
     throw new MotionError(`Expected a motion event stream for ${key}.kick`);
   return rule(key, { kind: "kick", source });
 }
@@ -172,10 +184,13 @@ export function bindInputs(
     if (!input) throw new MotionError(`No input for ${key}.${port}`);
     if (input.count === "one" && result[index] !== rules[index])
       throw new MotionError(`Duplicate owner for ${key}.${port}`);
-    if (port === kickInput.name) result.push(kick(key, source));
+    if (input.via === "stream") result.push(kickRule(key, source));
     else {
       if (
-        typeof source?.get !== "function" ||
+        !source ||
+        typeof source !== "object" ||
+        !("get" in source) ||
+        typeof source.get !== "function" ||
         typeof source.subscribe !== "function"
       )
         throw new MotionError(`Expected a reading for ${key}.${port}`);
@@ -184,7 +199,7 @@ export function bindInputs(
         [sampleInput]: () =>
           rule(key, {
             kind: "hold",
-            speed: admit(pinSpeed.value, source.get(), `${key}.${port}`),
+            speed: admit(input.value, source.get(), `${key}.${port}`),
           }),
       };
     }

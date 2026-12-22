@@ -23,15 +23,23 @@ function pair<U extends string>(
   component: z.ZodMiniNumber<number>,
 ) {
   return z.pipe(
-    z.tuple([component, component]),
+    z.tuple([component, component], "Expected a pair of numbers"),
     z.transform((value) =>
       Object.freeze(Object.assign(value, { [unit]: meaning })),
     ),
   );
 }
 
-const local = pair("control", z.number().check(z.gte(0), z.lt(1)));
-const newtonSeconds = pair("N s", z.number());
+const finite = z.number({ error: "Expected a finite number" });
+const positive = finite.check(z.positive("Expected a positive value"));
+const local = pair(
+  "control",
+  finite.check(
+    z.gte(0, "Expected a coordinate in [0, 1)"),
+    z.lt(1, "Expected a coordinate in [0, 1)"),
+  ),
+);
+const newtonSeconds = pair("N s", finite);
 export type ControlPoint = z.output<typeof local>;
 export type Impulse = z.output<typeof newtonSeconds>;
 
@@ -48,14 +56,26 @@ export function requireStrike(at: ControlPoint, push: Impulse) {
     throw new MotionError("Expected point(u, v) followed by impulse(x, y)");
 }
 
-export const speed = z.number().check(z.positive()).brand<"MetresPerSecond">();
+export const speed = positive.brand<"MetresPerSecond">();
 export type Speed = z.output<typeof speed>;
 
+// [LAW:types-are-the-program] A feed can supply plain numbers or a
+// measured impulse. A point already has a different physical meaning.
+interface KickUnit {
+  readonly [unit]?: Impulse[typeof unit];
+}
+type Components = z.input<typeof newtonSeconds>;
 export const kickInput = {
   name: "kick",
   via: "stream",
   count: "many",
-  value: newtonSeconds,
+  value: z.pipe(
+    z.custom<Components & KickUnit, Readonly<Components> & KickUnit>(
+      (v) => v?.[unit] === undefined || v[unit] === "N s",
+      "Expected an impulse in N s",
+    ),
+    newtonSeconds,
+  ),
 } as const;
 export const pinSpeed = {
   name: "speed",
@@ -70,7 +90,13 @@ export const pinInputs = [...placementInputs, pinSpeed] as const;
 const cuts = z
   .readonly(
     z
-      .array(z.number().check(z.gt(0), z.lt(1)))
+      .array(
+        finite.check(
+          z.gt(0, "Expected a cut in (0, 1)"),
+          z.lt(1, "Expected a cut in (0, 1)"),
+        ),
+        "Expected an array of cut positions",
+      )
       .check(
         z.refine(
           (xs) => xs.every((x, i) => i === 0 || xs[i - 1]! < x),
@@ -81,7 +107,7 @@ const cuts = z
   .brand<"OrderedCuts">();
 export const sheet = z.readonly(
   z.object({
-    density: z.number().check(z.positive()).brand<"KgPerSquareMetre">(),
+    density: positive.brand<"KgPerSquareMetre">(),
     cuts,
   }),
 );

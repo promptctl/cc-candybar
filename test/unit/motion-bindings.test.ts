@@ -4,6 +4,7 @@ import { events } from "../../packages/motion/src/events";
 import { rectangle, type Bounds, type Member } from "../../packages/motion/src/geometry";
 import { groups } from "../../packages/motion/src/groups";
 import { ready } from "../../packages/motion/src/ready";
+import { point } from "../../packages/motion/src/values";
 import { bindInputs, follow, hold, kick, type Rule } from "../../packages/motion/src/rules";
 import { atTestEnd } from "../helpers/test-end";
 
@@ -68,7 +69,7 @@ test("a refused speed preserves the next step and the pin can still change speed
   live.speed.set(0);
   expect(live.faults[0]!.source).toBe(live.speed);
   expect(live.faults[0]!.error.message).toMatch(/stop/i);
-  expect(live.faults[0]!.error.message).toMatch(/speed/i);
+  expect(live.faults[0]!.error.message).toMatch(/speed.*positive/i);
   expect(live.sample(17)).toEqual(control.sample(17));
   live.speed.set(0.5);
   expect(live.sample(25)).toEqual(control.sample(25));
@@ -90,9 +91,11 @@ test("equal kick registrations recover after a bad occurrence and stop independe
   w.select(enabled, on => on ? [kick("job", source)] : []);
   w.fit(100);
   const impulse: Vec = [w.sample(0).job.mass, 0];
+  source.emit(point(0.2, 0.4));
   source.emit([NaN, 0]);
   expect(w.faults[0]!.source).toBe(source);
   expect(w.faults[0]!.error.message).toMatch(/kick|impulse/i);
+  expect(w.faults[1]!.error.message).toMatch(/kick.*finite/i);
   source.emit(impulse);
   expect(w.sample(0).job.velocity[0]).toBeCloseTo(2, 6);
   enabled.set(false);
@@ -105,7 +108,7 @@ test("equal kick registrations recover after a bad occurrence and stop independe
   source.emit(impulse);
   expect(peer.sample(0).job.velocity[0]).toBeCloseTo(1, 6);
   expect(w.sample(0).job.velocity[0]).toBeCloseTo(3, 6);
-  expect(w.faults).toHaveLength(1);
+  expect(w.faults).toHaveLength(2);
 });
 
 test("conflicting speeds and missing targets leave the placements available", () => {

@@ -91,6 +91,8 @@ function installConsumer(site: string) {
       bindInputs(rules, { key: "stop", port: "speed", source: signal("fast") });
       // @ts-expect-error A kick carries a vector.
       bindInputs(rules, { key: "job", port: "kick", source: events<number>() });
+      // @ts-expect-error A control point is a vector, but cannot supply an impulse.
+      bindInputs(rules, { key: "job", port: "kick", source: events<ControlPoint>() });
     }
     // @ts-expect-error A canvas alone does not prove device initialization.
     const impostor: Device = { canvas: document.createElement("canvas"), dispose() {} };
@@ -125,5 +127,5 @@ describeChrome("Packed motion library", () => {
       query: "", size: { width: 1280, height: 700 }, webgl: true,
     });
     expect(result).toBe("live material");
-  });
+  }, 60_000); // Includes packing, a fresh install, strict tsc and a cold Chrome start.
 });

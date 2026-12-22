@@ -169,6 +169,8 @@ export function groups<K>(host: Host<K>): Setup<K> & { dispose(): void } {
       }
       try {
         owner.unsubscribe = watch(input, select);
+        // [LAW:single-enforcer] Until registration returns, only this
+        // call owns the stop. Admission transfers it to the group.
         if (closed) {
           owner.unsubscribe();
           throw new MotionError("Motion world is disposed");
