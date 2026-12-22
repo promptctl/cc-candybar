@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "9738639776d82f68a712614c7ec78ed38382ca5f",
-      "timestamp": "2026-12-22T03:26:59.762Z",
+      "sha": "3993ddcf01e3d4b2bed312e58b194d8ef88a3544",
+      "timestamp": "2026-12-22T03:34:23.711Z",
       "commits": [
         {
-          "sha": "9738639776d82f68a712614c7ec78ed38382ca5f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T20:25:03-07:00",
-          "message": "feat(motion): couple moving supports and put the Crosswind lamp on a free carriage (#1230)\n\n* feat(motion): couple moving supports and put the Crosswind lamp on a free carriage\n\n* refactor(motion): order paired constraints once and share damper settings"
+          "sha": "3993ddcf01e3d4b2bed312e58b194d8ef88a3544",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-22T03:31:51Z",
+          "message": "chore(release): set `package.json` to 1.317.0\n\n## [1.317.0](https://github.com/promptctl/cc-candybar/compare/v1.316.0...v1.317.0) (2026-12-22)\n\n### Features\n\n* **motion:** couple moving supports and put the Crosswind lamp on a free carriage ([#1230](https://github.com/promptctl/cc-candybar/issues/1230)) ([9738639](https://github.com/promptctl/cc-candybar/commit/9738639776d82f68a712614c7ec78ed38382ca5f))\n"
         }
       ]
     }
