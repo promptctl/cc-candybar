@@ -3,6 +3,8 @@
 // for, or a held strip's own rows, no more than Claude Code shows beside it;
 // the least of them while the session stands in more than one.
 
+import { ANTIGRAVITY_AGENT_DEF } from "../../src/agents/antigravity";
+import { CLAUDE_STATUSLINE_FOOTER } from "../../src/agents/claude-code";
 import { heldStrip, stripBound, type Strip } from "../../src/daemon/strips";
 import {
   TmuxWindow,
@@ -52,20 +54,53 @@ test.each([
   ],
 ])("a strip standing %s leaves the bar %s rows", (_, layout, bound) => {
   const window = new TmuxWindow(layout);
-  expect(stripBound([strip("%1", "%2")], () => serverOf(window))).toBe(bound);
+  expect(
+    stripBound(
+      [strip("%1", "%2")],
+      () => serverOf(window),
+      CLAUDE_STATUSLINE_FOOTER,
+    ),
+  ).toBe(bound);
 });
+
+// Beside Antigravity CLI the same strips leave the bar the rows its pane
+// shows under the prompt box.
+test.each([
+  // 23 rows traded: a 10-row strip leaves the pane 13, a prompt box and 10.
+  ["right below its pane", rows(pane("%1", 20), pane("%2", 3)), 10],
+  // Held: the 37 rows a 40-row pane shows, beside a strip 40 rows tall.
+  ["beside its pane", columns(pane("%1", 40), pane("%2", 40)), 37],
+])(
+  "a strip standing %s beside Antigravity CLI leaves the bar %s rows",
+  (_, layout, bound) => {
+    const window = new TmuxWindow(layout);
+    expect(
+      stripBound(
+        [strip("%1", "%2")],
+        () => serverOf(window),
+        ANTIGRAVITY_AGENT_DEF.statuslineFooter,
+      ),
+    ).toBe(bound);
+  },
+);
 
 test("a session standing in two strips is bounded by the lesser", () => {
   const one = new TmuxWindow(rows(pane("%1", 20), pane("%2", 3)), "@1");
   const two = new TmuxWindow(rows(pane("%3", 40), pane("%4", 3)), "@2");
   const strips = [strip("%3", "%4"), strip("%1", "%2")];
-  expect(stripBound(strips, () => serverOf(one, two))).toBe(4);
+  expect(
+    stripBound(strips, () => serverOf(one, two), CLAUDE_STATUSLINE_FOOTER),
+  ).toBe(4);
 });
 
 test("no strip bounds the bar while none is assigned or its server is unread", () => {
   const window = new TmuxWindow(rows(pane("%1", 20), pane("%2", 3)));
-  expect(stripBound([], () => serverOf(window))).toBeUndefined();
-  expect(stripBound([strip("%1", "%2")], () => null)).toBeUndefined();
+  expect(
+    stripBound([], () => serverOf(window), CLAUDE_STATUSLINE_FOOTER),
+  ).toBeUndefined();
+  expect(
+    stripBound([strip("%1", "%2")], () => null, CLAUDE_STATUSLINE_FOOTER),
+  ).toBeUndefined();
 });
 
 test("a strip is resized only where the host read a layout that lets it be", () => {

@@ -12,6 +12,7 @@ import { ABSENT } from "../utils/outcome.js";
 import { sanitizePid } from "../daemon/foundations/protocol.js";
 import { CLAUDE_TRANSCRIPT_FORMAT } from "../utils/transcript-line.js";
 import {
+  CLAUDE_STATUSLINE_FOOTER,
   CLAUDE_STATUSLINE_RESERVE,
   KNOWN_CLAUDE_TOP_LEVEL,
   parseClaudeHook,
@@ -59,6 +60,7 @@ export function externalFeederDefinition<Id extends string>(
     sessionVariables: { sessionId: null, projectDir: null, dataDir: null },
     spawnedVariables: [],
     statuslineReserve: CLAUDE_STATUSLINE_RESERVE,
+    statuslineFooter: CLAUDE_STATUSLINE_FOOTER,
     client: { kind: "feeder", shipped },
     hook: {
       match: (raw) => feederOf(raw).name === id,

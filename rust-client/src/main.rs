@@ -595,30 +595,52 @@ fn remaining_or_io(deadline: Instant) -> io::Result<Duration> {
 }
 
 // Pure terminal-geometry capture — no subprocess, no shell-out. Mirrors
-// detectTermExtent in src/term-extent.ts: the env var first (COLUMNS / LINES, set
-// by Bash/Zsh and propagated to hook commands by Claude Code), then
-// TIOCGWINSZ on stderr (typically a TTY when run as a Claude hook — stdin is
-// the hook JSON pipe). Each axis is None when neither source has a usable
-// value; the daemon treats absence as "unknown" and applies its own default.
+// detectTermExtent in src/term-extent.ts and clientTerminal in
+// src/client-terminal.ts: the env var first (COLUMNS / LINES, set by Bash/Zsh
+// and propagated to hook commands by Claude Code), then TIOCGWINSZ on stderr
+// (a TTY when Claude Code runs the hook — stdin is the hook JSON pipe), else
+// on the controlling terminal (an agent that runs the hook with every stream
+// on a pipe, as Antigravity CLI does, still runs it in its terminal's
+// session). Each axis is None when no source has a usable value; the daemon
+// treats absence as "unknown" and applies its own default.
 fn detect_term_extents() -> (Option<u32>, Option<u32>) {
-    // One ioctl answers both axes; a failed call leaves both zero, which the
-    // per-axis fold below reads as "no TTY answer" the same as an env miss.
+    let (tty_cols, tty_rows) = window_size(libc::STDERR_FILENO)
+        .or_else(controlling_terminal_size)
+        .unwrap_or((0, 0));
+    (
+        detect_term_extent(env::var("COLUMNS").ok(), tty_cols),
+        detect_term_extent(env::var("LINES").ok(), tty_rows),
+    )
+}
+
+// One ioctl answers both axes; a descriptor that is no terminal answers none.
+fn window_size(fd: libc::c_int) -> Option<(u32, u32)> {
     let mut ws = libc::winsize {
         ws_row: 0,
         ws_col: 0,
         ws_xpixel: 0,
         ws_ypixel: 0,
     };
-    let rc = unsafe { libc::ioctl(libc::STDERR_FILENO, libc::TIOCGWINSZ, &mut ws) };
-    let (tty_cols, tty_rows) = if rc == 0 {
-        (ws.ws_col as u32, ws.ws_row as u32)
-    } else {
-        (0, 0)
+    let rc = unsafe { libc::ioctl(fd, libc::TIOCGWINSZ, &mut ws) };
+    (rc == 0).then_some((ws.ws_col as u32, ws.ws_row as u32))
+}
+
+// A process with no controlling terminal (a feeder started detached) cannot
+// open one, and answers none; so does a terminal that cannot be opened for
+// any other reason. The TS client's clientTerminal answers the same.
+fn controlling_terminal_size() -> Option<(u32, u32)> {
+    let fd = unsafe {
+        libc::open(
+            b"/dev/tty\0".as_ptr() as *const libc::c_char,
+            libc::O_RDONLY | libc::O_NOCTTY | libc::O_CLOEXEC,
+        )
     };
-    (
-        detect_term_extent(env::var("COLUMNS").ok(), tty_cols),
-        detect_term_extent(env::var("LINES").ok(), tty_rows),
-    )
+    if fd < 0 {
+        return None;
+    }
+    let size = window_size(fd);
+    unsafe { libc::close(fd) };
+    size
 }
 
 // [LAW:one-source-of-truth] An environment value read as a positive count

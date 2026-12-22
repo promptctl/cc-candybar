@@ -4,6 +4,7 @@
 // moves rows as tmux's layout cells do, so a resize that reaches a third pane
 // or drags Claude's pane along fails here.
 
+import { CLAUDE_STATUSLINE_FOOTER } from "../../src/agents/claude-code";
 import { resizeBarPane } from "../../src/bar-pane/resize";
 import { heldStrip, stripBound } from "../../src/daemon/strips";
 import {
@@ -68,7 +69,11 @@ async function resizes(layout: Cell, heights: readonly number[]) {
     panes: Object.fromEntries(
       [...window.panes().values()].map((p) => [p.pane, p.height]),
     ),
-    bound: stripBound([strip], () => serverOf(window)),
+    bound: stripBound(
+      [strip],
+      () => serverOf(window),
+      CLAUDE_STATUSLINE_FOOTER,
+    ),
   });
   const before = read();
   const after = [];

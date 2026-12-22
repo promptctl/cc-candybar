@@ -92,6 +92,7 @@ import { PanelHandoffs } from "./panel-handoff.js";
 import { WindowFollowers } from "./window-followers.js";
 import { DeclaredSurfaces } from "./declared-bar-panes.js";
 import { stripBound } from "./strips.js";
+import { agentOf } from "../agents/registry.js";
 import { linkSignerOver } from "../click/link-signer.js";
 import { authorizeRun } from "./foundations/run-authorization.js";
 import { tryClickViaDaemon } from "./client.js";
@@ -1171,11 +1172,13 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       measured.delete(session);
       aggregate(session);
     },
-    displays: (session) => {
+    displays: ({ sessionId: session, agent }) => {
       // [LAW:one-source-of-truth] The strips the session's bar panes stand
       // in, read against the host's one observer of each tmux server.
-      const stripRows = stripBound(declaredSurfaces.strips(session), (socket) =>
-        paneVisibility.geometry(socket),
+      const stripRows = stripBound(
+        declaredSurfaces.strips(session),
+        (socket) => paneVisibility.geometry(socket),
+        agentOf(agent).statuslineFooter,
       );
       const windowRows = windowFollowers.rows(session);
       return {

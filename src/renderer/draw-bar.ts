@@ -129,6 +129,7 @@ import {
   type DiagnosticGeometry,
 } from "../render/diagnostics.js";
 import { statuslineBound } from "../render/statusline-geometry.js";
+import { agentOf } from "../agents/registry.js";
 import { DIAGNOSTICS_VIEWING } from "../config/door.js";
 import { debugTools } from "../config/debug-segments.js";
 import { type Instant, type Readings } from "../utils/instant.js";
@@ -669,11 +670,12 @@ export function drawRender(
     terminal === undefined
       ? payload.term.cols
       : renderWidth(terminal, view.source.sighting());
-  // [LAW:one-source-of-truth] One bound for every surface: the rows Claude
-  // Code shows of a statusline in the client's terminal, or, while the
-  // session's strips bound the bar, the rows they leave it, which hold still
-  // as a strip grows and shrinks.
+  // [LAW:one-source-of-truth] One bound for every surface: the rows the
+  // session's agent shows of a statusline in the client's terminal, or, while
+  // the session's strips bound the bar, the rows they leave it, which hold
+  // still as a strip grows and shrinks.
   const bound = statuslineBound(
+    agentOf(view.source.sighting().agent).statuslineFooter,
     terminal === undefined ? view.source.hints().termRows : terminal.termRows,
     document.displays.stripRows,
   );

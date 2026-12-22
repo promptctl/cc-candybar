@@ -58,6 +58,7 @@ import {
   type RenderPayloadDeps,
 } from "./readings.js";
 import { type Subscribed } from "../renderer-interface/request-context.js";
+import type { SessionSighting } from "./foundations/session-sighting.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { RendererName } from "./foundations/renderer-name.js";
 import { judgeRun } from "./foundations/judge-run.js";
@@ -93,8 +94,9 @@ export interface CollectorDeps {
   readonly owners: RenderPayloadDeps;
   readonly commandsReady?: (session: SessionId) => void;
   // What the host observes of each session's displays, observed: a move
-  // restamps that session.
-  readonly displays: (session: SessionId) => DisplayFacts;
+  // restamps that session. A session names one agent for its whole life, so
+  // its first sighting says whose footer bounds it.
+  readonly displays: (sighting: SessionSighting) => DisplayFacts;
   // The daemon diagnostics every session's document carries. An observable
   // change restamps every session.
   readonly daemon: () => DaemonFacts;
@@ -614,7 +616,7 @@ export class Collector<Context extends LaneKeys = LaneKeys> {
       inputs: computed(() => ({
         owners: owners.get(),
         daemon: this.daemon.get(),
-        displays: this.deps.displays(keys.session),
+        displays: this.deps.displays(keys.request.context.sighting),
       })),
     };
   }

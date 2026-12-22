@@ -4,6 +4,7 @@
 // or keeps a per-agent table of its own.
 
 import type { PromptDriver } from "../claude-input/prompt-screen.js";
+import type { StatuslineFooter } from "../render/statusline-geometry.js";
 import type {
   Environment,
   SessionVariables,
@@ -265,6 +266,9 @@ export interface AgentDefinition<Id extends string = string> {
   readonly spawnedVariables: readonly string[];
   // Columns the agent's own statusline gutter takes from the terminal.
   readonly statuslineReserve: number;
+  // The rows the agent shows of a statusline in its terminal, measured on
+  // the agent.
+  readonly statuslineFooter: StatuslineFooter;
   readonly client: ClientRelation;
   readonly hook: AgentHookProfile;
   readonly actions: AgentActions;

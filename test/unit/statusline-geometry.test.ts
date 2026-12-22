@@ -1,8 +1,11 @@
-// [LAW:behavior-not-structure] Claude Code's statusline rows, as measured
-// against Claude Code 2.1.332 in fullscreen tmux: a footer of
+// [LAW:behavior-not-structure] The statusline rows each agent shows, as
+// measured in tmux. Claude Code 2.1.332, fullscreen: a footer of
 // `floor(rows / 2) − 1` rows that the prompt box (3 rows) and the hint line
-// (1 row) share with the statusline.
+// (1 row) share with the statusline. Antigravity CLI 1.6.1: the statusline
+// right below a 3-row prompt box, with nothing under it.
 
+import { ANTIGRAVITY_AGENT_DEF } from "../../src/agents/antigravity";
+import { CLAUDE_CODE_AGENT } from "../../src/agents/claude-code";
 import { composeBar } from "../../src/render/frame";
 import {
   markStatusline,
@@ -16,50 +19,88 @@ import {
   stripRowsOf,
 } from "../../src/render/statusline-geometry";
 
+const claude = CLAUDE_CODE_AGENT.statuslineFooter;
+const antigravity = ANTIGRAVITY_AGENT_DEF.statuslineFooter;
+
 describe("statuslineRows", () => {
   it.each([
     [16, 3],
     [24, 7],
     [31, 10],
     [40, 15],
-  ])("a %i-row terminal shows %i statusline rows", (rows, shown) => {
-    expect(statuslineRows(rows)).toBe(shown);
-  });
+  ])(
+    "a %i-row terminal shows %i Claude Code statusline rows",
+    (rows, shown) => {
+      expect(statuslineRows(claude, rows)).toBe(shown);
+    },
+  );
 
   // The prompt box and the hint line take a footer of 4 rows or fewer whole.
-  it("shows none in a terminal too short to hold one beside the prompt box", () => {
-    for (const rows of [0, 1, 5, 10, 11]) expect(statuslineRows(rows)).toBe(0);
-    expect(statuslineRows(12)).toBe(1);
-    expect(statuslineRows(14)).toBe(2);
+  it("shows none in a terminal too short to hold one beside Claude Code's prompt box", () => {
+    for (const rows of [0, 1, 5, 10, 11])
+      expect(statuslineRows(claude, rows)).toBe(0);
+    expect(statuslineRows(claude, 12)).toBe(1);
+    expect(statuslineRows(claude, 14)).toBe(2);
+  });
+
+  // Captured: a statusline of exactly these rows stands under the whole
+  // prompt box, and one row more pushes the prompt box's top divider off.
+  it.each([
+    [8, 5],
+    [20, 17],
+    [40, 37],
+  ])(
+    "a %i-row terminal shows %i Antigravity CLI statusline rows under its prompt box",
+    (rows, shown) => {
+      expect(statuslineRows(antigravity, rows)).toBe(shown);
+    },
+  );
+
+  it("shows none in a terminal no taller than Antigravity CLI's prompt box", () => {
+    for (const rows of [0, 1, 3])
+      expect(statuslineRows(antigravity, rows)).toBe(0);
+    expect(statuslineRows(antigravity, 4)).toBe(1);
   });
 });
 
 describe("splitStatuslineRows", () => {
   // The definition, searched from the top: the tallest strip no taller than
-  // the statusline shown in the rows it leaves Claude's pane, which keeps a
-  // row, and a row at least, since a strip is a pane.
-  const tallestFitting = (split: number): number => {
+  // the statusline shown in the rows it leaves the agent's pane, which keeps
+  // a row, and a row at least, since a strip is a pane.
+  const tallestFitting = (footer: typeof claude, split: number): number => {
     for (let strip = split - 1; strip > 1; strip--)
-      if (strip <= statuslineRows(split - strip)) return strip;
+      if (strip <= statuslineRows(footer, split - strip)) return strip;
     return 1;
   };
 
-  it("is the tallest strip that fits beside its statusline, a row at least, for every split from 2 to 80 rows", () => {
-    for (let rows = 2; rows <= 80; rows++) {
-      const strip = splitStatuslineRows(paneSplitOf(rows));
-      expect([rows, strip]).toEqual([rows, tallestFitting(rows)]);
-      expect(strip).toBeLessThanOrEqual(
-        Math.max(1, statuslineRows(rows - strip)),
-      );
-      expect(rows - strip).toBeGreaterThanOrEqual(1);
-    }
+  it.each([
+    ["Claude Code", claude],
+    ["Antigravity CLI", antigravity],
+  ])(
+    "is the tallest strip that fits beside %s's statusline, a row at least, for every split from 2 to 80 rows",
+    (_, footer) => {
+      for (let rows = 2; rows <= 80; rows++) {
+        const strip = splitStatuslineRows(footer, paneSplitOf(rows));
+        expect([rows, strip]).toEqual([rows, tallestFitting(footer, rows)]);
+        expect(strip).toBeLessThanOrEqual(
+          Math.max(1, statuslineRows(footer, rows - strip)),
+        );
+        expect(rows - strip).toBeGreaterThanOrEqual(1);
+      }
+    },
+  );
+
+  it("gives a five-row strip beside Claude Code to a split of 25 to 27 rows", () => {
+    expect(splitStatuslineRows(claude, paneSplitOf(24))).toBe(4);
+    for (const rows of [25, 26, 27])
+      expect(splitStatuslineRows(claude, paneSplitOf(rows))).toBe(5);
+    expect(splitStatuslineRows(claude, paneSplitOf(28))).toBe(6);
   });
 
-  it("gives a five-row strip to a split of 25 to 27 rows", () => {
-    expect(splitStatuslineRows(paneSplitOf(24))).toBe(4);
-    for (const rows of [25, 26, 27])
-      expect(splitStatuslineRows(paneSplitOf(rows))).toBe(5);
-    expect(splitStatuslineRows(paneSplitOf(28))).toBe(6);
+  it("gives a strip beside Antigravity CLI the rows its pane keeps under the prompt box", () => {
+    // 25 rows: an 11-row strip leaves the pane 14, a prompt box and 11 under it.
+    expect(splitStatuslineRows(antigravity, paneSplitOf(25))).toBe(11);
+    expect(splitStatuslineRows(antigravity, paneSplitOf(26))).toBe(11);
   });
 
   it("refuses a split that leaves either pane no row", () => {
@@ -69,19 +110,21 @@ describe("splitStatuslineRows", () => {
 });
 
 describe("statuslineBound", () => {
-  it("is the statusline's rows in the client's terminal while no strip bounds the bar", () => {
-    expect(statuslineBound(40, undefined)).toBe(15);
+  it("is the statusline's rows the agent shows in the client's terminal while no strip bounds the bar", () => {
+    expect(statuslineBound(claude, 40, undefined)).toBe(15);
+    expect(statuslineBound(antigravity, 40, undefined)).toBe(37);
   });
 
   it("is the rows the strips leave the bar, whatever the client's terminal measures", () => {
-    // A strip trading rows with Claude's pane shortens the client's terminal
-    // as it grows, and the bound still holds still.
+    // A strip trading rows with the agent's pane shortens the client's
+    // terminal as it grows, and the bound still holds still.
     for (let termRows = 1; termRows < 39; termRows++)
-      expect(statuslineBound(termRows, stripRowsOf(9))).toBe(9);
+      for (const footer of [claude, antigravity])
+        expect(statuslineBound(footer, termRows, stripRowsOf(9))).toBe(9);
   });
 
   it("bounds nothing while neither is known", () => {
-    expect(statuslineBound(undefined, undefined)).toBe(Infinity);
+    expect(statuslineBound(claude, undefined, undefined)).toBe(Infinity);
   });
 
   it("refuses strips' rows that are not a whole number", () => {
