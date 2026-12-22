@@ -4,15 +4,22 @@
     {
       "version": "pr-1239",
       "ref": "refs/pull/1239/merge",
-      "sha": "0a2cd91345fb0afd1493c076c73f33fb41cd7391",
-      "timestamp": "2026-12-22T10:42:48.999Z",
+      "sha": "e9ab81a97eb740592388c15eb916945c88521bca",
+      "timestamp": "2026-12-22T10:49:47.538Z",
       "commits": [
         {
-          "sha": "0a2cd91345fb0afd1493c076c73f33fb41cd7391",
+          "sha": "e9ab81a97eb740592388c15eb916945c88521bca",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T03:40:52-07:00",
-          "message": "Merge 64a957b15af7e4fdabd8d7cc8142dba65604c1e7 into c6770fb24b6954985a699f212a5c7fe1ded483e1\n"
+          "timestamp": "2026-12-22T10:48:05Z",
+          "message": "Merge 9f0c202c43c5398be3aedc77ac31de3e2ead5ab7 into c6770fb24b6954985a699f212a5c7fe1ded483e1\n"
+        },
+        {
+          "sha": "9f0c202c43c5398be3aedc77ac31de3e2ead5ab7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T03:47:47-07:00",
+          "message": "fix(motion): end a hidden grip without restarting a failed display\n"
         },
         {
           "sha": "64a957b15af7e4fdabd8d7cc8142dba65604c1e7",
