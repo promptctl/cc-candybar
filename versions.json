@@ -4,15 +4,22 @@
     {
       "version": "pr-1226",
       "ref": "refs/pull/1226/merge",
-      "sha": "9a7762792d5c946b7f505b76fd31635def63d036",
-      "timestamp": "2026-12-21T23:54:31.527Z",
+      "sha": "4e8c794e1ec310d2fb62b3c20adf274a14551071",
+      "timestamp": "2026-12-22T00:09:44.497Z",
       "commits": [
         {
-          "sha": "9a7762792d5c946b7f505b76fd31635def63d036",
+          "sha": "4e8c794e1ec310d2fb62b3c20adf274a14551071",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T23:50:51Z",
-          "message": "Merge 0e517d03181945cc7898777298af5287907988ad into 042a83a6f5c89b89bc82fc7050de611a46fe6cfc\n"
+          "timestamp": "2026-12-22T00:08:02Z",
+          "message": "Merge 940934fc356684cd70641c03ac0685d2f3ac9e9b into 042a83a6f5c89b89bc82fc7050de611a46fe6cfc\n"
+        },
+        {
+          "sha": "940934fc356684cd70641c03ac0685d2f3ac9e9b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T17:07:50-07:00",
+          "message": "fix(motion): reject light edits at the source and preserve the live grip\n"
         },
         {
           "sha": "0e517d03181945cc7898777298af5287907988ad",
