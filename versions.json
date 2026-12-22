@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "b36eb0a5721c192bb2ff1770d1471a4ce4417f6d",
-      "timestamp": "2026-12-22T23:49:20.890Z",
+      "sha": "ed3468939749876c05172c641b9fa37f719d7896",
+      "timestamp": "2026-12-22T23:56:50.763Z",
       "commits": [
         {
-          "sha": "b36eb0a5721c192bb2ff1770d1471a4ce4417f6d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T16:47:45-07:00",
-          "message": "feat(motion): conserve fitted mass and account for material transfers (#1257)\n\n* feat(motion): conserve fitted mass and account for material transfers\n\n* fix(motion): keep pending exchanges across selections and type the load example for mounted worlds"
+          "sha": "ed3468939749876c05172c641b9fa37f719d7896",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-22T23:53:47Z",
+          "message": "chore(release): set `package.json` to 1.329.0\n\n## [1.329.0](https://github.com/promptctl/cc-candybar/compare/v1.328.0...v1.329.0) (2026-12-22)\n\n### Features\n\n* **motion:** conserve fitted mass and account for material transfers ([#1257](https://github.com/promptctl/cc-candybar/issues/1257)) ([b36eb0a](https://github.com/promptctl/cc-candybar/commit/b36eb0a5721c192bb2ff1770d1471a4ce4417f6d))\n"
         }
       ]
     },
