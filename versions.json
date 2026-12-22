@@ -4,15 +4,22 @@
     {
       "version": "pr-1257",
       "ref": "refs/pull/1257/merge",
-      "sha": "8897d26c3fc78ac46850331f983ceb64780984dd",
-      "timestamp": "2026-12-22T23:40:59.728Z",
+      "sha": "b409421fd0a93df6c03a59137ecd07e70766782b",
+      "timestamp": "2026-12-22T23:42:55.706Z",
       "commits": [
         {
-          "sha": "8897d26c3fc78ac46850331f983ceb64780984dd",
+          "sha": "b409421fd0a93df6c03a59137ecd07e70766782b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T16:39:02-07:00",
-          "message": "Merge 8af8ba4d74fd6c8a6e529ebabfc54a3fb5278f7f into 85492349e9aa9d609294e6776c0e4bb781c011cb\n"
+          "timestamp": "2026-12-22T23:41:32Z",
+          "message": "Merge c8aa94eba3cf7cb28922ca1a2359aa010c1634a6 into 85492349e9aa9d609294e6776c0e4bb781c011cb\n"
+        },
+        {
+          "sha": "c8aa94eba3cf7cb28922ca1a2359aa010c1634a6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T16:41:20-07:00",
+          "message": "fix(motion): keep pending exchanges across selections and type the load example for mounted worlds\n"
         },
         {
           "sha": "8af8ba4d74fd6c8a6e529ebabfc54a3fb5278f7f",
