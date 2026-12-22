@@ -2,53 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1233",
-      "ref": "refs/pull/1233/merge",
-      "sha": "b3ecd8b0e74c6c23ac5df99dae175918d60167ee",
-      "timestamp": "2026-12-22T05:18:26.870Z",
-      "commits": [
-        {
-          "sha": "b3ecd8b0e74c6c23ac5df99dae175918d60167ee",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T05:16:44Z",
-          "message": "Merge 8d77d518e56df52dcc2785ce8b6f07b2391aad01 into 24dbc218b3cac7480546149c2b8b7ab3b6a9b5fc\n"
-        },
-        {
-          "sha": "8d77d518e56df52dcc2785ce8b6f07b2391aad01",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T22:16:28-07:00",
-          "message": "docs(motion): distinguish model exceptions from approval of working previews\n"
-        },
-        {
-          "sha": "c9e7f152ad001efa7353da90a7b912ad2e6fe3d2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T22:02:43-07:00",
-          "message": "docs(motion): check plans and approvals before advancing phases\n"
-        },
-        {
-          "sha": "64ddfd19a3cc4ecfbc26b5430f5ccf8b785a9e0c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T21:56:29-07:00",
-          "message": "docs(motion): guide each production capability through Lit\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "24dbc218b3cac7480546149c2b8b7ab3b6a9b5fc",
-      "timestamp": "2026-12-22T04:48:42.641Z",
+      "sha": "bfa127646b210d3c08365a7bc7c4780e8846a74c",
+      "timestamp": "2026-12-22T05:28:06.725Z",
       "commits": [
         {
-          "sha": "24dbc218b3cac7480546149c2b8b7ab3b6a9b5fc",
+          "sha": "bfa127646b210d3c08365a7bc7c4780e8846a74c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T21:46:27-07:00",
-          "message": "chore(motion): retire the Crosswind prototype and preserve its comparisons (#1232)\n\n* chore(motion): retire the Crosswind prototype and preserve its comparisons\n\n* docs(motion): preserve original measurements and controls at the replay revision\n\n* docs(motion): tie the F07 results to their measured revision"
+          "timestamp": "2026-12-21T22:26:36-07:00",
+          "message": "docs(motion): guide each production capability through Lit (#1233)\n\n* docs(motion): guide each production capability through Lit\n\n* docs(motion): check plans and approvals before advancing phases\n\n* docs(motion): distinguish model exceptions from approval of working previews"
         }
       ]
     }
