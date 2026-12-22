@@ -34,8 +34,10 @@ function installConsumer(site: string) {
   const example = readme.split("## Move an existing job button\n")[1]!;
   const block = (language: string) => example.split("```" + language + "\n")[1]!.split("```")[0]!;
   writeFileSync(path.join(site, "jobs.tsx"), block("tsx"));
-  const feed = example.split("## Connect live inputs\n")[1]!.split("```ts\n")[1]!.split("```")[0]!;
-  writeFileSync(path.join(site, "feed.ts"), feed);
+  for (const [file, heading] of [["feed", "Connect live inputs"], ["row", "Push through a row of jobs"]] as const) {
+    const source = example.split("## " + heading + "\n")[1]!.split("```ts\n")[1]!.split("```")[0]!;
+    writeFileSync(path.join(site, file + ".ts"), source);
+  }
   writeFileSync(path.join(site, "example.ts"), block("ts") + `
     import { createElement, StrictMode } from "react";
     import { createRoot } from "react-dom/client";
@@ -67,7 +69,7 @@ function installConsumer(site: string) {
     export { RichText, FlexStrip, ColorDepth, SEPARATOR_STYLES, DEFAULT_TERMINAL_THEME } from "@promptctl/rich-js";
   `);
   run("node_modules/.bin/tsc", "--strict", "--noEmit", "--target", "es2022",
-    "--lib", "esnext,dom,dom.iterable", "--module", "esnext", "--moduleResolution", "bundler", "--jsx", "react-jsx", "example.ts");
+    "--lib", "esnext,dom,dom.iterable", "--module", "esnext", "--moduleResolution", "bundler", "--jsx", "react-jsx", "example.ts", "row.ts");
   run("node_modules/.bin/esbuild", "example.ts", "--bundle", "--jsx=automatic", "--global-name=caller",
     "--metafile=dependencies.json", "--outfile=app.js");
   const inputs = Object.keys(JSON.parse(readFileSync(path.join(site, "dependencies.json"), "utf8")).inputs);

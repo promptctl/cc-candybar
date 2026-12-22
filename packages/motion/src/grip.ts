@@ -38,6 +38,51 @@ export class Grips {
     return false;
   }
 
+  // [LAW:one-source-of-truth] A joint doesn't appear in userForce().
+  // Bound travel with the same spring constants that drive the solver,
+  // including the acceleration at a corner due to the grip's torque.
+  acceleration(radius: number) {
+    let ax = 0,
+      ay = 0,
+      turn = 0;
+    const { body } = this;
+    for (const {
+      joint,
+      local: [x, y],
+    } of this.points) {
+      if (!joint) continue;
+      const origin = body.translation(),
+        angle = body.rotation();
+      const c = Math.cos(angle),
+        s = Math.sin(angle);
+      const anchor = {
+        x: origin.x + c * x - s * y,
+        y: origin.y + s * x + c * y,
+      };
+      const target = joint.anchor2();
+      const v = body.velocityAtPoint(anchor);
+      const dx = target.x - anchor.x,
+        dy = target.y - anchor.y;
+      const length = Math.hypot(dx, dy);
+      if (!length) continue;
+      const gain =
+        frequency ** 2 +
+        (damping * Math.abs(dx * v.x + dy * v.y)) / (length * length);
+      // A pull along a face cannot close a gap perpendicular to it.
+      ax += Math.abs(dx) * gain;
+      ay += Math.abs(dy) * gain;
+      const centre = body.worldCom();
+      turn +=
+        Math.abs((anchor.x - centre.x) * dy - (anchor.y - centre.y) * dx) *
+        gain;
+    }
+    return {
+      ax,
+      ay,
+      turn: turn && (turn * radius * body.mass()) / body.principalInertia(),
+    };
+  }
+
   private spring([x, y]: Vec, target: Vector) {
     const mass = this.body.mass();
     // [LAW:one-source-of-truth] The fixed origin makes the second anchor

@@ -67,6 +67,29 @@ Drag **Build** by one end while calling `update("Build 42", 96, 1)`. The end fol
 
 To allow dragging only while editing, install `follow("job")` once and add `world.select(editing, on => on ? [grab("job")] : [])`. Switching editing off releases the grip and keeps the current motion. A fixed control stays fixed.
 
+## Push through a row of jobs
+
+Use `solid` on each control that should take part in collisions. Add this to the setup for a fitted row with three keys. Each job keeps its own layout target and action.
+
+```ts
+import { follow, grab, solid, type Setup } from "@promptctl/motion";
+
+function equipRow(w: Setup<"build" | "tests" | "deploy">) {
+  const surface = { friction: 0.3, restitution: 0.1 };
+  for (const key of ["build", "tests", "deploy"] as const)
+    w.use(follow(key), solid(key, surface));
+  w.use(grab("build"));
+}
+```
+
+Pull Build straight into Tests and watch Deploy move too. To move Build to the end, give the parent enough height to drag it below both neighbors. Change the host order while holding it there, move across, then release over the opening. Keep the same keys and selection throughout. Clipping or removing a control withdraws its contact surface.
+
+For a falling load and a moving stop, use `free("load")` and `hold("stop", { speed: 0.4 })` in place of the layout springs. Give both a solid surface. Free motion includes gravity at 9.81 m/s². A pin holds the current pose and travels with subsequent layout changes at the specified speed in metres per second, defaulting to 1. Removing a moving pin leaves its velocity on the released control. Install the stop's `solid` rule separately to switch off contact alone.
+
+Friction is nonnegative. Restitution is Rapier's coefficient from 0 to 1. Start near zero for controls. Rapier 0.21 applies restitution sequentially at contact points. A high setting on a flat face can create spin and even add energy. In a head-on test of two identical 48 × 18 px controls at 1 m/s and restitution 1, the receiver reached 1.062 m/s.
+
+Read `frame.contacts` once per simulation sample, even with multiple cameras. It lists solved impulses since the preceding sample in time order. Each record identifies the two keys and cut intervals, the point in metres, the time and duration in seconds, and the normal from A to B. The impulses act on B along that normal and its tangent `[-ny, nx]`. Slip includes rotation. Each endpoint's signed work is in joules. Sum both values to distinguish a loss from a transfer by a moving stop. The solver has already applied the response. A sleeping pair emits no further impulses.
+
 ## Connect live inputs
 
 Each job completion can nudge a button, even if several jobs finish in a single update. Use `events` for occurrences and `signal` for a current value. A MobX 7 application can supply the same reading using `observe` from `@promptctl/motion/mobx`. Here the job button already follows its layout. Share one feed across any number of fits.

@@ -6,6 +6,8 @@ export {
   type Camera,
   type View,
   type Clock,
+  type Contact,
+  type ContactEndpoint,
   type Frame,
   type MemberState,
   type Piece,
@@ -30,9 +32,13 @@ export { rich, type Geometry, type RichCommit } from "./rich.js";
 export { events, type Stream } from "./events.js";
 export {
   follow,
+  free,
   grab,
+  hold,
   kick,
   material,
+  solid,
+  type ContactProperties,
   type Rule,
   type Setup,
 } from "./rules.js";
