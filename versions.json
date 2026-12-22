@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "714fdd19ab7419b31315d5e0b833a59928e6922e",
+      "timestamp": "2026-12-22T22:11:33.883Z",
+      "commits": [
+        {
+          "sha": "714fdd19ab7419b31315d5e0b833a59928e6922e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T15:10:02-07:00",
+          "message": "feat(site): let Qwen investigate, edit and verify Afterglow in one turn (#1252)\n\nDefault to Qwen 3.5 9B while retaining the three smaller models. Give each turn live service observations, bounded retries and verification against the saved page. Show the tool sequence, results and usage in Candybar."
+        }
+      ]
+    },
+    {
       "version": "pr-1253",
       "ref": "refs/pull/1253/merge",
       "sha": "5e342a7d4aea5740160b11d24057033126678a3e",
@@ -20,43 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T15:03:59-07:00",
           "message": "docs(motion): propose atomic edits, selective Undo and independent checkpoints\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1252",
-      "ref": "refs/pull/1252/merge",
-      "sha": "ba1a1f2a03875f37cc1d50fc1542b07ba0682c84",
-      "timestamp": "2026-12-22T22:06:38.696Z",
-      "commits": [
-        {
-          "sha": "ba1a1f2a03875f37cc1d50fc1542b07ba0682c84",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T15:04:38-07:00",
-          "message": "Merge 8fe0bfb8a583fd0eb5af2efff92c986e880581c4 into e063c4c14cc53de5c70794a566c62e066e84831c\n"
-        },
-        {
-          "sha": "8fe0bfb8a583fd0eb5af2efff92c986e880581c4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T15:04:16-07:00",
-          "message": "feat(site): let Qwen investigate, edit and verify Afterglow in one turn\n\nMake 9B the default, retain the smaller models and feed each tool result back into a bounded agent turn. Expose the saved diff and fresh checks so the agent can finish a multi-part request and Candybar can show the work.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "e063c4c14cc53de5c70794a566c62e066e84831c",
-      "timestamp": "2026-12-22T20:19:06.935Z",
-      "commits": [
-        {
-          "sha": "e063c4c14cc53de5c70794a566c62e066e84831c",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-22T20:16:18Z",
-          "message": "chore(release): set `package.json` to 1.325.0\n\n## [1.325.0](https://github.com/promptctl/cc-candybar/compare/v1.324.0...v1.325.0) (2026-12-22)\n\n### Features\n\n* **claude:** report idle focus and conversation from the Claude Code plugin ([#1251](https://github.com/promptctl/cc-candybar/issues/1251)) ([89c70b2](https://github.com/promptctl/cc-candybar/commit/89c70b28920934d9b5004e66888649add88f225a))\n"
         }
       ]
     },
