@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "b71c70354dce311df21dbd2924607550adb2e13d",
-      "timestamp": "2026-12-22T08:57:23.754Z",
+      "sha": "d73ce4dc42e92765ef7e1237f622c69449d065cc",
+      "timestamp": "2026-12-22T09:04:27.670Z",
       "commits": [
         {
-          "sha": "b71c70354dce311df21dbd2924607550adb2e13d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T01:55:35-07:00",
-          "message": "feat(motion): refit live RichJS and React controls across shared views (#1236)\n\n* feat(motion): refit live RichJS and React controls across shared views\n\n* fix(motion): preserve control history through clipping and expose the display clock\n\n* fix(motion): keep clipped membership distinct from measured material\n\n* refactor(motion): derive drives, retirement and drawing from one entry per key"
+          "sha": "d73ce4dc42e92765ef7e1237f622c69449d065cc",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-22T09:01:47Z",
+          "message": "chore(release): set `package.json` to 1.319.0\n\n## [1.319.0](https://github.com/promptctl/cc-candybar/compare/v1.318.0...v1.319.0) (2026-12-22)\n\n### Features\n\n* **motion:** refit live RichJS and React controls across shared views ([#1236](https://github.com/promptctl/cc-candybar/issues/1236)) ([b71c703](https://github.com/promptctl/cc-candybar/commit/b71c70354dce311df21dbd2924607550adb2e13d))\n"
         }
       ]
     },
