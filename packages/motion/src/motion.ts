@@ -87,8 +87,9 @@ export function motion<K extends string>(
   function accept(fit: Fit<K>) {
     try {
       update((now) => {
-        dynamics.fit(now, fit);
-        changes.fit(now, fit);
+        const admission = Symbol("material admission");
+        dynamics.fit(now, fit, admission);
+        changes.fit(now, fit, admission);
       });
     } catch (cause) {
       // A solver failure can leave partially installed material. A host
@@ -194,21 +195,28 @@ export function motion<K extends string>(
   // timestamp or a velocity. Captures use the same timeline as fit and kick.
   const pick: PickGrip<K> = (key, portion, u, v) => {
     if (session.state !== "active" || dynamics.suspended) return;
-    const grip = dynamics.pick(key, portion, u, v);
-    if (!grip) return;
+    // [LAW:effects-at-boundaries] The camera retains the identity of the
+    // pull. Its spring may now be owned by a reconstructed solver.
+    const id = dynamics.pick(key, portion, u, v)?.id;
+    if (id === undefined) return;
+    const grip = () => dynamics.grip(key, portion, id);
     return {
       get valid() {
-        return grip.valid;
+        return session.state !== "disposed" && grip() !== undefined;
       },
       move(target) {
-        if (update((now) => grip.move(now, target))) {
+        if (update((now) => grip()?.move(now, target))) {
           changes.reset();
           wake();
         }
       },
       release(reason) {
-        if (session.state === "disposed" || !grip.valid) return;
-        if (update((now) => grip.release(now)) && reason === "input") wake();
+        if (session.state === "disposed") return;
+        const held = grip();
+        if (held && update((now) => held.release(now))) {
+          changes.reset();
+          if (reason === "input") wake();
+        }
       },
     };
   };
@@ -331,7 +339,7 @@ export function motion<K extends string>(
         // the abandoned solver or finish an action pressed on that sample.
         session = { state: "active", fit };
         previous.dispose();
-        publish((view) => view.cancelPress());
+        publish((view) => view.reconnect());
         publish((view) => view.pending(fit));
         wake();
       },

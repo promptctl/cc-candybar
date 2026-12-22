@@ -216,6 +216,10 @@ export function handClock(time = performance.now()) {
   return {
     clock,
     now: () => time,
+    // Date an input between presentation turns, including a delayed frame.
+    elapse(ms: number) {
+      time += ms;
+    },
     // How many timers and frames wait for the next turn.
     pending: () => scheduled.size,
     turn(ms: number) {

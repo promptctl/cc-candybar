@@ -202,6 +202,14 @@ export class Surface<K> {
     if (this.press?.grip && !this.press.grip.valid) this.cancelPress();
   }
 
+  reconnect() {
+    // The current pointer may continue to pull, never to activate a
+    // control it pressed in a different physical history.
+    if (this.press?.dragging && this.press.grip?.valid)
+      this.press.action = undefined;
+    else this.cancelPress();
+  }
+
   private detachPress() {
     if (!this.press) return;
     const { pointer, grip } = this.press;

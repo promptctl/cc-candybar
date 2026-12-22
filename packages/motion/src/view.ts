@@ -68,6 +68,10 @@ export class Viewport<K> {
     this.surface.cancelPress();
   }
 
+  reconnect() {
+    this.surface.reconnect();
+  }
+
   zoom(value: number) {
     this.scale = magnification(value);
   }

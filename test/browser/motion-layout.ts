@@ -418,10 +418,39 @@ async function grips(device: Device) {
     check(part(world, "deploy").centre[1] === back.centre[1], name + " retained a suspended grip");
   }
 
-  // A grip can be holding a load even when the shared sample is idle.
   const resting = part(strip.world, "deploy");
-  const pulled = await hold(strip.clock, local(detail,
-    resting.centre[0] * 1000 * magnification, resting.centre[1] * 1000 * magnification));
+  const centrePx = local(detail, resting.centre[0] * 1000 * magnification, resting.centre[1] * 1000 * magnification);
+  const hand = await hold(strip.clock, centrePx);
+  await hand.move(0, 32);
+  const saved = strip.world.checkpoint();
+  const loaded = part(strip.world, "deploy");
+  // [LAW:behavior-not-structure] The same hand must reproduce the next pull,
+  // including the velocity it would have had without reconstruction.
+  await hand.move(0, 64);
+  const continued = part(strip.world, "deploy");
+  await hand.move(0, 48);
+  strip.world.restore(saved);
+  strip.clock.turn(0);
+  check(part(strip.world, "deploy").centre[1] === loaded.centre[1], "Restore lost the loaded spring");
+  await hand.move(0, 64);
+  const resumed = part(strip.world, "deploy");
+  check(resumed.centre[1] > loaded.centre[1] && resumed.centre[1] === continued.centre[1] &&
+    resumed.velocity[1] === continued.velocity[1] && frame(camera).pieces === frame(strip.world).pieces,
+    "The restored hand changed the next pull or lost a camera");
+  await hand.release();
+  settle(strip.clock, "restored grip release");
+  try {
+    strip.world.restore(saved);
+    throw Error("Restore reattached a released pointer");
+  } catch (error) {
+    if (!(error instanceof api.MotionError)) throw error;
+  }
+  saved.dispose();
+  check(!actions.length && !strip.clock.pending() && part(strip.world, "deploy").centre[1] === resting.centre[1],
+    "Releasing the restored grip activated Deploy or left it under load");
+
+  // A grip can be holding a load even when the shared sample is idle.
+  const pulled = await hold(strip.clock, centrePx);
   await pulled.move(0, 32);
   settle(strip.clock, "loaded camera grip");
   check(part(strip.world, "deploy").centre[1] > resting.centre[1], "Expected a loaded grip");
@@ -678,6 +707,85 @@ function undoPin(device: Device) {
   free.world.dispose();
   root.remove();
   free.root.remove();
+}
+
+async function reclaimHistory(device: Device) {
+  const root = host();
+  const { world, clock, draw } = row(device, root);
+  const actions: string[] = [];
+  const build = job("build", "Build");
+  const drive = world.use(api.hold("job"));
+  const nudge = (key: string) => api.strike(key, point(0.5, 0.5), impulse(0.0002, 0));
+  draw([build, job("job", "Start", actions)]);
+  const history = world.record({ seconds: 30 });
+  const first = world.commit(nudge("build"));
+  const release = world.commit(api.replace(drive, follow("job")));
+  draw([build]);
+  check(part(world, "job").status === "retiring", "Released job did not coast");
+  clock.turn(40);
+  draw([build, job("job", "Retry", actions), job("tests", "Tests")]);
+  const later = world.commit(api.replace(drive, api.free("job")), nudge("job"), nudge("tests"));
+  history.undo(first);
+  clock.turn(0);
+  const intact = frame(world);
+  const retry = part(world, "job");
+  check(part(world, "build").velocity[0] === 0 && retry.velocity[0] > 0 && part(world, "tests").velocity[0] > 0,
+    "Replay lost the reclaimed job or the newly added Tests");
+  // [LAW:behavior-not-structure] A pinned job never coasts. Omitting its
+  // release would send the later edit to a new body with the same key.
+  try {
+    history.undo(release);
+    throw Error("Undo redirected a strike to a different job");
+  } catch (error) {
+    if (!(error instanceof api.HistoryConflict)) throw error;
+    check(error.dependent === later && error.target === "job", "Conflict named the wrong input");
+  }
+  check(frame(world) === intact, "A refused Undo changed the displayed frame");
+  clock.turn(0);
+  check(JSON.stringify(frame(world).pieces) === JSON.stringify(intact.pieces),
+    "A refused Undo changed the solver behind the displayed frame");
+  await click(local(root, retry.centre[0] * 1000, retry.centre[1] * 1000));
+  check(actions.join() === "Retry", "A refused Undo lost the current action");
+  history.dispose();
+  world.dispose();
+  root.remove();
+}
+
+function pieceHistory(device: Device) {
+  const root = host();
+  const { world, clock, draw } = row(device, root);
+  const push = api.events<Impulse>();
+  const material = world.use();
+  world.use(follow("job"), api.kick("job", push), api.kick("tests", push));
+  const tests = job("tests", "Tests");
+  draw([tests]);
+  const history = world.record({ seconds: 3 });
+  const split = world.commit(api.replace(material, api.material("job", { density: 1, cuts: [0.5] })));
+  draw([tests, job("job", "Build")]);
+  const hit = world.commit(api.strike("job", point(0.75, 0.5), impulse(0.001, 0)));
+  clock.turn(0);
+  const struck = frame(world);
+  try {
+    history.undo(split);
+    throw Error("Strike on the right piece was redirected to the whole sheet");
+  } catch (error) {
+    if (!(error instanceof api.HistoryConflict)) throw error;
+    check(error.dependent === hit && frame(world) === struck, "Lost the original strike");
+  }
+
+  // Job expires before a paint. Tests receives the push both with and
+  // without the earlier strike on Job.
+  draw([tests]);
+  clock.elapse(190);
+  push.emit(impulse(0, 0.001));
+  clock.turn(0);
+  const speed = part(world, "tests").velocity[1];
+  history.undo(hit);
+  clock.turn(0);
+  check(speed > 0 && part(world, "tests").velocity[1] === speed, "Expiry blocked an unrelated edit");
+  history.dispose();
+  world.dispose();
+  root.remove();
 }
 
 async function bindingChanges(device: Device) {
@@ -996,6 +1104,8 @@ export async function layouts(device: Device) {
   await grips(device);
   await packedRow(device);
   undoCollision(device);
+  await reclaimHistory(device);
+  pieceHistory(device);
   undoPin(device);
   await bindingChanges(device);
   await reflow(device);

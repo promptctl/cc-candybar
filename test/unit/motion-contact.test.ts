@@ -347,7 +347,7 @@ test("a floor bears the weight, falls silent at rest and wakes its load on remov
   expect(falling.pieces[0]!.velocity[1]).toBeCloseTo(9.81 * 0.05, 4);
 });
 
-test("a sleeping pair uses the higher friction on its first slide after waking", () => {
+test("a sleeping pair keeps its pending friction change across reconstruction and wake", () => {
   const smooth = { friction: 0, restitution: 0 };
   const world = mounted({ load: box(0), floor: box(-24, 21, 96) }, smooth, free("load"));
   for (let t = 100; t <= 3000; t += 100) world.sample(t);
@@ -356,10 +356,21 @@ test("a sleeping pair uses the higher friction on its first slide after waking",
   const rules = [free("load"), solid("load", smooth), rough];
   expect(world.configure(3000, resolve([rules]))).toBe(false);
   expect(world.moving).toBe(false);
-  world.push(4000, ["load"], makeImpulse(0.15 * mass, 0));
-  const slide = world.sample(4025).observation;
+
+  // [LAW:behavior-not-structure] The load must stay asleep until pushed.
+  // Only its first slide can reveal whether the new friction survived.
+  const restored = world.capture().open();
+  atTestEnd("the restored solver", () => restored.dispose());
+  expect(restored.moving).toBe(false);
+  expect(restored.sample(4000).observation).toEqual(world.sample(4000).observation);
+  function wake(scene: Dynamics<string>) {
+    scene.push(4000, ["load"], makeImpulse(0.15 * mass, 0));
+    return scene.sample(4025).observation;
+  }
+  const slide = wake(world);
   expect(slide.contacts.some(c => c.tangentImpulse !== 0)).toBe(true);
   expect(slide.pieces[0]!.velocity[0]).toBeLessThan(0.14);
+  expect(wake(restored)).toEqual(slide);
 });
 
 test("a friction change reaches an existing contact and the new rebound applies on the next strike", () => {

@@ -130,7 +130,11 @@ Call Undo after the impact. Tests loses the momentum it received from Build. A l
 
 `commit` resolves the final rules, then applies each strike in order. A refused strike leaves the entire edit unapplied. `batch` only gives commands a common time. If a later input requires the released body, Undo throws `HistoryConflict` and leaves the world intact. Its `dependent` edit can be undone first.
 
-This first version supports one recording per live world. Keep the same installations and external readings. Replacements can reuse existing subscriptions. A new selection, a changed binding, a drag or suspension clears the recorded edits. Restoring requires matching layout geometry and bindings. Capture during an active pull is unsupported. Use `history.retain(launch)` to keep an edit beyond the window, then call its returned cleanup when discarding the entry.
+This first version supports one recording per live world. Keep the same installations and external readings. Replacements can reuse existing subscriptions. A new selection, a changed binding, a drag or suspension clears the recorded edits. Use `history.retain(launch)` to keep an edit beyond the window, then call its returned cleanup when discarding the entry.
+
+Restoring requires matching layout geometry and bindings. You can save and restore a pull while the same pointer still holds the spring. Once it lets go, restoring that pull throws `MotionError`. A fresh press at the same spot is a different grip.
+
+A control that coasts out and returns within its reclaim window keeps its material. If removing an earlier edit would instead create fresh material under that key, replay refuses a later strike aimed at the original piece. The conflict leaves the current layout and action usable.
 
 ## Connect live inputs
 
