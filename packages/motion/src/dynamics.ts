@@ -24,18 +24,16 @@ import {
   type Retired,
 } from "./geometry.js";
 import { Grips, type Grip } from "./grip.js";
+import type { Claims, Drive } from "./rules.js";
 import { Solids, type Solid } from "./solids.js";
-import type {
-  Claims,
-  ContactProperties,
-  Drive,
-  MaterialProperties,
-} from "./rules.js";
-
-function checkImpulse(impulse: Vec) {
-  if (!Number.isFinite(impulse[0]) || !Number.isFinite(impulse[1]))
-    throw new MotionError("Expected a finite impulse");
-}
+import {
+  defaultMaterial,
+  type ControlPoint,
+  type Impulse,
+  type MaterialProperties,
+  type Speed,
+  type Surface,
+} from "./values.js";
 
 const gravity = 9.81;
 const frequency = 19; // angular frequency in rad/s
@@ -73,13 +71,13 @@ class Portion {
   private size: Vec = [0, 0];
   private radius = 0;
   private solid?: Solid;
-  private pin?: { goal: Vector; speed: number; remaining: number };
+  private pin?: { goal: Vector; speed: Speed; remaining: number };
   constructor(
     private readonly solver: Solver,
     origin: RigidBody,
     bounds: Bounds,
     private shape: Cut,
-    private readonly density: number,
+    private readonly density: MaterialProperties["density"],
     drive: Drive | undefined,
   ) {
     const desc = drive ? RigidBodyDesc.dynamic() : RigidBodyDesc.fixed();
@@ -166,12 +164,7 @@ class Portion {
     this.solver.removeRigidBody(this.body);
   }
 
-  expose<K>(
-    solids: Solids<K>,
-    key: K,
-    bounds: Bounds,
-    surface?: ContactProperties,
-  ) {
+  expose<K>(solids: Solids<K>, key: K, bounds: Bounds, surface?: Surface) {
     this.solid?.remove();
     this.solid =
       surface &&
@@ -304,7 +297,7 @@ class Portion {
     return this.body.mass();
   }
 
-  push([x, y]: Vec, totalMass: number) {
+  push([x, y]: Impulse, totalMass: number) {
     const share = this.mass / totalMass;
     this.body.applyImpulse({ x: x * share, y: y * share }, true);
   }
@@ -313,7 +306,7 @@ class Portion {
     return contains(this.shape.triangles, point);
   }
 
-  impulse([px, py]: Vec, [jx, jy]: Vec) {
+  impulse([px, py]: Vec, [jx, jy]: Impulse) {
     const dx = (px - this.pivot[0]) / pixelsPerMetre,
       dy = (py - this.pivot[1]) / pixelsPerMetre;
     const { body } = this;
@@ -399,8 +392,6 @@ class Portion {
 
 // [LAW:types-are-the-program] A key can precede its first measurement.
 // Only measured material can coast. Only the coasting state has a deadline.
-const defaultMaterial: MaterialProperties = { density: 1, cuts: [] };
-
 interface Material<S extends Bounds> {
   readonly properties: MaterialProperties;
   readonly sheet: S;
@@ -739,8 +730,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   // [LAW:one-source-of-truth] A broadcast carries one impulse per rule.
   // Sharing by mass keeps its effect independent of cuts and avoids
   // inventing a contact point in a gap between portions.
-  push(now: number, keys: readonly K[], impulse: Vec) {
-    checkImpulse(impulse);
+  push(now: number, keys: readonly K[], impulse: Impulse) {
     const skipped: K[] = [];
     let applied = false;
     for (const key of keys) {
@@ -762,16 +752,13 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     return skipped;
   }
 
-  kick(now: number, key: K, [u, v]: Vec, impulse: Vec) {
+  // [LAW:parse-dont-validate] Admission establishes the point's domain.
+  // Only the current fit can tell whether it lands on moving material.
+  kick(now: number, key: K, uv: ControlPoint, impulse: Impulse) {
     const support = this.entries.get(key);
     if (support?.status !== "fitted")
       throw new MotionError(`No fitted control named ${key}`);
-    const point = pointPx([u, v], support.sheet.sizePx);
-    if (!(u >= 0 && u < 1 && v >= 0 && v < 1))
-      throw new MotionError(
-        "Expected a material point within [0,1) on both axes",
-      );
-    checkImpulse(impulse);
+    const point = pointPx(uv, support.sheet.sizePx);
     // A later piece has greater depth when two faces share a cut edge.
     const body = support.portions.findLast((p) => p.covers(point));
     if (!body) throw new MotionError("The impulse missed the fitted material");

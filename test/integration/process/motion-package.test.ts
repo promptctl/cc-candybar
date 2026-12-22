@@ -34,7 +34,11 @@ function installConsumer(site: string) {
   const example = readme.split("## Move an existing job button\n")[1]!;
   const block = (language: string) => example.split("```" + language + "\n")[1]!.split("```")[0]!;
   writeFileSync(path.join(site, "jobs.tsx"), block("tsx"));
-  for (const [file, heading] of [["feed", "Connect live inputs"], ["row", "Push through a row of jobs"]] as const) {
+  for (const [file, heading] of [
+    ["feed", "Connect live inputs"],
+    ["row", "Push through a row of jobs"],
+    ["stop", "Change a moving stop’s speed"],
+  ] as const) {
     const source = example.split("## " + heading + "\n")[1]!.split("```ts\n")[1]!.split("```")[0]!;
     writeFileSync(path.join(site, file + ".ts"), source);
   }
@@ -55,7 +59,39 @@ function installConsumer(site: string) {
         dispose() { react.unmount(); world.dispose(); },
       };
     }
-    import type { Rule, Layout } from "@promptctl/motion";
+    import {
+      bindInputs, events, hold, impulse, point,
+      type ControlPoint, type Impulse, type Layout, type Rule, type Vec, type World,
+    } from "@promptctl/motion";
+    // [LAW:types-are-the-program] Verify the declarations shipped to strict consumers.
+    function inputs(world: World<"job" | "stop">) {
+      const at: ControlPoint = point(0.75, 0.25);
+      const push: Impulse = impulse(0.001, -0.001);
+      world.impulse("job", at, push);
+      // @ts-expect-error The point and impulse have different units.
+      world.impulse("job", push, at);
+
+      const rules = [follow("job"), hold("stop")] as const;
+      const speed = signal(1), kicks = events<Vec>();
+      world.select(signal(true), on => on ? bindInputs(rules,
+        { key: "job", port: "kick", source: kicks },
+        { key: "stop", port: "speed", source: speed },
+      ) : []);
+      // @ts-expect-error A source cannot introduce a new key.
+      bindInputs(rules, { key: "other", port: "kick", source: kicks });
+      // @ts-expect-error Only the stop has a speed port.
+      bindInputs(rules, { key: "job", port: "speed", source: speed });
+      // @ts-expect-error A constant has already claimed the speed.
+      bindInputs([hold("stop", {speed:1})], { key: "stop", port: "speed", source: speed });
+      // @ts-expect-error A kick stream cannot supply speed.
+      bindInputs(rules, { key: "stop", port: "speed", source: kicks });
+      // @ts-expect-error A speed reading cannot supply kicks.
+      bindInputs(rules, { key: "job", port: "kick", source: speed });
+      // @ts-expect-error Speed is a numeric reading.
+      bindInputs(rules, { key: "stop", port: "speed", source: signal("fast") });
+      // @ts-expect-error A kick carries a vector.
+      bindInputs(rules, { key: "job", port: "kick", source: events<number>() });
+    }
     // @ts-expect-error A canvas alone does not prove device initialization.
     const impostor: Device = { canvas: document.createElement("canvas"), dispose() {} };
     // @ts-expect-error The constructor owns material validation.
@@ -64,6 +100,7 @@ function installConsumer(site: string) {
     const unsupported: Layout<"job"> = { root:document.body, clock: window, commits: signal({state:"pending"}) };
     export * as api from "@promptctl/motion";
     export { jobFeed } from "./feed";
+    export { movingStop } from "./stop";
     export { observe } from "@promptctl/motion/mobx";
     export { observable, runInAction } from "mobx";
     export { RichText, FlexStrip, ColorDepth, SEPARATOR_STYLES, DEFAULT_TERMINAL_THEME } from "@promptctl/rich-js";

@@ -3,6 +3,7 @@ import { Dynamics } from "../../packages/motion/src/dynamics";
 import { rectangle, type Bounds, type MaterialFit } from "../../packages/motion/src/geometry";
 import { ready } from "../../packages/motion/src/ready";
 import { follow, free, grab, hold, material, resolve, solid, type Rule } from "../../packages/motion/src/rules";
+import { impulse as makeImpulse, point } from "../../packages/motion/src/values";
 import { atTestEnd } from "../helpers/test-end";
 
 beforeAll(() => {
@@ -47,7 +48,7 @@ test("a split sheet glides across a subpixel gap without transferring momentum",
   const a = { ...box(0), triangles: [...rectangle(0, 0, 20, 18), ...rectangle(28, 0, 20, 18)] };
   const b = box(0, 18.0003, 98);
   const world = mounted({ a, b }, { friction: 0, restitution: 0 }, free("a"), free("b"));
-  world.push(0, ["a"], [0.04 * 0.018, 0]);
+  world.push(0, ["a"], makeImpulse(0.04 * 0.018, 0));
   const { contacts, pieces, simulatedSeconds } = world.sample(9).observation;
   expect(contacts).toEqual([]);
   expect(pieces[0]!.velocity[0]).toBeCloseTo(1, 6);
@@ -60,7 +61,7 @@ test("a split sheet glides across a subpixel gap without transferring momentum",
 
 test("a throw clears a free neighbour by 3 px without a contact or an impulse", () => {
   const world = mounted({ a: box(0), b: box(51, 21) }, elastic, free("a"), free("b"));
-  world.push(0, ["a"], [mass, 0]);
+  world.push(0, ["a"], makeImpulse(mass, 0));
   const { contacts, pieces } = world.sample(100).observation;
   expect(contacts).toEqual([]);
   expect(pieces[0]!.centre[0]).toBeCloseTo(0.124, 5);
@@ -69,7 +70,7 @@ test("a throw clears a free neighbour by 3 px without a contact or an impulse", 
 
 test.each([0, 0.3, 1])("closing 3 px at 1 m/s dates the hit at 3 ms and accounts for momentum once at restitution %s", restitution => {
   const world = mounted({ a: box(0), b: box(51) }, { friction: 0, restitution }, free("a"), free("b"));
-  world.push(0, ["a"], [mass, 0]);
+  world.push(0, ["a"], makeImpulse(mass, 0));
   const { contacts, pieces, simulatedSeconds } = world.sample(9).observation;
   expect(contacts[0]!.time).toBeCloseTo(0.003, 4);
   for (const c of contacts) {
@@ -95,7 +96,7 @@ test.each([1, 3])("an offset strike turns both sheets at %d× size and includes 
   const sheet = (x: number, y: number) => box(x, y, 48 * scale, 18 * scale);
   const world = mounted({ a: sheet(0, 0), b: sheet(48 * scale + 3, 12 * scale) }, elastic, free("a"), free("b"));
   const m = mass * scale ** 2;
-  world.push(0, ["a"], [m, 0]);
+  world.push(0, ["a"], makeImpulse(m, 0));
   const { contacts, pieces } = world.sample(9).observation;
   // [LAW:behavior-not-structure] In free fall the common vertical velocity
   // drops out. Each endpoint's work is its own change in kinetic energy.
@@ -113,7 +114,7 @@ test.each([1, 3])("an offset strike turns both sheets at %d× size and includes 
 test("friction opposes slip, turns the sliding sheet and dissipates more energy", () => {
   function glance(friction: number) {
     const world = mounted({ a: box(0), wall: box(48, -20, 16, 60) }, { friction, restitution: 0.5 }, free("a"));
-    world.push(0, ["a"], [mass, 1.5 * mass]);
+    world.push(0, ["a"], makeImpulse(mass, 1.5 * mass));
     return world.sample(9).observation;
   }
   const smooth = glance(0), rough = glance(1);
@@ -133,7 +134,7 @@ test("moving a stop into a throw supplies work, withdrawing its surface leaves t
   function flight() {
     const cut = material("stop", { density: 1, cuts: [0.5] });
     const world = mounted({ a: box(0), stop: box(60) }, surface, free("a"), hold("stop"), cut);
-    world.push(0, ["a"], [mass, 0]);
+    world.push(0, ["a"], makeImpulse(mass, 0));
     return world;
   }
   const fixed = flight().sample(25).observation;
@@ -170,7 +171,7 @@ test.each([1, 3])("a packed row carries the strike to its far end at %d× size",
   const tile = (i: number) => box(i * width, 0, width, 18 * scale);
   const world = mounted({ a: tile(0), b: tile(1), c: tile(2) }, elastic, free("a"), free("b"), free("c"));
   const impulse = mass * scale ** 2;
-  world.push(0, ["a"], [impulse, 0]);
+  world.push(0, ["a"], makeImpulse(impulse, 0));
   const { pieces, contacts } = world.sample(17).observation;
   expect(contacts.some(c => c.a.key === "c" || c.b.key === "c")).toBe(true);
   expect(pieces[2]!.velocity[0]).toBeGreaterThan(0.2);
@@ -179,7 +180,7 @@ test.each([1, 3])("a packed row carries the strike to its far end at %d× size",
 
 test("a slow frame orders the whole rebound, including the receiver's flight inside the first tick", () => {
   const world = mounted({ left: box(-68), a: box(0), b: box(48), right: box(99) }, elastic, free("a"), free("b"));
-  world.push(0, ["a"], [mass, 0]);
+  world.push(0, ["a"], makeImpulse(mass, 0));
   const { contacts } = world.sample(75).observation;
   const first = (key: string) => contacts.find(c => c.a.key === key || c.b.key === key)!.time;
   expect(first("b")).toBeCloseTo(0, 4);
@@ -192,7 +193,7 @@ test("a slow frame orders the whole rebound, including the receiver's flight ins
 test("the nearer side of a gap recedes as the throw approaches the other span of the same sheet", () => {
   const spans = { ...box(0, 0, 84), triangles: [...rectangle(0, 0, 16, 18), ...rectangle(68, 0, 16, 18)] };
   const world = mounted({ a: box(17), spans }, elastic, free("a"));
-  world.push(0, ["a"], [mass, 0]);
+  world.push(0, ["a"], makeImpulse(mass, 0));
   const { contacts, pieces } = world.sample(9).observation;
   expect(contacts[0]!.time).toBeCloseTo(0.003, 4);
   expect(contacts[0]!.point[0]).toBeCloseTo(0.068, 4);
@@ -203,8 +204,8 @@ test("a spinning corner can cross a 3 px gap with no relative translation", () =
   const world = mounted({ a: box(0), b: box(0, 21) }, elastic, free("a"), free("b"));
   const spin = 40;
   const impulse = world.sample(0).observation.pieces[0]!.inertia * spin / 0.024;
-  world.kick(0, "a", [0.25, 0.5], [0, -impulse]);
-  world.kick(0, "a", [0.75, 0.5], [0, impulse]);
+  world.kick(0, "a", point(0.25, 0.5), makeImpulse(0, -impulse));
+  world.kick(0, "a", point(0.75, 0.5), makeImpulse(0, impulse));
   const { contacts, pieces } = world.sample(9).observation;
   // The corner reaches 12 mm below the centre while both centres fall together.
   const angle = Math.asin(12 / Math.hypot(24, 9)) - Math.atan2(9, 24);
@@ -247,7 +248,7 @@ test("an input before paint retains a solved hit, clipping withdraws the next ob
   const surface = {friction: 0, restitution: 0};
   const sheets = {a:box(0), b:box(51), stop:box(102)};
   const world = mounted(sheets, surface, free("a"), free("b"));
-  world.push(0, ["a"], [mass, 0]);
+  world.push(0, ["a"], makeImpulse(mass, 0));
   const clipped = fit(sheets);
   const members = new Map(clipped.members);
   members.set("stop", {status:"clipped"});
@@ -279,13 +280,14 @@ test("a floor bears the weight, falls silent at rest and wakes its load on remov
   expect(falling.pieces[0]!.velocity[1]).toBeCloseTo(9.81 * 0.05, 4);
 });
 
-test("resizing a pinned triangle carries its acquired offset at the prescribed speed", () => {
+test("a pinned triangle keeps its acquired offset when the speed changes during a resize", () => {
   function triangle(w: number, h: number): Bounds {
     return { ...box(0, 0, w, h), triangles: [[[0, 0], [w, 0], [0, h]]] };
   }
   const world = mounted({ a: triangle(48, 18) }, elastic, free("a"));
-  world.push(0, ["a"], [mass / 2, 0]);
-  world.configure(10, resolve([[solid("a", elastic), hold("a", { speed: 0.5 })]]));
+  world.push(0, ["a"], makeImpulse(mass / 2, 0));
+  const pin = (speed: number) => resolve([[solid("a", elastic), hold("a", { speed })]]);
+  world.configure(10, pin(0.5));
   const pinned = world.sample(10).observation.pieces[0]!;
   expect(pinned.centre[0]).toBeCloseTo(0.026, 6);
 
@@ -294,7 +296,13 @@ test("resizing a pinned triangle carries its acquired offset at the prescribed s
   const moving = world.sample(35).observation.pieces[0]!;
   expect(moving.velocity[0]).toBeCloseTo(0.4, 6);
   expect(moving.velocity[1]).toBeCloseTo(0.3, 6);
-  const arrived = world.sample(85).observation.pieces[0]!;
+  // 25 ms at 0.5 m/s leaves 17.5 mm to the original destination.
+  // At 1 m/s the pin arrives at 52.5 ms, before the old 70 ms arrival.
+  world.configure(35, pin(1));
+  const faster = world.sample(35).observation.pieces[0]!;
+  expect(faster.velocity[0]).toBeCloseTo(0.8, 5);
+  expect(faster.velocity[1]).toBeCloseTo(0.6, 5);
+  const arrived = world.sample(60).observation.pieces[0]!;
   expect(arrived.centre[0] - pinned.centre[0]).toBeCloseTo(0.016, 6);
   expect(arrived.centre[1] - pinned.centre[1]).toBeCloseTo(0.012, 6);
   expect(arrived.velocity).toEqual([0, 0]);
@@ -302,7 +310,7 @@ test("resizing a pinned triangle carries its acquired offset at the prescribed s
 
 test.each([5, 10])("replacing the fit at %d ms publishes the earlier strike once", now => {
   const world = mounted({ a: box(0), b: box(51) }, { friction: 0, restitution: 0 }, free("a"), free("b"));
-  world.push(0, ["a"], [mass, 0]);
+  world.push(0, ["a"], makeImpulse(mass, 0));
   world.fit(now, { ...fit({ next: box(0) }), kind: "replace" });
   const { pieces, contacts } = world.sample(now).observation;
   expect(pieces.map(p => p.key)).toEqual(["next"]);

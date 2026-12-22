@@ -13,7 +13,7 @@ declare const caller: Pick<typeof import("@promptctl/rich-js"), "FlexStrip" | "R
 };
 
 const { api, FlexStrip, RichText, ColorDepth } = caller;
-const { signal, rich, motion, follow, material } = api;
+const { signal, rich, motion, follow, material, point, impulse } = api;
 type Job = RichCommit<"job">;
 
 function check(condition: unknown, message: string): asserts condition {
@@ -144,9 +144,9 @@ function interruptStep(root: HTMLElement, device: Device) {
   commits.set(reading(1, () => {}));
   const initial = turn().pieces[1]!;
   // Start the solver. Strike the *other* piece 8 ms into an 8⅓ ms tick.
-  world.impulse("job", [0.25, 0.5], [0.001, 0]);
+  world.impulse("job", point(0.25, 0.5), impulse(0.001, 0));
   turn(8);
-  world.impulse("job", [0.75, 0.5], [initial.mass, 0]);
+  world.impulse("job", point(0.75, 0.5), impulse(initial.mass, 0));
   const travel = (turn(0.4).pieces[1]!.centre[0] - initial.centre[0]) * 1000;
   check(travel > 0 && travel <= 0.4, "1 m/s push for at most 0.4 ms travelled " + travel + " px");
   world.dispose();
@@ -162,7 +162,7 @@ function refitBeforePaint(root: HTMLElement, device: Device) {
     w.use(follow("job"), material("job", {density: 1, cuts: [0.5]})));
   display.turn(0);
   const initial = frame(world).pieces;
-  world.impulse("job", [0.75, 0.5], [0.001, 0]);
+  world.impulse("job", point(0.75, 0.5), impulse(0.001, 0));
   now = 50;
   commits.set(reading(2, () => {}, {x: 160}));
   display.turn(0);
@@ -183,7 +183,7 @@ function compareFlights(root: HTMLElement, device: Device) {
   for (const host of [bar, panel]) {
     host.commits.set(reading(1, inactive));
     host.turn();
-    host.world.impulse("job", [0.72, 0.35], [0.0012, -0.0007]);
+    host.world.impulse("job", point(0.72, 0.35), impulse(0.0012, -0.0007));
   }
   bar.turn(21);
   bar.commits.set(reading(2, inactive, { next: true, generation: 2 }));
@@ -331,9 +331,9 @@ async function visit() {
   check(Math.abs(square.inertia / inertia - 1) < 1e-5, "Cut faces changed a square's inertia");
   await click({ x: 92, y: 42 });
 
-  refuses(() => world.impulse("job", [1, 0.5], [0.002, 0]));
+  refuses(() => world.impulse("job", point(1, 0.5), impulse(0.002, 0)));
   check(clock.pending() === 0, "An invalid command woke the mount");
-  world.impulse("job", [0.75, 0.5], [0.0015, 0]);
+  world.impulse("job", point(0.75, 0.5), impulse(0.0015, 0));
   check(clock.pending() === 1, "An impulse should wake one display frame");
   const active = turn(50);
   check([active.simulationMs, active.submissionMs, active.copyMs].every(n => Number.isFinite(n) && n >= 0) &&
@@ -368,7 +368,7 @@ async function visit() {
   check(clock.pending() === 0 && reports.slice(beforeLate).some(r => r.kind === "skipped" && r.revision === 4 && r.root === root), "Old fit revived");
 
   // The right display-only piece is closer and rotates over the left action.
-  world.impulse("job", [0.75, 0.18], [-0.0011, 0]);
+  world.impulse("job", point(0.75, 0.18), impulse(-0.0011, 0));
   const overlap = turn(50).pieces[1]!;
   check(Math.abs(overlap.angle) > 0.5 && overlap.centre[0] < 0.11, "No rotated overlap");
   await click({ x: Math.round(overlap.centre[0] * 1000), y: 48 });
@@ -424,7 +424,7 @@ async function visit() {
   check(world.presentation.get().state === "disposed", "An observer revived a world during disposal");
   world.dispose();
   check(!clock.pending() && !root.querySelector("canvas"), "Disposal leaked work");
-  refuses(() => world.impulse("job", [0,0], [0,0]));
+  refuses(() => world.impulse("job", point(0, 0), impulse(0, 0)));
   const replacement = attach();
   device.dispose();
   refuses(attach);

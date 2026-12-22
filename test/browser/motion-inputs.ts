@@ -10,7 +10,7 @@ declare const caller: Pick<typeof import("@promptctl/rich-js"), "RichText" | "Fl
   jobFeed(settings: { notify: boolean }): { complete(): void; connect(world: World<"job">): Stop };
 };
 const { api, observable, observe, runInAction, RichText, FlexStrip, ColorDepth } = caller;
-const { motion, events, rich, follow, kick, material, signal } = api;
+const { motion, events, rich, follow, kick, material, signal, point, impulse } = api;
 
 function check(ok: unknown, message: string): asserts ok {
   if (!ok) throw Error(message);
@@ -174,7 +174,7 @@ function release(device: Device, reports: Report[]) {
   first.emit([0.001, 0]);
   second.emit([0.002, 0]);
   near(momentum(turn()), 0.001, "Conflict leaked or replaced a kick", 1e-8);
-  world.impulse("job", [0.75, 0.1], [0.0001, 0]);
+  world.impulse("job", point(0.75, 0.1), impulse(0.0001, 0));
   turn(12);
   drive.set(false);
   // Releasing splits a tick at 12 ms. A paint at 37 ms only sees the
@@ -248,9 +248,9 @@ function sharedDate(device: Device) {
     ref = handClock(0);
   const compare = motion(rich(control, commits, ref.clock), device, (w) => w.use(follow("job")));
   ref.turn(0);
-  compare.impulse("job", [0.5, 0.5], [0.002, 0]);
+  compare.impulse("job", point(0.5, 0.5), impulse(0.002, 0));
   ref.turn(12);
-  compare.impulse("job", [0.5, 0.5], [0.0005, 0]);
+  compare.impulse("job", point(0.5, 0.5), impulse(0.0005, 0));
   ref.turn(0);
   near(momentum(image), momentum(frame(compare)), "Reentrant delivery changed listeners or dates", 1e-8);
   compare.dispose();
@@ -269,7 +269,7 @@ function retainedMaterial(device: Device) {
     w.use(follow("job"));
   });
   display.turn(0);
-  world.impulse("job", [0.25, 0.5], [0.001, 0]);
+  world.impulse("job", point(0.25, 0.5), impulse(0.001, 0));
   display.turn(25);
   release();
   let error: unknown;

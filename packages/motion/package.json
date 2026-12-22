@@ -29,7 +29,8 @@
   },
   "dependencies": {
     "@dimforge/rapier2d-compat": "0.21.0",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@promptctl/rich-js": "^0.37.0",

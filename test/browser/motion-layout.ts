@@ -1,7 +1,7 @@
 import { centre, click, handClock, key, mouse, nextFrame, send, type Point } from "./runner";
 import type { DisplayClock, Piece } from "../../packages/motion/src/index";
 import { drawingValidity } from "../../src/render/frame-validity";
-import type { Clock, Device, Elements, View, World, RichCommit } from "../../packages/motion/src/index";
+import type { Clock, Device, Elements, View, World, RichCommit, Setup, Vec } from "../../packages/motion/src/index";
 import type { RenderOptions } from "@promptctl/rich-js";
 
 interface Job {
@@ -17,6 +17,11 @@ declare const caller: Pick<
   observe: typeof import("../../packages/motion/src/mobx").observe;
   observable: typeof import("mobx").observable;
   runInAction: typeof import("mobx").runInAction;
+  movingStop(w: Setup<"job" | "stop">): {
+    speed: { set(value: number): void };
+    started: { emit(value: Vec): void };
+    finished: { emit(value: Vec): void };
+  };
   panel(
     root: HTMLElement,
     device: Device,
@@ -29,7 +34,7 @@ declare const caller: Pick<
   };
 };
 const { api, FlexStrip, RichText, ColorDepth, SEPARATOR_STYLES } = caller;
-const { motion, follow, signal, rich, displayClock, displayWake } = api;
+const { motion, follow, signal, rich, displayClock, displayWake, point, impulse } = api;
 function check(ok: unknown, message: string): asserts ok {
   if (!ok) throw Error(message);
 }
@@ -190,7 +195,7 @@ async function joined(device: Device) {
   );
   await click(local(other, 130, 24));
   check(actions.length === 2, "A scaled camera picked the wrong anchor");
-  world.impulse("deploy", [0.6, 0.38], [0.001, 0]);
+  world.impulse("deploy", point(0.6, 0.38), impulse(0.001, 0));
   check(clock.pending() === 1, "A second camera owns an extra tick");
   clock.turn(35);
   check(
@@ -217,7 +222,7 @@ async function joined(device: Device) {
   const again = world.presentation.subscribe(() => {
     if (world.presentation.get().state !== "current") return;
     again();
-    world.impulse("deploy", [0.6, 0.38], [0.001, 0]);
+    world.impulse("deploy", point(0.6, 0.38), impulse(0.001, 0));
   });
   clock.turn(16);
   check(frame(detail).pieces === frame(world).pieces, "Recovered camera is behind");
@@ -296,7 +301,7 @@ async function membership(device: Device) {
     actions.join() === " Build " && !clock.pending() && part(world, "build").velocity[1] === 0,
     "The new Build inherited the old drag or its release",
   );
-  world.impulse("build", [0.5, 0.5], [0.001, 0]);
+  world.impulse("build", point(0.5, 0.5), impulse(0.001, 0));
   clock.turn(25);
   const moving = part(world, "build");
   const clipped = draw(jobs, undefined, undefined, "release", 0);
@@ -511,12 +516,36 @@ async function packedRow(device: Device) {
     await click(last);
     check(actions.join() === a.label, name + " lost the reordered action " + actions);
     settle(clock, name + " after activation");
+    moveStop(name, world, clock, render);
   }
   ui.dispose();
   strip.world.dispose();
   detail.remove();
   panel.remove();
   bar.remove();
+}
+
+function moveStop(name: string, world: World<string>, clock: ReturnType<typeof handClock>, render: (jobs: Job[]) => void) {
+  const { speed, started, finished } = caller.movingStop(world);
+  const stop = job("stop", "Pause"), work = job("job", "Build");
+  const x = () => part(world, "stop").centre[0];
+  render([stop, work]);
+  clock.turn(0);
+  const start = x(), target = part(world, "job").centre[0];
+  render([work, stop]);
+  clock.turn(50);
+  check(Math.abs(x() - start - 0.01) < 1e-6, name + " missed the initial 0.2 m/s");
+  speed.set(0.4);
+  // [LAW:behavior-not-structure] Vertical momentum isolates both kicks from the horizontal refit.
+  started.emit([0, 0.0002]);
+  finished.emit([0, 0.0002]);
+  clock.turn(0);
+  const kicked = part(world, "job");
+  check(Math.abs(kicked.velocity[1] * kicked.mass - 0.0004) < 1e-8, name + " lost a kick during the speed change");
+  clock.turn(50);
+  check(Math.abs(x() - start - 0.03) < 1e-6, name + " did not double the speed in flight");
+  settle(clock, name + " after the speed change");
+  check(Math.abs(x() - target) < 1e-6, name + " changed the destination with the speed");
 }
 
 async function bindingChanges(device: Device) {
@@ -570,7 +599,7 @@ async function bindingChanges(device: Device) {
   clock.turn(0);
   check(frame(world).revision === focused.revision + 1, "Moving focus committed more than once");
 
-  world.impulse("send", [0.5, 0.5], [0.001, 0]);
+  world.impulse("send", point(0.5, 0.5), impulse(0.001, 0));
   clock.turn(25);
   const moving = part(world, "send");
   root.style.height = "0";
@@ -818,7 +847,7 @@ function hiddenDeadline(device: Device) {
     frame(world).pieces.length === 1 && Number(draws) === 2 && fits === 2 && !scheduled.size,
     "The host lost a hidden deadline or kept waking",
   );
-  world.impulse("job", [0.5, 0.5], [0.001, 0]);
+  world.impulse("job", point(0.5, 0.5), impulse(0.001, 0));
   turn(216);
   turn(224);
   check(part(world, "job").velocity[0] > 0 && scheduled.size === 1, "The active panel lost its timer");
