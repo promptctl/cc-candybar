@@ -4,6 +4,7 @@ import {
   RigidBodyType,
   World as Solver,
   type RigidBody,
+  type Vector,
 } from "@dimforge/rapier2d-compat";
 import {
   MotionError,
@@ -13,6 +14,7 @@ import {
 } from "./contract.js";
 import {
   contains,
+  coordinates,
   cut,
   pixelsPerMetre,
   refit,
@@ -22,7 +24,13 @@ import {
   type Retired,
 } from "./geometry.js";
 import { Grips, type Grip } from "./grip.js";
-import type { Claims, MaterialProperties } from "./rules.js";
+import { Solids, type Solid } from "./solids.js";
+import type {
+  Claims,
+  ContactProperties,
+  Drive,
+  MaterialProperties,
+} from "./rules.js";
 
 function checkImpulse(impulse: Vec) {
   if (!Number.isFinite(impulse[0]) || !Number.isFinite(impulse[1]))
@@ -53,13 +61,6 @@ export interface MaterialSample<K, S extends Bounds> {
   readonly fragments: Array<Fragment<K>>;
 }
 
-function coordinates([u, v]: Vec, [w, h]: Vec, [left, right]: Vec) {
-  return [
-    (u - ((left + right) * w) / 2) / pixelsPerMetre,
-    (v - h / 2) / pixelsPerMetre,
-  ] as const;
-}
-
 function pointPx([u, v]: Vec, [w, h]: Vec): Vec {
   return [u * w, v * h];
 }
@@ -71,22 +72,25 @@ class Portion {
   private goal = { x: 0, y: 0 };
   private size: Vec = [0, 0];
   private radius = 0;
+  private solid?: Solid;
+  private pin?: { goal: Vector; speed: number; remaining: number };
   constructor(
     private readonly solver: Solver,
     origin: RigidBody,
     bounds: Bounds,
     private shape: Cut,
     private readonly density: number,
-    follow: boolean,
+    drive: Drive | undefined,
   ) {
-    const desc = follow ? RigidBodyDesc.dynamic() : RigidBodyDesc.fixed();
+    const desc = drive ? RigidBodyDesc.dynamic() : RigidBodyDesc.fixed();
     this.body = solver.createRigidBody(desc);
     this.grips = new Grips(solver, this.body, origin);
     try {
       this.geometry(bounds, shape);
-      this.follow(follow);
       this.target(bounds);
       this.seat();
+      if (drive) this.driveWith(drive);
+      if (drive?.kind === "follow") this.body.sleep();
     } catch (error) {
       this.retire();
       throw error;
@@ -105,8 +109,8 @@ class Portion {
       );
       const hull = ColliderDesc.convexHull(points);
       if (!hull) throw new MotionError("Cannot resolve a material face");
-      // [LAW:comments-carry-meaning] Faces supply inertia without contact
-      // impulses. Separate portions can pass in front of each other.
+      // [LAW:comments-carry-meaning] The mass hulls have internal seams.
+      // Only the fitted outer surface can make contact.
       solver.createCollider(
         hull.setDensity(this.density).setCollisionGroups(0),
         body,
@@ -158,7 +162,28 @@ class Portion {
 
   retire() {
     this.grips.clear();
+    this.solid?.remove();
     this.solver.removeRigidBody(this.body);
+  }
+
+  expose<K>(
+    solids: Solids<K>,
+    key: K,
+    bounds: Bounds,
+    surface?: ContactProperties,
+  ) {
+    this.solid?.remove();
+    this.solid =
+      surface &&
+      solids.add(
+        key,
+        this.body,
+        this.shape,
+        bounds,
+        this.radius,
+        this.grips,
+        surface,
+      );
   }
 
   get start() {
@@ -175,6 +200,8 @@ class Portion {
   // momenta using the solver's mass properties on either side of a resize.
   reshape(bounds: Bounds, shape: Cut) {
     const { body } = this;
+    this.solid?.remove();
+    this.solid = undefined;
     const centre = body.worldCom();
     const mass = body.mass(),
       inertia = body.principalInertia();
@@ -191,22 +218,75 @@ class Portion {
   }
 
   retarget(bounds: Bounds) {
+    const previous = this.goal;
     this.target(bounds);
-    if (this.dynamic) this.body.wakeUp();
-    else this.seat();
+    if (this.pin) {
+      this.pin.goal.x += this.goal.x - previous.x;
+      this.pin.goal.y += this.goal.y - previous.y;
+      this.movePin();
+    } else if (this.dynamic) this.body.wakeUp();
+    else {
+      this.solid?.wakeNeighbors();
+      this.seat();
+    }
+  }
+
+  // [LAW:domain-language] A pin holds the pose it acquired. Reflow carries
+  // the pin by the layout displacement, without a one-tick teleport.
+  private movePin() {
+    if (!this.pin) return;
+    const { goal, speed } = this.pin;
+    const { x, y } = this.body.translation();
+    const dx = Math.fround(goal.x) - x,
+      dy = Math.fround(goal.y) - y;
+    const seconds = Math.hypot(dx, dy) / speed;
+    this.pin.remaining = seconds;
+    this.body.setLinvel(
+      seconds ? { x: dx / seconds, y: dy / seconds } : { x: 0, y: 0 },
+      true,
+    );
+  }
+
+  get arrival() {
+    return this.pin?.remaining || Infinity;
+  }
+
+  advancePin(seconds: number) {
+    if (!this.pin?.remaining) return;
+    this.pin.remaining -= seconds;
+    if (this.pin.remaining > tickPrecision) return;
+    // The prescribed trajectory ends here even if the float32 pose
+    // accumulated a small integration error along the way.
+    this.pin.remaining = 0;
+    this.body.setTranslation(this.pin.goal, false);
+    this.body.setLinvel({ x: 0, y: 0 }, false);
   }
 
   // [LAW:domain-language] The damping belongs to the drive. A released
   // body keeps its linear and angular momentum, even while still bound.
-  follow(enabled: boolean) {
+  driveWith(drive: Drive | undefined) {
     const { body } = this;
-    if (!this.dynamic) {
-      if (!enabled) return;
+    const enabled = drive?.kind === "follow";
+    if (drive?.kind === "hold") {
+      this.grips.clear();
+      this.pin = {
+        goal: this.pin?.goal ?? body.translation(),
+        speed: drive.speed,
+        remaining: 0,
+      };
+      body.setBodyType(RigidBodyType.KinematicVelocityBased, true);
+      body.setAngvel(0, true);
+      this.movePin();
+    } else if (!this.dynamic) {
+      this.pin = undefined;
       body.setBodyType(RigidBodyType.Dynamic, true);
       body.recomputeMassPropertiesFromColliders();
     }
     body.resetForces(false);
     body.resetTorques(false);
+    // A layout support carries the weight even on the first step after
+    // contact wakes it, before its drive has run again.
+    body.setGravityScale(enabled ? 0 : 1, false);
     body.setLinearDamping(enabled ? damping : 0);
     body.setAngularDamping(enabled ? damping : 0);
     body.wakeUp();
@@ -244,6 +324,7 @@ class Portion {
   }
 
   get moving() {
+    if (this.pin) return this.pin.remaining > 0;
     return this.dynamic && !this.body.isSleeping();
   }
 
@@ -254,16 +335,14 @@ class Portion {
     const k = body.mass() * frequency ** 2;
     body.resetForces(false);
     body.resetTorques(false);
-    // Preload the vertical spring by the weight it has to support. That
-    // puts the equilibrium (not the unloaded spring end) at the fitted point.
     // Under load, Rapier sleeps at the constrained
     // equilibrium. Otherwise keep driving until we can seat exactly at goal.
     body.addForce(
       {
         x: k * (this.goal.x - x),
-        y: k * (this.goal.y - y) - body.mass() * gravity,
+        y: k * (this.goal.y - y),
       },
-      !this.grips.held,
+      !this.grips.held && !this.solid,
     );
     body.addTorque(
       -body.principalInertia() * frequency ** 2 * body.rotation(),
@@ -333,6 +412,7 @@ type Entry<S extends Bounds> =
 
 export class Dynamics<K, S extends Bounds = Bounds> {
   private readonly solver = new Solver({ x: 0, y: gravity });
+  private readonly solids = new Solids<K>(this.solver);
   private readonly origin = this.solver.createRigidBody(RigidBodyDesc.fixed());
   private entries = new Map<K, Entry<S>>();
   private lastMs = 0;
@@ -342,7 +422,8 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   private omitted = 0;
 
   private claims: Claims<K> = {
-    follows: new Set(),
+    drives: new Map(),
+    solids: new Map(),
     grabs: new Set(),
     materials: new Map(),
   };
@@ -363,7 +444,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   }
 
   configure(now: number, next: Claims<K>) {
-    const changed: Array<[Portion, boolean]> = [];
+    const changed: Array<() => void> = [];
     for (const [key, entry] of this.entries) {
       if (
         entry.status === "unmeasured" ||
@@ -382,16 +463,32 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       ) {
         throw new MotionError(`Cannot redefine live material on ${key}`);
       }
-      const follow = next.follows.has(key);
+      if (entry.status === "retiring") continue;
+      const drive = next.drives.get(key),
+        old = this.claims.drives.get(key);
       if (
-        entry.status !== "retiring" &&
-        follow !== this.claims.follows.has(key)
+        drive?.kind !== old?.kind ||
+        (drive?.kind === "hold" &&
+          old?.kind === "hold" &&
+          drive.speed !== old.speed)
       )
-        for (const p of entry.portions) changed.push([p, follow]);
+        changed.push(() => entry.portions.forEach((p) => p.driveWith(drive)));
+      const surface = next.solids.get(key),
+        prior = this.claims.solids.get(key);
+      if (
+        entry.status === "fitted" &&
+        (surface?.friction !== prior?.friction ||
+          surface?.restitution !== prior?.restitution)
+      )
+        changed.push(() =>
+          entry.portions.forEach((p) =>
+            p.expose(this.solids, key, entry.sheet, surface),
+          ),
+        );
     }
     const released = this.withdraw(now, (key) => next.grabs.has(key));
     if (changed.length && !released) this.change(now);
-    for (const [p, enabled] of changed) p.follow(enabled);
+    for (const apply of changed) apply();
     this.claims = next;
     return released || changed.length > 0;
   }
@@ -463,20 +560,30 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
   // [LAW:single-enforcer] Only current claims on attached portions supply
   // a drive or seat a body. A released body remains in the same solver.
-  private driven(visit: (p: Portion) => void) {
-    for (const key of this.claims.follows) {
+  private driven(visit: (p: Portion, drive: Drive) => void) {
+    for (const [key, drive] of this.claims.drives) {
       const entry = this.entries.get(key);
       if (entry?.status === "fitted" || entry?.status === "clipped")
-        for (const p of entry.portions) visit(p);
+        for (const p of entry.portions) visit(p, drive);
     }
   }
 
   private step(seconds: number) {
-    this.driven((body) => body.drive());
-    this.solver.timestep = seconds;
-    this.solver.step();
-    this.driven((body) => body.settle());
-    this.simulated += seconds;
+    let remaining = seconds;
+    while (remaining > tickPrecision) {
+      let duration = remaining;
+      this.driven((body, drive) => {
+        if (drive.kind === "follow") body.drive();
+        if (drive.kind === "hold") duration = Math.min(duration, body.arrival);
+      });
+      const elapsed = this.solids.step(this.simulated, duration);
+      this.simulated += elapsed;
+      remaining -= elapsed;
+      this.driven((body, drive) => {
+        if (drive.kind === "follow") body.settle();
+        if (drive.kind === "hold") body.advancePin(elapsed);
+      });
+    }
   }
 
   // [LAW:no-ambient-temporal-coupling] Split a tick at a change of physical
@@ -498,24 +605,30 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       if (entry.status !== "unmeasured")
         for (const p of entry.portions) p.retire();
     this.entries.clear();
+    this.solids.contacts.take();
     this.remainder = 0;
     this.untilTick = dt;
   }
 
   private install(key: K, material: Material<S>) {
     const { cuts, density } = material.properties;
-    const follow = this.claims.follows.has(key);
-    for (const part of cut(material.sheet, cuts))
-      material.portions.push(
-        new Portion(
-          this.solver,
-          this.origin,
-          material.sheet,
-          part,
-          density,
-          follow,
-        ),
+    for (const part of cut(material.sheet, cuts)) {
+      const portion = new Portion(
+        this.solver,
+        this.origin,
+        material.sheet,
+        part,
+        density,
+        this.claims.drives.get(key),
       );
+      material.portions.push(portion);
+      portion.expose(
+        this.solids,
+        key,
+        material.sheet,
+        this.claims.solids.get(key),
+      );
+    }
   }
 
   // [LAW:no-ambient-temporal-coupling] Build the next set before changing
@@ -552,7 +665,12 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         properties,
         portions,
       });
-      changes.push(() => portions.forEach((p) => p.follow(false)));
+      changes.push(() =>
+        portions.forEach((p) => {
+          p.expose(this.solids, key, sheet);
+          p.driveWith(undefined);
+        }),
+      );
     }
     for (const [key, member] of fit.members) {
       const prior = this.entries.get(key);
@@ -580,7 +698,9 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         properties: prior.properties,
       });
       const delta = refit(prior.sheet, sheet);
-      if (delta === "ink" && prior.status !== "retiring") continue;
+      const exposure =
+        prior.status !== member.status && this.claims.solids.has(key);
+      if (delta === "ink" && prior.status !== "retiring" && !exposure) continue;
       changes.push(() => {
         if (delta === "shape") {
           const shapes = cut(sheet, prior.properties.cuts);
@@ -588,8 +708,17 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         }
         for (const p of portions) {
           if (prior.status === "retiring")
-            p.follow(this.claims.follows.has(key));
+            p.driveWith(this.claims.drives.get(key));
           p.retarget(sheet);
+          if (delta === "shape" || exposure)
+            p.expose(
+              this.solids,
+              key,
+              sheet,
+              member.status === "fitted"
+                ? this.claims.solids.get(key)
+                : undefined,
+            );
         }
       });
     }
@@ -668,6 +797,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       observation: {
         members,
         pieces,
+        contacts: this.solids.contacts.take(),
         simulatedSeconds: this.simulated,
         omittedSeconds: this.omitted,
       },
@@ -676,6 +806,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
   dispose() {
     this.discard();
+    this.solids.contacts.dispose();
     this.solver.free();
   }
 }

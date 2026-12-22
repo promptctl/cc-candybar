@@ -3,6 +3,14 @@ import { MotionError, type Vec } from "./contract.js";
 export const pixelsPerMetre = 1000;
 export type Triangle = readonly [Vec, Vec, Vec];
 
+/** Sheet pixels to metres in the solver's local body frame. */
+export function coordinates([u, v]: Vec, [w, h]: Vec, [left, right]: Vec): Vec {
+  return [
+    (u - ((left + right) * w) / 2) / pixelsPerMetre,
+    (v - h / 2) / pixelsPerMetre,
+  ];
+}
+
 export interface Bounds {
   readonly originPx: Vec;
   readonly sizePx: Vec;
