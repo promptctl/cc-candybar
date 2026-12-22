@@ -14,7 +14,7 @@ import {
   slot,
 } from "./geometry.js";
 import type { Control } from "./inputs.js";
-import { layoutHost } from "./dom.js";
+import { layoutHost, type Output } from "./dom.js";
 
 interface StripEntry {
   readonly control: Control;
@@ -73,41 +73,45 @@ export function fitStrip(
   };
 }
 
-export function richStrip(root: HTMLElement) {
-  return layoutHost(root, (space, observe) => {
-    const ruler = space.ownerDocument.createElement("span");
-    ruler.style.cssText =
-      "position:absolute;white-space:pre;line-height:inherit;display:block";
-    ruler.textContent = "0000000000";
-    space.append(ruler);
-    observe(ruler);
-    return (entries: readonly Entry[], time: number) => {
-      const local = localSpace(space.parentElement!);
-      const rect = local.size(ruler.getBoundingClientRect());
-      const width = local.width;
-      const cell = { x: rect.width / 10, y: rect.height };
-      if (!cell.x || !cell.y)
-        return {
-          slots: new Map(entries.map((e) => [e.control, undefined])),
-          validUntil: Infinity,
-          owns: () => false,
-        };
-      return fitStrip(
-        entries.map((e) => ({
-          control: e.control,
-          content: new RichText(" " + e.content.label + " ", { end: "" }),
-        })),
-        space,
-        time,
-        cell,
-        width,
-        (height) => {
-          // [LAW:one-source-of-truth] The new rows establish intrinsic
-          // height before the host allocates the remaining space.
-          space.style.height = height + "px";
-          return localSpace(space.parentElement!).height;
-        },
-      );
-    };
-  });
+export function richStrip(root: HTMLElement, output?: Output) {
+  return layoutHost(
+    root,
+    (space, observe) => {
+      const ruler = space.ownerDocument.createElement("span");
+      ruler.style.cssText =
+        "position:absolute;white-space:pre;line-height:inherit;display:block";
+      ruler.textContent = "0000000000";
+      space.append(ruler);
+      observe(ruler);
+      return (entries: readonly Entry[], time: number) => {
+        const local = localSpace(space.parentElement!);
+        const rect = local.size(ruler.getBoundingClientRect());
+        const width = local.width;
+        const cell = { x: rect.width / 10, y: rect.height };
+        if (!cell.x || !cell.y)
+          return {
+            slots: new Map(entries.map((e) => [e.control, undefined])),
+            validUntil: Infinity,
+            owns: () => false,
+          };
+        return fitStrip(
+          entries.map((e) => ({
+            control: e.control,
+            content: new RichText(" " + e.content.label + " ", { end: "" }),
+          })),
+          space,
+          time,
+          cell,
+          width,
+          (height) => {
+            // [LAW:one-source-of-truth] The new rows establish intrinsic
+            // height before the host allocates the remaining space.
+            space.style.height = height + "px";
+            return localSpace(space.parentElement!).height;
+          },
+        );
+      };
+    },
+    output,
+  );
 }

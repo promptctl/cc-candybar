@@ -1,6 +1,7 @@
 import type { DisplayClock } from "../render/animation-scheduler.js";
 import type { Control, ControlContent, Dispose } from "./inputs.js";
 import type { BodyState, Load } from "./loads.js";
+import type { Beam, Finish } from "./optics.js";
 import type { LiquidSample } from "./liquid.js";
 import type { AirSample, Medium } from "./air.js";
 import type { Entry, Fit, Point, Slot, Presence } from "./geometry.js";
@@ -34,6 +35,7 @@ export interface Sample {
 }
 
 export interface Drawing {
+  readonly finish: Finish;
   readonly slot: Slot;
   readonly pose: Pose;
   readonly aperture: number;
@@ -41,9 +43,11 @@ export interface Drawing {
 }
 
 export interface Picture {
+  readonly lights: readonly Beam[];
   readonly fields: ReadonlyMap<Medium, AirSample>;
   readonly fixtures: readonly Fixture[];
   readonly fit: Fit;
+  /** Visible and retiring surfaces only, in back-to-front order. */
   readonly drawings: ReadonlyMap<Control, Drawing>;
 }
 

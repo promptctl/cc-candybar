@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
-import { flexSlots, type Launch, type LayoutHost, type Source } from "@promptctl/motion";
+import { flexSlots, type Launch, type LayoutHost, type Output, type Source } from "@promptctl/motion";
 import { richStrip } from "@promptctl/motion/rich";
 import type { Station, StationView } from "./station.js";
 import {mixture,pairsPerRelease} from "./tracers.js";
@@ -31,6 +31,9 @@ function Status({app,view}:{app:Station;view:StationView}) {
   if(status.state==="stale"||status.state==="failed") return <span role="alert">{String(status.cause)}</span>;
   const text=status.state==="current" ? (moving?"In motion":"At rest") : status.state;
   return <div className="reading">
+    {status.state==="current" && status.rejected.length>0 && <span role="alert">
+      {status.rejected.map(issue=>"Rejected "+issue.kind+" setting · "+String(issue.cause)).join(" · ")}
+    </span>}
     {airborne>0 && <output className="airborne">{airborne} airborne</output>}
     {missed>0 && <output className="missed">{missed} launched offscreen</output>}
     {!!outside && <output className="outlet">{outside} fan{outside>1?"s":""} out of range</output>}
@@ -40,11 +43,11 @@ function Status({app,view}:{app:Station;view:StationView}) {
   </div>;
 }
 
-function Layout({app, name, layout, id,replay}:{app:Station;name:string;layout:(root:HTMLElement)=>LayoutHost;id:string;replay?:readonly Launch[]}) {
+function Layout({app, name, layout, id,replay,output}:{app:Station;name:string;layout:(root:HTMLElement, output?:Output)=>LayoutHost;output?:Output;id:string;replay?:readonly Launch[]}) {
   const [view,setView] = useState<StationView>();
   const [attach]=useState(()=> (node:HTMLDivElement|null)=>{
     if(!node) return;
-    const mounted=app.open(layout(node),replay);
+    const mounted=app.open(layout(node,output),replay);
     setView(mounted);
     return ()=>mounted.dispose();
   });
@@ -54,7 +57,8 @@ function Layout({app, name, layout, id,replay}:{app:Station;name:string;layout:(
   </section>;
 }
 
-export function StationPanel({app,home}:{app:Station;home?:string}){
+export function StationPanel({app,home,output}:{app:Station;home?:string;output?:Output}){
+  const lamp=useReading(app.lamp),second=useReading(app.second);
   const fill=useReading(app.filled);
   const fan=useReading(app.mainFan),side=useReading(app.sideFan),vane=useReading(app.fin);
   const row=useReading(app.row);
@@ -73,17 +77,17 @@ export function StationPanel({app,home}:{app:Station;home?:string}){
   const present=row.includes(app.shuttle);
   const travel=useReading(app.travel),stop=useReading(app.receiver),position=useReading(app.position);
   return <main>
-    <div className="brand"><span>{home?<a href={home}>← CC-CANDYBAR</a>:<b>CC-CANDYBAR</b>} &nbsp;/&nbsp; MOTION LAB</span><span>F07 &nbsp;·&nbsp; 0.5.0</span></div>
+    <div className="brand"><span>{home?<a href={home}>← CC-CANDYBAR</a>:<b>CC-CANDYBAR</b>} &nbsp;/&nbsp; MOTION LAB</span><span>F08 &nbsp;·&nbsp; 0.6.0</span></div>
     <div className="title">
       <div><p className="eyebrow">Sample transfer station</p><h1>Crosswind</h1></div>
-      <p>Send the sample into the stop. Catch it mid-flight or cut the tow. The water pushes back on its container. Try the same trip with an empty tank.</p>
+      <p>Slide the inspection lamp across the vane. Follow its shadow onto the tank, then send A17 and watch the water catch the light.</p>
     </div>
     <div className="bench">
       <div className="views" key={trial.id}>
         <div className="scale" aria-hidden="true"><span>00</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
-        <Layout app={app} name="RichJS strip" id="strip" layout={richStrip} replay={trial.replay}/>
+        <Layout app={app} output={output} name="RichJS strip" id="strip" layout={richStrip} replay={trial.replay}/>
         <div style={{width:width+"%"}} className="panel-size">
-          <Layout app={app} name="React panel" id="panel" layout={flexSlots} replay={trial.replay}/>
+          <Layout app={app} output={output} name="React panel" id="panel" layout={flexSlots} replay={trial.replay}/>
         </div>
         <div className="message"><span>Latest</span><output>{useReading(app.last)}</output></div>
       </div>
@@ -94,6 +98,10 @@ export function StationPanel({app,home}:{app:Station;home?:string}){
         </label>
         <button className="send" disabled={!present} onClick={app.transfer}>{travel==="home"?"Send A17":"Return to intake"} <span>⇄</span></button>
         <button className="cut" disabled={travel!=="linked"} onClick={app.cut}>Cut tow <span>✂</span></button>
+        <label>Inspection lamp <output>{lamp} mm</output>
+          <input className="lamp" type="range" min="0" max="1800" step="10" value={lamp} onChange={event=>app.moveLamp(event.currentTarget.valueAsNumber)}/>
+        </label>
+        <button className="second" aria-pressed={second} onClick={app.toggleSecond}>Side light <span>{second?"On":"Off"}</span></button>
         <label>Lift fan <output>{fan}%</output>
           <input className="fan" type="range" min="0" max="100" value={fan} onChange={event=>app.setFan(event.currentTarget.valueAsNumber)}/>
         </label>

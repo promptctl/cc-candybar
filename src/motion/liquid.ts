@@ -12,7 +12,11 @@ const resistance = 6; // linear wall friction in s⁻¹
 export const fillLevel = Symbol("fill");
 declare const fractionUnit: unique symbol, capacityUnit: unique symbol;
 export type Fraction = number & { readonly [fractionUnit]: true };
-export type Capacity = number & { readonly [capacityUnit]: true };
+export type Capacity = Readonly<{
+  mass: number;
+  breadth: number;
+  [capacityUnit]: true;
+}>;
 export function fraction(fill: number) {
   if (typeof fill !== "number" || !(fill >= 0 && fill <= 1))
     throw new RangeError("Expected a fill fraction from 0 to 1");
@@ -32,13 +36,14 @@ export function capacity(breadth: number, dry: number) {
     throw new RangeError(
       "This tank needs a dry mass of at least " + minimumDry + " kg",
     );
-  return mass as Capacity;
+  return { mass, breadth } as Capacity;
 }
 
 export interface LiquidSample {
   readonly fill: number;
   readonly mass: number;
   readonly length: number;
+  readonly breadth: number;
   readonly height: number;
   /** The lower of the two long walls in local coordinates. */
   readonly floor: "bottom" | "top";
@@ -48,16 +53,29 @@ export interface LiquidSample {
   readonly velocities: readonly number[];
 }
 
+// [LAW:one-source-of-truth] Both renderers see the same cross section.
+// Linear interpolation between centres and constant half cells at the
+// walls preserve its area. x is a fraction, depth is in metres.
+export function waterline({ depths }: LiquidSample) {
+  const n = depths.length;
+  return [
+    { x: 0, depth: depths[0]! },
+    ...depths.map((depth, i) => ({ x: (i + 0.5) / n, depth })),
+    { x: 1, depth: depths[n - 1]! },
+  ];
+}
+
 export const tankAxis = (angle: number) => rotate({ x: 1, y: 0 }, angle);
 
 // [LAW:types-are-the-program] Only a partially filled vessel has mobile
 // faces. Fill changes are the sole boundary between that state and a
 // rigid payload. Zero mass also has a gauge while attached.
-export function tank(fullMass: Capacity, fill: Fraction, prior?: LiquidSample) {
-  const mass = fullMass * fill;
+export function tank(full: Capacity, fill: Fraction, prior?: LiquidSample) {
+  const mass = full.mass * fill;
+  const breadth = full.breadth;
   const surface =
-    fill > 0 && fill < 1 ? new Surface(mass, fill, prior) : undefined;
-  const water = surface ?? new Columns(mass, fill);
+    fill > 0 && fill < 1 ? new Surface(mass, fill, breadth, prior) : undefined;
+  const water = surface ?? new Columns(mass, fill, breadth);
   return { mass, fill, surface, snapshot: (angle = 0) => water.read(angle) };
 }
 export type Tank = ReturnType<typeof tank>;
@@ -73,6 +91,7 @@ class Columns {
   constructor(
     private readonly mass: number,
     private readonly fill: Fraction,
+    private readonly breadth: number,
   ) {
     this.meanDepth = height * fill;
     this.depths.fill(this.meanDepth);
@@ -83,6 +102,7 @@ class Columns {
       this.picture = Object.freeze({
         fill: this.fill,
         mass: this.mass,
+        breadth: this.breadth,
         length,
         height,
         floor,
@@ -102,8 +122,13 @@ class Surface extends Columns {
   private readonly mobile: number;
   private readonly faceMass: number;
 
-  constructor(mass: number, fill: Fraction, prior?: LiquidSample) {
-    super(mass, fill);
+  constructor(
+    mass: number,
+    fill: Fraction,
+    breadth: number,
+    prior?: LiquidSample,
+  ) {
+    super(mass, fill, breadth);
     this.faceMass = mass / columns;
     this.mobile = this.faceMass * (columns - 1);
     // Half a cell per shared interval for the pressure wave.

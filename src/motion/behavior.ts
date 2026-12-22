@@ -1,5 +1,6 @@
 import {
   source,
+  isSource,
   type Control,
   type Dispose,
   type Events,
@@ -10,6 +11,16 @@ import { fixed, hinge, slide, type Support } from "./constraints.js";
 import type { Atmosphere, Medium } from "./air.js";
 import { readBurst, type Launch } from "./particles.js";
 import { capacity, fraction, fillLevel } from "./liquid.js";
+import {
+  emission,
+  finish,
+  finishProperty,
+  lamp,
+  paper,
+  type Emitter,
+  type Lamp,
+  type Finish,
+} from "./optics.js";
 import type { Part } from "./rigid.js";
 
 // [LAW:locality-or-seam] Behavior construction names placements. Only the
@@ -27,21 +38,39 @@ interface Assignment {
   stop: Dispose;
   refresh(): boolean;
 }
-export type Active = Subscription | Assignment;
+export interface RejectedInput {
+  readonly kind: "surface" | "light";
+  readonly cause: unknown;
+}
+interface Settings {
+  readonly rejected: RejectedInput | undefined;
+  stop: Dispose;
+}
+type Receiver = Settings & { kind: "surface" };
+type SourceLight = Settings & { kind: "light"; emit: Emitter };
+export type Active = Subscription | Assignment | Receiver | SourceLight;
 
-// [LAW:types-are-the-program] The recipe and its live binding have the
-// same role. A writer must refresh the reserved property at every refit.
-interface Recipe<T extends Active> {
-  readonly kind: T["kind"];
-  readonly controls: readonly Control[];
+// [LAW:types-are-the-program] Ownership and wakeup answer different
+// questions. A source contributes to the picture. Only a physical
+// assignment has to refresh its load when the layout changes.
+interface Recipe<K extends "motion" | "picture", T extends Active> {
+  readonly affects: K;
   [bind](...args: Installation): T;
 }
-interface Writer extends Recipe<Assignment> {
+interface Writer {
+  readonly kind: "writer";
   readonly controls: readonly [Control];
   readonly property: symbol;
   clear(site: Part): void;
 }
-export type Behavior = Recipe<Subscription> | Writer;
+interface Contribution {
+  readonly kind: "contribution";
+  readonly controls: readonly Control[];
+}
+export type Behavior =
+  | (Writer & (Recipe<"motion", Assignment> | Recipe<"picture", Receiver>))
+  | (Contribution &
+      (Recipe<"motion", Subscription> | Recipe<"picture", SourceLight>));
 
 function contribution(
   controls: readonly Control[],
@@ -49,6 +78,7 @@ function contribution(
 ): Behavior {
   return {
     kind: "contribution",
+    affects: "motion",
     controls,
     [bind]: (...args) => ({ kind: "contribution", stop: install(...args) }),
   };
@@ -60,10 +90,11 @@ function writer<T>(
   input: Input<T>,
   install: (site: Part) => (read: T) => boolean,
   clear: (site: Part) => void,
-): Writer {
+): Behavior {
   const values = source(input);
   return {
     kind: "writer",
+    affects: "motion",
     controls: [control],
     property,
     clear,
@@ -162,12 +193,105 @@ function support(
   );
 }
 
-// [LAW:single-enforcer] A nozzle either rides on a control or stays at
+// [LAW:single-enforcer] A source either rides on a control or stays at
 // one world point. Binding a control waits for its first fitted placement.
-function nozzle(origin: Control | Point) {
+function originOf(origin: Control | Point) {
   return "content" in origin
     ? { controls: [origin], kind: "attached" as const, origin }
     : { controls: [], kind: "fixed" as const, at: position(origin) };
+}
+
+// [LAW:parse-dont-validate] A bad edit changes only the report, never
+// the accepted property. Each view reads on admission and notification.
+// Constant setup errors go to the author at recipe construction.
+function settings<T, V>(
+  kind: RejectedInput["kind"],
+  input: Input<T>,
+  parse: (value: T) => V,
+) {
+  if (!isSource(input)) {
+    const fixed = parse(input);
+    return (_: Change, accept: (v: V) => void): Settings => {
+      accept(fixed);
+      return { rejected: undefined, stop: () => {} };
+    };
+  }
+  return (change: Change, accept: (v: V) => void): Settings => {
+    let rejected: Settings["rejected"];
+    const read = () => {
+      let value: V;
+      try {
+        value = parse(input.get());
+      } catch (cause) {
+        rejected = { kind, cause };
+        return;
+      }
+      accept(value);
+      rejected = undefined;
+    };
+    const stop = input.subscribe(() => change(read));
+    read();
+    return {
+      get rejected() {
+        return rejected;
+      },
+      stop,
+    };
+  };
+}
+
+// [LAW:composability] One surface supplies optical properties. Any
+// number of independently attached lights can illuminate it.
+export function surface(
+  part: Control,
+  material: Input<Partial<Finish>>,
+): Behavior {
+  const watch = settings("surface", material, finish);
+  return {
+    kind: "writer",
+    affects: "picture",
+    controls: [part],
+    property: finishProperty,
+    clear(site) {
+      site.finish = paper;
+    },
+    [bind](sites, change) {
+      const reading = watch(change, (next) => {
+        sites[0]!.finish = next;
+      });
+      return {
+        kind: "surface",
+        get rejected() {
+          return reading.rejected;
+        },
+        stop: reading.stop,
+      };
+    },
+  };
+}
+
+export function light(origin: Control | Point, input: Input<Lamp>): Behavior {
+  const site = originOf(origin);
+  const watch = settings("light", input, lamp);
+  return {
+    kind: "contribution",
+    affects: "picture",
+    controls: site.controls,
+    [bind](_, change) {
+      let current: Lamp | undefined;
+      const reading = watch(change, (next) => {
+        current = next;
+      });
+      return {
+        kind: "light",
+        get rejected() {
+          return reading.rejected;
+        },
+        stop: reading.stop,
+        emit: emission(site, () => current),
+      };
+    },
+  };
 }
 
 export function particles(
@@ -177,7 +301,7 @@ export function particles(
     bursts,
   }: { air: Medium; bursts: Pick<Events<readonly Launch[]>, "subscribe"> },
 ): Behavior {
-  const site = nozzle(origin);
+  const site = originOf(origin);
   return contribution(site.controls, (sites, change, fields) => {
     const emitter = fields.emitter(air);
     const stop = bursts.subscribe((items) => {
@@ -206,7 +330,7 @@ export function flow(
   options: { force?: Input<Point>; offset?: Point } = {},
 ): Behavior {
   const offset = position(options.offset ?? { x: 0, y: 0 });
-  const site = nozzle(origin);
+  const site = originOf(origin);
   const placement =
     site.kind === "attached"
       ? { origin: site.origin, offset }

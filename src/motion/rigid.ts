@@ -1,6 +1,8 @@
+import { paper, type Finish } from "./optics.js";
 import R from "@dimforge/rapier2d-compat";
 import {
   pixelsPerMetre,
+  localBoxes,
   add,
   metres,
   scale,
@@ -50,6 +52,7 @@ export class Part {
   private boxes: Box[] = [];
   private solidCount = 0;
   draggable = 0;
+  finish: Finish = paper;
   // [LAW:types-are-the-program] An exit always has a visible image and
   // time left. A hidden member keeps its body but has no such image.
   private placement: "visible" | "hidden" | { remaining: number } = "visible";
@@ -100,14 +103,7 @@ export class Part {
   // [LAW:one-source-of-truth] Never put a solid hull over an empty gap.
   // Refitting redistributes the original mass over the new fitted area.
   private shape() {
-    const { spans, center } = this.slot;
-    // [LAW:one-source-of-truth] Rapier and swept points see the same
-    // disjoint rectangles in metres, relative to the body's centroid.
-    this.boxes = spans.map((b) => ({
-      ...metres(difference(b, center)),
-      width: b.width / pixelsPerMetre,
-      height: b.height / pixelsPerMetre,
-    }));
+    this.boxes = localBoxes(this.slot);
     const total = this.boxes.reduce((sum, b) => sum + b.width * b.height, 0);
     for (const shape of this.shapes) this.world.removeCollider(shape, true);
     this.shapes = this.boxes.map((b) => {
@@ -256,7 +252,7 @@ export class Part {
     const surface = this.surface;
     if (!surface) return true;
     const { impulse, peak } = surface.advance(dt, before, this.state());
-    // [LAW:carrying-cost] A resting liquid need not wake Rapier.
+    // [LAW:carrying-cost] Skip the WASM call when there is no momentum transfer.
     if (impulse.x !== 0 || impulse.y !== 0)
       this.body.applyImpulse(impulse, true);
     return peak < restSpeed;

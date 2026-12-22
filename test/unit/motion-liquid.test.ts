@@ -1,4 +1,4 @@
-import { tank, type Tank, capacity, fraction } from "../../src/motion/liquid";
+import { tank, type Tank, capacity, fraction, waterline } from "../../src/motion/liquid";
 import { stepSeconds as dt } from "../../src/motion/time";
 import type {BodyState} from "../../src/motion/loads";
 
@@ -13,8 +13,8 @@ const volume=(t:Tank)=>{
 };
 
 test("the sealed chamber checks amounts and the load a dry shell can stop",()=>{
-  expect(capacity(.004,.16)).toBeCloseTo(.06);
-  expect(capacity(.001,.04)).toBeCloseTo(.015);
+  expect(capacity(.004,.16).mass).toBeCloseTo(.06);
+  expect(capacity(.001,.04).mass).toBeCloseTo(.015);
   for(const b of [0,-1,NaN,Infinity,.004])expect(()=>capacity(b,.04)).toThrow(RangeError);
   for(const f of [-1,1.01,NaN,Infinity])expect(()=>fraction(f)).toThrow(RangeError);
 });
@@ -29,6 +29,13 @@ test.each([.01,.49,.99])("a tilted tank settles with no flow through floor or li
       if(i%120===0)expect(volume(t)).toBeCloseTo(fill,11);
     }
     const {depths,velocities}=t.snapshot();
+    const edge=waterline(t.snapshot());
+    let area=0;
+    for(let i=1;i<edge.length;i++){
+      const a=edge[i-1]!, b=edge[i]!;
+      area+=(b.x-a.x)*(a.depth+b.depth)/2;
+    }
+    expect(area/t.snapshot().height).toBeCloseTo(fill,11);
     expect((depths.at(-1)!-depths[0]!)*angle).toBeGreaterThan(0);
     expect(old.depths[0]).toBe(.05*fill);
     expect(velocities[0]).toBe(0);

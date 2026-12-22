@@ -64,7 +64,37 @@ const read = () => view.frame.get().pose(sample)?.liquid
 
 One placement in one view has one fill owner. A second attachment throws `AttachmentConflict` even before the first fit. A clipped vessel keeps moving. A quick return during exit resumes the tank and reads the current amount. `vessel.detach()` drains the remaining liquid through the port and removes the chamber. A bad reactive value fails the view and leaves its last accepted sample available.
 
-Use a fraction from 0 to 1. A sealed tank is 300 mm long and 50 mm high. Its default 4 mm breadth holds 60 g of water. Set `breadth` in metres for a lighter load. The full water mass must be at most 56.25% of the dry mass for the supported contact response. For wave timing use horizontal travel, mild tilt (up to ±0.16 rad) and enough room for the surface to move clear of the floor and lid. The tank models one shallow surface. On steeper turns the same columns continue moving along the tank. `floor` identifies the lower wall that depths measure from. The model omits tumbling across the chamber. Empty and full tanks have no relative flow. The central port transfers water at the shell's velocity. Read the immutable `depths` in metres and `velocities` at their faces in m/s from the accepted pose. Each host fits the same gauge to its own label. Set `--motion-liquid` to style the fill.
+Use a fraction from 0 to 1. A sealed tank is 300 mm long and 50 mm high. Its default 4 mm breadth holds 60 g of water. Set `breadth` in metres for a lighter load. The full water mass must be at most 56.25% of the dry mass for the supported contact response. For wave timing use horizontal travel, mild tilt (up to ±0.16 rad) and enough room for the surface to move clear of the floor and lid. The tank models one shallow surface. On steeper turns the same columns continue moving along the tank. `floor` identifies the lower wall that depths measure from. The model omits tumbling across the chamber. Empty and full tanks have no relative flow. The central port transfers water at the shell's velocity. Read the immutable `depths` in metres and `velocities` at their faces in m/s from the accepted pose. Each host fits the same gauge to its own label. The plain DOM output uses `--motion-liquid` for the fill.
+
+## Light the same controls
+
+Give either layout a Three.js device. Sharing it across layouts shares one WebGL2 context. Each view owns its own scene, input and clock. Here a cool lamp travels with a carrier. A change to the observable offset or intensity redraws a resting scene.
+
+```ts
+import { flexSlots, light, mount, surface, value, type Control, type Lamp } from "@promptctl/motion"
+import { threeDevice } from "@promptctl/motion/three"
+import { richStrip } from "@promptctl/motion/rich"
+
+function inspect(strip: HTMLElement, panel: HTMLElement, carrier: Control, tank: Control) {
+  const display = threeDevice()
+  const beam = value<Lamp>({
+    offset: { x: 0.14, y: -0.24 }, depth: 0.12,
+    aim: { x: 0, y: 0.24 }, color: 0xc4ebff, candela: 2
+  })
+  const views = [richStrip(strip, display), flexSlots(panel, display)].map(host => {
+    const view = mount(host, [carrier, tank])
+    view.attach(surface(tank, { albedo: 0xffbb50, roughness: 0.4 }))
+    view.attach(surface(carrier, { depth: 0.06 }))
+    view.attach(light(carrier, beam))
+    return view
+  })
+  return { beam, views, dispose: () => views.forEach(view => view.dispose()) }
+}
+```
+
+`light` accepts a fixed point or a control. Offset and aim rotate with the carrier. The aim is a displacement from the lamp's projected position to a target on the layout plane. Depth measures metres in front of that plane. Set candela to zero or detach to switch a light off. Lamps add. A control has one surface owner per view. Use roughness from 0 to 1, sRGB colors as `0xRRGGBB` and `castsShadow: false` to withdraw the casting surface while retaining the control.
+
+The GPU output draws the fitted faces, gauge and unlit ink. Give the stage its font and keep the native button spans transparent for focus and interaction. Pick order follows the visible depths. Tab order follows layout. A bad live light or surface edit appears in `view.status.get().rejected` on a current view. The last accepted value stays in effect until corrected. A new light with no valid value stays dark, and a control retains its existing finish. The operator can keep dragging. A failed draw or lost context makes the display stale and withdraws actions until recovery. Plain DOM output keeps CSS styling and the gauge. Choose the Three.js output for the lighting model. Disposal of the last connected view releases the renderer.
 
 ## Move air between controls
 

@@ -1,5 +1,6 @@
 import type { Control } from "./inputs.js";
 import {
+  bounds,
   metres,
   pixelsPerMetre,
   type Entry,
@@ -10,8 +11,20 @@ import { localSpace } from "./coordinates.js";
 import { windPlot } from "./air-ink.js";
 import { drawGuides } from "./guides.js";
 import { gestures } from "./gestures.js";
-import type { LiquidSample } from "./liquid.js";
-import type { LayoutHost } from "./host.js";
+import { waterline, type LiquidSample } from "./liquid.js";
+import type { Picture, LayoutHost } from "./host.js";
+
+/** Present synchronously before the host accepts input. Invalidate to
+ * request a refit (e.g. after context restoration). Dispose on disconnect. */
+export interface Output {
+  connect(
+    stage: HTMLElement,
+    invalidate: () => void,
+  ): {
+    present(picture: Picture): void;
+    dispose(): void;
+  };
+}
 
 type Measure = (entries: readonly Entry[], seconds: number) => SlotFit;
 type Layout = (
@@ -19,11 +32,12 @@ type Layout = (
   observe: (node: Element, active?: boolean) => void,
 ) => Measure;
 
-function placeInk(button: HTMLButtonElement, slot: Slot) {
-  const x = Math.min(...slot.spans.map((b) => b.x)),
-    y = Math.min(...slot.spans.map((b) => b.y));
-  const width = Math.max(...slot.spans.map((b) => b.x + b.width)) - x;
-  const height = Math.max(...slot.spans.map((b) => b.y + b.height)) - y;
+function placeInk(
+  button: HTMLButtonElement,
+  slot: Slot,
+  scene?: ReturnType<Output["connect"]>,
+) {
+  const { x, y, width, height } = bounds(slot.spans);
   const ox = slot.center.x - x,
     oy = slot.center.y - y;
   Object.assign(button.style, {
@@ -48,6 +62,12 @@ function placeInk(button: HTMLButtonElement, slot: Slot) {
     return { run, span: b };
   });
   button.replaceChildren(...panes.map((p) => p.run));
+  // A custom output owns all visible ink. Keep the native spans as
+  // focus and pointer targets, with no DOM gauge behind them.
+  if (scene) {
+    button.style.color = "transparent";
+    return { slot };
+  }
   let previous: LiquidSample | undefined;
   const gauges: HTMLElement[] = [];
   // [LAW:one-source-of-truth] The spans are windows into one tank.
@@ -86,27 +106,20 @@ function placeInk(button: HTMLButtonElement, slot: Slot) {
   };
 }
 
-// [LAW:one-source-of-truth] Linear interpolation between column
-// centers and constant half cells at the walls preserve the plotted area.
-function surface({ depths, height }: LiquidSample) {
-  const y = (i: number) => (1 - depths[i]! / height) * 100 + "%";
-  const right = depths.length - 1;
-  return (
-    "polygon(0% 100%,0% " +
-    y(0) +
-    "," +
-    depths
-      .map((_, i) => ((i + 0.5) * 100) / depths.length + "% " + y(i))
-      .join(",") +
-    ",100% " +
-    y(right) +
-    ",100% 100%)"
+function surface(water: LiquidSample) {
+  const edge = waterline(water).map(
+    ({ x, depth }) => x * 100 + "% " + (1 - depth / water.height) * 100 + "%",
   );
+  return "polygon(0% 100%," + edge.join(",") + ",100% 100%)";
 }
 
 // [LAW:effects-at-boundaries] Both layouts have one DOM presenter. The
 // measurement layer never sees the moving buttons or their exit clips.
-export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
+export function layoutHost(
+  root: HTMLElement,
+  layout: Layout,
+  output?: Output,
+): LayoutHost {
   const doc = root.ownerDocument;
   const win = doc.defaultView;
   if (!win) throw Error("A layout needs a display window");
@@ -122,6 +135,7 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
       space.style.cssText =
         "position:relative;visibility:hidden;width:100%;min-width:0";
       stage.append(space);
+      const scene = output?.connect(stage, input.invalidate);
       root.append(stage);
       const observer = new win.ResizeObserver(() => input.invalidate());
       observer.observe(stage);
@@ -150,16 +164,15 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
           };
         },
         present(picture) {
+          scene?.present(picture);
           for (const [control, node] of buttons) {
-            const draw = picture.drawings.get(control);
-            if (!draw || draw.pose.presence === "hidden") {
+            if (!picture.drawings.has(control)) {
               node.remove();
               buttons.delete(control);
             }
           }
-          let previous: Element = space;
+          let depth = 0;
           for (const [control, draw] of picture.drawings) {
-            if (draw.pose.presence === "hidden") continue;
             let node = buttons.get(control);
             if (!node) {
               node = doc.createElement("button");
@@ -170,18 +183,15 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
               stage.append(node);
               buttons.set(control, node);
             }
-            // Keep tab order and overlapping hit order in sync with the drawing.
-            if (previous.nextElementSibling !== node)
-              stage.insertBefore(node, previous.nextElementSibling);
-            previous = node;
+            node.style.zIndex = String(++depth);
             let ink = shown.get(node);
             if (ink?.slot !== draw.slot) {
-              ink = placeInk(node, draw.slot);
+              ink = placeInk(node, draw.slot, scene);
               node.className = draw.content.className ?? "";
               node.setAttribute("aria-label", draw.content.label);
               shown.set(node, ink);
             }
-            ink.paint(draw.pose.liquid);
+            ink.paint?.(draw.pose.liquid);
             const exiting = draw.pose.presence === "exiting";
             node.disabled = exiting;
             node.inert = exiting;
@@ -198,6 +208,16 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
               angle +
               "rad)";
           }
+          // Native tab order follows the host's slots, independently of
+          // which surface covers a neighbor. Exits are inert.
+          let previous: Element = space;
+          for (const control of picture.fit.slots.keys()) {
+            const node = buttons.get(control);
+            if (!node) continue;
+            if (previous.nextElementSibling !== node)
+              stage.insertBefore(node, previous.nextElementSibling);
+            previous = node;
+          }
           plot(picture.fields.values(), picture.fit.extent);
           guides(picture);
           handler.accept(picture);
@@ -209,6 +229,7 @@ export function layoutHost(root: HTMLElement, layout: Layout): LayoutHost {
         dispose() {
           observer.disconnect();
           handler.dispose();
+          scene?.dispose();
           buttons.clear();
           stage.remove();
         },

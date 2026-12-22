@@ -1,7 +1,7 @@
 import { observable, runInAction } from "mobx";
 import {
   airDrag, flow, medium, action, control, draggable, events, follow, impulse, link, mount, pin,
-  particles, liquid, pivot, rail, solid, value, type Launch, type Attachment, type Control, type Impulse, type LayoutHost
+  surface, light, particles, liquid, pivot, rail, solid, value, type Launch, type Attachment, type Control, type Impulse, type LayoutHost
 } from "@promptctl/motion";
 import { fromMobx } from "@promptctl/motion/mobx";
 import {tracers,pairsPerRelease} from "./tracers.js";
@@ -14,11 +14,13 @@ type Receiver="pinned"|"raised"|"free";
 // mount holds its own joints, support positions and contact measurements.
 export function station() {
   const air=medium();
-  const defaults={fan:0, side:false, fin:"pivot" as Fin, fill:42, tagged:false, travel:"home" as Travel, receiver:"pinned" as Receiver, position:-38};
+  const defaults={lamp:960,second:false,fan:0, side:false, fin:"pivot" as Fin, fill:42, tagged:false, travel:"home" as Travel, receiver:"pinned" as Receiver, position:-38};
   const sample=observable({...defaults});
   const last=value("A17 ready for transfer");
   const pushes=events<Impulse>();
   const outlets=new Set<ReturnType<typeof events<readonly Launch[]>>>();
+  const lamp=fromMobx(()=>sample.lamp);
+  const second=fromMobx(()=>sample.second);
   const filled=fromMobx(()=>sample.fill);
   const level=fromMobx(()=>filled.get()/100);
   const travel=fromMobx(()=>sample.travel);
@@ -69,6 +71,22 @@ export function station() {
 
   function open(host: LayoutHost,replay?:readonly Launch[]) {
     const view=mount(host,row);
+    // [LAW:composability] Every face participates in the same beam.
+    // The lamps can move while the physical station stays at rest.
+    view.attach(surface(drive,{albedo:0x90adaf,ink:0x04191d}));
+    view.attach(surface(tag,{albedo:0xb0bdfa,ink:0x151933}));
+    view.attach(surface(shuttle,{albedo:0xffb84c,ink:0x071317,roughness:.37}));
+    view.attach(surface(stop,{albedo:0x62d5c5,ink:0x031f1f}));
+    view.attach(surface(vane,fromMobx(()=>({
+      albedo:sample.fin==="bypass"?0x658081:0x769ac7,ink:0x03121c,
+      depth:.06,roughness:.54,castsShadow:sample.fin!=="bypass"
+    }))));
+    view.attach(light({x:0,y:-.05},fromMobx(()=>({
+      offset:{x:sample.lamp/1000,y:0},depth:.12,aim:{x:0,y:.30},color:0xffedd1,candela:2.9
+    }))));
+    view.attach(light({x:.20,y:.31},fromMobx(()=>({
+      offset:{x:0,y:0},depth:.18,aim:{x:.46,y:-.06},color:0x87cfff,candela:sample.second ? .85 : 0
+    }))));
     view.attach(follow(drive,{frequency:.8}));
     view.attach(follow(tag));
     view.attach(rail(shuttle,{axis:"x",resistance:.24}));
@@ -141,6 +159,9 @@ export function station() {
   }
 
   return {
+    lamp,second,
+    moveLamp(mm:number){runInAction(()=>{sample.lamp=mm;});},
+    toggleSecond(){runInAction(()=>{sample.second=!sample.second;});},
     open,last,row,shuttle,tag,travel,receiver,air,vane,fin,
     release(pairs:number,swap:boolean){
       const launch=tracers(pairs,swap);
