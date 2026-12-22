@@ -256,6 +256,8 @@ export interface DaemonAdapters {
 }
 
 export interface WarmSession {
+  readonly bundle: RendererName;
+  readonly reported: string;
   readonly engine: RendererEngine;
   readonly live: SessionConfig;
 }
@@ -336,6 +338,7 @@ export interface PreparedDaemon extends Pick<
 }
 
 export interface ServedDaemon extends DaemonResources {
+  readyToReplace(): boolean;
   readonly acknowledgeDisplayed: (events: readonly DaemonEvent[]) => void;
   readonly handle: (
     inbound: Inbound,
@@ -1138,12 +1141,16 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     replace:
       replace &&
       (async () => {
-        const active = collector.liveSessions().flatMap((live) => {
+        const active = collector.liveSessions().map((live) => {
           const session = live.context.sighting.sessionId;
           const runtime = renderers.get(nameOf(session));
-          return runtime?.bundleName === inputs.rendererName
-            ? [{ engine: runtime.engine, live }]
-            : [];
+          if (!runtime) throw new Error(`missing renderer for ${session}`);
+          return {
+            bundle: runtime.bundleName,
+            reported: runtime.reported,
+            engine: runtime.engine,
+            live,
+          };
         });
         await replace(served, active);
       }),
@@ -1485,7 +1492,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
               sessions:
                 phase.kind === "warming"
                   ? phase.active
-                      .filter((s) => s.engine === engine)
+                      .filter(
+                        (s) => s.bundle === bundleName && s.engine === engine,
+                      )
                       .map((s) => s.live)
                   : collector
                       .liveSessions()
@@ -1662,27 +1671,32 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     if (phase.kind !== "built") throw new DaemonClosing("serve");
     phase = { kind: "warming", active };
     for (const {
+      bundle,
+      reported,
       engine,
       live: { context },
-    } of active)
+    } of active) {
+      // The primary always comes from this installation. A named worktree
+      // keeps the bundle its client bound, including its Node peer.
+      let node = renderers.get(bundle);
+      if (!node) {
+        node = connectRenderer(
+          prepareRenderer(bundle, reported, canonicalEntry(bundle, reported)),
+        );
+        renderers.set(bundle, node);
+      }
+      const name = engineInstance(bundle, engine);
+      if (!renderers.has(name))
+        renderers.set(
+          name,
+          connectRenderer(
+            prepareRenderer(name, node.reported, node.entry, engine, bundle),
+          ),
+        );
       warmRoutes.set(context.sighting.sessionId, {
-        name: engineInstance(inputs.rendererName, engine),
+        name,
         origin: originKey(context.requested),
       });
-    if (active.some((s) => s.engine === "webkit")) {
-      const name = engineInstance(inputs.rendererName, "webkit");
-      renderers.set(
-        name,
-        connectRenderer(
-          prepareRenderer(
-            name,
-            primary.reported,
-            primary.entry,
-            "webkit",
-            inputs.rendererName,
-          ),
-        ),
-      );
     }
     await Promise.all(
       [...renderers.values()].map(async ({ link, renderer }) => {
@@ -1731,6 +1745,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   function runtimeNeeded(runtime: RendererRuntime) {
     return (
       runtime.engine === "node" ||
+      [...warmRoutes.keys()].some(
+        (id) => nameOf(id) === runtime.renderer.name,
+      ) ||
       [...routes.values()].some((route) => route.name === runtime.renderer.name)
     );
   }
@@ -1868,7 +1885,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       const hint = warmRoutes.get(session);
       const chosen =
         hint &&
-        name === inputs.rendererName &&
+        renderers.get(hint.name)?.bundleName === name &&
         originKey(request.requested) === hint.origin
           ? hint.name
           : name;
@@ -2018,6 +2035,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         route.name === first.name &&
         turn.kind === "answered"
       ) {
+        // An unchanged declaration isn't re-sent on the first context.
+        // Subscribe now that this session has a real request and environment.
+        aggregate();
         const lane = declared.get(first.name)?.lanes[session];
         if (lane) changeEngine(session, route, lane.engine ?? "node");
       }
@@ -2117,6 +2137,15 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const admit = <T>(run: () => T, refuse: () => T): T =>
     serving() ? run() : refuse();
   const served: ServedDaemon = {
+    // [LAW:one-source-of-truth] A request can be between its header and
+    // body, or already answered with the renderer's receipt still pending.
+    readyToReplace: () =>
+      stats.inFlight === 0 &&
+      stats.unjudged() === 0 &&
+      [...renderers.values()].every(({ renderer }) => {
+        const { holder, queued } = renderer.stats();
+        return holder === null && queued === 0;
+      }),
     acknowledgeDisplayed,
     stats,
     launcher,

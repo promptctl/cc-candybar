@@ -1,11 +1,21 @@
 import fs from "node:fs";
+import net from "node:net";
+import { once } from "node:events";
 import path from "node:path";
 import { decodeAnsi } from "@promptctl/rich-js";
 import { daemonAt } from "../../../scripts/lib/daemon/process";
+import { renderRequestOf } from "../../../scripts/lib/daemon/requests";
 import { isConnectable } from "../../../scripts/lib/daemon/wire";
 import { BUNDLE } from "../../../scripts/bench/environment";
 import { hostOf } from "../../../scripts/lib/host";
-import { PROTOCOL_VERSION as v } from "../../../src/daemon/foundations/protocol";
+import {
+  PROTOCOL_VERSION as v,
+  FRAME_HEADER_BYTES,
+  encodeFrame,
+  makeFrameReader,
+  parseResponse,
+  type Response,
+} from "../../../src/daemon/foundations/protocol";
 import { leasePathFor } from "../../../src/daemon/paths";
 import { readLease } from "../../../src/daemon/socket-lease";
 import {
@@ -34,9 +44,11 @@ test("a broken install keeps serving, then a prepared upgrade takes fresh polls 
     config,
     JSON.stringify({
       actions: { applyStyle: { set: "style", from: "styles" } },
+      variables: { watched: { kind: "env", name: "UPGRADE_VALUE" } },
       segments: {
         proof: {
-          template: '{{ .model.display_name }} {{ menu "applyStyle" "▸" "▾" }}',
+          template:
+            '{{ .model.display_name }} {{ .watched }} {{ menu "applyStyle" "▸" "▾" }}',
         },
       },
       root: { h: ["proof"] },
@@ -50,6 +62,12 @@ test("a broken install keeps serving, then a prepared upgrade takes fresh polls 
     ]);
     return {
       ...request,
+      env: {
+        ...request.env,
+        CC_CANDYBAR_NAME: "worktree",
+        UPGRADE_VALUE: `env-${marker}`,
+      },
+      client: { kind: "node" as const, bundle: BUNDLE, source: null },
       hookData: {
         ...request.hookData,
         model: { id: "claude-opus-4-7", display_name: marker },
@@ -106,10 +124,44 @@ test("a broken install keeps serving, then a prepared upgrade takes fresh polls 
   // This click is later than the snapshot. The fixture defers its file
   // until shutdown, so the private renderer opens with the old settings.
   await click(sockPath, linkTo(first, "▸"));
+  // The native client writes its header and body separately. Keep that
+  // connection on the original listener as the successor becomes ready.
+  const split = net.connect(sockPath);
+  atTestEnd("the split poll", () => {
+    split.destroy();
+  });
+  await once(split, "connect");
+  const frame = encodeFrame({
+    ...renderRequestOf(ask("split")),
+    encoding: "ansi",
+  });
+  split.write(frame.subarray(0, FRAME_HEADER_BYTES));
   gate.release();
+  await eventually(
+    () => fs.existsSync(path.join(stateDir, "draining")),
+    "the ready replacement to wait for the pending poll",
+  );
+  expect(lease()).toMatchObject({ kind: "owned", pid });
+  const received = new Promise<Response>((resolve, reject) => {
+    split.on(
+      "data",
+      makeFrameReader((reply) => {
+        resolve(parseResponse(reply));
+        return "done";
+      }, reject),
+    );
+    split.once("error", reject);
+    split.once("close", () => reject(new Error("split poll lost")));
+  });
+  split.write(frame.subarray(FRAME_HEADER_BYTES));
+  expect(await received).toMatchObject({
+    ok: true,
+    output: expect.stringContaining("split"),
+  });
+  split.destroy();
   await eventually(() => owner.child.exitCode === 0, "a successful handover");
   const after = await answer("latest");
-  expect(after).toContain("latest");
+  expect(after).toContain("latest env-latest");
   expect(after).toContain("▾");
   const stats = await sendDaemonRequest(sockPath, { v, kind: "stats" });
   if (!stats.ok || !("stats" in stats)) throw new Error("missing host stats");

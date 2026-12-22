@@ -4,8 +4,8 @@ import type net from "node:net";
 import { once } from "node:events";
 import { OWNER_CONTEXT, whyFailed, type DetachedPeer } from "../proc/launcher";
 import type { Host } from "../host";
-import { timeoutSignal } from "../time";
-import { TOTAL_BUDGET_MS } from "./foundations/protocol";
+import { sleep, timeoutSignal } from "../time";
+import { rendererNameOf } from "./foundations/renderer-name";
 import { daemonArgs } from "./acquire";
 import type { PreparedDaemon, ServedDaemon, WarmSession } from "./daemon";
 import { readSessionConfig } from "../renderer-interface/wire-parse.generated";
@@ -25,6 +25,8 @@ function sessionsFrom(message: unknown): WarmSession[] {
   return wire.list(message, (item) => {
     const entry = wire.openFields(item);
     return {
+      bundle: rendererNameOf(wire.field(entry, "bundle", wire.string)),
+      reported: wire.field(entry, "reported", wire.string),
       engine: wire.field(entry, "engine", wire.oneOf("node", "webkit")),
       live: wire.field(entry, "live", readSessionConfig),
     };
@@ -115,11 +117,11 @@ export async function prepareUpgrade(
     if (peer.connected) peer.disconnect();
   };
   try {
-    // Leave the old socket open through this batch. Once the count
-    // reaches zero, the synchronous rename precedes the next admission.
-    await owner.stats.allJudged(
-      timeoutSignal(owner.clock, "upgrade drain", TOTAL_BUDGET_MS),
-    );
+    // Leave the old listener serving until a gap between batches. The
+    // final check and rename run in one turn, before the next admission.
+    const until = timeoutSignal(owner.clock, "upgrade timeout", 15_000);
+    while (peer.connected && !owner.readyToReplace())
+      await sleep(owner.clock, "upgrade drain", 5, until);
     if (!peer.connected || peer.pid === undefined)
       throw new Error("replacement disconnected before takeover");
     const installed = readHostBundle(host);
