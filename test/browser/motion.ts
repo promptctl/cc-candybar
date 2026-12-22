@@ -1,3 +1,4 @@
+import { behaviors } from "./motion-inputs";
 import {frame, layouts} from "./motion-layout";
 import { centre, click, drag, handClock, key, land, mouse, until } from "./runner";
 import type { Device, Report, RichCommit, World } from "../../packages/motion/src/index";
@@ -312,6 +313,7 @@ async function visit() {
   refitBeforePaint(root, device);
   compareFlights(root, device);
   await layouts(device);
+  behaviors(device, reports);
   const { world, commits, turn, clock, pixels, attach } = setup(root, device);
   refuses(attach);
   const actions: string[] = [];

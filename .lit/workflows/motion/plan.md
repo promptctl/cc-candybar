@@ -10,4 +10,4 @@ Build B under `/laws:code` and `/laws:testing`. Keep automated checks off the us
 
 A new pattern needs a working use the existing design cannot express coherently. If this use would have changed the design on day one, fix it at the owner and migrate affected callers in this ticket. Apply that test to review fixes too. Return to planning if a change needs a new exception.
 
-Use `lit workflows show motion-review` for every implementation, including prototype and tuning revisions.
+Apply the behavior checks in `lit workflows show motion-review` to prototypes and tuning revisions too. Carry the review verdict and pass count forward.

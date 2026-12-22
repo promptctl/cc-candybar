@@ -11,20 +11,6 @@ export function failure(message: string, cause: unknown): MotionError {
   return new MotionError(detail, { cause });
 }
 
-// [LAW:types-are-the-program] Only a successfully initialized device can
-// supply the renderer behind this public handle.
-export const deviceBrand = Symbol("motion device");
-export interface Device {
-  readonly [deviceBrand]: true;
-  readonly canvas: HTMLCanvasElement;
-  dispose(): void;
-}
-
-export type Report = { readonly root: HTMLElement } & (
-  | { kind: "fault"; revision: number | null; error: MotionError }
-  | { kind: "skipped"; revision: number; reason: string; error?: MotionError }
-);
-
 /** Time is finite, monotonic and measured in milliseconds. As with the
  * browser, requestAnimationFrame schedules a later display turn. */
 export interface Clock {
@@ -134,10 +120,4 @@ export interface View<K> {
 }
 export interface Camera<K> extends View<K> {
   zoom(scale: number): void;
-}
-export interface World<K> extends View<K> {
-  /** Another camera over the same physical history, attached at the top left. */
-  view(root: HTMLElement, scale?: number): Camera<K>;
-  /** Local point in [0,1)² of the fitted control, impulse in N s. */
-  impulse(key: K, point: Vec, impulse: Vec): void;
 }

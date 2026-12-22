@@ -1,8 +1,7 @@
-import { MotionError } from "./contract.js";
+import { MotionError, type Reading, type Stop, type Vec } from "./contract.js";
+import { connect, type Stream } from "./events.js";
 
-interface Material<K> {
-  readonly kind: "material";
-  readonly key: K;
+export interface MaterialProperties {
   readonly density: number;
   readonly cuts: readonly number[];
 }
@@ -12,11 +11,16 @@ interface Material<K> {
 const definition = Symbol("rule");
 export interface Rule<K> {
   readonly [definition]:
-    | Material<K>
-    | { readonly kind: "follow"; readonly key: K };
+    | (MaterialProperties & { readonly kind: "material"; readonly key: K })
+    | { readonly kind: "follow"; readonly key: K }
+    | { readonly kind: "kick"; readonly key: K; readonly source: Stream<Vec> };
 }
 export interface Setup<K> {
-  use(...rules: Array<Rule<K>>): void;
+  use(...rules: Array<Rule<K>>): Stop;
+  select<T>(
+    input: Reading<T>,
+    choose: (value: T) => ReadonlyArray<Rule<K>>,
+  ): Stop;
 }
 
 export function follow<K extends string>(key: K): Rule<K> {
@@ -39,42 +43,46 @@ export function material<K extends string>(
   return { [definition]: { kind: "material", key, density, cuts: [...cuts] } };
 }
 
-export function configure<K extends string>(
-  install: (setup: Setup<K>) => void,
-) {
-  const drives = new Set<K>();
-  const materials = new Map<K, Material<K>>();
-  let open = true;
-  try {
-    install({
-      use(...rules) {
-        if (!open) throw new MotionError("Installation has finished");
-        for (const { [definition]: rule } of rules) {
-          const { key } = rule;
-          if ((rule.kind === "follow" ? drives : materials).has(key))
-            throw new MotionError(`Duplicate ${rule.kind} on ${key}`);
-          if (rule.kind === "follow") drives.add(key);
-          else materials.set(key, rule);
-        }
-      },
-    });
-  } finally {
-    open = false;
-  }
-  return (key: K): Properties => {
-    // A rule may target a later fit. Until a key has a follow rule its
-    // material stays fixed to the host's placement.
-    const substance = materials.get(key);
-    return {
-      follow: drives.has(key),
-      density: substance?.density ?? 1,
-      cuts: substance?.cuts ?? [],
-    };
-  };
+/** One total impulse in N s, distributed by mass across the placement. */
+export function kick<K extends string>(key: K, source: Stream<Vec>): Rule<K> {
+  if (typeof source?.[connect] !== "function")
+    throw new MotionError("Expected a motion event stream");
+  return { [definition]: { kind: "kick", key, source } };
 }
 
-export interface Properties {
-  follow: boolean;
-  density: number;
-  cuts: readonly number[];
+export interface Claims<K> {
+  readonly follows: ReadonlySet<K>;
+  readonly materials: ReadonlyMap<K, MaterialProperties>;
+}
+
+// [LAW:single-enforcer] Check all owners, even for keys awaiting a fit.
+// An impulse contributes alongside any number of other impulses.
+export function resolve<K>(groups: Iterable<ReadonlyArray<Rule<K>>>) {
+  const follows = new Set<K>();
+  const materials = new Map<K, MaterialProperties>();
+  const kicks = new Map<Stream<Vec>, K[]>();
+  for (const rules of groups) {
+    for (const { [definition]: rule } of rules) {
+      const { key } = rule;
+      switch (rule.kind) {
+        case "kick": {
+          const targets = kicks.get(rule.source);
+          if (targets) targets.push(key);
+          else kicks.set(rule.source, [key]);
+          break;
+        }
+        case "follow":
+          if (follows.has(key))
+            throw new MotionError(`Duplicate follow on ${key}`);
+          follows.add(key);
+          break;
+        case "material":
+          if (materials.has(key))
+            throw new MotionError(`Duplicate material on ${key}`);
+          materials.set(key, rule);
+          break;
+      }
+    }
+  }
+  return { follows, materials, kicks };
 }

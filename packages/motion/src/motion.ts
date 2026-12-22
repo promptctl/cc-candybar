@@ -4,15 +4,16 @@ import {
   failure,
   runAll,
   type Camera,
-  type Device,
   type Stop,
-  type World,
 } from "./contract.js";
 import { SharedDevice } from "./device.js";
 import { display } from "./display.js";
 import { Dynamics } from "./dynamics.js";
 import { fitted, type Layout } from "./layout.js";
-import { configure, type Setup } from "./rules.js";
+import type { Setup } from "./rules.js";
+import type { Device, World } from "./browser.js";
+import { groups } from "./groups.js";
+import { timeline } from "./time.js";
 import { Viewport, type Sample } from "./view.js";
 
 // [LAW:types-are-the-program] Only the active fit owns a completed sample.
@@ -31,7 +32,7 @@ export function motion<K extends string>(
   const device = requested;
   const { measure } = device;
   const { root, clock } = layout;
-  const properties = configure(install);
+  const time = timeline(clock.performance);
   const loop = display(clock, draw);
   const views = new Set<Viewport<K>>();
   let session: Session<K> = { state: "pending" };
@@ -58,7 +59,7 @@ export function motion<K extends string>(
   }
 
   function wake() {
-    if (session.state !== "active") return;
+    if (session.state !== "active" || dynamics.suspended) return;
     const loss = device.loss;
     if (loss) {
       stale(loss);
@@ -71,10 +72,18 @@ export function motion<K extends string>(
     }
   }
 
-  function accept(fit: Fit<K>) {
+  function update<T>(change: (now: number) => T) {
     const start = measure.now();
     try {
-      dynamics.fit(fit);
+      return change(time.now());
+    } finally {
+      pendingCostMs += measure.now() - start;
+    }
+  }
+
+  function accept(fit: Fit<K>) {
+    try {
+      update((now) => dynamics.fit(now, fit));
     } catch (cause) {
       // A solver failure can leave partially installed material. A host
       // rejection before installation leaves the previous supports intact.
@@ -82,7 +91,6 @@ export function motion<K extends string>(
       reject(fit.revision, failure("Cannot apply this fit", cause));
       return;
     }
-    pendingCostMs += measure.now() - start;
     session = { state: "active", fit };
     publish((view) => view.pending(fit));
     wake();
@@ -118,9 +126,7 @@ export function motion<K extends string>(
     const id = ++sample;
     let completed: Sample<K>;
     try {
-      const begin = measure.now();
-      const { materials, observation } = dynamics.sample();
-      pendingCostMs += measure.now() - begin;
+      const { materials, observation } = update((now) => dynamics.sample(now));
       completed = {
         fit,
         materials,
@@ -165,9 +171,13 @@ export function motion<K extends string>(
     wake();
   }
 
-  function attach(target: HTMLElement, scale?: number): Camera<K> {
+  function open() {
     if (session.state === "disposed")
       throw new MotionError("Motion world is disposed");
+  }
+
+  function attach(target: HTMLElement, scale?: number): Camera<K> {
+    open();
     device.assertOpen();
     const view = new Viewport<K>(target, device, scale);
     views.add(view);
@@ -203,6 +213,59 @@ export function motion<K extends string>(
     };
   }
 
+  function revision() {
+    switch (session.state) {
+      case "active":
+        return session.fit.revision;
+      case "failed":
+        return session.revision;
+      default:
+        return null;
+    }
+  }
+
+  const behaviors = groups<K>({
+    apply(claims) {
+      open();
+      return update((now) => dynamics.configure(now, claims));
+    },
+    wake,
+    fault(source, error) {
+      device.report({
+        kind: "fault",
+        root,
+        source,
+        revision: revision(),
+        error,
+      });
+    },
+    deliver(source, keys, impulse) {
+      const context = { root, source, revision: revision() };
+      const suspended = session.state !== "active" || dynamics.suspended;
+      // [LAW:no-ambient-temporal-coupling] A source has one world date
+      // even with multiple installed recipients. A report can reenter.
+      try {
+        const missed = suspended
+          ? keys
+          : update((now) => dynamics.push(now, keys, impulse));
+        return () => {
+          if (missed.length < keys.length) wake();
+          for (const key of missed)
+            device.report({
+              ...context,
+              kind: "skipped",
+              reason: suspended
+                ? `Suspended kick on ${key}`
+                : `No moving support for kick on ${key}`,
+            });
+        };
+      } catch (cause) {
+        const error = failure("Cannot deliver motion input", cause);
+        return () => device.report({ ...context, kind: "fault", error });
+      }
+    },
+  });
+
   const release = device.acquire({
     lost: stale,
     restored() {
@@ -219,7 +282,7 @@ export function motion<K extends string>(
     runAll(cleanup.splice(0).reverse());
   }
   try {
-    dynamics = new Dynamics(clock.performance, properties);
+    dynamics = new Dynamics<K>();
     cleanup.push(() => dynamics.dispose());
     main = new Viewport<K>(root, device);
     views.add(main);
@@ -228,14 +291,19 @@ export function motion<K extends string>(
       views.clear();
       runAll(all.map((view) => () => view.dispose()));
     });
+    cleanup.push(behaviors.dispose);
     cleanup.push(
-      bind(layout[fitted], {
-        accept,
-        reject,
-        skipped(revision, reason, error) {
-          device.report({ kind: "skipped", root, revision, reason, error });
+      bind(
+        layout[fitted],
+        {
+          accept,
+          reject,
+          skipped(revision, reason, error) {
+            device.report({ kind: "skipped", root, revision, reason, error });
+          },
         },
-      }),
+        () => install({ use: behaviors.use, select: behaviors.select }),
+      ),
     );
   } catch (cause) {
     dispose();
@@ -244,11 +312,29 @@ export function motion<K extends string>(
   return {
     presentation: main.presentation,
     view: attach,
+    use: behaviors.use,
+    select: behaviors.select,
+    batch(commands) {
+      open();
+      time.batch(commands);
+    },
+    suspend() {
+      open();
+      update((now) => dynamics.pause(now));
+      loop.cancel();
+      let held = true;
+      return () => {
+        if (!held || session.state === "disposed") return;
+        update((now) => dynamics.resume(now));
+        held = false;
+        wake();
+      };
+    },
     impulse(key, point, impulse) {
       active();
-      const start = measure.now();
-      dynamics.kick(key, point, impulse);
-      pendingCostMs += measure.now() - start;
+      if (dynamics.suspended)
+        throw new MotionError("Motion world is suspended");
+      update((now) => dynamics.kick(now, key, point, impulse));
       wake();
     },
     retry,

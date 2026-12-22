@@ -34,6 +34,8 @@ function installConsumer(site: string) {
   const example = readme.split("## Move an existing job button\n")[1]!;
   const block = (language: string) => example.split("```" + language + "\n")[1]!.split("```")[0]!;
   writeFileSync(path.join(site, "jobs.tsx"), block("tsx"));
+  const feed = example.split("## Connect live inputs\n")[1]!.split("```ts\n")[1]!.split("```")[0]!;
+  writeFileSync(path.join(site, "feed.ts"), feed);
   writeFileSync(path.join(site, "example.ts"), block("ts") + `
     import { createElement, StrictMode } from "react";
     import { createRoot } from "react-dom/client";
@@ -59,6 +61,9 @@ function installConsumer(site: string) {
     // @ts-expect-error Prepared material comes from a layout adapter.
     const unsupported: Layout<"job"> = { root:document.body, clock: window, commits: signal({state:"pending"}) };
     export * as api from "@promptctl/motion";
+    export { jobFeed } from "./feed";
+    export { observe } from "@promptctl/motion/mobx";
+    export { observable, runInAction } from "mobx";
     export { RichText, FlexStrip, ColorDepth, SEPARATOR_STYLES, DEFAULT_TERMINAL_THEME } from "@promptctl/rich-js";
   `);
   run("node_modules/.bin/tsc", "--strict", "--noEmit", "--target", "es2022",

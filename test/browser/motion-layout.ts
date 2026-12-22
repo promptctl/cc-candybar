@@ -14,6 +14,9 @@ declare const caller: Pick<
   "RichText" | "FlexStrip" | "ColorDepth" | "SEPARATOR_STYLES" | "DEFAULT_TERMINAL_THEME"
 > & {
   api: typeof import("../../packages/motion/src/index");
+  observe: typeof import("../../packages/motion/src/mobx").observe;
+  observable: typeof import("mobx").observable;
+  runInAction: typeof import("mobx").runInAction;
   panel(
     root: HTMLElement,
     device: Device,
@@ -294,12 +297,16 @@ async function bindingChanges(device: Device) {
   button.textContent = "Send";
   other.textContent = "Inspect";
   const actions: string[] = [];
-  button.onclick = () => actions.push(button.textContent!);
   const clock = handClock(0);
   const layout = api.elements<string>(root, clock.clock);
   const world = motion(layout, device, (w) => w.use(follow("send"), follow("inspect")));
-  const generation = signal(1);
-  const unbind = layout.bind("send", button, generation);
+  const action = caller.observable({ name: "Send", generation: 1 });
+  function change(name: string) {
+    action.name = name;
+    action.generation++;
+  }
+  button.onclick = () => actions.push(action.name + " " + button.textContent);
+  const unbind = layout.bind("send", button, caller.observe(() => action.generation));
   layout.bind("inspect", other);
   layout.commit("controls");
   clock.turn(0);
@@ -311,13 +318,19 @@ async function bindingChanges(device: Device) {
   check(!clock.pending() && frame(world) === idle, "An identical parent render woke a sleeping world");
   const at = centre(button);
   await mouse({ type: "mousePressed", ...at, button: "left", buttons: 1 });
-  generation.set(2);
-  generation.set(3);
+  caller.runInAction(() => {
+    change("Inspect");
+    change("Send");
+  });
   clock.turn(0);
   await mouse({ type: "mouseReleased", ...at, button: "left", buttons: 0 });
   check(!actions.length, "A new generation inherited a press");
-  await click(at);
-  check(actions.join() === "Send", "The new generation could not receive a fresh press");
+  await mouse({ type: "mousePressed", ...at, button: "left", buttons: 1 });
+  button.textContent = "Mail";
+  layout.commit("controls");
+  clock.turn(0);
+  await mouse({ type: "mouseReleased", ...at, button: "left", buttons: 0 });
+  check(actions.join() === "Send Mail", "Label-only replacement lost a press or activated stale content");
   await nextFrame();
   clock.turn(0);
   const focused = frame(world);
@@ -356,7 +369,7 @@ async function bindingChanges(device: Device) {
   clock.turn(0);
   check(part(world, "send").status === "retiring", "Removing a ref left a live button");
   const revision = frame(world).revision;
-  generation.set(4);
+  caller.runInAction(() => change("Inspect"));
   clock.turn(0);
   check(frame(world).revision === revision, "A removed control still observes actions");
   world.dispose();

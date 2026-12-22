@@ -227,6 +227,9 @@ importers:
       '@types/three':
         specifier: 0.187.0
         version: 0.187.0
+      mobx:
+        specifier: ^7.0.6
+        version: 7.0.6
       typescript:
         specifier: ^5.0.0
         version: 5.9.3

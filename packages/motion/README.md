@@ -55,9 +55,37 @@ export function mount(root: HTMLElement, button: HTMLButtonElement, device: Devi
 
 Create one device with `const device = await graphics()`. Call `mount(root, button, device)` for each parent and button. Call `update("Build 42", 96, 1)` when a layout moves the control. The new reading appears on the moving material. The action resolver receives zero-based row and column coordinates in the fitted strip. Advance the generation whenever the action changes meaning. A press must end on the same piece and fitted cell with the same action generation. A generation cannot go backwards within a binding, even after a failed fit. Pass a null action for a display-only cell. Keep the same selection to retain motion on a refit. Change it to start a fresh drawing, or publish a null selection to retire the control. Each commit is an immutable value with a strictly increasing revision, including failures. A pending host commit keeps the last accepted fit live. Once a new fit is accepted, its presentation is pending and exposes the previous frame until the new drawing and its hit regions are ready together. Call the returned `dispose()` on unmount. Close the shared device with `device.dispose()` when finished.
 
-For two independently moving halves, import `material` and use `w.use(follow("job"), material("job", { density: 1, cuts: [0.5] }))`. Each cut is a fraction across the entire fitted inscription. `world.impulse("job", [0.75, 0.25], [0.001, -0.001])` strikes the upper half of the right piece. The point is relative to the uncut control, from zero inclusive to one exclusive. Rules can target keys that appear in a later fit. Material without `follow` stays fixed at its fitted location. The default sheet is uncut with density 1 kg/m². Impulse is in N·s and 1,000 CSS pixels represent a metre. Positive Y points down. Angles increase clockwise.
+For two independently moving halves, import `material` and use `w.use(follow("job"), material("job", { density: 1, cuts: [0.5] }))`. Each cut is a fraction across the entire fitted inscription. `world.impulse("job", [0.75, 0.25], [0.001, -0.001])` strikes the upper half of the right piece. The point is relative to the uncut control, from zero inclusive to one exclusive. Rules can target keys that appear in a later fit. Material admitted without `follow` starts fixed at its fitted location. The default sheet is uncut with density 1 kg/m². Impulse is in N·s and 1,000 CSS pixels represent a metre. Positive Y points down. Angles increase clockwise.
 
 The RichJS adapter accepts multiple keyed controls and rows, with opaque monospace text, colour, bold, italic and reverse video. It divides Powerline arrows and plain separators between their owners without adding an action. Use explicit foreground and background colours or pass the host’s `terminal` colours in the commit. An unsupported style or separator produces a failed presentation and reveals the original controls. Correct it with a newer revision. Check `world.presentation.get()` or subscribe to changes. A stale presentation restores the original button for pointer and keyboard input. Its `previous` field keeps the last committed observation. Context restoration redraws automatically. Use `world.retry()` after resolving a drawing fault, including a container that temporarily had no area. Both adapters use `displayClock(window)` by default. It follows visibility changes and uses a timer when a hidden document owns a visible panel. Pass a custom frame clock as the third argument to `rich` or second to `elements`. Frame timings measure CPU work for simulation since the previous sample, WebGL submission and canvas copy. They do not measure elapsed GPU work or display latency.
+
+## Connect live inputs
+
+Each job completion can nudge a button, even if several jobs finish in a single update. Use `events` for occurrences and `signal` for a current value. A MobX 7 application can supply the same reading using `observe` from `@promptctl/motion/mobx`. Here the job button already follows its layout. Share one feed across any number of fits.
+
+```ts
+import { events, kick, type Vec, type World } from "@promptctl/motion";
+import { observe } from "@promptctl/motion/mobx";
+
+export function jobFeed(settings: { notify: boolean }) {
+  const finished = events<Vec>();
+  const notify = observe(() => settings.notify);
+  return {
+    connect(world: World<"job">) {
+      return world.select(notify, on => on ? [kick("job", finished)] : []);
+    },
+    complete() { finished.emit([0.001, 0]); },
+  };
+}
+```
+
+Pass an observable settings object. Keep the stop returned by `feed.connect(world)` to disconnect early. With plain inputs, replace the selector with `signal(true)` and call `notify.set(false)` to stop future nudges. The same effect is available without a switch through `world.use(kick("job", finished))`. Every `use` and `select` owns just its group. Stops are idempotent. Disposing the world releases them all. A failed replacement reports the source through the device and keeps the previous group.
+
+Use `observe(() => store.generation)` with `elements.bind` when a button changes meaning. Increment that counter on every semantic change. Switching Send to Inspect and back in one MobX action cancels a held press even if the user only sees Send. For RichJS, capture that counter alongside the label when building the commit. Read live state on activation.
+
+Each kick supplies one total impulse, shared among the moving pieces by mass. The stream delivers to current fits before notifying public listeners. A fitted control starts fixed unless it has a drive. Removing `follow` releases the moving material under gravity. Reinstall it to return toward the latest layout target. Density and cuts stay with existing matter through resize. Change them on a fresh admission. One material and one drive can claim a key, even before fitting. Several kicks can contribute.
+
+`world.batch(() => { feed.complete(); feed.complete(); })` dates both events at one instant in that world. Another world uses its own clock. The solver admits up to 100 ms after a stall. Call `const resume = world.suspend()` to pause explicitly, then `resume()` when the view returns. The last resume releases the pause. Kicks during a pause or without an available moving target are reported as skipped. They never replay. A frame reports cumulative `simulatedSeconds` and `omittedSeconds` for motion. Sleeping creates no simulation debt.
 
 ## Refit a strip and inspect it at a second scale
 

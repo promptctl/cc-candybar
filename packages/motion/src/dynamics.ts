@@ -1,12 +1,12 @@
 import {
   ColliderDesc,
   RigidBodyDesc,
+  RigidBodyType,
   World as Solver,
   type RigidBody,
 } from "@dimforge/rapier2d-compat";
 import {
   MotionError,
-  type Clock,
   type MemberState,
   type Piece,
   type Vec,
@@ -14,7 +14,12 @@ import {
 import type { Fit } from "./admission.js";
 import { pixelsPerMetre, type Bounds, type Sheet } from "./layout.js";
 import { contains, cut, refit, type Cut } from "./geometry.js";
-import type { Properties } from "./rules.js";
+import type { Claims, MaterialProperties } from "./rules.js";
+
+function checkImpulse(impulse: Vec) {
+  if (!Number.isFinite(impulse[0]) || !Number.isFinite(impulse[1]))
+    throw new MotionError("Expected a finite impulse");
+}
 
 const gravity = 9.81;
 const frequency = 19; // angular frequency in rad/s
@@ -60,15 +65,11 @@ class Portion {
     private readonly density: number,
     follow: boolean,
   ) {
-    const desc = follow
-      ? RigidBodyDesc.dynamic()
-          .setCanSleep(false)
-          .setLinearDamping(damping)
-          .setAngularDamping(damping)
-      : RigidBodyDesc.fixed();
-    this.body = solver.createRigidBody(desc);
+    const desc = follow ? RigidBodyDesc.dynamic() : RigidBodyDesc.fixed();
+    this.body = solver.createRigidBody(desc.setCanSleep(false));
     try {
       this.geometry(bounds, shape);
+      this.follow(follow);
       this.target(bounds);
       this.seat();
     } catch (error) {
@@ -168,10 +169,29 @@ class Portion {
     else this.seat();
   }
 
-  release() {
-    this.body.resetForces(false);
-    this.body.resetTorques(false);
-    if (this.dynamic) this.body.wakeUp();
+  // [LAW:domain-language] The damping belongs to the drive. A released
+  // body keeps its linear and angular momentum, even while still bound.
+  follow(enabled: boolean) {
+    const { body } = this;
+    if (!this.dynamic) {
+      if (!enabled) return;
+      body.setBodyType(RigidBodyType.Dynamic, true);
+      body.recomputeMassPropertiesFromColliders();
+    }
+    body.resetForces(false);
+    body.resetTorques(false);
+    body.setLinearDamping(enabled ? damping : 0);
+    body.setAngularDamping(enabled ? damping : 0);
+    body.wakeUp();
+  }
+
+  get mass() {
+    return this.body.mass();
+  }
+
+  push([x, y]: Vec, totalMass: number) {
+    const share = this.mass / totalMass;
+    this.body.applyImpulse({ x: x * share, y: y * share }, true);
   }
 
   covers(point: Vec) {
@@ -263,7 +283,10 @@ class Portion {
 
 // [LAW:types-are-the-program] A key can precede its first measurement.
 // Only measured material can coast. Only the coasting state has a deadline.
+const defaultMaterial: MaterialProperties = { density: 1, cuts: [] };
+
 interface Material {
+  readonly properties: MaterialProperties;
   readonly sheet: Sheet;
   readonly portions: Portion[];
 }
@@ -286,10 +309,58 @@ export class Dynamics<K> {
   private simulated = 0;
   private omitted = 0;
 
-  constructor(
-    private readonly time: Clock["performance"],
-    private readonly properties: (key: K) => Properties,
-  ) {}
+  private claims: Claims<K> = { follows: new Set(), materials: new Map() };
+  private pauses = 0;
+
+  get suspended() {
+    return this.pauses > 0;
+  }
+
+  pause(now: number) {
+    this.advance(now);
+    this.pauses++;
+  }
+
+  resume(now: number) {
+    this.advance(now);
+    this.pauses--;
+  }
+
+  configure(now: number, next: Claims<K>) {
+    const changed: Array<[Portion, boolean]> = [];
+    for (const [key, entry] of this.entries) {
+      if (
+        entry.status === "unmeasured" ||
+        (entry.status === "retiring" && entry.expires <= now)
+      )
+        continue;
+      // [LAW:one-source-of-truth] Material belongs to the admitted support
+      // through refits and reclaim. A rule cannot silently recut it.
+      const { cuts, density } = entry.properties;
+      const proposal = next.materials.get(key);
+      if (
+        proposal &&
+        (proposal.density !== density ||
+          proposal.cuts.length !== cuts.length ||
+          proposal.cuts.some((cut, i) => cut !== cuts[i]))
+      ) {
+        throw new MotionError(`Cannot redefine live material on ${key}`);
+      }
+      const follow = next.follows.has(key);
+      if (
+        entry.status !== "retiring" &&
+        follow !== this.claims.follows.has(key)
+      )
+        for (const p of entry.portions) changed.push([p, follow]);
+    }
+    if (changed.length) {
+      this.advance(now);
+      this.beforeChange();
+      for (const [p, enabled] of changed) p.follow(enabled);
+    }
+    this.claims = next;
+    return changed.length > 0;
+  }
 
   get moving() {
     for (const entry of this.entries.values())
@@ -300,14 +371,11 @@ export class Dynamics<K> {
 
   // [LAW:no-ambient-temporal-coupling] Each input advances the old forces to
   // the host's current tick before the solver changes its material or goal.
-  private advance() {
-    const nowMs = this.time.now();
-    if (!Number.isFinite(nowMs) || nowMs < this.lastMs)
-      throw new MotionError("The motion clock must be finite and monotonic");
+  private advance(nowMs: number) {
     const elapsed = (nowMs - this.lastMs) / 1000;
     this.lastMs = nowMs;
     if (this.moving) {
-      const admitted = Math.min(elapsed, maxElapsed);
+      const admitted = this.suspended ? 0 : Math.min(elapsed, maxElapsed);
       this.omitted += elapsed - admitted;
       this.remainder += admitted;
       while (this.remainder + tickPrecision >= this.untilTick) {
@@ -329,19 +397,21 @@ export class Dynamics<K> {
     }
   }
 
-  // [LAW:single-enforcer] Only attached portions have a layout drive.
-  // The same set participates on either side of the solver step.
-  private forAttached(visit: (p: Portion) => void) {
-    for (const entry of this.entries.values())
-      if (entry.status === "fitted" || entry.status === "clipped")
+  // [LAW:single-enforcer] Only current claims on attached portions supply
+  // a drive or seat a body. A released body remains in the same solver.
+  private driven(visit: (p: Portion) => void) {
+    for (const key of this.claims.follows) {
+      const entry = this.entries.get(key);
+      if (entry?.status === "fitted" || entry?.status === "clipped")
         for (const p of entry.portions) visit(p);
+    }
   }
 
   private step(seconds: number) {
-    this.forAttached((body) => body.drive());
+    this.driven((body) => body.drive());
     this.solver.timestep = seconds;
     this.solver.step();
-    this.forAttached((body) => body.settle());
+    this.driven((body) => body.settle());
     this.simulated += seconds;
   }
 
@@ -364,7 +434,8 @@ export class Dynamics<K> {
   }
 
   private install(key: K, material: Material) {
-    const { cuts, density, follow } = this.properties(key);
+    const { cuts, density } = material.properties;
+    const follow = this.claims.follows.has(key);
     for (const part of cut(material.sheet, cuts))
       material.portions.push(
         new Portion(this.solver, material.sheet, part, density, follow),
@@ -373,8 +444,8 @@ export class Dynamics<K> {
 
   // [LAW:no-ambient-temporal-coupling] Build the next set before changing
   // any forces. Split once at a physical change, never for the ink alone.
-  fit(fit: Fit<K>) {
-    this.advance();
+  fit(now: number, fit: Fit<K>) {
+    this.advance(now);
     if (fit.kind !== "refit") {
       this.beforeChange();
       this.discard();
@@ -390,7 +461,7 @@ export class Dynamics<K> {
         next.set(key, prior);
         continue;
       }
-      const { sheet, portions } = prior;
+      const { sheet, portions, properties } = prior;
       if (!portions.some((p) => p.dynamic)) {
         changes.push(() => portions.forEach((p) => p.retire()));
         continue;
@@ -400,9 +471,10 @@ export class Dynamics<K> {
         from: prior.status,
         expires: this.lastMs + reclaimMs,
         sheet,
+        properties,
         portions,
       });
-      changes.push(() => portions.forEach((p) => p.release()));
+      changes.push(() => portions.forEach((p) => p.follow(false)));
     }
     for (const [key, member] of fit.members) {
       const prior = this.entries.get(key);
@@ -413,6 +485,7 @@ export class Dynamics<K> {
           const added: Attached = {
             status: "fitted",
             sheet: member.sheet,
+            properties: this.claims.materials.get(key) ?? defaultMaterial,
             portions: [],
           };
           next.set(key, added);
@@ -422,15 +495,24 @@ export class Dynamics<K> {
       }
       const sheet = member.status === "fitted" ? member.sheet : prior.sheet;
       const { portions } = prior;
-      next.set(key, { status: member.status, sheet, portions });
+      next.set(key, {
+        status: member.status,
+        sheet,
+        portions,
+        properties: prior.properties,
+      });
       const delta = refit(prior.sheet, sheet);
       if (delta === "ink" && prior.status !== "retiring") continue;
       changes.push(() => {
         if (delta === "shape") {
-          const shapes = cut(sheet, this.properties(key).cuts);
+          const shapes = cut(sheet, prior.properties.cuts);
           portions.forEach((p, i) => p.reshape(sheet, shapes[i]!));
         }
-        for (const p of portions) p.retarget(sheet);
+        for (const p of portions) {
+          if (prior.status === "retiring")
+            p.follow(this.claims.follows.has(key));
+          p.retarget(sheet);
+        }
       });
     }
     if (changes.length) this.beforeChange();
@@ -440,7 +522,34 @@ export class Dynamics<K> {
     for (const change of changes) change();
   }
 
-  kick(key: K, [u, v]: Vec, impulse: Vec) {
+  // [LAW:one-source-of-truth] A broadcast carries one impulse per rule.
+  // Sharing by mass keeps its effect independent of cuts and avoids
+  // inventing a contact point in a gap between portions.
+  push(now: number, keys: readonly K[], impulse: Vec) {
+    checkImpulse(impulse);
+    const skipped: K[] = [];
+    let applied = false;
+    for (const key of keys) {
+      const entry = this.entries.get(key);
+      if (
+        !(entry?.status === "fitted" || entry?.status === "clipped") ||
+        !entry.portions[0]!.dynamic
+      ) {
+        skipped.push(key);
+        continue;
+      }
+      if (!applied) {
+        this.advance(now);
+        this.beforeChange();
+        applied = true;
+      }
+      const mass = entry.portions.reduce((sum, p) => sum + p.mass, 0);
+      for (const p of entry.portions) p.push(impulse, mass);
+    }
+    return skipped;
+  }
+
+  kick(now: number, key: K, [u, v]: Vec, impulse: Vec) {
     const support = this.entries.get(key);
     if (support?.status !== "fitted")
       throw new MotionError(`No fitted control named ${key}`);
@@ -452,20 +561,19 @@ export class Dynamics<K> {
       throw new MotionError(
         "Expected a material point within [0,1) on both axes",
       );
-    if (!impulse.every(Number.isFinite))
-      throw new MotionError("Expected a finite impulse");
+    checkImpulse(impulse);
     // A later piece has greater depth when two faces share a cut edge.
     const body = support.portions.findLast((p) => p.covers(point));
     if (!body) throw new MotionError("The impulse missed the fitted material");
     if (!body.dynamic)
       throw new MotionError("An impulse requires moving material");
-    this.advance();
+    this.advance(now);
     this.beforeChange();
     body.impulse(point, impulse);
   }
 
-  sample() {
-    this.advance();
+  sample(now: number) {
+    this.advance(now);
     const pieces: Array<Piece<K>> = [];
     const materials: Array<MaterialSample<K>> = [];
     const members: Array<MemberState<K>> = [];
