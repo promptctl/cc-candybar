@@ -45,12 +45,13 @@ test("the deploy's LANDSCAPE_DIR is the live bar's link to the explorer, and a p
     expect(() => buildSite([out], { LANDSCAPE_DIR: bad })).toThrow(/LANDSCAPE_DIR must be folders/);
 });
 
-test("each Qwen choice loads its WebLLM model and streams clean tool names and HTML", async () => {
+test("the bundled Qwen worker uses registered model IDs and streams tools and HTML with a fake engine", async () => {
   const out = testDir("ccb-qwen-");
   buildSite([out]);
-  expect(qwenModels.map(model => model.name)).toEqual(["Qwen3.5 0.8B", "Qwen3.5 2B", "Qwen3.5 4B"]);
-  // [LAW:behavior-not-structure] Keep the shipped worker and check the real
-  // registry. Only GPU inference is replaced in this temporary build.
+  expect(qwenModels[0].name).toBe("Qwen3.5 9B");
+  expect(qwenModels.map((model) => model.size)).toEqual(expect.arrayContaining(["4B", "2B", "0.8B"]));
+  // [LAW:effects-at-boundaries] Use the real model catalog as data. The
+  // worker in this build can only import the fake engine below.
   const runtime = path.join(out, "web-llm.js");
   fs.renameSync(runtime, path.join(out, "registry.js"));
   fs.writeFileSync(runtime, `

@@ -104,7 +104,7 @@ export class Service {
     this.probes = 0;
     this.failures = 0;
     this.status = 0;
-    /** @type {string[]} */
+    /** @type {{ line: string, count: number }[]} */
     this.access = [];
     if (this.state === "running") this.get(health);
   }
@@ -118,12 +118,17 @@ export class Service {
       this.probes++;
       if (response.status !== 200) this.failures++;
     }
-    this.access = [...this.access.slice(-11), "GET " + location.split("#", 1)[0] + " → " + response.status];
+    // A long model response can span many polls. Preserve the request
+    // that prompted the investigation while still counting every probe.
+    const line = "GET " + location.split("#", 1)[0] + " → " + response.status;
+    const last = this.access.at(-1);
+    if (last?.line === line) last.count++;
+    else this.access = [...this.access.slice(-11), { line, count: 1 }];
     return response;
   }
 
   recent() {
-    return this.access.join("\n") || "No requests yet.";
+    return this.access.map(({ line, count }) => count === 1 ? line : line + " × " + count).join("\n") || "No requests yet.";
   }
 
   endpoints() {
