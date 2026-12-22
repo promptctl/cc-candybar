@@ -17,7 +17,7 @@ import { three as createDevice } from "./device.js";
 import type { Device, Report } from "./contract.js";
 
 export type { Device };
-// [LAW:one-way-deps] Keep the concrete renderer out of the emitted public
+// [LAW:decomposition] Keep the concrete renderer out of the emitted public
 // declarations. Consumers do not need Three.js declarations to use motion.
 export const three: (report: (event: Report) => void) => Promise<Device> =
   createDevice;

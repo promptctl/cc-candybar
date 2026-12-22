@@ -5,7 +5,7 @@ import {
   World as Solver,
   type RigidBody,
 } from "@dimforge/rapier2d-compat";
-import { MotionError, type Piece, type Vec } from "./contract.js";
+import { MotionError, type Clock, type Piece, type Vec } from "./contract.js";
 import { pixelsPerMetre, type Bounds } from "./layout.js";
 import type { Properties } from "./rules.js";
 
@@ -190,11 +190,16 @@ export class Dynamics<K> {
   private simulated = 0;
   private omitted = 0;
 
+  constructor(private readonly time: Clock["performance"]) {}
+
   get moving() {
     return this.bodies.some((body) => body.moving);
   }
 
-  advance(nowMs: number) {
+  // [LAW:no-ambient-temporal-coupling] Each input advances the old forces to
+  // the host's current tick before the solver changes its material or goal.
+  private advance() {
+    const nowMs = this.time.now();
     if (!Number.isFinite(nowMs) || nowMs < this.lastMs)
       throw new MotionError("The motion clock must be finite and monotonic");
     const elapsed = (nowMs - this.lastMs) / 1000;
@@ -228,11 +233,18 @@ export class Dynamics<K> {
     this.remainder = 0;
   }
 
-  retire() {
+  // A rejected fit must also be removable if the clock itself failed.
+  discard() {
     for (const body of this.bodies) body.retire(this.solver);
     this.bodies = [];
     this.remainder = 0;
     this.untilTick = dt;
+  }
+
+  retire() {
+    this.advance();
+    this.beforeChange();
+    this.discard();
   }
 
   install(bounds: Bounds, spec: Properties) {
@@ -245,6 +257,7 @@ export class Dynamics<K> {
   }
 
   refit(bounds: Bounds) {
+    this.advance();
     for (const body of this.bodies) {
       const changed = body.change(bounds);
       if (changed) {
@@ -254,7 +267,7 @@ export class Dynamics<K> {
     }
   }
 
-  kick(at: Vec, impulse: Vec, nowMs: number) {
+  kick(at: Vec, impulse: Vec) {
     const body = this.bodies.find(
       ({ interval: [a, b] }) => a <= at[0] && at[0] < b,
     );
@@ -266,12 +279,13 @@ export class Dynamics<K> {
       throw new MotionError(
         "Expected a point on a moving control and a finite impulse",
       );
-    this.advance(nowMs);
+    this.advance();
     this.beforeChange();
     body.impulse(at, impulse);
   }
 
   sample(key: K | null) {
+    this.advance();
     return {
       pieces: key === null ? [] : this.bodies.map((body) => body.sample(key)),
       simulatedSeconds: this.simulated,

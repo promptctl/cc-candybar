@@ -9,7 +9,7 @@ import * as nodeModule from "node:module";
 import * as nodeProcess from "node:process";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { BROWSER_APP_FILES, APP_FILES, APP_JAVASCRIPT, APP_TYPESCRIPT, CODE_GLOB, coverageOf, isApplicationZone, mayImport, mayLoadRendererModule, NO_ZONE, packageZoneOf, TEST_ROOTS, withoutExtension, TS_GLOB, ZONE_IMPORTS, zoneOf } from "./scripts/import-zones.mjs";
+import { BROWSER_APP_FILES, APP_FILES, APP_JAVASCRIPT, APP_TYPESCRIPT, CODE_GLOB, coverageOf, isApplicationZone, isBrowserApp, mayImport, mayLoadRendererModule, NO_ZONE, packageZoneOf, TEST_ROOTS, withoutExtension, TS_GLOB, ZONE_IMPORTS, zoneOf } from "./scripts/import-zones.mjs";
 
 // [LAW:single-enforcer] (kz8.2) src/proc/spawner.ts is the only file allowed to
 // import node:child_process directly. Every other spawn site routes through a
@@ -455,7 +455,7 @@ const importDirection = {
           message: `${fromZone} ${from} imports ${to.zone} ${to.name}. ${REFUSAL[to.zone]} [LAW:one-way-deps]`,
         });
       }
-      if ((fromZone === "window-app" || fromZone === "motion") && to.kind === "package" && nodeModule.isBuiltin(source))
+      if (isBrowserApp(from) && to.kind === "package" && nodeModule.isBuiltin(source))
         context.report({ node, message: `The ${fromZone === "motion" ? "motion package" : "WebKit page"} cannot import Node builtin ${source}. [LAW:one-way-deps]` });
       if (!rendering || typeOnly(node)) return;
       if (

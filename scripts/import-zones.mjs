@@ -133,6 +133,7 @@ const JS_EXTENSION = new RegExp(`\\.(?:${JS_EXTENSIONS.join("|")})$`);
 export const isJavaScript = (file) => JS_EXTENSION.test(file);
 const WEB_DECLARATION = new RegExp(`\\.d\\.(?:${DECLARATION_EXTENSIONS.join("|")})$`);
 const browserApp = [MOTION_ROOT, PANEL_ROOT];
+export const isBrowserApp = file => browserApp.some(root => file.startsWith(root));
 export const BROWSER_APP_FILES = browserApp.map(root => root + CODE_GLOB);
 export const BROWSER_FILES = [
   ...BROWSER_APP_FILES,
@@ -176,7 +177,7 @@ export const coverageOf = (file) =>
   table.find(({row}) => row.endsWith("/") ? file.startsWith(row) : file === row);
 
 export function environmentOf(file, zone) {
-  if (browserApp.some(root => file.startsWith(root)) || file.startsWith(SITE_UI) || file.startsWith("test/browser/") ||
+  if (isBrowserApp(file) || file.startsWith(SITE_UI) || file.startsWith("test/browser/") ||
       (file.startsWith(BAR_WEB_ROOT) && (isJavaScript(file) || WEB_DECLARATION.test(file))))
     return "browser";
   return zone === "test" ? "jest" : "node";

@@ -41,7 +41,7 @@ export class SharedDevice implements Device {
     try {
       this.sink(event);
     } catch (cause) {
-      // [LAW:effects-at-boundaries] A broken host reporter cannot reject an
+      // [LAW:composability] A broken host reporter cannot reject an
       // accepted fit. Surface its exception through the browser instead.
       globalThis.reportError(cause);
     }

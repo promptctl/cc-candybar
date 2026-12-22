@@ -1,11 +1,16 @@
 import { MotionError, failure, runAll, type Reading } from "./contract.js";
 import type { LayoutCommit, Placement } from "./layout.js";
 
+interface Binding<K> {
+  readonly key: K;
+  readonly selection: string;
+}
+
 export type Fit<K> =
   | { kind: "retired"; revision: number }
   | {
       kind: "placed";
-      selection: string;
+      binding: Binding<K>;
       revision: number;
       placement: Placement<K>;
     };
@@ -27,8 +32,7 @@ export function bind<K>(
   let closed = false;
   // [LAW:one-source-of-truth] A failed revision withdraws the image, but
   // the binding only ends on retirement or a different selection/key.
-  let binding: { key: K; selection: string; generation: number | null } | null =
-    null;
+  let last: { binding: Binding<K>; generation: number | null } | null = null;
   function admit(commit: LayoutCommit<K>) {
     if (closed || commit.state === "pending") return;
     const { revision } = commit;
@@ -46,7 +50,7 @@ export function bind<K>(
       return;
     }
     if (commit.state === "retired") {
-      binding = null;
+      last = null;
       receiver.accept({ kind: "retired", revision });
       return;
     }
@@ -66,10 +70,11 @@ export function bind<K>(
       return;
     }
     const { key, generation } = placement;
-    const floor =
-      binding && binding.selection === selection && binding.key === key
-        ? binding.generation
+    const same =
+      last && last.binding.selection === selection && last.binding.key === key
+        ? last
         : null;
+    const floor = same?.generation ?? null;
     if (generation !== null && floor !== null && generation < floor) {
       receiver.reject(
         revision,
@@ -77,8 +82,9 @@ export function bind<K>(
       );
       return;
     }
-    binding = { key, selection, generation: generation ?? floor };
-    receiver.accept({ kind: "placed", revision, selection, placement });
+    const binding = same?.binding ?? { key, selection };
+    last = { binding, generation: generation ?? floor };
+    receiver.accept({ kind: "placed", revision, binding, placement });
   }
 
   const stop = commits.subscribe(() => {
@@ -87,7 +93,8 @@ export function bind<K>(
     try {
       commit = commits.get();
     } catch (cause) {
-      receiver.reject(null, failure("Cannot read host fit", cause));
+      if (!closed)
+        receiver.reject(null, failure("Cannot read host fit", cause));
       return;
     }
     admit(commit);

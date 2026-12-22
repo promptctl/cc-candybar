@@ -25,6 +25,8 @@ export type Report = { readonly root: HTMLElement } & (
   | { kind: "skipped"; revision: number; reason: string; error?: MotionError }
 );
 
+/** Time is finite, monotonic and measured in milliseconds. As with the
+ * browser, requestAnimationFrame schedules a later display turn. */
 export interface Clock {
   readonly performance: { now(): number };
   requestAnimationFrame(callback: () => void): number;

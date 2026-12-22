@@ -39,7 +39,8 @@ export class Surface<K> {
     canvas.setAttribute("aria-hidden", "true");
     canvas.setAttribute("data-motion-view", "");
     canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
-    canvas.hidden = true;
+    // Host styles such as canvas { display:block } override [hidden].
+    canvas.style.display = "none";
     canvas.addEventListener("pointerdown", this.down);
     canvas.addEventListener("pointerup", this.up);
     canvas.addEventListener("lostpointercapture", this.cancel);
@@ -113,7 +114,7 @@ export class Surface<K> {
   hide() {
     this.withdraw();
     this.cancelPress();
-    this.output.canvas.hidden = true;
+    this.output.canvas.style.display = "none";
     this.root.removeAttribute("data-motion-presented");
   }
 
@@ -132,12 +133,12 @@ export class Surface<K> {
     const w = Math.round(width * scale),
       h = Math.round(height * scale);
     if (!w || !h) throw new MotionError("The presentation surface has no area");
-    this.device.viewport(w, h);
     if (
       placement.ink.width > renderer.capabilities.maxTextureSize ||
       placement.ink.height > renderer.capabilities.maxTextureSize
     )
       throw new MotionError("The requested surface exceeds the device limits");
+    this.device.viewport(w, h);
     if (this.drawing?.count !== pieces.length) {
       const next = new Drawing<K>(placement.ink, pieces.length);
       this.drawing?.dispose();
@@ -160,7 +161,7 @@ export class Surface<K> {
     this.output.globalCompositeOperation = "copy";
     this.output.drawImage(source, 0, 0, w, h, 0, 0, w, h);
     this.accepted = sample;
-    canvas.hidden = false;
+    canvas.style.display = "block";
     this.root.setAttribute("data-motion-presented", "");
   }
 

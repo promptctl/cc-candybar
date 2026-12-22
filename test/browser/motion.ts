@@ -151,6 +151,29 @@ function interruptStep(root: HTMLElement, device: Device) {
   world.dispose();
 }
 
+function refitBeforePaint(root: HTMLElement, device: Device) {
+  // Advance the host's time without delivering a display callback.
+  const display = handClock(0);
+  let now = 0;
+  const clock = { ...display.clock, performance: { now: () => now } };
+  const commits = signal<Job>(reading(1, () => {}));
+  const world = motion(rich(root, commits, clock), device, w =>
+    w.use(follow("job"), material("job", {density: 1, cuts: [0.5]})));
+  display.turn(0);
+  const initial = frame(world).pieces;
+  world.impulse("job", [0.75, 0.5], [0.001, 0]);
+  now = 50;
+  commits.set(reading(2, () => {}, {x: 160}));
+  display.turn(0);
+  const moved = frame(world).pieces;
+  check(moved[0]!.centre[0] === initial[0]!.centre[0] && moved[1]!.centre[0] > initial[1]!.centre[0],
+    "A new target took effect before its refit, or the earlier impulse was lost");
+  now = 80;
+  display.turn(0);
+  check(frame(world).pieces[0]!.centre[0] > moved[0]!.centre[0], "The new target never took effect");
+  world.dispose();
+}
+
 function compareFlights(root: HTMLElement, device: Device) {
   const second = document.body.appendChild(document.createElement("div"));
   second.style.cssText = "position:relative;width:1024px;height:260px";
@@ -269,6 +292,8 @@ async function brokenReporter(root: HTMLElement) {
 async function visit() {
   const root = document.getElementById("job")!;
   const button = root.querySelector("button")!;
+  // A common host reset overrides the browser's default display for [hidden].
+  document.head.appendChild(document.createElement("style")).textContent = "canvas { display:block }";
   await ordinaryButton(root, button);
   await brokenReporter(root);
   const reports: Report[] = [];
@@ -287,6 +312,7 @@ async function visit() {
   await bindingLifetime(root, device, reports);
   exerciseSubmissions(root, device, reports);
   interruptStep(root, device);
+  refitBeforePaint(root, device);
   compareFlights(root, device);
   const { world, commits, turn, clock, pixels, attach } = setup(root, device);
   refuses(attach);
@@ -367,7 +393,12 @@ async function visit() {
     "Rejected fit lost its scope or failure");
   refuses(() => world.retry());
   commits.set(reading(8, act("remount")));
+  const unsubscribe = world.presentation.subscribe(() => {
+    if (world.presentation.get().state === "disposed") commits.set(reading(9, act("remount")));
+  });
   world.dispose();
+  unsubscribe();
+  check(world.presentation.get().state === "disposed", "An observer revived a world during disposal");
   world.dispose();
   check(!clock.pending() && !root.querySelector("canvas"), "Disposal leaked work");
   refuses(() => world.impulse("job", [0,0], [0,0]));
@@ -375,7 +406,7 @@ async function visit() {
   device.dispose();
   refuses(attach);
   clock.turn(0);
-  check(frame(replacement).revision === 8, "Device close invalidated an active mount");
+  check(frame(replacement).revision === 9, "Device close invalidated an active mount");
   const gl = device.canvas.getContext("webgl2")!;
   replacement.dispose();
   check(gl.isContextLost(), "The final lease kept its rendering context");

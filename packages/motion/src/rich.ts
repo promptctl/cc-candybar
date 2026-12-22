@@ -81,15 +81,17 @@ function inscribe(
   ctx.font = `${italic ? "italic " : ""}${bold ? "bold " : ""}${ch * 0.78}px monospace`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  let cursor = x;
+  let column = start;
   for (const glyph of graphemes(segment.text)) {
     // [LAW:one-source-of-truth] RichJS supplies advances. One glyph can cover
     // two cells and survive a physical cut through its middle.
-    const advance = cellLen(glyph) * cw;
-    ctx.fillText(glyph, cursor + advance / 2, ch / 2, advance);
-    cursor += advance;
+    const advance = cellLen(glyph);
+    ctx.fillText(glyph, (column + advance / 2) * cw, ch / 2, advance * cw);
+    column += advance;
   }
   ctx.restore();
+  if (column !== start + segment.cellLength)
+    throw new MotionError("Glyph advances do not match the fitted cells");
 }
 
 function prepare<K extends string>(

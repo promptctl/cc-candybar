@@ -118,16 +118,11 @@ export function motion<K extends string>(
   }
 
   function apply(fit: Fit<K>, before?: Fit<K>) {
-    dynamics.advance(clock.performance.now());
     surface.withdraw();
     if (fit.kind === "retired") {
       surface.cancelPress();
       dynamics.retire();
-    } else if (
-      before?.kind === "placed" &&
-      before.selection === fit.selection &&
-      before.placement.key === fit.placement.key
-    ) {
+    } else if (before?.kind === "placed" && before.binding === fit.binding) {
       if (before.placement.generation !== fit.placement.generation)
         surface.cancelPress();
       dynamics.refit(fit.placement);
@@ -161,7 +156,7 @@ export function motion<K extends string>(
   function reject(revision: number | null, error: MotionError) {
     loop.cancel();
     surface.clear();
-    dynamics.retire();
+    dynamics.discard();
     enter({ state: "failed", revision, error });
     fault(revision, error);
   }
@@ -177,7 +172,6 @@ export function motion<K extends string>(
     let frame: Frame<K>;
     try {
       const begin = measure.now();
-      dynamics.advance(clock.performance.now());
       const observation = dynamics.sample(
         fit.kind === "placed" ? fit.placement.key : null,
       );
@@ -229,16 +223,18 @@ export function motion<K extends string>(
   // acquisitions, including a host subscription whose first read fails.
   const cleanup: Stop[] = [release];
   function dispose() {
-    if (session.get().state === "disposed") return;
+    // [LAW:no-ambient-temporal-coupling] Close inputs before observers
+    // can publish a new fit in response to the final notification.
+    if (!cleanup.length) return;
     runAll([
-      () => enter({ state: "disposed" }),
-      loop.cancel,
       ...cleanup.splice(0).reverse(),
+      loop.cancel,
+      () => enter({ state: "disposed" }),
     ]);
   }
 
   try {
-    dynamics = new Dynamics();
+    dynamics = new Dynamics(clock.performance);
     cleanup.push(() => dynamics.dispose());
     surface = new Surface(root, device);
     cleanup.push(() => surface.dispose());
@@ -261,7 +257,7 @@ export function motion<K extends string>(
       if (stage.fit.kind !== "placed" || stage.fit.placement.key !== key)
         throw new MotionError(`No fitted control named ${key}`);
       const start = measure.now();
-      dynamics.kick(point, impulse, clock.performance.now());
+      dynamics.kick(point, impulse);
       pendingCostMs += measure.now() - start;
       wake();
     },

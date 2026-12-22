@@ -31,7 +31,8 @@ function installConsumer(site: string) {
   }));
   run("pnpm", "install", "--prefer-offline", "--ignore-scripts", "--no-frozen-lockfile");
   const readme = readFileSync(path.join(site, "node_modules/@promptctl/motion/README.md"), "utf8");
-  const block = (language: string) => readme.split("```" + language + "\n")[1]!.split("```")[0]!;
+  const example = readme.split("## Move an existing job button\n")[1]!;
+  const block = (language: string) => example.split("```" + language + "\n")[1]!.split("```")[0]!;
   writeFileSync(path.join(site, "example.ts"), block("ts") + `
     import type { Rule, Layout } from "@promptctl/motion";
     // @ts-expect-error A canvas alone does not prove device initialization.
