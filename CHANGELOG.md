@@ -1,3 +1,9 @@
+## [1.316.0](https://github.com/promptctl/cc-candybar/compare/v1.315.0...v1.316.0) (2026-12-22)
+
+### Features
+
+* **motion:** compose independent Shatter exits and Assemble entrances ([#1229](https://github.com/promptctl/cc-candybar/issues/1229)) ([d88cbd6](https://github.com/promptctl/cc-candybar/commit/d88cbd6bd5b72963d96d02c0191cbca1aefb19cf))
+
 ## [1.315.0](https://github.com/promptctl/cc-candybar/compare/v1.314.0...v1.315.0) (2026-12-22)
 
 ### Features
