@@ -156,8 +156,10 @@ function connectRows(strip: World<RowKey>, panel: World<RowKey>,
   return function launchFromStrip() {
     const previous = store.launched
     const launch = row.launch()
+    const dispose = row.history.retain(launch)
     runInAction(() => { store.launched = true })
     return {
+      dispose,
       undo() {
         row.history.undo(launch)
         runInAction(() => { store.launched = previous })
@@ -171,11 +173,15 @@ function connectRows(strip: World<RowKey>, panel: World<RowKey>,
 }
 ```
 
-The app stacks the returned pair and moves its cursor only on success. `launched` changes a MobX label. The RichJS strip and React panel share a live speed. Undo changes the strip and all its cameras. The panel keeps its independent physical history. Updating both worlds takes two edits. Application writes stay outside those commits.
+The app keeps the returned entry on its Undo or Redo stack. `retain` keeps the launch and the inputs needed to reconstruct it available beyond the 30-second window. Move the cursor only on success. Call `dispose()` when the entry leaves both stacks. Keeping an old entry can extend the recording back to that edit.
+
+`launched` changes a MobX label. The RichJS strip and React panel share a live speed. Undo changes the strip and all its cameras. The panel keeps its independent physical history. Updating both worlds takes two edits. Application writes stay outside those commits.
 
 Undo omits one edit. Redo reinstates it at its original time. Both keep later edits, even those made after Undo. Replay accepted inputs once, in order through the present. Solve collisions afresh. Never reread MobX, rebroadcast a stream or repeat a host action during replay.
 
-**A later edit can depend on the release.** Suppose a second strike needs Build to be free. Omitting the launch leaves Build pinned. Undo throws `HistoryConflict` with the second edit in `dependent` and `"build"` in `target`. The current world and history remain intact. Undo the dependent edit first. The same rule applies when a fragment no longer exists, even if a new body reused its key.
+**A later input can depend on the release.** Suppose a second strike needs Build to be free. Omitting the launch leaves Build pinned. Undo throws `HistoryConflict` with the second edit in `dependent` and `"build"` in `target`. The current world and history remain intact. The same rule applies when a fragment no longer exists, even if a new body reused its key.
+
+Each accepted input has an edit identity in this recording. A direct push, one stream delivery to this world or a whole drag can be the dependent edit even if the caller never received a receipt. The app can leave the launch alone or explicitly call `history.undo(error.dependent)` before retrying. That choice affects only this world.
 
 ### Keep an instant or compare two futures
 
@@ -198,6 +204,8 @@ function compare(world: World<RowKey>) {
 Each fork starts with the same accepted state, consumes only explicit inputs and advances independently in simulated seconds. The returned observations survive disposal.
 
 For exact recovery, keep `const before = world.checkpoint()` and call `world.restore(before)` after the experiment. Restore starts a fresh history at the saved instant. Rebase remaining deadlines to the live clock. Fork instead to preserve the original timeline.
+
+Treat a successful restore as opening a saved document. The app restores its matching label state and clears the old Undo and Redo entries for that world. Even retained receipts belong to the old timeline. A refused restore preserves both stacks. Also remove their entries when closing a recording or unmounting its world.
 
 - **Live state.** Restore requires the original world, matching geometry, live installations and external input values. A mismatch throws `MotionError` without changing the world. A fork can still explore an old layout. Invalidate obsolete presses and camera samples on restore, Undo and Redo. Publish once against current actions. Host revisions and action generations never rewind.
 - **Retention.** Recording is off by default. Receipts identify edits without retaining them. A recording keeps a rolling window on the world's clock. Expired, foreign and discarded receipts throw `MotionError`. Dispose the recording to release it. Explicit checkpoints work independently, even with recording off.
@@ -433,6 +441,7 @@ interface Editor<K> {
   commit(first: Operation<K>, ...rest: Operation<K>[]): Edit
 }
 interface Recording {
+  retain(edit: Edit): Stop
   undo(edit: Edit): void
   redo(edit: Edit): void
   dispose(): void
@@ -528,6 +537,8 @@ declare function expose<K = never>(subject: { key: K; face: Face } | Population,
 
 function checkBoundaries(world: World<PanelKey>, first: Breakup, next: Arrival, flow: Air) {
   const pin = world.use(hold("badge"))
+  // @ts-expect-error An installation has a lifetime but is not an edit to retain.
+  world.record({ seconds: 10 }).retain(pin)
   // @ts-expect-error This placement does not belong to this fit.
   world.commit(replace(pin, free("other")))
   // @ts-expect-error A cleanup callback does not identify a rule installation.
