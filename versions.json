@@ -4,15 +4,22 @@
     {
       "version": "pr-1244",
       "ref": "refs/pull/1244/merge",
-      "sha": "8044a17222f9351369381d2f81a028b82d03eb0a",
-      "timestamp": "2026-12-22T13:19:46.351Z",
+      "sha": "b958a34aafc8c271ce4efcb6abfceeb08bc0513e",
+      "timestamp": "2026-12-22T13:23:16.074Z",
       "commits": [
         {
-          "sha": "8044a17222f9351369381d2f81a028b82d03eb0a",
+          "sha": "b958a34aafc8c271ce4efcb6abfceeb08bc0513e",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T06:17:55-07:00",
-          "message": "Merge 2279a5026ce06f48eada8c27d3ee72a69515292f into 12f4de09ab42ca9d8992d19b2af596f9194e5d06\n"
+          "timestamp": "2026-12-22T13:20:49Z",
+          "message": "Merge 8678b1e159f0b0b84a4567d783450332d8dc6a53 into 12f4de09ab42ca9d8992d19b2af596f9194e5d06\n"
+        },
+        {
+          "sha": "8678b1e159f0b0b84a4567d783450332d8dc6a53",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T06:20:37-07:00",
+          "message": "test(launch): prove a name no shell can hold reaches the launch where no shell sits between env and it\n\nOn Linux /bin/sh is dash, which drops a variable whose name is no shell\nidentifier when it starts a child, so the real-tmux case lost one at its\nstub wrappers rather than at the window. The window's own path keeps it,\nsince env sets it from an argument; the process test now asserts it there.\n\nTicket: brandon-agent-launcher-sr1q.fku\n"
         },
         {
           "sha": "2279a5026ce06f48eada8c27d3ee72a69515292f",
