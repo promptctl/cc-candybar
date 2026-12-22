@@ -103,7 +103,7 @@ Use [`transfer`](../../packages/motion/README.md#change-the-load-on-a-moving-con
 
 Build is pinned beside Tests. Release Build with a push. It hits Tests. Later, the operator moves the stop and the host wraps the row. Undoing the release keeps the new layout.
 
-The [installed example](../../packages/motion/README.md#undo-a-collision) exercises the first working slice against a moving stop. It supports atomic replacement and strikes with stable subscriptions, replay of later pushes and refits, and exact restore against matching geometry. The broader examples below also describe the intended API for continued development, including independent forks.
+The [installed example](../../packages/motion/README.md#undo-a-collision) exercises a collision beside a moving stop. It supports atomic changes to drives and subscriptions, replay of later pushes and refits, and exact restore against matching geometry. The broader examples below also describe the intended API for continued development, including independent forks.
 
 | Caller intent | Call | Result |
 | --- | --- | --- |
@@ -151,6 +151,8 @@ function failedLaunch(world: World<RowKey>, drive: Installation<RowKey>) {
 ```
 
 The call throws `MotionError`. Even after a partial solver mutation, Build stays pinned and the next step matches an untouched world. No receipt, success notification or partial paint escapes. Only Motion operations participate.
+
+Resolve new readings and event routes before publishing the drive that uses them. An observer can apply another edit against that complete result. A retired input cannot affect the next edit. The application can update its own Undo stack and perform external actions after a successful return.
 
 ### Use the application's Undo stack
 

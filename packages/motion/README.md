@@ -150,7 +150,11 @@ Call Undo after the impact. Tests loses the momentum it received from Build. A l
 
 `commit` resolves the final rules, then applies strikes and transfers in the order you give them. A refused operation leaves the entire edit unapplied. `batch` only gives commands a common time. If a later input requires the released body, Undo throws `HistoryConflict` and leaves the world intact. Its `dependent` edit can be undone first.
 
-This first version supports one recording per live world. Keep the same installations and external readings. Replacements can reuse existing subscriptions. A new selection, a changed binding, a drag or suspension clears the recorded edits. Use `history.retain(launch)` to keep an edit beyond the window, then call its returned cleanup when discarding the entry.
+To hand off a drive, keep two handles from `world.use`. One can start empty. Use `world.commit(replace(owner), replace(receiver, free("job"), kick("job", arrivals)), hit, hit)`. Both copies of the strike take effect. New readings and streams become active together with the new drive. Undo changes where the next arrival goes. Earlier arrivals retain their accepted targets. A reading that has changed while disconnected must match its saved value before reconnection.
+
+The transaction covers Motion state. Keep reading callbacks free of application actions. After `commit` returns its receipt, update your app's Undo stack and trigger any external effects. Presentation observers can initiate a new edit. A refused edit leaves the existing route, pending frame and active drag in place, even without a recording.
+
+Use one recording per live world. A new selection, changing installations outside a commit, a live reading change, a drag or suspension clears the recorded edits. Use `history.retain(launch)` to keep an edit beyond the window, then call its returned cleanup when discarding the entry.
 
 Restoring requires matching layout geometry and bindings. You can save and restore a pull while the same pointer still holds the spring. Once it lets go, restoring that pull throws `MotionError`. A fresh press at the same spot is a different grip.
 

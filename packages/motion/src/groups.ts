@@ -36,17 +36,22 @@ interface Selector<K> {
 type Group<K> = Installation | Selector<K>;
 
 export interface Roster<K> {
-  // [LAW:no-ambient-temporal-coupling] Replacements share the same live
-  // subscriptions and samples until the next accepted live change.
   readonly bindings: symbol;
+  readonly samples: Samples;
   readonly installed: ReadonlyMap<Group<K>, ReadonlyArray<Rule<K>>>;
   readonly claims: ReturnType<typeof resolve<K>>;
 }
 
+export type Samples = ReadonlyMap<Source, Sample>;
+export type ReadSample = (source: Source) => Sample;
+
 interface Groups<K> extends Setup<K> {
   current(): Roster<K>;
-  prepare(base: Roster<K>, changes: ReadonlyArray<Replacement<K>>): Roster<K>;
-  adopt(next: Roster<K>): void;
+  stage(): {
+    read: ReadSample;
+    prepare(next: Roster<K>): () => Stop;
+    dispose(): void;
+  };
   dispose(): void;
 }
 
@@ -77,27 +82,56 @@ interface Subscription {
 // consumes its reading even when its current choice contributes no rules.
 function roster<K>(
   installed: Roster<K>["installed"],
-  take: (source: Source) => Sample,
+  read: ReadSample,
   bindings = Symbol("motion bindings"),
 ): Roster<K> {
+  const samples = new Map<Source, Sample>();
+  function take(source: Source) {
+    const sample = samples.get(source) ?? read(source);
+    samples.set(source, sample);
+    return sample;
+  }
   for (const group of installed.keys())
     if (typeof group !== "function") take(group.source);
   const claims = resolve(installed.values(), (input, path) =>
     typeof input === "number" ? input : take(input.source).setting(input, path),
   );
-  return { installed, claims, bindings };
+  return { installed, claims, bindings, samples };
+}
+
+// [LAW:effects-at-boundaries] Replaying a replacement resolves ownership
+// against the branch, using the samples accepted with the original input.
+export function replaceRules<K>(
+  base: Roster<K>,
+  changes: ReadonlyArray<Replacement<K>>,
+  read: ReadSample,
+): Roster<K> {
+  if (!changes.length) return base;
+  const next = new Map(base.installed);
+  const replaced = new Set<Installation>();
+  for (const { installation, rules } of changes) {
+    if (!next.has(installation))
+      throw new MotionError("Expected a live installation in this world");
+    if (replaced.has(installation))
+      throw new MotionError(
+        "An installation can be replaced only once per edit",
+      );
+    replaced.add(installation);
+    next.set(installation, rules);
+  }
+  return roster(next, read, base.bindings);
 }
 
 // [LAW:decomposition] A group owns its choice of rules. The world owns
 // one subscription and one accepted sample per reading, across all groups.
 export function groups<K>(host: Host<K>): Groups<K> {
   let readings = new Map<Source, Subscription>();
-  const empty = roster<K>(new Map(), accepted);
+  const empty = roster<K>(new Map(), (source) => new Sample(source.get()));
   let active = empty;
   // A selector can install a second group on its own reading before
   // either group commits. They share the first subscription and sample.
   const staged = new Map<Source, ReturnType<typeof watch>>();
-  const connected = new Map<Stream<Impulse>, Stop>();
+  let connected = new Map<Stream<Impulse>, Stop>();
   let closed = false;
 
   function open() {
@@ -113,22 +147,6 @@ export function groups<K>(host: Host<K>): Groups<K> {
       return () => host.fault(source, error);
     }
     return host.deliver(source, keys, value);
-  }
-
-  function refreshStreams() {
-    const { kicks } = active.claims;
-    for (const [source, stop] of connected) {
-      if (kicks.has(source)) continue;
-      connected.delete(source);
-      stop();
-    }
-    for (const source of kicks.keys()) {
-      if (!connected.has(source))
-        connected.set(
-          source,
-          source[connect]((value) => deliver(source, value)),
-        );
-    }
   }
 
   function watch(source: Source) {
@@ -173,15 +191,14 @@ export function groups<K>(host: Host<K>): Groups<K> {
     | { remove: Group<K> }
     | { source: Source; sample: Sample; current(): boolean };
 
-  // [LAW:no-ambient-temporal-coupling] A reading can transfer ownership
-  // between independent selectors. Decide all of them before checking
-  // claims or dating the change. Retain unrelated choices and samples.
-  function publish(change: Change) {
+  // [LAW:single-enforcer] A live notification or an edit can change the
+  // set of sources. The old routes own input until the new ones are ready.
+  function stage(change?: Change) {
     const releaseUnused: Stop[] = [];
     function binding(source: Source): Subscription {
       const existing = readings.get(source);
       if (existing)
-        return "source" in change && source === change.source
+        return change && "source" in change && source === change.source
           ? { stop: existing.stop, sample: change.sample }
           : existing;
       const pending = staged.get(source);
@@ -196,6 +213,66 @@ export function groups<K>(host: Host<K>): Groups<K> {
       return fresh;
     }
 
+    function read(source: Source) {
+      return binding(source).sample;
+    }
+
+    function prepare(next: Roster<K>) {
+      open();
+      if (next === active) return () => () => {};
+      const used = new Map<Source, Subscription>();
+      for (const [source, expected] of next.samples) {
+        const actual = binding(source);
+        if (!Object.is(expected.value, actual.sample.value))
+          throw new MotionError("A live reading differs from the saved value");
+        used.set(source, actual);
+      }
+      const streams = new Map<Stream<Impulse>, Stop>();
+      let adopted = false;
+      for (const source of next.claims.kicks.keys()) {
+        const existing = connected.get(source);
+        if (existing) streams.set(source, existing);
+        else {
+          const stop = source[connect]((value) => deliver(source, value));
+          releaseUnused.push(() => {
+            if (!adopted) stop();
+          });
+          streams.set(source, stop);
+        }
+      }
+      open();
+      for (const [source, lease] of staged)
+        if (used.get(source) === lease && !lease.current())
+          throw new MotionError("A reading changed during installation");
+      const retired: Stop[] = [];
+      for (const [source, lease] of readings)
+        if (!used.has(source)) retired.push(lease.stop);
+      for (const [source, stop] of connected)
+        if (!streams.has(source)) retired.push(stop);
+      return () => {
+        adopted = true;
+        active = next;
+        readings = used;
+        connected = streams;
+        for (const [source, lease] of staged)
+          if (used.get(source) === lease) staged.delete(source);
+        return () => {
+          try {
+            runAll(retired);
+          } catch (cause) {
+            host.fault(next, failure("Cannot release retired inputs", cause));
+          }
+        };
+      };
+    }
+    return { read, prepare, dispose: () => runAll(releaseUnused) };
+  }
+
+  // [LAW:no-ambient-temporal-coupling] A reading can transfer ownership
+  // between independent selectors. Decide all of them before checking
+  // claims or dating the change. Retain unrelated choices and samples.
+  function publish(change: Change) {
+    const inputs = stage(change);
     // [LAW:one-source-of-truth] A selector installed by another selector
     // joins the same change. Reuse earlier choices only for the exact
     // sample they saw, so a retry never repeats a callback.
@@ -207,14 +284,8 @@ export function groups<K>(host: Host<K>): Groups<K> {
     function candidate() {
       const base = active;
       const installed = new Map(base.installed);
-      const used = new Map<Source, Subscription>();
-      function take(source: Source) {
-        const current = used.get(source) ?? binding(source);
-        used.set(source, current);
-        return current.sample;
-      }
       function choose(group: Selector<K>) {
-        const sample = take(group.source);
+        const sample = inputs.read(group.source);
         const prior = choices.get(group);
         if (prior) {
           if (prior.sample !== sample)
@@ -240,8 +311,8 @@ export function groups<K>(host: Host<K>): Groups<K> {
           if (base !== active) return;
         }
       if (base !== active) return;
-      const next = roster(installed, take);
-      return base === active ? { next, used } : undefined;
+      const next = roster(installed, inputs.read);
+      return base === active ? next : undefined;
     }
 
     try {
@@ -251,25 +322,13 @@ export function groups<K>(host: Host<K>): Groups<K> {
         open();
         if ("source" in change && !change.current()) return;
       } while (!result);
-      const { next, used } = result;
-      // A staged subscription cannot publish yet. Its notification
-      // invalidates the initial sample even if no group was replaced.
-      for (const [source, binding] of staged)
-        if (used.get(source) === binding && !binding.current())
-          throw new MotionError("A reading changed during installation");
-      const changed = host.apply(next.claims);
-      const retired: Stop[] = [];
-      for (const [source, binding] of readings)
-        if (!used.has(source)) retired.push(binding.stop);
-      active = next;
-      readings = used;
-      for (const [source, binding] of staged)
-        if (used.get(source) === binding) staged.delete(source);
-      refreshStreams();
+      const adopt = inputs.prepare(result);
+      const changed = host.apply(result.claims);
+      const release = adopt();
       if (changed) host.wake();
-      runAll(retired);
+      release();
     } finally {
-      runAll(releaseUnused);
+      inputs.dispose();
     }
   }
 
@@ -287,62 +346,9 @@ export function groups<K>(host: Host<K>): Groups<K> {
     if (active.installed.has(group)) publish({ remove: group });
   }
 
-  function accepted(source: Source) {
-    const subscription = readings.get(source);
-    if (!subscription)
-      throw new MotionError("A replacement cannot subscribe to a new reading");
-    return subscription.sample;
-  }
-
-  function compatible(next: Roster<K>) {
-    open();
-    if (next.bindings !== active.bindings)
-      throw new MotionError("Motion installations or readings have changed");
-  }
-
   return {
     current: () => active,
-    // [LAW:effects-at-boundaries] A replacement can redistribute the
-    // existing sources. Only live installation can change subscriptions.
-    prepare(base, changes) {
-      compatible(base);
-      if (!changes.length) return base;
-      const next = new Map(base.installed);
-      const replaced = new Set<Installation>();
-      for (const { installation, rules } of changes) {
-        if (!next.has(installation))
-          throw new MotionError("Expected a live installation in this world");
-        if (replaced.has(installation))
-          throw new MotionError(
-            "An installation can be replaced only once per edit",
-          );
-        replaced.add(installation);
-        next.set(installation, rules);
-      }
-      const used = new Set<Source>();
-      const result = roster(
-        next,
-        (source) => {
-          used.add(source);
-          return accepted(source);
-        },
-        base.bindings,
-      );
-      const { kicks } = result.claims;
-      if (
-        used.size !== readings.size ||
-        kicks.size !== connected.size ||
-        [...kicks.keys()].some((source) => !connected.has(source))
-      )
-        throw new MotionError(
-          "A replacement cannot change input subscriptions",
-        );
-      return result;
-    },
-    adopt(next) {
-      compatible(next);
-      active = next;
-    },
+    stage,
     use(...rules) {
       // [LAW:one-source-of-truth] The cleanup itself names the group,
       // so it removes the latest rules even after replay.
