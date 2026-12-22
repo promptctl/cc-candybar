@@ -43,18 +43,12 @@ class ContactPose {
       s = Math.sin(this.angle);
     const x = this.origin.x + c * local.x - s * local.y;
     const y = this.origin.y + s * local.x + c * local.y;
-    // A prescribed body moves at its new velocity throughout this interval.
-    // For a dynamic body, J·v at the mean velocity includes rotational work
-    // via the lever arm at which the solver applied the impulse.
+    // J·v at the mean point velocity includes rotational work. A pin
+    // keeps its prescribed velocity until after this solve.
     const v = body.linvel();
-    let spin = body.angvel();
-    if (body.isDynamic()) {
-      v.x = (this.velocity.x + v.x) / 2;
-      v.y = (this.velocity.y + v.y) / 2;
-      spin = (this.spin + spin) / 2;
-    }
-    const vx = v.x - spin * (y - this.centre.y);
-    const vy = v.y + spin * (x - this.centre.x);
+    const spin = (this.spin + body.angvel()) / 2;
+    const vx = (this.velocity.x + v.x) / 2 - spin * (y - this.centre.y);
+    const vy = (this.velocity.y + v.y) / 2 + spin * (x - this.centre.x);
     const endpoint: ContactEndpoint<K> = {
       key,
       interval: [...interval],
