@@ -12,29 +12,34 @@ export interface Item {
   readonly sites: readonly Site[];
 }
 
-export const shatter = () => ({ kind: "exit" } as const);
+export function shatter({ speed = 1, energy = 1 } = {}) {
+  return { kind: "exit", speed, energy } as const;
+}
+export const waitForLastBreak = () => ({ kind: "last-break" } as const);
 export const waitForEffects = () => ({ kind: "settle" } as const);
 export const scramble = (seconds = .94) => ({ seconds } as const);
-export function assemble<T extends Item>(item: T, options: { ink?: ReturnType<typeof scramble> } = {}) {
-  return { kind: "enter", item, ink: options.ink } as const;
+export function assemble<T extends Item>(item: T, options: { ink?: ReturnType<typeof scramble>; speed?: number } = {}) {
+  const { speed = 1, ink } = options;
+  return { kind: "enter", item, ink, speed } as const;
 }
 
 export type Operation<T extends Item> =
   | ReturnType<typeof shatter>
+  | ReturnType<typeof waitForLastBreak>
   | ReturnType<typeof waitForEffects>
   | ReturnType<typeof assemble<T>>;
 
 export interface Layer<T extends Item> {
   readonly item: T;
   readonly supports: Support[];
-  ink?: ReturnType<typeof scramble>;
-  retired?: { time: number; impression: T };
+  readonly ink?: ReturnType<typeof scramble>;
+  retired?: { time: number; seconds: number; impression: T };
 }
 
 // [LAW:single-enforcer] An impression freezes at retirement. The same
 // lettering clock that the artist sees gates the live control.
 export function inkProgress(layer: Layer<Item>, s: Support, time: number) {
-  const seconds = layer.ink?.seconds;
+  const seconds = layer.retired?.seconds ?? layer.ink?.seconds;
   if (!seconds || s.start === undefined) return undefined;
   const elapsed = (layer.retired?.time ?? time) - s.start;
   return elapsed < seconds ? elapsed / seconds : undefined;
@@ -61,17 +66,17 @@ export function stage<T extends Item>(initial: T | null, seed = referenceSeed, s
     }
   }
   if (initial) check(initial);
-  function introduce(item: T, present: boolean, ink?: ReturnType<typeof scramble>) {
+  function introduce(item: T, present: boolean, speed: number, ink?: ReturnType<typeof scramble>) {
     const layerSeed = seedByCodePoint(seed, "layer/" + occurrence++);
     const first = firstAlongRail(item.sites, (site) => site);
     const supports = item.sites.map((site, index) => {
-      const s = mount(site, seedByCodePoint(layerSeed, "section/" + index), present);
-      if (!present) s.opening = now() + railDistance(site, first) / 610;
+      const s = mount(site, seedByCodePoint(layerSeed, "section/" + index), present, speed);
+      if (!present) s.opening = now() + railDistance(site, first) / (610 * speed);
       return s;
     });
     layers.push({ item, supports, ink });
   }
-  if (initial) introduce(initial, true);
+  if (initial) introduce(initial, true, 1);
 
   // [LAW:one-source-of-truth] The only live layer, if present, is last.
   const live = () => {
@@ -94,15 +99,19 @@ export function stage<T extends Item>(initial: T | null, seed = referenceSeed, s
     while (queue.length) {
       const op = queue[0]!;
       if (!(interrupt && op.kind === "exit") && !available()) break;
+      // [LAW:dataflow-not-control-flow] The last support to fail releases
+      // the cue. Distance, load and remaining mass determine the instant.
+      if (op.kind === "last-break" && layers.some((layer) =>
+        layer.retired && layer.supports.some((s) => !s.rupture && holds(s)))) break;
       if (op.kind === "settle" && !settled()) break;
       queue.shift();
       interrupt = false;
       if (op.kind === "exit") {
         const layer = live()!;
-        layer.retired = { time: now(), impression: snapshot(layer.item) };
-        remove(layer.supports, now());
+        layer.retired = { time: now(), seconds: layer.ink?.seconds ?? 0, impression: snapshot(layer.item) };
+        remove(layer.supports, now(), op);
       }
-      if (op.kind === "enter") introduce(op.item, false, op.ink);
+      if (op.kind === "enter") introduce(op.item, false, op.speed, op.ink);
     }
     const current = live();
     if (!current) return;
@@ -120,20 +129,18 @@ export function stage<T extends Item>(initial: T | null, seed = referenceSeed, s
     let present = !!live();
     for (const op of ops) {
       if (op.kind === "exit" && !present) throw Error("Shatter needs a current item");
+      if (op.kind === "exit" && (!Number.isFinite(op.energy) || op.energy < 0))
+        throw Error("Burst energy must be finite and nonnegative");
       if (op.kind === "enter" && present) throw Error("Assemble needs a vacant stage");
       if (op.kind === "enter") check(op.item);
-      if (op.kind !== "settle") present = op.kind === "enter";
+      if (op.kind === "exit" || op.kind === "enter") {
+        if (!Number.isFinite(op.speed) || op.speed <= 0 || op.speed > 2)
+          throw Error("Effect speed must be positive and at most 2× for the fixed step");
+        present = op.kind === "enter";
+      }
     }
-    const replaced = queue.length;
     queue = ops;
     dispatch(true);
-    return replaced;
-  }
-
-  function setInk(ink?: ReturnType<typeof scramble>) {
-    const current = live();
-    if (current) current.ink = ink;
-    queue = queue.map((op) => op.kind === "enter" ? assemble(op.item, { ink }) : op);
   }
 
   function advanceTo(time: number) {
@@ -153,7 +160,7 @@ export function stage<T extends Item>(initial: T | null, seed = referenceSeed, s
     return !queue.length && available() && settled();
   }
   return {
-    play, setInk, advanceTo,
+    play, advanceTo,
     get time() { return now(); },
     get idle() { return idle(); },
     get current() { return live(); },

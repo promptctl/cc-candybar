@@ -32,6 +32,8 @@ async function visit() {
   move("tokens", 3982);
   const after = pixels(3);
   const moment = 1.27;
+  move("time", moment);
+  move("tokens", 3982);
   const partial = pixels(moment);
   if (!meter.disabled) throw Error("The broken label accepted an action");
   input("scramble").click();
@@ -82,25 +84,41 @@ async function visit() {
   if (!pixels(3).every((v, i) => v === blank[i]) || !meter.disabled) throw Error("Exit did not leave a vacancy");
 
   choose("chain");
-  pixels(.94);
+  function adjust(id: string, value: number) {
+    move(id, value);
+    input(id).dispatchEvent(new Event("change"));
+  }
+  const state = () => document.querySelector("#state")!.textContent;
+  adjust("shatter", .5);
+  pixels(1.42);
+  if (state() !== "Shattering" || input("speed").valueAsNumber !== 1)
+    throw Error("The slower sweep did not hold assembly independently of playback");
+  adjust("assemble", 1.5);
+  const code = document.querySelector("#code")!.textContent!;
+  if (!code.includes("shatter({ speed: 0.5 })") || !code.includes("waitForLastBreak()") ||
+      !code.includes("assemble(next, { speed: 1.5")) throw Error(code);
+  input("reset").click();
+  pixels(1.42);
+  if (state() !== "Assembling") throw Error("The last break did not cue assembly");
   move("tokens", 3982);
-  if (!pixels(3).every((v, i) => v === after[i]) || meter.disabled || gl.getError() !== gl.NO_ERROR)
+  if (!pixels(4).every((v, i) => v === after[i]) || meter.disabled || gl.getError() !== gl.NO_ERROR)
     throw Error("The new meter did not survive the last outgoing ember");
+  const end = input("time").valueAsNumber;
   input("strike").click();
   if (!meter.disabled) throw Error("The live item kept its action after removal");
-  move("time", 3.35);
+  move("time", end + .35);
   input("strike").click();
-  const last = pixels(6);
+  const last = pixels(end + 3.35);
   if (!last.every((v, i) => v === after[i]) || meter.disabled) throw Error("Second entrance lost the reading");
   pixels(0);
-  if (!pixels(6).every((v, i) => v === last[i])) throw Error("Replay lost the interrupted handoff");
+  if (!pixels(end + 3.35).every((v, i) => v === last[i])) throw Error("Replay lost the interrupted handoff");
 
   const lose = gl.getExtension("WEBGL_lose_context")!;
   lose.loseContext();
   await until("actions withdrawn during loss", () => meter.disabled);
   lose.restoreContext();
   await until("the restored reading becomes actionable", () => !meter.disabled);
-  if (!pixels(6).every((value, i) => value === last[i]))
+  if (!pixels(end + 3.35).every((value, i) => value === last[i]))
     throw Error("Rendering did not recover");
   return "reassembled";
 }

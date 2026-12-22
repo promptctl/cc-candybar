@@ -204,7 +204,7 @@ export function scene(canvas: HTMLCanvasElement, extent: number) {
       let i = 0;
       for (const [index, s] of layer.supports.entries()) {
         const box = art.bounds[index]!;
-        const strain = s.loadAt === undefined ? 0 : Math.max(0, s.y / s.failure);
+        const strain = s.press && time >= s.press.at ? Math.max(0, s.y / s.failure) : 0;
         for (const p of s.chips) {
           if (p.state === "waiting" || p.state === "gone") continue;
           const { x, y, w, h } = p.piece;

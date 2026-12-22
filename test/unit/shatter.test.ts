@@ -1,7 +1,7 @@
 import { playback, status } from "../../site/ui/shatter/playback";
 import { artwork, labels, letters, rowHeight } from "../../site/ui/shatter/fit";
 import { attached, couple, holds, overlaps, principalAngle, seated, step } from "../../site/ui/shatter/matter";
-import { assemble, cut, inkProgress, readable, scramble, shatter, stage, waitForEffects } from "../../site/ui/shatter/sequence";
+import { assemble, cut, inkProgress, readable, scramble, shatter, stage, waitForEffects, waitForLastBreak } from "../../site/ui/shatter/sequence";
 
 const tip = Array.from({ length: rowHeight }, (_, i) => Math.round(11 * Math.min(i + 1, rowHeight - i) / 15));
 const service = (healthy: boolean, compact = false) => artwork(healthy, 1317, compact, 11, tip);
@@ -36,7 +36,9 @@ test("the adjacent segment takes the shock as one piece before it breaks from it
   run.advanceTo(.21);
   expect(first!.chips.some((p) => p.state === "debris")).toBe(true);
   expect(neighbor!.angle).toBe(0);
-  run.advanceTo(.32);
+  // Catch the transmitted kick before the next press overcomes it.
+  while (neighbor!.y > -1 && !neighbor!.rupture && run.time < .5)
+    run.advanceTo(run.time + step);
   expect(seated(neighbor!)).toBe(true);
   expect(layer.supports.at(-1)!.y).toBe(0);
   expect(layer.supports.at(-1)!.angle).toBe(0);
@@ -187,21 +189,20 @@ test("one custom duration controls both the live glyph and the action", () => {
 test("dated controls replay without altering earlier ink, even after an interruption", () => {
   const item = { ...service(true, true), reading: 1500 };
   const demo = playback({ example: "assemble", source: item, next: item, seed: 41,
-    reading: 1500, gravity: 1600, wait: false }, true);
+    gravity: 1600, handoff: "last" }, true);
   demo.seek(.35);
   const old = demo.world.current!;
   const section = old.supports[0]!;
   const progress = inkProgress(old, section, demo.world.time);
-  demo.issue({ kind: "depart", reading: 2010 });
+  demo.issue({ kind: "reading", value: 2010 });
+  demo.issue({ kind: "depart" });
   demo.issue({ kind: "lettering", value: false });
   demo.issue({ kind: "gravity", value: 1970 });
-  expect(() => demo.issue({ kind: "depart", reading: 2110 })).toThrow("Shatter needs a current item");
+  expect(() => demo.issue({ kind: "depart" })).toThrow("Shatter needs a current item");
   demo.issue({ kind: "introduce" });
   expect(old.retired!.impression.reading).toBe(2010);
   expect(inkProgress(old, section, .8)).toBe(progress);
-  expect(demo.code().split("\n")).toEqual([
-    "stage.play(assemble(next, { ink: scramble() }))", "stage.play(shatter())", "stage.play(assemble(next))",
-  ]);
+  expect(demo.code()).toBe("stage.play(assemble(next))");
   const pose = () => demo.world.layers.flatMap((l) => l.supports.flatMap((s) =>
     s.chips.map((p) => [p.state, p.x, p.y, p.heat])));
   demo.seek(.92);
@@ -209,13 +210,17 @@ test("dated controls replay without altering earlier ink, even after an interrup
   demo.seek(.24);
   expect(demo.world.gravity).toBe(1600);
   expect(demo.lettering).toBe(true);
-  expect(demo.code()).not.toContain("shatter");
+  expect(demo.reading).toBe(1500);
+  expect(demo.code()).toContain("scramble()");
   demo.seek(.92);
   expect(demo.lettering).toBe(false);
+  expect(demo.reading).toBe(2010);
   expect(demo.world.gravity).toBe(1970);
   expect(pose()).toEqual(at);
   demo.seek(5);
   expect(status(demo.world)).toBe("Ready");
+  demo.issue({ kind: "lettering", value: true });
+  expect(demo.code()).toBe("stage.play(assemble(next))");
 });
 
 test("a queued exit captures what is live at retirement, including the final edit", () => {
@@ -236,11 +241,11 @@ test("a queued exit captures what is live at retirement, including the final edi
 test("the recipe removes a superseded wait and entrance, and restores them when rewound", () => {
   const item = { ...service(false, true), reading: 1204 };
   const demo = playback({ example: "chain", source: item, next: item, seed: 62,
-    reading: item.reading, gravity: 1600, wait: true }, false);
+    gravity: 1600, handoff: "cold" }, false);
   demo.seek(.9);
   expect(demo.code()).toContain("waitForEffects()");
   demo.issue({ kind: "introduce" });
-  expect(demo.code()).toBe("stage.play(shatter())\nstage.play(assemble(next))");
+  expect(demo.code()).toBe("stage.play(assemble(next))");
   demo.seek(.3);
   expect(demo.code()).toContain("waitForEffects()");
   expect(demo.world.current).toBeUndefined();
@@ -261,6 +266,58 @@ test("a partly occupied mount only gives launch work to chips it carries", () =>
   expect(mount.rupture!.workPerChip * load.count).toBeCloseTo(.5 * load.payload * (mount.y * 115) ** 2);
   run.advanceTo(1.8);
   expect(attached(mount).mass).toBe(mount.carrier.mass);
+});
+
+test("the last break cues the first arrival across independently adjustable sweep speeds", () => {
+  function timing(speed: number) {
+    const run = stage(service(false));
+    const source = run.current!;
+    run.play(shatter({ speed }), waitForLastBreak(), assemble(service(true), { ink: scramble() }));
+    while (!run.current && run.time < 5) run.advanceTo(run.time + step);
+    const live = run.current!;
+    const first = live.supports[0]!;
+    const beats = source.supports.map((s) => s.rupture!.time);
+    const last = new Map<number, number>();
+    for (const s of source.supports) {
+      const row = s.site.center.y;
+      expect(s.rupture!.time).toBeGreaterThan(last.get(row) ?? 0);
+      last.set(row, s.rupture!.time);
+    }
+    expect(beats[0]).toBe(Math.min(...beats));
+    expect(beats.at(-1)).toBe(Math.max(...beats));
+    expect(first.start).toBe(Math.max(...beats));
+    expect(holds(source.supports.at(-1)!)).toBe(true);
+    expect(live.supports.at(-1)!.start).toBeUndefined();
+    run.advanceTo(run.time + .04);
+    expect(first.chips.some((p) => p.state === "arriving")).toBe(true);
+    expect(run.layers).toHaveLength(2);
+    return first.start!;
+  }
+  const slow = timing(.5);
+  const fast = timing(2);
+  expect(slow).toBeGreaterThan(2 * fast);
+});
+
+test("changing assembly speed moves the arrival front without changing the exit", () => {
+  function arrival(assembleSpeed: number) {
+    const source = { ...service(false, true), reading: 1550 };
+    const next = { ...service(true, true), reading: 1902 };
+    const player = playback({ source, next, seed: 813, example: "chain",
+      gravity: 1600, handoff: "last", shatterSpeed: .75, assembleSpeed, energy: 1.15, scrambleSeconds: 1.5 }, true);
+    const leaving = player.world.layers[0]!;
+    player.seek(2.7);
+    const layer = player.world.current!;
+    expect(layer.ink?.seconds).toBe(1.5);
+    expect(player.code()).toContain("shatter({ speed: 0.75, energy: 1.15 }), waitForLastBreak()");
+    const breakAt = leaving.supports.map((s) => s.rupture!.time);
+    const arrivalAt = layer.supports.at(-1)!.start!;
+    player.seek(7);
+    expect(player.idle).toBe(true);
+    return { breakAt, arrivalAt };
+  }
+  const slow = arrival(.5), fast = arrival(1.5);
+  expect(slow.breakAt).toEqual(fast.breakAt);
+  expect(slow.arrivalAt).toBeGreaterThan(fast.arrivalAt);
 });
 
 // [LAW:composability] A second caller has one plain badge, then two.

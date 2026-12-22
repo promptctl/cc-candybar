@@ -74,7 +74,8 @@ export interface Chip {
   ax: number; ay: number;
 }
 
-interface Pulse { at: number; impulse: number; arm: number }
+interface Blast { readonly speed: number; readonly energy: number }
+interface Press { at: number; blast: Blast; impulse: number; arm: number }
 
 export interface Support {
   readonly site: Site;
@@ -82,20 +83,21 @@ export interface Support {
   readonly carrier: { mass: number; inertia: number };
   angle: number; spin: number;
   readonly failure: number;
-  readonly pulses: Pulse[];
+  readonly pickupSpeed: number;
+  next?: Support;
+  press?: Press;
   readonly seed: number;
   // Normal travel of the mount and velocity relative to the fixed rail.
   y: number; vy: number;
-  loadAt?: number;
-  rupture?: { time: number; workPerChip: number };
+  rupture?: { time: number; workPerChip: number; frontSpeed: number };
   opening?: number;
   start?: number;
 }
 
-export function mount(site: Site, seed: number, present: boolean): Support {
+export function mount(site: Site, seed: number, present: boolean, pickupSpeed: number): Support {
   const noise = draws(seed);
   const chips = site.pieces.map((piece, i): Chip => ({
-    piece, delay: .44 * noise("feed/" + i) ** 2,
+    piece, delay: .44 / pickupSpeed * noise("feed/" + i) ** 2,
     state: present ? "bonded" : "waiting",
     x: piece.cx, y: piece.cy, vx: 0, vy: 0, angle: 0, spin: 0, heat: 0, ax: 0, ay: 0,
   }));
@@ -103,7 +105,7 @@ export function mount(site: Site, seed: number, present: boolean): Support {
   // its width. Only attached chips contribute additional mass or inertia.
   const panel = load(site, chips);
   const carrier = { mass: panel.mass / 4, inertia: panel.inertia / 4 };
-  return { site, chips, seed, pulses: [], carrier,
+  return { site, chips, seed, carrier, pickupSpeed,
     angle: 0, spin: 0, failure: 3.5 + noise("strength") * 2.4, y: 0, vy: 0 };
 }
 
@@ -131,7 +133,7 @@ export const seated = (s: Support) => s.chips.every((p) => p.state === "bonded")
 export const cold = (s: Support) => !s.vy && !s.y && !s.spin && !s.angle &&
   s.chips.every((p) => p.state === "gone" || (p.state === "bonded" && !p.heat));
 
-// A pressure front travels along the rail, then across to other rows.
+// Travel across rails takes longer than travel along a rail.
 // Each individual break still propagates from its own point of contact.
 export function railDistance(a: Site, b: Site) {
   return Math.abs(a.center.x - b.center.x) + 2.4 * Math.abs(a.center.y - b.center.y);
@@ -143,37 +145,45 @@ export function firstAlongRail<T>(items: readonly T[], siteOf: (item: T) => Site
 
 // [LAW:domain-language] On removal a waiting chip has never entered the
 // world. An incoming one loses only its attachment. Neither is a new spark.
-export function remove(supports: Support[], now: number) {
+export function remove(supports: Support[], now: number, blast: Blast) {
   for (const s of supports) {
     for (const p of s.chips) {
       if (p.state === "waiting") p.state = "gone";
       if (p.state === "arriving") p.state = "debris";
     }
   }
-  const solid = supports.filter(holds);
-  if (solid.length) firstAlongRail(solid, (s) => s.site).loadAt = now;
+  // [LAW:domain-language] Each break trips the next press on its rail.
+  // A lighter neighbor cannot overtake a resisting one. The host can
+  // deliver the same controls in any key order.
+  const solid = supports.filter(holds).sort((a, b) => a.site.center.x - b.site.center.x);
+  const rightmost = new Map<number, Support>();
+  for (const s of solid) {
+    const row = s.site.center.y;
+    const prev = rightmost.get(row);
+    if (prev) prev.next = s;
+    else {
+      const distance = railDistance(solid[0]!.site, s.site);
+      s.press = { at: now + distance / (970 * blast.speed), blast, impulse: 0, arm: 0 };
+    }
+    rightmost.set(row, s);
+  }
 }
 
-function fracture(s: Support, neighbors: Support[], time: number) {
-  // Charge in the compressed layer. A share of the work heats the cut
-  // and a share launches its pieces. The mount takes the reaction.
+function fracture(s: Support, { blast }: Press, time: number) {
   const { payload, count } = attached(s);
-  const work = .5 * payload * (115 * s.y) ** 2;
-  s.rupture = { time, workPerChip: work / count };
+  const work = .5 * payload * (115 * s.y) ** 2 * blast.energy;
+  const frontSpeed = 1200 * blast.speed;
+  s.rupture = { time, workPerChip: work / count, frontSpeed };
   s.vy *= -.45;
-  const weights = neighbors.map((n) => Math.exp(-railDistance(s.site, n.site) / 85));
-  const total = weights.reduce((a, b) => a + b, 0);
-  for (const [i, n] of neighbors.entries()) {
-    const gap = railDistance(s.site, n.site);
-    const due = time + gap / 970;
-    // Twelve percent of the work goes into a kick through the frame.
-    // An off-center strike produces both translation and rotation.
-    const energy = .12 * work * weights[i]! / total;
-    const { mass, inertia } = attached(n);
-    const arm = Math.sign(s.site.center.x - n.site.center.x) * .65 * Math.sqrt(inertia / mass);
-    const kick = Math.sqrt(2 * energy / (1 / mass + arm * arm / inertia));
-    n.pulses.push({ at: due, impulse: -kick, arm });
-  }
+  const n = s.next;
+  if (!n) return;
+  // The front reaches the arrow tip before the next press can engage.
+  // An eccentric strike transmits eight percent of the stored work.
+  const distance = Math.max(...s.site.rows.map((row) => row.x + row.w)) - s.site.center.x;
+  const { mass, inertia } = attached(n);
+  const arm = -.65 * Math.sqrt(inertia / mass);
+  const impulse = -Math.sqrt(2 * .08 * work / (1 / mass + arm * arm / inertia));
+  n.press = { at: time + distance / frontSpeed, blast, impulse, arm };
 }
 
 function release(s: Support, chip: Chip, i: number, workPerChip: number) {
@@ -209,17 +219,16 @@ function supply(s: Support, p: Chip, i: number) {
 function fixture(s: Support, time: number) {
   // [LAW:no-ambient-temporal-coupling] Transfer impulse at arrival on
   // the same front that starts loading the next press.
-  for (let i = s.pulses.length - 1; i >= 0; i--) {
-    const pulse = s.pulses[i]!;
-    if (pulse.at > time) continue;
-    s.pulses.splice(i, 1);
+  const press = s.press;
+  const loading = press && time >= press.at && !s.rupture;
+  let drive = 0;
+  if (loading) {
     const { mass, inertia } = attached(s);
-    s.vy += pulse.impulse / mass;
-    s.spin += pulse.impulse * pulse.arm / inertia;
-    s.loadAt ??= pulse.at;
+    s.vy += press.impulse / mass;
+    s.spin += press.impulse * press.arm / inertia;
+    press.impulse = 0;
+    drive = 750000 * press.blast.speed * (time - press.at) / (.18 * mass);
   }
-  const loading = s.loadAt !== undefined && time >= s.loadAt && !s.rupture;
-  const drive = loading ? 750000 * (time - s.loadAt!) / (.18 * attached(s).mass) : 0;
   // The same ramp deflects a narrower, lighter body sooner.
   s.vy += (drive - 24 ** 2 * s.y - 25 * s.vy) * step;
   s.y += s.vy * step;
@@ -227,7 +236,7 @@ function fixture(s: Support, time: number) {
   s.spin -= (30 ** 2 * s.angle + 31 * s.spin) * step;
   s.angle += s.spin * step;
   if (Math.abs(s.angle) < .00005 && Math.abs(s.spin) < .001) s.angle = s.spin = 0;
-  return loading && s.y >= s.failure;
+  if (loading && s.y >= s.failure) fracture(s, press, time);
 }
 
 function material(s: Support, time: number) {
@@ -245,7 +254,7 @@ function material(s: Support, time: number) {
     p.vy = s.vy + x * s.spin;
     if (!s.rupture) continue;
     const radius = Math.hypot(piece.cx - s.site.center.x, piece.cy - s.site.center.y);
-    if (time - s.rupture.time >= radius / 1200) release(s, p, i, s.rupture.workPerChip);
+    if (time - s.rupture.time >= radius / s.rupture.frontSpeed) release(s, p, i, s.rupture.workPerChip);
   }
 }
 
@@ -296,11 +305,13 @@ function fly(p: Chip, s: Support, gravity: number) {
   let torque = 0;
   if (arriving) {
     // A powered damped pickup with vertical preload for the chip's weight.
-    const frequency = 15;
+    // The pickup changes its own stiffness and damping. A released
+    // piece is subject to the same gravity at every pickup speed.
+    const frequency = 15 * s.pickupSpeed;
     const k = frequency ** 2, damping = 1.21 * frequency;
     p.ax += k * dx - damping * p.vx;
     p.ay += k * dy - damping * (p.vy - s.vy) - gravity;
-    const angular = 31;
+    const angular = 31 * s.pickupSpeed;
     torque = -(angular ** 2) * principalAngle(p.angle) - 1.8 * angular * p.spin;
   }
   p.vx += (p.ax - hotMetal.drag * p.vx) * step;
@@ -337,14 +348,8 @@ function fly(p: Chip, s: Support, gravity: number) {
 export function advance(groups: readonly Support[][], time: number, gravity: number) {
   const flying: Chip[] = [];
   for (const group of groups) {
-    // Advance the whole rail before applying impacts to any neighbor.
-    const hits: Support[] = [], neighbors: Support[] = [];
     for (const s of group) {
-      if (fixture(s, time)) hits.push(s);
-      else if (!s.rupture && holds(s)) neighbors.push(s);
-    }
-    for (const s of hits) fracture(s, neighbors, time);
-    for (const s of group) {
+      fixture(s, time);
       material(s, time);
       for (const p of s.chips) {
         if (p.heat) {
