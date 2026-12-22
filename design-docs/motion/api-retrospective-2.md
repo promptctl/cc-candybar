@@ -88,4 +88,4 @@ That comparison tests the independence the sketch promises. It also leaves room 
 
 **What I’d carry forward is the ability to change one part of a live drawing while the rest of its physical history continues.** If an author can do that in their own statusline without replacing their layout, rebuilding their controls or running a second clock, we will have learned something worth designing the library around.
 
-[Rendering observations and the shipped reference](rendering-lessons.md) · [First retrospective](https://github.com/promptctl/cc-candybar/blob/67fe224bf7f49d8a9fcdaf4c7b00de8e06a574f3/design-docs/motion/api-retrospective.md)
+[Rendering observations and the shipped reference](rendering-lessons.md) · [First retrospective](api-retrospective.md)

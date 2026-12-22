@@ -68,7 +68,6 @@ async function connector(outputs) {
 }
 const page = path.join(here, "..", "scripts", "bar-web");
 
-const crosswind=path.join(here,"..","examples","crosswind");
 const explorer = landscapeDir();
 const landscape = explorer === null ? null : explorer + "/";
 
@@ -97,13 +96,7 @@ const parserBundle = await build({
 const bundledParser = parserBundle.outputFiles.map(file => file.text).join("");
 const asset = file => file === parser ? bundledParser : readFileSync(file, "utf8");
 const ctx = await context({
-  tsconfig:path.join(here,"..","tsconfig.browser.json"),
   entryPoints: [
-    // [LAW:one-source-of-truth] Build the actual station and its public
-    // imports as a separate entry. The guide never loads its physics engine.
-    {out:"crosswind",in:path.join(crosswind,"main.tsx")},
-    {out:"crosswind",in:path.join(crosswind,"station.css")},
-    {out:"crosswind",in:path.join(here,"crosswind.html")},
     {out:"shatter",in:path.join(here,"ui","shatter","main.ts")},
     {out:"shatter",in:path.join(here,"shatter.css")},
     {out:"shatter",in:path.join(here,"shatter.html")},
@@ -143,7 +136,7 @@ const ctx = await context({
   plugins: [pages.plugin, {
     name: "downloads",
     setup(build) {
-      build.onLoad({ filter: /(?:crosswind|shatter)\.html$/ }, ({path:file}) => ({
+      build.onLoad({ filter: /shatter\.html$/ }, ({path:file}) => ({
         loader:"copy",contents:readFileSync(file,"utf8").replaceAll("{{tag}}",tag)
       }));
       // [LAW:effects-at-boundaries] WebLLM is already a browser ESM bundle.

@@ -14,8 +14,6 @@
   },
   "scripts": {
     "build": "tsdown",
-    "motion:build": "tsc -p src/motion/tsconfig.json",
-    "crosswind": "tsx scripts/crosswind.ts",
     "build:rust": "cd rust-client && cargo build --release",
     "dev": "tsdown --watch",
     "typecheck": "tsx scripts/typecheck-code.ts",
@@ -77,7 +75,6 @@
     "access": "public"
   },
   "devDependencies": {
-    "@dimforge/rapier2d-compat": "0.21.0",
     "@eslint-community/eslint-utils": "4.9.1",
     "@eslint/js": "^9.33.0",
     "@eslint/plugin-kit": "0.4.1",
