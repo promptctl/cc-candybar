@@ -1,3 +1,9 @@
+## [1.318.0](https://github.com/promptctl/cc-candybar/compare/v1.317.0...v1.318.0) (2026-12-22)
+
+### Features
+
+* **motion:** move two pieces of one live RichJS control ([#1234](https://github.com/promptctl/cc-candybar/issues/1234)) ([355513e](https://github.com/promptctl/cc-candybar/commit/355513e8d5431c00bef7de39237ac4bbc6eb3933))
+
 ## [1.317.0](https://github.com/promptctl/cc-candybar/compare/v1.316.0...v1.317.0) (2026-12-22)
 
 ### Features
