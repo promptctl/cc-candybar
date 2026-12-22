@@ -140,6 +140,8 @@ async function station(){
   await press(get(".receiver .free"));
   await press(get(".send"));
   await until("free stop recoils",()=>count('[data-contact=true]')===2 && bay().getBoundingClientRect().left>position+2);
+  await press(get(".receiver .removed"));
+  await until("both carriers withdraw",()=>!bay() && [...document.querySelectorAll(".reading")].every(e=>e.textContent!.includes("Stop removed")));
   await press(get(".toggle"));
   await until("a removed sample retires",()=>!panel() && !strip());
   check(!links() && !count("[data-contact]") && get(".cut").hasAttribute("disabled"),"a removed shuttle still reports a tow or a reading");
@@ -249,7 +251,7 @@ async function replay(make:(root:HTMLElement)=>LayoutHost,delay:number) {
   for(let i=0;i<180 && view.frame.get().awake;i++)display.turn(1000/60);
   check(!view.frame.get().awake&&display.pending()===1,"release did not start at rest");
   const stop=view.frame.get().pose(app.stop)!;
-  check(Math.abs(stop.center.x-stop.support.x+.11)<.001,"replay skipped pinning");
+  check(Math.abs(stop.center.x-stop.support.x-app.position.get()/1000)<.001,"replay skipped pinning");
   display.turn(100);
   const fields=view.frame.get().air(app.air)!;
   check(Math.abs(fields.input.y+.0096)<1e-8,"fan and burst did not share their start");
@@ -580,7 +582,7 @@ async function carriage(make:typeof flexSlots,free:boolean){
   // Release after that refit, while both faces are still clear.
   display.turn(100);
   const start=stop(),lamp=beam!;
-  check(start.normalTotal===0&&Math.abs(start.center.x-start.support.x+.11)<.001,"incorrect carriage placement");
+  check(start.normalTotal===0&&Math.abs(start.center.x-start.support.x-app.position.get()/1000)<.001,"incorrect carriage placement");
   if(free)app.setStop("free");
   let drift=0;
   for(let i=0;i<40&&stop().normalTotal===start.normalTotal;i++){
@@ -630,7 +632,7 @@ async function carriage(make:typeof flexSlots,free:boolean){
     check(read().seconds===time&&changed>before.length/80,"carried lamp missed the neighboring sample "+changed);
     app.setStop("pinned");
     settle();
-    check(Math.abs(stop().center.x-stop().support.x+.11)<.002,"pin missed its offset");
+    check(Math.abs(stop().center.x-stop().support.x-app.position.get()/1000)<.002,"pin missed its offset");
     app.setStop("removed");
     display.turn(17);
     check(beam===undefined&&stop().presence==="exiting","retiring carrier kept its light");
@@ -670,8 +672,8 @@ async function visit(){
   hiddenHold();
   const measurement=await station();
   const bare=await brakeResponse(()=>{});
-  const drive=await brakeResponse(app=>app.toggleDriveBrake());
-  const wet=await brakeResponse(app=>app.toggleTankBrake());
+  const drive=await brakeResponse(app=>app.dampers[0].toggle());
+  const wet=await brakeResponse(app=>app.dampers[1].toggle());
   check(Math.abs(bare-drive)>.01&&Math.abs(bare-wet)>.01&&Math.abs(drive-wet)>.01,
     "the two brakes did not change the turn independently "+[bare,drive,wet]);
   for(const make of [richStrip,flexSlots]){

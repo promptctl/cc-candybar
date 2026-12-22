@@ -8,20 +8,19 @@ import {tracers,pairsPerRelease} from "./tracers.js";
 
 type Travel="absent"|"home"|"linked"|"released";
 type Fin="pivot"|"held"|"bypass";
-type Receiver="pinned"|"raised"|"free"|"removed";
+const supports=["pinned","raised","free","removed"] as const;
+type Receiver=typeof supports[number];
 
 // [LAW:no-shared-mutable-globals] One command reaches both views. Each
 // mount holds its own joints, support positions and contact measurements.
 export function station() {
   const air=medium();
-  const defaults={carried:false,reach:60,driveBrake:false,tankBrake:false,lamp:960,second:false,fan:0, side:false, fin:"pivot" as Fin, fill:42, tagged:false, travel:"home" as Travel, receiver:"pinned" as Receiver, position:-110};
+  const defaults={carried:false,reach:60,driveDamper:false,sampleDamper:false,lamp:960,second:false,fan:0, side:false, fin:"pivot" as Fin, fill:42, tagged:false, travel:"home" as Travel, receiver:"pinned" as Receiver, position:-110};
   const sample=observable({...defaults});
   const last=value("A17 ready for transfer");
   const pushes=events<Impulse>();
   const outlets=new Set<ReturnType<typeof events<readonly Launch[]>>>();
   const carried=fromMobx(()=>sample.carried);
-  const driveBrake=fromMobx(()=>sample.driveBrake);
-  const tankBrake=fromMobx(()=>sample.tankBrake);
   const lamp=fromMobx(()=>sample.carried?sample.reach:sample.lamp);
   const second=fromMobx(()=>sample.second);
   const filled=fromMobx(()=>sample.fill);
@@ -52,6 +51,17 @@ export function station() {
   const stop=control(fromMobx(()=>({label:"Stop",className:"bay",action:sample.travel==="home"?send:report})));
   const explain=action(()=>last.set("Vane · "+sample.fin));
   const vane=control(fromMobx(()=>({label:"   Vane ▷",className:sample.fin==="bypass"?"vane bypass":"vane",action:explain})),{mass:.065});
+  function vaneDamper(key:"driveDamper"|"sampleDamper",label:string,body:Control,anchorB:{x:number,y:number},resistance:number){
+    return {
+      label,behavior:damper(body,vane,{anchorB,resistance}),
+      enabled:fromMobx(()=>sample[key]),
+      toggle(){runInAction(()=>{sample[key]=!sample[key];});}
+    };
+  }
+  const dampers=[
+    vaneDamper("driveDamper","Drive",drive,{x:.064,y:.014},.24),
+    vaneDamper("sampleDamper","A17",shuttle,{x:.024,y:-.018},.35)
+  ] as const;
   const tag=control({label:"QC\nBatch 07",className:"tag",action:action(()=>last.set("Batch 07 · A17 selected"))});
   // [LAW:one-source-of-truth] An absent shuttle cannot be under tow.
   // Membership, operation and the attachment all read the same command.
@@ -76,7 +86,7 @@ export function station() {
 
   function open(host: LayoutHost,replay?:readonly Launch[]) {
     const view=mount(host,row);
-    // [LAW:single-enforcer] Each mode owns just its attachments. Change
+    // [LAW:composability] Each mode owns just its attachments. Change
     // the set at one instant, keeping all other relationships in flight.
     const subscriptions:(()=>void)[]=[];
     function select<T>(input:Source<T>,attach:(choice:T)=>Attachment[]){
@@ -110,23 +120,18 @@ export function station() {
     view.attach(liquid(shuttle,{fill:level}));
     view.attach(solid(stop));
     view.attach(airDrag(stop,air));
-    select(driveBrake,on=>on?[
-      view.attach(damper(drive,vane,{anchorB:{x:.064,y:.014},resistance:.24}))
-    ]:[]);
-    select(tankBrake,on=>on?[
-      view.attach(damper(shuttle,vane,{anchorB:{x:.024,y:-.018},resistance:.35}))
-    ]:[]);
+    for(const {enabled,behavior} of dampers)
+      select(enabled,on=>on?[view.attach(behavior)]:[]);
     const outlet=events<readonly Launch[]>();
     outlets.add(outlet);
     view.attach(particles(drive,{air,bursts:outlet}));
-    function fans(){
-      view.attach(flow(air,drive,{offset:{x:.47,y:-.073},force:lift}));
-      view.attach(flow(air,stop,{offset:{x:-.10,y:-.088},force:side}));
-    }
-    function support(){
+    function start(){
       select(free,released=>[view.attach(released
         ?rail(stop,{axis:"x",resistance:.55})
         :pin(stop,{offset}))]);
+      view.attach(flow(air,drive,{offset:{x:.47,y:-.073},force:lift}));
+      view.attach(flow(air,stop,{offset:{x:-.10,y:-.088},force:side}));
+      if(replay)outlet.emit(replay);
     }
     if(replay||free.get()){
       // [LAW:no-ambient-temporal-coupling] A rail cannot place the
@@ -138,15 +143,10 @@ export function station() {
         stopWaiting();
         view.batch(()=>{
           setup.detach();
-          support();
-          fans();
-          if(replay)outlet.emit(replay);
+          start();
         });
       });
-    }else{
-      support();
-      fans();
-    }
+    }else start();
     view.attach(airDrag(shuttle,air));
     const height={x:0,y:-.148};
     select(fin,mode=>{
@@ -173,7 +173,7 @@ export function station() {
     view.status.subscribe(()=>{
       const state=view.status.get().state;
       if(state==="failed"||state==="disposed"){
-        for(const stop of subscriptions)stop();
+        for(const unsubscribe of subscriptions)unsubscribe();
         outlets.delete(outlet);
       }
     });
@@ -181,11 +181,9 @@ export function station() {
   }
 
   return {
-    lamp,second,carried,driveBrake,tankBrake,stop,
+    lamp,second,carried,dampers,stop,supports,
     moveLamp(mm:number){runInAction(()=>{if(sample.carried)sample.reach=mm;else sample.lamp=mm;});},
     mountLamp(onCarriage:boolean){runInAction(()=>{sample.carried=onCarriage;});},
-    toggleDriveBrake(){runInAction(()=>{sample.driveBrake=!sample.driveBrake;});},
-    toggleTankBrake(){runInAction(()=>{sample.tankBrake=!sample.tankBrake;});},
     toggleSecond(){runInAction(()=>{sample.second=!sample.second;});},
     open,last,row,shuttle,tag,travel,receiver,air,vane,fin,
     release(pairs:number,swap:boolean){

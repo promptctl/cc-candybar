@@ -8,8 +8,12 @@ function useReading<T>(source:Source<T>) {
   return useSyncExternalStore(source.subscribe,source.get);
 }
 
+function DamperButton({setting}:{setting:Station["dampers"][number]}){
+  return <button aria-pressed={useReading(setting.enabled)} onClick={setting.toggle}>{setting.label}</button>;
+}
+
 function Status({app,view}:{app:Station;view:StationView}) {
-  const travel=useReading(app.travel);
+  const travel=useReading(app.travel),support=useReading(app.receiver);
   const baseline=useReading(view.baseline);
   const contact=useSyncExternalStore(view.frame.subscribe,()=>{
     const frame=view.frame.get(),pose=frame.pose(app.shuttle),receiver=frame.pose(app.stop);
@@ -44,7 +48,7 @@ function Status({app,view}:{app:Station;view:StationView}) {
     {!!outside && <output className="outlet">{outside} fan{outside>1?"s":""} out of range</output>}
     {displacement!==undefined && <output className="position">Stop {displacement} mm</output>}
     {vane!=="bypass" && load!==undefined && <output className="wind">Vane {load} mN</output>}
-    {(travel==="linked"||travel==="released") && <output data-contact={contact}>{contact===undefined?"Out of view":contact?"Contact":"No contact"}</output>}
+    {(travel==="linked"||travel==="released") && <output data-contact={contact}>{support==="removed"?"Stop removed":contact===undefined?"Out of view":contact?"Contact":"No contact"}</output>}
     <span className="activity" data-awake={status.state==="current"?moving:undefined}>{text}</span>
   </div>;
 }
@@ -65,7 +69,7 @@ function Layout({app, name, layout, id,replay,output}:{app:Station;name:string;l
 
 export function StationPanel({app,home,output}:{app:Station;home?:string;output?:Output}){
   const lamp=useReading(app.lamp),second=useReading(app.second);
-  const carried=useReading(app.carried),driveBrake=useReading(app.driveBrake),tankBrake=useReading(app.tankBrake);
+  const carried=useReading(app.carried);
   const fill=useReading(app.filled);
   const fan=useReading(app.mainFan),side=useReading(app.sideFan),vane=useReading(app.fin);
   const row=useReading(app.row);
@@ -106,7 +110,7 @@ export function StationPanel({app,home,output}:{app:Station;home?:string;output?
         <button className="send" disabled={!present} onClick={app.transfer}>{travel==="home"?"Send A17":"Return to intake"} <span>⇄</span></button>
         <button className="cut" disabled={travel!=="linked"} onClick={app.cut}>Cut tow <span>✂</span></button>
         <fieldset className="receiver"><legend>Stop</legend>
-          {(["pinned","raised","free","removed"] as const).map(kind=><button key={kind} className={kind} aria-pressed={kind===stop}
+          {app.supports.map(kind=><button key={kind} className={kind} aria-pressed={kind===stop}
              onClick={()=>app.setStop(kind)}>{kind}</button>)}
         </fieldset>
         <fieldset className="mounting"><legend>Inspection lamp</legend>
@@ -120,8 +124,7 @@ export function StationPanel({app,home,output}:{app:Station;home?:string;output?
           <input type="range" disabled={stop==="free"||stop==="removed"} min="-130" max="90" value={position} onChange={event=>app.moveStop(event.currentTarget.valueAsNumber)}/>
         </label>
         <fieldset className="dampers"><legend>Vane dampers</legend>
-          <button aria-pressed={driveBrake} onClick={app.toggleDriveBrake}>Drive</button>
-          <button aria-pressed={tankBrake} onClick={app.toggleTankBrake}>A17</button>
+          {app.dampers.map(setting=><DamperButton key={setting.label} setting={setting}/>)}
         </fieldset>
         <button className="second" aria-pressed={second} onClick={app.toggleSecond}>Side light <span>{second?"On":"Off"}</span></button>
         <label>Lift fan <output>{fan}%</output>

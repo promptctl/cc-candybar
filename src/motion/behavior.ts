@@ -143,9 +143,13 @@ export function liquid(
 }
 
 function resistance(value: number) {
-  if (!Number.isFinite(value) || value < 0)
-    throw new RangeError("Expected non-negative resistance");
-  return value;
+  if (
+    typeof value !== "number" ||
+    value < 0 ||
+    !Number.isFinite(Math.fround(value))
+  )
+    throw new RangeError("Expected non-negative resistance in solver range");
+  return Math.fround(value);
 }
 function position({ x, y }: Point) {
   if (!Number.isFinite(x) || !Number.isFinite(y))
@@ -373,11 +377,23 @@ export function pivot(
   );
 }
 
+// [LAW:no-ambient-temporal-coupling] Canonical endpoints follow body
+// admission in this view, independent of the order of recipe arguments.
+function between(
+  first: Control,
+  second: Control,
+  install: (a: Part, b: Part) => Dispose,
+): Behavior {
+  if (first === second) throw Error("Expected two distinct placements");
+  return contribution([first, second], (sites) => {
+    const a = sites[0]!,
+      b = sites[1]!;
+    return a.admission < b.admission ? install(a, b) : install(b, a);
+  });
+}
+
 export function link(a: Control, b: Control): Behavior {
-  if (a === b) throw Error("A link needs two distinct placements");
-  return contribution([a, b], (sites) =>
-    sites[0]!.joints.link(sites[0]!, sites[1]!),
-  );
+  return between(a, b, (first, second) => first.joints.link(first, second));
 }
 /** Oppose change in the distance between two body-local points.
  * Resistance is in N·s/m. An omitted anchor is the body's centre. */
@@ -386,16 +402,15 @@ export function damper(
   b: Control,
   options: { resistance: number; anchorA?: Point; anchorB?: Point },
 ): Behavior {
-  if (a === b) throw Error("A damper needs two distinct placements");
   const from = position(options.anchorA ?? { x: 0, y: 0 });
   const to = position(options.anchorB ?? { x: 0, y: 0 });
   // [LAW:parse-dont-validate] Zero stiffness AND zero damping lock the
   // axis in Rapier. Require a positive coefficient at solver precision.
-  const c = Math.fround(resistance(options.resistance));
-  if (!Number.isFinite(c) || c <= 0)
-    throw new RangeError("Expected positive damper resistance in N·s/m");
-  return contribution([a, b], (sites) =>
-    sites[0]!.joints.damper(sites[0]!, sites[1]!, from, to, c),
+  const c = resistance(options.resistance);
+  if (!c) throw new RangeError("Expected positive damper resistance in N·s/m");
+  const anchor = (site: Part) => (site.control === a ? from : to);
+  return between(a, b, (first, second) =>
+    first.joints.damper(first, second, anchor(first), anchor(second), c),
   );
 }
 
