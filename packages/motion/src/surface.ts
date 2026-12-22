@@ -3,6 +3,13 @@ import type { SharedDevice } from "./device.js";
 import { Drawing } from "./drawing.js";
 import type { Placement } from "./layout.js";
 
+interface Submission<K> {
+  w: number;
+  h: number;
+  drawing: Drawing<K>;
+  placement: Placement<K>;
+}
+
 interface Press {
   pointer: number;
   index: number;
@@ -13,7 +20,7 @@ interface Press {
 export class Surface<K> {
   private readonly output: CanvasRenderingContext2D;
   private drawing: Drawing<K> | null = null;
-  private accepted: Drawing<K> | null = null;
+  private accepted: Submission<K> | null = null;
   private press: Press | null = null;
 
   constructor(
@@ -46,7 +53,12 @@ export class Surface<K> {
     const y = (event.clientY - rect.top) / rect.height;
     if (!(x >= 0 && x < 1 && y >= 0 && y < 1) || !this.device.available)
       return null;
-    return this.accepted?.hit(x, y) ?? null;
+    const sample = this.accepted;
+    if (!sample) return null;
+    const hit = sample.drawing.hit(x, y);
+    if (!hit) return null;
+    const region = sample.placement.actionAt(hit.u, hit.v);
+    return region && { index: hit.index, ...region };
   }
 
   private readonly down = (event: PointerEvent) => {
@@ -117,26 +129,28 @@ export class Surface<K> {
       placement.ink.height > renderer.capabilities.maxTextureSize
     )
       throw new MotionError("The requested surface exceeds the device limits");
-    if (this.drawing?.placement !== placement) {
-      const next = new Drawing(placement, pieces);
+    if (this.drawing?.count !== pieces.length) {
+      const next = new Drawing<K>(placement.ink, pieces.length);
       this.drawing?.dispose();
       this.drawing = next;
     }
-    this.drawing.render(renderer, pieces, width, height);
+    const drawing = this.drawing;
+    drawing.render(renderer, placement.ink, pieces, width, height);
     // Three can return successfully while a loss event is still queued.
     if (!this.device.available)
       throw new MotionError("Graphics context lost during submission");
-    return { w, h };
+    return { w, h, placement, drawing };
   }
 
-  commit({ w, h }: { w: number; h: number }) {
+  commit(sample: Submission<K>) {
+    const { w, h } = sample;
     const source = this.device.canvas;
     const { canvas } = this.output;
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
     this.output.globalCompositeOperation = "copy";
     this.output.drawImage(source, 0, 0, w, h, 0, 0, w, h);
-    this.accepted = this.drawing;
+    this.accepted = sample;
     canvas.hidden = false;
     this.root.setAttribute("data-motion-presented", "");
   }
