@@ -4,72 +4,78 @@ import {
   runAll,
   type Reading,
   type Stop,
-  type Vec,
 } from "./contract.js";
 import { connect, type Stream } from "./events.js";
+import { resolve, type Claims, type Rule, type Setup } from "./rules.js";
 import {
-  resolve,
-  sampleInput,
-  type Claims,
-  type Proposal,
-  type Rule,
-  type Setup,
-} from "./rules.js";
-import { admit, kickInput, type Impulse } from "./values.js";
+  admit,
+  requireImpulse,
+  type Impulse,
+  type LiveSetting,
+} from "./values.js";
 
 interface Host<K> {
   apply(next: Claims<K>): boolean;
   wake(): void;
   fault(input: object, error: MotionError): void;
-  deliver(source: Stream<Vec>, keys: readonly K[], impulse: Impulse): Stop;
+  deliver(source: Stream<Impulse>, keys: readonly K[], impulse: Impulse): Stop;
 }
 
-interface Group {
-  unsubscribe?: Stop;
-  revision: number;
+type Source = Reading<unknown>;
+interface Group<K> {
+  readonly source?: Source;
+  choose(value: unknown): ReadonlyArray<Rule<K>>;
 }
 
-interface Selection<K> {
-  rules: Array<Rule<K>>;
-  stops: Stop[];
+// Each schema can give the same reading a different unit and domain.
+class Sample {
+  private readonly checked = new Map<object, number>();
+
+  constructor(readonly value: unknown) {}
+
+  setting<T extends number>(input: LiveSetting<T>, path: string): T {
+    const { schema } = input;
+    // [LAW:parse-dont-validate] A cache entry is a result from the exact
+    // schema used as its key. It lasts for just this accepted sample.
+    const cached = this.checked.get(schema);
+    if (cached !== undefined) return cached as T;
+    const value = admit(schema, this.value, path);
+    this.checked.set(schema, value);
+    return value;
+  }
 }
 
-// [LAW:decomposition] A group owns its choice of rules, a world owns the
-// combined claims, and a camera never acquires a behavior subscription.
+interface Subscription {
+  readonly stop: Stop;
+  readonly sample: Sample;
+}
+
+// [LAW:decomposition] A group owns its choice of rules. The world owns
+// one subscription and one accepted sample per reading, across all groups.
 export function groups<K>(host: Host<K>): Setup<K> & { dispose(): void } {
-  let installed = new Map<Group, Selection<K>>();
-  let kicks = new Map<Stream<Vec>, K[]>();
-  const connected = new Map<Stream<Vec>, Stop>();
+  let installed = new Map<Group<K>, ReadonlyArray<Rule<K>>>();
+  let readings = new Map<Source, Subscription>();
+  let kicks = new Map<Stream<Impulse>, K[]>();
+  const connected = new Map<Stream<Impulse>, Stop>();
   let closed = false;
 
   function open() {
     if (closed) throw new MotionError("Motion world is disposed");
   }
 
-  function deliver(source: Stream<Vec>, value: Vec) {
+  function deliver(source: Stream<Impulse>, value: Impulse) {
     const keys = kicks.get(source)!;
-    let impulse: Impulse;
     try {
-      impulse = admit(kickInput.value, value, `${keys.join(",")}.kick`);
+      requireImpulse(value, `${keys.join(",")}.kick`);
     } catch (cause) {
       const error = failure("Cannot deliver motion input", cause);
       return () => host.fault(source, error);
     }
-    return host.deliver(source, keys, impulse);
+    return host.deliver(source, keys, value);
   }
 
-  function publish(owner: Group, selection?: Selection<K>) {
-    const previous = installed.get(owner);
-    const next = new Map(installed);
-    if (selection) next.set(owner, selection);
-    else next.delete(owner);
-    const claims = resolve(Array.from(next.values(), (s) => s.rules));
-    // [LAW:no-ambient-temporal-coupling] Resolve the complete proposal
-    // before changing the previous installation. Only package-owned stream
-    // registration runs between solver acceptance and publication.
-    const changed = host.apply(claims);
-    installed = next;
-    kicks = claims.kicks;
+  function refreshStreams(next: Map<Stream<Impulse>, K[]>) {
+    kicks = next;
     for (const [source, stop] of connected) {
       if (kicks.has(source)) continue;
       connected.delete(source);
@@ -82,115 +88,166 @@ export function groups<K>(host: Host<K>): Setup<K> & { dispose(): void } {
           source[connect]((value) => deliver(source, value)),
         );
     }
-    if (changed) host.wake();
-    if (previous && previous.stops !== selection?.stops)
-      runAll(previous.stops.splice(0));
   }
 
-  function watch<T>(source: Reading<T>, update: () => void) {
-    return source.subscribe(() => {
+  function watch(source: Source) {
+    let revision = 0;
+    const notify = () => {
+      const attempt = ++revision;
+      if (readings.get(source)?.stop !== stop) return;
+      const current = () =>
+        revision === attempt && readings.get(source)?.stop === stop;
       try {
-        update();
+        const value = source.get();
+        if (current()) publish({ source, sample: new Sample(value), current });
       } catch (cause) {
         host.fault(source, failure("Cannot change motion rules", cause));
       }
-    });
-  }
-
-  // [LAW:one-source-of-truth] Each installed reading owns one slot.
-  // Only its notifications sample it again. A refused edit leaves the
-  // other slots and the last accepted value available to the next change.
-  function replace(
-    owner: Group,
-    proposed: ReadonlyArray<Proposal<K>>,
-    revision: number,
-  ) {
-    const stops: Stop[] = [];
-    const rules: Array<Rule<K>> = [];
+    };
+    // [LAW:single-enforcer] A subscription can notify during registration.
+    // The installer takes the initial sample after subscribe returns.
+    function stop() {
+      release();
+    }
+    const release = source.subscribe(notify);
+    const initial = revision;
     try {
-      for (const input of proposed) {
-        if (!(sampleInput in input)) {
-          rules.push(input);
-          continue;
-        }
-        const index = rules.length;
-        let version = 0;
-        stops.push(
-          watch(input.source, () => {
-            if (installed.get(owner)?.stops !== stops) return;
-            const attempt = ++version;
-            const value = input[sampleInput]();
-            const current = installed.get(owner);
-            if (attempt !== version || current?.stops !== stops) return;
-            const updated = current.rules.slice();
-            updated[index] = value;
-            publish(owner, { rules: updated, stops });
-          }),
-        );
-        rules.push(input[sampleInput]());
-      }
       open();
-      if (owner.revision === revision) publish(owner, { rules, stops });
-    } finally {
-      if (installed.get(owner)?.stops !== stops) runAll(stops.splice(0));
+      return {
+        stop,
+        sample: new Sample(source.get()),
+        current: () => revision === initial,
+      };
+    } catch (cause) {
+      stop();
+      throw cause;
     }
   }
 
-  function remove(owner: Group) {
-    const current = installed.get(owner);
-    if (!current) return;
-    owner.revision++;
-    if (current.rules.length) publish(owner);
-    else installed.delete(owner);
-    owner.unsubscribe?.();
+  type Change =
+    | { add: Group<K> }
+    | { remove: Group<K> }
+    | { source: Source; sample: Sample; current(): boolean };
+
+  // [LAW:no-ambient-temporal-coupling] A reading can transfer ownership
+  // between independent selectors. Decide all of them before checking
+  // claims or dating the change. Retain unrelated choices and samples.
+  function publish(change: Change) {
+    const acquired = new Map<Source, ReturnType<typeof watch>>();
+    function binding(source: Source): Subscription {
+      const existing = readings.get(source);
+      if (existing)
+        return "source" in change && source === change.source
+          ? { stop: existing.stop, sample: change.sample }
+          : existing;
+      const staged = acquired.get(source);
+      if (staged) return staged;
+      const fresh = watch(source);
+      acquired.set(source, fresh);
+      return fresh;
+    }
+
+    try {
+      const choices = new Map<Group<K>, ReadonlyArray<Rule<K>>>();
+      if ("add" in change) {
+        const group = change.add;
+        const value = group.source && binding(group.source).sample.value;
+        choices.set(group, [...group.choose(value)]);
+      } else if ("source" in change) {
+        for (const group of installed.keys()) {
+          if (group.source !== change.source || !installed.has(group)) continue;
+          choices.set(group, [...group.choose(change.sample.value)]);
+          if (!change.current()) return;
+        }
+      }
+
+      // A newly acquired setting can change another group in subscribe
+      // or get. Resolve against that change, reusing the samples already
+      // taken. Never call selectors twice for one notification.
+      function candidate() {
+        const base = installed;
+        const next = new Map(base);
+        if ("remove" in change) next.delete(change.remove);
+        for (const [group, rules] of choices)
+          if ("add" in change || next.has(group)) next.set(group, rules);
+        const used = new Map<Source, Subscription>();
+        function take(source: Source) {
+          const current = used.get(source) ?? binding(source);
+          used.set(source, current);
+          return current.sample;
+        }
+        for (const group of next.keys()) if (group.source) take(group.source);
+        const claims = resolve(next.values(), (input, path) =>
+          typeof input === "number"
+            ? input
+            : take(input.source).setting(input, path),
+        );
+        return { base, next, used, claims };
+      }
+
+      let result = candidate();
+      open();
+      while (result.base !== installed) {
+        if ("source" in change && !change.current()) return;
+        result = candidate();
+        open();
+      }
+      if ("source" in change && !change.current()) return;
+      const { next, used, claims } = result;
+      // A second getter can change the first before either is installed.
+      // Refuse that stale initial choice rather than publishing it forever.
+      for (const [source, binding] of acquired)
+        if (used.get(source) === binding && !binding.current())
+          throw new MotionError("A reading changed during installation");
+      const changed = host.apply(claims);
+      const retired: Stop[] = [];
+      for (const [source, binding] of readings)
+        if (!used.has(source)) retired.push(binding.stop);
+      installed = next;
+      readings = used;
+      for (const [source, binding] of acquired)
+        if (used.get(source) === binding) acquired.delete(source);
+      refreshStreams(claims.kicks);
+      if (changed) host.wake();
+      runAll(retired);
+    } finally {
+      runAll(Array.from(acquired.values(), (r) => r.stop));
+    }
+  }
+
+  function install(group: Group<K>) {
+    open();
+    try {
+      publish({ add: group });
+    } catch (cause) {
+      if (cause instanceof MotionError) throw cause;
+      throw failure("Cannot install motion rules", cause);
+    }
+    return () => {
+      if (installed.has(group)) publish({ remove: group });
+    };
   }
 
   return {
     use(...rules) {
-      open();
-      const owner: Group = { revision: 0 };
-      replace(owner, rules, 0);
-      return () => remove(owner);
+      return install({ choose: () => rules });
     },
     select<T>(
-      input: Reading<T>,
-      choose: (value: T) => ReadonlyArray<Proposal<K>>,
+      source: Reading<T>,
+      choose: (value: T) => ReadonlyArray<Rule<K>>,
     ) {
-      open();
-      const owner: Group = { revision: 0 };
-      function select() {
-        if (!installed.has(owner)) return;
-        const attempt = ++owner.revision;
-        const rules = [...choose(input.get())];
-        // [LAW:no-ambient-temporal-coupling] A selector may trigger a more
-        // recent choice or stop the installation while it is being read.
-        if (owner.revision === attempt && installed.has(owner))
-          replace(owner, rules, attempt);
-      }
-      try {
-        owner.unsubscribe = watch(input, select);
-        // [LAW:single-enforcer] Until registration returns, only this
-        // call owns the stop. Admission transfers it to the group.
-        if (closed) {
-          owner.unsubscribe();
-          throw new MotionError("Motion world is disposed");
-        }
-        installed.set(owner, { rules: [], stops: [] });
-        select();
-      } catch (cause) {
-        remove(owner);
-        throw failure("Cannot install motion rules", cause);
-      }
-      return () => remove(owner);
+      // [LAW:types-are-the-program] The source and its selector travel
+      // together. Only samples from this source are passed to choose.
+      return install({ source, choose: (value) => choose(value as T) });
     },
     dispose() {
       closed = true;
-      const stops = [...connected.values()];
-      for (const [owner, selection] of installed) {
-        stops.push(...selection.stops.splice(0));
-        if (owner.unsubscribe) stops.push(owner.unsubscribe);
-      }
+      const stops = [
+        ...connected.values(),
+        ...Array.from(readings.values(), (r) => r.stop),
+      ];
       installed.clear();
+      readings.clear();
       kicks.clear();
       connected.clear();
       runAll(stops);

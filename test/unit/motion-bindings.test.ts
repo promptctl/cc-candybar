@@ -1,11 +1,11 @@
-import { MotionError, signal, type Reading, type Vec } from "../../packages/motion/src/contract";
+import { MotionError, signal, type Reading } from "../../packages/motion/src/contract";
 import { Dynamics } from "../../packages/motion/src/dynamics";
 import { events } from "../../packages/motion/src/events";
 import { rectangle, type Bounds, type Member } from "../../packages/motion/src/geometry";
 import { groups } from "../../packages/motion/src/groups";
 import { ready } from "../../packages/motion/src/ready";
-import { point } from "../../packages/motion/src/values";
-import { bindInputs, follow, hold, kick, type Rule } from "../../packages/motion/src/rules";
+import { impulse, point, type Impulse } from "../../packages/motion/src/values";
+import { follow, hold, kick, solid, type Claims } from "../../packages/motion/src/rules";
 import { atTestEnd } from "../helpers/test-end";
 
 beforeAll(() => {
@@ -47,19 +47,16 @@ function world() {
 }
 
 test("a refused speed preserves the next step and the pin can still change speed en route", () => {
-  const kicks = events<Vec>();
+  const kicks = events<Impulse>();
   function moving() {
     const w = world(), speed = signal(0.5);
-    w.use(...bindInputs([follow("job"), hold("stop")],
-      { key: "stop", port: "speed", source: speed },
-      { key: "job", port: "kick", source: kicks },
-    ));
+    w.use(follow("job"), hold("stop", { speed }), kick("job", kicks));
     w.fit(100);
     w.fit(160);
     return { ...w, speed };
   }
   const live = moving(), control = moving();
-  kicks.emit([0.0004, 0]);
+  kicks.emit(impulse(0.0004, 0));
   // [LAW:behavior-not-structure] Splitting a tick at a refused input would
   // also change the spring's next step, even if the pin kept its velocity.
   const before = live.sample(12);
@@ -74,7 +71,7 @@ test("a refused speed preserves the next step and the pin can still change speed
   live.speed.set(0.5);
   expect(live.sample(25)).toEqual(control.sample(25));
   live.speed.set(1);
-  kicks.emit([0.0004, 0]);
+  kicks.emit(impulse(0.0004, 0));
   const midway = live.sample(50);
   expect(midway.job).toEqual(control.sample(50).job);
   expect(midway.stop.centre[0]).toBeCloseTo(0.1475, 6);
@@ -85,43 +82,40 @@ test("a refused speed preserves the next step and the pin can still change speed
 });
 
 test("equal kick registrations recover after a bad occurrence and stop independently", () => {
-  const w = world(), source = events<Vec>(), enabled = signal(true);
-  const bindings = bindInputs([follow("job")], { key: "job", port: "kick", source });
+  const w = world(), source = events<Impulse>(), enabled = signal(true);
+  const bindings = [follow("job"), kick("job", source)];
   const stop = w.use(...bindings);
   w.select(enabled, on => on ? [kick("job", source)] : []);
   w.fit(100);
-  const impulse: Vec = [w.sample(0).job.mass, 0];
-  source.emit(point(0.2, 0.4));
-  source.emit([NaN, 0]);
+  const push = impulse(w.sample(0).job.mass, 0);
+  // JavaScript can send values that the public declarations reject.
+  Reflect.apply(source.emit, source, [point(0.2, 0.4)]);
+  Reflect.apply(source.emit, source, [[NaN, 0]]);
   expect(w.faults[0]!.source).toBe(source);
   expect(w.faults[0]!.error.message).toMatch(/kick|impulse/i);
-  expect(w.faults[1]!.error.message).toMatch(/kick.*finite/i);
-  source.emit(impulse);
+  expect(w.faults[1]!.error.message).toMatch(/kick.*impulse/i);
+  source.emit(push);
   expect(w.sample(0).job.velocity[0]).toBeCloseTo(2, 6);
   enabled.set(false);
-  source.emit(impulse);
+  source.emit(push);
   expect(w.sample(0).job.velocity[0]).toBeCloseTo(3, 6);
   const peer = world();
   peer.use(...bindings);
   peer.fit(100);
   stop();
-  source.emit(impulse);
+  source.emit(push);
   expect(peer.sample(0).job.velocity[0]).toBeCloseTo(1, 6);
   expect(w.sample(0).job.velocity[0]).toBeCloseTo(3, 6);
   expect(w.faults).toHaveLength(2);
 });
 
-test("conflicting speeds and missing targets leave the placements available", () => {
-  const w = world(), speed = { key: "stop", port: "speed", source: signal(1) };
-  // Exercise JavaScript callers whose targets cannot be checked by TypeScript.
-  function install(rule: Rule<string>, ...inputs: unknown[]) {
-    w.use(...Reflect.apply(bindInputs, undefined, [[rule], ...inputs]));
-  }
-  expect(() => install(hold("stop", { speed: 1 }), speed)).toThrow(MotionError);
-  expect(() => install(hold("stop"), speed, speed)).toThrow(MotionError);
-  expect(() => install(hold("job"), speed)).toThrow(MotionError);
+test("unknown settings and conflicting owners leave the placements available", () => {
+  const w = world(), speed = signal(1);
+  expect(() => Reflect.apply(hold, undefined, ["stop", { speeed: speed }])).toThrow(/speeed/);
+  expect(() => Reflect.apply(solid, undefined, ["job", { friction: speed, restitution: 0, speed }])).toThrow(/speed/);
+  expect(() => w.use(hold("stop", { speed }), hold("stop", { speed }))).toThrow(/Duplicate hold/);
   w.use(hold("stop"), follow("job"));
-  speed.source.set(0);
+  speed.set(0);
   expect(w.faults).toEqual([]);
 });
 
@@ -141,9 +135,7 @@ test("a speed reading can replace its own installation without publishing its st
     },
   };
   const next = signal(0.5);
-  const stop = w.select(change, switched => bindInputs([hold("stop")],
-    { key: "stop", port: "speed", source: switched ? next : original },
-  ));
+  const stop = w.select(change, switched => [hold("stop", { speed: switched ? next : original })]);
   w.fit(100);
   w.fit(160);
   replace = true;
@@ -155,4 +147,138 @@ test("a speed reading can replace its own installation without publishing its st
   stop();
   next.set(-1);
   expect(w.faults).toEqual([]);
+});
+
+test("two moving stops take one speed change at the same instant", () => {
+  const solver = new Dynamics<string>();
+  atTestEnd("paired stops", () => solver.dispose());
+  let date = 0;
+  // [LAW:behavior-not-structure] A second configuration has a later
+  // physical date, so two callbacks for one source would separate the pins.
+  const w = groups<string>({
+    apply(claims) {
+      const changed = solver.configure(date, claims);
+      if (date) date += 12;
+      return changed;
+    },
+    fault(_source, error) { throw error; },
+    wake() {},
+    deliver() { throw Error("Unexpected kick"); },
+  });
+  atTestEnd("paired controls", w.dispose);
+  const speed = signal(0.2);
+  const stop = w.use(hold("first", { speed }));
+  w.select(signal(true), on => on ? [hold("second", { speed })] : []);
+  for (const x of [0, 80])
+    solver.fit(0, { kind: "refit", members: new Map([["first", box(x)], ["second", box(120 + x)]]) });
+  date = 12;
+  speed.set(0.4);
+  const [first, second] = solver.sample(50).observation.pieces;
+  expect(first!.centre[0]).toBeCloseTo(0.01 + 0.012 * 0.2 + 0.038 * 0.4, 6);
+  expect(second!.centre[0] - first!.centre[0]).toBeCloseTo(0.12, 6);
+  date = 50;
+  stop();
+  speed.set(0.1);
+  expect(solver.sample(80).observation.pieces[1]!.velocity[0]).toBeCloseTo(0.1, 6);
+});
+
+test("a reading gives independent selectors a single, reversible handoff", () => {
+  const w = world(), mode = signal("spring");
+  // Acquirer first on the forward transfer, last on the way back.
+  w.select(mode, value => value === "spring" ? [] : [hold("job")]);
+  w.select(mode, value => value === "pin" ? [] : [follow("job")]);
+  const hits = events<Impulse>();
+  w.use(kick("job", hits));
+  w.fit(100);
+  hits.emit(impulse(0.0004, 0));
+  const moving = w.sample(12).job;
+  expect(moving.velocity[0]).toBeGreaterThan(0);
+  mode.set("conflict");
+  expect(w.faults).toHaveLength(1);
+  expect(w.faults[0]!.source).toBe(mode);
+  expect(w.sample(12).job).toEqual(moving);
+  mode.set("pin");
+  const pinned = w.sample(24).job;
+  expect(pinned.velocity).toEqual([0, 0]);
+  expect(w.sample(50).job.centre).toEqual(pinned.centre);
+  mode.set("spring");
+  expect(w.sample(75).job.velocity[0]).toBeLessThan(0);
+  expect(w.faults).toHaveLength(1);
+});
+
+test("a shared value must satisfy each setting, and a different reading can still edit the surface", () => {
+  const shared = signal(0.4), friction = signal(0.3);
+  let samples = 0, subscriptions = 0;
+  const source = {
+    get() { samples++; return shared.get(); },
+    subscribe(changed: () => void) {
+      subscriptions++;
+      const off = shared.subscribe(changed);
+      return () => { subscriptions--; off(); };
+    },
+  };
+  const accepted: Claims<string>[] = [], faults: MotionError[] = [];
+  const w = groups<string>({
+    apply(claims) { accepted.push(claims); return false; },
+    fault(_source, error) { faults.push(error); },
+    wake() { throw Error("No fitted controls"); },
+    deliver() { throw Error("Unexpected impulse"); },
+  });
+  atTestEnd("shared controls", w.dispose);
+  const a = w.use(hold("stop", { speed: source }));
+  const b = w.use(solid("job", { friction, restitution: source }));
+  const c = w.select(source, n => n > 0.5 ? [follow("job")] : []);
+  expect(subscriptions).toBe(1);
+  const before = accepted.length;
+  shared.set(1.5);
+  expect(accepted).toHaveLength(before);
+  expect(faults[0]!.message).toMatch(/job\.solid\.restitution.*at most one/);
+  friction.set(0.7);
+  expect(accepted.at(-1)!.solids.get("job")).toEqual({ friction: 0.7, restitution: 0.4 });
+  expect(accepted.at(-1)!.drives.get("stop")).toEqual({ kind: "hold", speed: 0.4 });
+  expect(accepted.at(-1)!.drives.has("job")).toBe(false);
+  shared.set(0.8);
+  expect(accepted).toHaveLength(before + 2);
+  expect(accepted.at(-1)!.drives.get("job")?.kind).toBe("follow");
+  expect(accepted.at(-1)!.solids.get("job")!.restitution).toBe(0.8);
+  expect(samples).toBe(3);
+  a(); c();
+  expect(subscriptions).toBe(1);
+  b();
+  expect(subscriptions).toBe(0);
+  expect(faults).toHaveLength(1);
+});
+
+test("sampling a new speed preserves a change to an unrelated installation", () => {
+  const w = world();
+  const locked = signal(false);
+  w.select(locked, on => on ? [hold("job")] : [follow("job")]);
+  w.fit(100);
+  const speed: Reading<number> = {
+    subscribe(notify) { notify(); return () => {}; },
+    get() { locked.set(true); return 0.5; },
+  };
+  const kicks = events<Impulse>();
+  w.use(hold("stop", { speed }), kick("job", kicks));
+  w.fit(160);
+  kicks.emit(impulse(0.001, 0));
+  const { job, stop } = w.sample(25);
+  expect(job.velocity).toEqual([0, 0]);
+  expect(stop.velocity[0]).toBeCloseTo(0.5, 6);
+  expect(w.faults).toEqual([]);
+});
+
+test("a source changed during installation cannot leave a stale claim or a listener", () => {
+  const w = world();
+  const first = signal(0.2);
+  let stops = 0;
+  const second = {
+    subscribe() { return () => { stops++; }; },
+    get() { first.set(0.3); return 0.4; },
+  };
+  expect(() => w.use(hold("job", { speed: first }), hold("stop", { speed: second }))).toThrow(MotionError);
+  expect(stops).toBe(1);
+  first.set(-1);
+  expect(w.faults).toEqual([]);
+  w.use(follow("job"), hold("stop", { speed: second }));
 });

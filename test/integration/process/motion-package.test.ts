@@ -72,6 +72,8 @@ function installConsumer(site: string) {
       const at: ControlPoint = point(0.75, 0.25);
       const push: Impulse = impulse(0.001, -0.001);
       world.impulse("job", at, push);
+      // @ts-expect-error A checked pair cannot grow extra components.
+      push.push(3);
       // @ts-expect-error The point and impulse have different units.
       world.impulse("job", push, at);
 

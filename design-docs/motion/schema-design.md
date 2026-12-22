@@ -1,6 +1,15 @@
 # Schema design for `@promptctl/motion`
 
-The design below records the original experiments against `2b7eb5198`. For the implemented API, see [changing a moving stop’s speed](../../packages/motion/README.md#change-a-moving-stops-speed). It uses a held stop and a job to demonstrate one reading and multiple streams. The liquid and air examples describe proposed capabilities.
+The experiments below used `2b7eb5198`. For the implemented API, see [changing a moving stop’s speed](../../packages/motion/README.md#change-a-moving-stops-speed) and [adjusting contact](../../packages/motion/README.md#push-through-a-row-of-jobs). Liquid and air remain proposals.
+
+## Applying the design to a new behavior
+
+- Put the input on the behavior that consumes it. `hold("gate", { speed })` associates a value or reading with its target and owner in one expression. The [setting schema](../../packages/motion/src/values.ts) supplies both the TypeScript input and the runtime bounds. Use the checked output in the solver. A change to speed leaves the current destination intact.
+- Use a reading for a current value and a stream for separate occurrences. A kick takes `Stream<Impulse>`. The producer assigns units with `impulse(x, y)`. Each registration contributes, even when two producers emit identical impulses.
+- Keep definitions reusable. Each [world](../../packages/motion/src/groups.ts) samples a shared reading once and checks the resulting settings and choices together. Two selectors driven by the same reading can hand off a drive. A failed choice retains the previous owners and values. Separate readings remain independent, even within `world.batch`.
+- Distinguish settings from material identity. Friction and restitution can change independently on an existing surface. Changing the density or cuts of a live sheet would redefine the material and requires a physical operation of its own.
+
+## Original design experiments
 
 **Recommendation.** Use Zod Mini to define the values that enter motion. Give relationships equally precise types. A single declaration of an input should tell TypeScript which sources can connect, tell the resolver how many owners to admit, and determine what the receiving code can safely read.
 

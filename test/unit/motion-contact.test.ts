@@ -224,7 +224,7 @@ test("drive and contact claims compose independently and reject conflicts before
   expect(() => resolve([[solid("a", elastic)], [solid("a", elastic)]])).toThrow(/solid/);
   expect(() => hold("a", { speed: 0 })).toThrow(/speed/);
   expect(() => solid("a", { ...elastic, friction: -1 })).toThrow(/Friction/);
-  expect(() => solid("a", { ...elastic, restitution: NaN })).toThrow(/Restitution/);
+  expect(() => solid("a", { ...elastic, restitution: NaN })).toThrow(/restitution.*finite/i);
 });
 
 test("pinning cancels a grip and releasing a moving pin carries its velocity across the change", () => {
