@@ -76,7 +76,7 @@ function fixture(buffer: string, readable: boolean) {
       'case "$3" in\n' +
       (readable
         ? `  save-buffer) cat '${held}' ;;\n`
-        : `  save-buffer) echo "unknown buffer: $5" >&2; exit 1 ;;\n`) +
+        : `  save-buffer) echo "no buffer $5" >&2; exit 1 ;;\n`) +
       "  delete-buffer) ;;\n" +
       "  *) exit 64 ;;\n" +
       "esac\n",
@@ -140,7 +140,7 @@ test("a buffer that cannot be read runs nothing and says tmux's reason", () => {
   const f = fixture(launchScript(SESSION_ENV, ACT(command)), false);
   const ran = f.run();
   expect(ran.status).not.toBe(0);
-  expect(ran.stderr).toContain(`unknown buffer: ${BUFFER}`);
+  expect(ran.stderr).toContain(`no buffer ${BUFFER}`);
   expect(f.ran()).toBeNull();
   expect(f.calls()).toEqual([`-S ${SOCKET} save-buffer -b ${BUFFER} -`]);
 });

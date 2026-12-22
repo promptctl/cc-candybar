@@ -325,13 +325,15 @@ describe("a launch click", () => {
     ]);
   });
 
-  test("a window tmux refused to open leaves no buffer of the session's environment behind", async () => {
+  test("a window tmux refused to open leaves no buffer of the session's environment behind, and the bar names every command the open ran", async () => {
     discarding(exits());
     const rt = await runtime(undefined, exits(1, "", "can't find window: @3"));
     expect(await clickActing(rt.url, rt.ctx, rt.host)).toEqual([
       {
         kind: "refused",
-        reason: expect.stringMatching(/can't find window: @3\)$/),
+        reason: expect.stringMatching(
+          /^launch claude-code: tmux load-buffer; new-window; set-option failed \(.*can't find window: @3\)$/,
+        ),
       },
     ]);
     const [, open, discard, ...more] = tmuxInvocations();
