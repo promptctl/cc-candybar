@@ -302,6 +302,21 @@ test("a floor bears the weight, falls silent at rest and wakes its load on remov
   expect(falling.pieces[0]!.velocity[1]).toBeCloseTo(9.81 * 0.05, 4);
 });
 
+test("a sleeping pair uses the higher friction on its first slide after waking", () => {
+  const smooth = { friction: 0, restitution: 0 };
+  const world = mounted({ load: box(0), floor: box(-24, 21, 96) }, smooth, free("load"));
+  for (let t = 100; t <= 3000; t += 100) world.sample(t);
+  expect(world.moving).toBe(false);
+  const rough = solid("floor", { friction: 1, restitution: 0 });
+  const rules = [free("load"), solid("load", smooth), rough];
+  expect(world.configure(3000, resolve([rules]))).toBe(false);
+  expect(world.moving).toBe(false);
+  world.push(4000, ["load"], makeImpulse(0.15 * mass, 0));
+  const slide = world.sample(4025).observation;
+  expect(slide.contacts.some(c => c.tangentImpulse !== 0)).toBe(true);
+  expect(slide.pieces[0]!.velocity[0]).toBeLessThan(0.14);
+});
+
 test("a friction change reaches an existing contact and the new rebound applies on the next strike", () => {
   const rough = { friction: 0.5, restitution: 0 };
   const world = mounted({ load: box(0), floor: box(-24, 21, 96) }, rough, free("load"), grab("load"));

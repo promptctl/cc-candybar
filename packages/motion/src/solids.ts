@@ -263,7 +263,7 @@ export class Solids<K> {
       solver.propagateModifiedBodyPositionsToColliders();
       seconds = interval(sites, solver.gravity.y, seconds);
     }
-    // [LAW:locality-or-seam] Rapier 0.21 keeps combined coefficients on
+    // [LAW:one-source-of-truth] Rapier 0.21 keeps combined coefficients on
     // existing manifolds after either setter. Reassert the same local pose
     // to refresh them in place once a participant is awake.
     for (const collider of this.retuned) {

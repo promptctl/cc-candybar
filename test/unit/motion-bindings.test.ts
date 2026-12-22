@@ -268,6 +268,35 @@ test("sampling a new speed preserves a change to an unrelated installation", () 
   expect(w.faults).toEqual([]);
 });
 
+test("nested selectors share their first sample and keep independent lifetimes", () => {
+  const w = world(), value = signal(true);
+  let reads = 0, subscriptions = 0;
+  const on = {
+    get() { reads++; return value.get(); },
+    subscribe(refresh: () => void) {
+      subscriptions++;
+      const off = value.subscribe(refresh);
+      return () => { subscriptions--; off(); };
+    },
+  };
+  let inner: (() => void) | undefined;
+  const outer = w.select(on, active => {
+    inner ??= w.select(on, enabled => enabled ? [hold("stop")] : []);
+    return active ? [follow("job")] : [];
+  });
+  expect(reads).toBe(1);
+  expect(subscriptions).toBe(1);
+  expect(() => w.use(hold("job"))).toThrow(/drive/);
+  outer();
+  expect(() => w.use(hold("stop"))).toThrow(/Duplicate/);
+  value.set(false);
+  w.use(hold("stop"));
+  expect(reads).toBe(2);
+  inner!();
+  expect(subscriptions).toBe(0);
+  expect(w.faults).toEqual([]);
+});
+
 test("a selector installed during a shared change joins that change once", () => {
   const w = world(), locked = signal(false);
   const seen: boolean[] = [];

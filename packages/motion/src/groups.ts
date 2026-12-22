@@ -54,6 +54,9 @@ interface Subscription {
 export function groups<K>(host: Host<K>): Setup<K> & { dispose(): void } {
   let installed = new Map<Group<K>, ReadonlyArray<Rule<K>>>();
   let readings = new Map<Source, Subscription>();
+  // A selector can install a second group on its own reading before
+  // either group commits. They share the first subscription and sample.
+  const staged = new Map<Source, ReturnType<typeof watch>>();
   let kicks = new Map<Stream<Impulse>, K[]>();
   const connected = new Map<Stream<Impulse>, Stop>();
   let closed = false;
@@ -132,17 +135,22 @@ export function groups<K>(host: Host<K>): Setup<K> & { dispose(): void } {
   // between independent selectors. Decide all of them before checking
   // claims or dating the change. Retain unrelated choices and samples.
   function publish(change: Change) {
-    const acquired = new Map<Source, ReturnType<typeof watch>>();
+    const releaseUnused: Stop[] = [];
     function binding(source: Source): Subscription {
       const existing = readings.get(source);
       if (existing)
         return "source" in change && source === change.source
           ? { stop: existing.stop, sample: change.sample }
           : existing;
-      const staged = acquired.get(source);
-      if (staged) return staged;
+      const pending = staged.get(source);
+      if (pending) return pending;
       const fresh = watch(source);
-      acquired.set(source, fresh);
+      staged.set(source, fresh);
+      releaseUnused.push(() => {
+        if (staged.get(source) !== fresh) return;
+        staged.delete(source);
+        fresh.stop();
+      });
       return fresh;
     }
 
@@ -204,7 +212,7 @@ export function groups<K>(host: Host<K>): Setup<K> & { dispose(): void } {
       const { next, used, claims } = result;
       // A staged subscription cannot publish yet. Its notification
       // invalidates the initial sample even if no group was replaced.
-      for (const [source, binding] of acquired)
+      for (const [source, binding] of staged)
         if (used.get(source) === binding && !binding.current())
           throw new MotionError("A reading changed during installation");
       const changed = host.apply(claims);
@@ -213,13 +221,13 @@ export function groups<K>(host: Host<K>): Setup<K> & { dispose(): void } {
         if (!used.has(source)) retired.push(binding.stop);
       installed = next;
       readings = used;
-      for (const [source, binding] of acquired)
-        if (used.get(source) === binding) acquired.delete(source);
+      for (const [source, binding] of staged)
+        if (used.get(source) === binding) staged.delete(source);
       refreshStreams(claims.kicks);
       if (changed) host.wake();
       runAll(retired);
     } finally {
-      runAll(Array.from(acquired.values(), (r) => r.stop));
+      runAll(releaseUnused);
     }
   }
 
