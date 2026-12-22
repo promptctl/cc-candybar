@@ -1,13 +1,15 @@
 // [LAW:verifiable-goals] The program a launch window runs, run as tmux runs
 // it: in the server's environment, with tmux's TMUX, TMUX_PANE and TERM for
-// the new pane. The launch gets the session's environment alone, less every variable
-// that places the clicked session, in the project.
+// the new pane, reading the launch script out of the tmux buffer it names.
+// The launch gets the session's environment alone, every value as it was,
+// less every variable that places the clicked session, in the project, and
+// the buffer is deleted. A buffer that cannot be read runs nothing.
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { windowProgram } from "../../../src/daemon/agent-window";
+import { launchScript, windowProgram } from "../../../src/daemon/agent-window";
 import { FRESH_AGENT_UNSET } from "../../../src/daemon/fresh-agent";
 import { startableAgentOf } from "../../../src/agents/registry";
 
@@ -35,7 +37,12 @@ const SESSION_ENV = {
   TERM: "xterm-kitty",
   PWD: "/home/me/elsewhere",
   OLDPWD: "/home/me",
+  // A value holding what a shell reads specially, and an empty one.
+  QUOTED: `it's "$HOME" \`id\` $(id) \\\n;`,
+  EMPTY: "",
 };
+const SOCKET = "/fixture/tmux.sock";
+const BUFFER = "cc-candybar-launch-test";
 
 let dir: string;
 beforeEach(() => {
@@ -43,8 +50,10 @@ beforeEach(() => {
 });
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-test("the launch runs in the session's environment alone, in the project", () => {
-  // A `cc-candybar` that records what it was given and fails.
+// A `cc-candybar` that records what it was given and fails, and a `tmux`
+// that holds `buffer` as its one buffer, logs each call, and fails a read
+// when `readable` is false.
+function fixture(buffer: string, readable: boolean) {
   const command = path.join(dir, "cc-candybar");
   const ranFile = path.join(dir, "ran.json");
   fs.writeFileSync(
@@ -54,25 +63,62 @@ test("the launch runs in the session's environment alone, in the project", () =>
       "process.exit(3);\n",
     { mode: 0o755 },
   );
-  const [program, ...args] = windowProgram(SESSION_ENV, {
-    command,
-    agent: startableAgentOf("claude-code")!.id,
-    dir: PROJECT,
-  });
-  const ran = spawnSync(program!, args, {
-    env: SERVER_ENV,
-    cwd: dir,
-    timeout: 10_000,
-  });
-  const launch = JSON.parse(fs.readFileSync(ranFile, "utf8")) as {
-    env: Record<string, string>;
-    args: string[];
+  const held = path.join(dir, "buffer");
+  fs.writeFileSync(held, buffer);
+  const calls = path.join(dir, "tmux-calls");
+  const tmux = path.join(dir, "tmux");
+  fs.writeFileSync(
+    tmux,
+    "#!/bin/sh\n" +
+      `echo "$*" >> '${calls}'\n` +
+      'case "$3" in\n' +
+      (readable
+        ? `  save-buffer) cat '${held}' ;;\n`
+        : `  save-buffer) echo "unknown buffer: $5" >&2; exit 1 ;;\n`) +
+      "  delete-buffer) ;;\n" +
+      "  *) exit 64 ;;\n" +
+      "esac\n",
+    { mode: 0o755 },
+  );
+  const [program, ...args] = windowProgram(tmux, SOCKET, BUFFER);
+  const run = () =>
+    spawnSync(program!, args, {
+      env: SERVER_ENV,
+      cwd: dir,
+      timeout: 10_000,
+      encoding: "utf8",
+    });
+  return {
+    run,
+    ran: () =>
+      fs.existsSync(ranFile)
+        ? (JSON.parse(fs.readFileSync(ranFile, "utf8")) as {
+            env: Record<string, string>;
+            args: string[];
+          })
+        : null,
+    calls: () => fs.readFileSync(calls, "utf8").trim().split("\n"),
   };
+}
+
+const ACT = (command: string) => ({
+  command,
+  agent: startableAgentOf("claude-code")!.id,
+  dir: PROJECT,
+});
+
+test("the launch runs in the session's environment alone, in the project, and the buffer is deleted", () => {
+  const command = path.join(dir, "cc-candybar");
+  const f = fixture(launchScript(SESSION_ENV, ACT(command)), true);
+  const ran = f.run();
+  const launch = f.ran()!;
   // macOS gives every process it starts its text encoding.
   const { __CF_USER_TEXT_ENCODING, ...env } = launch.env;
   expect(env).toEqual({
     PATH: "/usr/bin:/bin",
     CLAUDE_CONFIG_DIR: "/home/me/.claude-work",
+    QUOTED: SESSION_ENV.QUOTED,
+    EMPTY: "",
     PWD: PROJECT,
     TMUX: "/fixture/tmux.sock,1,0",
     TMUX_PANE: "%9",
@@ -80,4 +126,18 @@ test("the launch runs in the session's environment alone, in the project", () =>
   });
   expect(launch.args).toEqual(["launch", "claude-code", PROJECT]);
   expect(ran.status).toBe(3);
+  expect(f.calls()).toEqual([
+    `-S ${SOCKET} save-buffer -b ${BUFFER} -`,
+    `-S ${SOCKET} delete-buffer -b ${BUFFER}`,
+  ]);
+});
+
+test("a buffer that cannot be read runs nothing and says tmux's reason", () => {
+  const command = path.join(dir, "cc-candybar");
+  const f = fixture(launchScript(SESSION_ENV, ACT(command)), false);
+  const ran = f.run();
+  expect(ran.status).not.toBe(0);
+  expect(ran.stderr).toContain(`unknown buffer: ${BUFFER}`);
+  expect(f.ran()).toBeNull();
+  expect(f.calls()).toEqual([`-S ${SOCKET} save-buffer -b ${BUFFER} -`]);
 });

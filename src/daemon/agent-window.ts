@@ -7,12 +7,19 @@
 // agent starts in the session's environment, never the tmux server's or the
 // daemon's own, less what places the clicked session, in the project.
 
+import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { FRESH_AGENT_UNSET } from "./fresh-agent.js";
 import { regularFileWith } from "../path-search.js";
-import type { Launcher } from "../proc/launcher.js";
-import { runTmuxAsync, type Commands } from "../proc/tmux.js";
+import type { LaunchCategory, Launcher } from "../proc/launcher.js";
+import {
+  runTmuxAsync,
+  tmuxExecutable,
+  type Commands,
+  type TmuxRun,
+} from "../proc/tmux.js";
 import type { Act } from "../renderer-interface/interface.js";
+import { shellWord } from "../shell-word.js";
 import { TMUX_ENV } from "../tmux-hint.js";
 import type {
   Environment,
@@ -45,30 +52,50 @@ const NOT_GIVEN: ReadonlySet<string> = new Set([
   "OLDPWD",
 ]);
 
-// [LAW:one-source-of-truth] tmux starts the pane in its server's environment
-// and cannot clear it, so the program starts from `env -i` with the session's
-// environment alone, beside tmux's own for this pane. Every variable word is
-// a positional argument; the script itself is constant.
-const WINDOW_SCRIPT = `exec /usr/bin/env -i ${PANE_OWN.map((name) => `${name}="$${name}"`).join(" ")} "$@"`;
-
-// The program a launch window runs: the client's `cc-candybar launch` in the
-// session's environment, whose working directory is the project's.
-export const windowProgram = (
+// [LAW:one-source-of-truth] The script a launch window runs: the client's
+// `cc-candybar launch` in the session's environment, whose working directory
+// is the project's. tmux starts the pane in its server's environment and
+// cannot clear it, so the launch starts from `env -i` with the session's
+// environment alone, beside tmux's own for this pane.
+export const launchScript = (
   environment: Environment,
   act: Pick<LaunchAgentAct, "command" | "agent" | "dir">,
-): string[] => [
-  "/bin/sh",
-  "-c",
-  WINDOW_SCRIPT,
-  "sh",
-  ...Object.entries({ ...environment, PWD: act.dir }).flatMap(
-    ([name, value]) => (NOT_GIVEN.has(name) ? [] : [`${name}=${value}`]),
-  ),
-  act.command,
-  "launch",
-  act.agent,
-  act.dir,
-];
+): string =>
+  [
+    "exec /usr/bin/env -i",
+    ...PANE_OWN.map((name) => `${name}="$${name}"`),
+    ...Object.entries({ ...environment, PWD: act.dir }).flatMap(
+      ([name, value]) =>
+        NOT_GIVEN.has(name) ? [] : [shellWord(`${name}=${value}`)],
+    ),
+    ...[act.command, "launch", act.agent, act.dir].map(shellWord),
+  ].join(" ");
+
+// The launch script reaches the pane as a tmux paste buffer, never as words
+// of the tmux command: tmux refuses a command message past about 16 KB, and a
+// session's environment alone can be larger. The window's own program is
+// constant: it reads the buffer back through tmux, deletes it, and runs what
+// it read in its own shell, so the agent keeps the terminal's stdin and no
+// single argument carries the whole script. A read or delete that fails ends
+// the window with tmux's own words and runs nothing.
+const LOADER =
+  'script=$("$1" -S "$2" save-buffer -b "$3" -) && "$1" -S "$2" delete-buffer -b "$3" && eval "$script"';
+
+// The program a launch window runs: the loader, given the tmux executable,
+// the server's socket and the buffer that holds the launch script.
+export const windowProgram = (
+  tmux: string,
+  socket: string,
+  buffer: string,
+): string[] => ["/bin/sh", "-c", LOADER, "sh", tmux, socket, buffer];
+
+type AgentWindowCategory = Extract<LaunchCategory, `agent-window.${string}`>;
+
+// What tmux answered, or the click refused with tmux's reason.
+const said = (run: TmuxRun): string => {
+  if (run.kind !== "ok") throw new BadVerbArgs(run.reason);
+  return run.stdout.trim();
+};
 
 export async function openAgentWindow(
   deps: AgentWindowDeps,
@@ -83,19 +110,23 @@ export async function openAgentWindow(
     throw new BadVerbArgs(
       `${act.command} is not a program this machine can run; reinstall cc-candybar`,
     );
-  const tmux = async (
-    category: "agent-window.read" | "agent-window.open",
+  const tmux = (
+    category: AgentWindowCategory,
     commands: Commands,
-  ): Promise<string> => {
-    const r = await runTmuxAsync(deps.launcher, act.pane, category, commands);
-    if (r.kind !== "ok") throw new BadVerbArgs(r.reason);
-    return r.stdout.trim();
-  };
-  const window = await tmux("agent-window.read", [
-    ["display-message", "-p", "-t", act.pane.pane, "#{window_id}"],
-  ]);
+    stdin?: string,
+  ): Promise<TmuxRun> =>
+    runTmuxAsync(deps.launcher, act.pane, category, commands, stdin);
+  const window = said(
+    await tmux("agent-window.read", [
+      ["display-message", "-p", "-t", act.pane.pane, "#{window_id}"],
+    ]),
+  );
   if (!/^@\d+$/.test(window))
     throw new Error(`tmux named the window of ${act.pane.pane} ${window}`);
+  // [LAW:single-enforcer] The pane starts in the server's environment, which
+  // need not find tmux where the daemon does.
+  const executable = await tmuxExecutable(deps.launcher, "agent-window.read");
+  const buffer = `cc-candybar-launch-${randomUUID()}`;
   // [LAW:no-silent-failure] `launch` refuses a directory that is gone rather
   // than start the agent wherever tmux falls back to. A launch that fails
   // keeps its window, so its reason stays on screen; one that ends well
@@ -104,22 +135,44 @@ export async function openAgentWindow(
   // one invocation's commands run in turn before the server reaps any pane's
   // program, and the pane new-window opens is the current one for the next
   // command, so the option lands on the new pane before its program can end.
-  const pane = await tmux("agent-window.open", [
+  const opened = await tmux(
+    "agent-window.open",
     [
-      "new-window",
-      "-a",
-      "-t",
-      window,
-      "-c",
-      act.dir,
-      "-P",
-      "-F",
-      "#{pane_id}",
-      "--",
-      ...windowProgram(environment.value, act),
+      ["load-buffer", "-b", buffer, "-"],
+      [
+        "new-window",
+        "-a",
+        "-t",
+        window,
+        "-c",
+        act.dir,
+        "-P",
+        "-F",
+        "#{pane_id}",
+        "--",
+        ...windowProgram(executable, act.pane.socket, buffer),
+      ],
+      ["set-option", "-p", "remain-on-exit", "failed"],
     ],
-    ["set-option", "-p", "remain-on-exit", "failed"],
-  ]);
+    launchScript(environment.value, act),
+  );
+  // [LAW:no-silent-failure] A run tmux refused partway may leave the buffer,
+  // and the session's environment in it, on the server: no window reads a
+  // buffer whose window never opened. Only a failed run ran commands. Its
+  // window may have read the buffer already, which leaves it gone as sought.
+  // A buffer that stays is said beside the open's own reason.
+  if (opened.kind === "failed") {
+    const discarded = await tmux("agent-window.discard", [
+      ["delete-buffer", "-b", buffer],
+    ]);
+    throw new BadVerbArgs(
+      discarded.kind === "failed" &&
+        !discarded.reason.includes(`unknown buffer: ${buffer}`)
+        ? `${opened.reason}; the launch's environment stays in tmux buffer ${buffer}: ${discarded.reason}`
+        : opened.reason,
+    );
+  }
+  const pane = said(opened);
   return {
     outcome: { kind: "ok" },
     said: `opened ${pane} beside ${act.pane.pane} in ${act.dir}`,

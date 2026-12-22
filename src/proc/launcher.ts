@@ -30,10 +30,12 @@ export const LAUNCH_CATEGORIES = [
   "claude-input.read",
   "claude-input.type",
   // Starting a coding agent in a new tmux window (src/daemon/agent-window.ts):
-  // `read` asks which window holds the session's pane, `open` opens the new
-  // one beside it.
+  // `read` asks which window holds the session's pane and where tmux is,
+  // `open` opens the new one beside it, and `discard` deletes the buffer an
+  // open tmux refused left behind.
   "agent-window.read",
   "agent-window.open",
+  "agent-window.discard",
   // Assembling the URL handler app (src/install/index.ts): sign it, quit the
   // instance a previous install left resident, register the scheme.
   "install.codesign",
