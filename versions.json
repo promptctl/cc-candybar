@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1243",
+      "ref": "refs/pull/1243/merge",
+      "sha": "feed95c7cf7d88be82bef7509c060683caba9f9b",
+      "timestamp": "2026-12-22T12:12:58.575Z",
+      "commits": [
+        {
+          "sha": "feed95c7cf7d88be82bef7509c060683caba9f9b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T05:11:10-07:00",
+          "message": "Merge 036431014ff29dde6ae09a7cf77f2195381ab065 into 3ae69d2138ebb4fd75e9b234dd3ea565d12fae2a\n"
+        },
+        {
+          "sha": "036431014ff29dde6ae09a7cf77f2195381ab065",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T05:10:41-07:00",
+          "message": "feat(motion): derive live input bindings and checked physical values from schemas\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1242",
       "ref": "refs/pull/1242/merge",
       "sha": "a31fd8a54eaf9c7f5b0561ab1b0734dba0cd3a45",
