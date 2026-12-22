@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1240",
+      "ref": "refs/pull/1240/merge",
+      "sha": "5e1b7c7194d8ed023e4b4799d78c255ad4baab0a",
+      "timestamp": "2026-12-22T11:11:00.300Z",
+      "commits": [
+        {
+          "sha": "5e1b7c7194d8ed023e4b4799d78c255ad4baab0a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T04:09:10-07:00",
+          "message": "Merge ad68f5eda6bb610a9c2c23772620de9cf642f9c9 into 2b7eb5198f27ed27d424f85dcb5f457a94da3943\n"
+        },
+        {
+          "sha": "ad68f5eda6bb610a9c2c23772620de9cf642f9c9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T04:08:28-07:00",
+          "message": "feat(motion): resolve fitted solids, moving pins and staggered impacts on the solver clock\n"
+        },
+        {
+          "sha": "c8b4abe732a14aacea54e2934ce046757959508c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T03:59:54-07:00",
+          "message": "Exercise packed solid rows through browser drags in RichJS and React\n"
+        },
+        {
+          "sha": "e733ec158c994379af9000beb61811af354dc1b2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T03:59:49-07:00",
+          "message": "Observe solved contact impulses at the material witnesses\n"
+        },
+        {
+          "sha": "469abd471ab22f11c44395ba732e75c38c608c04",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T03:59:10-07:00",
+          "message": "test(motion): measure solved contacts at bar and panel scale\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "2b7eb5198f27ed27d424f85dcb5f457a94da3943",
