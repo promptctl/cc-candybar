@@ -343,7 +343,7 @@ async function grips(device: Device) {
     fit.render([deploy, build]);
     fit.clock.turn(0);
   }
-  strip.world.view(detail, magnification);
+  const camera = strip.world.view(detail, magnification);
 
   for (const fit of fits) {
     const { name, world, clock, root, zoom, render } = fit;
@@ -410,6 +410,21 @@ async function grips(device: Device) {
     settle(clock, name + " after suspension");
     check(part(world, "deploy").centre[1] === back.centre[1], name + " retained a suspended grip");
   }
+
+  // A grip can be holding a load even when the shared sample is idle.
+  const resting = part(strip.world, "deploy");
+  const pulled = await hold(strip.clock, local(detail,
+    resting.centre[0] * 1000 * magnification, resting.centre[1] * 1000 * magnification));
+  await pulled.move(0, 32);
+  settle(strip.clock, "loaded camera grip");
+  check(part(strip.world, "deploy").centre[1] > resting.centre[1], "Expected a loaded grip");
+  detail.style.width = "0";
+  camera.retry();
+  await pulled.release();
+  check(camera.presentation.get().state === "stale" && strip.clock.pending() === 1,
+    "Losing a grip in one camera left its healthy peer asleep");
+  settle(strip.clock, "release into the surviving view");
+  check(part(strip.world, "deploy").centre[1] === resting.centre[1], "The survivor retained the grip");
   ui.dispose();
   strip.world.dispose();
   check(!clock.pending() && !strip.clock.pending(), "Closing the fitted views woke their displays");

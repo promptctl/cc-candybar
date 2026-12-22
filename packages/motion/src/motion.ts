@@ -110,14 +110,17 @@ export function motion<K extends string>(
       session.latest === completed &&
       views.has(view);
     view.paint(completed, live);
-    // [LAW:single-enforcer] A successful presentation sustains motion.
-    // This also resumes a world whose first working camera just returned.
-    if (
-      live() &&
-      view.presentation.get().state === "current" &&
-      completed.activity === "running"
-    )
-      wake();
+    // [LAW:single-enforcer] Losing a camera can release a sleeping grip.
+    // Sustain that motion only if a camera displayed this sample.
+    if (!live() || !dynamics.moving) return;
+    for (const camera of views) {
+      const shown = camera.presentation.get();
+      if (
+        shown.state === "current" &&
+        shown.frame.sample === completed.frame.sample
+      )
+        return wake();
+    }
   }
 
   function draw() {
@@ -190,9 +193,9 @@ export function motion<K extends string>(
       move(target) {
         if (update((now) => grip.move(now, target))) wake();
       },
-      release() {
+      release(reason) {
         if (session.state === "disposed" || !grip.valid) return;
-        if (update((now) => grip.release(now)) && !device.loss) wake();
+        if (update((now) => grip.release(now)) && reason === "input") wake();
       },
     };
   };
@@ -219,7 +222,9 @@ export function motion<K extends string>(
       present(view, last);
     }
     function close() {
-      if (views.delete(view)) view.dispose();
+      if (!views.delete(view)) return;
+      view.cancelPress();
+      view.dispose();
     }
     repaint();
     return {

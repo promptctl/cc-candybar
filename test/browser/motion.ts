@@ -86,7 +86,7 @@ function inkInBoth(pixels: ReturnType<ReturnType<typeof setup>["pixels"]>, chann
   }
 }
 
-function exerciseSubmissions(root: HTMLElement, device: Device, reports: Report[]) {
+async function exerciseSubmissions(root: HTMLElement, device: Device, reports: Report[]) {
   const { world, commits, turn, clock, pixels } = setup(root, device);
   const inactive = () => {};
   commits.set(reading(1, inactive));
@@ -113,9 +113,14 @@ function exerciseSubmissions(root: HTMLElement, device: Device, reports: Report[
   }
   check(reports.some(r => r.kind === "skipped" && r.revision === 2), "Missed interrupted revision");
   check(turn().revision === 3 && pixels()(90, 40, 3) === 0, "Replacement was dropped");
+  world.use(api.grab("job"));
+  const pulled = await hold(clock, { x: 170, y: 46 });
+  await pulled.move(0, 16);
+  check(frame(world).pieces[0]!.velocity[1] > 0, "Expected an active pull before losing the surface");
   root.style.width = "0";
   world.retry();
   clock.turn(0);
+  await pulled.release();
   check(world.presentation.get().state === "stale" && clock.pending() === 0, "Failed draw kept waking");
   root.style.removeProperty("width");
   world.retry();
@@ -308,7 +313,7 @@ async function visit() {
   }), device, w => w.use(follow("job"))));
   check(!subscriptions && !root.querySelector("canvas"), "Failed initial read leaked a binding");
   await bindingLifetime(root, device, reports);
-  exerciseSubmissions(root, device, reports);
+  await exerciseSubmissions(root, device, reports);
   interruptStep(root, device);
   refitBeforePaint(root, device);
   compareFlights(root, device);

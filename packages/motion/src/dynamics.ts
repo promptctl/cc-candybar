@@ -256,7 +256,7 @@ class Portion {
     body.resetTorques(false);
     // Preload the vertical spring by the weight it has to support. That
     // puts the equilibrium (not the unloaded spring end) at the fitted point.
-    // [LAW:single-enforcer] Under load, Rapier sleeps at the constrained
+    // Under load, Rapier sleeps at the constrained
     // equilibrium. Otherwise keep driving until we can seat exactly at goal.
     body.addForce(
       {

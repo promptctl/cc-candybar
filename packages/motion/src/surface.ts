@@ -15,7 +15,7 @@ interface Submission<K> {
 interface Drag {
   readonly valid: boolean;
   move(target: Vec): void;
-  release(): void;
+  release(reason: "input" | "hidden"): void;
 }
 
 export type PickGrip<K> = (
@@ -202,7 +202,7 @@ export class Surface<K> {
     if (this.press?.grip && !this.press.grip.valid) this.cancelPress();
   }
 
-  readonly cancelPress = () => {
+  private detachPress() {
     if (!this.press) return;
     const { pointer, grip } = this.press;
     this.press = null;
@@ -213,12 +213,14 @@ export class Surface<K> {
     );
     if (canvas.hasPointerCapture(pointer))
       canvas.releasePointerCapture(pointer);
-    grip?.release();
-  };
+    return grip;
+  }
+
+  readonly cancelPress = () => this.detachPress()?.release("input");
 
   hide() {
     this.withdraw();
-    this.cancelPress();
+    this.detachPress()?.release("hidden");
     this.output.canvas.style.display = "none";
     this.root.removeAttribute("data-motion-presented");
   }
