@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "89c70b28920934d9b5004e66888649add88f225a",
-      "timestamp": "2026-12-22T20:11:00.683Z",
+      "sha": "e063c4c14cc53de5c70794a566c62e066e84831c",
+      "timestamp": "2026-12-22T20:19:06.935Z",
       "commits": [
         {
-          "sha": "89c70b28920934d9b5004e66888649add88f225a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T13:08:59-07:00",
-          "message": "feat(claude): report idle focus and conversation from the Claude Code plugin (#1251)\n\n* feat(claude): report idle focus and conversation from the Claude Code plugin\n\nThe cc-candybar plugin's hooks module observes window focus (an empty\nAbovePrompt Client) and the current conversation (StatusLine pass-through)\nand posts them over HTTP on the daemon's socket, routed by first byte.\nOnly the focused instance holds a renewed claim, whose close withdraws it.\nThe host keeps them in a MobX registry keyed by Claude's pid.\n\n* fix(claude): retry what a refusing host did not take, and a failed socket link\n\nReview pass 1 of the focus observer. `$.http.fetch` resolves for any\nstatus, so a host refusing while it closed was read as delivered: a\nfocused instance's claim rested for good and a report was lost. The\ncourier now judges the host's answer and treats a refusal as no host.\n\nA HOME's socket link is recorded only once it is right, so a failed\nplacement is tried again on that HOME's next request, warned once per\ndistinct failure, and a failed rename removes its staged link.\n\nThe host reads Focus values from the plugin's own list.\n\n* fix(claude): a host that cannot read an observation is answered, not retried\n\nA 4xx answers the bytes sent, so sending them again cannot change it,\nand a report kept as undelivered was posted again on every render. Only\na 5xx (closing, a throw, its timeout) now counts as no host; a 4xx is\nsaid once and taken as delivered. Drops the failed-rename cleanup in the\nsocket link, which nothing reaches: anything at the link's path fails\nthe readlink first."
+          "sha": "e063c4c14cc53de5c70794a566c62e066e84831c",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-22T20:16:18Z",
+          "message": "chore(release): set `package.json` to 1.325.0\n\n## [1.325.0](https://github.com/promptctl/cc-candybar/compare/v1.324.0...v1.325.0) (2026-12-22)\n\n### Features\n\n* **claude:** report idle focus and conversation from the Claude Code plugin ([#1251](https://github.com/promptctl/cc-candybar/issues/1251)) ([89c70b2](https://github.com/promptctl/cc-candybar/commit/89c70b28920934d9b5004e66888649add88f225a))\n"
         }
       ]
     },
