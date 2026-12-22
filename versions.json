@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "000615410a35d344aa18fba24bafa18d27b0d61c",
-      "timestamp": "2026-12-22T10:54:25.276Z",
+      "sha": "2b7eb5198f27ed27d424f85dcb5f457a94da3943",
+      "timestamp": "2026-12-22T11:02:57.355Z",
       "commits": [
         {
-          "sha": "000615410a35d344aa18fba24bafa18d27b0d61c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T03:52:40-07:00",
-          "message": "feat(motion): grab and throw fitted controls through live reflow (#1239)\n\n* feat(motion): pull the picked portion with a temporary Rapier spring\n\n* feat(motion): catch the presented piece through a refit without stealing clicks\n\n* test(motion): exercise grabs across packaged RichJS and React fits\n\n* test(motion): release before repaint and during suspension\n\n* refactor(motion): test the solver with fitted geometry independent of a canvas\n\n* test(motion): verify grip timing, reflow, sleep and invalidation in Rapier\n\n* fix(motion): end a hidden grip without restarting a failed display"
+          "sha": "2b7eb5198f27ed27d424f85dcb5f457a94da3943",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-22T10:59:59Z",
+          "message": "chore(release): set `package.json` to 1.321.0\n\n## [1.321.0](https://github.com/promptctl/cc-candybar/compare/v1.320.0...v1.321.0) (2026-12-22)\n\n### Features\n\n* **motion:** grab and throw fitted controls through live reflow ([#1239](https://github.com/promptctl/cc-candybar/issues/1239)) ([0006154](https://github.com/promptctl/cc-candybar/commit/000615410a35d344aa18fba24bafa18d27b0d61c))\n"
         }
       ]
     },
