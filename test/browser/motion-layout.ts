@@ -1,5 +1,5 @@
 import { centre, click, handClock, key, mouse, nextFrame, send, type Point } from "./runner";
-import type { DisplayClock, Piece } from "../../packages/motion/src/index";
+import type { DisplayClock, Operation, Piece } from "../../packages/motion/src/index";
 import { drawingValidity } from "../../src/render/frame-validity";
 import type { Clock, Device, Elements, Impulse, View, World, RichCommit, Setup } from "../../packages/motion/src/index";
 import type { RenderOptions } from "@promptctl/rich-js";
@@ -17,6 +17,7 @@ declare const caller: Pick<
   observe: typeof import("../../packages/motion/src/mobx").observe;
   observable: typeof import("mobx").observable;
   runInAction: typeof import("mobx").runInAction;
+  pinJob(world: World<string>): readonly [Operation<string>, Operation<string>];
   movingStop(w: Setup<"job" | "stop">): {
     speed: { set(value: number): void };
     started: { emit(value: Impulse): void };
@@ -560,6 +561,125 @@ function moveStop(name: string, world: World<string>, clock: ReturnType<typeof h
   check(Math.abs(x() - target) < 1e-6, name + " changed the destination with the speed");
 }
 
+function undoCollision(device: Device) {
+  const updates = api.events<Impulse>();
+  let deliveries = 0;
+  const unsubscribe = updates.listen(() => deliveries++);
+  function mount() {
+    const root = host();
+    const { world, clock, draw } = row(device, root);
+    const release = caller.pinJob(world);
+    world.use(api.hold("stop", { speed: 0.2 }), api.kick("tests", updates),
+      api.solid("stop", { friction: 0, restitution: 0.3 }));
+    const build = job("job", "Build"), tests = job("tests", "Tests"), stop = job("stop", "Pause");
+    draw([build, tests, stop]);
+    draw([build, tests, job("review", "Review"), stop]);
+    return { root, world, clock, release };
+  }
+
+  // [LAW:behavior-not-structure] The second fit never receives the launch.
+  // Both receive the same later push, perpendicular to the impact.
+  const recorded = mount(), control = mount(), detail = host();
+  const { world, clock, release } = recorded;
+  const camera = world.view(detail, 1.5);
+  function advance(ms: number) {
+    clock.turn(ms);
+    control.clock.turn(ms);
+  }
+  const state = (view: View<string>) => JSON.stringify(frame(view).pieces);
+  advance(41);
+  const history = world.record({ seconds: 30 });
+  const at = point(0.5, 0.5), push = impulse(0.001, 0);
+  try {
+    world.commit(...release, api.strike("stop", at, push));
+    throw Error("The pinned stop accepted a strike");
+  } catch (error) {
+    if (!(error instanceof api.MotionError)) throw error;
+  }
+  advance(10);
+  check(state(world) === state(control.world), "The failed launch changed the next step");
+  check(part(world, "stop").velocity[0] > 0, "Expected a moving stop at launch");
+  const checkpoint = world.checkpoint();
+  const before = state(world);
+  const launch = world.commit(...release);
+  advance(18);
+  const struck = part(world, "tests");
+  check(
+    frame(world).contacts.some(({ a, b, normalImpulse }) =>
+      normalImpulse > 0 && [a.key, b.key].sort().join() === "job,tests") &&
+      struck.velocity[0] > 0,
+    "Build never transferred momentum to Tests",
+  );
+  updates.emit(impulse(0, 0.0002));
+  advance(0);
+  const launched = state(world), independent = state(control.world);
+  history.undo(launch);
+  clock.turn(0);
+  const tests = part(world, "tests");
+  check(tests.velocity[0] < struck.velocity[0] && tests.velocity[1] > 0 && state(world) === independent,
+    "Undo must remove the impact and keep the independent push");
+  check(frame(camera).pieces === frame(world).pieces, "The second camera kept the impact");
+  history.redo(launch);
+  clock.turn(0);
+  check(state(world) === launched, "Redo changed the outcome of the two inputs");
+  world.restore(checkpoint);
+  clock.turn(0);
+  check(state(world) === before && frame(camera).pieces === frame(world).pieces,
+    "Restore missed the moving stop or left a stale camera");
+  control.clock.turn(0);
+  check(deliveries === 1 && state(control.world) === independent,
+    "Reconstruction repeated the shared input or changed the independent fit");
+  const discard = checkpoint.dispose;
+  discard();
+  try {
+    world.restore(checkpoint);
+    throw Error("Restored a discarded checkpoint");
+  } catch (error) {
+    if (!(error instanceof api.MotionError) || !error.message.includes("disposed")) throw error;
+  }
+  history.dispose();
+  unsubscribe();
+  camera.dispose();
+  detail.remove();
+  for (const { root, world } of [recorded, control]) {
+    world.dispose();
+    root.remove();
+  }
+}
+
+function undoPin(device: Device) {
+  const one = api.events<Impulse>(), both = api.events<Impulse>();
+  function mount() {
+    const root = host();
+    const { world, clock, draw } = row(device, root);
+    const drive = world.use(api.free("job"));
+    world.use(api.kick("job", one), api.kick("job", both), api.kick("tests", both));
+    draw([job("job", "Build"), job("tests", "Tests")]);
+    return { root, world, clock, drive };
+  }
+  const { root, world, clock, drive } = mount(), free = mount();
+  const history = world.record({ seconds: 1 });
+  const pin = world.commit(api.replace(drive, api.hold("job")));
+  one.emit(impulse(0.001, 0));
+  both.emit(impulse(0, 0.001));
+  clock.turn(0);
+  free.clock.turn(0);
+  check(part(world, "job").velocity.every(v => v === 0), "The pin allowed a push");
+  history.undo(pin);
+  clock.turn(0);
+  check(part(world, "job").velocity.every(v => v > 0) &&
+    JSON.stringify(frame(world).pieces) === JSON.stringify(frame(free.world).pieces),
+    "Undo lost a fully or partially skipped push");
+  history.redo(pin);
+  clock.turn(0);
+  check(part(world, "job").velocity.every(v => v === 0), "Reinstating the pin left a push");
+  history.dispose();
+  world.dispose();
+  free.world.dispose();
+  root.remove();
+  free.root.remove();
+}
+
 async function bindingChanges(device: Device) {
   const root = host();
   root.className = "release";
@@ -875,6 +995,8 @@ export async function layouts(device: Device) {
   await membership(device);
   await grips(device);
   await packedRow(device);
+  undoCollision(device);
+  undoPin(device);
   await bindingChanges(device);
   await reflow(device);
 }

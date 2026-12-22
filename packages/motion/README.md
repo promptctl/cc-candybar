@@ -95,6 +95,43 @@ Friction is nonnegative. Restitution is Rapier's coefficient from 0 to 1. Start 
 
 Read `frame.contacts` once per simulation sample, even with multiple cameras. It lists solved impulses since the preceding sample in time order. Each record identifies the two keys and cut intervals, the point in metres, the time and duration in seconds, and the normal from A to B. The impulses act on B along that normal and its tangent `[-ny, nx]`. Slip includes rotation. Each endpoint's signed work is in joules. Sum both values to distinguish a loss from a transfer by a moving stop. The solver has already applied the response. A sleeping pair emits no further impulses.
 
+## Undo a collision
+
+Give Build the key `job` and its neighbor the key `tests`. Start with Tests on a layout spring. Install the pin once and keep its handle.
+
+```ts
+import { free, hold, impulse, point, replace, solid, strike, type World } from "@promptctl/motion";
+
+export function pinJob(world: World<string>) {
+  const surface = { friction: 0, restitution: 0.3 };
+  world.use(solid("job", surface), solid("tests", surface));
+  const drive = world.use(hold("job"));
+  return [
+    replace(drive, free("job")),
+    strike("job", point(0.5, 0.5), impulse(0.001, 0)),
+  ] as const;
+}
+
+export function controls(world: World<string>) {
+  const release = pinJob(world);
+  const history = world.record({ seconds: 30 });
+  const before = world.checkpoint();
+  const launch = world.commit(...release);
+  return {
+    undo: () => history.undo(launch),
+    redo: () => history.redo(launch),
+    rewind: () => world.restore(before),
+    dispose() { before.dispose(); history.dispose(); },
+  };
+}
+```
+
+Call Undo after the impact. Tests loses the momentum it received from Build. A later independent push still takes effect. Redo puts the launch back at its original time. Rewind returns to the saved instant and clears the recording. Checkpoints also work without recording.
+
+`commit` resolves the final rules, then applies each strike in order. A refused strike leaves the entire edit unapplied. `batch` only gives commands a common time. If a later input requires the released body, Undo throws `HistoryConflict` and leaves the world intact. Its `dependent` edit can be undone first.
+
+This first version supports one recording per live world. Keep the same installations and external readings. Replacements can reuse existing subscriptions. A new selection, a changed binding, a drag or suspension clears the recorded edits. Restoring requires matching layout geometry and bindings. Capture during an active pull is unsupported. Use `history.retain(launch)` to keep an edit beyond the window, then call its returned cleanup when discarding the entry.
+
 ## Connect live inputs
 
 Each job completion can nudge a button, even if several jobs finish in a single update. Use `events` for occurrences and `signal` for a current value. A MobX 7 application can supply the same reading using `observe` from `@promptctl/motion/mobx`. Here the job button already follows its layout. Share one feed across any number of fits.
