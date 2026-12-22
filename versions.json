@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1241",
+      "ref": "refs/pull/1241/merge",
+      "sha": "73cd2033a55236387c6a7e5f10a0957235feef65",
+      "timestamp": "2026-12-22T12:08:34.169Z",
+      "commits": [
+        {
+          "sha": "73cd2033a55236387c6a7e5f10a0957235feef65",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T12:05:21Z",
+          "message": "Merge 5312ada16bd35aea72a64dec3259be1568650959 into 3ae69d2138ebb4fd75e9b234dd3ea565d12fae2a\n"
+        },
+        {
+          "sha": "5312ada16bd35aea72a64dec3259be1568650959",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T05:05:09-07:00",
+          "message": "fix(geometry): name the session's agent wherever its footer bounds the bar\n\nReview pass 1 of the per-agent statusline footer:\n\n- A draw test now opens the diagnostics viewer on an Antigravity CLI\n  session at 16 rows and finds 13 rows at full width, where Claude Code's\n  footer would give 3, so a draw that stopped reading the session's agent\n  fails.\n- A controlling terminal that opens but cannot be read (a failed tty\n  stream) is an unknown size, as the Rust client answers, never a failed\n  tick.\n- The viewer cap, the strip geometry, the term-extent probe, the wire's\n  absent-extent contract and the rendering memory name the session's agent\n  and the client's terminal as both clients now read it.\n"
+        },
+        {
+          "sha": "198f3d611b5a0ec712dc9c45cb8693b7287ff855",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T04:54:25-07:00",
+          "message": "fix(client): read a controlling terminal that cannot be opened as an unknown size in both clients\n"
+        },
+        {
+          "sha": "f6290b3f5a7beb100af5e527e5b57b658a7fb5c0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T08:00:48-07:00",
+          "message": "fix(geometry): bound an Antigravity CLI session by the statusline rows Antigravity shows\n\nEach agent definition now states its statusline footer, the rows it shows\nof a statusline in its terminal. Claude Code keeps its measured account;\nAntigravity CLI 1.6.1, measured live in tmux, draws the statusline right\nbelow a 3-row prompt box and shows every row up to its whole terminal,\npushing the prompt box off the top. Its bound is the rows under the prompt\nbox. The draw and the tmux strips read the session's agent's footer.\n\nAntigravity CLI runs the statusline command with every stream on a pipe,\nso neither client could read its rows and the bound never applied. Both\nclients now read the controlling terminal when stderr is no terminal.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "3ae69d2138ebb4fd75e9b234dd3ea565d12fae2a",
@@ -49,35 +85,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T04:55:50-07:00",
           "message": "fix(daemon): keep statusline polls responsive during upgrades\n\nPrepare active views on the installed build while the existing owner handles polls. Move the socket once the renderers and private measurements are ready. Release the successor after the final session writes and recheck those files on the first input.\n\nRefs candybar-upgrade-polls-utah.ity\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1241",
-      "ref": "refs/pull/1241/merge",
-      "sha": "f48cadb7a733d7166936716f37a022f95887e776",
-      "timestamp": "2026-12-22T11:56:05.385Z",
-      "commits": [
-        {
-          "sha": "f48cadb7a733d7166936716f37a022f95887e776",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T11:54:39Z",
-          "message": "Merge 198f3d611b5a0ec712dc9c45cb8693b7287ff855 into 2b7eb5198f27ed27d424f85dcb5f457a94da3943\n"
-        },
-        {
-          "sha": "198f3d611b5a0ec712dc9c45cb8693b7287ff855",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T04:54:25-07:00",
-          "message": "fix(client): read a controlling terminal that cannot be opened as an unknown size in both clients\n"
-        },
-        {
-          "sha": "f6290b3f5a7beb100af5e527e5b57b658a7fb5c0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T08:00:48-07:00",
-          "message": "fix(geometry): bound an Antigravity CLI session by the statusline rows Antigravity shows\n\nEach agent definition now states its statusline footer, the rows it shows\nof a statusline in its terminal. Claude Code keeps its measured account;\nAntigravity CLI 1.6.1, measured live in tmux, draws the statusline right\nbelow a 3-row prompt box and shows every row up to its whole terminal,\npushing the prompt box off the top. Its bound is the rows under the prompt\nbox. The draw and the tmux strips read the session's agent's footer.\n\nAntigravity CLI runs the statusline command with every stream on a pipe,\nso neither client could read its rows and the bound never applied. Both\nclients now read the controlling terminal when stderr is no terminal.\n"
         }
       ]
     },
