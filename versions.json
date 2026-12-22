@@ -2,31 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1238",
-      "ref": "refs/pull/1238/merge",
-      "sha": "87f1a86a7f490eb7833f69f5e8c93b711adeb9ab",
-      "timestamp": "2026-12-22T09:40:17.068Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "e38290e26a60d440352c643c25e08af808ecffde",
+      "timestamp": "2026-12-22T09:58:43.665Z",
       "commits": [
         {
-          "sha": "87f1a86a7f490eb7833f69f5e8c93b711adeb9ab",
+          "sha": "e38290e26a60d440352c643c25e08af808ecffde",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T09:38:23Z",
-          "message": "Merge 0af985d5bc92af7411232f51a8d064134c168ff7 into d73ce4dc42e92765ef7e1237f622c69449d065cc\n"
-        },
-        {
-          "sha": "0af985d5bc92af7411232f51a8d064134c168ff7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T02:38:11-07:00",
-          "message": "fix(daemon): bound edit bursts and preserve Git and PR identity across changes\n"
-        },
-        {
-          "sha": "cd4a4077db19be064e74c6474073d3a77d231206",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T02:30:39-07:00",
-          "message": "perf(daemon): replace recurring Git, GitHub and WebKit memory commands\n\nKeep one refresh owner, separate native admission from delivery timeouts, and use the active checkout and helper identities to scope background reads. Covers candybar-background-reads-b2d3.23t.\n"
+          "timestamp": "2026-12-22T02:56:39-07:00",
+          "message": "perf(daemon): replace recurring Git, GitHub and WebKit memory commands (#1238)\n\n* perf(daemon): replace recurring Git, GitHub and WebKit memory commands\n\nKeep one refresh owner, separate native admission from delivery timeouts, and use the active checkout and helper identities to scope background reads. Covers candybar-background-reads-b2d3.23t.\n\n* fix(daemon): bound edit bursts and preserve Git and PR identity across changes"
         }
       ]
     },
@@ -49,21 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T02:14:41-07:00",
           "message": "feat(motion): connect live readings, impulses and removable behaviors\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "d73ce4dc42e92765ef7e1237f622c69449d065cc",
-      "timestamp": "2026-12-22T09:04:27.670Z",
-      "commits": [
-        {
-          "sha": "d73ce4dc42e92765ef7e1237f622c69449d065cc",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-22T09:01:47Z",
-          "message": "chore(release): set `package.json` to 1.319.0\n\n## [1.319.0](https://github.com/promptctl/cc-candybar/compare/v1.318.0...v1.319.0) (2026-12-22)\n\n### Features\n\n* **motion:** refit live RichJS and React controls across shared views ([#1236](https://github.com/promptctl/cc-candybar/issues/1236)) ([b71c703](https://github.com/promptctl/cc-candybar/commit/b71c70354dce311df21dbd2924607550adb2e13d))\n"
         }
       ]
     },
