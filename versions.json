@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1246",
+      "ref": "refs/pull/1246/merge",
+      "sha": "47aaf0177c723efdbd966eeafe76f6652a595561",
+      "timestamp": "2026-12-22T15:07:30.188Z",
+      "commits": [
+        {
+          "sha": "47aaf0177c723efdbd966eeafe76f6652a595561",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T08:05:25-07:00",
+          "message": "Merge 2e468ccbf03799dc275e1e159da525bd387a4162 into 58e524d2479932fb353ae14b611ea601ba89246a\n"
+        },
+        {
+          "sha": "2e468ccbf03799dc275e1e159da525bd387a4162",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T08:04:52-07:00",
+          "message": "fix(muse-feed): a crashed Muse session stays gone when a later Muse process holds its pid\n\nA session's log names its process by pid in the record that process wrote,\nso that process began before the record's time. The feeder's pass now keeps\nthat time with the pid, reads each start's time once, and judges a session\nover when the start now holding its pid began after the log named it. It\nsays so even for a session it never relayed, which is a fresh feeder's case\nafter a crash. A naming record with no readable time says why, apart from a\nlog that names no process yet.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "58e524d2479932fb353ae14b611ea601ba89246a",
