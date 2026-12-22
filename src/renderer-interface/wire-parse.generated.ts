@@ -6393,6 +6393,7 @@ function read_RecordingEntry(v: unknown): RecordingEntry {
 }
 export const readRecordingEntry: Read<RecordingEntry> = read_RecordingEntry;
 export const readEventInput: Read<EventInput> = read_EventInput;
+export const readSessionConfig: Read<SessionConfig> = read_SessionConfig;
 export const readSessionHistory: Read<SessionHistory> = read_SessionHistory;
 export const readStoredNavigation: Read<StoredNavigation> =
   read_StoredNavigation;

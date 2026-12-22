@@ -12,8 +12,14 @@ import {
   leasePathFor,
   type DaemonPaths,
 } from "./paths";
-import { watchedFiles } from "./host-bundle";
-import { arbitrateSocket, readLease, writeLease } from "./socket-lease";
+import { readHostBundle, watchedFiles, whyUnusable } from "./host-bundle";
+import {
+  arbitrateSocket,
+  readLease,
+  writeLease,
+  type LeaseRecord,
+} from "./socket-lease";
+import { prepareUpgrade, publishPrepared, takeOver, UPGRADE } from "./upgrade";
 import {
   makeOwnershipWatch,
   readSocketIdentity,
@@ -119,7 +125,10 @@ function processEntry(): string {
 export const logOfDaemon = (host: Host, clock: ReportingClock): DaemonLog =>
   new DaemonLog(daemonPaths(host).log, clock);
 
-export function runDaemon(world: DaemonWorld): void {
+export function runDaemon(
+  world: DaemonWorld,
+  args: readonly string[] = [],
+): void {
   thisProcess = { world, paths: daemonPaths(world.host), log: world.log };
   // Catch-alls log + exit so the supervisor (the next client) can restart us.
   // [LAW:no-defensive-null-guards] These are *trust boundaries* — we are
@@ -148,7 +157,7 @@ export function runDaemon(world: DaemonWorld): void {
   // [LAW:single-enforcer] Refused through the same death funnel as every other
   // boot failure: the detached spawn discards stderr, so the one line that says
   // why the daemon never came up would otherwise go nowhere.
-  startup = boot().catch(refuseBoot);
+  startup = boot(args[0] === UPGRADE).catch(refuseBoot);
 }
 
 function refuseBoot(err: unknown): void {
@@ -156,7 +165,7 @@ function refuseBoot(err: unknown): void {
   shutdown(1);
 }
 
-async function boot(): Promise<void> {
+async function boot(upgrading: boolean): Promise<void> {
   // [LAW:effects-at-boundaries] The memory budget is parsed here, before any
   // resource is committed — a malformed override is refused before the breaker
   // registers us, before the bind, before the lease, and before a `daemon up`
@@ -203,7 +212,9 @@ async function boot(): Promise<void> {
   ensureSocketParentSafe(paths.socket);
 
   // Prepare before binding. The socket winner loads prior state in onListening.
+  let release: (() => void) | undefined;
   const daemon = createDaemon({
+    storesClosed: () => release?.(),
     turnTrace: channel("cc-candybar.renderer.turn"),
     region: systemRegion(),
     rendererName: DEFAULT_RENDERER_NAME,
@@ -230,6 +241,29 @@ async function boot(): Promise<void> {
     memoryLimitBytes: memoryLimit,
     clock: world.clock,
     exit: shutdown,
+    replace: async (owner, active) => {
+      const recorded = readHostBundle(host);
+      if (recorded.kind === "absent" || active.length === 0) return shutdown(0);
+      if (recorded.kind === "failed") throw new Error(whyUnusable(recorded));
+      release = await prepareUpgrade(
+        owner,
+        active,
+        host,
+        process.execPath,
+        recorded.value,
+        (pid) => {
+          if (shuttingDown || !ownership)
+            throw new Error("predecessor has stopped");
+          publishPrepared(paths.socket, pid, ownLease(), ownership.bound);
+          ownership.disarm();
+          serverLog(
+            "info",
+            `upgrade handed socket to pid=${pid} sessions=${active.length}`,
+          );
+        },
+      );
+      shutdown(0);
+    },
   });
   prepared = daemon;
   // [LAW:single-enforcer] Same death funnel as the signals and the memory backstop:
@@ -247,6 +281,25 @@ async function boot(): Promise<void> {
   });
 
   const server = net.createServer();
+  if (upgrading) {
+    if (!process.send || !process.connected)
+      throw new Error("upgrade requires a running predecessor");
+    return takeOver(
+      {
+        message: new Promise((resolve) => process.once("message", resolve)),
+        disconnected: new Promise((resolve) =>
+          process.once("disconnect", resolve),
+        ),
+        connected: () => process.connected,
+        send: (message) => process.send?.(message),
+      },
+      daemon,
+      server,
+      paths.socket,
+      ownLease(),
+      (waiting) => onListening(daemon, server, paths.socket, waiting),
+    );
+  }
 
   // [LAW:single-enforcer] The atomic bind() is the daemon-singleton enforcer.
   // Two daemons cannot both bind the same Unix socket path; the kernel makes
@@ -351,6 +404,7 @@ function onListening(
   daemon: PreparedDaemon,
   server: net.Server,
   sockPath: string,
+  waiting?: readonly net.Socket[],
 ): void {
   if (shuttingDown) return;
   // [LAW:no-ambient-temporal-coupling] Capture the bound socket's kernel
@@ -392,7 +446,9 @@ function onListening(
   // window minimal keeps it vanishingly rare.
   // [LAW:one-source-of-truth] Derive the lease from the same sockPath we bound,
   // matching handleAddressInUse's read — one identity source across write + read.
-  const leaseFailure = writeLeaseFile(sockPath);
+  const leaseFailure = waiting
+    ? null
+    : writeLease(leasePathFor(sockPath), ownLease());
   if (leaseFailure !== null) {
     refuseBoot(new Error(`lease write failed: ${leaseFailure}`));
     return;
@@ -408,6 +464,7 @@ function onListening(
   served.arm();
   if (shuttingDown) return;
   server.on("connection", (sock) => handleConnection(served, sock));
+  for (const sock of waiting ?? []) handleConnection(served, sock);
   serverLog(
     "info",
     // [FRAMING:representation] Report the heap cap V8 actually applied (the
@@ -436,8 +493,9 @@ function onListening(
 // that stole our socket inside the bind→listening tick, which the inode arm
 // cannot see because we captured the thief's inode, is caught the moment the
 // thief writes its own pid into the lease. No parallel exit path.
+let ownership: { bound: SocketIdentity; disarm(): void } | undefined;
 function armOwnershipWatch(sockPath: string, bound: SocketIdentity): void {
-  makeOwnershipWatch({
+  const watch = makeOwnershipWatch({
     bound,
     me: { pid: process.pid, startTime: myStartTime },
     readIdentity: () => readSocketIdentity(sockPath),
@@ -446,6 +504,7 @@ function armOwnershipWatch(sockPath: string, bound: SocketIdentity): void {
     log: serverLog,
     clock: daemonProcess().world.clock,
   }).arm();
+  ownership = { bound, disarm: watch.disarm };
 }
 
 // --- socket-ownership lease ---
@@ -464,13 +523,13 @@ function armOwnershipWatch(sockPath: string, bound: SocketIdentity): void {
 // self-check as a "displacement" that never happened. Returns the reason, or
 // null once the lease names us.
 
-function writeLeaseFile(sockPath: string): string | null {
-  return writeLease(leasePathFor(sockPath), {
+function ownLease(): LeaseRecord {
+  return {
     pid: process.pid,
     version: PROTOCOL_VERSION,
     binPath: process.argv[1],
     startTime: myStartTime,
-  });
+  };
 }
 
 // --- shutdown ---

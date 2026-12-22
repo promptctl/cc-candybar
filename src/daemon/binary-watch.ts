@@ -1,8 +1,6 @@
 // --- binary self-restart ---
 //
-// If the daemon's compiled output changes on disk (rebuild, upgrade, edit) or
-// stops existing (a pruned `pnpm dlx` cache, a moved or deleted checkout),
-// exit at the next sample so the next client respawns from code a file holds.
+// When the running build changes or disappears, ask its owner to replace it.
 // Cheap (one stat per target a minute); the timer is unref()'d so it never
 // holds the process alive.
 
@@ -48,8 +46,9 @@ export interface BinaryWatchOptions {
   readonly targets: readonly string[];
   readonly intervalMs: number;
   readonly stat: BundleStat;
-  /** The daemon's one exit funnel, which owns running only once. */
   readonly exit: () => void;
+  /** A failed replacement resumes watching the original stamps. */
+  readonly replace?: () => Promise<void>;
   readonly log: DaemonLogger;
 }
 
@@ -71,12 +70,13 @@ export function makeBinaryWatch(opts: BinaryWatchOptions): BinaryWatch {
   let stopSampling: (() => void) | null = null;
   // Ended by the exit or the close: a check after either decides nothing.
   let ended = false;
+  let replacing = false;
   const end = (): void => {
     ended = true;
     stopSampling?.();
   };
-  const sample = (): void => {
-    if (ended) return;
+  const sample = (): void | Promise<void> => {
+    if (ended || replacing) return;
     for (const { path, stamp } of watched) {
       const now = mtimeOf(path, stat);
       if (now.kind === "failed") {
@@ -85,6 +85,17 @@ export function makeBinaryWatch(opts: BinaryWatchOptions): BinaryWatch {
       }
       if (stampMoved(stamp, now)) {
         const what = `binary ${now.kind === "absent" ? "gone" : "changed"} (${path})`;
+        if (opts.replace) {
+          log("info", `${what}, preparing replacement`);
+          replacing = true;
+          return opts.replace().then(end, (error: unknown) => {
+            log(
+              "warn",
+              `upgrade failed, keeping this daemon: ${String(error)}`,
+            );
+            replacing = false;
+          });
+        }
         log("info", `${what}; shutting down`);
         end();
         exit();

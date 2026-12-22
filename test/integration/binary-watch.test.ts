@@ -19,12 +19,14 @@ let lines: Array<[LogLevel, string]>;
 const watch = (
   targets = [bundle],
   stat: (p: string) => { mtimeMs: number } = fs.statSync,
+  replace?: () => Promise<void>,
 ) =>
   makeBinaryWatch({
     clock: systemTimekeeper,
     targets,
     intervalMs: 60_000,
     stat,
+    replace,
     exit: () => exits++,
     log: (level, msg) => lines.push([level, msg]),
   });
@@ -72,6 +74,28 @@ test("a closed watch samples no more", () => {
   expect(exits).toBe(0);
 });
 
+test("a pending replacement stands alone and a failed one retries at the next check", async () => {
+  let fail!: (error: Error) => void;
+  const first = new Promise<void>((_, reject) => {
+    fail = reject;
+  });
+  const replace = jest
+    .fn()
+    .mockReturnValueOnce(first)
+    .mockResolvedValue(undefined);
+  watch([bundle], fs.statSync, replace).arm();
+  const later = new Date(fs.statSync(bundle).mtimeMs + 5_000);
+  fs.utimesSync(bundle, later, later);
+  jest.advanceTimersByTime(120_000);
+  expect(replace).toHaveBeenCalledTimes(1);
+  fail(new Error("not ready"));
+  await jest.advanceTimersByTimeAsync(60_000);
+  expect(replace).toHaveBeenCalledTimes(2);
+  jest.advanceTimersByTime(60_000);
+  expect(replace).toHaveBeenCalledTimes(2);
+  expect(exits).toBe(0);
+});
+
 beforeEach(() => {
   jest.useFakeTimers();
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "binary-watch-"));
@@ -104,6 +128,15 @@ test("a rebuilt bundle ends the daemon", () => {
   expect(lines).toEqual([
     ["info", `binary changed (${bundle}); shutting down`],
   ]);
+});
+
+test("an old bundle removed by a relocation still checks for a replacement", async () => {
+  const replace = jest.fn().mockResolvedValue(undefined);
+  watch([bundle], fs.statSync, replace).arm();
+  fs.rmSync(bundle);
+  await jest.advanceTimersByTimeAsync(60_000);
+  expect(replace).toHaveBeenCalledTimes(1);
+  expect(exits).toBe(0);
 });
 
 test("a deleted bundle ends the daemon", () => {

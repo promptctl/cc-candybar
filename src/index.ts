@@ -275,8 +275,11 @@ const SUBCOMMANDS = commandTable(
     },
     // The daemon owns its own lifecycle. What any of its tasks throws shows on
     // every bar; every other command's world ends on a throw.
-    daemon: async () => {
-      runDaemon(debugged(daemonWorld(logOfDaemon, kernelFor(RUNNING_BUNDLE))));
+    daemon: async (args) => {
+      runDaemon(
+        debugged(daemonWorld(logOfDaemon, kernelFor(RUNNING_BUNDLE))),
+        args,
+      );
     },
     // A renderer's own process, which its daemon starts and talks to over its
     // stdio; it ends when its stdin does.

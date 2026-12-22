@@ -437,6 +437,17 @@ export interface JobEnding {
   readonly leftover: string | null;
 }
 
+// A detached successor and its parent can exchange startup information
+// privately until either end disconnects. Neither owns the other's lifetime.
+export interface DetachedPeer {
+  readonly pid?: number;
+  readonly connected: boolean;
+  once(event: "message", heard: (message: unknown) => void): void;
+  once(event: "disconnect", lost: () => void): void;
+  send(message: object, sent: (error: Error | null) => void): void;
+  disconnect(): void;
+}
+
 // [LAW:one-type-per-behavior] One owner's launches. Each form is one lifetime
 // (the header), and all of them cross the owner's gate and report to its stats.
 export interface Launcher {
@@ -445,7 +456,10 @@ export interface Launcher {
   readonly clock: Timekeeper;
   launch(opts: AsyncLaunchOpts): Promise<LaunchResult>;
   launchChannel(opts: ChannelOpts): Channel;
-  launchDetachedSync(opts: LaunchOpts): LaunchResult;
+  launchDetachedSync(
+    opts: LaunchOpts,
+    connected?: (child: DetachedPeer) => void,
+  ): LaunchResult;
   launchJobSync(opts: LaunchOpts, files: JobFiles): JobLaunch;
   // Starts a child on the terminal, settling once it has started or could
   // not. It dies with nothing but its own end, a signal sent to it, or its
