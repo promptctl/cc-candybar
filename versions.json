@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1229",
-      "ref": "refs/pull/1229/merge",
-      "sha": "b1872f49f72a2e5bc06a0e4eaf634c5b72693f67",
-      "timestamp": "2026-12-22T02:32:42.200Z",
-      "commits": [
-        {
-          "sha": "b1872f49f72a2e5bc06a0e4eaf634c5b72693f67",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T02:30:29Z",
-          "message": "Merge 5cde1c19dd3cccec4abcff88fdc2e7198752d064 into 192388e66c959afe1d708d8555ad1b320063ceb7\n"
-        },
-        {
-          "sha": "5cde1c19dd3cccec4abcff88fdc2e7198752d064",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T19:30:07-07:00",
-          "message": "feat(motion): cue assembly on the last break and tune individual effects\n"
-        },
-        {
-          "sha": "4c2b949f620da925f3fdebfeb45064d71db21116",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T19:02:57-07:00",
-          "message": "fix(motion): snapshot each retirement and account for partial payloads\n"
-        },
-        {
-          "sha": "6ecd2f2efca65547d3acd2712379406d82483ec0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T18:47:46-07:00",
-          "message": "fix(motion): synchronize ink, replay inputs and rail impulses\n"
-        },
-        {
-          "sha": "d03b06cbf77493f149d17822e15f43c21aeb6f2a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T18:31:06-07:00",
-          "message": "feat(motion): compose independent Shatter exits and Assemble entrances\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "192388e66c959afe1d708d8555ad1b320063ceb7",
-      "timestamp": "2026-12-22T01:14:07.066Z",
+      "sha": "d88cbd6bd5b72963d96d02c0191cbca1aefb19cf",
+      "timestamp": "2026-12-22T02:48:41.946Z",
       "commits": [
         {
-          "sha": "192388e66c959afe1d708d8555ad1b320063ceb7",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-22T01:10:59Z",
-          "message": "chore(release): set `package.json` to 1.315.0\n\n## [1.315.0](https://github.com/promptctl/cc-candybar/compare/v1.314.0...v1.315.0) (2026-12-22)\n\n### Features\n\n* **motion:** shatter and assemble a live statusline in Three.js ([#1228](https://github.com/promptctl/cc-candybar/issues/1228)) ([01e66dc](https://github.com/promptctl/cc-candybar/commit/01e66dccdfbbf229e20a8455bac125191e00baca))\n"
+          "sha": "d88cbd6bd5b72963d96d02c0191cbca1aefb19cf",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T19:46:46-07:00",
+          "message": "feat(motion): compose independent Shatter exits and Assemble entrances (#1229)\n\n* feat(motion): compose independent Shatter exits and Assemble entrances\n\n* fix(motion): synchronize ink, replay inputs and rail impulses\n\n* fix(motion): snapshot each retirement and account for partial payloads\n\n* feat(motion): cue assembly on the last break and tune individual effects"
         }
       ]
     }
