@@ -387,7 +387,11 @@ async function grips(device: Device) {
     check(returning.velocity[1] < 0, name + " never started returning " + JSON.stringify(returning));
     const caught = await hold(clock, aim(...returning.centre));
     for (const dy of [8, 16, 24, 32, 40]) await caught.move(0, dy * zoom);
+    // The panel has committed a new revision, but has not painted it yet.
+    // Pointer capture must still release its constraint in that interval.
+    render([build, deploy]);
     await caught.release();
+    clock.turn(0);
     check(part(world, "deploy").velocity[1] > 0 && !actions.length, name + " missed the catch or clicked");
     peer.clock.turn(12);
     check(frame(peer.world) === idle && !peer.clock.pending(), name + " drag woke " + peer.name);
@@ -397,6 +401,14 @@ async function grips(device: Device) {
       Math.abs(back.centre[0] - targetX) < 1e-6 && Math.abs(back.centre[1] - start.centre[1]) < 1e-6,
       name + " returned to the wrong layout " + JSON.stringify(back),
     );
+    const held = await hold(clock, aim(...back.centre));
+    await held.move(0, 12 * zoom);
+    const resume = world.suspend();
+    await held.release();
+    check(!clock.pending() && !actions.length, name + " woke or activated during suspension");
+    resume();
+    settle(clock, name + " after suspension");
+    check(part(world, "deploy").centre[1] === back.centre[1], name + " retained a suspended grip");
   }
   ui.dispose();
   strip.world.dispose();
