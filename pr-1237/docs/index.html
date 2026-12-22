@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=5d1bb9f5cec2">
+  <link rel="stylesheet" href="../style.css?v=fecdb419e176">
 <title>Using cc-candybar · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -308,7 +308,7 @@ cndy --<span class="hljs-built_in">help</span></code></pre></figure>
 <figure class="sample ">
     <figcaption>sh<button type="button" hidden data-copy>Copy</button></figcaption>
     <pre><code>just deploy</code></pre></figure>
-<p>This builds the JavaScript bundle, the Rust client and, on macOS, the window helper and URL handler from a temporary copy of <code>HEAD</code>. Uncommitted edits stay in your working tree. It runs the same installer as the npm package. You can deploy an unpublished commit. The running daemon checks the installed files once a minute and exits on a change. The next statusline refresh starts the installed build.</p>
+<p>This builds the JavaScript bundle, the Rust client and, on macOS, the window helper, URL handler and native reader from a temporary copy of <code>HEAD</code>. The Mac build needs CMake and downloads a pinned copy of libgit2. Published builds include the library. Uncommitted edits stay in your working tree. It runs the same installer as the npm package. You can deploy an unpublished commit. The running daemon checks the installed files once a minute and exits on a change. The next statusline refresh starts the installed build.</p>
 <p>Use <code>just build</code> to compile the checkout without installing it. For JavaScript alone, use <code>pnpm install &amp;&amp; pnpm build</code>. Ordinary commands in a checkout use the installed runtime. An explicit <code>CC_CANDYBAR_SOCKET</code> isolates a development daemon, and <code>CC_CANDYBAR_NAME</code> selects a named renderer.</p>
 <p>To verify a deployment, run <code>cc-candybar daemon-stats</code> while sessions are active. Its build line shows the version and source digest. Two commits can share a version. The JSON form includes the full <code>sourceDigest</code>, the daemon’s <code>bundle</code> and each statusline client’s bundle.</p>
 <p><code>pnpm bar:web</code> serves the bar at <a href="http://127.0.0.1:7317/">http://127.0.0.1:7317/</a> in a browser terminal you can click: an isolated daemon (<code>--config my.json5</code> starts it from a copy of your config, <code>--ssh</code> shows the host segment). <code>pnpm site:build</code> builds the GitHub Pages version into <code>site/dist</code>, an interactive guide running the daemon in the browser against a simulated machine (<code>site/</code>). Use <strong>Inspect</strong> to pick a live segment, read its template and inputs, copy a configuration or change the display. <a href="./live-sessions.html">Operate Afterglow</a> from the bar and download the service kit to run it locally. <code>pnpm site:dev</code> serves that page at <a href="http://127.0.0.1:8931/">http://127.0.0.1:8931/</a> (<code>--port</code> picks another) and reloads it whenever the sources or the page change.</p>
