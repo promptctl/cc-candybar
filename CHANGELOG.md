@@ -1,3 +1,9 @@
+## [1.325.0](https://github.com/promptctl/cc-candybar/compare/v1.324.0...v1.325.0) (2026-12-22)
+
+### Features
+
+* **claude:** report idle focus and conversation from the Claude Code plugin ([#1251](https://github.com/promptctl/cc-candybar/issues/1251)) ([89c70b2](https://github.com/promptctl/cc-candybar/commit/89c70b28920934d9b5004e66888649add88f225a))
+
 ## [1.324.0](https://github.com/promptctl/cc-candybar/compare/v1.323.4...v1.324.0) (2026-12-22)
 
 ### Features
