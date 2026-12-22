@@ -8,7 +8,7 @@ import { diagnosticMessage } from "../../src/utils/describe-value";
 const workspace = {
   prompt: [
     "Terminal & prompt",
-    "Type a request for Qwen and press Enter. Ctrl+C interrupts a turn. Open a reading for evidence. Project results are available to Qwen on your next request.",
+    "Give Qwen a task and press Enter. It can use several tools, test changes and try again. Open its activity in Candybar to see the steps. Ctrl+C stops the turn.",
   ],
   preview: [
     "Running site",

@@ -8,7 +8,13 @@ The Qwen demo starts with Candybar’s **WebKit window** renderer in the page, i
 
 Choose **🍫 → 🎨 look → 🎰 deal** to spin through themes and segment styles. The **WebKit window transitions** and **juiced statusline transitions** checkboxes control reels and fades independently. Both start on unless you prefer reduced motion. Try **✨ effect → wheel** for continuous color. Color keeps moving between agent messages. Chrome and WebKit sample the same effect on display frames. Switching tabs pauses that work.
 
-Doors open in an hour. Nobody can get tickets. Choose a **Qwen 3.5** model in the dimmed workspace. The estimated first download updates as you switch between **0.8B**, **2B** and **4B**. Choose **Download Qwen and Launch** to load only the selected model. While idle, use the model selector in the terminal title bar to change models. The project, conversation and session usage stay in place. Each model uses a 16,384-token context. If your browser lacks WebGPU support, choose **Explore workspace** to use the site and Candybar without the model.
+Doors open in an hour. Nobody can get tickets. **Qwen 3.5 9B** is selected by default. Its first download is about **5.1 GB**. Choose **4B**, **2B** or **0.8B** for a smaller download. Choose **Download Qwen and Launch** to load the selected model. Each model uses a 16,384-token context. If your browser lacks WebGPU support, choose **Explore workspace** to use the site and Candybar without the model.
+
+Try **“Find out why nobody can buy tickets. Fix it, run the tests and check /health.”** Qwen shows a plan, then chooses one action at a time. It can read the logs, routes and source, run tests, probe the server, edit selected lines or replace the page. Each result goes back to Qwen so it can revise a failed change. It can write only the static `index.html` in this tab.
+
+Try adding a second requirement, such as changing the concert name in both the title and heading. After a save, Qwen compares the edited page with your request and can keep working even when the tests pass. The terminal shows the changed lines for each save.
+
+Use Candybar to check Qwen’s work. Its readings come from the running app, so you can spot a discrepancy even if Qwen’s summary sounds convincing. Open **Activity** for the sequence of calls, then try the link in **Preview** yourself.
 
 The yellow light starts or stops a three-step tutorial. The green light maximizes the website and puts the same terminal over it. In that view, yellow offers a hint and green takes you back. You can also press Escape. Drag a floating window by its handle or minimize it to see what’s underneath.
 
@@ -44,15 +50,15 @@ Candybar runs just below the prompt in the [xterm.js](https://xtermjs.org/) term
 
 | Reading | What opens |
 |---|---|
-| Server | Recent requests and routes. A running process offers Restart and Stop server, even if health is 503. A stopped or failed process offers Start server. |
+| Server | Recent requests and routes. Consecutive identical responses to the same request share a line with a count, so background probes leave room for other traffic. A running process offers Restart and Stop server, even if health is 503. A stopped or failed process offers Start server. |
 | Boot | The startup log. Boot shows warning and error counts when present, or **Clean** after a successful start with neither. Each start replaces the log and begins a new probe history. |
 | /health | A new request with its status and body, or an offline message. It counts once alongside the automatic probes. |
 | Tests | The last individual results. Select **Run tests** in the expanded reading for a fresh run against the saved file. |
-| Activity | Qwen’s latest tool, its target and any returned result. A check marks a returned call. Its result may include failing tests. **Stop Qwen** interrupts a busy model and discards an unfinished draft. |
+| Activity | Select the reading to see the sequence of tools and the latest result. A check marks a returned call, even when tests fail. **Stop Qwen** ends the whole turn and discards an unfinished draft. Completed saves stay in place. |
 | Undo index.html | Restore the previous saved file after an edit. This consumes the undo and keeps your conversation, usage and Candybar settings. |
 | Tokens or Context | The latest reported model input against capacity and the session totals for input and output. Opening this explanation uses no tokens. |
 
-A request can involve one model call to choose a tool and another to answer or edit. Each reported call adds its own input and output to the total, even when the proposed edit is rejected. A call's input may include instructions, recent conversation, source and tool results. The context reading shows just the most recent input. An interrupted call with no report adds nothing.
+Planning, choosing an action, writing an edit and replying each use a separate model call. Each reported call adds its input and output to the total, including rejected edits. The context reading shows the latest input. An interrupted call with no report adds nothing. After 12 actions the harness asks Qwen for a final summary. Review the latest results in Candybar and send a follow-up to continue.
 
 ## Use the terminal
 
@@ -60,14 +66,14 @@ Launching starts the download without sending a prompt. The terminal title and C
 
 | Input | Action |
 |---|---|
-| A message and Enter | Let Qwen choose a tool or reply |
-| `/edit` followed by a request | Ask Qwen to change the open file |
+| A message and Enter | Give Qwen a task or ask a question |
+| `/edit` followed by a request | Start the turn with a change to the open file |
 | `/source` | Print the saved file in the terminal |
 | `/help` | Show available inputs |
 | `Shift+Enter` | Add a line to your draft |
 | `Ctrl+C` | Interrupt the model or clear a draft prompt |
 
-Interrupting Qwen keeps your model choice. To switch models, download any changes you want to keep, then click the red **Reset workspace** light. This stops Qwen, resets the project and conversation, and reopens the model picker. **Edit Candybar** and **Get service kit** are below the workspace.
+When Qwen is idle, use the selector in the terminal title bar to switch models. Your project, conversation and session usage stay in place. The red **Reset workspace** light stops Qwen, resets the project and conversation, and reopens the model picker. Use **Get service kit** below the workspace to keep a copy of your changes before resetting.
 
 ## Inspect a reading and take it home
 

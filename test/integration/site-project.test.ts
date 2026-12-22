@@ -293,6 +293,9 @@ test("the exported supervisor keeps controls and startup evidence when its port 
   `);
 });
 
+const changePlan = JSON.stringify("Run unit tests? no\nProbe /health? no\nModify index.html? yes");
+const readPlan = JSON.stringify("Run unit tests? no\nProbe /health? no\nModify index.html? no");
+
 test("a stopped Qwen worker loses the draft, retains reported usage and cannot finish over the next turn", () => {
   return probeGuide(`
     import { tsImport } from "tsx/esm/api";
@@ -314,10 +317,20 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.equal(requirement,"");
     globalThis.Worker=class {
       constructor(){workers.push(this)}
-      postMessage(request){this.request=request}
+      postMessage(request){
+        this.request=request;
+        this.requested?.();
+        this.requested=undefined;
+      }
       terminate(){this.stopped=true}
       send(data){this.onmessage({data})}
       done(content){this.send({type:"done",content,input:43,output:7})}
+      // Advance to the next request on the worker protocol itself.
+      advance(content){
+        const requested=new Promise(resolve=>this.requested=resolve);
+        this.done(content);
+        return requested;
+      }
     };
     let run,stop,view;
     const output=[];
@@ -407,11 +420,12 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     await activate("Server running");
     const pending=run("Change the page");
     const old=workers[1];
+    await old.advance(${changePlan});
     assert.match(old.request.user,/Routes.*GET .tickets.*Change the page/s);
     old.done("EDIT");
     assert.equal(motion(await until("Editing"),"Editing").light.kind,"flow");
     old.send({type:"chunk",text:"<main>partial"});
-    assert.equal(view.draft,"<main>partial");
+    assert.equal(view.draft,"<main>partial\\n");
     await activate("🍫");
     await activate("look");
     await activate("renderer");
@@ -423,7 +437,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.match(text(active),/[⠀-⣿] Editing/);
     const usage=active.current;
     active.commit();
-    assert.equal(view.draft,"<main>partial");
+    assert.equal(view.draft,"<main>partial\\n");
     assert.equal(workers.length,2);
     await activate("Editing");
     assert.match(output.at(-1),/Edit index.html.*pending/);
@@ -433,7 +447,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     await activate("/health");
     assert.match(output.at(-1),/503 .*degraded/);
     await activate("tokens");
-    assert.match(output.at(-1),/43 . 16,384.*50 tokens.*43 input . 7 output/s);
+    assert.match(output.at(-1),/43 . 16,384.*100 tokens.*86 input . 14 output/s);
     const zip=unzipSync(new Uint8Array(guide.download().bytes));
     assert.equal(strFromU8(zip["plugins/service/index.html"]),first);
     assert.equal(JSON.parse(strFromU8(zip["plugins/service/service.json"])).agent,undefined);
@@ -458,18 +472,23 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     stop();
     await assert.rejects(follow,/Interrupted/);
     assert.equal(view.source,first);
-    const idle=text(await until("50 tokens"));
+    const idle=text(await until("100 tokens"));
     assert.doesNotMatch(idle,/✓ Edit/);
     await activate("Context");
-    assert.match(output.at(-1),/50 tokens/);
+    assert.match(output.at(-1),/100 tokens/);
     const rejected=run("Edit that does not produce HTML");
     const next=workers.at(-1);
+    await next.advance(${changePlan});
     next.done("EDIT");
     await until("Editing");
     next.done("no HTML");
-    await assert.rejects(rejected,/did not return/);
-    await activate("150 tokens");
-    assert.match(output.at(-1),/43 . 16,384.*150 tokens.*3 reported calls.*129 input . 21 output/s);
+    await until("Edit failed");
+    assert.match(next.request.user,/did not return/);
+    await next.advance("CHAT");
+    next.done("The file is unchanged.");
+    await rejected;
+    await activate("350 tokens");
+    assert.match(output.at(-1),/43 . 16,384.*350 tokens.*7 reported calls.*301 input . 49 output/s);
     assert.equal(workers.length,4);
     // A worker that reports an error, while generating and then while
     // loading again, leaves a failed reading without light, apart from an
@@ -512,12 +531,12 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     assert.equal(view.source,first);
     assert.equal(view.loaded,true);
     await activate("Context");
-    assert.match(output.at(-1),/150 tokens/);
+    assert.match(output.at(-1),/350 tokens/);
     const changed=text(await until(qwenModels[0].name));
     assert.ok(changed.includes(qwenModels[0].name));
     const chat=run("Explain the ticket");
-    replacement.done("CHAT");
-    await new Promise(setImmediate);
+    await replacement.advance(${readPlan});
+    await replacement.advance("CHAT");
     replacement.done("The ticket link is broken.");
     await chat;
     const switchAgain=session.load(choice);
@@ -527,6 +546,7 @@ test("a stopped Qwen worker loses the draft, retains reported usage and cannot f
     final.send({type:"ready"});
     await switchAgain;
     const followup=run("What next?");
+    await final.advance(${readPlan});
     assert.match(final.request.user,/The ticket link is broken/);
     assert.equal(view.source,first);
     stop();
@@ -546,7 +566,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const files=examples.plugins.service;
     const original=files["index.html"];
     const repaired=original.replace('/book','./tickets?seat=4#pay');
-    let proposed, view, run, choice="EDIT";
+    let proposed, view, run, actions;
     // While hold is set, an edit waits for Stop, as a worker generating one
     // does. A Stop with no edit waiting stops nothing.
     let hold=false, generating;
@@ -559,11 +579,13 @@ test("the project serves the saved editor, probes before xterm loads and exports
         if (preview) {
           const saved=view.source;
           preview("<main>partial");
-          assert.equal(view.draft,"<main>partial");
+          assert.equal(view.draft,"<main>partial\\n");
           assert.equal(view.source,saved);
           if (view.page) assert.equal(view.page.body,saved);
         }
-        return {type:"done",content:request.grammar?choice:proposed,input:100,output:5};
+        const content=request.grammar ? actions.shift() : request.document ? proposed : "Checked.";
+        assert.ok(content,"unexpected inference");
+        return {type:"done",content,input:100,output:5};
       },
     }));
     assert.equal(view.page.body,original);
@@ -599,7 +621,11 @@ test("the project serves the saved editor, probes before xterm loads and exports
     session.navigate("/book");
     assert.equal(view.page.status,404);
     session.attach(execute=>{
-      run=execute;
+      run=(message,...tools)=>{
+        const plan=tools.includes("EDIT") ? ${changePlan} : ${readPlan};
+        actions=[plan,...tools,"CHAT"];
+        return execute(message);
+      };
       return { columns:96, begin(){}, close(){}, write(line){output.push(line)}, submit:execute };
     });
     assert.match(output.join("\\n"),/hour\\. Nobody/);
@@ -640,7 +666,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     await until("/health 503");
     await session.load(qwenModels[0]);
     proposed='<!doctype html><link rel="stylesheet" href="poster.css"><body><main><h1>Nothing to click</h1></main></body>';
-    await run("Remove all links");
+    await run("Remove all links","EDIT");
     const broken=await until("Server failed");
     assert.equal(signals(broken).server,"failed");
     const crash=text(broken);
@@ -663,7 +689,7 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.doesNotMatch(restored,/Undo index.html/);
     assert.match(restored,/2 pass · 2 fail/);
     proposed=repaired;
-    await run("Repair the link");
+    await run("Repair the link","LOGS","ROUTES","EDIT");
     assert.equal(view.source,repaired);
     assert.equal(view.page.body,repaired);
     assert.equal(view.draft,undefined);
@@ -677,9 +703,9 @@ test("the project serves the saved editor, probes before xterm loads and exports
     await action("Run tests");
     assert.equal(output.at(-1).split("PASS").length-1,4);
     await until("✓ Edit");
-    assert.match(text(await until("420 tokens")),/100\\/16,384/);
+    assert.match(text(await until("1,260 tokens")),/100\\/16,384/);
     await action("Context");
-    assert.match(output.at(-1),/100 . 16,384.*420 tokens.*4 reported calls.*400 input . 20 output/s);
+    assert.match(output.at(-1),/100 . 16,384.*1,260 tokens.*12 reported calls.*1,200 input . 60 output/s);
     const bundle = unzipSync(new Uint8Array(guide.download().bytes));
     assert.equal(strFromU8(bundle["config.json5"]),examples.recipes.qwen);
     assert.equal(strFromU8(bundle["plugins/service/index.html"]),view.page.body);
@@ -692,23 +718,23 @@ test("the project serves the saved editor, probes before xterm loads and exports
     assert.match(output.at(-1),/INFO.*Listening/);
     assert.doesNotMatch(output.at(-1),/WARN|ERROR/);
     await action("✓ Edit");
+    assert.match(output.at(-1),/1 · Read startup.log · warn.*2 · Read routes · returned.*3 · Edit index.html · returned/s);
     assert.match(output.at(-1),/Edit index.html.*returned.*Saved index.html/s);
     await action("Undo index.html");
     assert.deepEqual(signals(await until("/health 503")),failing);
     proposed=original.replace("<h1>Afterglow</h1>","");
-    await run("Remove the event name");
+    await run("Remove the event name","EDIT");
     assert.equal(signals(await until("1 pass · 3 fail")).boot,"2/0");
     proposed=repaired.replace("<h1>Afterglow</h1>","");
-    await run("Fix just the ticket link");
+    await run("Fix just the ticket link","EDIT");
     const partial=signals(await until("2 pass · 2 fail"));
     assert.equal(partial.tests,"2/2");
     assert.equal(partial.health,"running/503");
     assert.equal(partial.boot,"1/0");
     proposed=original;
-    await run("Restore the initial site");
+    await run("Restore the initial site","EDIT");
     await until("Boot · 1 warn");
-    choice="TEST"; proposed="Some checks failed.";
-    await run("Check the site");
+    await run("Check the site","TEST");
     const failedTool=await until("✓ Test · fail");
     const evidence=motion(failedTool,"✓ Test").trace;
     assert.equal(evidence.target,"tests");
@@ -721,7 +747,6 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const probes=probed(await draw());
     const polled=await until(frame=>probed(frame)>probes,"a probe after "+probes);
     assert.deepEqual(motion(polled,"✓ Test").trace,evidence,"the automatic probe originates no call");
-    choice="CHAT"; proposed="The ticket link fails its test.";
     await run("What failed?");
     assert.deepEqual(motion(await draw(),"✓ Test").trace,evidence,"a chat reply originates no call");
     await action("✓ Test");
@@ -731,15 +756,13 @@ test("the project serves the saved editor, probes before xterm loads and exports
     const traced=frame=>frame.fragments.flat().map(part=>part.reading?.motion?.trace).filter(Boolean);
     const called=async(action,target)=>{
       const before=traced(await draw())[0]?.id;
-      choice=action; proposed="Noted.";
-      await run("Use "+action);
+      await run("Use "+action,action);
       const frame=await until(frame=>traced(frame).some(trace=>trace.id!==before),"a new call from "+action);
       const [trace]=traced(frame);
       assert.equal(trace.target,target,action);
       assert.ok(target in signals(frame),action+" names "+target+", which no reading on the bar signals");
     };
-    choice="SOURCE"; proposed="This is a homepage.";
-    await run("Read the file");
+    await run("Read the file","SOURCE");
     assert.equal(motion(await until("✓ Read"),"✓ Read")?.trace,undefined);
     await action("✓ Read");
     assert.match(output.at(-1),/Read index.html.*returned.*Afterglow/s);
@@ -748,23 +771,26 @@ test("the project serves the saved editor, probes before xterm loads and exports
     // An interrupted call and a failed edit each replace the last call's
     // evidence: neither returned, so neither has a result to send back.
     await called("TEST","tests");
-    choice="EDIT"; hold=true;
-    const stopped=run("Change the page");
+    hold=true;
+    const stopped=run("Change the page","EDIT");
     await until("Editing");
     session.interrupt();
     await assert.rejects(stopped,/Interrupted/);
     hold=false;
     assert.deepEqual(traced(await until("Edit interrupted")),[],"an interrupted call returns no evidence");
     await called("TEST","tests");
-    choice="EDIT"; proposed="<main>partial";
-    await assert.rejects(run("Make an incomplete edit"), /complete HTML page/);
+    proposed="<main>partial";
+    await run("Make an incomplete edit","EDIT");
+    assert.match(output.at(-2), /complete HTML page/);
     assert.equal(view.source,original);
     assert.equal(strFromU8(unzipSync(new Uint8Array(guide.download().bytes))["plugins/service/index.html"]),original);
     proposed='<!doctype html><body>Missing stylesheet</body>';
-    await assert.rejects(run("Remove the stylesheet"), /complete HTML page/);
+    await run("Remove the stylesheet","EDIT");
+    assert.match(output.at(-2), /complete HTML page/);
     assert.equal(view.source,original);
     proposed=original+'<p class="';
-    await assert.rejects(run("Add a paragraph"), /complete HTML page/);
+    await run("Add a paragraph","EDIT");
+    assert.match(output.at(-2), /complete HTML page/);
     assert.equal(view.page.body,original);
     assert.deepEqual(traced(await until("Edit failed")),[],"a failed edit returns no evidence");
     // A call the reset below has to clear.

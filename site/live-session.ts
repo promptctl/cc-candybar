@@ -103,6 +103,7 @@ export class LiveSession {
           ? event.ids.map((tool_use_id) => ({
               type: "tool_result",
               tool_use_id,
+              is_error: event.failed,
               content: "",
             }))
           : event.kind === "interrupt"
