@@ -166,7 +166,13 @@ export function groups<K>(host: Host<K>): Groups<K> {
     // [LAW:single-enforcer] A subscription can notify during registration.
     // The installer takes the initial sample after subscribe returns.
     function stop() {
-      release();
+      // An external disposer cannot change the outcome of the edit that
+      // retired this binding, or hide the cause of a refused installation.
+      try {
+        release();
+      } catch (cause) {
+        host.fault(source, failure("Cannot release motion input", cause));
+      }
     }
     const release = source.subscribe(notify);
     const initial = revision;
@@ -233,7 +239,11 @@ export function groups<K>(host: Host<K>): Groups<K> {
         const existing = connected.get(source);
         if (existing) streams.set(source, existing);
         else {
-          const stop = source[connect]((value) => deliver(source, value));
+          // A presentation observer can reattach this source before its
+          // retired listener is released. Only the adopted route delivers.
+          const stop: Stop = source[connect]((value) =>
+            connected.get(source) === stop ? deliver(source, value) : () => {},
+          );
           releaseUnused.push(() => {
             if (!adopted) stop();
           });
@@ -256,13 +266,7 @@ export function groups<K>(host: Host<K>): Groups<K> {
         connected = streams;
         for (const [source, lease] of staged)
           if (used.get(source) === lease) staged.delete(source);
-        return () => {
-          try {
-            runAll(retired);
-          } catch (cause) {
-            host.fault(next, failure("Cannot release retired inputs", cause));
-          }
-        };
+        return () => runAll(retired);
       };
     }
     return { read, prepare, dispose: () => runAll(releaseUnused) };

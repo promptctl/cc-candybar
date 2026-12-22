@@ -286,6 +286,15 @@ function handoff(device: Device) {
   off();
   check(seen.join() === "pending,current", "Handoff published an intermediate outcome " + seen);
   near(momentum(frame(world)), 0.0013, "Lost a strike, the new kick or the observer's edit", 1e-8);
+  const detach = world.presentation.subscribe(() => {
+    if (world.presentation.get().state !== "pending") return;
+    world.commit(api.replace(flight, api.free("job"), kick("job", kicks)));
+    kicks.emit(impulse(0.0002, 0));
+  });
+  world.commit(api.replace(flight, api.free("job")));
+  detach();
+  display.turn(0);
+  near(momentum(frame(world)), 0.0015, "A retired listener repeated the reconnected kick", 1e-8);
   world.dispose();
   root.remove();
 }
@@ -317,12 +326,21 @@ function replaceInputs(device: Device, reports: Report[]) {
     get: () => 0,
     subscribe(): never { throw Error("Restitution offline"); },
   };
+  const staged = {
+    get: next.friction.get,
+    subscribe(refresh: Stop) {
+      const stop = next.friction.subscribe(refresh);
+      return () => { stop(); throw Error("Cleanup failed"); };
+    },
+  };
   try {
-    world.commit(api.replace(inputs, incoming, api.solid("job", { friction: next.friction, restitution: offline })));
+    world.commit(api.replace(inputs, incoming, api.solid("job", { friction: staged, restitution: offline })));
     throw Error("Accepted an unavailable reading");
   } catch (error) {
     if (!(error instanceof api.MotionError) || !error.message.includes("Restitution offline")) throw error;
   }
+  check(reports.some(r => r.kind === "fault" && r.source === staged && r.error.message.includes("Cleanup failed")),
+    "Staged cleanup failure went unreported");
   check(frame(world) === before && display.pending() === pending, "A refused subscription invalidated the display");
   function probe(active: typeof old, expected: number) {
     check(active.listeners() === 1 && old.listeners() + next.listeners() === 1, "Lost or leaked a reading");
