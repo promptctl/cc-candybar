@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "19a257fd5b06e07b3eb0cf93a0e42c10795e7e38",
-      "timestamp": "2026-12-22T23:30:26.808Z",
+      "sha": "85492349e9aa9d609294e6776c0e4bb781c011cb",
+      "timestamp": "2026-12-22T23:38:57.303Z",
       "commits": [
         {
-          "sha": "19a257fd5b06e07b3eb0cf93a0e42c10795e7e38",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T16:28:24-07:00",
-          "message": "feat(motion): preserve material and grip identity through reconstruction (#1256)\n\n* feat(motion): preserve material and grip identity through reconstruction\n\n* fix(motion): verify strike intervals and date identity at delivery"
+          "sha": "85492349e9aa9d609294e6776c0e4bb781c011cb",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-22T23:35:46Z",
+          "message": "chore(release): set `package.json` to 1.328.0\n\n## [1.328.0](https://github.com/promptctl/cc-candybar/compare/v1.327.1...v1.328.0) (2026-12-22)\n\n### Features\n\n* **motion:** preserve material and grip identity through reconstruction ([#1256](https://github.com/promptctl/cc-candybar/issues/1256)) ([19a257f](https://github.com/promptctl/cc-candybar/commit/19a257fd5b06e07b3eb0cf93a0e42c10795e7e38))\n"
         }
       ]
     },
