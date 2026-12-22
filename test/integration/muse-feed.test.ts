@@ -19,12 +19,22 @@ import { OWNER_CONTEXT } from "../../src/proc/launcher";
 import { museFeed } from "../../src/muse-feed";
 import type { Named } from "../../src/feeder/place";
 import { museRecord as line } from "../helpers/muse-log";
+import { startToken } from "../../src/proc/process-fingerprint";
 
 const MUSE_PID = 99840;
+// When the Muse process MUSE_PID began, in whole seconds as its start time
+// spells it, and when its sessions' logs named it, after that.
+const MUSE_BEGAN_MS = Date.UTC(2026, 11, 20, 21, 56, 7);
+const NAMED_AT_MS = MUSE_BEGAN_MS + 3_953;
 
 // A Muse session's log, in 1.5's records, as the process MUSE_PID wrote it
-// from `dir`.
-const sessionLog = (id: string, dir: string, ended: boolean): string =>
+// from `dir`, naming that process at `namedAtMs`.
+const sessionLog = (
+  id: string,
+  dir: string,
+  ended: boolean,
+  namedAtMs = NAMED_AT_MS,
+): string =>
   [
     line("runtime.session.metadata", {
       kind: "metadata",
@@ -34,10 +44,12 @@ const sessionLog = (id: string, dir: string, ended: boolean): string =>
         model_id: "muse-wonder-1.0",
       },
     }),
-    line("runtime.session.route_facts", {
-      kind: "route_facts",
-      record: { cwd: dir, pid: MUSE_PID },
-    }),
+    line(
+      "runtime.session.route_facts",
+      { kind: "route_facts", record: { cwd: dir, pid: MUSE_PID } },
+      // Muse stamps records in microseconds.
+      { recorded_at: namedAtMs * 1000 },
+    ),
     line("session.opened.observed", {
       kind: "session_opened",
       record: { session_id: id, resume: false },
@@ -52,7 +64,10 @@ const sessionLog = (id: string, dir: string, ended: boolean): string =>
       : []),
   ].join("\n");
 
-const STARTED: readonly Named[] = [{ pid: MUSE_PID, startTime: "muse" }];
+const startedAt = (ms: number): readonly Named[] => [
+  { pid: MUSE_PID, startTime: startToken(ms / 1000) },
+];
+const STARTED = startedAt(MUSE_BEGAN_MS);
 
 // A feeder over Muse's data directory `root`, whose Muse process MUSE_PID
 // runs, on a clock the case moves.
@@ -308,6 +323,72 @@ test("says a failing delivery once until one succeeds, and that they succeed aga
     await settle();
     expect(logged.filter((l) => l.includes("succeed again"))).toEqual([
       "info muse-feed: session current: deliveries succeed again",
+    ]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// [LAW:one-source-of-truth] A crashed Muse leaves a log that never says it
+// ended, naming a pid a later Muse started for this feeder can hold. That
+// later process began after the old log named the pid, so the old session
+// is another process's and draws no bar; the new one draws its own. A feeder
+// started after the crash never relayed the old session, so the log says why.
+test("relays only the new session when a later Muse process holds a crashed session's pid", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-muse-feed-unit-"));
+  try {
+    const { write, fake, logged, pass } = feeder(root);
+    write("crashed", sessionLog("crashed", "/work/before", false));
+    const laterMs = NAMED_AT_MS + 3_600_000;
+    write(
+      "current",
+      sessionLog("current", "/work/after", false, laterMs + 2_000),
+    );
+    await pass(startedAt(laterMs));
+    await pass(startedAt(laterMs));
+    expect(fake.started().map((d) => JSON.parse(d.stdin).session_id)).toEqual([
+      "current",
+    ]);
+    expect(logged.filter((entry) => entry.includes("crashed"))).toEqual([
+      `info muse-feed: session crashed is not relayed: its process ${MUSE_PID} was replaced by one started after its log named it`,
+    ]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// A session whose process began before its log named it is that process's
+// for as long as it runs: it is delivered again on the heartbeat, pass after
+// pass, and nothing says it was replaced.
+test("keeps relaying a session whose process wrote its log, for as long as it runs", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-muse-feed-unit-"));
+  try {
+    const { write, fake, logged, pass, clock } = feeder(root);
+    write("current", sessionLog("current", "/work/after", false));
+    await pass();
+    clock.advance(60_000);
+    await pass();
+    expect(fake.started()).toHaveLength(2);
+    expect(logged.filter((entry) => entry.includes("replaced"))).toEqual([]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// [LAW:no-silent-failure] A start time this build cannot read says nothing
+// of when its process began, so its session is relayed as the process that
+// wrote it, and the log says so once.
+test("relays a session whose process's start time cannot be read, and says so once", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-muse-feed-unit-"));
+  try {
+    const { write, fake, logged, pass } = feeder(root);
+    write("current", sessionLog("current", "/work/after", false));
+    const unread = [{ pid: MUSE_PID, startTime: "muse" }];
+    await pass(unread);
+    await pass(unread);
+    expect(fake.started()).toHaveLength(1);
+    expect(logged.filter((entry) => entry.includes("cannot be read"))).toEqual([
+      `warn muse-feed: process ${MUSE_PID}'s start time "muse" cannot be read, so a session naming it is relayed without knowing whether that process wrote its log`,
     ]);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

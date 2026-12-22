@@ -165,6 +165,43 @@ export function startToken(seconds: number): string {
   return `${day!.slice(0, 3)} ${month} ${date!.replace(/^0/, " ")} ${time} ${year}`;
 }
 
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+// [LAW:single-enforcer] The moment a start token names, in milliseconds: the
+// inverse of startToken, for that spelling alone. The token drops the
+// second's fraction, so the process began at or after this moment. Null for
+// any other spelling, which says nothing of when the process began.
+export function startTimeMs(token: string): number | null {
+  const read =
+    /^[A-Z][a-z]{2} ([A-Z][a-z]{2}) {1,2}(\d{1,2}) (\d{2}):(\d{2}):(\d{2}) (\d{4})$/.exec(
+      token,
+    );
+  const month = read === null ? -1 : MONTHS.indexOf(read[1]!);
+  return read === null || month < 0
+    ? null
+    : Date.UTC(
+        Number(read[6]),
+        month,
+        Number(read[2]),
+        Number(read[3]),
+        Number(read[4]),
+        Number(read[5]),
+      );
+}
+
 // [LAW:no-silent-failure] An unreadable kernel record, like a failed ps
 // call, cannot distinguish a dead process from one we may not inspect.
 export function systemProbe(

@@ -35,6 +35,18 @@ export interface MuseUsageEntry {
   readonly usage: UsageCounts;
 }
 
+// [LAW:types-are-the-program] The process a session's log names: its pid and
+// the moment the record naming it was written. That process wrote the
+// record, so it began before that moment, and a process holding the pid that
+// began after it is another one. Or why the naming record cannot be read.
+export type MuseProcess =
+  | {
+      readonly kind: "named";
+      readonly pid: number;
+      readonly namedAtMs: number;
+    }
+  | { readonly kind: "unread"; readonly reason: string };
+
 export interface MuseSessionState {
   readonly sessionId: string | undefined;
   readonly name: string | undefined;
@@ -43,7 +55,7 @@ export interface MuseSessionState {
   readonly model:
     | { readonly id: string; readonly displayName: string }
     | undefined;
-  readonly pid: number | undefined;
+  readonly process: MuseProcess | undefined;
   readonly pane: MusePaneFacts | undefined;
   // A run has started and not yet reached its terminal record.
   readonly busy: boolean;
@@ -63,7 +75,7 @@ const EMPTY: MuseSessionState = {
   workspaceRoot: undefined,
   cwd: undefined,
   model: undefined,
-  pid: undefined,
+  process: undefined,
   pane: undefined,
   busy: false,
   ended: false,
@@ -100,6 +112,17 @@ const MUSE_COUNTS: { readonly [Count in keyof UsageCounts]: string } = {
 // The latest moment a Date can hold, in milliseconds either side of the epoch.
 const LAST_DATE_MS = 8.64e15;
 
+// [LAW:single-enforcer] When Muse wrote a record, in milliseconds since the
+// epoch: Muse stamps records in microseconds. Null for a stamp that is no
+// moment a Date can hold.
+function recordedAtMs(envelope: Record_): number | null {
+  const ms =
+    typeof envelope.recorded_at === "number"
+      ? Math.floor(envelope.recorded_at / 1000)
+      : NaN;
+  return Math.abs(ms) <= LAST_DATE_MS ? ms : null;
+}
+
 // [LAW:parse-dont-validate] A model completion, whole: its usage, read by
 // the one reading of token counts every dialect shares and split as Claude
 // Code splits a prompt (Muse counts the whole prompt as its input, the cached
@@ -119,12 +142,8 @@ function completionOf(
   const unread = (why: string) => ({
     unread: `model completion ${sequence} ${why}`,
   });
-  // Muse stamps records in microseconds since the epoch.
-  const timestampMs =
-    typeof envelope.recorded_at === "number"
-      ? Math.floor(envelope.recorded_at / 1000)
-      : NaN;
-  if (!(Math.abs(timestampMs) <= LAST_DATE_MS))
+  const timestampMs = recordedAtMs(envelope);
+  if (timestampMs === null)
     return unread(
       `has no time it was recorded: ${JSON.stringify(envelope.recorded_at)}`,
     );
@@ -153,6 +172,20 @@ function completionOf(
       cache_read_input_tokens: read.cache_read_input_tokens,
     },
   };
+}
+
+// The process a route_facts record names, or null for one naming no valid
+// pid, which leaves the last valid naming standing.
+function namedProcess(envelope: Record_, inner: Record_): MuseProcess | null {
+  const pid = sanitizePid(inner.pid);
+  if (pid === undefined) return null;
+  const namedAtMs = recordedAtMs(envelope);
+  return namedAtMs === null
+    ? {
+        kind: "unread",
+        reason: `the record naming its process ${pid} has no time it was recorded: ${JSON.stringify(envelope.recorded_at)}`,
+      }
+    : { kind: "named", pid, namedAtMs };
 }
 
 // [LAW:dataflow-not-control-flow] One fold over the log's lines: each record
@@ -195,7 +228,7 @@ export function parseMuseSession(lines: Iterable<string>): MuseSessionState {
       }
       case "runtime.session.route_facts": {
         state.cwd = text(inner.cwd) ?? state.cwd;
-        state.pid = sanitizePid(inner.pid) ?? state.pid;
+        state.process = namedProcess(envelope, inner) ?? state.process;
         const socketPath = text(inner.tmux_socket_path);
         const pane = text(inner.tmux_pane);
         if (socketPath !== undefined && pane !== undefined)
@@ -330,7 +363,7 @@ export function hookOf(
     ...(state.name !== undefined && { session_name: state.name }),
     [FEEDER_MARKER]: {
       name: MUSE_AGENT_ID,
-      ...(state.pid !== undefined && { pid: state.pid }),
+      ...(state.process?.kind === "named" && { pid: state.process.pid }),
     },
   };
 }

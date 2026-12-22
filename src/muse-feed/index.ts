@@ -17,6 +17,7 @@ import type { LaunchContext } from "../proc/launcher.js";
 import type { FeederRun } from "../feeder/hold.js";
 import type { Named } from "../feeder/place.js";
 import { standingFailures } from "../feeder/standing.js";
+import { startTimeMs } from "../proc/process-fingerprint.js";
 import { publishByRename } from "../utils/atomic-write.js";
 import { readTextIfPresent } from "../utils/regular-text.js";
 import {
@@ -186,10 +187,12 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
     inFlight.add(delivery);
   };
 
-  // One session's log, read and relayed if its process is one of `running`.
+  // One session's log, read and relayed if its process is one of `running`:
+  // each started process's pid, and the moment it began, or null for a start
+  // time that cannot be read.
   const relay = async (
     file: string,
-    running: ReadonlySet<number>,
+    running: ReadonlyMap<number, number | null>,
     read: Map<string, Reading>,
   ): Promise<void> => {
     const sessionId = path.basename(path.dirname(file));
@@ -217,15 +220,25 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
     // Removed since its stat: no session to relay, as above.
     if (state === null) return;
     const held = tracked.has(sessionId);
+    const named = state.process?.kind === "named" ? state.process : null;
+    // [LAW:one-source-of-truth] A start that began after the log named its
+    // pid holds a pid the log's own process left behind. The start time
+    // drops the second's fraction, so this errs only toward the same
+    // process, and a session whose process runs on is never judged replaced.
+    const began = named === null ? undefined : running.get(named.pid);
+    const replaced =
+      named !== null && typeof began === "number" && began > named.namedAtMs
+        ? `its process ${named.pid} was replaced by one started after its log named it`
+        : null;
     // A session is relayed while it is the one its process is in: not once
     // its log says it ended (its process may run on in the next session,
     // whose reports must be the only ones naming it), nor once its process
-    // has exited.
+    // has exited or another holds its pid.
     const over = state.ended
       ? "its log says it ended"
-      : state.pid !== undefined && !world.probe.alive(state.pid)
-        ? `its process ${state.pid} has exited`
-        : null;
+      : named !== null && !world.probe.alive(named.pid)
+        ? `its process ${named.pid} has exited`
+        : replaced;
     read.set(file, { ...written, state: over === null ? state : OVER });
     if (over !== null) {
       failures.forget(`delivery ${sessionId}`);
@@ -236,18 +249,33 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
           `muse-feed: session ${sessionId} ended (${over}); its bar retires with the daemon's sweep`,
         );
       }
+      // [LAW:nothing-unseen] A crashed session's log names a pid a later
+      // start holds, and a feeder started after the crash never relayed it:
+      // the log says why that session draws no bar.
+      else if (replaced !== null)
+        sayOnce(
+          "info",
+          `muse-feed: session ${sessionId} is not relayed: ${replaced}`,
+        );
       return;
     }
     // Only a process the feeder was started for is relayed. Neither of these
     // is over: a start for its process, or its pid once logged, relays it.
-    if (state.pid === undefined) {
+    if (state.process === undefined) {
       sayOnce("info", `muse-feed: session ${sessionId} names no process yet`);
       return;
     }
-    if (!running.has(state.pid)) {
+    if (state.process.kind === "unread") {
+      sayOnce(
+        "warn",
+        `muse-feed: session ${sessionId} is not relayed: ${state.process.reason}`,
+      );
+      return;
+    }
+    if (!running.has(state.process.pid)) {
       sayOnce(
         "info",
-        `muse-feed: session ${sessionId}'s process ${state.pid} has no start, so it is not relayed`,
+        `muse-feed: session ${sessionId}'s process ${state.process.pid} has no start, so it is not relayed`,
       );
       return;
     }
@@ -315,7 +343,19 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
 
   return {
     pass: async (processes: readonly Named[]): Promise<void> => {
-      const running = new Set(processes.map((process) => process.pid));
+      const running = new Map<number, number | null>();
+      for (const process of processes) {
+        const began = startTimeMs(process.startTime);
+        running.set(process.pid, began);
+        // [LAW:no-silent-failure] A start time this build cannot read is
+        // taken as the process that wrote its log, as an identity missing
+        // its start time is never taken for another process (sameProcess).
+        if (began === null)
+          sayOnce(
+            "warn",
+            `muse-feed: process ${process.pid}'s start time ${JSON.stringify(process.startTime)} cannot be read, so a session naming it is relayed without knowing whether that process wrote its log`,
+          );
+      }
       const { files, unreadable } = sessionFiles(sessionsRoot);
       if (unreadable.length === 0)
         failures.ok("walk", "muse-feed: every sessions directory reads again");
