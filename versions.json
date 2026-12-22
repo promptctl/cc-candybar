@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1245",
+      "ref": "refs/pull/1245/merge",
+      "sha": "04d5923eea650e73169f122904bf5aba423513a4",
+      "timestamp": "2026-12-22T14:18:06.300Z",
+      "commits": [
+        {
+          "sha": "04d5923eea650e73169f122904bf5aba423513a4",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T07:16:12-07:00",
+          "message": "Merge 6613ad0b0dda6a4b34a5d3a861a1717e1082fdb8 into fc9cbd2e3f714308052639036a47ac1ceb533449\n"
+        },
+        {
+          "sha": "6613ad0b0dda6a4b34a5d3a861a1717e1082fdb8",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T07:10:29-07:00",
+          "message": "fix(feeder): show a refused feeder start as a ⚠ on every bar until a start for its place succeeds\n\nA Muse session whose feeder could not start draws no bar, and its refusal\nwas said only in the place's feeder.log and the hook's stderr. Now each\nstart leaves its outcome under the daemon's state directory: a refusal\nwrites the place's file, a start that holds or starts a feeder removes it.\nThe daemon reads those files when it starts serving and whenever a start\ntells it to (a `feeder-start` request that carries nothing), and every bar\ndraws each as a standing warning naming the feeder, the place, the reason\nand how it clears.\n\nThe file, not a message, is the refusal: Muse says it once at its session's\nstart, and the daemon that should show it may start later or restart while\nit stands. The start writes to the daemon install's record names, the one\nits feeder delivers to. A telling no daemon hears leaves the start's\noutcome and `feed`'s exit code unchanged and is said in feeder.log.\n\nDaemonFacts gains `feeders`, a closed record, so a renderer of an older\nbuild refuses this daemon's world-state lines until it is rebuilt.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "fc9cbd2e3f714308052639036a47ac1ceb533449",
