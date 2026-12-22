@@ -751,6 +751,43 @@ async function reclaimHistory(device: Device) {
   root.remove();
 }
 
+function pieceHistory(device: Device) {
+  const root = host();
+  const { world, clock, draw } = row(device, root);
+  const push = api.events<Impulse>();
+  const material = world.use();
+  world.use(follow("job"), api.kick("job", push), api.kick("tests", push));
+  const tests = job("tests", "Tests");
+  draw([tests]);
+  const history = world.record({ seconds: 3 });
+  const split = world.commit(api.replace(material, api.material("job", { density: 1, cuts: [0.5] })));
+  draw([tests, job("job", "Build")]);
+  const hit = world.commit(api.strike("job", point(0.75, 0.5), impulse(0.001, 0)));
+  clock.turn(0);
+  const struck = frame(world);
+  try {
+    history.undo(split);
+    throw Error("Strike on the right piece was redirected to the whole sheet");
+  } catch (error) {
+    if (!(error instanceof api.HistoryConflict)) throw error;
+    check(error.dependent === hit && frame(world) === struck, "Lost the original strike");
+  }
+
+  // Job expires before a paint. Tests receives the push both with and
+  // without the earlier strike on Job.
+  draw([tests]);
+  clock.elapse(190);
+  push.emit(impulse(0, 0.001));
+  clock.turn(0);
+  const speed = part(world, "tests").velocity[1];
+  history.undo(hit);
+  clock.turn(0);
+  check(speed > 0 && part(world, "tests").velocity[1] === speed, "Expiry blocked an unrelated edit");
+  history.dispose();
+  world.dispose();
+  root.remove();
+}
+
 async function bindingChanges(device: Device) {
   const root = host();
   root.className = "release";
@@ -1068,6 +1105,7 @@ export async function layouts(device: Device) {
   await packedRow(device);
   undoCollision(device);
   await reclaimHistory(device);
+  pieceHistory(device);
   undoPin(device);
   await bindingChanges(device);
   await reflow(device);

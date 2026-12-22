@@ -1,4 +1,4 @@
-import { MotionError, failure, type Stop } from "./contract.js";
+import { MotionError, failure, type Stop, type Vec } from "./contract.js";
 import type { Dynamics, Snapshot } from "./dynamics.js";
 import {
   HistoryConflict,
@@ -47,7 +47,11 @@ interface Accepted<K> {
   readonly id: Edit;
   readonly input: Input<K>;
   readonly enabled: boolean;
-  readonly targets: ReadonlyMap<K, symbol | undefined>;
+  readonly targets: ReadonlyArray<{
+    key: K;
+    admission: symbol | undefined;
+    hit?: { at: ControlPoint; interval: Vec };
+  }>;
 }
 
 type Event<K> =
@@ -117,19 +121,41 @@ export function history<K extends string>(
     input: Input<K>,
     id = identify(),
   ): Accepted<K> {
-    const targets = new Map<K, symbol | undefined>();
-    const remember = (key: K) => targets.set(key, host.live().identity(key));
+    const targets = [];
+    const live = host.live();
+    function remember(key: K, at?: ControlPoint) {
+      const admission = live.identity(key, now);
+      const hit = at && { at, interval: live.intervalAt(key, at) };
+      return { key, admission, hit };
+    }
     if (input.kind === "push") {
-      for (const key of input.keys) remember(key);
+      for (const key of input.keys) targets.push(remember(key));
     } else {
-      for (const hit of input.edit.strikes) remember(hit.key);
+      for (const hit of input.edit.strikes)
+        targets.push(remember(hit.key, hit.point));
       for (const change of input.edit.changes) {
         const previous = rules.current().installed.get(change.installation)!;
-        for (const rule of previous) remember(target(rule));
-        for (const rule of change.rules) remember(target(rule));
+        for (const rule of previous) targets.push(remember(target(rule)));
+        for (const rule of change.rules) targets.push(remember(target(rule)));
       }
     }
     return { kind: "input", now, id, input, enabled: true, targets };
+  }
+
+  function requireTargets(physical: Solver<K>, event: Accepted<K>) {
+    for (const { key, admission, hit } of event.targets) {
+      try {
+        if (physical.identity(key, event.now) !== admission)
+          throw new MotionError("Material lifetime changed");
+        if (hit) {
+          const [left, right] = physical.intervalAt(key, hit.at);
+          if (left !== hit.interval[0] || right !== hit.interval[1])
+            throw new MotionError("The strike would hit a different piece");
+        }
+      } catch (cause) {
+        throw new HistoryConflict(event.id, key, cause);
+      }
+    }
   }
 
   function apply(
@@ -221,13 +247,7 @@ export function history<K extends string>(
               event = { ...event, enabled };
             }
             if (event.enabled) {
-              for (const [key, identity] of event.targets)
-                if (physical.identity(key) !== identity)
-                  throw new HistoryConflict(
-                    event.id,
-                    key,
-                    new MotionError("Material lifetime changed"),
-                  );
+              requireTargets(physical, event);
               current = apply(
                 physical,
                 current,

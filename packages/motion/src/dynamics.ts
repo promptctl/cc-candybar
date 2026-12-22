@@ -238,8 +238,8 @@ class Portion {
       );
   }
 
-  get start() {
-    return this.shape.interval[0];
+  get interval() {
+    return this.shape.interval;
   }
 
   anchor(uv: Vec, sizePx: Vec) {
@@ -623,7 +623,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     if (entry?.status !== "fitted" || !this.claims.grabs.has(key)) return;
     // [LAW:one-source-of-truth] At a shared cut the frontmost hit owns
     // the press. Coordinates alone cannot identify the moving portion.
-    const body = entry.portions.find((p) => p.start === portion);
+    const body = entry.portions.find((p) => p.interval[0] === portion);
     if (!body?.dynamic) return;
     return { body, size: entry.sheet.sizePx };
   }
@@ -794,8 +794,11 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
   // [LAW:one-source-of-truth] The key and its admitting fit identify the
   // same material through clipping, retirement, reclaim and solver rebuild.
-  identity(key: K): symbol | undefined {
+  identity(key: K, now = this.lastMs): symbol | undefined {
     const entry = this.entries.get(key);
+    // A delivery may retire an unrelated body on its way to the first
+    // moving recipient. Both sides of replay observe the same instant.
+    if (entry?.status === "retiring" && entry.expires <= now) return;
     return entry?.status === "unmeasured" ? undefined : entry?.admission;
   }
 
@@ -928,7 +931,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
   // [LAW:parse-dont-validate] Admission establishes the point's domain.
   // Only the current fit can tell whether it lands on moving material.
-  kick(now: number, key: K, uv: ControlPoint, impulse: Impulse) {
+  private hit(key: K, uv: ControlPoint) {
     const support = this.entries.get(key);
     if (support?.status !== "fitted")
       throw new MotionError(`No fitted control named ${key}`);
@@ -936,6 +939,15 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     // A later piece has greater depth when two faces share a cut edge.
     const body = support.portions.findLast((p) => p.covers(point));
     if (!body) throw new MotionError("The impulse missed the fitted material");
+    return { body, point };
+  }
+
+  intervalAt(key: K, uv: ControlPoint) {
+    return this.hit(key, uv).body.interval;
+  }
+
+  kick(now: number, key: K, uv: ControlPoint, impulse: Impulse) {
+    const { body, point } = this.hit(key, uv);
     if (!body.dynamic)
       throw new MotionError("An impulse requires moving material");
     this.change(now);
