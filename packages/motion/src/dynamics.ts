@@ -217,12 +217,20 @@ class Portion {
     }
   }
 
-  retarget(bounds: Bounds) {
-    const previous = this.goal;
+  // [LAW:one-source-of-truth] A pin tracks the body's origin. Reshaping
+  // asymmetric material can shift its centre of mass inside that frame.
+  private layoutOrigin({ originPx: [x, y], sizePx }: Bounds) {
+    const [u, v] = coordinates([0, 0], sizePx, this.shape.interval);
+    return { x: x / pixelsPerMetre - u, y: y / pixelsPerMetre - v };
+  }
+
+  retarget(prior: Bounds, bounds: Bounds) {
     this.target(bounds);
     if (this.pin) {
-      this.pin.goal.x += this.goal.x - previous.x;
-      this.pin.goal.y += this.goal.y - previous.y;
+      const previous = this.layoutOrigin(prior);
+      const next = this.layoutOrigin(bounds);
+      this.pin.goal.x += next.x - previous.x;
+      this.pin.goal.y += next.y - previous.y;
       this.movePin();
     } else if (this.dynamic) this.body.wakeUp();
     else {
@@ -605,7 +613,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       if (entry.status !== "unmeasured")
         for (const p of entry.portions) p.retire();
     this.entries.clear();
-    this.solids.contacts.take();
     this.remainder = 0;
     this.untilTick = dt;
   }
@@ -709,7 +716,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         for (const p of portions) {
           if (prior.status === "retiring")
             p.driveWith(this.claims.drives.get(key));
-          p.retarget(sheet);
+          p.retarget(prior.sheet, sheet);
           if (delta === "shape" || exposure)
             p.expose(
               this.solids,

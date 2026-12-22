@@ -263,3 +263,36 @@ test("a floor bears the weight, falls silent at rest and wakes its load on remov
   expect(falling.contacts).toEqual([]);
   expect(falling.pieces[0]!.velocity[1]).toBeCloseTo(9.81 * 0.05, 4);
 });
+
+test("resizing a pinned triangle carries its acquired offset at the prescribed speed", () => {
+  function triangle(w: number, h: number): Bounds {
+    return { ...box(0, 0, w, h), triangles: [[[0, 0], [w, 0], [0, h]]] };
+  }
+  const world = mounted({ a: triangle(48, 18) }, elastic, free("a"));
+  world.push(0, ["a"], [mass / 2, 0]);
+  world.configure(10, resolve([[solid("a", elastic), hold("a", { speed: 0.5 })]]));
+  const pinned = world.sample(10).observation.pieces[0]!;
+  expect(pinned.centre[0]).toBeCloseTo(0.026, 6);
+
+  // The box centre moves by (24, 18) px, the triangle's centroid by (16, 12).
+  world.fit(10, fit({ a: triangle(96, 54) }));
+  const moving = world.sample(35).observation.pieces[0]!;
+  expect(moving.velocity[0]).toBeCloseTo(0.4, 6);
+  expect(moving.velocity[1]).toBeCloseTo(0.3, 6);
+  const arrived = world.sample(85).observation.pieces[0]!;
+  expect(arrived.centre[0] - pinned.centre[0]).toBeCloseTo(0.016, 6);
+  expect(arrived.centre[1] - pinned.centre[1]).toBeCloseTo(0.012, 6);
+  expect(arrived.velocity).toEqual([0, 0]);
+});
+
+test.each([5, 10])("replacing the fit at %d ms publishes the earlier strike once", now => {
+  const world = mounted({ a: box(0), b: box(51) }, { friction: 0, restitution: 0 }, free("a"), free("b"));
+  world.push(0, ["a"], [mass, 0]);
+  world.fit(now, { ...fit({ next: box(0) }), kind: "replace" });
+  const { pieces, contacts } = world.sample(now).observation;
+  expect(pieces.map(p => p.key)).toEqual(["next"]);
+  expect(contacts[0]?.time).toBeCloseTo(0.003, 4);
+  const impulse = contacts.reduce((sum, c) => sum + c.normalImpulse, 0);
+  expect(impulse / mass).toBeCloseTo(0.5, 4);
+  expect(world.sample(now).observation.contacts).toEqual([]);
+});
