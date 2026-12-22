@@ -21,6 +21,7 @@ import {
   configFlag,
   frameRequest,
   hookData,
+  render,
   renderBody,
 } from "../helpers/daemon-e2e";
 import { loggedLines, renderLines } from "../helpers/logged-lines";
@@ -205,6 +206,49 @@ test.each(["display", "Git"])(
     expect(textOf(await late())).toContain("|linked|/newer");
   },
 );
+
+test("a slow poll cannot change which session the next /clear continues", async () => {
+  const slow = directory("first");
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const running = startDaemon(isolated.env, {
+    clock,
+    claudeProcessStart: () => "same-start",
+    checkoutFiles: {
+      ...asyncCheckoutFiles,
+      async realpath(file) {
+        if (file === slow) {
+          entered.resolve();
+          await release.promise;
+        }
+        return asyncCheckoutFiles.realpath(file);
+      },
+    },
+  });
+  daemon = running;
+  const draw = (session: string, cwd: string) =>
+    render(running, session, cwd, { parentPid: 7 }, [
+      "cc-candybar",
+      "--config-only",
+      config,
+    ]);
+  const first = draw("first", slow);
+  try {
+    await testAnswer(entered.promise, "first session waiting on its workspace");
+    await draw("second", root);
+  } finally {
+    release.resolve();
+  }
+  await first;
+  await draw("third", root);
+  const events = await loggedLines(
+    isolated.env,
+    (lines) => lines.filter((line) => line.includes("session new sid=third ")),
+    (lines) => lines.length > 0,
+    "the session created by /clear",
+  );
+  expect(events[0]).toContain("continues=second");
+});
 
 // [LAW:behavior-not-structure] Count actual filesystem observations at the
 // daemon's adapter while real requests select their own workspace paths.

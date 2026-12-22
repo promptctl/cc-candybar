@@ -59,9 +59,10 @@ export interface DaemonParts {
   readonly home: string;
   readonly clock: Timekeeper;
   readonly threadCpuMs: () => number | null;
-  readonly prepareCheckout: (
-    req: CheckedRenderRequest,
-  ) => Promise<Outcome<CheckoutLocation>>;
+  readonly prepareCheckout: (req: CheckedRenderRequest) => Promise<{
+    readonly location: Outcome<CheckoutLocation>;
+    readonly gitDirectory: Outcome<string>;
+  }>;
   readonly launcher: Launcher;
   readonly log: DaemonLogger;
   readonly pollMiss: (record: string) => void;

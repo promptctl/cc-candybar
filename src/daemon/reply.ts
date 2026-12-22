@@ -736,14 +736,6 @@ const replyToRender = async (
       );
       poll = trace;
       trace.prepared("checkpoint");
-      // [LAW:no-ambient-temporal-coupling] A filesystem wait must precede
-      // admission. Once a poll publishes its request, its environment and
-      // checkout reach the collector together, in socket acceptance order.
-      const prepared = located(
-        checked.req,
-        await parts.prepareCheckout(checked.req),
-      );
-      trace.prepared("checkout");
       // [LAW:single-enforcer] Judged against the launches before the
       // request becomes the session's data: one that joins a launch is
       // held as part of it, and one an ended launch's agent sent too late
@@ -768,12 +760,34 @@ const replyToRender = async (
       // a request and never pushed: its `encoding` says how that answer is
       // spelled, and no feed reads it (src/daemon/frame-feed.ts).
       finishPoll = parts.collector.beginPoll(checked.req, order);
-      const sessionArrival = takeUp(
-        parts,
-        { ...checked, req: prepared.req },
-        order,
-      );
+      // [LAW:no-ambient-temporal-coupling] Account for a process's /clear
+      // before yielding. The order of disk completions says nothing about
+      // which session the process now owns.
+      const sessionArrival = takeUp(parts, checked, order);
       trace.prepared("admission");
+      const current = () =>
+        parts.frameFeeds.latest(checked.req.sighting.sessionId) ?? checked.req;
+      let latest, metadata;
+      // [LAW:one-source-of-truth] Keep the directory, its failure and the
+      // session's current request together across the wait.
+      do {
+        latest = current();
+        metadata = await parts.prepareCheckout(latest);
+        if (parts.closing.aborted) {
+          noteFacts(facts, {
+            sid: checked.req.sighting.sessionId,
+            renderer: renderer.name,
+            ended: "closed",
+          });
+          return failedDraw(new DaemonClosing("render"), null);
+        }
+      } while (latest !== current());
+      trace.prepared("checkout");
+      const prepared = located(
+        latest,
+        metadata.location,
+        metadata.gitDirectory,
+      );
       answered = await answerStatusline(
         renderer,
         parts.publishFrame,
@@ -788,7 +802,7 @@ const replyToRender = async (
         order,
         sessionArrival,
         {
-          latest: parts.frameFeeds.latest(checked.req.sighting.sessionId),
+          original: checked.req,
           clientEndsAt,
           // [LAW:no-ambient-temporal-coupling] Loss of the only recipient
           // comes from the connection's phase or its reply deadline.

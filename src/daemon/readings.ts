@@ -65,7 +65,10 @@ export type LaneKeys = Omit<ViewFacts, "sections">;
 
 // What a session's declaration keys on, of the request that named it: its
 // keys, and the environment its runs run in, which stays in the host.
-export type Locator = LaneKeys & { readonly environment: SessionEnvironment };
+export type Locator = LaneKeys & {
+  readonly environment: SessionEnvironment;
+  readonly gitDirectory?: Outcome<string>;
+};
 
 // ─── Provider dependencies ────────────────────────────────────────────────────
 
@@ -306,7 +309,7 @@ export function declareLanes(
   };
   const lanes: DeclaredLanes = {
     git: declare("git", () =>
-      owners.gitProvider.declare(commands, ...gitAt(facts)),
+      owners.gitProvider.declare(commands, ...gitAt(facts), facts.gitDirectory),
     ),
     tmux:
       pane === null

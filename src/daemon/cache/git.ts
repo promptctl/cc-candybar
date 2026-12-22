@@ -434,7 +434,7 @@ export class GitDataProvider {
   // [LAW:one-source-of-truth] Polls prepare the directory before declaring
   // the session. Other declarations (a launch or a subscription change) can
   // still establish a fresh answer while the poll is reading.
-  private readonly resolving = new Map<string, Promise<void>>();
+  private readonly resolving = new Map<string, Promise<Outcome<string>>>();
 
   private cached(key: string): Outcome<string> | undefined {
     const existing = this.resolutions.get(key);
@@ -452,18 +452,21 @@ export class GitDataProvider {
     files: CheckoutReads,
     workingDir: string,
     projectDir?: string,
-  ): Promise<void> | undefined {
+  ): Outcome<string> | Promise<Outcome<string>> {
+    if (this.closed) return CLOSED;
     const key = resolutionKey(workingDir, projectDir);
-    if (this.closed || this.cached(key)) return;
+    const held = this.cached(key);
+    if (held) return held;
     const pending = this.resolving.get(key);
     if (pending) return pending;
     const reading = readEffectiveGitDir(workingDir, projectDir, {
       stat: oncePerPath(files.stat),
     })
-      .then((known) => {
-        if (!this.closed && !this.cached(key))
-          this.remember(key, workingDir, known);
-      })
+      .then((known) =>
+        this.closed
+          ? CLOSED
+          : (this.cached(key) ?? this.remember(key, workingDir, known)),
+      )
       .finally(() => this.resolving.delete(key));
     this.resolving.set(key, reading);
     return reading;
@@ -523,9 +526,12 @@ export class GitDataProvider {
     commands: CommandReferences,
     workingDir: string,
     projectDir?: string,
+    prepared?: Outcome<string>,
   ): Lane<GitInfo> {
     if (this.closed) return settledLane(CLOSED);
-    const dir = this.resolution(workingDir, projectDir);
+    // [LAW:no-ambient-temporal-coupling] A poll owns the answer it read.
+    // Its cache entry can expire while the display lookup is still pending.
+    const dir = prepared ?? this.resolution(workingDir, projectDir);
     if (dir.kind !== "ok") return settledLane(dir);
     // A first draw can show a shared repo and its PR. Taking a reference
     // here would also queue any reads owed since the last watch event.

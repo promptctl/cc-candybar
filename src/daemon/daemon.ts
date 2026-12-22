@@ -2042,14 +2042,14 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     // [LAW:one-source-of-truth] The workspace displayed and the directory
     // used by Git have different selection rules and freshness windows.
     prepareCheckout: async (req) => {
-      const [location] = await Promise.all([
+      const [location, gitDirectory] = await Promise.all([
         checkouts.location(req.sighting.workspace.currentDir),
         payloadProviders.gitProvider.prepare(
           inputs.checkoutFiles,
           ...gitAt(req),
         ),
       ]);
-      return location;
+      return { location, gitDirectory };
     },
     bundle: bundle.path,
     sourceDigest: bundle.digest,
