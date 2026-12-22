@@ -3,9 +3,9 @@
 // written as its turns return writes. Every renderer reads and writes the
 // same files, and one renderer holds a session at a time, so whichever
 // renderer starts, or takes a session over, is handed the state the last one
-// left. Nothing of a session's stored state is held here beyond the writes
-// that have not landed.
+// left. During an upgrade a replacement can read ahead without taking a hold.
 
+import { compareStructural } from "mobx";
 import {
   ephemeralSessionFile,
   toldStanding,
@@ -144,7 +144,7 @@ export class SessionStores {
     private readonly hearing: StoreHearing,
     // [LAW:one-source-of-truth] The renderer the session's requests go to:
     // the host's route.
-    readonly ownerOf: (session: SessionId) => RendererName,
+    readonly ownerOf: (session: SessionId) => RendererName | null,
   ) {
     this.picks = this.saying("Session picks", storage.session);
     this.history = this.saying("Settings history", storage.history);
@@ -302,6 +302,7 @@ export class RendererStores {
   // `session-removed` slot lets go of it, or a start hands every session
   // again. Whether its writes land is the host's hold (`SessionStores`).
   private readonly holding = new Set<SessionId>();
+  private readonly previews = new Map<SessionId, StoredSession>();
   #inputs = NOT_CONNECTED;
   private closed = false;
 
@@ -341,18 +342,24 @@ export class RendererStores {
       case "ends":
         this.released(move.session);
         return { released: [move.session], handed: [] };
-      case "names":
+      case "names": {
         // [LAW:dataflow-not-control-flow] A session whose hold is another
         // renderer's, or nobody's, is let go of and handed again: what the
         // renderer held of it is replaced by the files as they stand, and
         // the hold is taken if its requests go here.
-        return move.session === null ||
-          this.stores.holding(move.session)?.holder === this
+        const { session } = move;
+        if (session === null || this.stores.holding(session)?.holder === this)
+          return { released: [], handed: [] };
+        // [LAW:no-ambient-temporal-coupling] The first real hand reads the
+        // files after the predecessor flushed. Replacing identical settings
+        // would invalidate every open view for each returning session.
+        const preview = this.previews.get(session);
+        this.previews.delete(session);
+        const handed = this.hand(session);
+        return preview && compareStructural(preview, handed.stored)
           ? { released: [], handed: [] }
-          : {
-              released: [move.session],
-              handed: [this.hand(move.session)],
-            };
+          : { released: [session], handed: [handed] };
+      }
       case "heard":
         return { released: [], handed: [] };
     }
@@ -363,6 +370,7 @@ export class RendererStores {
   // anyway is handed it again by the next input naming it, which replaces
   // what it holds with the same files, so a hand-off undone is never lost.
   released(session: SessionId): void {
+    this.previews.delete(session);
     this.holding.delete(session);
     this.stores.release(session, this);
   }
@@ -377,6 +385,12 @@ export class RendererStores {
   take(writes: readonly StoreWrite[]): void {
     runEach(
       writes.map((write) => () => {
+        // A migration during a private start has to be made again by
+        // the owner. Only that turn can persist it.
+        if (this.stores.ownerOf(write.key) === null) {
+          this.previews.delete(write.key);
+          return;
+        }
         const refusal = this.refusal(write.key);
         if (refusal === null) {
           this.put(write);
@@ -406,6 +420,8 @@ export class RendererStores {
   private hand(session: SessionId): HandedSession {
     this.holding.add(session);
     const stored = this.stores.hand(session, this);
+    if (this.stores.ownerOf(session) === null)
+      this.previews.set(session, stored);
     this.hearing.handed(session);
     return { session, stored };
   }

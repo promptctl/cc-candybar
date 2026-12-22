@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { publishPrepared } from "../../src/daemon/upgrade";
+import { readSocketIdentity } from "../../src/daemon/socket-ownership";
 
 import {
   arbitrateSocket,
@@ -128,6 +130,27 @@ describe("lease file I/O", () => {
 
   test("readLease: absent file → absent", async () => {
     expect(readLease(leasePath)).toEqual({ kind: "absent" });
+  });
+
+  test("a vanished replacement listener leaves the current socket and its lease together", () => {
+    const socket = path.join(dir, "socket");
+    fs.writeFileSync(socket, "current");
+    const bound = readSocketIdentity(socket);
+    if (bound.kind !== "present") throw new Error("missing current listener");
+    const own = { pid: 123, version: 2, binPath: "/old", startTime: "started" };
+    expect(writeLease(leasePath, own)).toBeNull();
+    expect(
+      writeLease(path.join(dir, ".next-456.lease"), { ...own, pid: 456 }),
+    ).toBeNull();
+    expect(() => publishPrepared(socket, 456, own, bound.identity)).toThrow(
+      /ENOENT/,
+    );
+    expect(readLease(leasePath)).toEqual({
+      kind: "owned",
+      pid: 123,
+      startTime: "started",
+    });
+    expect(readSocketIdentity(socket)).toEqual(bound);
   });
 
   test("writeLease → readLease round-trips the owner pid AND start-time", async () => {

@@ -89,6 +89,29 @@ function stores(
   return rendererOver(files(storage, hearing), hearing);
 }
 
+test("an upgrade takes the final files and only replaces changed settings", () => {
+  let serving = false;
+  const disk = ephemeralSessionStorage();
+  const shared = new SessionStores(disk, NOT_HEARD, () =>
+    serving ? rendererNameOf("main") : null,
+  );
+  const renderer = rendererOver(shared);
+  renderer.moved({ kind: "restart", sessions: [S1, S2] });
+  expect(shared.holding(S1)).toBeUndefined();
+  disk.session.put(S2, picksOf({ pick: "last click" }));
+  serving = true;
+  expect(renderer.moved({ kind: "names", session: S1 })).toEqual({
+    released: [],
+    handed: [],
+  });
+  expect(shared.holding(S1)?.holder).toBe(renderer);
+  expect(handOff(renderer, S2)?.stored.picks).toEqual(
+    picksOf({ pick: "last click" }),
+  );
+  renderer.take([pickOf(S1, "new")]);
+  expect(disk.session.read(S1).value).toEqual(picksOf({ pick: "new" }));
+});
+
 test("a session is handed once, read from its files, and again only once it is let go of", () => {
   const session = heldStorage<SessionPicks>({
     kind: "ok",
