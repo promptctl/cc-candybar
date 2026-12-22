@@ -4,15 +4,22 @@
     {
       "version": "pr-1236",
       "ref": "refs/pull/1236/merge",
-      "sha": "5f574503051a27b311b82b772e8b71163891ac86",
-      "timestamp": "2026-12-22T07:52:36.551Z",
+      "sha": "8e4336fc32c65fd9db3e782ff8b1712483a8e0e0",
+      "timestamp": "2026-12-22T08:15:20.120Z",
       "commits": [
         {
-          "sha": "5f574503051a27b311b82b772e8b71163891ac86",
+          "sha": "8e4336fc32c65fd9db3e782ff8b1712483a8e0e0",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T00:50:47-07:00",
-          "message": "Merge 5b7f7ad760872c205283e0c03ba6ed6218cceb3a into a25cdafd261ef630a472c5bd5852c150a9d38be1\n"
+          "timestamp": "2026-12-22T08:13:20Z",
+          "message": "Merge cfb50a2a9f3495f6ee35c66dff02154b2b0a9c44 into a25cdafd261ef630a472c5bd5852c150a9d38be1\n"
+        },
+        {
+          "sha": "cfb50a2a9f3495f6ee35c66dff02154b2b0a9c44",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T01:13:02-07:00",
+          "message": "fix(motion): preserve control history through clipping and expose the display clock\n"
         },
         {
           "sha": "5b7f7ad760872c205283e0c03ba6ed6218cceb3a",
