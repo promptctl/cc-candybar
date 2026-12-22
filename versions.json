@@ -2,31 +2,38 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1247",
-      "ref": "refs/pull/1247/merge",
-      "sha": "e6b4de3d99cb724ae7b676b9bfb31a06e5651c4b",
-      "timestamp": "2026-12-22T15:39:50.418Z",
+      "version": "pr-1248",
+      "ref": "refs/pull/1248/merge",
+      "sha": "e2307ca5b64bf10d1ee38b7204bdb03fd2dc18dd",
+      "timestamp": "2026-12-22T17:29:25.111Z",
       "commits": [
         {
-          "sha": "e6b4de3d99cb724ae7b676b9bfb31a06e5651c4b",
+          "sha": "e2307ca5b64bf10d1ee38b7204bdb03fd2dc18dd",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T15:37:43Z",
-          "message": "Merge 392666e0ae65a9605369d82d5a349b072666e27f into f55f3426d3b27bc5014782b993c8385969d3276b\n"
+          "timestamp": "2026-12-22T10:27:21-07:00",
+          "message": "Merge 6de2a45e6b5a719e39b7032bd27cbf346f34172c into f55f3426d3b27bc5014782b993c8385969d3276b\n"
         },
         {
-          "sha": "392666e0ae65a9605369d82d5a349b072666e27f",
+          "sha": "6de2a45e6b5a719e39b7032bd27cbf346f34172c",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T08:34:48-07:00",
-          "message": "fix(agent-launch): a launched agent on Linux receives session variables whose names are not shell identifiers\n\nThe launch window ran the package's cc-candybar under env -i. Where that\nis the #!/bin/sh wrapper, Linux's dash dropped every variable whose name is\nno shell identifier before the launch and the agent started. The window now\nhas env run node on the session's client's built bundle itself, as the\nwrapper and the native client both end, so no shell stands between them.\n\nThe launch-agent act names that bundle instead of the command, and the\nwindow checks it is readable. One package-layout helper names a package's\nbundle for the launch, install and build currency alike.\n"
+          "timestamp": "2026-12-22T10:25:22-07:00",
+          "message": "perf(bench): measure the host's share and keep each session's frames in the WebKit terminal comparison\n\nhost.ts asks the isolated daemon the workload is recorded from for the same sessions at the replay's pace and reports the daemon's CPU and its renderer's, read from the daemon's own stats. run.ts and host.ts share one pace and one ps reader.\n\nEach report keeps every distinct frame a session drew, so two builds' reports compare session by session. The warmup defaults to a minute, and the README names the renderer's two garbage-collection regimes, which decide a single run's renderer CPU whichever the build.\n\nLit: brandon-window-apps-tz22.mqk\n"
         },
         {
-          "sha": "398c9ba28960a774109683d81a4b4a2d3640e623",
+          "sha": "b8ec13e5a507d28a44faab885f025cc41ce068dc",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T08:30:39-07:00",
-          "message": "test(agent-launch): a launched agent receives session variables whose names are no shell identifier\n\nThe real-tmux launch now goes through the built package's own client and a\nNode stub agent, so no shell stub of the test's drops such a name. On Linux\nthe client's #!/bin/sh wrapper is dash and drops them; this fails there.\n"
+          "timestamp": "2026-12-22T09:37:26-07:00",
+          "message": "fix(webkit): declare watched sessions on one channel and let a repeated listener stop end only its own watch\n\nThe opener declares the sessions it listens to with the watch message alone; the helper relays one page's messages in order, so a listener's declaration lands before its first read and no other query needs to carry the set.\n\nThe listener table moves into renderer-link as its own unit. A measure that finished stops again when its panel opens, and that second stop used to delete whatever set a newer listener had registered for the session, which now would also tell the renderer page to stop posting that session's changes. Each registration is removed once, by its own stop.\n\nLit: brandon-window-apps-tz22.mqk\n"
+        },
+        {
+          "sha": "349abd51005f81bec8b76892af6d015ea0a89379",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T09:23:37-07:00",
+          "message": "perf(webkit): post panel changes only for watched sessions and spell idents without per-character copies\n\nThe renderer page posted a changed notice for every session each turn touched, relayed through the helper into an opener with no listener. The opener now declares the whole set it listens to, on each change and with every query, and the renderer page posts only for those sessions.\n\nescapedIdent spells a name with one replace, so session-state reads of placement settings stop allocating per character.\n\nAdds scripts/bench/webkit-terminal, a private record-and-replay comparison of WebKit renderer CPU.\n\nLit: brandon-window-apps-tz22.mqk\n"
         }
       ]
     },
