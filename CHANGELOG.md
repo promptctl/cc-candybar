@@ -1,3 +1,9 @@
+## [1.323.2](https://github.com/promptctl/cc-candybar/compare/v1.323.1...v1.323.2) (2026-12-22)
+
+### Bug Fixes
+
+* **launch:** carry a session's environment to a launched agent's window as a tmux buffer, so any size launches ([#1244](https://github.com/promptctl/cc-candybar/issues/1244)) ([06f6f09](https://github.com/promptctl/cc-candybar/commit/06f6f09e15e606455755b910e105e382aa89374a))
+
 ## [1.323.1](https://github.com/promptctl/cc-candybar/compare/v1.323.0...v1.323.1) (2026-12-22)
 
 ### Bug Fixes
