@@ -275,6 +275,12 @@ export function logPath(host: Host): string {
 // so the layout is still derived in this file alone.
 export interface DaemonPaths {
   readonly socket: string;
+  // The socket a link under a Claude Code session's HOME points at, for the
+  // cc-candybar plugin's hooks module, which cannot learn its UID: this
+  // daemon's, when it serves the default socket a session with no
+  // CC_CANDYBAR_SOCKET reaches. Null for a daemon on an override, so a test or
+  // development daemon never takes over the live daemon's link.
+  readonly linkedSocket: string | null;
   readonly state: string;
   readonly registry: string;
   readonly log: string;
@@ -300,8 +306,10 @@ export function feederRefusalsDir(host: Host): string {
 }
 
 export function daemonPaths(host: Host): DaemonPaths {
+  const socket = socketPath(host);
   return {
-    socket: socketPath(host),
+    socket,
+    linkedSocket: socket === defaultSocketPath() ? socket : null,
     state: stateDir(host),
     registry: daemonRegistryDir(host),
     log: logPath(host),

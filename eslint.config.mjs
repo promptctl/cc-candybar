@@ -288,6 +288,7 @@ const REFUSAL = {
   motion: "Physical motion belongs to the separately built browser package.",
   "display-clock": "Use the display clock through the motion package or Candybar’s shared scheduler.",
   "window-app": "Only the browser entry loads the WebKit UI.",
+  "claude-mod": "The Claude Code plugin's hooks module runs inside Claude Code; only the host reads the observation type it sends.",
   renderer: "The renderer is reached only through its start (src/renderer/main.ts).",
   start: "Renderer construction is the host's and the renderer process's: shared code loads in both and imports neither side.",
   "renderer-process": "The renderer process is an entry of its own, which only the CLI starts.",

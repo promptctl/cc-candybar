@@ -603,6 +603,13 @@ export type Request =
 // the daemon holds the launch.
 export const LAUNCH_HELD = { ok: true, launch: "held" } as const;
 
+// [LAW:types-are-the-program] What became of a Claude Code instance's
+// observation (src/daemon/claude-instances.ts), told over HTTP to its plugin:
+// taken as its newest; the same one again (a renewed claim, or a duplicate);
+// late, below the newest; from a copy of the plugin a reload replaced; or a
+// claim a newer observation of its instance replaced.
+export type Observed = "taken" | "again" | "late" | "retired" | "superseded";
+
 export type Response =
   // A render's ANSI, and a lane's frame in the `ansi` encoding.
   | { ok: true; output: string; desktopActs?: never }
@@ -617,6 +624,7 @@ export type Response =
   // A launch the daemon holds, said once as its connection stands; nothing
   // more is said until the connection closes.
   | typeof LAUNCH_HELD
+  | { ok: true; observed: Observed }
   // [LAW:types-are-the-program] DebugSnapshot is itself a discriminated union
   // on `what`, so the response type carries the requested kind through to the
   // client. A `{ ok: true; debug: { what: "vars"; vars: [...] } }` shape is

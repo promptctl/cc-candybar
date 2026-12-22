@@ -2,10 +2,14 @@ import path from "node:path";
 import ts from "typescript";
 import type { OwnedSource } from "./code-inventory.js";
 
-const configs = {
+// [LAW:one-source-of-truth] The tsconfig that judges each environment. A
+// checkout holds every one of them, since each is parsed whether or not any
+// file is owned by its environment.
+export const TYPE_CONFIGS = {
   node: "tsconfig.json",
   jest: "test/tsconfig.json",
   browser: "tsconfig.browser.json",
+  "claude-mod": "plugin/tsconfig.json",
 } as const satisfies Record<OwnedSource["environment"], string>;
 
 export interface TypeProject {
@@ -41,7 +45,7 @@ export function readTypeProjects(
 ) {
   const projects: TypeProject[] = [];
   const failures: string[] = [];
-  for (const [environment, config] of Object.entries(configs)) {
+  for (const [environment, config] of Object.entries(TYPE_CONFIGS)) {
     const owned = sources.filter(
       (source) => source.environment === environment,
     );

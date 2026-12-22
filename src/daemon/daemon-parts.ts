@@ -28,6 +28,8 @@ import type { Launcher } from "../proc/launcher";
 import type { Locate } from "./statusline-answer.js";
 
 import type { Continued, SessionContinuity } from "./session-continuity.js";
+import type { ClaudeInstances } from "./claude-instances.js";
+import type { SocketLink } from "./claude-socket-link.js";
 import type { SessionId } from "./foundations/session-id.js";
 import type { LaunchedSessions } from "./launched-sessions.js";
 import type { Failure } from "./foundations/verb-error.js";
@@ -65,6 +67,12 @@ export interface DaemonParts {
   // Which session each Claude Code process shows, so a new one finds the
   // session it continues.
   readonly continuity: SessionContinuity;
+  // What each running Claude Code instance says of its focus and
+  // conversation, as its cc-candybar plugin reports it.
+  readonly claudeInstances: ClaudeInstances;
+  // Where a session's plugin finds this daemon, placed from what the session
+  // reported.
+  readonly claudeSocketLink: SocketLink;
   // [LAW:single-enforcer] A session new to the host that continues another
   // starts from a copy of its source's files, made before any renderer is
   // handed it.

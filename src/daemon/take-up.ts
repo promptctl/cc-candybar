@@ -19,6 +19,7 @@ export function takeUp(
 ): Arrival {
   const session = checked.req.sighting.sessionId;
   parts.frameFeeds.note(session, checked.req, order);
+  parts.claudeSocketLink.place(checked.registration.reported);
   // [LAW:no-ambient-temporal-coupling] Recording the request erases the
   // distinction between its arrival and the next report.
   const arrival = parts.continuity.observe(

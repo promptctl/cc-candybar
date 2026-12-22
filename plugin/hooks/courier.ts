@@ -1,0 +1,92 @@
+// Delivers an instance's observations to the cc-candybar host. A report is
+// sent once; a claim (a focused instance's observation) is held and renewed
+// until something newer replaces it. Its effects are the two ports the
+// wiring binds to `$.http.fetch` and `$.clock.sleep`.
+
+import { CLAIM_RENEW_MS, claims, type Observation } from "./observation";
+
+export interface Ports {
+  // Resolves once the host has answered, whatever it answered; rejects when
+  // no answer came (no host, a reset, Claude Code's 30 s abort).
+  readonly post: (observation: Observation) => Promise<void>;
+  readonly sleep: (ms: number) => Promise<void>;
+  // [LAW:no-silent-failure] What went wrong in a send, said where the
+  // instance can say it: a report that found no host, or a throw.
+  readonly failed: (error: unknown) => void;
+}
+
+// [LAW:no-ambient-temporal-coupling] A claim that found no host is tried
+// again after a wait that doubles to a cap, only while it is still the
+// instance's newest observation: a down host costs one instance, the focused
+// one, a request per cap.
+const RETRY_FIRST_MS = 1_000;
+const RETRY_CAP_MS = 30_000;
+export const retryWait = (failures: number): number =>
+  Math.min(RETRY_FIRST_MS * 2 ** failures, RETRY_CAP_MS);
+
+export class Courier {
+  private newest: Observation | null = null;
+  // The newest observation, when it is a report that found no host. A host
+  // comes up after the sessions that start it, so an instance's first reports
+  // often find none; the next sight sends it again (`again`), with no timer.
+  private undelivered: Observation | null = null;
+  // [LAW:single-enforcer] The one live attempt at the newest claim: a renewal,
+  // a retry or a newer observation takes a new token, and every pending
+  // callback of an older one finds it is not the token and does nothing.
+  private attempt = 0;
+
+  constructor(private readonly ports: Ports) {}
+
+  send(observation: Observation): void {
+    this.newest = observation;
+    this.undelivered = null;
+    this.attempt += 1;
+    if (claims(observation.said)) this.claim(observation, 0);
+    else this.report(observation);
+  }
+
+  // A sight that changed nothing: a report that found no host goes again.
+  again(): void {
+    const report = this.undelivered;
+    if (report !== null) this.report(report);
+  }
+
+  private report(observation: Observation): void {
+    this.undelivered = null;
+    this.ports.post(observation).catch((error: unknown) => {
+      if (this.newest === observation) this.undelivered = observation;
+      this.ports.failed(error);
+    });
+  }
+
+  private claim(observation: Observation, failures: number): void {
+    const mine = ++this.attempt;
+    const live = (): boolean =>
+      this.attempt === mine && this.newest === observation;
+    this.ports.post(observation).then(
+      // The host ended the live claim itself (it refused it): renewing would
+      // be refused the same way, so the claim rests until the next change.
+      () => {
+        if (live()) this.attempt += 1;
+      },
+      () => {
+        if (!live()) return;
+        const parked = ++this.attempt;
+        this.ports
+          .sleep(retryWait(failures))
+          .then(() => {
+            if (this.attempt === parked && this.newest === observation)
+              this.claim(observation, failures + 1);
+          })
+          .catch(this.ports.failed);
+      },
+    );
+    // Issued while this one is still held, so the host never sees a gap.
+    this.ports
+      .sleep(CLAIM_RENEW_MS)
+      .then(() => {
+        if (live()) this.claim(observation, 0);
+      })
+      .catch(this.ports.failed);
+  }
+}

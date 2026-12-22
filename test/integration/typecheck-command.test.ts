@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { REPO } from "../../scripts/lib/repo.cjs";
+import { TYPE_CONFIGS } from "../../scripts/lib/type-coverage";
 
 test("normal typecheck judges JavaScript in each environment, strict TS and declarations", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "typecheck-command-"));
@@ -32,12 +33,7 @@ test("normal typecheck judges JavaScript in each environment, strict TS and decl
     return result.stderr;
   };
   try {
-    for (const file of [
-      "package.json",
-      "tsconfig.json",
-      "test/tsconfig.json",
-      "tsconfig.browser.json",
-    ])
+    for (const file of ["package.json", ...Object.values(TYPE_CONFIGS)])
       copy(file);
     fs.symlinkSync(
       path.join(REPO, "node_modules"),
@@ -63,6 +59,11 @@ test("normal typecheck judges JavaScript in each environment, strict TS and decl
       wrong +
         "expect(1); process.pid; releaseTestFixture(async () => {}); document.body;",
     );
+    // Claude Code runs the plugin's hooks module with neither Node nor a DOM.
+    write(
+      "plugin/hooks/owned.ts",
+      'export const value: number = "wrong"; process.pid; document.body;',
+    );
     write("src/owned.ts", "export function read(input){return input;}");
     write("src/owned.d.mts", "export type Missing = AbsentOwnedDeclaration;");
     const diagnostics = check().split("\n").filter(Boolean);
@@ -78,6 +79,9 @@ test("normal typecheck judges JavaScript in each environment, strict TS and decl
       ["TS2304", "TS2322", "TS2591"].sort(),
     );
     expect(codes("test/owned.cjs")).toEqual(["TS2322", "TS2584"].sort());
+    expect(codes("plugin/hooks/owned.ts")).toEqual(
+      ["TS2322", "TS2584", "TS2591"].sort(),
+    );
     expect(codes("src/owned.ts")).toEqual(["TS7006"]);
     expect(codes("src/owned.d.mts")).toEqual(["TS2304"]);
     write(

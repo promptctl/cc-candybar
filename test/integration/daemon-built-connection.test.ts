@@ -591,6 +591,29 @@ describe("a connection to a daemon built in this worker", () => {
     }
   });
 
+  test("a Claude Code instance's observation over HTTP reaches the daemon's registry", async () => {
+    const daemon = start();
+    // One HTTP request per connection, as the plugin's fetch sends it.
+    const observe = async (body: object): Promise<string> => {
+      const client = daemon.connect();
+      let text = "";
+      client.on("data", (chunk: Buffer) => (text += chunk.toString("utf8")));
+      const json = JSON.stringify(body);
+      client.write(
+        `POST /claude/observation HTTP/1.1\r\nContent-Length: ${Buffer.byteLength(json)}\r\n\r\n${json}`,
+      );
+      await once(client, "end");
+      return text.split("\r\n\r\n")[1]!;
+    };
+    const said = { kind: "present", focus: "blurred", conversation: "c" };
+    expect(await observe({ pid: 77, copy: "c1", seq: 2, said })).toBe(
+      JSON.stringify({ ok: true, observed: "taken" }),
+    );
+    expect(await observe({ pid: 77, copy: "c1", seq: 1, said })).toBe(
+      JSON.stringify({ ok: true, observed: "late" }),
+    );
+  });
+
   test("a shutdown request reaches the exit the daemon was built with", async () => {
     const opened = openedOn(start().connect());
     opened.send({ v: PROTOCOL_VERSION, kind: "shutdown" });
