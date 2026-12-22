@@ -25,6 +25,10 @@ export function bind<K>(
 ) {
   let offered = -1;
   let closed = false;
+  // [LAW:one-source-of-truth] A failed revision withdraws the image, but
+  // the binding only ends on retirement or a different selection/key.
+  let binding: { key: K; selection: string; generation: number | null } | null =
+    null;
   function admit(commit: LayoutCommit<K>) {
     if (closed || commit.state === "pending") return;
     const { revision } = commit;
@@ -41,25 +45,40 @@ export function bind<K>(
       receiver.reject(revision, failure("Host rejected the fit", commit.error));
       return;
     }
+    if (commit.state === "retired") {
+      binding = null;
+      receiver.accept({ kind: "retired", revision });
+      return;
+    }
+    const { selection } = commit;
+    let placement: Placement<K>;
     try {
-      const fit: Fit<K> =
-        commit.state === "retired"
-          ? { kind: "retired", revision }
-          : {
-              kind: "placed",
-              selection: commit.selection,
-              revision,
-              placement: commit.prepare(),
-            };
-      if (closed || revision !== offered)
-        receiver.skipped(revision, "Superseded while resolving actions");
-      else receiver.accept(fit);
+      placement = commit.prepare();
     } catch (cause) {
       const error = failure("Cannot present this fit", cause);
       if (closed || revision !== offered)
         receiver.skipped(revision, "Superseded fit failed", error);
       else receiver.reject(revision, error);
+      return;
     }
+    if (closed || revision !== offered) {
+      receiver.skipped(revision, "Superseded while resolving actions");
+      return;
+    }
+    const { key, generation } = placement;
+    const floor =
+      binding && binding.selection === selection && binding.key === key
+        ? binding.generation
+        : null;
+    if (generation !== null && floor !== null && generation < floor) {
+      receiver.reject(
+        revision,
+        new MotionError("Action generation went backwards"),
+      );
+      return;
+    }
+    binding = { key, selection, generation: generation ?? floor };
+    receiver.accept({ kind: "placed", revision, selection, placement });
   }
 
   const stop = commits.subscribe(() => {

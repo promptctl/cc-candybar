@@ -1,8 +1,8 @@
-import { click, drag, handClock, key, land, mouse, until } from "./runner";
+import { centre, click, drag, handClock, key, land, mouse, until } from "./runner";
 import type { Device, Report, RichCommit, World } from "../../packages/motion/src/index";
 
 // app.js is the README example bundled by the external consumer.
-declare const caller: Pick<typeof import("@promptctl/rich-js"), "FlexStrip" | "RichText" | "ColorDepth"> & {
+declare const caller: Pick<typeof import("@promptctl/rich-js"), "FlexStrip" | "RichText" | "ColorDepth" | "SEPARATOR_STYLES"> & {
   api: typeof import("../../packages/motion/src/index");
   graphics(): Promise<Device>;
   mount(root: HTMLElement, button: HTMLButtonElement, device: Device): {
@@ -107,7 +107,10 @@ function exerciseSubmissions(root: HTMLElement, device: Device, reports: Report[
   };
   try {
     commits.set(reading(2, inactive, { selection: "interrupted", next: true }));
-    check(turn() === original && interrupted && clock.pending() === 1, "Superseded submission escaped");
+    clock.turn(0);
+    const pending = world.presentation.get();
+    check(pending.state === "pending" && pending.previous === original && interrupted &&
+      clock.pending() === 1, "Superseded submission escaped");
     inkInBoth(pixels(), 0, 112);
   } finally {
     gl.drawElementsInstanced = submit;
@@ -168,6 +171,14 @@ function compareFlights(root: HTMLElement, device: Device) {
   const after = panel.turn().pieces[1]!;
   check(Math.abs(before.spin) > 0.1 && before.inertia < after.inertia &&
     Math.abs(before.inertia * before.spin - after.inertia * after.spin) < 1e-11, "Lost angular momentum");
+  const gl = device.canvas.getContext("webgl2")!;
+  root.style.width = (gl.getParameter(gl.MAX_VIEWPORT_DIMS)[0] + 1) + "px";
+  bar.world.retry();
+  bar.clock.turn(0);
+  check(bar.world.presentation.get().state === "stale", "Oversized surface was accepted");
+  root.style.removeProperty("width");
+  panel.world.retry();
+  check(panel.turn().revision === 2 && panel.pixels()(90,40,3) === 255, "Oversized peer broke the panel");
   bar.world.dispose();
   for (let step = 0; step < 20 && panel.clock.pending(); step++) panel.turn(60);
   check(!panel.clock.pending() && panel.pixels()(88, 38, 3) === 255, "The surviving view did not settle");
@@ -213,17 +224,53 @@ async function bindingLifetime(root: HTMLElement, device: Device, reports: Repor
   check(world.presentation.get().state === "failed", "Invented colours for an unstyled action");
   commits.set({...placed, revision:5, fit:fit("")});
   check(world.presentation.get().state === "failed", "An unfitted control became an empty success");
-  commits.set({...placed, revision:6, selection:null});
+  commits.set({...placed, revision:6});
+  check(world.presentation.get().state === "failed", "Failure forgot the last generation");
+  const unsupported = (revision: number, style: string, separator?: typeof caller.SEPARATOR_STYLES.powerline) => {
+    const content = new RichText("Read", {end:"", style});
+    const fit = FlexStrip.fit([{key:"job" as const, content}], {maxWidth:40,colorSystem:ColorDepth.TRUECOLOR, separator});
+    commits.set({...byCell, revision, fit});
+    const result = world.presentation.get();
+    check(result.state === "failed", "Accepted an unsupported treatment");
+    return result.error.message;
+  };
+  check(unsupported(7, "underline #ffffff on #112244").includes("decoration"), "Dropped a decoration");
+  check(unsupported(8, "#ffffff on #112244", caller.SEPARATOR_STYLES.powerline).includes("separators"), "Dropped a separator");
+  commits.set({...placed, revision:9, selection:null});
   check(turn().pieces.length === 0 && clock.pending() === 0, "Deliberate retirement failed");
-  commits.set({...placed, revision:7});
+  commits.set({...placed, revision:10});
   check(turn().pieces.length === 2, "A new selection did not recover");
   world.dispose();
+}
+
+async function brokenReporter(root: HTMLElement) {
+  const sentinel = Error("host reporter");
+  let received = false;
+  const onFailure = (event: ErrorEvent) => {
+    if (event.error !== sentinel) return;
+    received = true;
+    event.preventDefault();
+  };
+  window.addEventListener("error", onFailure);
+  const device = await api.three(() => { throw sentinel; });
+  const { world, commits, turn } = setup(root, device);
+  try {
+    commits.set(reading(1, () => {}));
+    const original = turn();
+    commits.set(reading(1, () => {}));
+    check(received && frame(world) === original, "A reporter failure escaped or retired a good fit");
+  } finally {
+    window.removeEventListener("error", onFailure);
+    world.dispose();
+    device.dispose();
+  }
 }
 
 async function visit() {
   const root = document.getElementById("job")!;
   const button = root.querySelector("button")!;
   await ordinaryButton(root, button);
+  await brokenReporter(root);
   const reports: Report[] = [];
   const device = await api.three(event => reports.push(event));
   const empty = signal<Job>({ state: "pending" });
@@ -295,12 +342,18 @@ async function visit() {
   commits.set(reading(6, act("recover"), { selection: "again" }));
   const seated = turn();
   const extension = device.canvas.getContext("webgl2")!.getExtension("WEBGL_lose_context")!;
+  const beforeLoss = reports.length;
   extension.loseContext();
   await until("an idle context loss", () => world.presentation.get().state === "stale");
   const stale = world.presentation.get();
   check(stale.state === "stale" && stale.previous === seated, "Lost the prior observation");
+  world.retry();
+  check(reports.slice(beforeLoss).filter(r => r.kind === "fault").length === 1, "One outage produced repeated faults");
+  let fallback = 0;
+  button.onclick = () => { fallback++; };
   await click(at);
-  check(actions.join(",") === "first,next", "A stale action fired");
+  await click(centre(button));
+  check(actions.join(",") === "first,next" && fallback === 1, "The original control did not regain pointer input");
   extension.restoreContext();
   await until("restoration wakes one redraw", () => clock.pending() === 1);
   check(turn().sample > seated.sample && clock.pending() === 0, "Restoration did not repaint at rest");

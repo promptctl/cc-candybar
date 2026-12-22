@@ -50,6 +50,8 @@ class Portion {
     solver.createCollider(
       ColliderDesc.cuboid(width / 2, height / 2)
         .setDensity(properties.density)
+        // [LAW:comments-carry-meaning] These portions can pass in front of
+        // each other. Their colliders supply inertia without contact impulses.
         .setCollisionGroups(0),
       this.body,
     );
@@ -150,7 +152,7 @@ class Portion {
       vel = body.linvel();
     const { width, height, x, y } = this.goal;
     const radius = Math.hypot(width, height) / 2;
-    // [LAW:domain-language] Rest discards subpixel residual motion only
+    // Rest discards subpixel residual motion only
     // when the furthest corner, including spin, is within 0.04 CSS px.
     const displacement =
       Math.hypot(x - pos.x, y - pos.y) + radius * Math.abs(body.rotation());

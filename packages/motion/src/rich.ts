@@ -77,7 +77,7 @@ function inscribe(
   ctx.fillStyle = (reverse ? foreground : background).rgb;
   ctx.fillRect(x, 0, width, ch);
   ctx.fillStyle = (reverse ? background : foreground).rgb;
-  // [LAW:domain-language] One terminal row leaves room for descenders.
+  // One terminal row leaves room for descenders.
   ctx.font = `${italic ? "italic " : ""}${bold ? "bold " : ""}${ch * 0.78}px monospace`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -119,7 +119,7 @@ function prepare<K extends string>(
   const [cw, ch] = cellPx;
   const width = columns * cw;
   const ink = doc.createElement("canvas");
-  // [LAW:domain-language] Two texels per CSS pixel keep rotated strokes
+  // Two texels per CSS pixel keep rotated strokes
   // legible without changing advances, hit regions or mass.
   ink.width = Math.ceil(2 * width);
   ink.height = Math.ceil(2 * ch);
@@ -150,7 +150,7 @@ function prepare<K extends string>(
         );
       generation = next;
       const activate = binding.activate.bind(binding);
-      actions.push({ cell: col - start, action: { generation, activate } });
+      actions.push({ cell: col - start, activate });
     } else actions.push(null);
   }
   return {

@@ -78,6 +78,7 @@ export interface Action {
   readonly generation: number;
   activate(): void;
 }
+/** The zero-based row and column are relative to the entire fitted strip. */
 export type ActionAt<K> = (
   key: K,
   row: number,
@@ -110,7 +111,7 @@ export interface Frame<K> {
 }
 
 export type Presentation<K> =
-  | { state: "pending" }
+  | { state: "pending"; previous: Frame<K> | null }
   | { state: "disposed" }
   | { state: "current"; frame: Frame<K>; activity: "running" | "idle" }
   | { state: "stale"; previous: Frame<K> | null; error: MotionError }

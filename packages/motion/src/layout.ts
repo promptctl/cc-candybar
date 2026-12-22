@@ -1,8 +1,8 @@
-import type { Action, Clock, Reading, Vec } from "./contract.js";
+import type { Clock, Reading, Vec } from "./contract.js";
 
 export interface Region {
   readonly cell: number;
-  readonly action: Action;
+  activate(): void;
 }
 
 // [LAW:decomposition] The host resolves layout, ink and actions together.

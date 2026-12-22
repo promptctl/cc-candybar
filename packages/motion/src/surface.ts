@@ -51,14 +51,19 @@ export class Surface<K> {
     const rect = this.output.canvas.getBoundingClientRect();
     const x = (event.clientX - rect.left) / rect.width;
     const y = (event.clientY - rect.top) / rect.height;
-    if (!(x >= 0 && x < 1 && y >= 0 && y < 1) || !this.device.available)
-      return null;
+    if (!(x >= 0 && x < 1 && y >= 0 && y < 1) || this.device.loss) return null;
     const sample = this.accepted;
-    if (!sample) return null;
+    if (!sample || sample.placement.generation === null) return null;
     const hit = sample.drawing.hit(x, y);
     if (!hit) return null;
     const region = sample.placement.actionAt(hit.u, hit.v);
-    return region && { index: hit.index, ...region };
+    return (
+      region && {
+        index: hit.index,
+        generation: sample.placement.generation,
+        ...region,
+      }
+    );
   }
 
   private readonly down = (event: PointerEvent) => {
@@ -70,7 +75,7 @@ export class Surface<K> {
       pointer: event.pointerId,
       index: hit.index,
       cell: hit.cell,
-      generation: hit.action.generation,
+      generation: hit.generation,
     };
   };
 
@@ -83,9 +88,9 @@ export class Surface<K> {
       hit &&
       hit.index === press.index &&
       hit.cell === press.cell &&
-      hit.action.generation === press.generation
+      hit.generation === press.generation
     )
-      hit.action.activate();
+      hit.activate();
   };
 
   private readonly cancel = (event: PointerEvent) => {
@@ -105,13 +110,17 @@ export class Surface<K> {
       canvas.releasePointerCapture(pointer);
   }
 
-  clear() {
+  hide() {
     this.withdraw();
     this.cancelPress();
-    this.drawing?.dispose();
-    this.drawing = null;
     this.output.canvas.hidden = true;
     this.root.removeAttribute("data-motion-presented");
+  }
+
+  clear() {
+    this.hide();
+    this.drawing?.dispose();
+    this.drawing = null;
   }
 
   submit(placement: Placement<K>, pieces: ReadonlyArray<Piece<K>>) {
@@ -137,8 +146,8 @@ export class Surface<K> {
     const drawing = this.drawing;
     drawing.render(renderer, placement.ink, pieces, width, height);
     // Three can return successfully while a loss event is still queued.
-    if (!this.device.available)
-      throw new MotionError("Graphics context lost during submission");
+    const loss = this.device.loss;
+    if (loss) throw loss;
     return { w, h, placement, drawing };
   }
 

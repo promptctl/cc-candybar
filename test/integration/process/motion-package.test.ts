@@ -41,7 +41,7 @@ function installConsumer(site: string) {
     // @ts-expect-error Prepared material comes from a layout adapter.
     const unsupported: Layout<"job"> = { root:document.body, clock: window, commits: signal({state:"pending"}) };
     export * as api from "@promptctl/motion";
-    export { RichText, FlexStrip, ColorDepth } from "@promptctl/rich-js";
+    export { RichText, FlexStrip, ColorDepth, SEPARATOR_STYLES } from "@promptctl/rich-js";
   `);
   run("node_modules/.bin/tsc", "--strict", "--noEmit", "--target", "es2022",
     "--lib", "esnext,dom,dom.iterable", "--module", "esnext", "--moduleResolution", "bundler", "example.ts");

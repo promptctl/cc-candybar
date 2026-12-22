@@ -20,10 +20,11 @@ export class SharedDevice implements Device {
   readonly canvas: HTMLCanvasElement;
   private readonly clients = new Set<Client>();
   private closing = false;
+  private outage: MotionError | null = null;
 
   constructor(
     readonly renderer: WebGLRenderer,
-    readonly report: (event: Report) => void,
+    private readonly sink: (event: Report) => void,
     readonly measure: Pick<Performance, "now">,
   ) {
     this.canvas = renderer.domElement;
@@ -36,36 +37,62 @@ export class SharedDevice implements Device {
     };
   }
 
+  report(event: Report) {
+    try {
+      this.sink(event);
+    } catch (cause) {
+      // [LAW:effects-at-boundaries] A broken host reporter cannot reject an
+      // accepted fit. Surface its exception through the browser instead.
+      globalThis.reportError(cause);
+    }
+  }
+
+  // [LAW:one-source-of-truth] A draw can observe an outage before the loss
+  // event arrives. Every view sees the same incident until restoration.
+  get loss() {
+    if (!this.outage && this.renderer.getContext().isContextLost())
+      this.outage = new MotionError("Lost the graphics context");
+    return this.outage;
+  }
+
   private readonly onLoss = () => {
-    const error = new MotionError("Lost the graphics context");
-    runAll([...this.clients].map((client) => () => client.lost(error)));
+    const error = this.loss;
+    if (error)
+      runAll([...this.clients].map((client) => () => client.lost(error)));
   };
 
   private readonly onRestore = () => {
+    this.outage = null;
     runAll([...this.clients].map((client) => () => client.restored()));
   };
-
-  get available() {
-    return !this.renderer.getContext().isContextLost();
-  }
 
   // [LAW:composability] The shared buffer grows to fit its largest view.
   // Alternating a bar and a panel changes the viewport, not the allocation.
   viewport(width: number, height: number) {
     const { renderer, canvas } = this;
-    if (!this.available) throw new MotionError("Graphics context unavailable");
-    if (width > canvas.width || height > canvas.height)
-      renderer.setSize(
-        Math.max(width, canvas.width),
-        Math.max(height, canvas.height),
-        false,
-      );
-    const gl = renderer.getContext();
-    if (
-      gl.drawingBufferWidth !== canvas.width ||
-      gl.drawingBufferHeight !== canvas.height
-    )
-      throw new MotionError("The requested surface exceeds the device limits");
+    const loss = this.loss;
+    if (loss) throw loss;
+    const { width: oldWidth, height: oldHeight } = canvas;
+    if (width > oldWidth || height > oldHeight) {
+      const gl = renderer.getContext();
+      const viewport: Int32Array = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+      const max: number = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+      const w = Math.max(width, oldWidth),
+        h = Math.max(height, oldHeight);
+      if (w > Math.min(viewport[0]!, max) || h > Math.min(viewport[1]!, max))
+        throw new MotionError(
+          "The requested surface exceeds the device limits",
+        );
+      renderer.setSize(w, h, false);
+      // Browsers can clamp total area even within both dimension limits.
+      // Leave the other views with the buffer they could use before.
+      if (gl.drawingBufferWidth !== w || gl.drawingBufferHeight !== h) {
+        renderer.setSize(oldWidth, oldHeight, false);
+        throw new MotionError(
+          "The browser could not allocate the requested surface",
+        );
+      }
+    }
     const y = canvas.height - height;
     renderer.setViewport(0, y, width, height);
     renderer.setScissor(0, y, width, height);

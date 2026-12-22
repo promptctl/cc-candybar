@@ -62,8 +62,8 @@ export function configure<K extends string>(
     open = false;
   }
   return (key: K): Properties => {
-    // [LAW:domain-language] Ordinary follow is one uncut sheet of unit
-    // areal density. A supplied material changes its mass and partition.
+    // A rule may target a later fit. Until a key has a follow rule its
+    // material stays fixed to the host's placement.
     const substance = materials.get(key);
     return {
       follow: drives.has(key),

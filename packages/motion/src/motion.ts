@@ -24,7 +24,6 @@ type Image<K> = Extract<
 interface Active<K> {
   state: "active";
   fit: Fit<K>;
-  lastGeneration: number | null;
   image: Image<K>;
 }
 type Stage<K> =
@@ -32,14 +31,7 @@ type Stage<K> =
   | Extract<Presentation<K>, { state: "pending" | "failed" | "disposed" }>;
 
 function previous<K>(image: Image<K>) {
-  switch (image.state) {
-    case "current":
-      return image.frame;
-    case "stale":
-      return image.previous;
-    case "pending":
-      return null;
-  }
+  return image.state === "current" ? image.frame : image.previous;
 }
 
 export function motion<K extends string>(
@@ -54,7 +46,7 @@ export function motion<K extends string>(
   const { root, clock } = layout;
   const properties = configure(install);
   const loop = display(clock, draw);
-  const pending = { state: "pending" } as const;
+  const pending = { state: "pending", previous: null } as const;
   const session = signal<Stage<K>>(pending);
   let pendingCostMs = 0;
   let sample = 0;
@@ -99,9 +91,9 @@ export function motion<K extends string>(
   function stale(error: MotionError) {
     const stage = session.get();
     if (stage.state !== "active") return;
+    if (stage.image.state === "stale" && stage.image.error === error) return;
     loop.cancel();
-    surface.withdraw();
-    surface.cancelPress();
+    surface.hide();
     const image = {
       state: "stale" as const,
       previous: previous(stage.image),
@@ -113,8 +105,9 @@ export function motion<K extends string>(
 
   function wake() {
     if (session.get().state !== "active") return;
-    if (!device.available) {
-      stale(new MotionError("Graphics context unavailable"));
+    const loss = device.loss;
+    if (loss) {
+      stale(loss);
       return;
     }
     try {
@@ -124,45 +117,44 @@ export function motion<K extends string>(
     }
   }
 
-  function accept(fit: Fit<K>) {
-    const prior = session.get();
-    const current = prior.state === "active" ? prior : null;
-    const before = current?.fit;
-    const start = measure.now();
+  function apply(fit: Fit<K>, before?: Fit<K>) {
     dynamics.advance(clock.performance.now());
     surface.withdraw();
-    let lastGeneration = null;
     if (fit.kind === "retired") {
       surface.cancelPress();
       dynamics.retire();
-    } else {
-      const { placement } = fit;
-      const { generation } = placement;
-      lastGeneration = generation;
-      if (
-        current &&
-        before?.kind === "placed" &&
-        before.selection === fit.selection &&
-        before.placement.key === placement.key
-      ) {
-        const floor = current.lastGeneration;
-        if (generation !== null && floor !== null && generation < floor)
-          throw new MotionError("Action generation went backwards");
-        lastGeneration = generation ?? floor;
-        if (before.placement.generation !== generation) surface.cancelPress();
-        dynamics.refit(placement);
-      } else {
+    } else if (
+      before?.kind === "placed" &&
+      before.selection === fit.selection &&
+      before.placement.key === fit.placement.key
+    ) {
+      if (before.placement.generation !== fit.placement.generation)
         surface.cancelPress();
-        dynamics.install(placement, properties(placement.key));
-      }
+      dynamics.refit(fit.placement);
+    } else {
+      surface.cancelPress();
+      dynamics.install(fit.placement, properties(fit.placement.key));
+    }
+  }
+
+  function accept(fit: Fit<K>) {
+    const prior = session.get();
+    const current = prior.state === "active" ? prior : null;
+    const start = measure.now();
+    try {
+      apply(fit, current?.fit);
+    } catch (cause) {
+      reject(fit.revision, failure("Cannot apply this fit", cause));
+      return;
     }
     pendingCostMs += measure.now() - start;
-    enter({
-      state: "active",
-      fit,
-      lastGeneration,
-      image: current?.image ?? pending,
-    });
+    const old = current?.image ?? pending;
+    const image =
+      old.state === "pending" ||
+      (old.state === "stale" && old.error === device.loss)
+        ? old
+        : { state: "pending" as const, previous: previous(old) };
+    enter({ state: "active", fit, image });
     wake();
   }
 
@@ -170,7 +162,6 @@ export function motion<K extends string>(
     loop.cancel();
     surface.clear();
     dynamics.retire();
-    pendingCostMs = 0;
     enter({ state: "failed", revision, error });
     fault(revision, error);
   }
@@ -191,8 +182,9 @@ export function motion<K extends string>(
         fit.kind === "placed" ? fit.placement.key : null,
       );
       const ready = measure.now();
-      const simulationMs = pendingCostMs + ready - begin;
-      pendingCostMs = 0;
+      // Charge all simulation since the last commit, including work whose
+      // image was superseded before it could reach the screen.
+      pendingCostMs += ready - begin;
       surface.withdraw();
       const area =
         fit.kind === "placed"
@@ -209,12 +201,14 @@ export function motion<K extends string>(
         revision,
         sample: id,
         ...observation,
-        simulationMs,
+        simulationMs: pendingCostMs,
         submissionMs: submitted - ready,
         copyMs: measure.now() - submitted,
       };
+      pendingCostMs = 0;
     } catch (cause) {
-      const error = failure("Cannot draw the motion sample", cause);
+      const error =
+        device.loss ?? failure("Cannot draw the motion sample", cause);
       if (superseded())
         skipped(revision, "Superseded submission failed", error);
       else stale(error);
@@ -228,15 +222,7 @@ export function motion<K extends string>(
     if (moving) wake();
   }
 
-  const release = device.acquire({
-    lost(error) {
-      const stage = session.get();
-      // The browser can signal loss after a submission already observed it.
-      if (stage.state === "active" && stage.image.state !== "stale")
-        stale(error);
-    },
-    restored: wake,
-  });
+  const release = device.acquire({ lost: stale, restored: wake });
   let dynamics: Dynamics<K>;
   let surface: Surface<K>;
   // [LAW:one-source-of-truth] Rollback and normal unmount unwind the same
@@ -261,15 +247,18 @@ export function motion<K extends string>(
     dispose();
     throw failure("Cannot mount motion", error);
   }
+  function active() {
+    const stage = session.get();
+    if (stage.state !== "active")
+      throw new MotionError(`Motion world is ${stage.state}`);
+    return stage;
+  }
+
   return {
     presentation,
     impulse(key, point, impulse) {
-      const stage = session.get();
-      if (
-        stage.state !== "active" ||
-        stage.fit.kind !== "placed" ||
-        stage.fit.placement.key !== key
-      )
+      const stage = active();
+      if (stage.fit.kind !== "placed" || stage.fit.placement.key !== key)
         throw new MotionError(`No fitted control named ${key}`);
       const start = measure.now();
       dynamics.kick(point, impulse, clock.performance.now());
@@ -277,10 +266,7 @@ export function motion<K extends string>(
       wake();
     },
     retry() {
-      if (session.get().state !== "active")
-        throw new MotionError(
-          "Retry needs a fit. Publish a new revision first.",
-        );
+      active();
       wake();
     },
     dispose,
