@@ -14,6 +14,7 @@ import type { Setup } from "./rules.js";
 import type { Device, World } from "./browser.js";
 import { groups } from "./groups.js";
 import { timeline } from "./time.js";
+import type { PickGrip } from "./surface.js";
 import { Viewport, type Sample } from "./view.js";
 
 // [LAW:types-are-the-program] Only the active fit owns a completed sample.
@@ -176,10 +177,30 @@ export function motion<K extends string>(
       throw new MotionError("Motion world is disposed");
   }
 
+  // [LAW:one-source-of-truth] The camera supplies a point, never an event
+  // timestamp or a velocity. Captures use the same timeline as fit and kick.
+  const pick: PickGrip<K> = (key, portion, u, v) => {
+    if (session.state !== "active" || dynamics.suspended) return;
+    const grip = dynamics.pick(key, portion, u, v);
+    if (!grip) return;
+    return {
+      get valid() {
+        return grip.valid;
+      },
+      move(target) {
+        if (update((now) => grip.move(now, target))) wake();
+      },
+      release() {
+        if (session.state === "disposed" || !grip.valid) return;
+        if (update((now) => grip.release(now)) && !device.loss) wake();
+      },
+    };
+  };
+
   function attach(target: HTMLElement, scale?: number): Camera<K> {
     open();
     device.assertOpen();
-    const view = new Viewport<K>(target, device, scale);
+    const view = new Viewport<K>(target, device, pick, scale);
     views.add(view);
     function check() {
       if (!views.has(view)) throw new MotionError("Camera is disposed");
@@ -227,7 +248,9 @@ export function motion<K extends string>(
   const behaviors = groups<K>({
     apply(claims) {
       open();
-      return update((now) => dynamics.configure(now, claims));
+      const changed = update((now) => dynamics.configure(now, claims));
+      for (const view of views) view.recheckGrip();
+      return changed;
     },
     wake,
     fault(source, error) {
@@ -284,7 +307,7 @@ export function motion<K extends string>(
   try {
     dynamics = new Dynamics<K>();
     cleanup.push(() => dynamics.dispose());
-    main = new Viewport<K>(root, device);
+    main = new Viewport<K>(root, device, pick);
     views.add(main);
     cleanup.push(() => {
       const all = [...views];
@@ -322,6 +345,7 @@ export function motion<K extends string>(
       open();
       update((now) => dynamics.pause(now));
       loop.cancel();
+      for (const view of views) view.cancelPress();
       let held = true;
       return () => {
         if (!held || session.state === "disposed") return;
