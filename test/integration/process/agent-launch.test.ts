@@ -56,17 +56,25 @@ const launchCommand = [
   "launch",
 ];
 
+// The variable naming the file a stub agent writes its environment to as it
+// starts, as JSON.
+const ENV_RECORD = "CCB_STUB_ENV_RECORD";
+
 // [LAW:one-source-of-truth] A stub for the program of every agent candybar
-// can start, named as its definition names it, that answers each typed line
-// with the line and the terminal's size until it is interrupted.
+// can start, named as its definition names it, that records its environment
+// where ENV_RECORD names, then answers each typed line with the line and the
+// terminal's size until it is interrupted.
 function stubAgent(root: string): string {
   const bin = path.join(root, "bin");
   fs.mkdirSync(bin, { recursive: true });
+  const record = `require("fs").writeFileSync(process.env.${ENV_RECORD}, JSON.stringify(process.env))`;
   for (const { launchable } of STARTABLE_AGENTS) {
     const agent = path.join(bin, launchable.launch.program);
     fs.writeFileSync(
       agent,
-      '#!/bin/sh\nwhile read line; do echo "got:$line size:$(stty size)"; done\n',
+      "#!/bin/sh\n" +
+        `[ -z "\${${ENV_RECORD}-}" ] || '${process.execPath}' -e '${record}'\n` +
+        'while read line; do echo "got:$line size:$(stty size)"; done\n',
     );
     fs.chmodSync(agent, 0o755);
   }
@@ -82,7 +90,10 @@ const windowOf = (paneId: string) => panesOf("-t", paneId);
 // A private tmux server's one session over an isolated daemon of the built
 // bundle, whose bar draws as a tmux pane beside each launched agent, shown
 // to a client.
-async function proofSession() {
+async function proofSession(
+  // What the clicked session's environment holds beside the proof's own.
+  sessionExtra: Readonly<Record<string, string>> = {},
+) {
   const root = testDir("ccb-launch-");
   const daemonEnv = prepareIsolatedDaemonEnv("ccb-launch-");
   const { daemonAt } = await import("../../../scripts/lib/daemon/process");
@@ -113,7 +124,11 @@ async function proofSession() {
     { mode: 0o755 },
   );
   // The clicked session's environment, the stubs first on its PATH.
-  const sessionEnv = { ...env, PATH: `${stubs}:${process.env.PATH}` };
+  const sessionEnv = {
+    ...env,
+    ...sessionExtra,
+    PATH: `${stubs}:${process.env.PATH}`,
+  };
 
   // The private server's one session: its end is the server's.
   await tmux("kill-session", "-t", "proof").catch(() => {});
@@ -294,6 +309,42 @@ test("agents launched side by side each have the terminal and a bar pane of thei
 
   await interrupted(agy, agyBar);
   await proof.logged(/launch ended agent=antigravity/);
+}, 120_000);
+
+test("a session whose environment is far past what one tmux command carries launches its agent with every variable of it", async () => {
+  const record = path.join(testDir("ccb-launch-env-"), "env.json");
+  // Many variables of a kilobyte each, so the whole is about five times what
+  // one tmux command message carries while each stays far below the longest
+  // single argument a kernel takes. Their values hold every character a shell
+  // reads specially.
+  const hazards = `'"\\$HOME \`id\` $(id) ; & | * ? ~ # ! %\n\ttab é 🍬`;
+  const large: Record<string, string> = Object.fromEntries(
+    Array.from({ length: 80 }, (_, i) => [
+      `CCB_LARGE_${i}`,
+      `${i}:${hazards}`.padEnd(1024, "x"),
+    ]),
+  );
+  large["CCB_EMPTY"] = "";
+  large[ENV_RECORD] = record;
+  const proof = await proofSession(large);
+  const agent = await proof.launch("claude-code");
+  const bar = await barBeside(agent);
+  await eventually(
+    async () => fs.existsSync(record),
+    "the launched agent to record its environment",
+  );
+  const seen = JSON.parse(fs.readFileSync(record, "utf8")) as Record<
+    string,
+    string
+  >;
+  expect(
+    Object.fromEntries(Object.keys(large).map((name) => [name, seen[name]])),
+  ).toEqual(large);
+  // The window took its program out of tmux as it started: the server holds
+  // no copy of the environment.
+  expect(await tmux("list-buffers", "-F", "#{buffer_name}")).toBe("");
+  await answers(agent, "hello");
+  await interrupted(agent, bar);
 }, 120_000);
 
 test("an agent that is not there is said at once, with a shell's status", () => {

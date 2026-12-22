@@ -179,7 +179,9 @@ export async function runTmuxIn(
     await launcher.launch(
       invocation(on.socket, onServer(on.server, commands), category, stdin),
     ),
-    commands[0][0],
+    // [LAW:no-silent-failure] tmux says why an invocation failed, not which of
+    // its commands did, so a failure names every command it ran.
+    commands.map(([name]) => name).join("; "),
     on.socket,
   );
 }

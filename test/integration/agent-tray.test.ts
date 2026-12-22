@@ -32,13 +32,17 @@ import {
   SID,
   writesTo,
 } from "../helpers/settings-menu-rig";
-import { STARTABLE_AGENTS } from "../../src/agents/registry";
+import { STARTABLE_AGENTS, startableAgentOf } from "../../src/agents/registry";
 import { fixtureFakeLauncher } from "../helpers/scripted-launcher";
 import { heldClock } from "../helpers/held-clock";
 import { tmuxCall } from "../helpers/tmux-guard";
-import { exits } from "../../src/proc/spawner-fake";
+import { exits, type Behaviour } from "../../src/proc/spawner-fake";
 import { lastClickError } from "../../src/daemon/foundations/click-error";
-import { openAgentWindow } from "../../src/daemon/agent-window";
+import {
+  launchScript,
+  openAgentWindow,
+  windowProgram,
+} from "../../src/daemon/agent-window";
 import type { TmuxHint } from "../../src/tmux-hint";
 
 const NEEDS_TMUX = "needs Claude Code running in a tmux pane";
@@ -125,6 +129,8 @@ const SESSION_ENV = {
   TMUX_PANE: "%7",
 };
 
+const TMUX_BIN = "/opt/tmux/bin/tmux";
+
 let clock: ReturnType<typeof heldClock>;
 let programs: ReturnType<typeof fixtureFakeLauncher>;
 let install: string;
@@ -141,14 +147,47 @@ beforeEach(() => {
       bin === "tmux" && tmuxCall(args).commands[0]![0] === "display-message",
     exits(0, "@3\n"),
   );
+  // Where tmux is, as the window's program is told.
+  programs.spawner.program(
+    (bin, args) => bin === "/bin/sh" && args.join(" ") === "-c command -v tmux",
+    exits(0, `${TMUX_BIN}\n`),
+  );
 });
 afterEach(() => fs.rmSync(install, { recursive: true, force: true }));
+
+// How tmux answers the deletion of a launch's buffer after a refused open.
+const discarding = (behaviour: Behaviour) =>
+  programs.spawner.program(
+    (bin, args) =>
+      bin === "tmux" && tmuxCall(args).commands[0]![0] === "delete-buffer",
+    behaviour,
+  );
+
+// tmux answering a deletion of a buffer the window already read and deleted.
+const alreadyGone = (): void => {
+  let named = "";
+  programs.spawner.program(
+    (bin, args) => {
+      const [command] = bin === "tmux" ? tmuxCall(args).commands : [];
+      if (command?.[0] !== "delete-buffer") return false;
+      named = command[2]!;
+      return true;
+    },
+    {
+      runsFor: 0,
+      exitCode: 1,
+      get stderr() {
+        return `unknown buffer: ${named}`;
+      },
+    },
+  );
+};
 
 const tmuxInvocations = () =>
   programs
     .started()
     .filter((spawn) => spawn.bin === "tmux")
-    .map((spawn) => tmuxCall(spawn.args));
+    .map((spawn) => ({ ...tmuxCall(spawn.args), stdin: spawn.stdin }));
 
 // A session heard in `HINT`'s pane whose client runs the bundle of `install`,
 // under the bundled default config, whose settings menu declares a launch
@@ -160,7 +199,7 @@ async function runtime(
 ) {
   programs.spawner.program(
     (bin, args) =>
-      bin === "tmux" && tmuxCall(args).commands[0]![0] === "new-window",
+      bin === "tmux" && tmuxCall(args).commands[0]![0] === "load-buffer",
     opened,
   );
   const config = parseAndValidate(
@@ -220,35 +259,41 @@ describe("a launch click", () => {
     expect(calls[0]!.commands).toEqual([
       ["display-message", "-p", "-t", "%7", "#{window_id}"],
     ]);
-    const [open, keep, ...more] = calls[1]!.commands;
+    const [load, open, keep, ...more] = calls[1]!.commands;
     expect(more).toEqual([]);
     // The new pane keeps itself when the launch fails, in the same call.
     expect(keep).toEqual(["set-option", "-p", "remain-on-exit", "failed"]);
-    expect(open!.slice(0, 6)).toEqual([
+    // The launch script reaches tmux on its stdin as a buffer of its own,
+    // which the window's program reads back through the tmux this host
+    // found, on the session's server. What the script and that program do
+    // when run is the process tier's
+    // (test/integration/process/agent-window.test.ts).
+    const buffer = load![2]!;
+    expect(load).toEqual(["load-buffer", "-b", buffer, "-"]);
+    expect(buffer).toMatch(/^cc-candybar-launch-/);
+    expect(open).toEqual([
       "new-window",
       "-a",
       "-t",
       "@3",
       "-c",
       PROJECT,
+      "-P",
+      "-F",
+      "#{pane_id}",
+      "--",
+      ...windowProgram(TMUX_BIN, HINT.socket, buffer),
     ]);
-    // The window runs the client's launch of the clicked agent in the
-    // project. What placed the clicked session is not given; what the
-    // program does with the rest is the process tier's
-    // (test/integration/process/agent-window.test.ts).
-    expect(open!.slice(-4)).toEqual([
-      path.join(install, "bin", "cc-candybar"),
-      "launch",
-      "claude-code",
-      PROJECT,
-    ]);
-    const given = open!.filter((word) => /^[A-Z_]+=/.test(word));
-    expect(given.sort()).toEqual(
-      [
-        "PATH=/usr/bin:/bin",
-        "CLAUDE_CONFIG_DIR=/home/me/.claude-work",
-        `PWD=${PROJECT}`,
-      ].sort(),
+    expect(calls[1]!.stdin).toBe(
+      launchScript(SESSION_ENV, {
+        command: path.join(install, "bin", "cc-candybar"),
+        agent: startableAgentOf("claude-code")!.id,
+        dir: PROJECT,
+      }),
+    );
+    // No word of the tmux command carries the session's environment.
+    expect(calls[1]!.commands.flat().join(" ")).not.toContain(
+      "/home/me/.claude-work",
     );
     expect(rt.logged).toContainEqual(
       expect.stringMatching(
@@ -259,7 +304,8 @@ describe("a launch click", () => {
     );
   });
 
-  test("a window that cannot keep itself fails the click on the bar", async () => {
+  test("a window that cannot keep itself fails the click on the bar, and the buffer it already read is no fault of the click", async () => {
+    alreadyGone();
     const rt = await runtime(
       undefined,
       exits(1, "%9\n", "invalid option: remain-on-exit"),
@@ -267,12 +313,46 @@ describe("a launch click", () => {
     expect(await clickActing(rt.url, rt.ctx, rt.host)).toEqual([
       {
         kind: "refused",
-        reason: expect.stringMatching(/invalid option: remain-on-exit/),
+        reason: expect.stringMatching(/invalid option: remain-on-exit\)$/),
       },
     ]);
     expect(lastClickError(rt.sessionState, S1)?.text ?? null).toMatch(
       /invalid option: remain-on-exit/,
     );
+    const [, open, discard] = tmuxInvocations();
+    expect(discard!.commands).toEqual([
+      ["delete-buffer", "-b", open!.commands[0]![2]],
+    ]);
+  });
+
+  test("a window tmux refused to open leaves no buffer of the session's environment behind, and the bar names every command the open ran", async () => {
+    discarding(exits());
+    const rt = await runtime(undefined, exits(1, "", "can't find window: @3"));
+    expect(await clickActing(rt.url, rt.ctx, rt.host)).toEqual([
+      {
+        kind: "refused",
+        reason: expect.stringMatching(
+          /^launch claude-code: tmux load-buffer; new-window; set-option failed \(.*can't find window: @3\)$/,
+        ),
+      },
+    ]);
+    const [, open, discard, ...more] = tmuxInvocations();
+    expect(discard!.commands).toEqual([
+      ["delete-buffer", "-b", open!.commands[0]![2]],
+    ]);
+    expect(more).toEqual([]);
+  });
+
+  test("a buffer tmux will not delete is said beside the open's own reason", async () => {
+    discarding(exits(1, "", "server exited unexpectedly"));
+    const rt = await runtime(undefined, exits(1, "", "can't find window: @3"));
+    const [refused] = await clickActing(rt.url, rt.ctx, rt.host);
+    expect(refused).toEqual({
+      kind: "refused",
+      reason: expect.stringMatching(
+        /can't find window: @3\); the launch's environment stays in tmux buffer cc-candybar-launch-\S+: tmux delete-buffer failed \(.*server exited unexpectedly\)$/,
+      ),
+    });
   });
 
   test("an agent the config does not launch is refused before tmux is asked", async () => {
