@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "9592c244c3e61d54d4957e2f35cf752ec2a81239",
-      "timestamp": "2026-12-22T23:24:03.411Z",
-      "commits": [
-        {
-          "sha": "9592c244c3e61d54d4957e2f35cf752ec2a81239",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-22T23:21:05Z",
-          "message": "chore(release): set `package.json` to 1.327.1\n\n## [1.327.1](https://github.com/promptctl/cc-candybar/compare/v1.327.0...v1.327.1) (2026-12-22)\n\n### Bug Fixes\n\n* **daemon:** keep polls moving while another session reads checkout metadata ([#1255](https://github.com/promptctl/cc-candybar/issues/1255)) ([dc7dd18](https://github.com/promptctl/cc-candybar/commit/dc7dd18b3826ea2122083d341c15767e9de994c5))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1256",
       "ref": "refs/pull/1256/merge",
-      "sha": "96f9e1f82a83ee391f806af89983e809ab4247c3",
-      "timestamp": "2026-12-22T23:14:56.932Z",
+      "sha": "9fa12b61a44f07b1cea6445724c5c5c2e539bdae",
+      "timestamp": "2026-12-22T23:24:44.408Z",
       "commits": [
         {
-          "sha": "96f9e1f82a83ee391f806af89983e809ab4247c3",
+          "sha": "9fa12b61a44f07b1cea6445724c5c5c2e539bdae",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T23:09:55Z",
-          "message": "Merge ffca042c8836d77b08175f84a09c07195223acd5 into 4119a40ab9faa47be467526026d29f444858d6ea\n"
+          "timestamp": "2026-12-22T16:21:30-07:00",
+          "message": "Merge c725b48627e856fc285a2fec37f86cdedb037b5c into 9592c244c3e61d54d4957e2f35cf752ec2a81239\n"
+        },
+        {
+          "sha": "c725b48627e856fc285a2fec37f86cdedb037b5c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T16:21:21-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/motion-identity-kdq\n"
         },
         {
           "sha": "ffca042c8836d77b08175f84a09c07195223acd5",
@@ -49,6 +41,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T16:05:51-07:00",
           "message": "feat(motion): preserve material and grip identity through reconstruction\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "9592c244c3e61d54d4957e2f35cf752ec2a81239",
+      "timestamp": "2026-12-22T23:24:03.411Z",
+      "commits": [
+        {
+          "sha": "9592c244c3e61d54d4957e2f35cf752ec2a81239",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-22T23:21:05Z",
+          "message": "chore(release): set `package.json` to 1.327.1\n\n## [1.327.1](https://github.com/promptctl/cc-candybar/compare/v1.327.0...v1.327.1) (2026-12-22)\n\n### Bug Fixes\n\n* **daemon:** keep polls moving while another session reads checkout metadata ([#1255](https://github.com/promptctl/cc-candybar/issues/1255)) ([dc7dd18](https://github.com/promptctl/cc-candybar/commit/dc7dd18b3826ea2122083d341c15767e9de994c5))\n"
         }
       ]
     },
