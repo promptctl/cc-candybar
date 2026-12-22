@@ -1,6 +1,6 @@
 import { atlas } from "./art";
-import { budget, count, scrambleSeconds } from "./fit";
-import { cut, duration, ignition, normalGravity, world } from "./matter";
+import { budget, count, sample } from "./fit";
+import { cut, duration, normalGravity, world } from "./matter";
 import { scene } from "./scene";
 import { mixSeed } from "../../../src/utils/seed";
 
@@ -23,42 +23,40 @@ async function start() {
   const time = field("time"), scramble = field("scramble");
   const play = button("play"), meter = button("meter");
   const params = new URLSearchParams(location.search);
-  let seed = Number(params.get("seed") ?? 813) >>> 0;
+  const reference = 813;
+  const seedText = params.get("seed") ?? String(reference);
+  const atText = params.get("at");
+  if (!/^\d+$/.test(seedText) || Number(seedText) > 0xffff_ffff)
+    throw Error("Seed must be an unsigned 32-bit integer.");
+  if (atText !== null && (!atText.trim() || !(Number(atText) >= 0 && Number(atText) <= duration)))
+    throw Error("Choose a time from 0 to " + duration + " seconds.");
+  // Hold the cuts and glyph draws fixed when varying the impulse.
+  let seed = Number(seedText);
   tokens.max = String(budget);
   tokens.value = tokens.defaultValue;
   time.max = String(duration);
-  const art = await atlas(tokens.valueAsNumber, 813, canvas.clientWidth < 650);
-  const pieces = cut(art.spans, 813, art.area);
+  const art = await atlas(tokens.valueAsNumber, reference, canvas.clientWidth < 650);
+  const pieces = cut(art.spans, reference, art.area);
   let model = world(pieces, art.width, art.height, seed);
   const display = scene(canvas, art, pieces);
   let at = 0, last = 0, request = 0, playing = false, lost = false;
   let pinned: number | undefined;
-  const settings = document.querySelectorAll<HTMLButtonElement | HTMLInputElement>("button, input");
+  const settings = document.querySelectorAll<HTMLButtonElement | HTMLInputElement>("button:not(#meter), input");
 
   function setAvailable(enabled: boolean) {
     for (const control of settings) control.disabled = !enabled;
+    if (!enabled) meter.disabled = true;
   }
   function render() {
     if (lost) return;
-    const poses = model.seek(at);
-    display.paint(poses, model, scramble.checked);
-    const loose = poses.some((p) => p.state === "loose");
-    const moving = poses.some((p) => p.state === "captured");
-    const stage = loose ? (moving ? "Return" : "Rupture") : moving ? "Assembly" :
-      at === duration || at === 0 ? "Ready" : at < ignition ? "Ignition" : "Cooling";
-    message("state", stage);
+    const view = sample(model, at, scramble.checked, art.meter);
+    display.paint(view);
+    meter.disabled = !view.readable;
+    message("state", view.stage);
     slider(time, at);
     message("elapsed", at.toFixed(2) + " s");
     slider(gravity, model.gravity / normalGravity);
     message("pull", gravity.valueAsNumber.toFixed(2) + " g");
-    // [LAW:one-source-of-truth] A button exists on the fitted body, never
-    // on its joins or over a fractured or unresolved label.
-    meter.disabled = pieces.some((piece, i) => {
-      if (piece.section !== art.meter) return false;
-      const pose = poses[i]!;
-      const age = model.time - model.startOf(pose.face, art.meter);
-      return pose.state !== "bonded" || (scramble.checked && age < scrambleSeconds);
-    });
   }
 
   function transport(running: boolean) {
@@ -141,7 +139,10 @@ async function start() {
   function resize() {
     if (lost) return;
     const box = display.resize();
-    if (!box) return;
+    if (!box) {
+      meter.disabled = true;
+      return;
+    }
     for (const [name, pixels] of Object.entries(box)) meter.style.setProperty(name, pixels + "px");
     render();
   }
@@ -150,7 +151,7 @@ async function start() {
   canvas.addEventListener("webglcontextlost", (event) => {
     event.preventDefault();
     lost = true;
-    cancelAnimationFrame(request);
+    transport(playing);
     setAvailable(false);
     message("state", "Graphics paused");
   });
@@ -167,21 +168,19 @@ async function start() {
     observer.disconnect();
     display.dispose();
   });
-  if (params.has("at")) {
-    time.value = params.get("at")!;
-    at = time.valueAsNumber;
-  }
+  at = Number(atText);
   setAvailable(true);
   rate();
   seedLabel();
   reading();
   message("population", count(pieces.length) + " pieces");
   resize();
-  transport(!params.has("at") && !matchMedia("(prefers-reduced-motion: reduce)").matches);
+  transport(atText === null && !matchMedia("(prefers-reduced-motion: reduce)").matches);
 }
 
 start().catch((error) => {
   message("state", "Unavailable");
   document.getElementById("error")!.hidden = false;
-  message("error", "Shatter needs WebGL 2. " + error.message);
+  console.error(error);
+  message("error", "Could not start Shatter. " + error.message);
 });

@@ -1,6 +1,5 @@
 import type { Glyph, Rect } from "../../../src/render/picture";
-import type { World } from "./matter";
-import { artwork, letters, scrambleSeconds } from "./fit";
+import { artwork, letters, type Frame } from "./fit";
 
 const font = '18px Powerline, Menlo, Consolas, "Liberation Mono", monospace';
 const density = 2;
@@ -37,7 +36,8 @@ function paper(ctx: CanvasRenderingContext2D, g: Glyph) {
 }
 
 export async function atlas(tokens: number, inkSeed: number, compact: boolean) {
-  await document.fonts.load("18px Powerline", "");
+  const joined = await document.fonts.load("18px Powerline", "\uE0B0");
+  if (!joined.length) throw Error("The Powerline font is unavailable");
   const cell = Math.round(canvas(1, 1).measureText("0000000000").width / 10);
   const art = artwork(tokens, cell, compact);
   const { width, height } = art;
@@ -60,12 +60,12 @@ export async function atlas(tokens: number, inkSeed: number, compact: boolean) {
     sections.map((section) => letters(section, inkSeed)));
   let labels = lettering(art);
   const previous = new Map<number, string>();
-  function paint(world: World, scrambleInk: boolean) {
+  function paint({ clocks }: Frame) {
     let dirty = false;
     for (const [side, sections] of labels.entries()) {
       for (const [index, section] of sections.entries()) {
-        const age = world.time - world.startOf(side, index);
-        const text = age < scrambleSeconds && scrambleInk
+        const age = clocks[side]![index];
+        const text = age !== undefined
           ? section.at(age) : section.glyphs.map((g) => g.text);
         const value = text.join("");
         const id = side * sections.length + index;
@@ -85,7 +85,12 @@ export async function atlas(tokens: number, inkSeed: number, compact: boolean) {
   }
   return {
     ...art, area, paint, paper: base.canvas, ink: ink.canvas,
-    setReading(value: number) { labels = lettering(artwork(value, cell, compact)); },
+    setReading(value: number) {
+      const next = artwork(value, cell, compact);
+      if (JSON.stringify(next.spans) !== JSON.stringify(art.spans))
+        throw Error("A token reading changed the fitted footprint");
+      labels = lettering(next);
+    },
   };
 }
 

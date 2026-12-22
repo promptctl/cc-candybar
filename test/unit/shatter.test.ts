@@ -1,5 +1,5 @@
-import { artwork, letters } from "../../site/ui/shatter/fit";
-import { cut, duration, floor, ignition, step, world } from "../../site/ui/shatter/matter";
+import { artwork, letters, sample as frame } from "../../site/ui/shatter/fit";
+import { cut, duration, floor, ignition, principalAngle, step, world } from "../../site/ui/shatter/matter";
 
 function sample(tokens = 1317) {
   const art = artwork(tokens, 11);
@@ -10,6 +10,27 @@ function sample(tokens = 1317) {
     run: world(pieces, art.width, art.height, 813),
   };
 }
+
+test("a nearly complete revolution aligns over the short arc in both directions", () => {
+  for (const full of [-4, -1, 0, 1, 3]) {
+    for (const delta of [-.03, .04])
+      expect(principalAngle(full * 2 * Math.PI + delta)).toBeCloseTo(delta, 10);
+  }
+});
+
+test("the compact strip preserves its meter at both extremes and withdraws it until readable", () => {
+  const art = artwork(1000, 11, true);
+  expect(art.spans).toEqual(artwork(4096, 11, true).spans);
+  expect(art.width).toBeLessThan(artwork(1000, 11).width);
+  const pieces = cut(art.spans, 813, ({ w, h }) => w * h);
+  const run = world(pieces, art.width, art.height, 813);
+  const read = (seconds: number) => frame(run, seconds, true, art.meter).readable;
+  expect(read(0)).toBe(true);
+  run.strike(813);
+  expect(read(.9)).toBe(false);
+  expect(read(duration)).toBe(true);
+  expect(run.seek(duration).every((p) => p.face === 1)).toBe(true);
+});
 
 test("the paper tiles both joined rows once, with a center strike and overlapping departure and return", () => {
   const { art, pieces, run } = sample();
@@ -28,10 +49,10 @@ test("the paper tiles both joined rows once, with a center strike and overlappin
 
 test("a released chip hits, loses energy and cools before capture", () => {
   const { run, pieces } = sample();
-  const poses = run.seek(.36);
+  let poses = run.seek(.36);
   for (let t = .36 + step; t < .75; t += step) {
     const before = poses.map((p) => ({ ...p }));
-    run.seek(t);
+    poses = run.seek(t);
     const i = poses.findIndex((p, i) =>
       p.state === "loose" && before[i]!.vy > 50 && p.vy < 0 &&
       Math.abs(floor - p.y - Math.hypot(pieces[i]!.w, pieces[i]!.h) / 2) < 1e-5);
@@ -53,7 +74,7 @@ test("the same partly seated word churns across multiple glyph ticks while an ed
     const meter = poses.filter((_, i) => a.pieces[i]!.section === a.art.meter);
     expect(meter.some((p) => p.state === "bonded" && p.face === 1)).toBe(true);
     expect(meter.some((p) => p.state !== "bonded")).toBe(true);
-    const read = (scene: typeof a) => scene.label.at(scene.run.time - scene.run.startOf(1, scene.art.meter)).join("");
+    const read = (scene: typeof a) => scene.label.at(scene.run.time - scene.run.startOf(1, scene.art.meter)!).join("");
     expect(b.run.seek(time)).toEqual(poses);
     expect(read(a)).toContain("1,317");
     expect(read(b)).toBe(read(a).replace("1,317", "3,982"));
@@ -74,10 +95,10 @@ test("force changes affect the next step, replay survives a rewind, and re-strik
   run.seek(.15);
   expect(run.gravity).toBe(1600);
   expect(run.seek(1.04)).toEqual(changed);
-  const elapsed = run.time - run.startOf(1, art.meter);
+  const elapsed = run.time - run.startOf(1, art.meter)!;
   run.strike(497);
   expect(run.seek(0)).toEqual(changed);
-  expect(run.time - run.startOf(1, art.meter)).toBeCloseTo(elapsed);
+  expect(run.time - run.startOf(1, art.meter)!).toBeCloseTo(elapsed);
   const end = run.seek(duration);
   expect(end.every((p, i) => p.face === 0 && p.state === "bonded" &&
     p.x === pieces[i]!.cx && p.y === pieces[i]!.cy && !p.vx && !p.vy)).toBe(true);

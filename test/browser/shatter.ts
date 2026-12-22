@@ -15,13 +15,14 @@ async function visit() {
   if (input("play").disabled) throw Error(document.querySelector("#error")!.textContent!);
   const view = canvas.getBoundingClientRect(), box = meter.getBoundingClientRect();
   const gl = canvas.getContext("webgl2")!;
-  const width = Math.floor(box.width), height = Math.floor(box.height);
+  const sx = gl.drawingBufferWidth / view.width, sy = gl.drawingBufferHeight / view.height;
+  const width = Math.floor(box.width * sx), height = Math.floor(box.height * sy);
   // [LAW:behavior-not-structure] Read the submitted surface before the
   // browser releases its drawing buffer. No production test renderer.
   function pixels(seconds: number) {
     move("time", seconds);
     const data = new Uint8Array(width * height * 4);
-    gl.readPixels(Math.round(box.left - view.left), Math.round(view.bottom - box.bottom),
+    gl.readPixels(Math.round((box.left - view.left) * sx), Math.round((view.bottom - box.bottom) * sy),
       width, height, gl.RGBA, gl.UNSIGNED_BYTE, data);
     return data;
   }

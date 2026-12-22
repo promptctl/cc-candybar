@@ -1,6 +1,7 @@
 import * as T from "three";
 import { incandescence } from "../../../src/window-app/motion-ink";
-import { floor, type cut, type Pose, type World } from "./matter";
+import { floor, type cut } from "./matter";
+import type { Frame } from "./fit";
 import type { Atlas } from "./art";
 
 // [LAW:effects-at-boundaries] The metal scale is the shipped OKLCH ramp.
@@ -11,7 +12,7 @@ const spectrum = Array.from({ length: 128 }, (_, i) =>
 const instance = `
   attribute vec4 patchBox;
   attribute vec4 pose;
-  attribute vec4 velocity;
+  attribute vec4 motion;
   attribute vec4 metal;
   uniform sampler2D paper;
   uniform vec2 sheet;
@@ -22,21 +23,21 @@ const instance = `
 `;
 
 // Small finite emitters above the receiving plane. Project the length of
-// the exposure along velocity and integrate the light in a shared target.
+// the exposure along motion and integrate the light in a shared target.
 const radianceVertex = instance + `
   varying vec2 distanceToCore;
   varying vec3 emission;
   varying float trail;
   void main() {
-    float speed = length(velocity.xy);
+    float speed = length(motion.xy);
     trail = min(speed * .018, 27.);
-    vec2 dir = speed > .01 ? velocity.xy / speed : vec2(1.,0.);
+    vec2 dir = speed > .01 ? motion.xy / speed : vec2(1.,0.);
     vec2 local = position.xy * vec2(60. + trail, 60.) - vec2(.5 * trail, 0.);
     vec2 offset = mat2(dir, vec2(-dir.y,dir.x)) * local;
     distanceToCore = local;
     vec3 tint = texture2D(paper, onSheet(vec2(0.))).rgb;
-    emission = metal.rgb * velocity.z + (tint + .14) * velocity.w;
-    vec2 xy = pose.xy + offset * min(1., (velocity.z + velocity.w) * 500.);
+    emission = metal.rgb * motion.z + (tint + .14) * motion.w;
+    vec2 xy = pose.xy + offset * min(1., (motion.z + motion.w) * 500.);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(xy, 0., 1.);
   }
 `;
@@ -64,12 +65,12 @@ const surfaceVertex = instance + `
   varying float facing;
   void main() {
     sampleAt = onSheet(position.xy);
-    temperature = vec4(metal.rgb, velocity.z);
+    temperature = vec4(metal.rgb, motion.z);
     loose = metal.w;
     vec2 local = position.xy * patchBox.zw;
     float turn = pose.z;
     float c = cos(turn), s = sin(turn);
-    float tilt = turn * 1.62;
+    float tilt = turn * 2.;
     facing = abs(cos(tilt));
     vec3 rotated = vec3(mat2(c,s,-s,c) * vec2(local.x, local.y * cos(tilt)), local.y * sin(tilt));
     gl_Position = projectionMatrix * modelViewMatrix * vec4(pose.xy + rotated.xy, rotated.z, 1.);
@@ -138,17 +139,16 @@ function texture(source: HTMLCanvasElement) {
 }
 
 function batch(geometry: T.BufferGeometry, material: T.ShaderMaterial) {
-  const group = new T.Scene();
   const mesh = new T.Mesh(geometry, material);
   mesh.frustumCulled = false;
-  group.add(mesh);
-  return group;
+  return mesh;
 }
 
 // [LAW:one-source-of-truth] Rest coordinates identify a patch of the live
 // atlas. Both passes consume the same transform, even across a new strike.
 export function scene(canvas: HTMLCanvasElement, art: Atlas, pieces: ReturnType<typeof cut>) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  renderer.autoClear = false;
   const camera = new T.OrthographicCamera();
   camera.position.z = 50;
   const paper = texture(art.paper), ink = texture(art.ink);
@@ -168,10 +168,13 @@ export function scene(canvas: HTMLCanvasElement, art: Atlas, pieces: ReturnType<
   geometry.instanceCount = pieces.length;
   geometry.setAttribute("patchBox", new T.InstancedBufferAttribute(
     new Float32Array(pieces.flatMap(({ x, y, w, h }) => [x, y, w, h])), 4));
-  const stream = new T.InstancedInterleavedBuffer(new Float32Array(12 * pieces.length), 12);
-  stream.setUsage(T.DynamicDrawUsage);
-  for (const [offset, key] of ["pose", "velocity", "metal"].entries())
-    geometry.setAttribute(key, new T.InterleavedBufferAttribute(stream, 4, offset * 4));
+  function channel(name: string) {
+    const values = new T.InstancedBufferAttribute(new Float32Array(pieces.length * 4), 4);
+    values.setUsage(T.DynamicDrawUsage);
+    geometry.setAttribute(name, values);
+    return values;
+  }
+  const pose = channel("pose"), motion = channel("motion"), metal = channel("metal");
 
   const sparks = new T.ShaderMaterial({ uniforms, vertexShader: radianceVertex, fragmentShader: radianceFragment,
     side: T.DoubleSide, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, transparent: true });
@@ -199,31 +202,20 @@ export function scene(canvas: HTMLCanvasElement, art: Atlas, pieces: ReturnType<
     return { left: scale * (x - left), top: scale * (y - top), width: scale * bw, height: scale * bh };
   }
 
-  function paint(poses: Pose[], world: World, scramble: boolean) {
-    const { wave, time } = world;
-    if (art.paint(world, scramble)) ink.needsUpdate = true;
+  function paint(frame: Frame) {
+    const { wave, poses, time } = frame;
+    if (art.paint(frame)) ink.needsUpdate = true;
     for (let i = 0; i < poses.length; i++) {
       const p = poses[i]!, e = wave.events[i]!;
       const stress = Math.max(0, 1 - Math.abs(time - e.hit) / .19);
       const preheat = time < e.hit ? stress ** 6 : 0;
       const heat = Math.min(1, p.heat + preheat);
       const color = spectrum[Math.round(heat * (spectrum.length - 1))]!;
-      const k = i * 12, data = stream.array;
-      data[k] = p.x;
-      data[k + 1] = p.y;
-      data[k + 2] = p.angle;
-      data[k + 3] = p.face;
-      data[k + 4] = p.vx;
-      data[k + 5] = p.vy;
-      data[k + 6] = heat;
-      data[k + 7] = p.state === "captured" ? .47 : 0;
-      data[k + 8] = color.r;
-      data[k + 9] = color.g;
-      data[k + 10] = color.b;
-      data[k + 11] = p.state === "loose" ? 1 : 0;
+      pose.setXYZW(i, p.x, p.y, p.angle, p.face);
+      motion.setXYZW(i, p.vx, p.vy, heat, p.state === "captured" ? .47 : 0);
+      metal.setXYZW(i, color.r, color.g, color.b, p.state === "loose" ? 1 : 0);
     }
-    stream.needsUpdate = true;
-    renderer.autoClear = false;
+    pose.needsUpdate = motion.needsUpdate = metal.needsUpdate = true;
     renderer.setRenderTarget(emission);
     renderer.clear();
     renderer.render(lights, camera);
