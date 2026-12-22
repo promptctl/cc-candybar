@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1243",
+      "ref": "refs/pull/1243/merge",
+      "sha": "1182adf1cf01c450692b873314fff1ad0a600573",
+      "timestamp": "2026-12-22T12:21:52.409Z",
+      "commits": [
+        {
+          "sha": "1182adf1cf01c450692b873314fff1ad0a600573",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T05:19:32-07:00",
+          "message": "Merge 7435617534d4b431315480c293f4f4eb3d89b8a1 into 5544728ce6ecbdab85c5cc753a7736ab37597432\n"
+        },
+        {
+          "sha": "7435617534d4b431315480c293f4f4eb3d89b8a1",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T05:19:22-07:00",
+          "message": "Keep point units off kick feeds and admit readings through the declared schema\n"
+        },
+        {
+          "sha": "e00b95a4262a8b572fbe6d85bcbeec9f7e710670",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T05:18:15-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/motion-input-schemas\n"
+        },
+        {
+          "sha": "036431014ff29dde6ae09a7cf77f2195381ab065",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T05:10:41-07:00",
+          "message": "feat(motion): derive live input bindings and checked physical values from schemas\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1242",
       "ref": "refs/pull/1242/merge",
       "sha": "6c1d0391f927af0a65044f36843a1d8c2ace4b74",
@@ -106,28 +142,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-22T12:12:06Z",
           "message": "chore(release): set `package.json` to 1.322.0\n\n## [1.322.0](https://github.com/promptctl/cc-candybar/compare/v1.321.0...v1.322.0) (2026-12-22)\n\n### Features\n\n* **motion:** transfer momentum through fitted controls and moving stops ([#1240](https://github.com/promptctl/cc-candybar/issues/1240)) ([3ae69d2](https://github.com/promptctl/cc-candybar/commit/3ae69d2138ebb4fd75e9b234dd3ea565d12fae2a))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1243",
-      "ref": "refs/pull/1243/merge",
-      "sha": "feed95c7cf7d88be82bef7509c060683caba9f9b",
-      "timestamp": "2026-12-22T12:12:58.575Z",
-      "commits": [
-        {
-          "sha": "feed95c7cf7d88be82bef7509c060683caba9f9b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T05:11:10-07:00",
-          "message": "Merge 036431014ff29dde6ae09a7cf77f2195381ab065 into 3ae69d2138ebb4fd75e9b234dd3ea565d12fae2a\n"
-        },
-        {
-          "sha": "036431014ff29dde6ae09a7cf77f2195381ab065",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T05:10:41-07:00",
-          "message": "feat(motion): derive live input bindings and checked physical values from schemas\n"
         }
       ]
     },
