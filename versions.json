@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "1e85ff381cfbba0085e4d1d67330431dc2225311",
+      "timestamp": "2026-12-22T19:57:00.110Z",
+      "commits": [
+        {
+          "sha": "1e85ff381cfbba0085e4d1d67330431dc2225311",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-22T19:54:33Z",
+          "message": "chore(release): set `package.json` to 1.324.0\n\n## [1.324.0](https://github.com/promptctl/cc-candybar/compare/v1.323.4...v1.324.0) (2026-12-22)\n\n### Features\n\n* **motion:** compose live settings and transfer ownership on a shared reading ([#1249](https://github.com/promptctl/cc-candybar/issues/1249)) ([8c14428](https://github.com/promptctl/cc-candybar/commit/8c1442871faa574ba0424a9f3f3dd0cb03856999))\n\n### Bug Fixes\n\n* **webkit:** keep terminal polls independent of UI stalls ([#1250](https://github.com/promptctl/cc-candybar/issues/1250)) ([7aea3d3](https://github.com/promptctl/cc-candybar/commit/7aea3d33b9c3cdac8dfcd63b67440ca2181637b9))\n\n### Performance Improvements\n\n* **webkit:** post panel changes only for watched sessions ([#1248](https://github.com/promptctl/cc-candybar/issues/1248)) ([30042c5](https://github.com/promptctl/cc-candybar/commit/30042c5b15a300f18b865effa3a537df6e209d09))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1251",
       "ref": "refs/pull/1251/merge",
       "sha": "8303e7020fbaeb096c7f00e8de98c5cd099064a3",
@@ -34,21 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T12:10:49-07:00",
           "message": "feat(claude): report idle focus and conversation from the Claude Code plugin\n\nThe cc-candybar plugin's hooks module observes window focus (an empty\nAbovePrompt Client) and the current conversation (StatusLine pass-through)\nand posts them over HTTP on the daemon's socket, routed by first byte.\nOnly the focused instance holds a renewed claim, whose close withdraws it.\nThe host keeps them in a MobX registry keyed by Claude's pid.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "7aea3d33b9c3cdac8dfcd63b67440ca2181637b9",
-      "timestamp": "2026-12-22T19:46:45.041Z",
-      "commits": [
-        {
-          "sha": "7aea3d33b9c3cdac8dfcd63b67440ca2181637b9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T12:44:13-07:00",
-          "message": "fix(webkit): keep terminal polls independent of UI stalls (#1250)\n\n* fix(webkit): keep terminal polls independent of UI stalls\n\nRun the portable renderer on a JavaScriptCore thread in the Mac helper. Keep the socket and its ordered replies independent of AppKit while serving panel views and clicks from the same state. Exercise the stall with changed simultaneous polls under a held UI.\n\nRefs candybar-webkit-bar-dq9j.bqq\n\n* Keep the renderer out of the opener and verify first replies at the native deadline\n\nShare the install asset list with the packaged test, gate control backpressure, and keep Node globals out of the browser type environment. Exercise the standalone panel probe with its explicit renderer and valid row attributes.\n\n* Build the two window helper architectures in parallel\n\nA serial rebuild reached the three-minute Mac gate before attestation. Join both independent compilers before assembling the signed universal helper and propagate either failure.\n\n* ci: build universal Mac apps on the macOS 26 Intel pool\n\nTwo main runs and the PR lost their arm64 jobs to capacity limits. Keep Xcode, target architectures, build checks and attestation intact. Allow time for a cold helper rebuild to finish signing and attestation.\n\n* ci: allow the Intel runner to finish the cold universal build\n\nThe checks and process reader took 4m30s before the final universal compile began. Allow headroom for both slices, attestation and artifact upload."
         }
       ]
     },
