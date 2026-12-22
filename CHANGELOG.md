@@ -1,3 +1,9 @@
+## [1.319.0](https://github.com/promptctl/cc-candybar/compare/v1.318.0...v1.319.0) (2026-12-22)
+
+### Features
+
+* **motion:** refit live RichJS and React controls across shared views ([#1236](https://github.com/promptctl/cc-candybar/issues/1236)) ([b71c703](https://github.com/promptctl/cc-candybar/commit/b71c70354dce311df21dbd2924607550adb2e13d))
+
 ## [1.318.0](https://github.com/promptctl/cc-candybar/compare/v1.317.0...v1.318.0) (2026-12-22)
 
 ### Features
