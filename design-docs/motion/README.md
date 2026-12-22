@@ -1,6 +1,6 @@
 # Physical motion
 
-**[Start with the proposed production API](production-api.md)** and [its type-checked examples](usage.ts). These describe the library to build.
+**[Start with the proposed production API](production-api.md)** and [its type-checked examples](production-api.md#check-the-examples). These describe the library to build.
 
 ## What Crosswind taught us
 
