@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "ad8677fcb85816954e13d071acaa261ee1c1874a",
-      "timestamp": "2026-12-22T14:43:39.793Z",
+      "sha": "58e524d2479932fb353ae14b611ea601ba89246a",
+      "timestamp": "2026-12-22T14:50:44.346Z",
       "commits": [
         {
-          "sha": "ad8677fcb85816954e13d071acaa261ee1c1874a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T07:41:35-07:00",
-          "message": "fix(feeder): show a refused feeder start as a ⚠ on every bar until a start for its place succeeds (#1245)\n\nA refused start leaves its place's refusal as a file in the daemon's state directory, and a start that holds or starts a feeder removes it from both directories a start can name. The daemon reads the files when it starts serving, on a start's feeder-start telling, and when a file its rows stand for changes, and every bar draws each as a standing warning."
+          "sha": "58e524d2479932fb353ae14b611ea601ba89246a",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-22T14:48:02Z",
+          "message": "chore(release): set `package.json` to 1.323.3\n\n## [1.323.3](https://github.com/promptctl/cc-candybar/compare/v1.323.2...v1.323.3) (2026-12-22)\n\n### Bug Fixes\n\n* **feeder:** show a refused feeder start as a ⚠ on every bar until a start for its place succeeds ([#1245](https://github.com/promptctl/cc-candybar/issues/1245)) ([ad8677f](https://github.com/promptctl/cc-candybar/commit/ad8677fcb85816954e13d071acaa261ee1c1874a))\n"
         }
       ]
     },
