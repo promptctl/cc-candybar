@@ -3,6 +3,7 @@ import { previewMotion } from "../../src/render/animations";
 import type { PanelPaint, PanelView } from "../../src/bar-window/page-engine";
 import {
   changesTo,
+  listeners,
   receiveChanges,
   remoteViews,
   serveViews,
@@ -341,9 +342,8 @@ test("a change crosses to the opener only for a session the opener listens to", 
     return flight;
   }, fail);
   const serve = servePanelWith(changes.watch);
-  let delivered = true;
   const opener = remoteViews(
-    async (text) => (delivered ? serve(text) : "null"),
+    async (text) => serve(text),
     () => 0,
     fail,
   );
@@ -367,18 +367,25 @@ test("a change crosses to the opener only for a session the opener listens to", 
   await flight;
   expect(heard).toEqual(["a", "a"]);
 
-  // A declaration that never arrived is made again by the next read.
-  delivered = false;
-  await opener.watch(["a", "c"]);
-  delivered = true;
-  changes.changed("c");
-  expect(heard).toEqual(["a", "a"]);
-  await opener.height("c");
-  changes.changed("c");
-  expect(heard).toEqual(["a", "a", "c"]);
-
   await opener.watch([]);
   changes.changed("a");
-  changes.changed("c");
-  expect(heard).toEqual(["a", "a", "c"]);
+  expect(heard).toEqual(["a", "a"]);
+});
+
+test("a listener stopped twice cannot end a later listener's watch", () => {
+  const declared: string[][] = [];
+  const heard: string[] = [];
+  const { listen, changed } = listeners((sessions) => declared.push(sessions));
+  const first = listen("s", () => heard.push("first"));
+  expect(declared).toEqual([["s"]]);
+  first();
+  expect(declared).toEqual([["s"], []]);
+
+  // A measure that finished stops again when its panel opens, after a new
+  // measure for the same session has started listening.
+  listen("s", () => heard.push("second"));
+  first();
+  changed("s");
+  expect(heard).toEqual(["second"]);
+  expect(declared).toEqual([["s"], [], ["s"]]);
 });

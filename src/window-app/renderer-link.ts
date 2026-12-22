@@ -19,12 +19,7 @@ type Query =
   | { kind: "commit"; id: number }
   | { kind: "release"; id: number }
   | { kind: "press"; id: number; press: Press }
-  | { kind: "watch" };
-// [LAW:one-source-of-truth] Every message the opener sends names the whole
-// set of sessions it listens to, so the message that reads a session also
-// declares it watched, and a lost or reordered declaration is put right by
-// the next message.
-type Asked = Query & { watching: readonly string[] };
+  | { kind: "watch"; sessions: readonly string[] };
 interface Change {
   session: string;
   leaving?: SwitchAnimation;
@@ -139,7 +134,10 @@ export function serveViews(
       return reply;
     }
     if (query.kind === "release") return views.delete(query.id);
-    if (query.kind === "watch") return null;
+    if (query.kind === "watch") {
+      watch(query.sessions);
+      return null;
+    }
     const view = views.get(query.id);
     if (!view) throw new Error(`No live panel view ${query.id}`);
     switch (query.kind) {
@@ -153,18 +151,14 @@ export function serveViews(
         return upcoming(view, query.atMs);
     }
   }
-  return (text: string) => {
-    const asked = JSON.parse(text) as Asked;
-    watch(asked.watching);
-    return JSON.stringify(answer(asked));
-  };
+  return (text: string) => JSON.stringify(answer(JSON.parse(text)));
 }
 
 // Keep only the newest debt per session while the opener is busy, including
 // a cancellation when a newer selection has retired the departure.
 // [LAW:effects-at-boundaries] A change crosses to the opener only for a
-// session the opener listens to: every listener reads the session as it
-// starts, so a change before then has nobody to tell.
+// session the opener listens to (`listeners`): every listener reads the
+// session as it starts, so a change before then has nobody to tell.
 export function changesTo(send: Link, warn: (reason: string) => void) {
   const pending = new Map<string, Change>();
   let watched: ReadonlySet<string> = new Set();
@@ -195,6 +189,37 @@ export function changesTo(send: Link, warn: (reason: string) => void) {
     },
   };
 }
+type Listener = (leaving?: SwitchAnimation) => void;
+
+// [LAW:one-source-of-truth] Who on the opener page listens to each session.
+// Every change of the set is declared whole. The helper relays one page's
+// messages in order, so a listener's declaration reaches the renderer page
+// before its first read does.
+export function listeners(declare: (sessions: string[]) => void) {
+  const table = new Map<string, Set<{ change: Listener }>>();
+  return {
+    listen(session: string, change: Listener) {
+      const reading = table.get(session) ?? new Set();
+      // A stop removes only its own registration, and a repeated stop finds
+      // nothing, so it cannot end a later listener's watch.
+      const entry = { change };
+      reading.add(entry);
+      if (!table.has(session)) {
+        table.set(session, reading);
+        declare([...table.keys()]);
+      }
+      return () => {
+        if (!reading.delete(entry) || reading.size) return;
+        table.delete(session);
+        declare([...table.keys()]);
+      };
+    },
+    changed(session: string, leaving?: SwitchAnimation) {
+      for (const { change } of table.get(session) ?? []) change(leaving);
+    },
+  };
+}
+
 export function receiveChanges(
   changed: (session: string, leaving?: SwitchAnimation) => void,
 ) {
@@ -215,17 +240,12 @@ export function remoteViews(
   now: () => number,
   warn: (reason: string) => void,
 ) {
-  let watching: readonly string[] = [];
   const ask = async <Q extends Query>(query: Q): Promise<Replies[Q["kind"]]> =>
-    JSON.parse(await send(JSON.stringify({ ...query, watching })));
+    JSON.parse(await send(JSON.stringify(query)));
   const report = (error: unknown) =>
     warn(`Panel view failed: ${String(error)}`);
   return {
-    // The sessions this page listens to, whole, whenever that set changes.
-    watch(sessions: Iterable<string>) {
-      watching = [...sessions];
-      return ask({ kind: "watch" });
-    },
+    watch: (sessions: readonly string[]) => ask({ kind: "watch", sessions }),
     paintFailed: (session: string, warning: PaintWarning) =>
       ask({ kind: "paint-failed", session, warning }),
     height: (session: string) => ask({ kind: "height", session }),
