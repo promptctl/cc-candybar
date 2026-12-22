@@ -24,7 +24,7 @@ import {
   type MaterialFit,
   type Retired,
 } from "./geometry.js";
-import { Grips, type Grip } from "./grip.js";
+import { Grips, type Grip, type SavedGrip } from "./grip.js";
 import type { Claims, Drive } from "./rules.js";
 import { Solids, type SavedSolid, type Solid } from "./solids.js";
 import {
@@ -78,6 +78,7 @@ interface SavedPortion {
   readonly shape: Cut;
   readonly pin: Pin | undefined;
   readonly solid: SavedSolid | undefined;
+  readonly grips: readonly SavedGrip[] | undefined;
 }
 
 class Portion {
@@ -104,7 +105,12 @@ class Portion {
         : solver.createRigidBody(
             initial.drive ? RigidBodyDesc.dynamic() : RigidBodyDesc.fixed(),
           );
-    this.grips = new Grips(solver, this.body, origin);
+    this.grips = new Grips(
+      solver,
+      this.body,
+      origin,
+      "handle" in initial ? initial.grips : undefined,
+    );
     if ("handle" in initial) {
       this.pin = copyPin(initial.pin);
       this.measure(bounds);
@@ -125,13 +131,12 @@ class Portion {
   }
 
   capture(): SavedPortion {
-    if (this.grips.held)
-      throw new MotionError("Cannot capture a body under an active grip");
     return {
       handle: this.body.handle,
       shape: this.shape,
       pin: copyPin(this.pin),
       solid: this.solid?.capture(),
+      grips: this.grips.capture(),
     };
   }
 
@@ -443,6 +448,7 @@ class Portion {
 // [LAW:types-are-the-program] A key can precede its first measurement.
 // Only measured material can coast. Only the coasting state has a deadline.
 interface Material<S extends Bounds, P = Portion> {
+  readonly admission: symbol;
   readonly properties: MaterialProperties;
   readonly sheet: S;
   readonly portions: P[];
@@ -612,17 +618,38 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     return released || driveChanged || (changed.length > 0 && this.moving);
   }
 
-  pick(key: K, portion: number, u: number, v: number): Grip | undefined {
+  private grabbable(key: K, portion: number) {
     const entry = this.entries.get(key);
     if (entry?.status !== "fitted" || !this.claims.grabs.has(key)) return;
     // [LAW:one-source-of-truth] At a shared cut the frontmost hit owns
     // the press. Coordinates alone cannot identify the moving portion.
     const body = entry.portions.find((p) => p.start === portion);
     if (!body?.dynamic) return;
+    return { body, size: entry.sheet.sizePx };
+  }
+
+  pick(key: K, portion: number, u: number, v: number): Grip | undefined {
+    const target = this.grabbable(key, portion);
+    if (!target) return;
+    const { body, size } = target;
     const uv: Vec = [u, v];
-    const local = body.anchor(uv, entry.sheet.sizePx);
+    const local = body.anchor(uv, size);
     if (local) return body.grips.pick(uv, local, (now) => this.change(now));
     return undefined;
+  }
+
+  grip(key: K, portion: number, id: symbol): Grip | undefined {
+    return this.grabbable(key, portion)?.body.grips.get(id, (now) =>
+      this.change(now),
+    );
+  }
+
+  heldGrips(): ReadonlySet<symbol> {
+    const held = new Set<symbol>();
+    for (const entry of this.entries.values())
+      if (entry.status === "fitted")
+        for (const { grips } of entry.portions) grips.collectHeld(held);
+    return held;
   }
 
   private withdraw(now: number, keep: (key: K) => boolean) {
@@ -765,9 +792,20 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     }
   }
 
+  // [LAW:one-source-of-truth] The key and its admitting fit identify the
+  // same material through clipping, retirement, reclaim and solver rebuild.
+  identity(key: K): symbol | undefined {
+    const entry = this.entries.get(key);
+    return entry?.status === "unmeasured" ? undefined : entry?.admission;
+  }
+
   // [LAW:no-ambient-temporal-coupling] Build the next set before changing
   // any forces. Split once at a physical change, never for the ink alone.
-  fit(now: number, fit: MaterialFit<K, S> | Retired) {
+  fit(
+    now: number,
+    fit: MaterialFit<K, S> | Retired,
+    admission = Symbol("admission"),
+  ) {
     this.elapse(now);
     if (fit.kind !== "refit") {
       this.beforeChange();
@@ -786,18 +824,16 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         next.set(key, prior);
         continue;
       }
-      const { sheet, portions, properties } = prior;
+      const { sheet, portions } = prior;
       if (!portions.some((p) => p.dynamic)) {
         changes.push(() => portions.forEach((p) => p.retire()));
         continue;
       }
       next.set(key, {
+        ...prior,
         status: "retiring",
         from: prior.status,
         expires: this.lastMs + reclaimMs,
-        sheet,
-        properties,
-        portions,
       });
       changes.push(() =>
         portions.forEach((p) => {
@@ -813,6 +849,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           next.set(key, { status: "unmeasured" });
         else {
           const added: Attached<S> = {
+            admission,
             status: "fitted",
             sheet: member.sheet,
             properties: this.claims.materials.get(key) ?? defaultMaterial,
@@ -826,6 +863,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       const sheet = member.status === "fitted" ? member.sheet : prior.sheet;
       const { portions } = prior;
       next.set(key, {
+        admission: prior.admission,
         status: member.status,
         sheet,
         portions,

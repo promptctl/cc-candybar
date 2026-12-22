@@ -213,6 +213,16 @@ Treat a successful restore as opening a saved document. The app restores its mat
 - **Retention.** Recording is off by default. Receipts identify edits without retaining them. A recording keeps a rolling window on the world's clock. Expired, foreign and discarded receipts throw `MotionError`. Dispose the recording to release it. Explicit checkpoints work independently, even with recording off.
 - **System authors.** Preserve physical identity, accepted relationships, pending work, fractional time and randomness across solver replacement. P05d must compare the next steps after restore with uninterrupted motion, and the outcome of selective Undo with a run that never received the omitted edit.
 
+### Continuing a physical system after restore
+
+Use the grip in [grip.ts](../../packages/motion/src/grip.ts) as a worked example. Each owner contributes to the same [Dynamics snapshot](../../packages/motion/src/dynamics.ts).
+
+1. **Capture what determines the next step.** A pull saves its identity, anchors and joint handle. Rapier saves the joint itself. A moving pin keeps its goal and remaining travel. Contacts keep observations awaiting paint. Retain clock fractions, accepted choices and any evolving random state with their owners.
+2. **Reconnect in the new solver.** Resolve native handles there. Derive geometry and scratch data from the saved material. A key and its original admission identify a sheet, and a cut interval identifies a piece within it. Replay preserves the admission of new material and checks each operation against its original targets.
+3. **Keep the live host in charge.** Only the same hand can resume its pull. A camera follows the grip identity into the new solver. Motion publishes the result against current actions without replaying application callbacks. Each discarded solver releases its own joints, event queue and native world.
+
+Compare the next pull, collision or wake against uninterrupted motion. A matching first image alone would miss a lost spring or an unpaid contact impulse.
+
 ## Independent lifetimes
 
 ```ts

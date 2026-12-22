@@ -2,7 +2,7 @@ import { MotionError } from "../../packages/motion/src/contract";
 import { Dynamics } from "../../packages/motion/src/dynamics";
 import { rectangle, type Bounds, type MaterialFit, type Retired } from "../../packages/motion/src/geometry";
 import { ready } from "../../packages/motion/src/ready";
-import { follow, grab, material, type Rule } from "../../packages/motion/src/rules";
+import { follow, free, grab, material, type Rule } from "../../packages/motion/src/rules";
 import { fixedSettings as resolve } from "../helpers/motion";
 import { atTestEnd } from "../helpers/test-end";
 
@@ -89,6 +89,65 @@ test("the hit side of a shared cut turns under an equal pull through a reflow, t
   expect(world.sample(25).observation.pieces[0]).toEqual(flying);
   expect(world.sample(50).observation.pieces[0]!.velocity[1]).toBeLessThan(0);
   expect(centre.valid).toBe(true);
+});
+
+test("a loaded grip continues on its own cut after restoration and releases into free flight", () => {
+  const world = mounted(free("job"), permission, material("job", { density: 1, cuts: [0.5] }));
+  const hand = world.pick("job", 0.5, 0.875, 0.5)!;
+  const press = world.pick("job", 0.5, 0.75, 0.5)!;
+  hand.move(0, [0.07, 0.05]);
+  world.elapse(11);
+  expect(world.heldGrips()).toEqual(new Set([hand.id]));
+  const restored = world.capture().open(5011);
+  atTestEnd("the restored grip", () => restored.dispose());
+  expect(restored.grip("job", 0.5, press.id)).toBeUndefined();
+  expect(restored.grip("job", 0, hand.id)).toBeUndefined();
+  const continued = restored.grip("job", 0.5, hand.id)!;
+  expect(continued.id).toBe(hand.id);
+  expect(continued.move(5012, [0.07, 0.05])).toBe(false);
+  const pulling = restored.sample(5017).observation;
+  expect(pulling).toEqual(world.sample(17).observation);
+  expect(pulling.pieces[1]!.spin).toBeGreaterThan(1);
+
+  hand.move(19, [0.04, -0.01]);
+  continued.move(5019, [0.04, -0.01]);
+  world.fit(22, fit(-10, 100));
+  restored.fit(5022, fit(-10, 100));
+  expect(restored.sample(5030).observation).toEqual(world.sample(30).observation);
+  hand.release(31);
+  expect(restored.heldGrips()).toEqual(new Set([hand.id]));
+  expect(continued.release(5031)).toBe(true);
+  expect(restored.heldGrips().size).toBe(0);
+  expect(restored.grip("job", 0.5, hand.id)).toBeUndefined();
+
+  // [LAW:behavior-not-structure] A leftover joint would change horizontal
+  // speed or spin, or supply acceleration beyond gravity.
+  const released = restored.sample(5031).observation;
+  const flight = restored.sample(5075).observation;
+  expect(flight).toEqual(world.sample(75).observation);
+  const dt = flight.simulatedSeconds - released.simulatedSeconds;
+  const start = released.pieces[1]!, end = flight.pieces[1]!;
+  expect(end.velocity[0]).toBeCloseTo(start.velocity[0], 6);
+  expect(end.velocity[1]).toBeCloseTo(start.velocity[1] + 9.81 * dt, 5);
+  expect(end.spin).toBeCloseTo(start.spin, 5);
+});
+
+test("reclaim keeps the material, while the same key admitted at expiry gets a new lifetime", () => {
+  const world = mounted(drive, permission);
+  const original = world.identity("job");
+  expect(original).toBeDefined();
+  world.fit(5, { kind: "refit", members: new Map([["job", { status: "clipped" }]]) });
+  world.fit(10, { kind: "refit", members: new Map() });
+  const restored = world.capture().open();
+  atTestEnd("the coasting material", () => restored.dispose());
+  expect(restored.identity("job")).toBe(original);
+  const admission = Symbol("next fit");
+  world.fit(189, fit(60), admission);
+  restored.fit(190, fit(60), admission);
+  expect(world.identity("job")).toBe(original);
+  expect(restored.identity("job")).toBe(admission);
+  restored.fit(191, { ...fit(60), kind: "replace" });
+  expect(restored.identity("job")).not.toBe(admission);
 });
 
 test("a resize carries the normalized hit, response per unit mass and both momenta", () => {

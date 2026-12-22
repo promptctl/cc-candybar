@@ -13,6 +13,7 @@ import {
 import { refit, type MaterialFit } from "./geometry.js";
 import type { Roster, groups } from "./groups.js";
 import type { Sheet } from "./layout.js";
+import { target } from "./rules.js";
 import type { ControlPoint, Impulse } from "./values.js";
 
 type Solver<K> = Dynamics<K, Sheet>;
@@ -40,10 +41,19 @@ type Input<K> =
       impulse: Impulse;
       skipped: readonly K[];
     };
+interface Accepted<K> {
+  readonly kind: "input";
+  readonly now: number;
+  readonly id: Edit;
+  readonly input: Input<K>;
+  readonly enabled: boolean;
+  readonly targets: ReadonlyMap<K, symbol | undefined>;
+}
+
 type Event<K> =
   | { kind: "sample"; now: number }
-  | { kind: "refit"; now: number; layout: Layout<K> }
-  | { kind: "input"; now: number; id: Edit; input: Input<K>; enabled: boolean };
+  | { kind: "refit"; now: number; layout: Layout<K>; admission: symbol }
+  | Accepted<K>;
 
 interface Entry<K> {
   readonly before: State<K>;
@@ -100,6 +110,28 @@ export function history<K extends string>(
     log.entries.at(-1)?.events.push(event);
   }
 
+  // [LAW:one-source-of-truth] A key locates a placement. Its admission
+  // distinguishes a reclaimed sheet from new matter at that placement.
+  function accepted(
+    now: number,
+    input: Input<K>,
+    id = identify(),
+  ): Accepted<K> {
+    const targets = new Map<K, symbol | undefined>();
+    const remember = (key: K) => targets.set(key, host.live().identity(key));
+    if (input.kind === "push") {
+      for (const key of input.keys) remember(key);
+    } else {
+      for (const hit of input.edit.strikes) remember(hit.key);
+      for (const change of input.edit.changes) {
+        const previous = rules.current().installed.get(change.installation)!;
+        for (const rule of previous) remember(target(rule));
+        for (const rule of change.rules) remember(target(rule));
+      }
+    }
+    return { kind: "input", now, id, input, enabled: true, targets };
+  }
+
   function apply(
     physical: Solver<K>,
     base: Roster<K>,
@@ -136,19 +168,32 @@ export function history<K extends string>(
 
   function attempt(
     before: State<K>,
-    run: (physical: Solver<K>, base: Roster<K>) => Roster<K>,
+    run: (
+      physical: Solver<K>,
+      base: Roster<K>,
+    ) => {
+      rules: Roster<K>;
+      accept: Stop;
+    },
     rebase?: number,
   ) {
     const physical = before.physics.open(rebase);
     let next;
     try {
       next = run(physical, before.rules);
+      // A spring belongs to a particular live hand. Restoring a previous
+      // pull after release would create a force nobody could let go of.
+      const held = host.live().heldGrips();
+      for (const id of physical.heldGrips())
+        if (!held.has(id))
+          throw new MotionError("A saved grip has been released");
     } catch (error) {
       physical.dispose();
       if (error instanceof MotionError) throw error;
       throw failure("Cannot apply physical edit", error);
     }
-    host.publish(physical, next);
+    next.accept();
+    host.publish(physical, next.rules);
   }
 
   function replay(entries: Array<Entry<K>>, selected: Edit, enabled: boolean) {
@@ -168,14 +213,21 @@ export function history<K extends string>(
         const next = events.map((event) => {
           if (event.kind === "sample") physical.sample(event.now);
           else if (event.kind === "refit")
-            physical.fit(event.now, event.layout);
+            physical.fit(event.now, event.layout, event.admission);
           else {
             if (event.id === selected) {
               if (event.enabled === enabled)
                 throw new MotionError("Edit already in that state");
               event = { ...event, enabled };
             }
-            if (event.enabled)
+            if (event.enabled) {
+              for (const [key, identity] of event.targets)
+                if (physical.identity(key) !== identity)
+                  throw new HistoryConflict(
+                    event.id,
+                    key,
+                    new MotionError("Material lifetime changed"),
+                  );
               current = apply(
                 physical,
                 current,
@@ -183,13 +235,18 @@ export function history<K extends string>(
                 event.input,
                 event.id,
               );
+            }
           }
           return event;
         });
         return { before, at, events: next };
       });
-      entries.splice(index, branch.length, ...rebuilt);
-      return current;
+      return {
+        rules: current,
+        accept() {
+          entries.splice(index, branch.length, ...rebuilt);
+        },
+      };
     });
   }
 
@@ -254,15 +311,18 @@ export function history<K extends string>(
         };
         attempt(before, (physical, base) => {
           const next = apply(physical, base, now, input);
-          if (log) {
-            expire(now);
-            log.entries.push({
-              before,
-              at: now,
-              events: [{ kind: "input", now, id, input, enabled: true }],
-            });
-          }
-          return next;
+          return {
+            rules: next,
+            accept() {
+              if (!log) return;
+              expire(now);
+              log.entries.push({
+                before,
+                at: now,
+                events: [accepted(now, input, id)],
+              });
+            },
+          };
         });
       });
       return id;
@@ -303,8 +363,7 @@ export function history<K extends string>(
           state,
           (physical, base) => {
             physical.fit(now, { kind: "refit", members: current.members });
-            reset();
-            return base;
+            return { rules: base, accept: reset };
           },
           now,
         ),
@@ -318,12 +377,17 @@ export function history<K extends string>(
     sample(now: number) {
       if (log) append({ kind: "sample", now });
     },
-    fit(now: number, layout: Layout<K> | { kind: "retired" }) {
+    fit(
+      now: number,
+      layout: Layout<K> | { kind: "retired" },
+      admission: symbol,
+    ) {
       if (layout.kind !== "refit") reset();
       else if (log)
         append({
           kind: "refit",
           now,
+          admission,
           layout: { kind: "refit", members: layout.members },
         });
     },
@@ -333,27 +397,16 @@ export function history<K extends string>(
       impulse: Impulse,
       skipped: readonly K[],
     ) {
-      if (log)
-        append({
-          kind: "input",
-          now,
-          id: identify(),
-          enabled: true,
-          input: { kind: "push", keys, impulse, skipped },
-        });
+      if (log) append(accepted(now, { kind: "push", keys, impulse, skipped }));
     },
     direct(now: number, key: K, at: ControlPoint, impulse: Impulse) {
       if (log)
-        append({
-          kind: "input",
-          now,
-          id: identify(),
-          enabled: true,
-          input: {
+        append(
+          accepted(now, {
             kind: "edit",
             edit: { changes: [], strikes: [{ key, point: at, impulse }] },
-          },
-        });
+          }),
+        );
     },
     dispose() {
       reset();

@@ -8,15 +8,24 @@ import {
 import { MotionError, type Vec } from "./contract.js";
 
 export interface Grip {
+  readonly id: symbol;
   readonly valid: boolean;
   move(now: number, target: Vec): boolean;
   release(now: number): boolean;
 }
 
-interface Point {
+interface Anchor {
   readonly uv: Vec;
   local: Vec;
+}
+
+interface Point extends Anchor {
   joint?: ImpulseJoint;
+}
+
+export interface SavedGrip extends Readonly<Anchor> {
+  readonly id: symbol;
+  readonly handle: number;
 }
 
 const frequency = 80; // rad/s
@@ -25,16 +34,39 @@ const damping = 2 * 0.7 * frequency;
 // [LAW:decomposition] Each portion owns its material points across cameras.
 // A press reserves a point without touching the solver until the first pull.
 export class Grips {
-  private readonly points = new Set<Point>();
+  private readonly points = new Map<symbol, Point>();
 
   constructor(
     private readonly solver: World,
     private readonly body: RigidBody,
     private readonly origin: RigidBody,
-  ) {}
+    saved?: readonly SavedGrip[],
+  ) {
+    if (saved)
+      for (const { id, uv, local, handle } of saved)
+        this.points.set(id, {
+          uv,
+          local,
+          joint: solver.getImpulseJoint(handle),
+        });
+  }
+
+  // [LAW:effects-at-boundaries] A press belongs to its live pointer. Only
+  // after it applies a load does the world have a joint to reconnect.
+  capture(): SavedGrip[] | undefined {
+    if (!this.points.size) return;
+    const saved: SavedGrip[] = [];
+    for (const [id, { joint, uv, local }] of this.points)
+      if (joint) saved.push({ id, uv, local, handle: joint.handle });
+    return saved;
+  }
+
+  collectHeld(ids: Set<symbol>) {
+    for (const [id, point] of this.points) if (point.joint) ids.add(id);
+  }
 
   get held() {
-    for (const point of this.points) if (point.joint) return true;
+    for (const point of this.points.values()) if (point.joint) return true;
     return false;
   }
 
@@ -49,7 +81,7 @@ export class Grips {
     for (const {
       joint,
       local: [x, y],
-    } of this.points) {
+    } of this.points.values()) {
       if (!joint) continue;
       const origin = body.translation(),
         angle = body.rotation();
@@ -102,17 +134,32 @@ export class Grips {
   }
 
   pick(uv: Vec, local: Vec, change: (now: number) => void): Grip {
-    const { points, body } = this;
+    const id = Symbol("grip");
     const point: Point = { uv, local };
-    points.add(point);
+    this.points.set(id, point);
+    return this.handle(id, point, change);
+  }
+
+  get(id: symbol, change: (now: number) => void): Grip | undefined {
+    const point = this.points.get(id);
+    return point && this.handle(id, point, change);
+  }
+
+  private handle(
+    id: symbol,
+    point: Point,
+    change: (now: number) => void,
+  ): Grip {
+    const { points, body } = this;
     // [LAW:no-ambient-temporal-coupling] A late event names only its own
     // point, even if the same material has since been reclaimed and picked.
     return {
+      id,
       get valid() {
-        return points.has(point);
+        return points.has(id);
       },
       move: (now, [x, y]) => {
-        if (!points.has(point)) return false;
+        if (!points.has(id)) return false;
         const target = { x: Math.fround(x), y: Math.fround(y) };
         if (!Number.isFinite(target.x) || !Number.isFinite(target.y))
           throw new MotionError("Expected a finite grip target");
@@ -125,15 +172,15 @@ export class Grips {
         return true;
       },
       release: (now) => {
-        if (!points.has(point)) return false;
+        if (!points.has(id)) return false;
         if (point.joint) change(now);
-        return this.remove(point);
+        return this.remove(id, point);
       },
     };
   }
 
-  private remove(point: Point) {
-    this.points.delete(point);
+  private remove(id: symbol, point: Point) {
+    this.points.delete(id);
     if (!point.joint) return false;
     this.solver.removeImpulseJoint(point.joint, false);
     // Rapier's deferred joint wake would leave the frame scheduler idle.
@@ -142,14 +189,14 @@ export class Grips {
   }
 
   clear() {
-    for (const point of this.points) this.remove(point);
+    for (const [id, point] of this.points) this.remove(id, point);
   }
 
   refit(anchor: (uv: Vec) => Vec | undefined) {
-    for (const point of this.points) {
+    for (const [id, point] of this.points) {
       const local = anchor(point.uv);
       if (!local) {
-        this.remove(point);
+        this.remove(id, point);
         continue;
       }
       point.local = local;
