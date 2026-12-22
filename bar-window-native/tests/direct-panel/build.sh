@@ -12,4 +12,5 @@ for source in "$native_dir"/*.swift; do
     esac
     set -- "$@" "$source"
 done
-exec swiftc -target "$(uname -m)-apple-macos12.0" -D DIRECT_PANEL_TEST -o "$output" "$@" "$fixture_dir"/*.swift
+swiftc -target "$(uname -m)-apple-macos12.0" -D DIRECT_PANEL_TEST -o "$output" "$@" "$fixture_dir"/*.swift
+codesign --force --sign - --entitlements "$native_dir/renderer.entitlements" "$output"

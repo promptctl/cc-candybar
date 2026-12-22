@@ -38,7 +38,6 @@ export type PanelPresence = RecordOf<"PanelState">["state"];
 export type PageCommand = Tagged<
   | "frame"
   | "metrics"
-  | "rendererLine"
   | "attachPanel"
   | "detachPanel"
   | "panelMetrics"

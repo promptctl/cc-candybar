@@ -8,8 +8,8 @@ import type { WindowPreview } from "../render/animations.js";
 // [LAW:one-source-of-truth] The window can deliver every button chord and hover.
 export const WINDOW_GESTURES: Pointer["gestures"] = [...ALL_GESTURES, HOVER];
 
-// This is the browser-visible API of the closed renderer asset. The page
-// supplies clock and IO, and borrows rows derived from its owner's live heap.
+// The helper supplies clock and IO to the portable renderer. Panels borrow
+// rows derived from the same live state as the terminal's answers.
 export interface WindowEnginePorts {
   monotonic(): number;
   warn(message: string): void;

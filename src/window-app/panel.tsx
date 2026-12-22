@@ -87,7 +87,6 @@ window.receiveWindow = (value) => {
     [
       "frame",
       "metrics",
-      "rendererLine",
       "attachPanel",
       "detachPanel",
       "panelPointer",

@@ -1,27 +1,7 @@
-// Only the engine is supplied by the fixture. The production page measures
-// and retires each unplaced attachment and carries each opaque line.
+// The production panel page measures and retires each unplaced attachment.
 /** @type {Map<string, () => void>} */
 const reportFor = new Map();
-/** @type {() => void} */
-let finishCall;
-/** @type {(line: string) => void} */
-const send = window.bindRenderer({
-  line(text) {
-    if (text === "burst" || text.startsWith("report ")) {
-      const link = window.webkit.messageHandlers.toPanels;
-      if (!link) throw new Error("Socket delivered to the panel process");
-      void link.postMessage(text);
-    }
-    send(text);
-    // [LAW:behavior-not-structure] WebKit can hold a call's completion
-    // after its reply reaches the host. Only the next line releases it.
-    if (text === "hold completion")
-      return new Promise((resolve) => {
-        finishCall = () => resolve(undefined);
-      });
-    if (text === "release completion") finishCall();
-    return undefined;
-  },
+window.bindRenderer({
   measure(source, tell) {
     tell({ ...source, kind: "contentHeight", rows: 1 });
     const report = () => tell({ ...source, kind: "contentHeight", rows: 2 });

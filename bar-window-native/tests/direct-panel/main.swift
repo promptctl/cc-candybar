@@ -6,7 +6,6 @@ private final class Driver: NSObject, WKUIDelegate {
     let folder: URL
     let peer: RendererPeer
     private var responseID: String?
-    private var releasePaint: ((Bool) -> Void)?
 
     init(_ folder: URL, peer: RendererPeer) {
         self.folder = folder
@@ -14,10 +13,6 @@ private final class Driver: NSObject, WKUIDelegate {
     }
 
     func poll() {
-        if let release = releasePaint, FileManager.default.fileExists(atPath: folder.appendingPathComponent("release-paint").path) {
-            releasePaint = nil
-            release(true)
-        }
         let request = folder.appendingPathComponent("probe.json")
         guard responseID == nil, let bytes = try? Data(contentsOf: request) else { return }
         do {
@@ -52,14 +47,21 @@ private final class Driver: NSObject, WKUIDelegate {
         }
     }
 
-    // [LAW:no-ambient-temporal-coupling] WebKit waits synchronously for this
-    // delegate's answer. No dialog is presented. The renderer must answer
-    // the changed request before the test releases the child.
+    // [LAW:behavior-not-structure] Hold both the child and AppKit itself.
+    // The client releases the UI only after its changed terminal poll returns.
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
         do {
             try Data().write(to: folder.appendingPathComponent("paint-started"), options: .atomic)
-            releasePaint = completionHandler
+            let release = folder.appendingPathComponent("release-paint")
+            let limit = ProcessInfo.processInfo.systemUptime + 10
+            while !FileManager.default.fileExists(atPath: release.path) {
+                guard ProcessInfo.processInfo.systemUptime < limit else {
+                    throw LocationFailure("No terminal answer while the UI was held")
+                }
+                Thread.sleep(forTimeInterval: 0.005)
+            }
+            completionHandler(true)
         } catch {
             fputs("Paint signal: " + error.localizedDescription + "\n", stderr)
             exit(EXIT_FAILURE)
@@ -103,27 +105,22 @@ app.setActivationPolicy(.accessory)
 do {
     let peer = try RendererPeer(page: page, path: args[3], generation: args[4], observe: noTerminal)
     if #available(macOS 14.0, *) {
-        // [LAW:behavior-not-structure] Check the effective policies on the detached views.
-        guard peer.directPanelTestRenderer.configuration.preferences.inactiveSchedulingPolicy == .none else {
-            throw LocationFailure("Detached statusline renderer can be throttled or suspended")
-        }
         guard peer.directPanelTestOpener.configuration.preferences.inactiveSchedulingPolicy ==
                 WKWebViewConfiguration().preferences.inactiveSchedulingPolicy else {
             throw LocationFailure("Panel opener lost WebKit's default scheduling policy")
         }
     }
     let folder = page.deletingLastPathComponent()
-    // [LAW:nothing-unseen] The two pages run in unrelated WebContent processes.
-    // A cost measurement (scripts/bench/webkit-terminal) asks for each one's
-    // pid, so it charges the page that did the work.
+    // [LAW:nothing-unseen] Charge the opener's WebContent process separately.
+    // Terminal work already counts toward the helper's CPU time.
     if FileManager.default.fileExists(atPath: folder.appendingPathComponent("processes.wanted").path) {
         _ = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { timer in
             func pid(_ view: WKWebView) -> Int32 { (view.value(forKey: "_webProcessIdentifier") as? NSNumber)?.int32Value ?? 0 }
-            let opener = pid(peer.directPanelTestOpener), renderer = pid(peer.directPanelTestRenderer)
-            guard opener > 0, renderer > 0 else { return }
+            let opener = pid(peer.directPanelTestOpener)
+            guard opener > 0 else { return }
             timer.invalidate()
             do {
-                let bytes = try JSONSerialization.data(withJSONObject: ["opener": opener, "renderer": renderer])
+                let bytes = try JSONSerialization.data(withJSONObject: ["opener": opener])
                 try bytes.write(to: folder.appendingPathComponent("processes.json"), options: .atomic)
             } catch { fputs("direct panel fixture: " + error.localizedDescription + "\n", stderr); exit(1) }
         }

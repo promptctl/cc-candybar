@@ -28,7 +28,6 @@ export interface RendererPage {
     previousRows: number,
   ): AttachedView;
 }
-export type PageOwner = RendererPage | { line(text: string): void };
 
 interface Attachment {
   source: Attach;
@@ -47,22 +46,15 @@ interface Attachment {
 // keeps the cell size and press sequence, never a hidden DOM or its handlers.
 export class RendererBridge {
   private renderer?: RendererPage;
-  private line?: (text: string) => void;
   private readonly panels = new Map<string, Attachment>();
 
   get bound(): boolean {
-    return this.renderer !== undefined || this.line !== undefined;
+    return this.renderer !== undefined;
   }
 
-  bind(renderer: PageOwner): (line: string) => void {
+  bind(renderer: RendererPage): void {
     if (this.bound) throw new Error("This page already owns a renderer");
-    if ("line" in renderer) this.line = renderer.line;
-    if ("attach" in renderer) this.renderer = renderer;
-    return (line) =>
-      window.webkit.messageHandlers.renderer.postMessage({
-        kind: "rendererLine",
-        line,
-      });
+    this.renderer = renderer;
   }
 
   private measure(panel: Attachment): void {
@@ -126,10 +118,6 @@ export class RendererBridge {
   receive(
     message: Exclude<PageCommand, { kind: "frame" | "metrics" }>,
   ): void | Promise<void> {
-    if (message.kind === "rendererLine") {
-      if (!this.line) throw new Error("This page cannot receive host lines");
-      return this.line(message.line);
-    }
     if (!this.renderer) throw new Error("This page cannot open panels");
     const panel = this.panels.get(message.attachment);
     if (message.kind === "attachPanel") {

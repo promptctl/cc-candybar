@@ -26,7 +26,7 @@ interface Change {
 }
 type Link = (text: string) => Promise<string>;
 
-// [LAW:locality-or-seam] Private to two pages loaded from the same bundle.
+// [LAW:locality-or-seam] Private to the renderer and its panel bundle.
 // A symbol is lost over JSON, and an indefinite hold crosses as null.
 type Run = PanelPaint["rows"][number]["runs"][number];
 interface Picture {
@@ -195,7 +195,7 @@ type Listener = (leaving?: SwitchAnimation) => void;
 
 // [LAW:one-source-of-truth] Who on the opener page listens to each session.
 // Every change of the set is declared whole. The helper relays one page's
-// messages in order, so a listener's declaration reaches the renderer page
+// messages in order, so a listener's declaration reaches the renderer thread
 // before its first read does.
 export function listeners(declare: (sessions: string[]) => void) {
   const table = new Map<string, Set<{ change: Listener }>>();

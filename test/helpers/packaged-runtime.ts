@@ -19,6 +19,7 @@ export function packagedRuntime(root: string, version = "fixture"): void {
     "panel.css",
     "panel.js",
     "renderer.js",
+    "terminal-engine.js",
     "rich-powerline.woff2",
     "FONT-LICENSE",
   ])

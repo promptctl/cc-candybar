@@ -4,6 +4,34 @@ The native client gives a poll 150 ms, including connection and any retry
 with the session environment. A useful answer must arrive in time and carry
 the current statusline. A quick error leaves the user without a working bar.
 
+## Keeping terminal replies independent of the display
+
+On December 22, a live WebKit call took 422 ms for a renderer turn measured
+at 0 ms. The host waits for one answer before sending the next turn, so
+even an acknowledgement for a previous frame can delay unrelated sessions.
+The Mac helper now runs the same renderer on a dedicated JavaScriptCore
+thread. The opener and panels still run in WebKit. Only their view requests
+and change notifications cross the UI queue.
+
+The direct-panel process test holds the panel and AppKit until both the
+visible and background sessions have received their changed text and links.
+This hold blocked delivery on `30042c5b1`. The native relay check also fills
+the control pipe while terminal traffic continues.
+
+In a [fixed replay](../scripts/bench/webkit-terminal/README.md) with 19
+sessions, one shown panel and a minute of warmup, each build answered 380
+polls in 20 seconds. All sessions produced the same distinct text and links.
+
+| Mac helper | Median | p95 | Maximum | Helper and WebContent CPU |
+| --- | ---: | ---: | ---: | ---: |
+| `30042c5b1` | 4.10 ms | 9.11 ms | 19.82 ms | 5.71 s |
+| Dedicated thread with JIT | 5.52 ms | 8.14 ms | 9.55 ms | 2.90 s |
+
+These are individual runs on an M4 Max. Collection activity varies between
+runs. The same helper without the JIT entitlement used 9.27 CPU-seconds,
+so the replay fixture and the release helper share the signing settings.
+Use the live miss log for infrequent stalls beyond this short window.
+
 ## What the first benchmark missed
 
 On December 21, 2026, the v1.305.2 development benchmark completed 1,500

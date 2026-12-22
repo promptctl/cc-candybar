@@ -187,14 +187,26 @@ import { eventually, testDir } from "../../helpers/test-end";
         "WebAssembly only",
       );
       await show(a);
-      // The hook change requires a fresh reply from the renderer. Hold
-      // the panel's event loop until that reply arrives.
-      const changed = await duringPaint(a, () => draw(a, "inside-paint"));
-      expect(textOf(changed)).toContain("inside-paint");
-      await draw(a);
       await owner(b, "panelWork.empty.add(marker); return true;");
       await draw(b);
       await measured(b, "empty");
+      // [LAW:behavior-not-structure] Hold both AppKit and the child until
+      // the visible and background sessions get fresh, actionable answers.
+      await duringPaint(a, () =>
+        Promise.all(
+          [a, b].map(async (sid) => {
+            const label = "inside-" + sid;
+            const frame = await draw(sid, label);
+            expect(textOf(frame)).toContain(label);
+            expect(linksOf(frame)).toContainEqual({
+              text: "choose",
+              url: expect.stringContaining("/direct~webkit/"),
+            });
+          }),
+        ),
+      );
+      await draw(a);
+      await draw(b);
       expect(await children()).toEqual([a]);
       // The first usable measurement must be possible without a child.
       await owner(

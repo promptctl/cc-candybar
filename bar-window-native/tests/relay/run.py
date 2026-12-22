@@ -41,10 +41,6 @@ def check_generation(listener, generation, page):
                 conn.sendall(line[split:] + b"\n\t{ }  \n")
                 assert stream.readline() == line + b"\n"
                 assert stream.readline() == b"\t{ }  \n"
-                conn.sendall(b"hold completion\n")
-                assert stream.readline() == b"hold completion\n"
-                conn.sendall(b"release completion\n")
-                assert stream.readline() == b"release completion\n"
                 for name in ("alpha", "beta"):
                     source = dict(generation=generation, attachment=name + "-1", session=name)
                     command(peer, "attachPanel", source)
@@ -87,7 +83,12 @@ def check_generation(listener, generation, page):
 with tempfile.TemporaryDirectory(dir="/tmp") as scratch, socket.socket(socket.AF_UNIX) as listener:
     assets = Path(scratch) / "page"
     shutil.copytree(staged, assets)
-    shutil.copyfile(Path(__file__).resolve().parents[3] / "scripts/bar-web/bench/relay.js", assets / "echo.js")
+    fixtures = Path(__file__).resolve().parents[3] / "scripts/bar-web/bench"
+    shutil.copyfile(fixtures / "relay.js", assets / "echo.js")
+    # Only the terminal engine is a fixture. Exercise the installed codecs
+    # and native transport with opaque records, including a leading BOM.
+    with (assets / "terminal-engine.js").open("a") as script:
+        script.write("\n;" + (fixtures / "relay-terminal.js").read_text())
     page = assets / "index.html"
     html = page.read_text()
     assert "</head>" in html

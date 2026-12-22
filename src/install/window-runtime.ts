@@ -11,6 +11,7 @@ const ASSETS = [
   "index.html",
   "panel.js",
   "renderer.js",
+  "terminal-engine.js",
   "panel.css",
   "rich-powerline.woff2",
   "FONT-LICENSE",

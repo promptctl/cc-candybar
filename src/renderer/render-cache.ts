@@ -1478,14 +1478,7 @@ export class RenderCache<
     undefined,
     { deep: false },
   );
-  // [LAW:one-source-of-truth] Whether the cache has closed, and the signal a
-  // wait over one of its views ends at: one fact, so a render waiting as the
-  // close drops its view ends then, not at its deadline.
-  private readonly lifetime = new AbortController();
-  readonly closing: AbortSignal = this.lifetime.signal;
-  private get closed(): boolean {
-    return this.closing.aborted;
-  }
+  private closed = false;
   // Every state the map serves or served, until reclaimed.
   private readonly stateReferences = observable.map<
     DslRenderState,
@@ -2309,7 +2302,7 @@ export class RenderCache<
   // as the process runs.
   close(): void {
     if (this.closed) return;
-    this.lifetime.abort(new Error("the render cache closed"));
+    this.closed = true;
     const entries = this.entries.size;
     for (const [key, entry] of this.entries) this.drop(key, entry, "close");
     runInAction(() => this.configDeliveries.clear());

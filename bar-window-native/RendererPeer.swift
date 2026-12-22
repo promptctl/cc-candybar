@@ -50,14 +50,13 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
     private let generation: String
     private let observe: ObserveTerminal
     private let web: WKWebView
-    private let turns: WKWebView
+    private var terminal: TerminalRenderer?
     private var opening: (panel: RelatedPanel, token: UUID)?
     private var waiting = [(panel: RelatedPanel, token: UUID, message: WindowWire, drawn: () -> Void)]()
     private var panels = [String: RelatedPanel]()
 #if DIRECT_PANEL_TEST
     // [LAW:effects-at-boundaries] Expose owned views only to the isolated native test helper.
     var directPanelTestOpener: WKWebView { web }
-    var directPanelTestRenderer: WKWebView { turns }
     var directPanelTestChildren: [(session: String, web: WKWebView)] {
         panels.values.compactMap { panel in panel.web.map { (panel.source.session, $0) } }
     }
@@ -78,10 +77,8 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
         }
     }
 #endif
-    private let writes = DispatchQueue(label: "cc-candybar.renderer-writes")
-    private var pendingWriteBytes = 0
     private let control = WindowControlOutput()
-    private var bound = Set<ObjectIdentifier>()
+    private var starting = false
     private var ending = false
 
     init(page: URL, path: String, generation: String, observe: @escaping ObserveTerminal = WindowObserver.observe) throws {
@@ -92,31 +89,17 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
         self.generation = generation
         self.page = page.standardizedFileURL
         socket = try rendererSocket(path)
-        // [LAW:effects-at-boundaries] Unrelated data stores give the two
-        // pages independent WebContent processes. Only the opener shares
-        // its event loop and heap with the panels it creates.
-        func owner(opensPanels: Bool) -> WKWebView {
-            let config = WKWebViewConfiguration()
-            config.websiteDataStore = .nonPersistent()
-            config.preferences.javaScriptCanOpenWindowsAutomatically = opensPanels
-            // [LAW:effects-at-boundaries] The socket owner still serves terminal polls
-            // with no panel attached. Preparing to suspend between replies blocks main.
-            if #available(macOS 14.0, *), !opensPanels {
-                config.preferences.inactiveSchedulingPolicy = .none
-            }
-            return WKWebView(frame: .zero, configuration: config)
-        }
-        web = owner(opensPanels: true)
-        turns = owner(opensPanels: false)
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.preferences.javaScriptCanOpenWindowsAutomatically = true
+        web = WKWebView(frame: .zero, configuration: config)
         super.init()
         web.uiDelegate = self
-        for view in [web, turns] {
-            let controller = view.configuration.userContentController
-            controller.add(self, name: "renderer")
-            controller.addScriptMessageHandler(self, contentWorld: .page, name: view === web ? "toRenderer" : "toPanels")
-            view.navigationDelegate = self
-            view.loadFileURL(self.page, allowingReadAccessTo: self.page.deletingLastPathComponent())
-        }
+        web.navigationDelegate = self
+        let controller = web.configuration.userContentController
+        controller.add(self, name: "renderer")
+        controller.addScriptMessageHandler(self, contentWorld: .page, name: "toRenderer")
+        web.loadFileURL(self.page, allowingReadAccessTo: self.page.deletingLastPathComponent())
     }
 
     private func fail(_ reason: String) {
@@ -131,8 +114,8 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         let blank = action.request.url?.absoluteString == "about:blank"
         let main = action.targetFrame?.isMainFrame == true
-        let owner = view === web || view === turns
-        let allowed = owner && main && !bound.contains(ObjectIdentifier(view)) && action.request.url?.standardizedFileURL == page
+        let owner = view === web
+        let allowed = owner && main && !starting && action.request.url?.standardizedFileURL == page
             || blank && (view === web && opening != nil && action.targetFrame == nil || !owner && main)
         decisionHandler(allowed ? .allow : .cancel)
     }
@@ -147,16 +130,6 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
         opening = nil
         DispatchQueue.main.async { self.openNext() }
         return child
-    }
-
-    // [LAW:effects-at-boundaries] A detached WebContent process can defer
-    // a socket completion by 100 ms. Associate the zero-sized owner with
-    // one window it serves, without giving it pixels, input or a window
-    // of its own. AppKit subviews do not share a WebKit document or VM.
-    private func followVisiblePanel() {
-        if panels.values.contains(where: { $0.ready && $0.web === turns.superview }) { return }
-        turns.removeFromSuperview()
-        panels.values.first(where: { $0.ready })?.web?.addSubview(turns)
     }
 
     private func observePanel(_ source: WindowAttachPanel) -> RelatedPanel {
@@ -194,10 +167,8 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
                 panel.placement.acceptsInput(true)
             }
             panel.ready = true
-            followVisiblePanel()
         case .obscured, .hidden, .unavailable:
             panel.leave()
-            followVisiblePanel()
             waiting.removeAll { $0.panel === panel }
             deliver(message(state == .covered ? .hidden : state), onError: { self.lost(source, $0) }) {}
         }
@@ -229,7 +200,7 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
     }
 
     private func failed(_ view: WKWebView, _ reason: String) {
-        if view === web || view === turns { fail(reason); return }
+        if view === web { fail(reason); return }
         guard let panel = panels.values.first(where: { $0.web === view }), !panel.failed else { return }
         lost(panel.source, reason)
     }
@@ -238,7 +209,6 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
             guard !panel.failed else { return }
             panel.failed = true
             panel.close()
-            followVisiblePanel()
         }
         control.send(.panelLost(WindowPanelLost(generation: generation, attachment: source.attachment, session: source.session, reason: reason)))
     }
@@ -247,29 +217,27 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
     func webViewWebContentProcessDidTerminate(_ view: WKWebView) { failed(view, "WebKit renderer content process ended") }
 
     func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
-        guard view === web || view === turns else { return }
+        guard view === web, !starting else { return }
+        starting = true
         view.evaluateJavaScript("window.rendererIsBound === true") { result, error in
             guard error == nil, result as? Bool == true else {
                 self.fail(error?.localizedDescription ?? "Window page has no renderer engine"); return
             }
-            // [LAW:no-ambient-temporal-coupling] No turn or attachment
-            // can send to the other owner before both have bound the link.
-            if self.bound.insert(ObjectIdentifier(view)).inserted && self.bound.count == 2 { self.serve() }
+            TerminalRenderer.start(folder: self.page.deletingLastPathComponent(), socket: self.socket,
+                                   notify: self.notify, failed: self.fail, ready: self.serve)
         }
     }
 
-    private func serve() {
+    private func serve(_ renderer: TerminalRenderer) {
+        // [LAW:no-ambient-temporal-coupling] Both ends of the view link are
+        // ready before the host can send a turn or attach a panel.
+        terminal = renderer
         control.send(.engineReady(WindowEngineReady(generation: generation)))
-        follow(socket.fileDescriptor) { bytes, done in
-            let line = String(decoding: bytes, as: UTF8.self)
-            guard line.utf8.elementsEqual(bytes) else { throw LocationFailure("Invalid UTF-8 renderer line") }
-            // [LAW:single-enforcer] The host mailbox waits for the page's
-            // reply. WebKit can defer the call's completion long after that
-            // reply, so use it only to report errors on this stream.
-            self.deliver(.rendererLine(WindowRendererLine(line: line))) {}
+        follow(socket.fileDescriptor, submit: renderer.submit) { bytes, done in
+            try renderer.receive(bytes)
             done()
         }
-        follow(STDIN_FILENO) { bytes, done in
+        follow(STDIN_FILENO, submit: { DispatchQueue.main.async(execute: $0) }) { bytes, done in
             let command = try JSONDecoder().decode(WindowWire.self, from: bytes)
             switch command {
             case let .attachPanel(source):
@@ -284,7 +252,6 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
                       panel.source.session == source.session else { done(); return }
                 self.panels.removeValue(forKey: source.attachment)
                 panel.leave()
-                self.followVisiblePanel()
                 self.waiting.removeAll { $0.panel === panel }
                 self.deliver(command, onError: { reason in
                     fputs("Retiring WebKit panel: " + reason + "\n", stderr)
@@ -316,9 +283,7 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
     }
 
     private func deliver(_ message: WindowWire, onError: ((String) -> Void)? = nil, _ done: @escaping () -> Void) {
-        let destination: WKWebView
-        if case .rendererLine = message { destination = turns } else { destination = web }
-        message.deliver(to: destination) { result in
+        message.deliver(to: web) { result in
             if case let .failure(error) = result {
                 let detail = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String
                 let reason = detail ?? error.localizedDescription
@@ -327,16 +292,16 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
             done()
         }
     }
-    // Each stream waits independently for its main-thread receiver. Panel
-    // commands can hold their reader until WebKit finishes the operation.
-    private func follow(_ fd: Int32, receive: @escaping (Data, @escaping () -> Void) throws -> Void) {
+    // Bound each reader to one outstanding line on its own receiver.
+    private func follow(_ fd: Int32, submit: @escaping (@escaping () -> Void) -> Void,
+                        receive: @escaping (Data, @escaping () -> Void) throws -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
             do {
                 try readWindowLines(fd) { bytes in
                     let consumed = DispatchSemaphore(value: 0)
-                    DispatchQueue.main.async {
+                    submit {
                         do { try receive(bytes) { consumed.signal() } }
-                        catch { self.fail(error.localizedDescription) }
+                        catch { DispatchQueue.main.async { self.fail(error.localizedDescription) } }
                     }
                     consumed.wait()
                 }
@@ -345,62 +310,33 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
         }
     }
 
-    // The two pages are from one build. Swift passes their private messages
-    // through unchanged. The socket never waits for a panel to consume one.
-    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
-                               replyHandler: @escaping (Any?, String?) -> Void) {
-        guard message.frameInfo.isMainFrame, message.webView === web || message.webView === turns,
-              let text = message.body as? String else { replyHandler(nil, "Expected an owner message"); return }
-        let destination = message.webView === turns ? web : turns
-        destination.callAsyncJavaScript("return window.receiveLink(text)", arguments: ["text": text], in: nil, in: .page) { result in
+    private func notify(_ text: String, done: @escaping () -> Void) {
+        web.callAsyncJavaScript("return window.receiveLink(text)", arguments: ["text": text], in: nil, in: .page) { result in
             switch result {
-            case .success(let value): replyHandler(value, nil)
+            case .success: done()
             case .failure(let error):
-                let reason = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription
-                replyHandler(nil, reason)
                 // A lost invalidation can strand a static picture forever.
-                if message.webView === self.turns { self.fail(reason) }
+                self.fail((error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription)
             }
         }
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard message.frameInfo.isMainFrame, message.webView === web, let renderer = terminal,
+              let text = message.body as? String else { replyHandler(nil, "Expected an owner message"); return }
+        renderer.query(text, reply: replyHandler)
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame else { return }
         do {
             let event = try WindowWire(object: message.body)
-            if message.webView === web || message.webView === turns, message.frameInfo.request.url?.standardizedFileURL == page {
-                if message.webView === web, case let .contentHeight(height) = event {
-                    guard let panel = current(height.generation, height.session, height.attachment), height.rows >= 0 else { return }
-                    panel.placement.contentPresented()
-                    control.send(event)
-                    return
-                }
-                guard message.webView === turns, case let .rendererLine(payload) = event else {
-                    let kind = (message.body as? [String: Any])?["kind"] as? String ?? "unknown"
-                    throw LocationFailure("Expected an outbound renderer line, received \(kind)")
-                }
-                let lineBytes = payload.line.utf8
-                guard !lineBytes.contains(10) else {
-                    throw LocationFailure("Outbound renderer line contains a raw LF (\(lineBytes.count) bytes)")
-                }
-                guard lineBytes.count <= windowLineLimit else {
-                    throw LocationFailure("Outbound renderer line exceeds 16 MiB (\(lineBytes.count) bytes)")
-                }
-                var bytes = Data(payload.line.utf8)
-                bytes.append(10)
-                let outbound = bytes
-                // A peer that stops reading cannot retain unlimited output.
-                guard pendingWriteBytes + outbound.count <= 2 * (windowLineLimit + 1) else {
-                    throw LocationFailure("Renderer socket output backlog exceeded 32 MiB")
-                }
-                pendingWriteBytes += outbound.count
-                writes.async {
-                    do {
-                        try self.socket.write(contentsOf: outbound)
-                        DispatchQueue.main.async { self.pendingWriteBytes -= outbound.count }
-                    }
-                    catch { DispatchQueue.main.async { self.fail(error.localizedDescription) } }
-                }
+            if message.webView === web, message.frameInfo.request.url?.standardizedFileURL == page {
+                guard case let .contentHeight(height) = event else { throw LocationFailure("Unexpected event from panel opener") }
+                guard let panel = current(height.generation, height.session, height.attachment), height.rows >= 0 else { return }
+                panel.placement.contentPresented()
+                control.send(event)
             } else if let view = message.webView, let panel = panels.values.first(where: { !$0.failed && $0.web === view }) {
                 let source = panel.source
                 switch event {
