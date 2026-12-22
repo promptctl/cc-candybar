@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fbf9f3">
   <link rel="icon" href="../icon.svg">
   <link rel="preload" as="font" href="../space-grotesk.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../style.css?v=8c1442871faa">
+  <link rel="stylesheet" href="../style.css?v=7aea3d33b9c3">
 <title>WebKit statusline latency · cc-candybar</title>
     <link rel="stylesheet" href="../article.css">
     <script type="module" src="../reader.js"></script>
@@ -29,12 +29,54 @@
 <main class="wrap reading" id="article">
     <aside>
       <nav class="chapters" aria-label="Documentation"><span class="eyebrow">Documentation</span><a href="./index.html">Using Candybar</a><a href="./live-sessions.html">Live sessions</a><a href="./segment-authoring.html">Segments &amp; plugins</a><a href="./interaction-authoring.html">Clicks &amp; menus</a><a href="./feeder-authoring.html">Agent integrations</a><a href="./harmony.html">Color &amp; motion</a><a href="../shatter.html">Shatter study →</a></nav>
-      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#what-the-first-benchmark-missed">What the first benchmark missed</a><a href="#why-the-median-fell-to-2-ms">Why the median fell to 2 ms</a><a href="#isolating-the-delay">Isolating the delay</a><a href="#where-the-next-turn-waited">Where the next turn waited</a><a href="#when-polls-arrive-together">When polls arrive together</a><a href="#placement-on-the-shared-observer">Placement on the shared observer</a><a href="#first-poll-in-a-git-checkout-inside-tmux">First poll in a Git checkout inside tmux</a><a href="#foreground-checks-under-sustained-load">Foreground checks under sustained load</a><a href="#terminal-observations-on-the-webkit-main-queue">Terminal observations on the WebKit main queue</a><a href="#suspension-between-socket-replies">Suspension between socket replies</a><a href="#how-to-check-a-live-interval">How to check a live interval</a></nav>
+      <nav class="toc" aria-label="On this page"><span class="eyebrow">On this page</span><a href="#keeping-terminal-replies-independent-of-the-display">Keeping terminal replies independent of the display</a><a href="#what-the-first-benchmark-missed">What the first benchmark missed</a><a href="#why-the-median-fell-to-2-ms">Why the median fell to 2 ms</a><a href="#isolating-the-delay">Isolating the delay</a><a href="#where-the-next-turn-waited">Where the next turn waited</a><a href="#when-polls-arrive-together">When polls arrive together</a><a href="#placement-on-the-shared-observer">Placement on the shared observer</a><a href="#first-poll-in-a-git-checkout-inside-tmux">First poll in a Git checkout inside tmux</a><a href="#foreground-checks-under-sustained-load">Foreground checks under sustained load</a><a href="#terminal-observations-on-the-webkit-main-queue">Terminal observations on the WebKit main queue</a><a href="#suspension-between-socket-replies">Suspension between socket replies</a><a href="#how-to-check-a-live-interval">How to check a live interval</a></nav>
     </aside>
     <article><div class="trail"><span class="eyebrow">Reference / Project</span></div>
     <h1 id="webkit-statusline-latency">WebKit statusline latency</h1><p>The native client gives a poll 150 ms, including connection and any retry
 with the session environment. A useful answer must arrive in time and carry
 the current statusline. A quick error leaves the user without a working bar.</p>
+<h2 id="keeping-terminal-replies-independent-of-the-display"><a href="#keeping-terminal-replies-independent-of-the-display">Keeping terminal replies independent of the display</a></h2><p>On December 22, a live WebKit call took 422 ms for a renderer turn measured
+at 0 ms. The host waits for one answer before sending the next turn, so
+even an acknowledgement for a previous frame can delay unrelated sessions.
+The Mac helper now runs the same renderer on a dedicated JavaScriptCore
+thread. The opener and panels still run in WebKit. Only their view requests
+and change notifications cross the UI queue.</p>
+<p>The direct-panel process test holds the panel and AppKit until both the
+visible and background sessions have received their changed text and links.
+This hold blocked delivery on <code>30042c5b1</code>. The native relay check also fills
+the control pipe while terminal traffic continues.</p>
+<p>In a fixed replay (<code>scripts/bench/webkit-terminal/</code>) with 19
+sessions, one shown panel and a minute of warmup, each build answered 380
+polls in 20 seconds. All sessions produced the same distinct text and links.</p>
+<div class="scroll-table" tabindex="0"><table>
+<thead>
+<tr>
+<th>Mac helper</th>
+<th align="right">Median</th>
+<th align="right">p95</th>
+<th align="right">Maximum</th>
+<th align="right">Helper and WebContent CPU</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>30042c5b1</code></td>
+<td align="right">4.10 ms</td>
+<td align="right">9.11 ms</td>
+<td align="right">19.82 ms</td>
+<td align="right">5.71 s</td>
+</tr>
+<tr>
+<td>Dedicated thread with JIT</td>
+<td align="right">5.52 ms</td>
+<td align="right">8.14 ms</td>
+<td align="right">9.55 ms</td>
+<td align="right">2.90 s</td>
+</tr>
+</tbody></table>
+</div><p>These are individual runs on an M4 Max. Collection activity varies between
+runs. The same helper without the JIT entitlement used 9.27 CPU-seconds,
+so the replay fixture and the release helper share the signing settings.
+Use the live miss log for infrequent stalls beyond this short window.</p>
 <h2 id="what-the-first-benchmark-missed"><a href="#what-the-first-benchmark-missed">What the first benchmark missed</a></h2><p>On December 21, 2026, the v1.305.2 development benchmark completed 1,500
 warmed polls in a minute, with a maximum of 21.26 ms. It staggered 25
 sessions over each second, reused their hook data and animated one panel.

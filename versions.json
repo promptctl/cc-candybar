@@ -2,59 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1250",
-      "ref": "refs/pull/1250/merge",
-      "sha": "755ca4921fdaa58e743fe33c1f4bedda35927411",
-      "timestamp": "2026-12-22T19:39:54.663Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "7aea3d33b9c3cdac8dfcd63b67440ca2181637b9",
+      "timestamp": "2026-12-22T19:46:45.041Z",
       "commits": [
         {
-          "sha": "755ca4921fdaa58e743fe33c1f4bedda35927411",
+          "sha": "7aea3d33b9c3cdac8dfcd63b67440ca2181637b9",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T12:38:12-07:00",
-          "message": "Merge c599307b4a03f2d36e096fbd272cda6a970d5d79 into 8c1442871faa574ba0424a9f3f3dd0cb03856999\n"
-        },
-        {
-          "sha": "c599307b4a03f2d36e096fbd272cda6a970d5d79",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T12:38:01-07:00",
-          "message": "ci: allow the Intel runner to finish the cold universal build\n\nThe checks and process reader took 4m30s before the final universal compile began. Allow headroom for both slices, attestation and artifact upload.\n"
-        },
-        {
-          "sha": "f20d6b77c78aa3c62f833ed6eb75fd5be01818f6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T12:31:36-07:00",
-          "message": "ci: build universal Mac apps on the macOS 26 Intel pool\n\nTwo main runs and the PR lost their arm64 jobs to capacity limits. Keep Xcode, target architectures, build checks and attestation intact. Allow time for a cold helper rebuild to finish signing and attestation.\n"
-        },
-        {
-          "sha": "47d5dfaf7257240602584df2bddc995bc0c000fb",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T12:15:07-07:00",
-          "message": "Build the two window helper architectures in parallel\n\nA serial rebuild reached the three-minute Mac gate before attestation. Join both independent compilers before assembling the signed universal helper and propagate either failure.\n"
-        },
-        {
-          "sha": "cac4f23c529956b8171db043180a29f39651cd34",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T12:08:05-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/webkit-poll-stalls\n"
-        },
-        {
-          "sha": "d0314bae56497b8749675a90a2a08280bbaeea80",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T12:05:15-07:00",
-          "message": "Keep the renderer out of the opener and verify first replies at the native deadline\n\nShare the install asset list with the packaged test, gate control backpressure, and keep Node globals out of the browser type environment. Exercise the standalone panel probe with its explicit renderer and valid row attributes.\n"
-        },
-        {
-          "sha": "0378576dd4d671e13717ebd45060dfec634773c8",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T11:57:24-07:00",
-          "message": "fix(webkit): keep terminal polls independent of UI stalls\n\nRun the portable renderer on a JavaScriptCore thread in the Mac helper. Keep the socket and its ordered replies independent of AppKit while serving panel views and clicks from the same state. Exercise the stall with changed simultaneous polls under a held UI.\n\nRefs candybar-webkit-bar-dq9j.bqq\n"
+          "timestamp": "2026-12-22T12:44:13-07:00",
+          "message": "fix(webkit): keep terminal polls independent of UI stalls (#1250)\n\n* fix(webkit): keep terminal polls independent of UI stalls\n\nRun the portable renderer on a JavaScriptCore thread in the Mac helper. Keep the socket and its ordered replies independent of AppKit while serving panel views and clicks from the same state. Exercise the stall with changed simultaneous polls under a held UI.\n\nRefs candybar-webkit-bar-dq9j.bqq\n\n* Keep the renderer out of the opener and verify first replies at the native deadline\n\nShare the install asset list with the packaged test, gate control backpressure, and keep Node globals out of the browser type environment. Exercise the standalone panel probe with its explicit renderer and valid row attributes.\n\n* Build the two window helper architectures in parallel\n\nA serial rebuild reached the three-minute Mac gate before attestation. Join both independent compilers before assembling the signed universal helper and propagate either failure.\n\n* ci: build universal Mac apps on the macOS 26 Intel pool\n\nTwo main runs and the PR lost their arm64 jobs to capacity limits. Keep Xcode, target architectures, build checks and attestation intact. Allow time for a cold helper rebuild to finish signing and attestation.\n\n* ci: allow the Intel runner to finish the cold universal build\n\nThe checks and process reader took 4m30s before the final universal compile began. Allow headroom for both slices, attestation and artifact upload."
         }
       ]
     },
@@ -77,21 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T12:10:49-07:00",
           "message": "feat(claude): report idle focus and conversation from the Claude Code plugin\n\nThe cc-candybar plugin's hooks module observes window focus (an empty\nAbovePrompt Client) and the current conversation (StatusLine pass-through)\nand posts them over HTTP on the daemon's socket, routed by first byte.\nOnly the focused instance holds a renewed claim, whose close withdraws it.\nThe host keeps them in a MobX registry keyed by Claude's pid.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "8c1442871faa574ba0424a9f3f3dd0cb03856999",
-      "timestamp": "2026-12-22T19:09:26.994Z",
-      "commits": [
-        {
-          "sha": "8c1442871faa574ba0424a9f3f3dd0cb03856999",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T12:07:17-07:00",
-          "message": "feat(motion): compose live settings and transfer ownership on a shared reading (#1249)\n\n* Exercise shared ownership and measured kicks from installed motion examples\n\n* Retime moving pins and refresh collider conditions without replacing the support\n\n* feat(motion): apply shared readings to composed settings and selectors in one step\n\n* fix(motion): resolve nested selectors against the accepted reading\n\nKeep already completed choices through a retry. A newly installed selector joins an in-flight update, and a changed initial sample invalidates a stale choice. Require a reader for resolution so only the world can admit live settings.\n\n* fix(motion): share the initial reading between nested installations\n\nEither group can commit the new subscription. Release it only when neither group used it. Exercise both lifetimes and verify that a sleeping pair uses retuned friction on waking."
         }
       ]
     },
