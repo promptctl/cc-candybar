@@ -4,15 +4,22 @@
     {
       "version": "pr-1234",
       "ref": "refs/pull/1234/merge",
-      "sha": "a2517685b8a71a21d505658ffe8406012bf550e5",
-      "timestamp": "2026-12-22T06:52:45.493Z",
+      "sha": "54d34b4668b11952a3335cb04de952a87855daba",
+      "timestamp": "2026-12-22T07:13:23.837Z",
       "commits": [
         {
-          "sha": "a2517685b8a71a21d505658ffe8406012bf550e5",
+          "sha": "54d34b4668b11952a3335cb04de952a87855daba",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T06:51:04Z",
-          "message": "Merge 266b1fda648ecf7a6f2cde3148c97a719398586e into bfa127646b210d3c08365a7bc7c4780e8846a74c\n"
+          "timestamp": "2026-12-22T07:11:21Z",
+          "message": "Merge 39ec3ea5f4373a3e4a0a62b2a0b1baedb764dd12 into bfa127646b210d3c08365a7bc7c4780e8846a74c\n"
+        },
+        {
+          "sha": "39ec3ea5f4373a3e4a0a62b2a0b1baedb764dd12",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T00:11:02-07:00",
+          "message": "fix(motion): close inputs before disposal and keep time in the solver\n"
         },
         {
           "sha": "266b1fda648ecf7a6f2cde3148c97a719398586e",
