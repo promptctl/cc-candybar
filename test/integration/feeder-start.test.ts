@@ -18,7 +18,14 @@ import { MUSE_AGENT_DEF } from "../../src/agents/muse";
 import type { ShippedFeeder } from "../../src/agents/types";
 import { hostBundlePath } from "../../src/daemon/paths";
 import { hostBundleRecordText } from "../../src/daemon/host-bundle";
-import { startFeeder } from "../../src/feeder/start";
+import {
+  startFeeder,
+  type StartWorld,
+  type Told,
+} from "../../src/feeder/start";
+import { refusalFile } from "../../src/daemon/feeder-refusals";
+import { feederRefusalsDir } from "../../src/daemon/paths";
+import type { Host } from "../../src/host";
 import { feederWords, feedWords, runFeed } from "../../src/feeder/run";
 import { museFeederInstall } from "../../src/install/targets";
 import { appendFeederLog } from "../../src/feeder/log";
@@ -65,25 +72,25 @@ function setUp() {
     fs.mkdirSync(path.dirname(hostBundlePath(host)), { recursive: true });
     fs.writeFileSync(hostBundlePath(host), hostBundleRecordText(bundle));
   };
-  const start = () =>
-    startFeeder(
-      {
-        host: { home: root, tmp: root },
-        probe,
-        launcher: fake.launcher,
-        clock,
-        node: "node",
-      },
-      feeder,
-      MUSE_PID,
-      dataDir,
-    );
-  const world = {
-    host: { home: root, tmp: root },
+  // Each daemon a start told, by the environment that names it, and what
+  // the daemon answers: none listens unless a case says one does.
+  const told: Host["env"][] = [];
+  const daemon: { answer: Told } = {
+    answer: { kind: "untold", reason: "nothing listens at the socket" },
+  };
+  // The starter's own machine: Muse's hook's, which names no state directory.
+  const world: StartWorld = {
+    host: { env: { HOME: root }, home: root, tmp: root },
     probe,
     launcher: fake.launcher,
     clock,
+    node: "node",
+    tell: async (at) => {
+      told.push(at.env);
+      return daemon.answer;
+    },
   };
+  const start = () => startFeeder(world, feeder, MUSE_PID, dataDir);
   return {
     root,
     dataDir,
@@ -95,6 +102,15 @@ function setUp() {
     install,
     start,
     world,
+    told,
+    daemon,
+    // Where a start leaves its refusal for the daemon its record names, and
+    // for the one the starter's own environment names.
+    recordedRefusal: refusalFile(
+      feederRefusalsDir({ env: record, home: root, tmp: root }),
+      place.dir,
+    ),
+    ownRefusal: refusalFile(feederRefusalsDir(world.host), place.dir),
   };
 }
 
@@ -238,17 +254,139 @@ test.each([
 test.each([
   [["muse", "--for", "7", "--place", "/x/muse/plugins/data/cc-candybar"], null],
   [["muse", "--for", "7"], "usage"],
-  [["muse", "--for", "7", "--for", "8", "--place", "/x/muse/plugins/data/cc-candybar"], null],
-  [["muse", "--for", "seven", "--place", "/x/muse/plugins/data/cc-candybar"], "usage"],
+  [
+    [
+      "muse",
+      "--for",
+      "7",
+      "--for",
+      "8",
+      "--place",
+      "/x/muse/plugins/data/cc-candybar",
+    ],
+    null,
+  ],
+  [
+    ["muse", "--for", "seven", "--place", "/x/muse/plugins/data/cc-candybar"],
+    "usage",
+  ],
   [["muse", "--for", "7", "--place", "/x/muse/plugins/data/other"], "no place"],
-  [["muse", "--for", "7", "--place", "/p", "--data-dir", "/x"], "Unknown option"],
-  [["muse", "extra", "--for", "7", "--place", "/x/muse/plugins/data/cc-candybar"], "usage"],
-  [["claude-code", "--for", "7", "--place", "/x/muse/plugins/data/cc-candybar"], "no feeder"],
+  [
+    ["muse", "--for", "7", "--place", "/p", "--data-dir", "/x"],
+    "Unknown option",
+  ],
+  [
+    [
+      "muse",
+      "extra",
+      "--for",
+      "7",
+      "--place",
+      "/x/muse/plugins/data/cc-candybar",
+    ],
+    "usage",
+  ],
+  [
+    [
+      "claude-code",
+      "--for",
+      "7",
+      "--place",
+      "/x/muse/plugins/data/cc-candybar",
+    ],
+    "no feeder",
+  ],
 ])("feed's words %j", (args, problem) => {
   const words = feedWords(args);
   if (problem === null)
-    expect(words).toMatchObject({ pid: expect.any(Number), dataDir: "/x/muse" });
+    expect(words).toMatchObject({
+      pid: expect.any(Number),
+      dataDir: "/x/muse",
+    });
   else expect((words as { problem: string }).problem).toContain(problem);
+});
+
+// [LAW:behavior-not-structure] A refusal is left where the daemon the
+// feeder delivers to reads it, whatever daemon runs now: read from the file a
+// daemon would read and from the daemon each start told.
+const refusalAt = (file: string): unknown =>
+  JSON.parse(fs.readFileSync(file, "utf8"));
+
+test("a refused start leaves its refusal for the daemon install's record names, and tells that daemon", async () => {
+  const s = made();
+  s.install();
+  fs.mkdirSync(path.join(s.place.dir, "lease.json"));
+  const outcome = await s.start();
+  expect(outcome).toMatchObject({ kind: "refused" });
+  expect(refusalAt(s.recordedRefusal)).toEqual({
+    feeder: "muse-feed",
+    place: s.place.dir,
+    reason: (outcome as { reason: string }).reason,
+  });
+  expect(fs.existsSync(s.ownRefusal)).toBe(false);
+  expect(s.told).toEqual([s.record]);
+});
+
+test("a place install never recorded leaves its refusal for the daemon the starter's own environment names", async () => {
+  const s = made();
+  const outcome = await s.start();
+  expect(outcome).toMatchObject({ kind: "refused" });
+  expect(refusalAt(s.ownRefusal)).toMatchObject({
+    place: s.place.dir,
+    reason: expect.stringContaining("install"),
+  });
+  expect(s.told).toEqual([s.world.host.env]);
+});
+
+test("a start that starts or finds a feeder clears its place's refusal, and tells the daemon", async () => {
+  const s = made();
+  s.install();
+  const lease = path.join(s.place.dir, "lease.json");
+  fs.mkdirSync(lease);
+  await s.start();
+  expect(fs.existsSync(s.recordedRefusal)).toBe(true);
+  fs.rmdirSync(lease);
+  expect(await s.start()).toEqual({ kind: "started" });
+  expect(fs.existsSync(s.recordedRefusal)).toBe(false);
+  // A start that finds its feeder holding clears a refusal too.
+  fs.mkdirSync(lease);
+  await s.start();
+  fs.rmdirSync(lease);
+  s.probe.start(FEEDER.pid, FEEDER.startTime);
+  writeLease(s.place, "holding", FEEDER);
+  expect(await s.start()).toEqual({ kind: "held", feeder: FEEDER });
+  expect(fs.existsSync(s.recordedRefusal)).toBe(false);
+  expect(s.told).toHaveLength(4);
+});
+
+test("a start no daemon hears keeps its outcome, and its place's log says so", async () => {
+  const s = made();
+  s.install();
+  expect(await s.start()).toEqual({ kind: "started" });
+  const unheard = "no daemon heard of this start";
+  expect(fs.readFileSync(s.place.log, "utf8")).toContain(
+    `${unheard}, so the next to serve reads it: nothing listens at the socket`,
+  );
+  s.daemon.answer = { kind: "told" };
+  fs.rmSync(s.place.log);
+  expect(await s.start()).toEqual({ kind: "started" });
+  expect(fs.readFileSync(s.place.log, "utf8")).not.toContain(unheard);
+});
+
+test("a start whose refusal the disk refuses keeps its outcome, says why in its place's log, and still tells the daemon", async () => {
+  const s = made();
+  s.install();
+  fs.mkdirSync(path.join(s.place.dir, "lease.json"));
+  // Where the refusals go is a file, so nothing can be made in it.
+  fs.mkdirSync(path.dirname(path.dirname(s.recordedRefusal)), {
+    recursive: true,
+  });
+  fs.writeFileSync(path.dirname(s.recordedRefusal), "");
+  expect(await s.start()).toMatchObject({ kind: "refused" });
+  expect(fs.readFileSync(s.place.log, "utf8")).toContain(
+    "this start's outcome was not left for the bars",
+  );
+  expect(s.told).toEqual([s.record]);
 });
 
 test("feed exits 0 once a feeder is started or holds, 1 when refused, 2 for its words", async () => {
@@ -256,10 +394,10 @@ test("feed exits 0 once a feeder is started or holds, 1 when refused, 2 for its 
   const err = jest.spyOn(process.stderr, "write").mockReturnValue(true);
   try {
     const words = ["muse", "--for", String(MUSE_PID), "--place", s.place.dir];
-    expect(await runFeed(["muse"], s.world as never)).toBe(2);
-    expect(await runFeed(words, s.world as never)).toBe(1);
+    expect(await runFeed(["muse"], s.world)).toBe(2);
+    expect(await runFeed(words, s.world)).toBe(1);
     s.install();
-    expect(await runFeed(words, s.world as never)).toBe(0);
+    expect(await runFeed(words, s.world)).toBe(0);
   } finally {
     err.mockRestore();
   }

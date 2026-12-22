@@ -11,6 +11,7 @@ import type { FileEventsWarning } from "../daemon/foundations/file-events-warnin
 import type { LifelineWarning } from "../proc/launcher";
 import type { DaemonEvent } from "../utils/event-hold";
 import type { StoreUnsavedWarning } from "../daemon/foundations/stored-file";
+import type { FeederRefusedWarning } from "../daemon/foundations/feeder-refused";
 import type { StripRows } from "../render/statusline-geometry";
 
 // [LAW:types-are-the-program] The seam between the host and a renderer: one
@@ -61,11 +62,13 @@ export interface TmuxFacts {
 // for whom it draws (src/utils/event-hold.ts): each pipe event of a launched
 // program, how the last renderer process ended, the acts that failed with no
 // session's bar to hold them (one no session asked for, or one whose renderer
-// had ended), and what each of the daemon's tasks threw.
+// had ended), and what each of the daemon's tasks threw; and each shipped
+// feeder's place whose latest start was refused.
 export interface DaemonFacts {
   readonly fileEvents: readonly FileEventsWarning[];
   readonly launcher: LifelineWarning | null;
   readonly unsaved: readonly StoreUnsavedWarning[];
+  readonly feeders: readonly FeederRefusedWarning[];
   readonly held: readonly DaemonEvent[];
 }
 

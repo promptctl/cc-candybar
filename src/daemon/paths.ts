@@ -287,6 +287,15 @@ export interface DaemonPaths {
   readonly spawnBackoff: string;
   // The pricing disk cache: the last fetched price table.
   readonly pricingCache: string;
+  readonly feederRefusals: string;
+}
+
+// [LAW:one-source-of-truth] Where each shipped feeder's place whose latest
+// start was refused leaves its refusal (src/daemon/feeder-refusals.ts): the
+// daemon is handed it, and a feeder's start reads it from the environment its
+// feeder delivers in, which names the same daemon.
+export function feederRefusalsDir(host: Host): string {
+  return path.join(stateDir(host), "feeder-refusals");
 }
 
 export function daemonPaths(host: Host): DaemonPaths {
@@ -300,6 +309,7 @@ export function daemonPaths(host: Host): DaemonPaths {
     watchProbe: watchProbeDir(host),
     spawnBackoff: spawnBackoffPath(host),
     pricingCache: path.join(cacheDir(host), "usage", "pricing.json"),
+    feederRefusals: feederRefusalsDir(host),
   };
 }
 

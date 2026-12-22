@@ -48,6 +48,9 @@ export interface DaemonParts {
     active: () => boolean,
   ) => Promise<void>;
   readonly recordRenderer: (command: RecordingCommand) => Promise<string>;
+  // A feeder's start left its outcome in its place's refusal file: read the
+  // refusals again (feeder-refusals.ts).
+  readonly feederStarted: () => void;
   readonly accountHome: () => string;
   // The user's home: the default Claude Code directory is under it.
   readonly home: string;

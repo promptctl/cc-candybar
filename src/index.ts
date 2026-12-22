@@ -70,7 +70,7 @@ import { rendererPlan, sessionConfigFileOn } from "./renderer-cli.js";
 // [LAW:one-source-of-truth] Imported statically: install stages dist/index.mjs
 // as the one bundle, so no subcommand may live in a chunk beside it.
 import { museFeed } from "./muse-feed/index.js";
-import { feederWords, runFeed, runFeeder } from "./feeder/run.js";
+import { feederWords, runFeed, runFeeder, startWorldOf } from "./feeder/run.js";
 import type { FeederRun } from "./feeder/hold.js";
 import type { FeederPlace } from "./feeder/place.js";
 import { REGISTERED_AGENTS } from "./agents/registry.js";
@@ -312,7 +312,7 @@ const SUBCOMMANDS = commandTable(
     },
     // A shipped feeder's start, from a launch or an agent's own hook.
     feed: async (args) => {
-      process.exit(await runFeed(args, commandWorld()));
+      process.exit(await runFeed(args, startWorldOf(commandWorld())));
     },
   },
   // Each shipped feeder, which a start runs detached. Runs until no process

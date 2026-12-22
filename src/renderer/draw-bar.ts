@@ -11,6 +11,7 @@ import { disposeSymbol } from "../utils/dispose-symbol.js";
 import type { FileEventsWarning } from "../daemon/foundations/file-events-warnings";
 import type { LifelineWarning } from "../proc/launcher";
 import type { StoreUnsavedWarning } from "../daemon/foundations/stored-file";
+import type { FeederRefusedWarning } from "../daemon/foundations/feeder-refused";
 import { noFormAt, type UnknownAt } from "../renderer-interface/unknowns-in.js";
 import { noFormFor } from "../renderer-interface/unknown.js";
 import {
@@ -820,6 +821,14 @@ export function drawRender(
         about: aboutSubject(warning.kind, warning.file),
       }),
     ),
+    // [LAW:no-silent-failure] A feeder's place whose latest start was
+    // refused draws no bar of its own, so every other bar says it.
+    ...daemon.feeders.map(
+      (warning): Standing => ({
+        warning,
+        about: aboutSubject(warning.kind, warning.file),
+      }),
+    ),
     ...daemonWarnings,
     ...(configWatch === null
       ? []
@@ -1443,6 +1452,7 @@ type StandingWarning =
   | FileEventsWarning
   | LifelineWarning
   | StoreUnsavedWarning
+  | FeederRefusedWarning
   | DaemonEventWarning
   | MessageWarning;
 

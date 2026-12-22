@@ -925,6 +925,15 @@ const REPLIES: Replies = {
         : refusal("BAD_REQUEST", admitted.reason);
     },
   },
+  // [LAW:one-source-of-truth] Carries nothing: the start's refusal file is
+  // what is read.
+  "feeder-start": {
+    closing: closingRequest,
+    reply: async ({ parts }) => {
+      parts.feederStarted();
+      return stay({ ok: true, output: "" });
+    },
+  },
   stats: { closing: closingRequest, reply: replyToStats },
   render: { reply: replyToRender, closing: closingRender },
   [SESSION_RENDER_KIND]: { reply: replyToRender, closing: closingRender },

@@ -53,6 +53,8 @@ export const BACKSTOP_BOUNDS_READ: Readonly<Record<Request["kind"], boolean>> =
     subscribe: true,
     "pane-enroll": true,
     pointer: true,
+    // A read of a few small files, which a re-read on the next start repeats.
+    "feeder-start": true,
     shutdown: true,
     stats: true,
     click: false,

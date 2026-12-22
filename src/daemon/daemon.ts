@@ -125,6 +125,8 @@ import {
   type StoreStanding,
   type StoreUnsavedWarning,
 } from "./foundations/stored-file.js";
+import { readRefusals, refusalWarning } from "./feeder-refusals.js";
+import type { FeederRefusedWarning } from "./foundations/feeder-refused.js";
 import {
   environmentOutput,
   isEnvironmentOutput,
@@ -295,7 +297,12 @@ export interface DaemonInputs extends DaemonAdapters {
   // aimed at a temporary directory writes nowhere else.
   readonly paths: Pick<
     DaemonPaths,
-    "socket" | "state" | "pollMisses" | "watchProbe" | "pricingCache"
+    | "socket"
+    | "state"
+    | "pollMisses"
+    | "watchProbe"
+    | "pricingCache"
+    | "feederRefusals"
   >;
   readonly memoryLimitBytes: ByteCount;
   // [LAW:effects-at-boundaries] The daemon's clock: what it draws and times
@@ -441,7 +448,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   // [LAW:no-ambient-temporal-coupling] Declared before the launcher, whose
   // observer restates them.
   const daemonFaults = observable.box<DaemonFacts>(
-    { fileEvents: [], launcher: null, unsaved: [], held: [] },
+    { fileEvents: [], launcher: null, unsaved: [], feeders: [], held: [] },
     { deep: false, equals: compareStructural },
   );
   // [LAW:one-source-of-truth] The daemon's own events, each held until no bar
@@ -582,6 +589,28 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       failed: (failure) => unrestoredText(file, failure),
       landed: `${file} is restored: a failed settings write's change to it is put back`,
     });
+  // [LAW:one-source-of-truth] Each shipped feeder's place whose latest start
+  // was refused, as its refusal file holds it (feeder-refusals.ts): read when
+  // the daemon starts serving and whenever a start says it left its outcome.
+  let feederRefusals: readonly FeederRefusedWarning[] = [];
+  // [LAW:nothing-unseen] A row that appears, changes or goes is logged: the
+  // bar alone would not say when a refusal began or ended.
+  const readFeederRefusals = (): void => {
+    const read = readRefusals(paths.feederRefusals).map(refusalWarning);
+    const before = new Map(feederRefusals.map((row) => [row.file, row]));
+    for (const row of read)
+      if (before.get(row.file)?.message !== row.message)
+        log("warn", row.message.replaceAll("\n", " "));
+    const now = new Set(read.map((row) => row.file));
+    for (const file of before.keys())
+      if (!now.has(file))
+        log(
+          "info",
+          `${file} is gone: its feeder's place has no refusal standing`,
+        );
+    feederRefusals = read;
+    restateOnceBuilt();
+  };
   const rendererEnded = HeldSlot.single(clock, "renderer-ended", restateFaults);
   const actFailed = HeldSlot.single(clock, "act-failed", restateFaults);
   // [LAW:one-source-of-truth] Each task's error is the one event its subject
@@ -628,6 +657,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           ...behind.values(),
           ...unrestored.values(),
         ],
+        feeders: feederRefusals,
         held: Object.values(owners).flatMap((owner): DaemonEvent[] =>
           owner.held(),
         ),
@@ -1958,6 +1988,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         throw error;
       }
     },
+    feederStarted: readFeederRefusals,
     recordRenderer: (command) => {
       if (recordings === undefined)
         throw new BadVerbArgs("recording is unavailable on this host");
@@ -2240,6 +2271,10 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       // here, not at the first click, so a file left unrestored before a
       // restart stands on the first frame.
       storeReported([sessionBook.load(), ...recovery.load()]);
+      // A refusal left while no daemon ran, or before this one restarted,
+      // stands on the first frame. Read in the turn the bind is won
+      // (server.ts), so a start whose telling found no daemon is read here.
+      readFeederRefusals();
       if (currentPhase() !== starting) throw new DaemonClosing("serve");
       if (!warmed) primary.link.serve();
       if (currentPhase() !== starting) throw new DaemonClosing("serve");
