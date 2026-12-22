@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "761ded342aaeeba0a37246ffa399dc1404442d6a",
-      "timestamp": "2026-12-22T22:17:57.901Z",
-      "commits": [
-        {
-          "sha": "761ded342aaeeba0a37246ffa399dc1404442d6a",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-22T22:15:05Z",
-          "message": "chore(release): set `package.json` to 1.326.0\n\n## [1.326.0](https://github.com/promptctl/cc-candybar/compare/v1.325.0...v1.326.0) (2026-12-22)\n\n### Features\n\n* **site:** let Qwen investigate, edit and verify Afterglow in one turn ([#1252](https://github.com/promptctl/cc-candybar/issues/1252)) ([714fdd1](https://github.com/promptctl/cc-candybar/commit/714fdd19ab7419b31315d5e0b833a59928e6922e))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1253",
       "ref": "refs/pull/1253/merge",
-      "sha": "e949b7bd2683ebe0ca82972aefbbf0f8d1add567",
-      "timestamp": "2026-12-22T22:15:57.587Z",
+      "sha": "4ad31fc76a608a1fd44b05a3012f3b8bf680fa47",
+      "timestamp": "2026-12-22T22:21:36.577Z",
       "commits": [
         {
-          "sha": "e949b7bd2683ebe0ca82972aefbbf0f8d1add567",
+          "sha": "4ad31fc76a608a1fd44b05a3012f3b8bf680fa47",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T22:13:57Z",
-          "message": "Merge 2ecd3a02d73bfd80f4325770f391161f73dec987 into 714fdd19ab7419b31315d5e0b833a59928e6922e\n"
+          "timestamp": "2026-12-22T15:19:43-07:00",
+          "message": "Merge e3b5665b4b80287b72f715a2be4df5ebd3be329b into 761ded342aaeeba0a37246ffa399dc1404442d6a\n"
+        },
+        {
+          "sha": "e3b5665b4b80287b72f715a2be4df5ebd3be329b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T15:19:33-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/motion-history-api\n"
         },
         {
           "sha": "2ecd3a02d73bfd80f4325770f391161f73dec987",
@@ -42,6 +34,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T15:03:59-07:00",
           "message": "docs(motion): propose atomic edits, selective Undo and independent checkpoints\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "761ded342aaeeba0a37246ffa399dc1404442d6a",
+      "timestamp": "2026-12-22T22:17:57.901Z",
+      "commits": [
+        {
+          "sha": "761ded342aaeeba0a37246ffa399dc1404442d6a",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-22T22:15:05Z",
+          "message": "chore(release): set `package.json` to 1.326.0\n\n## [1.326.0](https://github.com/promptctl/cc-candybar/compare/v1.325.0...v1.326.0) (2026-12-22)\n\n### Features\n\n* **site:** let Qwen investigate, edit and verify Afterglow in one turn ([#1252](https://github.com/promptctl/cc-candybar/issues/1252)) ([714fdd1](https://github.com/promptctl/cc-candybar/commit/714fdd19ab7419b31315d5e0b833a59928e6922e))\n"
         }
       ]
     },
