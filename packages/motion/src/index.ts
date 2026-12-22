@@ -28,4 +28,11 @@ export { motion } from "./motion.js";
 export { elements, type Elements } from "./elements.js";
 export { rich, type Geometry, type RichCommit } from "./rich.js";
 export { events, type Stream } from "./events.js";
-export { follow, kick, material, type Rule, type Setup } from "./rules.js";
+export {
+  follow,
+  grab,
+  kick,
+  material,
+  type Rule,
+  type Setup,
+} from "./rules.js";

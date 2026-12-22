@@ -12,7 +12,7 @@ const definition = Symbol("rule");
 export interface Rule<K> {
   readonly [definition]:
     | (MaterialProperties & { readonly kind: "material"; readonly key: K })
-    | { readonly kind: "follow"; readonly key: K }
+    | { readonly kind: "follow" | "grab"; readonly key: K }
     | { readonly kind: "kick"; readonly key: K; readonly source: Stream<Vec> };
 }
 export interface Setup<K> {
@@ -25,6 +25,11 @@ export interface Setup<K> {
 
 export function follow<K extends string>(key: K): Rule<K> {
   return { [definition]: { kind: "follow", key } };
+}
+
+/** Permit a pointer to pull the moving material at its hit point. */
+export function grab<K extends string>(key: K): Rule<K> {
+  return { [definition]: { kind: "grab", key } };
 }
 
 /** Areal density in kg/m². Cuts are increasing fractions of the control's width. */
@@ -52,6 +57,7 @@ export function kick<K extends string>(key: K, source: Stream<Vec>): Rule<K> {
 
 export interface Claims<K> {
   readonly follows: ReadonlySet<K>;
+  readonly grabs: ReadonlySet<K>;
   readonly materials: ReadonlyMap<K, MaterialProperties>;
 }
 
@@ -59,6 +65,7 @@ export interface Claims<K> {
 // An impulse contributes alongside any number of other impulses.
 export function resolve<K>(groups: Iterable<ReadonlyArray<Rule<K>>>) {
   const follows = new Set<K>();
+  const grabs = new Set<K>();
   const materials = new Map<K, MaterialProperties>();
   const kicks = new Map<Stream<Vec>, K[]>();
   for (const rules of groups) {
@@ -71,11 +78,14 @@ export function resolve<K>(groups: Iterable<ReadonlyArray<Rule<K>>>) {
           else kicks.set(rule.source, [key]);
           break;
         }
-        case "follow":
-          if (follows.has(key))
-            throw new MotionError(`Duplicate follow on ${key}`);
-          follows.add(key);
+        case "grab":
+        case "follow": {
+          const owners = rule.kind === "follow" ? follows : grabs;
+          if (owners.has(key))
+            throw new MotionError(`Duplicate ${rule.kind} on ${key}`);
+          owners.add(key);
           break;
+        }
         case "material":
           if (materials.has(key))
             throw new MotionError(`Duplicate material on ${key}`);
@@ -84,5 +94,5 @@ export function resolve<K>(groups: Iterable<ReadonlyArray<Rule<K>>>) {
       }
     }
   }
-  return { follows, materials, kicks };
+  return { follows, grabs, materials, kicks };
 }
