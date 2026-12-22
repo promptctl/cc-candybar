@@ -5,13 +5,16 @@ import { advance, cold, firstAlongRail, holds, mount, normalGravity, overlaps, r
 export { cut, type Site } from "./matter";
 export const referenceSeed = 813;
 
+// [LAW:one-source-of-truth] Replaying input and advancing use the same tick.
+export const tickAt = (seconds: number) => Math.round(seconds / step);
+
 export interface Item {
   readonly sites: readonly Site[];
 }
 
 export const shatter = () => ({ kind: "exit" } as const);
 export const waitForEffects = () => ({ kind: "settle" } as const);
-export const scramble = (seconds = .94) => ({ seconds });
+export const scramble = (seconds = .94) => ({ seconds } as const);
 export function assemble<T extends Item>(item: T, options: { ink?: ReturnType<typeof scramble> } = {}) {
   return { kind: "enter", item, ink: options.ink } as const;
 }
@@ -24,14 +27,14 @@ export type Operation<T extends Item> =
 export interface Layer<T extends Item> {
   readonly item: T;
   readonly supports: Support[];
-  readonly ink?: ReturnType<typeof scramble>;
-  retired?: { time: number; seconds: number };
+  ink?: ReturnType<typeof scramble>;
+  retired?: { time: number; impression: T };
 }
 
 // [LAW:single-enforcer] An impression freezes at retirement. The same
 // lettering clock that the artist sees gates the live control.
 export function inkProgress(layer: Layer<Item>, s: Support, time: number) {
-  const seconds = layer.retired?.seconds ?? layer.ink?.seconds ?? 0;
+  const seconds = layer.ink?.seconds;
   if (!seconds || s.start === undefined) return undefined;
   const elapsed = (layer.retired?.time ?? time) - s.start;
   return elapsed < seconds ? elapsed / seconds : undefined;
@@ -41,7 +44,9 @@ export function readable(layer: Layer<Item>, s: Support, time: number) {
   return !layer.retired && seated(s) && inkProgress(layer, s, time) === undefined;
 }
 
-export function stage<T extends Item>(initial: T | null, seed = referenceSeed) {
+// [LAW:locality-or-seam] Immutable items are already their own impression.
+// Hosts with live state supply a snapshot at the actual instant of exit.
+export function stage<T extends Item>(initial: T | null, seed = referenceSeed, snapshot = (item: T): T => item) {
   const layers: Layer<T>[] = [];
   let queue: Operation<T>[] = [];
   let tick = 0, occurrence = 0;
@@ -49,6 +54,11 @@ export function stage<T extends Item>(initial: T | null, seed = referenceSeed) {
   const now = () => tick * step;
   function check(item: T) {
     if (!item.sites.length) throw Error("An item needs at least one support");
+    for (let i = 0; i < item.sites.length; i++) {
+      for (let j = 0; j < i; j++) {
+        if (overlaps(item.sites[i]!, item.sites[j]!)) throw Error("Two supports claim the same material");
+      }
+    }
   }
   if (initial) check(initial);
   function introduce(item: T, present: boolean, ink?: ReturnType<typeof scramble>) {
@@ -78,6 +88,8 @@ export function stage<T extends Item>(initial: T | null, seed = referenceSeed) {
 
   // [LAW:composability] Release hands off each open region. The debris
   // belongs to the world. Only an explicit barrier waits for its retirement.
+  // [LAW:domain-language] A fresh command can interrupt an entrance.
+  // Within a composition each later command waits for the previous one.
   function dispatch(interrupt = false) {
     while (queue.length) {
       const op = queue[0]!;
@@ -87,7 +99,7 @@ export function stage<T extends Item>(initial: T | null, seed = referenceSeed) {
       interrupt = false;
       if (op.kind === "exit") {
         const layer = live()!;
-        layer.retired = { time: now(), seconds: layer.ink?.seconds ?? 0 };
+        layer.retired = { time: now(), impression: snapshot(layer.item) };
         remove(layer.supports, now());
       }
       if (op.kind === "enter") introduce(op.item, false, op.ink);
@@ -112,12 +124,20 @@ export function stage<T extends Item>(initial: T | null, seed = referenceSeed) {
       if (op.kind === "enter") check(op.item);
       if (op.kind !== "settle") present = op.kind === "enter";
     }
+    const replaced = queue.length;
     queue = ops;
     dispatch(true);
+    return replaced;
+  }
+
+  function setInk(ink?: ReturnType<typeof scramble>) {
+    const current = live();
+    if (current) current.ink = ink;
+    queue = queue.map((op) => op.kind === "enter" ? assemble(op.item, { ink }) : op);
   }
 
   function advanceTo(time: number) {
-    const until = Math.round(time / step);
+    const until = tickAt(time);
     while (tick < until && !idle()) {
       tick++;
       advance(layers.map((layer) => layer.supports), now(), gravity);
@@ -133,7 +153,7 @@ export function stage<T extends Item>(initial: T | null, seed = referenceSeed) {
     return !queue.length && available() && settled();
   }
   return {
-    play, advanceTo,
+    play, setInk, advanceTo,
     get time() { return now(); },
     get idle() { return idle(); },
     get current() { return live(); },

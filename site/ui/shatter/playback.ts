@@ -1,8 +1,8 @@
-import { assemble, scramble, shatter, stage, waitForEffects, type Item, type Layer, type Operation, type Stage } from "./sequence";
+import { assemble, scramble, shatter, stage, tickAt, waitForEffects, type Item, type Operation, type Stage } from "./sequence";
 import { holds, step } from "./matter";
 
 export type Example = "shatter" | "assemble" | "chain";
-export interface Demo<T extends Item> {
+export interface Demo<T extends Item & { reading: number }> {
   example: Example;
   source: T;
   next: T;
@@ -31,49 +31,57 @@ function call(ops: readonly Operation<Item>[]) {
 
 // [LAW:effects-at-boundaries] Scrubbing belongs to the player. Keep dated
 // control inputs, never sampled positions or an extra render loop.
-export function playback<T extends Item>(demo: Demo<T>, lettering: boolean) {
+export function playback<T extends Item & { reading: number }>(demo: Demo<T>, initialInk: boolean) {
   const { example, next, source } = demo;
-  const ink = scramble();
-  const incoming = assemble(next, { ink });
-  const retired = new WeakMap<Layer<T>, number>();
   const history: { at: number; command: Command }[] = [];
-  const recipe: Operation<T>[] = [];
-  if (example !== "assemble") recipe.push(shatter());
-  if (example === "chain" && demo.wait) recipe.push(waitForEffects());
-  if (example !== "shatter") recipe.push(incoming);
-  let cursor = 0;
-  let lines: string[] = [];
-  function play(world: Stage<T>, ops: Operation<T>[], reading?: number) {
-    const previous = world.current;
-    world.play(...ops);
-    if (previous && reading !== undefined) retired.set(previous, reading);
-    lines.push(call(ops));
-  }
-  function setInk(enabled: boolean) {
-    ink.seconds = enabled ? scramble().seconds : 0;
+  const lines: Operation<T>[][] = [];
+  let cursor = 0, reading = demo.reading;
+  let ink = initialInk ? scramble() : undefined;
+  const incoming = () => assemble(next, { ink });
+  function play(world: Stage<T>, ops: Operation<T>[]) {
+    const replaced = world.play(...ops);
+    // [LAW:nothing-unseen] The visible recipe omits an unstarted tail
+    // once the viewer has replaced it with a fresh command.
+    if (replaced) lines.at(-1)!.splice(-replaced);
+    lines.push(ops);
   }
   function begin() {
     cursor = 0;
-    lines = [];
-    setInk(lettering);
-    const world = stage(example === "assemble" ? null : source, demo.seed);
+    lines.length = 0;
+    ink = initialInk ? scramble() : undefined;
+    reading = demo.reading;
+    const world = stage<T>(example === "assemble" ? null : source, demo.seed,
+      (item) => ({ ...item, reading }));
     world.gravity = demo.gravity;
-    play(world, recipe, demo.reading);
+    const recipe: Operation<T>[] = [];
+    if (example !== "assemble") recipe.push(shatter());
+    if (example === "chain" && demo.wait) recipe.push(waitForEffects());
+    if (example !== "shatter") recipe.push(incoming());
+    play(world, recipe);
     return world;
   }
   let world = begin();
   function apply(command: Command) {
     switch (command.kind) {
       case "gravity": world.gravity = command.value; break;
-      case "lettering": setInk(command.value); break;
-      case "depart": play(world, [shatter()], command.reading); break;
-      case "introduce": play(world, [incoming]); break;
+      case "lettering": {
+        ink = command.value ? scramble() : undefined;
+        world.setInk(ink);
+        const ops = lines.at(-1)!;
+        if (ops.at(-1)?.kind === "enter") ops[ops.length - 1] = incoming();
+        break;
+      }
+      case "depart":
+        reading = command.reading;
+        play(world, [shatter()]);
+        break;
+      case "introduce": play(world, [incoming()]); break;
     }
   }
   function seek(at: number) {
     // The UI and replay use the same ticks. A sub-tick slider change
     // must not undo a command issued on that frame.
-    at = Math.round(at / step) * step;
+    at = tickAt(at) * step;
     if (at < world.time) world = begin();
     while (cursor < history.length && history[cursor]!.at <= at) {
       const event = history[cursor++]!;
@@ -86,20 +94,14 @@ export function playback<T extends Item>(demo: Demo<T>, lettering: boolean) {
   return {
     seek,
     get world() { return world; },
-    get lettering() { return ink.seconds > 0; },
+    get lettering() { return !!ink; },
     get idle() { return cursor === history.length && world.idle; },
-    tokensAt(layer: Layer<T>, live: number) {
-      if (!layer.retired) return live;
-      const reading = retired.get(layer);
-      if (reading === undefined) throw Error("Missing reading for a retired layer");
-      return reading;
-    },
     issue(command: Command) {
       apply(command);
       history.splice(cursor, history.length - cursor, { at: world.time, command });
       cursor++;
     },
-    code() { return lines.join("\n"); },
+    code() { return lines.map(call).join("\n"); },
   };
 }
 
@@ -113,5 +115,5 @@ export function status(world: Pick<Stage<Item>, "current" | "layers" | "idle">) 
   if (breaking) return "Shattering";
   if (outgoing.length) return "Cooling";
   if (!world.current) return "Empty";
-  return world.idle ? "Ready" : "Assembling";
+  return world.idle ? "Ready" : "Settling";
 }

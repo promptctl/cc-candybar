@@ -56,7 +56,7 @@ export function surface(healthy: boolean, compact: boolean, grid: Grid, tokens: 
       throw Error("The reading changed the service layout");
     return updated.map((s) => letters(s, seed));
   }
-  return { sites, bounds, width, height, extent, meter, button, paper: base.canvas, inscription };
+  return { sites, bounds, width, height, extent, meter, button, paper: base.canvas, inscription, reading: tokens };
 }
 
 export type Surface = ReturnType<typeof surface>;

@@ -70,7 +70,7 @@ async function start() {
   function render() {
     if (lost) return;
     const world = player.seek(at);
-    const view = display.paint(world, (layer) => player.tokensAt(layer, tokens.valueAsNumber));
+    const view = display.paint(world, tokens.valueAsNumber);
     if (view.button) {
       for (const [name, px] of Object.entries(view.button)) meter.style.setProperty(name, px + "px");
     }

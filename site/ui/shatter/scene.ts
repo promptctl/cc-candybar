@@ -247,7 +247,7 @@ export function scene(canvas: HTMLCanvasElement, extent: number) {
     emission.setSize(Math.round(width), Math.round(height));
   }
 
-  function paint(world: Stage<Surface>, tokensAt: (layer: Layer<Surface>) => number) {
+  function paint(world: Stage<Surface>, reading: number) {
     for (const [layer, drawn] of drawings) {
       if (!world.layers.includes(layer)) {
         drawn.dispose();
@@ -257,7 +257,7 @@ export function scene(canvas: HTMLCanvasElement, extent: number) {
     let count = 0;
     for (const layer of world.layers) {
       if (!drawings.has(layer)) drawings.set(layer, drawing(layer));
-      count += drawings.get(layer)!.update(world.time, tokensAt(layer));
+      count += drawings.get(layer)!.update(world.time, layer.retired?.impression.reading ?? reading);
     }
     renderer.setRenderTarget(emission);
     renderer.clear();

@@ -79,8 +79,7 @@ interface Pulse { at: number; impulse: number; arm: number }
 export interface Support {
   readonly site: Site;
   readonly chips: Chip[];
-  readonly mass: number;
-  readonly inertia: number;
+  readonly carrier: { mass: number; inertia: number };
   angle: number; spin: number;
   readonly failure: number;
   readonly pulses: Pulse[];
@@ -88,7 +87,7 @@ export interface Support {
   // Normal travel of the mount and velocity relative to the fixed rail.
   y: number; vy: number;
   loadAt?: number;
-  rupture?: { time: number; work: number };
+  rupture?: { time: number; workPerChip: number };
   opening?: number;
   start?: number;
 }
@@ -100,10 +99,31 @@ export function mount(site: Site, seed: number, present: boolean): Support {
     state: present ? "bonded" : "waiting",
     x: piece.cx, y: piece.cy, vx: 0, vy: 0, angle: 0, spin: 0, heat: 0, ax: 0, ay: 0,
   }));
-  return { site, chips, seed, pulses: [], mass: site.pieces.reduce((m, p) => m + p.mass, 0),
-    inertia: site.pieces.reduce((sum, p) => sum + p.mass * ((p.cx - site.center.x) ** 2
-      + (p.cy - site.center.y) ** 2 + (p.w ** 2 + p.h ** 2) / 12), 0),
+  // The unloaded carrier weighs a quarter of a complete panel and spans
+  // its width. Only attached chips contribute additional mass or inertia.
+  const panel = load(site, chips);
+  const carrier = { mass: panel.mass / 4, inertia: panel.inertia / 4 };
+  return { site, chips, seed, pulses: [], carrier,
     angle: 0, spin: 0, failure: 3.5 + noise("strength") * 2.4, y: 0, vy: 0 };
+}
+
+function load(site: Site, chips: readonly Chip[]) {
+  let mass = 0, inertia = 0;
+  for (const { piece: p } of chips) {
+    mass += p.mass;
+    inertia += p.mass * ((p.cx - site.center.x) ** 2 + (p.cy - site.center.y) ** 2
+      + (p.w ** 2 + p.h ** 2) / 12);
+  }
+  return { mass, inertia };
+}
+
+// [LAW:one-source-of-truth] Partial assembly changes both the work
+// available to a rupture and the support's response to incoming momentum.
+export function attached(s: Support) {
+  const chips = s.chips.filter((p) => p.state === "bonded");
+  const panel = load(s.site, chips);
+  return { count: chips.length, payload: panel.mass, mass: s.carrier.mass + panel.mass,
+    inertia: s.carrier.inertia + panel.inertia };
 }
 
 export const holds = (s: Support) => s.chips.some((p) => p.state === "bonded");
@@ -137,8 +157,9 @@ export function remove(supports: Support[], now: number) {
 function fracture(s: Support, neighbors: Support[], time: number) {
   // Charge in the compressed layer. A share of the work heats the cut
   // and a share launches its pieces. The mount takes the reaction.
-  const work = .5 * s.mass * (115 * s.y) ** 2;
-  s.rupture = { time, work };
+  const { payload, count } = attached(s);
+  const work = .5 * payload * (115 * s.y) ** 2;
+  s.rupture = { time, workPerChip: work / count };
   s.vy *= -.45;
   const weights = neighbors.map((n) => Math.exp(-railDistance(s.site, n.site) / 85));
   const total = weights.reduce((a, b) => a + b, 0);
@@ -148,19 +169,20 @@ function fracture(s: Support, neighbors: Support[], time: number) {
     // Twelve percent of the work goes into a kick through the frame.
     // An off-center strike produces both translation and rotation.
     const energy = .12 * work * weights[i]! / total;
-    const arm = Math.sign(s.site.center.x - n.site.center.x) * .65 * Math.sqrt(n.inertia / n.mass);
-    const kick = Math.sqrt(2 * energy / (1 / n.mass + arm * arm / n.inertia));
+    const { mass, inertia } = attached(n);
+    const arm = Math.sign(s.site.center.x - n.site.center.x) * .65 * Math.sqrt(inertia / mass);
+    const kick = Math.sqrt(2 * energy / (1 / mass + arm * arm / inertia));
     n.pulses.push({ at: due, impulse: -kick, arm });
   }
 }
 
-function release(s: Support, chip: Chip, i: number) {
+function release(s: Support, chip: Chip, i: number, workPerChip: number) {
   const draw = draws(seedByCodePoint(s.seed, "cut/" + i));
   const dx = chip.x - s.site.center.x, dy = chip.y - (s.site.center.y + s.y);
   const direction = Math.atan2(dy, dx) + (draw("spray") - .5) * 3.55;
   // A clipped sliver intercepts only part of its share of the blast.
   const share = Math.min(1, chip.piece.mass / .34) * (.12 + .74 * draw("energy"));
-  const speed = Math.sqrt(2 * s.rupture!.work * share / (s.chips.length * chip.piece.mass));
+  const speed = Math.sqrt(2 * workPerChip * share / chip.piece.mass);
   chip.state = "debris";
   chip.vx += Math.cos(direction) * speed;
   chip.vy += Math.sin(direction) * speed;
@@ -191,15 +213,15 @@ function fixture(s: Support, time: number) {
     const pulse = s.pulses[i]!;
     if (pulse.at > time) continue;
     s.pulses.splice(i, 1);
-    if (s.rupture) continue;
-    s.vy += pulse.impulse / s.mass;
-    s.spin += pulse.impulse * pulse.arm / s.inertia;
+    const { mass, inertia } = attached(s);
+    s.vy += pulse.impulse / mass;
+    s.spin += pulse.impulse * pulse.arm / inertia;
     s.loadAt ??= pulse.at;
   }
   const loading = s.loadAt !== undefined && time >= s.loadAt && !s.rupture;
-  const force = loading ? 600000 * (time - s.loadAt!) / .18 : 0;
+  const drive = loading ? 750000 * (time - s.loadAt!) / (.18 * attached(s).mass) : 0;
   // The same ramp deflects a narrower, lighter body sooner.
-  s.vy += (force / s.mass - 24 ** 2 * s.y - 25 * s.vy) * step;
+  s.vy += (drive - 24 ** 2 * s.y - 25 * s.vy) * step;
   s.y += s.vy * step;
   if (Math.abs(s.y) < .006 && Math.abs(s.vy) < .1 && !loading) s.vy = s.y = 0;
   s.spin -= (30 ** 2 * s.angle + 31 * s.spin) * step;
@@ -223,7 +245,7 @@ function material(s: Support, time: number) {
     p.vy = s.vy + x * s.spin;
     if (!s.rupture) continue;
     const radius = Math.hypot(piece.cx - s.site.center.x, piece.cy - s.site.center.y);
-    if (time - s.rupture.time >= radius / 1200) release(s, p, i);
+    if (time - s.rupture.time >= radius / 1200) release(s, p, i, s.rupture.workPerChip);
   }
 }
 
@@ -258,7 +280,7 @@ export function couple(poses: Chip[]) {
   }
 }
 
-// Use the shortest turn for both capture torque and alignment.
+// [LAW:one-source-of-truth] Capture torque and the latch both use the shortest turn.
 export function principalAngle(angle: number) {
   const turn = 2 * Math.PI;
   return angle - turn * Math.round(angle / turn);
@@ -344,7 +366,7 @@ export function advance(groups: readonly Support[][], time: number, gravity: num
       for (const p of s.chips) {
         if (p.state === "debris" || p.state === "arriving") impulse += fly(p, s, gravity);
       }
-      s.vy += impulse / s.mass;
+      if (impulse) s.vy += impulse / attached(s).mass;
     }
   }
 }

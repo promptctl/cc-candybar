@@ -1,6 +1,6 @@
 import { playback, status } from "../../site/ui/shatter/playback";
 import { artwork, labels, letters, rowHeight } from "../../site/ui/shatter/fit";
-import { couple, holds, overlaps, principalAngle, seated, step } from "../../site/ui/shatter/matter";
+import { attached, couple, holds, overlaps, principalAngle, seated, step } from "../../site/ui/shatter/matter";
 import { assemble, cut, inkProgress, readable, scramble, shatter, stage, waitForEffects } from "../../site/ui/shatter/sequence";
 
 const tip = Array.from({ length: rowHeight }, (_, i) => Math.round(11 * Math.min(i + 1, rowHeight - i) / 15));
@@ -185,7 +185,7 @@ test("one custom duration controls both the live glyph and the action", () => {
 });
 
 test("dated controls replay without altering earlier ink, even after an interruption", () => {
-  const item = service(true, true);
+  const item = { ...service(true, true), reading: 1500 };
   const demo = playback({ example: "assemble", source: item, next: item, seed: 41,
     reading: 1500, gravity: 1600, wait: false }, true);
   demo.seek(.35);
@@ -197,7 +197,7 @@ test("dated controls replay without altering earlier ink, even after an interrup
   demo.issue({ kind: "gravity", value: 1970 });
   expect(() => demo.issue({ kind: "depart", reading: 2110 })).toThrow("Shatter needs a current item");
   demo.issue({ kind: "introduce" });
-  expect(demo.tokensAt(old, 3333)).toBe(2010);
+  expect(old.retired!.impression.reading).toBe(2010);
   expect(inkProgress(old, section, .8)).toBe(progress);
   expect(demo.code().split("\n")).toEqual([
     "stage.play(assemble(next, { ink: scramble() }))", "stage.play(shatter())", "stage.play(assemble(next))",
@@ -216,6 +216,51 @@ test("dated controls replay without altering earlier ink, even after an interrup
   expect(pose()).toEqual(at);
   demo.seek(5);
   expect(status(demo.world)).toBe("Ready");
+});
+
+test("a queued exit captures what is live at retirement, including the final edit", () => {
+  const badge = { sites: [service(false).sites[0]!], reading: 1204 };
+  let reading = badge.reading;
+  const run = stage<typeof badge>(null, 87, (item) => ({ ...item, reading }));
+  run.play(assemble(badge, { ink: scramble(1.2) }), shatter());
+  run.advanceTo(.83);
+  const live = run.current!;
+  expect(live.retired).toBeUndefined();
+  reading = 2944;
+  run.advanceTo(1.26);
+  reading = 3379;
+  expect(run.current).toBeUndefined();
+  expect(live.retired!.impression.reading).toBe(2944);
+});
+
+test("the recipe removes a superseded wait and entrance, and restores them when rewound", () => {
+  const item = { ...service(false, true), reading: 1204 };
+  const demo = playback({ example: "chain", source: item, next: item, seed: 62,
+    reading: item.reading, gravity: 1600, wait: true }, false);
+  demo.seek(.9);
+  expect(demo.code()).toContain("waitForEffects()");
+  demo.issue({ kind: "introduce" });
+  expect(demo.code()).toBe("stage.play(shatter())\nstage.play(assemble(next))");
+  demo.seek(.3);
+  expect(demo.code()).toContain("waitForEffects()");
+  expect(demo.world.current).toBeUndefined();
+});
+
+test("a partly occupied mount only gives launch work to chips it carries", () => {
+  const item = { sites: [service(false).sites[0]!] };
+  const run = stage<typeof item>(null);
+  run.play(assemble(item));
+  run.advanceTo(.39);
+  const mount = run.current!.supports[0]!;
+  const load = attached(mount);
+  expect(load.count).toBeGreaterThan(0);
+  expect(load.count).toBeLessThan(mount.chips.length);
+  expect(load.mass).toBeGreaterThan(mount.carrier.mass);
+  run.play(shatter());
+  while (!mount.rupture && run.time < 1.4) run.advanceTo(run.time + step);
+  expect(mount.rupture!.workPerChip * load.count).toBeCloseTo(.5 * load.payload * (mount.y * 115) ** 2);
+  run.advanceTo(1.8);
+  expect(attached(mount).mass).toBe(mount.carrier.mass);
 });
 
 // [LAW:composability] A second caller has one plain badge, then two.
