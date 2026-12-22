@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1246",
-      "ref": "refs/pull/1246/merge",
-      "sha": "9f0c112f312771955abd33e8cfa2eff2e9d29f33",
-      "timestamp": "2026-12-22T15:20:46.871Z",
-      "commits": [
-        {
-          "sha": "9f0c112f312771955abd33e8cfa2eff2e9d29f33",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T15:17:07Z",
-          "message": "Merge 49b60a615b3c23fe6516ac22cc47aa26240b590e into 58e524d2479932fb353ae14b611ea601ba89246a\n"
-        },
-        {
-          "sha": "49b60a615b3c23fe6516ac22cc47aa26240b590e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T08:16:07-07:00",
-          "message": "fix(muse-feed): judge a pid by its latest start, and call only a replaced session replaced\n\nReview pass 1 minors: two starts for one reused pid collapsed to whichever was\nlisted last, and an ended log whose pid a later start held was logged as\nreplaced.\n"
-        },
-        {
-          "sha": "d3dd9d1e9fcf25f8e299fd654ed9dedec4bf1667",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T08:04:52-07:00",
-          "message": "fix(muse-feed): a crashed Muse session stays gone when a later Muse process holds its pid\n\nA session's log names its process by pid in the record that process wrote,\nso that process began before the record's time. The feeder's pass now keeps\nthat time with the pid, reads each start's time once, and judges a session\nover when the start now holding its pid began after the log named it. It\nsays so even for a session it never relayed, which is a fresh feeder's case\nafter a crash. A naming record with no readable time says why, apart from a\nlog that names no process yet.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "58e524d2479932fb353ae14b611ea601ba89246a",
-      "timestamp": "2026-12-22T14:50:44.346Z",
+      "sha": "5932a421372f40fd794bbdb8bd5ff11d01600d0b",
+      "timestamp": "2026-12-22T15:25:07.333Z",
       "commits": [
         {
-          "sha": "58e524d2479932fb353ae14b611ea601ba89246a",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-22T14:48:02Z",
-          "message": "chore(release): set `package.json` to 1.323.3\n\n## [1.323.3](https://github.com/promptctl/cc-candybar/compare/v1.323.2...v1.323.3) (2026-12-22)\n\n### Bug Fixes\n\n* **feeder:** show a refused feeder start as a ⚠ on every bar until a start for its place succeeds ([#1245](https://github.com/promptctl/cc-candybar/issues/1245)) ([ad8677f](https://github.com/promptctl/cc-candybar/commit/ad8677fcb85816954e13d071acaa261ee1c1874a))\n"
+          "sha": "5932a421372f40fd794bbdb8bd5ff11d01600d0b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T08:23:34-07:00",
+          "message": "fix(muse-feed): a crashed Muse session stays gone when a later Muse process holds its pid (#1246)\n\n* fix(muse-feed): a crashed Muse session stays gone when a later Muse process holds its pid\n\nA session's log names its process by pid in the record that process wrote,\nso that process began before the record's time. The feeder's pass now keeps\nthat time with the pid, reads each start's time once, and judges a session\nover when the start now holding its pid began after the log named it. It\nsays so even for a session it never relayed, which is a fresh feeder's case\nafter a crash. A naming record with no readable time says why, apart from a\nlog that names no process yet.\n\n* fix(muse-feed): judge a pid by its latest start, and call only a replaced session replaced\n\nReview pass 1 minors: two starts for one reused pid collapsed to whichever was\nlisted last, and an ended log whose pid a later start held was logged as\nreplaced."
         }
       ]
     },
