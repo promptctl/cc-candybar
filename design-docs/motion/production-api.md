@@ -93,6 +93,12 @@ Inserting or reordering moves targets. Resizing updates fitted coverage and targ
 
 **Failure.** Invalid synchronous commands, duplicate claims, foreign resources, expired reads and work after disposal throw `MotionError` before mutation. Device creation either succeeds or throws the same error. The device's required reporter receives asynchronous faults and traces skipped commands, stale revisions, interrupted runs and superseded submissions. Each submission names its host revision and sample. Only the latest can commit. Context loss invalidates the device's buffers, withdraws input and exposes `stale` with the last successful observation (null before first paint). Rebuild and repaint on restoration even at rest. Recoverable submission faults follow the same path on retry. A rejected fit or unsupported DOM content reports `failed` and leaves the original control visible until corrected.
 
+## Material on a changing layout
+
+Initial sheet density determines the mass admitted in each cut. A refit redistributes that same mass. A free portion retains its centre and linear and angular momentum. Read the resulting work on `frame.exchanges`. A camera zoom leaves the physical world alone.
+
+Use [`transfer`](../../packages/motion/README.md#change-the-load-on-a-moving-control) to change the supply explicitly. Order it with strikes after the final rule changes in a single `world.commit`. Removal carries motion away. Supply brings its own velocity and spin. Complete replacement starts a new physical lifetime even if the host keeps the key.
+
 ## Undo a collision
 
 Build is pinned beside Tests. Release Build with a push. It hits Tests. Later, the operator moves the stop and the host wraps the row. Undoing the release keeps the new layout.
@@ -131,7 +137,7 @@ function releaseRow(world: World<RowKey>, speed: Reading<number>) {
 
 `strike` describes the same physical input as `world.impulse`. Nothing happens until commit. Keep using `world.impulse` for a direct push.
 
-`batch` shares a timestamp. Two commits in a batch can succeed independently. **One commit succeeds or fails as a whole.** Independently authored behaviors contribute operation values. Resolve final ownership together, then apply impulses in order at that instant.
+`batch` shares a timestamp. Two commits in a batch can succeed independently. **One commit succeeds or fails as a whole.** Independently authored behaviors contribute operation values. Resolve final ownership together, then apply strikes and transfers in order at that instant.
 
 ```ts
 function failedLaunch(world: World<RowKey>, drive: Installation<RowKey>) {

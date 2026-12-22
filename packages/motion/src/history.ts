@@ -131,8 +131,10 @@ export function history<K extends string>(
     if (input.kind === "push") {
       for (const key of input.keys) targets.push(remember(key));
     } else {
-      for (const hit of input.edit.strikes)
-        targets.push(remember(hit.key, hit.point));
+      for (const action of input.edit.actions)
+        targets.push(
+          remember(action.key, "point" in action ? action.point : undefined),
+        );
       for (const change of input.edit.changes) {
         const previous = rules.current().installed.get(change.installation)!;
         for (const rule of previous) targets.push(remember(target(rule)));
@@ -178,14 +180,16 @@ export function history<K extends string>(
         );
       return base;
     }
-    const { changes, strikes } = input.edit;
+    const { changes, actions } = input.edit;
     const next = changes.length ? rules.prepare(base, changes) : base;
     if (next !== base) physical.configure(now, next.claims);
-    for (const hit of strikes) {
+    for (const action of actions) {
       try {
-        physical.kick(now, hit.key, hit.point, hit.impulse);
+        if ("flow" in action)
+          physical.transfer(now, action.key, action.flow, action.admission);
+        else physical.kick(now, action.key, action.point, action.impulse);
       } catch (error) {
-        if (replay) throw new HistoryConflict(replay, hit.key, error);
+        if (replay) throw new HistoryConflict(replay, action.key, error);
         throw error;
       }
     }
@@ -424,7 +428,7 @@ export function history<K extends string>(
         append(
           accepted(now, {
             kind: "edit",
-            edit: { changes: [], strikes: [{ key, point: at, impulse }] },
+            edit: { changes: [], actions: [{ key, point: at, impulse }] },
           }),
         );
     },

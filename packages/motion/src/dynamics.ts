@@ -9,6 +9,7 @@ import {
 import {
   MotionError,
   type Contact,
+  type Exchange,
   type MemberState,
   type Piece,
   type Vec,
@@ -25,6 +26,7 @@ import {
   type Retired,
 } from "./geometry.js";
 import { Grips, type Grip, type SavedGrip } from "./grip.js";
+import { redistribute } from "./matter.js";
 import type { Claims, Drive } from "./rules.js";
 import { Solids, type SavedSolid, type Solid } from "./solids.js";
 import {
@@ -34,6 +36,7 @@ import {
   type MaterialProperties,
   type Speed,
   type Surface,
+  type Transfer,
 } from "./values.js";
 
 const gravity = 9.81;
@@ -76,14 +79,20 @@ function copyPin(pin: Pin | undefined) {
 interface SavedPortion {
   readonly handle: number;
   readonly shape: Cut;
+  readonly mass: number;
   readonly pin: Pin | undefined;
   readonly solid: SavedSolid | undefined;
   readonly grips: readonly SavedGrip[] | undefined;
 }
 
+type Redistribution =
+  | { shape: Cut; prior: Bounds; drive: Drive | undefined }
+  | { flow: Transfer; share: number; mass: number };
+
 class Portion {
   private readonly body: RigidBody;
   private shape: Cut;
+  mass: number;
   readonly grips: Grips;
   private pivot: Vec = [0, 0];
   private goal = { x: 0, y: 0 };
@@ -95,8 +104,13 @@ class Portion {
     private readonly solver: Solver,
     origin: RigidBody,
     bounds: Bounds,
-    private readonly density: MaterialProperties["density"],
-    initial: SavedPortion | { shape: Cut; drive: Drive | undefined },
+    initial:
+      | SavedPortion
+      | {
+          shape: Cut;
+          drive: Drive | undefined;
+          density: MaterialProperties["density"];
+        },
   ) {
     this.shape = initial.shape;
     this.body =
@@ -112,6 +126,7 @@ class Portion {
       "handle" in initial ? initial.grips : undefined,
     );
     if ("handle" in initial) {
+      this.mass = initial.mass;
       this.pin = copyPin(initial.pin);
       this.measure(bounds);
       this.target(bounds);
@@ -120,6 +135,7 @@ class Portion {
     const { shape, drive } = initial;
     try {
       this.geometry(bounds, shape);
+      this.mass = this.fitMass(bounds, initial);
       this.target(bounds);
       this.seat();
       if (drive) this.driveWith(drive);
@@ -134,6 +150,7 @@ class Portion {
     return {
       handle: this.body.handle,
       shape: this.shape,
+      mass: this.mass,
       pin: copyPin(this.pin),
       solid: this.solid?.capture(),
       grips: this.grips.capture(),
@@ -142,8 +159,10 @@ class Portion {
 
   private geometry(bounds: Bounds, shape: Cut) {
     const { body, solver } = this;
+    this.solid?.remove();
+    this.solid = undefined;
     while (body.numColliders()) solver.removeCollider(body.collider(0), false);
-    // [LAW:one-source-of-truth] Rapier supplies compound mass and inertia.
+    // [LAW:one-source-of-truth] Rapier supplies compound area and inertia.
     // Its convex hull agrees with a box when two faces tile that box.
     // The triangle primitive gives different inertia for the same sheet.
     for (const face of shape.triangles) {
@@ -154,14 +173,34 @@ class Portion {
       if (!hull) throw new MotionError("Cannot resolve a material face");
       // [LAW:comments-carry-meaning] The mass hulls have internal seams.
       // Only the fitted outer surface can make contact.
-      solver.createCollider(
-        hull.setDensity(this.density).setCollisionGroups(0),
-        body,
-      );
+      solver.createCollider(hull.setCollisionGroups(0), body);
     }
-    body.recomputeMassPropertiesFromColliders();
     this.shape = shape;
+  }
+
+  // [LAW:one-source-of-truth] Density determines the amount on admission.
+  // Subsequent fits derive density from that amount, so float32 roundoff in
+  // Rapier cannot accumulate as a source of matter. The skin stays massless.
+  private fitMass(
+    bounds: Bounds,
+    matter: { density: number } | { mass: number },
+  ) {
+    const { body } = this;
+    const hulls = Array.from({ length: body.numColliders() }, (_, i) =>
+      body.collider(i),
+    ).filter((collider) => collider.density() !== 0);
+    const area = hulls.reduce((sum, hull) => sum + hull.volume(), 0);
+    const mass = "mass" in matter ? matter.mass : matter.density * area;
+    const density = Math.fround(mass / area);
+    if (!(density > 0 && Number.isFinite(density)))
+      throw new MotionError("Cannot represent this mass on the fitted area");
+    for (const hull of hulls) hull.setDensity(density);
+    body.recomputeMassPropertiesFromColliders();
+    for (const value of [body.mass(), body.principalInertia()])
+      if (!(value > 0 && Number.isFinite(value)))
+        throw new MotionError("Cannot represent the fitted mass and inertia");
     this.measure(bounds);
+    return mass;
   }
 
   private measure(bounds: Bounds) {
@@ -248,25 +287,48 @@ class Portion {
     return coordinates(point, sizePx, this.shape.interval);
   }
 
-  // [LAW:one-source-of-truth] Redistribute the same linear and angular
-  // momenta using the solver's mass properties on either side of a resize.
-  reshape(bounds: Bounds, shape: Cut) {
+  private motion() {
     const { body } = this;
-    this.solid?.remove();
-    this.solid = undefined;
+    const { x, y } = body.linvel();
+    return {
+      mass: this.mass,
+      inertia: body.principalInertia(),
+      velocity: [x, y] as const,
+      spin: body.angvel(),
+    };
+  }
+
+  // [LAW:single-enforcer] Both transformations use the same balance.
+  // A pin can prescribe a different velocity at the instant of reflow.
+  redistribute(bounds: Bounds, change: Redistribution) {
+    const { body } = this;
+    const before = this.motion();
     const centre = body.worldCom();
-    const mass = body.mass(),
-      inertia = body.principalInertia();
-    const velocity = body.linvel(),
-      spin = body.angvel();
-    this.geometry(bounds, shape);
-    if (body.isDynamic()) {
+    if ("shape" in change) {
+      this.geometry(bounds, change.shape);
+      this.fitMass(bounds, this);
+      if (this.dynamic) this.moveCentre(centre);
+      this.retarget(change.prior, bounds, change.drive);
+    } else {
+      if (change.flow.remove?.mass === "all") this.grips.clear();
+      this.mass = this.fitMass(bounds, change);
       this.moveCentre(centre);
-      const ratio = mass / body.mass();
-      body.setLinvel({ x: velocity.x * ratio, y: velocity.y * ratio }, true);
-      body.setAngvel((spin * inertia) / body.principalInertia(), true);
-      this.grips.refit((uv) => this.anchor(uv, bounds.sizePx));
+      this.target(bounds);
     }
+    const { velocity, spin, balance } = redistribute(
+      before,
+      this.motion(),
+      this.dynamic,
+      "flow" in change ? change : undefined,
+    );
+    if (this.dynamic) {
+      body.setLinvel({ x: velocity[0], y: velocity[1] }, false);
+      body.setAngvel(spin, false);
+      this.grips.refit((uv) => this.anchor(uv, bounds.sizePx));
+      body.wakeUp();
+      this.solid?.wakeNeighbors();
+    }
+    return balance;
   }
 
   // [LAW:one-source-of-truth] A pin tracks the body's origin. Reshaping
@@ -348,10 +410,6 @@ class Portion {
     body.wakeUp();
   }
 
-  get mass() {
-    return this.body.mass();
-  }
-
   push([x, y]: Impulse, totalMass: number) {
     const share = this.mass / totalMass;
     this.body.applyImpulse({ x: x * share, y: y * share }, true);
@@ -424,8 +482,7 @@ class Portion {
 
   sample<K>(key: K, status: Piece<K>["status"]): Fragment<K> {
     const body = this.body;
-    const pos = body.worldCom(),
-      vel = body.linvel();
+    const pos = body.worldCom();
     return {
       cut: this.shape,
       pivotPx: this.pivot,
@@ -436,10 +493,7 @@ class Portion {
         centre: [pos.x, pos.y],
         angle: body.rotation(),
         size: [...this.size],
-        velocity: [vel.x, vel.y],
-        spin: body.angvel(),
-        mass: body.mass(),
-        inertia: body.principalInertia(),
+        ...this.motion(),
       },
     };
   }
@@ -474,6 +528,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
   private readonly solids: Solids<K>;
   private readonly origin: RigidBody;
   private entries = new Map<K, Entry<S>>();
+  private exchanges: Array<Exchange<K>>;
   private lastMs = 0;
   private remainder = 0;
   private untilTick = dt;
@@ -492,11 +547,13 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     bytes: Uint8Array;
     origin: number;
     pending: ReadonlyArray<Contact<K>>;
+    exchanges: ReadonlyArray<Exchange<K>>;
   }) {
     this.solver = saved
       ? Solver.restoreSnapshot(saved.bytes)
       : new Solver({ x: 0, y: gravity });
     this.solids = new Solids<K>(this.solver, saved?.pending);
+    this.exchanges = saved?.exchanges.slice() ?? [];
     this.origin = saved
       ? this.solver.getRigidBody(saved.origin)
       : this.solver.createRigidBody(RigidBodyDesc.fixed());
@@ -520,6 +577,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       bytes: this.solver.takeSnapshot(),
       origin: this.origin.handle,
       pending: this.solids.contacts.capture(),
+      exchanges: this.exchanges.slice(),
     };
     const { drives, grabs, materials, solids } = this.claims;
     const { lastMs, remainder, untilTick, simulated, omitted, pauses } = this;
@@ -751,6 +809,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       if (entry.status !== "unmeasured")
         for (const p of entry.portions) p.retire();
     this.entries.clear();
+    this.exchanges = [];
     this.remainder = 0;
     this.untilTick = dt;
   }
@@ -776,6 +835,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       saved ??
       cut(material.sheet, cuts).map((shape) => ({
         shape,
+        density,
         drive: this.claims.drives.get(key),
         solid: this.claims.solids.get(key),
       }));
@@ -784,7 +844,6 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         this.solver,
         this.origin,
         material.sheet,
-        density,
         part,
       );
       material.portions.push(portion);
@@ -877,15 +936,18 @@ export class Dynamics<K, S extends Bounds = Bounds> {
         prior.status !== member.status && this.claims.solids.has(key);
       if (delta === "ink" && prior.status !== "retiring" && !exposure) continue;
       changes.push(() => {
-        if (delta === "shape") {
-          const shapes = cut(sheet, prior.properties.cuts);
-          portions.forEach((p, i) => p.reshape(sheet, shapes[i]!));
-        }
+        const shapes = delta === "shape" && cut(sheet, prior.properties.cuts);
         const drive = this.claims.drives.get(key);
-        for (const p of portions) {
+        for (const [i, p] of portions.entries()) {
           if (prior.status === "retiring") p.driveWith(drive);
-          p.retarget(prior.sheet, sheet, drive);
-          if (delta === "shape" || exposure)
+          if (shapes)
+            this.exchange(key, p, sheet, {
+              shape: shapes[i]!,
+              prior: prior.sheet,
+              drive,
+            });
+          else p.retarget(prior.sheet, sheet, drive);
+          if (shapes || exposure)
             p.expose(
               this.solids,
               key,
@@ -902,6 +964,37 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     // unwinds every portion already created through the usual discard.
     this.entries = next;
     for (const change of changes) change();
+  }
+
+  private exchange(key: K, p: Portion, sheet: S, change: Redistribution) {
+    const balance = p.redistribute(sheet, change);
+    this.exchanges.push({
+      key,
+      interval: [...p.interval],
+      time: this.simulated,
+      ...balance,
+    });
+  }
+
+  transfer(now: number, key: K, flow: Transfer, admission: symbol) {
+    const entry = this.entries.get(key);
+    if (entry?.status !== "fitted" && entry?.status !== "clipped")
+      throw new MotionError(`No attached material named ${key}`);
+    const { portions, sheet } = entry;
+    const total = portions.reduce((sum, p) => sum + p.mass, 0);
+    const removed = flow.remove?.mass ?? 0;
+    if (removed !== "all" && removed >= total)
+      throw new MotionError(
+        `Removal must leave material on ${key} or replace it all`,
+      );
+    const remaining = removed === "all" ? 0 : total - removed;
+    const mass = remaining + (flow.add?.mass ?? 0);
+    this.change(now);
+    for (const p of portions) {
+      const share = p.mass / total;
+      this.exchange(key, p, sheet, { flow, share, mass: mass * share });
+    }
+    if (removed === "all") this.entries.set(key, { ...entry, admission });
   }
 
   // [LAW:one-source-of-truth] A broadcast carries one impulse per rule.
@@ -972,12 +1065,15 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       if (coverage === "fitted")
         materials.push({ key, sheet: entry.sheet, fragments });
     }
+    const exchanges = this.exchanges;
+    this.exchanges = [];
     return {
       materials,
       observation: {
         members,
         pieces,
         contacts: this.solids.contacts.take(),
+        exchanges,
         simulatedSeconds: this.simulated,
         omittedSeconds: this.omitted,
       },

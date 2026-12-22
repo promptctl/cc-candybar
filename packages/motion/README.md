@@ -95,6 +95,26 @@ Friction is nonnegative. Restitution is Rapier's coefficient from 0 to 1. Start 
 
 Read `frame.contacts` once per simulation sample, even with multiple cameras. It lists solved impulses since the preceding sample in time order. Each record identifies the two keys and cut intervals, the point in metres, the time and duration in seconds, and the normal from A to B. The impulses act on B along that normal and its tangent `[-ny, nx]`. Slip includes rotation. Each endpoint's signed work is in joules. Sum both values to distinguish a loss from a transfer by a moving stop. The solver has already applied the response. A sleeping pair emits no further impulses.
 
+## Change the load on a moving control
+
+An 80 × 20 px rectangle at 1 kg/m² starts with 1.6 g of material. Shorten the label to 40 px and it still weighs 1.6 g. The free control keeps its centre and velocity at that instant. Its spin changes to conserve angular momentum. Camera zoom changes only the image.
+
+```ts
+import { transfer, type World } from "@promptctl/motion";
+
+export function loadJob(world: World<string>) {
+  return world.commit(transfer("job", {
+    add: { from: "hopper", mass: 0.0016, velocity: [0, 0] },
+  }));
+}
+```
+
+Adding that much stationary material halves the free rectangle's speed. A transfer uses kilograms, world velocity in m/s and spin in rad/s. Omitted velocity and spin start at zero. The source and destination name external reservoirs. Each portion takes its share by current mass. Incoming material sticks uniformly. Outgoing material carries its share of the old motion.
+
+Use `{ remove: { to: "tray", mass: 0.0004 } }` to unload part of the sheet. To replace it in the same shape, combine `remove: { to: "tray", mass: "all" }` with `add`. This ends the old grips and gives the new material a distinct lifetime. Numeric removal must leave some of the original sheet. Removal happens first.
+
+Read `frame.exchanges` once per sample. Each reshape or transfer reports the portion, time in simulation seconds, incoming and outgoing mass, momentum, angular momentum about the portion centre and kinetic energy. `impulse`, `angularImpulse` and `work` come from the layout or support. The change in kinetic energy equals incoming energy minus outgoing energy plus work minus dissipated `heat`, in joules.
+
 ## Undo a collision
 
 Give Build the key `job` and its neighbor the key `tests`. Start with Tests on a layout spring. Install the pin once and keep its handle.
@@ -128,7 +148,7 @@ export function controls(world: World<string>) {
 
 Call Undo after the impact. Tests loses the momentum it received from Build. A later independent push still takes effect. Redo puts the launch back at its original time. Rewind returns to the saved instant and clears the recording. Checkpoints also work without recording.
 
-`commit` resolves the final rules, then applies each strike in order. A refused strike leaves the entire edit unapplied. `batch` only gives commands a common time. If a later input requires the released body, Undo throws `HistoryConflict` and leaves the world intact. Its `dependent` edit can be undone first.
+`commit` resolves the final rules, then applies strikes and transfers in the order you give them. A refused operation leaves the entire edit unapplied. `batch` only gives commands a common time. If a later input requires the released body, Undo throws `HistoryConflict` and leaves the world intact. Its `dependent` edit can be undone first.
 
 This first version supports one recording per live world. Keep the same installations and external readings. Replacements can reuse existing subscriptions. A new selection, a changed binding, a drag or suspension clears the recorded edits. Use `history.retain(launch)` to keep an edit beyond the window, then call its returned cleanup when discarding the entry.
 
@@ -160,7 +180,7 @@ Pass an observable settings object. Keep the stop returned by `feed.connect(worl
 
 Use `observe(() => store.generation)` with `elements.bind` when a button changes meaning. Increment that counter on every semantic change. Switching Send to Inspect and back in one MobX action cancels a held press even if the user only sees Send. For RichJS, capture that counter alongside the label when building the commit. Read live state on activation.
 
-Each kick supplies one total impulse, shared among the moving pieces by mass. The stream delivers to current fits before notifying public listeners. A fitted control starts fixed unless it has a drive. Removing `follow` releases the moving material under gravity. Reinstall it to return toward the latest layout target. Density and cuts stay with existing matter through resize. Change them on a fresh admission. One material and one drive can claim a key, even before fitting. Several kicks can contribute.
+Each kick supplies one total impulse, shared among the moving pieces by mass. The stream delivers to current fits before notifying public listeners. A fitted control starts fixed unless it has a drive. Removing `follow` releases the moving material under gravity. Reinstall it to return toward the latest layout target. Initial density and cuts are set at admission. Each piece keeps its mass through resize. One material and one drive can claim a key, even before fitting. Several kicks can contribute.
 
 `world.batch(() => { feed.complete(); feed.complete(); })` dates both events at one instant in that world. Another world uses its own clock. The solver admits up to 100 ms after a stall. Call `const resume = world.suspend()` to pause explicitly, then `resume()` when the view returns. The last resume releases the pause. Kicks during a pause or without an available moving target are reported as skipped. They never replay. A frame reports cumulative `simulatedSeconds` and `omittedSeconds` for motion. Sleeping creates no simulation debt.
 

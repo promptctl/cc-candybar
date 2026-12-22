@@ -284,13 +284,86 @@ function retainedMaterial(device: Device) {
   }
   check(error instanceof api.MotionError, "Live material was redefined");
   const before = frame(world);
+  near(before.pieces[0]!.mass, 2 * 0.036 * 0.024, "Resolved the wrong initial density", 1e-8);
   commits.set(job("Upload now", 2));
   display.turn(0);
   const after = frame(world);
   check(after.pieces.length === 2, "Removing an admission rule erased a cut");
-  near(after.pieces[0]!.mass, 2 * 0.06 * 0.024, "Resolved the wrong density", 1e-8);
+  check(after.pieces[0]!.size[0] > before.pieces[0]!.size[0], "The longer label never grew");
+  after.pieces.forEach((p, i) => near(p.mass, before.pieces[i]!.mass, "A resize added or lost material", 1e-8));
+  check(after.exchanges.length === 2 && after.exchanges.every(e => !e.incoming && !e.outgoing),
+    "Expected a reshape without material transfer for each cut portion");
   near(momentum(after), momentum(before), "Resizing a detached material changed momentum", 1e-8);
   world.dispose();
+  root.remove();
+}
+
+function materialHistory(device: Device) {
+  const root = panel(), detail = panel(), display = handClock(0);
+  const world = motion(rich(root, signal(job("Upload", 1)), display.clock), device, w => w.use(api.free("job")));
+  const camera = world.view(detail, 1);
+  function turn(ms = 0) {
+    display.turn(ms);
+    return frame(world);
+  }
+  const initial = turn().pieces[0]!.mass;
+  const history = world.record({ seconds: 3 });
+  const supply = world.commit(api.transfer("job", { add: { from: "stock", mass: 0.001, velocity: [1, 0] } }));
+  // [LAW:behavior-not-structure] A checkpoint between the edit and the
+  // paint owes its observer one exchange, even after another camera zooms.
+  const pending = world.checkpoint();
+  function supplied(image: Frame<"job">) {
+    const [exchange] = image.exchanges;
+    check(image.exchanges.length === 1 && exchange?.incoming?.source === "stock" && exchange.heat > 0,
+      "Missing supply or mixing loss");
+    near(exchange.incoming.mass, 0.001, "Wrong amount from stock", 1e-8);
+    near(image.pieces[0]!.mass, initial + 0.001, "Lost the added material", 1e-8);
+    near(momentum(image), 0.001, "Lost the incoming momentum", 1e-8);
+  }
+  const loaded = turn();
+  supplied(loaded);
+  camera.zoom(2);
+  check(frame(camera).sample === loaded.sample && frame(world) === loaded, "Zoom advanced the transfer");
+  supplied(frame(camera));
+  const next = turn(10);
+  check(next.exchanges.length === 0, "The next frame repeated the supply");
+  near(next.pieces[0]!.mass, initial + 0.001, "Zoom changed the supplied mass", 1e-8);
+
+  world.commit(api.transfer("job", { remove: { to: "bin", mass: 0.0005 } }));
+  const reduced = turn();
+  check(reduced.exchanges[0]?.outgoing?.destination === "bin", "Lost the destination");
+  near(reduced.pieces[0]!.mass, initial + 0.0005, "Removed the wrong amount", 1e-8);
+  history.undo(supply);
+  const omitted = turn();
+  near(omitted.pieces[0]!.mass, initial - 0.0005, "Undo lost the later withdrawal", 1e-8);
+  near(momentum(omitted), 0, "Undo retained the supply's momentum", 1e-8);
+  history.redo(supply);
+  const replayed = turn();
+  near(replayed.pieces[0]!.mass, reduced.pieces[0]!.mass, "Redo changed the balance", 1e-8);
+  near(momentum(replayed), momentum(reduced), "Redo changed the remaining momentum", 1e-8);
+  world.restore(pending);
+  supplied(turn());
+  pending.dispose();
+
+  const replacement = world.commit(api.transfer("job", {
+    remove: { mass: "all", to: "bin" }, add: { mass: 0.002, from: "stock" },
+  }));
+  const hit = world.commit(api.strike("job", point(0.5, 0.5), impulse(0.0002, 0)));
+  const struck = turn();
+  near(struck.pieces[0]!.mass, 0.002, "Replacement retained old material", 1e-8);
+  near(momentum(struck), 0.0002, "Strike missed the replacement", 1e-8);
+  try {
+    history.undo(replacement);
+    throw Error("Undo redirected the strike to the original material");
+  } catch (error) {
+    if (!(error instanceof api.HistoryConflict)) throw error;
+    check(error.dependent === hit && error.target === "job" && frame(world) === struck,
+      "Undo lost the dependent strike or changed the frame");
+  }
+  history.dispose();
+  camera.dispose();
+  world.dispose();
+  detail.remove();
   root.remove();
 }
 
@@ -378,4 +451,5 @@ export function behaviors(device: Device, reports: Report[]) {
   intervals(device, reports);
   sharedDate(device);
   retainedMaterial(device);
+  materialHistory(device);
 }

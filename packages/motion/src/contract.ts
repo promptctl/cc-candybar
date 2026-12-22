@@ -116,6 +116,31 @@ export interface Contact<K> {
   readonly slip: number;
 }
 
+/** Quantities transported with matter. Spin is measured about the portion's centre. */
+export interface Transport {
+  readonly mass: number;
+  readonly momentum: Vec;
+  readonly angularMomentum: number;
+  readonly energy: number;
+}
+
+export interface Balance {
+  readonly incoming?: Transport & { readonly source: string };
+  readonly outgoing?: Transport & { readonly destination: string };
+  /** Impulses and signed work supplied by the support or layout. */
+  readonly impulse: Vec;
+  readonly angularImpulse: number;
+  readonly work: number;
+  /** Kinetic energy dissipated by inelastic mixing, in joules. */
+  readonly heat: number;
+}
+
+export interface Exchange<K> extends Balance {
+  readonly key: K;
+  readonly interval: Vec;
+  readonly time: number;
+}
+
 export interface MemberState<K> {
   readonly key: K;
   readonly status: "fitted" | "clipped";
@@ -129,6 +154,8 @@ export interface Frame<K> {
   readonly pieces: ReadonlyArray<Piece<K>>;
   /** Solved impulses since the previous sample, in simulation order. */
   readonly contacts: ReadonlyArray<Contact<K>>;
+  /** Reshapes and material transfers since the previous sample, in order. */
+  readonly exchanges: ReadonlyArray<Exchange<K>>;
   readonly simulatedSeconds: number;
   readonly omittedSeconds: number;
   readonly simulationMs: number;

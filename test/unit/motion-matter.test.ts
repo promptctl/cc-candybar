@@ -1,0 +1,136 @@
+import type { Balance, Piece } from "../../packages/motion/src/contract";
+import { Dynamics } from "../../packages/motion/src/dynamics";
+import { rectangle, type Bounds, type MaterialFit } from "../../packages/motion/src/geometry";
+import { ready } from "../../packages/motion/src/ready";
+import { free, hold, material, type Rule } from "../../packages/motion/src/rules";
+import { admit, impulse, point, transferSchema } from "../../packages/motion/src/values";
+import { fixedSettings } from "../helpers/motion";
+import { atTestEnd } from "../helpers/test-end";
+
+beforeAll(() => {
+  jest.useFakeTimers();
+  return ready();
+});
+afterAll(() => {
+  jest.useRealTimers();
+});
+
+const mass = 0.08 * 0.02; // Half an 80 × 20 mm sheet at 2 kg/m².
+
+function fit(
+  width: number,
+  x = 0,
+  triangles: Bounds["triangles"] = [[[0, 0], [width, 0], [0, 20]]],
+): MaterialFit<string, Bounds> {
+  const sheet: Bounds = { originPx: [x, 0], sizePx: [width, 20], triangles };
+  return { kind: "refit", members: new Map([["job", { status: "fitted", sheet }]]) };
+}
+
+function mounted(drive: Rule<string>, cuts: number[] = []) {
+  const world = new Dynamics<string>();
+  atTestEnd("the motion solver", () => world.dispose());
+  world.configure(0, fixedSettings([[drive, material("job", { density: 2, cuts })]]));
+  world.fit(0, fit(80));
+  return world;
+}
+
+function kinetic({ mass, velocity: [x, y], inertia, spin }: Piece<string>) {
+  return (mass * (x ** 2 + y ** 2) + inertia * spin ** 2) / 2;
+}
+
+// [LAW:behavior-not-structure] Check the exchange against the observed motion.
+// Scale by mass and inertia so even the smaller cut has to balance.
+function expectBalance(before: Piece<string>, after: Piece<string>, exchange: Balance) {
+  const { incoming, outgoing, impulse, angularImpulse, work, heat } = exchange;
+  const { mass, inertia } = before;
+  expect(after.mass / mass).toBeCloseTo(1 + ((incoming?.mass ?? 0) - (outgoing?.mass ?? 0)) / mass, 5);
+  for (const axis of [0, 1] as const) {
+    const change = after.mass * after.velocity[axis] - mass * before.velocity[axis];
+    const supplied = (incoming?.momentum[axis] ?? 0) - (outgoing?.momentum[axis] ?? 0) + impulse[axis];
+    expect(change / mass).toBeCloseTo(supplied / mass, 5);
+  }
+  const rotation = (incoming?.angularMomentum ?? 0) - (outgoing?.angularMomentum ?? 0) + angularImpulse;
+  expect((after.inertia * after.spin) / inertia - before.spin).toBeCloseTo(rotation / inertia, 3);
+  const energy = (incoming?.energy ?? 0) - (outgoing?.energy ?? 0) + work - heat;
+  expect(heat).toBeGreaterThanOrEqual(0);
+  expect((kinetic(after) - kinetic(before)) / mass).toBeCloseTo(energy / mass, 5);
+}
+
+test("halving a spinning triangle's width costs work but preserves its flight", () => {
+  const world = mounted(free("job"));
+  world.kick(0, "job", point(0.5, 0.25), impulse(mass / 2, mass));
+  const before = world.sample(25).observation.pieces[0]!;
+  world.fit(25, fit(40));
+  const { pieces, exchanges } = world.sample(25).observation;
+  const after = pieces[0]!;
+  expect(after.mass / mass).toBeCloseTo(1, 5);
+  for (const axis of [0, 1] as const) {
+    expect(after.centre[axis]).toBeCloseTo(before.centre[axis], 7);
+    expect(after.velocity[axis]).toBeCloseTo(before.velocity[axis], 5);
+  }
+  // A right triangle's centroidal inertia scales with width² + height².
+  expect(after.inertia / before.inertia).toBeCloseTo(5 / 17, 5);
+  expect(after.spin / before.spin).toBeCloseTo(17 / 5, 5);
+  expect(exchanges).toHaveLength(1);
+  const change = exchanges[0]!;
+  expect(change.time).toBeCloseTo(0.025, 6);
+  expect(change.incoming).toBeUndefined();
+  expect(change.outgoing).toBeUndefined();
+  expect(change.work).toBeGreaterThan(0);
+  expect(change.heat).toBe(0);
+  expectBalance(before, after, change);
+  expect(world.sample(25).observation.exchanges).toEqual([]);
+});
+
+test("cuts of equal area retain their unequal shares when matter leaves and a spinning supply mixes in", () => {
+  const world = mounted(free("job"), [0.5]);
+  // The first half of the triangle has three times the mass of the second.
+  world.fit(0, fit(80, 0, rectangle(0, 0, 80, 20)));
+  world.kick(0, "job", point(0.375, 0.5), impulse(0, mass));
+  const before = world.sample(0).observation.pieces;
+  world.transfer(0, "job", admit(transferSchema, {
+    remove: { to: "scrap", mass: mass / 2 },
+    add: { from: "feed", mass, velocity: [1, -2], spin: -30 },
+  }, "Transfer"), Symbol());
+  const { pieces, exchanges } = world.sample(0).observation;
+  expect(exchanges).toHaveLength(2);
+  for (const [index, share] of [0.75, 0.25].entries()) {
+    const prior = before[index]!, next = pieces[index]!, change = exchanges[index]!;
+    const incoming = change.incoming!, outgoing = change.outgoing!;
+    expect(change.interval).toEqual(prior.interval);
+    expect(prior.mass / mass).toBeCloseTo(share, 5);
+    expect(outgoing.destination).toBe("scrap");
+    expect(outgoing.mass / mass).toBeCloseTo(share / 2, 5);
+    expect(outgoing.momentum[1] / prior.mass).toBeCloseTo(prior.velocity[1] / 2, 5);
+    expect(outgoing.angularMomentum / prior.inertia).toBeCloseTo(prior.spin / 2, 3);
+    expect(outgoing.energy / prior.mass).toBeCloseTo(kinetic(prior) / (2 * prior.mass), 5);
+    expect(incoming.source).toBe("feed");
+    expect(incoming.mass / mass).toBeCloseTo(share, 5);
+    expect(incoming.angularMomentum / prior.inertia).toBeCloseTo(-30, 3);
+    const feed = kinetic({ ...prior, velocity: [1, -2], spin: -30 });
+    expect(incoming.energy / prior.mass).toBeCloseTo(feed / prior.mass, 5);
+    expect(next.velocity[0]).toBeCloseTo(2 / 3, 5);
+    expect(next.velocity[1]).toBeCloseTo((prior.velocity[1] - 4) / 3, 5);
+    expect(next.spin).toBeCloseTo((prior.spin - 60) / 3, 3);
+    expect(change.work).toBeCloseTo(0, 8);
+    expect(change.heat).toBeGreaterThan(0);
+    expectBalance(prior, next, change);
+  }
+});
+
+test("a moving pin supplies the impulse and work to keep its course through an inflow", () => {
+  const world = mounted(hold("job", { speed: 0.5 }));
+  world.fit(0, fit(80, 100));
+  const before = world.sample(25).observation.pieces[0]!;
+  world.transfer(25, "job", admit(transferSchema, {
+    add: { from: "feed", mass, velocity: [-1, 0], spin: 20 },
+  }, "Transfer"), Symbol());
+  const { pieces, exchanges } = world.sample(25).observation;
+  const after = pieces[0]!, change = exchanges[0]!;
+  expect(after.velocity[0]).toBeCloseTo(0.5, 6);
+  expect(after.spin).toBe(0);
+  expect(change.impulse[0] / mass).toBeCloseTo(1.5, 5);
+  expect(change.angularImpulse / before.inertia).toBeCloseTo(-20, 3);
+  expect(change.work / mass).toBeCloseTo(1.5 * 0.5, 5);
+  expectBalance(before, after, change);
+});

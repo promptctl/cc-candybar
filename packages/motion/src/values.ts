@@ -125,6 +125,35 @@ export const sheet = z.readonly(
 export type MaterialProperties = z.output<typeof sheet>;
 export const defaultMaterial = sheet.parse({ density: 1, cuts: [] });
 
+const endpoint = z.string().check(z.trim(), z.minLength(1));
+const rate = finite.check(
+  z.refine((n) => Number.isFinite(Math.fround(n)), "Rate exceeds solver range"),
+);
+const supply = z.strictObject({
+  from: endpoint,
+  mass: positive,
+  velocity: z._default(z.readonly(z.tuple([rate, rate])), [0, 0]),
+  spin: z._default(rate, 0),
+});
+// Removing the last of the sheet requires a replacement in the same operation.
+export const transferSchema = z.union([
+  z.strictObject({
+    add: supply,
+    remove: z.optional(
+      z.strictObject({
+        to: endpoint,
+        mass: z.union([positive, z.literal("all")]),
+      }),
+    ),
+  }),
+  z.strictObject({
+    remove: z.strictObject({ to: endpoint, mass: positive }),
+    add: z.optional(z.never()),
+  }),
+]);
+export type Transfer = z.output<typeof transferSchema>;
+export type TransferOptions = z.input<typeof transferSchema>;
+
 export const surface = z.strictObject({
   friction: setting(
     z

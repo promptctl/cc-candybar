@@ -200,7 +200,7 @@ export class Grips {
         continue;
       }
       point.local = local;
-      // A resize changes both the lever arm and the mass in the spring law.
+      // Reshaping can move the lever arm. Transferring mass retunes the spring.
       if (point.joint) {
         const target = point.joint.anchor2();
         this.solver.removeImpulseJoint(point.joint, false);
