@@ -4,15 +4,22 @@
     {
       "version": "pr-1249",
       "ref": "refs/pull/1249/merge",
-      "sha": "48459815747f7e91fb8b80c63d8a1803f082f92b",
-      "timestamp": "2026-12-22T18:51:31.902Z",
+      "sha": "db30a63d9f44c9ac783be151132fbf8316aae3b4",
+      "timestamp": "2026-12-22T19:00:57.425Z",
       "commits": [
         {
-          "sha": "48459815747f7e91fb8b80c63d8a1803f082f92b",
+          "sha": "db30a63d9f44c9ac783be151132fbf8316aae3b4",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T11:49:49-07:00",
-          "message": "Merge 2177fcf9949271963ecc6b198391b4f01c6ac1cd into 30042c5b15a300f18b865effa3a537df6e209d09\n"
+          "timestamp": "2026-12-22T18:57:53Z",
+          "message": "Merge 92d634e1d4c1a16c209205e5cab337acf698fb17 into 30042c5b15a300f18b865effa3a537df6e209d09\n"
+        },
+        {
+          "sha": "92d634e1d4c1a16c209205e5cab337acf698fb17",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T11:57:39-07:00",
+          "message": "fix(motion): resolve nested selectors against the accepted reading\n\nKeep already completed choices through a retry. A newly installed selector joins an in-flight update, and a changed initial sample invalidates a stale choice. Require a reader for resolution so only the world can admit live settings.\n"
         },
         {
           "sha": "2177fcf9949271963ecc6b198391b4f01c6ac1cd",
