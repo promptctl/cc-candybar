@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1258",
+      "ref": "refs/pull/1258/merge",
+      "sha": "a5e634e7847b5deb7fff5283d7daf8c17325ba47",
+      "timestamp": "2026-12-22T23:58:06.123Z",
+      "commits": [
+        {
+          "sha": "a5e634e7847b5deb7fff5283d7daf8c17325ba47",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T16:54:50-07:00",
+          "message": "Merge 904a700765c87ba872e1a85f1078ba273df53072 into ed3468939749876c05172c641b9fa37f719d7896\n"
+        },
+        {
+          "sha": "904a700765c87ba872e1a85f1078ba273df53072",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T16:54:40-07:00",
+          "message": "feat(motion): commit input registrations and physical actions together\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "ed3468939749876c05172c641b9fa37f719d7896",
