@@ -20,7 +20,15 @@
         <span class="eyebrow">Motion studies <b>/</b> 02</span>
         <h1>Shatter<span>.</span></h1>
       </div>
-      <p>Strike the bar. Change the token count as the pieces come back together. The letters scramble into the new reading.</p>
+      <p>Watch each segment break and cool. Bring another bar in while the sparks are flying, or wait until the last one dies.</p>
+    </div>
+    <div class="choices">
+      <div role="group" aria-label="Play an example">
+        <button data-example="shatter" disabled>Shatter</button>
+        <button data-example="assemble" disabled>Assemble</button>
+        <button data-example="chain" disabled>Chain</button>
+      </div>
+      <label class="check" hidden>Wait for embers <input type="checkbox" id="wait" disabled></label>
     </div>
     <section aria-label="Shatter and assemble" class="studio">
       <div id="stage">
@@ -39,10 +47,7 @@
         </button>
         <input aria-label="Playhead in seconds" id="time" type="range" min="0" step=".001" disabled>
         <output for="time" id="elapsed">0.00 s</output>
-        <button id="strike" disabled>
-          <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 1v22M1 12h22M4 4l16 16M4 20L20 4"/></svg>
-          Strike
-        </button>
+        <button id="strike" title="Add an animation to the current playback" disabled>+ Assemble</button>
       </div>
     </section>
     <section aria-label="Controls" class="settings">
@@ -57,8 +62,9 @@
       </label>
       <label class="check">Scramble <input type="checkbox" id="scramble" checked disabled></label>
     </section>
+    <pre aria-label="Recipe"><code id="code"></code></pre>
     <footer>
-      <span id="note" role="status">Select the assembled token segment to pin a reading.</span>
+      <span id="note" role="status">Change Tokens during assembly. Click the finished segment to pin a reading.</span>
       <button id="seed" title="Change seed and replay" disabled>Shuffle <span></span> ⤨</button>
     </footer>
   </main>

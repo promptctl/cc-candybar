@@ -2,99 +2,229 @@ import { hotMetal } from "../../../src/render/metal";
 import type { Rect } from "../../../src/render/picture";
 import { draws, seedByCodePoint } from "../../../src/utils/seed";
 
-// Distances in fitted pixels, time in seconds. The pulse, gravity and powered
-// fixtures supply work. Impact and the dampers remove it.
+// Fitted pixels, seconds and relative mass. A support is a sprung fixture.
+// The press supplies fracture work. The pickup supplies incoming matter and work.
 export const floor = 158;
-export const duration = 2.8;
 export const step = 1 / 120;
 export const normalGravity = 1600;
-export const ignition = .21;
+const conduction = Math.exp(-1.5 * step);
 
-export interface Patch extends Readonly<Rect> {
-  readonly section: number;
+export interface Site {
+  readonly center: { x: number; y: number };
+  // One occupied interval per raster row, in the host's coordinates.
+  readonly rows: readonly Rect[];
+  readonly pieces: readonly Piece[];
 }
 
-// [LAW:decomposition] A measured footprint carries no letters, colors or clock.
-// Cut through paper and joins alike. Keep the contours of the two outside caps.
-export function cut(spans: readonly Patch[], seed: number, area: (patch: Patch) => number) {
-  const random = draws(seed);
-  const pieces: Piece[] = [];
-  function divide(p: Patch) {
-    const key = [p.x, p.y, p.w, p.h].join("/");
-    const horizontal = p.w > p.h;
-    const length = horizontal ? p.w : p.h;
-    if (length > 10 || p.w * p.h > 30 + 56 * random("grain/" + key)) {
-      const a = Math.round(length * (.36 + .28 * random("cut/" + key)));
-      divide(horizontal ? { ...p, w: a } : { ...p, h: a });
-      divide(horizontal ? { ...p, x: p.x + a, w: p.w - a } : { ...p, y: p.y + a, h: p.h - a });
-      return;
-    }
-    const mass = area(p) / 36;
-    if (mass > 0) pieces.push({ ...p, mass, contactY: floor - Math.hypot(p.w, p.h) / 2, cx: p.x + p.w / 2, cy: p.y + p.h / 2 });
-  }
-  spans.forEach(divide);
-  return pieces;
-}
-
-interface Piece extends Patch {
+interface Piece extends Readonly<Rect> {
   readonly cx: number;
   readonly cy: number;
   readonly mass: number;
   readonly contactY: number;
+  readonly retained: number;
 }
 
-export interface Pose {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  angle: number;
-  spin: number;
-  heat: number;
-  state: "bonded" | "loose" | "captured";
-  face: number;
+// [LAW:one-source-of-truth] Clip a sheet to its actual material. The same
+// scan lines give the painter the contour and the host its clearance test.
+export function cut(bounds: Rect, rows: readonly Rect[], seed: number): Site {
+  const random = draws(seed);
+  const pieces: Piece[] = [];
+  function divide(p: Rect) {
+    const key = [p.x, p.y, p.w, p.h].join("/");
+    const horizontal = p.w > p.h;
+    const length = horizontal ? p.w : p.h;
+    if (length > 13 || p.w * p.h > 17 + 120 * random("grain/" + key) ** 3) {
+      const a = Math.round(length * (.34 + .32 * random("cut/" + key)));
+      divide(horizontal ? { ...p, w: a } : { ...p, h: a });
+      divide(horizontal ? { ...p, x: p.x + a, w: p.w - a } : { ...p, y: p.y + a, h: p.h - a });
+      return;
+    }
+    let area = 0;
+    for (let i = p.y - bounds.y; i < p.y + p.h - bounds.y; ++i) {
+      const r = rows[i]!;
+      area += Math.max(0, Math.min(r.x + r.w, p.x + p.w) - Math.max(r.x, p.x));
+    }
+    if (area === 0) return;
+    const mass = area / 32;
+    pieces.push({ ...p, mass, cx: p.x + p.w / 2, cy: p.y + p.h / 2,
+      contactY: floor - Math.hypot(p.w, p.h) / 2,
+      retained: Math.exp(-(1.32 + .76 / Math.max(.42, Math.sqrt(mass))) * step) });
+  }
+  divide(bounds);
+  if (!pieces.length) throw Error("A support needs material");
+  return { pieces, rows, center: { x: bounds.x + bounds.w / 2, y: bounds.y + bounds.h / 2 } };
 }
 
-function rest({ cx, cy }: Piece, face: number): Pose {
-  return { x: cx, y: cy, vx: 0, vy: 0, angle: 0, spin: 0, heat: 0, state: "bonded", face };
-}
-
-// [LAW:one-source-of-truth] A wave travels through both rows from the same
-// strike. The return field sweeps more slowly and its reach varies locally.
-function pulse(pieces: Piece[], width: number, height: number, seed: number) {
-  const starts: number[] = [];
-  const events = pieces.map(({ cx, cy, mass, section }, i) => {
-    const draw = draws(seedByCodePoint(seed, "pulse/" + i));
-    const dx = cx - width / 2, dy = cy - height / 2;
-    const r = Math.hypot(dx, dy);
-    const hit = ignition + r / (width * .68);
-    const capture = hit + .19 + .21 * r / width + .41 * draw("delay") ** 2;
-    starts[section] = Math.min(starts[section] ?? Infinity, capture);
-    // A finite energy packet per fracture. Lighter splinters carry it faster.
-    const energy = (120 + 460 * draw("work") ** .7) ** 2 / 2;
-    const speed = Math.sqrt(2 * energy / Math.max(.36, mass));
-    const angle = Math.atan2(dy, dx) + (draw("spray") - .5) * 4.45;
-    return {
-      hit, tick: Math.ceil(hit / step), capture,
-      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 108,
-      spin: (draw("spin") - .5) * speed / 6,
-      retained: Math.exp(-(2 + 1.2 / Math.max(.5, Math.sqrt(mass))) * step),
-    };
+export function overlaps(a: Site, b: Site) {
+  const y = b.rows[0]!.y;
+  return a.rows.some((r) => {
+    const other = b.rows[r.y - y];
+    return other && r.x < other.x + other.w && other.x < r.x + r.w;
   });
-  return { starts, events };
 }
 
-type PulseEvent = ReturnType<typeof pulse>["events"][number];
+export interface Chip {
+  readonly piece: Piece;
+  readonly delay: number;
+  state: "waiting" | "arriving" | "bonded" | "debris" | "gone";
+  x: number; y: number;
+  vx: number; vy: number;
+  angle: number; spin: number;
+  heat: number;
+  ax: number; ay: number;
+}
+
+export interface Support {
+  readonly site: Site;
+  readonly chips: Chip[];
+  readonly mass: number;
+  readonly inertia: number;
+  angle: number; spin: number;
+  readonly failure: number;
+  readonly seed: number;
+  // Normal travel of the mount and velocity relative to the fixed rail.
+  y: number; vy: number;
+  loadAt?: number;
+  rupture?: { time: number; work: number };
+  opening?: number;
+  start?: number;
+}
+
+export function mount(site: Site, seed: number, present: boolean): Support {
+  const noise = draws(seed);
+  const chips = site.pieces.map((piece, i): Chip => ({
+    piece, delay: .44 * noise("feed/" + i) ** 2,
+    state: present ? "bonded" : "waiting",
+    x: piece.cx, y: piece.cy, vx: 0, vy: 0, angle: 0, spin: 0, heat: 0, ax: 0, ay: 0,
+  }));
+  return { site, chips, seed, mass: site.pieces.reduce((m, p) => m + p.mass, 0),
+    inertia: site.pieces.reduce((sum, p) => sum + p.mass * ((p.cx - site.center.x) ** 2
+      + (p.cy - site.center.y) ** 2 + (p.w ** 2 + p.h ** 2) / 12), 0),
+    angle: 0, spin: 0, failure: 3.5 + noise("strength") * 2.4, y: 0, vy: 0 };
+}
+
+export const holds = (s: Support) => s.chips.some((p) => p.state === "bonded");
+export const seated = (s: Support) => s.chips.every((p) => p.state === "bonded");
+export const cold = (s: Support) => !s.vy && !s.y && !s.spin && !s.angle &&
+  s.chips.every((p) => p.state === "gone" || (p.state === "bonded" && !p.heat));
+
+// A pressure front travels along the rail, then across to other rows.
+// Each individual break still propagates from its own point of contact.
+export function railDistance(a: Site, b: Site) {
+  return Math.abs(a.center.x - b.center.x) + 2.4 * Math.abs(a.center.y - b.center.y);
+}
+
+export function firstSite(sites: readonly Site[]) {
+  return sites.reduce((a, b) => a.center.x < b.center.x ? a : b);
+}
+
+// [LAW:domain-language] On removal a waiting chip has never entered the
+// world. An incoming one loses only its attachment. Neither is a new spark.
+export function remove(supports: Support[], now: number) {
+  for (const s of supports) {
+    for (const p of s.chips) {
+      if (p.state === "waiting") p.state = "gone";
+      if (p.state === "arriving") p.state = "debris";
+    }
+  }
+  const solid = supports.filter(holds);
+  if (solid.length) {
+    const first = firstSite(solid.map((s) => s.site));
+    solid.find((s) => s.site === first)!.loadAt = now;
+  }
+}
+
+function fracture(s: Support, supports: Support[], time: number) {
+  // Charge in the compressed layer. A share of the work heats the cut
+  // and a share launches its pieces. The mount takes the reaction.
+  const work = .5 * s.mass * (115 * s.y) ** 2;
+  s.rupture = { time, work };
+  s.vy *= -.45;
+  const neighbors = supports.filter((n) => !n.rupture && holds(n));
+  const weights = neighbors.map((n) => Math.exp(-railDistance(s.site, n.site) / 85));
+  const total = weights.reduce((a, b) => a + b, 0);
+  for (const [i, n] of neighbors.entries()) {
+    const gap = railDistance(s.site, n.site);
+    const due = time + gap / 870;
+    if (n.loadAt === undefined || due < n.loadAt) n.loadAt = due;
+    // Twelve percent of the work goes into a kick through the frame.
+    // An off-center strike produces both translation and rotation.
+    const energy = .12 * work * weights[i]! / total;
+    const arm = Math.sign(s.site.center.x - n.site.center.x) * .65 * Math.sqrt(n.inertia / n.mass);
+    const kick = Math.sqrt(2 * energy / (1 / n.mass + arm * arm / n.inertia));
+    n.vy -= kick / n.mass;
+    n.spin -= kick * arm / n.inertia;
+  }
+}
+
+function release(s: Support, chip: Chip, i: number) {
+  const draw = draws(seedByCodePoint(s.seed, "cut/" + i));
+  const dx = chip.x - s.site.center.x, dy = chip.y - (s.site.center.y + s.y);
+  const direction = Math.atan2(dy, dx) + (draw("spray") - .5) * 3.55;
+  const energy = s.rupture!.work / s.chips.length * (.12 + .74 * draw("energy"));
+  const speed = Math.sqrt(2 * energy / Math.max(.34, chip.piece.mass));
+  chip.state = "debris";
+  chip.vx += Math.cos(direction) * speed;
+  chip.vy += Math.sin(direction) * speed;
+  chip.spin += (draw("spin") - .5) * speed / 6;
+  chip.heat = 1;
+}
+
+// Each incoming charge is supplied from an independent cloud. From here
+// on only acceleration changes the trajectory, including a mid-air release.
+function supply(s: Support, p: Chip, i: number) {
+  const draw = draws(seedByCodePoint(s.seed, "cloud/" + i));
+  const angle = 2 * Math.PI * draw("bearing");
+  const radius = 50 + 170 * draw("reach");
+  p.x = s.site.center.x + radius * Math.cos(angle);
+  p.y = Math.min(p.piece.contactY, s.site.center.y + radius * Math.sin(angle) * .78);
+  p.vx = -135 * Math.sin(angle);
+  p.vy = 135 * Math.cos(angle) - 55;
+  p.angle = angle;
+  p.spin = (draw("spin") - .5) * 46;
+  p.state = "arriving";
+  p.heat = .5;
+}
+
+function fixture(s: Support, time: number) {
+  const loading = s.loadAt !== undefined && time >= s.loadAt && !s.rupture;
+  const force = loading ? 600000 * (time - s.loadAt!) / .18 : 0;
+  // A loaded segment has more inertia than an unloaded one.
+  s.vy += (force / s.mass - 24 ** 2 * s.y - 25 * s.vy) * step;
+  s.y += s.vy * step;
+  if (Math.abs(s.y) < .006 && Math.abs(s.vy) < .1 && !loading) s.vy = s.y = 0;
+  s.spin -= (30 ** 2 * s.angle + 31 * s.spin) * step;
+  s.angle += s.spin * step;
+  if (Math.abs(s.angle) < .00005 && Math.abs(s.spin) < .001) s.angle = s.spin = 0;
+  return loading && s.y >= s.failure;
+}
+
+function material(s: Support, time: number) {
+  const c = Math.cos(s.angle), sin = Math.sin(s.angle);
+  for (const [i, p] of s.chips.entries()) {
+    const { piece } = p;
+    if (p.state === "waiting" && s.start !== undefined && time - s.start >= p.delay) supply(s, p, i);
+    if (p.state !== "bonded") continue;
+    const dx = piece.cx - s.site.center.x, dy = piece.cy - s.site.center.y;
+    const x = c * dx - sin * dy, y = sin * dx + c * dy;
+    p.x = s.site.center.x + x;
+    p.y = s.site.center.y + s.y + y;
+    p.angle = s.angle; p.spin = s.spin;
+    p.vx = -y * s.spin;
+    p.vy = s.vy + x * s.spin;
+    if (!s.rupture) continue;
+    const radius = Math.hypot(piece.cx - s.site.center.x, piece.cy - s.site.center.y);
+    if (time - s.rupture.time >= radius / 1200) release(s, p, i);
+  }
+}
 
 // [LAW:no-ambient-temporal-coupling] Nearby airborne chips exchange momentum. Accumulate
 // equal and opposite impulses from one instant before moving either side.
-function couple(pieces: Piece[], poses: Pose[], fx: Float64Array, fy: Float64Array) {
+export function couple(poses: Chip[]) {
   const range = 13;
   const cells = new Map<number, number[]>();
-  fx.fill(0);
-  fy.fill(0);
+  for (const p of poses) p.ax = p.ay = 0;
   for (const [i, a] of poses.entries()) {
-    if (a.state === "bonded") continue;
     const key = Math.floor(a.x / range) + Math.floor(a.y / range) * 65536;
     for (let row = -65536; row <= 65536; row += 65536) {
       for (let col = -1; col <= 1; col++) {
@@ -105,11 +235,11 @@ function couple(pieces: Piece[], poses: Pose[], fx: Float64Array, fy: Float64Arr
           const dx = a.x - b.x, dy = a.y - b.y;
           const w = 1 - (dx * dx + dy * dy) / (range * range);
           if (w <= 0) continue;
-          const reduced = 1 / (1 / pieces[i]!.mass + 1 / pieces[j]!.mass);
+          const reduced = 1 / (1 / a.piece.mass + 1 / b.piece.mass);
           const k = 1.6 * reduced * w * w;
           const x = (b.vx - a.vx) * k, y = (b.vy - a.vy) * k;
-          fx[i]! += x; fx[j]! -= x;
-          fy[i]! += y; fy[j]! -= y;
+          a.ax += x / a.piece.mass; b.ax -= x / b.piece.mass;
+          a.ay += y / a.piece.mass; b.ay -= y / b.piece.mass;
         }
       }
     }
@@ -126,132 +256,73 @@ export function principalAngle(angle: number) {
   return angle - turn * Math.round(angle / turn);
 }
 
-function advance(p: Pose, piece: Piece, e: PulseEvent, field: {tick: number; face: number; gravity: number},
-  ax: number, ay: number) {
-  const { tick, face, gravity } = field;
-  if (tick === e.tick) {
-    p.state = "loose";
-    p.vx += e.vx;
-    p.vy += e.vy;
-    p.spin += e.spin;
-    p.heat = 1;
-  }
-  p.heat *= e.retained;
-  if (p.heat < .045) p.heat = 0;
-  if (p.state === "bonded") return;
-  if (tick * step >= e.capture) {
-    p.state = "captured";
-    p.face = face;
-  }
-  const dx = piece.cx - p.x, dy = piece.cy - p.y;
+function fly(p: Chip, s: Support, gravity: number) {
+  const { piece } = p;
+  const dx = piece.cx - p.x, dy = piece.cy + s.y - p.y;
+  const arriving = p.state === "arriving";
   let torque = 0;
-  if (p.state === "captured") {
-    // An underdamped fixture pulls from the current pose, including through
-    // a second strike. Its vertical preload supports the piece's weight.
-    const frequency = 16;
-    const k = frequency ** 2, damping = 1.22 * frequency;
-    ax += k * dx - damping * p.vx;
-    ay += k * dy - damping * p.vy - gravity;
-    // The rotational spring aligns the face before the catch closes.
+  if (arriving) {
+    // A powered damped pickup with vertical preload for the chip's weight.
+    const frequency = 15;
+    const k = frequency ** 2, damping = 1.21 * frequency;
+    p.ax += k * dx - damping * p.vx;
+    p.ay += k * dy - damping * (p.vy - s.vy) - gravity;
     const angular = 31;
-    torque = -(angular ** 2) * p.angle - 1.8 * angular * p.spin;
+    torque = -(angular ** 2) * principalAngle(p.angle) - 1.8 * angular * p.spin;
   }
-  p.vx += (ax - hotMetal.drag * p.vx) * step;
-  p.vy += (gravity + ay - hotMetal.drag * p.vy) * step;
+  p.vx += (p.ax - hotMetal.drag * p.vx) * step;
+  p.vy += (gravity + p.ay - hotMetal.drag * p.vy) * step;
   p.spin += (torque - hotMetal.drag * p.spin) * step;
   p.x += p.vx * step;
   p.y += p.vy * step;
   p.angle = principalAngle(p.angle + p.spin * step);
-  const base = piece.contactY;
-  if (p.y >= base) {
-    p.y = base;
+  if (p.y >= piece.contactY) {
+    p.y = piece.contactY;
     p.vy = -Math.max(0, p.vy) * hotMetal.restitution;
     const slide = -p.vy < gravity * step;
     if (slide) p.vy = 0;
     p.vx *= slide ? Math.exp(-hotMetal.slideDamping * step) : hotMetal.skid;
     p.spin *= hotMetal.skid;
   }
-  if (p.state !== "captured" || Math.abs(p.angle) > .19) return;
-  // Sweep the latch across this step. Passing the anchor along one axis
-  // alone must not teleport a chip which missed to the side.
-  const sx = p.x - (piece.cx - dx), sy = p.y - (piece.cy - dy);
+  if (!arriving || Math.abs(p.angle) > .19) return;
+  // Sweep the latch across the step. Crossing one axis is not a collision.
+  const sx = p.x - (piece.cx - dx), sy = p.y - (piece.cy + s.y - dy);
   const travel = sx ** 2 + sy ** 2;
   const u = travel ? Math.max(0, Math.min(1, (sx * dx + sy * dy) / travel)) : 0;
-  if (Math.hypot(dx - u * sx, dy - u * sy) <= 1.6) {
-    const impact = (p.vx ** 2 + p.vy ** 2) / 200_000;
-    const heat = Math.min(.68, p.heat + impact);
-    Object.assign(p, rest(piece, p.face), { heat });
-  }
+  if (Math.hypot(dx - u * sx, dy - u * sy) > 1.6) return;
+  const impact = (p.vx ** 2 + (p.vy - s.vy) ** 2) / 200_000;
+  s.vy += piece.mass * (p.vy - s.vy) / s.mass;
+  p.state = "bonded";
+  p.heat = Math.min(.7, p.heat + impact);
+  p.x = piece.cx; p.y = piece.cy + s.y;
+  p.angle = p.spin = p.vx = 0; p.vy = s.vy;
 }
 
-// [LAW:no-ambient-temporal-coupling] Rewind reconstructs from the state at
-// the last pulse. Pausing, seeking and the display's refresh rate never
-// introduce a fractional extra step.
-export function world(pieces: Piece[], width: number, height: number, seed: number, acceleration = normalGravity) {
-  let origin = pieces.map((p) => rest(p, 0));
-  let poses = origin.map((p) => ({ ...p }));
-  let wave = pulse(pieces, width, height, seed);
-  const fx = new Float64Array(pieces.length), fy = new Float64Array(pieces.length);
-  let tick = 0, face = 1;
-  let previous: (number | undefined)[][] = [[], []];
-  // A new pulse must not finish the current inscription. Keep each face's
-  // start times until the next field actually reaches that section.
-  function startOf(side: number, section: number) {
-    const start = wave.starts[section]!;
-    return side === face && tick * step >= start ? start : previous[side]![section];
-  }
-  let gravity = acceleration;
-  const changes = new Map<number, number>();
-  let initialGravity = gravity;
-  // Borrowed until the next seek. Only a new pulse takes an owned snapshot.
-  function seek(seconds: number): readonly Readonly<Pose>[] {
-    const end = Math.round(seconds / step);
-    if (end < tick) {
-      tick = 0;
-      poses = origin.map((p) => ({ ...p }));
-      gravity = initialGravity;
-    }
-    while (tick < end) {
-      gravity = changes.get(tick) ?? gravity;
-      couple(pieces, poses, fx, fy);
-      const field = { tick: ++tick, face, gravity };
-      for (let i = 0; i < pieces.length; i++) {
-        const p = pieces[i]!;
-        const e = wave.events[i]!;
-        const mass = pieces[i]!.mass;
-        advance(poses[i]!, p, e, field, fx[i]! / mass, fy[i]! / mass);
+// [LAW:composability] There is one world even while the ink and lifetimes
+// belong to different items. Motion crosses those boundaries freely.
+export function advance(groups: readonly Support[][], time: number, gravity: number) {
+  const flying: Chip[] = [];
+  for (const group of groups) {
+    // Advance the whole rail before applying impacts to any neighbor.
+    const hits = group.filter((s) => fixture(s, time));
+    for (const s of hits) fracture(s, group, time);
+    for (const s of group) {
+      material(s, time);
+      for (const p of s.chips) {
+        if (p.heat) {
+          // Contact adds a second route for heat into the support.
+          p.heat *= p.piece.retained * (p.state === "bonded" ? conduction : 1);
+          if (p.heat < .045) p.heat = 0;
+        }
+        if (p.state === "debris" && !p.heat) p.state = "gone";
+        if (p.state === "debris" || p.state === "arriving") flying.push(p);
       }
     }
-    gravity = changes.get(tick) ?? gravity;
-    return poses;
   }
-  return {
-    seek, pieces,
-    get gravity() { return gravity; },
-    get wave() { return wave; },
-    startOf,
-    get time() { return tick * step; },
-    setGravity(value: number) {
-      for (const at of changes.keys()) if (at > tick) changes.delete(at);
-      changes.set(tick, value);
-      gravity = value;
-    },
-    strike(nextSeed: number) {
-      origin = poses.map((p) => ({ ...p }));
-      previous = previous.map((_, side) =>
-        wave.starts.map((_, section) => {
-          const start = startOf(side, section);
-          return start === undefined ? undefined : start - tick * step;
-        }));
-      // A fresh strike on a paused start (including reduced motion)
-      // must still reach the other face. Only reverse an arrival we saw.
-      if (poses.some((p) => p.face === face)) face = 1 - face;
-      tick = 0;
-      initialGravity = gravity;
-      changes.clear();
-      wave = pulse(pieces, width, height, nextSeed);
-    },
-  };
+  couple(flying);
+  for (const group of groups) {
+    for (const s of group) for (const p of s.chips) {
+      if (p.state === "debris" || p.state === "arriving") fly(p, s, gravity);
+    }
+  }
 }
-
-export type World = ReturnType<typeof world>;

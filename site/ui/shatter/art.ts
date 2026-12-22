@@ -1,5 +1,5 @@
-import type { Glyph, Rect } from "../../../src/render/picture";
-import { artwork, letters, type Frame } from "./fit";
+import { artwork, labels, letters, rowHeight } from "./fit";
+import { inkAge, type Layer } from "./sequence";
 
 const font = '18px Powerline, Menlo, Consolas, "Liberation Mono", monospace';
 const density = 2;
@@ -15,83 +15,76 @@ function canvas(width: number, height: number) {
   return ctx;
 }
 
-function paper(ctx: CanvasRenderingContext2D, g: Glyph) {
-  const { x, y, w, h } = g.box;
-  if (g.paper) {
-    ctx.fillStyle = g.paper;
-    ctx.fillRect(x, y, w, h);
-  }
-  if (g.part?.kind !== "join") return;
-  // Fit the actual separator glyph to its cell. The reversed leading
-  // arrow cuts out terminal ground. An unbacked tail remains transparent.
-  const metrics = ctx.measureText(g.text);
-  ctx.save();
-  if (g.ink === "transparent") ctx.globalCompositeOperation = "destination-out";
-  else ctx.fillStyle = g.foreground;
-  ctx.translate(x, y);
-  ctx.scale(w / (metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight),
-    h / (metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent));
-  ctx.fillText(g.text, metrics.actualBoundingBoxLeft, metrics.actualBoundingBoxAscent);
-  ctx.restore();
+// Measure the fitted Powerline glyph once. Read the outer edge at each
+// material row. Adjacent silhouettes then share the exact same boundary.
+export async function grid() {
+  const arrow = "\uE0B0";
+  if (!(await document.fonts.load("18px Powerline", arrow)).length)
+    throw Error("The Powerline font is unavailable");
+  const cell = Math.round(canvas(1, 1).measureText("0000000000").width / 10);
+  const ctx = canvas(cell, rowHeight);
+  const m = ctx.measureText(arrow);
+  ctx.scale(cell / (m.actualBoundingBoxLeft + m.actualBoundingBoxRight),
+    rowHeight / (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent));
+  ctx.fillText(arrow, m.actualBoundingBoxLeft, m.actualBoundingBoxAscent);
+  const mask = ctx.getImageData(0, 0, cell * density, rowHeight * density);
+  const tip = Array.from({ length: rowHeight }, (_, y) => {
+    let i = mask.width;
+    while (i && mask.data[4 * ((y * density + 1) * mask.width + i) - 1]! < 128) i--;
+    return i / density;
+  });
+  return { cell, tip };
 }
 
-export async function atlas(tokens: number, inkSeed: number, compact: boolean) {
-  const joined = await document.fonts.load("18px Powerline", "\uE0B0");
-  if (!joined.length) throw Error("The Powerline font is unavailable");
-  const cell = Math.round(canvas(1, 1).measureText("0000000000").width / 10);
-  const art = artwork(tokens, cell, compact);
-  const { width, height } = art;
-  const base = canvas(width, height * 2), ink = canvas(width, height * 2);
-  for (const face of art.faces) {
-    for (const section of face) for (const glyph of section.glyphs) paper(base, glyph);
-    base.translate(0, height);
+export type Grid = Awaited<ReturnType<typeof grid>>;
+
+export function surface(healthy: boolean, compact: boolean, grid: Grid, tokens: number) {
+  const art = artwork(healthy, tokens, compact, grid.cell, grid.tip);
+  const base = canvas(art.width, art.height);
+  for (const [i, site] of art.sites.entries()) {
+    const box = art.bounds[i]!;
+    base.fillStyle = art.sections[i]!.glyphs.find((g) => g.part?.kind === "body")!.paper!;
+    for (const row of site.rows) base.fillRect(row.x - box.x, row.y - box.y + i * rowHeight, row.w, row.h);
   }
-  const mask = base.getImageData(0, 0, width * density, height * density);
-  // [LAW:one-source-of-truth] Weigh the bare sheet, never a letter. A notch
-  // has no mass. Changing even all the glyphs cannot affect an impulse.
-  function area({ x, y, w, h }: Rect) {
-    let sum = 0;
-    for (let j = y * density; j < (y + h) * density; j++)
-      for (let i = x * density; i < (x + w) * density; i++)
-        sum += mask.data[(mask.width * j + i) * 4 + 3]!;
-    return sum / (255 * density ** 2);
+  const { bounds, width, height, extent, meter, button, sites } = art;
+  function inscription(value: number) {
+    const updated = value === tokens ? art.sections : labels(healthy, value, compact, grid.cell);
+    if (updated.length !== bounds.length || updated.some((section, i) =>
+      section.boxes[0]!.x !== bounds[i]!.x || section.boxes[0]!.w !== bounds[i]!.w))
+      throw Error("The reading changed the service layout");
+    return updated.map((s) => letters(s, 813));
   }
-  const lettering = (data: typeof art) => data.faces.map((sections) =>
-    sections.map((section) => letters(section, inkSeed)));
-  let labels = lettering(art);
-  const previous = new Map<number, string>();
-  function paint({ clocks }: Frame) {
+  return { sites, bounds, width, height, extent, meter, button, paper: base.canvas, inscription };
+}
+
+export type Surface = ReturnType<typeof surface>;
+
+// [LAW:locality-or-seam] One inscription per occurrence. An outgoing
+// impression can coexist with a new live reading of the very same item.
+export function inkSheet(layer: Layer<Surface>) {
+  const art = layer.item;
+  const ink = canvas(art.width, art.height);
+  const previous: string[] = [];
+  let cached: { reading: number; labels: ReturnType<Surface["inscription"]> } | undefined;
+  function paint(time: number, reading: number) {
+    if (cached?.reading !== reading) cached = { reading, labels: art.inscription(reading) };
     let dirty = false;
-    for (const [side, sections] of labels.entries()) {
-      for (const [index, section] of sections.entries()) {
-        const age = clocks[side]![index];
-        const text = age !== undefined
-          ? section.at(age) : section.glyphs.map((g) => g.text);
-        const value = text.join("");
-        const id = side * sections.length + index;
-        if (previous.get(id) === value) continue;
-        previous.set(id, value);
-        dirty = true;
-        for (const [i, g] of section.glyphs.entries()) {
-          const { x, y, w, h } = g.box;
-          const top = y + side * height;
-          ink.clearRect(x, top, w, h);
-          ink.fillStyle = g.foreground;
-          ink.fillText(text[i]!, x + w / 2, top + h / 2 + 1, w);
-        }
+    for (const [index, label] of cached.labels.entries()) {
+      const age = inkAge(layer, layer.supports[index]!, time);
+      const text = age !== undefined ? label.at(age) : label.glyphs.map((g) => g.text);
+      const value = text.join("");
+      if (previous[index] === value) continue;
+      previous[index] = value;
+      dirty = true;
+      const top = index * rowHeight;
+      ink.clearRect(0, top, art.width, rowHeight);
+      for (const [i, g] of label.glyphs.entries()) {
+        const { x, w, h } = g.box;
+        ink.fillStyle = g.foreground;
+        ink.fillText(text[i]!, x - art.bounds[index]!.x + w / 2, top + h / 2 + 1, w);
       }
     }
     return dirty;
   }
-  return {
-    ...art, area, paint, paper: base.canvas, ink: ink.canvas,
-    setReading(value: number) {
-      const next = artwork(value, cell, compact);
-      if (JSON.stringify(next.spans) !== JSON.stringify(art.spans))
-        throw Error("A token reading changed the fitted footprint");
-      labels = lettering(next);
-    },
-  };
+  return { paint, canvas: ink.canvas };
 }
-
-export type Atlas = Awaited<ReturnType<typeof atlas>>;
