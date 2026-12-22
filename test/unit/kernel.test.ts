@@ -1,4 +1,4 @@
-import { startToken } from "../../src/proc/process-fingerprint";
+import { startTimeMs, startToken } from "../../src/proc/process-fingerprint";
 import {
   clockTicks,
   linuxInfo,
@@ -9,6 +9,22 @@ test("the legacy timestamp uses a space before a single-digit day and UTC", () =
   expect(startToken(Date.UTC(2026, 6, 9, 5, 4, 25) / 1000)).toBe(
     "Thu Jul  9 05:04:25 2026",
   );
+});
+
+// A start token read as the moment it names, as a Muse session's process is
+// judged against the moment its log named it: the token's own spelling only,
+// both day widths, and nothing for any other spelling.
+test("a start token reads back as the second it names, and no other spelling reads", () => {
+  for (const at of [
+    Date.UTC(2026, 6, 9, 5, 4, 25),
+    Date.UTC(2026, 11, 20, 21, 56, 7),
+  ])
+    expect(startTimeMs(startToken(at / 1000))).toBe(at);
+  expect(startTimeMs("Sun Dec 20 21:56:07 2026")).toBe(
+    Date.UTC(2026, 11, 20, 21, 56, 7),
+  );
+  for (const unread of ["muse", "", "Sun Dux 20 21:56:07 2026", "1797803767"])
+    expect(startTimeMs(unread)).toBeNull();
 });
 
 test("Linux reads the parent and truncates start ticks after a name containing parentheses", () => {

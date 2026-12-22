@@ -83,6 +83,8 @@ test("a Muse session's bar pane opens over its tmux pane", async () => {
         kind: "metadata",
         record: { workspace_root: workspace },
       }),
+      // Stamped while the pane's process runs, so after it began, in Muse's
+      // microseconds.
       line("runtime.session.route_facts", {
         kind: "route_facts",
         record: {
@@ -91,7 +93,7 @@ test("a Muse session's bar pane opens over its tmux pane", async () => {
           tmux_pane: `${sessionId}:${windowId}.${paneId}`,
           tmux_socket_path: socketPath,
         },
-      }),
+      }, { recorded_at: Date.now() * 1000 }),
       line("run.model.configured", {
         kind: "run_model",
         record: { model_id: "muse-wonder-1.0", display_label: "Wonder 1.0" },

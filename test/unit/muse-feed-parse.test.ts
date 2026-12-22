@@ -7,20 +7,28 @@ import {
 } from "../../src/muse-feed/parse";
 import { museRecord as line } from "../helpers/muse-log";
 
+// When the log named its process: Muse stamps records in microseconds.
+const NAMED_AT_MS = Date.UTC(2026, 11, 20, 21, 56, 10, 953);
+const NAMED_AT = { recorded_at: NAMED_AT_MS * 1000 + 882 };
+
 const LOG = [
   line("runtime.session.metadata", {
     kind: "metadata",
     record: { workspace_root: "/work/proj", provider_id: "meta" },
   }),
-  line("runtime.session.route_facts", {
-    kind: "route_facts",
-    record: {
-      cwd: "/work/proj/sub",
-      pid: 4242,
-      tmux_pane: "$3:@5.%5",
-      tmux_socket_path: "/tmp/tmux.sock",
+  line(
+    "runtime.session.route_facts",
+    {
+      kind: "route_facts",
+      record: {
+        cwd: "/work/proj/sub",
+        pid: 4242,
+        tmux_pane: "$3:@5.%5",
+        tmux_socket_path: "/tmp/tmux.sock",
+      },
     },
-  }),
+    NAMED_AT,
+  ),
   line("run.model.configured", {
     kind: "run_model",
     record: { model_id: "muse-wonder-1.0", display_label: "Wonder" },
@@ -36,7 +44,7 @@ describe("parseMuseSession", () => {
       name: "woodland",
       workspaceRoot: "/work/proj",
       cwd: "/work/proj/sub",
-      pid: 4242,
+      process: { kind: "named", pid: 4242, namedAtMs: NAMED_AT_MS },
       pane: { socketPath: "/tmp/tmux.sock", pane: "$3:@5.%5" },
       model: { id: "muse-wonder-1.0", displayName: "Wonder" },
       busy: false,
@@ -47,14 +55,40 @@ describe("parseMuseSession", () => {
   // probed for its life, so only a process id is taken as one.
   it("takes as the session's process only a pid a process can have", () => {
     const routed = (pid: unknown) =>
-      line("runtime.session.route_facts", {
-        kind: "route_facts",
-        record: { cwd: "/work/proj/sub", pid },
-      });
-    expect(parseMuseSession([routed(0)]).pid).toBeUndefined();
-    expect(parseMuseSession([routed(-1)]).pid).toBeUndefined();
-    expect(parseMuseSession([routed(1.5)]).pid).toBeUndefined();
-    expect(parseMuseSession([...LOG, routed(2 ** 60)]).pid).toBe(4242);
+      line(
+        "runtime.session.route_facts",
+        { kind: "route_facts", record: { cwd: "/work/proj/sub", pid } },
+        NAMED_AT,
+      );
+    expect(parseMuseSession([routed(0)]).process).toBeUndefined();
+    expect(parseMuseSession([routed(-1)]).process).toBeUndefined();
+    expect(parseMuseSession([routed(1.5)]).process).toBeUndefined();
+    expect(parseMuseSession([...LOG, routed(2 ** 60)]).process).toEqual({
+      kind: "named",
+      pid: 4242,
+      namedAtMs: NAMED_AT_MS,
+    });
+  });
+
+  // [LAW:parse-dont-validate] The moment the log named its process is what
+  // tells that process from a later one holding its pid, so a naming with no
+  // readable moment says why, apart from a log that names none yet.
+  it("names a process only with the moment its log named it", () => {
+    const routed = (envelope: Record<string, unknown>) =>
+      line(
+        "runtime.session.route_facts",
+        { kind: "route_facts", record: { pid: 4242 } },
+        envelope,
+      );
+    expect(parseMuseSession([routed({})]).process).toEqual({
+      kind: "unread",
+      reason:
+        "the record naming its process 4242 has no time it was recorded: undefined",
+    });
+    expect(
+      parseMuseSession([routed({ recorded_at: "soon" })]).process,
+    ).toMatchObject({ kind: "unread" });
+    expect(parseMuseSession([]).process).toBeUndefined();
   });
 
   it("is busy between a run's started and terminal records", () => {
