@@ -1,0 +1,89 @@
+import { MotionError, type Vec } from "./contract.js";
+import type { Bounds, Triangle } from "./layout.js";
+
+export function rectangle(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): Triangle[] {
+  const a: Vec = [x, y],
+    b: Vec = [x + w, y],
+    c: Vec = [x + w, y + h],
+    d: Vec = [x, y + h];
+  return [
+    [a, b, c],
+    [a, c, d],
+  ];
+}
+
+function side([x, y]: Vec, [u, v]: Vec, [px, py]: Vec) {
+  return (u - x) * (py - y) - (v - y) * (px - x);
+}
+
+export function contains(triangles: readonly Triangle[], point: Vec) {
+  return triangles.some(
+    ([a, b, c]) =>
+      side(a, b, point) >= 0 &&
+      side(b, c, point) >= 0 &&
+      side(c, a, point) >= 0,
+  );
+}
+
+// [LAW:one-source-of-truth] Clip the actual footprint to the material cut.
+// Rapier and Three.js consume these same triangles, including partial joins.
+function clip(input: readonly Vec[], x: number, keepRight: boolean) {
+  const out: Vec[] = [];
+  let a = input.at(-1)!;
+  for (const b of input) {
+    if ((a[0] < x && b[0] > x) || (b[0] < x && a[0] > x)) {
+      const t = (x - a[0]) / (b[0] - a[0]);
+      out.push([x, a[1] + t * (b[1] - a[1])]);
+    }
+    if (keepRight ? b[0] >= x : b[0] <= x) out.push(b);
+    a = b;
+  }
+  return out;
+}
+
+export interface Cut {
+  readonly interval: Vec;
+  readonly triangles: readonly Triangle[];
+}
+
+export function cut(bounds: Bounds, cuts: readonly number[]): Cut[] {
+  if (!cuts.length) return [{ interval: [0, 1], triangles: bounds.triangles }];
+  const width = bounds.sizePx[0];
+  let left = 0;
+  return [...cuts, 1].map((right) => {
+    const triangles: Triangle[] = [];
+    for (const face of bounds.triangles) {
+      const loop = clip(clip(face, left * width, true), right * width, false);
+      for (let i = 2; i < loop.length; i++) {
+        const a = loop[0]!,
+          b = loop[i - 1]!,
+          c = loop[i]!;
+        if (side(a, b, c) > 0) triangles.push([a, b, c]);
+      }
+    }
+    if (!triangles.length)
+      throw new MotionError("A cut left a portion with no material");
+    const part: Cut = { interval: [left, right], triangles };
+    left = right;
+    return part;
+  });
+}
+
+export function sameShape(a: Bounds, b: Bounds) {
+  return (
+    a.sizePx[0] === b.sizePx[0] &&
+    a.sizePx[1] === b.sizePx[1] &&
+    a.triangles.length === b.triangles.length &&
+    a.triangles.every((face, i) =>
+      face.every(([x, y], j) => {
+        const other = b.triangles[i]![j]!;
+        return x === other[0] && y === other[1];
+      }),
+    )
+  );
+}

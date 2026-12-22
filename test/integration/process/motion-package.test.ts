@@ -17,7 +17,7 @@ function installConsumer(site: string) {
   // Use the tested workspace versions without giving the consumer access
   // to its node_modules or development-only dependencies.
   const versions = Object.fromEntries(
-    ["@promptctl/rich-js","@promptctl/go-template-js","mobx","typescript","esbuild"].map(name => {
+    ["@promptctl/rich-js","@promptctl/go-template-js","mobx","typescript","esbuild","react","react-dom","@types/react","@types/react-dom"].map(name => {
       const manifest = JSON.parse(readFileSync(path.join("node_modules",name,"package.json"), "utf8"));
       return [name,manifest.version];
     }),
@@ -33,7 +33,24 @@ function installConsumer(site: string) {
   const readme = readFileSync(path.join(site, "node_modules/@promptctl/motion/README.md"), "utf8");
   const example = readme.split("## Move an existing job button\n")[1]!;
   const block = (language: string) => example.split("```" + language + "\n")[1]!.split("```")[0]!;
+  writeFileSync(path.join(site, "jobs.tsx"), block("tsx"));
   writeFileSync(path.join(site, "example.ts"), block("ts") + `
+    import { createElement, StrictMode } from "react";
+    import { createRoot } from "react-dom/client";
+    import { flushSync } from "react-dom";
+    import { Jobs, equip, type Job } from "./jobs";
+    import type { Clock } from "@promptctl/motion";
+    export function panel(root: HTMLElement, device: Device, clock: Clock) {
+      const {layout,world} = equip(root,device,clock);
+      const react = createRoot(root.appendChild(document.createElement("div")));
+      return {
+        world, layout,
+        render(jobs: Job[]) {
+          flushSync(() => react.render(createElement(StrictMode, null, createElement(Jobs, {jobs, layout}))));
+        },
+        dispose() { react.unmount(); world.dispose(); },
+      };
+    }
     import type { Rule, Layout } from "@promptctl/motion";
     // @ts-expect-error A canvas alone does not prove device initialization.
     const impostor: Device = { canvas: document.createElement("canvas"), dispose() {} };
@@ -42,15 +59,15 @@ function installConsumer(site: string) {
     // @ts-expect-error Prepared material comes from a layout adapter.
     const unsupported: Layout<"job"> = { root:document.body, clock: window, commits: signal({state:"pending"}) };
     export * as api from "@promptctl/motion";
-    export { RichText, FlexStrip, ColorDepth, SEPARATOR_STYLES } from "@promptctl/rich-js";
+    export { RichText, FlexStrip, ColorDepth, SEPARATOR_STYLES, DEFAULT_TERMINAL_THEME } from "@promptctl/rich-js";
   `);
   run("node_modules/.bin/tsc", "--strict", "--noEmit", "--target", "es2022",
-    "--lib", "esnext,dom,dom.iterable", "--module", "esnext", "--moduleResolution", "bundler", "example.ts");
-  run("node_modules/.bin/esbuild", "example.ts", "--bundle", "--global-name=caller",
+    "--lib", "esnext,dom,dom.iterable", "--module", "esnext", "--moduleResolution", "bundler", "--jsx", "react-jsx", "example.ts");
+  run("node_modules/.bin/esbuild", "example.ts", "--bundle", "--jsx=automatic", "--global-name=caller",
     "--metafile=dependencies.json", "--outfile=app.js");
   const inputs = Object.keys(JSON.parse(readFileSync(path.join(site, "dependencies.json"), "utf8")).inputs);
   expect(inputs.every(file => path.resolve(site, file).startsWith(site + path.sep))).toBe(true);
-  return block("html");
+  return block("html") + "<style>" + block("css") + "</style>";
 }
 
 describeChrome("Packed motion library", () => {

@@ -128,3 +128,25 @@ export function displayWake(
     },
   };
 }
+
+// [LAW:locality-or-seam] A consumer that wants one cancellable display
+// turn can use the same visibility changes as a continuous panel.
+export function displayClock(clock: DisplayClock) {
+  const now = () => clock.performance.now();
+  return {
+    performance: clock.performance,
+    onDisplay(paint: () => void) {
+      const wake = displayWake(clock, now, () => {
+        wake.dispose();
+        paint();
+      });
+      try {
+        wake.request(now());
+        return wake.dispose;
+      } catch (error) {
+        wake.dispose();
+        throw error;
+      }
+    },
+  };
+}

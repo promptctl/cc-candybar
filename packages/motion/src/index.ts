@@ -3,6 +3,8 @@ export {
   signal,
   type Action,
   type ActionAt,
+  type Camera,
+  type View,
   type Clock,
   type Frame,
   type Piece,
@@ -23,5 +25,6 @@ export const three: (report: (event: Report) => void) => Promise<Device> =
   createDevice;
 export type { Layout, Stamp } from "./layout.js";
 export { motion } from "./motion.js";
+export { elements, type Elements } from "./elements.js";
 export { rich, type Geometry, type RichCommit } from "./rich.js";
 export { follow, material, type Rule, type Setup } from "./rules.js";

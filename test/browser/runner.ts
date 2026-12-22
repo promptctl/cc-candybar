@@ -168,6 +168,7 @@ export function takeDownloads() {
 // make the browser's own key events: Enter's text is what activates a
 // focused button, and Escape is what cancels a modal dialog.
 const KEYS = {
+  Tab: { code: "Tab", windowsVirtualKeyCode: 9 },
   Enter: { code: "Enter", windowsVirtualKeyCode: 13, text: "\r" },
   Escape: { code: "Escape", windowsVirtualKeyCode: 27 },
 } as const;

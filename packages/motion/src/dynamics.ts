@@ -1,112 +1,172 @@
 import {
   ColliderDesc,
-  Cuboid,
   RigidBodyDesc,
   World as Solver,
   type RigidBody,
 } from "@dimforge/rapier2d-compat";
 import { MotionError, type Clock, type Piece, type Vec } from "./contract.js";
 import { pixelsPerMetre, type Bounds } from "./layout.js";
+import { contains, cut, sameShape, type Cut } from "./geometry.js";
 import type { Properties } from "./rules.js";
 
 const gravity = 9.81;
 const frequency = 19; // angular frequency in rad/s
 const damping = 2 * 0.73 * frequency;
 const dt = 1 / 120;
+const tickPrecision = 1e-12;
 // [LAW:no-ambient-temporal-coupling] Admit at most twelve full ticks after a stalled
 // display. Expose the gap separately from simulated time.
 const maxElapsed = 0.1;
 
-function target({ originPx: [x, y], sizePx: [w, h] }: Bounds, [a, b]: Vec) {
-  const width = (w * (b - a)) / pixelsPerMetre;
-  const height = h / pixelsPerMetre;
-  return {
-    width,
-    height,
-    x: (x + (w * (a + b)) / 2) / pixelsPerMetre,
-    y: (y + h / 2) / pixelsPerMetre,
-  };
+// [LAW:domain-language] The host may reclaim a coasting support for
+// 180 ms, even when a stalled display admits less time to the solver.
+const reclaimMs = 180;
+
+export interface Fragment<K> {
+  readonly cut: Cut;
+  readonly pivotPx: Vec;
+  readonly pose: Piece<K>;
+}
+export interface MaterialSample<K, P> {
+  readonly key: K;
+  readonly sheet: P;
+  readonly fragments: Array<Fragment<K>>;
+}
+
+function coordinates([u, v]: Vec, [w, h]: Vec, [left, right]: Vec) {
+  return [
+    (u - ((left + right) * w) / 2) / pixelsPerMetre,
+    (v - h / 2) / pixelsPerMetre,
+  ] as const;
 }
 
 class Portion {
-  private goal: ReturnType<typeof target>;
   private readonly body: RigidBody;
-
+  private pivot: Vec = [0, 0];
+  private goal = { x: 0, y: 0 };
+  private size: Vec = [0, 0];
+  private radius = 0;
   constructor(
-    solver: Solver,
+    private readonly solver: Solver,
     bounds: Bounds,
-    readonly interval: Vec,
-    properties: Properties,
+    private shape: Cut,
+    private readonly density: number,
+    follow: boolean,
   ) {
-    this.goal = target(bounds, interval);
-    const { x, y, width, height } = this.goal;
-    const desc = properties.follow
+    const desc = follow
       ? RigidBodyDesc.dynamic()
           .setCanSleep(false)
           .setLinearDamping(damping)
           .setAngularDamping(damping)
       : RigidBodyDesc.fixed();
-    this.body = solver.createRigidBody(desc.setTranslation(x, y));
-    solver.createCollider(
-      ColliderDesc.cuboid(width / 2, height / 2)
-        .setDensity(properties.density)
-        // [LAW:comments-carry-meaning] These portions can pass in front of
-        // each other. Their colliders supply inertia without contact impulses.
-        .setCollisionGroups(0),
-      this.body,
+    this.body = solver.createRigidBody(desc);
+    try {
+      this.geometry(bounds, shape);
+      this.target(bounds);
+      this.seat();
+    } catch (error) {
+      this.retire();
+      throw error;
+    }
+  }
+
+  private geometry(bounds: Bounds, shape: Cut) {
+    const { body, solver } = this;
+    while (body.numColliders()) solver.removeCollider(body.collider(0), false);
+    // [LAW:one-source-of-truth] Rapier supplies compound mass and inertia.
+    // Its convex hull agrees with a box when two faces tile that box.
+    // The triangle primitive gives different inertia for the same sheet.
+    for (const face of shape.triangles) {
+      const points = new Float32Array(
+        face.flatMap((p) => coordinates(p, bounds.sizePx, shape.interval)),
+      );
+      const hull = ColliderDesc.convexHull(points);
+      if (!hull) throw new MotionError("Cannot resolve a material face");
+      // These faces carry mass. Separate portions pass in front of each other.
+      solver.createCollider(
+        hull.setDensity(this.density).setCollisionGroups(0),
+        body,
+      );
+    }
+    body.recomputeMassPropertiesFromColliders();
+    this.shape = shape;
+    const [w, h] = bounds.sizePx,
+      [a, b] = shape.interval;
+    this.size = [((b - a) * w) / pixelsPerMetre, h / pixelsPerMetre];
+    const local = body.localCom();
+    this.pivot = [
+      ((a + b) * w) / 2 + local.x * pixelsPerMetre,
+      h / 2 + local.y * pixelsPerMetre,
+    ];
+    this.radius = Math.hypot(...this.size);
+  }
+
+  private target({ originPx: [x, y] }: Bounds) {
+    this.goal = {
+      x: (x + this.pivot[0]) / pixelsPerMetre,
+      y: (y + this.pivot[1]) / pixelsPerMetre,
+    };
+  }
+
+  private moveCentre({ x, y }: { x: number; y: number }) {
+    const { body } = this;
+    const local = body.localCom(),
+      angle = body.rotation(),
+      c = Math.cos(angle),
+      s = Math.sin(angle);
+    body.setTranslation(
+      { x: x - c * local.x + s * local.y, y: y - s * local.x - c * local.y },
+      false,
     );
+  }
+
+  private seat() {
+    this.body.setRotation(0, false);
+    this.moveCentre(this.goal);
     this.body.sleep();
   }
 
-  retire(solver: Solver) {
-    solver.removeRigidBody(this.body);
+  retire() {
+    this.solver.removeRigidBody(this.body);
   }
 
-  change(bounds: Bounds) {
-    const next = target(bounds, this.interval);
-    const { width, height, x, y } = this.goal;
-    if (
-      x === next.x &&
-      y === next.y &&
-      width === next.width &&
-      height === next.height
-    )
-      return null;
-    return next;
-  }
-
-  fit(next: ReturnType<typeof target>) {
-    const { width, height } = this.goal;
-    const body = this.body;
-    if (width !== next.width || height !== next.height) {
-      // [LAW:one-source-of-truth] Change the actual shape. Reuse Rapier's
-      // mass and inertia on both sides of redistribution, even mid-spin.
-      // Geometry remains the fitted target in CSS precision.
+  fit(bounds: Bounds, shape?: Cut) {
+    const { body } = this;
+    if (shape) {
+      const centre = body.worldCom();
       const mass = body.mass(),
         inertia = body.principalInertia();
       const velocity = body.linvel(),
         spin = body.angvel();
-      body.collider(0).setShape(new Cuboid(next.width / 2, next.height / 2));
-      body.recomputeMassPropertiesFromColliders();
+      this.geometry(bounds, shape);
       if (body.isDynamic()) {
+        this.moveCentre(centre);
         const ratio = mass / body.mass();
         body.setLinvel({ x: velocity.x * ratio, y: velocity.y * ratio }, true);
         body.setAngvel((spin * inertia) / body.principalInertia(), true);
       }
     }
-    this.goal = next;
+    this.target(bounds);
     if (body.isDynamic()) body.wakeUp();
-    else body.setTranslation(next, false);
+    else this.seat();
   }
 
-  impulse([u, v]: Vec, [jx, jy]: Vec) {
-    const body = this.body;
-    const [left, right] = this.interval;
-    const { width, height } = this.goal;
-    const dx = width * ((u - left) / (right - left) - 0.5);
-    const dy = height * (v - 0.5);
-    const { x, y } = body.translation();
-    const c = Math.cos(body.rotation()),
+  release() {
+    this.body.resetForces(false);
+    this.body.resetTorques(false);
+    if (this.dynamic) this.body.wakeUp();
+  }
+
+  covers(point: Vec) {
+    return contains(this.shape.triangles, point);
+  }
+
+  impulse([px, py]: Vec, [jx, jy]: Vec) {
+    const dx = (px - this.pivot[0]) / pixelsPerMetre,
+      dy = (py - this.pivot[1]) / pixelsPerMetre;
+    const { body } = this;
+    const { x, y } = body.worldCom(),
+      c = Math.cos(body.rotation()),
       s = Math.sin(body.rotation());
     body.applyImpulseAtPoint(
       { x: jx, y: jy },
@@ -126,7 +186,7 @@ class Portion {
   drive() {
     if (!this.moving) return;
     const body = this.body;
-    const { x, y } = body.translation();
+    const { x, y } = body.worldCom();
     const k = body.mass() * frequency ** 2;
     body.resetForces(false);
     body.resetTorques(false);
@@ -148,52 +208,67 @@ class Portion {
   settle() {
     if (!this.moving) return;
     const body = this.body;
-    const pos = body.translation(),
+    const pos = body.worldCom(),
       vel = body.linvel();
-    const { width, height, x, y } = this.goal;
-    const radius = Math.hypot(width, height) / 2;
+    const { x, y } = this.goal;
+    const radius = this.radius;
     // Rest discards subpixel residual motion only
     // when the furthest corner, including spin, is within 0.04 CSS px.
     const displacement =
       Math.hypot(x - pos.x, y - pos.y) + radius * Math.abs(body.rotation());
     const speed = Math.hypot(vel.x, vel.y) + radius * Math.abs(body.angvel());
     if ((displacement + speed / frequency) * pixelsPerMetre > 0.04) return;
-    body.setTranslation(this.goal, false);
-    body.setRotation(0, false);
-    body.sleep();
+    this.seat();
   }
 
-  sample<K>(key: K): Piece<K> {
+  sample<K>(key: K, status: Piece<K>["status"]): Fragment<K> {
     const body = this.body;
-    const pos = body.translation(),
+    const pos = body.worldCom(),
       vel = body.linvel();
     return {
-      key,
-      interval: [...this.interval],
-      centre: [pos.x, pos.y],
-      angle: body.rotation(),
-      size: [this.goal.width, this.goal.height],
-      velocity: [vel.x, vel.y],
-      spin: body.angvel(),
-      mass: body.mass(),
-      inertia: body.principalInertia(),
+      cut: this.shape,
+      pivotPx: this.pivot,
+      pose: {
+        key,
+        status,
+        interval: [...this.shape.interval],
+        centre: [pos.x, pos.y],
+        angle: body.rotation(),
+        size: [...this.size],
+        velocity: [vel.x, vel.y],
+        spin: body.angvel(),
+        mass: body.mass(),
+        inertia: body.principalInertia(),
+      },
     };
   }
 }
 
-export class Dynamics<K> {
+interface Support<P> {
+  sheet: P;
+  portions: Portion[];
+  clipped: boolean;
+  expires: number | null;
+}
+
+export class Dynamics<K, P extends Bounds> {
   private readonly solver = new Solver({ x: 0, y: gravity });
-  private bodies: Portion[] = [];
+  private readonly supports = new Map<K, Support<P>>();
   private lastMs = 0;
   private remainder = 0;
   private untilTick = dt;
   private simulated = 0;
   private omitted = 0;
 
-  constructor(private readonly time: Clock["performance"]) {}
+  constructor(
+    private readonly time: Clock["performance"],
+    private readonly properties: (key: K) => Properties,
+  ) {}
 
   get moving() {
-    return this.bodies.some((body) => body.moving);
+    for (const support of this.supports.values())
+      if (support.portions.some((p) => p.moving)) return true;
+    return false;
   }
 
   // [LAW:no-ambient-temporal-coupling] Each input advances the old forces to
@@ -204,23 +279,34 @@ export class Dynamics<K> {
       throw new MotionError("The motion clock must be finite and monotonic");
     const elapsed = (nowMs - this.lastMs) / 1000;
     this.lastMs = nowMs;
-    if (!this.moving) return;
-    const admitted = Math.min(elapsed, maxElapsed);
-    this.omitted += elapsed - admitted;
-    this.remainder += admitted;
-    while (this.remainder + 1e-12 >= this.untilTick) {
-      const interval = this.untilTick;
-      this.step(interval);
+    if (this.moving) {
+      const admitted = Math.min(elapsed, maxElapsed);
+      this.omitted += elapsed - admitted;
+      this.remainder += admitted;
+      while (this.remainder + tickPrecision >= this.untilTick) {
+        const interval = this.untilTick;
+        this.step(interval);
+        this.untilTick = dt;
+        this.remainder -= interval;
+        if (this.remainder < tickPrecision || !this.moving) this.remainder = 0;
+      }
+    }
+    for (const [key, support] of this.supports)
+      if (support.expires !== null && support.expires <= nowMs)
+        this.drop(key, support);
+    if (!this.moving) {
+      this.remainder = 0;
       this.untilTick = dt;
-      this.remainder = this.moving ? Math.max(0, this.remainder - interval) : 0;
     }
   }
 
   private step(seconds: number) {
-    for (const body of this.bodies) body.drive();
+    for (const s of this.supports.values())
+      if (s.expires === null) for (const body of s.portions) body.drive();
     this.solver.timestep = seconds;
     this.solver.step();
-    for (const body of this.bodies) body.settle();
+    for (const s of this.supports.values())
+      if (s.expires === null) for (const body of s.portions) body.settle();
     this.simulated += seconds;
   }
 
@@ -233,47 +319,100 @@ export class Dynamics<K> {
     this.remainder = 0;
   }
 
-  // A rejected fit must also be removable if the clock itself failed.
+  private drop(key: K, support: Support<P>) {
+    for (const p of support.portions) p.retire();
+    this.supports.delete(key);
+  }
+
   discard() {
-    for (const body of this.bodies) body.retire(this.solver);
-    this.bodies = [];
+    for (const [key, support] of this.supports) this.drop(key, support);
     this.remainder = 0;
     this.untilTick = dt;
   }
 
-  retire() {
+  // [LAW:no-ambient-temporal-coupling] One host commit changes all targets
+  // at the same instant. Ink alone does not split a fixed step.
+  fit(placements: ReadonlyMap<K, P | null>, replace: boolean) {
     this.advance();
-    this.beforeChange();
-    this.discard();
-  }
-
-  install(bounds: Bounds, spec: Properties) {
-    this.retire();
-    let left = 0;
-    for (const right of [...spec.cuts, 1]) {
-      this.bodies.push(new Portion(this.solver, bounds, [left, right], spec));
-      left = right;
+    if (replace) {
+      this.beforeChange();
+      this.discard();
     }
-  }
-
-  refit(bounds: Bounds) {
-    this.advance();
-    for (const body of this.bodies) {
-      const changed = body.change(bounds);
-      if (changed) {
-        this.beforeChange();
-        body.fit(changed);
+    for (const [key, support] of this.supports) {
+      if (placements.has(key) || support.expires !== null) continue;
+      this.beforeChange();
+      if (!support.portions.some((p) => p.dynamic)) this.drop(key, support);
+      else {
+        support.expires = this.lastMs + reclaimMs;
+        for (const p of support.portions) p.release();
       }
     }
+    for (const [key, sheet] of placements) {
+      const existing = this.supports.get(key);
+      if (!sheet) {
+        if (!existing) continue;
+        // A clipped member still belongs to this fit. Until a fresh target
+        // is visible again its last measured position supplies the drive.
+        if (existing.expires !== null) {
+          this.beforeChange();
+          existing.expires = null;
+          for (const p of existing.portions) p.fit(existing.sheet);
+        }
+        existing.clipped = true;
+        continue;
+      }
+      const properties = this.properties(key);
+      if (!existing) {
+        this.beforeChange();
+        const parts = cut(sheet, properties.cuts);
+        const support: Support<P> = {
+          sheet,
+          clipped: false,
+          expires: null,
+          portions: [],
+        };
+        this.supports.set(key, support);
+        for (const shape of parts)
+          support.portions.push(
+            new Portion(
+              this.solver,
+              sheet,
+              shape,
+              properties.density,
+              properties.follow,
+            ),
+          );
+        continue;
+      }
+      const prior = existing.sheet;
+      const changed = !sameShape(prior, sheet);
+      if (
+        changed ||
+        existing.expires !== null ||
+        prior.originPx.some((v, i) => v !== sheet.originPx[i])
+      ) {
+        const shapes = changed ? cut(sheet, properties.cuts) : undefined;
+        this.beforeChange();
+        existing.portions.forEach((p, i) => p.fit(sheet, shapes?.[i]));
+      }
+      existing.sheet = sheet;
+      existing.clipped = false;
+      existing.expires = null;
+    }
   }
 
-  kick(at: Vec, impulse: Vec) {
-    const body = this.bodies.find(
-      ({ interval: [a, b] }) => a <= at[0] && at[0] < b,
-    );
+  kick(key: K, [u, v]: Vec, impulse: Vec) {
+    const support = this.supports.get(key);
+    if (!support || support.clipped || support.expires !== null)
+      throw new MotionError(`No fitted control named ${key}`);
+    const point: Vec = [
+      u * support.sheet.sizePx[0],
+      v * support.sheet.sizePx[1],
+    ];
+    const body = support.portions.findLast((p) => p.covers(point));
     if (
       !body?.dynamic ||
-      !(at[1] >= 0 && at[1] < 1) ||
+      !(u >= 0 && u < 1 && v >= 0 && v < 1) ||
       !impulse.every(Number.isFinite)
     )
       throw new MotionError(
@@ -281,15 +420,31 @@ export class Dynamics<K> {
       );
     this.advance();
     this.beforeChange();
-    body.impulse(at, impulse);
+    body.impulse(point, impulse);
   }
 
-  sample(key: K | null) {
+  sample() {
     this.advance();
+    const pieces: Array<Piece<K>> = [];
+    const materials: Array<MaterialSample<K, P>> = [];
+    for (const [key, support] of this.supports) {
+      const status = support.clipped
+        ? "clipped"
+        : support.expires === null
+          ? "fitted"
+          : "retiring";
+      const fragments = support.portions.map((p) => p.sample(key, status));
+      for (const fragment of fragments) pieces.push(fragment.pose);
+      if (!support.clipped)
+        materials.push({ key, sheet: support.sheet, fragments });
+    }
     return {
-      pieces: key === null ? [] : this.bodies.map((body) => body.sample(key)),
-      simulatedSeconds: this.simulated,
-      omittedSeconds: this.omitted,
+      materials,
+      observation: {
+        pieces,
+        simulatedSeconds: this.simulated,
+        omittedSeconds: this.omitted,
+      },
     };
   }
 

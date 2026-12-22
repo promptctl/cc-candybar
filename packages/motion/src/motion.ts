@@ -3,36 +3,22 @@ import {
   MotionError,
   failure,
   runAll,
-  signal,
+  type Camera,
   type Device,
-  type Frame,
-  type Presentation,
   type Stop,
   type World,
 } from "./contract.js";
 import { SharedDevice } from "./device.js";
 import { display } from "./display.js";
 import { Dynamics } from "./dynamics.js";
-import { fitted, type Layout } from "./layout.js";
+import { fitted, type Layout, type Placement } from "./layout.js";
 import { configure, type Setup } from "./rules.js";
-import { Surface } from "./surface.js";
+import { Viewport, type Sample } from "./view.js";
 
-type Image<K> = Extract<
-  Presentation<K>,
-  { state: "pending" | "current" | "stale" }
->;
-interface Active<K> {
-  state: "active";
-  fit: Fit<K>;
-  image: Image<K>;
-}
-type Stage<K> =
-  | Active<K>
-  | Extract<Presentation<K>, { state: "pending" | "failed" | "disposed" }>;
-
-function previous<K>(image: Image<K>) {
-  return image.state === "current" ? image.frame : image.previous;
-}
+type Session<K> =
+  | { state: "pending" | "disposed" }
+  | { state: "failed"; revision: number | null; error: MotionError }
+  | { state: "active"; fit: Fit<K>; latest?: Sample<K> };
 
 export function motion<K extends string>(
   layout: Layout<K>,
@@ -46,65 +32,32 @@ export function motion<K extends string>(
   const { root, clock } = layout;
   const properties = configure(install);
   const loop = display(clock, draw);
-  const pending = { state: "pending", previous: null } as const;
-  const session = signal<Stage<K>>(pending);
+  const views = new Set<Viewport<K>>();
+  let session: Session<K> = { state: "pending" };
+  let dynamics: Dynamics<K, Placement>;
+  let main: Viewport<K>;
   let pendingCostMs = 0;
   let sample = 0;
 
-  // [LAW:types-are-the-program] The visible image belongs to the active
-  // fit. A new host revision can replace its target before its first paint.
-  const presentation = {
-    get(): Presentation<K> {
-      const stage = session.get();
-      return stage.state === "active" ? stage.image : stage;
-    },
-    subscribe(refresh: () => void) {
-      let seen = presentation.get();
-      return session.subscribe(() => {
-        const value = presentation.get();
-        if (seen === value) return;
-        seen = value;
-        refresh();
-      });
-    },
-  };
-
-  function fault(revision: number | null, error: MotionError) {
-    device.report({ kind: "fault", root, revision, error });
-  }
-
-  function enter(stage: Stage<K>) {
-    try {
-      session.set(stage);
-    } catch (cause) {
-      fault(
-        stage.state === "active" ? stage.fit.revision : null,
-        failure("Presentation observer failed", cause),
-      );
+  // Each publication can call back into the host. A newer revision or an
+  // unmount owns every subsequent display, including the remaining views.
+  function publish(change: (view: Viewport<K>) => void) {
+    const stage = session;
+    for (const view of [...views]) {
+      if (stage !== session) break;
+      if (views.has(view)) change(view);
     }
   }
 
-  function skipped(revision: number, reason: string, error?: MotionError) {
-    device.report({ kind: "skipped", root, revision, reason, error });
-  }
-
   function stale(error: MotionError) {
-    const stage = session.get();
+    const stage = session;
     if (stage.state !== "active") return;
-    if (stage.image.state === "stale" && stage.image.error === error) return;
     loop.cancel();
-    surface.hide();
-    const image = {
-      state: "stale" as const,
-      previous: previous(stage.image),
-      error,
-    };
-    enter({ ...stage, image });
-    fault(stage.fit.revision, error);
+    publish((view) => view.stale(stage.fit.revision, error));
   }
 
   function wake() {
-    if (session.get().state !== "active") return;
+    if (session.state !== "active") return;
     const loss = device.loss;
     if (loss) {
       stale(loss);
@@ -117,154 +70,183 @@ export function motion<K extends string>(
     }
   }
 
-  function apply(fit: Fit<K>, before?: Fit<K>) {
-    surface.withdraw();
-    if (fit.kind === "retired") {
-      surface.cancelPress();
-      dynamics.retire();
-    } else if (before?.kind === "placed" && before.binding === fit.binding) {
-      if (before.placement.generation !== fit.placement.generation)
-        surface.cancelPress();
-      dynamics.refit(fit.placement);
-    } else {
-      surface.cancelPress();
-      dynamics.install(fit.placement, properties(fit.placement.key));
-    }
-  }
-
   function accept(fit: Fit<K>) {
-    const prior = session.get();
-    const current = prior.state === "active" ? prior : null;
     const start = measure.now();
     try {
-      apply(fit, current?.fit);
+      dynamics.fit(
+        fit.placements,
+        session.state !== "active" || session.fit.selection !== fit.selection,
+      );
     } catch (cause) {
       reject(fit.revision, failure("Cannot apply this fit", cause));
       return;
     }
     pendingCostMs += measure.now() - start;
-    const old = current?.image ?? pending;
-    const image =
-      old.state === "pending" ||
-      (old.state === "stale" && old.error === device.loss)
-        ? old
-        : { state: "pending" as const, previous: previous(old) };
-    enter({ state: "active", fit, image });
+    session = { state: "active", fit };
+    publish((view) => view.pending(fit));
     wake();
   }
 
   function reject(revision: number | null, error: MotionError) {
     loop.cancel();
-    surface.clear();
     dynamics.discard();
-    enter({ state: "failed", revision, error });
-    fault(revision, error);
+    session = { state: "failed", revision, error };
+    publish((view) => view.reject(revision, error));
+    device.report({ kind: "fault", root, revision, error });
+  }
+
+  function present(view: Viewport<K>, completed: Sample<K>) {
+    const live = () =>
+      session.state === "active" &&
+      session.latest === completed &&
+      views.has(view);
+    view.paint(completed, live);
+    return live() && view.presentation.get().state === "current";
   }
 
   function draw() {
-    const stage = session.get();
+    const stage = session;
     if (stage.state !== "active") return;
     const { fit } = stage;
-    const { revision } = fit;
     const id = ++sample;
-    const superseded = () =>
-      session.get() !== stage || id !== sample || loop.queued;
-    let frame: Frame<K>;
+    let completed: Sample<K>;
     try {
       const begin = measure.now();
-      const observation = dynamics.sample(
-        fit.kind === "placed" ? fit.placement.key : null,
-      );
-      const ready = measure.now();
-      // Charge all simulation since the last commit, including work whose
-      // image was superseded before it could reach the screen.
-      pendingCostMs += ready - begin;
-      surface.withdraw();
-      const area =
-        fit.kind === "placed"
-          ? surface.submit(fit.placement, observation.pieces)
-          : null;
-      const submitted = measure.now();
-      if (superseded()) {
-        skipped(revision, "Superseded during drawing");
-        return;
-      }
-      if (area) surface.commit(area);
-      else surface.clear();
-      frame = {
-        revision,
-        sample: id,
-        ...observation,
-        simulationMs: pendingCostMs,
-        submissionMs: submitted - ready,
-        copyMs: measure.now() - submitted,
+      const { materials, observation } = dynamics.sample();
+      pendingCostMs += measure.now() - begin;
+      completed = {
+        fit,
+        materials,
+        frame: {
+          revision: fit.revision,
+          sample: id,
+          ...observation,
+          simulationMs: pendingCostMs,
+        },
+        activity: dynamics.moving ? "running" : "idle",
       };
-      pendingCostMs = 0;
     } catch (cause) {
-      const error =
-        device.loss ?? failure("Cannot draw the motion sample", cause);
-      if (superseded())
-        skipped(revision, "Superseded submission failed", error);
-      else stale(error);
+      stale(failure("Cannot sample motion", cause));
       return;
     }
-    const moving = dynamics.moving;
-    enter({
-      ...stage,
-      image: { state: "current", frame, activity: moving ? "running" : "idle" },
+    stage.latest = completed;
+    let painted = false;
+    publish((view) => {
+      // Queuing an impulse for the next tick does not supersede this
+      // completed sample. Every camera still gets to see this tick.
+      if (
+        stage.latest === completed &&
+        view.presentation.get().state !== "stale"
+      )
+        painted = present(view, completed) || painted;
     });
-    if (moving) wake();
+    if (session !== stage || stage.latest !== completed) return;
+    if (painted) {
+      pendingCostMs -= completed.frame.simulationMs;
+      if (completed.activity === "running") wake();
+    }
   }
 
-  const release = device.acquire({ lost: stale, restored: wake });
-  let dynamics: Dynamics<K>;
-  let surface: Surface<K>;
-  // [LAW:one-source-of-truth] Rollback and normal unmount unwind the same
-  // acquisitions, including a host subscription whose first read fails.
-  const cleanup: Stop[] = [release];
-  function dispose() {
-    // [LAW:no-ambient-temporal-coupling] Close inputs before observers
-    // can publish a new fit in response to the final notification.
-    if (!cleanup.length) return;
-    runAll([
-      ...cleanup.splice(0).reverse(),
-      loop.cancel,
-      () => enter({ state: "disposed" }),
-    ]);
-  }
-
-  try {
-    dynamics = new Dynamics(clock.performance);
-    cleanup.push(() => dynamics.dispose());
-    surface = new Surface(root, device);
-    cleanup.push(() => surface.dispose());
-    cleanup.push(bind(layout[fitted], { accept, reject, skipped }));
-  } catch (error) {
-    dispose();
-    throw failure("Cannot mount motion", error);
-  }
   function active() {
-    const stage = session.get();
-    if (stage.state !== "active")
-      throw new MotionError(`Motion world is ${stage.state}`);
-    return stage;
+    if (session.state !== "active")
+      throw new MotionError(`Motion world is ${session.state}`);
+    return session;
   }
 
+  function retry() {
+    const stage = active();
+    publish((view) => {
+      if (view.presentation.get().state === "stale") view.pending(stage.fit);
+    });
+    wake();
+  }
+
+  function attach(target: HTMLElement, scale?: number): Camera<K> {
+    if (session.state === "disposed")
+      throw new MotionError("Motion world is disposed");
+    device.assertOpen();
+    const view = new Viewport<K>(target, device, scale);
+    views.add(view);
+    function check() {
+      if (!views.has(view)) throw new MotionError("Camera is disposed");
+    }
+    function repaint() {
+      check();
+      const stage = session;
+      if (stage.state === "failed") view.reject(stage.revision, stage.error);
+      if (stage.state !== "active") return;
+      const last = stage.latest;
+      if (!last) {
+        view.pending(stage.fit);
+        wake();
+        return;
+      }
+      if (present(view, last) && last.activity === "running") wake();
+    }
+    function close() {
+      if (views.delete(view)) view.dispose();
+    }
+    repaint();
+    return {
+      presentation: view.presentation,
+      zoom(value) {
+        check();
+        view.zoom(value);
+        repaint();
+      },
+      retry: repaint,
+      dispose: close,
+    };
+  }
+
+  const release = device.acquire({
+    lost: stale,
+    restored() {
+      if (session.state === "active") retry();
+    },
+  });
+  // [LAW:no-ambient-temporal-coupling] Seal inputs before invoking cleanup
+  // or any observer. Setup rollback takes the same path as normal unmount.
+  const cleanup: Stop[] = [release, loop.cancel];
+  function dispose() {
+    if (session.state === "disposed") return;
+    session = { state: "disposed" };
+    runAll(cleanup.splice(0).reverse());
+  }
+  try {
+    dynamics = new Dynamics(clock.performance, properties);
+    cleanup.push(() => dynamics.dispose());
+    main = new Viewport<K>(root, device);
+    views.add(main);
+    cleanup.push(() => {
+      const all = [...views];
+      views.clear();
+      runAll(all.map((view) => () => view.dispose()));
+    });
+    cleanup.push(
+      bind(layout[fitted], {
+        accept,
+        reject,
+        skipped(revision, reason, error) {
+          device.report({ kind: "skipped", root, revision, reason, error });
+        },
+      }),
+    );
+  } catch (cause) {
+    dispose();
+    throw failure("Cannot mount motion", cause);
+  }
   return {
-    presentation,
+    presentation: main.presentation,
+    view: attach,
     impulse(key, point, impulse) {
-      const stage = active();
-      if (stage.fit.kind !== "placed" || stage.fit.placement.key !== key)
-        throw new MotionError(`No fitted control named ${key}`);
+      active();
       const start = measure.now();
-      dynamics.kick(point, impulse);
+      dynamics.kick(key, point, impulse);
       pendingCostMs += measure.now() - start;
       wake();
     },
-    retry() {
-      active();
-      wake();
-    },
+    retry,
     dispose,
   };
 }

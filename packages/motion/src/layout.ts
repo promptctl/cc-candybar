@@ -1,19 +1,25 @@
 import type { Clock, Reading, Vec } from "./contract.js";
 
 export interface Region {
+  readonly row: number;
   readonly cell: number;
   activate(): void;
 }
 
 // [LAW:decomposition] The host resolves layout, ink and actions together.
 // Only geometry crosses into the solver.
+export type Triangle = readonly [Vec, Vec, Vec];
+
 export interface Bounds {
   readonly originPx: Vec;
   readonly sizePx: Vec;
+  /** Nonoverlapping triangles in local CSS pixels, with positive signed area. */
+  readonly triangles: readonly Triangle[];
 }
 
-export interface Placement<K> extends Bounds {
-  readonly key: K;
+export interface Placement extends Bounds {
+  /** A remounted node can reuse the same key with a fresh action lifetime. */
+  readonly source?: object;
   readonly ink: HTMLCanvasElement;
   readonly generation: number | null;
   readonly actionAt: (u: number, v: number) => Region | null;
@@ -36,7 +42,8 @@ export type LayoutCommit<K> =
       readonly state: "ready";
       readonly revision: number;
       readonly selection: string;
-      prepare(): Placement<K>;
+      /** A present key with no visible area is clipped, not removed. */
+      prepare(): ReadonlyMap<K, Placement | null>;
     };
 
 // [LAW:types-are-the-program] Only a layout adapter can publish prepared

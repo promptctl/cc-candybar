@@ -1,3 +1,4 @@
+import {layouts} from "./motion-layout";
 import { centre, click, drag, handClock, key, land, mouse, until } from "./runner";
 import type { Device, Report, RichCommit, World } from "../../packages/motion/src/index";
 
@@ -246,7 +247,7 @@ async function bindingLifetime(root: HTMLElement, device: Device, reports: Repor
   commits.set({...placed, revision:4, fit:fit("Read")});
   check(world.presentation.get().state === "failed", "Invented colours for an unstyled action");
   commits.set({...placed, revision:5, fit:fit("")});
-  check(world.presentation.get().state === "failed", "An unfitted control became an empty success");
+  check(turn().pieces.length === 0, "A clipped first admission invented material");
   commits.set({...placed, revision:6});
   check(world.presentation.get().state === "failed", "Failure forgot the last generation");
   const unsupported = (revision: number, style: string, separator?: typeof caller.SEPARATOR_STYLES.powerline) => {
@@ -258,7 +259,7 @@ async function bindingLifetime(root: HTMLElement, device: Device, reports: Repor
     return result.error.message;
   };
   check(unsupported(7, "underline #ffffff on #112244").includes("decoration"), "Dropped a decoration");
-  check(unsupported(8, "#ffffff on #112244", caller.SEPARATOR_STYLES.powerline).includes("separators"), "Dropped a separator");
+  check(unsupported(8, "#ffffff on #112244", caller.SEPARATOR_STYLES.slant).includes("separator"), "Dropped an unsupported separator");
   commits.set({...placed, revision:9, selection:null});
   check(turn().pieces.length === 0 && clock.pending() === 0, "Deliberate retirement failed");
   commits.set({...placed, revision:10});
@@ -314,6 +315,7 @@ async function visit() {
   interruptStep(root, device);
   refitBeforePaint(root, device);
   compareFlights(root, device);
+  await layouts(device);
   const { world, commits, turn, clock, pixels, attach } = setup(root, device);
   refuses(attach);
   const actions: string[] = [];
@@ -321,6 +323,9 @@ async function visit() {
   commits.set(reading(1, act("first")));
   check(clock.pending() === 1 && turn().pieces.length === 2 && clock.pending() === 0, "Expected one idle paint");
   inkInBoth(pixels(), 0, 112);
+  const square = frame(world).pieces[0]!;
+  const inertia = square.mass * (0.032 ** 2 + 0.032 ** 2) / 12;
+  check(Math.abs(square.inertia / inertia - 1) < 1e-5, "Cut faces changed a square's inertia");
   await click({ x: 92, y: 42 });
 
   refuses(() => world.impulse("job", [1, 0.5], [0.002, 0]));

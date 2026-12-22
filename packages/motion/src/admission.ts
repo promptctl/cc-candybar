@@ -1,19 +1,16 @@
 import { MotionError, failure, runAll, type Reading } from "./contract.js";
 import type { LayoutCommit, Placement } from "./layout.js";
 
-interface Binding<K> {
-  readonly key: K;
-  readonly selection: string;
+export interface Binding {
+  readonly source?: object;
+  readonly generation: number;
 }
-
-export type Fit<K> =
-  | { kind: "retired"; revision: number }
-  | {
-      kind: "placed";
-      binding: Binding<K>;
-      revision: number;
-      placement: Placement<K>;
-    };
+export interface Fit<K> {
+  readonly revision: number;
+  readonly selection: string | null;
+  readonly placements: ReadonlyMap<K, Placement | null>;
+  readonly inputs: ReadonlyMap<K, Binding>;
+}
 
 interface Receiver<K> {
   accept(fit: Fit<K>): void;
@@ -32,7 +29,8 @@ export function bind<K>(
   let closed = false;
   // [LAW:one-source-of-truth] A failed revision withdraws the image, but
   // the binding only ends on retirement or a different selection/key.
-  let last: { binding: Binding<K>; generation: number | null } | null = null;
+  let lastSelection: string | null = null;
+  let history = new Map<K, Binding>();
   function admit(commit: LayoutCommit<K>) {
     if (closed || commit.state === "pending") return;
     const { revision } = commit;
@@ -50,14 +48,43 @@ export function bind<K>(
       return;
     }
     if (commit.state === "retired") {
-      last = null;
-      receiver.accept({ kind: "retired", revision });
+      lastSelection = null;
+      history.clear();
+      receiver.accept({
+        revision,
+        selection: null,
+        placements: new Map(),
+        inputs: new Map(),
+      });
       return;
     }
     const { selection } = commit;
-    let placement: Placement<K>;
+    let placements: ReadonlyMap<K, Placement | null>;
+    const inputs = new Map<K, Binding>();
+    const next = new Map<K, Binding>();
     try {
-      placement = commit.prepare();
+      placements = commit.prepare();
+      for (const [key, placement] of placements) {
+        const prior =
+          lastSelection === selection ? history.get(key) : undefined;
+        const generation = placement?.generation;
+        if (generation === null || generation === undefined) {
+          if (prior) next.set(key, prior);
+          continue;
+        }
+        if (!Number.isSafeInteger(generation) || generation < 0)
+          throw new MotionError("Expected a nonnegative action generation");
+        const source = placement?.source;
+        const previous = prior?.source === source ? prior : undefined;
+        if (previous && generation < previous.generation)
+          throw new MotionError("Action generation went backwards");
+        const binding =
+          previous?.generation === generation
+            ? previous
+            : { source, generation };
+        next.set(key, binding);
+        inputs.set(key, binding);
+      }
     } catch (cause) {
       const error = failure("Cannot present this fit", cause);
       if (closed || revision !== offered)
@@ -69,22 +96,9 @@ export function bind<K>(
       receiver.skipped(revision, "Superseded while resolving actions");
       return;
     }
-    const { key, generation } = placement;
-    const same =
-      last && last.binding.selection === selection && last.binding.key === key
-        ? last
-        : null;
-    const floor = same?.generation ?? null;
-    if (generation !== null && floor !== null && generation < floor) {
-      receiver.reject(
-        revision,
-        new MotionError("Action generation went backwards"),
-      );
-      return;
-    }
-    const binding = same?.binding ?? { key, selection };
-    last = { binding, generation: generation ?? floor };
-    receiver.accept({ kind: "placed", revision, binding, placement });
+    history = next;
+    lastSelection = selection;
+    receiver.accept({ revision, selection, placements, inputs });
   }
 
   const stop = commits.subscribe(() => {

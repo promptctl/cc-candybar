@@ -99,8 +99,12 @@ export class SharedDevice implements Device {
     renderer.setScissorTest(true);
   }
 
-  acquire(client: Client) {
+  assertOpen() {
     if (this.closing) throw new MotionError("Device is closed");
+  }
+
+  acquire(client: Client) {
+    this.assertOpen();
     this.clients.add(client);
     return () => {
       if (this.clients.delete(client)) this.release();
