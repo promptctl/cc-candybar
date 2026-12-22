@@ -2,6 +2,63 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1239",
+      "ref": "refs/pull/1239/merge",
+      "sha": "0a2cd91345fb0afd1493c076c73f33fb41cd7391",
+      "timestamp": "2026-12-22T10:42:48.999Z",
+      "commits": [
+        {
+          "sha": "0a2cd91345fb0afd1493c076c73f33fb41cd7391",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T03:40:52-07:00",
+          "message": "Merge 64a957b15af7e4fdabd8d7cc8142dba65604c1e7 into c6770fb24b6954985a699f212a5c7fe1ded483e1\n"
+        },
+        {
+          "sha": "64a957b15af7e4fdabd8d7cc8142dba65604c1e7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T03:40:13-07:00",
+          "message": "test(motion): verify grip timing, reflow, sleep and invalidation in Rapier\n"
+        },
+        {
+          "sha": "9c442f2e13c757c4eeff09c287088b31f1cffd39",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T03:36:56-07:00",
+          "message": "refactor(motion): test the solver with fitted geometry independent of a canvas\n"
+        },
+        {
+          "sha": "86ff3e09b3cdc6804d3a489ec3baf6a6bae55082",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T03:37:08-07:00",
+          "message": "test(motion): release before repaint and during suspension\n"
+        },
+        {
+          "sha": "72233768fb2e7d67ed0c2cc1b8372ef94a80fadc",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T03:33:43-07:00",
+          "message": "test(motion): exercise grabs across packaged RichJS and React fits\n"
+        },
+        {
+          "sha": "a90c71b7e9f87a78b3bc4cba78889c808b7a10d0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T03:33:58-07:00",
+          "message": "feat(motion): catch the presented piece through a refit without stealing clicks\n"
+        },
+        {
+          "sha": "5a48b9528bdefca8df07f0d13ed387d44bd98663",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T03:33:39-07:00",
+          "message": "feat(motion): pull the picked portion with a temporary Rapier spring\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "c6770fb24b6954985a699f212a5c7fe1ded483e1",
