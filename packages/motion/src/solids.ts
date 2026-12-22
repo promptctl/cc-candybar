@@ -4,6 +4,7 @@ import {
   CompoundFlags,
   Triangle,
   type RigidBody,
+  type Vector,
   type World,
 } from "@dimforge/rapier2d-compat";
 import { Contacts, type ContactSite } from "./contacts.js";
@@ -19,7 +20,7 @@ export interface Solid {
 interface Site<K> extends ContactSite<K> {
   readonly radius: number;
   readonly grips: Grips;
-  readonly box: boolean;
+  readonly vertices: readonly Vector[] | undefined;
 }
 
 // [LAW:one-source-of-truth] Use the same non-overlapping faces as the
@@ -49,20 +50,39 @@ function footprint({ triangles, interval }: Cut, { sizePx }: Bounds) {
       (right - left) / 2,
       (bottom - top) / 2,
     ).setTranslation((left + right) / 2, (top + bottom) / 2);
-    return { desc, box: true };
+    return { desc, vertices: undefined };
   }
   // CompoundFlags applies to 2D edges. TriMeshFlags only handles 3D.
   const point = (p: readonly [number, number]) => {
     const [x, y] = coordinates(p, sizePx, interval);
     return { x, y };
   };
+  const faces = triangles.map(
+    ([a, b, c]) => new Triangle(point(a), point(b), point(c)),
+  );
   const desc = ColliderDesc.compound(
-    triangles.map(([a, b, c]) => new Triangle(point(a), point(b), point(c))),
+    faces,
     triangles.map(() => ({ x: 0, y: 0 })),
     triangles.map(() => 0),
     CompoundFlags.FIX_INTERNAL_EDGES,
   );
-  return { desc, box: false };
+  return { desc, vertices: faces.flatMap(({ a, b, c }) => [a, b, c]) };
+}
+
+// [LAW:one-source-of-truth] A box's witness bounds its whole face.
+// A compound's witness only bounds one triangle. Project all vertices
+// onto the same normal in the collider's local frame.
+function support<K>({ vertices, collider }: Site<K>, n: Vector, witness: Vector) {
+  if (!vertices) return n.x * witness.x + n.y * witness.y;
+  const origin = collider.translation(),
+    angle = collider.rotation(),
+    c = Math.cos(angle),
+    s = Math.sin(angle);
+  const nx = n.x * c + n.y * s,
+    ny = n.y * c - n.x * s;
+  let extent = -Infinity;
+  for (const p of vertices) extent = Math.max(extent, nx * p.x + ny * p.y);
+  return n.x * origin.x + n.y * origin.y + extent;
 }
 
 // A flush edge at 1,800 CSS px can be separated by 0.0001 px in f32.
@@ -137,18 +157,23 @@ function interval<K>(
         if (closing > 0) limit = Math.min(limit, resolution / closing);
         continue;
       }
-      // The separating plane bounds two boxes. For disjoint faces another
-      // span can approach while the nearest one recedes.
-      const boxes = a.site.box && b.site.box;
-      const v = boxes ? Math.max(0, dx * n.x + dy * n.y) + turn : speed;
-      const g = boxes
+      // Parallel travel cannot close a separating plane. When the
+      // projections overlap, another span may approach as this one recedes.
+      const separation =
+        a.site.vertices || b.site.vertices
+          ? -support(a.site, n, pair.point1) -
+            support(b.site, pair.normal2, pair.point2)
+          : distance;
+      const separated = separation > 0;
+      const v = separated ? Math.max(0, dx * n.x + dy * n.y) + turn : speed;
+      const g = separated
         ? Math.max(0, ax * n.x + ay * n.y) +
           extra +
           gx * Math.abs(n.x) +
           gy * Math.abs(n.y)
         : acceleration;
       if (v === 0 && g === 0) continue;
-      const gap = Math.max(distance, resolution);
+      const gap = Math.max(separated ? separation : distance, resolution);
       // Solve v*t + g*t² = gap without cancellation for small g.
       limit = Math.min(limit, (2 * gap) / (v + Math.sqrt(v * v + 4 * g * gap)));
     }
@@ -177,7 +202,7 @@ export class Solids<K> {
     grips: Grips,
     properties: ContactProperties,
   ): Solid {
-    const { desc, box } = footprint(cut, bounds);
+    const { desc, vertices } = footprint(cut, bounds);
     const { solver, sites } = this;
     const collider = solver.createCollider(
       desc
@@ -194,7 +219,7 @@ export class Solids<K> {
       collider,
       radius,
       grips,
-      box,
+      vertices,
     });
     // Rapier ordinarily wakes affected islands on the next step. An idle
     // host needs the wake before it can even schedule that step.

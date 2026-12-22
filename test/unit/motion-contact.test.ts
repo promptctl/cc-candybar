@@ -43,6 +43,21 @@ function work(contacts: readonly Contact<string>[], key: string) {
     .reduce((sum, end) => sum + end.work, 0);
 }
 
+test("a split sheet glides across a subpixel gap without transferring momentum", () => {
+  const a = { ...box(0), triangles: [...rectangle(0, 0, 20, 18), ...rectangle(28, 0, 20, 18)] };
+  const b = box(0, 18.0003, 98);
+  const world = mounted({ a, b }, { friction: 0, restitution: 0 }, free("a"), free("b"));
+  world.push(0, ["a"], [0.04 * 0.018, 0]);
+  const { contacts, pieces, simulatedSeconds } = world.sample(9).observation;
+  expect(contacts).toEqual([]);
+  expect(pieces[0]!.velocity[0]).toBeCloseTo(1, 6);
+  expect(pieces[1]!.velocity[0]).toBe(0);
+  for (const p of pieces) {
+    expect(p.velocity[1]).toBeCloseTo(9.81 * simulatedSeconds, 6);
+    expect(p.spin).toBe(0);
+  }
+});
+
 test("a throw clears a free neighbour by 3 px without a contact or an impulse", () => {
   const world = mounted({ a: box(0), b: box(51, 21) }, elastic, free("a"), free("b"));
   world.push(0, ["a"], [mass, 0]);
