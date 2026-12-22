@@ -4,15 +4,22 @@
     {
       "version": "pr-1250",
       "ref": "refs/pull/1250/merge",
-      "sha": "17b46c05a882fc93567d9932c4bc4b9a260c92ce",
-      "timestamp": "2026-12-22T19:10:37.889Z",
+      "sha": "fe3c3468b51c634d58d8471b1f00b955834a8a9a",
+      "timestamp": "2026-12-22T19:17:21.908Z",
       "commits": [
         {
-          "sha": "17b46c05a882fc93567d9932c4bc4b9a260c92ce",
+          "sha": "fe3c3468b51c634d58d8471b1f00b955834a8a9a",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T12:08:22-07:00",
-          "message": "Merge cac4f23c529956b8171db043180a29f39651cd34 into 8c1442871faa574ba0424a9f3f3dd0cb03856999\n"
+          "timestamp": "2026-12-22T12:15:18-07:00",
+          "message": "Merge 47d5dfaf7257240602584df2bddc995bc0c000fb into 8c1442871faa574ba0424a9f3f3dd0cb03856999\n"
+        },
+        {
+          "sha": "47d5dfaf7257240602584df2bddc995bc0c000fb",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T12:15:07-07:00",
+          "message": "Build the two window helper architectures in parallel\n\nA serial rebuild reached the three-minute Mac gate before attestation. Join both independent compilers before assembling the signed universal helper and propagate either failure.\n"
         },
         {
           "sha": "cac4f23c529956b8171db043180a29f39651cd34",
