@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "355513e8d5431c00bef7de39237ac4bbc6eb3933",
-      "timestamp": "2026-12-22T07:24:56.699Z",
+      "sha": "a25cdafd261ef630a472c5bd5852c150a9d38be1",
+      "timestamp": "2026-12-22T07:32:04.384Z",
       "commits": [
         {
-          "sha": "355513e8d5431c00bef7de39237ac4bbc6eb3933",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T00:22:52-07:00",
-          "message": "feat(motion): move two pieces of one live RichJS control (#1234)\n\n* feat(motion): move two pieces of one live RichJS control\n\n* fix(motion): split a solver tick at the time of a physical change\n\n* fix(motion): own mount state and bind a press to the presented cell\n\n* perf(motion): retain the mesh and shader across live readings\n\n* fix(motion): isolate presentation failures and preserve active bindings\n\n* fix(motion): close inputs before disposal and keep time in the solver"
+          "sha": "a25cdafd261ef630a472c5bd5852c150a9d38be1",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-22T07:28:32Z",
+          "message": "chore(release): set `package.json` to 1.318.0\n\n## [1.318.0](https://github.com/promptctl/cc-candybar/compare/v1.317.0...v1.318.0) (2026-12-22)\n\n### Features\n\n* **motion:** move two pieces of one live RichJS control ([#1234](https://github.com/promptctl/cc-candybar/issues/1234)) ([355513e](https://github.com/promptctl/cc-candybar/commit/355513e8d5431c00bef7de39237ac4bbc6eb3933))\n"
         }
       ]
     },
