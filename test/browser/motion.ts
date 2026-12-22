@@ -1,5 +1,5 @@
 import { behaviors } from "./motion-inputs";
-import {frame, layouts} from "./motion-layout";
+import { frame, hold, layouts, settle } from "./motion-layout";
 import { centre, click, drag, handClock, key, land, mouse, until } from "./runner";
 import type { Device, Report, RichCommit, World } from "../../packages/motion/src/index";
 
@@ -368,14 +368,23 @@ async function visit() {
   check(Math.abs(overlap.angle) > 0.5 && overlap.centre[0] < 0.11, "No rotated overlap");
   await click({ x: Math.round(overlap.centre[0] * 1000), y: 48 });
   check(actions.join(",") === "first,next", "Clicked through opaque material");
-  commits.set(reading(6, act("recover"), { selection: "again" }));
-  const seated = turn();
+  world.use(api.grab("job"));
+  commits.set(reading(6, act("recover"), { selection: "again", opaqueRight: true }));
+  const home = turn().pieces[1]!;
+  const held = await hold(clock, { x: 132, y: 48 });
+  await held.move(0, 18);
+  settle(clock, "A held display-only piece");
+  const seated = frame(world);
+  check(seated.pieces[1]!.centre[1] > home.centre[1] && seated.pieces[0]!.centre[1] === square.centre[1],
+    "The grip missed the display-only half or pulled its neighbor");
   const extension = device.canvas.getContext("webgl2")!.getExtension("WEBGL_lose_context")!;
   const beforeLoss = reports.length;
   extension.loseContext();
   await until("an idle context loss", () => world.presentation.get().state === "stale");
   const stale = world.presentation.get();
   check(stale.state === "stale" && stale.previous === seated, "Lost the prior observation");
+  await held.release();
+  check(!clock.pending(), "A late release woke the lost device");
   world.retry();
   check(reports.slice(beforeLoss).filter(r => r.kind === "fault").length === 1, "One outage produced repeated faults");
   let fallback = 0;
@@ -385,7 +394,9 @@ async function visit() {
   check(actions.join(",") === "first,next" && fallback === 1, "The original control did not regain pointer input");
   extension.restoreContext();
   await until("restoration wakes one redraw", () => clock.pending() === 1);
-  check(turn().sample > seated.sample && clock.pending() === 0, "Restoration did not repaint at rest");
+  check(turn().sample > seated.sample, "Restoration did not repaint");
+  settle(clock, "The restored job");
+  check(frame(world).pieces[1]!.centre[1] === home.centre[1], "A stale grip survived device loss");
   inkInBoth(pixels(), 0, 112);
   await click(at);
   check(actions.at(-1) === "recover", "The restored piece did not activate");
@@ -396,6 +407,10 @@ async function visit() {
     "Rejected fit lost its scope or failure");
   refuses(() => world.retry());
   commits.set(reading(8, act("remount")));
+  turn();
+  const carried = await hold(clock, at);
+  await carried.move(0, 8);
+  check(frame(world).pieces[0]!.velocity[1] > 0, "The remounted job could not be picked up");
   const unsubscribe = world.presentation.subscribe(() => {
     if (world.presentation.get().state === "disposed") commits.set(reading(9, act("remount")));
   });
@@ -409,6 +424,8 @@ async function visit() {
   device.dispose();
   refuses(attach);
   clock.turn(0);
+  await carried.release();
+  check(!clock.pending() && actions.at(-1) === "recover", "The replacement inherited a disposed grip");
   check(frame(replacement).revision === 9, "Device close invalidated an active mount");
   const gl = device.canvas.getContext("webgl2")!;
   replacement.dispose();
