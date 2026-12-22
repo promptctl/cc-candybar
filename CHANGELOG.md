@@ -1,3 +1,9 @@
+## [1.321.0](https://github.com/promptctl/cc-candybar/compare/v1.320.0...v1.321.0) (2026-12-22)
+
+### Features
+
+* **motion:** grab and throw fitted controls through live reflow ([#1239](https://github.com/promptctl/cc-candybar/issues/1239)) ([0006154](https://github.com/promptctl/cc-candybar/commit/000615410a35d344aa18fba24bafa18d27b0d61c))
+
 ## [1.320.0](https://github.com/promptctl/cc-candybar/compare/v1.319.0...v1.320.0) (2026-12-22)
 
 ### Features
