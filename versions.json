@@ -4,15 +4,22 @@
     {
       "version": "pr-1246",
       "ref": "refs/pull/1246/merge",
-      "sha": "47aaf0177c723efdbd966eeafe76f6652a595561",
-      "timestamp": "2026-12-22T15:07:30.188Z",
+      "sha": "e9b9d1b2e99232de94419c49ff9154468b966ac0",
+      "timestamp": "2026-12-22T15:18:15.568Z",
       "commits": [
         {
-          "sha": "47aaf0177c723efdbd966eeafe76f6652a595561",
+          "sha": "e9b9d1b2e99232de94419c49ff9154468b966ac0",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T08:05:25-07:00",
-          "message": "Merge 2e468ccbf03799dc275e1e159da525bd387a4162 into 58e524d2479932fb353ae14b611ea601ba89246a\n"
+          "timestamp": "2026-12-22T15:16:18Z",
+          "message": "Merge 53be7c33f19f949718c29367e94b4cc978fda26d into 58e524d2479932fb353ae14b611ea601ba89246a\n"
+        },
+        {
+          "sha": "53be7c33f19f949718c29367e94b4cc978fda26d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T08:16:07-07:00",
+          "message": "fix(muse-feed): judge a pid by its latest start, and call only a replaced session replaced\n\nReview pass 1 minors: two starts for one reused pid collapsed to whichever was\nlisted last, and an ended log whose pid a later start held was logged as\nreplaced.\n"
         },
         {
           "sha": "2e468ccbf03799dc275e1e159da525bd387a4162",
