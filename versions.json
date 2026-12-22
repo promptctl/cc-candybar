@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "06f6f09e15e606455755b910e105e382aa89374a",
-      "timestamp": "2026-12-22T13:43:46.787Z",
+      "sha": "fc9cbd2e3f714308052639036a47ac1ceb533449",
+      "timestamp": "2026-12-22T13:51:22.603Z",
       "commits": [
         {
-          "sha": "06f6f09e15e606455755b910e105e382aa89374a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T06:42:04-07:00",
-          "message": "fix(launch): carry a session's environment to a launched agent's window as a tmux buffer, so any size launches (#1244)\n\n* fix(launch): carry a session's environment to a launched agent's window as a tmux buffer, so any size launches\n\nA launch click sent the session's whole environment as words of one tmux\nnew-window command, and tmux refuses a command message past about 16 KB,\nso a session with a large environment could never launch an agent.\n\nThe launch script now reaches tmux on the client's stdin as a paste buffer\nnamed for the click, in the same invocation that opens the window. The\nwindow runs a constant loader that reads the buffer back, deletes it and\nevals it, so the tmux command stays small for any environment and the\nenvironment never touches disk. A refused open deletes the buffer it may\nhave left; a buffer the window already took counts as gone, and one tmux\nwill not delete is said beside the open's own reason.\n\nTicket: brandon-agent-launcher-sr1q.fku\n\n* test(launch): prove a name no shell can hold reaches the launch where no shell sits between env and it\n\nOn Linux /bin/sh is dash, which drops a variable whose name is no shell\nidentifier when it starts a child, so the real-tmux case lost one at its\nstub wrappers rather than at the window. The window's own path keeps it,\nsince env sets it from an argument; the process test now asserts it there.\n\nTicket: brandon-agent-launcher-sr1q.fku\n\n* fix(tmux): name a failed invocation by every command it ran, so a refused launch window isn't blamed on loading its buffer\n\ntmux reports why an invocation failed, not which of its commands did. The fake\ntmux in the window loader's test now says what real tmux says for a buffer it\ncannot read (`no buffer <name>`)."
+          "sha": "fc9cbd2e3f714308052639036a47ac1ceb533449",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-22T13:47:58Z",
+          "message": "chore(release): set `package.json` to 1.323.2\n\n## [1.323.2](https://github.com/promptctl/cc-candybar/compare/v1.323.1...v1.323.2) (2026-12-22)\n\n### Bug Fixes\n\n* **launch:** carry a session's environment to a launched agent's window as a tmux buffer, so any size launches ([#1244](https://github.com/promptctl/cc-candybar/issues/1244)) ([06f6f09](https://github.com/promptctl/cc-candybar/commit/06f6f09e15e606455755b910e105e382aa89374a))\n"
         }
       ]
     },
