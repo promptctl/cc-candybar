@@ -11,10 +11,11 @@ import {
 import { SharedDevice } from "./device.js";
 import { display } from "./display.js";
 import { Dynamics } from "./dynamics.js";
-import { fitted, type Layout, type Placement } from "./layout.js";
+import { fitted, type Layout } from "./layout.js";
 import { configure, type Setup } from "./rules.js";
 import { Viewport, type Sample } from "./view.js";
 
+// [LAW:types-are-the-program] Only the active fit owns a completed sample.
 type Session<K> =
   | { state: "pending" | "disposed" }
   | { state: "failed"; revision: number | null; error: MotionError }
@@ -34,12 +35,12 @@ export function motion<K extends string>(
   const loop = display(clock, draw);
   const views = new Set<Viewport<K>>();
   let session: Session<K> = { state: "pending" };
-  let dynamics: Dynamics<K, Placement>;
+  let dynamics: Dynamics<K>;
   let main: Viewport<K>;
   let pendingCostMs = 0;
   let sample = 0;
 
-  // Each publication can call back into the host. A newer revision or an
+  // [LAW:no-ambient-temporal-coupling] Each publication can reenter. A newer revision or an
   // unmount owns every subsequent display, including the remaining views.
   function publish(change: (view: Viewport<K>) => void) {
     const stage = session;
@@ -73,11 +74,11 @@ export function motion<K extends string>(
   function accept(fit: Fit<K>) {
     const start = measure.now();
     try {
-      dynamics.fit(
-        fit.placements,
-        session.state !== "active" || session.fit.selection !== fit.selection,
-      );
+      dynamics.fit(fit);
     } catch (cause) {
+      // A solver failure can leave partially installed material. A host
+      // rejection before installation leaves the previous supports intact.
+      dynamics.discard();
       reject(fit.revision, failure("Cannot apply this fit", cause));
       return;
     }
@@ -89,7 +90,6 @@ export function motion<K extends string>(
 
   function reject(revision: number | null, error: MotionError) {
     loop.cancel();
-    dynamics.discard();
     session = { state: "failed", revision, error };
     publish((view) => view.reject(revision, error));
     device.report({ kind: "fault", root, revision, error });
@@ -101,7 +101,14 @@ export function motion<K extends string>(
       session.latest === completed &&
       views.has(view);
     view.paint(completed, live);
-    return live() && view.presentation.get().state === "current";
+    // [LAW:single-enforcer] A successful presentation sustains motion.
+    // This also resumes a world whose first working camera just returned.
+    if (
+      live() &&
+      view.presentation.get().state === "current" &&
+      completed.activity === "running"
+    )
+      wake();
   }
 
   function draw() {
@@ -129,8 +136,8 @@ export function motion<K extends string>(
       stale(failure("Cannot sample motion", cause));
       return;
     }
+    pendingCostMs = 0;
     stage.latest = completed;
-    let painted = false;
     publish((view) => {
       // Queuing an impulse for the next tick does not supersede this
       // completed sample. Every camera still gets to see this tick.
@@ -138,13 +145,8 @@ export function motion<K extends string>(
         stage.latest === completed &&
         view.presentation.get().state !== "stale"
       )
-        painted = present(view, completed) || painted;
+        present(view, completed);
     });
-    if (session !== stage || stage.latest !== completed) return;
-    if (painted) {
-      pendingCostMs -= completed.frame.simulationMs;
-      if (completed.activity === "running") wake();
-    }
   }
 
   function active() {
@@ -181,7 +183,7 @@ export function motion<K extends string>(
         wake();
         return;
       }
-      if (present(view, last) && last.activity === "running") wake();
+      present(view, last);
     }
     function close() {
       if (views.delete(view)) view.dispose();
@@ -206,7 +208,8 @@ export function motion<K extends string>(
     },
   });
   // [LAW:no-ambient-temporal-coupling] Seal inputs before invoking cleanup
-  // or any observer. Setup rollback takes the same path as normal unmount.
+  // or any observer.
+  // [LAW:one-source-of-truth] Rollback and unmount unwind the same acquisitions.
   const cleanup: Stop[] = [release, loop.cancel];
   function dispose() {
     if (session.state === "disposed") return;

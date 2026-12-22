@@ -1,4 +1,4 @@
-import {layouts} from "./motion-layout";
+import {frame, layouts} from "./motion-layout";
 import { centre, click, drag, handClock, key, land, mouse, until } from "./runner";
 import type { Device, Report, RichCommit, World } from "../../packages/motion/src/index";
 
@@ -24,12 +24,6 @@ function refuses(run: () => unknown) {
     throw error;
   }
   throw Error("Expected MotionError");
-}
-function frame(world: World<"job">) {
-  const state = world.presentation.get();
-  if (state.state === "failed" || state.state === "stale") throw state.error;
-  if (state.state !== "current") throw Error("Missing accepted frame");
-  return state.frame;
 }
 
 async function ordinaryButton(root: HTMLElement, button: HTMLButtonElement) {
@@ -247,7 +241,9 @@ async function bindingLifetime(root: HTMLElement, device: Device, reports: Repor
   commits.set({...placed, revision:4, fit:fit("Read")});
   check(world.presentation.get().state === "failed", "Invented colours for an unstyled action");
   commits.set({...placed, revision:5, fit:fit("")});
-  check(turn().pieces.length === 0, "A clipped first admission invented material");
+  const hidden=turn();
+  check(hidden.pieces.length===2&&hidden.pieces.every(p=>p.status==="clipped"),
+    "A rejected host fit destroyed existing material");
   commits.set({...placed, revision:6});
   check(world.presentation.get().state === "failed", "Failure forgot the last generation");
   const unsupported = (revision: number, style: string, separator?: typeof caller.SEPARATOR_STYLES.powerline) => {

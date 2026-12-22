@@ -17,6 +17,7 @@ const SITE_UI = "site/ui/";
 const BAR_WEB_ROOT = "scripts/bar-web/";
 const ZONE_ROWS = {
   [MOTION_ROOT]: "motion",
+  [`${MOTION_ROOT}scheduler.ts`]: "display-clock",
   "src/renderer/": "renderer",
   "src/renderer/main.ts": "start",
   "src/renderer-interface/": "shared",
@@ -98,13 +99,16 @@ const NODE_APP = [
   "parse-worker",
 ];
 const CANDYBAR = [...NODE_APP, "window-app"];
-const APP = [...CANDYBAR, "motion"];
+const APP = [...CANDYBAR, "motion", "display-clock"];
 export const ZONE_IMPORTS = {
-  motion: ["motion"],
+  // The clock is a standalone leaf usable in both hosts. Neither may
+  // reach through it to the other application or renderer.
+  "display-clock": [],
+  motion: ["motion", "display-clock"],
   "window-app": ["window-app", "shared", "start"],
   renderer: rendererDependencies,
   start: rendererDependencies,
-  shared: ["shared"],
+  shared: ["shared", "display-clock"],
   rest: ["rest", "start", "shared"],
   "renderer-process": rendererDependencies,
   "parse-worker": ["shared"],

@@ -25,7 +25,8 @@ function previous<K>(shown: Presentation<K>) {
     case "stale":
     case "pending":
       return shown.previous;
-    default:
+    case "disposed":
+    case "failed":
       return null;
   }
 }
@@ -75,7 +76,7 @@ export class Viewport<K> {
   }
 
   pending(fit: Fit<K>) {
-    this.surface.withdraw(fit);
+    this.surface.refit(fit);
     const old = this.image.get();
     if (
       old.state === "pending" ||

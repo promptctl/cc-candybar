@@ -1,16 +1,26 @@
 import { MotionError, failure, runAll, type Reading } from "./contract.js";
-import type { LayoutCommit, Placement } from "./layout.js";
+import type { LayoutCommit, Placement, Sheet } from "./layout.js";
 
 export interface Binding {
-  readonly source?: object;
+  readonly source: Placement["source"];
   readonly generation: number;
 }
-export interface Fit<K> {
-  readonly revision: number;
-  readonly selection: string | null;
-  readonly placements: ReadonlyMap<K, Placement | null>;
-  readonly inputs: ReadonlyMap<K, Binding>;
+
+interface Input {
+  readonly binding: Binding;
+  readonly actionAt: Placement["actionAt"];
 }
+
+// [LAW:types-are-the-program] Retirement has neither a drawing nor inputs.
+// Only this boundary decides whether the drawing replaces its predecessor.
+export type Fit<K> = { readonly revision: number } & (
+  | { readonly kind: "retired" }
+  | {
+      readonly kind: "replace" | "refit";
+      readonly sheets: ReadonlyMap<K, Sheet | null>;
+      readonly inputs: ReadonlyMap<K, Input>;
+    }
+);
 
 interface Receiver<K> {
   accept(fit: Fit<K>): void;
@@ -50,40 +60,49 @@ export function bind<K>(
     if (commit.state === "retired") {
       lastSelection = null;
       history.clear();
-      receiver.accept({
-        revision,
-        selection: null,
-        placements: new Map(),
-        inputs: new Map(),
-      });
+      receiver.accept({ revision, kind: "retired" });
       return;
     }
     const { selection } = commit;
-    let placements: ReadonlyMap<K, Placement | null>;
-    const inputs = new Map<K, Binding>();
+    const continuous = lastSelection === selection;
+    const sheets = new Map<K, Sheet | null>();
+    const inputs = new Map<K, Input>();
     const next = new Map<K, Binding>();
     try {
-      placements = commit.prepare();
-      for (const [key, placement] of placements) {
-        const prior =
-          lastSelection === selection ? history.get(key) : undefined;
-        const generation = placement?.generation;
-        if (generation === null || generation === undefined) {
+      for (const [key, placement] of commit.prepare()) {
+        const prior = continuous ? history.get(key) : undefined;
+        if (!placement) {
+          sheets.set(key, null);
           if (prior) next.set(key, prior);
+          continue;
+        }
+        const {
+          ink,
+          originPx,
+          sizePx,
+          triangles,
+          source,
+          generation,
+          actionAt,
+        } = placement;
+        sheets.set(key, { ink, originPx, sizePx, triangles });
+        const previous = prior?.source === source ? prior : undefined;
+        if (generation === null) {
+          if (previous) next.set(key, previous);
           continue;
         }
         if (!Number.isSafeInteger(generation) || generation < 0)
           throw new MotionError("Expected a nonnegative action generation");
-        const source = placement?.source;
-        const previous = prior?.source === source ? prior : undefined;
         if (previous && generation < previous.generation)
           throw new MotionError("Action generation went backwards");
+        // [LAW:one-source-of-truth] Keep identity across ink changes only.
+        // A new source or action generation ends every press on the old one.
         const binding =
           previous?.generation === generation
             ? previous
             : { source, generation };
         next.set(key, binding);
-        inputs.set(key, binding);
+        inputs.set(key, { binding, actionAt });
       }
     } catch (cause) {
       const error = failure("Cannot present this fit", cause);
@@ -98,7 +117,12 @@ export function bind<K>(
     }
     history = next;
     lastSelection = selection;
-    receiver.accept({ revision, selection, placements, inputs });
+    receiver.accept({
+      revision,
+      kind: continuous ? "refit" : "replace",
+      sheets,
+      inputs,
+    });
   }
 
   const stop = commits.subscribe(() => {

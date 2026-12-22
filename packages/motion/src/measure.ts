@@ -25,7 +25,7 @@ export function box(root: HTMLElement) {
   const sx = bounds.width / (width + left + right),
     sy = bounds.height / (height + top + bottom);
   if (![width, height, sx, sy].every((n) => Number.isFinite(n) && n > 0))
-    throw new MotionError("The presentation surface has no area");
+    return null;
   return {
     width,
     height,

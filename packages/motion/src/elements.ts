@@ -25,25 +25,28 @@ export interface Elements<K> extends Layout<K> {
 }
 
 interface Button {
+  readonly source: symbol;
   node: HTMLButtonElement;
-  action: ActionIdentity;
+  action: Reading<number>;
   stop?: Stop;
 }
 
+const stable = signal(0);
+
 function drawButton(
-  host: ReturnType<typeof box>,
+  host: NonNullable<ReturnType<typeof box>>,
+  view: Window,
   record: Button,
   isBound: () => boolean,
 ): Placement | null {
   const { node, action } = record;
   const doc = node.ownerDocument;
-  const style = doc.defaultView!.getComputedStyle(node);
+  const style = view.getComputedStyle(node);
   const rect = node.getBoundingClientRect();
   if (!rect.width || !rect.height || style.visibility !== "visible")
     return null;
   const content = node.firstChild;
   if (
-    node.tagName !== "BUTTON" ||
     node.childNodes.length !== 1 ||
     !content ||
     content.nodeType !== 3 ||
@@ -59,6 +62,16 @@ function drawButton(
     style.textTransform !== "none" ||
     style.whiteSpace !== "pre" ||
     style.direction !== "ltr" ||
+    style.textDecorationLine !== "none" ||
+    style.writingMode !== "horizontal-tb" ||
+    style.letterSpacing !== "normal" ||
+    !["normal", "0px"].includes(style.wordSpacing) ||
+    style.fontVariant !== "normal" ||
+    !["normal", "100%"].includes(style.fontStretch) ||
+    style.fontFeatureSettings !== "normal" ||
+    style.fontVariationSettings !== "normal" ||
+    style.opacity !== "1" ||
+    style.filter !== "none" ||
     style.boxShadow !== "none" ||
     style.textShadow !== "none"
   )
@@ -75,7 +88,11 @@ function drawButton(
   ctx.scale(ink.width / w, ink.height / h);
   ctx.fillStyle = style.backgroundColor;
   ctx.fillRect(0, 0, w, h);
-  if (ctx.getImageData(0, 0, 1, 1).data[3] !== 255)
+  // Canvas serializes opaque sRGB as hex. Check the pixel only for other spaces.
+  if (
+    !ctx.fillStyle.startsWith("#") &&
+    ctx.getImageData(0, 0, 1, 1).data[3] !== 255
+  )
     throw new MotionError("The button requires an opaque background");
   ctx.font =
     style.fontStyle +
@@ -87,8 +104,8 @@ function drawButton(
     style.fontFamily;
   ctx.textBaseline = "middle";
   ctx.fillStyle = style.color;
-  // [LAW:one-source-of-truth] Range gives the actual advances after the
-  // host has applied layout, padding and alignment, even on a second row.
+  // [LAW:one-source-of-truth] Range gives each line's measured origin and
+  // width after layout. Decline ink that cannot reproduce the line.
   const range = doc.createRange();
   let start = 0;
   const label = content.textContent!;
@@ -100,7 +117,11 @@ function drawButton(
         originPx: [x, y],
         sizePx: [width, height],
       } = host.measure(range.getBoundingClientRect());
-      ctx.fillText(line, x - originPx[0], y - originPx[1] + height / 2, width);
+      if (Math.abs(ctx.measureText(line).width - width) > 0.75)
+        throw new MotionError(
+          "Canvas and the button disagree about the line width",
+        );
+      ctx.fillText(line, x - originPx[0], y - originPx[1] + height / 2);
     }
     start += line.length + 1;
   }
@@ -109,20 +130,16 @@ function drawButton(
     ctx.lineWidth = 2;
     ctx.strokeRect(1, 1, w - 2, h - 2);
   }
-  const generation = node.matches(":disabled")
-    ? null
-    : action === "stable"
-      ? 0
-      : action.get();
+  const generation = node.matches(":disabled") ? null : action.get();
   return {
     originPx,
     sizePx,
     ink,
     triangles: rectangle(0, 0, w, h),
-    source: record,
+    source: record.source,
     generation,
     actionAt: () =>
-      generation === null || !isBound()
+      generation === null || !isBound() || node.matches(":disabled")
         ? null
         : {
             row: 0,
@@ -130,11 +147,7 @@ function drawButton(
             activate() {
               node.focus({ preventScroll: true });
               // A focus handler can unmount the node or change the action.
-              if (
-                isBound() &&
-                (action === "stable" || action.get() === generation)
-              )
-                node.click();
+              if (isBound() && action.get() === generation) node.click();
             },
           },
   };
@@ -150,32 +163,40 @@ export function elements<K extends string>(
   const buttons = new Map<K, Button>();
   let selection: string | null | undefined;
   let revision = 0;
-  let resize: ResizeObserver | undefined;
-  let closed = false;
+  let mount:
+    | { state: "unmounted" }
+    | { state: "mounted"; resize: ResizeObserver }
+    | { state: "disposed" } = { state: "unmounted" };
+  let queued = false;
   function ensureOpen() {
-    if (closed) throw new MotionError("Button layout is disposed");
+    if (mount.state === "disposed")
+      throw new MotionError("Button layout is disposed");
   }
 
   function prepare() {
     const host = box(root);
     const placements = new Map<K, Placement | null>();
-    for (const [key, button] of buttons) {
+    // A keyed reorder keeps its callback refs. Paint in committed DOM
+    // order even when none of those refs has changed.
+    const ordered = [...buttons].sort(([, a], [, b]) =>
+      a.node.compareDocumentPosition(b.node) &
+      view!.Node.DOCUMENT_POSITION_FOLLOWING
+        ? -1
+        : 1,
+    );
+    for (const [key, button] of ordered) {
       if (!root.contains(button.node))
         throw new MotionError("A bound button left its layout");
-      placements.set(
-        key,
-        drawButton(
-          host,
-          button,
-          () => buttons.get(key) === button && root.contains(button.node),
-        ),
-      );
+      const bound = () =>
+        buttons.get(key) === button && root.contains(button.node);
+      placements.set(key, host ? drawButton(host, view!, button, bound) : null);
     }
     return placements;
   }
 
   function refresh() {
-    if (closed || selection === undefined) return;
+    queued = false;
+    if (mount.state === "disposed" || selection === undefined) return;
     ++revision;
     feed.set(
       selection === null
@@ -184,16 +205,26 @@ export function elements<K extends string>(
     );
   }
 
-  function observe(button: Button) {
-    resize!.observe(button.node);
-    if (button.action !== "stable")
-      button.stop = button.action.subscribe(refresh);
+  // [LAW:no-ambient-temporal-coupling] A synchronous host commit consumes
+  // any pending ref changes. An independent unmount still retires its key.
+  function scheduleFit() {
+    if (queued || selection === undefined || mount.state !== "mounted") return;
+    queued = true;
+    queueMicrotask(() => {
+      if (queued) refresh();
+    });
+  }
+
+  function observe(button: Button, resize: ResizeObserver) {
+    resize.observe(button.node);
+    button.stop = button.action.subscribe(refresh);
   }
 
   function unbind(key: K, button: Button) {
     if (buttons.get(key) !== button) return;
     buttons.delete(key);
-    resize?.unobserve(button.node);
+    if (mount.state === "mounted") mount.resize.unobserve(button.node);
+    scheduleFit();
     button.stop?.();
   }
 
@@ -207,10 +238,17 @@ export function elements<K extends string>(
         [...buttons.values()].some((b) => b.node === node)
       )
         throw new MotionError(`Duplicate button binding for ${key}`);
-      const button: Button = { node, action };
+      if (node.tagName !== "BUTTON" || !root.contains(node))
+        throw new MotionError("Bind a button inside this layout");
+      const button: Button = {
+        source: Symbol(key),
+        node,
+        action: action === "stable" ? stable : action,
+      };
       buttons.set(key, button);
       try {
-        if (resize) observe(button);
+        if (mount.state === "mounted") observe(button, mount.resize);
+        scheduleFit();
       } catch (error) {
         unbind(key, button);
         throw error;
@@ -226,15 +264,24 @@ export function elements<K extends string>(
       get: feed.get,
       subscribe(notify) {
         ensureOpen();
-        if (resize) throw new MotionError("Button layout is already mounted");
-        resize = new view.ResizeObserver(refresh);
+        if (mount.state !== "unmounted")
+          throw new MotionError("Button layout is already mounted");
+        const resize = new view.ResizeObserver(refresh);
+        mount = { state: "mounted", resize };
         const stop = feed.subscribe(notify);
-        const focus = () => queueMicrotask(refresh);
+        const focus = (event: FocusEvent) => {
+          if (
+            event.type === "focusout" &&
+            event.relatedTarget instanceof view.Node &&
+            root.contains(event.relatedTarget)
+          )
+            return;
+          scheduleFit();
+        };
         const release = () => {
-          closed = true;
+          mount = { state: "disposed" };
           stop();
-          resize?.disconnect();
-          resize = undefined;
+          resize.disconnect();
           root.removeEventListener("focusin", focus);
           root.removeEventListener("focusout", focus);
           view.removeEventListener("resize", refresh);
@@ -250,7 +297,7 @@ export function elements<K extends string>(
         };
         try {
           resize.observe(root);
-          for (const b of buttons.values()) observe(b);
+          for (const b of buttons.values()) observe(b, resize);
           root.addEventListener("focusin", focus);
           root.addEventListener("focusout", focus);
           view.addEventListener("resize", refresh);

@@ -5,8 +5,9 @@ import {
   type RigidBody,
 } from "@dimforge/rapier2d-compat";
 import { MotionError, type Clock, type Piece, type Vec } from "./contract.js";
-import { pixelsPerMetre, type Bounds } from "./layout.js";
-import { contains, cut, sameShape, type Cut } from "./geometry.js";
+import type { Fit } from "./admission.js";
+import { pixelsPerMetre, type Bounds, type Sheet } from "./layout.js";
+import { contains, cut, refit, type Cut } from "./geometry.js";
 import type { Properties } from "./rules.js";
 
 const gravity = 9.81;
@@ -27,9 +28,9 @@ export interface Fragment<K> {
   readonly pivotPx: Vec;
   readonly pose: Piece<K>;
 }
-export interface MaterialSample<K, P> {
+export interface MaterialSample<K> {
   readonly key: K;
-  readonly sheet: P;
+  readonly sheet: Sheet;
   readonly fragments: Array<Fragment<K>>;
 }
 
@@ -82,7 +83,8 @@ class Portion {
       );
       const hull = ColliderDesc.convexHull(points);
       if (!hull) throw new MotionError("Cannot resolve a material face");
-      // These faces carry mass. Separate portions pass in front of each other.
+      // [LAW:comments-carry-meaning] Faces supply inertia without contact
+      // impulses. Separate portions can pass in front of each other.
       solver.createCollider(
         hull.setDensity(this.density).setCollisionGroups(0),
         body,
@@ -98,7 +100,13 @@ class Portion {
       ((a + b) * w) / 2 + local.x * pixelsPerMetre,
       h / 2 + local.y * pixelsPerMetre,
     ];
-    this.radius = Math.hypot(...this.size);
+    this.radius = 0;
+    for (const face of shape.triangles)
+      for (const [x, y] of face)
+        this.radius = Math.max(
+          this.radius,
+          Math.hypot(x - this.pivot[0], y - this.pivot[1]) / pixelsPerMetre,
+        );
   }
 
   private target({ originPx: [x, y] }: Bounds) {
@@ -130,24 +138,27 @@ class Portion {
     this.solver.removeRigidBody(this.body);
   }
 
-  fit(bounds: Bounds, shape?: Cut) {
+  // [LAW:one-source-of-truth] Redistribute the same linear and angular
+  // momenta using the solver's mass properties on either side of a resize.
+  reshape(bounds: Bounds, shape: Cut) {
     const { body } = this;
-    if (shape) {
-      const centre = body.worldCom();
-      const mass = body.mass(),
-        inertia = body.principalInertia();
-      const velocity = body.linvel(),
-        spin = body.angvel();
-      this.geometry(bounds, shape);
-      if (body.isDynamic()) {
-        this.moveCentre(centre);
-        const ratio = mass / body.mass();
-        body.setLinvel({ x: velocity.x * ratio, y: velocity.y * ratio }, true);
-        body.setAngvel((spin * inertia) / body.principalInertia(), true);
-      }
+    const centre = body.worldCom();
+    const mass = body.mass(),
+      inertia = body.principalInertia();
+    const velocity = body.linvel(),
+      spin = body.angvel();
+    this.geometry(bounds, shape);
+    if (body.isDynamic()) {
+      this.moveCentre(centre);
+      const ratio = mass / body.mass();
+      body.setLinvel({ x: velocity.x * ratio, y: velocity.y * ratio }, true);
+      body.setAngvel((spin * inertia) / body.principalInertia(), true);
     }
+  }
+
+  retarget(bounds: Bounds) {
     this.target(bounds);
-    if (body.isDynamic()) body.wakeUp();
+    if (this.dynamic) this.body.wakeUp();
     else this.seat();
   }
 
@@ -244,16 +255,20 @@ class Portion {
   }
 }
 
-interface Support<P> {
-  sheet: P;
+// [LAW:types-are-the-program] Only a retired member has a deadline.
+// Material removed while clipped can still coast, without resurfacing.
+type Life =
+  | { status: "fitted" | "clipped" }
+  | { status: "retiring"; expires: number; visible: boolean };
+interface Support {
+  sheet: Sheet;
   portions: Portion[];
-  clipped: boolean;
-  expires: number | null;
+  life: Life;
 }
 
-export class Dynamics<K, P extends Bounds> {
+export class Dynamics<K> {
   private readonly solver = new Solver({ x: 0, y: gravity });
-  private readonly supports = new Map<K, Support<P>>();
+  private readonly supports = new Map<K, Support>();
   private lastMs = 0;
   private remainder = 0;
   private untilTick = dt;
@@ -292,7 +307,7 @@ export class Dynamics<K, P extends Bounds> {
       }
     }
     for (const [key, support] of this.supports)
-      if (support.expires !== null && support.expires <= nowMs)
+      if (support.life.status === "retiring" && support.life.expires <= nowMs)
         this.drop(key, support);
     if (!this.moving) {
       this.remainder = 0;
@@ -302,11 +317,13 @@ export class Dynamics<K, P extends Bounds> {
 
   private step(seconds: number) {
     for (const s of this.supports.values())
-      if (s.expires === null) for (const body of s.portions) body.drive();
+      if (s.life.status !== "retiring")
+        for (const body of s.portions) body.drive();
     this.solver.timestep = seconds;
     this.solver.step();
     for (const s of this.supports.values())
-      if (s.expires === null) for (const body of s.portions) body.settle();
+      if (s.life.status !== "retiring")
+        for (const body of s.portions) body.settle();
     this.simulated += seconds;
   }
 
@@ -319,7 +336,7 @@ export class Dynamics<K, P extends Bounds> {
     this.remainder = 0;
   }
 
-  private drop(key: K, support: Support<P>) {
+  private drop(key: K, support: Support) {
     for (const p of support.portions) p.retire();
     this.supports.delete(key);
   }
@@ -330,94 +347,103 @@ export class Dynamics<K, P extends Bounds> {
     this.untilTick = dt;
   }
 
-  // [LAW:no-ambient-temporal-coupling] One host commit changes all targets
-  // at the same instant. Ink alone does not split a fixed step.
-  fit(placements: ReadonlyMap<K, P | null>, replace: boolean) {
+  private add(key: K, sheet: Sheet) {
+    const { cuts, density, follow } = this.properties(key);
+    const parts = cut(sheet, cuts);
+    const portions: Portion[] = [];
+    this.supports.set(key, { sheet, portions, life: { status: "fitted" } });
+    for (const part of parts)
+      portions.push(new Portion(this.solver, sheet, part, density, follow));
+  }
+
+  private remove(key: K, support: Support) {
+    if (!support.portions.some((p) => p.dynamic)) {
+      this.drop(key, support);
+      return;
+    }
+    support.life = {
+      status: "retiring",
+      expires: this.lastMs + reclaimMs,
+      visible: support.life.status === "fitted",
+    };
+    for (const p of support.portions) p.release();
+  }
+
+  // [LAW:no-ambient-temporal-coupling] Collect physical changes first.
+  // Split the tick once under the old forces. New ink or clipping alone
+  // is a presentation change and leaves the fixed-step clock undisturbed.
+  fit(fit: Fit<K>) {
     this.advance();
-    if (replace) {
+    if (fit.kind !== "refit") {
       this.beforeChange();
       this.discard();
+      if (fit.kind === "retired") return;
     }
+    const changes: Array<() => void> = [];
     for (const [key, support] of this.supports) {
-      if (placements.has(key) || support.expires !== null) continue;
-      this.beforeChange();
-      if (!support.portions.some((p) => p.dynamic)) this.drop(key, support);
-      else {
-        support.expires = this.lastMs + reclaimMs;
-        for (const p of support.portions) p.release();
-      }
+      if (!fit.sheets.has(key) && support.life.status !== "retiring")
+        changes.push(() => this.remove(key, support));
     }
-    for (const [key, sheet] of placements) {
-      const existing = this.supports.get(key);
-      if (!sheet) {
-        if (!existing) continue;
-        // A clipped member still belongs to this fit. Until a fresh target
-        // is visible again its last measured position supplies the drive.
-        if (existing.expires !== null) {
-          this.beforeChange();
-          existing.expires = null;
-          for (const p of existing.portions) p.fit(existing.sheet);
+    for (const [key, sheet] of fit.sheets) {
+      const support = this.supports.get(key);
+      if (!support) {
+        // A clipped first admission has no measured material yet.
+        if (sheet) changes.push(() => this.add(key, sheet));
+        continue;
+      }
+      const previous = support.sheet;
+      const target = sheet ?? previous;
+      const delta = refit(previous, target);
+      const life: Life = { status: sheet ? "fitted" : "clipped" };
+      if (delta === "ink" && support.life.status !== "retiring") {
+        support.sheet = target;
+        support.life = life;
+        continue;
+      }
+      changes.push(() => {
+        if (delta === "shape") {
+          const shapes = cut(target, this.properties(key).cuts);
+          support.portions.forEach((p, i) => p.reshape(target, shapes[i]!));
         }
-        existing.clipped = true;
-        continue;
+        for (const p of support.portions) p.retarget(target);
+        support.sheet = target;
+        support.life = life;
+      });
+    }
+    if (changes.length) {
+      this.beforeChange();
+      for (const change of changes) change();
+    }
+    // Old coasting material lies underneath the newly fitted layout.
+    // Within the layout the last drawn key wins both paint and picking.
+    for (const key of fit.sheets.keys()) {
+      const item = this.supports.get(key);
+      if (item) {
+        this.supports.delete(key);
+        this.supports.set(key, item);
       }
-      const properties = this.properties(key);
-      if (!existing) {
-        this.beforeChange();
-        const parts = cut(sheet, properties.cuts);
-        const support: Support<P> = {
-          sheet,
-          clipped: false,
-          expires: null,
-          portions: [],
-        };
-        this.supports.set(key, support);
-        for (const shape of parts)
-          support.portions.push(
-            new Portion(
-              this.solver,
-              sheet,
-              shape,
-              properties.density,
-              properties.follow,
-            ),
-          );
-        continue;
-      }
-      const prior = existing.sheet;
-      const changed = !sameShape(prior, sheet);
-      if (
-        changed ||
-        existing.expires !== null ||
-        prior.originPx.some((v, i) => v !== sheet.originPx[i])
-      ) {
-        const shapes = changed ? cut(sheet, properties.cuts) : undefined;
-        this.beforeChange();
-        existing.portions.forEach((p, i) => p.fit(sheet, shapes?.[i]));
-      }
-      existing.sheet = sheet;
-      existing.clipped = false;
-      existing.expires = null;
     }
   }
 
   kick(key: K, [u, v]: Vec, impulse: Vec) {
     const support = this.supports.get(key);
-    if (!support || support.clipped || support.expires !== null)
+    if (support?.life.status !== "fitted")
       throw new MotionError(`No fitted control named ${key}`);
     const point: Vec = [
       u * support.sheet.sizePx[0],
       v * support.sheet.sizePx[1],
     ];
-    const body = support.portions.findLast((p) => p.covers(point));
-    if (
-      !body?.dynamic ||
-      !(u >= 0 && u < 1 && v >= 0 && v < 1) ||
-      !impulse.every(Number.isFinite)
-    )
+    if (!(u >= 0 && u < 1 && v >= 0 && v < 1))
       throw new MotionError(
-        "Expected a point on a moving control and a finite impulse",
+        "Expected a material point within [0,1) on both axes",
       );
+    if (!impulse.every(Number.isFinite))
+      throw new MotionError("Expected a finite impulse");
+    // A later piece has greater depth when two faces share a cut edge.
+    const body = support.portions.findLast((p) => p.covers(point));
+    if (!body) throw new MotionError("The impulse missed the fitted material");
+    if (!body.dynamic)
+      throw new MotionError("An impulse requires moving material");
     this.advance();
     this.beforeChange();
     body.impulse(point, impulse);
@@ -426,16 +452,16 @@ export class Dynamics<K, P extends Bounds> {
   sample() {
     this.advance();
     const pieces: Array<Piece<K>> = [];
-    const materials: Array<MaterialSample<K, P>> = [];
+    const materials: Array<MaterialSample<K>> = [];
     for (const [key, support] of this.supports) {
-      const status = support.clipped
-        ? "clipped"
-        : support.expires === null
-          ? "fitted"
-          : "retiring";
+      const { life } = support;
+      const { status } = life;
       const fragments = support.portions.map((p) => p.sample(key, status));
       for (const fragment of fragments) pieces.push(fragment.pose);
-      if (!support.clipped)
+      if (
+        life.status === "fitted" ||
+        (life.status === "retiring" && life.visible)
+      )
         materials.push({ key, sheet: support.sheet, fragments });
     }
     return {

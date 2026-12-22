@@ -1,5 +1,4 @@
 import {
-  ColorDepth,
   ColorSpec,
   type TerminalColors,
   Segment,
@@ -45,6 +44,22 @@ export type RichCommit<K> =
     }
   | (Stamp & { readonly state: "ready" } & Fitted<K>);
 
+// [LAW:one-source-of-truth] Terminal defaults belong to the host. Resolve
+// only the painted side of a cap, which may face an unpainted cell.
+function paint(
+  spec: ColorSpec | undefined,
+  terminal: TerminalColors | undefined,
+  foreground: boolean,
+) {
+  const colour = spec ?? ColorSpec.default();
+  if (colour.isDefault && !terminal)
+    throw new MotionError("Supply the terminal theme for default colours");
+  const rgb = colour.getTruecolor(terminal, foreground);
+  if (rgb.alpha !== 1)
+    throw new MotionError("The control requires opaque colours");
+  return rgb.rgb;
+}
+
 function inscribe(
   ctx: CanvasRenderingContext2D,
   segment: Segment,
@@ -62,25 +77,17 @@ function inscribe(
   )
     throw new MotionError("Unsupported terminal decoration or control");
 
-  const ink = style?.color ?? ColorSpec.default();
-  const ground = style?.bgcolor ?? ColorSpec.default();
-  // [LAW:one-source-of-truth] A terminal's default colours belong to the
-  // host. A palette fallback could make a live label disappear on pickup.
-  if (!terminal && (ink.isDefault || ground.isDefault))
-    throw new MotionError("Supply the terminal theme for default colours");
-  const foreground = ink.getTruecolor(terminal);
-  const background = ground.getTruecolor(terminal, false);
-  if (foreground.alpha !== 1 || background.alpha !== 1)
-    throw new MotionError("The control requires opaque colours");
+  const foreground = paint(style?.color, terminal, true);
+  const background = paint(style?.bgcolor, terminal, false);
   const x = start * cw;
   const width = segment.cellLength * cw;
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, 0, width, ch);
   ctx.clip();
-  ctx.fillStyle = (reverse ? foreground : background).rgb;
+  ctx.fillStyle = reverse ? foreground : background;
   ctx.fillRect(x, 0, width, ch);
-  ctx.fillStyle = (reverse ? background : foreground).rgb;
+  ctx.fillStyle = reverse ? background : foreground;
   // One terminal row leaves room for descenders.
   ctx.font = `${italic ? "italic " : ""}${bold ? "bold " : ""}${ch * 0.78}px monospace`;
   ctx.textAlign = "center";
@@ -133,6 +140,7 @@ function partition<K>(fit: FlexStripFit<K>) {
         if (part.right !== null) give(part.right, "notch");
       } else if (
         segment.text === " | " &&
+        end - start === 3 &&
         part.left !== null &&
         part.right !== null
       ) {
@@ -141,10 +149,32 @@ function partition<K>(fit: FlexStripFit<K>) {
         give(part.right, "divider", mid, end);
       } else throw new MotionError("Unsupported separator " + segment.text);
     }
+  // [LAW:one-source-of-truth] A style change splits ink runs without
+  // splitting mass. Check exact coverage before allocating any material.
+  for (const [key, patches] of members) {
+    const spans = fit.spansByKey.get(key)!;
+    let index = 0,
+      column = spans[0]?.start;
+    for (const patch of patches) {
+      if (patch.part !== "body") continue;
+      const span = spans[index];
+      if (
+        !span ||
+        patch.row !== span.row ||
+        patch.start !== column ||
+        patch.end > span.end
+      )
+        throw new MotionError("Body ink disagrees with the fitted span");
+      column = patch.end === span.end ? spans[++index]?.start : patch.end;
+    }
+    if (index !== spans.length)
+      throw new MotionError("Missing ink for a fitted span");
+    if (!spans.length) patches.length = 0;
+  }
   return members;
 }
 
-function sheet<K>(
+function sheet<K extends string>(
   doc: Document,
   key: K,
   patches: Patch[],
@@ -185,18 +215,12 @@ function sheet<K>(
       w = (end - start) * cw;
     if (part === "tip" || part === "notch") {
       const style = segment.style;
-      const colours = style?.drawnColors(ColorDepth.TRUECOLOR);
       const front = (part === "tip") !== Boolean(style?.reverse);
-      const colour = front ? colours?.color : colours?.bgcolor;
-      if ((!colour || colour.isDefault) && !terminal)
-        throw new MotionError("Supply the terminal theme for default colours");
-      const paint = (colour ?? ColorSpec.default()).getTruecolor(
+      ctx.fillStyle = paint(
+        front ? style?.color : style?.bgcolor,
         terminal,
         front,
       );
-      if (paint.alpha !== 1)
-        throw new MotionError("A join requires opaque colours");
-      ctx.fillStyle = paint.rgb;
       ctx.fillRect(x, y, w, ch);
       const a: Vec = [x, y],
         b: Vec = [x + w, y],
@@ -215,10 +239,10 @@ function sheet<K>(
     ctx.clip();
     inscribe(ctx, segment, patch.offset, cellPx, terminal);
     ctx.restore();
-    if (part !== "body") continue;
-    let cells = actions.get(row);
-    if (!cells) actions.set(row, (cells = new Map()));
-    const origin = spans.find((span) => span.row === row)!.start;
+  }
+  for (const { row, start, end } of spans) {
+    const cells = new Map<number, Region>();
+    actions.set(row, cells);
     for (let col = start; col < end; col++) {
       const owner = fit.partAt(Segment.anchorAt(rows, col, row));
       if (owner?.kind !== "body" || owner.key !== key)
@@ -231,7 +255,7 @@ function sheet<K>(
       generation = next;
       cells.set(col, {
         row: row - top,
-        cell: col - origin,
+        cell: col - start,
         activate: binding.activate.bind(binding),
       });
     }
@@ -241,6 +265,7 @@ function sheet<K>(
     sizePx: [width, height],
     ink,
     triangles,
+    source: key,
     generation,
     actionAt: (u, v) =>
       actions

@@ -5,9 +5,6 @@ import type { Clock, Stop } from "./contract.js";
 export function display(clock: Clock, draw: () => void) {
   let pending: { cancel?: Stop } | null = null;
   return {
-    get queued() {
-      return pending !== null;
-    },
     schedule() {
       if (pending) return;
       const ticket: { cancel?: Stop } = {};

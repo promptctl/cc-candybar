@@ -6,8 +6,6 @@ export interface Region {
   activate(): void;
 }
 
-// [LAW:decomposition] The host resolves layout, ink and actions together.
-// Only geometry crosses into the solver.
 export type Triangle = readonly [Vec, Vec, Vec];
 
 export interface Bounds {
@@ -17,10 +15,15 @@ export interface Bounds {
   readonly triangles: readonly Triangle[];
 }
 
-export interface Placement extends Bounds {
-  /** A remounted node can reuse the same key with a fresh action lifetime. */
-  readonly source?: object;
+// [LAW:decomposition] A retiring sheet can keep its ink and geometry
+// without retaining the application, its original control or its action.
+export interface Sheet extends Bounds {
   readonly ink: HTMLCanvasElement;
+}
+
+export interface Placement extends Sheet {
+  /** A remounted node can reuse the same key with a fresh action lifetime. */
+  readonly source: string | symbol;
   readonly generation: number | null;
   readonly actionAt: (u: number, v: number) => Region | null;
 }

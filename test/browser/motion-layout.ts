@@ -1,5 +1,5 @@
 import { centre, click, handClock, key, mouse, nextFrame, send } from "./runner";
-import { displayClock, displayWake, type DisplayClock } from "../../src/render/animation-scheduler";
+import type { DisplayClock } from "../../packages/motion/src/index";
 import { drawingValidity } from "../../src/render/frame-validity";
 import type { Clock, Device, Elements, View, World, RichCommit } from "../../packages/motion/src/index";
 import type { RenderOptions } from "@promptctl/rich-js";
@@ -26,12 +26,12 @@ declare const caller: Pick<
   };
 };
 const { api, FlexStrip, RichText, ColorDepth, SEPARATOR_STYLES } = caller;
-const { motion, follow, signal, rich } = api;
+const { motion, follow, signal, rich, displayClock, displayWake } = api;
 function check(ok: unknown, message: string): asserts ok {
   if (!ok) throw Error(message);
 }
 
-function frame(view: View<string>) {
+export function frame<K>(view: View<K>) {
   const shown = view.presentation.get();
   if (shown.state === "failed" || shown.state === "stale") throw shown.error;
   if (shown.state !== "current") throw Error("Expected a current layout, found " + shown.state);
@@ -257,6 +257,86 @@ async function membership(device: Device) {
   draw(jobs, undefined, undefined, "release", 0);
   clock.turn(160);
   check(part(world, "build").status === "clipped", "An old retirement expired after readmission");
+  draw([]);
+  check(
+    part(world, "build").status === "retiring" && !root.hasAttribute("data-motion-presented"),
+    "Removing a clipped control restored paint or kept membership",
+  );
+  world.dispose();
+  root.remove();
+}
+
+async function bindingChanges(device: Device) {
+  const root = host();
+  root.className = "release";
+  const rack = root.appendChild(document.createElement("div"));
+  const button = rack.appendChild(document.createElement("button"));
+  const other = rack.appendChild(document.createElement("button"));
+  button.textContent = "Send";
+  other.textContent = "Inspect";
+  const actions: string[] = [];
+  button.onclick = () => actions.push(button.textContent!);
+  const clock = handClock(0);
+  const layout = api.elements<string>(root, clock.clock);
+  const world = motion(layout, device, (w) => w.use(follow("send"), follow("inspect")));
+  const generation = signal(1);
+  const unbind = layout.bind("send", button, generation);
+  layout.bind("inspect", other);
+  layout.commit("controls");
+  clock.turn(0);
+  await nextFrame();
+  clock.turn(0);
+
+  const at = centre(button);
+  await mouse({ type: "mousePressed", ...at, button: "left", buttons: 1 });
+  generation.set(2);
+  generation.set(3);
+  clock.turn(0);
+  await mouse({ type: "mouseReleased", ...at, button: "left", buttons: 0 });
+  check(!actions.length, "A new generation inherited a press");
+  await click(at);
+  check(actions.join() === "Send", "The new generation could not receive a fresh press");
+  await nextFrame();
+  clock.turn(0);
+  const focused = frame(world);
+  other.focus();
+  await Promise.resolve();
+  clock.turn(0);
+  check(frame(world).revision === focused.revision + 1, "Moving focus committed more than once");
+
+  world.impulse("send", [0.5, 0.5], [0.001, 0]);
+  clock.turn(25);
+  const moving = part(world, "send");
+  root.style.height = "0";
+  layout.commit("controls");
+  clock.turn(0);
+  check(part(world, "send").status === "clipped", "A collapsed panel rejected its controls");
+  root.style.height = "120px";
+  layout.commit("controls");
+  clock.turn(0);
+  check(
+    part(world, "send").velocity[0] === moving.velocity[0] && moving.velocity[0] > 0,
+    "Restoring a panel reset momentum",
+  );
+  button.style.textDecoration = "underline";
+  layout.commit("controls");
+  check(
+    world.presentation.get().state === "failed" && !root.hasAttribute("data-motion-presented"),
+    "Unsupported text decoration was hidden",
+  );
+  button.style.textDecoration = "";
+  layout.commit("controls");
+  clock.turn(0);
+  check(part(world, "send").velocity[0] === moving.velocity[0], "A rejected drawing destroyed momentum");
+  unbind();
+  button.remove();
+  await Promise.resolve();
+  clock.turn(0);
+  check(part(world, "send").status === "retiring", "Removing a ref left a live button");
+  const revision = frame(world).revision;
+  generation.set(4);
+  clock.turn(0);
+  check(frame(world).revision === revision, "A removed control still observes actions");
   world.dispose();
   root.remove();
 }
@@ -485,5 +565,6 @@ export async function layouts(device: Device) {
   hiddenDeadline(device);
   await joined(device);
   await membership(device);
+  await bindingChanges(device);
   await reflow(device);
 }

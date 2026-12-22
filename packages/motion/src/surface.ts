@@ -57,22 +57,23 @@ export class Surface<K> {
     if (!(x >= 0 && x < 1 && y >= 0 && y < 1) || this.device.loss) return null;
     const sample = this.accepted;
     if (!sample) return null;
-    // The frontmost material occludes everything behind it, including when
+    // [LAW:one-source-of-truth] The frontmost material occludes everything behind it, including when
     // it is a separator, a retiring support or a display-only cell.
     const hit = this.drawing.hit(x, y);
     if (!hit) return null;
     const { key, portion, u, v } = hit;
-    const binding = sample.fit.inputs.get(key);
-    if (!binding) return null;
-    const region = sample.fit.placements.get(key)?.actionAt(u, v);
-    return region && { key, portion, binding, ...region };
+    if (sample.fit.kind === "retired") return null;
+    const input = sample.fit.inputs.get(key);
+    if (!input) return null;
+    const region = input.actionAt(u, v);
+    return region && { key, portion, binding: input.binding, ...region };
   }
 
   private readonly down = (event: PointerEvent) => {
     if (event.button !== 0 || !event.isPrimary) return;
     const hit = this.hit(event);
     if (!hit) return;
-    // Keep focus on the native control until the press commits. Letting
+    // [LAW:no-ambient-temporal-coupling] Keep focus until the press commits. Letting
     // the canvas take focus here can refit a button between down and up.
     event.preventDefault();
     this.output.canvas.setPointerCapture(event.pointerId);
@@ -105,12 +106,16 @@ export class Surface<K> {
     if (this.press?.pointer === event.pointerId) this.press = null;
   };
 
-  withdraw(next?: Fit<K>) {
+  withdraw() {
     this.accepted = null;
+  }
+
+  refit(next: Fit<K>) {
+    this.withdraw();
     if (
-      next &&
       this.press &&
-      next.inputs.get(this.press.key) !== this.press.binding
+      (next.kind === "retired" ||
+        next.inputs.get(this.press.key)?.binding !== this.press.binding)
     )
       this.cancelPress();
   }
@@ -138,7 +143,9 @@ export class Surface<K> {
 
   submit(fit: Fit<K>, materials: ReadonlyArray<Image<K>>, zoom: number) {
     const { renderer } = this.device;
-    const { width, height, scale } = box(this.root);
+    const area = box(this.root);
+    if (!area) throw new MotionError("The presentation surface has no area");
+    const { width, height, scale } = area;
     const w = Math.round(width * scale),
       h = Math.round(height * scale);
     if (!w || !h) throw new MotionError("The presentation surface has no area");

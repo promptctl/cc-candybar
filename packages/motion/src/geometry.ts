@@ -52,6 +52,11 @@ export interface Cut {
 }
 
 export function cut(bounds: Bounds, cuts: readonly number[]): Cut[] {
+  if (
+    !bounds.triangles.length ||
+    !bounds.triangles.every((face) => side(...face) > 0)
+  )
+    throw new MotionError("Expected material with positive area");
   if (!cuts.length) return [{ interval: [0, 1], triangles: bounds.triangles }];
   const width = bounds.sizePx[0];
   let left = 0;
@@ -74,7 +79,7 @@ export function cut(bounds: Bounds, cuts: readonly number[]): Cut[] {
   });
 }
 
-export function sameShape(a: Bounds, b: Bounds) {
+function sameShape(a: Bounds, b: Bounds) {
   return (
     a.sizePx[0] === b.sizePx[0] &&
     a.sizePx[1] === b.sizePx[1] &&
@@ -86,4 +91,10 @@ export function sameShape(a: Bounds, b: Bounds) {
       }),
     )
   );
+}
+
+export function refit(a: Bounds, b: Bounds) {
+  if (a === b) return "ink";
+  if (!sameShape(a, b)) return "shape";
+  return a.originPx.some((v, i) => v !== b.originPx[i]) ? "position" : "ink";
 }

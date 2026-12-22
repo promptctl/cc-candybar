@@ -15,9 +15,9 @@ import {
   type WebGLRenderer,
 } from "three";
 import type { MaterialSample } from "./dynamics.js";
-import { pixelsPerMetre, type Placement } from "./layout.js";
+import { pixelsPerMetre } from "./layout.js";
 
-export type Image<K> = MaterialSample<K, Placement>;
+export type Image<K> = MaterialSample<K>;
 
 function textureFor(ink: HTMLCanvasElement) {
   const texture = new CanvasTexture(ink);
@@ -89,6 +89,8 @@ class Layer<K> {
     this.mesh = new InstancedMesh(geometry, inscription(this.ink), count);
   }
 
+  // [LAW:locality-or-seam] Reuse the uploaded texture across live
+  // label changes. Three requires fresh storage when its dimensions change.
   private inscribe(source: HTMLCanvasElement) {
     const texture = this.ink.value;
     const old = texture.image;
@@ -115,7 +117,8 @@ class Layer<K> {
       this.pose
         .makeRotationZ(-pose.angle)
         .setPosition(x * pixelsPerMetre, -y * pixelsPerMetre, depth++);
-      // Reverse winding as we turn the downward host y axis upright.
+      // [LAW:one-source-of-truth] Reflect the downward physical Y axis once
+      // in the pose and its face basis. UVs follow the texture's own origin.
       for (const [a, c, b] of cut.triangles) {
         this.face
           .set(
@@ -218,6 +221,8 @@ export class Drawing<K> {
 
   hit(x: number, y: number) {
     this.ray.setFromCamera(new Vector2(x * 2 - 1, 1 - y * 2), this.camera);
+    // Every mesh here is opaque material. Even an inactive face wins
+    // over an active one behind it, just as it does in the depth buffer.
     const first = this.ray.intersectObjects(this.scene.children, false)[0];
     if (!first?.uv || first.instanceId === undefined) return null;
     return this.byMesh.get(first.object)!.point(first.instanceId, first.uv);
