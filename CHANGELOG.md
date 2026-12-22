@@ -1,3 +1,17 @@
+## [1.324.0](https://github.com/promptctl/cc-candybar/compare/v1.323.4...v1.324.0) (2026-12-22)
+
+### Features
+
+* **motion:** compose live settings and transfer ownership on a shared reading ([#1249](https://github.com/promptctl/cc-candybar/issues/1249)) ([8c14428](https://github.com/promptctl/cc-candybar/commit/8c1442871faa574ba0424a9f3f3dd0cb03856999))
+
+### Bug Fixes
+
+* **webkit:** keep terminal polls independent of UI stalls ([#1250](https://github.com/promptctl/cc-candybar/issues/1250)) ([7aea3d3](https://github.com/promptctl/cc-candybar/commit/7aea3d33b9c3cdac8dfcd63b67440ca2181637b9))
+
+### Performance Improvements
+
+* **webkit:** post panel changes only for watched sessions ([#1248](https://github.com/promptctl/cc-candybar/issues/1248)) ([30042c5](https://github.com/promptctl/cc-candybar/commit/30042c5b15a300f18b865effa3a537df6e209d09))
+
 ## [1.323.4](https://github.com/promptctl/cc-candybar/compare/v1.323.3...v1.323.4) (2026-12-22)
 
 ### Bug Fixes
