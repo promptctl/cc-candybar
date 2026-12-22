@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "f55f3426d3b27bc5014782b993c8385969d3276b",
+      "timestamp": "2026-12-22T15:34:13.170Z",
+      "commits": [
+        {
+          "sha": "f55f3426d3b27bc5014782b993c8385969d3276b",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-22T15:31:19Z",
+          "message": "chore(release): set `package.json` to 1.323.4\n\n## [1.323.4](https://github.com/promptctl/cc-candybar/compare/v1.323.3...v1.323.4) (2026-12-22)\n\n### Bug Fixes\n\n* **muse-feed:** a crashed Muse session stays gone when a later Muse process holds its pid ([#1246](https://github.com/promptctl/cc-candybar/issues/1246)) ([5932a42](https://github.com/promptctl/cc-candybar/commit/5932a421372f40fd794bbdb8bd5ff11d01600d0b))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1247",
       "ref": "refs/pull/1247/merge",
       "sha": "cdbe7705166bc9345bbd75466df629b314a72455",
@@ -20,21 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T08:30:39-07:00",
           "message": "test(agent-launch): a launched agent receives session variables whose names are no shell identifier\n\nThe real-tmux launch now goes through the built package's own client and a\nNode stub agent, so no shell stub of the test's drops such a name. On Linux\nthe client's #!/bin/sh wrapper is dash and drops them; this fails there.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "5932a421372f40fd794bbdb8bd5ff11d01600d0b",
-      "timestamp": "2026-12-22T15:25:07.333Z",
-      "commits": [
-        {
-          "sha": "5932a421372f40fd794bbdb8bd5ff11d01600d0b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T08:23:34-07:00",
-          "message": "fix(muse-feed): a crashed Muse session stays gone when a later Muse process holds its pid (#1246)\n\n* fix(muse-feed): a crashed Muse session stays gone when a later Muse process holds its pid\n\nA session's log names its process by pid in the record that process wrote,\nso that process began before the record's time. The feeder's pass now keeps\nthat time with the pid, reads each start's time once, and judges a session\nover when the start now holding its pid began after the log named it. It\nsays so even for a session it never relayed, which is a fresh feeder's case\nafter a crash. A naming record with no readable time says why, apart from a\nlog that names no process yet.\n\n* fix(muse-feed): judge a pid by its latest start, and call only a replaced session replaced\n\nReview pass 1 minors: two starts for one reused pid collapsed to whichever was\nlisted last, and an ended log whose pid a later start held was logged as\nreplaced."
         }
       ]
     },
