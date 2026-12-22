@@ -74,17 +74,20 @@ To allow dragging only while editing, install `follow("job")` once and add `worl
 Use `solid` on each control that should take part in collisions. Add this to the setup for a fitted row with three keys. Each job keeps its own layout target and action.
 
 ```ts
-import { follow, grab, solid, type Setup } from "@promptctl/motion";
+import { follow, grab, signal, solid, type Setup } from "@promptctl/motion";
 
 function equipRow(w: Setup<"build" | "tests" | "deploy">) {
-  const surface = { friction: 0.3, restitution: 0.1 };
+  const surface = { friction: signal(0.3), restitution: signal(0.1) };
   for (const key of ["build", "tests", "deploy"] as const)
     w.use(follow(key), solid(key, surface));
   w.use(grab("build"));
+  return surface;
 }
 ```
 
-Pull Build straight into Tests and watch Deploy move too. To move Build to the end, give the parent enough height to drag it below both neighbors. Change the host order while holding it there, move across, then release over the opening. Keep the same keys and selection throughout. Clipping or removing a control withdraws its contact surface.
+Pull Build straight into Tests and watch Deploy move too. Call `surface.restitution.set(0)` on the returned surface and repeat the push to compare the rebound. Adjust sliding resistance independently with `surface.friction.set(0.6)`. Each property accepts a number or a `Reading<number>`. All three jobs share the same two readings.
+
+To move Build to the end, give the parent enough height to drag it below both neighbors. Change the host order while holding it there, move across, then release over the opening. Keep the same keys and selection throughout. Clipping or removing a control withdraws its contact surface.
 
 For a falling load and a moving stop, use `free("load")` and `hold("stop", { speed: 0.4 })` in place of the layout springs. Give both a solid surface. Free motion includes gravity at 9.81 m/s². A pin holds the current pose and travels with subsequent layout changes at the specified speed in metres per second, defaulting to 1. Removing a moving pin leaves its velocity on the released control. Install the stop's `solid` rule separately to switch off contact alone.
 
@@ -97,17 +100,17 @@ Read `frame.contacts` once per simulation sample, even with multiple cameras. It
 Each job completion can nudge a button, even if several jobs finish in a single update. Use `events` for occurrences and `signal` for a current value. A MobX 7 application can supply the same reading using `observe` from `@promptctl/motion/mobx`. Here the job button already follows its layout. Share one feed across any number of fits.
 
 ```ts
-import { events, kick, type Vec, type World } from "@promptctl/motion";
+import { events, impulse, kick, type Impulse, type World } from "@promptctl/motion";
 import { observe } from "@promptctl/motion/mobx";
 
 export function jobFeed(settings: { notify: boolean }) {
-  const finished = events<Vec>();
+  const finished = events<Impulse>();
   const notify = observe(() => settings.notify);
   return {
     connect(world: World<"job">) {
       return world.select(notify, on => on ? [kick("job", finished)] : []);
     },
-    complete() { finished.emit([0.001, 0]); },
+    complete() { finished.emit(impulse(0.001, 0)); },
   };
 }
 ```
@@ -122,27 +125,32 @@ Each kick supplies one total impulse, shared among the moving pieces by mass. Th
 
 ## Change a moving stop’s speed
 
-For a row with a job and a stop, `bindInputs` connects sources to the keys and ports of the rules you supply. The stop takes one speed reading. The job can take several kick streams, even without a contact surface.
+Pass a reading directly to the setting you want to change. Here a stop moves at a configurable speed while a job receives nudges from two event streams. A lock can hold the job in place mid-flight.
 
 ```ts
-import { bindInputs, events, follow, hold, signal, type Setup, type Vec } from "@promptctl/motion";
+import { events, follow, hold, kick, signal, type Impulse, type Setup } from "@promptctl/motion";
 
 export function movingStop(w: Setup<"job" | "stop">) {
   const speed = signal(0.2);
-  const started = events<Vec>(), finished = events<Vec>();
-  w.use(...bindInputs(
-    [follow("job"), hold("stop")],
-    { key: "stop", port: "speed", source: speed },
-    { key: "job", port: "kick", source: started },
-    { key: "job", port: "kick", source: finished },
-  ));
-  return { speed, started, finished };
+  const started = events<Impulse>(), finished = events<Impulse>();
+  w.use(hold("stop", { speed }), kick("job", started), kick("job", finished));
+
+  const locked = signal(false);
+  w.select(locked, on => on ? [hold("job")] : []);
+  w.select(locked, on => on ? [] : [follow("job")]);
+  return { speed, started, finished, locked };
 }
 ```
 
-Call `const { speed, started, finished } = movingStop(world)` once. Move the stop in the layout, then call `speed.set(0.4)` during the trip to double its speed without changing the destination. Each `started.emit([0, 0.0002])` or `finished.emit([0, 0.0002])` nudges the job down. For a constant speed, use `hold("stop", { speed: 0.4 })` and omit the speed connection.
+Call `const { speed, started, finished, locked } = movingStop(world)` once. Move the stop in the layout, then call `speed.set(0.4)` during the trip to double its speed without changing the destination. To use MobX, pass `observe(() => settings.speed)` as the speed instead. To fix the speed, pass a number.
 
-The same bindings can come from `world.select` when a change replaces several rules together. A rejected choice leaves the previous group active. After installation, an invalid speed reports its source and the failing input through the device. The stop keeps its last accepted speed until a valid reading arrives. Each invalid kick is discarded individually. Call the function returned by `use` or `select` to disconnect just that installation.
+Import `impulse` and try `started.emit(impulse(0, 0.0002))`. While the job moves, call `locked.set(true)`. The pin takes over from the layout spring at the job’s current pose. Subsequent refits still carry the pin. Call `locked.set(false)` to let the spring bring the job back to its latest target.
+
+The two selectors illustrate a handoff between independently installed groups. When one component owns both modes, use a single `w.select(locked, on => [on ? hold("job") : follow("job")])`. Both `use` and `select` accept the same `Rule<K>` definitions.
+
+Each world samples a shared reading once per notification. Every affected setting and selector in that world changes together. If any value or ownership claim fails, the world keeps its previous settings and rules, reports the source and error through the device, and listens for the next change. Separate readings and separate worlds update independently. A rejected kick drops only that occurrence.
+
+**Migrating early callers.** Replace the `bindInputs` speed connection with `hold("stop", { speed })` and each kick connection with `kick("job", source)`. Change `events<Vec>()` to `events<Impulse>()` and `source.emit([x, y])` to `source.emit(impulse(x, y))`. This keeps local points and impulses distinct even when both contain two numbers.
 
 ## Refit a strip and inspect it at a second scale
 

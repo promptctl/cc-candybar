@@ -1,4 +1,4 @@
-import type { Device, Frame, Report, RichCommit, Stop, Vec, World } from "../../packages/motion/src/index";
+import type { Device, Frame, Impulse, Report, RichCommit, Stop, World } from "../../packages/motion/src/index";
 import { frame } from "./motion-layout";
 import { handClock } from "./runner";
 
@@ -160,8 +160,8 @@ function release(device: Device, reports: Report[]) {
   turn();
   const drive = signal(true);
   world.select(drive, (on) => (on ? [follow("job")] : []));
-  const first = events<Vec>(),
-    second = events<Vec>();
+  const first = events<Impulse>(),
+    second = events<Impulse>();
   const selection = signal(false);
   world.select(selection, (swap) => (swap ? [kick("job", second), follow("job")] : [kick("job", first)]));
   selection.set(true);
@@ -171,8 +171,12 @@ function release(device: Device, reports: Report[]) {
     ),
     "Conflict did not identify its source",
   );
-  first.emit([0.001, 0]);
-  second.emit([0.002, 0]);
+  // [LAW:parse-dont-validate] An untyped producer can still send a plain
+  // pair. The world must refuse it and keep the stream installed.
+  Reflect.apply(first.emit, first, [[0.001, 0]]);
+  check(reports.some((r) => r.kind === "fault" && r.source === first), "Unmeasured kick went unreported");
+  first.emit(impulse(0.001, 0));
+  second.emit(impulse(0.002, 0));
   near(momentum(turn()), 0.001, "Conflict leaked or replaced a kick", 1e-8);
   world.impulse("job", point(0.75, 0.1), impulse(0.0001, 0));
   turn(12);
@@ -194,7 +198,7 @@ function release(device: Device, reports: Report[]) {
     "Drive still supports the body",
   );
   const old = momentum(frame(world));
-  first.emit([0.001, 0]);
+  first.emit(impulse(0.001, 0));
   near(momentum(turn()), old + 0.001, "Drive release revoked the kick", 1e-8);
   commits.set(job("Upload now", 2));
   near(momentum(turn()), old + 0.001, "Released body lost momentum on resize", 1e-8);
@@ -205,7 +209,7 @@ function release(device: Device, reports: Report[]) {
   const sample = frame(world);
   turn(10000);
   check(frame(world) === sample, "Idle world kept painting");
-  first.emit([0.001, 0]);
+  first.emit(impulse(0.001, 0));
   near(turn().simulatedSeconds, sample.simulatedSeconds, "Idle time moved the new impulse");
   world.dispose();
   root.remove();
@@ -218,7 +222,7 @@ function sharedDate(device: Device) {
     stride = 0;
   const clock = { ...display.clock, performance: { now: () => (now += stride) } };
   const commits = signal(job("Upload", 1));
-  const input = events<Vec>();
+  const input = events<Impulse>();
   let detach: Stop;
   // Register the observer before either rule. Its edits affect only the
   // next occurrence, even when that occurrence is nested.
@@ -229,7 +233,7 @@ function sharedDate(device: Device) {
       stride = 0;
       detach();
       stride = 12;
-      input.emit([0.0005, 0]);
+      input.emit(impulse(0.0005, 0));
     }
   });
   const world = motion(rich(root, commits, clock), device, (w) => w.use(follow("job")));
@@ -237,7 +241,7 @@ function sharedDate(device: Device) {
   detach = world.use(kick("job", input));
   world.use(kick("job", input));
   stride = 12;
-  input.emit([0.001, 0]);
+  input.emit(impulse(0.001, 0));
   stride = 0;
   display.turn(0);
   const image = frame(world);
@@ -295,7 +299,7 @@ function intervals(device: Device, reports: Report[]) {
     const root = panel(),
       display = handClock(0);
     const commits = signal(job("Upload", 1));
-    const pushes = events<Vec>();
+    const pushes = events<Impulse>();
     const world = motion(rich(root, commits, display.clock), device, (w) =>
       w.use(follow("job"), kick("job", pushes)),
     );
@@ -304,7 +308,7 @@ function intervals(device: Device, reports: Report[]) {
       return frame(world);
     }
     turn(0);
-    pushes.emit([0.00075, 0]);
+    pushes.emit(impulse(0.00075, 0));
     turn(7);
     commits.set(job("Upload job", 2));
     for (const ms of frames) turn(ms);
@@ -320,12 +324,12 @@ function intervals(device: Device, reports: Report[]) {
 
   const root = panel(),
     display = handClock(0);
-  const inputs = events<Vec>(),
+  const inputs = events<Impulse>(),
     waiting = signal<RichCommit<"job">>({ state: "pending" });
   const world = motion(rich(root, waiting, display.clock), device, (w) =>
     w.use(follow("job"), kick("job", inputs)),
   );
-  inputs.emit([0.01, 0]);
+  inputs.emit(impulse(0.01, 0));
   check(
     reports.some((r) => r.kind === "skipped" && r.source === inputs && r.revision === null),
     "Waiting event disappeared without a trace",
@@ -337,8 +341,8 @@ function intervals(device: Device, reports: Report[]) {
   }
   turn(0);
   world.batch(() => {
-    inputs.emit([0.0003, 0]);
-    world.batch(() => inputs.emit([0.0003, 0]));
+    inputs.emit(impulse(0.0003, 0));
+    world.batch(() => inputs.emit(impulse(0.0003, 0)));
   });
   const half = 1000 / 240;
   const first = turn(half);
@@ -346,7 +350,7 @@ function intervals(device: Device, reports: Report[]) {
   const resume = world.suspend(),
     again = world.suspend();
   turn(300);
-  inputs.emit([0.002, 0]);
+  inputs.emit(impulse(0.002, 0));
   resume();
   resume();
   turn(200);

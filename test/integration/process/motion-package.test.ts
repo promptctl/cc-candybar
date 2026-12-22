@@ -60,39 +60,56 @@ function installConsumer(site: string) {
       };
     }
     import {
-      bindInputs, events, hold, impulse, point,
-      type ControlPoint, type Impulse, type Layout, type Rule, type Vec, type World,
+      events, hold, impulse, kick, material, point, solid,
+      type ControlPoint, type Impulse, type Layout, type Rule, type Setup, type Vec, type World,
     } from "@promptctl/motion";
+    import { observe } from "@promptctl/motion/mobx";
+    import { observable } from "mobx";
+
     // [LAW:types-are-the-program] Verify the declarations shipped to strict consumers.
-    function inputs(world: World<"job" | "stop">) {
+    type Key = "job" | "stop";
+    function inputs(world: World<Key>, setup: Setup<Key>) {
       const at: ControlPoint = point(0.75, 0.25);
       const push: Impulse = impulse(0.001, -0.001);
       world.impulse("job", at, push);
       // @ts-expect-error The point and impulse have different units.
       world.impulse("job", push, at);
 
-      const rules = [follow("job"), hold("stop")] as const;
-      const speed = signal(1), kicks = events<Vec>();
-      world.select(signal(true), on => on ? bindInputs(rules,
-        { key: "job", port: "kick", source: kicks },
-        { key: "stop", port: "speed", source: speed },
-      ) : []);
-      // @ts-expect-error A source cannot introduce a new key.
-      bindInputs(rules, { key: "other", port: "kick", source: kicks });
-      // @ts-expect-error Only the stop has a speed port.
-      bindInputs(rules, { key: "job", port: "speed", source: speed });
-      // @ts-expect-error A constant has already claimed the speed.
-      bindInputs([hold("stop", {speed:1})], { key: "stop", port: "speed", source: speed });
+      const settings = observable({ speed: 1, bounce: 0.1 });
+      const speed = observe(() => settings.speed);
+      const restitution = observe(() => settings.bounce);
+      const kicks = events<Impulse>();
+      const rules: Rule<Key>[] = [follow("job"), hold("stop", { speed }), kick("job", kicks)];
+      for (const key of ["job", "stop"] as const) {
+        rules.push(solid(key, { friction: 0.3, restitution }));
+      }
+      setup.use(...rules);
+      world.select(signal(true), on => on ? rules : []);
+      kicks.emit(push);
+      // @ts-expect-error A kick cannot introduce a new key.
+      world.use(kick("other", kicks));
+      // @ts-expect-error Selected keys must belong to this setup too.
+      setup.select(speed, value => [hold("other", { speed: value })]);
+      // @ts-expect-error A layout spring cannot accept a pin speed.
+      follow("job", { speed });
       // @ts-expect-error A kick stream cannot supply speed.
-      bindInputs(rules, { key: "stop", port: "speed", source: kicks });
+      hold("stop", { speed: kicks });
       // @ts-expect-error A speed reading cannot supply kicks.
-      bindInputs(rules, { key: "job", port: "kick", source: speed });
-      // @ts-expect-error Speed is a numeric reading.
-      bindInputs(rules, { key: "stop", port: "speed", source: signal("fast") });
-      // @ts-expect-error A kick carries a vector.
-      bindInputs(rules, { key: "job", port: "kick", source: events<number>() });
-      // @ts-expect-error A control point is a vector, but cannot supply an impulse.
-      bindInputs(rules, { key: "job", port: "kick", source: events<ControlPoint>() });
+      kick("job", speed);
+      // @ts-expect-error Speed must be numeric.
+      hold("stop", { speed: signal("fast") });
+      // @ts-expect-error The contact coefficient must be numeric.
+      solid("job", { friction: signal(false), restitution: 0 });
+      // @ts-expect-error Density belongs to the admitted sheet.
+      material("job", { density: signal(1), cuts: [] });
+      // @ts-expect-error Cuts are fixed at admission too.
+      material("job", { density: 1, cuts: signal([0.5]) });
+      // @ts-expect-error A control point cannot supply an impulse.
+      kick("job", events<ControlPoint>());
+      // @ts-expect-error Unmeasured pairs need conversion at the source.
+      kick("job", events<Vec>());
+      // @ts-expect-error Emission requires a measured impulse.
+      kicks.emit([0.001, 0]);
     }
     // @ts-expect-error A canvas alone does not prove device initialization.
     const impostor: Device = { canvas: document.createElement("canvas"), dispose() {} };
@@ -103,8 +120,8 @@ function installConsumer(site: string) {
     export * as api from "@promptctl/motion";
     export { jobFeed } from "./feed";
     export { movingStop } from "./stop";
-    export { observe } from "@promptctl/motion/mobx";
-    export { observable, runInAction } from "mobx";
+    export { observe, observable };
+    export { runInAction } from "mobx";
     export { RichText, FlexStrip, ColorDepth, SEPARATOR_STYLES, DEFAULT_TERMINAL_THEME } from "@promptctl/rich-js";
   `);
   run("node_modules/.bin/tsc", "--strict", "--noEmit", "--target", "es2022",
