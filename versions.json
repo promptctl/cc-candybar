@@ -2,53 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1251",
-      "ref": "refs/pull/1251/merge",
-      "sha": "78f6c95067f19ed0051bccb8d5b5abfef16fbed9",
-      "timestamp": "2026-12-22T20:04:26.441Z",
-      "commits": [
-        {
-          "sha": "78f6c95067f19ed0051bccb8d5b5abfef16fbed9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T20:02:08Z",
-          "message": "Merge 2eac2c9c5161d0c1904bf5abe43fb74c47f88d8e into 1e85ff381cfbba0085e4d1d67330431dc2225311\n"
-        },
-        {
-          "sha": "2eac2c9c5161d0c1904bf5abe43fb74c47f88d8e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T12:51:58-07:00",
-          "message": "fix(claude): a host that cannot read an observation is answered, not retried\n\nA 4xx answers the bytes sent, so sending them again cannot change it,\nand a report kept as undelivered was posted again on every render. Only\na 5xx (closing, a throw, its timeout) now counts as no host; a 4xx is\nsaid once and taken as delivered. Drops the failed-rename cleanup in the\nsocket link, which nothing reaches: anything at the link's path fails\nthe readlink first.\n"
-        },
-        {
-          "sha": "1a65ae2e02a5bf10e0775b0352e8d5a347d7b14e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T12:47:38-07:00",
-          "message": "fix(claude): retry what a refusing host did not take, and a failed socket link\n\nReview pass 1 of the focus observer. `$.http.fetch` resolves for any\nstatus, so a host refusing while it closed was read as delivered: a\nfocused instance's claim rested for good and a report was lost. The\ncourier now judges the host's answer and treats a refusal as no host.\n\nA HOME's socket link is recorded only once it is right, so a failed\nplacement is tried again on that HOME's next request, warned once per\ndistinct failure, and a failed rename removes its staged link.\n\nThe host reads Focus values from the plugin's own list.\n"
-        },
-        {
-          "sha": "2fec2cbe8f13629173353531437aa134020dc40b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T12:10:49-07:00",
-          "message": "feat(claude): report idle focus and conversation from the Claude Code plugin\n\nThe cc-candybar plugin's hooks module observes window focus (an empty\nAbovePrompt Client) and the current conversation (StatusLine pass-through)\nand posts them over HTTP on the daemon's socket, routed by first byte.\nOnly the focused instance holds a renewed claim, whose close withdraws it.\nThe host keeps them in a MobX registry keyed by Claude's pid.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "1e85ff381cfbba0085e4d1d67330431dc2225311",
-      "timestamp": "2026-12-22T19:57:00.110Z",
+      "sha": "89c70b28920934d9b5004e66888649add88f225a",
+      "timestamp": "2026-12-22T20:11:00.683Z",
       "commits": [
         {
-          "sha": "1e85ff381cfbba0085e4d1d67330431dc2225311",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-22T19:54:33Z",
-          "message": "chore(release): set `package.json` to 1.324.0\n\n## [1.324.0](https://github.com/promptctl/cc-candybar/compare/v1.323.4...v1.324.0) (2026-12-22)\n\n### Features\n\n* **motion:** compose live settings and transfer ownership on a shared reading ([#1249](https://github.com/promptctl/cc-candybar/issues/1249)) ([8c14428](https://github.com/promptctl/cc-candybar/commit/8c1442871faa574ba0424a9f3f3dd0cb03856999))\n\n### Bug Fixes\n\n* **webkit:** keep terminal polls independent of UI stalls ([#1250](https://github.com/promptctl/cc-candybar/issues/1250)) ([7aea3d3](https://github.com/promptctl/cc-candybar/commit/7aea3d33b9c3cdac8dfcd63b67440ca2181637b9))\n\n### Performance Improvements\n\n* **webkit:** post panel changes only for watched sessions ([#1248](https://github.com/promptctl/cc-candybar/issues/1248)) ([30042c5](https://github.com/promptctl/cc-candybar/commit/30042c5b15a300f18b865effa3a537df6e209d09))\n"
+          "sha": "89c70b28920934d9b5004e66888649add88f225a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T13:08:59-07:00",
+          "message": "feat(claude): report idle focus and conversation from the Claude Code plugin (#1251)\n\n* feat(claude): report idle focus and conversation from the Claude Code plugin\n\nThe cc-candybar plugin's hooks module observes window focus (an empty\nAbovePrompt Client) and the current conversation (StatusLine pass-through)\nand posts them over HTTP on the daemon's socket, routed by first byte.\nOnly the focused instance holds a renewed claim, whose close withdraws it.\nThe host keeps them in a MobX registry keyed by Claude's pid.\n\n* fix(claude): retry what a refusing host did not take, and a failed socket link\n\nReview pass 1 of the focus observer. `$.http.fetch` resolves for any\nstatus, so a host refusing while it closed was read as delivered: a\nfocused instance's claim rested for good and a report was lost. The\ncourier now judges the host's answer and treats a refusal as no host.\n\nA HOME's socket link is recorded only once it is right, so a failed\nplacement is tried again on that HOME's next request, warned once per\ndistinct failure, and a failed rename removes its staged link.\n\nThe host reads Focus values from the plugin's own list.\n\n* fix(claude): a host that cannot read an observation is answered, not retried\n\nA 4xx answers the bytes sent, so sending them again cannot change it,\nand a report kept as undelivered was posted again on every render. Only\na 5xx (closing, a throw, its timeout) now counts as no host; a 4xx is\nsaid once and taken as delivered. Drops the failed-rename cleanup in the\nsocket link, which nothing reaches: anything at the link's path fails\nthe readlink first."
         }
       ]
     },
