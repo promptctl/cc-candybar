@@ -1,3 +1,9 @@
+## [1.322.1](https://github.com/promptctl/cc-candybar/compare/v1.322.0...v1.322.1) (2026-12-22)
+
+### Bug Fixes
+
+* **daemon:** keep statusline polls responsive during upgrades ([#1242](https://github.com/promptctl/cc-candybar/issues/1242)) ([c6edc75](https://github.com/promptctl/cc-candybar/commit/c6edc75c643f20d562c6712a9cb1c61cb367c924))
+
 ## [1.322.0](https://github.com/promptctl/cc-candybar/compare/v1.321.0...v1.322.0) (2026-12-22)
 
 ### Features
