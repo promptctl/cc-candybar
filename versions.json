@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1248",
-      "ref": "refs/pull/1248/merge",
-      "sha": "25561393d1cf112eef3212838a5c2e2626553183",
-      "timestamp": "2026-12-22T17:58:07.726Z",
-      "commits": [
-        {
-          "sha": "25561393d1cf112eef3212838a5c2e2626553183",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T17:56:25Z",
-          "message": "Merge 52abe6291210319cf4397ac61e1a61f9a24bddf9 into f55f3426d3b27bc5014782b993c8385969d3276b\n"
-        },
-        {
-          "sha": "52abe6291210319cf4397ac61e1a61f9a24bddf9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T10:56:13-07:00",
-          "message": "fix(bench): take the host's sessions from the recorded workload and stop on a failed window reading\n\nReview pass 1 on #1248 found no majors; these are the accepted minors.\n\n- `paced` awaits the measured window's opening reading before its first\n  statusline is due, so a failing `ps` ends the run there instead of\n  rejecting unhandled ~20 s later and skipping host.ts's cleanup.\n- host.ts takes `--workload` and asks the sessions its opening start names\n  (`recordedSessions`, shared with run.ts); the bar geometry lives once in\n  workload.ts. The host's share can no longer measure a different\n  workload from the replay it is compared with.\n- The ordering note on `changesTo` now states the real requirement (a\n  listener's first read is posted after its declaration) under\n  no-ambient-temporal-coupling.\n- `ESCAPED` sits with the other constants, and its allocation note joins\n  `escapedIdent`'s doc; the carrying-cost token added in 349abd510 named\n  the wrong law and is dropped.\n"
-        },
-        {
-          "sha": "6de2a45e6b5a719e39b7032bd27cbf346f34172c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T10:25:22-07:00",
-          "message": "perf(bench): measure the host's share and keep each session's frames in the WebKit terminal comparison\n\nhost.ts asks the isolated daemon the workload is recorded from for the same sessions at the replay's pace and reports the daemon's CPU and its renderer's, read from the daemon's own stats. run.ts and host.ts share one pace and one ps reader.\n\nEach report keeps every distinct frame a session drew, so two builds' reports compare session by session. The warmup defaults to a minute, and the README names the renderer's two garbage-collection regimes, which decide a single run's renderer CPU whichever the build.\n\nLit: brandon-window-apps-tz22.mqk\n"
-        },
-        {
-          "sha": "b8ec13e5a507d28a44faab885f025cc41ce068dc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T09:37:26-07:00",
-          "message": "fix(webkit): declare watched sessions on one channel and let a repeated listener stop end only its own watch\n\nThe opener declares the sessions it listens to with the watch message alone; the helper relays one page's messages in order, so a listener's declaration lands before its first read and no other query needs to carry the set.\n\nThe listener table moves into renderer-link as its own unit. A measure that finished stops again when its panel opens, and that second stop used to delete whatever set a newer listener had registered for the session, which now would also tell the renderer page to stop posting that session's changes. Each registration is removed once, by its own stop.\n\nLit: brandon-window-apps-tz22.mqk\n"
-        },
-        {
-          "sha": "349abd51005f81bec8b76892af6d015ea0a89379",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T09:23:37-07:00",
-          "message": "perf(webkit): post panel changes only for watched sessions and spell idents without per-character copies\n\nThe renderer page posted a changed notice for every session each turn touched, relayed through the helper into an opener with no listener. The opener now declares the whole set it listens to, on each change and with every query, and the renderer page posts only for those sessions.\n\nescapedIdent spells a name with one replace, so session-state reads of placement settings stop allocating per character.\n\nAdds scripts/bench/webkit-terminal, a private record-and-replay comparison of WebKit renderer CPU.\n\nLit: brandon-window-apps-tz22.mqk\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "f55f3426d3b27bc5014782b993c8385969d3276b",
-      "timestamp": "2026-12-22T15:34:13.170Z",
+      "sha": "30042c5b15a300f18b865effa3a537df6e209d09",
+      "timestamp": "2026-12-22T18:04:24.175Z",
       "commits": [
         {
-          "sha": "f55f3426d3b27bc5014782b993c8385969d3276b",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-22T15:31:19Z",
-          "message": "chore(release): set `package.json` to 1.323.4\n\n## [1.323.4](https://github.com/promptctl/cc-candybar/compare/v1.323.3...v1.323.4) (2026-12-22)\n\n### Bug Fixes\n\n* **muse-feed:** a crashed Muse session stays gone when a later Muse process holds its pid ([#1246](https://github.com/promptctl/cc-candybar/issues/1246)) ([5932a42](https://github.com/promptctl/cc-candybar/commit/5932a421372f40fd794bbdb8bd5ff11d01600d0b))\n"
+          "sha": "30042c5b15a300f18b865effa3a537df6e209d09",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T11:02:36-07:00",
+          "message": "perf(webkit): post panel changes only for watched sessions (#1248)\n\n* perf(webkit): post panel changes only for watched sessions and spell idents without per-character copies\n\nThe renderer page posted a changed notice for every session each turn touched, relayed through the helper into an opener with no listener. The opener now declares the whole set it listens to, on each change and with every query, and the renderer page posts only for those sessions.\n\nescapedIdent spells a name with one replace, so session-state reads of placement settings stop allocating per character.\n\nAdds scripts/bench/webkit-terminal, a private record-and-replay comparison of WebKit renderer CPU.\n\nLit: brandon-window-apps-tz22.mqk\n\n* fix(webkit): declare watched sessions on one channel and let a repeated listener stop end only its own watch\n\nThe opener declares the sessions it listens to with the watch message alone; the helper relays one page's messages in order, so a listener's declaration lands before its first read and no other query needs to carry the set.\n\nThe listener table moves into renderer-link as its own unit. A measure that finished stops again when its panel opens, and that second stop used to delete whatever set a newer listener had registered for the session, which now would also tell the renderer page to stop posting that session's changes. Each registration is removed once, by its own stop.\n\nLit: brandon-window-apps-tz22.mqk\n\n* perf(bench): measure the host's share and keep each session's frames in the WebKit terminal comparison\n\nhost.ts asks the isolated daemon the workload is recorded from for the same sessions at the replay's pace and reports the daemon's CPU and its renderer's, read from the daemon's own stats. run.ts and host.ts share one pace and one ps reader.\n\nEach report keeps every distinct frame a session drew, so two builds' reports compare session by session. The warmup defaults to a minute, and the README names the renderer's two garbage-collection regimes, which decide a single run's renderer CPU whichever the build.\n\nLit: brandon-window-apps-tz22.mqk\n\n* fix(bench): take the host's sessions from the recorded workload and stop on a failed window reading\n\nReview pass 1 on #1248 found no majors; these are the accepted minors.\n\n- `paced` awaits the measured window's opening reading before its first\n  statusline is due, so a failing `ps` ends the run there instead of\n  rejecting unhandled ~20 s later and skipping host.ts's cleanup.\n- host.ts takes `--workload` and asks the sessions its opening start names\n  (`recordedSessions`, shared with run.ts); the bar geometry lives once in\n  workload.ts. The host's share can no longer measure a different\n  workload from the replay it is compared with.\n- The ordering note on `changesTo` now states the real requirement (a\n  listener's first read is posted after its declaration) under\n  no-ambient-temporal-coupling.\n- `ESCAPED` sits with the other constants, and its allocation note joins\n  `escapedIdent`'s doc; the carrying-cost token added in 349abd510 named\n  the wrong law and is dropped."
         }
       ]
     },
