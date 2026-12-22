@@ -626,7 +626,8 @@ fn window_size(fd: libc::c_int) -> Option<(u32, u32)> {
 }
 
 // A process with no controlling terminal (a feeder started detached) cannot
-// open one, and answers none.
+// open one, and answers none; so does a terminal that cannot be opened for
+// any other reason. The TS client's clientTerminal answers the same.
 fn controlling_terminal_size() -> Option<(u32, u32)> {
     let fd = unsafe {
         libc::open(

@@ -23,15 +23,16 @@ export function clientTerminal(stderr: NodeJS.WriteStream): TerminalExtent {
 }
 
 // A process with no controlling terminal (a feeder started detached) cannot
-// open one, and its extent is unknown: the daemon reads an absent extent as
-// "could not determine", never as a size.
+// open one, and its extent is unknown. [LAW:no-silent-failure] An absent
+// extent is the wire's "could not determine" (protocol.ts), which the daemon
+// carries as such, so a terminal that cannot be opened for any reason is
+// unknown, never a failed tick: the Rust client answers the same.
 function controllingTerminal(): TerminalExtent {
   let fd: number;
   try {
     fd = fs.openSync("/dev/tty", fs.constants.O_WRONLY | fs.constants.O_NOCTTY);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENXIO") return {};
-    throw error;
+  } catch {
+    return {};
   }
   const stream = new tty.WriteStream(fd);
   try {
