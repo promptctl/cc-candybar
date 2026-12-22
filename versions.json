@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "761ded342aaeeba0a37246ffa399dc1404442d6a",
+      "timestamp": "2026-12-22T22:17:57.901Z",
+      "commits": [
+        {
+          "sha": "761ded342aaeeba0a37246ffa399dc1404442d6a",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-22T22:15:05Z",
+          "message": "chore(release): set `package.json` to 1.326.0\n\n## [1.326.0](https://github.com/promptctl/cc-candybar/compare/v1.325.0...v1.326.0) (2026-12-22)\n\n### Features\n\n* **site:** let Qwen investigate, edit and verify Afterglow in one turn ([#1252](https://github.com/promptctl/cc-candybar/issues/1252)) ([714fdd1](https://github.com/promptctl/cc-candybar/commit/714fdd19ab7419b31315d5e0b833a59928e6922e))\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1253",
       "ref": "refs/pull/1253/merge",
       "sha": "e949b7bd2683ebe0ca82972aefbbf0f8d1add567",
@@ -27,21 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T15:03:59-07:00",
           "message": "docs(motion): propose atomic edits, selective Undo and independent checkpoints\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "714fdd19ab7419b31315d5e0b833a59928e6922e",
-      "timestamp": "2026-12-22T22:11:33.883Z",
-      "commits": [
-        {
-          "sha": "714fdd19ab7419b31315d5e0b833a59928e6922e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T15:10:02-07:00",
-          "message": "feat(site): let Qwen investigate, edit and verify Afterglow in one turn (#1252)\n\nDefault to Qwen 3.5 9B while retaining the three smaller models. Give each turn live service observations, bounded retries and verification against the saved page. Show the tool sequence, results and usage in Candybar."
         }
       ]
     },
