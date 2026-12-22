@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "8c1442871faa574ba0424a9f3f3dd0cb03856999",
+      "timestamp": "2026-12-22T19:09:26.994Z",
+      "commits": [
+        {
+          "sha": "8c1442871faa574ba0424a9f3f3dd0cb03856999",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T12:07:17-07:00",
+          "message": "feat(motion): compose live settings and transfer ownership on a shared reading (#1249)\n\n* Exercise shared ownership and measured kicks from installed motion examples\n\n* Retime moving pins and refresh collider conditions without replacing the support\n\n* feat(motion): apply shared readings to composed settings and selectors in one step\n\n* fix(motion): resolve nested selectors against the accepted reading\n\nKeep already completed choices through a retry. A newly installed selector joins an in-flight update, and a changed initial sample invalidates a stale choice. Require a reader for resolution so only the world can admit live settings.\n\n* fix(motion): share the initial reading between nested installations\n\nEither group can commit the new subscription. Release it only when neither group used it. Exercise both lifetimes and verify that a sleeping pair uses retuned friction on waking."
+        }
+      ]
+    },
+    {
       "version": "pr-1250",
       "ref": "refs/pull/1250/merge",
       "sha": "5f45baf0cb8ddf3514ed3dd996f6f1acb5477f57",
@@ -27,21 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T11:57:24-07:00",
           "message": "fix(webkit): keep terminal polls independent of UI stalls\n\nRun the portable renderer on a JavaScriptCore thread in the Mac helper. Keep the socket and its ordered replies independent of AppKit while serving panel views and clicks from the same state. Exercise the stall with changed simultaneous polls under a held UI.\n\nRefs candybar-webkit-bar-dq9j.bqq\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "30042c5b15a300f18b865effa3a537df6e209d09",
-      "timestamp": "2026-12-22T18:04:24.175Z",
-      "commits": [
-        {
-          "sha": "30042c5b15a300f18b865effa3a537df6e209d09",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T11:02:36-07:00",
-          "message": "perf(webkit): post panel changes only for watched sessions (#1248)\n\n* perf(webkit): post panel changes only for watched sessions and spell idents without per-character copies\n\nThe renderer page posted a changed notice for every session each turn touched, relayed through the helper into an opener with no listener. The opener now declares the whole set it listens to, on each change and with every query, and the renderer page posts only for those sessions.\n\nescapedIdent spells a name with one replace, so session-state reads of placement settings stop allocating per character.\n\nAdds scripts/bench/webkit-terminal, a private record-and-replay comparison of WebKit renderer CPU.\n\nLit: brandon-window-apps-tz22.mqk\n\n* fix(webkit): declare watched sessions on one channel and let a repeated listener stop end only its own watch\n\nThe opener declares the sessions it listens to with the watch message alone; the helper relays one page's messages in order, so a listener's declaration lands before its first read and no other query needs to carry the set.\n\nThe listener table moves into renderer-link as its own unit. A measure that finished stops again when its panel opens, and that second stop used to delete whatever set a newer listener had registered for the session, which now would also tell the renderer page to stop posting that session's changes. Each registration is removed once, by its own stop.\n\nLit: brandon-window-apps-tz22.mqk\n\n* perf(bench): measure the host's share and keep each session's frames in the WebKit terminal comparison\n\nhost.ts asks the isolated daemon the workload is recorded from for the same sessions at the replay's pace and reports the daemon's CPU and its renderer's, read from the daemon's own stats. run.ts and host.ts share one pace and one ps reader.\n\nEach report keeps every distinct frame a session drew, so two builds' reports compare session by session. The warmup defaults to a minute, and the README names the renderer's two garbage-collection regimes, which decide a single run's renderer CPU whichever the build.\n\nLit: brandon-window-apps-tz22.mqk\n\n* fix(bench): take the host's sessions from the recorded workload and stop on a failed window reading\n\nReview pass 1 on #1248 found no majors; these are the accepted minors.\n\n- `paced` awaits the measured window's opening reading before its first\n  statusline is due, so a failing `ps` ends the run there instead of\n  rejecting unhandled ~20 s later and skipping host.ts's cleanup.\n- host.ts takes `--workload` and asks the sessions its opening start names\n  (`recordedSessions`, shared with run.ts); the bar geometry lives once in\n  workload.ts. The host's share can no longer measure a different\n  workload from the replay it is compared with.\n- The ordering note on `changesTo` now states the real requirement (a\n  listener's first read is posted after its declaration) under\n  no-ambient-temporal-coupling.\n- `ESCAPED` sits with the other constants, and its allocation note joins\n  `escapedIdent`'s doc; the carrying-cost token added in 349abd510 named\n  the wrong law and is dropped."
         }
       ]
     },
