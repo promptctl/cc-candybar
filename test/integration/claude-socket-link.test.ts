@@ -70,9 +70,7 @@ describe("the plugin's socket link", () => {
   it("says why it placed no link where a socket path cannot reach", () => {
     const deep = path.join(home, "d".repeat(120));
     link().place({ HOME: deep });
-    expect(lines).toEqual([
-      expect.stringContaining("past 103 bytes"),
-    ]);
+    expect(lines).toEqual([expect.stringContaining("past 103 bytes")]);
   });
 
   it("says once why the link's place holds something else, and places it once that is gone", () => {

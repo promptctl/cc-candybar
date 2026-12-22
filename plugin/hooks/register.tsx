@@ -33,13 +33,12 @@ async function start($: Dollar): Promise<Started | null> {
   }
   const courier = new Courier({
     post: (observation) =>
-      $.http
-        .fetch(`http://cc-candybar${OBSERVATION_PATH}`, {
-          method: "POST",
-          socketPath: socket,
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(observation),
-        }),
+      $.http.fetch(`http://cc-candybar${OBSERVATION_PATH}`, {
+        method: "POST",
+        socketPath: socket,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(observation),
+      }),
     sleep: (ms) => $.clock.sleep(ms),
     failed: (error) =>
       $.ui.log(`cc-candybar: focus observer: ${String(error)}`, {

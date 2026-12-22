@@ -59,12 +59,7 @@ export function socketLink(socket: string, log: DaemonLogger): SocketLink {
           const next = `${link}.${process.pid}.tmp`;
           fs.rmSync(next, { force: true });
           fs.symlinkSync(socket, next);
-          try {
-            fs.renameSync(next, link);
-          } catch (e) {
-            fs.rmSync(next, { force: true });
-            throw e;
-          }
+          fs.renameSync(next, link);
           log("info", `claude socket link ${link} -> ${socket}`);
         }
         placed.add(home);

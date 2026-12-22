@@ -58,13 +58,18 @@ export class Courier {
     if (report !== null) this.report(report);
   }
 
-  // [LAW:single-enforcer] What delivered means: the host took the observation
-  // or answered it. A refusal (the host closing, a request it could not read)
-  // delivered nothing, and is treated as finding no host.
+  // [LAW:single-enforcer] What delivered means, by the answer's HTTP status
+  // class. A 5xx is a host that could not take it now (closing, a throw, its
+  // timeout): nothing was delivered, as with no host. A 4xx answers these
+  // bytes, and sending them again cannot change it: said, and delivered.
   private deliver(observation: Observation): Promise<void> {
     return this.ports.post(observation).then((answer) => {
-      if (!answer.ok)
-        throw new Error(`host refused (${answer.status}): ${answer.text}`);
+      if (answer.ok) return;
+      const refusal = new Error(
+        `host refused (${answer.status}): ${answer.text}`,
+      );
+      if (answer.status >= 500) throw refusal;
+      this.ports.failed(refusal);
     });
   }
 

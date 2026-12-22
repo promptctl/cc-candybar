@@ -156,10 +156,11 @@ const observation = (seq: number, focus: "focused" | "blurred") =>
     said: { kind: "present", focus, conversation: "c" },
   }) as const;
 
-// What the host answers an observation it took, and one it refused because
-// it is closing.
+// What the host answers an observation it took, one it refused because it is
+// closing, and one it cannot read (a plugin of another build).
 const TAKEN: Answer = { ok: true, status: 200, text: '{"ok":true}' };
 const CLOSING: Answer = { ok: false, status: 500, text: '{"ok":false}' };
+const UNREADABLE: Answer = { ok: false, status: 400, text: '{"ok":false}' };
 
 describe("the courier", () => {
   it("sends a report once and holds nothing", async () => {
@@ -199,9 +200,23 @@ describe("the courier", () => {
     courier.send(report);
     posts[0]!.d.resolve(CLOSING);
     await flush();
-    expect(failures).toEqual([expect.objectContaining({ message: expect.stringContaining("500") })]);
+    expect(failures).toEqual([
+      expect.objectContaining({ message: expect.stringContaining("500") }),
+    ]);
     courier.again();
     expect(posts.map((p) => p.o)).toEqual([report, report]);
+  });
+
+  it("says once that the host cannot read a report, and does not send it again", async () => {
+    const { courier, posts, failures } = harness();
+    courier.send(observation(1, "blurred"));
+    posts[0]!.d.resolve(UNREADABLE);
+    await flush();
+    expect(failures).toEqual([
+      expect.objectContaining({ message: expect.stringContaining("400") }),
+    ]);
+    courier.again();
+    expect(posts).toHaveLength(1);
   });
 
   it("sends only the newest observation again", async () => {
@@ -270,6 +285,18 @@ describe("the courier", () => {
     sleeps[1]!.d.resolve();
     await flush();
     expect(posts.map((p) => p.o)).toEqual([claim, claim]);
+  });
+
+  it("rests a claim the host cannot read, and says so", async () => {
+    const { courier, posts, sleeps, failures } = harness();
+    courier.send(observation(1, "focused"));
+    posts[0]!.d.resolve(UNREADABLE);
+    await flush();
+    sleeps[0]!.d.resolve();
+    await flush();
+    expect(posts).toHaveLength(1);
+    expect(sleeps).toHaveLength(1);
+    expect(failures).toHaveLength(1);
   });
 
   it("drops a pending retry once the instance blurs", async () => {
