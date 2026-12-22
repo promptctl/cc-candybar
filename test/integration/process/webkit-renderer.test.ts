@@ -8,12 +8,19 @@ import {
   stageBundle,
   stageRenderer,
 } from "../../helpers/packaged-webkit";
-import { PROTOCOL_VERSION } from "../../../src/daemon/foundations/protocol";
+import {
+  PROTOCOL_VERSION,
+  TOTAL_BUDGET_MS,
+} from "../../../src/daemon/foundations/protocol";
 import { ALL_GESTURES, HOVER } from "../../../src/click/gesture.js";
 import { openFrameStream } from "../../../src/daemon/client-frames.js";
 import { panelRows } from "../../../src/bar-window/panel-rows.js";
 import { linksOf } from "../../../src/click/read";
-import { textOf } from "../../../src/render/frame";
+import { parseFrame, textOf } from "../../../src/render/frame";
+import {
+  sendRender,
+  type RenderAsk,
+} from "../../../scripts/lib/daemon/requests";
 import { endpointOf } from "../../../scripts/lib/daemon/wire";
 import { chargeProbe } from "../../../src/daemon/memory-report";
 import { processLauncher } from "../../helpers/host";
@@ -24,7 +31,7 @@ import {
 } from "../../helpers/daemon-e2e";
 import { sendDaemonRequest } from "../../helpers/daemon-request";
 import { spawnIsolatedDaemon } from "../../helpers/spawn-isolated-daemon";
-import { eventually, testDir } from "../../helpers/test-end";
+import { eventually, testDir, untilTestEnds } from "../../helpers/test-end";
 
 (process.platform === "darwin" ? test : test.skip)(
   "direct WebKit panels release hidden documents, allow WebAssembly without eval and route links to the right session",
@@ -91,13 +98,13 @@ import { eventually, testDir } from "../../helpers/test-end";
       bin: process.execPath,
       args: daemonArgs(path.resolve("dist/index.mjs"), env),
     }));
-    const draw = (sid: string, label = sid) => {
+    const request = (sid: string, label = sid): RenderAsk => {
       const body = renderBody(sid, root, {}, [
         "cc-candybar",
         "--config",
         config,
       ]);
-      return frameRequest(daemon.sockPath, {
+      return {
         ...body,
         client: { kind: "node", bundle, source: null },
         env: { ...TEST_ENV, CC_CANDYBAR_NAME: "direct" },
@@ -105,8 +112,10 @@ import { eventually, testDir } from "../../helpers/test-end";
           ...body.hookData,
           model: { id: "test", display_name: label },
         },
-      });
+      };
     };
+    const draw = (sid: string, label = sid) =>
+      frameRequest(daemon.sockPath, request(sid, label));
     const a = "alpha-private-bar",
       b = "beta-private-bar";
     // Compare the actual direct DOM to the published window frame used by
@@ -196,7 +205,21 @@ import { eventually, testDir } from "../../helpers/test-end";
         Promise.all(
           [a, b].map(async (sid) => {
             const label = "inside-" + sid;
-            const frame = await draw(sid, label);
+            // The native client cannot use an answer recovered by retry.
+            const answer = await untilTestEnds(
+              (end) =>
+                sendRender(
+                  daemon.sockPath,
+                  request(sid, label),
+                  "frame",
+                  TOTAL_BUDGET_MS,
+                  end,
+                ),
+              "one changed poll for " + sid,
+            );
+            if (!answer.ok || !("frame" in answer))
+              throw new Error("Changed poll failed: " + JSON.stringify(answer));
+            const frame = parseFrame(answer.frame);
             expect(textOf(frame)).toContain(label);
             expect(linksOf(frame)).toContainEqual({
               text: "choose",

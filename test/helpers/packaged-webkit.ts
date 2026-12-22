@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { WINDOW_ASSETS } from "../../src/install/window-runtime";
 import { panelProbes, parseProbeReply } from "./direct-panel-probe";
 import { eventually } from "./test-end";
 import {
@@ -31,7 +32,13 @@ export function stageBundle(root: string): string {
 export function stageRenderer(root: string) {
   const bundle = stageBundle(root);
   const assets = path.join(root, "dist/bar-window");
-  fs.cpSync(path.resolve("dist/bar-window"), assets, { recursive: true });
+  // [LAW:one-source-of-truth] Exercise the scripts an install actually stages.
+  fs.mkdirSync(assets, { recursive: true });
+  for (const name of WINDOW_ASSETS)
+    fs.copyFileSync(
+      path.resolve("dist/bar-window", name),
+      path.join(assets, name),
+    );
   const helperPath = path.join(root, "bin", "cc-candybar-window");
   fs.mkdirSync(path.dirname(helperPath));
   execFileSync("sh", [

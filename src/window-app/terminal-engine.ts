@@ -1,7 +1,10 @@
-import { TextDecoder, TextEncoder } from "@exodus/bytes/encoding-lite.js";
 import type { WindowEngineFactory } from "../bar-window/page-engine.js";
 import { changesTo, serveViews } from "./renderer-link.js";
 
+declare const terminalEncoding: Pick<
+  typeof globalThis,
+  "TextDecoder" | "TextEncoder"
+>;
 declare const CandybarRenderer: { windowEngineOf: WindowEngineFactory };
 declare function terminalLog(message: string): void;
 
@@ -28,8 +31,8 @@ function openTerminal(
 }
 
 Object.assign(globalThis, {
-  TextDecoder,
-  TextEncoder,
+  TextDecoder: terminalEncoding.TextDecoder,
+  TextEncoder: terminalEncoding.TextEncoder,
   console: { warn: terminalLog, error: terminalLog },
   openTerminal,
 });

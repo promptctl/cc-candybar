@@ -7,7 +7,7 @@ import { macBinary, PROCESS_READER } from "./platforms.js";
 
 const HELPER = "cc-candybar-window";
 const REPORTER = "terminal-adapters/kitty_geometry.py";
-const ASSETS = [
+export const WINDOW_ASSETS = [
   "index.html",
   "panel.js",
   "renderer.js",
@@ -90,7 +90,7 @@ export async function stageWindow(
     path.join(dir, "dist", "bar-window"),
     async (stage) => {
       fs.mkdirSync(stage);
-      for (const asset of ASSETS)
+      for (const asset of WINDOW_ASSETS)
         fs.copyFileSync(path.join(assets, asset), path.join(stage, asset));
     },
   );

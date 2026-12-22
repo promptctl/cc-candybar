@@ -41,13 +41,21 @@ final class Check: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         // [LAW:behavior-not-structure] Exercise the shipped page with its real file URL and CSP.
         let script = """
+        // Only this standalone probe boots the renderer in the panel page.
+        await new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = 'renderer.js';
+            script.onload = resolve;
+            script.onerror = () => reject(new Error('could not load renderer.js'));
+            document.head.append(script);
+        });
         const engine = CandybarRenderer.mainRendererOf(boot);
         if (engine.kind !== 'built') throw new Error(JSON.stringify(engine));
         const fonts = await document.fonts.load('12px "Candybar Powerline"', '\u{e0b0}');
         if (!fonts.length) throw new Error('powerline font did not load');
         for (const revision of [1, 2]) {
             window.present({ kind: 'frame', revision, rows: [{ runs: [
-                { text: 'door ', clickable: false },
+                { text: 'door ', clickable: false, attrs: [] },
                 { text: 'wheel ' + revision, clickable: true, action: 'wheel', attrs: ['reverse', 'bold'],
                   fg: '#ff0000', bg: '#00ff00', underline: 'curly' }
             ] }] });

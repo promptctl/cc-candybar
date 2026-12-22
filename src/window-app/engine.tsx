@@ -177,8 +177,6 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       const freezing = observable.box<PanelFreeze | undefined>(undefined, {
         deep: false,
       });
-      // The page's MobX is the renderer's subset, which has no computed. A
-      // reader inside an observer still tracks these three boxes.
       const phase = () =>
         panelPhase(presence.get(), freezing.get(), result.get().height);
       // [LAW:types-are-the-program] With no measured painter, React owns

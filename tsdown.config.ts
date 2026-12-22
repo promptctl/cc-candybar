@@ -115,6 +115,10 @@ export default defineConfig([{
     entry: { [name]: entry },
     // JavaScriptCore needs the encoding fallback. A browser build assumes native codecs.
     platform: name === 'panel' ? 'browser' as const : 'neutral' as const,
+    // The codec package's declarations import Node globals into the DOM project.
+    inputOptions: name === 'panel' ? {} : {
+        transform: { inject: { terminalEncoding: ['@exodus/bytes/encoding-lite.js', '*'] as [string, string] } },
+    },
     target: 'safari15',
     format: 'iife' as const,
     outDir: 'dist/bar-window',
@@ -123,8 +127,8 @@ export default defineConfig([{
     clean: false,
     minify: true,
     define: { 'process.env.NODE_ENV': '"production"' },
-    deps: { neverBundle: ['mobx'], alwaysBundle: [/^(?!mobx$).+/] },
-    outputOptions: { entryFileNames: '[name].js', globals: { mobx: 'CandybarRenderer' } },
+    deps: { alwaysBundle: [/.+/] },
+    outputOptions: { entryFileNames: '[name].js' },
 })), ...Object.entries({
 	'attach-preload': 'src/attach-preload-exec.ts',
 	'cc-extra/bun-supervisor': 'src/attach-bun-supervisor.ts',

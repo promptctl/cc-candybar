@@ -49,8 +49,10 @@ def check_generation(listener, generation, page):
                 alpha = dict(generation=generation, attachment="alpha-1", session="alpha")
                 # More than a pipe buffer of control events, intentionally
                 # unread until both independent socket records have returned.
-                conn.sendall(b"burst\nterminal during backpressure\n")
+                conn.sendall(b"burst\n")
+                # Wait until the opener has posted the entire burst.
                 assert stream.readline() == b"burst\n"
+                conn.sendall(b"terminal during backpressure\n")
                 assert stream.readline() == b"terminal during backpressure\n"
                 for _ in range(1200):
                     assert event(peer) == dict(kind="contentHeight", **alpha, rows=2)

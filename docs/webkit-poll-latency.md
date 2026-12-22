@@ -18,7 +18,7 @@ visible and background sessions have received their changed text and links.
 This hold blocked delivery on `30042c5b1`. The native relay check also fills
 the control pipe while terminal traffic continues.
 
-In a [fixed replay](../scripts/bench/webkit-terminal/README.md) with 19
+In a fixed replay (`scripts/bench/webkit-terminal/`) with 19
 sessions, one shown panel and a minute of warmup, each build answered 380
 polls in 20 seconds. All sessions produced the same distinct text and links.
 

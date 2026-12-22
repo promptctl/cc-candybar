@@ -6,9 +6,9 @@ function echoTerminal(send, notify) {
   return {
     /** @param {string} text */
     receive(text) {
-      if (text === "burst" || text.startsWith("report "))
-        notify(text, () => {});
-      send(decoder.decode(encoder.encode(text)));
+      const echo = () => send(decoder.decode(encoder.encode(text)));
+      if (text === "burst" || text.startsWith("report ")) notify(text, echo);
+      else echo();
     },
   };
 }
