@@ -111,11 +111,15 @@ export class HeldFile<V> {
     return this.held;
   }
 
+  flush(): Promise<void> {
+    return this.storage.flush();
+  }
+
   // [LAW:no-ambient-temporal-coupling] The daemon's close: what is pending
   // lands, and what is taken after it stays in memory.
   async close(): Promise<void> {
     this.phase = "closed";
-    await this.storage.flush();
+    await this.flush();
   }
 
   // False when nothing changed: a drop of a session it does not hold.

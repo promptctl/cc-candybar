@@ -4,7 +4,7 @@ import { once } from "node:events";
 import path from "node:path";
 import { decodeAnsi } from "@promptctl/rich-js";
 import { daemonAt } from "../../../scripts/lib/daemon/process";
-import { renderRequestOf } from "../../../scripts/lib/daemon/requests";
+import { renderRequestOf, saidOf } from "../../../scripts/lib/daemon/requests";
 import { isConnectable } from "../../../scripts/lib/daemon/wire";
 import { BUNDLE } from "../../../scripts/bench/environment";
 import { hostOf } from "../../../scripts/lib/host";
@@ -21,6 +21,7 @@ import { readLease } from "../../../src/daemon/socket-lease";
 import {
   ansiAnswer,
   click,
+  clickAnswer,
   frameRequest,
   linkTo,
   renderBody,
@@ -43,23 +44,35 @@ test("a broken install keeps serving, then a prepared upgrade takes fresh polls 
   fs.writeFileSync(
     config,
     JSON.stringify({
-      actions: { applyStyle: { set: "style", from: "styles" } },
+      actions: {
+        applyStyle: { set: "style", from: "styles" },
+        compact: { slash: "/compact" },
+      },
       variables: { watched: { kind: "env", name: "UPGRADE_VALUE" } },
       segments: {
         proof: {
           template:
-            '{{ .model.display_name }} {{ .watched }} {{ menu "applyStyle" "▸" "▾" }}',
+            '{{ .model.display_name }} {{ .watched }} {{ menu "applyStyle" "▸" "▾" }} {{ action "compact" "COMPACT" }}',
         },
       },
       root: { h: ["proof"] },
     }),
   );
   const ask = (marker: string) => {
-    const request = renderBody("upgrade", root, { termCols: 140 }, [
-      "cc-candybar",
-      "--config",
-      config,
-    ]);
+    const request = renderBody(
+      "upgrade",
+      root,
+      {
+        termCols: 140,
+        tmux: {
+          socket: path.join(root, "tmux.sock"),
+          pane: "%7",
+          server: 1,
+          truecolor: null,
+        },
+      },
+      ["cc-candybar", "--config", config],
+    );
     return {
       ...request,
       env: {
@@ -119,10 +132,28 @@ test("a broken install keeps serving, then a prepared upgrade takes fresh polls 
   expect(await answer("still-here")).toContain("still-here");
   change(entry);
   await gate.held();
+  // An installer can restore the previous bundle at the same path while
+  // the already-loaded replacement is waiting on its renderer.
+  const restored = path.join(root, "restored.mjs");
+  fs.copyFileSync(entry, restored);
+  fs.renameSync(restored, entry);
+  gate.release();
+  await eventually(
+    () =>
+      fs
+        .readFileSync(path.join(stateDir, "daemon.log"), "utf8")
+        .includes("installation changed during upgrade"),
+    "the rolled-back build to be declined",
+  );
+  expect(lease()).toMatchObject({ kind: "owned", pid });
+  expect(await answer("restored")).toContain("restored");
+  gate.hold();
+  change(entry);
+  await gate.held();
   expect(await answer("starting")).toContain("starting");
   expect(lease()).toMatchObject({ kind: "owned", pid });
   // This click is later than the snapshot. The fixture defers its file
-  // until shutdown, so the private renderer opens with the old settings.
+  // until the upgrade flush, so the private renderer opens with the old settings.
   await click(sockPath, linkTo(first, "▸"));
   // The native client writes its header and body separately. Keep that
   // connection on the original listener as the successor becomes ready.
@@ -160,6 +191,8 @@ test("a broken install keeps serving, then a prepared upgrade takes fresh polls 
   });
   split.destroy();
   await eventually(() => owner.child.exitCode === 0, "a successful handover");
+  const refused = await clickAnswer(sockPath, linkTo(first, "COMPACT"));
+  expect(saidOf(refused)).toContain("the daemon holds no request of session");
   const after = await answer("latest");
   expect(after).toContain("latest env-latest");
   expect(after).toContain("▾");

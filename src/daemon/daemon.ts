@@ -51,7 +51,7 @@ import { Pricing, type FetchPricing } from "./cache/pricing";
 import { runTeardown, type TeardownStep } from "../utils/teardown";
 import { waitWithin } from "../utils/reading";
 import { FileEventDelivery } from "./cache/file-events";
-import type { Timekeeper } from "../time";
+import { sleep, timeoutSignal, type Timekeeper } from "../time";
 import { type Acceptance } from "./foundations/request-event.js";
 import { RefreshLedger } from "../utils/refresh-ledger";
 import { SourceRuns } from "./source-runs";
@@ -338,7 +338,10 @@ export interface PreparedDaemon extends Pick<
 }
 
 export interface ServedDaemon extends DaemonResources {
-  readyToReplace(): boolean;
+  drainForUpgrade(
+    active: readonly WarmSession[],
+    waitMs: number,
+  ): Promise<void>;
   readonly acknowledgeDisplayed: (events: readonly DaemonEvent[]) => void;
   readonly handle: (
     inbound: Inbound,
@@ -2139,13 +2142,28 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const served: ServedDaemon = {
     // [LAW:one-source-of-truth] A request can be between its header and
     // body, or already answered with the renderer's receipt still pending.
-    readyToReplace: () =>
-      stats.inFlight === 0 &&
-      stats.unjudged() === 0 &&
-      [...renderers.values()].every(({ renderer }) => {
-        const { holder, queued } = renderer.stats();
-        return holder === null && queued === 0;
-      }),
+    async drainForUpgrade(active, waitMs) {
+      const until = timeoutSignal(clock, "upgrade timeout", waitMs);
+      const idle = () =>
+        stats.inFlight === 0 &&
+        stats.unjudged() === 0 &&
+        [...renderers.values()].every(({ renderer }) => {
+          const { holder, queued } = renderer.stats();
+          return holder === null && queued === 0;
+        });
+      // Flush pending clicks while polls still go to the current owner.
+      // A new arrival during disk I/O keeps its place ahead of takeover.
+      do {
+        while (!idle()) await sleep(clock, "upgrade drain", 5, until);
+        await Promise.all([sessionStores.flush(), sessionBook.flush()]);
+        until.throwIfAborted();
+      } while (!idle());
+      for (const { live, engine, bundle } of active) {
+        const route = routes.get(live.worldState.session);
+        if (route && route.name !== engineInstance(bundle, engine))
+          throw new Error("renderer selection changed during upgrade");
+      }
+    },
     acknowledgeDisplayed,
     stats,
     launcher,

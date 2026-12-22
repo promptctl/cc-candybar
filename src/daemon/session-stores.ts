@@ -242,6 +242,10 @@ export class SessionStores {
   // lands.
   async close(): Promise<void> {
     this.configs.close();
+    await this.flush();
+  }
+
+  async flush(): Promise<void> {
     const { session, history, navigation, edit } = this.storage;
     const closed = await Promise.allSettled(
       [session, history, navigation, edit].map((file) => file.flush()),

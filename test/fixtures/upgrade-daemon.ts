@@ -19,7 +19,7 @@ if (process.argv[2] === "daemon") {
         process.on("SIGUSR2", sample);
         return () => process.off("SIGUSR2", sample);
       },
-      // Keep the last click pending until the predecessor's actual close.
+      // Keep the last click pending until the upgrade flush.
       after(task, ms, fire, options) {
         if (task === "session-state write") return () => {};
         // The test splits the client frame around readiness. Hold the

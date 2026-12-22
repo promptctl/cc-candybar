@@ -85,7 +85,7 @@ export function makeBinaryWatch(opts: BinaryWatchOptions): BinaryWatch {
       }
       if (stampMoved(stamp, now)) {
         const what = `binary ${now.kind === "absent" ? "gone" : "changed"} (${path})`;
-        if (opts.replace && now.kind === "ok") {
+        if (opts.replace) {
           log("info", `${what}, preparing replacement`);
           replacing = true;
           return opts.replace().then(end, (error: unknown) => {

@@ -4,7 +4,6 @@ import type net from "node:net";
 import { once } from "node:events";
 import { OWNER_CONTEXT, whyFailed, type DetachedPeer } from "../proc/launcher";
 import type { Host } from "../host";
-import { sleep, timeoutSignal } from "../time";
 import { rendererNameOf } from "./foundations/renderer-name";
 import { daemonArgs } from "./acquire";
 import type { PreparedDaemon, ServedDaemon, WarmSession } from "./daemon";
@@ -35,6 +34,7 @@ function sessionsFrom(message: unknown): WarmSession[] {
 
 export const UPGRADE = "--upgrade";
 const READY = "listener ready";
+const UPGRADE_WAIT_MS = 15_000;
 const nextPath = (socket: string, pid: number) =>
   path.join(path.dirname(socket), `.next-${pid}`);
 
@@ -78,11 +78,12 @@ export async function prepareUpgrade(
   entry: string,
   publish: (pid: number) => void,
 ): Promise<() => void> {
+  const started = fs.statSync(entry);
   const peer = await new Promise<DetachedPeer>((resolve, reject) => {
     const connected = (peer: DetachedPeer) => {
       // A stalled or incompatible candidate never takes the path. Its next
       // chance is an ordinary binary-watch sample, not a spawn loop.
-      const cancel = owner.clock.after("upgrade ready", 15_000, () =>
+      const cancel = owner.clock.after("upgrade ready", UPGRADE_WAIT_MS, () =>
         fail(new Error("replacement timed out")),
       );
       function fail(error: unknown) {
@@ -119,13 +120,20 @@ export async function prepareUpgrade(
   try {
     // Leave the old listener serving until a gap between batches. The
     // final check and rename run in one turn, before the next admission.
-    const until = timeoutSignal(owner.clock, "upgrade timeout", 15_000);
-    while (peer.connected && !owner.readyToReplace())
-      await sleep(owner.clock, "upgrade drain", 5, until);
+    await owner.drainForUpgrade(active, UPGRADE_WAIT_MS);
     if (!peer.connected || peer.pid === undefined)
       throw new Error("replacement disconnected before takeover");
     const installed = readHostBundle(host);
-    if (installed.kind !== "ok" || installed.value !== entry)
+    // The installer can publish or roll back at the same recorded path
+    // while Node and the renderers are starting.
+    const current = fs.statSync(entry);
+    if (
+      installed.kind !== "ok" ||
+      installed.value !== entry ||
+      current.dev !== started.dev ||
+      current.ino !== started.ino ||
+      current.mtimeMs !== started.mtimeMs
+    )
       throw new Error("installation changed during upgrade");
     publish(peer.pid);
     return release;

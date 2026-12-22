@@ -130,6 +130,15 @@ test("a rebuilt bundle ends the daemon", () => {
   ]);
 });
 
+test("an old bundle removed by a relocation still checks for a replacement", async () => {
+  const replace = jest.fn().mockResolvedValue(undefined);
+  watch([bundle], fs.statSync, replace).arm();
+  fs.rmSync(bundle);
+  await jest.advanceTimersByTimeAsync(60_000);
+  expect(replace).toHaveBeenCalledTimes(1);
+  expect(exits).toBe(0);
+});
+
 test("a deleted bundle ends the daemon", () => {
   const w = watch();
   w.arm();

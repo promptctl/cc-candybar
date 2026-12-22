@@ -428,8 +428,11 @@ export function mainRenderer(
       }
       case "click": {
         const { click } = event;
+        // [LAW:one-source-of-truth] A privately opened view can remember
+        // a pane from the previous host. Only a report to this host makes
+        // a session live for a click.
         const live =
-          click.scope === "session"
+          click.scope === "session" && event.context?.live
             ? parts.worldStates.contextOf(click.session)
             : null;
         const context =
