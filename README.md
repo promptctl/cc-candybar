@@ -266,7 +266,7 @@ To install the checked-out commit, run this in the repository root.
 just deploy
 ```
 
-This builds the JavaScript bundle, the Rust client and, on macOS, the window helper and URL handler from a temporary copy of `HEAD`. Uncommitted edits stay in your working tree. It runs the same installer as the npm package. You can deploy an unpublished commit. The running daemon checks the installed files once a minute and exits on a change. The next statusline refresh starts the installed build.
+This builds the JavaScript bundle, the Rust client and, on macOS, the window helper, URL handler and native reader from a temporary copy of `HEAD`. The Mac build needs CMake and downloads a pinned copy of libgit2. Published builds include the library. Uncommitted edits stay in your working tree. It runs the same installer as the npm package. You can deploy an unpublished commit. The running daemon checks the installed files once a minute and exits on a change. The next statusline refresh starts the installed build.
 
 Use `just build` to compile the checkout without installing it. For JavaScript alone, use `pnpm install && pnpm build`. Ordinary commands in a checkout use the installed runtime. An explicit `CC_CANDYBAR_SOCKET` isolates a development daemon, and `CC_CANDYBAR_NAME` selects a named renderer.
 

@@ -7,6 +7,9 @@
 #include <sys/resource.h>
 #include <unistd.h>
 
+napi_value checkout(napi_env, napi_callback_info);
+napi_value services(napi_env, napi_callback_info);
+
 // [LAW:effects-at-boundaries] Only kernel facts cross this boundary. The
 // caller decides how to compare a lease or charge an unreadable process.
 static napi_value info(napi_env env, napi_callback_info call) {
@@ -33,8 +36,16 @@ static napi_value info(napi_env env, napi_callback_info call) {
 }
 
 static napi_value footprint(napi_env env, napi_callback_info call) {
+    napi_value arg;
+    size_t count = 1;
+    int32_t pid = getpid();
+    if (napi_get_cb_info(env, call, &count, &arg, NULL, NULL) != napi_ok ||
+        (count && (napi_get_value_int32(env, arg, &pid) != napi_ok || pid <= 0))) {
+        napi_throw_type_error(env, NULL, "Expected a process ID");
+        return NULL;
+    }
     struct rusage_info_v0 usage;
-    if (proc_pid_rusage(getpid(), RUSAGE_INFO_V0, (rusage_info_t *)&usage) != 0) {
+    if (proc_pid_rusage(pid, RUSAGE_INFO_V0, (rusage_info_t *)&usage) != 0) {
         napi_throw_error(env, NULL, strerror(errno));
         return NULL;
     }
@@ -95,6 +106,8 @@ NAPI_MODULE_INIT() {
         {.utf8name = "info", .method = info},
         {.utf8name = "terminal", .method = terminal},
         {.utf8name = "footprint", .method = footprint},
+        {.utf8name = "checkout", .method = checkout},
+        {.utf8name = "services", .method = services},
     };
     napi_define_properties(env, exports, sizeof properties / sizeof *properties, properties);
     return exports;

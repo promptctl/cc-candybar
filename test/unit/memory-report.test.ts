@@ -363,6 +363,21 @@ describe("WebKit memory ownership", () => {
       bytes: process.pid * 100,
     };
   };
+  test("the native group probe charges each PID once and verifies the same services after sampling", async () => {
+    const launch = jest.fn();
+    const footprint = jest.fn((pid: number) => pid * 100);
+    const services = jest.fn(async () => Object.fromEntries(table(53)));
+    const sample = chargeProbe({ ...processLauncher, launch }, "darwin", footprint, services);
+    const measured = await sample([helper, node]);
+    expect([measured(helper), measured(node)]).toEqual([
+      { kind: "charged", measure: "webkit_phys_footprint", bytes: 18100 },
+      { kind: "charged", measure: "phys_footprint", bytes: 2000 },
+    ]);
+    expect(footprint.mock.calls.flat().sort()).toEqual([20, 25, 51, 52, 53]);
+    expect(services).toHaveBeenCalledTimes(2);
+    expect(launch).not.toHaveBeenCalled();
+  });
+
   test("only the owner's own helper and running WebKit services contribute to the cap", async () => {
     const measured = await webkitFootprint(charge, async () => table(53))([
       helper,

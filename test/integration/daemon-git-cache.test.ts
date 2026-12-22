@@ -18,6 +18,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   GIT_PERIOD_MS,
+  GIT_RECOVERY_MS,
   GitDataProvider,
   PR_PERIOD,
 } from "../../src/daemon/cache/git";
@@ -63,7 +64,7 @@ class StubGitService extends GitService {
     repoName: ok("widget"),
     repoUrl: ok("https://github.com/acme/widget"),
   };
-  public prCalls: Array<{ workingDir: string; remoteUrl: string }> = [];
+  public prCalls: Array<{ workingDir: string; remoteUrl: string; branch?: string }> = [];
   public stubPr: Outcome<PullRequest> = ok({
     number: 7,
     state: "open",
@@ -92,8 +93,9 @@ class StubGitService extends GitService {
   override async resolvePullRequest(
     workingDir: string,
     remoteUrl: string,
+    branch?: string,
   ): Promise<Outcome<PullRequest>> {
-    this.prCalls.push({ workingDir, remoteUrl });
+    this.prCalls.push({ workingDir, remoteUrl, branch });
     const pr = this.stubPr;
     if (this.prGate) await this.prGate.promise;
     return pr;
@@ -1099,6 +1101,22 @@ describe("GitDataProvider PR source", () => {
     expect(inner.prCalls).toHaveLength(++calls);
   });
 
+  test("queued PR reads keep the branch they were asked for across a checkout", async () => {
+    const { svc, inner, references } = makeCache({ maxPrLookups: 1 });
+    inner.repoRootByDir = { "/a": "/a", "/b": "/b" };
+    inner.prGate = deferred();
+    svc.declare(references, "/a");
+    svc.declare(references, "/b");
+    await tick();
+    inner.stubInfo = { ...inner.stubInfo, branch: "feature/next" };
+    svc.changed("/b");
+    await tick();
+    expect(inner.prCalls).toHaveLength(1);
+    inner.prGate.resolve();
+    await tick();
+    expect(inner.prCalls.filter(call => call.workingDir === "/b").map(call => call.branch)).toEqual(["main", "feature/next"]);
+  });
+
   test("lookups across repos never exceed the cap in flight, and every repo is looked up", async () => {
     const { svc, inner, references } = makeCache({ maxPrLookups: 2 });
     inner.repoRootByDir = { "/a": "/a", "/b": "/b", "/c": "/c" };
@@ -1346,6 +1364,70 @@ describe("GitDataProvider keeps a reference to the repo's watch across its value
     built.push(svc);
     return { svc, inner, counters, logs, watchers, clock };
   }
+
+  test("worktree edits and matching refs refresh, unrelated branch and object writes do not", async () => {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), "git-tree-"));
+    const refs = path.join(repo, ".git", "refs");
+    fs.mkdirSync(refs, {recursive:true});
+    const clock = watchClock();
+    const dirs = manualDirectoryWatches();
+    const inner = new StubGitService(unscriptedLauncher());
+    inner.repoRootByDir[repo] = repo;
+    const watchers = new WatcherRegistry({
+      clock, watchDirectory: dirs.open, nodeWalksTrees: false,
+      counters: {watchersOpened:0,watchersClosed:0,watchRefusals:0,watchErrors:0,dirWatchesOpened:0,dirWatchesClosed:0},
+    });
+    const svc = new GitDataProvider({
+      clock, watchers, inner, ledger: new RefreshLedger(() => {}),
+      trees: {home:os.homedir(),events:{
+        delivery: () => ({kind:"delivering",unreported:[],missedSince:null}),
+        subscribe: () => () => {},
+      }},
+    });
+    try {
+      await gitOf(svc, new References(), repo);
+      dirs.change(refs, "heads/unrelated");
+      dirs.change(repo, ".git/objects/pack/tmp");
+      await clock.settle(GIT_PERIOD_MS);
+      expect(inner.computeCalls).toHaveLength(1);
+      for (const [dir, file] of [[repo,"src/saved.ts"],[refs,"heads/main"],[refs,"remotes/origin/main"]] as const) {
+        const before=inner.computeCalls.length;
+        dirs.change(dir,file);
+        await clock.settle(2000);
+        expect(inner.computeCalls).toHaveLength(before+1);
+      }
+      await clock.settle(GIT_RECOVERY_MS);
+      expect(inner.computeCalls).toHaveLength(5);
+      // A build can keep an ignored log hot for an entire period.
+      for (let second=0;second<30;second++) {
+        dirs.change(repo,"build.log");
+        await clock.settle(1000);
+      }
+      expect(inner.computeCalls).toHaveLength(5);
+      await clock.settle(100);
+      expect(inner.computeCalls).toHaveLength(6);
+      // A ref move after the new branch was read still needs a pass.
+      inner.stubInfo = {...inner.stubInfo, branch:"next"};
+      inner.infoGate=deferred();
+      svc.changed(repo);
+      await clock.settle(0);
+      dirs.change(refs,"heads/next");
+      await clock.settle(100);
+      inner.infoGate.resolve();
+      await clock.settle(0);
+      expect(inner.computeCalls).toHaveLength(8);
+      fs.writeFileSync(path.join(repo, ".git", "MERGE_HEAD"), "merge");
+      await clock.settle(1100);
+      expect(inner.computeCalls).toHaveLength(9);
+      fs.unlinkSync(path.join(repo, ".git", "MERGE_HEAD"));
+      await clock.settle(1100);
+      expect(inner.computeCalls).toHaveLength(10);
+    } finally {
+      svc.close();
+      watchers.closeAll();
+      fs.rmSync(repo,{recursive:true,force:true});
+    }
+  });
 
   test("refreshes and changes never close or reopen the watch", async () => {
     const { svc, inner, counters, watchers } = counted();
