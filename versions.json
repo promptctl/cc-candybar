@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1245",
-      "ref": "refs/pull/1245/merge",
-      "sha": "a6749c441ea37d940de23beaae0a0ed1c44bb929",
-      "timestamp": "2026-12-22T14:38:13.606Z",
-      "commits": [
-        {
-          "sha": "a6749c441ea37d940de23beaae0a0ed1c44bb929",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T14:36:03Z",
-          "message": "Merge b046e882df13662146ef50c24379a98a0e98ec9e into fc9cbd2e3f714308052639036a47ac1ceb533449\n"
-        },
-        {
-          "sha": "b046e882df13662146ef50c24379a98a0e98ec9e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T07:28:46-07:00",
-          "message": "fix(feeder): clear a refusal from both directories a start can name, and clear a row whose file is deleted by hand\n\nReview pass 1 of the feeder refusals: a success removed its place's file only\nfrom the directory install's record names, so a refusal left in the starter's\nown before install recorded the place stood forever; and the viewer said a\ndeleted file clears the row, which nothing re-read. The daemon now polls the\nfiles its rows stand for, and none while no refusal stands.\n"
-        },
-        {
-          "sha": "ae939e28aee08c969cfd9db5db75eff145c294b4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T07:10:29-07:00",
-          "message": "fix(feeder): show a refused feeder start as a ⚠ on every bar until a start for its place succeeds\n\nA Muse session whose feeder could not start draws no bar, and its refusal\nwas said only in the place's feeder.log and the hook's stderr. Now each\nstart leaves its outcome under the daemon's state directory: a refusal\nwrites the place's file, a start that holds or starts a feeder removes it.\nThe daemon reads those files when it starts serving and whenever a start\ntells it to (a `feeder-start` request that carries nothing), and every bar\ndraws each as a standing warning naming the feeder, the place, the reason\nand how it clears.\n\nThe file, not a message, is the refusal: Muse says it once at its session's\nstart, and the daemon that should show it may start later or restart while\nit stands. The start writes to the daemon install's record names, the one\nits feeder delivers to. A telling no daemon hears leaves the start's\noutcome and `feed`'s exit code unchanged and is said in feeder.log.\n\nDaemonFacts gains `feeders`, a closed record, so a renderer of an older\nbuild refuses this daemon's world-state lines until it is rebuilt.\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "fc9cbd2e3f714308052639036a47ac1ceb533449",
-      "timestamp": "2026-12-22T13:51:22.603Z",
+      "sha": "ad8677fcb85816954e13d071acaa261ee1c1874a",
+      "timestamp": "2026-12-22T14:43:39.793Z",
       "commits": [
         {
-          "sha": "fc9cbd2e3f714308052639036a47ac1ceb533449",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-22T13:47:58Z",
-          "message": "chore(release): set `package.json` to 1.323.2\n\n## [1.323.2](https://github.com/promptctl/cc-candybar/compare/v1.323.1...v1.323.2) (2026-12-22)\n\n### Bug Fixes\n\n* **launch:** carry a session's environment to a launched agent's window as a tmux buffer, so any size launches ([#1244](https://github.com/promptctl/cc-candybar/issues/1244)) ([06f6f09](https://github.com/promptctl/cc-candybar/commit/06f6f09e15e606455755b910e105e382aa89374a))\n"
+          "sha": "ad8677fcb85816954e13d071acaa261ee1c1874a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T07:41:35-07:00",
+          "message": "fix(feeder): show a refused feeder start as a ⚠ on every bar until a start for its place succeeds (#1245)\n\nA refused start leaves its place's refusal as a file in the daemon's state directory, and a start that holds or starts a feeder removes it from both directories a start can name. The daemon reads the files when it starts serving, on a start's feeder-start telling, and when a file its rows stand for changes, and every bar draws each as a standing warning."
         }
       ]
     },
