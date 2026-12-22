@@ -1,3 +1,9 @@
+## [1.323.4](https://github.com/promptctl/cc-candybar/compare/v1.323.3...v1.323.4) (2026-12-22)
+
+### Bug Fixes
+
+* **muse-feed:** a crashed Muse session stays gone when a later Muse process holds its pid ([#1246](https://github.com/promptctl/cc-candybar/issues/1246)) ([5932a42](https://github.com/promptctl/cc-candybar/commit/5932a421372f40fd794bbdb8bd5ff11d01600d0b))
+
 ## [1.323.3](https://github.com/promptctl/cc-candybar/compare/v1.323.2...v1.323.3) (2026-12-22)
 
 ### Bug Fixes
