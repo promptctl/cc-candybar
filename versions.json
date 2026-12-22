@@ -2,59 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1234",
-      "ref": "refs/pull/1234/merge",
-      "sha": "54d34b4668b11952a3335cb04de952a87855daba",
-      "timestamp": "2026-12-22T07:13:23.837Z",
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "355513e8d5431c00bef7de39237ac4bbc6eb3933",
+      "timestamp": "2026-12-22T07:24:56.699Z",
       "commits": [
         {
-          "sha": "54d34b4668b11952a3335cb04de952a87855daba",
+          "sha": "355513e8d5431c00bef7de39237ac4bbc6eb3933",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T07:11:21Z",
-          "message": "Merge 39ec3ea5f4373a3e4a0a62b2a0b1baedb764dd12 into bfa127646b210d3c08365a7bc7c4780e8846a74c\n"
-        },
-        {
-          "sha": "39ec3ea5f4373a3e4a0a62b2a0b1baedb764dd12",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T00:11:02-07:00",
-          "message": "fix(motion): close inputs before disposal and keep time in the solver\n"
-        },
-        {
-          "sha": "266b1fda648ecf7a6f2cde3148c97a719398586e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T23:50:46-07:00",
-          "message": "fix(motion): isolate presentation failures and preserve active bindings\n"
-        },
-        {
-          "sha": "e5101dc17a4b497cdd5900cee246132bad200b06",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T23:40:39-07:00",
-          "message": "perf(motion): retain the mesh and shader across live readings\n"
-        },
-        {
-          "sha": "c887864726f1f91e426bf51f70d4e5a35bfcc0e9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T23:32:20-07:00",
-          "message": "fix(motion): own mount state and bind a press to the presented cell\n"
-        },
-        {
-          "sha": "4720fd342dc6e3161b2a1ff9e904a566264cb2e4",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T23:18:45-07:00",
-          "message": "fix(motion): split a solver tick at the time of a physical change\n"
-        },
-        {
-          "sha": "84ee535cbc319f9cad6eed85c249839c139f7a0c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T23:05:27-07:00",
-          "message": "feat(motion): move two pieces of one live RichJS control\n"
+          "timestamp": "2026-12-22T00:22:52-07:00",
+          "message": "feat(motion): move two pieces of one live RichJS control (#1234)\n\n* feat(motion): move two pieces of one live RichJS control\n\n* fix(motion): split a solver tick at the time of a physical change\n\n* fix(motion): own mount state and bind a press to the presented cell\n\n* perf(motion): retain the mesh and shader across live readings\n\n* fix(motion): isolate presentation failures and preserve active bindings\n\n* fix(motion): close inputs before disposal and keep time in the solver"
         }
       ]
     },
@@ -77,21 +35,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T23:23:31-07:00",
           "message": "fix(site): launch the Claude demo in a browser terminal\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "bfa127646b210d3c08365a7bc7c4780e8846a74c",
-      "timestamp": "2026-12-22T05:28:06.725Z",
-      "commits": [
-        {
-          "sha": "bfa127646b210d3c08365a7bc7c4780e8846a74c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T22:26:36-07:00",
-          "message": "docs(motion): guide each production capability through Lit (#1233)\n\n* docs(motion): guide each production capability through Lit\n\n* docs(motion): check plans and approvals before advancing phases\n\n* docs(motion): distinguish model exceptions from approval of working previews"
         }
       ]
     }
