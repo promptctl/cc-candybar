@@ -1,0 +1,210 @@
+import type { Contact } from "../../packages/motion/src/contract";
+import { Dynamics } from "../../packages/motion/src/dynamics";
+import { rectangle, type Bounds, type MaterialFit } from "../../packages/motion/src/geometry";
+import { ready } from "../../packages/motion/src/ready";
+import { free, hold, material, resolve, solid, type Rule } from "../../packages/motion/src/rules";
+import { atTestEnd } from "../helpers/test-end";
+
+beforeAll(() => {
+  jest.useFakeTimers();
+  return ready();
+});
+afterAll(() => {
+  jest.useRealTimers();
+});
+
+const elastic = { friction: 0, restitution: 1 };
+const mass = 0.048 * 0.018; // 48 × 18 CSS px at 1 kg/m²
+
+function box(x: number, y = 0, w = 48, h = 18): Bounds {
+  return { originPx: [x, y], sizePx: [w, h], triangles: rectangle(0, 0, w, h) };
+}
+
+function fit(sheets: Record<string, Bounds>): MaterialFit<string, Bounds> {
+  return {
+    kind: "refit",
+    members: new Map(Object.entries(sheets).map(([key, sheet]) => [key, { status: "fitted", sheet }] as const)),
+  };
+}
+
+function mounted(sheets: Record<string, Bounds>, surface: typeof elastic, ...drives: Rule<string>[]) {
+  const world = new Dynamics<string>();
+  atTestEnd("the motion solver", () => world.dispose());
+  const surfaces = Object.keys(sheets).map(key => solid(key, surface));
+  world.configure(0, resolve([surfaces, drives]));
+  world.fit(0, fit(sheets));
+  return world;
+}
+
+function work(contacts: readonly Contact<string>[], key: string) {
+  return contacts
+    .flatMap(c => [c.a, c.b])
+    .filter(end => end.key === key)
+    .reduce((sum, end) => sum + end.work, 0);
+}
+
+test("a throw clears a free neighbour by 3 px without a contact or an impulse", () => {
+  const world = mounted({ a: box(0), b: box(51, 21) }, elastic, free("a"), free("b"));
+  world.push(0, ["a"], [mass, 0]);
+  const { contacts, pieces } = world.sample(100).observation;
+  expect(contacts).toEqual([]);
+  expect(pieces[0]!.centre[0]).toBeCloseTo(0.124, 5);
+  expect(pieces[1]!.velocity[0]).toBe(0);
+});
+
+test("closing 3 px at 1 m/s dates the hit at 3 ms and accounts for the exchanged momentum once", () => {
+  const world = mounted({ a: box(0), b: box(51) }, elastic, free("a"), free("b"));
+  world.push(0, ["a"], [mass, 0]);
+  const { contacts, pieces, simulatedSeconds } = world.sample(9).observation;
+  expect(contacts[0]!.time).toBeCloseTo(0.003, 4);
+  for (const c of contacts) {
+    expect(c.duration).toBeGreaterThan(0);
+    expect(c.time + c.duration).toBeLessThanOrEqual(simulatedSeconds + 1e-8);
+    expect(c.point[0]).toBeCloseTo(0.051, 4);
+    expect(c.normal[0]).toBeCloseTo(c.a.key === "a" ? 1 : -1, 4);
+    expect(c.normalImpulse).toBeGreaterThan(0);
+  }
+  const impulse = contacts.reduce((sum, c) => sum + c.normalImpulse, 0);
+  expect(impulse / mass).toBeCloseTo(1, 2);
+  expect(pieces[1]!.velocity[0]).toBeCloseTo(impulse / mass, 4);
+  expect(pieces[0]!.velocity[0]).toBeCloseTo(1 - impulse / mass, 4);
+  expect(world.sample(9).observation.contacts).toEqual([]);
+});
+
+test.each([1, 3])("an offset strike turns both sheets at %d× size and includes spin in the work", scale => {
+  const sheet = (x: number, y: number) => box(x, y, 48 * scale, 18 * scale);
+  const world = mounted({ a: sheet(0, 0), b: sheet(48 * scale + 3, 12 * scale) }, elastic, free("a"), free("b"));
+  const m = mass * scale ** 2;
+  world.push(0, ["a"], [m, 0]);
+  const { contacts, pieces } = world.sample(9).observation;
+  // [LAW:behavior-not-structure] In free fall the common vertical velocity
+  // drops out. Each endpoint's work is its own change in kinetic energy.
+  for (const p of pieces) {
+    expect(p.spin).toBeGreaterThan(1);
+    const gain = p.mass * p.velocity[0] ** 2 + p.inertia * p.spin ** 2;
+    const initial = p.key === "a" ? m : 0;
+    expect(work(contacts, p.key) / m).toBeCloseTo((gain - initial) / (2 * m), 2);
+  }
+  const b = pieces[1]!;
+  const angularImpulse = contacts.reduce((sum, c) => sum + (0.021 * scale - c.point[1]) * c.normalImpulse, 0);
+  expect(angularImpulse / (b.inertia * b.spin)).toBeCloseTo(1, 1);
+});
+
+test("friction opposes slip, turns the sliding sheet and dissipates more energy", () => {
+  function glance(friction: number) {
+    const world = mounted({ a: box(0), wall: box(48, -20, 16, 60) }, { friction, restitution: 0.5 }, free("a"));
+    world.push(0, ["a"], [mass, 1.5 * mass]);
+    return world.sample(9).observation;
+  }
+  const smooth = glance(0), rough = glance(1);
+  const a = rough.pieces[0]!;
+  expect(smooth.contacts.every(c => c.tangentImpulse === 0)).toBe(true);
+  expect(smooth.pieces[0]!.velocity[1]).toBeGreaterThan(1.5);
+  expect(rough.contacts.some(c => c.slip < 0 && c.tangentImpulse > 0)).toBe(true);
+  const friction = rough.contacts.reduce((sum, c) => sum + c.tangentImpulse, 0);
+  expect(friction / mass).toBeCloseTo(1.5 + 9.81 * rough.simulatedSeconds - a.velocity[1], 3);
+  expect(a.spin).toBeLessThan(-1);
+  expect(Math.abs(a.velocity[1] + 0.024 * a.spin)).toBeLessThan(0.5);
+  expect(work(rough.contacts, "a")).toBeLessThan(work(smooth.contacts, "a"));
+});
+
+test("moving a stop into a throw supplies work, withdrawing its surface leaves the path clear", () => {
+  function flight() {
+    const cut = material("stop", { density: 1, cuts: [0.5] });
+    const world = mounted({ a: box(0), stop: box(60) }, elastic, free("a"), hold("stop"), cut);
+    world.push(0, ["a"], [mass, 0]);
+    return world;
+  }
+  const fixed = flight().sample(25).observation;
+  const first = fixed.contacts[0]!;
+  expect(first.time).toBeCloseTo(0.012, 4);
+  expect(first.a.key === "stop" ? first.a : first.b).toMatchObject({ key: "stop", interval: [0, 0.5] });
+  expect(fixed.pieces[0]!.velocity[0]).toBeCloseTo(-1, 2);
+  expect(work(fixed.contacts, "stop")).toBe(0);
+
+  const moving = flight();
+  moving.fit(4, fit({ a: box(0), stop: box(40) }));
+  const hit = moving.sample(25).observation;
+  expect(hit.contacts[0]!.time).toBeCloseTo(0.008, 4);
+  expect(hit.pieces[0]!.velocity[0]).toBeCloseTo(-3, 1);
+  expect(hit.pieces[1]!.centre[0]).toBeCloseTo(0.052, 5);
+  expect(hit.pieces[1]!.velocity[0]).toBe(0);
+  expect(work(hit.contacts, "stop") / mass).toBeCloseTo(-4, 1);
+  expect(work(hit.contacts, "a") / mass).toBeCloseTo(4, 1);
+
+  const removed = flight();
+  removed.configure(4, resolve([[free("a"), solid("a", elastic), hold("stop")]]));
+  const clear = removed.sample(25).observation;
+  expect(clear.contacts).toEqual([]);
+  expect(clear.pieces[0]!.velocity[0]).toBeCloseTo(1, 5);
+});
+
+test.each([1, 3])("a packed row carries the strike to its far end at %d× size", scale => {
+  const width = 48 * scale;
+  const tile = (i: number) => box(i * width, 0, width, 18 * scale);
+  const world = mounted({ a: tile(0), b: tile(1), c: tile(2) }, elastic, free("a"), free("b"), free("c"));
+  const impulse = mass * scale ** 2;
+  world.push(0, ["a"], [impulse, 0]);
+  const { pieces, contacts } = world.sample(17).observation;
+  expect(contacts.some(c => c.a.key === "c" || c.b.key === "c")).toBe(true);
+  expect(pieces[2]!.velocity[0]).toBeGreaterThan(0.2);
+  expect(pieces.reduce((sum, p) => sum + p.mass * p.velocity[0], 0) / impulse).toBeCloseTo(1, 4);
+});
+
+test("a slow frame orders the whole rebound, including the receiver's flight inside the first tick", () => {
+  const world = mounted({ left: box(-68), a: box(0), b: box(48), right: box(99) }, elastic, free("a"), free("b"));
+  world.push(0, ["a"], [mass, 0]);
+  const { contacts } = world.sample(75).observation;
+  const first = (key: string) => contacts.find(c => c.a.key === key || c.b.key === key)!.time;
+  expect(first("b")).toBeCloseTo(0, 4);
+  expect(first("right")).toBeCloseTo(0.003, 3);
+  expect(first("left")).toBeGreaterThan(0.02);
+  const times = contacts.map(c => c.time);
+  expect(times).toEqual([...times].sort((a, b) => a - b));
+});
+
+test("the nearer side of a gap recedes as the throw approaches the other span of the same sheet", () => {
+  const spans = { ...box(0, 0, 84), triangles: [...rectangle(0, 0, 16, 18), ...rectangle(68, 0, 16, 18)] };
+  const world = mounted({ a: box(17), spans }, elastic, free("a"));
+  world.push(0, ["a"], [mass, 0]);
+  const { contacts, pieces } = world.sample(9).observation;
+  expect(contacts[0]!.time).toBeCloseTo(0.003, 4);
+  expect(contacts[0]!.point[0]).toBeCloseTo(0.068, 4);
+  expect(pieces[0]!.velocity[0]).toBeLessThan(0);
+});
+
+test("a spinning corner can cross a 3 px gap with no relative translation", () => {
+  const world = mounted({ a: box(0), b: box(0, 21) }, elastic, free("a"), free("b"));
+  const spin = 40;
+  const impulse = world.sample(0).observation.pieces[0]!.inertia * spin / 0.024;
+  world.kick(0, "a", [0.25, 0.5], [0, -impulse]);
+  world.kick(0, "a", [0.75, 0.5], [0, impulse]);
+  const { contacts, pieces } = world.sample(9).observation;
+  // The corner reaches 12 mm below the centre while both centres fall together.
+  const angle = Math.asin(12 / Math.hypot(24, 9)) - Math.atan2(9, 24);
+  expect(contacts[0]!.time).toBeCloseTo(angle / spin, 4);
+  expect(contacts[0]!.point[0]).toBeGreaterThan(0.044);
+  expect(pieces[0]!.spin).toBeLessThan(spin);
+  expect(pieces[1]!.spin).toBeGreaterThan(0);
+});
+
+test("a floor bears the weight, falls silent at rest and wakes its load on removal", () => {
+  const surface = { friction: 0.5, restitution: 0 };
+  const world = mounted({ load: box(0), floor: box(-24, 21, 96) }, surface, free("load"));
+  const landing = world.sample(100).observation;
+  expect(landing.contacts[0]!.point[1]).toBeCloseTo(0.021, 4);
+  const support = world.sample(200).observation;
+  const impulse = support.contacts.reduce((sum, c) => sum + c.normalImpulse, 0);
+  expect(impulse / (mass * 9.81 * 0.1)).toBeCloseTo(1, 1);
+  expect(work(support.contacts, "load")).toBeLessThanOrEqual(1e-8);
+
+  for (let t = 300; t <= 3000; t += 100) world.sample(t);
+  expect(world.moving).toBe(false);
+  const asleep = world.sample(4000).observation;
+  expect(asleep.contacts).toEqual([]);
+  expect(asleep.pieces[0]!.centre[1]).toBeCloseTo(0.012, 3);
+  world.configure(4000, resolve([[free("load"), solid("load", surface)]]));
+  const falling = world.sample(4050).observation;
+  expect(falling.contacts).toEqual([]);
+  expect(falling.pieces[0]!.velocity[1]).toBeCloseTo(9.81 * 0.05, 4);
+});
