@@ -4,15 +4,22 @@
     {
       "version": "pr-1228",
       "ref": "refs/pull/1228/merge",
-      "sha": "adb2e99fd55921aa7c718fc2e57e8fe3ffe6bb89",
-      "timestamp": "2026-12-22T00:45:17.381Z",
+      "sha": "18554240c129ac67ebcbe3cf887cae6ae4144347",
+      "timestamp": "2026-12-22T00:56:50.951Z",
       "commits": [
         {
-          "sha": "adb2e99fd55921aa7c718fc2e57e8fe3ffe6bb89",
+          "sha": "18554240c129ac67ebcbe3cf887cae6ae4144347",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T17:43:11-07:00",
-          "message": "Merge 548e3ecef7569c47bf3c3a04f8e2fe045ac2702f into 88f178052d3957996b19938531c7c1313f24d03f\n"
+          "timestamp": "2026-12-22T00:54:54Z",
+          "message": "Merge 19a74e0a5015c4576e8afbab661fc5b4a0e68672 into 88f178052d3957996b19938531c7c1313f24d03f\n"
+        },
+        {
+          "sha": "19a74e0a5015c4576e8afbab661fc5b4a0e68672",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T17:54:34-07:00",
+          "message": "fix(motion): align captured pieces and share the live label state\n"
         },
         {
           "sha": "548e3ecef7569c47bf3c3a04f8e2fe045ac2702f",
