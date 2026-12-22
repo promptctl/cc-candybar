@@ -9,7 +9,7 @@ import {
 import { SharedDevice } from "./device.js";
 import { display } from "./display.js";
 import { Dynamics } from "./dynamics.js";
-import { fitted, type Layout } from "./layout.js";
+import { fitted, type Layout, type Sheet } from "./layout.js";
 import type { Setup } from "./rules.js";
 import type { Device, World } from "./browser.js";
 import { groups } from "./groups.js";
@@ -37,7 +37,7 @@ export function motion<K extends string>(
   const loop = display(clock, draw);
   const views = new Set<Viewport<K>>();
   let session: Session<K> = { state: "pending" };
-  let dynamics: Dynamics<K>;
+  let dynamics: Dynamics<K, Sheet>;
   let main: Viewport<K>;
   let pendingCostMs = 0;
   let sample = 0;
@@ -305,7 +305,7 @@ export function motion<K extends string>(
     runAll(cleanup.splice(0).reverse());
   }
   try {
-    dynamics = new Dynamics<K>();
+    dynamics = new Dynamics<K, Sheet>();
     cleanup.push(() => dynamics.dispose());
     main = new Viewport<K>(root, device, pick);
     views.add(main);

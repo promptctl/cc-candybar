@@ -1,4 +1,5 @@
 import { MotionError, failure, runAll, type Reading } from "./contract.js";
+import type { MaterialFit, Retired } from "./geometry.js";
 import type { LayoutCommit, Member, Placement, Sheet } from "./layout.js";
 
 export interface Binding {
@@ -14,12 +15,8 @@ interface Input {
 // [LAW:types-are-the-program] Retirement has neither a drawing nor inputs.
 // Only this boundary decides whether the drawing replaces its predecessor.
 export type Fit<K> = { readonly revision: number } & (
-  | { readonly kind: "retired" }
-  | {
-      readonly kind: "replace" | "refit";
-      readonly members: ReadonlyMap<K, Member<Sheet>>;
-      readonly inputs: ReadonlyMap<K, Input>;
-    }
+  | Retired
+  | (MaterialFit<K, Sheet> & { readonly inputs: ReadonlyMap<K, Input> })
 );
 
 interface Receiver<K> {
