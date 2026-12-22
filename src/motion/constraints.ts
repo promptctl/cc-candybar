@@ -129,20 +129,61 @@ export class Constraints {
       -angle,
     );
     const direction = b.body.rotation() - angle;
-    const data = R.JointData.fixed(local, direction, zero, 0);
+    return this.pair(
+      a,
+      b,
+      R.JointData.fixed(local, direction, zero, 0),
+      direction,
+      () =>
+        a.presence === "visible" && b.presence === "visible"
+          ? {
+              kind: "link",
+              from: a.body.translation(),
+              to: b.body.translation(),
+            }
+          : undefined,
+    );
+  }
+
+  damper(a: Site, b: Site, from: Point, to: Point, resistance: number) {
+    // [LAW:single-enforcer] Rapier solves the relative axial speed
+    // alongside contact, including the torque at each local anchor.
+    if (a.admission > b.admission) {
+      [a, b] = [b, a];
+      [from, to] = [to, from];
+    }
+    return this.pair(
+      a,
+      b,
+      R.JointData.spring(0, 0, resistance, from, to),
+      resistance,
+      () => undefined,
+    );
+  }
+
+  private pair(
+    a: Site,
+    b: Site,
+    data: R.JointData,
+    parameter: number,
+    guide: Active["guide"],
+  ) {
+    const { anchor1, anchor2, jointType } = data;
     return this.reserve(
-      [a.admission, b.admission, data.jointType, local.x, local.y, direction],
+      [
+        a.admission,
+        b.admission,
+        jointType,
+        anchor1.x,
+        anchor1.y,
+        anchor2.x,
+        anchor2.y,
+        parameter,
+      ],
       () => {
         const joint = this.world.createImpulseJoint(data, a.body, b.body, true);
         return {
-          guide: () =>
-            a.presence === "visible" && b.presence === "visible"
-              ? {
-                  kind: "link",
-                  from: a.body.translation(),
-                  to: b.body.translation(),
-                }
-              : undefined,
+          guide,
           remove: () => this.world.removeImpulseJoint(joint, true),
         };
       },

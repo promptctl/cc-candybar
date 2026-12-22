@@ -379,6 +379,26 @@ export function link(a: Control, b: Control): Behavior {
     sites[0]!.joints.link(sites[0]!, sites[1]!),
   );
 }
+/** Oppose change in the distance between two body-local points.
+ * Resistance is in N·s/m. An omitted anchor is the body's centre. */
+export function damper(
+  a: Control,
+  b: Control,
+  options: { resistance: number; anchorA?: Point; anchorB?: Point },
+): Behavior {
+  if (a === b) throw Error("A damper needs two distinct placements");
+  const from = position(options.anchorA ?? { x: 0, y: 0 });
+  const to = position(options.anchorB ?? { x: 0, y: 0 });
+  // [LAW:parse-dont-validate] Zero stiffness AND zero damping lock the
+  // axis in Rapier. Require a positive coefficient at solver precision.
+  const c = Math.fround(resistance(options.resistance));
+  if (!Number.isFinite(c) || c <= 0)
+    throw new RangeError("Expected positive damper resistance in N·s/m");
+  return contribution([a, b], (sites) =>
+    sites[0]!.joints.damper(sites[0]!, sites[1]!, from, to, c),
+  );
+}
+
 export const solid = (part: Control) => on(part, (site) => site.solid());
 export const draggable = (part: Control) =>
   on(part, (site) => {

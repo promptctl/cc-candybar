@@ -1,25 +1,28 @@
 import { observable, runInAction } from "mobx";
 import {
-  airDrag, flow, medium, action, control, draggable, events, follow, impulse, link, mount, pin,
-  surface, light, particles, liquid, pivot, rail, solid, value, type Launch, type Attachment, type Control, type Impulse, type LayoutHost
+  airDrag, damper, flow, medium, action, control, draggable, events, follow, impulse, link, mount, pin,
+  surface, light, particles, liquid, pivot, rail, solid, value, type Launch, type Attachment, type Source, type Control, type Impulse, type LayoutHost
 } from "@promptctl/motion";
 import { fromMobx } from "@promptctl/motion/mobx";
 import {tracers,pairsPerRelease} from "./tracers.js";
 
 type Travel="absent"|"home"|"linked"|"released";
 type Fin="pivot"|"held"|"bypass";
-type Receiver="pinned"|"raised"|"free";
+type Receiver="pinned"|"raised"|"free"|"removed";
 
 // [LAW:no-shared-mutable-globals] One command reaches both views. Each
 // mount holds its own joints, support positions and contact measurements.
 export function station() {
   const air=medium();
-  const defaults={lamp:960,second:false,fan:0, side:false, fin:"pivot" as Fin, fill:42, tagged:false, travel:"home" as Travel, receiver:"pinned" as Receiver, position:-38};
+  const defaults={carried:false,reach:60,driveBrake:false,tankBrake:false,lamp:960,second:false,fan:0, side:false, fin:"pivot" as Fin, fill:42, tagged:false, travel:"home" as Travel, receiver:"pinned" as Receiver, position:-110};
   const sample=observable({...defaults});
   const last=value("A17 ready for transfer");
   const pushes=events<Impulse>();
   const outlets=new Set<ReturnType<typeof events<readonly Launch[]>>>();
-  const lamp=fromMobx(()=>sample.lamp);
+  const carried=fromMobx(()=>sample.carried);
+  const driveBrake=fromMobx(()=>sample.driveBrake);
+  const tankBrake=fromMobx(()=>sample.tankBrake);
+  const lamp=fromMobx(()=>sample.carried?sample.reach:sample.lamp);
   const second=fromMobx(()=>sample.second);
   const filled=fromMobx(()=>sample.fill);
   const level=fromMobx(()=>filled.get()/100);
@@ -55,9 +58,11 @@ export function station() {
   const homeRow=[drive,shuttle,vane,stop];
   const awayRow=[vane,drive,shuttle,stop];
   const emptyRow=[drive,vane,stop];
+  const removed=fromMobx(()=>sample.receiver==="removed");
   const row=fromMobx<readonly Control[]>(()=>{
     const order=sample.travel==="home"?homeRow:sample.travel==="absent"?emptyRow:awayRow;
-    return sample.tagged?[tag,...order]:order;
+    const members=removed.get()?order.filter(c=>c!==stop):order;
+    return sample.tagged?[tag,...members]:members;
   });
 
   function route(to:Travel){
@@ -71,6 +76,16 @@ export function station() {
 
   function open(host: LayoutHost,replay?:readonly Launch[]) {
     const view=mount(host,row);
+    // [LAW:single-enforcer] Each mode owns just its attachments. Change
+    // the set at one instant, keeping all other relationships in flight.
+    const subscriptions:(()=>void)[]=[];
+    function select<T>(input:Source<T>,attach:(choice:T)=>Attachment[]){
+      let current=attach(input.get());
+      subscriptions.push(input.subscribe(()=>view.batch(()=>{
+        for(const handle of current) handle.detach();
+        current=attach(input.get());
+      })));
+    }
     // [LAW:composability] Every face participates in the same beam.
     // The lamps can move while the physical station stays at rest.
     view.attach(surface(drive,{albedo:0x90adaf,ink:0x04191d}));
@@ -81,9 +96,10 @@ export function station() {
       albedo:sample.fin==="bypass"?0x658081:0x769ac7,ink:0x03121c,
       depth:.06,roughness:.54,castsShadow:sample.fin!=="bypass"
     }))));
-    view.attach(light({x:0,y:-.05},fromMobx(()=>({
-      offset:{x:sample.lamp/1000,y:0},depth:.12,aim:{x:0,y:.30},color:0xffedd1,candela:2.9
-    }))));
+    select(carried,rides=>[view.attach(light(rides?stop:{x:0,y:-.05},fromMobx(()=>({
+      offset:rides?{x:sample.reach/1000,y:-.18}:{x:sample.lamp/1000,y:0},
+      depth:.12,aim:{x:0,y:rides ? .18 : .30},color:0xffedd1,candela:2.9
+    }))))]);
     view.attach(light({x:.20,y:.31},fromMobx(()=>({
       offset:{x:0,y:0},depth:.18,aim:{x:.46,y:-.06},color:0x87cfff,candela:sample.second ? .85 : 0
     }))));
@@ -93,6 +109,13 @@ export function station() {
     view.attach(solid(shuttle));
     view.attach(liquid(shuttle,{fill:level}));
     view.attach(solid(stop));
+    view.attach(airDrag(stop,air));
+    select(driveBrake,on=>on?[
+      view.attach(damper(drive,vane,{anchorB:{x:.064,y:.014},resistance:.24}))
+    ]:[]);
+    select(tankBrake,on=>on?[
+      view.attach(damper(shuttle,vane,{anchorB:{x:.024,y:-.018},resistance:.35}))
+    ]:[]);
     const outlet=events<readonly Launch[]>();
     outlets.add(outlet);
     view.attach(particles(drive,{air,bursts:outlet}));
@@ -100,67 +123,69 @@ export function station() {
       view.attach(flow(air,drive,{offset:{x:.47,y:-.073},force:lift}));
       view.attach(flow(air,stop,{offset:{x:-.10,y:-.088},force:side}));
     }
-    if(replay){
-      // [LAW:no-ambient-temporal-coupling] Each layout starts its fans
-      // and releases from its own first settled pose, in one dated turn.
+    function support(){
+      select(free,released=>[view.attach(released
+        ?rail(stop,{axis:"x",resistance:.55})
+        :pin(stop,{offset}))]);
+    }
+    if(replay||free.get()){
+      // [LAW:no-ambient-temporal-coupling] A rail cannot place the
+      // receiver along its free axis. Start both trials on the same pin
+      // and release it before any continuous source keeps the view awake.
+      const setup=view.attach(pin(stop,{offset}));
       const stopWaiting=view.frame.subscribe(()=>{
         if(view.status.get().state!=="current"||view.frame.get().awake)return;
         stopWaiting();
         view.batch(()=>{
+          setup.detach();
+          support();
           fans();
-          outlet.emit(replay);
+          if(replay)outlet.emit(replay);
         });
       });
-    }else fans();
+    }else{
+      support();
+      fans();
+    }
     view.attach(airDrag(shuttle,air));
     const height={x:0,y:-.148};
-    let blade:Attachment[]=[];
-    function mountVane(){
-      for(const handle of blade)handle.detach();
-      const mode=fin.get();
-      blade=mode==="pivot"?[
+    select(fin,mode=>{
+      const blade=mode==="pivot"?[
         view.attach(pivot(vane,{offset:height,anchor:{x:-.055,y:.006},resistance:.006})),
         view.attach(draggable(vane))
       ]:[view.attach(pin(vane,{offset:height}))];
       if(mode!=="bypass")blade.push(view.attach(airDrag(vane,air)));
-    }
-    mountVane();
+      return blade;
+    });
     view.attach(draggable(shuttle));
     view.attach(impulse(shuttle,pushes));
     const baseline=value(0);
-    let pull:Attachment|undefined, brake:Attachment|undefined;
 
-    // [LAW:composability] Cut only the link. The rail, contact surface
-    // and gripped point remain active throughout the transfer.
-    function connect(){
-      pull?.detach();
-      switch(travel.get()){
-        case "linked":
-          pull=view.attach(link(drive,shuttle));
-          baseline.set(pull.requestedAt);
-          break;
-        case "home":pull=view.attach(follow(shuttle));break;
-        case "absent":case "released":pull=undefined;break;
-      }
-    }
-    function support(){
-      brake?.detach();
-      brake=view.attach(free.get()?rail(stop,{axis:"x",resistance:.55}):pin(stop,{offset}));
-    }
-    connect();
-    support();
-    const disconnect=travel.subscribe(connect),unpin=free.subscribe(support),unhook=fin.subscribe(mountVane);
+    // [LAW:composability] The rail, contact, damper and any grip survive a cut.
+    select(travel,mode=>{
+      if(mode==="home")return [view.attach(follow(shuttle))];
+      if(mode!=="linked")return [];
+      const tow=view.attach(link(drive,shuttle));
+      baseline.set(tow.requestedAt);
+      return [tow];
+    });
     // Status ends and releases its listeners on either terminal state.
     view.status.subscribe(()=>{
       const state=view.status.get().state;
-      if(state==="failed"||state==="disposed"){disconnect();unpin();unhook();outlets.delete(outlet);}
+      if(state==="failed"||state==="disposed"){
+        for(const stop of subscriptions)stop();
+        outlets.delete(outlet);
+      }
     });
     return {...view,baseline};
   }
 
   return {
-    lamp,second,
-    moveLamp(mm:number){runInAction(()=>{sample.lamp=mm;});},
+    lamp,second,carried,driveBrake,tankBrake,stop,
+    moveLamp(mm:number){runInAction(()=>{if(sample.carried)sample.reach=mm;else sample.lamp=mm;});},
+    mountLamp(onCarriage:boolean){runInAction(()=>{sample.carried=onCarriage;});},
+    toggleDriveBrake(){runInAction(()=>{sample.driveBrake=!sample.driveBrake;});},
+    toggleTankBrake(){runInAction(()=>{sample.tankBrake=!sample.tankBrake;});},
     toggleSecond(){runInAction(()=>{sample.second=!sample.second;});},
     open,last,row,shuttle,tag,travel,receiver,air,vane,fin,
     release(pairs:number,swap:boolean){
