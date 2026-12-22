@@ -4,15 +4,22 @@
     {
       "version": "pr-1248",
       "ref": "refs/pull/1248/merge",
-      "sha": "e2307ca5b64bf10d1ee38b7204bdb03fd2dc18dd",
-      "timestamp": "2026-12-22T17:29:25.111Z",
+      "sha": "25561393d1cf112eef3212838a5c2e2626553183",
+      "timestamp": "2026-12-22T17:58:07.726Z",
       "commits": [
         {
-          "sha": "e2307ca5b64bf10d1ee38b7204bdb03fd2dc18dd",
+          "sha": "25561393d1cf112eef3212838a5c2e2626553183",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T10:27:21-07:00",
-          "message": "Merge 6de2a45e6b5a719e39b7032bd27cbf346f34172c into f55f3426d3b27bc5014782b993c8385969d3276b\n"
+          "timestamp": "2026-12-22T17:56:25Z",
+          "message": "Merge 52abe6291210319cf4397ac61e1a61f9a24bddf9 into f55f3426d3b27bc5014782b993c8385969d3276b\n"
+        },
+        {
+          "sha": "52abe6291210319cf4397ac61e1a61f9a24bddf9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T10:56:13-07:00",
+          "message": "fix(bench): take the host's sessions from the recorded workload and stop on a failed window reading\n\nReview pass 1 on #1248 found no majors; these are the accepted minors.\n\n- `paced` awaits the measured window's opening reading before its first\n  statusline is due, so a failing `ps` ends the run there instead of\n  rejecting unhandled ~20 s later and skipping host.ts's cleanup.\n- host.ts takes `--workload` and asks the sessions its opening start names\n  (`recordedSessions`, shared with run.ts); the bar geometry lives once in\n  workload.ts. The host's share can no longer measure a different\n  workload from the replay it is compared with.\n- The ordering note on `changesTo` now states the real requirement (a\n  listener's first read is posted after its declaration) under\n  no-ambient-temporal-coupling.\n- `ESCAPED` sits with the other constants, and its allocation note joins\n  `escapedIdent`'s doc; the carrying-cost token added in 349abd510 named\n  the wrong law and is dropped.\n"
         },
         {
           "sha": "6de2a45e6b5a719e39b7032bd27cbf346f34172c",
