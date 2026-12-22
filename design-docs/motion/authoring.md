@@ -1,5 +1,7 @@
 # Adding physical behavior to a live control
 
+Historical Crosswind exercise. See the [production API design](production-api.md) for new work.
+
 **F01 · Proposed TypeScript API.** A station operator can grab a moving sample, cut the tow and inspect a new reading before the sample settles. The application owns the reading and the action. The layout host supplies destinations. The motion library owns the physical response.
 
 The examples form one TypeScript design exercise. [Check them together](#check-the-examples) against the proposed signatures below. See [adding a physical system](architecture.md) for the step order, data owners and a runnable exchange. The [running station](../../examples/crosswind/README.md) lists the capabilities available today. Its clean build checks [the button below](../../examples/crosswind/one-button.ts) and both hosts against the packed library.
