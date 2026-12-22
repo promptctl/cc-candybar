@@ -89,6 +89,29 @@ function stores(
   return rendererOver(files(storage, hearing), hearing);
 }
 
+test("an upgrade takes the final files and only replaces changed settings", () => {
+  let serving = false;
+  const disk = ephemeralSessionStorage();
+  const shared = new SessionStores(disk, NOT_HEARD, () =>
+    serving ? rendererNameOf("main") : null,
+  );
+  const renderer = rendererOver(shared);
+  renderer.moved({ kind: "restart", sessions: [S1, S2] });
+  expect(shared.holding(S1)).toBeUndefined();
+  disk.session.put(S2, picksOf({ pick: "last click" }));
+  serving = true;
+  expect(renderer.moved({ kind: "names", session: S1 })).toEqual({
+    released: [],
+    handed: [],
+  });
+  expect(shared.holding(S1)?.holder).toBe(renderer);
+  expect(handOff(renderer, S2)?.stored.picks).toEqual(
+    picksOf({ pick: "last click" }),
+  );
+  renderer.take([pickOf(S1, "new")]);
+  expect(disk.session.read(S1).value).toEqual(picksOf({ pick: "new" }));
+});
+
 test("a session is handed once, read from its files, and again only once it is let go of", () => {
   const session = heldStorage<SessionPicks>({
     kind: "ok",
@@ -180,7 +203,9 @@ test.each(["{ globals: ", "{ globals: { harmonyCount: 'manual' } }"])(
     const state = new SessionState();
     state.take(S1, picks, config);
     expect(state.get(S1, "harmonyCount")).toBeNull();
-    expect(state.configProblems(S1)).toContainEqual(expect.stringContaining("legacy harmonyCount"));
+    expect(state.configProblems(S1)).toContainEqual(
+      expect.stringContaining("legacy harmonyCount"),
+    );
     state.set(S1, SETTINGS_ANCHOR, SETTINGS_OPEN);
     host.take([...state.drain(), ...state.drainConfigs()]);
     expect(storage.config.read(S1)).toBe(text);
@@ -488,7 +513,10 @@ test("a close whose flush the file refuses rejects with the file's error", async
 test("a config write taken after the close reaches no file, and the log says whose", async () => {
   const config = ephemeralSessionConfigs();
   const logged: string[] = [];
-  const renderer = stores({ config }, { log: (_level, line) => logged.push(line) });
+  const renderer = stores(
+    { config },
+    { log: (_level, line) => logged.push(line) },
+  );
   handOff(renderer, S1);
   renderer.close();
   renderer.take([
@@ -521,7 +549,10 @@ test("a write taken after the close reaches no file, and the log says whose", as
 test("each store hears only its own writes, in the order the turn made them", () => {
   const session = heldStorage<SessionPicks>();
   const history = heldStorage<SessionHistory>();
-  const renderer = stores({ session: session.storage, history: history.storage });
+  const renderer = stores({
+    session: session.storage,
+    history: history.storage,
+  });
   handOff(renderer, S1);
   handOff(renderer, S2);
   renderer.take([stepOf(S2), pickOf(S2, "c"), pickOf(S1, "a")]);

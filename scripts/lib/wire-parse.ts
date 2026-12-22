@@ -40,6 +40,7 @@ const ROOTS: readonly WireRoot[] = [
   { file: "src/renderer-interface/wire.ts", type: "RendererLine" },
   { file: "src/renderer-interface/recording.ts", type: "RecordingEntry" },
   { file: "src/renderer-interface/interface.ts", type: "EventInput" },
+  { file: "src/renderer-interface/interface.ts", type: "SessionConfig" },
   { file: "src/renderer-interface/history-storage.ts", type: "SessionHistory" },
   {
     file: "src/renderer-interface/navigation-storage.ts",

@@ -428,14 +428,17 @@ export function mainRenderer(
       }
       case "click": {
         const { click } = event;
-        const live =
+        const view =
           click.scope === "session"
             ? parts.worldStates.contextOf(click.session)
             : null;
-        const context =
-          click.scope === "session" ? (live ?? event.context) : null;
-        if (context !== null) {
-          const { origin } = context.durable;
+        // An open view always needs its config, even when the host has
+        // no context. Only a report to this host makes its pane live.
+        const reported = click.scope === "session" ? event.context : null;
+        const context = reported?.live ? (view ?? reported) : reported;
+        const binding = context ?? view;
+        if (binding !== null) {
+          const { origin } = binding.durable;
           // [LAW:no-ambient-temporal-coupling] The writer owns this turn's
           // verdict. A click can never resume in another writer's turn.
           if (event.coldConfig !== undefined) {
@@ -455,8 +458,8 @@ export function mainRenderer(
           // [LAW:one-source-of-truth] An open edit is of the origin its
           // session renders, wherever the renderer learns that origin: an
           // edit handed in for another is discarded, as a context's would.
-          if (parts.edits.moved(context.session, origin))
-            parts.renderCache.retireSession(context.session);
+          if (parts.edits.moved(binding.session, origin))
+            parts.renderCache.retireSession(binding.session);
         }
         const prior =
           click.scope === "session"
