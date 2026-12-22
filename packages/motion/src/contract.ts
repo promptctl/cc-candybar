@@ -88,6 +88,34 @@ export interface Piece<K> {
   readonly inertia: number;
 }
 
+export interface ContactEndpoint<K> {
+  readonly key: K;
+  /** Normalized cut bounds on the fitted sheet. */
+  readonly interval: Vec;
+  /** Signed work on this portion in joules, positive when it gains energy. */
+  readonly work: number;
+}
+
+/** One solved impulse at a pair of material points. */
+export interface Contact<K> {
+  readonly a: ContactEndpoint<K>;
+  readonly b: ContactEndpoint<K>;
+  /** Midpoint of the two witnesses in world metres at the start of the solve. */
+  readonly point: Vec;
+  /** Start of the solve in simulation seconds. */
+  readonly time: number;
+  /** Length of the solved interval in seconds. */
+  readonly duration: number;
+  /** World unit normal from a to b. */
+  readonly normal: Vec;
+  /** Impulse on b along the normal in N·s. */
+  readonly normalImpulse: number;
+  /** Signed impulse on b along [-normal.y, normal.x] in N·s. */
+  readonly tangentImpulse: number;
+  /** Mean tangential point velocity of b relative to a in m/s. */
+  readonly slip: number;
+}
+
 export interface MemberState<K> {
   readonly key: K;
   readonly status: "fitted" | "clipped";
@@ -99,6 +127,8 @@ export interface Frame<K> {
   readonly revision: number;
   readonly sample: number;
   readonly pieces: ReadonlyArray<Piece<K>>;
+  /** Solved impulses since the previous sample, in simulation order. */
+  readonly contacts: ReadonlyArray<Contact<K>>;
   readonly simulatedSeconds: number;
   readonly omittedSeconds: number;
   readonly simulationMs: number;
