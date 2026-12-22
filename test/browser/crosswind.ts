@@ -7,7 +7,8 @@ import { StationPanel } from "../../examples/crosswind/panel";
 import { station as createStation } from "../../examples/crosswind/station";
 import { fitStrip, richStrip } from "@promptctl/motion/rich";
 import { RichText } from "@promptctl/rich-js";
-import { medium, flow, airDrag, pin, action, control, draggable, flexSlots, follow, liquid, surface, mount, value, type LayoutHost, type Output } from "@promptctl/motion";
+import { mixture } from "../../examples/crosswind/tracers";
+import { events, particles, type Launch, medium, flow, airDrag, pin, action, control, draggable, flexSlots, follow, liquid, surface, mount, value, type LayoutHost, type Output } from "@promptctl/motion";
 import { aimAt, click, handClock, key, land, mouse, nextFrame, press, until, type Point } from "./runner";
 
 const down=(p:Point)=>mouse({type:"mousePressed",...p,button:"left",buttons:1,clickCount:1});
@@ -118,7 +119,7 @@ async function station(){
   await finish("new operation in both hosts",()=>settled() && strip().innerText.includes("Send"));
   check(get(".message").innerText.includes("A17 reading · 67%"),"keyboard selected the wrong reading");
   const bay=()=>get("#panel .bay span");
-  await press(get(".receiver button:nth-of-type(2)"));
+  await press(get(".receiver .raised"));
   await finish("both stops clear the path",()=>settled() && bay().getBoundingClientRect().bottom<panel().getBoundingClientRect().top);
   const receiver=aimAt(bay());
   const origin=panel().getBoundingClientRect().left;
@@ -136,9 +137,11 @@ async function station(){
   await press(get(".reset"));
   await finish("fresh pinned trial",()=>!!panel() && settled() && panel().innerText.includes("Send") && panel().innerText.includes("42%"));
   const position=bay().getBoundingClientRect().left;
-  await press(get(".receiver button:last-child"));
+  await press(get(".receiver .free"));
   await press(get(".send"));
   await until("free stop recoils",()=>count('[data-contact=true]')===2 && bay().getBoundingClientRect().left>position+2);
+  await press(get(".receiver .removed"));
+  await until("both carriers withdraw",()=>!bay() && [...document.querySelectorAll(".reading")].every(e=>e.textContent!.includes("Stop removed")));
   await press(get(".toggle"));
   await until("a removed sample retires",()=>!panel() && !strip());
   check(!links() && !count("[data-contact]") && get(".cut").hasAttribute("disabled"),"a removed shuttle still reports a tow or a reading");
@@ -242,10 +245,13 @@ async function replay(make:(root:HTMLElement)=>LayoutHost,delay:number) {
   await until("fan is active",()=>prior.status.get().state==="current");
   for(let t=0;t<delay;t+=50)display.turn(50);
   prior.dispose();
+  app.setStop("free");
   const view=app.open({...make(root),clock:display.clock},app.replay(false));
   await until("fitted station",()=>view.status.get().state==="current");
   for(let i=0;i<180 && view.frame.get().awake;i++)display.turn(1000/60);
   check(!view.frame.get().awake&&display.pending()===1,"release did not start at rest");
+  const stop=view.frame.get().pose(app.stop)!;
+  check(Math.abs(stop.center.x-stop.support.x-app.position.get()/1000)<.001,"replay skipped pinning");
   display.turn(100);
   const fields=view.frame.get().air(app.air)!;
   check(Math.abs(fields.input.y+.0096)<1e-8,"fan and burst did not share their start");
@@ -519,16 +525,157 @@ async function litStation(){
   check(!display.pending(),"unmounted scenes kept a display callback");
 }
 
+async function brakeResponse(engage:(app:ReturnType<typeof createStation>)=>void){
+  const app=createStation(),display=handClock(0);
+  const host=document.body.appendChild(document.createElement("div"));
+  host.style.cssText="width:720px;height:248px;font:14px/30px monospace";
+  const view=app.open({...flexSlots(host),clock:display.clock});
+  await until("station ready to damp",()=>view.status.get().state==="current");
+  for(let i=0;i<60&&display.pending();i++)display.turn(80);
+  check(!display.pending(),"unsettled damping trial");
+  app.setStop("removed");
+  engage(app);
+  app.transfer();
+  display.turn(100);
+  app.cut();
+  display.turn(100);
+  const result=view.frame.get().pose(app.vane)!.spin;
+  view.dispose();
+  host.remove();
+  return result;
+}
+
+// [LAW:verifiable-goals] Keep the layout, release and launch fixed.
+// Measure contact and the wake before making any other intervention.
+async function carriage(make:typeof flexSlots,free:boolean){
+  const app=createStation(),display=handClock(0),output=threeDevice();
+  const host=document.body.appendChild(document.createElement("div"));
+  host.id=make===flexSlots?"panel":"strip";
+  const root=host.appendChild(document.createElement("div"));
+  root.className="mount";
+  root.style.width="704px";
+  let beam:number|undefined;
+  const layout=make(root,{
+    connect(stage,invalidate){
+      const screen=output.connect(stage,invalidate);
+      return {...screen,present(picture){
+        beam=picture.lights[0]?.at.x;
+        screen.present(picture);
+      }};
+    }
+  });
+  app.mountLamp(true);
+  const view=app.open({...layout,clock:display.clock});
+  const read=()=>view.frame.get();
+  const stop=()=>read().pose(app.stop)!;
+  const sample=()=>read().pose(app.shuttle)!;
+  const seed=events<readonly Launch[]>();
+  view.attach(particles({x:0,y:0},{air:app.air,bursts:seed}));
+  await until("fitted carrier",()=>view.status.get().state==="current");
+  const settle=()=>{
+    for(let t=0;t<110&&display.pending();t++)display.turn(80);
+    check(!display.pending()&&!read().awake,"carrier did not settle");
+  };
+  settle();
+  app.transfer();
+  // In the proportional layout "Inspect" moves the pin a few pixels.
+  // Release after that refit, while both faces are still clear.
+  display.turn(100);
+  const start=stop(),lamp=beam!;
+  check(start.normalTotal===0&&Math.abs(start.center.x-start.support.x-app.position.get()/1000)<.001,"incorrect carriage placement");
+  if(free)app.setStop("free");
+  let drift=0;
+  for(let i=0;i<40&&stop().normalTotal===start.normalTotal;i++){
+    drift=Math.max(drift,Math.abs(stop().center.x-start.center.x));
+    display.turn(25);
+  }
+  // A pinned face may keep receiving impulses for the rest of this paint.
+  // Compare the first sampled interval with contact in each trial.
+  const impact=stop(),hit=read().seconds-view.baseline.get();
+  check(impact.lastContact!==undefined&&impact.lastContact>view.baseline.get()
+    &&impact.normalImpulse.x>0&&Math.abs(impact.normalImpulse.x+sample().normalImpulse.x)<1e-5,
+    "missing paired contact");
+  // Same unsupported fiber above the contact patch. A moving nozzle
+  // would also change the launch velocity, obscuring the air response.
+  const at={x:start.center.x-.055,y:start.center.y-.086};
+  const {material,ink}=mixture(false)[0]!;
+  seed.emit([{material,ink,offset:at,velocity:{x:.12,y:-.13}}]);
+  display.turn(75);
+  const air=read().air(app.air)!;
+  check(air.particles.count===1&&air.particles.collected===0,"lost wake tracer");
+  const wind=air.at(at)!.velocity;
+  let tracer=0;
+  air.particles.visit(x=>{tracer=x;});
+  display.turn(100);
+  const travel=stop().center.x-start.center.x;
+  const depths=sample().liquid!.depths;
+  check(Math.abs(beam!-lamp-travel)<.0001,"lamp slipped on its mount");
+  if(free){
+    // Move only the bulb back to its starting x. Hold the water and
+    // every surface at the current simulation instant for both pictures.
+    const pixels=()=>{
+      const canvas=root.querySelector<HTMLCanvasElement>("[data-motion-scene]")!;
+      const box=root.querySelector(".sample span")!.getBoundingClientRect(),rect=canvas.getBoundingClientRect();
+      const scale=canvas.width/rect.width;
+      return canvas.getContext("2d")!.getImageData((box.x-rect.x)*scale,(box.y-rect.y)*scale,
+        box.width*scale,box.height*scale).data;
+    };
+    const before=pixels(),time=read().seconds;
+    app.moveLamp(app.lamp.get()-travel*1000);
+    display.turn(0);
+    const after=pixels();
+    let changed=0;
+    for(let i=0;i<after.length;i+=4){
+      const delta=Math.max(...[0,1,2].map(k=>Math.abs(before[i+k]!-after[i+k]!)));
+      if(delta>6)changed++;
+    }
+    check(read().seconds===time&&changed>before.length/80,"carried lamp missed the neighboring sample "+changed);
+    app.setStop("pinned");
+    settle();
+    check(Math.abs(stop().center.x-stop().support.x-app.position.get()/1000)<.002,"pin missed its offset");
+    app.setStop("removed");
+    display.turn(17);
+    check(beam===undefined&&stop().presence==="exiting","retiring carrier kept its light");
+    settle();
+    check(!stop(),"carrier remained in the row");
+    app.setStop("pinned");
+    settle();
+    check(beam!==undefined&&stop().presence==="visible","carrier did not recover");
+  }
+  view.dispose();
+  host.remove();
+  check(!display.pending(),"retained carriage callback");
+  return {travel,drift,depths,wind,tracer,hit};
+}
+
+async function compareCarriage(make:typeof flexSlots){
+  const fixed=await carriage(make,false),free=await carriage(make,true);
+  const wave=Math.max(...free.depths.map((depth,i)=>Math.abs(depth-fixed.depths[i]!)));
+  const wake=Math.hypot(free.wind.x-fixed.wind.x,free.wind.y-fixed.wind.y);
+  const path=Math.abs(free.tracer-fixed.tracer);
+  const result={hit:[fixed.hit,free.hit],drift:free.drift,fixed:fixed.travel,free:free.travel,wave,wake,path};
+  check(Math.abs(free.hit-fixed.hit)<1e-5&&free.drift<.002&&free.travel>.01&&Math.abs(fixed.travel)<.002,
+    "the collision did not distinguish the two supports "+JSON.stringify(result));
+  check(wave>.00001&&wake>1e-6&&path>1e-8,"missing liquid or air interaction "+JSON.stringify(result));
+  return result;
+}
+
 async function visit(){
   if(location.search==="?light"){
     await litStation();
+    const receivers=[await compareCarriage(richStrip),await compareCarriage(flexSlots)];
     await gestures(richStrip,threeDevice());
     await gestures(flexSlots,threeDevice());
     await overlap();
-    return JSON.stringify({...inspect(document),usage:await measureDevice()});
+    return JSON.stringify({...inspect(document),receivers,usage:await measureDevice()});
   }
   hiddenHold();
   const measurement=await station();
+  const bare=await brakeResponse(()=>{});
+  const drive=await brakeResponse(app=>app.dampers[0].toggle());
+  const wet=await brakeResponse(app=>app.dampers[1].toggle());
+  check(Math.abs(bare-drive)>.01&&Math.abs(bare-wet)>.01&&Math.abs(drive-wet)>.01,
+    "the two brakes did not change the turn independently "+[bare,drive,wet]);
   for(const make of [richStrip,flexSlots]){
     await gestures(make);
     const early=await replay(make,0),late=await replay(make,2700);

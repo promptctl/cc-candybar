@@ -8,6 +8,7 @@ export type {
   Source,
 } from "./inputs.js";
 export {
+  damper,
   draggable,
   follow,
   flow,

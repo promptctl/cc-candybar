@@ -1,7 +1,7 @@
 import {observable,runInAction} from "mobx";
 import {fromMobx} from "../../src/motion/mobx";
 import {control,action,events,value} from "../../src/motion/inputs";
-import {liquid,impulse,rail,solid,pin,pivot,follow,draggable,type Impulse} from "../../src/motion/behavior";
+import {damper,liquid,impulse,rail,solid,pin,pivot,follow,draggable,type Impulse} from "../../src/motion/behavior";
 import {AttachmentConflict} from "../../src/motion/view";
 import type {Pose} from "../../src/motion/host";
 import {initialize} from "../../src/motion/rigid";
@@ -29,6 +29,30 @@ function budget(p:Pose){
   const energy=p.mass*v*v/2+m*u.reduce((s,x)=>s+x*(x+2*v),0)/(2*n)+potential;
   return {energy,momentum};
 }
+
+test("a passive damper exchanges momentum with a filled tank without powering it",async()=>{
+  const wet=dry(.16),tow=dry(.2);
+  const r=rig([wet,tow]),push=events<Impulse>();
+  r.view.attach(liquid(wet,{fill:.42}));
+  for(const body of [wet,tow])r.view.attach(rail(body,{axis:"x"}));
+  r.view.attach(damper(tow,wet,{resistance:.75}));
+  r.view.attach(impulse(tow,push));
+  await initialize();
+  r.settle();
+  const kick=.08,initial=kick**2/(2*tow.mass);
+  push.emit({x:kick,y:0});
+  let peak=0,error=0;
+  for(let i=0;i<120;i++){
+    r.turn();
+    const {energy,momentum}=budget(r.pose(wet)),v=r.pose(tow).velocity.x;
+    peak=Math.max(peak,energy+tow.mass*v*v/2);
+    error=Math.max(error,Math.abs(momentum+tow.mass*v-kick));
+  }
+  expect(peak).toBeLessThan(initial);
+  expect(error).toBeLessThan(1e-5);
+  expect(r.pose(wet).velocity.x).toBeGreaterThan(.1);
+  r.view.dispose();
+});
 
 test("on a free rail a measured moving centroid balances the shell, unlike equal rigid ballast",async()=>{
   const fill=.42,water=.06*fill,loaded=.16+water;

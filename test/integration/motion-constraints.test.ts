@@ -1,7 +1,84 @@
-import {events,value} from "../../src/motion/inputs";
-import {draggable,follow,impulse,link,pin,pivot,rail,solid,type Impulse} from "../../src/motion/behavior";
+import {action,control,events,value} from "../../src/motion/inputs";
+import {damper,draggable,follow,impulse,link,pin,pivot,rail,solid,type Impulse} from "../../src/motion/behavior";
 import {initialize} from "../../src/motion/rigid";
 import {rig,item,box} from "../helpers/motion";
+
+test("an axial damper slows relative travel and cutting it leaves both velocities intact",async()=>{
+  const a=item("light"),b=control({label:"heavy",action:action(()=>{})},{mass:.4});
+  const r=rig([a,b]),push=events<Impulse>();
+  r.positions.set(b,box(390));
+  r.view.attach(impulse(a,push));
+  const brake=r.view.attach(damper(a,b,{resistance:.36}));
+  await initialize();
+  r.settle();
+  expect(r.pose(a).velocity.x).toBe(0);
+  push.emit({x:.2,y:0});
+  r.advance(60);
+  const u=r.pose(a).velocity.x,v=r.pose(b).velocity.x;
+  expect(u-v).toBeCloseTo(Math.exp(-.36*(1/.2+1/.4)*.25),2);
+  expect(.2*u+.4*v).toBeCloseTo(.2,5);
+  brake.detach();
+  r.advance(40);
+  expect(r.pose(a).velocity.x).toBeCloseTo(u,6);
+  expect(r.pose(b).velocity.x).toBeCloseTo(v,6);
+  r.view.dispose();
+  expect(()=>damper(a,a,{resistance:1})).toThrow(/distinct/);
+  for(const resistance of [-1,0,Number.MIN_VALUE,NaN,Infinity])
+    expect(()=>damper(a,b,{resistance})).toThrow(RangeError);
+});
+
+test("the line of the damper leaves transverse motion free and off-centre anchors turn the bodies",async()=>{
+  const a=item("one"),b=item("two");
+  const r=rig([a,b]),push=events<Impulse>();
+  r.view.attach(impulse(a,push));
+  const arm={x:0,y:.03};
+  const brake=r.view.attach(damper(a,b,{anchorA:arm,anchorB:arm,resistance:.6}));
+  await initialize();
+  push.emit({x:0,y:.1});
+  r.turn();
+  expect(r.pose(b).velocity.y).toBeCloseTo(0,5);
+  push.emit({x:.1,y:0});
+  r.advance(12);
+  expect(r.pose(a).spin).toBeGreaterThan(.1);
+  expect(r.pose(b).spin).toBeLessThan(-.1);
+  r.order.set([b]);
+  const v=r.pose(b).velocity;
+  r.advance(50);
+  expect(brake.state.get()).toBe("waiting");
+  expect(r.pose(b).velocity).toEqual(v);
+  r.view.dispose();
+});
+
+test("several dampers on moving endpoints dissipate energy independently of registration order",async()=>{
+  const a=item("tow"),b=item("fin"),c=item("vessel");
+  async function trial(reverse:boolean){
+    const r=rig([a,b,c]),push=events<Impulse>();
+    const at={x:.03,y:.026};
+    const joints=[
+      reverse?damper(b,a,{anchorA:at,resistance:2}):damper(a,b,{anchorB:at,resistance:2}),
+      damper(a,b,{resistance:.1}),
+      damper(b,c,{anchorA:{x:-.04,y:-.03},resistance:4})
+    ];
+    r.view.attach(impulse(a,push));
+    for(const joint of reverse?joints.reverse():joints)r.view.attach(joint);
+    await initialize();
+    push.emit({x:.12,y:0});
+    let energy=.12**2/(2*.2);
+    for(let step=0;step<48;step++){
+      r.turn();
+      const bodies=[a,b,c].map(r.pose);
+      const next=bodies.reduce((s,p)=>s+(p.mass*(p.velocity.x**2+p.velocity.y**2)+p.inertia*p.spin**2)/2,0);
+      expect(next).toBeLessThanOrEqual(energy+1e-7);
+      energy=next;
+    }
+    const result=[a,b,c].map(r.pose);
+    expect(result[2]!.velocity.x).toBeGreaterThan(.01);
+    expect(energy).toBeLessThan(.03);
+    r.view.dispose();
+    return result;
+  }
+  expect(await trial(false)).toEqual(await trial(true));
+});
 
 test("the link transmits drive reversal until cut, while the rail keeps resisting transverse impulses",async()=>{
   const drive=item("drive"),sample=item("sample"),tag=item("QC");

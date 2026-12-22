@@ -49,6 +49,19 @@ const releaseStop = () => support.detach()
 
 A pin follows the slot plus an offset in metres. A rail follows layout across its axis and leaves travel along it free. A pivot lets the part rotate about a local anchor. Its target is the slot centre plus that anchor and any offset. A pin or rail keeps the part's angle at attachment. Rail directions stay in world coordinates. The supports travel at up to 1.25 m/s. The optional resistance opposes sliding or turning. A prescribed support can supply or absorb momentum. Drag, link and support have separate lifetimes.
 
+To resist separation and approach between two moving points, attach an axial damper. Each anchor is measured from its control’s centre in local metres. Either defaults to the centre. The resistance is a positive coefficient in N·s/m.
+
+```ts
+const brake = view.attach(damper(drive, vane, {
+  anchorB: { x: 0.064, y: 0.014 },
+  resistance: 0.24
+}))
+// Release this relationship while the tow and pivot keep working.
+brake.detach()
+```
+
+The damper opposes the relative speed along the line through the anchors. It has no preferred length. A moving mount can still put energy into the system.
+
 Read `view.frame.get().pose(sample)` for the accumulated vector `normalImpulse`, total magnitude `normalTotal` in N·s, and `lastContact` in view seconds. These measure solved normal impulses over the body's lifetime, including sustained pressure. Compare `lastContact` with `tow.requestedAt` to detect a hit after attaching the tow. Each attachment records the simulation time of its request, which can be ahead of the last paint. An untouched body has no contact time.
 
 ## Carry liquid on a moving control

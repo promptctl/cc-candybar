@@ -1,6 +1,6 @@
 {
   "name": "@promptctl/motion",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Physical behavior for live controls in independent layouts",
   "type": "module",
   "license": "MIT",
