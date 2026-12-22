@@ -9,7 +9,7 @@ import * as nodeModule from "node:module";
 import * as nodeProcess from "node:process";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { APP_FILES, APP_JAVASCRIPT, APP_TYPESCRIPT, CODE_GLOB, coverageOf, isApplicationZone, mayImport, mayLoadRendererModule, NO_ZONE, packageZoneOf, TEST_ROOTS, withoutExtension, TS_GLOB, ZONE_IMPORTS, zoneOf } from "./scripts/import-zones.mjs";
+import { BROWSER_APP_FILES, APP_FILES, APP_JAVASCRIPT, APP_TYPESCRIPT, CODE_GLOB, coverageOf, isApplicationZone, isBrowserApp, mayImport, mayLoadRendererModule, NO_ZONE, packageZoneOf, TEST_ROOTS, withoutExtension, TS_GLOB, ZONE_IMPORTS, zoneOf } from "./scripts/import-zones.mjs";
 
 // [LAW:single-enforcer] (kz8.2) src/proc/spawner.ts is the only file allowed to
 // import node:child_process directly. Every other spawn site routes through a
@@ -276,6 +276,8 @@ export const moduleOwnership = {
 // [LAW:one-source-of-truth] Why an edge is refused, by what it reaches: what
 // the zone it imports holds decides it, whichever zone imports it.
 const REFUSAL = {
+  shared: "Only Candybar modules can load Candybar’s shared contract.",
+  motion: "Physical motion belongs to the separately built browser package.",
   "window-app": "Only the browser entry loads the WebKit UI.",
   renderer: "The renderer is reached only through its start (src/renderer/main.ts).",
   start: "Renderer construction is the host's and the renderer process's: shared code loads in both and imports neither side.",
@@ -453,8 +455,8 @@ const importDirection = {
           message: `${fromZone} ${from} imports ${to.zone} ${to.name}. ${REFUSAL[to.zone]} [LAW:one-way-deps]`,
         });
       }
-      if (fromZone === "window-app" && to.kind === "package" && nodeModule.isBuiltin(source))
-        context.report({ node, message: `The WebKit page cannot import Node builtin ${source}. [LAW:one-way-deps]` });
+      if (isBrowserApp(from) && to.kind === "package" && nodeModule.isBuiltin(source))
+        context.report({ node, message: `The ${fromZone === "motion" ? "motion package" : "WebKit page"} cannot import Node builtin ${source}. [LAW:one-way-deps]` });
       if (!rendering || typeOnly(node)) return;
       if (
         to.kind === "package" &&
@@ -970,7 +972,7 @@ export default [
     rules: { "no-undef": ["error", { typeof: true }] },
   },
   {
-    files: ["src/window-app/" + CODE_GLOB],
+    files: BROWSER_APP_FILES,
     languageOptions: {
       globals: {
         ...Object.fromEntries(Object.keys(globals.node).map(name => [name, "off"])),
