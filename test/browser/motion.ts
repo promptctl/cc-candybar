@@ -332,6 +332,9 @@ async function visit() {
   await click({ x: 92, y: 42 });
 
   refuses(() => world.impulse("job", point(1, 0.5), impulse(0.002, 0)));
+  // A JavaScript caller can reverse the arguments even when both pairs
+  // land inside the control. The units alone must rule out this strike.
+  refuses(() => Reflect.apply(world.impulse, world, ["job", impulse(0.75, 0.5), point(0.25, 0.25)]));
   check(clock.pending() === 0, "An invalid command woke the mount");
   world.impulse("job", point(0.75, 0.5), impulse(0.0015, 0));
   check(clock.pending() === 1, "An impulse should wake one display frame");

@@ -1,9 +1,10 @@
 import { observable, runInAction } from "mobx";
-import { MotionError, signal, type Reading, type Stop, type Vec } from "../../packages/motion/src/contract";
+import { MotionError, signal, type Reading, type Stop } from "../../packages/motion/src/contract";
 import { events } from "../../packages/motion/src/events";
 import { groups } from "../../packages/motion/src/groups";
 import { observe } from "../../packages/motion/src/mobx";
 import { follow, kick } from "../../packages/motion/src/rules";
+import { impulse, type Impulse } from "../../packages/motion/src/values";
 import { timeline } from "../../packages/motion/src/time";
 
 test("a nested occurrence uses its own listeners, with no replay or skipped peers after a throw", () => {
@@ -113,34 +114,34 @@ function fixture() {
 
 test("a conflict on a waiting key cannot leave a partial candidate or revoke an unrelated group", () => {
   const { rules, deliveries, faults } = fixture();
-  const a = events<Vec>(),
-    b = events<Vec>();
+  const a = events<Impulse>(),
+    b = events<Impulse>();
   const mode = signal(0);
   const release = rules.use(follow("unmeasured"));
   expect(() => rules.use(kick("leak", a), follow("unmeasured"))).toThrow(MotionError);
   const stop = rules.select(mode, (n) => (n === 0 ? [kick("old", a)] : [kick("new", b), follow("unmeasured")]));
   rules.use(kick("peer", a));
   mode.set(1);
-  a.emit([1, 0]);
-  b.emit([1, 0]);
+  a.emit(impulse(1, 0));
+  b.emit(impulse(1, 0));
   release();
   mode.set(2);
-  a.emit([1, 0]);
-  b.emit([1, 0]);
+  a.emit(impulse(1, 0));
+  b.emit(impulse(1, 0));
   stop();
   stop();
   mode.set(0);
-  a.emit([1, 0]);
-  b.emit([1, 0]);
+  a.emit(impulse(1, 0));
+  b.emit(impulse(1, 0));
   rules.dispose();
-  a.emit([1, 0]);
+  a.emit(impulse(1, 0));
   expect(deliveries).toEqual([["old", "peer"], ["peer"], ["new"], ["peer"]]);
   expect(faults).toEqual([mode]);
 });
 
 test("an older selection cannot undo a reentrant update or a stop during selection", () => {
   const { rules, deliveries } = fixture();
-  const source = events<Vec>();
+  const source = events<Impulse>();
   const mode = signal(0);
   const stop: Stop = rules.select(mode, (n) => {
     if (n === 1) mode.set(2);
@@ -148,9 +149,9 @@ test("an older selection cannot undo a reentrant update or a stop during selecti
     return [kick(String(n), source)];
   });
   mode.set(1);
-  source.emit([1, 0]);
+  source.emit(impulse(1, 0));
   mode.set(3);
-  source.emit([1, 0]);
+  source.emit(impulse(1, 0));
   expect(deliveries).toEqual([["2"]]);
 });
 
@@ -197,6 +198,7 @@ test("rollback and disposal release each acquired reading once and foreclose lat
   stop();
   for (const refresh of later) refresh();
   expect(live).toBe(0);
-  expect(reads).toBe(2);
+  // The second selection uses the same accepted reading even during admission.
+  expect(reads).toBe(1);
   expect(() => rules.select(input, () => [])).toThrow(MotionError);
 });

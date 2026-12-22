@@ -1,7 +1,7 @@
 import { centre, click, handClock, key, mouse, nextFrame, send, type Point } from "./runner";
 import type { DisplayClock, Piece } from "../../packages/motion/src/index";
 import { drawingValidity } from "../../src/render/frame-validity";
-import type { Clock, Device, Elements, View, World, RichCommit, Setup, Vec } from "../../packages/motion/src/index";
+import type { Clock, Device, Elements, Impulse, View, World, RichCommit, Setup } from "../../packages/motion/src/index";
 import type { RenderOptions } from "@promptctl/rich-js";
 
 interface Job {
@@ -19,8 +19,9 @@ declare const caller: Pick<
   runInAction: typeof import("mobx").runInAction;
   movingStop(w: Setup<"job" | "stop">): {
     speed: { set(value: number): void };
-    started: { emit(value: Vec): void };
-    finished: { emit(value: Vec): void };
+    started: { emit(value: Impulse): void };
+    finished: { emit(value: Impulse): void };
+    locked: { set(value: boolean): void };
   };
   panel(
     root: HTMLElement,
@@ -526,7 +527,7 @@ async function packedRow(device: Device) {
 }
 
 function moveStop(name: string, world: World<string>, clock: ReturnType<typeof handClock>, render: (jobs: Job[]) => void) {
-  const { speed, started, finished } = caller.movingStop(world);
+  const { speed, started, finished, locked } = caller.movingStop(world);
   const stop = job("stop", "Pause"), work = job("job", "Build");
   const x = () => part(world, "stop").centre[0];
   render([stop, work]);
@@ -537,14 +538,25 @@ function moveStop(name: string, world: World<string>, clock: ReturnType<typeof h
   check(Math.abs(x() - start - 0.01) < 1e-6, name + " missed the initial 0.2 m/s");
   speed.set(0.4);
   // [LAW:behavior-not-structure] Vertical momentum isolates both kicks from the horizontal refit.
-  started.emit([0, 0.0002]);
-  finished.emit([0, 0.0002]);
+  started.emit(impulse(0, 0.0002));
+  finished.emit(impulse(0, 0.0002));
   clock.turn(0);
   const kicked = part(world, "job");
   check(Math.abs(kicked.velocity[1] * kicked.mass - 0.0004) < 1e-8, name + " lost a kick during the speed change");
   clock.turn(50);
   check(Math.abs(x() - start - 0.03) < 1e-6, name + " did not double the speed in flight");
+  // [LAW:no-ambient-temporal-coupling] The lock's selector was registered
+  // first. It must take the job from the spring in one change, in either direction.
+  locked.set(true);
+  clock.turn(0);
+  const held = part(world, "job").centre;
+  check(Math.abs(held[0] - start) > 0.001, name + " missed the job in flight");
+  clock.turn(50);
+  const pinned = part(world, "job").centre;
+  check(Math.hypot(pinned[0] - held[0], pinned[1] - held[1]) < 1e-6, name + " failed to pin the job");
+  locked.set(false);
   settle(clock, name + " after the speed change");
+  check(Math.abs(part(world, "job").centre[0] - start) < 1e-6, name + " lost the job's layout target on unlock");
   check(Math.abs(x() - target) < 1e-6, name + " changed the destination with the speed");
 }
 
