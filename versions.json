@@ -4,15 +4,22 @@
     {
       "version": "pr-1251",
       "ref": "refs/pull/1251/merge",
-      "sha": "2f0b9999694e8e78c939aeeecf64d45646503e17",
-      "timestamp": "2026-12-22T19:49:59.965Z",
+      "sha": "8303e7020fbaeb096c7f00e8de98c5cd099064a3",
+      "timestamp": "2026-12-22T19:53:55.321Z",
       "commits": [
         {
-          "sha": "2f0b9999694e8e78c939aeeecf64d45646503e17",
+          "sha": "8303e7020fbaeb096c7f00e8de98c5cd099064a3",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T19:48:04Z",
-          "message": "Merge 624f1bf0535841ed360b6fa8a958c62259b7700e into 7aea3d33b9c3cdac8dfcd63b67440ca2181637b9\n"
+          "timestamp": "2026-12-22T19:52:11Z",
+          "message": "Merge 699764ca217ff10852a7383bda1ef34550ed3455 into 7aea3d33b9c3cdac8dfcd63b67440ca2181637b9\n"
+        },
+        {
+          "sha": "699764ca217ff10852a7383bda1ef34550ed3455",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T12:51:58-07:00",
+          "message": "fix(claude): a host that cannot read an observation is answered, not retried\n\nA 4xx answers the bytes sent, so sending them again cannot change it,\nand a report kept as undelivered was posted again on every render. Only\na 5xx (closing, a throw, its timeout) now counts as no host; a 4xx is\nsaid once and taken as delivered. Drops the failed-rename cleanup in the\nsocket link, which nothing reaches: anything at the link's path fails\nthe readlink first.\n"
         },
         {
           "sha": "624f1bf0535841ed360b6fa8a958c62259b7700e",
