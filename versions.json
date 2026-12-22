@@ -4,15 +4,22 @@
     {
       "version": "pr-1256",
       "ref": "refs/pull/1256/merge",
-      "sha": "72922552f8dba5ad1cbf9060580d027a977ee24b",
-      "timestamp": "2026-12-22T23:12:29.174Z",
+      "sha": "96f9e1f82a83ee391f806af89983e809ab4247c3",
+      "timestamp": "2026-12-22T23:14:56.932Z",
       "commits": [
         {
-          "sha": "72922552f8dba5ad1cbf9060580d027a977ee24b",
+          "sha": "96f9e1f82a83ee391f806af89983e809ab4247c3",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T23:06:55Z",
-          "message": "Merge e3e12451be88eaaa5e54845df1983c7f99c1f2b0 into 4119a40ab9faa47be467526026d29f444858d6ea\n"
+          "timestamp": "2026-12-22T23:09:55Z",
+          "message": "Merge ffca042c8836d77b08175f84a09c07195223acd5 into 4119a40ab9faa47be467526026d29f444858d6ea\n"
+        },
+        {
+          "sha": "ffca042c8836d77b08175f84a09c07195223acd5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T16:09:34-07:00",
+          "message": "fix(motion): verify strike intervals and date identity at delivery\n"
         },
         {
           "sha": "e3e12451be88eaaa5e54845df1983c7f99c1f2b0",
@@ -27,49 +34,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T16:05:51-07:00",
           "message": "feat(motion): preserve material and grip identity through reconstruction\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1255",
-      "ref": "refs/pull/1255/merge",
-      "sha": "6414a25e4e963a7fafbaad8f6cda8adf49ca4721",
-      "timestamp": "2026-12-22T23:08:52.728Z",
-      "commits": [
-        {
-          "sha": "6414a25e4e963a7fafbaad8f6cda8adf49ca4721",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T16:06:21-07:00",
-          "message": "Merge 3b4d18aeaae624e377c16dccdd7dde76bea9269b into 4119a40ab9faa47be467526026d29f444858d6ea\n"
-        },
-        {
-          "sha": "3b4d18aeaae624e377c16dccdd7dde76bea9269b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T16:06:11-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/daemon-poll-dispatch\n"
-        },
-        {
-          "sha": "07b297bfcfdd651c39b9e0354c92f19f5b087447",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T16:00:07-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/daemon-poll-dispatch\n"
-        },
-        {
-          "sha": "4c498276a03d56af4573b84efa085ee45f3e0226",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T15:56:34-07:00",
-          "message": "fix(daemon): keep session ownership and Git observations ordered across disk waits\n\nAdmit the session before yielding. Pair lookup errors and Git directories with the current workspace, keeping the waiting client’s presentation. End interrupted polls before they can re-arm a closed collector.\n"
-        },
-        {
-          "sha": "8bea424d8f38843c36e783bac2b65bc7a869a423",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T15:45:01-07:00",
-          "message": "fix(daemon): keep other polls moving while a checkout read waits\n\nResolve display and Git paths asynchronously before publishing session state. Keep discovery synchronous and fresh, and include elapsed and calling-thread CPU measurements in missed-poll diagnostics. Exercise both paths while an unrelated poll and a newer directory change complete.\n\nRefs candybar-daemon-health-ajx0.jy9\n"
         }
       ]
     },
