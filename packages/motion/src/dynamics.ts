@@ -24,8 +24,6 @@ import {
 import { Grips, type Grip } from "./grip.js";
 import type { Claims, MaterialProperties } from "./rules.js";
 
-export type { Grip };
-
 function checkImpulse(impulse: Vec) {
   if (!Number.isFinite(impulse[0]) || !Number.isFinite(impulse[1]))
     throw new MotionError("Expected a finite impulse");
