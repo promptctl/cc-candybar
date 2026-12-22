@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1257",
-      "ref": "refs/pull/1257/merge",
-      "sha": "b409421fd0a93df6c03a59137ecd07e70766782b",
-      "timestamp": "2026-12-22T23:42:55.706Z",
-      "commits": [
-        {
-          "sha": "b409421fd0a93df6c03a59137ecd07e70766782b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T23:41:32Z",
-          "message": "Merge c8aa94eba3cf7cb28922ca1a2359aa010c1634a6 into 85492349e9aa9d609294e6776c0e4bb781c011cb\n"
-        },
-        {
-          "sha": "c8aa94eba3cf7cb28922ca1a2359aa010c1634a6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T16:41:20-07:00",
-          "message": "fix(motion): keep pending exchanges across selections and type the load example for mounted worlds\n"
-        },
-        {
-          "sha": "8af8ba4d74fd6c8a6e529ebabfc54a3fb5278f7f",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T16:38:50-07:00",
-          "message": "feat(motion): conserve fitted mass and account for material transfers\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "85492349e9aa9d609294e6776c0e4bb781c011cb",
-      "timestamp": "2026-12-22T23:38:57.303Z",
+      "sha": "b36eb0a5721c192bb2ff1770d1471a4ce4417f6d",
+      "timestamp": "2026-12-22T23:49:20.890Z",
       "commits": [
         {
-          "sha": "85492349e9aa9d609294e6776c0e4bb781c011cb",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-22T23:35:46Z",
-          "message": "chore(release): set `package.json` to 1.328.0\n\n## [1.328.0](https://github.com/promptctl/cc-candybar/compare/v1.327.1...v1.328.0) (2026-12-22)\n\n### Features\n\n* **motion:** preserve material and grip identity through reconstruction ([#1256](https://github.com/promptctl/cc-candybar/issues/1256)) ([19a257f](https://github.com/promptctl/cc-candybar/commit/19a257fd5b06e07b3eb0cf93a0e42c10795e7e38))\n"
+          "sha": "b36eb0a5721c192bb2ff1770d1471a4ce4417f6d",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T16:47:45-07:00",
+          "message": "feat(motion): conserve fitted mass and account for material transfers (#1257)\n\n* feat(motion): conserve fitted mass and account for material transfers\n\n* fix(motion): keep pending exchanges across selections and type the load example for mounted worlds"
         }
       ]
     },
