@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1238",
+      "ref": "refs/pull/1238/merge",
+      "sha": "9b746a6a34cea14a5cd3896a61bd2308dbbc0c0e",
+      "timestamp": "2026-12-22T09:32:29.134Z",
+      "commits": [
+        {
+          "sha": "9b746a6a34cea14a5cd3896a61bd2308dbbc0c0e",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T02:31:00-07:00",
+          "message": "Merge cd4a4077db19be064e74c6474073d3a77d231206 into d73ce4dc42e92765ef7e1237f622c69449d065cc\n"
+        },
+        {
+          "sha": "cd4a4077db19be064e74c6474073d3a77d231206",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T02:30:39-07:00",
+          "message": "perf(daemon): replace recurring Git, GitHub and WebKit memory commands\n\nKeep one refresh owner, separate native admission from delivery timeouts, and use the active checkout and helper identities to scope background reads. Covers candybar-background-reads-b2d3.23t.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1237",
       "ref": "refs/pull/1237/merge",
       "sha": "5d1bb9f5cec2f152f356e18180dae507da2141b9",
