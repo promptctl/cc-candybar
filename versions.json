@@ -4,15 +4,22 @@
     {
       "version": "pr-1233",
       "ref": "refs/pull/1233/merge",
-      "sha": "a062e38c9f94d9f125824dea907336d8df403ee7",
-      "timestamp": "2026-12-22T04:58:29.894Z",
+      "sha": "b83dde72c8730c19dc08bfb35330dbf52c05b60b",
+      "timestamp": "2026-12-22T05:04:50.827Z",
       "commits": [
         {
-          "sha": "a062e38c9f94d9f125824dea907336d8df403ee7",
+          "sha": "b83dde72c8730c19dc08bfb35330dbf52c05b60b",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T21:56:42-07:00",
-          "message": "Merge 64ddfd19a3cc4ecfbc26b5430f5ccf8b785a9e0c into 24dbc218b3cac7480546149c2b8b7ab3b6a9b5fc\n"
+          "timestamp": "2026-12-22T05:02:55Z",
+          "message": "Merge c9e7f152ad001efa7353da90a7b912ad2e6fe3d2 into 24dbc218b3cac7480546149c2b8b7ab3b6a9b5fc\n"
+        },
+        {
+          "sha": "c9e7f152ad001efa7353da90a7b912ad2e6fe3d2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T22:02:43-07:00",
+          "message": "docs(motion): check plans and approvals before advancing phases\n"
         },
         {
           "sha": "64ddfd19a3cc4ecfbc26b5430f5ccf8b785a9e0c",
