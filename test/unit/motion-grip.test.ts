@@ -2,7 +2,8 @@ import { MotionError } from "../../packages/motion/src/contract";
 import { Dynamics } from "../../packages/motion/src/dynamics";
 import { rectangle, type Bounds, type MaterialFit, type Retired } from "../../packages/motion/src/geometry";
 import { ready } from "../../packages/motion/src/ready";
-import { follow, grab, material, resolve, type Rule } from "../../packages/motion/src/rules";
+import { follow, grab, material, type Rule } from "../../packages/motion/src/rules";
+import { fixedSettings as resolve } from "../helpers/motion";
 import { atTestEnd } from "../helpers/test-end";
 
 // [LAW:no-ambient-temporal-coupling] Rapier reads the profiling clock on

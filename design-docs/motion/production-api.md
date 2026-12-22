@@ -103,11 +103,12 @@ type Panel = {
 }
 
 function monitor(hosts: Panel, device: Device, fill: Reading<number>) {
-  const bumps = events<Vec>(), linked = signal(true), light = signal(16)
+  const bumps = events<Impulse>(), linked = signal(true), light = signal(16)
   function equip(layout: Layout<PanelKey>) {
     return motion(layout, device, w => {
       w.use(follow("context"), grab("context"), vessel("context", { fill }),
-        solid("badge", { density: 755 }), grab("badge"),
+        material("badge", { density: 755, cuts: [] }),
+        solid("badge", { friction: 0.4, restitution: 0.1 }), grab("badge"),
         hold("hook"), lamp("hook", light), kick("context", bumps))
       w.select(linked, on => on ? [cord("hook", "badge")] : [])
     }, switches)
@@ -122,7 +123,7 @@ function monitor(hosts: Panel, device: Device, fill: Reading<number>) {
   return {
     meterRef: ref("context"), hookRef: ref("hook"), badgeRef: ref("badge"),
     release: () => linked.set(false), light,
-    doubleTap() { bumps.emit([0.06, 0]); bumps.emit([0.06, 0]) },
+    doubleTap() { const tap = impulse(0.06, 0); bumps.emit(tap); bumps.emit(tap) },
     close() { a.dispose(); b.dispose() }
   }
 }
@@ -248,6 +249,9 @@ From the repository root, type-check every TypeScript block on this page togethe
 import type { FlexStripFit } from "@promptctl/rich-js"
 
 type Vec = readonly [number, number]
+declare const unit: unique symbol
+type Impulse = Vec & { readonly [unit]: "N s" }
+declare function impulse(x: number, y: number): Impulse
 type Stop = () => void
 interface Reading<T> { get(): T; subscribe(refresh: () => void): Stop }
 interface Stream<T> { listen(receive: (event: T) => void): Stop }
@@ -319,11 +323,13 @@ declare const definition: unique symbol
 type Rule<K> = { readonly [definition]: true; readonly keys: readonly K[] }
 declare function follow<K>(key: K): Rule<K>
 declare function grab<K>(key: K): Rule<K>
-declare function solid<K>(key: K, material: { density: number }): Rule<K>
-declare function hold<K>(key: K): Rule<K>
+type Setting = number | Reading<number>
+declare function material<K>(key: K, sheet: { density: number; cuts: readonly number[] }): Rule<K>
+declare function solid<K>(key: K, surface: { friction: Setting; restitution: Setting }): Rule<K>
+declare function hold<K>(key: K, pin?: { speed?: Setting }): Rule<K>
 declare function lamp<K>(key: K, intensity: Reading<number>): Rule<K>
 declare function cord<K>(a: K, b: K): Rule<K>
-declare function kick<K>(key: K, impulses: Stream<Vec>): Rule<K>
+declare function kick<K>(key: K, impulses: Stream<Impulse>): Rule<K>
 declare function vessel<K>(key: K, settings: { fill: Reading<number> }): Rule<K>
 
 type Face = { area: number; drag: number; offset: Vec; normal: Vec }
@@ -376,7 +382,7 @@ function checkBoundaries(world: World<PanelKey>, first: Breakup, next: Arrival, 
   // @ts-expect-error Missing placement in this host
   world.use(grab("meter"))
   // @ts-expect-error A reading cannot deliver repeated equal impulses
-  world.use(kick("context", signal<Vec>([1, 0])))
+  world.use(kick("context", signal(impulse(1, 0))))
   // @ts-expect-error A different run cannot be used as a trigger
   chain(first, chain(first, "cold", next), next)
   // @ts-expect-error The trigger must name an event on this departure

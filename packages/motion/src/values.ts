@@ -1,5 +1,5 @@
 import * as z from "zod/mini";
-import { MotionError } from "./contract.js";
+import { MotionError, type Reading, type Vec } from "./contract.js";
 
 // [LAW:parse-dont-validate] Values cross this boundary once, before they
 // can replace a working rule or advance the physical clock.
@@ -12,21 +12,29 @@ export function admit<T>(
   if (result.success) return result.data;
   const issue = result.error.issues[0]!;
   const path = [name, ...issue.path].join(".");
+  if (issue.code === "unrecognized_keys")
+    throw new MotionError(`${path}: unknown setting ${issue.keys.join(", ")}`, {
+      cause: result.error,
+    });
   throw new MotionError(`${path}: ${issue.message}`, { cause: result.error });
 }
 
 // [LAW:types-are-the-program] A runtime unit keeps the two argument
 // positions distinct for JavaScript callers as well as TypeScript.
 const unit = Symbol("unit");
+type Measured<U extends string> = Vec & { readonly [unit]: U };
 function pair<U extends string>(
   meaning: U,
   component: z.ZodMiniNumber<number>,
-) {
+): z.ZodMiniType<Measured<U>, [number, number]> {
   return z.pipe(
     z.tuple([component, component], "Expected a pair of numbers"),
-    z.transform((value) =>
-      Object.freeze(Object.assign(value, { [unit]: meaning })),
-    ),
+    z.transform((value) => {
+      // Copying coordinates must not copy the proof onto an edited pair.
+      const measured = Object.assign(value, { [unit]: meaning });
+      Object.defineProperty(measured, unit, { enumerable: false });
+      return Object.freeze(measured);
+    }),
   );
 }
 
@@ -51,41 +59,44 @@ export function impulse(x: number, y: number): Impulse {
   return admit(newtonSeconds, [x, y], "Impulse");
 }
 
+export function requireImpulse(push: Impulse, name: string) {
+  if (push?.[unit] !== "N s")
+    throw new MotionError(`${name}: expected impulse(x, y) in N s`);
+}
+
 export function requireStrike(at: ControlPoint, push: Impulse) {
-  if (at?.[unit] !== "control" || push?.[unit] !== "N s")
+  if (at?.[unit] !== "control")
     throw new MotionError("Expected point(u, v) followed by impulse(x, y)");
+  requireImpulse(push, "Impulse");
+}
+
+// [LAW:one-source-of-truth] A setting is admitted at construction when
+// constant and at each new sample when live. Both paths use the same bounds.
+const reading = z.custom<Reading<number>>(
+  (v) => typeof v?.get === "function" && typeof v.subscribe === "function",
+  "Expected a numeric reading",
+);
+
+export interface LiveSetting<T extends number> {
+  readonly source: Reading<number>;
+  readonly schema: z.ZodMiniType<T, number>;
+}
+export type Setting<T extends number> = T | LiveSetting<T>;
+
+function setting<T extends number>(
+  schema: z.ZodMiniType<T, number>,
+): z.ZodMiniType<Setting<T>, number | Reading<number>> {
+  return z.pipe(
+    z.union([schema, reading], "Expected a finite number or a numeric reading"),
+    z.transform((input) =>
+      typeof input === "number" ? input : { source: input, schema },
+    ),
+  );
 }
 
 export const speed = positive.brand<"MetresPerSecond">();
 export type Speed = z.output<typeof speed>;
-
-// [LAW:types-are-the-program] A feed can supply plain numbers or a
-// measured impulse. A point already has a different physical meaning.
-interface KickUnit {
-  readonly [unit]?: Impulse[typeof unit];
-}
-type Components = z.input<typeof newtonSeconds>;
-export const kickInput = {
-  name: "kick",
-  via: "stream",
-  count: "many",
-  value: z.pipe(
-    z.custom<Components & KickUnit, Readonly<Components> & KickUnit>(
-      (v) => v?.[unit] === undefined || v[unit] === "N s",
-      "Expected an impulse in N s",
-    ),
-    newtonSeconds,
-  ),
-} as const;
-export const pinSpeed = {
-  name: "speed",
-  via: "reading",
-  count: "one",
-  value: speed,
-} as const;
-
-export const placementInputs = [kickInput] as const;
-export const pinInputs = [...placementInputs, pinSpeed] as const;
+export const pin = z.strictObject({ speed: z.optional(setting(speed)) });
 
 const cuts = z
   .readonly(
@@ -106,7 +117,7 @@ const cuts = z
   )
   .brand<"OrderedCuts">();
 export const sheet = z.readonly(
-  z.object({
+  z.strictObject({
     density: positive.brand<"KgPerSquareMetre">(),
     cuts,
   }),
@@ -114,20 +125,27 @@ export const sheet = z.readonly(
 export type MaterialProperties = z.output<typeof sheet>;
 export const defaultMaterial = sheet.parse({ density: 1, cuts: [] });
 
-export const surface = z.readonly(
-  z.object({
-    friction: z
+export const surface = z.strictObject({
+  friction: setting(
+    z
       .number({ error: "Friction must be finite" })
       .check(z.gte(0, "Friction must be nonnegative"))
       .brand<"Friction">(),
-    restitution: z
+  ),
+  restitution: setting(
+    z
       .number({ error: "Restitution must be finite" })
       .check(
         z.gte(0, "Restitution must be nonnegative"),
         z.lte(1, "Restitution must be at most one"),
       )
       .brand<"Restitution">(),
-  }),
-);
-export type Surface = z.output<typeof surface>;
+  ),
+});
+export type Surface = {
+  readonly [P in keyof typeof surface.shape]: Extract<
+    z.output<typeof surface>[P],
+    number
+  >;
+};
 export type ContactProperties = z.input<typeof surface>;
