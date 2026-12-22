@@ -23,8 +23,12 @@ and names, run this from the repository root with the project dependencies insta
 pnpm exec tsx -e 'import { LAUNCH_CATEGORIES as categories } from "./src/proc/launcher.ts"; console.log(categories.length, categories.join(", "))'
 ```
 
-The git spawn budget suite counts git invocations for a repository read on a
-cache miss.
+The macOS build uses [libgit2 1.9.7](https://github.com/libgit2/libgit2/tree/v1.9.7)
+on the native work queue. The [build](../process-native/libgit2.sh) checks
+the archive digest and links the library statically. The module includes
+the [libgit2 license](https://github.com/libgit2/libgit2/blob/v1.9.7/COPYING).
+The portable reader uses the Git CLI. The spawn budget suite counts
+its invocations per cache miss.
 [Git spawn budget tests](../test/integration/git-spawn-budget.test.ts)
 
 ## What a startup count includes
@@ -37,8 +41,11 @@ procfs. Both produce the same UTC start token as older leases. A macOS
 source checkout without the built module uses the command probes. Build
 it with `just install-process-reader` or as part of `just build`.
 
-The initial macOS memory sample reads the host's physical footprint
-directly. Later samples still include the renderer and its WebKit processes.
+The macOS reader samples each process's physical footprint with
+`proc_pid_rusage`. It checks WebKit service ownership before and after
+sampling. If macOS cannot provide the extension host, the daemon logs the
+failure and consults the helper’s launchd domain through `launchctl`.
+A checkout without the native module also uses `footprint`.
 The process launcher's independent `awk` guard starts with the first renderer.
 It watches a pipe and can kill orphaned process groups even if a renderer
 is stopped when the daemon dies. That launch precedes metered work.
@@ -83,9 +90,13 @@ of a new server once the latest reply reaches its client or the last
 attempt ends. Subscribed displays can then update without another poll.
 
 A launch that explicitly warms a session can fetch its facts before a
-client connects. Renderer startup, background Git and forge refreshes,
-configured shell commands, file watches and memory checks can still
-start processes. Use request delivery times alongside the counters to
+client connects. The installed Mac reader watches working files, HEAD, index and relevant
+refs. A healthy watch has a five-minute recovery read. The portable reader,
+home-directory checkouts and failed watches keep the 30-second period.
+GitHub lookups use the API with `GH_TOKEN` or `GITHUB_TOKEN`. Otherwise
+the first lookup shares one `gh auth token` call across checkouts and reuses
+the credential until GitHub rejects it. GitLab uses `glab`. Renderer startup
+and configured shell commands can still start processes. Use request delivery times alongside the counters to
 distinguish them.
 
 ## Checking the change

@@ -656,6 +656,11 @@ export function parseStatusV2(stdout: string): CoreStatus {
     if (header) BRANCH_HEADERS.get(header[1]!)?.(read, header[2]!);
     else ENTRY_KINDS.get(line.charAt(0))?.(read.workingTree, line);
   }
+  return coreStatus(read);
+}
+
+// [LAW:one-source-of-truth] The counts have one meaning in both readers.
+export function coreStatus(read: StatusRead): CoreStatus {
   const { staged, unstaged, untracked, conflicts } = read.workingTree;
   const status =
     conflicts > 0
@@ -712,9 +717,10 @@ interface ForgePrShape {
 }
 
 function parseForgePr(
-  { cli, fields, states }: ForgePrShape,
+  shape: ForgePrShape,
   stdout: string,
 ): Outcome<PullRequest> {
+  const { cli } = shape;
   let json: unknown;
   try {
     json = JSON.parse(stdout);
@@ -724,6 +730,13 @@ function parseForgePr(
       "parse",
     );
   }
+  return forgePr(shape, json);
+}
+
+function forgePr(
+  { cli, fields, states }: ForgePrShape,
+  json: unknown,
+): Outcome<PullRequest> {
   if (!isRecord(json)) return failed(`${cli}: JSON is not an object`, "parse");
   const number = json[fields.number];
   const state = json[fields.state];
@@ -750,6 +763,38 @@ const GITHUB_PR: ForgePrShape = {
   fields: { number: "number", state: "state", url: "url", head: "headRefOid" },
   states: GITHUB_PR_STATES,
 };
+
+// [LAW:parse-dont-validate] Only an answered PR list establishes absence.
+// An open PR wins, otherwise the newest. A fork's identically named branch
+// has a different owner and cannot answer for the checked-out repository.
+export function parseGithubResponse(reply: unknown): Outcome<PullRequest> {
+  if (
+    !isRecord(reply) ||
+    reply.errors ||
+    !isRecord(reply.data) ||
+    !isRecord(reply.data.repository)
+  )
+    return failed(
+      "GitHub could not read this repository's pull requests",
+      "read",
+    );
+  const list = reply.data.repository.pullRequests;
+  const invalid = failed(
+    "GitHub returned an invalid pull request list",
+    "parse",
+  );
+  if (!isRecord(list) || !Array.isArray(list.nodes)) return invalid;
+  let latest: Outcome<PullRequest> = ABSENT;
+  for (const row of list.nodes) {
+    if (!isRecord(row) || typeof row.isCrossRepository !== "boolean")
+      return invalid;
+    if (row.isCrossRepository) continue;
+    const pr = forgePr({ ...GITHUB_PR, cli: "GitHub" }, row);
+    if (pr.kind !== "ok" || pr.value.state === "open") return pr;
+    if (latest.kind === "absent") latest = pr;
+  }
+  return latest;
+}
 
 // `glab mr view --output json` → one JSON object (iid / state / web_url / sha).
 // NOTE: verified against glab's documented JSON shape, not runtime-exercised

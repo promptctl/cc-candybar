@@ -5,6 +5,7 @@ import {
   type GitRead,
   type PullRequest,
 } from "../../segments/git";
+import type { FileEvents } from "./file-events.js";
 import { type GitService } from "./git-service";
 import {
   ABSENT,
@@ -76,12 +77,10 @@ export type GitProviderLogger = (
 // `findGitRoot(workingDir)` would cache repo B's data under repo A's key
 // whenever `projectDir` overrides workingDir's repo.
 
-// The period a referenced repo is re-read on. It covers the working-tree edits no
-// watch sees (a saved file moves no `.git` name) and the watch events a
-// filesystem drops (network mounts, some FUSE volumes), which is what the old
-// five-minute mtime walk backstopped; a visit refetches outright where the
-// walk only compared mtimes and could not see a working-tree edit at all.
+// The short period covers a checkout with no working-tree event stream.
+// A healthy stream needs only a backstop for missed events.
 export const GIT_PERIOD_MS = 30_000;
+export const GIT_RECOVERY_MS = 5 * 60_000;
 // How long "which repo is this directory in" is believed. Not a source: an
 // answer about the directory, re-asked by the first read after it expires, so
 // `git init` in a directory the bar has seen is visible within one window.
@@ -100,11 +99,11 @@ const PASS = "pass";
 export const PR_PERIOD: Every = { okMs: 5 * 60_000, failedMs: 45_000 };
 // A key whose lookups keep failing (the forge down, the CLI logged out) is
 // retried at a doubling interval from `failedMs` up to the ok period, so an
-// outage costs one spawn per ok period at most, and the first success
+// outage costs one lookup per ok period at most, and the first success
 // returns the key to its ok period.
 const PR_BACKOFF_CEILING_MS = PR_PERIOD.okMs;
 // How many forge lookups may be out at once across every repo: each is a
-// spawned CLI and a network call, and a daemon referencing many repos would
+// network call, and a daemon referencing many repos would
 // otherwise start one per repo in the same turn.
 const DEFAULT_PR_LOOKUPS = 2;
 // How many of a repo's PR keys keep their latest answer: the branches a user
@@ -141,7 +140,7 @@ interface PrSource extends Readable<PullRequest> {
   readonly period: Period;
   readonly seen: Map<string, PrAnswer>;
   keyed: PrKey;
-  remote: Outcome<string>;
+  target: { branch: string; remote: Outcome<string> };
   // The keys whose lookups are out, which a read of the same key shares.
   readonly inFlight: Set<string>;
 }
@@ -220,48 +219,57 @@ function referenceKey(root: string): string {
   return `git:${root}`;
 }
 
-// `gitDir` must be the *resolved* git directory (the value
-// `GitService.resolveGitDir(repoRoot)` returns). For a normal repo that's
-// `<repoRoot>/.git`; for a worktree it's the worktree-metadata dir nested
-// under the main repo's `.git/worktrees/`. Either way, `HEAD` and `index`
-// live directly inside `gitDir`.
-//
-// They are watched as NAMES in `gitDir`, never as files: git replaces both by
-// renaming a `.lock` file over them, and a watch on the file follows the inode
-// git just unlinked — it fires once and never again (measured, macOS).
-//
-// `commonDir` is the git directory the refs live in (`resolveCommonGitDir`):
-// the gitDir itself for a main checkout, the main repo's for a linked
-// worktree, whose own metadata dir holds no refs at all. The branch refs are
-// watched as a tree, because a branch name's slashes are directories
-// (`refs/heads/fix/thing`) and a watch one level deep never hears a ref move
-// below them. A ref-only move — `reset --soft`, `update-ref`, an amend with
-// nothing staged — rewrites nothing but its ref.
-//
-// The tree is `refs/heads`, not `refs`: on Linux a tree costs one inotify
-// watch per directory and a listing of the tree each period, so its cost is
-// the tree's size. Local branches are tens to hundreds; remote refs and tags
-// are the remote's to grow. Those still reach the bar on the period.
-// [LAW:dataflow-not-control-flow] One shape for both layouts: the stat of
-// each directory names it for the key and decides nothing, and the stat
-// cannot throw. A directory of the tree that cannot be opened is a refusal
-// the registry logs and puts on the handle, and the period is what refreshes
-// a repo whose watch is refused.
-//
-// HEAD and the index are polled, so a git directory deleted and recreated at
-// its path (`worktree remove` then `worktree add` of the same name, `rm -rf`
-// then a re-clone) is a read of them that changes. The refs tree is an OS
-// watch, which binds the inode at its path when it opens (Linux; FSEvents
-// follows paths), so the spec's key names the folder there now and the
-// registry's `follow` rebinds on a new key. Every pass derives the spec again,
-// so a recreated repo is heard within one period, and a layout change at the
-// same path (a clone replaced by a worktree) is the same case.
-// [LAW:one-source-of-truth] The key and `unbound` are the shared derivation's.
-function watchSpec(gitDir: string, commonDir: string): WatchSpec {
+// [LAW:one-source-of-truth] Git replaces HEAD and index by rename, so
+// poll their names. A linked checkout has its own pair but shares refs.
+// Linux pays one watch and listing per directory. Only a native recursive
+// stream can afford the whole worktree and the remote refs.
+function watchSpec(
+  root: string,
+  gitDir: string,
+  commonDir: string,
+  tree: boolean,
+): WatchSpec {
   return specOf({
-    dirs: [{ path: path.join(commonDir, "refs", "heads"), recursive: true }],
-    polled: [path.join(gitDir, "HEAD"), path.join(gitDir, "index")],
+    dirs: tree
+      ? [
+          { path: root, recursive: true },
+          { path: path.join(commonDir, "refs"), recursive: true },
+        ]
+      : [{ path: path.join(commonDir, "refs", "heads"), recursive: true }],
+    polled: [
+      path.join(gitDir, "HEAD"),
+      path.join(gitDir, "index"),
+      path.join(commonDir, "config"),
+      path.join(commonDir, "packed-refs"),
+    ],
   });
+}
+
+// [LAW:dataflow-not-control-flow] Filter the shared refs stream against
+// the latest reading, not the branch that first opened the watch.
+function affectsCheckout(
+  root: string,
+  commonDir: string,
+  read: Reading<GitRead>,
+  at: string,
+): boolean {
+  const refs = path.join(commonDir, "refs");
+  if (at.startsWith(refs + path.sep)) {
+    if (read.kind !== "ok") return true;
+    const name = at.slice(refs.length + 1);
+    const { branch, upstream } = read.value;
+    return (
+      name === "stash" ||
+      name === `heads/${branch}` ||
+      (upstream.kind === "ok" &&
+        (name === `remotes/${upstream.value}` ||
+          name === `heads/${upstream.value}`))
+    );
+  }
+  // The root stream also hears every object, log, lock and other linked
+  // checkout's metadata. The shared and checkout-specific names above
+  // have their own watches.
+  return !at.startsWith(path.join(root, ".git") + path.sep);
 }
 
 // [LAW:one-source-of-truth] The branch one pass read — never the stored one,
@@ -342,7 +350,12 @@ export class GitDataProvider {
   private readonly gitRefreshes: Refreshes<"first" | "period" | "change">;
   private readonly prRefreshes: Refreshes<"first" | "period">;
   private readonly inner: GitService;
-  private readonly periodMs: number;
+  private readonly periodMs?: number;
+  private readonly trees?: {
+    readonly events: FileEvents;
+    readonly home: string;
+  };
+  private readonly unsubscribe?: Release;
   private readonly maxRepos: number;
   private readonly forgeLookups: Limiter;
   private readonly watchers: WatcherRegistry;
@@ -361,6 +374,7 @@ export class GitDataProvider {
       "monotonic" | "after" | "every" | "detach" | "failed"
     >;
     periodMs?: number;
+    trees?: { readonly events: FileEvents; readonly home: string };
     maxRepos?: number;
     // How many forge lookups may be out at once, across every repo.
     maxPrLookups?: number;
@@ -374,7 +388,13 @@ export class GitDataProvider {
   }) {
     this.inner = opts.inner;
     this.clock = opts.clock;
-    this.periodMs = opts.periodMs ?? GIT_PERIOD_MS;
+    this.periodMs = opts.periodMs;
+    this.trees = opts.trees;
+    this.unsubscribe = opts.trees?.events.subscribe((notice) => {
+      if (notice.kind !== "period") {
+        for (const root of this.repos.keys()) this.changed(root);
+      }
+    });
     this.maxRepos = opts.maxRepos ?? DEFAULT_MAX_REPOS;
     this.forgeLookups = new Limiter(opts.maxPrLookups ?? DEFAULT_PR_LOOKUPS);
     this.logger = opts.logger ?? quietLogger;
@@ -541,7 +561,7 @@ export class GitDataProvider {
       seen: new Map(),
       // Its key is the first pass's to set.
       keyed: { kind: "unkeyed" },
-      remote: ABSENT,
+      target: { branch: "", remote: ABSENT },
       reading: unread(),
       inFlight: new Set(),
     };
@@ -566,23 +586,44 @@ export class GitDataProvider {
     return state;
   }
 
-  // [LAW:one-source-of-truth] The one derivation of a repo's watch, for the
-  // state's build and for every pass: the git directories resolved from the
-  // root as they stand now, followed by the registry's one rule. A pass calls
-  // it first, before any await, so the watch follows the repo's paths.
+  // A repository rooted at home or the volume would route every other
+  // checkout's activity through one stream.
+  private watchesTree(root: string) {
+    return (
+      this.trees !== undefined &&
+      root !== this.trees.home &&
+      root !== path.parse(root).root
+    );
+  }
+
+  // [LAW:one-source-of-truth] Rebind before each pass, even after a
+  // checkout is removed and recreated at the same path.
   private followWatch(
     root: string,
     reference: WatchReference | null,
   ): { readonly watch: WatchReference; readonly move: WatchMove } {
     const gitDir = this.inner.resolveGitDir(root);
-    const spec = watchSpec(gitDir, this.inner.resolveCommonGitDir(gitDir));
+    const commonDir = this.inner.resolveCommonGitDir(gitDir);
+    const tree = this.watchesTree(root);
+    const spec = watchSpec(root, gitDir, commonDir, tree);
     // A pass between a worktree's removal and its re-add keeps the watch it
     // references (`follow`), and the period rebinds once the path names a
     // directory again. The build references nothing, and a slot the OS refused is
     // the registry's period to retry.
-    const followed = this.watchers.follow(reference, spec, () =>
-      this.changed(root),
-    );
+    const followed = this.watchers.follow(reference, spec, (event) => {
+      const state = this.repos.get(root);
+      if (!state) return;
+      if (
+        event.kind === "changed" &&
+        !event.paths.some(
+          (at) =>
+            spec.targets.polled.includes(at) ||
+            affectsCheckout(root, commonDir, currentOf(state.value), at),
+        )
+      )
+        return;
+      this.changed(root);
+    });
     // [LAW:nothing-unseen] A rebind is the fact that the directories moved,
     // and which the repo hears now: a change that fires nothing is read
     // against this line, as the config cache's bind line.
@@ -617,7 +658,14 @@ export class GitDataProvider {
     try {
       await this.pass(state);
     } finally {
-      state.period.landed(this.periodMs);
+      const covered =
+        this.watchesTree(state.root) &&
+        this.trees?.events.delivery().kind === "delivering" &&
+        !state.watch.handle.deaf.length &&
+        currentOf(state.value).kind === "ok";
+      state.period.landed(
+        this.periodMs ?? (covered ? GIT_RECOVERY_MS : GIT_PERIOD_MS),
+      );
     }
   }
 
@@ -690,10 +738,12 @@ export class GitDataProvider {
     state.asked.clear();
     const followed = this.followWatch(state.root, state.watch);
     state.watch = followed.watch;
-    const [outcome, remote] = await Promise.all([
-      this.inner.getGitInfo(state.root).catch(threw("git fetch")),
-      this.remoteOf(state),
-    ]);
+    const { outcome, remote } = await this.inner
+      .readCheckout(state.root)
+      .catch((error) => ({
+        outcome: threw("git fetch")(error),
+        remote: ABSENT,
+      }));
     // Dropped or closed while the read was out: nothing of it is stored, and
     // [LAW:nothing-unseen] the read is its own abandoned event.
     if (this.repos.get(state.root) !== state)
@@ -725,12 +775,6 @@ export class GitDataProvider {
     );
   }
 
-  // [LAW:no-silent-failure] A `failed` remote read (git couldn't run) is the
-  // PR's failure; only `absent` (no remote configured) means "no forge PR".
-  private remoteOf(state: RepoState): Promise<Outcome<string>> {
-    return this.inner.getRepoRemoteUrl(state.root).catch(threw("git remote"));
-  }
-
   // [LAW:one-source-of-truth] The PR's key is every input its value depends on
   // — the branch and the remote — so a branch switch or a re-pointed origin is
   // a new key: its reading is pending until the new lookup lands, and an old
@@ -751,7 +795,7 @@ export class GitDataProvider {
       remote.kind === "ok" ? remote.value : null,
     ]);
     if (currentKey(pr.keyed) === key) return "kept";
-    pr.remote = remote;
+    pr.target = { branch, remote };
     const known = pr.seen.get(key);
     if (known !== undefined) {
       pr.seen.delete(key);
@@ -786,7 +830,9 @@ export class GitDataProvider {
     // [LAW:one-source-of-truth] A lookup in flight is its starter's to
     // report: one that shares it hands back nothing to report twice.
     if (pr.inFlight.has(key)) return undefined;
-    const remote = pr.remote;
+    // A queued lookup must keep the key's branch even if the user checks
+    // out another one before it obtains a network slot.
+    const { branch, remote } = pr.target;
     // The lookup's own time: taken when it gets its slot, since the logged
     // duration is the forge's, not the wait behind other repos' lookups.
     let startedAt = this.clock.monotonic();
@@ -795,7 +841,11 @@ export class GitDataProvider {
         ? this.forgeLookups
             .run(() => {
               startedAt = this.clock.monotonic();
-              return this.inner.resolvePullRequest(state.root, remote.value);
+              return this.inner.resolvePullRequest(
+                state.root,
+                remote.value,
+                branch,
+              );
             })
             .catch(threw("PR lookup"))
         : Promise.resolve(remote);
@@ -804,7 +854,7 @@ export class GitDataProvider {
       const took = elapsedMs(this.clock, startedAt);
       if (this.repos.get(state.root) !== state)
         return this.prRefreshes.abandoned(
-          `${state.root} key=${logfmtValue(key)}`,
+          `${state.root} branch=${logfmtValue(branch)}`,
           by,
           took,
         );
@@ -829,7 +879,7 @@ export class GitDataProvider {
       // [LAW:no-ambient-temporal-coupling] Recorded after the answer is kept
       // and the period lands, so a throw in the record costs neither.
       this.prRefreshes.recorded(
-        `${state.root} key=${logfmtValue(key)}`,
+        `${state.root} branch=${logfmtValue(branch)}`,
         by,
         outcome,
         took,
@@ -868,6 +918,7 @@ export class GitDataProvider {
     // cancelled) but find their state gone and store nothing; no queued pass is
     // honoured after this (drop clears each loop).
     this.closed = true;
+    this.unsubscribe?.();
     for (const state of this.repos.values()) this.drop(state);
     this.repos.clear();
     this.resolutions.clear();

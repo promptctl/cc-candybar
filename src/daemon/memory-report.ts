@@ -14,6 +14,8 @@
 // (design-docs/peer-exploration/3-mechanisms/jemalloc-rss-accounting.md).
 
 import fs from "node:fs";
+import type { Kernel } from "../proc/kernel.js";
+import type { DaemonLogger } from "../utils/logger.js";
 import type { RendererEngine } from "../config/lanes.js";
 
 import {
@@ -124,8 +126,8 @@ export interface ReadProcess {
 }
 
 // Reads each process's charge.
-// [LAW:no-ambient-temporal-coupling] On macOS, footprint's measure of all of
-// them at one moment, by one call. A charge read off an RSS (Linux's, or a
+// [LAW:no-ambient-temporal-coupling] On macOS, one sample of all physical
+// charges between the WebKit membership checks. A charge read off an RSS (Linux's, or a
 // stand-in) is as old as its process's own last read of itself (OwnUsage): a
 // renderer's is its latest ping's.
 export type ChargeProbe = (
@@ -142,7 +144,9 @@ export type Charges = (process: ReadProcess) => MemoryCharge;
 export function chargeProbe(
   launcher: Launcher,
   platform: NodeJS.Platform,
-  footprint?: () => number,
+  footprint?: Kernel["footprint"],
+  services?: Kernel["services"],
+  log?: DaemonLogger,
 ): ChargeProbe {
   if (platform !== "darwin")
     return async () =>
@@ -150,17 +154,31 @@ export function chargeProbe(
         usage.kind === "read"
           ? { kind: "charged", measure: "rss", bytes: usage.sizes.rss }
           : { kind: "unread", unread: usage.why };
-  const grouped = webkitFootprint(
-    footprintCharge((args) =>
-      launcher.launch({
-        ...OWNER_CONTEXT,
-        bin: FOOTPRINT,
-        args,
-        timeoutMs: PROBE_TIMEOUT_MS,
-        category: "limits.charge",
-      }),
-    ),
+  // [LAW:one-source-of-truth] The group fold, including both ownership
+  // checks, is the same whichever adapter supplied the process facts.
+  return webkitFootprint(
+    footprint
+      ? nativeCharge(footprint)
+      : footprintCharge((args) =>
+          launcher.launch({
+            ...OWNER_CONTEXT,
+            bin: FOOTPRINT,
+            args,
+            timeoutMs: PROBE_TIMEOUT_MS,
+            category: "limits.charge",
+          }),
+        ),
     async (pid) => {
+      if (services) {
+        try {
+          return webkitServices(Object.entries(await services(pid)));
+        } catch (error) {
+          log?.(
+            "warn",
+            `WebKit ownership for ${pid} unavailable, using launchctl: ${String(error)}`,
+          );
+        }
+      }
       const result = await launcher.launch({
         ...OWNER_CONTEXT,
         bin: "/bin/launchctl",
@@ -175,37 +193,52 @@ export function chargeProbe(
       return domainServices(result.stdout);
     },
   );
-  // The immediate sample precedes renderer startup. Once any other
-  // process is present, measure the whole group together as before.
+}
+
+function nativeCharge(read: (pid: number) => number): ChargeProbe {
   return async (processes) => {
-    if (
-      !footprint ||
-      processes.length !== 1 ||
-      processes[0]!.pid !== process.pid
-    )
-      return grouped(processes);
-    try {
-      const bytes = footprint();
-      return () => ({ kind: "charged", measure: "phys_footprint", bytes });
-    } catch (error) {
-      const unread = String(error);
-      return ({ usage }) =>
-        usage.kind === "read"
-          ? { kind: "stand-in", rss: usage.sizes.rss, unread }
-          : { kind: "unread", unread: unread + ", and " + usage.why };
+    const measured = new Map<number, MemoryCharge>();
+    for (const { pid, usage } of processes) {
+      try {
+        measured.set(pid, {
+          kind: "charged",
+          measure: "phys_footprint",
+          bytes: read(pid),
+        });
+      } catch (error) {
+        measured.set(pid, standIn(usage, String(error)));
+      }
     }
+    return ({ pid }) => measured.get(pid)!;
   };
+}
+
+function standIn(usage: OwnUsage, unread: string): MemoryCharge {
+  return usage.kind === "read"
+    ? { kind: "stand-in", rss: usage.sizes.rss, unread }
+    : { kind: "unread", unread: `${unread}, and ${usage.why}` };
 }
 
 // launchd is the parent of WebKit XPC processes. Its domain for this exact
 // owner identifies the active instances. Environment data stays in this reader.
 export function domainServices(domain: string): ReadonlyMap<string, number> {
   const table = /^\s*services = \{\n([\s\S]*?)^\s*\}/m.exec(domain)?.[1] ?? "";
-  const instances = new Map<string, number>();
-  for (const match of table.matchAll(
-    /^\s*([1-9]\d*)\s+\S+\s+(com\.apple\.WebKit\.(?:WebContent(?:\.[a-zA-Z]+)?|GPU|Networking)\.[a-fA-F0-9-]+)\s*$/gm,
-  ))
-    instances.set(match[2]!, Number(match[1]));
+  return webkitServices(
+    Array.from(
+      table.matchAll(/^\s*([1-9]\d*)\s+\S+\s+(\S+)\s*$/gm),
+      (match) => [match[2]!, Number(match[1]!)] as const,
+    ),
+  );
+}
+
+function webkitServices(entries: ReadonlyArray<readonly [string, number]>) {
+  const instances = new Map(
+    entries.filter(([name]) =>
+      /^com\.apple\.WebKit\.(?:WebContent(?:\.[a-zA-Z]+)?|GPU|Networking)\.[a-fA-F0-9-]+$/.test(
+        name,
+      ),
+    ),
+  );
   if (
     ![...instances.keys()].some((key) =>
       key.startsWith("com.apple.WebKit.WebContent."),
@@ -312,9 +345,7 @@ export function footprintCharge(
         : `footprint ${failureText(result)}`;
       return bytes !== undefined
         ? { kind: "charged", measure: "phys_footprint", bytes }
-        : usage.kind === "read"
-          ? { kind: "stand-in", rss: usage.sizes.rss, unread }
-          : { kind: "unread", unread: `${unread}, and ${usage.why}` };
+        : standIn(usage, unread);
     };
   };
 }

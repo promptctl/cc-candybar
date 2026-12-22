@@ -1,7 +1,7 @@
-// The daemon's git reads: the spawns that answer a repository's status, its
-// commit times and its remotes, each memoized on the fact that dates it. The
-// shapes they answer in, and the status parse, are shared (src/segments/git.ts).
-
+// The daemon reads one checkout per pass. The portable Git adapter memoizes
+// commit dates and remotes on the facts that date them.
+import { nativeStatus, type ReadCheckout } from "./native-checkout.js";
+import type { GithubLookup } from "./github.js";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -35,6 +35,7 @@ import {
   classifyForgePr,
   type CoreStatus,
   parseStatusV2,
+  parseRemotes,
   parseGithubPr,
   parseGitlabMr,
 } from "../../segments/git";
@@ -42,7 +43,7 @@ import {
 // How long one git read may take.
 export const GIT_BOUND = span(2000);
 // How long one forge CLI query may take.
-const FORGE_BOUND = span(5000);
+export const FORGE_BOUND = span(5000);
 
 // [LAW:dataflow-not-control-flow] Lift a pure, nullable derivation onto the
 // Outcome it derives from, in one total fold: a read that failed stays failed
@@ -109,10 +110,49 @@ function configIdentity(configPath: string): ConfigIdentity | null {
   }
 }
 
+export interface RepositoryReads {
+  readonly checkout?: ReadCheckout;
+  readonly github?: GithubLookup;
+}
+
 export class GitService {
   // [LAW:locality-or-seam] Who a read's program belongs to: the daemon's, so its
   // close refuses the next read of a pass under way.
-  constructor(private readonly launcher: Launcher) {}
+  constructor(
+    private readonly launcher: Launcher,
+    private readonly reads: RepositoryReads = {},
+  ) {}
+
+  // [LAW:one-source-of-truth] Read the PR target beside the Git value. The
+  // browser URL in the payload can identify a different mirror.
+  async readCheckout(
+    root: string,
+  ): Promise<{ outcome: Outcome<GitRead>; remote: Outcome<string> }> {
+    if (!this.reads.checkout) {
+      const [outcome, remote] = await Promise.all([
+        this.getGitInfo(root),
+        this.getRepoRemoteUrl(root).catch((error) =>
+          failed(`git remote threw: ${String(error)}`, "read"),
+        ),
+      ]);
+      return { outcome, remote };
+    }
+    const found = this.resolveEffectiveGitDir(root);
+    if (found.kind !== "ok") return { outcome: found, remote: found };
+    const result = await this.reads.checkout(found.value);
+    if (result.kind !== "ok") return { outcome: result, remote: result };
+    const read = result.value;
+    const remotes = ok(parseRemotes(read.remoteConfig));
+    return {
+      outcome: this.details(
+        found.value,
+        nativeStatus(read),
+        read.committedAt === undefined ? ABSENT : ok(read.committedAt),
+        remotes,
+      ),
+      remote: derived(remotes, forgeRemoteUrl),
+    };
+  }
 
   // [LAW:types-are-the-program] args is a string[] so the boundary type
   // forbids the only-space-free-arguments contract the prior whitespace-split
@@ -252,14 +292,23 @@ export class GitService {
     // fails both alike, by construction.
     const remotes = await this.getRemotesAsync(gitDir);
 
+    return this.details(gitDir, core.value, committedAt, remotes);
+  }
+
+  private details(
+    gitDir: string,
+    core: CoreStatus,
+    committedAt: Outcome<number>,
+    remotes: Outcome<GitRemote[]>,
+  ): Outcome<GitRead> {
     return ok({
-      branch: core.value.branch,
-      status: core.value.status,
-      aheadBehind: core.value.aheadBehind,
-      head: core.value.oid,
+      branch: core.branch,
+      status: core.status,
+      aheadBehind: core.aheadBehind,
+      head: core.oid,
       // sha, upstream, and the worktree counts all rode in on the core call —
       // attaching them here is a memory read, not another spawn.
-      workingTree: core.value.workingTree,
+      workingTree: core.workingTree,
       // [LAW:locality-or-seam] The 7-char truncation is a DISPLAY policy, so it
       // lives with the display field rather than in the parser: `CoreStatus`
       // keeps the one fact git reported. `git rev-parse --short` auto-lengthens
@@ -268,8 +317,8 @@ export class GitService {
       // this value is display-only. The full oid is what keys the
       // commit-timestamp cache, so ambiguity here stays cosmetic instead of
       // becoming a wrong lookup.
-      sha: derived(core.value.oid, (o) => o.slice(0, 7)),
-      upstream: core.value.upstream,
+      sha: derived(core.oid, (o) => o.slice(0, 7)),
+      upstream: core.upstream,
       committedAt,
       stashCount: this.getStashCount(gitDir),
       repoName: derived(remotes, (r) => this.repoNameFrom(r, gitDir)),
@@ -639,9 +688,12 @@ export class GitService {
   async resolvePullRequest(
     workingDir: string,
     remoteUrl: string,
+    branch?: string,
   ): Promise<Outcome<PullRequest>> {
     const forge = detectForge(remoteUrl);
     if (forge === "github") {
+      if (this.reads.github && branch !== undefined)
+        return this.reads.github(remoteUrl, branch);
       return classifyForgePr(
         "gh pr view",
         await this.execForgeAsync(

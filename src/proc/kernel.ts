@@ -14,15 +14,35 @@ export interface TerminalProcess {
   readonly foreground: number;
 }
 
+// [LAW:effects-at-boundaries] Facts from one libgit2 read. A configured
+// upstream may remain after its tracking ref has been removed.
+export interface Checkout {
+  readonly branch: string;
+  readonly oid?: string;
+  readonly committedAt?: number;
+  readonly upstream?: string;
+  readonly ahead?: number;
+  readonly behind?: number;
+  readonly staged: number;
+  readonly unstaged: number;
+  readonly untracked: number;
+  readonly conflicts: number;
+  readonly remoteConfig: string;
+}
+
 interface DarwinReader {
   info(pid: number): ProcessInfo;
-  footprint(): number;
+  footprint(pid: number): number;
+  checkout(root: string): Promise<Checkout>;
+  services(pid: number): Promise<Record<string, number>>;
   terminal(device: number, capacity: number): readonly TerminalProcess[];
 }
 
 export interface Kernel {
   info(pid: number): ProcessInfo | Promise<ProcessInfo>;
-  readonly footprint?: () => number;
+  readonly footprint?: DarwinReader["footprint"];
+  readonly services?: DarwinReader["services"];
+  readonly checkout?: DarwinReader["checkout"];
   readonly terminals?: (
     ttys: ReadonlySet<string>,
   ) => Promise<Map<string, Map<number, TerminalProcess>>>;
@@ -160,7 +180,9 @@ export function kernelFor(bundle: string): Kernel | undefined {
   };
   return {
     info: (pid) => load().info(pid),
-    footprint: () => load().footprint(),
+    footprint: (pid) => load().footprint(pid),
+    services: (pid) => load().services(pid),
+    checkout: (root) => load().checkout(root),
     terminal(tty, capacity) {
       const device = statSync(tty);
       if (!device.isCharacterDevice()) throw new Error("Not a terminal device");

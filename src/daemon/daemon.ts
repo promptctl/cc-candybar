@@ -14,6 +14,7 @@ import { Runs } from "./runs.js";
 import { openAgentWindow } from "./agent-window.js";
 import { locations, type DaemonPaths } from "./paths";
 import type { Host } from "../host";
+import type { RepositoryReads } from "./cache/git-service.js";
 import { DaemonLog } from "./log";
 import type { Inbound } from "./foundations/protocol";
 import type { ByteCount } from "./foundations/memory-limit.js";
@@ -221,6 +222,11 @@ export interface DaemonAdapters {
     log: DaemonLogger,
   ) => ListedSessionFileStorage<DurableContext>;
   readonly claudeInput: (launcher: ContextualLauncher) => ClaudeInputEdge;
+  readonly repositoryReads?: (
+    launcher: Launcher,
+    host: Host,
+    closing: AbortSignal,
+  ) => RepositoryReads;
   readonly nativeWindowSupported: boolean;
   readonly barPaneEdge: (launcher: Launcher, tmux: TmuxReads) => BarPaneEdge;
   readonly tmuxObserver: (
@@ -768,6 +774,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const transcriptParser = inputs.transcriptParser({ log });
   const tmux = inputs.tmuxObserver(launcher, log);
   const payloadProviders = createPayloadProviders({
+    repositoryReads: inputs.repositoryReads?.(
+      launcher,
+      host,
+      cancelWork.signal,
+    ),
     tmux,
     timeZone: inputs.region.timeZone,
     launcher,

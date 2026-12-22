@@ -470,7 +470,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.MAC_APPS }}
-          key: mac-apps-${{ env.RUNNER }}-${{ hashFiles('url-handler/**', 'bar-window-native/**', 'process-native/**', '.github/actions/mac-apps/**') }}
+          key: mac-apps-${{ env.RUNNER }}-${{ hashFiles('url-handler/**', 'bar-window-native/**', 'process-native/**', 'scripts/check-process-reader.cjs', '.github/actions/mac-apps/**') }}
           lookup-only: true
 
   # The URL handler app (url-handler/): a resident macOS agent that forwards a

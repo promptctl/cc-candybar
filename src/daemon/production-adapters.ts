@@ -27,6 +27,9 @@ import type { DaemonLog } from "./log";
 import type { DaemonPaths } from "./paths";
 import { checkoutFiles } from "../utils/git-root.js";
 import { writeConfigFile } from "./file-rewrites.js";
+import { GIT_BOUND, FORGE_BOUND } from "./cache/git-service.js";
+import { nativeCheckout } from "./cache/native-checkout.js";
+import { githubLookup } from "./cache/github.js";
 import { fetchPricing } from "./cache/pricing-fetch";
 
 // [LAW:effects-at-boundaries] Every real adapter, over the paths and the log it
@@ -70,10 +73,26 @@ export function productionAdapters(
     barPaneEdge: productionBarPaneEdge,
     tmuxObserver: productionTmuxServerObserver,
     tmuxSourceEdges: (launcher) => createTmuxSourceEdges(launcher, kernel),
+    repositoryReads: (launcher, host, closing) => ({
+      checkout:
+        kernel?.checkout &&
+        nativeCheckout(kernel.checkout, machine, GIT_BOUND, closing),
+      github:
+        kernel &&
+        githubLookup({
+          launcher,
+          env: host.env,
+          clock: machine,
+          closing,
+          bound: FORGE_BOUND,
+          request: fetch,
+        }),
+    }),
     nativeWindowSupported: process.platform === "darwin",
     limits: ({ startedAtMs, exit, launcher, log }) =>
       realLimitsDeps(startedAtMs, exit, {
         footprint: kernel?.footprint,
+        services: kernel?.services,
         launcher,
         log,
         clock: machine,

@@ -14,7 +14,7 @@ import { GitDataProvider } from "./cache/git";
 import { SessionUsageStore } from "./cache/session-usage-store";
 import type { Prices } from "./cache/pricing";
 import type { WatcherRegistry } from "./cache/watchers";
-import { GitService } from "./cache/git-service";
+import { GitService, type RepositoryReads } from "./cache/git-service";
 import type { Host } from "../host";
 import type { Timekeeper } from "../time";
 import type { Launcher } from "../proc/launcher";
@@ -43,6 +43,7 @@ import type { TranscriptParser } from "../utils/transcript-parser.js";
 export function createPayloadProviders(opts: {
   readonly tmux: Pick<TmuxReads, "name" | "retain">;
   readonly launcher: Launcher;
+  readonly repositoryReads?: RepositoryReads;
   // The machine the providers read: where transcripts and settings live.
   readonly host: Host;
   readonly timeZone: string;
@@ -95,7 +96,11 @@ export function createPayloadProviders(opts: {
       reads: MACHINE_HOST_READS,
     }),
     gitProvider: new GitDataProvider({
-      inner: new GitService(launcher),
+      inner: new GitService(launcher, opts.repositoryReads),
+      trees: opts.repositoryReads?.checkout && {
+        events: opts.fileEvents,
+        home: opts.host.home,
+      },
       watchers: opts.watchers,
       clock,
       logger,
