@@ -4,15 +4,22 @@
     {
       "version": "pr-1238",
       "ref": "refs/pull/1238/merge",
-      "sha": "9b746a6a34cea14a5cd3896a61bd2308dbbc0c0e",
-      "timestamp": "2026-12-22T09:32:29.134Z",
+      "sha": "87f1a86a7f490eb7833f69f5e8c93b711adeb9ab",
+      "timestamp": "2026-12-22T09:40:17.068Z",
       "commits": [
         {
-          "sha": "9b746a6a34cea14a5cd3896a61bd2308dbbc0c0e",
+          "sha": "87f1a86a7f490eb7833f69f5e8c93b711adeb9ab",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T02:31:00-07:00",
-          "message": "Merge cd4a4077db19be064e74c6474073d3a77d231206 into d73ce4dc42e92765ef7e1237f622c69449d065cc\n"
+          "timestamp": "2026-12-22T09:38:23Z",
+          "message": "Merge 0af985d5bc92af7411232f51a8d064134c168ff7 into d73ce4dc42e92765ef7e1237f622c69449d065cc\n"
+        },
+        {
+          "sha": "0af985d5bc92af7411232f51a8d064134c168ff7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T02:38:11-07:00",
+          "message": "fix(daemon): bound edit bursts and preserve Git and PR identity across changes\n"
         },
         {
           "sha": "cd4a4077db19be064e74c6474073d3a77d231206",
