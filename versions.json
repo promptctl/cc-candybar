@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "82fff607ba5e0a67226120e0216a097b39bc9b45",
+      "timestamp": "2026-12-22T23:01:26.516Z",
+      "commits": [
+        {
+          "sha": "82fff607ba5e0a67226120e0216a097b39bc9b45",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T15:59:29-07:00",
+          "message": "feat(motion): undo a collision without losing later inputs (#1254)\n\n* feat(motion): undo a collision without losing later inputs\n\n* fix(motion): replay pushes that an undone pin had blocked"
+        }
+      ]
+    },
+    {
       "version": "pr-1255",
       "ref": "refs/pull/1255/merge",
       "sha": "31f2945fa48581f6d6eb003ec5488ddef59e699a",
@@ -27,50 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T15:45:01-07:00",
           "message": "fix(daemon): keep other polls moving while a checkout read waits\n\nResolve display and Git paths asynchronously before publishing session state. Keep discovery synchronous and fresh, and include elapsed and calling-thread CPU measurements in missed-poll diagnostics. Exercise both paths while an unrelated poll and a newer directory change complete.\n\nRefs candybar-daemon-health-ajx0.jy9\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1254",
-      "ref": "refs/pull/1254/merge",
-      "sha": "9e8b8328536b970b59034cda9ac70dc3d896b913",
-      "timestamp": "2026-12-22T22:55:51.864Z",
-      "commits": [
-        {
-          "sha": "9e8b8328536b970b59034cda9ac70dc3d896b913",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T22:53:37Z",
-          "message": "Merge 6b1f5ff6103b765e0ddbbef972ec5ad75be0a0c2 into a231735c162ae1ee38582f04e60bff7dd968b433\n"
-        },
-        {
-          "sha": "6b1f5ff6103b765e0ddbbef972ec5ad75be0a0c2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T15:53:26-07:00",
-          "message": "fix(motion): replay pushes that an undone pin had blocked\n"
-        },
-        {
-          "sha": "8c247b429a56c373ff546a4efbf9f82359294dec",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T15:34:50-07:00",
-          "message": "feat(motion): undo a collision without losing later inputs\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "a231735c162ae1ee38582f04e60bff7dd968b433",
-      "timestamp": "2026-12-22T22:26:51.193Z",
-      "commits": [
-        {
-          "sha": "a231735c162ae1ee38582f04e60bff7dd968b433",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T15:24:54-07:00",
-          "message": "docs(motion): propose atomic edits and selective Undo for a moving control (#1253)\n\n* docs(motion): propose atomic edits, selective Undo and independent checkpoints\n\n* docs(motion): keep edits alive on the Undo stack and identify dependent inputs"
         }
       ]
     },
