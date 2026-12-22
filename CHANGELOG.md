@@ -1,3 +1,9 @@
+## [1.327.0](https://github.com/promptctl/cc-candybar/compare/v1.326.0...v1.327.0) (2026-12-22)
+
+### Features
+
+* **motion:** undo a collision without losing later inputs ([#1254](https://github.com/promptctl/cc-candybar/issues/1254)) ([82fff60](https://github.com/promptctl/cc-candybar/commit/82fff607ba5e0a67226120e0216a097b39bc9b45))
+
 ## [1.326.0](https://github.com/promptctl/cc-candybar/compare/v1.325.0...v1.326.0) (2026-12-22)
 
 ### Features
