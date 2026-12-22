@@ -29,9 +29,7 @@ env:
 jobs:
   # [LAW:single-enforcer] The checks a commit must pass run as parallel jobs,
   # and `Test` below is the one gate over all of them: the ruleset requires it,
-  # and the release jobs wait on it. The run is held to 5 minutes, so the jobs
-  # before the gate finish within 4, a chain of them included, and the gate
-  # within 1.
+  # and the release jobs wait on it. Each job has its own time limit.
 
   checks:
     name: Static checks
@@ -456,7 +454,9 @@ jobs:
       # commit, and it builds and checks the apps again. Its weekly updates
       # cannot be seen from here, so a build that passed on a line stands for
       # it.
-      RUNNER: macos-26
+      # The hosted arm64 pool has dropped queued builds after 15 minutes.
+      # The Intel image ships the same Xcode and builds both architectures.
+      RUNNER: macos-26-intel
     outputs:
       runner: ${{ env.RUNNER }}
       key: ${{ steps.lookup.outputs.cache-primary-key }}
@@ -485,8 +485,8 @@ jobs:
     # saved.
     if: needs.mac-apps-key.outputs.found != 'true'
     runs-on: ${{ needs.mac-apps-key.outputs.runner }}
-    # Within the 4 the gate's chain allows after the lookup's 1.
-    timeout-minutes: 3
+    # A cold native rebuild reached three minutes before attestation.
+    timeout-minutes: 5
     # The attestation of this build: its signing identity, and where it is
     # kept. npm trusted publishing accepts this identity from any job of this
     # workflow, since the trusted publisher names no environment, so this job
