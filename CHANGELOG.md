@@ -1,3 +1,9 @@
+## [1.314.0](https://github.com/promptctl/cc-candybar/compare/v1.313.1...v1.314.0) (2026-12-22)
+
+### Features
+
+* **motion:** light live controls and moving water together in Three.js ([#1226](https://github.com/promptctl/cc-candybar/issues/1226)) ([ea39ab9](https://github.com/promptctl/cc-candybar/commit/ea39ab951f9908a83981c4eb6fff18c97fe635e2))
+
 ## [1.313.1](https://github.com/promptctl/cc-candybar/compare/v1.313.0...v1.313.1) (2026-12-21)
 
 ### Performance Improvements
