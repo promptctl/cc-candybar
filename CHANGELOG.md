@@ -1,3 +1,9 @@
+## [1.326.0](https://github.com/promptctl/cc-candybar/compare/v1.325.0...v1.326.0) (2026-12-22)
+
+### Features
+
+* **site:** let Qwen investigate, edit and verify Afterglow in one turn ([#1252](https://github.com/promptctl/cc-candybar/issues/1252)) ([714fdd1](https://github.com/promptctl/cc-candybar/commit/714fdd19ab7419b31315d5e0b833a59928e6922e))
+
 ## [1.325.0](https://github.com/promptctl/cc-candybar/compare/v1.324.0...v1.325.0) (2026-12-22)
 
 ### Features
