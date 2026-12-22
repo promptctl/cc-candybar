@@ -14,6 +14,7 @@ import { failedWith, framedResponse } from "./foundations/render-answers.js";
 import { encodeHttpResponse } from "./foundations/http-request.js";
 import {
   answerStatusline,
+  located,
   NOTHING_TO_SETTLE,
   type StatuslineAnswer,
 } from "./statusline-answer.js";
@@ -608,6 +609,7 @@ const replyToRender = async (
   const started = new Date(clock.now());
   const at = instantOf(started);
   const t0 = clock.monotonic();
+  const initialCpu = parts.threadCpuMs();
   const arrival = { epochMs: started.getTime(), monoMs: t0 };
   const queuedMs = spanMs(accepted.at, t0);
   // [LAW:nothing-unseen] A render request's event, judged here on every exit
@@ -716,6 +718,32 @@ const replyToRender = async (
     let answered: StatuslineAnswer | undefined;
     try {
       if (!checked.ok) return renderRecord(refusedRender(checked.problems));
+      const clientEndsAt = clientEndsOf(checked.req.deadline, arrival);
+      const trace = new PollTrace(
+        clock,
+        (name) => memoryPanelOf(parts.rendererProcess(name), parts.limits),
+        {
+          id: order,
+          session: checked.req.sighting.sessionId,
+          arrival: arrival.epochMs,
+          deadline: checked.req.deadline,
+        },
+        clientEndsAt,
+        parts.threadCpuMs,
+        t0,
+        initialCpu,
+        accepted.lost,
+      );
+      poll = trace;
+      trace.prepared("checkpoint");
+      // [LAW:no-ambient-temporal-coupling] A filesystem wait must precede
+      // admission. Once a poll publishes its request, its environment and
+      // checkout reach the collector together, in socket acceptance order.
+      const prepared = located(
+        checked.req,
+        await parts.prepareCheckout(checked.req),
+      );
+      trace.prepared("checkout");
       // [LAW:single-enforcer] Judged against the launches before the
       // request becomes the session's data: one that joins a launch is
       // held as part of it, and one an ended launch's agent sent too late
@@ -740,29 +768,19 @@ const replyToRender = async (
       // a request and never pushed: its `encoding` says how that answer is
       // spelled, and no feed reads it (src/daemon/frame-feed.ts).
       finishPoll = parts.collector.beginPoll(checked.req, order);
-      const sessionArrival = takeUp(parts, checked, order);
-      const clientEndsAt = clientEndsOf(checked.req.deadline, arrival);
-      const trace = new PollTrace(
-        clock,
-        (name) => memoryPanelOf(parts.rendererProcess(name), parts.limits),
-        {
-          id: order,
-          session: checked.req.sighting.sessionId,
-          arrival: arrival.epochMs,
-          deadline: checked.req.deadline,
-        },
-        clientEndsAt,
-        accepted.lost,
+      const sessionArrival = takeUp(
+        parts,
+        { ...checked, req: prepared.req },
+        order,
       );
-      poll = trace;
+      trace.prepared("admission");
       answered = await answerStatusline(
         renderer,
         parts.publishFrame,
         parts.collector,
         clock,
         parts.closing,
-        parts.checkoutLocation,
-        checked.req,
+        prepared,
         // [LAW:one-source-of-truth] The book's, the newest request's, so a
         // request that arrived behind a newer one runs nothing in its older
         // environment.

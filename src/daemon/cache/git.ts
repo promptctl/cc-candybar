@@ -1,5 +1,10 @@
 import path from "node:path";
 import {
+  readEffectiveGitDir,
+  type CheckoutReads,
+} from "../../utils/git-root.js";
+import { oncePerPath } from "../../utils/once-per-path.js";
+import {
   gitInfoFailures,
   type GitInfo,
   type GitRead,
@@ -208,6 +213,9 @@ interface RepoState {
   refsDuringRead?: Set<string>;
   edits?: { since: Monotonic; cancel: Release };
 }
+
+const resolutionKey = (workingDir: string, projectDir?: string) =>
+  `${workingDir}|${projectDir ?? ""}`;
 
 interface ResolutionCacheEntry {
   readonly known: Outcome<string>;
@@ -423,28 +431,51 @@ export class GitDataProvider {
     };
   }
 
-  // One TTL over ALL THREE outcome kinds [LAW:one-type-per-behavior]: being
-  // that stale about "is this a repo" promises nothing new. The walk is
-  // synchronous fs (`GitService.resolveEffectiveGitDir`), so a declaration
-  // knows its repo in the turn it asks and takes its reference then; the window
-  // bounds the walk to one per directory per window (brandon-git-cache-y2t),
-  // and only a declaration consults it — a draw reads the lane it was handed
-  // and never resolves.
+  // [LAW:one-source-of-truth] Polls prepare the directory before declaring
+  // the session. Other declarations (a launch or a subscription change) can
+  // still establish a fresh answer while the poll is reading.
+  private readonly resolving = new Map<string, Promise<void>>();
+
+  private cached(key: string): Outcome<string> | undefined {
+    const existing = this.resolutions.get(key);
+    if (
+      !existing ||
+      this.clock.monotonic() - existing.computedAt >= RESOLUTION_TTL_MS
+    )
+      return undefined;
+    this.resolutions.delete(key);
+    this.resolutions.set(key, existing);
+    return existing.known;
+  }
+
+  prepare(
+    files: CheckoutReads,
+    workingDir: string,
+    projectDir?: string,
+  ): Promise<void> | undefined {
+    const key = resolutionKey(workingDir, projectDir);
+    if (this.closed || this.cached(key)) return;
+    const pending = this.resolving.get(key);
+    if (pending) return pending;
+    const reading = readEffectiveGitDir(workingDir, projectDir, {
+      stat: oncePerPath(files.stat),
+    })
+      .then((known) => {
+        if (!this.closed && !this.cached(key))
+          this.remember(key, workingDir, known);
+      })
+      .finally(() => this.resolving.delete(key));
+    this.resolving.set(key, reading);
+    return reading;
+  }
+
   private resolution(
     workingDir: string,
     projectDir: string | undefined,
   ): Outcome<string> {
-    const key = `${workingDir}|${projectDir ?? ""}`;
-    const now = this.clock.monotonic();
-
-    const existing = this.resolutions.get(key);
-    if (existing && now - existing.computedAt < RESOLUTION_TTL_MS) {
-      // LRU touch: the cwd being rendered every tick must survive eviction.
-      this.resolutions.delete(key);
-      this.resolutions.set(key, existing);
-      return existing.known;
-    }
-
+    const key = resolutionKey(workingDir, projectDir);
+    const held = this.cached(key);
+    if (held) return held;
     // [LAW:no-silent-failure] A THROW is a bug in the resolver, which returns
     // outcomes by construction: it is answered as the failure it is, logged
     // below and believed for the window like any other.
@@ -454,7 +485,11 @@ export class GitDataProvider {
     } catch (e) {
       known = failed(`resolver threw: ${String(e)}`, "read");
     }
-    this.resolutions.set(key, { known, computedAt: now });
+    return this.remember(key, workingDir, known);
+  }
+
+  private remember(key: string, workingDir: string, known: Outcome<string>) {
+    this.resolutions.set(key, { known, computedAt: this.clock.monotonic() });
     // A failed answer is logged once, by the resolution that made it: it is
     // believed for the window, so a declaration of it never logs it again.
     if (known.kind === "failed") {

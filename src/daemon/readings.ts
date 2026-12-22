@@ -265,7 +265,7 @@ export function settledLanes(
 // [LAW:one-source-of-truth] Where a request says its session runs, as its
 // render resolves its config from (src/daemon/render-checkpoint.ts).
 // [LAW:one-source-of-truth] The repo a request names.
-function gitAt({
+export function gitAt({
   cwd,
   sighting,
 }: LaneKeys): readonly [workingDir: string, projectDir: string | undefined] {

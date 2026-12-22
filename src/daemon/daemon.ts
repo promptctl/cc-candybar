@@ -175,8 +175,9 @@ import { compareStructural, observable, reaction, runInAction } from "mobx";
 import type { DaemonFacts } from "../facts/world-state.js";
 import { fileEventsWarnings } from "./foundations/file-events-warnings.js";
 import { ConfigDiscovery } from "./config-discovery/config-discovery.js";
+import { gitAt } from "./readings.js";
 import { checkoutObservations } from "./checkout-observations.js";
-import type { CheckoutFiles } from "../utils/git-root.js";
+import type { CheckoutReads } from "../utils/git-root.js";
 import {
   RewriteRecovery,
   unrestoredText,
@@ -263,7 +264,8 @@ export interface DaemonAdapters {
   readonly rendererEntryOf?: (reported: string) => string;
   // How the binary watch reads the bundle's mtime.
   readonly stat: BundleStat;
-  readonly checkoutFiles: CheckoutFiles;
+  readonly checkoutFiles: CheckoutReads;
+  readonly threadCpuMs: () => number | null;
   readonly writeConfigFile: WriteConfigFile;
   // The remote price table's body.
   readonly fetchPricing: FetchPricing;
@@ -2036,7 +2038,19 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     launcher,
     log,
     clock,
-    checkoutLocation: checkouts.location,
+    threadCpuMs: inputs.threadCpuMs,
+    // [LAW:one-source-of-truth] The workspace displayed and the directory
+    // used by Git have different selection rules and freshness windows.
+    prepareCheckout: async (req) => {
+      const [location] = await Promise.all([
+        checkouts.location(req.sighting.workspace.currentDir),
+        payloadProviders.gitProvider.prepare(
+          inputs.checkoutFiles,
+          ...gitAt(req),
+        ),
+      ]);
+      return location;
+    },
     bundle: bundle.path,
     sourceDigest: bundle.digest,
     sessionBook,

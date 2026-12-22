@@ -8,7 +8,7 @@ import { keepsHost } from "../helpers/keeps-host";
 
 import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
-import { checkoutLocation } from "../../src/utils/git-root";
+import { locatedOnDisk } from "../helpers/located";
 import { TEST_ENV } from "../helpers/session-environment";
 import {
   daemonFactsOf,
@@ -929,8 +929,7 @@ function statusline(r: Rig, configFile: string) {
       r.collector,
       systemTimekeeper,
       new AbortController().signal,
-      checkoutLocation,
-      checked.req,
+      locatedOnDisk(checked.req),
       TEST_ENVIRONMENT,
       ++id as RequestId,
       { kind: "known" },

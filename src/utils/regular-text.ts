@@ -50,6 +50,16 @@ export function readRegularTextSync(path: string): string {
   return withRegularTextFile(path, (file) => file.text());
 }
 
+export async function readRegularText(path: string): Promise<string> {
+  const handle = await open(path, READ_FLAGS);
+  try {
+    regular(await handle.stat());
+    return await handle.readFile("utf8");
+  } finally {
+    await handle.close();
+  }
+}
+
 // [LAW:effects-at-boundaries] Streaming uses the same opened-file gate.
 // The iterator owns the descriptor through EOF or the reader's early return.
 export async function* readRegularTextLines(

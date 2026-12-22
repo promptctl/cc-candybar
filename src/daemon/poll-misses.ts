@@ -99,6 +99,12 @@ type Snapshot = ReturnType<ReturnType<MailboxHistory["watch"]>>;
 // deadline or peer loss. Only the eventual delivery says whether to write it.
 // A context can change engines before the request enters its draw slot.
 export class PollTrace {
+  private readonly preparation: Array<{
+    stage: string;
+    elapsedMs: number;
+    threadCpuMs: number | null;
+  }> = [];
+
   private readonly waits: Snapshot[] = [];
   private current?: { mailbox: MailboxHistory; read: () => Snapshot };
   private loss?: { at: Monotonic; memory: RendererMemoryPanel | null };
@@ -117,6 +123,9 @@ export class PollTrace {
       deadline: ClientDeadline;
     },
     endsAt: number | null,
+    private readonly threadCpuMs: () => number | null,
+    private since: Monotonic,
+    private cpu: number | null,
     private readonly lost?: AbortSignal,
   ) {
     lost?.addEventListener("abort", this.capture, { once: true });
@@ -128,6 +137,26 @@ export class PollTrace {
             Math.max(0, endsAt - clock.monotonic()),
             this.capture,
           );
+  }
+
+  // [LAW:nothing-unseen] A late timer records when loss was noticed.
+  // Keep the work leading up to dispatch even if it ended after that.
+  prepared(
+    stage: "checkpoint" | "checkout" | "admission" | "collector" | "reuse",
+  ): void {
+    const now = this.clock.monotonic();
+    const cpu = this.threadCpuMs();
+    this.preparation.push({
+      stage,
+      elapsedMs: roundMs(now - this.since, 3),
+      // The thread may have served other sessions across the await.
+      threadCpuMs:
+        stage === "checkout" || cpu === null || this.cpu === null
+          ? null
+          : roundMs(cpu - this.cpu, 3),
+    });
+    this.since = now;
+    this.cpu = cpu;
   }
 
   waiting(mailbox: MailboxHistory): void {
@@ -169,6 +198,7 @@ export class PollTrace {
         ...this.request,
         reason,
         ...this.loss,
+        preparation: this.preparation,
         own: this.own,
         mailboxes: this.waits,
       }),

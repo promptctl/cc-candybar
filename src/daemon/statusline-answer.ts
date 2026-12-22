@@ -103,10 +103,6 @@ function failed(
   };
 }
 
-// Where a directory sits in its repository: the disk's answer for a session
-// on this machine, a fixture's for a faked one.
-export type Locate = (dir: string) => Outcome<CheckoutLocation>;
-
 const NO_REPOSITORY: CheckoutLocation = {
   main: "",
   worktree: "",
@@ -117,11 +113,10 @@ const NO_REPOSITORY: CheckoutLocation = {
 // [LAW:effects-at-boundaries] The request's context as both its turns take
 // it: the checkout its directory is in, read by the host, so the renderer
 // reads no file for it and the two turns read one location.
-function located(
+export function located(
   req: CheckedRenderRequest,
-  locate: Locate,
+  found: Outcome<CheckoutLocation>,
 ): { readonly req: CheckedRenderRequest; readonly error: string | null } {
-  const found = locate(req.sighting.workspace.currentDir);
   const location =
     found.kind === "ok"
       ? found.value
@@ -238,8 +233,7 @@ export async function answerStatusline(
   clock: Pick<Timekeeper, "monotonic">,
   // The daemon's close, which refuses the request's turns.
   closing: AbortSignal,
-  locate: Locate,
-  request: CheckedRenderRequest,
+  prepared: ReturnType<typeof located>,
   environment: SessionEnvironment,
   id: RequestId,
   arrival: Arrival,
@@ -262,10 +256,8 @@ export async function answerStatusline(
   // [LAW:one-source-of-truth] Use the same session request as the book and
   // feeds for both the collector and renderer subscriptions. The waiting
   // client's own deadline, output encoding and printing pane stay its own.
-  const { req, error: checkoutError } = located(
-    recipient.latest ?? request,
-    locate,
-  );
+  const { req: request, error: checkoutError } = prepared;
+  const req = recipient.latest ?? request;
   const session = req.sighting.sessionId;
   // [LAW:single-enforcer] Each present a turn returned is settled once,
   // whichever path ends the request: a renderer is owed one `effect-done`
@@ -316,6 +308,7 @@ export async function answerStatusline(
     // The request references its session from its context to its answer,
     // draw included.
     const release = requestedTurn(collector, req, environment);
+    poll?.prepared("collector");
     let configured: HostTurn;
     // [LAW:types-are-the-program] Every present a turn returned, in its order,
     // is performed or refused: the first statusline frame for this request is
@@ -388,6 +381,7 @@ export async function answerStatusline(
       // still acknowledged only if this client takes the answer.
       if (arrival.kind === "known" && !closing.aborted) {
         const cached = host.reuse(req, collector.documentOf(session), poll);
+        poll?.prepared("reuse");
         if (cached && !abandoned()) {
           noteFacts(facts, { sid: session, renderer: host.name, cached: "Y" });
           return encode(cached, (reason) => {

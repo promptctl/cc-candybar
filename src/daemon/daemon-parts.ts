@@ -25,7 +25,8 @@ import type { PublishFrame } from "./foundations/frame-publication.js";
 import type { RefreshLedger } from "../utils/refresh-ledger";
 import type { DaemonLogger } from "../utils/logger";
 import type { Launcher } from "../proc/launcher";
-import type { Locate } from "./statusline-answer.js";
+import type { CheckoutLocation } from "../utils/git-root.js";
+import type { Outcome } from "../utils/outcome.js";
 
 import type { Continued, SessionContinuity } from "./session-continuity.js";
 import type { ClaudeInstances } from "./claude-instances.js";
@@ -57,7 +58,10 @@ export interface DaemonParts {
   // The user's home: the default Claude Code directory is under it.
   readonly home: string;
   readonly clock: Timekeeper;
-  readonly checkoutLocation: Locate;
+  readonly threadCpuMs: () => number | null;
+  readonly prepareCheckout: (
+    req: CheckedRenderRequest,
+  ) => Promise<Outcome<CheckoutLocation>>;
   readonly launcher: Launcher;
   readonly log: DaemonLogger;
   readonly pollMiss: (record: string) => void;
