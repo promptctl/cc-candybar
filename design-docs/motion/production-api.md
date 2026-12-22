@@ -93,6 +93,116 @@ Inserting or reordering moves targets. Resizing updates fitted coverage and targ
 
 **Failure.** Invalid synchronous commands, duplicate claims, foreign resources, expired reads and work after disposal throw `MotionError` before mutation. Device creation either succeeds or throws the same error. The device's required reporter receives asynchronous faults and traces skipped commands, stale revisions, interrupted runs and superseded submissions. Each submission names its host revision and sample. Only the latest can commit. Context loss invalidates the device's buffers, withdraws input and exposes `stale` with the last successful observation (null before first paint). Rebuild and repaint on restoration even at rest. Recoverable submission faults follow the same path on retry. A rejected fit or unsupported DOM content reports `failed` and leaves the original control visible until corrected.
 
+## Undo a collision
+
+**P05c proposal for discussion.** Build is pinned beside Tests. Release Build with a push. It hits Tests. Later, the operator moves the stop and the host wraps the row. Undoing the release keeps the new layout.
+
+| Caller intent | Call | Result |
+| --- | --- | --- |
+| Try again from the same instant | `world.restore(before)` | Once the app restores the matching layout, recover the old stop and remaining travel time. |
+| Undo the release now | `history.undo(launch)` | Keep the move and refit. Build stays pinned. Tests never receives the impact. |
+| Put the release back | `history.redo(launch)` | Reinstate the launch at its original time and recompute through the present. |
+
+### One edit, one receipt
+
+```ts
+type RowKey = "build" | "tests" | "stop"
+
+function releaseRow(world: World<RowKey>, speed: Reading<number>) {
+  const surface = { friction: 0.3, restitution: 0.1 }
+  world.use(solid("build", surface), solid("tests", surface), solid("stop", surface),
+    follow("tests"), hold("stop", { speed }))
+  const drive = world.use(hold("build"))
+  const history = world.record({ seconds: 30 })
+
+  function launch() {
+    return world.commit(
+      replace(drive, free("build")),
+      strike("build", point(0.5, 0.5), impulse(0.001, 0)),
+    )
+  }
+  return { launch, history, drive }
+}
+```
+
+`use` returns a callable cleanup that also identifies its installation. Replacing the drive leaves the surface alone. Cleanup ends that installation, including its replacement. `select` keeps ownership of its own choices.
+
+`strike` describes the same physical input as `world.impulse`. Nothing happens until commit. Keep using `world.impulse` for a direct push.
+
+`batch` shares a timestamp. Two commits in a batch can succeed independently. **One commit succeeds or fails as a whole.** Independently authored behaviors contribute operation values. Resolve final ownership together, then apply impulses in order at that instant.
+
+```ts
+function failedLaunch(world: World<RowKey>, drive: Installation<RowKey>) {
+  // The stop is pinned, so the last strike fails.
+  world.commit(
+    replace(drive, free("build")),
+    strike("build", point(0.5, 0.5), impulse(0.001, 0)),
+    strike("stop", point(0.5, 0.5), impulse(0.001, 0)),
+  )
+}
+```
+
+The call throws `MotionError`. Even after a partial solver mutation, Build stays pinned and the next step matches an untouched world. No receipt, success notification or partial paint escapes. Only Motion operations participate.
+
+### Use the application's Undo stack
+
+```ts
+function connectRows(strip: World<RowKey>, panel: World<RowKey>,
+                     store: { speed: number; launched: boolean }) {
+  const speed = observe(() => store.speed)
+  const row = releaseRow(strip, speed)
+  panel.use(hold("stop", { speed }))
+
+  return function launchFromStrip() {
+    const previous = store.launched
+    const launch = row.launch()
+    runInAction(() => { store.launched = true })
+    return {
+      undo() {
+        row.history.undo(launch)
+        runInAction(() => { store.launched = previous })
+      },
+      redo() {
+        row.history.redo(launch)
+        runInAction(() => { store.launched = true })
+      },
+    }
+  }
+}
+```
+
+The app stacks the returned pair and moves its cursor only on success. `launched` changes a MobX label. The RichJS strip and React panel share a live speed. Undo changes the strip and all its cameras. The panel keeps its independent physical history. Updating both worlds takes two edits. Application writes stay outside those commits.
+
+Undo omits one edit. Redo reinstates it at its original time. Both keep later edits, even those made after Undo. Replay accepted inputs once, in order through the present. Solve collisions afresh. Never reread MobX, rebroadcast a stream or repeat a host action during replay.
+
+**A later edit can depend on the release.** Suppose a second strike needs Build to be free. Omitting the launch leaves Build pinned. Undo throws `HistoryConflict` with the second edit in `dependent` and `"build"` in `target`. The current world and history remain intact. Undo the dependent edit first. The same rule applies when a fragment no longer exists, even if a new body reused its key.
+
+### Keep an instant or compare two futures
+
+```ts
+function compare(world: World<RowKey>) {
+  const before = world.checkpoint()
+  const coast = before.fork()
+  const pushed = before.fork()
+  try {
+    pushed.commit(strike("tests", point(0.5, 0.5), impulse(0.001, 0)))
+    return [coast.advance(0.25), pushed.advance(0.25)]
+  } finally {
+    coast.dispose()
+    pushed.dispose()
+    before.dispose()
+  }
+}
+```
+
+Each fork starts with the same accepted state, consumes only explicit inputs and advances independently in simulated seconds. The returned observations survive disposal.
+
+For exact recovery, keep `const before = world.checkpoint()` and call `world.restore(before)` after the experiment. Restore starts a fresh history at the saved instant. Rebase remaining deadlines to the live clock. Fork instead to preserve the original timeline.
+
+- **Live state.** Restore requires the original world, matching geometry, live installations and external input values. A mismatch throws `MotionError` without changing the world. A fork can still explore an old layout. Invalidate obsolete presses and camera samples on restore, Undo and Redo. Publish once against current actions. Host revisions and action generations never rewind.
+- **Retention.** Recording is off by default. Receipts identify edits without retaining them. A recording keeps a rolling window on the world's clock. Expired, foreign and discarded receipts throw `MotionError`. Dispose the recording to release it. Explicit checkpoints work independently, even with recording off.
+- **System authors.** Preserve physical identity, accepted relationships, pending work, fractional time and randomness across solver replacement. P05d must compare the next steps after restore with uninterrupted motion, and the outcome of selective Undo with a run that never received the omitted edit.
+
 ## Independent lifetimes
 
 ```ts
@@ -247,10 +357,13 @@ From the repository root, type-check every TypeScript block on this page togethe
 
 ```ts
 import type { FlexStripFit } from "@promptctl/rich-js"
+import { runInAction } from "mobx"
 
 type Vec = readonly [number, number]
 declare const unit: unique symbol
 type Impulse = Vec & { readonly [unit]: "N s" }
+type ControlPoint = Vec & { readonly [unit]: "control" }
+declare function point(u: number, v: number): ControlPoint
 declare function impulse(x: number, y: number): Impulse
 type Stop = () => void
 interface Reading<T> { get(): T; subscribe(refresh: () => void): Stop }
@@ -308,8 +421,42 @@ type Presentation =
   | { state: "current"; frame: Frame; activity: "running" | "idle" }
   | { state: "stale"; previous: Frame | null; error: MotionError }
   | { state: "failed"; error: MotionError }
-interface World<K> {
-  use(...rules: Rule<K>[]): Stop
+// [LAW:types-are-the-program] Cleaning up a binding, editing it and replaying
+// a committed edit require different capabilities.
+declare const installation: unique symbol, operation: unique symbol, receipt: unique symbol
+type Installation<K> = Stop & { readonly [installation]: K }
+type Operation<K> = { readonly [operation]: K }
+type Edit = { readonly [receipt]: true }
+declare function replace<K>(group: Installation<K>, ...rules: Rule<NoInfer<K>>[]): Operation<K>
+declare function strike<K extends string>(key: K, at: ControlPoint, push: Impulse): Operation<K>
+interface Editor<K> {
+  commit(first: Operation<K>, ...rest: Operation<K>[]): Edit
+}
+interface Recording {
+  undo(edit: Edit): void
+  redo(edit: Edit): void
+  dispose(): void
+}
+declare class HistoryConflict extends MotionError {
+  readonly dependent: Edit
+  readonly target: string
+}
+interface Checkpoint<K> {
+  fork(): Branch<K>
+  dispose(): void
+}
+interface Branch<K> extends Editor<K> {
+  advance(seconds: number): { readonly pieces: readonly {
+    readonly key: K; readonly centre: Vec; readonly velocity: Vec
+  }[] }
+  dispose(): void
+}
+interface World<K> extends Editor<K> {
+  record(options: { seconds: number }): Recording
+  checkpoint(): Checkpoint<K>
+  restore(saved: Checkpoint<K>): void
+  impulse(key: K, at: ControlPoint, push: Impulse): void
+  use(...rules: Rule<K>[]): Installation<K>
   select<T>(input: Reading<T>, choose: (value: T) => Rule<K>[]): Stop
   batch(commands: () => void): void
   readonly presentation: Reading<Presentation>
@@ -322,6 +469,7 @@ declare function motion<K extends string>(layout: Layout<K>, device: Device,
 declare const definition: unique symbol
 type Rule<K> = { readonly [definition]: true; readonly keys: readonly K[] }
 declare function follow<K>(key: K): Rule<K>
+declare function free<K>(key: K): Rule<K>
 declare function grab<K>(key: K): Rule<K>
 type Setting = number | Reading<number>
 declare function material<K>(key: K, sheet: { density: number; cuts: readonly number[] }): Rule<K>
@@ -379,6 +527,17 @@ declare function expose<K = never>(subject: { key: K; face: Face } | Population,
   law: DragLaw): Rule<K>
 
 function checkBoundaries(world: World<PanelKey>, first: Breakup, next: Arrival, flow: Air) {
+  const pin = world.use(hold("badge"))
+  // @ts-expect-error This placement does not belong to this fit.
+  world.commit(replace(pin, free("other")))
+  // @ts-expect-error A cleanup callback does not identify a rule installation.
+  world.commit(replace(() => {}, free("badge")))
+  // @ts-expect-error Coordinates cannot supply a physical impulse.
+  world.commit(strike("badge", point(0.5, 0.5), point(0.1, 0.2)))
+  // @ts-expect-error A proposed operation has no committed history.
+  world.record({ seconds: 10 }).undo(replace(pin, free("badge")))
+  // @ts-expect-error A receipt is not a saved state.
+  world.restore(world.commit(replace(pin, free("badge"))))
   // @ts-expect-error Missing placement in this host
   world.use(grab("meter"))
   // @ts-expect-error A reading cannot deliver repeated equal impulses
