@@ -15,6 +15,7 @@ export const daemonFactsOf = (
   fileEvents,
   launcher: null,
   unsaved: [],
+  feeders: [],
   held: [],
 });
 

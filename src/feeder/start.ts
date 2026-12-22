@@ -19,6 +19,9 @@ import type { Timekeeper } from "../time.js";
 import type { ShippedFeeder } from "../agents/types.js";
 import type { Environment } from "../daemon/foundations/session-env.js";
 import { readHostBundle, whyUnusable } from "../daemon/host-bundle.js";
+import { leaveRefusal, type FeederRefusal } from "../daemon/feeder-refusals.js";
+import { feederRefusalsDir } from "../daemon/paths.js";
+import type { Asked } from "../utils/outcome.js";
 import {
   feederPlace,
   holderOf,
@@ -31,7 +34,9 @@ import {
 import { appendFeederLog } from "./log.js";
 
 export interface StartWorld {
-  readonly host: Pick<Host, "home" | "tmp">;
+  // The starter's own machine. Its state directory holds a refusal only
+  // where install recorded none (startFeeder).
+  readonly host: Host;
   readonly probe: Pick<ProcessProbe, "alive" | "startTime">;
   readonly launcher: Pick<Launcher, "launchDetachedSync">;
   readonly clock: Pick<Timekeeper, "now">;
@@ -39,7 +44,16 @@ export interface StartWorld {
   // launch starts and one a hook starts may run under different Nodes. The
   // bundle it runs, and the environment, are install's.
   readonly node: string;
+  // Tells the daemon `daemon` names that a start left its outcome in the
+  // refusals (src/daemon/feeder-refusals.ts), so it reads them again.
+  readonly tell: (daemon: Host) => Promise<Told>;
 }
+
+// [LAW:types-are-the-program] Whether the daemon heard a start's telling, or
+// why not: none listens, or one of another build refused it.
+export type Told =
+  | { readonly kind: "told" }
+  | { readonly kind: "untold"; readonly reason: string };
 
 // [LAW:types-are-the-program] What a start came to: a feeder already holds
 // the place, one was started, or the start was refused with why.
@@ -63,10 +77,18 @@ export async function startFeeder(
   dataDir: string,
 ): Promise<StartOutcome> {
   const place = feederPlace(feeder.placeOf(dataDir));
+  const record = readRecord(place, dataDir);
   // [LAW:no-silent-failure] A start ends in an outcome, never a throw: a
   // launch holds its start's promise while its agent runs, and a hook's
   // `feed` says the outcome in its exit code.
-  const outcome = await started(world, feeder, place, pid, dataDir).catch(
+  const outcome = await started(
+    world,
+    feeder,
+    place,
+    record,
+    pid,
+    dataDir,
+  ).catch(
     (error: unknown): StartOutcome => ({
       kind: "refused",
       reason: (error as Error).stack ?? String(error),
@@ -81,7 +103,61 @@ export async function startFeeder(
     outcome.kind === "refused" ? "warn" : "info",
     `start for ${pid}: ${outcomeLine(outcome)}`,
   );
+  // [LAW:one-source-of-truth] The environment the feeder delivers in: the one
+  // install's record names, as the feeder runs in it alone. Its socket is the
+  // daemon's, which is per user. Its state directory is the daemon's only
+  // where the daemon was spawned under the same one, which nothing a start
+  // can read says.
+  // [LAW:one-source-of-truth] exception: a place install never recorded has
+  // no such environment, so its refusal goes to the starter's own.
+  const daemon: Host = {
+    ...world.host,
+    env: record.kind === "ok" ? record.value : world.host.env,
+  };
+  await told(
+    world,
+    daemon,
+    place,
+    outcome.kind === "refused"
+      ? { feeder: feeder.command, place: place.dir, reason: outcome.reason }
+      : null,
+  );
   return outcome;
+}
+
+// [LAW:no-silent-failure] Every start leaves its outcome where every bar
+// reads it, then says so to the daemon. Neither changes the outcome: a start
+// whose bars cannot hear of it has still held, started or been refused, so
+// what could not be said is said in the place's own log. No daemon listening
+// is the ordinary case for a start, and the next daemon reads what was left.
+async function told(
+  world: Pick<StartWorld, "host" | "clock" | "tell">,
+  daemon: Host,
+  place: FeederPlace,
+  refusal: FeederRefusal | null,
+): Promise<void> {
+  const dirs = {
+    daemon: feederRefusalsDir(daemon),
+    starter: feederRefusalsDir(world.host),
+  };
+  try {
+    leaveRefusal(dirs, place.dir, refusal);
+  } catch (error) {
+    appendFeederLog(
+      place,
+      world.clock.now(),
+      "warn",
+      `this start's outcome was not left for the bars in ${dirs.daemon}: ${(error as Error).message}`,
+    );
+  }
+  const heard = await world.tell(daemon);
+  if (heard.kind === "untold")
+    appendFeederLog(
+      place,
+      world.clock.now(),
+      "info",
+      `no daemon heard of this start, so the next to serve reads it: ${heard.reason}`,
+    );
 }
 
 const outcomeLine = (outcome: StartOutcome): string => {
@@ -99,10 +175,10 @@ async function started(
   world: StartWorld,
   feeder: ShippedFeeder,
   place: FeederPlace,
+  record: Asked<Environment>,
   pid: number,
   dataDir: string,
 ): Promise<StartOutcome> {
-  const record = readRecord(place, dataDir);
   if (record.kind === "failed")
     return { kind: "refused", reason: record.reason };
   const read = await world.probe.startTime(pid);

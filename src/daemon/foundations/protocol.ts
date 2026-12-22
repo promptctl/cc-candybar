@@ -576,8 +576,18 @@ export interface LaunchRequest {
     | { kind: "hold" };
 }
 
+// [LAW:one-source-of-truth] A feeder's start telling the daemon to read the
+// refusals again (src/daemon/feeder-refusals.ts): the start left its outcome
+// in its place's file first, so this carries nothing, and tellings that
+// arrive out of order read the same files.
+export interface FeederStartRequest {
+  v: number;
+  kind: "feeder-start";
+}
+
 export type Request =
   | PaneEnrollment
+  | FeederStartRequest
   | LaunchRequest
   | ReaderRenderRequest
   | SessionRenderRequest

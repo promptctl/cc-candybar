@@ -256,6 +256,14 @@ export const moduleOwnership = {
       "src/daemon/client-transport.ts",
       "src/daemon/acquire.ts",
     ),
+    // A feeder's start leaves its refusal for the daemon its feeder delivers
+    // to, which only the environment that feeder runs in names.
+    named(
+      paths,
+      ["feederRefusalsDir"],
+      "A daemon is handed its paths: take the value you are given. Only a feeder's start finds where refusals go from an environment.",
+      "src/feeder/start.ts",
+    ),
     named(
       paths,
       ["daemonDir", "spawnLockPath", "spawnCooldownPath", "spawnBackoffPath"],

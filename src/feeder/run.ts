@@ -16,7 +16,19 @@ import { readOwnStartTime } from "../proc/process-fingerprint.js";
 import { holdPlace, type FeederRun, type HoldEnd } from "./hold.js";
 import { appendFeederLog } from "./log.js";
 import { feederPlace, readRecord, type FeederPlace } from "./place.js";
-import { spawnFeeder, startFeeder, type StartWorld } from "./start.js";
+import {
+  spawnFeeder,
+  startFeeder,
+  type StartWorld,
+  type Told,
+} from "./start.js";
+import {
+  describeFailure,
+  requestOutcome,
+  type RoundTripBudgets,
+} from "../daemon/client-transport.js";
+import type { Host } from "../host.js";
+import type { Timekeeper } from "../time.js";
 
 export const FEED_USAGE =
   "usage: cc-candybar feed <agent> --for <pid> --place <the agent's plugin data directory>";
@@ -68,6 +80,29 @@ const parseFeedArgs = (args: readonly string[]) =>
     strict: true,
   });
 
+// A start's telling waits as long as an operator's command does
+// (client-stats.ts): a hook holds its agent's session start while it waits,
+// and a daemon that is busy past this reads the refusals at its next telling
+// or its next start.
+const TELL_BUDGETS: RoundTripBudgets = { connectMs: 200, budgetMs: 500 };
+
+// [LAW:effects-at-boundaries] The one telling of a start to a daemon: any
+// answer it is glad of means it read the refusals again. It starts no daemon,
+// since the next one to serve reads them anyway.
+const tellDaemon =
+  (clock: Timekeeper) =>
+  async (daemon: Host): Promise<Told> => {
+    const outcome = await requestOutcome(
+      { host: daemon, clock },
+      () => ({ kind: "feeder-start" }),
+      TELL_BUDGETS,
+      () => true,
+    );
+    return outcome.kind === "ok"
+      ? { kind: "told" }
+      : { kind: "untold", reason: describeFailure(outcome) };
+  };
+
 // The start a world makes: the process's own interpreter, home and launcher.
 export const startWorldOf = (world: World): StartWorld => ({
   host: world.host,
@@ -75,13 +110,14 @@ export const startWorldOf = (world: World): StartWorld => ({
   launcher: world.launcher,
   clock: world.clock,
   node: process.execPath,
+  tell: tellDaemon(world.clock),
 });
 
 // `cc-candybar feed`: 0 once a feeder holds or was started for the place, 1
 // when the start was refused, 2 for words it cannot read.
 export async function runFeed(
   args: readonly string[],
-  world: World,
+  world: StartWorld,
 ): Promise<number> {
   const words = feedWords(args);
   if ("problem" in words) {
@@ -89,7 +125,7 @@ export async function runFeed(
     return 2;
   }
   const outcome = await startFeeder(
-    startWorldOf(world),
+    world,
     words.feeder,
     words.pid,
     words.dataDir,
