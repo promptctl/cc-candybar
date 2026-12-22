@@ -1,3 +1,9 @@
+## [1.328.0](https://github.com/promptctl/cc-candybar/compare/v1.327.1...v1.328.0) (2026-12-22)
+
+### Features
+
+* **motion:** preserve material and grip identity through reconstruction ([#1256](https://github.com/promptctl/cc-candybar/issues/1256)) ([19a257f](https://github.com/promptctl/cc-candybar/commit/19a257fd5b06e07b3eb0cf93a0e42c10795e7e38))
+
 ## [1.327.1](https://github.com/promptctl/cc-candybar/compare/v1.327.0...v1.327.1) (2026-12-22)
 
 ### Bug Fixes
