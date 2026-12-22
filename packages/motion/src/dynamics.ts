@@ -261,23 +261,25 @@ class Portion {
   }
 }
 
-// [LAW:types-are-the-program] Only a retired member has a deadline.
-// Material removed while clipped can still coast, without resurfacing.
-interface Retirement {
-  expires: number;
-  visible: boolean;
+// [LAW:types-are-the-program] A key can precede its first measurement.
+// Only measured material can coast. Only the coasting state has a deadline.
+interface Material {
+  readonly sheet: Sheet;
+  readonly portions: Portion[];
 }
-interface Support {
-  sheet: Sheet;
-  portions: Portion[];
-}
+type Attached = Material & { readonly status: "fitted" | "clipped" };
+type Entry =
+  | { readonly status: "unmeasured" }
+  | Attached
+  | (Material & {
+      readonly status: "retiring";
+      readonly expires: number;
+      readonly from: Attached["status"];
+    });
 
 export class Dynamics<K> {
   private readonly solver = new Solver({ x: 0, y: gravity });
-  private readonly supports = new Map<K, Support>();
-  private members: Array<MemberState<K>> = [];
-  private readonly retiring = new Map<K, Retirement>();
-  private driven: Portion[] = [];
+  private entries = new Map<K, Entry>();
   private lastMs = 0;
   private remainder = 0;
   private untilTick = dt;
@@ -290,8 +292,9 @@ export class Dynamics<K> {
   ) {}
 
   get moving() {
-    for (const support of this.supports.values())
-      if (support.portions.some((p) => p.moving)) return true;
+    for (const entry of this.entries.values())
+      if (entry.status !== "unmeasured" && entry.portions.some((p) => p.moving))
+        return true;
     return false;
   }
 
@@ -315,19 +318,30 @@ export class Dynamics<K> {
         if (this.remainder < tickPrecision || !this.moving) this.remainder = 0;
       }
     }
-    for (const [key, retirement] of this.retiring)
-      if (retirement.expires <= nowMs) this.drop(key);
+    for (const [key, entry] of this.entries) {
+      if (entry.status !== "retiring" || entry.expires > nowMs) continue;
+      for (const p of entry.portions) p.retire();
+      this.entries.delete(key);
+    }
     if (!this.moving) {
       this.remainder = 0;
       this.untilTick = dt;
     }
   }
 
+  // [LAW:single-enforcer] Only attached portions have a layout drive.
+  // The same set participates on either side of the solver step.
+  private forAttached(visit: (p: Portion) => void) {
+    for (const entry of this.entries.values())
+      if (entry.status === "fitted" || entry.status === "clipped")
+        for (const p of entry.portions) visit(p);
+  }
+
   private step(seconds: number) {
-    for (const body of this.driven) body.drive();
+    this.forAttached((body) => body.drive());
     this.solver.timestep = seconds;
     this.solver.step();
-    for (const body of this.driven) body.settle();
+    this.forAttached((body) => body.settle());
     this.simulated += seconds;
   }
 
@@ -340,45 +354,25 @@ export class Dynamics<K> {
     this.remainder = 0;
   }
 
-  private drop(key: K) {
-    const support = this.supports.get(key)!;
-    this.retiring.delete(key);
-    for (const p of support.portions) p.retire();
-    this.supports.delete(key);
-  }
-
   discard() {
-    for (const key of this.supports.keys()) this.drop(key);
-    this.members = [];
-    this.driven = [];
+    for (const entry of this.entries.values())
+      if (entry.status !== "unmeasured")
+        for (const p of entry.portions) p.retire();
+    this.entries.clear();
     this.remainder = 0;
     this.untilTick = dt;
   }
 
-  private add(key: K, sheet: Sheet) {
+  private install(key: K, material: Material) {
     const { cuts, density, follow } = this.properties(key);
-    const parts = cut(sheet, cuts);
-    const portions: Portion[] = [];
-    this.supports.set(key, { sheet, portions });
-    for (const part of parts)
-      portions.push(new Portion(this.solver, sheet, part, density, follow));
+    for (const part of cut(material.sheet, cuts))
+      material.portions.push(
+        new Portion(this.solver, material.sheet, part, density, follow),
+      );
   }
 
-  private remove({ key, status }: MemberState<K>, support: Support) {
-    if (!support.portions.some((p) => p.dynamic)) {
-      this.drop(key);
-      return;
-    }
-    this.retiring.set(key, {
-      expires: this.lastMs + reclaimMs,
-      visible: status === "fitted",
-    });
-    for (const p of support.portions) p.release();
-  }
-
-  // [LAW:no-ambient-temporal-coupling] Collect physical changes first.
-  // Split the tick once under the old forces. New ink or clipping alone
-  // is a presentation change and leaves the fixed-step clock undisturbed.
+  // [LAW:no-ambient-temporal-coupling] Build the next set before changing
+  // any forces. Split once at a physical change, never for the ink alone.
   fit(fit: Fit<K>) {
     this.advance();
     if (fit.kind !== "refit") {
@@ -386,55 +380,69 @@ export class Dynamics<K> {
       this.discard();
       if (fit.kind === "retired") return;
     }
+    const next = new Map<K, Entry>();
     const changes: Array<() => void> = [];
-    for (const member of this.members) {
-      const prior = this.supports.get(member.key);
-      if (prior && !fit.members.has(member.key))
-        changes.push(() => this.remove(member, prior));
+    // [LAW:one-source-of-truth] Depth follows host order above coasting
+    // material. Both the display and the step consume this one set.
+    for (const [key, prior] of this.entries) {
+      if (fit.members.has(key) || prior.status === "unmeasured") continue;
+      if (prior.status === "retiring") {
+        next.set(key, prior);
+        continue;
+      }
+      const { sheet, portions } = prior;
+      if (!portions.some((p) => p.dynamic)) {
+        changes.push(() => portions.forEach((p) => p.retire()));
+        continue;
+      }
+      next.set(key, {
+        status: "retiring",
+        from: prior.status,
+        expires: this.lastMs + reclaimMs,
+        sheet,
+        portions,
+      });
+      changes.push(() => portions.forEach((p) => p.release()));
     }
-    const next: Array<MemberState<K>> = [];
     for (const [key, member] of fit.members) {
-      next.push({ key, status: member.status });
-      const support = this.supports.get(key);
-      if (!support) {
-        if (member.status === "fitted")
-          changes.push(() => this.add(key, member.sheet));
-        continue;
-      }
-      const target = member.status === "fitted" ? member.sheet : support.sheet;
-      const delta = refit(support.sheet, target);
-      if (delta === "ink" && !this.retiring.has(key)) {
-        support.sheet = target;
-        continue;
-      }
-      changes.push(() => {
-        this.retiring.delete(key);
-        if (delta === "shape") {
-          const shapes = cut(target, this.properties(key).cuts);
-          support.portions.forEach((p, i) => p.reshape(target, shapes[i]!));
+      const prior = this.entries.get(key);
+      if (!prior || prior.status === "unmeasured") {
+        if (member.status === "clipped")
+          next.set(key, { status: "unmeasured" });
+        else {
+          const added: Attached = {
+            status: "fitted",
+            sheet: member.sheet,
+            portions: [],
+          };
+          next.set(key, added);
+          changes.push(() => this.install(key, added));
         }
-        for (const p of support.portions) p.retarget(target);
-        support.sheet = target;
+        continue;
+      }
+      const sheet = member.status === "fitted" ? member.sheet : prior.sheet;
+      const { portions } = prior;
+      next.set(key, { status: member.status, sheet, portions });
+      const delta = refit(prior.sheet, sheet);
+      if (delta === "ink" && prior.status !== "retiring") continue;
+      changes.push(() => {
+        if (delta === "shape") {
+          const shapes = cut(sheet, this.properties(key).cuts);
+          portions.forEach((p, i) => p.reshape(sheet, shapes[i]!));
+        }
+        for (const p of portions) p.retarget(sheet);
       });
     }
-    if (changes.length) {
-      this.beforeChange();
-      for (const change of changes) change();
-    }
-    this.members = next;
-    // [LAW:single-enforcer] Both sides of the solver step use this set.
-    // A clipped member retains its drive if it already has a support.
-    this.driven = next.flatMap(
-      ({ key }) => this.supports.get(key)?.portions ?? [],
-    );
+    if (changes.length) this.beforeChange();
+    // Own new portions before installation so a failed collider build
+    // unwinds every portion already created through the usual discard.
+    this.entries = next;
+    for (const change of changes) change();
   }
 
   kick(key: K, [u, v]: Vec, impulse: Vec) {
-    const support = this.supports.get(key);
-    if (
-      !support ||
-      !this.members.some((m) => m.key === key && m.status === "fitted")
-    )
+    const support = this.entries.get(key);
+    if (support?.status !== "fitted")
       throw new MotionError(`No fitted control named ${key}`);
     const point: Vec = [
       u * support.sheet.sizePx[0],
@@ -460,23 +468,24 @@ export class Dynamics<K> {
     this.advance();
     const pieces: Array<Piece<K>> = [];
     const materials: Array<MaterialSample<K>> = [];
-    const collect = (key: K, status: Piece<K>["status"], visible: boolean) => {
-      const support = this.supports.get(key);
-      if (!support) return;
-      const fragments = support.portions.map((p) => p.sample(key, status));
+    const members: Array<MemberState<K>> = [];
+    for (const [key, entry] of this.entries) {
+      const { status } = entry;
+      if (status === "unmeasured") {
+        members.push({ key, status: "clipped" });
+        continue;
+      }
+      if (status !== "retiring") members.push({ key, status });
+      const fragments = entry.portions.map((p) => p.sample(key, status));
       for (const fragment of fragments) pieces.push(fragment.pose);
-      if (visible) materials.push({ key, sheet: support.sheet, fragments });
-    };
-    // [LAW:one-source-of-truth] Depth follows layout order, above all
-    // coasting sheets. Drawing and picking consume the same sequence.
-    for (const [key, { visible }] of this.retiring)
-      collect(key, "retiring", visible);
-    for (const { key, status } of this.members)
-      collect(key, status, status === "fitted");
+      const coverage = entry.status === "retiring" ? entry.from : entry.status;
+      if (coverage === "fitted")
+        materials.push({ key, sheet: entry.sheet, fragments });
+    }
     return {
       materials,
       observation: {
-        members: this.members,
+        members,
         pieces,
         simulatedSeconds: this.simulated,
         omittedSeconds: this.omitted,
