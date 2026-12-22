@@ -2,19 +2,14 @@
 // page in the direct-panel helper, on its own socket and with no daemon,
 // replaying a recorded host's turns at Claude Code's pace, so another build
 // can be measured on exactly the same work. It reports and judges nothing.
-import {
-  execFile,
-  execFileSync,
-  spawn,
-  type ChildProcess,
-} from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import type { Readable } from "node:stream";
-import { parseArgs, promisify } from "node:util";
+import { parseArgs } from "node:util";
 import { linksOf } from "../../../src/click/read.js";
 import { parseFrame, textOf } from "../../../src/render/frame.js";
 import type {
@@ -27,6 +22,7 @@ import {
   type RendererLine,
 } from "../../../src/renderer-interface/wire.js";
 import { asWebKit, type Workload } from "./workload.js";
+import { paced, processCpuMs, quantiles } from "./measure.js";
 
 // [LAW:types-are-the-program] Which documents the renderer's opener holds
 // while it serves: none, one shown panel, every session's panel attached and
@@ -41,7 +37,8 @@ const { values } = parseArgs({
     workload: { type: "string" },
     engine: { type: "string", default: "webkit" },
     panels: { type: "string", default: "none" },
-    warmup: { type: "string", default: "5" },
+    // JavaScriptCore is still compiling after a few seconds.
+    warmup: { type: "string", default: "60" },
     seconds: { type: "string", default: "20" },
     dist: { type: "string", default: "dist" },
     helper: { type: "string" },
@@ -125,7 +122,9 @@ let finished = false;
 const started = (child: ChildProcess) =>
   child.once("exit", (code, signal) => {
     if (finished) return;
-    console.error(`the renderer exited (${code ?? signal}) before the run ended`);
+    console.error(
+      `the renderer exited (${code ?? signal}) before the run ended`,
+    );
     process.exit(1);
   });
 async function until(holds: () => boolean, what: string) {
@@ -158,7 +157,10 @@ async function webkit(): Promise<Peer> {
   fs.writeFileSync(path.join(page, "processes.wanted"), "");
   const helper = values.helper ?? path.join(root, "direct-panel");
   if (!values.helper)
-    execFileSync("sh", ["bar-window-native/tests/direct-panel/build.sh", helper]);
+    execFileSync("sh", [
+      "bar-window-native/tests/direct-panel/build.sh",
+      helper,
+    ]);
   const socketPath = path.join(root, "r.sock");
   const server = net.createServer();
   await new Promise<void>((resolve) => server.listen(socketPath, resolve));
@@ -169,10 +171,14 @@ async function webkit(): Promise<Peer> {
   );
   started(child);
   const control: Array<Record<string, unknown>> = [];
-  child.stdout!.setEncoding("utf8").on(
-    "data",
-    lineSplitter((text) => control.push(JSON.parse(text) as Record<string, unknown>)).push,
-  );
+  child
+    .stdout!.setEncoding("utf8")
+    .on(
+      "data",
+      lineSplitter((text) =>
+        control.push(JSON.parse(text) as Record<string, unknown>),
+      ).push,
+    );
   const peer = await new Promise<net.Socket>((resolve) =>
     server.once("connection", resolve),
   );
@@ -184,10 +190,16 @@ async function webkit(): Promise<Peer> {
     write: (text) => peer.write(text),
     control,
     processes: async () => {
-      await until(() => fs.existsSync(processesFile), "the helper's WebContent processes");
+      await until(
+        () => fs.existsSync(processesFile),
+        "the helper's WebContent processes",
+      );
       return {
         helper: child.pid!,
-        ...(JSON.parse(fs.readFileSync(processesFile, "utf8")) as Record<string, number>),
+        ...(JSON.parse(fs.readFileSync(processesFile, "utf8")) as Record<
+          string,
+          number
+        >),
       };
     },
   };
@@ -246,7 +258,9 @@ send({
 });
 await until(() => booted.length > 0, "the renderer's boot answer");
 if (booted[0]!.kind !== "started")
-  throw new Error(`the renderer refused its boot: ${JSON.stringify(booted[0])}`);
+  throw new Error(
+    `the renderer refused its boot: ${JSON.stringify(booted[0])}`,
+  );
 
 // [LAW:no-ambient-temporal-coupling] The host's mailbox has one holder: each
 // input waits for the answer to the one before it.
@@ -265,7 +279,9 @@ function deliver(input: EventInput): Promise<Heard> {
         const sentAt = performance.now();
         owed.set(at, (line) => {
           if (line.kind !== "output")
-            reject(new Error(`${input.event.kind} answered ${JSON.stringify(line)}`));
+            reject(
+              new Error(`${input.event.kind} answered ${JSON.stringify(line)}`),
+            );
           else
             resolve({
               output: line.output as Heard["output"],
@@ -293,7 +309,10 @@ async function probe(operation: string, marker: string) {
   fs.writeFileSync(`${ask}.tmp`, JSON.stringify({ id, operation, marker }));
   fs.renameSync(`${ask}.tmp`, ask);
   await until(() => fs.existsSync(reply), `probe ${operation} answered`);
-  const answer = JSON.parse(fs.readFileSync(reply, "utf8")) as Record<string, unknown>;
+  const answer = JSON.parse(fs.readFileSync(reply, "utf8")) as Record<
+    string,
+    unknown
+  >;
   fs.unlinkSync(reply);
   if (answer.id !== id || answer.value !== true)
     throw new Error(`probe ${operation} ${marker}: ${JSON.stringify(answer)}`);
@@ -313,7 +332,10 @@ for (const session of attached) {
   await until(
     () =>
       control.some(
-        (c) => c.kind === "contentHeight" && c.session === session && Number(c.rows) > 0,
+        (c) =>
+          c.kind === "contentHeight" &&
+          c.session === session &&
+          Number(c.rows) > 0,
       ),
     `${session} sized`,
   );
@@ -321,34 +343,7 @@ for (const session of attached) {
 for (const session of shown) await probe("show", session);
 
 const pids = await renderer.processes();
-type Role = string;
-
-// [LAW:nothing-unseen] CPU charged to each process the case owns, from ps:
-// accumulated time over every thread.
-async function cpuMs(): Promise<Record<Role, number>> {
-  const { stdout } = await promisify(execFile)("ps", [
-    "-o",
-    "pid=,time=",
-    "-p",
-    Object.values(pids).join(","),
-  ]);
-  const byPid = new Map<number, number>();
-  for (const line of stdout.trim().split("\n")) {
-    const m = /^\s*(\d+)\s+(?:(\d+):)?(\d+):(\d+\.\d+)$/.exec(line);
-    if (!m) throw new Error(`unreadable ps line: ${line}`);
-    byPid.set(
-      Number(m[1]),
-      ((Number(m[2] ?? 0) * 60 + Number(m[3])) * 60 + Number(m[4])) * 1000,
-    );
-  }
-  return Object.fromEntries(
-    Object.entries(pids).map(([role, pid]) => {
-      const ms = byPid.get(pid);
-      if (ms === undefined) throw new Error(`process ${role} (${pid}) is gone`);
-      return [role, ms];
-    }),
-  );
-}
+const cpuMs = () => processCpuMs(pids);
 
 interface Served {
   readonly session: string;
@@ -377,7 +372,9 @@ async function statusline(session: string, second: number, dueAt: number) {
     (e) => e.kind === "present" && e.session === session,
   );
   if (req.output.kind !== "answered" || present?.kind !== "present") {
-    failures.push(`${session}@${second}: ${JSON.stringify(req.output).slice(0, 400)}`);
+    failures.push(
+      `${session}@${second}: ${JSON.stringify(req.output).slice(0, 400)}`,
+    );
     return;
   }
   const receipt = recorded.done;
@@ -411,41 +408,37 @@ async function statusline(session: string, second: number, dueAt: number) {
   });
 }
 
-// One statusline per session per second, the sessions spread evenly.
-const runStart = performance.now() + 100;
-const pending: Array<Promise<void>> = [];
-let before:
-  | { cpu: Promise<Record<Role, number>>; driver: NodeJS.CpuUsage; at: number }
-  | undefined;
-for (let second = 0; second < warmupS + measureS; second++)
-  for (let i = 0; i < ids.length; i++) {
-    const dueAt = runStart + (second + i / ids.length) * 1000;
-    await new Promise((wake) => setTimeout(wake, Math.max(0, dueAt - performance.now())));
-    if (second === warmupS && i === 0) {
-      console.error(`measuring ${measureS}s: ${JSON.stringify(pids)}`);
-      before = { cpu: cpuMs(), driver: process.cpuUsage(), at: performance.now() };
-    }
-    pending.push(statusline(ids[i]!, second, dueAt));
-  }
-await Promise.all(pending);
+const before = await paced(
+  ids,
+  warmupS,
+  measureS,
+  () => {
+    console.error(`measuring ${measureS}s: ${JSON.stringify(pids)}`);
+    return {
+      cpu: cpuMs(),
+      driver: process.cpuUsage(),
+      at: performance.now(),
+    };
+  },
+  statusline,
+);
 const after = {
   cpu: await cpuMs(),
-  driver: process.cpuUsage(before!.driver),
+  driver: process.cpuUsage(before.driver),
   at: performance.now(),
 };
-const first = await before!.cpu;
+const first = await before.cpu;
 finished = true;
 child.kill();
 fs.rmSync(root, { recursive: true });
 
 const measured = served.filter((s) => s.second >= warmupS);
-const quantile = (xs: readonly number[], q: number) => {
-  const sorted = [...xs].sort((a, b) => a - b);
-  return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
-};
-const wallS = (after.at - before!.at) / 1000;
-const cpuS: Record<Role, number> = Object.fromEntries(
-  Object.entries(after.cpu).map(([role, ms]) => [role, (ms - first[role]!) / 1000]),
+const wallS = (after.at - before.at) / 1000;
+const cpuS: Record<string, number> = Object.fromEntries(
+  Object.entries(after.cpu).map(([role, ms]) => [
+    role,
+    (ms - first[role]!) / 1000,
+  ]),
 );
 const frames = new Map<string, Set<string>>();
 for (const s of measured)
@@ -453,9 +446,15 @@ for (const s of measured)
 const turnMsSum = (key: keyof Served["turnMs"]) =>
   measured.reduce((t, s) => t + s.turnMs[key], 0);
 const report = {
-  revision: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+  revision: execFileSync("git", ["rev-parse", "HEAD"], {
+    encoding: "utf8",
+  }).trim(),
   dist: path.resolve(values.dist),
-  machine: { cpu: os.cpus()[0]?.model, cores: os.cpus().length, os: os.release() },
+  machine: {
+    cpu: os.cpus()[0]?.model,
+    cores: os.cpus().length,
+    os: os.release(),
+  },
   loadAtStart: os.loadavg()[0],
   engine,
   workload: {
@@ -484,20 +483,17 @@ const report = {
       Object.entries(cpuS).map(([role, s]) => [role, s / wallS]),
     ),
     driverCpuS: (after.driver.user + after.driver.system) / 1e6,
-    replyMs: {
-      p50: quantile(measured.map((s) => s.replyMs), 0.5),
-      p95: quantile(measured.map((s) => s.replyMs), 0.95),
-      max: quantile(measured.map((s) => s.replyMs), 1),
-    },
-    lagMsMax: quantile(measured.map((s) => s.lagMs), 1),
+    replyMs: quantiles(measured.map((s) => s.replyMs)),
+    lagMsMax: quantiles(measured.map((s) => s.lagMs)).max,
     turnMsSum: {
       context: turnMsSum("context"),
       request: turnMsSum("request"),
       effectDone: turnMsSum("done"),
     },
-    distinctFrames: Object.fromEntries([...frames].map(([k, v]) => [k, v.size])),
+    // Every distinct frame each session drew, so two builds' reports compare
+    // session by session.
+    frames: Object.fromEntries([...frames].map(([k, v]) => [k, [...v]])),
   },
-  frame: measured[0]?.frame,
 };
 const file = path.join(out, `report-${engine}-${panels}.json`);
 fs.writeFileSync(file, JSON.stringify(report, null, 2));
