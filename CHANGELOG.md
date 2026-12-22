@@ -1,3 +1,9 @@
+## [1.323.0](https://github.com/promptctl/cc-candybar/compare/v1.322.1...v1.323.0) (2026-12-22)
+
+### Features
+
+* **motion:** derive live input bindings and checked physical values from schemas ([#1243](https://github.com/promptctl/cc-candybar/issues/1243)) ([d108801](https://github.com/promptctl/cc-candybar/commit/d108801bb69c71a2c55c645070a3f9c4f3e797e5))
+
 ## [1.322.1](https://github.com/promptctl/cc-candybar/compare/v1.322.0...v1.322.1) (2026-12-22)
 
 ### Bug Fixes
