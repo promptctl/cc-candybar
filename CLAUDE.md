@@ -19,6 +19,7 @@ cc-candybar renders Claude Code's statusline. A small client runs on every statu
 
 ## Rules for every task
 
+- Follow the [shared code review rules](AGENTS.md#code-reviews). Carry forward the pass count and verdict when taking over.
 - Fix or delete a test that fails on a run before merging. A passing retry leaves the original failure unresolved.
 - pnpm is the package manager. Don't add an npm or yarn lockfile.
 - Publishing runs lint, typecheck, the schema drift, wire parse drift, workflow trust and TS↔Rust protocol checks, the tests and the build. Any failure blocks the publish. Fix the cause and never bypass a step.
