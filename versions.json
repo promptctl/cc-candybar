@@ -2,52 +2,31 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1249",
-      "ref": "refs/pull/1249/merge",
-      "sha": "9abf5b64c03cd3381c4b76ba7d7e49f19ba08b82",
-      "timestamp": "2026-12-22T19:04:20.724Z",
+      "version": "pr-1250",
+      "ref": "refs/pull/1250/merge",
+      "sha": "5f45baf0cb8ddf3514ed3dd996f6f1acb5477f57",
+      "timestamp": "2026-12-22T19:07:35.500Z",
       "commits": [
         {
-          "sha": "9abf5b64c03cd3381c4b76ba7d7e49f19ba08b82",
+          "sha": "5f45baf0cb8ddf3514ed3dd996f6f1acb5477f57",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T19:02:10Z",
-          "message": "Merge 4884669d29db646ebb062bf6a9418cfc9e39d1bf into 30042c5b15a300f18b865effa3a537df6e209d09\n"
+          "timestamp": "2026-12-22T12:05:26-07:00",
+          "message": "Merge d0314bae56497b8749675a90a2a08280bbaeea80 into 30042c5b15a300f18b865effa3a537df6e209d09\n"
         },
         {
-          "sha": "4884669d29db646ebb062bf6a9418cfc9e39d1bf",
+          "sha": "d0314bae56497b8749675a90a2a08280bbaeea80",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T12:01:57-07:00",
-          "message": "fix(motion): share the initial reading between nested installations\n\nEither group can commit the new subscription. Release it only when neither group used it. Exercise both lifetimes and verify that a sleeping pair uses retuned friction on waking.\n"
+          "timestamp": "2026-12-22T12:05:15-07:00",
+          "message": "Keep the renderer out of the opener and verify first replies at the native deadline\n\nShare the install asset list with the packaged test, gate control backpressure, and keep Node globals out of the browser type environment. Exercise the standalone panel probe with its explicit renderer and valid row attributes.\n"
         },
         {
-          "sha": "92d634e1d4c1a16c209205e5cab337acf698fb17",
+          "sha": "0378576dd4d671e13717ebd45060dfec634773c8",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T11:57:39-07:00",
-          "message": "fix(motion): resolve nested selectors against the accepted reading\n\nKeep already completed choices through a retry. A newly installed selector joins an in-flight update, and a changed initial sample invalidates a stale choice. Require a reader for resolution so only the world can admit live settings.\n"
-        },
-        {
-          "sha": "2177fcf9949271963ecc6b198391b4f01c6ac1cd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T11:49:04-07:00",
-          "message": "feat(motion): apply shared readings to composed settings and selectors in one step\n"
-        },
-        {
-          "sha": "5a86d79371293e0b875011fcd5ca9ddb0a05d0d3",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T11:44:36-07:00",
-          "message": "Retime moving pins and refresh collider conditions without replacing the support\n"
-        },
-        {
-          "sha": "3580524c8d91a4c412aa1647c4f916aab0f9bdab",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T11:42:32-07:00",
-          "message": "Exercise shared ownership and measured kicks from installed motion examples\n"
+          "timestamp": "2026-12-22T11:57:24-07:00",
+          "message": "fix(webkit): keep terminal polls independent of UI stalls\n\nRun the portable renderer on a JavaScriptCore thread in the Mac helper. Keep the socket and its ordered replies independent of AppKit while serving panel views and clicks from the same state. Exercise the stall with changed simultaneous polls under a held UI.\n\nRefs candybar-webkit-bar-dq9j.bqq\n"
         }
       ]
     },
