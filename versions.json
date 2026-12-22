@@ -2,81 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1239",
-      "ref": "refs/pull/1239/merge",
-      "sha": "e9ab81a97eb740592388c15eb916945c88521bca",
-      "timestamp": "2026-12-22T10:49:47.538Z",
-      "commits": [
-        {
-          "sha": "e9ab81a97eb740592388c15eb916945c88521bca",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T10:48:05Z",
-          "message": "Merge 9f0c202c43c5398be3aedc77ac31de3e2ead5ab7 into c6770fb24b6954985a699f212a5c7fe1ded483e1\n"
-        },
-        {
-          "sha": "9f0c202c43c5398be3aedc77ac31de3e2ead5ab7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T03:47:47-07:00",
-          "message": "fix(motion): end a hidden grip without restarting a failed display\n"
-        },
-        {
-          "sha": "64a957b15af7e4fdabd8d7cc8142dba65604c1e7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T03:40:13-07:00",
-          "message": "test(motion): verify grip timing, reflow, sleep and invalidation in Rapier\n"
-        },
-        {
-          "sha": "9c442f2e13c757c4eeff09c287088b31f1cffd39",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T03:36:56-07:00",
-          "message": "refactor(motion): test the solver with fitted geometry independent of a canvas\n"
-        },
-        {
-          "sha": "86ff3e09b3cdc6804d3a489ec3baf6a6bae55082",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T03:37:08-07:00",
-          "message": "test(motion): release before repaint and during suspension\n"
-        },
-        {
-          "sha": "72233768fb2e7d67ed0c2cc1b8372ef94a80fadc",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T03:33:43-07:00",
-          "message": "test(motion): exercise grabs across packaged RichJS and React fits\n"
-        },
-        {
-          "sha": "a90c71b7e9f87a78b3bc4cba78889c808b7a10d0",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T03:33:58-07:00",
-          "message": "feat(motion): catch the presented piece through a refit without stealing clicks\n"
-        },
-        {
-          "sha": "5a48b9528bdefca8df07f0d13ed387d44bd98663",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T03:33:39-07:00",
-          "message": "feat(motion): pull the picked portion with a temporary Rapier spring\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "c6770fb24b6954985a699f212a5c7fe1ded483e1",
-      "timestamp": "2026-12-22T10:29:58.621Z",
+      "sha": "000615410a35d344aa18fba24bafa18d27b0d61c",
+      "timestamp": "2026-12-22T10:54:25.276Z",
       "commits": [
         {
-          "sha": "c6770fb24b6954985a699f212a5c7fe1ded483e1",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-22T10:26:48Z",
-          "message": "chore(release): set `package.json` to 1.320.0\n\n## [1.320.0](https://github.com/promptctl/cc-candybar/compare/v1.319.0...v1.320.0) (2026-12-22)\n\n### Features\n\n* **motion:** connect live readings, impulses and removable behaviors ([#1237](https://github.com/promptctl/cc-candybar/issues/1237)) ([9ca47b5](https://github.com/promptctl/cc-candybar/commit/9ca47b50badab5b4dd2c8255ae2578420507c4fd))\n\n### Performance Improvements\n\n* **daemon:** replace recurring Git, GitHub and WebKit memory commands ([#1238](https://github.com/promptctl/cc-candybar/issues/1238)) ([e38290e](https://github.com/promptctl/cc-candybar/commit/e38290e26a60d440352c643c25e08af808ecffde))\n"
+          "sha": "000615410a35d344aa18fba24bafa18d27b0d61c",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T03:52:40-07:00",
+          "message": "feat(motion): grab and throw fitted controls through live reflow (#1239)\n\n* feat(motion): pull the picked portion with a temporary Rapier spring\n\n* feat(motion): catch the presented piece through a refit without stealing clicks\n\n* test(motion): exercise grabs across packaged RichJS and React fits\n\n* test(motion): release before repaint and during suspension\n\n* refactor(motion): test the solver with fitted geometry independent of a canvas\n\n* test(motion): verify grip timing, reflow, sleep and invalidation in Rapier\n\n* fix(motion): end a hidden grip without restarting a failed display"
         }
       ]
     },
