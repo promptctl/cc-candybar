@@ -31,13 +31,14 @@ runs:
       shell: bash
       run: ./url-handler/build.sh build/cc-candybar-url-handler
 
-    - name: Build and load the universal process reader
+    - name: Build and test the universal process reader and check terminal geometry
       shell: bash
-      run: ./process-native/build.sh build/cc-candybar-process.node
-
-    - name: Check terminal geometry
-      shell: bash
-      run: ./bar-window-native/check.sh
+      run: |
+        set -euo pipefail
+        ./process-native/build.sh build/cc-candybar-process.node &
+        reader=$!
+        ./bar-window-native/check.sh
+        wait "$reader"
 
     # Users approve for Accessibility the window helper they installed, and a
     # rebuilt one has a new code signature, which costs every one of them that
