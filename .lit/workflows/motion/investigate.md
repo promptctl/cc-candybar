@@ -4,7 +4,7 @@ name: Investigate and check the plan before implementation
 labels: [motion-study]
 states: [plan]
 ---
-Read the ticket and its parent together. Check the lane order, the parent's definition of B and the approvals this work needs. Start from `design-docs/motion/production-api.md` and the current implementation. The comparisons in `design-docs/motion/README.md` preserve the experiments that shaped the design.
+Read the ticket and its parent together. Check the lane order, the parent's definition of B and the approvals this work needs. Start from `design-docs/motion/production-api.md` and the code available so far. The comparisons in `design-docs/motion/README.md` preserve the experiments that shaped the design.
 
 At each of the three checks, go back to the cause of any failure, fix it and check again. Skip written checklist answers.
 
@@ -26,4 +26,6 @@ Investigate within this ticket. For tuning and integration, focus on what change
 4. Will the intended look follow from the model when the surroundings change?
 5. Will the checks expose a convincing fake, a stale action or a broken combination?
 
-Apply these questions to the recorded plan before leaving plan. Use the independent `/laws:plan-review` on plan exit. Revise and repeat until it passes before writing code.
+Before leaving plan, answer these questions against the proposed changes. If the plan uses early C or a one-off interaction, obtain Brandon's explicit approval of that exception before implementation, even for a prototype. Apply this to revisions too. If the work could change an approved feel, identify the versions to compare in review.
+
+Pass the independent plan review on plan exit before writing code. Use `/laws:plan-review <id>` if the printed guidance omits it. Revise and repeat on failure.
