@@ -1,3 +1,9 @@
+## [1.317.0](https://github.com/promptctl/cc-candybar/compare/v1.316.0...v1.317.0) (2026-12-22)
+
+### Features
+
+* **motion:** couple moving supports and put the Crosswind lamp on a free carriage ([#1230](https://github.com/promptctl/cc-candybar/issues/1230)) ([9738639](https://github.com/promptctl/cc-candybar/commit/9738639776d82f68a712614c7ec78ed38382ca5f))
+
 ## [1.316.0](https://github.com/promptctl/cc-candybar/compare/v1.315.0...v1.316.0) (2026-12-22)
 
 ### Features
