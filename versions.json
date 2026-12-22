@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "d88cbd6bd5b72963d96d02c0191cbca1aefb19cf",
-      "timestamp": "2026-12-22T02:48:41.946Z",
+      "sha": "14640b0d1916884292875b6f21af43d3c631f186",
+      "timestamp": "2026-12-22T02:55:41.622Z",
       "commits": [
         {
-          "sha": "d88cbd6bd5b72963d96d02c0191cbca1aefb19cf",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T19:46:46-07:00",
-          "message": "feat(motion): compose independent Shatter exits and Assemble entrances (#1229)\n\n* feat(motion): compose independent Shatter exits and Assemble entrances\n\n* fix(motion): synchronize ink, replay inputs and rail impulses\n\n* fix(motion): snapshot each retirement and account for partial payloads\n\n* feat(motion): cue assembly on the last break and tune individual effects"
+          "sha": "14640b0d1916884292875b6f21af43d3c631f186",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-22T02:52:56Z",
+          "message": "chore(release): set `package.json` to 1.316.0\n\n## [1.316.0](https://github.com/promptctl/cc-candybar/compare/v1.315.0...v1.316.0) (2026-12-22)\n\n### Features\n\n* **motion:** compose independent Shatter exits and Assemble entrances ([#1229](https://github.com/promptctl/cc-candybar/issues/1229)) ([d88cbd6](https://github.com/promptctl/cc-candybar/commit/d88cbd6bd5b72963d96d02c0191cbca1aefb19cf))\n"
         }
       ]
     }
