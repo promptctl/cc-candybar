@@ -1,3 +1,13 @@
+## [1.320.0](https://github.com/promptctl/cc-candybar/compare/v1.319.0...v1.320.0) (2026-12-22)
+
+### Features
+
+* **motion:** connect live readings, impulses and removable behaviors ([#1237](https://github.com/promptctl/cc-candybar/issues/1237)) ([9ca47b5](https://github.com/promptctl/cc-candybar/commit/9ca47b50badab5b4dd2c8255ae2578420507c4fd))
+
+### Performance Improvements
+
+* **daemon:** replace recurring Git, GitHub and WebKit memory commands ([#1238](https://github.com/promptctl/cc-candybar/issues/1238)) ([e38290e](https://github.com/promptctl/cc-candybar/commit/e38290e26a60d440352c643c25e08af808ecffde))
+
 ## [1.319.0](https://github.com/promptctl/cc-candybar/compare/v1.318.0...v1.319.0) (2026-12-22)
 
 ### Features
