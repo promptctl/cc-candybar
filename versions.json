@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "c6edc75c643f20d562c6712a9cb1c61cb367c924",
+      "timestamp": "2026-12-22T12:24:06.465Z",
+      "commits": [
+        {
+          "sha": "c6edc75c643f20d562c6712a9cb1c61cb367c924",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T05:21:50-07:00",
+          "message": "fix(daemon): keep statusline polls responsive during upgrades (#1242)\n\n* fix(daemon): keep statusline polls responsive during upgrades\n\nPrepare active views on the installed build while the existing owner handles polls. Move the socket once the renderers and private measurements are ready. Release the successor after the final session writes and recheck those files on the first input.\n\nRefs candybar-upgrade-polls-utah.ity\n\n* test(daemon): apply required formatting to the session store suite\n\n* fix(daemon): finish accepted client frames and renderer receipts before takeover\n\nWarm named renderers too. Keep a prepared WebKit renderer available until all its sessions have returned, and use their current environment on the first draw.\n\n* fix(daemon): retain the owner on install rollback and guard the first click\n\nCheck the installed file across startup, keep handling requests through the pending write flush and require a report to this host for pane actions. Cover same-path rollback and a pre-poll click in the process test.\n\n* fix(renderer): keep configuration checks for clicks without a host report"
+        }
+      ]
+    },
+    {
       "version": "pr-1243",
       "ref": "refs/pull/1243/merge",
       "sha": "1182adf1cf01c450692b873314fff1ad0a600573",
@@ -38,63 +53,6 @@
       ]
     },
     {
-      "version": "pr-1242",
-      "ref": "refs/pull/1242/merge",
-      "sha": "6c1d0391f927af0a65044f36843a1d8c2ace4b74",
-      "timestamp": "2026-12-22T12:19:22.193Z",
-      "commits": [
-        {
-          "sha": "6c1d0391f927af0a65044f36843a1d8c2ace4b74",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T05:15:11-07:00",
-          "message": "Merge 2cc32cda20ba066e17ab2f03eb55f4eb38208b34 into 5544728ce6ecbdab85c5cc753a7736ab37597432\n"
-        },
-        {
-          "sha": "2cc32cda20ba066e17ab2f03eb55f4eb38208b34",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T05:15:01-07:00",
-          "message": "fix(renderer): keep configuration checks for clicks without a host report\n"
-        },
-        {
-          "sha": "42a6cb202f9e98f4d987a08f6ed69048adfb0d35",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T05:12:13-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/upgrade-polls\n"
-        },
-        {
-          "sha": "f2bc9f86e3e60c6e1bad0709cfe135d05e8cdc9a",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T05:06:19-07:00",
-          "message": "fix(daemon): retain the owner on install rollback and guard the first click\n\nCheck the installed file across startup, keep handling requests through the pending write flush and require a report to this host for pane actions. Cover same-path rollback and a pre-poll click in the process test.\n"
-        },
-        {
-          "sha": "916ca7d101ce286e52f5d09deb0c387ec275defa",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T05:02:30-07:00",
-          "message": "fix(daemon): finish accepted client frames and renderer receipts before takeover\n\nWarm named renderers too. Keep a prepared WebKit renderer available until all its sessions have returned, and use their current environment on the first draw.\n"
-        },
-        {
-          "sha": "e94978e01ac2cace3cf3a70597e3335eb137fed6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T04:56:08-07:00",
-          "message": "test(daemon): apply required formatting to the session store suite\n"
-        },
-        {
-          "sha": "d0f51a491b2355bceba217d8e3d2a321b619b664",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T04:55:50-07:00",
-          "message": "fix(daemon): keep statusline polls responsive during upgrades\n\nPrepare active views on the installed build while the existing owner handles polls. Move the socket once the renderers and private measurements are ready. Release the successor after the final session writes and recheck those files on the first input.\n\nRefs candybar-upgrade-polls-utah.ity\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1241",
       "ref": "refs/pull/1241/merge",
       "sha": "7bb00c032ba50031e64de8a17881f0d8d0f06101",
@@ -127,21 +85,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T08:00:48-07:00",
           "message": "fix(geometry): bound an Antigravity CLI session by the statusline rows Antigravity shows\n\nEach agent definition now states its statusline footer, the rows it shows\nof a statusline in its terminal. Claude Code keeps its measured account;\nAntigravity CLI 1.6.1, measured live in tmux, draws the statusline right\nbelow a 3-row prompt box and shows every row up to its whole terminal,\npushing the prompt box off the top. Its bound is the rows under the prompt\nbox. The draw and the tmux strips read the session's agent's footer.\n\nAntigravity CLI runs the statusline command with every stream on a pipe,\nso neither client could read its rows and the bound never applied. Both\nclients now read the controlling terminal when stderr is no terminal.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "5544728ce6ecbdab85c5cc753a7736ab37597432",
-      "timestamp": "2026-12-22T12:14:24.473Z",
-      "commits": [
-        {
-          "sha": "5544728ce6ecbdab85c5cc753a7736ab37597432",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-22T12:12:06Z",
-          "message": "chore(release): set `package.json` to 1.322.0\n\n## [1.322.0](https://github.com/promptctl/cc-candybar/compare/v1.321.0...v1.322.0) (2026-12-22)\n\n### Features\n\n* **motion:** transfer momentum through fitted controls and moving stops ([#1240](https://github.com/promptctl/cc-candybar/issues/1240)) ([3ae69d2](https://github.com/promptctl/cc-candybar/commit/3ae69d2138ebb4fd75e9b234dd3ea565d12fae2a))\n"
         }
       ]
     },
