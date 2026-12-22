@@ -7,7 +7,7 @@
   <title>Shatter · Motion studies · cc-candybar</title>
   <link rel="icon" href="./icon.svg">
   <link rel="preload" href="./rich-powerline.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./shatter.css?v=fda03aa15c4f">
+  <link rel="stylesheet" href="./shatter.css?v=b1872f49f72a">
 </head>
 <body>
   <header>
@@ -20,7 +20,7 @@
         <span class="eyebrow">Motion studies <b>/</b> 02</span>
         <h1>Shatter<span>.</span></h1>
       </div>
-      <p>Watch each segment break and cool. Bring another bar in while the sparks are flying, or wait until the last one dies.</p>
+      <p>Follow the impact from left to right. Tune the burst and choose when the next bar starts to assemble.</p>
     </div>
     <div class="choices">
       <div role="group" aria-label="Play an example">
@@ -28,7 +28,13 @@
         <button data-example="assemble" disabled>Assemble</button>
         <button data-example="chain" disabled>Chain</button>
       </div>
-      <label class="check" hidden>Wait for embers <input type="checkbox" id="wait" disabled></label>
+      <label class="handoff" hidden>Start assembly
+        <select id="handoff" disabled>
+          <option value="first">At first opening</option>
+          <option value="last" selected>At last break</option>
+          <option value="cold">After last ember</option>
+        </select>
+      </label>
     </div>
     <section aria-label="Shatter and assemble" class="studio">
       <div id="stage">
@@ -51,24 +57,38 @@
       </div>
     </section>
     <section aria-label="Controls" class="settings">
-      <label>Tokens <output for="tokens" id="reading"></output>
-        <input type="range" id="tokens" min="1000" value="1317" disabled>
+      <label>Shatter speed <output for="shatter" id="shatterValue"></output>
+        <input type="range" id="shatter" min=".25" max="2" step=".05" value="1" disabled>
+      </label>
+      <label>Burst energy <output for="energy" id="energyValue"></output>
+        <input type="range" id="energy" min=".2" max="2" step=".05" value="1" disabled>
+      </label>
+      <label>Assemble speed <output for="assemble" id="assembleValue"></output>
+        <input type="range" id="assemble" min=".5" max="2" step=".05" value="1" disabled>
+      </label>
+      <div class="lettering">
+        <label class="check">Scramble <input type="checkbox" id="scramble" checked disabled></label>
+        <output for="duration" id="durationValue"></output>
+        <input aria-label="Scramble duration in seconds" type="range" id="duration" min=".2" max="2" step=".02" value=".94" disabled>
+      </div>
+      <label>Playback speed <output for="speed" id="rate"></output>
+        <input type="range" id="speed" min=".1" max="1.5" step=".05" value="1" disabled>
       </label>
       <label>Gravity <output for="gravity" id="pull"></output>
         <input type="range" id="gravity" min=".35" max="2" step=".05" value="1" disabled>
       </label>
-      <label>Speed <output for="speed" id="rate"></output>
-        <input type="range" id="speed" min=".1" max="1.5" step=".05" value="1" disabled>
+      <label>Tokens <output for="tokens" id="reading"></output>
+        <input type="range" id="tokens" min="1000" value="1317" disabled>
       </label>
-      <label class="check">Scramble <input type="checkbox" id="scramble" checked disabled></label>
+      <button id="reset" disabled>Reset effects</button>
     </section>
-    <pre aria-label="Recipe"><code id="code"></code></pre>
+    <pre aria-label="Most recent call"><code id="code"></code></pre>
     <footer>
       <span id="note" role="status">Change Tokens during assembly. Click the finished segment to pin a reading.</span>
       <button id="seed" title="Change seed and replay" disabled>Shuffle <span></span> ⤨</button>
     </footer>
   </main>
-  <script type="module" src="./shatter.js?v=fda03aa15c4f"></script>
+  <script type="module" src="./shatter.js?v=b1872f49f72a"></script>
 <script><!-- gh-pages-multiplexer:nav-widget -->
 (function(){
   var MANIFEST_URL = "../versions.json";

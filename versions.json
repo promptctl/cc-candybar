@@ -4,15 +4,22 @@
     {
       "version": "pr-1229",
       "ref": "refs/pull/1229/merge",
-      "sha": "fda03aa15c4f782b6de893ae3b92a6665aff537f",
-      "timestamp": "2026-12-22T02:04:58.913Z",
+      "sha": "b1872f49f72a2e5bc06a0e4eaf634c5b72693f67",
+      "timestamp": "2026-12-22T02:32:42.200Z",
       "commits": [
         {
-          "sha": "fda03aa15c4f782b6de893ae3b92a6665aff537f",
+          "sha": "b1872f49f72a2e5bc06a0e4eaf634c5b72693f67",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T02:03:18Z",
-          "message": "Merge 4c2b949f620da925f3fdebfeb45064d71db21116 into 192388e66c959afe1d708d8555ad1b320063ceb7\n"
+          "timestamp": "2026-12-22T02:30:29Z",
+          "message": "Merge 5cde1c19dd3cccec4abcff88fdc2e7198752d064 into 192388e66c959afe1d708d8555ad1b320063ceb7\n"
+        },
+        {
+          "sha": "5cde1c19dd3cccec4abcff88fdc2e7198752d064",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T19:30:07-07:00",
+          "message": "feat(motion): cue assembly on the last break and tune individual effects\n"
         },
         {
           "sha": "4c2b949f620da925f3fdebfeb45064d71db21116",
