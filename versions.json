@@ -2,53 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1232",
-      "ref": "refs/pull/1232/merge",
-      "sha": "e96a882e0d2bda447e64d66e1d2e6020522e11d7",
-      "timestamp": "2026-12-22T04:40:19.525Z",
-      "commits": [
-        {
-          "sha": "e96a882e0d2bda447e64d66e1d2e6020522e11d7",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T04:38:29Z",
-          "message": "Merge 99259936c51d3ff7019c5b10026847e6e460bf58 into 8f49ac649b1635314bcf0ef8845c8d8ab4ac1d93\n"
-        },
-        {
-          "sha": "99259936c51d3ff7019c5b10026847e6e460bf58",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T21:38:09-07:00",
-          "message": "docs(motion): tie the F07 results to their measured revision\n"
-        },
-        {
-          "sha": "6d713e9fbd100f22294c513110a7509fecd4da5d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T21:32:29-07:00",
-          "message": "docs(motion): preserve original measurements and controls at the replay revision\n"
-        },
-        {
-          "sha": "fbeefeda5fc9e2b1f0d3aa9a15b039e0739305ce",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T21:23:56-07:00",
-          "message": "chore(motion): retire the Crosswind prototype and preserve its comparisons\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "8f49ac649b1635314bcf0ef8845c8d8ab4ac1d93",
-      "timestamp": "2026-12-22T04:17:49.738Z",
+      "sha": "24dbc218b3cac7480546149c2b8b7ab3b6a9b5fc",
+      "timestamp": "2026-12-22T04:48:42.641Z",
       "commits": [
         {
-          "sha": "8f49ac649b1635314bcf0ef8845c8d8ab4ac1d93",
+          "sha": "24dbc218b3cac7480546149c2b8b7ab3b6a9b5fc",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T21:15:34-07:00",
-          "message": "docs(motion): design the production API around live fitted drawings (#1231)\n\n* docs(motion): design the production API around live fitted drawings\n\n* docs(motion): bind transitions to committed fits and forces to moving surfaces\n\n* docs(motion): consume final host fits and pair physical transfers at commit"
+          "timestamp": "2026-12-21T21:46:27-07:00",
+          "message": "chore(motion): retire the Crosswind prototype and preserve its comparisons (#1232)\n\n* chore(motion): retire the Crosswind prototype and preserve its comparisons\n\n* docs(motion): preserve original measurements and controls at the replay revision\n\n* docs(motion): tie the F07 results to their measured revision"
         }
       ]
     }
