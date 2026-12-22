@@ -1,3 +1,9 @@
+## [1.329.0](https://github.com/promptctl/cc-candybar/compare/v1.328.0...v1.329.0) (2026-12-22)
+
+### Features
+
+* **motion:** conserve fitted mass and account for material transfers ([#1257](https://github.com/promptctl/cc-candybar/issues/1257)) ([b36eb0a](https://github.com/promptctl/cc-candybar/commit/b36eb0a5721c192bb2ff1770d1471a4ce4417f6d))
+
 ## [1.328.0](https://github.com/promptctl/cc-candybar/compare/v1.327.1...v1.328.0) (2026-12-22)
 
 ### Features
