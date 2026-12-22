@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "38847a413d143a1f3fc58c0d3cbe55287633e734",
-      "timestamp": "2026-12-22T12:53:19.008Z",
+      "sha": "12f4de09ab42ca9d8992d19b2af596f9194e5d06",
+      "timestamp": "2026-12-22T13:00:52.293Z",
       "commits": [
         {
-          "sha": "38847a413d143a1f3fc58c0d3cbe55287633e734",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T05:51:41-07:00",
-          "message": "fix(geometry): bound an Antigravity CLI session by the statusline rows Antigravity shows (#1241)\n\n* fix(geometry): bound an Antigravity CLI session by the statusline rows Antigravity shows\n\nEach agent definition now states its statusline footer, the rows it shows\nof a statusline in its terminal. Claude Code keeps its measured account;\nAntigravity CLI 1.6.1, measured live in tmux, draws the statusline right\nbelow a 3-row prompt box and shows every row up to its whole terminal,\npushing the prompt box off the top. Its bound is the rows under the prompt\nbox. The draw and the tmux strips read the session's agent's footer.\n\nAntigravity CLI runs the statusline command with every stream on a pipe,\nso neither client could read its rows and the bound never applied. Both\nclients now read the controlling terminal when stderr is no terminal.\n\n* fix(client): read a controlling terminal that cannot be opened as an unknown size in both clients\n\n* fix(geometry): name the session's agent wherever its footer bounds the bar\n\nReview pass 1 of the per-agent statusline footer:\n\n- A draw test now opens the diagnostics viewer on an Antigravity CLI\n  session at 16 rows and finds 13 rows at full width, where Claude Code's\n  footer would give 3, so a draw that stopped reading the session's agent\n  fails.\n- A controlling terminal that opens but cannot be read (a failed tty\n  stream) is an unknown size, as the Rust client answers, never a failed\n  tick.\n- The viewer cap, the strip geometry, the term-extent probe, the wire's\n  absent-extent contract and the rendering memory name the session's agent\n  and the client's terminal as both clients now read it."
+          "sha": "12f4de09ab42ca9d8992d19b2af596f9194e5d06",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-22T12:57:21Z",
+          "message": "chore(release): set `package.json` to 1.323.1\n\n## [1.323.1](https://github.com/promptctl/cc-candybar/compare/v1.323.0...v1.323.1) (2026-12-22)\n\n### Bug Fixes\n\n* **geometry:** bound an Antigravity CLI session by the statusline rows Antigravity shows ([#1241](https://github.com/promptctl/cc-candybar/issues/1241)) ([38847a4](https://github.com/promptctl/cc-candybar/commit/38847a413d143a1f3fc58c0d3cbe55287633e734))\n"
         }
       ]
     },
