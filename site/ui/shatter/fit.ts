@@ -5,7 +5,7 @@ import { pictureOf, inPixels, type Rect } from "../../../src/render/picture";
 import { placementsOf, type Section } from "../../../src/render/sections";
 import { textOn } from "../../../src/themes/decor";
 import { cut } from "./matter";
-import { scramble as scrambleInk } from "./sequence";
+import { referenceSeed } from "./sequence";
 import { paletteForThemeName } from "../../../src/themes/palette-resolvers";
 import { draws, seedFraction } from "../../../src/utils/seed";
 
@@ -35,7 +35,7 @@ function service(healthy: boolean, tokens: number, cell: number, compact: boolea
     const style = textOn(theme, bg, depth).hex + " on " + bg.hex;
     return { key, content: new RichText(" " + text + " ", { style, end: "" }) };
   }
-  const meter = item("tokens", count(tokens) + " tokens", healthy ? "accent" : "accent-darken-1");
+  const meter = item("tokens", count(tokens).padStart(5) + " tokens", healthy ? "accent" : "accent-darken-1");
   const rows = compact ? [
     [item("renderer", healthy ? "Juiced" : "WebKit", "secondary"),
       item("tests", healthy ? "4✓ 0✕" : "2✓ 2✕", healthy ? "success" : "error"),
@@ -88,7 +88,7 @@ export function labels(healthy: boolean, tokens: number, compact: boolean, cell:
 // [LAW:one-source-of-truth] Both neighbors see the fitted separator cell.
 // Its silhouette belongs to the left and its complement to the right.
 // Each row interval is used for mass, visibility AND vacant-space queries.
-export function artwork(healthy: boolean, tokens: number, compact: boolean, cell: number, tip: number[]) {
+export function artwork(healthy: boolean, tokens: number, compact: boolean, cell: number, tip: number[], seed = referenceSeed) {
   const sections = labels(healthy, tokens, compact, cell);
   const bounds: Rect[] = [], bodies: Rect[] = [];
   const sites = sections.map((section) => {
@@ -100,7 +100,7 @@ export function artwork(healthy: boolean, tokens: number, compact: boolean, cell
     bounds.push(box);
     bodies.push({ ...first, w: last.x + last.w - first.x });
     const rows = tip.map((offset, y) => ({ x: box.x + offset, y: box.y + y, w: box.w - cell, h: 1 }));
-    return cut(box, rows, 813);
+    return cut(box, rows, seed);
   });
   const meter = sections.findIndex(({ key }) => key === "tokens");
   if (meter < 0) throw Error("The fitted service row has no token meter");
@@ -118,10 +118,12 @@ export function letters(section: Section, seed: number) {
     glyph: text, row, col: from, index, seed: noise(row + ":" + from),
     anchor: undefined, boxFrame: undefined,
   }));
-  const effect = scramble({ seconds: scrambleInk().seconds, ease: EASES.linear }, seedFraction(seed))
+  // [LAW:one-source-of-truth] The layer owns elapsed seconds. Sample the
+  // RichJS curve on its unit interval, including custom entrance durations.
+  const effect = scramble({ seconds: 1, ease: EASES.linear }, seedFraction(seed))
     .effect({ cells, asciiOnly: false });
-  return { glyphs, at(seconds: number) {
-    const paint = effect.at(seconds);
+  return { glyphs, at(progress: number) {
+    const paint = effect.at(progress);
     return cells.map((cell) => paint(cell));
   } };
 }

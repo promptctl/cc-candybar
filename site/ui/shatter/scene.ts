@@ -5,7 +5,7 @@ import { rowHeight } from "./fit";
 import { inkSheet, type Surface } from "./art";
 import { readable, type Stage, type Layer } from "./sequence";
 
-// [LAW:effects-at-boundaries] The metal scale is the shipped OKLCH ramp.
+// [LAW:one-source-of-truth] The metal scale is the shipped OKLCH ramp.
 // Decode it once. Emission and incident light add in linear RGB.
 const spectrum = Array.from({ length: 128 }, (_, i) =>
   new T.Color(incandescence(i / 127).toRgba().hex));

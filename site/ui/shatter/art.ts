@@ -1,5 +1,5 @@
 import { artwork, labels, letters, rowHeight } from "./fit";
-import { inkAge, type Layer } from "./sequence";
+import { inkProgress, type Layer } from "./sequence";
 
 const font = '18px Powerline, Menlo, Consolas, "Liberation Mono", monospace';
 const density = 2;
@@ -38,12 +38,14 @@ export async function grid() {
 
 export type Grid = Awaited<ReturnType<typeof grid>>;
 
-export function surface(healthy: boolean, compact: boolean, grid: Grid, tokens: number) {
-  const art = artwork(healthy, tokens, compact, grid.cell, grid.tip);
+export function surface(healthy: boolean, compact: boolean, grid: Grid, tokens: number, seed: number) {
+  const art = artwork(healthy, tokens, compact, grid.cell, grid.tip, seed);
   const base = canvas(art.width, art.height);
   for (const [i, site] of art.sites.entries()) {
     const box = art.bounds[i]!;
-    base.fillStyle = art.sections[i]!.glyphs.find((g) => g.part?.kind === "body")!.paper!;
+    const paper = art.sections[i]!.glyphs.find((g) => g.part?.kind === "body")?.paper;
+    if (!paper) throw Error("A Powerline body must have a background");
+    base.fillStyle = paper;
     for (const row of site.rows) base.fillRect(row.x - box.x, row.y - box.y + i * rowHeight, row.w, row.h);
   }
   const { bounds, width, height, extent, meter, button, sites } = art;
@@ -52,7 +54,7 @@ export function surface(healthy: boolean, compact: boolean, grid: Grid, tokens: 
     if (updated.length !== bounds.length || updated.some((section, i) =>
       section.boxes[0]!.x !== bounds[i]!.x || section.boxes[0]!.w !== bounds[i]!.w))
       throw Error("The reading changed the service layout");
-    return updated.map((s) => letters(s, 813));
+    return updated.map((s) => letters(s, seed));
   }
   return { sites, bounds, width, height, extent, meter, button, paper: base.canvas, inscription };
 }
@@ -70,8 +72,8 @@ export function inkSheet(layer: Layer<Surface>) {
     if (cached?.reading !== reading) cached = { reading, labels: art.inscription(reading) };
     let dirty = false;
     for (const [index, label] of cached.labels.entries()) {
-      const age = inkAge(layer, layer.supports[index]!, time);
-      const text = age !== undefined ? label.at(age) : label.glyphs.map((g) => g.text);
+      const progress = inkProgress(layer, layer.supports[index]!, time);
+      const text = progress !== undefined ? label.at(progress) : label.glyphs.map((g) => g.text);
       const value = text.join("");
       if (previous[index] === value) continue;
       previous[index] = value;

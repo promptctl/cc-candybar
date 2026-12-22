@@ -1,6 +1,7 @@
+import { playback, status } from "../../site/ui/shatter/playback";
 import { artwork, labels, letters, rowHeight } from "../../site/ui/shatter/fit";
 import { couple, holds, overlaps, principalAngle, seated, step } from "../../site/ui/shatter/matter";
-import { assemble, cut, inkAge, readable, scramble, shatter, stage, waitForEffects } from "../../site/ui/shatter/sequence";
+import { assemble, cut, inkProgress, readable, scramble, shatter, stage, waitForEffects } from "../../site/ui/shatter/sequence";
 
 const tip = Array.from({ length: rowHeight }, (_, i) => Math.round(11 * Math.min(i + 1, rowHeight - i) / 15));
 const service = (healthy: boolean, compact = false) => artwork(healthy, 1317, compact, 11, tip);
@@ -34,7 +35,11 @@ test("the adjacent segment takes the shock as one piece before it breaks from it
   const [first, neighbor] = layer.supports;
   run.advanceTo(.21);
   expect(first!.chips.some((p) => p.state === "debris")).toBe(true);
+  expect(neighbor!.angle).toBe(0);
+  run.advanceTo(.32);
   expect(seated(neighbor!)).toBe(true);
+  expect(layer.supports.at(-1)!.y).toBe(0);
+  expect(layer.supports.at(-1)!.angle).toBe(0);
   const left = neighbor!.chips[0]!, right = neighbor!.chips.at(-1)!;
   expect(Math.abs(left.y - left.piece.cy)).toBeGreaterThan(1);
   expect(Math.hypot(left.x - right.x, left.y - right.y))
@@ -105,17 +110,17 @@ test("a label changes during a standalone entrance on partly seated material", (
     expect(holds(meter)).toBe(true);
     expect(seated(meter)).toBe(false);
     expect(readable(live, meter, run.time)).toBe(false);
-    const elapsed = inkAge(live, meter, run.time)!;
-    const word = label.at(elapsed).join("");
+    const progress = inkProgress(live, meter, run.time)!;
+    const word = label.at(progress).join("");
     expect(word).toContain("1,317");
-    expect(edit.at(elapsed).join("")).toBe(word.replace("1,317", "3,982"));
+    expect(edit.at(progress).join("")).toBe(word.replace("1,317", "3,982"));
     words.add(word);
   }
   expect(words.size).toBe(3);
   run.advanceTo(4);
   expect(run.idle).toBe(true);
   expect(readable(live, meter, run.time)).toBe(true);
-  expect(edit.at(run.time).join("").trim()).toBe("3,982 tokens");
+  expect(edit.at(1).join("").trim()).toBe("3,982 tokens");
 });
 
 test("a different fit can arrive during the cascade, only in vacated space", () => {
@@ -161,6 +166,56 @@ test("interrupting assembly releases motion, cancels unsupplied material and pre
   run.advanceTo(5);
   expect(run.layers).toHaveLength(0);
   expect(run.idle).toBe(true);
+});
+
+test("one custom duration controls both the live glyph and the action", () => {
+  const art = service(true, true);
+  const run = stage<typeof art>(null);
+  run.play(assemble(art, { ink: scramble(2) }));
+  const layer = run.current!;
+  const s = layer.supports[art.meter]!;
+  run.advanceTo(1);
+  run.advanceTo(s.start! + 1.1);
+  expect(seated(s)).toBe(true);
+  expect(inkProgress(layer, s, run.time)).toBeCloseTo(.55);
+  expect(readable(layer, s, run.time)).toBe(false);
+  run.advanceTo(s.start! + 2.1);
+  expect(inkProgress(layer, s, run.time)).toBeUndefined();
+  expect(readable(layer, s, run.time)).toBe(true);
+});
+
+test("dated controls replay without altering earlier ink, even after an interruption", () => {
+  const item = service(true, true);
+  const demo = playback({ example: "assemble", source: item, next: item, seed: 41,
+    reading: 1500, gravity: 1600, wait: false }, true);
+  demo.seek(.35);
+  const old = demo.world.current!;
+  const section = old.supports[0]!;
+  const progress = inkProgress(old, section, demo.world.time);
+  demo.issue({ kind: "depart", reading: 2010 });
+  demo.issue({ kind: "lettering", value: false });
+  demo.issue({ kind: "gravity", value: 1970 });
+  expect(() => demo.issue({ kind: "depart", reading: 2110 })).toThrow("Shatter needs a current item");
+  demo.issue({ kind: "introduce" });
+  expect(demo.tokensAt(old, 3333)).toBe(2010);
+  expect(inkProgress(old, section, .8)).toBe(progress);
+  expect(demo.code().split("\n")).toEqual([
+    "stage.play(assemble(next, { ink: scramble() }))", "stage.play(shatter())", "stage.play(assemble(next))",
+  ]);
+  const pose = () => demo.world.layers.flatMap((l) => l.supports.flatMap((s) =>
+    s.chips.map((p) => [p.state, p.x, p.y, p.heat])));
+  demo.seek(.92);
+  const at = pose();
+  demo.seek(.24);
+  expect(demo.world.gravity).toBe(1600);
+  expect(demo.lettering).toBe(true);
+  expect(demo.code()).not.toContain("shatter");
+  demo.seek(.92);
+  expect(demo.lettering).toBe(false);
+  expect(demo.world.gravity).toBe(1970);
+  expect(pose()).toEqual(at);
+  demo.seek(5);
+  expect(status(demo.world)).toBe("Ready");
 });
 
 // [LAW:composability] A second caller has one plain badge, then two.

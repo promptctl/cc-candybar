@@ -74,6 +74,8 @@ export interface Chip {
   ax: number; ay: number;
 }
 
+interface Pulse { at: number; impulse: number; arm: number }
+
 export interface Support {
   readonly site: Site;
   readonly chips: Chip[];
@@ -81,6 +83,7 @@ export interface Support {
   readonly inertia: number;
   angle: number; spin: number;
   readonly failure: number;
+  readonly pulses: Pulse[];
   readonly seed: number;
   // Normal travel of the mount and velocity relative to the fixed rail.
   y: number; vy: number;
@@ -97,7 +100,7 @@ export function mount(site: Site, seed: number, present: boolean): Support {
     state: present ? "bonded" : "waiting",
     x: piece.cx, y: piece.cy, vx: 0, vy: 0, angle: 0, spin: 0, heat: 0, ax: 0, ay: 0,
   }));
-  return { site, chips, seed, mass: site.pieces.reduce((m, p) => m + p.mass, 0),
+  return { site, chips, seed, pulses: [], mass: site.pieces.reduce((m, p) => m + p.mass, 0),
     inertia: site.pieces.reduce((sum, p) => sum + p.mass * ((p.cx - site.center.x) ** 2
       + (p.cy - site.center.y) ** 2 + (p.w ** 2 + p.h ** 2) / 12), 0),
     angle: 0, spin: 0, failure: 3.5 + noise("strength") * 2.4, y: 0, vy: 0 };
@@ -114,8 +117,8 @@ export function railDistance(a: Site, b: Site) {
   return Math.abs(a.center.x - b.center.x) + 2.4 * Math.abs(a.center.y - b.center.y);
 }
 
-export function firstSite(sites: readonly Site[]) {
-  return sites.reduce((a, b) => a.center.x < b.center.x ? a : b);
+export function firstAlongRail<T>(items: readonly T[], siteOf: (item: T) => Site) {
+  return items.reduce((a, b) => siteOf(a).center.x < siteOf(b).center.x ? a : b);
 }
 
 // [LAW:domain-language] On removal a waiting chip has never entered the
@@ -128,32 +131,26 @@ export function remove(supports: Support[], now: number) {
     }
   }
   const solid = supports.filter(holds);
-  if (solid.length) {
-    const first = firstSite(solid.map((s) => s.site));
-    solid.find((s) => s.site === first)!.loadAt = now;
-  }
+  if (solid.length) firstAlongRail(solid, (s) => s.site).loadAt = now;
 }
 
-function fracture(s: Support, supports: Support[], time: number) {
+function fracture(s: Support, neighbors: Support[], time: number) {
   // Charge in the compressed layer. A share of the work heats the cut
   // and a share launches its pieces. The mount takes the reaction.
   const work = .5 * s.mass * (115 * s.y) ** 2;
   s.rupture = { time, work };
   s.vy *= -.45;
-  const neighbors = supports.filter((n) => !n.rupture && holds(n));
   const weights = neighbors.map((n) => Math.exp(-railDistance(s.site, n.site) / 85));
   const total = weights.reduce((a, b) => a + b, 0);
   for (const [i, n] of neighbors.entries()) {
     const gap = railDistance(s.site, n.site);
-    const due = time + gap / 870;
-    if (n.loadAt === undefined || due < n.loadAt) n.loadAt = due;
+    const due = time + gap / 970;
     // Twelve percent of the work goes into a kick through the frame.
     // An off-center strike produces both translation and rotation.
     const energy = .12 * work * weights[i]! / total;
     const arm = Math.sign(s.site.center.x - n.site.center.x) * .65 * Math.sqrt(n.inertia / n.mass);
     const kick = Math.sqrt(2 * energy / (1 / n.mass + arm * arm / n.inertia));
-    n.vy -= kick / n.mass;
-    n.spin -= kick * arm / n.inertia;
+    n.pulses.push({ at: due, impulse: -kick, arm });
   }
 }
 
@@ -161,8 +158,9 @@ function release(s: Support, chip: Chip, i: number) {
   const draw = draws(seedByCodePoint(s.seed, "cut/" + i));
   const dx = chip.x - s.site.center.x, dy = chip.y - (s.site.center.y + s.y);
   const direction = Math.atan2(dy, dx) + (draw("spray") - .5) * 3.55;
-  const energy = s.rupture!.work / s.chips.length * (.12 + .74 * draw("energy"));
-  const speed = Math.sqrt(2 * energy / Math.max(.34, chip.piece.mass));
+  // A clipped sliver intercepts only part of its share of the blast.
+  const share = Math.min(1, chip.piece.mass / .34) * (.12 + .74 * draw("energy"));
+  const speed = Math.sqrt(2 * s.rupture!.work * share / (s.chips.length * chip.piece.mass));
   chip.state = "debris";
   chip.vx += Math.cos(direction) * speed;
   chip.vy += Math.sin(direction) * speed;
@@ -187,9 +185,20 @@ function supply(s: Support, p: Chip, i: number) {
 }
 
 function fixture(s: Support, time: number) {
+  // [LAW:no-ambient-temporal-coupling] Transfer impulse at arrival on
+  // the same front that starts loading the next press.
+  for (let i = s.pulses.length - 1; i >= 0; i--) {
+    const pulse = s.pulses[i]!;
+    if (pulse.at > time) continue;
+    s.pulses.splice(i, 1);
+    if (s.rupture) continue;
+    s.vy += pulse.impulse / s.mass;
+    s.spin += pulse.impulse * pulse.arm / s.inertia;
+    s.loadAt ??= pulse.at;
+  }
   const loading = s.loadAt !== undefined && time >= s.loadAt && !s.rupture;
   const force = loading ? 600000 * (time - s.loadAt!) / .18 : 0;
-  // A loaded segment has more inertia than an unloaded one.
+  // The same ramp deflects a narrower, lighter body sooner.
   s.vy += (force / s.mass - 24 ** 2 * s.y - 25 * s.vy) * step;
   s.y += s.vy * step;
   if (Math.abs(s.y) < .006 && Math.abs(s.vy) < .1 && !loading) s.vy = s.y = 0;
@@ -249,8 +258,7 @@ export function couple(poses: Chip[]) {
   }
 }
 
-// [LAW:one-source-of-truth] Both capture and the renderer see the signed
-// shortest turn. A full rotation changes neither the tilt nor the torque.
+// Use the shortest turn for both capture torque and alignment.
 export function principalAngle(angle: number) {
   const turn = 2 * Math.PI;
   return angle - turn * Math.round(angle / turn);
@@ -258,6 +266,9 @@ export function principalAngle(angle: number) {
 
 function fly(p: Chip, s: Support, gravity: number) {
   const { piece } = p;
+  const x = p.x, y = p.y;
+  // Only a retired rail can tip under a fracture. Retirement releases
+  // every arriving chip before that first impact can reach its support.
   const dx = piece.cx - p.x, dy = piece.cy + s.y - p.y;
   const arriving = p.state === "arriving";
   let torque = 0;
@@ -284,28 +295,33 @@ function fly(p: Chip, s: Support, gravity: number) {
     p.vx *= slide ? Math.exp(-hotMetal.slideDamping * step) : hotMetal.skid;
     p.spin *= hotMetal.skid;
   }
-  if (!arriving || Math.abs(p.angle) > .19) return;
+  if (!arriving || Math.abs(p.angle) > .19) return 0;
   // Sweep the latch across the step. Crossing one axis is not a collision.
-  const sx = p.x - (piece.cx - dx), sy = p.y - (piece.cy + s.y - dy);
+  const sx = p.x - x, sy = p.y - y;
   const travel = sx ** 2 + sy ** 2;
   const u = travel ? Math.max(0, Math.min(1, (sx * dx + sy * dy) / travel)) : 0;
-  if (Math.hypot(dx - u * sx, dy - u * sy) > 1.6) return;
+  if (Math.hypot(dx - u * sx, dy - u * sy) > 1.6) return 0;
   const impact = (p.vx ** 2 + (p.vy - s.vy) ** 2) / 200_000;
-  s.vy += piece.mass * (p.vy - s.vy) / s.mass;
+  const impulse = piece.mass * (p.vy - s.vy);
   p.state = "bonded";
   p.heat = Math.min(.7, p.heat + impact);
   p.x = piece.cx; p.y = piece.cy + s.y;
   p.angle = p.spin = p.vx = 0; p.vy = s.vy;
+  return impulse;
 }
 
-// [LAW:composability] There is one world even while the ink and lifetimes
-// belong to different items. Motion crosses those boundaries freely.
+// [LAW:composability] Airborne chips exchange momentum across items.
+// Each item transmits the load through its own rail.
 export function advance(groups: readonly Support[][], time: number, gravity: number) {
   const flying: Chip[] = [];
   for (const group of groups) {
     // Advance the whole rail before applying impacts to any neighbor.
-    const hits = group.filter((s) => fixture(s, time));
-    for (const s of hits) fracture(s, group, time);
+    const hits: Support[] = [], neighbors: Support[] = [];
+    for (const s of group) {
+      if (fixture(s, time)) hits.push(s);
+      else if (!s.rupture && holds(s)) neighbors.push(s);
+    }
+    for (const s of hits) fracture(s, neighbors, time);
     for (const s of group) {
       material(s, time);
       for (const p of s.chips) {
@@ -321,8 +337,14 @@ export function advance(groups: readonly Support[][], time: number, gravity: num
   }
   couple(flying);
   for (const group of groups) {
-    for (const s of group) for (const p of s.chips) {
-      if (p.state === "debris" || p.state === "arriving") fly(p, s, gravity);
+    for (const s of group) {
+      // [LAW:no-ambient-temporal-coupling] Latches in one step all
+      // see the same incoming support velocity.
+      let impulse = 0;
+      for (const p of s.chips) {
+        if (p.state === "debris" || p.state === "arriving") impulse += fly(p, s, gravity);
+      }
+      s.vy += impulse / s.mass;
     }
   }
 }

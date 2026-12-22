@@ -2,6 +2,7 @@ import { scene } from "./scene";
 import { grid, surface } from "./art";
 import { budget, count } from "./fit";
 import { normalGravity } from "./matter";
+import { referenceSeed } from "./sequence";
 import { playback, status, type Example } from "./playback";
 import { seedIndex } from "../../../src/utils/seed";
 
@@ -24,8 +25,7 @@ async function start() {
   const time = field("time"), scramble = field("scramble");
   const play = button("play"), meter = button("meter");
   const params = new URLSearchParams(location.search);
-  const reference = 813;
-  const seedText = params.get("seed") ?? String(reference);
+  const seedText = params.get("seed") ?? String(referenceSeed);
   const atText = params.get("at");
   if (!/^\d+$/.test(seedText) || Number(seedText) > 0xffff_ffff)
     throw Error("Seed must be an unsigned 32-bit integer.");
@@ -36,17 +36,25 @@ async function start() {
   tokens.value = tokens.defaultValue;
   const cell = await grid();
   const compact = canvas.clientWidth < 650;
-  const source = surface(false, compact, cell, tokens.valueAsNumber);
-  const next = surface(true, compact, cell, tokens.valueAsNumber);
-  const display = scene(canvas, Math.max(source.extent, next.extent));
+  function fit() {
+    const source = surface(false, compact, cell, tokens.valueAsNumber, seed);
+    const next = surface(true, compact, cell, tokens.valueAsNumber, seed);
+    return { source, next };
+  }
+  let art = fit();
+  const display = scene(canvas, Math.max(art.source.extent, art.next.extent));
   const chooser = field("wait");
   const modes = document.querySelectorAll<HTMLButtonElement>("[data-example]");
-  const selected = params.get("mode");
-  let example: Example = selected === "chain" || selected === "assemble" ? selected : "shatter";
-  chooser.checked = params.get("wait") === "1";
+  const selected = params.get("mode") ?? "shatter";
+  if (selected !== "chain" && selected !== "assemble" && selected !== "shatter")
+    throw Error("Choose shatter, assemble or chain.");
+  let example: Example = selected;
+  const wait = params.get("wait") ?? "0";
+  if (wait !== "0" && wait !== "1") throw Error("Choose 0 or 1 for wait.");
+  chooser.checked = wait === "1";
   function create() {
     return playback({
-      example, source, next, seed, reading: tokens.valueAsNumber, wait: chooser.checked,
+      example, ...art, seed, reading: tokens.valueAsNumber, wait: chooser.checked,
       gravity: gravity.valueAsNumber * normalGravity,
     }, scramble.checked);
   }
@@ -78,6 +86,7 @@ async function start() {
     } else if (at >= Number(time.max)) time.max = String(at + .5);
     slider(time, at);
     message("elapsed", at.toFixed(2) + " s");
+    scramble.checked = player.lettering;
     slider(gravity, world.gravity / normalGravity);
     message("pull", gravity.valueAsNumber.toFixed(2) + " g");
   }
@@ -147,6 +156,7 @@ async function start() {
   }
   button("seed").onclick = () => {
     seed = seedIndex(seed + 1, 10000);
+    art = fit();
     choose();
   };
   function reading() {
@@ -168,7 +178,7 @@ async function start() {
     reading();
   };
   scramble.onchange = () => {
-    player.showLetters(scramble.checked);
+    player.issue({ kind: "lettering", value: scramble.checked });
     render();
   };
   function rate() {

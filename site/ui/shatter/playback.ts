@@ -1,12 +1,11 @@
-import { assemble, scramble, shatter, stage, waitForEffects, type Layer, type Operation, type Stage } from "./sequence";
-import type { Surface } from "./art";
+import { assemble, scramble, shatter, stage, waitForEffects, type Item, type Layer, type Operation, type Stage } from "./sequence";
 import { holds, step } from "./matter";
 
 export type Example = "shatter" | "assemble" | "chain";
-export interface Demo {
+export interface Demo<T extends Item> {
   example: Example;
-  source: Surface;
-  next: Surface;
+  source: T;
+  next: T;
   seed: number;
   gravity: number;
   wait: boolean;
@@ -15,45 +14,65 @@ export interface Demo {
 
 type Command =
   | { kind: "gravity"; value: number }
+  | { kind: "lettering"; value: boolean }
   | { kind: "depart"; reading: number }
   | { kind: "introduce" };
 
-// [LAW:effects-at-boundaries] Scrubbing is a capability of the player.
-// Keep dated user inputs, never sampled positions or an extra render loop.
-export function playback(demo: Demo, lettering: boolean) {
+function call(ops: readonly Operation<Item>[]) {
+  const actions = ops.map((op) => {
+    switch (op.kind) {
+      case "enter": return op.ink?.seconds ? "assemble(next, { ink: scramble() })" : "assemble(next)";
+      case "exit": return "shatter()";
+      case "settle": return "waitForEffects()";
+    }
+  });
+  return "stage.play(" + actions.join(", ") + ")";
+}
+
+// [LAW:effects-at-boundaries] Scrubbing belongs to the player. Keep dated
+// control inputs, never sampled positions or an extra render loop.
+export function playback<T extends Item>(demo: Demo<T>, lettering: boolean) {
   const { example, next, source } = demo;
-  const effect = scramble();
-  const ink = { get seconds() { return lettering ? effect.seconds : 0; } };
+  const ink = scramble();
   const incoming = assemble(next, { ink });
-  const retired = new WeakMap<Layer<Surface>, number>();
+  const retired = new WeakMap<Layer<T>, number>();
   const history: { at: number; command: Command }[] = [];
-  const ops: Operation<Surface>[] = [];
-  if (example !== "assemble") ops.push(shatter());
-  if (example === "chain" && demo.wait) ops.push(waitForEffects());
-  if (example !== "shatter") ops.push(incoming);
+  const recipe: Operation<T>[] = [];
+  if (example !== "assemble") recipe.push(shatter());
+  if (example === "chain" && demo.wait) recipe.push(waitForEffects());
+  if (example !== "shatter") recipe.push(incoming);
   let cursor = 0;
+  let lines: string[] = [];
+  function play(world: Stage<T>, ops: Operation<T>[], reading?: number) {
+    const previous = world.current;
+    world.play(...ops);
+    if (previous && reading !== undefined) retired.set(previous, reading);
+    lines.push(call(ops));
+  }
+  function setInk(enabled: boolean) {
+    ink.seconds = enabled ? scramble().seconds : 0;
+  }
   function begin() {
     cursor = 0;
+    lines = [];
+    setInk(lettering);
     const world = stage(example === "assemble" ? null : source, demo.seed);
     world.gravity = demo.gravity;
-    if (world.current) retired.set(world.current, demo.reading);
-    world.play(...ops);
+    play(world, recipe, demo.reading);
     return world;
   }
   let world = begin();
   function apply(command: Command) {
     switch (command.kind) {
       case "gravity": world.gravity = command.value; break;
-      case "depart":
-        retired.set(world.current!, command.reading);
-        world.play(shatter());
-        break;
-      case "introduce": world.play(incoming); break;
+      case "lettering": setInk(command.value); break;
+      case "depart": play(world, [shatter()], command.reading); break;
+      case "introduce": play(world, [incoming]); break;
     }
   }
   function seek(at: number) {
-    // Commands are issued at the same 120 Hz boundary as the world.
-    // A sub-tick slider change must not undo a command on that frame.
+    // The UI and replay use the same ticks. A sub-tick slider change
+    // must not undo a command issued on that frame.
     at = Math.round(at / step) * step;
     if (at < world.time) world = begin();
     while (cursor < history.length && history[cursor]!.at <= at) {
@@ -67,35 +86,25 @@ export function playback(demo: Demo, lettering: boolean) {
   return {
     seek,
     get world() { return world; },
+    get lettering() { return ink.seconds > 0; },
     get idle() { return cursor === history.length && world.idle; },
-    tokensAt(layer: Layer<Surface>, live: number) { return retired.get(layer) ?? live; },
-    showLetters(enabled: boolean) { lettering = enabled; },
+    tokensAt(layer: Layer<T>, live: number) {
+      if (!layer.retired) return live;
+      const reading = retired.get(layer);
+      if (reading === undefined) throw Error("Missing reading for a retired layer");
+      return reading;
+    },
     issue(command: Command) {
+      apply(command);
       history.splice(cursor, history.length - cursor, { at: world.time, command });
       cursor++;
-      apply(command);
     },
-    code() {
-      const enter = lettering ? "assemble(next, { ink: scramble() })" : "assemble(next)";
-      const actions = ops.map((op) => {
-        switch (op.kind) {
-          case "enter": return enter;
-          case "exit": return "shatter()";
-          case "settle": return "waitForEffects()";
-        }
-      });
-      const lines = ["stage.play(" + actions.join(", ") + ")"];
-      for (const { command } of history.slice(0, cursor)) {
-        if (command.kind === "depart") lines.push("stage.play(shatter())");
-        if (command.kind === "introduce") lines.push("stage.play(" + enter + ")");
-      }
-      return lines.join("\n");
-    },
+    code() { return lines.join("\n"); },
   };
 }
 
-export function status(world: Stage<Surface>) {
-  const outgoing = world.layers.filter((l) => l.retired !== undefined);
+export function status(world: Pick<Stage<Item>, "current" | "layers" | "idle">) {
+  const outgoing = world.layers.filter((l) => l.retired);
   const breaking = outgoing.some((l) => l.supports.some(holds));
   const arriving = world.current?.supports.some((s) =>
     s.start !== undefined && s.chips.some((p) => p.state !== "bonded"));
