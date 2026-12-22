@@ -357,6 +357,53 @@ test("relays only the new session when a later Muse process holds a crashed sess
   }
 });
 
+// A pid reused within one step of a running feeder arrives as two starts
+// until the stale one is dropped. Whichever is listed last, the later start
+// holds the pid, so the relayed session retires and the new one is relayed.
+test.each([
+  ["listed first", (stale: Named, fresh: Named) => [fresh, stale]],
+  ["listed last", (stale: Named, fresh: Named) => [stale, fresh]],
+])(
+  "retires a relayed session when a second start for its pid began after its log named it, the later %s",
+  async (_, order) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-muse-feed-unit-"));
+    try {
+      const { write, fake, logged, pass } = feeder(root);
+      write("crashed", sessionLog("crashed", "/work/before", false));
+      await pass();
+      const laterMs = NAMED_AT_MS + 3_600_000;
+      write(
+        "current",
+        sessionLog("current", "/work/after", false, laterMs + 2_000),
+      );
+      await pass(order(STARTED[0]!, startedAt(laterMs)[0]!));
+      expect(fake.started().map((d) => JSON.parse(d.stdin).session_id)).toEqual(
+        ["crashed", "current"],
+      );
+      expect(logged.filter((entry) => entry.includes("crashed"))).toContain(
+        `info muse-feed: session crashed ended (its process ${MUSE_PID} was replaced by one started after its log named it); its bar retires with the daemon's sweep`,
+      );
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
+
+// A log that says it ended is over for that reason, whichever process holds
+// its pid now, and the log does not call it replaced.
+test("does not call an ended session replaced when a later process holds its pid", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ccb-muse-feed-unit-"));
+  try {
+    const { write, fake, logged, pass } = feeder(root);
+    write("old", sessionLog("old", "/work/before", true));
+    await pass(startedAt(NAMED_AT_MS + 3_600_000));
+    expect(fake.started()).toEqual([]);
+    expect(logged.filter((entry) => entry.includes("replaced"))).toEqual([]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 // A session whose process began before its log named it is that process's
 // for as long as it runs: it is delivered again on the heartbeat, pass after
 // pass, and nothing says it was replaced.

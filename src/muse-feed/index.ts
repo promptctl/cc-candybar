@@ -252,7 +252,7 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
       // [LAW:nothing-unseen] A crashed session's log names a pid a later
       // start holds, and a feeder started after the crash never relayed it:
       // the log says why that session draws no bar.
-      else if (replaced !== null)
+      else if (over === replaced)
         sayOnce(
           "info",
           `muse-feed: session ${sessionId} is not relayed: ${replaced}`,
@@ -346,7 +346,17 @@ export function museFeed(world: World, opts: MuseFeedOptions): FeederRun {
       const running = new Map<number, number | null>();
       for (const process of processes) {
         const began = startTimeMs(process.startTime);
-        running.set(process.pid, began);
+        // [LAW:one-source-of-truth] A pid reused within a step has two
+        // starts until the stale one is dropped. The latest readable one is
+        // the process holding the pid now: no process began with a pid while
+        // an earlier one still held it.
+        const held = running.get(process.pid) ?? null;
+        running.set(
+          process.pid,
+          held === null || began === null
+            ? (began ?? held)
+            : Math.max(held, began),
+        );
         // [LAW:no-silent-failure] A start time this build cannot read is
         // taken as the process that wrote its log, as an identity missing
         // its start time is never taken for another process (sameProcess).
