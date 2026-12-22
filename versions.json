@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1228",
+      "ref": "refs/pull/1228/merge",
+      "sha": "adb2e99fd55921aa7c718fc2e57e8fe3ffe6bb89",
+      "timestamp": "2026-12-22T00:45:17.381Z",
+      "commits": [
+        {
+          "sha": "adb2e99fd55921aa7c718fc2e57e8fe3ffe6bb89",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T17:43:11-07:00",
+          "message": "Merge 548e3ecef7569c47bf3c3a04f8e2fe045ac2702f into 88f178052d3957996b19938531c7c1313f24d03f\n"
+        },
+        {
+          "sha": "548e3ecef7569c47bf3c3a04f8e2fe045ac2702f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T17:42:47-07:00",
+          "message": "feat(motion): shatter and reassemble a live RichJS reading in Three.js\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "88f178052d3957996b19938531c7c1313f24d03f",
