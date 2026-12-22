@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1255",
+      "ref": "refs/pull/1255/merge",
+      "sha": "31f2945fa48581f6d6eb003ec5488ddef59e699a",
+      "timestamp": "2026-12-22T22:58:49.375Z",
+      "commits": [
+        {
+          "sha": "31f2945fa48581f6d6eb003ec5488ddef59e699a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T22:56:46Z",
+          "message": "Merge 4c498276a03d56af4573b84efa085ee45f3e0226 into a231735c162ae1ee38582f04e60bff7dd968b433\n"
+        },
+        {
+          "sha": "4c498276a03d56af4573b84efa085ee45f3e0226",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T15:56:34-07:00",
+          "message": "fix(daemon): keep session ownership and Git observations ordered across disk waits\n\nAdmit the session before yielding. Pair lookup errors and Git directories with the current workspace, keeping the waiting client’s presentation. End interrupted polls before they can re-arm a closed collector.\n"
+        },
+        {
+          "sha": "8bea424d8f38843c36e783bac2b65bc7a869a423",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T15:45:01-07:00",
+          "message": "fix(daemon): keep other polls moving while a checkout read waits\n\nResolve display and Git paths asynchronously before publishing session state. Keep discovery synchronous and fresh, and include elapsed and calling-thread CPU measurements in missed-poll diagnostics. Exercise both paths while an unrelated poll and a newer directory change complete.\n\nRefs candybar-daemon-health-ajx0.jy9\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1254",
       "ref": "refs/pull/1254/merge",
       "sha": "9e8b8328536b970b59034cda9ac70dc3d896b913",
@@ -27,28 +56,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T15:34:50-07:00",
           "message": "feat(motion): undo a collision without losing later inputs\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1255",
-      "ref": "refs/pull/1255/merge",
-      "sha": "67effa09ea4cc22c062b7cd89374e106eaa7ee26",
-      "timestamp": "2026-12-22T22:47:56.158Z",
-      "commits": [
-        {
-          "sha": "67effa09ea4cc22c062b7cd89374e106eaa7ee26",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T15:45:51-07:00",
-          "message": "Merge 8bea424d8f38843c36e783bac2b65bc7a869a423 into a231735c162ae1ee38582f04e60bff7dd968b433\n"
-        },
-        {
-          "sha": "8bea424d8f38843c36e783bac2b65bc7a869a423",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T15:45:01-07:00",
-          "message": "fix(daemon): keep other polls moving while a checkout read waits\n\nResolve display and Git paths asynchronously before publishing session state. Keep discovery synchronous and fresh, and include elapsed and calling-thread CPU measurements in missed-poll diagnostics. Exercise both paths while an unrelated poll and a newer directory change complete.\n\nRefs candybar-daemon-health-ajx0.jy9\n"
         }
       ]
     },
