@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1254",
+      "ref": "refs/pull/1254/merge",
+      "sha": "9e8b8328536b970b59034cda9ac70dc3d896b913",
+      "timestamp": "2026-12-22T22:55:51.864Z",
+      "commits": [
+        {
+          "sha": "9e8b8328536b970b59034cda9ac70dc3d896b913",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T22:53:37Z",
+          "message": "Merge 6b1f5ff6103b765e0ddbbef972ec5ad75be0a0c2 into a231735c162ae1ee38582f04e60bff7dd968b433\n"
+        },
+        {
+          "sha": "6b1f5ff6103b765e0ddbbef972ec5ad75be0a0c2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T15:53:26-07:00",
+          "message": "fix(motion): replay pushes that an undone pin had blocked\n"
+        },
+        {
+          "sha": "8c247b429a56c373ff546a4efbf9f82359294dec",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T15:34:50-07:00",
+          "message": "feat(motion): undo a collision without losing later inputs\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1255",
       "ref": "refs/pull/1255/merge",
       "sha": "67effa09ea4cc22c062b7cd89374e106eaa7ee26",
@@ -20,28 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T15:45:01-07:00",
           "message": "fix(daemon): keep other polls moving while a checkout read waits\n\nResolve display and Git paths asynchronously before publishing session state. Keep discovery synchronous and fresh, and include elapsed and calling-thread CPU measurements in missed-poll diagnostics. Exercise both paths while an unrelated poll and a newer directory change complete.\n\nRefs candybar-daemon-health-ajx0.jy9\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1254",
-      "ref": "refs/pull/1254/merge",
-      "sha": "4f6d571bf7ae4c9260b2ddb8f31d7fd216f2f75d",
-      "timestamp": "2026-12-22T22:37:05.109Z",
-      "commits": [
-        {
-          "sha": "4f6d571bf7ae4c9260b2ddb8f31d7fd216f2f75d",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T15:35:06-07:00",
-          "message": "Merge 8c247b429a56c373ff546a4efbf9f82359294dec into a231735c162ae1ee38582f04e60bff7dd968b433\n"
-        },
-        {
-          "sha": "8c247b429a56c373ff546a4efbf9f82359294dec",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T15:34:50-07:00",
-          "message": "feat(motion): undo a collision without losing later inputs\n"
         }
       ]
     },
