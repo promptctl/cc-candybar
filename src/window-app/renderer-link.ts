@@ -18,7 +18,13 @@ type Query =
   | { kind: "sample"; id: number; atMs: number }
   | { kind: "commit"; id: number }
   | { kind: "release"; id: number }
-  | { kind: "press"; id: number; press: Press };
+  | { kind: "press"; id: number; press: Press }
+  | { kind: "watch" };
+// [LAW:one-source-of-truth] Every message the opener sends names the whole
+// set of sessions it listens to, so the message that reads a session also
+// declares it watched, and a lost or reordered declaration is put right by
+// the next message.
+type Asked = Query & { watching: readonly string[] };
 interface Change {
   session: string;
   leaving?: SwitchAnimation;
@@ -95,9 +101,13 @@ interface Replies {
   release: boolean;
   press: string | null;
   sample: TimedPaint[];
+  watch: null;
 }
 
-export function serveViews(engine: WindowEngine) {
+export function serveViews(
+  engine: WindowEngine,
+  watch: (sessions: readonly string[]) => void,
+) {
   const views = new Map<number, PanelView>();
   let sequence = 0;
   function answer(query: Query): Replies[Query["kind"]] {
@@ -129,6 +139,7 @@ export function serveViews(engine: WindowEngine) {
       return reply;
     }
     if (query.kind === "release") return views.delete(query.id);
+    if (query.kind === "watch") return null;
     const view = views.get(query.id);
     if (!view) throw new Error(`No live panel view ${query.id}`);
     switch (query.kind) {
@@ -142,13 +153,21 @@ export function serveViews(engine: WindowEngine) {
         return upcoming(view, query.atMs);
     }
   }
-  return (text: string) => JSON.stringify(answer(JSON.parse(text)));
+  return (text: string) => {
+    const asked = JSON.parse(text) as Asked;
+    watch(asked.watching);
+    return JSON.stringify(answer(asked));
+  };
 }
 
 // Keep only the newest debt per session while the opener is busy, including
 // a cancellation when a newer selection has retired the departure.
+// [LAW:effects-at-boundaries] A change crosses to the opener only for a
+// session the opener listens to: every listener reads the session as it
+// starts, so a change before then has nobody to tell.
 export function changesTo(send: Link, warn: (reason: string) => void) {
   const pending = new Map<string, Change>();
+  let watched: ReadonlySet<string> = new Set();
   let busy = false;
   async function drain() {
     busy = true;
@@ -163,9 +182,17 @@ export function changesTo(send: Link, warn: (reason: string) => void) {
     }
     busy = false;
   }
-  return (session: string, leaving?: SwitchAnimation) => {
-    pending.set(session, { session, leaving });
-    if (!busy) drain().catch((error) => warn(String(error)));
+  return {
+    changed(session: string, leaving?: SwitchAnimation) {
+      if (!watched.has(session)) return;
+      pending.set(session, { session, leaving });
+      if (!busy) drain().catch((error) => warn(String(error)));
+    },
+    watch(sessions: readonly string[]) {
+      watched = new Set(sessions);
+      for (const session of pending.keys())
+        if (!watched.has(session)) pending.delete(session);
+    },
   };
 }
 export function receiveChanges(
@@ -188,11 +215,17 @@ export function remoteViews(
   now: () => number,
   warn: (reason: string) => void,
 ) {
+  let watching: readonly string[] = [];
   const ask = async <Q extends Query>(query: Q): Promise<Replies[Q["kind"]]> =>
-    JSON.parse(await send(JSON.stringify(query)));
+    JSON.parse(await send(JSON.stringify({ ...query, watching })));
   const report = (error: unknown) =>
     warn(`Panel view failed: ${String(error)}`);
   return {
+    // The sessions this page listens to, whole, whenever that set changes.
+    watch(sessions: Iterable<string>) {
+      watching = [...sessions];
+      return ask({ kind: "watch" });
+    },
     paintFailed: (session: string, warning: PaintWarning) =>
       ask({ kind: "paint-failed", session, warning }),
     height: (session: string) => ask({ kind: "height", session }),

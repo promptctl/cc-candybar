@@ -113,6 +113,21 @@ do {
         }
     }
     let folder = page.deletingLastPathComponent()
+    // [LAW:nothing-unseen] The two pages run in unrelated WebContent processes.
+    // A cost measurement (scripts/bench/webkit-terminal) asks for each one's
+    // pid, so it charges the page that did the work.
+    if FileManager.default.fileExists(atPath: folder.appendingPathComponent("processes.wanted").path) {
+        _ = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { timer in
+            func pid(_ view: WKWebView) -> Int32 { (view.value(forKey: "_webProcessIdentifier") as? NSNumber)?.int32Value ?? 0 }
+            let opener = pid(peer.directPanelTestOpener), renderer = pid(peer.directPanelTestRenderer)
+            guard opener > 0, renderer > 0 else { return }
+            timer.invalidate()
+            do {
+                let bytes = try JSONSerialization.data(withJSONObject: ["opener": opener, "renderer": renderer])
+                try bytes.write(to: folder.appendingPathComponent("processes.json"), options: .atomic)
+            } catch { fputs("direct panel fixture: " + error.localizedDescription + "\n", stderr); exit(1) }
+        }
+    }
     if FileManager.default.fileExists(atPath: folder.appendingPathComponent("probe-scope.js").path) {
         let driver = Driver(folder, peer: peer)
         _ = Timer.scheduledTimer(withTimeInterval: 0.025, repeats: true) { _ in driver.poll() }

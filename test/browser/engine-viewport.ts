@@ -146,11 +146,12 @@ async function measure(): Promise<string> {
   };
   // [LAW:effects-at-boundaries] Loop the two owners' messages through the
   // production link, so viewport changes race the same asynchronous replies.
-  const receive = serveViews(engine);
-  const changed = changesTo(
+  const changes = changesTo(
     async (text) => window.receiveLink(text),
     console.warn,
   );
+  const receive = serveViews(engine, changes.watch);
+  const { changed } = changes;
   Object.defineProperty(window, "webkit", {
     value: {
       messageHandlers: {

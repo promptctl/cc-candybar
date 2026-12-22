@@ -63,23 +63,36 @@ export function suppressPageMenu(
 export function bindWebKitEngine(bridge: RendererBridge): void {
   // Transport failures can only be reported locally.
   const warn = (reason: string): void => console.warn(reason);
+  // [LAW:one-source-of-truth] Who listens to each session. The renderer page
+  // posts a session's changes only while it is here (`changesTo`), so every
+  // change of the set is declared to it whole.
   const views = new Map<string, Set<(leaving?: SwitchAnimation) => void>>();
+  const declare = () => {
+    engine
+      .watch(views.keys())
+      .catch((error) => warn(`Panel watch failed: ${String(error)}`));
+  };
   const listen = (
     session: string,
     change: (leaving?: SwitchAnimation) => void,
   ) => {
     const reading =
       views.get(session) ?? new Set<(leaving?: SwitchAnimation) => void>();
+    const opened = reading.size === 0;
     reading.add(change);
     views.set(session, reading);
+    if (opened) declare();
     return () => {
       reading.delete(change);
-      if (!reading.size) views.delete(session);
+      if (reading.size) return;
+      views.delete(session);
+      declare();
     };
   };
   const { toPanels, toRenderer } = window.webkit.messageHandlers;
   const now = () => window.performance.timeOrigin + window.performance.now();
   if (toPanels) {
+    const changes = changesTo((text) => toPanels.postMessage(text), warn);
     const engine = window.CandybarRenderer.windowEngineOf({
       send: (line) => send(line),
       monotonic: now,
@@ -87,9 +100,9 @@ export function bindWebKitEngine(bridge: RendererBridge): void {
       ended: (reason) => {
         throw new Error(reason);
       },
-      changed: changesTo((text) => toPanels.postMessage(text), warn),
+      changed: changes.changed,
     });
-    window.receiveLink = serveViews(engine);
+    window.receiveLink = serveViews(engine, changes.watch);
     const send = bridge.bind({ line: engine.receive });
     return;
   }

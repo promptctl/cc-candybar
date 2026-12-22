@@ -14,13 +14,16 @@ const MAX_CODE_POINT = 0x10ffff;
 // digits, so `git-2` and `git_2` stay `gitZ00002d2` and `gitZ00005f2`. Every synthesized name that must stay apart from
 // another, such as edit chrome's preset and placement names, is spelled
 // here.
+// [LAW:carrying-cost] Every session-state read of a placement setting checks
+// its key through this spelling, so a name that is already its own spelling
+// passes through without a copy.
+const ESCAPED = new RegExp(`[^A-Za-z0-9]|${ESCAPE}`, "gu");
 export function escapedIdent(name: string): string {
-  return Array.from(name, (c) =>
-    /^[A-Za-z0-9]$/.test(c) && c !== ESCAPE
-      ? c
-      : // [LAW:no-defensive-null-guards] Array.from yields whole code points.
-        `${ESCAPE}${c.codePointAt(0)!.toString(16).padStart(6, "0")}`,
-  ).join("");
+  return name.replace(
+    ESCAPED,
+    // [LAW:no-defensive-null-guards] A `u` match is a whole code point.
+    (c) => `${ESCAPE}${c.codePointAt(0)!.toString(16).padStart(6, "0")}`,
+  );
 }
 
 // The name `escapedIdent` spelled, or undefined for a spelling it never
