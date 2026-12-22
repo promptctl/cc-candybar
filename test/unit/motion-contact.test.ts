@@ -167,6 +167,51 @@ test("moving a stop into a throw supplies work, withdrawing its surface leaves t
   expect(clear.pieces[0]!.velocity[0]).toBeCloseTo(1, 5);
 });
 
+test("restoring a removed pin preserves the previous hit, next impact and remaining travel", () => {
+  const row = { a: box(0), b: box(51) };
+  function flight() {
+    const world = mounted(
+      { ...row, stop: box(117), departing: box(230) }, elastic,
+      free("a"), free("b"), hold("stop"), free("departing"),
+    );
+    world.push(0, ["a"], makeImpulse(mass, 0));
+    // The first hit at 3 ms is waiting for paint. The refit at 4 ms
+    // splits a tick and starts the incoming stop and a retirement clock.
+    world.fit(4, fit({ ...row, stop: box(90) }));
+    world.elapse(10);
+    return world;
+  }
+  const control = flight();
+  const live = flight();
+  const saved = live.capture();
+  live.fit(10, fit(row));
+  expect(live.sample(25).observation.pieces.some(p => p.key === "stop")).toBe(false);
+
+  const restored = saved.open(1010);
+  atTestEnd("the restored solver", () => restored.dispose());
+  const before = restored.sample(1010).observation;
+  expect(before).toEqual(control.sample(10).observation);
+  expect(before.contacts[0]!.time).toBeCloseTo(0.003, 4);
+  expect(before.pieces.find(p => p.key === "stop")!.velocity[0]).toBeCloseTo(-1);
+  const impact = restored.sample(1025).observation;
+  expect(impact).toEqual(control.sample(25).observation);
+  expect(work(impact.contacts, "stop")).toBeLessThan(0);
+  expect(impact.contacts.every(c => c.time > before.simulatedSeconds)).toBe(true);
+  const settled = restored.sample(1040).observation;
+  expect(settled).toEqual(control.sample(40).observation);
+  expect(settled.pieces.find(p => p.key === "stop")!.velocity[0]).toBe(0);
+  const keys = (now: number) => restored.sample(now).observation.pieces.map(p => p.key);
+  expect(keys(1183)).toContain("departing");
+  expect(keys(1184)).not.toContain("departing");
+
+  // [LAW:behavior-not-structure] A second continuation has its own pin,
+  // observations and clock, even after the first has spent all three.
+  const replay = saved.open();
+  atTestEnd("the replay solver", () => replay.dispose());
+  expect(replay.sample(10).observation).toEqual(before);
+  expect(replay.sample(25).observation).toEqual(impact);
+});
+
 test.each([1, 3])("a packed row carries the strike to its far end at %d× size", scale => {
   const width = 48 * scale;
   const tile = (i: number) => box(i * width, 0, width, 18 * scale);

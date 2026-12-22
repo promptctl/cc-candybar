@@ -30,6 +30,15 @@ export { motion } from "./motion.js";
 export { elements, type Elements } from "./elements.js";
 export { rich, type Geometry, type RichCommit } from "./rich.js";
 export { events, type Stream } from "./events.js";
+export {
+  HistoryConflict,
+  replace,
+  strike,
+  type Checkpoint,
+  type Edit,
+  type Operation,
+  type Recording,
+} from "./edit.js";
 export { point, impulse, type ControlPoint, type Impulse } from "./values.js";
 export {
   follow,
@@ -40,6 +49,7 @@ export {
   material,
   solid,
   type ContactProperties,
+  type Installation,
   type Rule,
   type Setup,
 } from "./rules.js";
