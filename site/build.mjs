@@ -104,6 +104,9 @@ const ctx = await context({
     {out:"crosswind",in:path.join(crosswind,"main.tsx")},
     {out:"crosswind",in:path.join(crosswind,"station.css")},
     {out:"crosswind",in:path.join(here,"crosswind.html")},
+    {out:"shatter",in:path.join(here,"ui","shatter","main.ts")},
+    {out:"shatter",in:path.join(here,"shatter.css")},
+    {out:"shatter",in:path.join(here,"shatter.html")},
     ...Object.entries({
     transport: path.join(here, "transport.ts"),
     // The page and its font are entry points copied as they are, so the watch sees an edit to them as it sees one to the sources.
@@ -140,7 +143,7 @@ const ctx = await context({
   plugins: [pages.plugin, {
     name: "downloads",
     setup(build) {
-      build.onLoad({ filter: /crosswind\.html$/ }, ({path:file}) => ({
+      build.onLoad({ filter: /(?:crosswind|shatter)\.html$/ }, ({path:file}) => ({
         loader:"copy",contents:readFileSync(file,"utf8").replaceAll("{{tag}}",tag)
       }));
       // [LAW:effects-at-boundaries] WebLLM is already a browser ESM bundle.

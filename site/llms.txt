@@ -6,6 +6,7 @@ All paths here are relative to this file. The examples are complete JSON5 config
 
 ## Pick a starting point
 
+- [Shatter study](./shatter.html) combines a live token reading, physical reassembly and a glyph scramble on the same Powerline segments.
 - [Crosswind motion lab](./crosswind.html) lets you catch a liquid-filled shuttle, cut its tow and release tracers into live airflow in RichJS and React.
 - [Motion playground](./motion.html) and [replay instructions](./docs/live-sessions.md#replay-a-moment) for seeking a fitted switch, composing an entrance and exporting an ANSI asciicast for Juiced or Tmux Pane.
 - [Choose startup and switch animations](./docs/interaction-authoring.md#choose-an-entrance-and-a-switch) with `globals.startupAnimation` and `globals.switchAnimation`. [Bind a recovery](./docs/interaction-authoring.md#celebrate-a-recovery) with `webSignal name value from to` followed by one or more of `"flash"`, `"recoil"`, `"reflection"`. Keep counters out of the value so repeated polls stay quiet.
