@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1251",
+      "ref": "refs/pull/1251/merge",
+      "sha": "501aaf78bd40e4926e6fb2541c9eabd7043bc45f",
+      "timestamp": "2026-12-22T19:34:45.725Z",
+      "commits": [
+        {
+          "sha": "501aaf78bd40e4926e6fb2541c9eabd7043bc45f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T12:33:04-07:00",
+          "message": "Merge 10b9dfbec2920431c3512a2f3d1b032a53f0f0d5 into 8c1442871faa574ba0424a9f3f3dd0cb03856999\n"
+        },
+        {
+          "sha": "10b9dfbec2920431c3512a2f3d1b032a53f0f0d5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T12:10:49-07:00",
+          "message": "feat(claude): report idle focus and conversation from the Claude Code plugin\n\nThe cc-candybar plugin's hooks module observes window focus (an empty\nAbovePrompt Client) and the current conversation (StatusLine pass-through)\nand posts them over HTTP on the daemon's socket, routed by first byte.\nOnly the focused instance holds a renewed claim, whose close withdraws it.\nThe host keeps them in a MobX registry keyed by Claude's pid.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1250",
       "ref": "refs/pull/1250/merge",
       "sha": "b5f583d211aab82228f2dc013b5246bbb548ac04",
