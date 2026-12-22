@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "ea39ab951f9908a83981c4eb6fff18c97fe635e2",
-      "timestamp": "2026-12-22T00:20:48.226Z",
+      "sha": "88f178052d3957996b19938531c7c1313f24d03f",
+      "timestamp": "2026-12-22T00:28:02.136Z",
       "commits": [
         {
-          "sha": "ea39ab951f9908a83981c4eb6fff18c97fe635e2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T17:19:08-07:00",
-          "message": "feat(motion): light live controls and moving water together in Three.js (#1226)\n\n* feat(motion): light live controls and moving water together in Three.js\n\n* fix(motion): keep lighting failures recoverable and paint one ordered picture\n\n* fix(motion): reject light edits at the source and preserve the live grip"
+          "sha": "88f178052d3957996b19938531c7c1313f24d03f",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-22T00:24:48Z",
+          "message": "chore(release): set `package.json` to 1.314.0\n\n## [1.314.0](https://github.com/promptctl/cc-candybar/compare/v1.313.1...v1.314.0) (2026-12-22)\n\n### Features\n\n* **motion:** light live controls and moving water together in Three.js ([#1226](https://github.com/promptctl/cc-candybar/issues/1226)) ([ea39ab9](https://github.com/promptctl/cc-candybar/commit/ea39ab951f9908a83981c4eb6fff18c97fe635e2))\n"
         }
       ]
     }
