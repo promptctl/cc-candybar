@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1230",
+      "ref": "refs/pull/1230/merge",
+      "sha": "9c4f34557c650201c523f9c8c11976b5004e1fc7",
+      "timestamp": "2026-12-22T03:09:06.019Z",
+      "commits": [
+        {
+          "sha": "9c4f34557c650201c523f9c8c11976b5004e1fc7",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T20:07:19-07:00",
+          "message": "Merge 9dab347c1530b3b11822dca697830eb1afb90955 into 14640b0d1916884292875b6f21af43d3c631f186\n"
+        },
+        {
+          "sha": "9dab347c1530b3b11822dca697830eb1afb90955",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T20:06:50-07:00",
+          "message": "feat(motion): couple moving supports and put the Crosswind lamp on a free carriage\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "14640b0d1916884292875b6f21af43d3c631f186",
