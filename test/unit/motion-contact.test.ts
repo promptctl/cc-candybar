@@ -244,6 +244,24 @@ test("pinning cancels a grip and releasing a moving pin carries its velocity acr
   expect(world.sample(60).observation.pieces[0]!.velocity[1]).toBeGreaterThan(0);
 });
 
+test("a resting pin's speed affects its next journey without advancing a neighboring spring", () => {
+  const sheets = { stop: box(160), job: box(0) };
+  const world = mounted(sheets, elastic, hold("stop"), follow("job"));
+  world.push(0, ["job"], makeImpulse(mass, 0));
+  const before = world.sample(12).observation;
+  const rules = [solid("stop", elastic), solid("job", elastic), follow("job")];
+  // [LAW:behavior-not-structure] A needless solver boundary at 12 ms
+  // would integrate the fractional tick and change the job's trajectory.
+  expect(world.configure(12, resolve([[...rules, hold("stop", { speed: 0.25 })]]))).toBe(false);
+  expect(world.sample(12).observation).toEqual(before);
+  world.fit(12, fit({ ...sheets, stop: box(200) }));
+  expect(world.sample(12).observation.pieces[0]!.velocity[0]).toBeCloseTo(0.25, 6);
+  expect(() => world.configure(16, resolve([[
+    ...rules, hold("stop", { speed: 1 }), material("job", { density: 2, cuts: [] }),
+  ]]))).toThrow(/material/);
+  expect(world.sample(20).observation.pieces[0]!.velocity[0]).toBeCloseTo(0.25, 6);
+});
+
 test("an input before paint retains a solved hit, clipping withdraws the next obstacle", () => {
   const surface = {friction: 0, restitution: 0};
   const sheets = {a:box(0), b:box(51), stop:box(102)};
@@ -274,10 +292,37 @@ test("a floor bears the weight, falls silent at rest and wakes its load on remov
   const asleep = world.sample(4000).observation;
   expect(asleep.contacts).toEqual([]);
   expect(asleep.pieces[0]!.centre[1]).toBeCloseTo(0.012, 3);
+  const rebound = solid("floor", { ...surface, restitution: 0.4 });
+  expect(world.configure(4000, resolve([[free("load"), solid("load", surface), rebound]]))).toBe(false);
+  expect(world.moving).toBe(false);
   world.configure(4000, resolve([[free("load"), solid("load", surface)]]));
   const falling = world.sample(4050).observation;
   expect(falling.contacts).toEqual([]);
   expect(falling.pieces[0]!.velocity[1]).toBeCloseTo(9.81 * 0.05, 4);
+});
+
+test("a friction change reaches an existing contact and the new rebound applies on the next strike", () => {
+  const rough = { friction: 0.5, restitution: 0 };
+  const world = mounted({ load: box(0), floor: box(-24, 21, 96) }, rough, free("load"), grab("load"));
+  for (let t = 100; t <= 3000; t += 100) world.sample(t);
+  expect(world.moving).toBe(false);
+  const grip = world.pick("load", 0, 0.5, 0.5)!;
+  const rules = [free("load"), grab("load"), solid("load", { friction: 0, restitution: 0 })];
+  const smooth = solid("floor", { friction: 0, restitution: 0 });
+  expect(world.configure(3000, resolve([[...rules, smooth]]))).toBe(true);
+  expect(world.moving).toBe(true);
+  expect(grip.valid).toBe(true);
+  world.push(3000, ["load"], makeImpulse(0.15 * mass, 0));
+  const glide = world.sample(3025).observation;
+  expect(glide.contacts.length).toBeGreaterThan(0);
+  expect(glide.contacts.every(c => c.tangentImpulse === 0)).toBe(true);
+  expect(glide.pieces[0]!.velocity[0]).toBeCloseTo(0.15, 5);
+  world.push(3025, ["load"], makeImpulse(-0.15 * mass, -0.4 * mass));
+  world.configure(3050, resolve([[...rules, solid("floor", elastic)]]));
+  const landing = world.sample(3115).observation;
+  expect(landing.contacts.length).toBeGreaterThan(0);
+  expect(landing.pieces[0]!.velocity[1]).toBeLessThan(-0.01);
+  expect(grip.valid).toBe(true);
 });
 
 test("a pinned triangle keeps its acquired offset when the speed changes during a resize", () => {

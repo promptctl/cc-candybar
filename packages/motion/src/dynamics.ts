@@ -71,7 +71,7 @@ class Portion {
   private size: Vec = [0, 0];
   private radius = 0;
   private solid?: Solid;
-  private pin?: { goal: Vector; speed: Speed; remaining: number };
+  private pin?: { goal: Vector; remaining: number };
   constructor(
     private readonly solver: Solver,
     origin: RigidBody,
@@ -165,6 +165,10 @@ class Portion {
   }
 
   expose<K>(solids: Solids<K>, key: K, bounds: Bounds, surface?: Surface) {
+    if (this.solid && surface) {
+      this.solid.update(surface);
+      return;
+    }
     this.solid?.remove();
     this.solid =
       surface &&
@@ -217,14 +221,14 @@ class Portion {
     return { x: x / pixelsPerMetre - u, y: y / pixelsPerMetre - v };
   }
 
-  retarget(prior: Bounds, bounds: Bounds) {
+  retarget(prior: Bounds, bounds: Bounds, drive: Drive | undefined) {
     this.target(bounds);
-    if (this.pin) {
+    if (this.pin && drive?.kind === "hold") {
       const previous = this.layoutOrigin(prior);
       const next = this.layoutOrigin(bounds);
       this.pin.goal.x += next.x - previous.x;
       this.pin.goal.y += next.y - previous.y;
-      this.movePin();
+      this.movePin(drive.speed);
     } else if (this.dynamic) this.body.wakeUp();
     else {
       this.solid?.wakeNeighbors();
@@ -234,9 +238,9 @@ class Portion {
 
   // [LAW:domain-language] A pin holds the pose it acquired. Reflow carries
   // the pin by the layout displacement, without a one-tick teleport.
-  private movePin() {
+  movePin(speed: Speed) {
     if (!this.pin) return;
-    const { goal, speed } = this.pin;
+    const { goal } = this.pin;
     const { x, y } = this.body.translation();
     const dx = Math.fround(goal.x) - x,
       dy = Math.fround(goal.y) - y;
@@ -270,14 +274,10 @@ class Portion {
     const enabled = drive?.kind === "follow";
     if (drive?.kind === "hold") {
       this.grips.clear();
-      this.pin = {
-        goal: this.pin?.goal ?? body.translation(),
-        speed: drive.speed,
-        remaining: 0,
-      };
+      this.pin = { goal: body.translation(), remaining: 0 };
       body.setBodyType(RigidBodyType.KinematicVelocityBased, true);
       body.setAngvel(0, true);
-      this.movePin();
+      this.movePin(drive.speed);
     } else if (!this.dynamic) {
       this.pin = undefined;
       body.setBodyType(RigidBodyType.Dynamic, true);
@@ -444,6 +444,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
 
   configure(now: number, next: Claims<K>) {
     const changed: Array<() => void> = [];
+    let driveChanged = false;
     for (const [key, entry] of this.entries) {
       if (
         entry.status === "unmeasured" ||
@@ -465,13 +466,21 @@ export class Dynamics<K, S extends Bounds = Bounds> {
       if (entry.status === "retiring") continue;
       const drive = next.drives.get(key),
         old = this.claims.drives.get(key);
-      if (
-        drive?.kind !== old?.kind ||
-        (drive?.kind === "hold" &&
-          old?.kind === "hold" &&
-          drive.speed !== old.speed)
-      )
+      if (drive?.kind !== old?.kind) {
+        driveChanged = true;
         changed.push(() => entry.portions.forEach((p) => p.driveWith(drive)));
+      } else if (
+        drive?.kind === "hold" &&
+        old?.kind === "hold" &&
+        drive.speed !== old.speed &&
+        entry.portions.some((p) => p.moving)
+      ) {
+        // [LAW:one-source-of-truth] A still pin reads the speed from its
+        // claim at the next refit. Only travel in progress needs retiming.
+        changed.push(() =>
+          entry.portions.forEach((p) => p.movePin(drive.speed)),
+        );
+      }
       const surface = next.solids.get(key),
         prior = this.claims.solids.get(key);
       if (
@@ -489,7 +498,7 @@ export class Dynamics<K, S extends Bounds = Bounds> {
     if (changed.length && !released) this.change(now);
     for (const apply of changed) apply();
     this.claims = next;
-    return released || changed.length > 0;
+    return released || driveChanged || (changed.length > 0 && this.moving);
   }
 
   pick(key: K, portion: number, u: number, v: number): Grip | undefined {
@@ -704,10 +713,10 @@ export class Dynamics<K, S extends Bounds = Bounds> {
           const shapes = cut(sheet, prior.properties.cuts);
           portions.forEach((p, i) => p.reshape(sheet, shapes[i]!));
         }
+        const drive = this.claims.drives.get(key);
         for (const p of portions) {
-          if (prior.status === "retiring")
-            p.driveWith(this.claims.drives.get(key));
-          p.retarget(prior.sheet, sheet);
+          if (prior.status === "retiring") p.driveWith(drive);
+          p.retarget(prior.sheet, sheet, drive);
           if (delta === "shape" || exposure)
             p.expose(
               this.solids,

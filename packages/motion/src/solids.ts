@@ -3,6 +3,7 @@ import {
   ColliderDesc,
   CompoundFlags,
   Triangle,
+  type Collider,
   type RigidBody,
   type Vector,
   type World,
@@ -13,6 +14,7 @@ import type { Grips } from "./grip.js";
 import type { Surface } from "./values.js";
 
 export interface Solid {
+  update(properties: Surface): void;
   wakeNeighbors(): void;
   remove(): void;
 }
@@ -187,6 +189,7 @@ function interval<K>(
 
 export class Solids<K> {
   private readonly sites = new Map<number, Site<K>>();
+  private readonly retuned = new Set<Collider>();
   readonly contacts: Contacts<K>;
 
   constructor(private readonly solver: World) {
@@ -207,7 +210,7 @@ export class Solids<K> {
     properties: Surface,
   ): Solid {
     const { desc, vertices } = footprint(cut, bounds);
-    const { solver, sites } = this;
+    const { solver, sites, retuned } = this;
     const collider = solver.createCollider(
       desc
         .setDensity(0)
@@ -231,8 +234,23 @@ export class Solids<K> {
       solver.contactPairsWith(collider, (other) => other.parent()?.wakeUp());
     return {
       wakeNeighbors,
+      update(next) {
+        const reducedGrip = Math.fround(next.friction) < collider.friction();
+        collider.setFriction(next.friction);
+        collider.setRestitution(next.restitution);
+        solver.contactPairsWith(collider, (other) => {
+          retuned.add(collider);
+          // Less static friction can release a settled load. A change
+          // in rebound alone supplies no work to a resting pair.
+          if (reducedGrip) {
+            body.wakeUp();
+            other.parent()?.wakeUp();
+          }
+        });
+      },
       remove() {
         wakeNeighbors();
+        retuned.delete(collider);
         sites.delete(collider.handle);
         solver.removeCollider(collider, false);
       },
@@ -245,8 +263,28 @@ export class Solids<K> {
       solver.propagateModifiedBodyPositionsToColliders();
       seconds = interval(sites, solver.gravity.y, seconds);
     }
+    // [LAW:locality-or-seam] Rapier 0.21 keeps combined coefficients on
+    // existing manifolds after either setter. Reassert the same local pose
+    // to refresh them in place once a participant is awake.
+    for (const collider of this.retuned) {
+      let paired = false,
+        active = false;
+      solver.contactPairsWith(collider, (other) => {
+        paired = true;
+        active ||= awake(collider) || awake(other);
+      });
+      if (paired && !active) continue;
+      if (active)
+        collider.setTranslationWrtParent(collider.translationWrtParent()!);
+      this.retuned.delete(collider);
+    }
     solver.timestep = seconds;
     this.contacts.step(sites, time, seconds);
     return seconds;
   }
+}
+
+function awake(collider: Collider) {
+  const body = collider.parent()!;
+  return body.isDynamic() && !body.isSleeping();
 }
