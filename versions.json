@@ -2,32 +2,24 @@
   "schema": 2,
   "versions": [
     {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "4119a40ab9faa47be467526026d29f444858d6ea",
-      "timestamp": "2026-12-22T23:08:26.828Z",
-      "commits": [
-        {
-          "sha": "4119a40ab9faa47be467526026d29f444858d6ea",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-22T23:05:53Z",
-          "message": "chore(release): set `package.json` to 1.327.0\n\n## [1.327.0](https://github.com/promptctl/cc-candybar/compare/v1.326.0...v1.327.0) (2026-12-22)\n\n### Features\n\n* **motion:** undo a collision without losing later inputs ([#1254](https://github.com/promptctl/cc-candybar/issues/1254)) ([82fff60](https://github.com/promptctl/cc-candybar/commit/82fff607ba5e0a67226120e0216a097b39bc9b45))\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1255",
       "ref": "refs/pull/1255/merge",
-      "sha": "4ced946e818753f72085f41a75dac6eef630bc82",
-      "timestamp": "2026-12-22T23:03:24.162Z",
+      "sha": "6414a25e4e963a7fafbaad8f6cda8adf49ca4721",
+      "timestamp": "2026-12-22T23:08:52.728Z",
       "commits": [
         {
-          "sha": "4ced946e818753f72085f41a75dac6eef630bc82",
+          "sha": "6414a25e4e963a7fafbaad8f6cda8adf49ca4721",
           "author_name": "Brandon Fryslie",
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T23:00:19Z",
-          "message": "Merge 07b297bfcfdd651c39b9e0354c92f19f5b087447 into 82fff607ba5e0a67226120e0216a097b39bc9b45\n"
+          "timestamp": "2026-12-22T16:06:21-07:00",
+          "message": "Merge 3b4d18aeaae624e377c16dccdd7dde76bea9269b into 4119a40ab9faa47be467526026d29f444858d6ea\n"
+        },
+        {
+          "sha": "3b4d18aeaae624e377c16dccdd7dde76bea9269b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T16:06:11-07:00",
+          "message": "Merge remote-tracking branch 'origin/main' into codex/daemon-poll-dispatch\n"
         },
         {
           "sha": "07b297bfcfdd651c39b9e0354c92f19f5b087447",
@@ -49,6 +41,21 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T15:45:01-07:00",
           "message": "fix(daemon): keep other polls moving while a checkout read waits\n\nResolve display and Git paths asynchronously before publishing session state. Keep discovery synchronous and fresh, and include elapsed and calling-thread CPU measurements in missed-poll diagnostics. Exercise both paths while an unrelated poll and a newer directory change complete.\n\nRefs candybar-daemon-health-ajx0.jy9\n"
+        }
+      ]
+    },
+    {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "4119a40ab9faa47be467526026d29f444858d6ea",
+      "timestamp": "2026-12-22T23:08:26.828Z",
+      "commits": [
+        {
+          "sha": "4119a40ab9faa47be467526026d29f444858d6ea",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-22T23:05:53Z",
+          "message": "chore(release): set `package.json` to 1.327.0\n\n## [1.327.0](https://github.com/promptctl/cc-candybar/compare/v1.326.0...v1.327.0) (2026-12-22)\n\n### Features\n\n* **motion:** undo a collision without losing later inputs ([#1254](https://github.com/promptctl/cc-candybar/issues/1254)) ([82fff60](https://github.com/promptctl/cc-candybar/commit/82fff607ba5e0a67226120e0216a097b39bc9b45))\n"
         }
       ]
     },
