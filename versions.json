@@ -2,46 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1230",
-      "ref": "refs/pull/1230/merge",
-      "sha": "5a578027f8f1a1611da9838df58f44662bcd0da5",
-      "timestamp": "2026-12-22T03:19:34.973Z",
-      "commits": [
-        {
-          "sha": "5a578027f8f1a1611da9838df58f44662bcd0da5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T03:17:24Z",
-          "message": "Merge 9415b055407ae7085a88f7128c2f0a5464a1e50b into 14640b0d1916884292875b6f21af43d3c631f186\n"
-        },
-        {
-          "sha": "9415b055407ae7085a88f7128c2f0a5464a1e50b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T20:17:11-07:00",
-          "message": "refactor(motion): order paired constraints once and share damper settings\n"
-        },
-        {
-          "sha": "9dab347c1530b3b11822dca697830eb1afb90955",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T20:06:50-07:00",
-          "message": "feat(motion): couple moving supports and put the Crosswind lamp on a free carriage\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "14640b0d1916884292875b6f21af43d3c631f186",
-      "timestamp": "2026-12-22T02:55:41.622Z",
+      "sha": "9738639776d82f68a712614c7ec78ed38382ca5f",
+      "timestamp": "2026-12-22T03:26:59.762Z",
       "commits": [
         {
-          "sha": "14640b0d1916884292875b6f21af43d3c631f186",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-22T02:52:56Z",
-          "message": "chore(release): set `package.json` to 1.316.0\n\n## [1.316.0](https://github.com/promptctl/cc-candybar/compare/v1.315.0...v1.316.0) (2026-12-22)\n\n### Features\n\n* **motion:** compose independent Shatter exits and Assemble entrances ([#1229](https://github.com/promptctl/cc-candybar/issues/1229)) ([d88cbd6](https://github.com/promptctl/cc-candybar/commit/d88cbd6bd5b72963d96d02c0191cbca1aefb19cf))\n"
+          "sha": "9738639776d82f68a712614c7ec78ed38382ca5f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T20:25:03-07:00",
+          "message": "feat(motion): couple moving supports and put the Crosswind lamp on a free carriage (#1230)\n\n* feat(motion): couple moving supports and put the Crosswind lamp on a free carriage\n\n* refactor(motion): order paired constraints once and share damper settings"
         }
       ]
     }
