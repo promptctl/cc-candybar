@@ -20,10 +20,20 @@ fi
 if [ -x "$out" ] && cmp -s "$work/source" "$out.source" && codesign --verify "$out" 2>/dev/null; then
     exit 0
 fi
-for arch in arm64 x86_64; do
-    swiftc -O -module-name CCCandybarWindow -target "${arch}-apple-macos12.0" \
-        -o "$work/$arch" "$here"/*.swift
-done
+build_slice() {
+    swiftc -O -module-name CCCandybarWindow -target "${1}-apple-macos12.0" \
+        -o "$work/$1" "$here"/*.swift
+}
+# [LAW:no-ambient-temporal-coupling] Compile the independent slices together.
+# Both must finish before lipo reads them or the exit trap removes their files.
+build_slice arm64 &
+arm=$!
+build_slice x86_64 &
+intel=$!
+status=0
+wait "$arm" || status=$?
+wait "$intel" || status=$?
+if [ "$status" -ne 0 ]; then exit "$status"; fi
 lipo -create "$work/arm64" "$work/x86_64" -output "$work/helper"
 # JavaScriptCore otherwise interprets the packaged renderer on Apple silicon.
 codesign --force --sign - --identifier com.cccandybar.window --timestamp=none \
