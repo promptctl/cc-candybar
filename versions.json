@@ -2,60 +2,17 @@
   "schema": 2,
   "versions": [
     {
-      "version": "pr-1226",
-      "ref": "refs/pull/1226/merge",
-      "sha": "4e8c794e1ec310d2fb62b3c20adf274a14551071",
-      "timestamp": "2026-12-22T00:09:44.497Z",
-      "commits": [
-        {
-          "sha": "4e8c794e1ec310d2fb62b3c20adf274a14551071",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T00:08:02Z",
-          "message": "Merge 940934fc356684cd70641c03ac0685d2f3ac9e9b into 042a83a6f5c89b89bc82fc7050de611a46fe6cfc\n"
-        },
-        {
-          "sha": "940934fc356684cd70641c03ac0685d2f3ac9e9b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T17:07:50-07:00",
-          "message": "fix(motion): reject light edits at the source and preserve the live grip\n"
-        },
-        {
-          "sha": "0e517d03181945cc7898777298af5287907988ad",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T16:50:30-07:00",
-          "message": "Merge remote-tracking branch 'origin/main' into codex/crosswind-light\n"
-        },
-        {
-          "sha": "abf35eddc9eea8e177cb4562e984fb51cd7017b1",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T16:49:43-07:00",
-          "message": "fix(motion): keep lighting failures recoverable and paint one ordered picture\n"
-        },
-        {
-          "sha": "e077019d4034bb1724512ad964e1142e8e4a413b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-21T16:17:05-07:00",
-          "message": "feat(motion): light live controls and moving water together in Three.js\n"
-        }
-      ]
-    },
-    {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "042a83a6f5c89b89bc82fc7050de611a46fe6cfc",
-      "timestamp": "2026-12-21T23:49:17.989Z",
+      "sha": "ea39ab951f9908a83981c4eb6fff18c97fe635e2",
+      "timestamp": "2026-12-22T00:20:48.226Z",
       "commits": [
         {
-          "sha": "042a83a6f5c89b89bc82fc7050de611a46fe6cfc",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-21T23:46:04Z",
-          "message": "chore(release): set `package.json` to 1.313.1\n\n## [1.313.1](https://github.com/promptctl/cc-candybar/compare/v1.313.0...v1.313.1) (2026-12-21)\n\n### Performance Improvements\n\n* **window:** keep the detached statusline renderer scheduled ([#1227](https://github.com/promptctl/cc-candybar/issues/1227)) ([aa1fcfe](https://github.com/promptctl/cc-candybar/commit/aa1fcfe51d1416b5b01c5caac15df8817755a623))\n"
+          "sha": "ea39ab951f9908a83981c4eb6fff18c97fe635e2",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-21T17:19:08-07:00",
+          "message": "feat(motion): light live controls and moving water together in Three.js (#1226)\n\n* feat(motion): light live controls and moving water together in Three.js\n\n* fix(motion): keep lighting failures recoverable and paint one ordered picture\n\n* fix(motion): reject light edits at the source and preserve the live grip"
         }
       ]
     }
