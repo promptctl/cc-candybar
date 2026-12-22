@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0b11">
+  <title>Shatter · Motion studies · cc-candybar</title>
+  <link rel="icon" href="./icon.svg">
+  <link rel="preload" href="./rich-powerline.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./shatter.css{{tag}}">
+</head>
+<body>
+  <header>
+    <a class="brand" href="./"><img src="./icon.svg" alt="" width="32" height="32">cc-candybar</a>
+    <nav aria-label="Explore"><a href="./motion.html#event=ansi&amp;columns=84&amp;seed=813&amp;at=525&amp;speed=normal">Motion playground ↗</a></nav>
+  </header>
+  <main>
+    <div class="intro">
+      <div>
+        <span class="eyebrow">Motion studies <b>/</b> 02</span>
+        <h1>Shatter<span>.</span></h1>
+      </div>
+      <p>Strike the bar. Change the token count as the pieces come back together. The letters scramble into the new reading.</p>
+    </div>
+    <section aria-label="Shatter and assemble" class="studio">
+      <div id="stage">
+        <canvas aria-label="A two-row service statusline breaks apart and reassembles." role="img"></canvas>
+        <button id="meter" title="Pin this token reading" disabled>Pin token count</button>
+        <div class="legend"><span id="state">Loading…</span><span id="population"></span></div>
+        <p role="alert" id="error" hidden></p>
+        <noscript>Enable JavaScript to run Shatter.</noscript>
+      </div>
+      <div class="transport">
+        <button id="play" aria-label="Play" title="Play" disabled>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path id="symbol" d="M5 2L18 10 5 18Z"/></svg>
+        </button>
+        <button id="replay" aria-label="Replay" title="Replay" disabled>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 2v6h6M3 8a7 7 0 1 1 0 5"/></svg>
+        </button>
+        <input aria-label="Playhead in seconds" id="time" type="range" min="0" step=".001" disabled>
+        <output for="time" id="elapsed">0.00 s</output>
+        <button id="strike" disabled>
+          <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 1v22M1 12h22M4 4l16 16M4 20L20 4"/></svg>
+          Strike
+        </button>
+      </div>
+    </section>
+    <section aria-label="Controls" class="settings">
+      <label>Tokens <output for="tokens" id="reading"></output>
+        <input type="range" id="tokens" min="1000" value="1317" disabled>
+      </label>
+      <label>Gravity <output for="gravity" id="pull"></output>
+        <input type="range" id="gravity" min=".35" max="2" step=".05" value="1" disabled>
+      </label>
+      <label>Speed <output for="speed" id="rate"></output>
+        <input type="range" id="speed" min=".1" max="1.5" step=".05" value="1" disabled>
+      </label>
+      <label class="check">Scramble <input type="checkbox" id="scramble" checked disabled></label>
+    </section>
+    <footer>
+      <span id="note" role="status">Select the assembled token segment to pin a reading.</span>
+      <button id="seed" title="Change seed and replay" disabled>Shuffle <span></span> ⤨</button>
+    </footer>
+  </main>
+  <script type="module" src="./shatter.js{{tag}}"></script>
+</body>
+</html>

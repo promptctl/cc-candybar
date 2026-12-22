@@ -409,7 +409,8 @@ function Playground({ guide, examples }: { guide: Guide; examples: Examples }) {
             {fitted && "  /  fit " + fitted.id}
           </div>
           <h1>Motion playground</h1>
-          <a className="under" href="./crosswind.html">Try live physical controls in Crosswind →</a>
+          <a className="under" href="./shatter.html">Shatter a live reading →</a>{" · "}
+          <a className="under" href="./crosswind.html">Try Crosswind →</a>
         </div>
         <button
           aria-expanded={expanded}
