@@ -1,5 +1,5 @@
 import { MotionError, failure, runAll, type Reading } from "./contract.js";
-import type { LayoutCommit, Placement, Sheet } from "./layout.js";
+import type { LayoutCommit, Member, Placement, Sheet } from "./layout.js";
 
 export interface Binding {
   readonly source: Placement["source"];
@@ -17,7 +17,7 @@ export type Fit<K> = { readonly revision: number } & (
   | { readonly kind: "retired" }
   | {
       readonly kind: "replace" | "refit";
-      readonly sheets: ReadonlyMap<K, Sheet | null>;
+      readonly members: ReadonlyMap<K, Member<Sheet>>;
       readonly inputs: ReadonlyMap<K, Input>;
     }
 );
@@ -65,14 +65,14 @@ export function bind<K>(
     }
     const { selection } = commit;
     const continuous = lastSelection === selection;
-    const sheets = new Map<K, Sheet | null>();
+    const members = new Map<K, Member<Sheet>>();
     const inputs = new Map<K, Input>();
     const next = new Map<K, Binding>();
     try {
-      for (const [key, placement] of commit.prepare()) {
+      for (const [key, member] of commit.prepare()) {
         const prior = continuous ? history.get(key) : undefined;
-        if (!placement) {
-          sheets.set(key, null);
+        if (member.status === "clipped") {
+          members.set(key, member);
           if (prior) next.set(key, prior);
           continue;
         }
@@ -84,8 +84,11 @@ export function bind<K>(
           source,
           generation,
           actionAt,
-        } = placement;
-        sheets.set(key, { ink, originPx, sizePx, triangles });
+        } = member.sheet;
+        members.set(key, {
+          status: "fitted",
+          sheet: { ink, originPx, sizePx, triangles },
+        });
         const previous = prior?.source === source ? prior : undefined;
         if (generation === null) {
           if (previous) next.set(key, previous);
@@ -120,7 +123,7 @@ export function bind<K>(
     receiver.accept({
       revision,
       kind: continuous ? "refit" : "replace",
-      sheets,
+      members,
       inputs,
     });
   }

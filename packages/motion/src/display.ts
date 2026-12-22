@@ -1,34 +1,29 @@
-import type { Clock, Stop } from "./contract.js";
+import type { Clock } from "./contract.js";
 
 // [LAW:single-enforcer] One outstanding display request. Invalidation
 // belongs to the request itself, even if cancellation is already too late.
 export function display(clock: Clock, draw: () => void) {
-  let pending: { cancel?: Stop } | null = null;
+  let pending: { id?: number } | null = null;
   return {
     schedule() {
       if (pending) return;
-      const ticket: { cancel?: Stop } = {};
+      const ticket: { id?: number } = {};
       pending = ticket;
       try {
-        const fire = () => {
+        ticket.id = clock.requestAnimationFrame(() => {
           if (pending !== ticket) return;
           pending = null;
           draw();
-        };
-        if ("onDisplay" in clock) ticket.cancel = clock.onDisplay(fire);
-        else {
-          const id = clock.requestAnimationFrame(fire);
-          ticket.cancel = () => clock.cancelAnimationFrame(id);
-        }
+        });
       } catch (cause) {
         if (pending === ticket) pending = null;
         throw cause;
       }
     },
     cancel() {
-      const stop = pending?.cancel;
+      const id = pending?.id;
       pending = null;
-      stop?.();
+      if (id !== undefined) clock.cancelAnimationFrame(id);
     },
   };
 }

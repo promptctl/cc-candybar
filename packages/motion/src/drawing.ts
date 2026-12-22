@@ -62,6 +62,7 @@ class Layer<K> {
   private readonly along: InstancedBufferAttribute;
   private readonly across: InstancedBufferAttribute;
   private readonly portions: number[] = [];
+  private mapped: ReadonlyArray<Image<K>["fragments"][number]["cut"]> = [];
   private readonly pose = new Matrix4();
   private readonly face = new Matrix4();
   constructor(
@@ -107,6 +108,10 @@ class Layer<K> {
   update({ sheet, fragments }: Image<K>, depth: number) {
     this.inscribe(sheet.ink);
     const [width, height] = sheet.sizePx;
+    // [LAW:one-source-of-truth] Only new material coordinates change UVs.
+    const remap = fragments.some(
+      ({ cut }, index) => cut !== this.mapped[index],
+    );
     let i = 0;
     for (const {
       pose,
@@ -141,16 +146,22 @@ class Layer<K> {
           )
           .premultiply(this.pose);
         this.mesh.setMatrixAt(i, this.face);
-        this.origin.setXY(i, a[0] / width, a[1] / height);
-        this.along.setXY(i, (b[0] - a[0]) / width, (b[1] - a[1]) / height);
-        this.across.setXY(i, (c[0] - a[0]) / width, (c[1] - a[1]) / height);
-        this.portions[i++] = cut.interval[0];
+        if (remap) {
+          this.origin.setXY(i, a[0] / width, a[1] / height);
+          this.along.setXY(i, (b[0] - a[0]) / width, (b[1] - a[1]) / height);
+          this.across.setXY(i, (c[0] - a[0]) / width, (c[1] - a[1]) / height);
+          this.portions[i] = cut.interval[0];
+        }
+        i++;
       }
     }
-    this.origin.needsUpdate =
-      this.along.needsUpdate =
-      this.across.needsUpdate =
-        true;
+    if (remap) {
+      this.mapped = fragments.map((f) => f.cut);
+      this.origin.needsUpdate =
+        this.along.needsUpdate =
+        this.across.needsUpdate =
+          true;
+    }
     this.mesh.instanceMatrix.needsUpdate = true;
     this.mesh.computeBoundingSphere();
     return depth;

@@ -27,13 +27,11 @@ export type Report = { readonly root: HTMLElement } & (
 
 /** Time is finite, monotonic and measured in milliseconds. As with the
  * browser, requestAnimationFrame schedules a later display turn. */
-export type Clock = { readonly performance: { now(): number } } & (
-  | {
-      requestAnimationFrame(callback: () => void): number;
-      cancelAnimationFrame(id: number): void;
-    }
-  | { onDisplay(callback: () => void): Stop }
-);
+export interface Clock {
+  readonly performance: { now(): number };
+  requestAnimationFrame(callback: () => void): number;
+  cancelAnimationFrame(id: number): void;
+}
 
 export interface Reading<T> {
   get(): T;
@@ -104,7 +102,14 @@ export interface Piece<K> {
   readonly inertia: number;
 }
 
+export interface MemberState<K> {
+  readonly key: K;
+  readonly status: "fitted" | "clipped";
+}
+
 export interface Frame<K> {
+  /** Layout order includes first admissions that have never had geometry. */
+  readonly members: ReadonlyArray<MemberState<K>>;
   readonly revision: number;
   readonly sample: number;
   readonly pieces: ReadonlyArray<Piece<K>>;

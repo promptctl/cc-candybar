@@ -1,3 +1,4 @@
+import { displayClock } from "./scheduler.js";
 import {
   ColorSpec,
   type TerminalColors,
@@ -17,6 +18,7 @@ import {
   fitted,
   type Layout,
   type Placement,
+  type Member,
   type Stamp,
   type Region,
   type Triangle,
@@ -169,7 +171,6 @@ function partition<K>(fit: FlexStripFit<K>) {
     }
     if (index !== spans.length)
       throw new MotionError("Missing ink for a fitted span");
-    if (!spans.length) patches.length = 0;
   }
   return members;
 }
@@ -285,11 +286,13 @@ function prepare<K extends string>(doc: Document, host: Fitted<K>) {
   )
     throw new MotionError("Invalid cell size or origin");
   const rows = fit.lines.map((line) => line.map((run) => run.segment));
-  const placements = new Map<K, Placement | null>();
+  const placements = new Map<K, Member<Placement>>();
   for (const [key, patches] of partition(fit))
     placements.set(
       key,
-      patches.length ? sheet(doc, key, patches, host, rows) : null,
+      patches.length
+        ? { status: "fitted", sheet: sheet(doc, key, patches, host, rows) }
+        : { status: "clipped" },
     );
   return placements;
 }
@@ -303,7 +306,7 @@ export function rich<K extends string>(
   if (!view) throw new MotionError("The motion root needs a browser window");
   return {
     root,
-    clock: clock ?? view,
+    clock: clock ?? displayClock(view),
     [fitted]: {
       get() {
         const commit = commits.get();

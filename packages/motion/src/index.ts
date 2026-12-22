@@ -7,6 +7,7 @@ export {
   type View,
   type Clock,
   type Frame,
+  type MemberState,
   type Piece,
   type Presentation,
   type Reading,

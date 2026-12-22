@@ -131,6 +131,16 @@ async function joined(device: Device) {
   const { world, clock, draw } = row(device, root);
   const actions: string[] = [];
   const list = [job("build", " AA "), job("deploy", "  B  ")];
+  const capOnly = [job("build", ""), job("deploy", "  B  ")];
+  const measured = draw(capOnly, SEPARATOR_STYLES.powerline, actions, "caps");
+  check(
+    measured.spansByKey.get("build")?.length === 0 &&
+      Math.abs(part(world, "build").mass - (10 * 24) / 1e6) < 1e-8 &&
+      pixel(root, 13, 12)[0]! > 150,
+    "An empty label lost a visible Powerline cap",
+  );
+  await click(local(root, 13, 12));
+  check(!actions.length, "A cap without a label claimed input");
   draw(list, SEPARATOR_STYLES.powerline, actions);
   // Nine cells of body ink, one shared arrow and two half caps.
   const area = frame(world).pieces.reduce((s, p) => s + p.mass, 0);
@@ -231,6 +241,15 @@ async function membership(device: Device) {
   const { world, clock, draw } = row(device, root);
   const actions: string[] = [];
   const jobs = [job("build", " Build ", actions)];
+  draw(jobs, undefined, undefined, "release", 0);
+  const first = frame(world);
+  check(
+    first.members.length === 1 &&
+      first.members[0]?.status === "clipped" &&
+      first.members[0].key === "build" &&
+      first.pieces.length === 0,
+    "Clipping lost membership or invented mass",
+  );
   draw(jobs);
   const grip = local(root, 23, 12);
   await mouse({ type: "mousePressed", ...grip, button: "left", buttons: 1 });
@@ -287,6 +306,9 @@ async function bindingChanges(device: Device) {
   await nextFrame();
   clock.turn(0);
 
+  const idle = frame(world);
+  layout.commit("controls");
+  check(!clock.pending() && frame(world) === idle, "An identical parent render woke a sleeping world");
   const at = centre(button);
   await mouse({ type: "mousePressed", ...at, button: "left", buttons: 1 });
   generation.set(2);
@@ -310,9 +332,9 @@ async function bindingChanges(device: Device) {
   root.style.height = "0";
   layout.commit("controls");
   clock.turn(0);
-  check(part(world, "send").status === "clipped", "A collapsed panel rejected its controls");
+  check(world.presentation.get().state === "stale", "A camera without area claimed a successful presentation");
   root.style.height = "120px";
-  layout.commit("controls");
+  world.retry();
   clock.turn(0);
   check(
     part(world, "send").velocity[0] === moving.velocity[0] && moving.velocity[0] > 0,

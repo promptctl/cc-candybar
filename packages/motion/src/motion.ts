@@ -157,6 +157,8 @@ export function motion<K extends string>(
 
   function retry() {
     const stage = active();
+    layout[fitted].remeasure?.();
+    if (session !== stage) return;
     publish((view) => {
       if (view.presentation.get().state === "stale") view.pending(stage.fit);
     });

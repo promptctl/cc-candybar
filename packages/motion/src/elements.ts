@@ -1,5 +1,8 @@
+import { inscribeButton, type ButtonInk } from "./button.js";
+import { displayClock } from "./scheduler.js";
 import {
   MotionError,
+  failure,
   runAll,
   signal,
   type Clock,
@@ -12,6 +15,7 @@ import {
   type Layout,
   type LayoutCommit,
   type Placement,
+  type Member,
 } from "./layout.js";
 import { box } from "./measure.js";
 
@@ -29,9 +33,13 @@ interface Button {
   node: HTMLButtonElement;
   action: Reading<number>;
   stop?: Stop;
+  drawing?: ButtonInk;
 }
 
-const stable = signal(0);
+const stable: Reading<number> = {
+  get: () => 0,
+  subscribe: () => () => undefined,
+};
 
 function drawButton(
   host: NonNullable<ReturnType<typeof box>>,
@@ -40,96 +48,21 @@ function drawButton(
   isBound: () => boolean,
 ): Placement | null {
   const { node, action } = record;
-  const doc = node.ownerDocument;
   const style = view.getComputedStyle(node);
   const rect = node.getBoundingClientRect();
   if (!rect.width || !rect.height || style.visibility !== "visible")
     return null;
-  const content = node.firstChild;
-  if (
-    node.childNodes.length !== 1 ||
-    !content ||
-    content.nodeType !== 3 ||
-    style.backgroundImage !== "none" ||
-    style.transform !== "none" ||
-    style.borderRadius !== "0px" ||
-    [
-      style.borderTopWidth,
-      style.borderBottomWidth,
-      style.borderLeftWidth,
-      style.borderRightWidth,
-    ].some((v) => parseFloat(v) > 0) ||
-    style.textTransform !== "none" ||
-    style.whiteSpace !== "pre" ||
-    style.direction !== "ltr" ||
-    style.textDecorationLine !== "none" ||
-    style.writingMode !== "horizontal-tb" ||
-    style.letterSpacing !== "normal" ||
-    !["normal", "0px"].includes(style.wordSpacing) ||
-    style.fontVariant !== "normal" ||
-    !["normal", "100%"].includes(style.fontStretch) ||
-    style.fontFeatureSettings !== "normal" ||
-    style.fontVariationSettings !== "normal" ||
-    style.opacity !== "1" ||
-    style.filter !== "none" ||
-    style.boxShadow !== "none" ||
-    style.textShadow !== "none"
-  )
-    throw new MotionError(
-      "Expected an opaque rectangular text button with white-space: pre and no border, shadow or transform",
-    );
   const { sizePx, originPx } = host.measure(rect);
   const [w, h] = sizePx;
-  const ink = doc.createElement("canvas");
-  ink.width = Math.ceil(w * 2);
-  ink.height = Math.ceil(h * 2);
-  const ctx = ink.getContext("2d");
-  if (!ctx) throw new MotionError("Cannot draw button text");
-  ctx.scale(ink.width / w, ink.height / h);
-  ctx.fillStyle = style.backgroundColor;
-  ctx.fillRect(0, 0, w, h);
-  // Canvas serializes opaque sRGB as hex. Check the pixel only for other spaces.
-  if (
-    !ctx.fillStyle.startsWith("#") &&
-    ctx.getImageData(0, 0, 1, 1).data[3] !== 255
-  )
-    throw new MotionError("The button requires an opaque background");
-  ctx.font =
-    style.fontStyle +
-    " " +
-    style.fontWeight +
-    " " +
-    style.fontSize +
-    " " +
-    style.fontFamily;
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = style.color;
-  // [LAW:one-source-of-truth] Range gives each line's measured origin and
-  // width after layout. Decline ink that cannot reproduce the line.
-  const range = doc.createRange();
-  let start = 0;
-  const label = content.textContent!;
-  for (const line of label.split("\n")) {
-    if (line) {
-      range.setStart(content, start);
-      range.setEnd(content, start + line.length);
-      const {
-        originPx: [x, y],
-        sizePx: [width, height],
-      } = host.measure(range.getBoundingClientRect());
-      if (Math.abs(ctx.measureText(line).width - width) > 0.75)
-        throw new MotionError(
-          "Canvas and the button disagree about the line width",
-        );
-      ctx.fillText(line, x - originPx[0], y - originPx[1] + height / 2);
-    }
-    start += line.length + 1;
-  }
-  if (doc.activeElement === node) {
-    ctx.strokeStyle = style.color;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(1, 1, w - 2, h - 2);
-  }
+  record.drawing = inscribeButton(
+    node,
+    style,
+    host,
+    originPx,
+    sizePx,
+    record.drawing,
+  );
+  const { ink } = record.drawing;
   const generation = node.matches(":disabled") ? null : action.get();
   return {
     originPx,
@@ -163,6 +96,8 @@ export function elements<K extends string>(
   const buttons = new Map<K, Button>();
   let selection: string | null | undefined;
   let revision = 0;
+  let attempt = 0;
+  let previous: ReturnType<typeof prepare> | undefined;
   let mount:
     | { state: "unmounted" }
     | { state: "mounted"; resize: ResizeObserver }
@@ -173,9 +108,9 @@ export function elements<K extends string>(
       throw new MotionError("Button layout is disposed");
   }
 
-  function prepare() {
+  function prepare(name: string) {
     const host = box(root);
-    const placements = new Map<K, Placement | null>();
+    const placements = new Map<K, Member<Placement>>();
     // A keyed reorder keeps its callback refs. Paint in committed DOM
     // order even when none of those refs has changed.
     const ordered = [...buttons].sort(([, a], [, b]) =>
@@ -189,20 +124,83 @@ export function elements<K extends string>(
         throw new MotionError("A bound button left its layout");
       const bound = () =>
         buttons.get(key) === button && root.contains(button.node);
-      placements.set(key, host ? drawButton(host, view!, button, bound) : null);
+      const sheet = host ? drawButton(host, view!, button, bound) : null;
+      placements.set(
+        key,
+        sheet ? { status: "fitted", sheet } : { status: "clipped" },
+      );
     }
-    return placements;
+    return {
+      selection: name,
+      placements,
+      width: host?.width,
+      height: host?.height,
+      scale: host?.scale,
+    };
+  }
+
+  // Equal sizes alone cannot establish continuity. A reorder, a replacement
+  // node, new ink or a new action all need a fresh accepted image.
+  function unchanged(next: ReturnType<typeof prepare>) {
+    const prior = previous;
+    if (
+      !prior ||
+      prior.selection !== next.selection ||
+      prior.width !== next.width ||
+      prior.height !== next.height ||
+      prior.scale !== next.scale ||
+      prior.placements.size !== next.placements.size
+    )
+      return false;
+    const before = prior.placements.entries();
+    for (const [key, member] of next.placements) {
+      const old = before.next().value!;
+      if (old[0] !== key || old[1].status !== member.status) return false;
+      if (member.status === "clipped" || old[1].status === "clipped") continue;
+      const a = old[1].sheet,
+        b = member.sheet;
+      if (
+        a.ink !== b.ink ||
+        a.source !== b.source ||
+        a.generation !== b.generation ||
+        a.originPx.some((n, i) => n !== b.originPx[i])
+      )
+        return false;
+    }
+    return true;
   }
 
   function refresh() {
     queued = false;
     if (mount.state === "disposed" || selection === undefined) return;
-    ++revision;
-    feed.set(
-      selection === null
-        ? { state: "retired", revision }
-        : { state: "ready", selection, revision, prepare },
-    );
+    const turn = ++attempt;
+    if (selection === null) {
+      previous = undefined;
+      if (feed.get().state !== "retired")
+        feed.set({ state: "retired", revision: ++revision });
+      return;
+    }
+    let next: ReturnType<typeof prepare>;
+    try {
+      next = prepare(selection);
+    } catch (cause) {
+      if (turn !== attempt) return;
+      previous = undefined;
+      feed.set({
+        state: "failed",
+        revision: ++revision,
+        error: failure("Cannot measure buttons", cause),
+      });
+      return;
+    }
+    if (turn !== attempt || unchanged(next)) return;
+    previous = next;
+    feed.set({
+      state: "ready",
+      selection: next.selection,
+      revision: ++revision,
+      prepare: () => next.placements,
+    });
   }
 
   // [LAW:no-ambient-temporal-coupling] A synchronous host commit consumes
@@ -230,7 +228,7 @@ export function elements<K extends string>(
 
   return {
     root,
-    clock: clock ?? view,
+    clock: clock ?? displayClock(view),
     bind(key, node, action = "stable") {
       ensureOpen();
       if (
@@ -262,6 +260,7 @@ export function elements<K extends string>(
     },
     [fitted]: {
       get: feed.get,
+      remeasure: refresh,
       subscribe(notify) {
         ensureOpen();
         if (mount.state !== "unmounted")
@@ -278,14 +277,21 @@ export function elements<K extends string>(
             return;
           scheduleFit();
         };
+        const fonts = () => {
+          for (const button of buttons.values()) button.drawing = undefined;
+          refresh();
+        };
         const release = () => {
           mount = { state: "disposed" };
+          ++attempt;
           stop();
+          previous = undefined;
+          feed.set({ state: "pending" });
           resize.disconnect();
           root.removeEventListener("focusin", focus);
           root.removeEventListener("focusout", focus);
           view.removeEventListener("resize", refresh);
-          root.ownerDocument.fonts.removeEventListener("loadingdone", refresh);
+          root.ownerDocument.fonts.removeEventListener("loadingdone", fonts);
           runAll(
             Array.from(
               buttons,
@@ -301,7 +307,7 @@ export function elements<K extends string>(
           root.addEventListener("focusin", focus);
           root.addEventListener("focusout", focus);
           view.addEventListener("resize", refresh);
-          root.ownerDocument.fonts.addEventListener("loadingdone", refresh);
+          root.ownerDocument.fonts.addEventListener("loadingdone", fonts);
         } catch (error) {
           release();
           throw error;

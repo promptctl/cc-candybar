@@ -16,7 +16,9 @@ export function nextAnimationSchedule(
   documentVisibility: DocumentVisibility,
   delayMs: number,
 ): AnimationSchedule {
-  if (!Number.isFinite(delayMs)) return { kind: "stopped" };
+  if (delayMs === Infinity) return { kind: "stopped" };
+  if (!Number.isFinite(delayMs))
+    throw new RangeError("Expected a finite display delay or Infinity");
   if (documentVisibility === "hidden")
     return {
       kind: "timer",
@@ -94,22 +96,35 @@ export function displayWake(
   now: () => number,
   paint: () => void,
 ) {
-  let pending: { due: number; cancel: () => void } | undefined;
+  let pending: { due: number; cancel?: () => void } | undefined;
   function clear() {
-    pending?.cancel();
+    const old = pending;
     pending = undefined;
+    old?.cancel?.();
   }
   function request(due: number) {
+    if (due === Infinity) {
+      clear();
+      return;
+    }
     const at = now();
+    if (!Number.isFinite(at) || !Number.isFinite(due))
+      throw new RangeError("Expected a finite display time and deadline");
     if (pending && (due === pending.due || (pending.due <= at && due <= at)))
       return;
     clear();
-    if (due === Infinity) return;
-    const cancel = scheduleAnimation(clock, due - at, () => {
-      pending = undefined;
-      paint();
-    });
-    pending = { due, cancel };
+    const ticket: { due: number; cancel?: () => void } = { due };
+    pending = ticket;
+    try {
+      ticket.cancel = scheduleAnimation(clock, due - at, () => {
+        if (pending !== ticket) return;
+        pending = undefined;
+        paint();
+      });
+    } catch (error) {
+      if (pending === ticket) pending = undefined;
+      throw error;
+    }
   }
   function restart() {
     if (!pending) return;
@@ -127,24 +142,51 @@ export function displayWake(
   };
 }
 
-// [LAW:locality-or-seam] A consumer that wants one cancellable display
-// turn can use the same visibility changes as a continuous panel.
+// [LAW:locality-or-seam] Present a browser-shaped clock backed by the same
+// wake as a native panel. Callbacks queued during a turn run on the next one.
+// One visibility listener covers the entire run and none survives idle.
 export function displayClock(clock: DisplayClock) {
   const now = () => clock.performance.now();
+  const waiting = new Map<number, () => void>();
+  let sequence = 0;
+  let wake: ReturnType<typeof displayWake> | undefined;
+  function idle() {
+    if (waiting.size) return;
+    wake?.dispose();
+    wake = undefined;
+  }
+  function turn() {
+    const errors: unknown[] = [];
+    for (const [id, callback] of [...waiting]) {
+      if (!waiting.delete(id)) continue;
+      try {
+        callback();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    idle();
+    if (errors.length)
+      throw new AggregateError(errors, "Display callbacks failed");
+  }
   return {
     performance: clock.performance,
-    onDisplay(paint: () => void) {
-      const wake = displayWake(clock, now, () => {
-        wake.dispose();
-        paint();
-      });
+    requestAnimationFrame(callback: () => void) {
+      const id = ++sequence;
+      waiting.set(id, callback);
       try {
+        wake ??= displayWake(clock, now, turn);
         wake.request(now());
-        return wake.dispose;
       } catch (error) {
-        wake.dispose();
+        waiting.delete(id);
+        idle();
         throw error;
       }
+      return id;
+    },
+    cancelAnimationFrame(id: number) {
+      waiting.delete(id);
+      idle();
     },
   };
 }

@@ -141,14 +141,21 @@ export class Surface<K> {
     this.drawing.dispose();
   }
 
-  submit(fit: Fit<K>, materials: ReadonlyArray<Image<K>>, zoom: number) {
+  submit(
+    fit: Fit<K>,
+    materials: ReadonlyArray<Image<K>>,
+    zoom: number,
+  ): Submission<K> | null {
     const { renderer } = this.device;
+    if (fit.kind === "retired" || (!fit.members.size && !materials.length))
+      return null;
     const area = box(this.root);
     if (!area) throw new MotionError("The presentation surface has no area");
     const { width, height, scale } = area;
     const w = Math.round(width * scale),
       h = Math.round(height * scale);
     if (!w || !h) throw new MotionError("The presentation surface has no area");
+    if (!materials.length) return null;
     const limit = renderer.capabilities.maxTextureSize;
     if (
       materials.some(

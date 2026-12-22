@@ -1,0 +1,140 @@
+import { MotionError, type Vec } from "./contract.js";
+import type { box } from "./measure.js";
+
+type Host = NonNullable<ReturnType<typeof box>>;
+
+// [LAW:parse-dont-validate] Describe just the text the canvas can reproduce.
+// Anything else stays under the host's native renderer.
+function text(node: HTMLButtonElement, style: CSSStyleDeclaration) {
+  const content = node.firstChild;
+  if (
+    node.childNodes.length !== 1 ||
+    !content ||
+    content.nodeType !== 3 ||
+    style.backgroundImage !== "none" ||
+    style.transform !== "none" ||
+    style.scale !== "none" ||
+    style.translate !== "none" ||
+    style.rotate !== "none" ||
+    style.clipPath !== "none" ||
+    style.maskImage !== "none" ||
+    style.mixBlendMode !== "normal" ||
+    style.textOverflow !== "clip" ||
+    !["none", "auto"].includes(style.outlineStyle) ||
+    style.borderRadius !== "0px" ||
+    [
+      style.borderTopWidth,
+      style.borderBottomWidth,
+      style.borderLeftWidth,
+      style.borderRightWidth,
+    ].some((v) => parseFloat(v) > 0) ||
+    style.textTransform !== "none" ||
+    style.whiteSpace !== "pre" ||
+    style.direction !== "ltr" ||
+    style.textDecorationLine !== "none" ||
+    style.writingMode !== "horizontal-tb" ||
+    style.letterSpacing !== "normal" ||
+    !["normal", "0px"].includes(style.wordSpacing) ||
+    style.fontVariant !== "normal" ||
+    !["normal", "100%"].includes(style.fontStretch) ||
+    style.fontFeatureSettings !== "normal" ||
+    style.fontVariationSettings !== "normal" ||
+    style.opacity !== "1" ||
+    style.filter !== "none" ||
+    style.boxShadow !== "none" ||
+    style.textShadow !== "none"
+  )
+    throw new MotionError(
+      "Expected an opaque rectangular text button with white-space: pre and no border, shadow or transform",
+    );
+
+  return {
+    content,
+    label: content.textContent!,
+    font: [
+      style.fontStyle,
+      style.fontWeight,
+      style.fontSize,
+      style.fontFamily,
+    ].join(" "),
+    foreground: style.color,
+    background: style.backgroundColor,
+    focus: node.ownerDocument.activeElement === node,
+    alignment: [
+      style.textAlign,
+      style.textIndent,
+      style.lineHeight,
+      style.paddingTop,
+      style.paddingLeft,
+      style.paddingBottom,
+      style.paddingRight,
+    ],
+  };
+}
+
+export interface ButtonInk {
+  readonly signature: string;
+  readonly ink: HTMLCanvasElement;
+}
+
+// [LAW:locality-or-seam] Layout can move the same button repeatedly.
+// Only the attributes affecting its local ink require another rasterization.
+export function inscribeButton(
+  node: HTMLButtonElement,
+  style: CSSStyleDeclaration,
+  host: Host,
+  originPx: Vec,
+  sizePx: Vec,
+  previous: ButtonInk | undefined,
+): ButtonInk {
+  const { content, ...description } = text(node, style);
+  const signature = JSON.stringify([sizePx, description]);
+  if (previous?.signature === signature) return previous;
+  const { label, font, background, foreground, focus } = description;
+  const doc = node.ownerDocument;
+  const [w, h] = sizePx;
+  const ink = doc.createElement("canvas");
+  ink.width = Math.ceil(w * 2);
+  ink.height = Math.ceil(h * 2);
+  const ctx = ink.getContext("2d");
+  if (!ctx) throw new MotionError("Cannot draw button text");
+  ctx.scale(ink.width / w, ink.height / h);
+  ctx.fillStyle = background;
+  ctx.fillRect(0, 0, w, h);
+  // Canvas serializes opaque sRGB as hex. Check the pixel only for other spaces.
+  if (
+    !ctx.fillStyle.startsWith("#") &&
+    ctx.getImageData(0, 0, 1, 1).data[3] !== 255
+  )
+    throw new MotionError("The button requires an opaque background");
+  ctx.font = font;
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = foreground;
+  // [LAW:one-source-of-truth] Range gives each line's measured origin and
+  // width after layout. Decline ink that cannot reproduce the line.
+  const range = doc.createRange();
+  let start = 0;
+  for (const line of label.split("\n")) {
+    if (line) {
+      range.setStart(content, start);
+      range.setEnd(content, start + line.length);
+      const {
+        originPx: [x, y],
+        sizePx: [width, height],
+      } = host.measure(range.getBoundingClientRect());
+      if (Math.abs(ctx.measureText(line).width - width) > 0.75)
+        throw new MotionError(
+          "Canvas and the button disagree about the line width",
+        );
+      ctx.fillText(line, x - originPx[0], y - originPx[1] + height / 2);
+    }
+    start += line.length + 1;
+  }
+  if (focus) {
+    ctx.strokeStyle = foreground;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, w - 2, h - 2);
+  }
+
+  return { signature, ink };
+}

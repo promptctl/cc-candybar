@@ -4,7 +4,13 @@ import {
   World as Solver,
   type RigidBody,
 } from "@dimforge/rapier2d-compat";
-import { MotionError, type Clock, type Piece, type Vec } from "./contract.js";
+import {
+  MotionError,
+  type Clock,
+  type MemberState,
+  type Piece,
+  type Vec,
+} from "./contract.js";
 import type { Fit } from "./admission.js";
 import { pixelsPerMetre, type Bounds, type Sheet } from "./layout.js";
 import { contains, cut, refit, type Cut } from "./geometry.js";
@@ -257,18 +263,21 @@ class Portion {
 
 // [LAW:types-are-the-program] Only a retired member has a deadline.
 // Material removed while clipped can still coast, without resurfacing.
-type Life =
-  | { status: "fitted" | "clipped" }
-  | { status: "retiring"; expires: number; visible: boolean };
+interface Retirement {
+  expires: number;
+  visible: boolean;
+}
 interface Support {
   sheet: Sheet;
   portions: Portion[];
-  life: Life;
 }
 
 export class Dynamics<K> {
   private readonly solver = new Solver({ x: 0, y: gravity });
   private readonly supports = new Map<K, Support>();
+  private members: Array<MemberState<K>> = [];
+  private readonly retiring = new Map<K, Retirement>();
+  private driven: Portion[] = [];
   private lastMs = 0;
   private remainder = 0;
   private untilTick = dt;
@@ -306,9 +315,8 @@ export class Dynamics<K> {
         if (this.remainder < tickPrecision || !this.moving) this.remainder = 0;
       }
     }
-    for (const [key, support] of this.supports)
-      if (support.life.status === "retiring" && support.life.expires <= nowMs)
-        this.drop(key, support);
+    for (const [key, retirement] of this.retiring)
+      if (retirement.expires <= nowMs) this.drop(key);
     if (!this.moving) {
       this.remainder = 0;
       this.untilTick = dt;
@@ -316,14 +324,10 @@ export class Dynamics<K> {
   }
 
   private step(seconds: number) {
-    for (const s of this.supports.values())
-      if (s.life.status !== "retiring")
-        for (const body of s.portions) body.drive();
+    for (const body of this.driven) body.drive();
     this.solver.timestep = seconds;
     this.solver.step();
-    for (const s of this.supports.values())
-      if (s.life.status !== "retiring")
-        for (const body of s.portions) body.settle();
+    for (const body of this.driven) body.settle();
     this.simulated += seconds;
   }
 
@@ -336,13 +340,17 @@ export class Dynamics<K> {
     this.remainder = 0;
   }
 
-  private drop(key: K, support: Support) {
+  private drop(key: K) {
+    const support = this.supports.get(key)!;
+    this.retiring.delete(key);
     for (const p of support.portions) p.retire();
     this.supports.delete(key);
   }
 
   discard() {
-    for (const [key, support] of this.supports) this.drop(key, support);
+    for (const key of this.supports.keys()) this.drop(key);
+    this.members = [];
+    this.driven = [];
     this.remainder = 0;
     this.untilTick = dt;
   }
@@ -351,21 +359,20 @@ export class Dynamics<K> {
     const { cuts, density, follow } = this.properties(key);
     const parts = cut(sheet, cuts);
     const portions: Portion[] = [];
-    this.supports.set(key, { sheet, portions, life: { status: "fitted" } });
+    this.supports.set(key, { sheet, portions });
     for (const part of parts)
       portions.push(new Portion(this.solver, sheet, part, density, follow));
   }
 
-  private remove(key: K, support: Support) {
+  private remove({ key, status }: MemberState<K>, support: Support) {
     if (!support.portions.some((p) => p.dynamic)) {
-      this.drop(key, support);
+      this.drop(key);
       return;
     }
-    support.life = {
-      status: "retiring",
+    this.retiring.set(key, {
       expires: this.lastMs + reclaimMs,
-      visible: support.life.status === "fitted",
-    };
+      visible: status === "fitted",
+    });
     for (const p of support.portions) p.release();
   }
 
@@ -380,54 +387,54 @@ export class Dynamics<K> {
       if (fit.kind === "retired") return;
     }
     const changes: Array<() => void> = [];
-    for (const [key, support] of this.supports) {
-      if (!fit.sheets.has(key) && support.life.status !== "retiring")
-        changes.push(() => this.remove(key, support));
+    for (const member of this.members) {
+      const prior = this.supports.get(member.key);
+      if (prior && !fit.members.has(member.key))
+        changes.push(() => this.remove(member, prior));
     }
-    for (const [key, sheet] of fit.sheets) {
+    const next: Array<MemberState<K>> = [];
+    for (const [key, member] of fit.members) {
+      next.push({ key, status: member.status });
       const support = this.supports.get(key);
       if (!support) {
-        // A clipped first admission has no measured material yet.
-        if (sheet) changes.push(() => this.add(key, sheet));
+        if (member.status === "fitted")
+          changes.push(() => this.add(key, member.sheet));
         continue;
       }
-      const previous = support.sheet;
-      const target = sheet ?? previous;
-      const delta = refit(previous, target);
-      const life: Life = { status: sheet ? "fitted" : "clipped" };
-      if (delta === "ink" && support.life.status !== "retiring") {
+      const target = member.status === "fitted" ? member.sheet : support.sheet;
+      const delta = refit(support.sheet, target);
+      if (delta === "ink" && !this.retiring.has(key)) {
         support.sheet = target;
-        support.life = life;
         continue;
       }
       changes.push(() => {
+        this.retiring.delete(key);
         if (delta === "shape") {
           const shapes = cut(target, this.properties(key).cuts);
           support.portions.forEach((p, i) => p.reshape(target, shapes[i]!));
         }
         for (const p of support.portions) p.retarget(target);
         support.sheet = target;
-        support.life = life;
       });
     }
     if (changes.length) {
       this.beforeChange();
       for (const change of changes) change();
     }
-    // Old coasting material lies underneath the newly fitted layout.
-    // Within the layout the last drawn key wins both paint and picking.
-    for (const key of fit.sheets.keys()) {
-      const item = this.supports.get(key);
-      if (item) {
-        this.supports.delete(key);
-        this.supports.set(key, item);
-      }
-    }
+    this.members = next;
+    // [LAW:single-enforcer] Both sides of the solver step use this set.
+    // A clipped member retains its drive if it already has a support.
+    this.driven = next.flatMap(
+      ({ key }) => this.supports.get(key)?.portions ?? [],
+    );
   }
 
   kick(key: K, [u, v]: Vec, impulse: Vec) {
     const support = this.supports.get(key);
-    if (support?.life.status !== "fitted")
+    if (
+      !support ||
+      !this.members.some((m) => m.key === key && m.status === "fitted")
+    )
       throw new MotionError(`No fitted control named ${key}`);
     const point: Vec = [
       u * support.sheet.sizePx[0],
@@ -453,20 +460,23 @@ export class Dynamics<K> {
     this.advance();
     const pieces: Array<Piece<K>> = [];
     const materials: Array<MaterialSample<K>> = [];
-    for (const [key, support] of this.supports) {
-      const { life } = support;
-      const { status } = life;
+    const collect = (key: K, status: Piece<K>["status"], visible: boolean) => {
+      const support = this.supports.get(key);
+      if (!support) return;
       const fragments = support.portions.map((p) => p.sample(key, status));
       for (const fragment of fragments) pieces.push(fragment.pose);
-      if (
-        life.status === "fitted" ||
-        (life.status === "retiring" && life.visible)
-      )
-        materials.push({ key, sheet: support.sheet, fragments });
-    }
+      if (visible) materials.push({ key, sheet: support.sheet, fragments });
+    };
+    // [LAW:one-source-of-truth] Depth follows layout order, above all
+    // coasting sheets. Drawing and picking consume the same sequence.
+    for (const [key, { visible }] of this.retiring)
+      collect(key, "retiring", visible);
+    for (const { key, status } of this.members)
+      collect(key, status, status === "fitted");
     return {
       materials,
       observation: {
+        members: this.members,
         pieces,
         simulatedSeconds: this.simulated,
         omittedSeconds: this.omitted,

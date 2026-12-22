@@ -21,6 +21,12 @@ export interface Sheet extends Bounds {
   readonly ink: HTMLCanvasElement;
 }
 
+// [LAW:types-are-the-program] Membership precedes measurement. A
+// clipped first admission has a key, even when it has never had a body.
+export type Member<T> =
+  | { readonly status: "clipped" }
+  | { readonly status: "fitted"; readonly sheet: T };
+
 export interface Placement extends Sheet {
   /** A remounted node can reuse the same key with a fresh action lifetime. */
   readonly source: string | symbol;
@@ -45,8 +51,7 @@ export type LayoutCommit<K> =
       readonly state: "ready";
       readonly revision: number;
       readonly selection: string;
-      /** A present key with no visible area is clipped, not removed. */
-      prepare(): ReadonlyMap<K, Placement | null>;
+      prepare(): ReadonlyMap<K, Member<Placement>>;
     };
 
 // [LAW:types-are-the-program] Only a layout adapter can publish prepared
@@ -55,7 +60,7 @@ export const fitted = Symbol("motion fit");
 export interface Layout<K> {
   readonly root: HTMLElement;
   readonly clock: Clock;
-  readonly [fitted]: Reading<LayoutCommit<K>>;
+  readonly [fitted]: Reading<LayoutCommit<K>> & { remeasure?(): void };
 }
 
 export const pixelsPerMetre = 1000;

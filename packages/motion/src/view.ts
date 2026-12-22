@@ -116,9 +116,7 @@ export class Viewport<K> {
     try {
       const start = measure.now();
       this.surface.withdraw();
-      const area = materials.length
-        ? this.surface.submit(fit, materials, this.scale)
-        : null;
+      const area = this.surface.submit(fit, materials, this.scale);
       const submitted = measure.now();
       if (!live()) {
         skipped();
@@ -135,7 +133,7 @@ export class Viewport<K> {
       const error =
         this.device.loss ?? failure("Cannot draw the motion sample", cause);
       if (live()) this.stale(revision, error);
-      else skipped(error);
+      else this.fault(revision, error);
       return;
     }
     this.show({ state: "current", frame: displayed, activity }, revision);
