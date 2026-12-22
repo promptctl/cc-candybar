@@ -91,6 +91,7 @@ export type ActionAt<K> = (
 // Neither the renderer nor a consumer receives a handle into Rapier's heap.
 export interface Piece<K> {
   readonly key: K;
+  readonly status: "fitted" | "clipped" | "retiring";
   readonly interval: Vec;
   readonly centre: Vec;
   readonly size: Vec;
@@ -101,7 +102,14 @@ export interface Piece<K> {
   readonly inertia: number;
 }
 
+export interface MemberState<K> {
+  readonly key: K;
+  readonly status: "fitted" | "clipped";
+}
+
 export interface Frame<K> {
+  /** Layout order includes first admissions that have never had geometry. */
+  readonly members: ReadonlyArray<MemberState<K>>;
   readonly revision: number;
   readonly sample: number;
   readonly pieces: ReadonlyArray<Piece<K>>;
@@ -119,10 +127,17 @@ export type Presentation<K> =
   | { state: "stale"; previous: Frame<K> | null; error: MotionError }
   | { state: "failed"; revision: number | null; error: MotionError };
 
-export interface World<K> {
+export interface View<K> {
   readonly presentation: Reading<Presentation<K>>;
-  /** Local point in [0,1)² of the fitted control, impulse in N s. */
-  impulse(key: K, point: Vec, impulse: Vec): void;
   retry(): void;
   dispose(): void;
+}
+export interface Camera<K> extends View<K> {
+  zoom(scale: number): void;
+}
+export interface World<K> extends View<K> {
+  /** Another camera over the same physical history, attached at the top left. */
+  view(root: HTMLElement, scale?: number): Camera<K>;
+  /** Local point in [0,1)² of the fitted control, impulse in N s. */
+  impulse(key: K, point: Vec, impulse: Vec): void;
 }

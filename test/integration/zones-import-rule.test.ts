@@ -22,7 +22,13 @@ const imp = (from: string) => `import { x } from "${from}";\nexport { x };\n`;
 const typeImp = (from: string) =>
   `import type { X } from "${from}";\nexport type Y = X;\n`;
 
+const CLOCK = "packages/motion/src/scheduler.ts";
+const MOTION = "packages/motion/src/probe.ts";
 const REFUSED = {
+  sharedToMotion: { file: IN_SHARED, code: imp("../../packages/motion/src/index") },
+  motionToShared: { file: MOTION, code: imp("../../../src/render/animation-scheduler") },
+  clockToMotion: { file: CLOCK, code: imp("./drawing") },
+  clockToShared: { file: CLOCK, code: imp("../../../src/utils/nothing") },
   rendererToRest: { file: IN_RENDERER, code: imp("../daemon/x") },
   rendererToRestFromRoot: {
     file: IN_RENDERER,
@@ -195,6 +201,8 @@ const REFUSED = {
 };
 
 const ALLOWED = {
+  sharedToClock: { file: IN_SHARED, code: imp("../../packages/motion/src/scheduler") },
+  motionToClock: { file: MOTION, code: imp("./scheduler") },
   ...Object.fromEntries(
     NOT_JEST_PACKAGES.map((pkg) => [
       `restTo ${pkg}`,

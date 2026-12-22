@@ -1,0 +1,592 @@
+import { centre, click, handClock, key, mouse, nextFrame, send } from "./runner";
+import type { DisplayClock } from "../../packages/motion/src/index";
+import { drawingValidity } from "../../src/render/frame-validity";
+import type { Clock, Device, Elements, View, World, RichCommit } from "../../packages/motion/src/index";
+import type { RenderOptions } from "@promptctl/rich-js";
+
+interface Job {
+  id: string;
+  label: string;
+  run(): void;
+}
+declare const caller: Pick<
+  typeof import("@promptctl/rich-js"),
+  "RichText" | "FlexStrip" | "ColorDepth" | "SEPARATOR_STYLES" | "DEFAULT_TERMINAL_THEME"
+> & {
+  api: typeof import("../../packages/motion/src/index");
+  panel(
+    root: HTMLElement,
+    device: Device,
+    clock: Clock,
+  ): {
+    world: World<string>;
+    layout: Elements<string>;
+    render(jobs: Job[]): void;
+    dispose(): void;
+  };
+};
+const { api, FlexStrip, RichText, ColorDepth, SEPARATOR_STYLES } = caller;
+const { motion, follow, signal, rich, displayClock, displayWake } = api;
+function check(ok: unknown, message: string): asserts ok {
+  if (!ok) throw Error(message);
+}
+
+export function frame<K>(view: View<K>) {
+  const shown = view.presentation.get();
+  if (shown.state === "failed" || shown.state === "stale") throw shown.error;
+  if (shown.state !== "current") throw Error("Expected a current layout, found " + shown.state);
+  return shown.frame;
+}
+
+function part(view: View<string>, key: string) {
+  const piece = frame(view).pieces.find((p) => p.key === key);
+  if (!piece) throw Error("Missing material for " + key);
+  return piece;
+}
+
+function host(width = 600, height = 120) {
+  const root = document.body.appendChild(document.createElement("div"));
+  root.style.cssText = "position:relative;width:" + width + "px;height:" + height + "px";
+  return root;
+}
+
+function local(root: HTMLElement, x: number, y: number) {
+  const rect = root.getBoundingClientRect();
+  return {
+    x: rect.left + (x * rect.width) / root.clientWidth,
+    y: rect.top + (y * rect.height) / root.clientHeight,
+  };
+}
+
+function pixel(root: HTMLElement, x: number, y: number) {
+  const canvas = root.querySelector("canvas")!;
+  return canvas
+    .getContext("2d")!
+    .getImageData(
+      Math.floor((x * canvas.width) / root.clientWidth),
+      Math.floor((y * canvas.height) / root.clientHeight),
+      1,
+      1,
+    ).data;
+}
+
+function row(device: Device, root: HTMLElement) {
+  const clock = handClock(0);
+  const commits = signal<RichCommit<string>>({ state: "pending" });
+  const world = motion(rich(root, commits, clock.clock), device, (w) =>
+    w.use(follow("build"), follow("tests"), follow("deploy")),
+  );
+  let revision = 0;
+  function draw(
+    jobs: Job[],
+    separator?: typeof SEPARATOR_STYLES.powerline,
+    positions?: string[],
+    selection = "release",
+    maxWidth = 60,
+  ) {
+    const fit = FlexStrip.fit(
+      jobs.map(({ id, label }, i) => ({
+        key: id,
+        content: new RichText(label, { end: "", style: "#ffffff on " + (i === 0 ? "#c62333" : "#1546c6") }),
+      })),
+      { maxWidth, separator, colorSystem: ColorDepth.TRUECOLOR },
+    );
+    commits.set({
+      state: "ready",
+      revision: ++revision,
+      fit,
+      selection,
+      terminal: caller.DEFAULT_TERMINAL_THEME,
+      geometry: { originPx: [0, 0], cellPx: [10, 24] },
+      action: (id, r, col) => {
+        const job = jobs.find((j) => j.id === id)!;
+        return {
+          generation: 1,
+          activate() {
+            positions?.push([id, r, col].join("/"));
+            job.run();
+          },
+        };
+      },
+    });
+    clock.turn(0);
+    return fit;
+  }
+  return { world, clock, draw };
+}
+
+function job(id: string, label: string, actions: string[] = []): Job {
+  return {
+    id,
+    label,
+    run() {
+      actions.push(label);
+    },
+  };
+}
+
+async function joined(device: Device) {
+  const root = host(),
+    other = host(840, 112);
+  const { world, clock, draw } = row(device, root);
+  const actions: string[] = [];
+  const list = [job("build", " AA "), job("deploy", "  B  ")];
+  const capOnly = [job("build", ""), job("deploy", "  B  ")];
+  const measured = draw(capOnly, SEPARATOR_STYLES.powerline, actions, "caps");
+  check(
+    measured.spansByKey.get("build")?.length === 0 &&
+      Math.abs(part(world, "build").mass - (10 * 24) / 1e6) < 1e-8 &&
+      pixel(root, 13, 12)[0]! > 150,
+    "An empty label lost a visible Powerline cap",
+  );
+  await click(local(root, 13, 12));
+  check(!actions.length, "A cap without a label claimed input");
+  draw(list, SEPARATOR_STYLES.powerline, actions);
+  // Nine cells of body ink, one shared arrow and two half caps.
+  const area = frame(world).pieces.reduce((s, p) => s + p.mass, 0);
+  check(Math.abs(area - (11 * 10 * 24) / 1e6) < 1e-8, "Double-counted a shared join: " + area);
+  check(
+    pixel(root, 51, 12)[0]! > 150 && pixel(root, 58, 2)[2]! > 150 && pixel(root, 1, 12)[3] === 0,
+    "A shared arrow or its leading notch was lost",
+  );
+  await click(local(root, 52, 12));
+  await click(local(root, 58, 2));
+  await click(local(root, 65, 12));
+  check(actions.join() === "deploy/0/6", "A join claimed an action or shifted its neighbor");
+  const initial = frame(world);
+  const detail = world.view(other, 1.5);
+  check(
+    !clock.pending() && frame(detail).sample === initial.sample && frame(detail).pieces === initial.pieces,
+    "An additional camera advanced the simulation",
+  );
+  detail.zoom(2);
+  check(
+    frame(detail).sample === initial.sample && pixel(other, 102, 24)[0]! > 150,
+    "Camera zoom moved the world or missed the tip",
+  );
+  await click(local(other, 130, 24));
+  check(actions.length === 2, "A scaled camera picked the wrong anchor");
+  world.impulse("deploy", [0.6, 0.38], [0.001, 0]);
+  check(clock.pending() === 1, "A second camera owns an extra tick");
+  clock.turn(35);
+  check(
+    frame(world).pieces === frame(detail).pieces && pixel(root, 64, 10)[3] === 0,
+    "A camera stepped the solver or a gap stayed filled",
+  );
+  other.style.width = "0";
+  clock.turn(18);
+  check(
+    detail.presentation.get().state === "stale" && frame(world).sample > initial.sample,
+    "A failed camera broke its peer",
+  );
+  root.style.width = "0";
+  clock.turn(16);
+  check(!clock.pending() && world.presentation.get().state === "stale", "Unavailable views kept drawing");
+  other.style.width = "840px";
+  detail.retry();
+  const recovered = frame(detail);
+  check(clock.pending() === 1, "Restoring just the camera left the simulation paused");
+  clock.turn(16);
+  check(frame(detail).sample > recovered.sample, "Camera stayed on an old sample");
+  root.style.width = "600px";
+  world.retry();
+  const again = world.presentation.subscribe(() => {
+    if (world.presentation.get().state !== "current") return;
+    again();
+    world.impulse("deploy", [0.6, 0.38], [0.001, 0]);
+  });
+  clock.turn(16);
+  check(frame(detail).pieces === frame(world).pieces, "Recovered camera is behind");
+  detail.dispose();
+  check(
+    !other.querySelector("canvas") && clock.pending() === 1,
+    "View close stopped the world or leaked its canvas",
+  );
+  clock.turn(25);
+  await click(local(root, 20, 14));
+  check(actions.at(-1) === "build/0/2", "Peer stopped receiving presses");
+  draw(list, SEPARATOR_STYLES.plain, actions, "plain");
+  check(
+    Math.abs(frame(world).pieces.reduce((s, p) => s + p.mass, 0) - (12 * 10 * 24) / 1e6) < 1e-8,
+    "Plain seam was counted twice",
+  );
+  await click(local(root, 55, 12));
+  check(actions.at(-1) === "build/0/2", "Plain divider took a click");
+  const ragged = [job("build", " ABCDE\n X"), job("deploy", "  B  ")];
+  draw(ragged, undefined, actions, "two lines");
+  check(
+    Math.abs(part(world, "build").mass - (8 * 10 * 24) / 1e6) < 1e-8 && pixel(root, 65, 10)[3] === 0,
+    "Ragged label filled a hole",
+  );
+  await click(local(root, 15, 35));
+  await click(local(root, 35, 35));
+  check(actions.slice(-2).join() === "build/1/1,deploy/1/3", "Lost the second row's final anchors " + actions);
+  let duplicate = "";
+  try {
+    draw([list[0]!, list[0]!]);
+  } catch (e) {
+    duplicate = String(e);
+  }
+  check(
+    duplicate.includes("Duplicate FlexStrip key") && frame(world).pieces.length === 2,
+    "Duplicate keys did not fail before admission",
+  );
+  world.dispose();
+  other.remove();
+  root.remove();
+}
+
+async function membership(device: Device) {
+  const root = host();
+  const { world, clock, draw } = row(device, root);
+  const actions: string[] = [];
+  const jobs = [job("build", " Build ", actions)];
+  draw(jobs, undefined, undefined, "release", 0);
+  const first = frame(world);
+  check(
+    first.members.length === 1 &&
+      first.members[0]?.status === "clipped" &&
+      first.members[0].key === "build" &&
+      first.pieces.length === 0,
+    "Clipping lost membership or invented mass",
+  );
+  draw(jobs);
+  const grip = local(root, 23, 12);
+  await mouse({ type: "mousePressed", ...grip, button: "left", buttons: 1 });
+  draw([]);
+  draw(jobs);
+  await mouse({ type: "mouseReleased", ...grip, button: "left", buttons: 0 });
+  check(actions.length === 0, "An identical reentry inherited an old press");
+  await click(grip);
+  check(actions.join() === " Build ", "New press could not reach the reclaimed material");
+  world.impulse("build", [0.5, 0.5], [0.001, 0]);
+  clock.turn(25);
+  const moving = part(world, "build");
+  const clipped = draw(jobs, undefined, undefined, "release", 0);
+  check(
+    clipped.spansByKey.get("build")?.length === 0 &&
+      part(world, "build").status === "clipped" &&
+      !root.hasAttribute("data-motion-presented"),
+    "An empty span dropped the control or kept its drawing",
+  );
+  draw(jobs);
+  check(part(world, "build").velocity[0] === moving.velocity[0], "Zero columns lost momentum");
+  draw([]);
+  clock.turn(50);
+  draw(jobs, undefined, undefined, "release", 0);
+  clock.turn(160);
+  check(part(world, "build").status === "clipped", "An old retirement expired after readmission");
+  draw([]);
+  check(
+    part(world, "build").status === "retiring" && !root.hasAttribute("data-motion-presented"),
+    "Removing a clipped control restored paint or kept membership",
+  );
+  world.dispose();
+  root.remove();
+}
+
+async function bindingChanges(device: Device) {
+  const root = host();
+  root.className = "release";
+  const rack = root.appendChild(document.createElement("div"));
+  const button = rack.appendChild(document.createElement("button"));
+  const other = rack.appendChild(document.createElement("button"));
+  button.textContent = "Send";
+  other.textContent = "Inspect";
+  const actions: string[] = [];
+  button.onclick = () => actions.push(button.textContent!);
+  const clock = handClock(0);
+  const layout = api.elements<string>(root, clock.clock);
+  const world = motion(layout, device, (w) => w.use(follow("send"), follow("inspect")));
+  const generation = signal(1);
+  const unbind = layout.bind("send", button, generation);
+  layout.bind("inspect", other);
+  layout.commit("controls");
+  clock.turn(0);
+  await nextFrame();
+  clock.turn(0);
+
+  const idle = frame(world);
+  layout.commit("controls");
+  check(!clock.pending() && frame(world) === idle, "An identical parent render woke a sleeping world");
+  const at = centre(button);
+  await mouse({ type: "mousePressed", ...at, button: "left", buttons: 1 });
+  generation.set(2);
+  generation.set(3);
+  clock.turn(0);
+  await mouse({ type: "mouseReleased", ...at, button: "left", buttons: 0 });
+  check(!actions.length, "A new generation inherited a press");
+  await click(at);
+  check(actions.join() === "Send", "The new generation could not receive a fresh press");
+  await nextFrame();
+  clock.turn(0);
+  const focused = frame(world);
+  other.focus();
+  await Promise.resolve();
+  clock.turn(0);
+  check(frame(world).revision === focused.revision + 1, "Moving focus committed more than once");
+
+  world.impulse("send", [0.5, 0.5], [0.001, 0]);
+  clock.turn(25);
+  const moving = part(world, "send");
+  root.style.height = "0";
+  layout.commit("controls");
+  clock.turn(0);
+  check(world.presentation.get().state === "stale", "A camera without area claimed a successful presentation");
+  root.style.height = "120px";
+  world.retry();
+  clock.turn(0);
+  check(
+    part(world, "send").velocity[0] === moving.velocity[0] && moving.velocity[0] > 0,
+    "Restoring a panel reset momentum",
+  );
+  button.style.textDecoration = "underline";
+  layout.commit("controls");
+  check(
+    world.presentation.get().state === "failed" && !root.hasAttribute("data-motion-presented"),
+    "Unsupported text decoration was hidden",
+  );
+  button.style.textDecoration = "";
+  layout.commit("controls");
+  clock.turn(0);
+  check(part(world, "send").velocity[0] === moving.velocity[0], "A rejected drawing destroyed momentum");
+  unbind();
+  button.remove();
+  await Promise.resolve();
+  clock.turn(0);
+  check(part(world, "send").status === "retiring", "Removing a ref left a live button");
+  const revision = frame(world).revision;
+  generation.set(4);
+  clock.turn(0);
+  check(frame(world).revision === revision, "A removed control still observes actions");
+  world.dispose();
+  root.remove();
+}
+
+async function reflow(device: Device) {
+  const root = host(),
+    panel = host(600, 168);
+  panel.className = "release";
+  const strip = row(device, root);
+  const clock = handClock(0);
+  const ui = caller.panel(panel, device, clock.clock);
+  const actions: string[] = [];
+  const build = job("build", "Build linux x86_64 : passed".padEnd(27), actions);
+  const deploy = job("deploy", "Deploy to production".padEnd(22), actions);
+  const tests = job("tests", "Tests\n24/24", actions);
+  function render(jobs: Job[]) {
+    ui.render(jobs);
+    clock.turn(0);
+    return strip.draw(jobs.map((j) => ({ ...j, label: j.label.replace("\n", " ") })));
+  }
+  render([build, deploy]);
+  const original = panel.querySelectorAll("button")[1]!;
+  original.focus();
+  await nextFrame();
+  clock.turn(0);
+  const panelStart = part(ui.world, "deploy"),
+    stripStart = part(strip.world, "deploy");
+  const fit = render([build, tests, deploy]);
+  check(
+    fit.lines.length === 1 && fit.spansByKey.get("deploy")![0]!.row === 0 && original.offsetTop > 0,
+    "The 60-column intervention did not wrap only the panel",
+  );
+  clock.turn(50);
+  strip.clock.turn(50);
+  const moved = part(ui.world, "deploy");
+  check(
+    moved.centre[1] > panelStart.centre[1] && part(strip.world, "deploy").centre[1] === stripStart.centre[1],
+    "The wrong layout pulled the control down",
+  );
+  check(document.activeElement === original, "Refit replaced the focused node");
+  await key("Enter");
+  check(actions.join() === deploy.label, "Enter did not reach the original action");
+  panel.querySelector("button")!.focus();
+  await key("Tab");
+  check(document.activeElement === panel.querySelectorAll("button")[1], "Tab left the original host order");
+  original.hidden = true;
+  ui.layout.commit("release");
+  clock.turn(0);
+  check(part(ui.world, "deploy").status === "clipped", "Clipping removed a member");
+  original.hidden = false;
+  ui.layout.commit("release");
+  clock.turn(0);
+  check(part(ui.world, "deploy").velocity[1] === moved.velocity[1], "Clip/reveal reset motion");
+  await nextFrame();
+  clock.turn(0);
+  const before = part(ui.world, "deploy");
+  // The newly inserted tests can cover the middle during this crossing.
+  const grip = local(panel, (before.centre[0] + 0.4 * before.size[0]) * 1000, before.centre[1] * 1000);
+  await click(grip);
+  check(
+    actions.join(",") === [deploy.label, deploy.label].join(",") && document.activeElement === original,
+    "The press missed the moving Deploy button " +
+      JSON.stringify({ actions, before, state: ui.world.presentation.get().state }),
+  );
+  actions.length = 0;
+  clock.turn(0);
+  await mouse({ type: "mousePressed", ...grip, button: "left", buttons: 1 });
+  // Compare on a whole number of solver ticks. A refit between ticks
+  // first finishes the elapsed fraction under the previous forces.
+  ui.render([build, tests]);
+  clock.turn(50);
+  const falling = part(ui.world, "deploy");
+  check(falling.status === "retiring" && falling.centre[1] > before.centre[1], "Removal kept the layout drive");
+  ui.render([build, tests, deploy]);
+  clock.turn(0);
+  const back = part(ui.world, "deploy");
+  check(
+    back.status === "fitted" &&
+      back.centre[1] === falling.centre[1] &&
+      back.velocity[1] === falling.velocity[1],
+    "Rapid reclaim lost continuity " + JSON.stringify({ falling, back }),
+  );
+  await mouse({ type: "mouseReleased", ...grip, button: "left", buttons: 0 });
+  check(actions.length === 0, "A reclaimed body inherited a press " + JSON.stringify(actions));
+  ui.render([build, tests]);
+  clock.turn(190);
+  check(!frame(ui.world).pieces.some((p) => p.key === "deploy"), "Retirement ran on capped simulation time");
+  ui.render([build, tests, deploy]);
+  clock.turn(0);
+  check(part(ui.world, "deploy").velocity[1] === 0, "A late reentry inherited velocity");
+  const button = panel.querySelectorAll("button")[2]!;
+  let duplicate = "";
+  try {
+    ui.layout.bind("deploy", button);
+  } catch (error) {
+    duplicate = String(error);
+  }
+  check(
+    duplicate.includes("Duplicate") && frame(ui.world).pieces.length === 3,
+    "Duplicate DOM binding disturbed the working group",
+  );
+  await send("Emulation.setDeviceMetricsOverride", {
+    width: 1280,
+    height: 700,
+    deviceScaleFactor: 1.5,
+    mobile: false,
+  });
+  try {
+    panel.style.transformOrigin = "top left";
+    panel.style.transform = "scale(0.8)";
+    panel.style.width = "720px";
+    await nextFrame();
+    await nextFrame();
+    clock.turn(0);
+    for (let i = 0; i < 20 && clock.pending(); i++) clock.turn(60);
+    const current = part(ui.world, "deploy");
+    const canvasWidth = panel.querySelector("canvas")!.width;
+    check(
+      canvasWidth === 1080 && Math.abs(current.centre[1] - panelStart.centre[1]) < 1e-6,
+      "DPR or CSS scaling changed the host coordinates " +
+        JSON.stringify({ canvasWidth, current, dpr: devicePixelRatio }),
+    );
+    await click(centre(button));
+    check(actions.at(-1) === deploy.label, "The resized control did not pick its own pixels");
+  } finally {
+    await send("Emulation.clearDeviceMetricsOverride", {});
+  }
+  panel.style.removeProperty("transform");
+  ui.render([deploy, tests, build]);
+  clock.turn(40);
+  check(part(ui.world, "deploy").velocity[0] < 0, "Reorder with unchanged sizes did not move its target");
+  button.appendChild(document.createElement("strong"));
+  ui.layout.commit("release");
+  check(
+    ui.world.presentation.get().state === "failed" && !panel.hasAttribute("data-motion-presented"),
+    "Unsupported content hid the real button",
+  );
+  ui.dispose();
+  strip.world.dispose();
+  check(!clock.pending() && !panel.querySelector("canvas"), "React teardown left a display running");
+  panel.remove();
+  root.remove();
+}
+
+function hiddenDeadline(device: Device) {
+  const root = host();
+  const commits = signal<RichCommit<string>>({ state: "pending" });
+  let now = 0,
+    ids = 0,
+    draws = 0,
+    fits = 0;
+  const scheduled = new Map<number, { tick: () => void; due: number }>();
+  const hostClock: DisplayClock = {
+    document: Object.assign(new EventTarget(), { visibilityState: "hidden" as const }),
+    performance: { now: () => now },
+    requestAnimationFrame() {
+      throw Error("The hidden panel relied on requestAnimationFrame");
+    },
+    cancelAnimationFrame() {
+      throw Error("Unexpected animation frame");
+    },
+    setTimeout(tick, delay) {
+      scheduled.set(++ids, { tick, due: now + delay });
+      return ids;
+    },
+    clearTimeout(id) {
+      scheduled.delete(id);
+    },
+  };
+  function turn(expected: number) {
+    const first = [...scheduled].sort((a, b) => a[1].due - b[1].due)[0];
+    check(first && first[1].due === expected, "Wrong panel deadline " + JSON.stringify([expected, first]));
+    scheduled.delete(first[0]);
+    now = expected;
+    first[1].tick();
+  }
+  const world = motion(rich(root, commits, displayClock(hostClock)), device, (w) => w.use(follow("job")));
+  const validityWake = displayWake(hostClock, hostClock.performance.now, fitOnce);
+  const label = new RichText(" Awake ", { end: "", style: "#ffffff on #2244bb" });
+  const content = {
+    edgeStyle: label.edgeStyle.bind(label),
+    *render(options: RenderOptions) {
+      draws++;
+      if (now < 200) options.onValidity?.({ validFrom: 0, validUntil: 0.2 });
+      else yield* label.render(options);
+    },
+  };
+  function fitOnce() {
+    const validity = drawingValidity();
+    const fit = FlexStrip.fit([{ key: "job", content }], {
+      maxWidth: 60,
+      colorSystem: ColorDepth.TRUECOLOR,
+      frame: { time: now / 1000, host: root },
+      ...validity.options,
+    });
+    commits.set({
+      state: "ready",
+      revision: ++fits,
+      selection: "panel",
+      fit,
+      geometry: { cellPx: [10, 24], originPx: [0, 0] },
+      action: () => null,
+    });
+    validityWake.request(1000 * validity.deadline(fit.segments));
+  }
+  fitOnce();
+  turn(8);
+  check(frame(world).pieces.length === 0 && draws === 1, "A hidden hold grew material or rendered twice");
+  turn(200);
+  turn(208);
+  check(
+    frame(world).pieces.length === 1 && Number(draws) === 2 && fits === 2 && !scheduled.size,
+    "The host lost a hidden deadline or kept waking",
+  );
+  world.impulse("job", [0.5, 0.5], [0.001, 0]);
+  turn(216);
+  turn(224);
+  check(part(world, "job").velocity[0] > 0 && scheduled.size === 1, "The active panel lost its timer");
+  validityWake.dispose();
+  world.dispose();
+  check(!scheduled.size, "Hidden timer leaked");
+  root.remove();
+}
+
+export async function layouts(device: Device) {
+  hiddenDeadline(device);
+  await joined(device);
+  await membership(device);
+  await bindingChanges(device);
+  await reflow(device);
+}

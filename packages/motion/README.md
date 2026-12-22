@@ -57,4 +57,54 @@ Create one device with `const device = await graphics()`. Call `mount(root, butt
 
 For two independently moving halves, import `material` and use `w.use(follow("job"), material("job", { density: 1, cuts: [0.5] }))`. Each cut is a fraction across the entire fitted inscription. `world.impulse("job", [0.75, 0.25], [0.001, -0.001])` strikes the upper half of the right piece. The point is relative to the uncut control, from zero inclusive to one exclusive. Rules can target keys that appear in a later fit. Material without `follow` stays fixed at its fitted location. The default sheet is uncut with density 1 kg/m². Impulse is in N·s and 1,000 CSS pixels represent a metre. Positive Y points down. Angles increase clockwise.
 
-The current adapter draws one opaque rectangular body on one row in monospace with colour, bold, italic and reverse video. Use explicit foreground and background colours or pass the host’s `terminal` colours in the commit. A selected drawing without a visible body or with unsupported content such as separators produces a failed presentation and reveals the host control. Correct it with a newer revision. Check `world.presentation.get()` or subscribe to changes. A stale presentation restores the original button for pointer and keyboard input. Its `previous` field keeps the last committed observation. Context restoration redraws automatically. Use `world.retry()` after resolving a drawing fault, including a container that temporarily had no area. The default clock uses the browser’s animation frames. Hosts that animate in a hidden document can pass their display scheduler as the third argument to `rich`. Frame timings measure CPU work for simulation since the previous commit, WebGL submission and canvas copy. They do not measure elapsed GPU work or display latency.
+The RichJS adapter accepts multiple keyed controls and rows, with opaque monospace text, colour, bold, italic and reverse video. It divides Powerline arrows and plain separators between their owners without adding an action. Use explicit foreground and background colours or pass the host’s `terminal` colours in the commit. An unsupported style or separator produces a failed presentation and reveals the original controls. Correct it with a newer revision. Check `world.presentation.get()` or subscribe to changes. A stale presentation restores the original button for pointer and keyboard input. Its `previous` field keeps the last committed observation. Context restoration redraws automatically. Use `world.retry()` after resolving a drawing fault, including a container that temporarily had no area. Both adapters use `displayClock(window)` by default. It follows visibility changes and uses a timer when a hidden document owns a visible panel. Pass a custom frame clock as the third argument to `rich` or second to `elements`. Frame timings measure CPU work for simulation since the previous sample, WebGL submission and canvas copy. They do not measure elapsed GPU work or display latency.
+
+## Refit a strip and inspect it at a second scale
+
+Send the next `FlexStrip.fit` result in one revision. Use each key once per fit. During a reorder or wrap the keys keep their material. `frame.members` records layout order, including keys admitted as `clipped` before they have any visible area. `frame.pieces` lists actual material. A visible separator can give an empty label material. A fully clipped first admission creates none. Removal cancels input immediately. The last control in the fit paints above its neighbors. Only the foremost material can receive a press, including when it covers an active control with a separator. A visible moving support coasts under gravity as `retiring` for 180 ms. Reintroduce its key in that time to keep its momentum with a fresh input lifetime. The coasting material passes behind the current controls. A later admission starts at the new target. A successfully admitted selection replaces everything immediately. An unsupported proposal withdraws the image and input, preserving the last accepted selection’s motion and action generations until a valid commit.
+
+For a magnified view call `const detail = world.view(otherRoot, 1.5)`. Each camera sees the same completed sample with independent pixels and input. The camera looks from the top left. Use `detail.zoom(2)` to change scale, `detail.retry()` to redraw after changing the output size and `detail.dispose()` to release just that view. Use independent worlds when the layout itself changes.
+
+## Keep React buttons live
+
+Use React 19 callback refs on the real buttons. Keep the canvas in a positioned parent and mount React into a child of that parent. The component below publishes the layout after refs are attached, even when a reorder leaves every size unchanged.
+
+```tsx
+import { useCallback, useLayoutEffect } from "react";
+import { elements, follow, motion, type Clock, type Device, type Elements } from "@promptctl/motion";
+
+export type Job = { id: string; label: string; run(): void };
+
+export function equip(root: HTMLElement, device: Device, clock?: Clock) {
+  const layout = elements<string>(root, clock);
+  const world = motion(layout, device, w => {
+    w.use(follow("build"), follow("tests"), follow("deploy"));
+  });
+  return { layout, world };
+}
+
+function Button({ job, layout }: { job: Job; layout: Elements<string> }) {
+  const bind = useCallback((node: HTMLButtonElement | null) =>
+    node ? layout.bind(job.id, node) : undefined, [layout, job.id]);
+  return <button ref={bind} type="button" onClick={job.run}>{job.label}</button>;
+}
+
+export function Jobs({ jobs, layout }: { jobs: Job[]; layout: Elements<string> }) {
+  useLayoutEffect(() => { layout.commit("release"); });
+  return <>{jobs.map(job => <Button key={job.id} layout={layout} job={job} />)}</>;
+}
+```
+
+Give the parent the class `release` and use this CSS. During motion the original nodes retain focus and keyboard order. The canvas carries the focus ring. Use a dedicated container for the participating buttons.
+
+```css
+.release { position: relative; width: 600px; height: 168px }
+.release > div { display: flex; flex-wrap: wrap; align-items: flex-start }
+.release button {
+  appearance: none; border: 0; border-radius: 0; padding: 8px 16px;
+  font: 16px/24px monospace; color: white; background: #46367c; white-space: pre;
+}
+.release[data-motion-presented] > div { opacity: 0; pointer-events: none }
+```
+
+Call `equip` once per panel. Pass its layout to `Jobs`, update the jobs in React as usual, and dispose the world on unmount. Use a stable key for one action. If the same node can change meaning, pass a generation reading as the third argument to `bind`. Plain text can include line breaks. Use solid, opaque rectangular controls with normal spacing and plain text. Decorations, transforms, gradients, borders and shadows need native paint. Call `layout.commit` after imperative label, style or disabled changes too. The parent can use positive axis-aligned scaling. Unsupported drawings fall back to the original control.

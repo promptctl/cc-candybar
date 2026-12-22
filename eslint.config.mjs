@@ -278,6 +278,7 @@ export const moduleOwnership = {
 const REFUSAL = {
   shared: "Only Candybar modules can load Candybar’s shared contract.",
   motion: "Physical motion belongs to the separately built browser package.",
+  "display-clock": "Use the display clock through the motion package or Candybar’s shared scheduler.",
   "window-app": "Only the browser entry loads the WebKit UI.",
   renderer: "The renderer is reached only through its start (src/renderer/main.ts).",
   start: "Renderer construction is the host's and the renderer process's: shared code loads in both and imports neither side.",

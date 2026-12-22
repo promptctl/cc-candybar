@@ -1,19 +1,23 @@
 import {
+  BufferGeometry,
   CanvasTexture,
+  Float32BufferAttribute,
   InstancedBufferAttribute,
   InstancedMesh,
   LinearFilter,
   Matrix4,
   OrthographicCamera,
-  PlaneGeometry,
   Raycaster,
   Scene,
   ShaderMaterial,
   Vector2,
+  type Object3D,
   type WebGLRenderer,
 } from "three";
-import type { Piece } from "./contract.js";
+import type { MaterialSample } from "./dynamics.js";
 import { pixelsPerMetre } from "./layout.js";
+
+export type Image<K> = MaterialSample<K>;
 
 function textureFor(ink: HTMLCanvasElement) {
   const texture = new CanvasTexture(ink);
@@ -22,53 +26,72 @@ function textureFor(ink: HTMLCanvasElement) {
   return texture;
 }
 
-// The source and destination are both sRGB canvases. Sample the stored
-// colour directly. Lighting, when present, belongs in linear space.
+// Both canvases use sRGB. Keep one inscription per moving control, even
+// when the texture crosses a hinge or a physical cut through a glyph.
 function inscription(ink: { value: CanvasTexture }) {
   return new ShaderMaterial({
     uniforms: { ink },
     vertexShader: `
-      attribute vec2 interval;
+      attribute vec2 origin;
+      attribute vec2 along;
+      attribute vec2 across;
       varying vec2 at;
       void main() {
-        at = vec2(mix(interval.x, interval.y, uv.x), uv.y);
+        vec2 point = origin + uv.x * along + uv.y * across;
+        at = vec2(point.x,1.0-point.y);
         gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: `
       uniform sampler2D ink;
       varying vec2 at;
-      void main() { gl_FragColor = texture2D(ink, at); }`,
+      void main() { gl_FragColor=texture2D(ink,at); }`,
   });
 }
 
-export class Drawing<K> {
-  private readonly scene = new Scene();
-  private readonly camera = new OrthographicCamera();
-  private readonly ink: { value: CanvasTexture };
-  private readonly mesh: InstancedMesh<PlaneGeometry, ShaderMaterial>;
-  private readonly intervals: InstancedBufferAttribute;
-  private readonly ray = new Raycaster();
+function pair(count: number) {
+  return new InstancedBufferAttribute(new Float32Array(2 * count), 2);
+}
 
+// [LAW:one-source-of-truth] Each instance maps the unit triangle onto a
+// material face. The raycaster uses that very transform. The three texture
+// attributes map its barycentric coordinates to the original inscription.
+class Layer<K> {
+  readonly mesh: InstancedMesh<BufferGeometry, ShaderMaterial>;
+  private readonly ink: { value: CanvasTexture };
+  private readonly origin: InstancedBufferAttribute;
+  private readonly along: InstancedBufferAttribute;
+  private readonly across: InstancedBufferAttribute;
+  private readonly portions: number[] = [];
+  private mapped: ReadonlyArray<Image<K>["fragments"][number]["cut"]> = [];
+  private readonly pose = new Matrix4();
+  private readonly face = new Matrix4();
   constructor(
-    ink: HTMLCanvasElement,
-    readonly count: number,
+    readonly key: K,
+    canvas: HTMLCanvasElement,
+    count: number,
   ) {
-    this.ink = { value: textureFor(ink) };
-    this.intervals = new InstancedBufferAttribute(
-      new Float32Array(count * 2),
-      2,
+    this.ink = { value: textureFor(canvas) };
+    const geometry = new BufferGeometry();
+    geometry.setAttribute(
+      "position",
+      new Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3),
     );
-    const geometry = new PlaneGeometry();
-    geometry.setAttribute("interval", this.intervals);
+    geometry.setAttribute(
+      "uv",
+      new Float32BufferAttribute([0, 0, 1, 0, 0, 1], 2),
+    );
+    geometry.setIndex([0, 1, 2]);
+    this.origin = pair(count);
+    this.along = pair(count);
+    this.across = pair(count);
+    geometry.setAttribute("origin", this.origin);
+    geometry.setAttribute("along", this.along);
+    geometry.setAttribute("across", this.across);
     this.mesh = new InstancedMesh(geometry, inscription(this.ink), count);
-    this.scene.add(this.mesh);
-    this.camera.position.z = count + 1;
-    this.camera.far = count + 2;
-    this.camera.left = this.camera.top = 0;
   }
 
-  // [LAW:locality-or-seam] Only a change of texture dimensions requires
-  // a new allocation. A new reading can keep the mesh and shader program.
+  // [LAW:locality-or-seam] Reuse the uploaded texture across live
+  // label changes. Three requires fresh storage when its dimensions change.
   private inscribe(source: HTMLCanvasElement) {
     const texture = this.ink.value;
     const old = texture.image;
@@ -82,55 +105,140 @@ export class Drawing<K> {
     }
   }
 
+  update({ sheet, fragments }: Image<K>, depth: number) {
+    this.inscribe(sheet.ink);
+    const [width, height] = sheet.sizePx;
+    // [LAW:one-source-of-truth] Only new material coordinates change UVs.
+    const remap = fragments.some(
+      ({ cut }, index) => cut !== this.mapped[index],
+    );
+    let i = 0;
+    for (const {
+      pose,
+      cut,
+      pivotPx: [px, py],
+    } of fragments) {
+      const [x, y] = pose.centre;
+      this.pose
+        .makeRotationZ(-pose.angle)
+        .setPosition(x * pixelsPerMetre, -y * pixelsPerMetre, depth++);
+      // [LAW:one-source-of-truth] Reflect the downward physical Y axis once
+      // in the pose and its face basis. UVs follow the texture's own origin.
+      for (const [a, c, b] of cut.triangles) {
+        this.face
+          .set(
+            b[0] - a[0],
+            c[0] - a[0],
+            0,
+            a[0] - px,
+            a[1] - b[1],
+            a[1] - c[1],
+            0,
+            py - a[1],
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1,
+          )
+          .premultiply(this.pose);
+        this.mesh.setMatrixAt(i, this.face);
+        if (remap) {
+          this.origin.setXY(i, a[0] / width, a[1] / height);
+          this.along.setXY(i, (b[0] - a[0]) / width, (b[1] - a[1]) / height);
+          this.across.setXY(i, (c[0] - a[0]) / width, (c[1] - a[1]) / height);
+          this.portions[i] = cut.interval[0];
+        }
+        i++;
+      }
+    }
+    if (remap) {
+      this.mapped = fragments.map((f) => f.cut);
+      this.origin.needsUpdate =
+        this.along.needsUpdate =
+        this.across.needsUpdate =
+          true;
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.computeBoundingSphere();
+    return depth;
+  }
+
+  point(i: number, { x, y }: Vector2) {
+    const u =
+      this.origin.getX(i) + x * this.along.getX(i) + y * this.across.getX(i);
+    const v =
+      this.origin.getY(i) + x * this.along.getY(i) + y * this.across.getY(i);
+    return { key: this.key, portion: this.portions[i]!, u, v };
+  }
+
+  dispose() {
+    this.mesh.removeFromParent();
+    this.mesh.dispose();
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+    this.ink.value.dispose();
+  }
+}
+
+export class Drawing<K> {
+  private readonly scene = new Scene();
+  private readonly camera = new OrthographicCamera();
+  private readonly layers = new Map<K, Layer<K>>();
+  private readonly byMesh = new Map<Object3D, Layer<K>>();
+  private readonly ray = new Raycaster();
+
+  private remove(layer: Layer<K>) {
+    this.layers.delete(layer.key);
+    this.byMesh.delete(layer.mesh);
+    layer.dispose();
+  }
+
   render(
     renderer: WebGLRenderer,
-    source: HTMLCanvasElement,
-    pieces: ReadonlyArray<Piece<K>>,
+    materials: ReadonlyArray<Image<K>>,
     width: number,
     height: number,
   ) {
-    this.inscribe(source);
+    const visible = new Set(materials.map((m) => m.key));
+    for (const layer of this.layers.values())
+      if (!visible.has(layer.key)) this.remove(layer);
+    let depth = 0;
+    for (const material of materials) {
+      const { key, sheet, fragments } = material;
+      const count = fragments.reduce((n, f) => n + f.cut.triangles.length, 0);
+      let layer = this.layers.get(key);
+      if (layer?.mesh.count !== count) {
+        const next = new Layer<K>(key, sheet.ink, count);
+        if (layer) this.remove(layer);
+        this.layers.set(key, next);
+        this.byMesh.set(next.mesh, next);
+        this.scene.add(next.mesh);
+        layer = next;
+      }
+      depth = layer.update(material, depth);
+    }
+    this.camera.position.z = depth + 1;
+    this.camera.far = depth + 2;
+    this.camera.left = this.camera.top = 0;
     this.camera.right = width;
     this.camera.bottom = -height;
     this.camera.updateProjectionMatrix();
-    const matrix = new Matrix4();
-    const scale = new Matrix4();
-    pieces.forEach(
-      ({ centre: [x, y], size: [w, h], angle, interval: [a, b] }, i) => {
-        this.intervals.setXY(i, a, b);
-        // [LAW:one-source-of-truth] Reflect the downward physical Y axis once.
-        // Later pieces sit in front. Raycasting sees the same depth and pose.
-        matrix
-          .makeRotationZ(-angle)
-          .multiply(scale.makeScale(w * pixelsPerMetre, h * pixelsPerMetre, 1));
-        matrix.setPosition(x * pixelsPerMetre, -y * pixelsPerMetre, i);
-        this.mesh.setMatrixAt(i, matrix);
-      },
-    );
-    this.intervals.needsUpdate = true;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    this.mesh.computeBoundingSphere();
     renderer.render(this.scene, this.camera);
   }
 
   hit(x: number, y: number) {
     this.ray.setFromCamera(new Vector2(x * 2 - 1, 1 - y * 2), this.camera);
-    // Pick the closest opaque surface FIRST. An inactive surface still
-    // occludes a working button behind it.
-    const first = this.ray.intersectObject(this.mesh, false)[0];
+    // Every mesh here is opaque material. Even an inactive face wins
+    // over an active one behind it, just as it does in the depth buffer.
+    const first = this.ray.intersectObjects(this.scene.children, false)[0];
     if (!first?.uv || first.instanceId === undefined) return null;
-    const index = first.instanceId;
-    const a = this.intervals.getX(index),
-      b = this.intervals.getY(index);
-    const { x: u, y: v } = first.uv;
-    if (u >= 1 || v <= 0) return null;
-    return { index, u: a + (b - a) * u, v: 1 - v };
+    return this.byMesh.get(first.object)!.point(first.instanceId, first.uv);
   }
-
   dispose() {
-    this.mesh.dispose();
-    this.mesh.geometry.dispose();
-    this.mesh.material.dispose();
-    this.ink.value.dispose();
+    for (const layer of this.layers.values()) this.remove(layer);
   }
 }

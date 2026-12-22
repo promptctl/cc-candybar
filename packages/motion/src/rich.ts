@@ -1,3 +1,4 @@
+import { displayClock } from "./scheduler.js";
 import {
   ColorSpec,
   type TerminalColors,
@@ -17,9 +18,13 @@ import {
   fitted,
   type Layout,
   type Placement,
+  type Member,
   type Stamp,
   type Region,
+  type Triangle,
 } from "./layout.js";
+
+import { rectangle } from "./geometry.js";
 
 export interface Geometry {
   readonly cellPx: Vec;
@@ -41,6 +46,22 @@ export type RichCommit<K> =
     }
   | (Stamp & { readonly state: "ready" } & Fitted<K>);
 
+// [LAW:one-source-of-truth] Terminal defaults belong to the host. Resolve
+// only the painted side of a cap, which may face an unpainted cell.
+function paint(
+  spec: ColorSpec | undefined,
+  terminal: TerminalColors | undefined,
+  foreground: boolean,
+) {
+  const colour = spec ?? ColorSpec.default();
+  if (colour.isDefault && !terminal)
+    throw new MotionError("Supply the terminal theme for default colours");
+  const rgb = colour.getTruecolor(terminal, foreground);
+  if (rgb.alpha !== 1)
+    throw new MotionError("The control requires opaque colours");
+  return rgb.rgb;
+}
+
 function inscribe(
   ctx: CanvasRenderingContext2D,
   segment: Segment,
@@ -58,25 +79,17 @@ function inscribe(
   )
     throw new MotionError("Unsupported terminal decoration or control");
 
-  const ink = style?.color ?? ColorSpec.default();
-  const ground = style?.bgcolor ?? ColorSpec.default();
-  // [LAW:one-source-of-truth] A terminal's default colours belong to the
-  // host. A palette fallback could make a live label disappear on pickup.
-  if (!terminal && (ink.isDefault || ground.isDefault))
-    throw new MotionError("Supply the terminal theme for default colours");
-  const foreground = ink.getTruecolor(terminal);
-  const background = ground.getTruecolor(terminal, false);
-  if (foreground.alpha !== 1 || background.alpha !== 1)
-    throw new MotionError("The control requires opaque colours");
+  const foreground = paint(style?.color, terminal, true);
+  const background = paint(style?.bgcolor, terminal, false);
   const x = start * cw;
   const width = segment.cellLength * cw;
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, 0, width, ch);
   ctx.clip();
-  ctx.fillStyle = (reverse ? foreground : background).rgb;
+  ctx.fillStyle = reverse ? foreground : background;
   ctx.fillRect(x, 0, width, ch);
-  ctx.fillStyle = (reverse ? background : foreground).rgb;
+  ctx.fillStyle = reverse ? background : foreground;
   // One terminal row leaves room for descenders.
   ctx.font = `${italic ? "italic " : ""}${bold ? "bold " : ""}${ch * 0.78}px monospace`;
   ctx.textAlign = "center";
@@ -94,75 +107,194 @@ function inscribe(
     throw new MotionError("Glyph advances do not match the fitted cells");
 }
 
-function prepare<K extends string>(
+interface Patch {
+  row: number;
+  start: number;
+  end: number;
+  segment: Segment;
+  offset: number;
+  part: "body" | "divider" | "tip" | "notch";
+}
+
+// [LAW:one-source-of-truth] One fitted separator supplies both its paint
+// and its physical partition. Caps omit the side facing the terminal.
+function partition<K>(fit: FlexStripFit<K>) {
+  const members = new Map<K, Patch[]>();
+  for (const key of fit.spansByKey.keys()) members.set(key, []);
+  for (const line of fit.lines)
+    for (const { row, start, end, segment, part } of line) {
+      if (start === end || part.kind === "space") continue;
+      function give(key: K, kind: Patch["part"], from = start, to = end) {
+        const patches = members.get(key);
+        if (!patches) throw new MotionError("The fitted run has no member");
+        patches.push({
+          row,
+          start: from,
+          end: to,
+          segment,
+          offset: start - from,
+          part: kind,
+        });
+      }
+      if (part.kind === "body") give(part.key, "body");
+      else if (segment.text === "\uE0B0" && end - start === 1) {
+        if (part.left !== null) give(part.left, "tip");
+        if (part.right !== null) give(part.right, "notch");
+      } else if (
+        segment.text === " | " &&
+        end - start === 3 &&
+        part.left !== null &&
+        part.right !== null
+      ) {
+        const mid = (start + end) / 2;
+        give(part.left, "divider", start, mid);
+        give(part.right, "divider", mid, end);
+      } else throw new MotionError("Unsupported separator " + segment.text);
+    }
+  // [LAW:one-source-of-truth] A style change splits ink runs without
+  // splitting mass. Check exact coverage before allocating any material.
+  for (const [key, patches] of members) {
+    const spans = fit.spansByKey.get(key)!;
+    let index = 0,
+      column = spans[0]?.start;
+    for (const patch of patches) {
+      if (patch.part !== "body") continue;
+      const span = spans[index];
+      if (
+        !span ||
+        patch.row !== span.row ||
+        patch.start !== column ||
+        patch.end > span.end
+      )
+        throw new MotionError("Body ink disagrees with the fitted span");
+      column = patch.end === span.end ? spans[++index]?.start : patch.end;
+    }
+    if (index !== spans.length)
+      throw new MotionError("Missing ink for a fitted span");
+  }
+  return members;
+}
+
+function sheet<K extends string>(
   doc: Document,
-  { fit, geometry, action, terminal }: Fitted<K>,
-): Placement<K> {
-  const { cellPx, originPx } = geometry;
+  key: K,
+  patches: Patch[],
+  host: Fitted<K>,
+  rows: Segment[][],
+): Placement {
+  const {
+    fit,
+    geometry: { originPx, cellPx },
+    action,
+    terminal,
+  } = host;
+  const [cw, ch] = cellPx;
+  const left = Math.min(...patches.map((p) => p.start)),
+    top = Math.min(...patches.map((p) => p.row));
+  const columns = Math.max(...patches.map((p) => p.end)) - left;
+  const height = (Math.max(...patches.map((p) => p.row)) + 1 - top) * ch;
+  const width = columns * cw;
+  const ink = doc.createElement("canvas");
+  // Keep diagonal edges and rotated strokes sharp without changing mass.
+  ink.width = Math.ceil(2 * width);
+  ink.height = Math.ceil(2 * height);
+  const ctx = ink.getContext("2d", { alpha: false });
+  if (!ctx) throw new MotionError("Cannot draw control ink");
+  ctx.scale(ink.width / width, ink.height / height);
+  // A change of text style can split a run without moving any material.
+  // The fitted body spans define the footprint independently of the ink.
+  const spans = fit.spansByKey.get(key)!;
+  const triangles: Triangle[] = spans.flatMap(({ row, start, end }) =>
+    rectangle((start - left) * cw, (row - top) * ch, (end - start) * cw, ch),
+  );
+  const actions = new Map<number, Map<number, Region>>();
+  let generation: number | null = null;
+  for (const patch of patches) {
+    const { row, start, end, segment, part } = patch;
+    const x = (start - left) * cw,
+      y = (row - top) * ch,
+      w = (end - start) * cw;
+    if (part === "tip" || part === "notch") {
+      const style = segment.style;
+      const front = (part === "tip") !== Boolean(style?.reverse);
+      ctx.fillStyle = paint(
+        front ? style?.color : style?.bgcolor,
+        terminal,
+        front,
+      );
+      ctx.fillRect(x, y, w, ch);
+      const a: Vec = [x, y],
+        b: Vec = [x + w, y],
+        c: Vec = [x + w, y + ch / 2],
+        d: Vec = [x + w, y + ch],
+        e: Vec = [x, y + ch];
+      if (part === "tip") triangles.push([a, c, e]);
+      else triangles.push([a, b, c], [c, d, e]);
+      continue;
+    }
+    if (part === "divider") triangles.push(...rectangle(x, y, w, ch));
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    ctx.rect(0, 0, w, ch);
+    ctx.clip();
+    inscribe(ctx, segment, patch.offset, cellPx, terminal);
+    ctx.restore();
+  }
+  for (const { row, start, end } of spans) {
+    const cells = new Map<number, Region>();
+    actions.set(row, cells);
+    for (let col = start; col < end; col++) {
+      const owner = fit.partAt(Segment.anchorAt(rows, col, row));
+      if (owner?.kind !== "body" || owner.key !== key)
+        throw new MotionError("A body lost its fitted anchor");
+      const binding = action(key, row, col);
+      if (!binding) continue;
+      const next = binding.generation;
+      if (generation !== null && next !== generation)
+        throw new MotionError("Expected one action generation per control");
+      generation = next;
+      cells.set(col, {
+        row: row - top,
+        cell: col - start,
+        activate: binding.activate.bind(binding),
+      });
+    }
+  }
+  return {
+    originPx: [originPx[0] + left * cw, originPx[1] + top * ch],
+    sizePx: [width, height],
+    ink,
+    triangles,
+    source: key,
+    generation,
+    actionAt: (u, v) =>
+      actions
+        .get(top + Math.floor((v * height) / ch))
+        ?.get(Math.floor(left + u * columns)) ?? null,
+  };
+}
+
+function prepare<K extends string>(doc: Document, host: Fitted<K>) {
+  const {
+    fit,
+    geometry: { cellPx, originPx },
+  } = host;
   if (
     !cellPx.every((n) => Number.isFinite(n) && n > 0) ||
     !originPx.every(Number.isFinite)
   )
     throw new MotionError("Invalid cell size or origin");
-  const entries = [...fit.spansByKey].filter(([, spans]) => spans.length > 0);
-  if (!entries.length)
-    throw new MotionError("The selected control has no fitted cells");
-  const [key, spans] = entries[0]!;
-  if (
-    entries.length !== 1 ||
-    fit.lines.length > 1 ||
-    fit.lines.some((line) => line.some((r) => r.part.kind === "join"))
-  )
-    throw new MotionError(
-      "Expected one rectangular control without separators",
-    );
-  const start = spans[0]!.start;
-  const columns = spans[spans.length - 1]!.end - start;
-  const [cw, ch] = cellPx;
-  const width = columns * cw;
-  const ink = doc.createElement("canvas");
-  // Two texels per CSS pixel keep rotated strokes
-  // legible without changing advances, hit regions or mass.
-  ink.width = Math.ceil(2 * width);
-  ink.height = Math.ceil(2 * ch);
-  const ctx = ink.getContext("2d", { alpha: false });
-  if (!ctx) throw new MotionError("Cannot draw control ink");
-  ctx.scale(ink.width / width, ink.height / ch);
-  for (const run of fit.lines[0]!) {
-    if (run.part.kind === "body")
-      inscribe(ctx, run.segment, run.start - start, cellPx, terminal);
-  }
   const rows = fit.lines.map((line) => line.map((run) => run.segment));
-  const actions: Array<Region | null> = [];
-  let generation: number | null = null;
-  for (let col = start; col < start + columns; col++) {
-    const owner = fit.partAt(Segment.anchorAt(rows, col, 0));
-    if (owner?.kind !== "body" || owner.key !== key)
-      throw new MotionError("A body does not cover its fitted rectangle");
-    const binding = action(owner.key, 0, col);
-    if (binding) {
-      const next = binding.generation;
-      if (
-        !Number.isSafeInteger(next) ||
-        next < 0 ||
-        (generation !== null && generation !== next)
-      )
-        throw new MotionError(
-          "Expected one nonnegative action generation per control",
-        );
-      generation = next;
-      const activate = binding.activate.bind(binding);
-      actions.push({ cell: col - start, activate });
-    } else actions.push(null);
-  }
-  return {
-    key,
-    originPx: [originPx[0] + start * cw, originPx[1]],
-    sizePx: [width, ch],
-    ink,
-    generation,
-    actionAt: (u) => actions[Math.floor(u * columns)] ?? null,
-  };
+  const placements = new Map<K, Member<Placement>>();
+  for (const [key, patches] of partition(fit))
+    placements.set(
+      key,
+      patches.length
+        ? { status: "fitted", sheet: sheet(doc, key, patches, host, rows) }
+        : { status: "clipped" },
+    );
+  return placements;
 }
 
 export function rich<K extends string>(
@@ -174,7 +306,7 @@ export function rich<K extends string>(
   if (!view) throw new MotionError("The motion root needs a browser window");
   return {
     root,
-    clock: clock ?? view,
+    clock: clock ?? displayClock(view),
     [fitted]: {
       get() {
         const commit = commits.get();

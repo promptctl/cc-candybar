@@ -1,30 +1,32 @@
-import { MotionError, type Piece } from "./contract.js";
+import { MotionError } from "./contract.js";
+import { box } from "./measure.js";
 import type { SharedDevice } from "./device.js";
-import { Drawing } from "./drawing.js";
-import type { Placement } from "./layout.js";
+import { Drawing, type Image } from "./drawing.js";
+import type { Binding, Fit } from "./admission.js";
 
 interface Submission<K> {
   w: number;
   h: number;
-  drawing: Drawing<K>;
-  placement: Placement<K>;
+  fit: Fit<K>;
 }
 
-interface Press {
+interface Press<K> {
   pointer: number;
-  index: number;
+  key: K;
+  portion: number;
+  row: number;
   cell: number;
-  generation: number;
+  binding: Binding;
 }
 
 export class Surface<K> {
   private readonly output: CanvasRenderingContext2D;
-  private drawing: Drawing<K> | null = null;
+  private readonly drawing = new Drawing<K>();
   private accepted: Submission<K> | null = null;
-  private press: Press | null = null;
+  private press: Press<K> | null = null;
 
   constructor(
-    private readonly root: HTMLElement,
+    readonly root: HTMLElement,
     private readonly device: SharedDevice,
   ) {
     // [LAW:single-enforcer] The live surface reserves the root even before
@@ -54,29 +56,34 @@ export class Surface<K> {
     const y = (event.clientY - rect.top) / rect.height;
     if (!(x >= 0 && x < 1 && y >= 0 && y < 1) || this.device.loss) return null;
     const sample = this.accepted;
-    if (!sample || sample.placement.generation === null) return null;
-    const hit = sample.drawing.hit(x, y);
+    if (!sample) return null;
+    // [LAW:one-source-of-truth] The frontmost material occludes everything behind it, including when
+    // it is a separator, a retiring support or a display-only cell.
+    const hit = this.drawing.hit(x, y);
     if (!hit) return null;
-    const region = sample.placement.actionAt(hit.u, hit.v);
-    return (
-      region && {
-        index: hit.index,
-        generation: sample.placement.generation,
-        ...region,
-      }
-    );
+    const { key, portion, u, v } = hit;
+    if (sample.fit.kind === "retired") return null;
+    const input = sample.fit.inputs.get(key);
+    if (!input) return null;
+    const region = input.actionAt(u, v);
+    return region && { key, portion, binding: input.binding, ...region };
   }
 
   private readonly down = (event: PointerEvent) => {
     if (event.button !== 0 || !event.isPrimary) return;
     const hit = this.hit(event);
     if (!hit) return;
+    // [LAW:no-ambient-temporal-coupling] Keep focus until the press commits. Letting
+    // the canvas take focus here can refit a button between down and up.
+    event.preventDefault();
     this.output.canvas.setPointerCapture(event.pointerId);
     this.press = {
       pointer: event.pointerId,
-      index: hit.index,
+      key: hit.key,
+      portion: hit.portion,
+      row: hit.row,
       cell: hit.cell,
-      generation: hit.generation,
+      binding: hit.binding,
     };
   };
 
@@ -87,9 +94,10 @@ export class Surface<K> {
     const hit = this.hit(event);
     if (
       hit &&
-      hit.index === press.index &&
-      hit.cell === press.cell &&
-      hit.generation === press.generation
+      hit.binding === press.binding &&
+      hit.portion === press.portion &&
+      hit.row === press.row &&
+      hit.cell === press.cell
     )
       hit.activate();
   };
@@ -100,6 +108,16 @@ export class Surface<K> {
 
   withdraw() {
     this.accepted = null;
+  }
+
+  refit(next: Fit<K>) {
+    this.withdraw();
+    if (
+      this.press &&
+      (next.kind === "retired" ||
+        next.inputs.get(this.press.key)?.binding !== this.press.binding)
+    )
+      this.cancelPress();
   }
 
   cancelPress() {
@@ -120,36 +138,37 @@ export class Surface<K> {
 
   clear() {
     this.hide();
-    this.drawing?.dispose();
-    this.drawing = null;
+    this.drawing.dispose();
   }
 
-  submit(placement: Placement<K>, pieces: ReadonlyArray<Piece<K>>) {
+  submit(
+    fit: Fit<K>,
+    materials: ReadonlyArray<Image<K>>,
+    zoom: number,
+  ): Submission<K> | null {
     const { renderer } = this.device;
-    const { clientWidth: width, clientHeight: height } = this.root;
-    const view = this.root.ownerDocument.defaultView;
-    if (!view) throw new MotionError("The motion root lost its window");
-    const scale = view.devicePixelRatio;
+    if (fit.kind === "retired" || (!fit.members.size && !materials.length))
+      return null;
+    const area = box(this.root);
+    if (!area) throw new MotionError("The presentation surface has no area");
+    const { width, height, scale } = area;
     const w = Math.round(width * scale),
       h = Math.round(height * scale);
     if (!w || !h) throw new MotionError("The presentation surface has no area");
+    if (!materials.length) return null;
+    const limit = renderer.capabilities.maxTextureSize;
     if (
-      placement.ink.width > renderer.capabilities.maxTextureSize ||
-      placement.ink.height > renderer.capabilities.maxTextureSize
+      materials.some(
+        ({ sheet }) => sheet.ink.width > limit || sheet.ink.height > limit,
+      )
     )
       throw new MotionError("The requested surface exceeds the device limits");
     this.device.viewport(w, h);
-    if (this.drawing?.count !== pieces.length) {
-      const next = new Drawing<K>(placement.ink, pieces.length);
-      this.drawing?.dispose();
-      this.drawing = next;
-    }
-    const drawing = this.drawing;
-    drawing.render(renderer, placement.ink, pieces, width, height);
+    this.drawing.render(renderer, materials, width / zoom, height / zoom);
     // Three can return successfully while a loss event is still queued.
     const loss = this.device.loss;
     if (loss) throw loss;
-    return { w, h, placement, drawing };
+    return { w, h, fit };
   }
 
   commit(sample: Submission<K>) {
