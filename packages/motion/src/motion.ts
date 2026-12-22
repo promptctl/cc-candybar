@@ -291,14 +291,7 @@ export function motion<K extends string>(
           ? keys
           : update((now) => {
               const skipped = dynamics.push(now, keys, impulse);
-              if (skipped.length !== keys.length)
-                changes.delivered(
-                  now,
-                  skipped.length
-                    ? keys.filter((key) => !skipped.includes(key))
-                    : keys,
-                  impulse,
-                );
+              changes.delivered(now, keys, impulse, skipped);
               return skipped;
             });
         return () => {

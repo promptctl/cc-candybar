@@ -34,7 +34,12 @@ interface State<K> {
 // elapsed time. Replay those boundaries without delivering a single frame.
 type Input<K> =
   | { kind: "edit"; edit: ReturnType<typeof edit<K>> }
-  | { kind: "push"; keys: readonly K[]; impulse: Impulse };
+  | {
+      kind: "push";
+      keys: readonly K[];
+      impulse: Impulse;
+      skipped: readonly K[];
+    };
 type Event<K> =
   | { kind: "sample"; now: number }
   | { kind: "refit"; now: number; layout: Layout<K> }
@@ -103,11 +108,14 @@ export function history<K extends string>(
     replay?: Edit,
   ) {
     if (input.kind === "push") {
+      // [LAW:one-source-of-truth] Removing a pin can admit a previously
+      // skipped push. Only losing a previously moving target is a conflict.
       const missed = physical.push(now, input.keys, input.impulse);
-      if (missed.length && replay)
+      const lost = missed.find((key) => !input.skipped.includes(key));
+      if (lost !== undefined && replay)
         throw new HistoryConflict(
           replay,
-          missed[0]!,
+          lost,
           new MotionError("Missing moving support"),
         );
       return base;
@@ -281,8 +289,9 @@ export function history<K extends string>(
     restore(checkpoint) {
       const current = host.layout();
       const state = saved.get(checkpoint);
+      if (!state)
+        throw new MotionError("Checkpoint disposed or owned by another world");
       if (
-        !state ||
         state.rules.bindings !== rules.current().bindings ||
         !matches(state.layout, current)
       )
@@ -318,14 +327,19 @@ export function history<K extends string>(
           layout: { kind: "refit", members: layout.members },
         });
     },
-    delivered(now: number, keys: readonly K[], impulse: Impulse) {
+    delivered(
+      now: number,
+      keys: readonly K[],
+      impulse: Impulse,
+      skipped: readonly K[],
+    ) {
       if (log)
         append({
           kind: "input",
           now,
           id: identify(),
           enabled: true,
-          input: { kind: "push", keys, impulse },
+          input: { kind: "push", keys, impulse, skipped },
         });
     },
     direct(now: number, key: K, at: ControlPoint, impulse: Impulse) {

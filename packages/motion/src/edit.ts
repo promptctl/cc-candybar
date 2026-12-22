@@ -77,12 +77,11 @@ export interface Checkpoint<K> {
 export function checkpointHandle<K>(
   release: (point: Checkpoint<K>) => void,
 ): Checkpoint<K> {
-  return {
+  const handle: Checkpoint<K> = {
     [saved]: (key) => key,
-    dispose() {
-      release(this);
-    },
+    dispose: () => release(handle),
   };
+  return handle;
 }
 
 export interface Editor<K> {

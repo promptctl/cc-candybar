@@ -629,7 +629,14 @@ function undoCollision(device: Device) {
   control.clock.turn(0);
   check(deliveries === 1 && state(control.world) === independent,
     "Reconstruction repeated the shared input or changed the independent fit");
-  checkpoint.dispose();
+  const discard = checkpoint.dispose;
+  discard();
+  try {
+    world.restore(checkpoint);
+    throw Error("Restored a discarded checkpoint");
+  } catch (error) {
+    if (!(error instanceof api.MotionError) || !error.message.includes("disposed")) throw error;
+  }
   history.dispose();
   unsubscribe();
   camera.dispose();
@@ -638,6 +645,39 @@ function undoCollision(device: Device) {
     world.dispose();
     root.remove();
   }
+}
+
+function undoPin(device: Device) {
+  const one = api.events<Impulse>(), both = api.events<Impulse>();
+  function mount() {
+    const root = host();
+    const { world, clock, draw } = row(device, root);
+    const drive = world.use(api.free("job"));
+    world.use(api.kick("job", one), api.kick("job", both), api.kick("tests", both));
+    draw([job("job", "Build"), job("tests", "Tests")]);
+    return { root, world, clock, drive };
+  }
+  const { root, world, clock, drive } = mount(), free = mount();
+  const history = world.record({ seconds: 1 });
+  const pin = world.commit(api.replace(drive, api.hold("job")));
+  one.emit(impulse(0.001, 0));
+  both.emit(impulse(0, 0.001));
+  clock.turn(0);
+  free.clock.turn(0);
+  check(part(world, "job").velocity.every(v => v === 0), "The pin allowed a push");
+  history.undo(pin);
+  clock.turn(0);
+  check(part(world, "job").velocity.every(v => v > 0) &&
+    JSON.stringify(frame(world).pieces) === JSON.stringify(frame(free.world).pieces),
+    "Undo lost a fully or partially skipped push");
+  history.redo(pin);
+  clock.turn(0);
+  check(part(world, "job").velocity.every(v => v === 0), "Reinstating the pin left a push");
+  history.dispose();
+  world.dispose();
+  free.world.dispose();
+  root.remove();
+  free.root.remove();
 }
 
 async function bindingChanges(device: Device) {
@@ -956,6 +996,7 @@ export async function layouts(device: Device) {
   await grips(device);
   await packedRow(device);
   undoCollision(device);
+  undoPin(device);
   await bindingChanges(device);
   await reflow(device);
 }
