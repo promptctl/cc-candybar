@@ -1,3 +1,9 @@
+## [1.315.0](https://github.com/promptctl/cc-candybar/compare/v1.314.0...v1.315.0) (2026-12-22)
+
+### Features
+
+* **motion:** shatter and assemble a live statusline in Three.js ([#1228](https://github.com/promptctl/cc-candybar/issues/1228)) ([01e66dc](https://github.com/promptctl/cc-candybar/commit/01e66dccdfbbf229e20a8455bac125191e00baca))
+
 ## [1.314.0](https://github.com/promptctl/cc-candybar/compare/v1.313.1...v1.314.0) (2026-12-22)
 
 ### Features
