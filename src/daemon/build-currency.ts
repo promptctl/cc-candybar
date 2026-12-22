@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { packageRootOf } from "../package-layout.js";
+import { candybarBundleIn, packageRootOf } from "../package-layout.js";
 // THE reading of "this bundle was built in a source checkout": it is a checkout
 // exactly when its package root holds `src`. The installer uses it to recognize
 // a source checkout.
@@ -16,9 +16,7 @@ export function attachBundleOf(
   installedBundle: string,
 ): string {
   const checkout = sourceCheckoutOf(runningBundle);
-  return checkout === null
-    ? installedBundle
-    : path.join(checkout, "dist", "index.mjs");
+  return checkout === null ? installedBundle : candybarBundleIn(checkout);
 }
 
 // [LAW:one-source-of-truth] The digest this bundle was stamped with, `null`

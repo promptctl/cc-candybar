@@ -1,6 +1,7 @@
 // A coding agent started under the bar from a click: a new tmux window beside
-// the clicked session's pane runs `cc-candybar launch <agent> <dir>`, so the
-// agent is sighted from birth by the launch itself (src/agent-launch).
+// the clicked session's pane runs `launch <agent> <dir>` of the session's
+// client's bundle, so the agent is sighted from birth by the launch itself
+// (src/agent-launch).
 //
 // [LAW:effects-at-boundaries] The window is opened here, at the tmux edge,
 // on the server the session's pane hint names (src/proc/tmux.ts), and the
@@ -53,13 +54,17 @@ const NOT_GIVEN: ReadonlySet<string> = new Set([
 ]);
 
 // [LAW:one-source-of-truth] The script a launch window runs: the client's
-// `cc-candybar launch` in the session's environment, whose working directory
-// is the project's. tmux starts the pane in its server's environment and
-// cannot clear it, so the launch starts from `env -i` with the session's
-// environment alone, beside tmux's own for this pane.
+// `launch` in the session's environment, whose working directory is the
+// project's. tmux starts the pane in its server's environment and cannot
+// clear it, so the launch starts from `env -i` with the session's
+// environment alone, beside tmux's own for this pane. `env` runs node itself,
+// found on the session's PATH as the client finds it, never the package's
+// `cc-candybar`: that may be a `#!/bin/sh` script, and dash drops every
+// variable whose name is no shell identifier (an exported bash function, a
+// name with `-` or `.`) from what it passes on.
 export const launchScript = (
   environment: Environment,
-  act: Pick<LaunchAgentAct, "command" | "agent" | "dir">,
+  act: Pick<LaunchAgentAct, "bundle" | "agent" | "dir">,
 ): string =>
   [
     "exec /usr/bin/env -i",
@@ -68,7 +73,7 @@ export const launchScript = (
       ([name, value]) =>
         NOT_GIVEN.has(name) ? [] : [shellWord(`${name}=${value}`)],
     ),
-    ...[act.command, "launch", act.agent, act.dir].map(shellWord),
+    ...["node", act.bundle, "launch", act.agent, act.dir].map(shellWord),
   ].join(" ");
 
 // The launch script reaches the pane as a tmux paste buffer, never as words
@@ -106,9 +111,9 @@ export async function openAgentWindow(
   const environment = deps.environmentOf(act.session);
   if (environment.kind === "failed") throw new BadVerbArgs(environment.reason);
   // The window would open and die at once with nothing on the bar to say why.
-  if (!regularFileWith(act.command, constants.X_OK))
+  if (!regularFileWith(act.bundle, constants.R_OK))
     throw new BadVerbArgs(
-      `${act.command} is not a program this machine can run; reinstall cc-candybar`,
+      `${act.bundle} is not a bundle this machine can read; reinstall cc-candybar`,
     );
   const tmux = (
     category: AgentWindowCategory,

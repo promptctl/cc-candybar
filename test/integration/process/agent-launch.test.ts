@@ -26,7 +26,7 @@ import { UNMETERED } from "../../../src/proc/stats-handle";
 import { systemLauncher } from "../../../src/proc/system-launcher";
 import type { EffectId } from "../../../src/renderer-interface/interface";
 import type { TmuxHint } from "../../../src/tmux-hint";
-import { candybarCommandOf } from "../../../src/package-layout";
+import { candybarBundleIn } from "../../../src/package-layout";
 import {
   prepareIsolatedDaemonEnv,
   spawnDaemonWithEnv,
@@ -119,11 +119,8 @@ async function proofSession(
   fs.writeFileSync(configPath, '{ globals: { renderer: "tmux" } }\n');
   const stubs = stubAgent(root);
   const env = { ...daemonEnv.env, CC_CANDYBAR_CONFIG: configPath };
-  // The command a ▶ button names: the client of the built package, as an
-  // install runs it.
-  const command = candybarCommandOf(
-    path.join(process.cwd(), "dist", "index.mjs"),
-  );
+  // The bundle a ▶ button names: the checkout's build, as an install runs it.
+  const bundle = candybarBundleIn(process.cwd());
   // The clicked session's environment, the stubs first on its PATH.
   const sessionEnv = {
     ...env,
@@ -211,7 +208,7 @@ async function proofSession(
         agent: startableAgentOf(agent)!.id,
         pane: clicked,
         dir: workspace,
-        command,
+        bundle,
       });
       expect(opened.outcome).toEqual({ kind: "ok" });
       const [window] = (await windows()).filter((w) => !before.includes(w));

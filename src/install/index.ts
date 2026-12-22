@@ -16,7 +16,11 @@ import {
 } from "../attach-launcher.js";
 import { canonical, regularFileWith } from "../path-search.js";
 import { attachBundleOf, sourceCheckoutOf } from "../daemon/build-currency.js";
-import { candybarCommandIn, packageRootOf } from "../package-layout.js";
+import {
+  candybarBundleIn,
+  candybarCommandIn,
+  packageRootOf,
+} from "../package-layout.js";
 import { stageShellCommands } from "./shell-commands.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -98,9 +102,6 @@ function supportDir(host: Host, platform: NodeJS.Platform): string {
     : path.join(locations(host).dataHome, "cc-candybar");
 }
 
-const stagedDistPath = (dir: string): string =>
-  path.join(dir, "dist", "index.mjs");
-
 // [LAW:one-source-of-truth] Saved commands follow upgrades. A development
 // socket or named renderer can still use its checkout's preload.
 export function stableAttachPreload(
@@ -108,7 +109,7 @@ export function stableAttachPreload(
   host: Host,
   platform: NodeJS.Platform,
 ): string {
-  const installed = stagedDistPath(supportDir(host, platform));
+  const installed = candybarBundleIn(supportDir(host, platform));
   return attachPreloadOf(
     host.env.CC_CANDYBAR_SOCKET || host.env.CC_CANDYBAR_NAME
       ? attachBundleOf(runningBundle, installed)
@@ -143,7 +144,7 @@ function resolveForwarder(
   }
   // A re-install from the fixed runtime has no package tree beside it.
   // Its matching forwarder is the binary previously staged in the app.
-  const staged = stagedDistPath(supportDir(host, platform));
+  const staged = candybarBundleIn(supportDir(host, platform));
   if (
     fs.existsSync(staged) &&
     fs.realpathSync(sourceDist) === fs.realpathSync(staged)
@@ -355,7 +356,7 @@ async function stageRuntime(
   launcher: InstallWorld["launcher"],
   home: string,
 ): Promise<Finish<StagedRuntime>> {
-  const distPath = stagedDistPath(dir);
+  const distPath = candybarBundleIn(dir);
   const binPath = candybarCommandIn(dir);
   changes.mkdir(path.dirname(distPath));
   changes.mkdir(path.dirname(binPath));

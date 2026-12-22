@@ -138,10 +138,8 @@ beforeEach(() => {
   clock = heldClock(new Date(1_000_000));
   programs = fixtureFakeLauncher(clock, {});
   install = fs.mkdtempSync(path.join(os.tmpdir(), "agent-tray-"));
-  fs.mkdirSync(path.join(install, "bin"));
-  fs.writeFileSync(path.join(install, "bin", "cc-candybar"), "", {
-    mode: 0o755,
-  });
+  fs.mkdirSync(path.join(install, "dist"));
+  fs.writeFileSync(path.join(install, "dist", "index.mjs"), "");
   programs.spawner.program(
     (bin, args) =>
       bin === "tmux" && tmuxCall(args).commands[0]![0] === "display-message",
@@ -286,7 +284,7 @@ describe("a launch click", () => {
     ]);
     expect(calls[1]!.stdin).toBe(
       launchScript(SESSION_ENV, {
-        command: path.join(install, "bin", "cc-candybar"),
+        bundle: path.join(install, "dist", "index.mjs"),
         agent: startableAgentOf("claude-code")!.id,
         dir: PROJECT,
       }),
@@ -364,18 +362,18 @@ describe("a launch click", () => {
     expect(programs.started()).toEqual([]);
   });
 
-  test("a client whose install has no cc-candybar is refused on the bar, and no window opens", async () => {
+  test("a client whose install has no bundle is refused on the bar, and no window opens", async () => {
     const rt = await runtime(() => "/nowhere/dist/index.mjs");
     expect(await clickActing(rt.url, rt.ctx, rt.host)).toEqual([
       {
         kind: "refused",
         reason: expect.stringMatching(
-          /^launch claude-code: \/nowhere\/bin\/cc-candybar is not a program this machine can run/,
+          /^launch claude-code: \/nowhere\/dist\/index\.mjs is not a bundle this machine can read/,
         ),
       },
     ]);
     expect(lastClickError(rt.sessionState, S1)?.text ?? null).toMatch(
-      /\/nowhere\/bin\/cc-candybar is not a program/,
+      /\/nowhere\/dist\/index\.mjs is not a bundle/,
     );
     expect(programs.started()).toEqual([]);
   });

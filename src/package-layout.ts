@@ -24,3 +24,13 @@ export const candybarCommandIn = (root: string): string =>
 // The `cc-candybar` of the package a bundle runs from.
 export const candybarCommandOf = (bundlePath: string): string =>
   candybarCommandIn(packageRootOf(bundlePath));
+
+// [LAW:one-source-of-truth] THE built bundle of a package, which every
+// command of it runs under node: `<root>/dist/index.mjs`.
+export const candybarBundleIn = (root: string): string =>
+  path.join(root, "dist", "index.mjs");
+
+// The built bundle of the package a bundle runs from: itself as published
+// and built, the checkout's build for one run from source.
+export const candybarBundleOf = (bundlePath: string): string =>
+  candybarBundleIn(packageRootOf(bundlePath));

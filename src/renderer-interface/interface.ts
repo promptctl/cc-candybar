@@ -536,15 +536,16 @@ export type Act = { readonly id: EffectId } & (
     }
   | {
       // [LAW:single-enforcer] A coding agent started under the bar in a new
-      // tmux window beside the session's pane: `command` (the session's
-      // client's `cc-candybar`) runs `launch <agent> <dir>` there. The
-      // session's environment is the host's, so it never crosses the wire.
+      // tmux window beside the session's pane: node runs `bundle` (the built
+      // bundle of the session's client's package) as `launch <agent> <dir>`
+      // there. The session's environment is the host's, so it never crosses
+      // the wire.
       readonly kind: "launch-agent";
       readonly session: SessionId;
       readonly agent: StartableAgentId;
       readonly pane: TmuxHint;
       readonly dir: string;
-      readonly command: string;
+      readonly bundle: string;
     }
   | {
       // A program the bar drew, run in its session's environment; each source

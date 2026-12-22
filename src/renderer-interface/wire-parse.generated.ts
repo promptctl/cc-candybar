@@ -1284,7 +1284,7 @@ const C274 = new Set([
   "agent",
   "pane",
   "dir",
-  "command",
+  "bundle",
 ]);
 const C275 = w.literal("launch-agent");
 const C276 = new Set([
@@ -4423,7 +4423,7 @@ function read_readonly_id_EffectId_readonly_kind_launc(v: unknown) {
     agent: w.field(o, "agent", read_StartableAgentId),
     pane: w.field(o, "pane", read_TmuxHint),
     dir: w.field(o, "dir", w.string),
-    command: w.field(o, "command", w.string),
+    bundle: w.field(o, "bundle", w.string),
   };
 }
 function read_RunRefresh(v: unknown): RunRefresh {

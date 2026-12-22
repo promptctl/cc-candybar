@@ -27,9 +27,11 @@ const SERVER_ENV = {
 // every variable that places the clicked session (what its agent leaves in
 // what it spawns, the attach launcher's mark, its pane) and the client's
 // shell's own directories.
+// The session's PATH finds the node this test runs under.
+const SESSION_PATH = `${path.dirname(process.execPath)}:/usr/bin:/bin`;
 const SESSION_ENV = {
   ...Object.fromEntries(FRESH_AGENT_UNSET.map((name) => [name, "placed"])),
-  PATH: "/usr/bin:/bin",
+  PATH: SESSION_PATH,
   CLAUDE_CONFIG_DIR: "/home/me/.claude-work",
   TMUX: "/fixture/tmux.sock,1,0",
   TMUX_PANE: "%7",
@@ -52,18 +54,16 @@ beforeEach(() => {
 });
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-// A `cc-candybar` that records what it was given and fails, and a `tmux`
-// that holds `buffer` as its one buffer, logs each call, and fails a read
-// when `readable` is false.
+// A bundle that records what node ran it with and fails, and a `tmux` that
+// holds `buffer` as its one buffer, logs each call, and fails a read when
+// `readable` is false.
 function fixture(buffer: string, readable: boolean) {
-  const command = path.join(dir, "cc-candybar");
   const ranFile = path.join(dir, "ran.json");
   fs.writeFileSync(
-    command,
-    `#!${process.execPath}\n` +
-      `require("fs").writeFileSync(${JSON.stringify(ranFile)}, JSON.stringify({ env: process.env, args: process.argv.slice(2) }));\n` +
+    path.join(dir, "index.mjs"),
+    'import fs from "node:fs";\n' +
+      `fs.writeFileSync(${JSON.stringify(ranFile)}, JSON.stringify({ env: process.env, args: process.argv.slice(2) }));\n` +
       "process.exit(3);\n",
-    { mode: 0o755 },
   );
   const held = path.join(dir, "buffer");
   fs.writeFileSync(held, buffer);
@@ -103,21 +103,23 @@ function fixture(buffer: string, readable: boolean) {
   };
 }
 
-const ACT = (command: string) => ({
-  command,
+const ACT = (bundle: string) => ({
+  bundle,
   agent: startableAgentOf("claude-code")!.id,
   dir: PROJECT,
 });
 
 test("the launch runs in the session's environment alone, in the project, and the buffer is deleted", () => {
-  const command = path.join(dir, "cc-candybar");
-  const f = fixture(launchScript(SESSION_ENV, ACT(command)), true);
+  const f = fixture(
+    launchScript(SESSION_ENV, ACT(path.join(dir, "index.mjs"))),
+    true,
+  );
   const ran = f.run();
   const launch = f.ran()!;
   // macOS gives every process it starts its text encoding.
   const { __CF_USER_TEXT_ENCODING, ...env } = launch.env;
   expect(env).toEqual({
-    PATH: "/usr/bin:/bin",
+    PATH: SESSION_PATH,
     CLAUDE_CONFIG_DIR: "/home/me/.claude-work",
     "ccb-not.an_identifier": "kept",
     QUOTED: SESSION_ENV.QUOTED,
@@ -136,8 +138,10 @@ test("the launch runs in the session's environment alone, in the project, and th
 });
 
 test("a buffer that cannot be read runs nothing and says tmux's reason", () => {
-  const command = path.join(dir, "cc-candybar");
-  const f = fixture(launchScript(SESSION_ENV, ACT(command)), false);
+  const f = fixture(
+    launchScript(SESSION_ENV, ACT(path.join(dir, "index.mjs"))),
+    false,
+  );
   const ran = f.run();
   expect(ran.status).not.toBe(0);
   expect(ran.stderr).toContain(`no buffer ${BUFFER}`);

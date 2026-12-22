@@ -1,6 +1,6 @@
 import { runInAction } from "mobx";
 import { agentOf } from "../../agents/registry.js";
-import { candybarCommandOf } from "../../package-layout.js";
+import { candybarBundleOf } from "../../package-layout.js";
 import { scrollKey, scrollOf } from "../../render/diagnostics.js";
 import { DIAGNOSTICS_VIEWING } from "../../config/door.js";
 import {
@@ -2041,7 +2041,7 @@ const launch: VerbHandler = (args, ctx) => {
     agent,
     pane: pane.hint,
     dir: live.sighting.workspace.projectDir,
-    command: candybarCommandOf(client.bundle),
+    bundle: candybarBundleOf(client.bundle),
   });
 };
 

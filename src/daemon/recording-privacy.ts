@@ -731,7 +731,7 @@ const effectProblem = formHeldTo<Effect, "kind">("kind", {
     agent: ofRuledInputs,
     pane: ofRuledInputs,
     dir: ofRuledInputs,
-    command: ofRuledInputs,
+    bundle: ofRuledInputs,
   },
   run: {
     ...NAMED,
