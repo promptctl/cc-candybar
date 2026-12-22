@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "3ae69d2138ebb4fd75e9b234dd3ea565d12fae2a",
+      "timestamp": "2026-12-22T12:07:33.452Z",
+      "commits": [
+        {
+          "sha": "3ae69d2138ebb4fd75e9b234dd3ea565d12fae2a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T05:04:53-07:00",
+          "message": "feat(motion): transfer momentum through fitted controls and moving stops (#1240)\n\n* test(motion): measure solved contacts at bar and panel scale\n\n* Observe solved contact impulses at the material witnesses\n\n* Exercise packed solid rows through browser drags in RichJS and React\n\n* feat(motion): resolve fitted solids, moving pins and staggered impacts on the solver clock\n\n* Calculate contact work from the same point velocity for loads and pins\n\n* fix(motion): preserve pin displacement and unsampled contacts across fits\n\n* Bound compound contact travel by the whole footprint’s separating plane\n\n* Format the support projection signature"
+        }
+      ]
+    },
+    {
       "version": "pr-1242",
       "ref": "refs/pull/1242/merge",
       "sha": "66c0eed079a23c04cee24d306cbccb0640b674d2",
@@ -38,77 +53,6 @@
       ]
     },
     {
-      "version": "pr-1240",
-      "ref": "refs/pull/1240/merge",
-      "sha": "9012ebc885e9b6972dcbbbcad1021489f524e24c",
-      "timestamp": "2026-12-22T12:01:31.200Z",
-      "commits": [
-        {
-          "sha": "9012ebc885e9b6972dcbbbcad1021489f524e24c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T11:58:26Z",
-          "message": "Merge e203148af13319cd11d6e78ac6cdb23f0c3a4939 into 2b7eb5198f27ed27d424f85dcb5f457a94da3943\n"
-        },
-        {
-          "sha": "e203148af13319cd11d6e78ac6cdb23f0c3a4939",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T04:57:59-07:00",
-          "message": "Format the support projection signature\n"
-        },
-        {
-          "sha": "d47f667169dc29c864ccbea05c8261359801ff1b",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T04:55:45-07:00",
-          "message": "Bound compound contact travel by the whole footprint’s separating plane\n"
-        },
-        {
-          "sha": "bf29e075c7f2c51b49ae1b4fbea670c7aa717a51",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T04:54:39-07:00",
-          "message": "fix(motion): preserve pin displacement and unsampled contacts across fits\n"
-        },
-        {
-          "sha": "048e4084ebeb1542daa4972e34882e10345d9101",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T04:54:25-07:00",
-          "message": "Calculate contact work from the same point velocity for loads and pins\n"
-        },
-        {
-          "sha": "ad68f5eda6bb610a9c2c23772620de9cf642f9c9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T04:08:28-07:00",
-          "message": "feat(motion): resolve fitted solids, moving pins and staggered impacts on the solver clock\n"
-        },
-        {
-          "sha": "c8b4abe732a14aacea54e2934ce046757959508c",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T03:59:54-07:00",
-          "message": "Exercise packed solid rows through browser drags in RichJS and React\n"
-        },
-        {
-          "sha": "e733ec158c994379af9000beb61811af354dc1b2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T03:59:49-07:00",
-          "message": "Observe solved contact impulses at the material witnesses\n"
-        },
-        {
-          "sha": "469abd471ab22f11c44395ba732e75c38c608c04",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T03:59:10-07:00",
-          "message": "test(motion): measure solved contacts at bar and panel scale\n"
-        }
-      ]
-    },
-    {
       "version": "pr-1241",
       "ref": "refs/pull/1241/merge",
       "sha": "f48cadb7a733d7166936716f37a022f95887e776",
@@ -134,21 +78,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-21T08:00:48-07:00",
           "message": "fix(geometry): bound an Antigravity CLI session by the statusline rows Antigravity shows\n\nEach agent definition now states its statusline footer, the rows it shows\nof a statusline in its terminal. Claude Code keeps its measured account;\nAntigravity CLI 1.6.1, measured live in tmux, draws the statusline right\nbelow a 3-row prompt box and shows every row up to its whole terminal,\npushing the prompt box off the top. Its bound is the rows under the prompt\nbox. The draw and the tmux strips read the session's agent's footer.\n\nAntigravity CLI runs the statusline command with every stream on a pipe,\nso neither client could read its rows and the bound never applied. Both\nclients now read the controlling terminal when stderr is no terminal.\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "2b7eb5198f27ed27d424f85dcb5f457a94da3943",
-      "timestamp": "2026-12-22T11:02:57.355Z",
-      "commits": [
-        {
-          "sha": "2b7eb5198f27ed27d424f85dcb5f457a94da3943",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-22T10:59:59Z",
-          "message": "chore(release): set `package.json` to 1.321.0\n\n## [1.321.0](https://github.com/promptctl/cc-candybar/compare/v1.320.0...v1.321.0) (2026-12-22)\n\n### Features\n\n* **motion:** grab and throw fitted controls through live reflow ([#1239](https://github.com/promptctl/cc-candybar/issues/1239)) ([0006154](https://github.com/promptctl/cc-candybar/commit/000615410a35d344aa18fba24bafa18d27b0d61c))\n"
         }
       ]
     },
