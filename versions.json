@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1247",
+      "ref": "refs/pull/1247/merge",
+      "sha": "e6b4de3d99cb724ae7b676b9bfb31a06e5651c4b",
+      "timestamp": "2026-12-22T15:39:50.418Z",
+      "commits": [
+        {
+          "sha": "e6b4de3d99cb724ae7b676b9bfb31a06e5651c4b",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T15:37:43Z",
+          "message": "Merge 392666e0ae65a9605369d82d5a349b072666e27f into f55f3426d3b27bc5014782b993c8385969d3276b\n"
+        },
+        {
+          "sha": "392666e0ae65a9605369d82d5a349b072666e27f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T08:34:48-07:00",
+          "message": "fix(agent-launch): a launched agent on Linux receives session variables whose names are not shell identifiers\n\nThe launch window ran the package's cc-candybar under env -i. Where that\nis the #!/bin/sh wrapper, Linux's dash dropped every variable whose name is\nno shell identifier before the launch and the agent started. The window now\nhas env run node on the session's client's built bundle itself, as the\nwrapper and the native client both end, so no shell stands between them.\n\nThe launch-agent act names that bundle instead of the command, and the\nwindow checks it is readable. One package-layout helper names a package's\nbundle for the launch, install and build currency alike.\n"
+        },
+        {
+          "sha": "398c9ba28960a774109683d81a4b4a2d3640e623",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T08:30:39-07:00",
+          "message": "test(agent-launch): a launched agent receives session variables whose names are no shell identifier\n\nThe real-tmux launch now goes through the built package's own client and a\nNode stub agent, so no shell stub of the test's drops such a name. On Linux\nthe client's #!/bin/sh wrapper is dash and drops them; this fails there.\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "f55f3426d3b27bc5014782b993c8385969d3276b",
@@ -13,28 +42,6 @@
           "author_email": "semantic-release-bot@martynus.net",
           "timestamp": "2026-12-22T15:31:19Z",
           "message": "chore(release): set `package.json` to 1.323.4\n\n## [1.323.4](https://github.com/promptctl/cc-candybar/compare/v1.323.3...v1.323.4) (2026-12-22)\n\n### Bug Fixes\n\n* **muse-feed:** a crashed Muse session stays gone when a later Muse process holds its pid ([#1246](https://github.com/promptctl/cc-candybar/issues/1246)) ([5932a42](https://github.com/promptctl/cc-candybar/commit/5932a421372f40fd794bbdb8bd5ff11d01600d0b))\n"
-        }
-      ]
-    },
-    {
-      "version": "pr-1247",
-      "ref": "refs/pull/1247/merge",
-      "sha": "cdbe7705166bc9345bbd75466df629b314a72455",
-      "timestamp": "2026-12-22T15:33:37.689Z",
-      "commits": [
-        {
-          "sha": "cdbe7705166bc9345bbd75466df629b314a72455",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T08:30:49-07:00",
-          "message": "Merge 398c9ba28960a774109683d81a4b4a2d3640e623 into 5932a421372f40fd794bbdb8bd5ff11d01600d0b\n"
-        },
-        {
-          "sha": "398c9ba28960a774109683d81a4b4a2d3640e623",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T08:30:39-07:00",
-          "message": "test(agent-launch): a launched agent receives session variables whose names are no shell identifier\n\nThe real-tmux launch now goes through the built package's own client and a\nNode stub agent, so no shell stub of the test's drops such a name. On Linux\nthe client's #!/bin/sh wrapper is dash and drops them; this fails there.\n"
         }
       ]
     },
