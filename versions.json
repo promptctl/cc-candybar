@@ -2,6 +2,49 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1242",
+      "ref": "refs/pull/1242/merge",
+      "sha": "a31fd8a54eaf9c7f5b0561ab1b0734dba0cd3a45",
+      "timestamp": "2026-12-22T12:10:28.585Z",
+      "commits": [
+        {
+          "sha": "a31fd8a54eaf9c7f5b0561ab1b0734dba0cd3a45",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T12:06:32Z",
+          "message": "Merge f2bc9f86e3e60c6e1bad0709cfe135d05e8cdc9a into 3ae69d2138ebb4fd75e9b234dd3ea565d12fae2a\n"
+        },
+        {
+          "sha": "f2bc9f86e3e60c6e1bad0709cfe135d05e8cdc9a",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T05:06:19-07:00",
+          "message": "fix(daemon): retain the owner on install rollback and guard the first click\n\nCheck the installed file across startup, keep handling requests through the pending write flush and require a report to this host for pane actions. Cover same-path rollback and a pre-poll click in the process test.\n"
+        },
+        {
+          "sha": "916ca7d101ce286e52f5d09deb0c387ec275defa",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T05:02:30-07:00",
+          "message": "fix(daemon): finish accepted client frames and renderer receipts before takeover\n\nWarm named renderers too. Keep a prepared WebKit renderer available until all its sessions have returned, and use their current environment on the first draw.\n"
+        },
+        {
+          "sha": "e94978e01ac2cace3cf3a70597e3335eb137fed6",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T04:56:08-07:00",
+          "message": "test(daemon): apply required formatting to the session store suite\n"
+        },
+        {
+          "sha": "d0f51a491b2355bceba217d8e3d2a321b619b664",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T04:55:50-07:00",
+          "message": "fix(daemon): keep statusline polls responsive during upgrades\n\nPrepare active views on the installed build while the existing owner handles polls. Move the socket once the renderers and private measurements are ready. Release the successor after the final session writes and recheck those files on the first input.\n\nRefs candybar-upgrade-polls-utah.ity\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1241",
       "ref": "refs/pull/1241/merge",
       "sha": "73cd2033a55236387c6a7e5f10a0957235feef65",
@@ -49,42 +92,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T05:04:53-07:00",
           "message": "feat(motion): transfer momentum through fitted controls and moving stops (#1240)\n\n* test(motion): measure solved contacts at bar and panel scale\n\n* Observe solved contact impulses at the material witnesses\n\n* Exercise packed solid rows through browser drags in RichJS and React\n\n* feat(motion): resolve fitted solids, moving pins and staggered impacts on the solver clock\n\n* Calculate contact work from the same point velocity for loads and pins\n\n* fix(motion): preserve pin displacement and unsampled contacts across fits\n\n* Bound compound contact travel by the whole footprint’s separating plane\n\n* Format the support projection signature"
-        }
-      ]
-    },
-    {
-      "version": "pr-1242",
-      "ref": "refs/pull/1242/merge",
-      "sha": "66c0eed079a23c04cee24d306cbccb0640b674d2",
-      "timestamp": "2026-12-22T12:04:27.803Z",
-      "commits": [
-        {
-          "sha": "66c0eed079a23c04cee24d306cbccb0640b674d2",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T12:02:43Z",
-          "message": "Merge 916ca7d101ce286e52f5d09deb0c387ec275defa into 2b7eb5198f27ed27d424f85dcb5f457a94da3943\n"
-        },
-        {
-          "sha": "916ca7d101ce286e52f5d09deb0c387ec275defa",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T05:02:30-07:00",
-          "message": "fix(daemon): finish accepted client frames and renderer receipts before takeover\n\nWarm named renderers too. Keep a prepared WebKit renderer available until all its sessions have returned, and use their current environment on the first draw.\n"
-        },
-        {
-          "sha": "e94978e01ac2cace3cf3a70597e3335eb137fed6",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T04:56:08-07:00",
-          "message": "test(daemon): apply required formatting to the session store suite\n"
-        },
-        {
-          "sha": "d0f51a491b2355bceba217d8e3d2a321b619b664",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T04:55:50-07:00",
-          "message": "fix(daemon): keep statusline polls responsive during upgrades\n\nPrepare active views on the installed build while the existing owner handles polls. Move the socket once the renderers and private measurements are ready. Release the successor after the final session writes and recheck those files on the first input.\n\nRefs candybar-upgrade-polls-utah.ity\n"
         }
       ]
     },
