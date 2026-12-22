@@ -11,9 +11,17 @@ import {
   type Piece,
   type Vec,
 } from "./contract.js";
-import type { Fit } from "./admission.js";
-import { pixelsPerMetre, type Bounds, type Sheet } from "./layout.js";
-import { contains, cut, refit, type Cut } from "./geometry.js";
+import {
+  contains,
+  cut,
+  pixelsPerMetre,
+  refit,
+  type Bounds,
+  type Cut,
+  type MaterialFit,
+  type Retired,
+} from "./geometry.js";
+import { Grips, type Grip } from "./grip.js";
 import type { Claims, MaterialProperties } from "./rules.js";
 
 function checkImpulse(impulse: Vec) {
@@ -39,9 +47,9 @@ export interface Fragment<K> {
   readonly pivotPx: Vec;
   readonly pose: Piece<K>;
 }
-export interface MaterialSample<K> {
+export interface MaterialSample<K, S extends Bounds> {
   readonly key: K;
-  readonly sheet: Sheet;
+  readonly sheet: S;
   readonly fragments: Array<Fragment<K>>;
 }
 
@@ -52,21 +60,28 @@ function coordinates([u, v]: Vec, [w, h]: Vec, [left, right]: Vec) {
   ] as const;
 }
 
+function pointPx([u, v]: Vec, [w, h]: Vec): Vec {
+  return [u * w, v * h];
+}
+
 class Portion {
   private readonly body: RigidBody;
+  readonly grips: Grips;
   private pivot: Vec = [0, 0];
   private goal = { x: 0, y: 0 };
   private size: Vec = [0, 0];
   private radius = 0;
   constructor(
     private readonly solver: Solver,
+    origin: RigidBody,
     bounds: Bounds,
     private shape: Cut,
     private readonly density: number,
     follow: boolean,
   ) {
     const desc = follow ? RigidBodyDesc.dynamic() : RigidBodyDesc.fixed();
-    this.body = solver.createRigidBody(desc.setCanSleep(false));
+    this.body = solver.createRigidBody(desc);
+    this.grips = new Grips(solver, this.body, origin);
     try {
       this.geometry(bounds, shape);
       this.follow(follow);
@@ -142,7 +157,18 @@ class Portion {
   }
 
   retire() {
+    this.grips.clear();
     this.solver.removeRigidBody(this.body);
+  }
+
+  get start() {
+    return this.shape.interval[0];
+  }
+
+  anchor(uv: Vec, sizePx: Vec) {
+    const point = pointPx(uv, sizePx);
+    if (!this.covers(point)) return undefined;
+    return coordinates(point, sizePx, this.shape.interval);
   }
 
   // [LAW:one-source-of-truth] Redistribute the same linear and angular
@@ -160,6 +186,7 @@ class Portion {
       const ratio = mass / body.mass();
       body.setLinvel({ x: velocity.x * ratio, y: velocity.y * ratio }, true);
       body.setAngvel((spin * inertia) / body.principalInertia(), true);
+      this.grips.refit((uv) => this.anchor(uv, bounds.sizePx));
     }
   }
 
@@ -229,12 +256,14 @@ class Portion {
     body.resetTorques(false);
     // Preload the vertical spring by the weight it has to support. That
     // puts the equilibrium (not the unloaded spring end) at the fitted point.
+    // Under load, Rapier sleeps at the constrained
+    // equilibrium. Otherwise keep driving until we can seat exactly at goal.
     body.addForce(
       {
         x: k * (this.goal.x - x),
         y: k * (this.goal.y - y) - body.mass() * gravity,
       },
-      false,
+      !this.grips.held,
     );
     body.addTorque(
       -body.principalInertia() * frequency ** 2 * body.rotation(),
@@ -243,7 +272,7 @@ class Portion {
   }
 
   settle() {
-    if (!this.moving) return;
+    if (!this.moving || this.grips.held) return;
     const body = this.body;
     const pos = body.worldCom(),
       vel = body.linvel();
@@ -285,31 +314,38 @@ class Portion {
 // Only measured material can coast. Only the coasting state has a deadline.
 const defaultMaterial: MaterialProperties = { density: 1, cuts: [] };
 
-interface Material {
+interface Material<S extends Bounds> {
   readonly properties: MaterialProperties;
-  readonly sheet: Sheet;
+  readonly sheet: S;
   readonly portions: Portion[];
 }
-type Attached = Material & { readonly status: "fitted" | "clipped" };
-type Entry =
+type Attached<S extends Bounds> = Material<S> & {
+  readonly status: "fitted" | "clipped";
+};
+type Entry<S extends Bounds> =
   | { readonly status: "unmeasured" }
-  | Attached
-  | (Material & {
+  | Attached<S>
+  | (Material<S> & {
       readonly status: "retiring";
       readonly expires: number;
-      readonly from: Attached["status"];
+      readonly from: Attached<S>["status"];
     });
 
-export class Dynamics<K> {
+export class Dynamics<K, S extends Bounds = Bounds> {
   private readonly solver = new Solver({ x: 0, y: gravity });
-  private entries = new Map<K, Entry>();
+  private readonly origin = this.solver.createRigidBody(RigidBodyDesc.fixed());
+  private entries = new Map<K, Entry<S>>();
   private lastMs = 0;
   private remainder = 0;
   private untilTick = dt;
   private simulated = 0;
   private omitted = 0;
 
-  private claims: Claims<K> = { follows: new Set(), materials: new Map() };
+  private claims: Claims<K> = {
+    follows: new Set(),
+    grabs: new Set(),
+    materials: new Map(),
+  };
   private pauses = 0;
 
   get suspended() {
@@ -353,13 +389,41 @@ export class Dynamics<K> {
       )
         for (const p of entry.portions) changed.push([p, follow]);
     }
-    if (changed.length) {
-      this.advance(now);
-      this.beforeChange();
-      for (const [p, enabled] of changed) p.follow(enabled);
-    }
+    const released = this.withdraw(now, (key) => next.grabs.has(key));
+    if (changed.length && !released) this.change(now);
+    for (const [p, enabled] of changed) p.follow(enabled);
     this.claims = next;
-    return changed.length > 0;
+    return released || changed.length > 0;
+  }
+
+  pick(key: K, portion: number, u: number, v: number): Grip | undefined {
+    const entry = this.entries.get(key);
+    if (entry?.status !== "fitted" || !this.claims.grabs.has(key)) return;
+    // [LAW:one-source-of-truth] At a shared cut the frontmost hit owns
+    // the press. Coordinates alone cannot identify the moving portion.
+    const body = entry.portions.find((p) => p.start === portion);
+    if (!body?.dynamic) return;
+    const uv: Vec = [u, v];
+    const local = body.anchor(uv, entry.sheet.sizePx);
+    if (local) return body.grips.pick(uv, local, (now) => this.change(now));
+    return undefined;
+  }
+
+  private withdraw(now: number, keep: (key: K) => boolean) {
+    let changed = false;
+    for (const key of this.claims.grabs) {
+      if (keep(key)) continue;
+      const entry = this.entries.get(key);
+      if (entry?.status !== "fitted") continue;
+      for (const { grips } of entry.portions) {
+        if (!changed && grips.held) {
+          this.change(now);
+          changed = true;
+        }
+        grips.clear();
+      }
+    }
+    return changed;
   }
 
   get moving() {
@@ -424,6 +488,11 @@ export class Dynamics<K> {
     this.remainder = 0;
   }
 
+  private change(now: number) {
+    this.advance(now);
+    this.beforeChange();
+  }
+
   discard() {
     for (const entry of this.entries.values())
       if (entry.status !== "unmeasured")
@@ -433,25 +502,34 @@ export class Dynamics<K> {
     this.untilTick = dt;
   }
 
-  private install(key: K, material: Material) {
+  private install(key: K, material: Material<S>) {
     const { cuts, density } = material.properties;
     const follow = this.claims.follows.has(key);
     for (const part of cut(material.sheet, cuts))
       material.portions.push(
-        new Portion(this.solver, material.sheet, part, density, follow),
+        new Portion(
+          this.solver,
+          this.origin,
+          material.sheet,
+          part,
+          density,
+          follow,
+        ),
       );
   }
 
   // [LAW:no-ambient-temporal-coupling] Build the next set before changing
   // any forces. Split once at a physical change, never for the ink alone.
-  fit(now: number, fit: Fit<K>) {
+  fit(now: number, fit: MaterialFit<K, S> | Retired) {
     this.advance(now);
     if (fit.kind !== "refit") {
       this.beforeChange();
       this.discard();
       if (fit.kind === "retired") return;
+    } else {
+      this.withdraw(now, (key) => fit.members.get(key)?.status === "fitted");
     }
-    const next = new Map<K, Entry>();
+    const next = new Map<K, Entry<S>>();
     const changes: Array<() => void> = [];
     // [LAW:one-source-of-truth] Depth follows host order above coasting
     // material. Both the display and the step consume this one set.
@@ -482,7 +560,7 @@ export class Dynamics<K> {
         if (member.status === "clipped")
           next.set(key, { status: "unmeasured" });
         else {
-          const added: Attached = {
+          const added: Attached<S> = {
             status: "fitted",
             sheet: member.sheet,
             properties: this.claims.materials.get(key) ?? defaultMaterial,
@@ -539,8 +617,7 @@ export class Dynamics<K> {
         continue;
       }
       if (!applied) {
-        this.advance(now);
-        this.beforeChange();
+        this.change(now);
         applied = true;
       }
       const mass = entry.portions.reduce((sum, p) => sum + p.mass, 0);
@@ -553,10 +630,7 @@ export class Dynamics<K> {
     const support = this.entries.get(key);
     if (support?.status !== "fitted")
       throw new MotionError(`No fitted control named ${key}`);
-    const point: Vec = [
-      u * support.sheet.sizePx[0],
-      v * support.sheet.sizePx[1],
-    ];
+    const point = pointPx([u, v], support.sheet.sizePx);
     if (!(u >= 0 && u < 1 && v >= 0 && v < 1))
       throw new MotionError(
         "Expected a material point within [0,1) on both axes",
@@ -567,15 +641,14 @@ export class Dynamics<K> {
     if (!body) throw new MotionError("The impulse missed the fitted material");
     if (!body.dynamic)
       throw new MotionError("An impulse requires moving material");
-    this.advance(now);
-    this.beforeChange();
+    this.change(now);
     body.impulse(point, impulse);
   }
 
   sample(now: number) {
     this.advance(now);
     const pieces: Array<Piece<K>> = [];
-    const materials: Array<MaterialSample<K>> = [];
+    const materials: Array<MaterialSample<K, S>> = [];
     const members: Array<MemberState<K>> = [];
     for (const [key, entry] of this.entries) {
       const { status } = entry;
@@ -602,6 +675,7 @@ export class Dynamics<K> {
   }
 
   dispose() {
+    this.discard();
     this.solver.free();
   }
 }

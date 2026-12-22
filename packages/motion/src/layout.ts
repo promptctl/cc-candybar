@@ -1,4 +1,7 @@
-import type { Clock, Reading, Vec } from "./contract.js";
+import type { Clock, Reading } from "./contract.js";
+import type { Bounds, Member } from "./geometry.js";
+
+export { pixelsPerMetre, type Member, type Triangle } from "./geometry.js";
 
 export interface Region {
   readonly row: number;
@@ -6,26 +9,11 @@ export interface Region {
   activate(): void;
 }
 
-export type Triangle = readonly [Vec, Vec, Vec];
-
-export interface Bounds {
-  readonly originPx: Vec;
-  readonly sizePx: Vec;
-  /** Nonoverlapping triangles in local CSS pixels, with positive signed area. */
-  readonly triangles: readonly Triangle[];
-}
-
 // [LAW:decomposition] A retiring sheet can keep its ink and geometry
 // without retaining the application, its original control or its action.
 export interface Sheet extends Bounds {
   readonly ink: HTMLCanvasElement;
 }
-
-// [LAW:types-are-the-program] Membership precedes measurement. A
-// clipped first admission has a key, even when it has never had a body.
-export type Member<T> =
-  | { readonly status: "clipped" }
-  | { readonly status: "fitted"; readonly sheet: T };
 
 export interface Placement extends Sheet {
   /** A remounted node can reuse the same key with a fresh action lifetime. */
@@ -62,5 +50,3 @@ export interface Layout<K> {
   readonly clock: Clock;
   readonly [fitted]: Reading<LayoutCommit<K>> & { remeasure?(): void };
 }
-
-export const pixelsPerMetre = 1000;

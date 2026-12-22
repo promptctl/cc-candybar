@@ -1,5 +1,31 @@
 import { MotionError, type Vec } from "./contract.js";
-import type { Bounds, Triangle } from "./layout.js";
+
+export const pixelsPerMetre = 1000;
+export type Triangle = readonly [Vec, Vec, Vec];
+
+export interface Bounds {
+  readonly originPx: Vec;
+  readonly sizePx: Vec;
+  /** Nonoverlapping triangles in local CSS pixels, with positive signed area. */
+  readonly triangles: readonly Triangle[];
+}
+
+// [LAW:types-are-the-program] Membership precedes measurement. A
+// clipped first admission has a key, even when it has never had a body.
+export type Member<T> =
+  | { readonly status: "clipped" }
+  | { readonly status: "fitted"; readonly sheet: T };
+
+// [LAW:one-way-deps] A solver can carry the host's ink with its geometry
+// without taking a dependency on a canvas or an activation binding.
+export interface MaterialFit<K, S extends Bounds> {
+  readonly kind: "replace" | "refit";
+  readonly members: ReadonlyMap<K, Member<S>>;
+}
+
+export interface Retired {
+  readonly kind: "retired";
+}
 
 export function rectangle(
   x: number,

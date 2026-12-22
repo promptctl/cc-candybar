@@ -9,7 +9,7 @@ import {
 } from "./contract.js";
 import type { SharedDevice } from "./device.js";
 import type { Image } from "./drawing.js";
-import { Surface } from "./surface.js";
+import { Surface, type PickGrip } from "./surface.js";
 
 export interface Sample<K> {
   fit: Fit<K>;
@@ -53,10 +53,19 @@ export class Viewport<K> {
   constructor(
     readonly root: HTMLElement,
     private readonly device: SharedDevice,
+    pick: PickGrip<K>,
     scale = 1,
   ) {
     this.scale = magnification(scale);
-    this.surface = new Surface(root, device);
+    this.surface = new Surface(root, device, pick);
+  }
+
+  recheckGrip() {
+    this.surface.recheckGrip();
+  }
+
+  cancelPress() {
+    this.surface.cancelPress();
   }
 
   zoom(value: number) {

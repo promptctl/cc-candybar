@@ -1,4 +1,4 @@
-import { centre, click, handClock, key, mouse, nextFrame, send } from "./runner";
+import { centre, click, handClock, key, mouse, nextFrame, send, type Point } from "./runner";
 import type { DisplayClock } from "../../packages/motion/src/index";
 import { drawingValidity } from "../../src/render/frame-validity";
 import type { Clock, Device, Elements, View, World, RichCommit } from "../../packages/motion/src/index";
@@ -59,6 +59,27 @@ function local(root: HTMLElement, x: number, y: number) {
     x: rect.left + (x * rect.width) / root.clientWidth,
     y: rect.top + (y * rect.height) / root.clientHeight,
   };
+}
+
+// [LAW:no-ambient-temporal-coupling] Chrome owns capture and click delivery.
+// Each input gives the fitted world 12 ms before the next one.
+export async function hold(clock: ReturnType<typeof handClock>, at: Point) {
+  let point = at;
+  await mouse({ type: "mousePressed", ...at, button: "left", buttons: 1, clickCount: 1 });
+  clock.turn(12);
+  return {
+    async move(dx: number, dy: number) {
+      point = { x: at.x + dx, y: at.y + dy };
+      await mouse({ type: "mouseMoved", ...point, button: "left", buttons: 1 });
+      clock.turn(12);
+    },
+    release: () => mouse({ type: "mouseReleased", ...point, button: "left", buttons: 0, clickCount: 1 }),
+  };
+}
+
+export function settle(clock: ReturnType<typeof handClock>, what: string) {
+  for (let i = 0; i < 25 && clock.pending(); i++) clock.turn(60);
+  check(!clock.pending(), what + " kept requesting frames");
 }
 
 function pixel(root: HTMLElement, x: number, y: number) {
@@ -244,6 +265,7 @@ async function membership(device: Device) {
   const { world, clock, draw } = row(device, root);
   const actions: string[] = [];
   const jobs = [job("build", " Build ", actions)];
+  world.use(api.grab("build"));
   draw(jobs, undefined, undefined, "release", 0);
   const first = frame(world);
   check(
@@ -262,6 +284,18 @@ async function membership(device: Device) {
   check(actions.length === 0, "An identical reentry inherited an old press");
   await click(grip);
   check(actions.join() === " Build ", "New press could not reach the reclaimed material");
+  const held = await hold(clock, grip);
+  await held.move(0, 12);
+  check(part(world, "build").velocity[1] > 0, "The strip did not pick up Build");
+  draw([]);
+  clock.turn(190);
+  draw(jobs);
+  await held.move(0, -8);
+  await held.release();
+  check(
+    actions.join() === " Build " && !clock.pending() && part(world, "build").velocity[1] === 0,
+    "The new Build inherited the old drag or its release",
+  );
   world.impulse("build", [0.5, 0.5], [0.001, 0]);
   clock.turn(25);
   const moving = part(world, "build");
@@ -285,6 +319,117 @@ async function membership(device: Device) {
     "Removing a clipped control restored paint or kept membership",
   );
   world.dispose();
+  root.remove();
+}
+
+async function grips(device: Device) {
+  const root = host(600, 24),
+    detail = host(600, 168),
+    panel = host(600, 168);
+  panel.className = "release";
+  const strip = row(device, root);
+  const clock = handClock(0);
+  const ui = caller.panel(panel, device, clock.clock);
+  const actions: string[] = [];
+  const deploy = job("deploy", "Deploy now", actions);
+  const build = job("build", "Build", actions);
+  const magnification = 2;
+  const fits = [
+    { name: "RichJS", world: strip.world, clock: strip.clock, root: detail, zoom: magnification, render: strip.draw },
+    { name: "React", world: ui.world, clock, root: panel, zoom: 1, render: ui.render },
+  ];
+  for (const fit of fits) {
+    fit.world.use(api.grab("deploy"));
+    fit.render([deploy, build]);
+    fit.clock.turn(0);
+  }
+  const camera = strip.world.view(detail, magnification);
+
+  for (const fit of fits) {
+    const { name, world, clock, root, zoom, render } = fit;
+    const peer = fits.find((other) => other !== fit)!;
+    const idle = frame(peer.world);
+    const start = part(world, "deploy");
+    const targetX = start.centre[0] + part(world, "build").size[0];
+    const aim = (x: number, y: number) => local(root, x * 1000 * zoom, y * 1000 * zoom);
+    const edge = aim(start.centre[0] + 0.35 * start.size[0], start.centre[1]);
+
+    // Both releases hit the original cell. Only the excursion in CSS pixels differs.
+    for (const distance of [2, 4]) {
+      const press = await hold(clock, edge);
+      await press.move(0, distance);
+      await press.move(0, 0);
+      await press.release();
+      clock.turn(12);
+      check(actions.join() === deploy.label, name + " misclassified " + distance + " px of travel " + actions);
+    }
+    actions.length = 0;
+    settle(clock, name + " after the short drag");
+
+    const pull = await hold(clock, edge);
+    for (const dy of [8, 16, 24]) await pull.move(0, dy * zoom);
+    render([build, deploy]);
+    clock.turn(0);
+    for (const dy of [32, 40, 48, 56, 64, 72, 80]) await pull.move(0, dy * zoom);
+    const lifted = part(world, "deploy");
+    await pull.release();
+    clock.turn(12);
+    const flying = part(world, "deploy");
+    check(
+      lifted.centre[1] > start.centre[1] && flying.centre[1] > lifted.centre[1] && flying.angle > 0,
+      name + " lost the edge throw across reorder " + JSON.stringify({ lifted, flying }),
+    );
+
+    // [LAW:behavior-not-structure] Catch the visible control as it returns
+    // and make it change direction again.
+    clock.turn(60);
+    const returning = part(world, "deploy");
+    check(returning.velocity[1] < 0, name + " never started returning " + JSON.stringify(returning));
+    const caught = await hold(clock, aim(...returning.centre));
+    for (const dy of [8, 16, 24, 32, 40]) await caught.move(0, dy * zoom);
+    // The panel has committed a new revision, but has not painted it yet.
+    // Pointer capture must still release its constraint in that interval.
+    render([build, deploy]);
+    await caught.release();
+    clock.turn(0);
+    check(part(world, "deploy").velocity[1] > 0 && !actions.length, name + " missed the catch or clicked");
+    peer.clock.turn(12);
+    check(frame(peer.world) === idle && !peer.clock.pending(), name + " drag woke " + peer.name);
+    settle(clock, name + " after release");
+    const back = part(world, "deploy");
+    check(
+      Math.abs(back.centre[0] - targetX) < 1e-6 && Math.abs(back.centre[1] - start.centre[1]) < 1e-6,
+      name + " returned to the wrong layout " + JSON.stringify(back),
+    );
+    const held = await hold(clock, aim(...back.centre));
+    await held.move(0, 12 * zoom);
+    const resume = world.suspend();
+    await held.release();
+    check(!clock.pending() && !actions.length, name + " woke or activated during suspension");
+    resume();
+    settle(clock, name + " after suspension");
+    check(part(world, "deploy").centre[1] === back.centre[1], name + " retained a suspended grip");
+  }
+
+  // A grip can be holding a load even when the shared sample is idle.
+  const resting = part(strip.world, "deploy");
+  const pulled = await hold(strip.clock, local(detail,
+    resting.centre[0] * 1000 * magnification, resting.centre[1] * 1000 * magnification));
+  await pulled.move(0, 32);
+  settle(strip.clock, "loaded camera grip");
+  check(part(strip.world, "deploy").centre[1] > resting.centre[1], "Expected a loaded grip");
+  detail.style.width = "0";
+  camera.retry();
+  await pulled.release();
+  check(camera.presentation.get().state === "stale" && strip.clock.pending() === 1,
+    "Losing a grip in one camera left its healthy peer asleep");
+  settle(strip.clock, "release into the surviving view");
+  check(part(strip.world, "deploy").centre[1] === resting.centre[1], "The survivor retained the grip");
+  ui.dispose();
+  strip.world.dispose();
+  check(!clock.pending() && !strip.clock.pending(), "Closing the fitted views woke their displays");
+  panel.remove();
+  detail.remove();
   root.remove();
 }
 
@@ -383,6 +528,7 @@ async function reflow(device: Device) {
   const strip = row(device, root);
   const clock = handClock(0);
   const ui = caller.panel(panel, device, clock.clock);
+  ui.world.use(api.grab("deploy"));
   const actions: string[] = [];
   const build = job("build", "Build linux x86_64 : passed".padEnd(27), actions);
   const deploy = job("deploy", "Deploy to production".padEnd(22), actions);
@@ -486,7 +632,7 @@ async function reflow(device: Device) {
     await nextFrame();
     await nextFrame();
     clock.turn(0);
-    for (let i = 0; i < 20 && clock.pending(); i++) clock.turn(60);
+    settle(clock, "The resized panel");
     const current = part(ui.world, "deploy");
     const canvasWidth = panel.querySelector("canvas")!.width;
     check(
@@ -600,6 +746,7 @@ export async function layouts(device: Device) {
   hiddenDeadline(device);
   await joined(device);
   await membership(device);
+  await grips(device);
   await bindingChanges(device);
   await reflow(device);
 }

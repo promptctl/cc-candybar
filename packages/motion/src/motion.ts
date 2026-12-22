@@ -9,11 +9,12 @@ import {
 import { SharedDevice } from "./device.js";
 import { display } from "./display.js";
 import { Dynamics } from "./dynamics.js";
-import { fitted, type Layout } from "./layout.js";
+import { fitted, type Layout, type Sheet } from "./layout.js";
 import type { Setup } from "./rules.js";
 import type { Device, World } from "./browser.js";
 import { groups } from "./groups.js";
 import { timeline } from "./time.js";
+import type { PickGrip } from "./surface.js";
 import { Viewport, type Sample } from "./view.js";
 
 // [LAW:types-are-the-program] Only the active fit owns a completed sample.
@@ -36,7 +37,7 @@ export function motion<K extends string>(
   const loop = display(clock, draw);
   const views = new Set<Viewport<K>>();
   let session: Session<K> = { state: "pending" };
-  let dynamics: Dynamics<K>;
+  let dynamics: Dynamics<K, Sheet>;
   let main: Viewport<K>;
   let pendingCostMs = 0;
   let sample = 0;
@@ -109,14 +110,17 @@ export function motion<K extends string>(
       session.latest === completed &&
       views.has(view);
     view.paint(completed, live);
-    // [LAW:single-enforcer] A successful presentation sustains motion.
-    // This also resumes a world whose first working camera just returned.
-    if (
-      live() &&
-      view.presentation.get().state === "current" &&
-      completed.activity === "running"
-    )
-      wake();
+    // [LAW:single-enforcer] Losing a camera can release a sleeping grip.
+    // Sustain that motion only if a camera displayed this sample.
+    if (!live() || !dynamics.moving) return;
+    for (const camera of views) {
+      const shown = camera.presentation.get();
+      if (
+        shown.state === "current" &&
+        shown.frame.sample === completed.frame.sample
+      )
+        return wake();
+    }
   }
 
   function draw() {
@@ -176,10 +180,30 @@ export function motion<K extends string>(
       throw new MotionError("Motion world is disposed");
   }
 
+  // [LAW:one-source-of-truth] The camera supplies a point, never an event
+  // timestamp or a velocity. Captures use the same timeline as fit and kick.
+  const pick: PickGrip<K> = (key, portion, u, v) => {
+    if (session.state !== "active" || dynamics.suspended) return;
+    const grip = dynamics.pick(key, portion, u, v);
+    if (!grip) return;
+    return {
+      get valid() {
+        return grip.valid;
+      },
+      move(target) {
+        if (update((now) => grip.move(now, target))) wake();
+      },
+      release(reason) {
+        if (session.state === "disposed" || !grip.valid) return;
+        if (update((now) => grip.release(now)) && reason === "input") wake();
+      },
+    };
+  };
+
   function attach(target: HTMLElement, scale?: number): Camera<K> {
     open();
     device.assertOpen();
-    const view = new Viewport<K>(target, device, scale);
+    const view = new Viewport<K>(target, device, pick, scale);
     views.add(view);
     function check() {
       if (!views.has(view)) throw new MotionError("Camera is disposed");
@@ -198,7 +222,9 @@ export function motion<K extends string>(
       present(view, last);
     }
     function close() {
-      if (views.delete(view)) view.dispose();
+      if (!views.delete(view)) return;
+      view.cancelPress();
+      view.dispose();
     }
     repaint();
     return {
@@ -227,7 +253,9 @@ export function motion<K extends string>(
   const behaviors = groups<K>({
     apply(claims) {
       open();
-      return update((now) => dynamics.configure(now, claims));
+      const changed = update((now) => dynamics.configure(now, claims));
+      for (const view of views) view.recheckGrip();
+      return changed;
     },
     wake,
     fault(source, error) {
@@ -282,9 +310,9 @@ export function motion<K extends string>(
     runAll(cleanup.splice(0).reverse());
   }
   try {
-    dynamics = new Dynamics<K>();
+    dynamics = new Dynamics<K, Sheet>();
     cleanup.push(() => dynamics.dispose());
-    main = new Viewport<K>(root, device);
+    main = new Viewport<K>(root, device, pick);
     views.add(main);
     cleanup.push(() => {
       const all = [...views];
@@ -322,6 +350,7 @@ export function motion<K extends string>(
       open();
       update((now) => dynamics.pause(now));
       loop.cancel();
+      for (const view of views) view.cancelPress();
       let held = true;
       return () => {
         if (!held || session.state === "disposed") return;

@@ -11,7 +11,7 @@ Give the button a positioned parent that leaves room for travel. Keep the origin
 ```html
 <div id="job"><button type="button">Build</button></div>
 <style>
-  #job { position: relative; width: 320px; height: 96px }
+  #job { position: relative; width: 320px; height: 96px; touch-action: none }
   #job:focus-within { outline: 2px solid royalblue }
   #job[data-motion-presented] > button { opacity: 0; pointer-events: none }
 </style>
@@ -19,7 +19,7 @@ Give the button a positioned parent that leaves room for travel. Keep the origin
 
 ```ts
 import { ColorDepth, FlexStrip, RichText } from "@promptctl/rich-js";
-import { follow, motion, rich, signal, three, type Device, type RichCommit } from "@promptctl/motion";
+import { follow, grab, motion, rich, signal, three, type Device, type RichCommit } from "@promptctl/motion";
 
 export function graphics() {
   return three(event => {
@@ -30,7 +30,7 @@ export function graphics() {
 
 export function mount(root: HTMLElement, button: HTMLButtonElement, device: Device) {
   const commits = signal<RichCommit<"job">>({ state: "pending" });
-  const world = motion(rich(root, commits), device, w => w.use(follow("job")));
+  const world = motion(rich(root, commits), device, w => w.use(follow("job"), grab("job")));
   let revision = 0;
   function update(label: string, x: number, generation: number) {
     button.textContent = label;
@@ -58,6 +58,14 @@ Create one device with `const device = await graphics()`. Call `mount(root, butt
 For two independently moving halves, import `material` and use `w.use(follow("job"), material("job", { density: 1, cuts: [0.5] }))`. Each cut is a fraction across the entire fitted inscription. `world.impulse("job", [0.75, 0.25], [0.001, -0.001])` strikes the upper half of the right piece. The point is relative to the uncut control, from zero inclusive to one exclusive. Rules can target keys that appear in a later fit. Material admitted without `follow` starts fixed at its fitted location. The default sheet is uncut with density 1 kg/m². Impulse is in N·s and 1,000 CSS pixels represent a metre. Positive Y points down. Angles increase clockwise.
 
 The RichJS adapter accepts multiple keyed controls and rows, with opaque monospace text, colour, bold, italic and reverse video. It divides Powerline arrows and plain separators between their owners without adding an action. Use explicit foreground and background colours or pass the host’s `terminal` colours in the commit. An unsupported style or separator produces a failed presentation and reveals the original controls. Correct it with a newer revision. Check `world.presentation.get()` or subscribe to changes. A stale presentation restores the original button for pointer and keyboard input. Its `previous` field keeps the last committed observation. Context restoration redraws automatically. Use `world.retry()` after resolving a drawing fault, including a container that temporarily had no area. Both adapters use `displayClock(window)` by default. It follows visibility changes and uses a timer when a hidden document owns a visible panel. Pass a custom frame clock as the third argument to `rich` or second to `elements`. Frame timings measure CPU work for simulation since the previous sample, WebGL submission and canvas copy. They do not measure elapsed GPU work or display latency.
+
+## Catch a moving button
+
+Drag **Build** by one end while calling `update("Build 42", 96, 1)`. The end follows your pointer while the layout spring pulls the button toward its new position. Release it in motion, then catch it on the way back. Try the same pull through the centre to see how the point of contact changes the spin.
+
+`grab("job")` works with both `rich` and `elements`. The pointer takes hold after 3 CSS pixels of travel. A drag never activates the button, even if you return to the starting cell. A click still uses the current action. The original button keeps keyboard focus and activation. For touch, set `touch-action: none` on the drag area as in the example.
+
+To allow dragging only while editing, install `follow("job")` once and add `world.select(editing, on => on ? [grab("job")] : [])`. Switching editing off releases the grip and keeps the current motion. A fixed control stays fixed.
 
 ## Connect live inputs
 

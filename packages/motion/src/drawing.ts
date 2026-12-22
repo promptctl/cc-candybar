@@ -15,9 +15,9 @@ import {
   type WebGLRenderer,
 } from "three";
 import type { MaterialSample } from "./dynamics.js";
-import { pixelsPerMetre } from "./layout.js";
+import { pixelsPerMetre, type Sheet } from "./layout.js";
 
-export type Image<K> = MaterialSample<K>;
+export type Image<K> = MaterialSample<K, Sheet>;
 
 function textureFor(ink: HTMLCanvasElement) {
   const texture = new CanvasTexture(ink);
