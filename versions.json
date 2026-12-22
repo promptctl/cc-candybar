@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "9ca47b50badab5b4dd2c8255ae2578420507c4fd",
-      "timestamp": "2026-12-22T10:19:53.954Z",
+      "sha": "c6770fb24b6954985a699f212a5c7fe1ded483e1",
+      "timestamp": "2026-12-22T10:29:58.621Z",
       "commits": [
         {
-          "sha": "9ca47b50badab5b4dd2c8255ae2578420507c4fd",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T03:17:44-07:00",
-          "message": "feat(motion): connect live readings, impulses and removable behaviors (#1237)\n\n* feat(motion): connect live readings, impulses and removable behaviors\n\n* docs(motion): keep completed reviews closed across revisions"
+          "sha": "c6770fb24b6954985a699f212a5c7fe1ded483e1",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-22T10:26:48Z",
+          "message": "chore(release): set `package.json` to 1.320.0\n\n## [1.320.0](https://github.com/promptctl/cc-candybar/compare/v1.319.0...v1.320.0) (2026-12-22)\n\n### Features\n\n* **motion:** connect live readings, impulses and removable behaviors ([#1237](https://github.com/promptctl/cc-candybar/issues/1237)) ([9ca47b5](https://github.com/promptctl/cc-candybar/commit/9ca47b50badab5b4dd2c8255ae2578420507c4fd))\n\n### Performance Improvements\n\n* **daemon:** replace recurring Git, GitHub and WebKit memory commands ([#1238](https://github.com/promptctl/cc-candybar/issues/1238)) ([e38290e](https://github.com/promptctl/cc-candybar/commit/e38290e26a60d440352c643c25e08af808ecffde))\n"
         }
       ]
     },
