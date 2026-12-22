@@ -2,6 +2,28 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1256",
+      "ref": "refs/pull/1256/merge",
+      "sha": "cca9021526e507049115fd76270a97c824ed907f",
+      "timestamp": "2026-12-22T23:09:11.585Z",
+      "commits": [
+        {
+          "sha": "cca9021526e507049115fd76270a97c824ed907f",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T16:06:04-07:00",
+          "message": "Merge d84d4daa7417a48d952ffabdd9796272220f59b0 into 4119a40ab9faa47be467526026d29f444858d6ea\n"
+        },
+        {
+          "sha": "d84d4daa7417a48d952ffabdd9796272220f59b0",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T16:05:51-07:00",
+          "message": "feat(motion): preserve material and grip identity through reconstruction\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1255",
       "ref": "refs/pull/1255/merge",
       "sha": "6414a25e4e963a7fafbaad8f6cda8adf49ca4721",
