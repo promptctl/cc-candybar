@@ -4,15 +4,15 @@
     {
       "version": "main",
       "ref": "refs/heads/main",
-      "sha": "dc7dd18b3826ea2122083d341c15767e9de994c5",
-      "timestamp": "2026-12-22T23:17:05.974Z",
+      "sha": "9592c244c3e61d54d4957e2f35cf752ec2a81239",
+      "timestamp": "2026-12-22T23:24:03.411Z",
       "commits": [
         {
-          "sha": "dc7dd18b3826ea2122083d341c15767e9de994c5",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T16:14:51-07:00",
-          "message": "fix(daemon): keep polls moving while another session reads checkout metadata (#1255)\n\nResolve workspace and Git metadata asynchronously while preserving the session selected by each agent, the current workspace and the original poll budget. Account for preparation and thread CPU in missed polls. Covers candybar-daemon-health-ajx0.jy9."
+          "sha": "9592c244c3e61d54d4957e2f35cf752ec2a81239",
+          "author_name": "semantic-release-bot",
+          "author_email": "semantic-release-bot@martynus.net",
+          "timestamp": "2026-12-22T23:21:05Z",
+          "message": "chore(release): set `package.json` to 1.327.1\n\n## [1.327.1](https://github.com/promptctl/cc-candybar/compare/v1.327.0...v1.327.1) (2026-12-22)\n\n### Bug Fixes\n\n* **daemon:** keep polls moving while another session reads checkout metadata ([#1255](https://github.com/promptctl/cc-candybar/issues/1255)) ([dc7dd18](https://github.com/promptctl/cc-candybar/commit/dc7dd18b3826ea2122083d341c15767e9de994c5))\n"
         }
       ]
     },
