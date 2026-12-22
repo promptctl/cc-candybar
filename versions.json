@@ -2,6 +2,35 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1253",
+      "ref": "refs/pull/1253/merge",
+      "sha": "e949b7bd2683ebe0ca82972aefbbf0f8d1add567",
+      "timestamp": "2026-12-22T22:15:57.587Z",
+      "commits": [
+        {
+          "sha": "e949b7bd2683ebe0ca82972aefbbf0f8d1add567",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T22:13:57Z",
+          "message": "Merge 2ecd3a02d73bfd80f4325770f391161f73dec987 into 714fdd19ab7419b31315d5e0b833a59928e6922e\n"
+        },
+        {
+          "sha": "2ecd3a02d73bfd80f4325770f391161f73dec987",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T15:13:46-07:00",
+          "message": "docs(motion): keep edits alive on the Undo stack and identify dependent inputs\n"
+        },
+        {
+          "sha": "36ef6a1792437d51c959b0c85f5b81815760f2b9",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T15:03:59-07:00",
+          "message": "docs(motion): propose atomic edits, selective Undo and independent checkpoints\n"
+        }
+      ]
+    },
+    {
       "version": "main",
       "ref": "refs/heads/main",
       "sha": "714fdd19ab7419b31315d5e0b833a59928e6922e",
@@ -13,28 +42,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T15:10:02-07:00",
           "message": "feat(site): let Qwen investigate, edit and verify Afterglow in one turn (#1252)\n\nDefault to Qwen 3.5 9B while retaining the three smaller models. Give each turn live service observations, bounded retries and verification against the saved page. Show the tool sequence, results and usage in Candybar."
-        }
-      ]
-    },
-    {
-      "version": "pr-1253",
-      "ref": "refs/pull/1253/merge",
-      "sha": "5e342a7d4aea5740160b11d24057033126678a3e",
-      "timestamp": "2026-12-22T22:08:08.618Z",
-      "commits": [
-        {
-          "sha": "5e342a7d4aea5740160b11d24057033126678a3e",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T15:06:25-07:00",
-          "message": "Merge 36ef6a1792437d51c959b0c85f5b81815760f2b9 into e063c4c14cc53de5c70794a566c62e066e84831c\n"
-        },
-        {
-          "sha": "36ef6a1792437d51c959b0c85f5b81815760f2b9",
-          "author_name": "Brandon Fryslie",
-          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
-          "timestamp": "2026-12-22T15:03:59-07:00",
-          "message": "docs(motion): propose atomic edits, selective Undo and independent checkpoints\n"
         }
       ]
     },
