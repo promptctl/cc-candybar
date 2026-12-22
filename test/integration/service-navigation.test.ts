@@ -35,5 +35,14 @@ test("service navigation preserves locations while responses use the pathname", 
     assert.equal(service.probes, 2);
     assert.ok(service.recent().includes("GET /tickets?seat=4 → 200"));
     assert.equal(service.get("/missing?seat=4#pay").status, 404);
+    for (let i=0; i<15; i++) service.probe();
+    assert.equal(service.probes, 17);
+    assert.deepEqual(service.recent().split("\\n"), [
+      "GET /health → 200",
+      "GET /tickets?seat=4 → 200 × 2",
+      "GET /health?check=1 → 200",
+      "GET /missing?seat=4 → 404",
+      "GET /health → 200 × 15",
+    ]);
   `], { stdio: "pipe" });
 });

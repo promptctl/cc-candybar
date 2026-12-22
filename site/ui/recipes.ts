@@ -13,7 +13,7 @@ export const recipes = {
     label: "Qwen · Afterglow",
     title: "Take the on-call shift",
     question: "Doors open in an hour. Nobody can get tickets. Can you and a local coding agent get the site working?",
-    lesson: "The site runs in this tab. Candybar monitors it while you work. Choose a Qwen 3.5 model to run locally with WebGPU. The smallest model has the quickest download.",
+    lesson: "Give Qwen a task and follow each tool call in Candybar. It can investigate, edit the homepage and check its work in one turn. The site and model run in this tab.",
     moments: {},
   },
   claude: {

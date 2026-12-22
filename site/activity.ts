@@ -7,9 +7,10 @@ function qwen<S extends string>(size: S, download: string) {
   return { size, download, name: `Qwen3.5 ${size}`, id: `Qwen3.5-${size}-q4f16_1-MLC` } as const;
 }
 export const qwenModels = [
-  qwen("0.8B", "440 MB"),
-  qwen("2B", "1.1 GB"),
+  qwen("9B", "5.1 GB"),
   qwen("4B", "2.4 GB"),
+  qwen("2B", "1.1 GB"),
+  qwen("0.8B", "440 MB"),
 ] as const;
 export type QwenModel = (typeof qwenModels)[number];
 export const qwenContext = 16384;
@@ -19,7 +20,7 @@ export type LiveSource = "claude" | "qwen";
 // decides how long a tool stays visible or whether a turn is still running.
 export type Observation = { at: number } & (
   | { kind: "prompt" | "interrupt" }
-  | { kind: "result"; ids: readonly string[] }
+  | { kind: "result"; ids: readonly string[]; failed?: boolean }
   | {
       kind: "response";
       model?: string;

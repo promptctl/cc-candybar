@@ -1,5 +1,11 @@
 import { project } from "../../site/activity";
-import { turn, type Completion, type InferenceRequest } from "../../site/repair";
+import {
+  turn,
+  type Completion,
+  type Inference,
+  type InferenceRequest,
+  type Outcome,
+} from "../../site/repair";
 import type { Observation } from "../../site/activity";
 import { NOT_A_RESPONSE, NO_USAGE } from "../../src/utils/transcript-types";
 
@@ -62,20 +68,28 @@ const answer = (content: string): Completion => ({
   output: 6,
 });
 
-function fixture() {
+function fixture(...tasks: ("EDIT" | "HEALTH" | "TEST")[]) {
   const events: Observation[] = [];
   const files: string[] = [];
+  const previews: string[] = [];
   const output: string[] = [];
+  const controller = new AbortController();
   const session = {
     id: "turn-2",
-    source,
+    get source() {
+      return files.at(-1) ?? source;
+    },
+    signal: controller.signal,
+    status: () => "Server running",
     history: "You › Please look into ticket sales",
     inspect: (tool: string) => "Observed " + tool,
-    savePage(html: string) {
+    savePage(html: string): Outcome {
       files.push(html);
-      return "Saved";
+      return { state: "returned", result: "Saved" };
     },
-    preview() {},
+    preview(text: string) {
+      previews.push(text);
+    },
     output(line: string) {
       output.push(line);
     },
@@ -84,17 +98,32 @@ function fixture() {
     },
     now: () => 120,
   };
-  return { session, events, files, output };
+  function run(message: string, infer: Inference) {
+    let planning = true;
+    return turn(message, session, async (input, stream) => {
+      if (!planning) return infer(input, stream);
+      planning = false;
+      return answer(
+        [
+          "Run unit tests? " + (tasks.includes("TEST") ? "yes" : "no"),
+          "Probe /health? " + (tasks.includes("HEALTH") ? "yes" : "no"),
+          "Modify index.html? " + (tasks.includes("EDIT") ? "yes" : "no"),
+        ].join("\n"),
+      );
+    });
+  }
+  return { session, events, files, output, previews, controller, run };
 }
 
 test("questions use the tool Qwen selected, its result and the conversation, without writing a file", async () => {
-  const { session, events, files, output } = fixture();
+  const { session, events, files, output, run } = fixture("HEALTH");
   const requests: InferenceRequest[] = [];
-  const notes = await turn("How is the service?", session, async (input) => {
+  const notes = await run("How is the service?", async (input) => {
     requests.push(input);
-    return answer(requests.length === 1 ? "HEALTH" : "I changed the file.");
+    return answer(requests.length === 1 ? "HEALTH" : input.grammar ? "CHAT" : "I changed the file.");
   });
   expect(requests[0]?.user).toContain(session.history);
+  expect(requests[0]?.grammar).not.toMatch(/EDIT|CHAT/);
   expect(requests[1]?.user).toContain(session.history);
   expect(requests[1]?.user).toContain("Observed HEALTH");
   expect(notes).toContain("How is the service?");
@@ -102,20 +131,22 @@ test("questions use the tool Qwen selected, its result and the conversation, wit
   expect(files).toEqual([]);
   expect(events).toMatchObject([
     { kind: "prompt" },
+    { kind: "response", calls: [] },
     {
       kind: "response",
       usage: { input_tokens: 150, output_tokens: 6 },
-      calls: [{ id: "turn-2", name: "GET" }],
+      calls: [{ id: "turn-2-1", name: "GET" }],
     },
-    { kind: "result", ids: ["turn-2"] },
+    { kind: "result", ids: ["turn-2-1"] },
     { kind: "response", calls: [] },
+    { kind: "response", calls: [], stop: "end_turn" },
   ]);
 });
 
 test("an interrupted HTML stream never publishes a partial page", async () => {
-  const { session, events, files } = fixture();
+  const { run, events, files } = fixture("EDIT");
   await expect(
-    turn("Change the headline", session, async (request, stream) => {
+    run("Change the headline", async (request, stream) => {
       if (request.grammar) return answer("EDIT");
       stream?.("<main>unfinished");
       throw new Error("Interrupted");
@@ -125,43 +156,210 @@ test("an interrupted HTML stream never publishes a partial page", async () => {
   expect(events.some((event) => event.kind === "result")).toBe(false);
 });
 
-test("only the final model document is saved, including open-ended changes outside the original incident", async () => {
-  const { session, files } = fixture();
-  const newPage = '<!doctype html><link rel="stylesheet" href="poster.css"><body><h1>Moonrise</h1></body>';
-  await turn("Rename the show to Moonrise", session, async (request, stream) => {
-    if (request.grammar) return answer("EDIT");
-    expect(request.user).toContain(source);
-    stream?.("partial");
-    expect(files).toEqual([]);
-    return answer("```html\n" + newPage + "\n```");
+test("a targeted edit previews and saves only the selected lines, then performs fresh checks", async () => {
+  const { session, run, files, output, previews } = fixture("TEST", "HEALTH");
+  files.push("<main>\n  <h1>First</h1>\n</main>\n");
+  session.history = "Test\nPASS earlier\nGET /health\n200 earlier";
+  const actions = ["EDIT 2-2", "TEST", "HEALTH", "CHAT"];
+  await run("/edit Change the headline and check the site", async (request, stream) => {
+    if (request.grammar) return answer(actions.shift()!);
+    if (request.document) {
+      stream?.("<h1>New");
+      expect(files).toHaveLength(1);
+      return answer("<h1>New</h1>");
+    }
+    return answer("Checked.");
   });
-  expect(files).toEqual([newPage + "\n"]);
+  expect(previews).toEqual(["<main>\n  <h1>New\n</main>\n"]);
+  expect(files.at(-1)).toBe("<main>\n  <h1>New</h1>\n</main>\n");
+  expect(output).toEqual(expect.arrayContaining(["Observed TEST", "Observed HEALTH"]));
 });
 
-test("invalid output cannot escape the available tools", async () => {
-  const { session, files } = fixture();
-  await expect(turn("go", session, async () => answer("NOT_A_TOOL"))).rejects.toThrow("unknown tool");
+test("a full page returned for a header edit leaves the original intact for a retry", async () => {
+  const { run, files, events } = fixture("EDIT");
+  const header = "<!doctype html>\n<title>Afterglow</title>";
+  const original = header + '\n<link rel="stylesheet" href="poster.css">\n<body>One show</body>\n';
+  files.push(original);
+  const revised = original.replace("Afterglow", "Moonrise");
+  const replies = ["EDIT 1-2", revised, "EDIT 1-2", header.replace("Afterglow", "Moonrise"), "Renamed.", "CHAT"];
+  await run("Rename the show in the title", async ({ user }) => {
+    if (replies.length === 4) {
+      expect(files).toEqual([original]);
+      expect(user).toContain("Return only the selected lines");
+    }
+    return answer(replies.shift()!);
+  });
+  expect(files).toEqual([original, revised]);
+  expect(events.filter((event) => event.kind === "result")).toMatchObject([{ failed: true }, { failed: false }]);
+});
+
+test("a partial tool selection never becomes an edit", async () => {
+  const { run, files, events } = fixture("EDIT");
+  await expect(
+    run("Edit the heading", async () => ({ ...answer("EDIT 1-1"), truncated: true })),
+  ).rejects.toThrow("choosing an action");
+  expect(files).toEqual([]);
+  expect(events.flatMap((event) => (event.kind === "response" ? event.calls : []))).toEqual([]);
+});
+
+test("a delayed model completion cannot save or start another action after cancellation", async () => {
+  const { run, controller, files, events } = fixture("EDIT");
+  await expect(
+    run("Try to fix it", async (request) => {
+      if (request.grammar) return answer("EDIT");
+      controller.abort(new Error("Stopped"));
+      return answer("<main>This arrived too late</main>");
+    }),
+  ).rejects.toThrow("Stopped");
+  expect(files).toEqual([]);
+  expect(events.some((event) => event.kind === "result")).toBe(false);
+});
+
+test("each action sees its predecessor's result and the current file, even after a failed test", async () => {
+  const { session, files, events, run } = fixture("TEST", "EDIT");
+  const replies = [
+    "LOGS",
+    "EDIT 1-1",
+    "<main>First</main>",
+    "TEST",
+    "First try failed.",
+    "EDIT",
+    "<main>Second</main>",
+    "TEST",
+    "Fixed.",
+    "CHAT",
+  ];
+  session.inspect = (tool) =>
+    tool === "LOGS" ? "Broken" : session.source.includes("Second") ? "PASS second try" : "FAIL first try";
+  const notes = await run("Repair it", async (request) => {
+    const next = replies.shift()!;
+    if (next === "First try failed.") {
+      expect(request.user).toContain("FAIL first try");
+      expect(request.user).toContain("<main>First</main>");
+    }
+    if (next === "TEST") expect(request.grammar).not.toContain("CHAT");
+    if (next === "Fixed.") {
+      expect(request.user).toContain("- " + source);
+      expect(request.user).toContain("+ <main>Second</main>");
+      expect(request.user).toContain("PASS second try");
+      expect(request.user).not.toContain("FAIL first try");
+      expect(request.user).not.toContain("<main>First</main>");
+    }
+    return answer(next);
+  });
+  expect(notes).toContain("FAIL first try");
+  expect(replies).toEqual([]);
+  expect(files).toEqual(["<main>First</main>", "<main>Second</main>\n"]);
+  const responses = events.filter((e) => e.kind === "response");
+  const calls = responses.flatMap((e) => e.calls);
+  expect(calls.map((c) => c.name)).toEqual(["Read", "Edit", "Test", "Edit", "Test"]);
+  expect(new Set(calls.map((c) => c.id)).size).toBe(5);
+  expect(events.flatMap((e) => (e.kind === "result" ? e.ids : []))).toEqual(calls.map((c) => c.id));
+  expect(new Set(responses.map((e) => e.request)).size).toBe(responses.length);
+  expect(new Set(responses.map((e) => e.message)).size).toBe(responses.length);
+  expect(responses.filter((e) => e.stop === "end_turn")).toEqual([responses.at(-1)]);
+});
+
+test("passing checks still allow a second edit for an unmet part of the request", async () => {
+  const { run, session, files, output } = fixture("EDIT", "TEST");
+  files.push("<h1>Summer</h1>\n<a href='/old'>Buy</a>\n");
+  session.inspect = () => "PASS link opens";
+  await run("Fix the link and rename the show to Autumn", async ({ user, grammar, document }) => {
+    if (document) {
+      if (files.length === 1) return answer("<a href='/new'>Buy</a>");
+      expect(user).toContain("The name is still Summer.");
+      return answer(session.source.replace("Summer", "Autumn"));
+    }
+    if (!grammar) {
+      expect(user).toContain("PASS link opens");
+      expect(user).toContain("rename the show to Autumn");
+      return answer(user.includes("<h1>Autumn</h1>") ? "Updated both." : "The name is still Summer.");
+    }
+    if (files.length === 1) return answer("EDIT 2-2");
+    if (!grammar.includes('"CHAT"')) return answer("TEST");
+    return answer(user.includes("The name is still Summer.") ? "EDIT" : "CHAT");
+  });
+  expect(files.at(-1)).toBe("<h1>Autumn</h1>\n<a href='/new'>Buy</a>\n");
+  expect(output.filter((line) => line === "PASS link opens")).toHaveLength(2);
+});
+
+test("a stuck model leaves a visible limit and the failed attempts available for a follow-up", async () => {
+  const { run, files, output, events } = fixture("EDIT");
+  const notes = await run("Fix it", async (request) =>
+    answer(request.grammar ? "EDIT 999-999" : "Could not edit."),
+  );
+  expect(output.filter((line) => line.includes("Invalid line range"))).toHaveLength(12);
+  expect(output).toContainEqual(expect.stringContaining("limit of 12 actions"));
+  expect(notes).toContain("Invalid line range");
+  expect(events.at(-1)).toMatchObject({ stop: "end_turn" });
   expect(files).toEqual([]);
 });
+
+test("only the final model document is saved, including open-ended changes outside the original incident", async () => {
+  const { run, files, output } = fixture("EDIT");
+  const original = [
+    "<!doctype html>",
+    "<title>Afterglow</title>",
+    '<link rel="stylesheet" href="poster.css">',
+    "<body>",
+    "<h1>Afterglow</h1>",
+    "</body>",
+  ].join("\n");
+  files.push(original);
+  const newPage = original.replaceAll("Afterglow", "Moonrise");
+  await run("Rename the show to Moonrise", async (request, stream) => {
+    if (request.grammar) return answer(files.length === 1 ? "EDIT" : "CHAT");
+    if (!request.document) return answer("Renamed the show.");
+    stream?.("partial");
+    expect(files).toEqual([original]);
+    return answer("```html\n" + newPage + "\n```");
+  });
+  expect(files).toEqual([original, newPage + "\n"]);
+  expect(output).toContain(
+    [
+      "- <title>Afterglow</title>",
+      "+ <title>Moonrise</title>",
+      "- <h1>Afterglow</h1>",
+      "+ <h1>Moonrise</h1>",
+      "Saved",
+    ].join("\n"),
+  );
+});
+
+test.each(["NOT_A_TOOL", "EDIT", "EDIT 1-1", "CHAT"])(
+  "a read-only check rejects unavailable action %s",
+  async (action) => {
+    const { run, files } = fixture("TEST");
+    await expect(run("Check it", async () => answer(action))).rejects.toThrow("unknown tool");
+    expect(files).toEqual([]);
+  },
+);
 
 test.each([
   [false, "Change the link inside <main>.", "Page rejected"],
   [true, "<!doctype html><main>unfinished", "out of space"],
 ] as const)(
-  "rejected edits count inference but never report a completed write (%s)",
+  "rejected edits count inference and let Qwen act on the failure (%s)",
   async (truncated, content, failure) => {
-    const { session, events, files } = fixture();
-    session.savePage = () => { throw new Error("Page rejected"); };
-    await expect(
-      turn("Update the link", session, async (request) =>
-        request.grammar ? answer("EDIT") : { ...answer(content), truncated, output: 640 },
-      ),
-    ).rejects.toThrow(failure);
+    const { session, events, files, run } = fixture("EDIT");
+    session.savePage = () => ({ state: "failed", error: "Page rejected" });
+    const notes = await run("Update the link", async (request) => {
+      if (request.document) return { ...answer(content), truncated, output: 640 };
+      if (!request.grammar) return answer("Unable to edit.");
+      if (!request.user.includes(failure)) return answer("EDIT");
+      expect(request.user).toContain(source);
+      return answer("CHAT");
+    });
+    expect(notes).toContain(failure);
     expect(files).toEqual([]);
     expect(events).toMatchObject([
       { kind: "prompt" },
+      { kind: "response", calls: [] },
       { kind: "response", calls: [{ name: "Edit" }] },
       { kind: "response", usage: { output_tokens: 640 } },
+      { kind: "result", failed: true },
+      { kind: "response", calls: [] },
+      { kind: "response", calls: [], stop: "end_turn" },
     ]);
   },
 );

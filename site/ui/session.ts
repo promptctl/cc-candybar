@@ -4,7 +4,7 @@ import { Service, pollMs, projectActions, operate } from "../../examples/plugins
 import { parsePage } from "../../examples/plugins/service/html.mjs";
 import { qwenContext, type Observation, type QwenModel } from "../activity";
 import type { Files, Guide } from "../guide-api";
-import { incident, tools, turn, type ToolStep, type Inspection } from "../repair";
+import { incident, tools, turn, type ToolStep, type Inspection, type Outcome } from "../repair";
 import type { openConsole } from "./console";
 import type { Engine, Progress } from "./engine";
 
@@ -41,7 +41,7 @@ class Usage {
         (this.calls === 1 ? "" : "s"),
       "               " + n(this.input) + " input + " + n(this.output) + " output",
       "Each call counts its own instructions, request and any history, source or tool results it receives.",
-      "Tool selection and the reply or edit are separate calls. Totals update when Qwen reports usage, even for a rejected edit. Unreported work is excluded.",
+      "Planning, action choices, edits and the final reply count separately. Rejected edits count too. Unreported work is excluded.",
     ].join("\n");
   }
 }
@@ -93,7 +93,7 @@ export function openSession(
   let fraction: number | undefined;
   let beat = 0;
   let settled = "Idle";
-  let interrupted = false;
+  let active: AbortController | undefined;
   let call: WebMotion["trace"];
   // Capture evidence at the return, while a later manual operation cannot
   // yet change what the agent saw. A file save only confirms a write.
@@ -125,31 +125,33 @@ export function openSession(
   let latest:
     | ToolStep
     | { action: ToolStep["action"]; state: "interrupted" }
-    | { action: ToolStep["action"]; state: "failed"; error: string }
     | undefined;
+  let trail: string[] = [];
   function activity() {
     const state = progress || settled;
     if (!latest) return { label: state, body: state + " · No tools called yet." };
     const tool = tools[latest.action].call;
+    const name = tool.startsWith("Read ") ? tool : tool.split(" ")[0];
     const target = latest.action === "TEST" ? "Test index.html" : tool;
     const title = state + " · " + target;
+    const stage = state + (trail.length > 1 ? " · #" + trail.length : "");
     switch (latest.state) {
       case "pending":
-        return { label: state, body: title + " · pending" };
+        return { label: stage, body: title + " · pending" };
       case "returned":
         const reading = call && call.result !== "returned" ? " · " + call.result : "";
         return {
-          label: state + " · ✓ " + tool.split(" ")[0] + reading,
+          label: stage + " · ✓ " + name + reading,
           body: title + " · returned\n" + latest.result,
         };
       case "interrupted":
         return {
-          label: state + " · " + tool.split(" ")[0] + " interrupted",
+          label: state + " · " + name + " interrupted",
           body: title + " · interrupted before a result",
         };
       case "failed":
         return {
-          label: state + " · " + tool.split(" ")[0] + " failed",
+          label: state + " · " + name + " failed",
           body: title + " · " + latest.error,
         };
     }
@@ -196,7 +198,6 @@ export function openSession(
     if (progress === state && fraction === portion && !pulse) return;
     if (!progress && state) {
       beat = 0;
-      interrupted = false;
       settled = "Ready";
     }
     if (pulse) beat = now;
@@ -208,7 +209,7 @@ export function openSession(
   function interrupt() {
     if (latest?.state === "pending") latest = { action: latest.action, state: "interrupted" };
     if (progress) {
-      interrupted = true;
+      active?.abort(new Error("Interrupted"));
       model?.stop();
     }
   }
@@ -253,10 +254,17 @@ export function openSession(
   }
   // [LAW:single-enforcer] Only a model's proposed edit crosses this boundary.
   // Undo restores a previously saved file, which can predate this acceptance rule.
-  function savePage(html: string) {
-    const page = parsePage(html);
-    if (page.source === service.app.html) return "Qwen returned the same file. No changes.";
-    return "Saved " + commit(page.source, service.app.html);
+  function savePage(html: string): Outcome {
+    // Only validation errors are recoverable. A failed launch or render
+    // must surface to the visitor instead of inviting another write.
+    try {
+      parsePage(html);
+    } catch (error) {
+      return { state: "failed", error: diagnosticMessage(error) };
+    }
+    if (html === service.app.html)
+      return { state: "returned", result: "Qwen returned the same file. No changes." };
+    return { state: "returned", result: "Saved " + commit(html, service.app.html) };
   }
   function remember(text: string) {
     history = (history + "\n" + text).slice(-1500);
@@ -267,8 +275,8 @@ export function openSession(
         return tools.SOURCE.call + "\n" + inspect("SOURCE");
       case "/help":
         return [
-          "Type a request for Qwen. Follow up in the same session.",
-          "/edit <request>   Ask Qwen to rewrite index.html",
+          "Give Qwen a task. It can investigate, edit and check its work in one turn.",
+          "/edit <request>   Start with an edit to index.html",
           "/source           Print the saved HTML",
           "Select a Candybar reading for evidence and controls.",
           "↑ previous command · Ctrl+C interrupt",
@@ -287,25 +295,42 @@ export function openSession(
     if (message.length > 600) return write("Use at most 600 characters per message.", "error");
     if (!model) return write("Qwen is unavailable. You can still use Candybar and the site.", "error");
     if (progress) return write("Qwen is still loading. Send your request when it’s ready.", "note");
+    active = new AbortController();
     working(model.ready ? "Thinking…" : "Loading…");
     try {
-      const id = crypto.randomUUID();
+      const steps: string[] = [];
       const notes = await turn(
         message,
         {
-          source: service.app.html,
+          get source() { return service.app.html; },
+          signal: active.signal,
+          status() {
+            const s = service.snapshot();
+            return "Current Candybar readings: server " + s.state + ", /health " +
+              (s.state === "running" ? s.status : "offline") + ", tests " + s.passed + " passed, " + s.failed + " failed.";
+          },
           history,
           inspect,
           savePage,
           output(text, step) {
             if (closed) return;
+            if (step === "PLAN") return write("Plan · " + text, "note");
+            if (step === "LIMIT") {
+              settled = "Limit reached";
+              return write(text, "note");
+            }
             if (step === "CHAT") return write("Qwen › " + text);
             latest = step;
-            call = step.state === "returned" ? returned(id, step.action) : undefined;
+            call = step.state === "returned" ? returned(step.id, step.action) : undefined;
             if (step.state === "pending") {
-              working(step.action === "EDIT" ? "Editing…" : "Reading…");
-              write("◆ " + text, "tool");
+              steps.push(text);
+              trail = steps;
+              working(step.action === "EDIT" ? "Editing…" : step.action === "TEST" ? "Testing…" : "Reading…");
+              write("◆ " + steps.length + " · " + text, "tool");
             } else {
+              draft = undefined;
+              const result = step.state === "failed" ? "failed" : call?.result ?? "returned";
+              steps[steps.length - 1] += " · " + result;
               working("Thinking…");
               write(text);
             }
@@ -320,15 +345,16 @@ export function openSession(
             guide.record([event]);
           },
           now: Date.now,
-          id,
+          id: crypto.randomUUID(),
         },
         model.infer,
       );
       remember(notes);
     } catch (err) {
-      settled = interrupted ? "Interrupted" : "Failed";
+      settled = active.signal.aborted ? "Interrupted" : "Failed";
       if (latest?.state === "pending")
         latest = {
+          id: latest.id,
           action: latest.action,
           state: "failed",
           error: diagnosticMessage(err),
@@ -336,6 +362,7 @@ export function openSession(
       if (!closed) guide.record([{ kind: "interrupt", at: Date.now() }]);
       throw err;
     } finally {
+      active = undefined;
       draft = undefined;
       working("");
     }
@@ -361,10 +388,12 @@ export function openSession(
         guide.setQwenModel(next);
       }
       if (!model) throw new Error("No Qwen model selected.");
+      active = new AbortController();
       working("Loading…");
       try {
         await model.load();
       } catch (error) {
+        const interrupted = active.signal.aborted;
         settled = interrupted ? "Interrupted" : "Failed";
         if (!closed) {
           shell?.write(diagnosticMessage(error), "error");
@@ -372,6 +401,7 @@ export function openSession(
             shell?.write("Send a message to retry or choose another model.", "note");
         }
       } finally {
+        active = undefined;
         working("");
       }
     },
@@ -391,7 +421,10 @@ export function openSession(
         });
       }
       actions.set("plugins.service.usage", () => console.write(usage.explain(), "note"));
-      actions.set("plugins.service.tool", () => console.write(activity().body, "note"));
+      actions.set("plugins.service.tool", () => {
+        const calls = trail.length > 1 ? trail.map((line, i) => (i + 1) + " · " + line) : [];
+        console.write([...calls, activity().body].join("\n"), "note");
+      });
       actions.set("plugins.service.stopQwen", interrupt);
       actions.set("plugins.service.undo", () => {
         if (!canUndo()) return;
@@ -409,6 +442,7 @@ export function openSession(
     close() {
       closed = true;
       globalThis.clearInterval(timer);
+      active?.abort(new Error("Workspace closed"));
       model?.stop();
       unbind?.();
       shell?.close();
