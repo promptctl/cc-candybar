@@ -1,0 +1,261 @@
+import { click, handClock, key, land, mouse, until } from "./runner";
+import type { Device, Report, RichCommit, World } from "../../packages/motion/src/index";
+
+// app.js is the README example bundled by the external consumer.
+declare const caller: Pick<typeof import("@promptctl/rich-js"), "FlexStrip" | "RichText" | "ColorDepth"> & {
+  api: typeof import("../../packages/motion/src/index");
+  mount(root: HTMLElement, button: HTMLButtonElement): Promise<{
+    world: World<"job">; update(label: string, x: number, generation: number): void; dispose(): void;
+  }>;
+};
+
+const { api, FlexStrip, RichText, ColorDepth } = caller;
+const { signal, rich, motion, follow, material } = api;
+type Job = RichCommit<"job">;
+
+function check(condition: unknown, message: string): asserts condition {
+  if (!condition) throw Error(message);
+}
+function refuses(run: () => unknown) {
+  try { run(); } catch (error) {
+    if (error instanceof api.MotionError) return;
+    throw error;
+  }
+  throw Error("Expected MotionError");
+}
+function frame(world: World<"job">) {
+  const state = world.presentation.get();
+  if (state.state === "failed" || state.state === "stale") throw state.error;
+  if (state.state !== "current") throw Error("Missing accepted frame");
+  return state.frame;
+}
+
+async function ordinaryButton(root: HTMLElement, button: HTMLButtonElement) {
+  const actions: string[] = [];
+  button.onclick = () => actions.push(button.textContent!);
+  const job = await caller.mount(root, button);
+  await until("the installed example's first paint", () => job.world.presentation.get().state !== "pending");
+  frame(job.world);
+  await click({ x: 40, y: 46 });
+  job.update("Build 42", 96, 1);
+  button.focus();
+  await key("Enter");
+  check(actions.join(",") === "Build,Build 42", "The real control lost its pointer or keyboard action " + actions);
+  job.dispose();
+  check(!root.querySelector("canvas") && !root.hasAttribute("data-motion"), "The button did not regain its surface");
+}
+
+function reading(revision: number, activate: () => void, options: {
+  generation?: number; x?: number; size?: number; next?: boolean; selection?: string; opaqueRight?: boolean;
+} = {}): Job {
+  const { generation = 1, x = 80, size = 16, next, selection = "jobs", opaqueRight } = options;
+  const content = new RichText(next ? " 本 " : " 田 ", {
+    end: "", style: next ? "#20ff40 on #101826" : "#ff4020 on #101826",
+  });
+  const fit = FlexStrip.fit([{ key: "job" as const, content }], { maxWidth: 40, colorSystem: ColorDepth.TRUECOLOR });
+  return {
+    state: "ready", fit, selection, revision,
+    geometry: { originPx: [x, 32], cellPx: [size, 32] },
+    action: (_, row, col) => {
+      check(row === 0 && col >= 0 && col < 4, "Action was not resolved at fitted cells");
+      return opaqueRight && col >= 2 ? null : { generation, activate };
+    },
+  };
+}
+
+function setup(root: HTMLElement, device: Device) {
+  const clock = handClock(0);
+  const commits = signal<Job>({ state: "pending" });
+  const attach = () => motion(rich(root, commits, clock.clock), device, w =>
+    w.use(follow("job"), material("job", { density: 1, cuts: [0.5] })));
+  const world = attach();
+  const turn = (ms = 0) => { clock.turn(ms); return frame(world); };
+  const pixels = () => {
+    const canvas = root.querySelector("canvas")!;
+    const { data, width } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+    return (x: number, y: number, channel: number) => data[4 * (y * width + x) + channel]!;
+  };
+  return { world, clock, commits, turn, pixels, attach };
+}
+
+function inkInBoth(pixels: ReturnType<ReturnType<typeof setup>["pixels"]>, channel: number, right: number) {
+  for (const start of [96, right]) {
+    let ink = 0;
+    for (let y = 32; y < 64; y++)
+      for (let x = start; x < start + 16; x++) if (pixels(x, y, channel) > 120) ink++;
+    check(ink > 1, "A cut erased ink at " + start + ", channel " + channel);
+  }
+}
+
+function exerciseSubmissions(root: HTMLElement, device: Device, reports: Report[]) {
+  const { world, commits, turn, clock, pixels } = setup(root, device);
+  const inactive = () => {};
+  commits.set(reading(1, inactive));
+  const original = turn();
+  const gl = device.canvas.getContext("webgl2")!;
+  // Force the host to publish the next fit after the GPU command goes
+  // out but before the result can reach the visitor's canvas.
+  const submit = gl.drawElementsInstanced;
+  let interrupted = false;
+  gl.drawElementsInstanced = (...args) => {
+    submit.apply(gl, args);
+    interrupted = true;
+    commits.set(reading(3, inactive, { selection: "latest", x: 160 }));
+  };
+  try {
+    commits.set(reading(2, inactive, { selection: "interrupted", next: true }));
+    check(turn() === original && interrupted && clock.pending() === 1, "Superseded submission escaped");
+    inkInBoth(pixels(), 0, 112);
+  } finally {
+    gl.drawElementsInstanced = submit;
+  }
+  check(reports.some(r => r.kind === "skipped" && r.revision === 2), "Missed interrupted revision");
+  check(turn().revision === 3 && pixels()(90, 40, 3) === 0, "Replacement was dropped");
+  root.style.width = "0";
+  world.retry();
+  clock.turn(0);
+  check(world.presentation.get().state === "stale" && clock.pending() === 0, "Failed draw kept waking");
+  root.style.removeProperty("width");
+  world.retry();
+  check(turn().revision === 3, "Cannot recover the drawing without replaying a host commit");
+  const older = reading(4, inactive);
+  check(older.state === "ready", "Bad reentry fixture");
+  commits.set({ ...older, action() {
+    commits.set(reading(5, inactive, { next: true }));
+    return null;
+  } });
+  check(turn().revision === 5, "An old callback replaced a newer fit");
+  const proposed = reading(6, inactive);
+  check(proposed.state === "ready", "Bad rejection fixture");
+  commits.set({ ...proposed, geometry: { cellPx: [NaN, 12], originPx: [0, 0] } });
+  check(world.presentation.get().state === "failed" && !root.hasAttribute("data-motion"), "Invalid geometry hid fallback");
+  world.dispose();
+}
+
+function compareFlights(root: HTMLElement, device: Device) {
+  const second = document.body.appendChild(document.createElement("div"));
+  second.style.cssText = "position:relative;width:1024px;height:260px";
+  const bar = setup(root, device), panel = setup(second, device);
+  const inactive = () => {};
+  for (const host of [bar, panel]) {
+    host.commits.set(reading(1, inactive));
+    host.turn();
+    host.world.impulse("job", [0.72, 0.35], [0.0012, -0.0007]);
+  }
+  bar.turn(25);
+  bar.commits.set(reading(2, inactive, { next: true, generation: 2 }));
+  const changed = bar.turn(25), unchanged = panel.turn(50);
+  check(JSON.stringify(changed.pieces) === JSON.stringify(unchanged.pieces), "Changing only ink changed the trajectory");
+  const before = unchanged.pieces[1]!;
+  panel.commits.set(reading(2, inactive, { size: 24 }));
+  const after = panel.turn().pieces[1]!;
+  check(Math.abs(before.spin) > 0.1 && before.inertia < after.inertia &&
+    Math.abs(before.inertia * before.spin - after.inertia * after.spin) < 1e-11, "Lost angular momentum");
+  bar.world.dispose();
+  for (let step = 0; step < 20 && panel.clock.pending(); step++) panel.turn(60);
+  check(!panel.clock.pending() && panel.pixels()(88, 38, 3) === 255, "The surviving view did not settle");
+  panel.commits.set(reading(3, inactive, { size: 24, next: true }));
+  check(panel.clock.pending() === 1 && panel.turn().revision === 3 && !panel.clock.pending(), "Ink alone kept the solver awake");
+  panel.world.dispose();
+  second.remove();
+}
+
+async function visit() {
+  const root = document.getElementById("job")!;
+  const button = root.querySelector("button")!;
+  await ordinaryButton(root, button);
+  const reports: Report[] = [];
+  const device = await api.three(event => reports.push(event));
+  const empty = signal<Job>({ state: "pending" });
+  refuses(() => motion(rich(root, empty), device, w => w.use(follow("job"), follow("job"))));
+  refuses(() => material("job", { cuts: [0.6, 0.2], density: 1 }));
+  check(!root.querySelector("canvas"), "Failed setup leaked a canvas");
+
+  let subscriptions = 0;
+  refuses(() => motion(rich<"job">(root, {
+    get() { throw Error("Unreadable initial fit"); },
+    subscribe() { subscriptions++; return () => { subscriptions--; }; },
+  }), device, w => w.use(follow("job"))));
+  check(!subscriptions && !root.querySelector("canvas"), "Failed initial read leaked a binding");
+  exerciseSubmissions(root, device, reports);
+  compareFlights(root, device);
+  const { world, commits, turn, clock, pixels, attach } = setup(root, device);
+  refuses(attach);
+  const actions: string[] = [];
+  const act = (name: string) => () => { actions.push(name); };
+  commits.set(reading(1, act("first")));
+  check(clock.pending() === 1 && turn().pieces.length === 2 && clock.pending() === 0, "Expected one idle paint");
+  inkInBoth(pixels(), 0, 112);
+  await click({ x: 92, y: 42 });
+
+  refuses(() => world.impulse("job", [1, 0.5], [0.002, 0]));
+  check(clock.pending() === 0, "An invalid command woke the mount");
+  world.impulse("job", [0.75, 0.5], [0.0015, 0]);
+  check(clock.pending() === 1, "An impulse should wake one display frame");
+  const flight = turn(50).pieces;
+  const right = Math.round(flight[1]!.centre[0] * 1000 - 16);
+  check(right > 130 && Math.abs(flight[1]!.angle) < 0.0001, "A centred impulse missed the selected centre");
+  inkInBoth(pixels(), 0, right);
+  const at = { x: 90, y: 46 };
+  await mouse({ type: "mousePressed", ...at, button: "left", buttons: 1 });
+  commits.set(reading(2, act("next"), { generation: 2, next: true }));
+  const changed = turn();
+  check(JSON.stringify(changed.pieces) === JSON.stringify(flight), "Ink changed motion during flight");
+  inkInBoth(pixels(), 1, right);
+  check(pixels()(122, 48, 3) === 0, "There is still paint across a gap");
+  await mouse({ type: "mouseReleased", ...at, button: "left", buttons: 0 });
+  await click({ x: 122, y: 48 });
+  await click({ x: right + 8, y: 48 });
+  check(actions.join(",") === "first,next", "Gap or old press activated " + actions);
+
+  commits.set(reading(3, act("moved"), { generation: 2, size: 24, x: 22 }));
+  const resized = turn().pieces[1]!;
+  check(Math.abs(resized.velocity[0] * resized.mass - flight[1]!.velocity[0] * flight[1]!.mass) < 1e-9 &&
+    resized.mass > flight[1]!.mass && resized.centre[0] === flight[1]!.centre[0], "Refit reset linear momentum");
+  turn(25);
+  commits.set(reading(4, act("return"), { generation: 2 }));
+  check(turn(25).pieces[1]!.velocity[0] < 0, "An interrupted target lost travel");
+  commits.set(reading(5, act("new"), { selection: "replacement", opaqueRight: true }));
+  check(turn().pieces[1]!.velocity[0] === 0 && clock.pending() === 0, "Replacement inherited the retired body");
+  commits.set(reading(4, act("late")));
+  check(clock.pending() === 0 && reports.some(r => r.kind === "skipped" && r.revision === 4), "Old fit revived");
+
+  // The right display-only piece is closer and rotates over the left action.
+  world.impulse("job", [0.75, 0.18], [-0.0011, 0]);
+  const overlap = turn(50).pieces[1]!;
+  check(Math.abs(overlap.angle) > 0.5 && overlap.centre[0] < 0.11, "No rotated overlap");
+  await click({ x: Math.round(overlap.centre[0] * 1000), y: 48 });
+  check(actions.join(",") === "first,next", "Clicked through opaque material");
+  commits.set(reading(6, act("recover"), { selection: "again" }));
+  const seated = turn();
+  const extension = device.canvas.getContext("webgl2")!.getExtension("WEBGL_lose_context")!;
+  extension.loseContext();
+  await until("an idle context loss", () => world.presentation.get().state === "stale");
+  const stale = world.presentation.get();
+  check(stale.state === "stale" && stale.previous === seated, "Lost the prior observation");
+  await click(at);
+  check(actions.join(",") === "first,next", "A stale action fired");
+  extension.restoreContext();
+  await until("restoration wakes one redraw", () => clock.pending() === 1);
+  check(turn().sample > seated.sample && clock.pending() === 0, "Restoration did not repaint at rest");
+  inkInBoth(pixels(), 0, 112);
+  await click(at);
+  check(actions.at(-1) === "recover", "The restored piece did not activate");
+
+  commits.set({ state: "failed", revision: 7, error: Error("Host declined") });
+  check(!root.hasAttribute("data-motion") && world.presentation.get().state === "failed", "No native fallback");
+  commits.set(reading(8, act("remount")));
+  world.dispose();
+  world.dispose();
+  check(!clock.pending() && !root.querySelector("canvas"), "Disposal leaked work");
+  refuses(() => world.impulse("job", [0,0], [0,0]));
+  const replacement = attach();
+  device.dispose();
+  refuses(attach);
+  clock.turn(0);
+  check(frame(replacement).revision === 8, "Device close invalidated an active mount");
+  replacement.dispose();
+  return "live material";
+}
+
+land(visit());

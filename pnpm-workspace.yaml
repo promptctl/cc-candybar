@@ -1,6 +1,9 @@
 # pnpm settings — the one home for both pnpm 10 (CI, mmu) and pnpm 11+.
 # pnpm 11 no longer reads the package.json "pnpm" field. [LAW:one-source-of-truth]
 
+packages:
+  - packages/motion
+
 # Install every platform's native package so release tooling can stage them.
 supportedArchitectures:
   os: [ darwin, linux ]

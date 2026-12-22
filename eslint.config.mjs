@@ -276,6 +276,8 @@ export const moduleOwnership = {
 // [LAW:one-source-of-truth] Why an edge is refused, by what it reaches: what
 // the zone it imports holds decides it, whichever zone imports it.
 const REFUSAL = {
+  shared: "The independently installed motion package cannot load Candybar source.",
+  motion: "Physical motion belongs to the separately built browser package.",
   "window-app": "Only the browser entry loads the WebKit UI.",
   renderer: "The renderer is reached only through its start (src/renderer/main.ts).",
   start: "Renderer construction is the host's and the renderer process's: shared code loads in both and imports neither side.",
@@ -453,8 +455,8 @@ const importDirection = {
           message: `${fromZone} ${from} imports ${to.zone} ${to.name}. ${REFUSAL[to.zone]} [LAW:one-way-deps]`,
         });
       }
-      if (fromZone === "window-app" && to.kind === "package" && nodeModule.isBuiltin(source))
-        context.report({ node, message: `The WebKit page cannot import Node builtin ${source}. [LAW:one-way-deps]` });
+      if ((fromZone === "window-app" || fromZone === "motion") && to.kind === "package" && nodeModule.isBuiltin(source))
+        context.report({ node, message: `The ${fromZone === "motion" ? "motion package" : "WebKit page"} cannot import Node builtin ${source}. [LAW:one-way-deps]` });
       if (!rendering || typeOnly(node)) return;
       if (
         to.kind === "package" &&
@@ -970,7 +972,7 @@ export default [
     rules: { "no-undef": ["error", { typeof: true }] },
   },
   {
-    files: ["src/window-app/" + CODE_GLOB],
+    files: ["src/window-app/" + CODE_GLOB, "packages/motion/src/" + CODE_GLOB],
     languageOptions: {
       globals: {
         ...Object.fromEntries(Object.keys(globals.node).map(name => [name, "off"])),

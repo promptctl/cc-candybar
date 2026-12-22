@@ -1,0 +1,253 @@
+import {
+  ColliderDesc,
+  Cuboid,
+  RigidBodyDesc,
+  World as Solver,
+  type RigidBody,
+} from "@dimforge/rapier2d-compat";
+import { MotionError, type Piece, type Vec } from "./contract.js";
+import { pixelsPerMetre, type Placement } from "./layout.js";
+import type { Properties } from "./rules.js";
+
+const gravity = 9.81;
+const frequency = 19; // angular frequency in rad/s
+const damping = 2 * 0.73 * frequency;
+const dt = 1 / 120;
+const maxElapsed = 0.1;
+
+type Bounds = Pick<Placement<string>, "originPx" | "sizePx">;
+function target({ originPx: [x, y], sizePx: [w, h] }: Bounds, [a, b]: Vec) {
+  const width = (w * (b - a)) / pixelsPerMetre;
+  const height = h / pixelsPerMetre;
+  return {
+    width,
+    height,
+    x: (x + (w * (a + b)) / 2) / pixelsPerMetre,
+    y: (y + h / 2) / pixelsPerMetre,
+  };
+}
+
+class Portion {
+  private goal: ReturnType<typeof target>;
+  private readonly body: RigidBody;
+
+  constructor(
+    solver: Solver,
+    bounds: Bounds,
+    readonly interval: Vec,
+    readonly properties: Properties,
+  ) {
+    this.goal = target(bounds, interval);
+    const { x, y, width, height } = this.goal;
+    const desc = properties.follow
+      ? RigidBodyDesc.dynamic()
+          .setCanSleep(false)
+          .setLinearDamping(damping)
+          .setAngularDamping(damping)
+      : RigidBodyDesc.fixed();
+    this.body = solver.createRigidBody(desc.setTranslation(x, y));
+    solver.createCollider(
+      ColliderDesc.cuboid(width / 2, height / 2)
+        .setDensity(properties.density)
+        .setCollisionGroups(0),
+      this.body,
+    );
+    this.body.sleep();
+  }
+
+  retire(solver: Solver) {
+    solver.removeRigidBody(this.body);
+  }
+
+  fit(bounds: Bounds) {
+    const next = target(bounds, this.interval);
+    const { width, height, x, y } = this.goal;
+    if (
+      x === next.x &&
+      y === next.y &&
+      width === next.width &&
+      height === next.height
+    )
+      return;
+    const body = this.body;
+    if (width !== next.width || height !== next.height) {
+      // [LAW:one-source-of-truth] Change the actual shape. Reuse Rapier's
+      // mass properties on both sides of the redistribution, even mid-spin.
+      const mass = body.mass(),
+        inertia = body.principalInertia();
+      const velocity = body.linvel(),
+        spin = body.angvel();
+      body.collider(0).setShape(new Cuboid(next.width / 2, next.height / 2));
+      body.recomputeMassPropertiesFromColliders();
+      if (this.properties.follow) {
+        const ratio = mass / body.mass();
+        body.setLinvel({ x: velocity.x * ratio, y: velocity.y * ratio }, true);
+        body.setAngvel((spin * inertia) / body.principalInertia(), true);
+      }
+    }
+    this.goal = next;
+    if (this.properties.follow) body.wakeUp();
+    else body.setTranslation(next, false);
+  }
+
+  impulse([u, v]: Vec, [jx, jy]: Vec) {
+    const body = this.body;
+    const [left, right] = this.interval;
+    const { width, height } = this.goal;
+    const dx = width * ((u - left) / (right - left) - 0.5);
+    const dy = height * (v - 0.5);
+    const { x, y } = body.translation();
+    const c = Math.cos(body.rotation()),
+      s = Math.sin(body.rotation());
+    body.applyImpulseAtPoint(
+      { x: jx, y: jy },
+      { x: x + dx * c - dy * s, y: y + dx * s + dy * c },
+      true,
+    );
+  }
+
+  get moving() {
+    return this.properties.follow && !this.body.isSleeping();
+  }
+
+  drive() {
+    if (!this.moving) return;
+    const body = this.body;
+    const { x, y } = body.translation();
+    const k = body.mass() * frequency ** 2;
+    body.resetForces(false);
+    body.resetTorques(false);
+    // Preload the vertical spring by the weight it has to support. That
+    // puts the equilibrium (not the unloaded spring end) at the fitted point.
+    body.addForce(
+      {
+        x: k * (this.goal.x - x),
+        y: k * (this.goal.y - y) - body.mass() * gravity,
+      },
+      false,
+    );
+    body.addTorque(
+      -body.principalInertia() * frequency ** 2 * body.rotation(),
+      false,
+    );
+  }
+
+  settle() {
+    if (!this.moving) return;
+    const body = this.body;
+    const pos = body.translation(),
+      vel = body.linvel();
+    const { width, height, x, y } = this.goal;
+    const radius = Math.hypot(width, height) / 2;
+    // Bound displacement at the furthest corner, including residual rotation.
+    const displacement =
+      Math.hypot(x - pos.x, y - pos.y) + radius * Math.abs(body.rotation());
+    const speed = Math.hypot(vel.x, vel.y) + radius * Math.abs(body.angvel());
+    if ((displacement + speed / frequency) * pixelsPerMetre > 0.04) return;
+    body.setTranslation(this.goal, false);
+    body.setRotation(0, false);
+    body.sleep();
+  }
+
+  sample<K>(key: K): Piece<K> {
+    const body = this.body;
+    const pos = body.translation(),
+      vel = body.linvel();
+    return {
+      key,
+      interval: [...this.interval],
+      centre: [pos.x, pos.y],
+      angle: body.rotation(),
+      size: [this.goal.width, this.goal.height],
+      velocity: [vel.x, vel.y],
+      spin: body.angvel(),
+      mass: body.mass(),
+      inertia: body.principalInertia(),
+    };
+  }
+}
+
+export class Dynamics<K> {
+  private readonly solver = new Solver({ x: 0, y: gravity });
+  private bodies: Portion[] = [];
+  private key: K | null = null;
+  private lastMs = 0;
+  private remainder = 0;
+  private ticks = 0;
+  private omitted = 0;
+
+  constructor() {
+    this.solver.timestep = dt;
+  }
+
+  get moving() {
+    return this.bodies.some((body) => body.moving);
+  }
+
+  advance(nowMs: number) {
+    const elapsed = (nowMs - this.lastMs) / 1000;
+    this.lastMs = nowMs;
+    if (!this.moving) return;
+    const admitted = Math.min(elapsed, maxElapsed);
+    this.omitted += elapsed - admitted;
+    this.remainder += admitted;
+    while (this.remainder + 1e-12 >= dt) {
+      for (const body of this.bodies) body.drive();
+      this.solver.step();
+      for (const body of this.bodies) body.settle();
+      this.remainder -= dt;
+      this.ticks++;
+      if (!this.moving) {
+        this.remainder = 0;
+        break;
+      }
+    }
+  }
+
+  install(bounds: Placement<K> | null, properties: (key: K) => Properties) {
+    for (const body of this.bodies) body.retire(this.solver);
+    this.bodies = [];
+    this.remainder = 0;
+    this.key = bounds?.key ?? null;
+    if (!bounds) return;
+    const spec = properties(bounds.key);
+    let left = 0;
+    for (const right of [...spec.cuts, 1]) {
+      this.bodies.push(new Portion(this.solver, bounds, [left, right], spec));
+      left = right;
+    }
+  }
+
+  refit(bounds: Bounds) {
+    for (const body of this.bodies) body.fit(bounds);
+  }
+
+  kick(at: Vec, impulse: Vec, nowMs: number) {
+    const body = this.bodies.find(
+      ({ interval: [a, b] }) => a <= at[0] && at[0] < b,
+    );
+    if (
+      !body?.properties.follow ||
+      !(at[1] >= 0 && at[1] < 1) ||
+      !impulse.every(Number.isFinite)
+    )
+      throw new MotionError(
+        "Expected a point on a moving control and a finite impulse",
+      );
+    this.advance(nowMs);
+    body.impulse(at, impulse);
+  }
+
+  sample() {
+    const key = this.key;
+    return {
+      pieces: key === null ? [] : this.bodies.map((body) => body.sample(key)),
+      simulatedSeconds: this.ticks * dt,
+      omittedSeconds: this.omitted,
+    };
+  }
+
+  dispose() {
+    this.solver.free();
+  }
+}

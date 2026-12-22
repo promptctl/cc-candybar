@@ -11,10 +11,12 @@ import { isBuiltin } from "node:module";
 // share lives in scripts/lib/, which imports only the app and itself, so it
 // never loads a tool's entry. The tests may import the tools they test.
 // Jest's packages are the test zone's too (packageZoneOf).
+const MOTION_ROOT = "packages/motion/src/";
 const PANEL_ROOT = "src/window-app/";
 const SITE_UI = "site/ui/";
 const BAR_WEB_ROOT = "scripts/bar-web/";
 const ZONE_ROWS = {
+  [MOTION_ROOT]: "motion",
   "src/renderer/": "renderer",
   "src/renderer/main.ts": "start",
   "src/renderer-interface/": "shared",
@@ -95,8 +97,9 @@ const NODE_APP = [
   "renderer-process",
   "parse-worker",
 ];
-const APP = [...NODE_APP, "window-app"];
+const APP = [...NODE_APP, "window-app", "motion"];
 export const ZONE_IMPORTS = {
+  motion: ["motion"],
   "window-app": ["window-app", "shared", "start"],
   renderer: rendererDependencies,
   start: rendererDependencies,
@@ -129,6 +132,7 @@ const JS_EXTENSION = new RegExp(`\\.(?:${JS_EXTENSIONS.join("|")})$`);
 export const isJavaScript = (file) => JS_EXTENSION.test(file);
 const WEB_DECLARATION = new RegExp(`\\.d\\.(?:${DECLARATION_EXTENSIONS.join("|")})$`);
 export const BROWSER_FILES = [
+  MOTION_ROOT + CODE_GLOB,
   PANEL_ROOT + CODE_GLOB,
   SITE_UI + CODE_GLOB,
   BAR_WEB_ROOT + JS_GLOB,
@@ -170,7 +174,7 @@ export const coverageOf = (file) =>
   table.find(({row}) => row.endsWith("/") ? file.startsWith(row) : file === row);
 
 export function environmentOf(file, zone) {
-  if (file.startsWith(SITE_UI) || file.startsWith(PANEL_ROOT) || file.startsWith("test/browser/") ||
+  if (zone === "motion" || file.startsWith(SITE_UI) || file.startsWith(PANEL_ROOT) || file.startsWith("test/browser/") ||
       (file.startsWith(BAR_WEB_ROOT) && (isJavaScript(file) || WEB_DECLARATION.test(file))))
     return "browser";
   return zone === "test" ? "jest" : "node";
