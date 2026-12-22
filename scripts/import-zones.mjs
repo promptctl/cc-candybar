@@ -15,8 +15,12 @@ const MOTION_ROOT = "packages/motion/src/";
 const PANEL_ROOT = "src/window-app/";
 const SITE_UI = "site/ui/";
 const BAR_WEB_ROOT = "scripts/bar-web/";
+// The cc-candybar Claude Code plugin's hooks module runs inside Claude Code,
+// with no Node and no DOM (claude-mod).
+const CLAUDE_MOD_ROOT = "plugin/hooks/";
 const ZONE_ROWS = {
   [MOTION_ROOT]: "motion",
+  [CLAUDE_MOD_ROOT]: "claude-mod",
   [`${MOTION_ROOT}scheduler.ts`]: "display-clock",
   "src/renderer/": "renderer",
   "src/renderer/main.ts": "start",
@@ -99,17 +103,20 @@ const NODE_APP = [
   "parse-worker",
 ];
 const CANDYBAR = [...NODE_APP, "window-app"];
-const APP = [...CANDYBAR, "motion", "display-clock"];
+const APP = [...CANDYBAR, "motion", "display-clock", "claude-mod"];
 export const ZONE_IMPORTS = {
   // The clock is a standalone leaf usable in both hosts. Neither may
   // reach through it to the other application or renderer.
   "display-clock": [],
+  // The hooks module imports its own files and nothing else; the host parses
+  // its observations into the type it sends.
+  "claude-mod": ["claude-mod"],
   motion: ["motion", "display-clock"],
   "window-app": ["window-app", "shared", "start"],
   renderer: rendererDependencies,
   start: rendererDependencies,
   shared: ["shared", "display-clock"],
-  rest: ["rest", "start", "shared"],
+  rest: ["rest", "start", "shared", "claude-mod"],
   "renderer-process": rendererDependencies,
   "parse-worker": ["shared"],
   root: NODE_APP,
@@ -150,6 +157,7 @@ export const BROWSER_FILES = [
 // import worker paths before Jest globals exist. None is an importable tool.
 const jestConfig = "Jest reads this bootstrap before installing its worker globals.";
 const lintConfig = "ESLint loads its own flat configuration to construct the rules.";
+const claudeTyped = "Hooks wiring typed against the declarations Claude Code generates, which are not ours to commit; `claude plugin validate plugin` checks it.";
 const exemptions = {
   "jest.config.js": jestConfig,
   "jest.worker.config.js": jestConfig,
@@ -165,6 +173,8 @@ const exemptions = {
   "docs/design/probes/": "Standalone design experiments, outside the application's dependency graph.",
   "vendor/cc-extra/": "Vendored upstream package maintained by scripts/vendor-cc-extra.mjs.",
   "bin/cc-candybar": "POSIX launcher for the installed command and the package installer.",
+  [`${CLAUDE_MOD_ROOT}register.tsx`]: claudeTyped,
+  [`${CLAUDE_MOD_ROOT}focus.tsx`]: claudeTyped,
 };
 
 const ownershipRows = Object.entries(ZONE_ROWS).map(([row, zone]) => ({ row, zone }));
@@ -181,6 +191,7 @@ export const coverageOf = (file) =>
   table.find(({row}) => row.endsWith("/") ? file.startsWith(row) : file === row);
 
 export function environmentOf(file, zone) {
+  if (zone === "claude-mod") return "claude-mod";
   if (isBrowserApp(file) || file.startsWith(SITE_UI) || file.startsWith("test/browser/") ||
       (file.startsWith(BAR_WEB_ROOT) && (isJavaScript(file) || WEB_DECLARATION.test(file))))
     return "browser";

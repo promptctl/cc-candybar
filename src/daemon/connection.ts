@@ -27,7 +27,21 @@ import {
   makeFrameReader,
   type Inbound,
 } from "./foundations/protocol";
-import { replyOf, STAY_UP, type HandledRequest, type Reply } from "./reply.js";
+import {
+  httpReplyOf,
+  replyOf,
+  STAY_UP,
+  type HandledRequest,
+  type Reply,
+} from "./reply.js";
+import {
+  makeHttpRequestReader,
+  startsHttp,
+  type HttpRequest,
+} from "./foundations/http-request.js";
+import { parseObservation } from "./claude-observation.js";
+import { OBSERVATION_PATH } from "../../plugin/hooks/observation.js";
+import type { Response } from "./foundations/protocol";
 import { type Lane } from "../config/lanes.js";
 import type { PointerOwner } from "./frame-feed.js";
 import { newestWins } from "../utils/newest-wins.js";
@@ -40,7 +54,14 @@ import {
 // What a connection reads of its daemon.
 export type ConnectionDaemon = Pick<
   ServedDaemon,
-  "stats" | "clock" | "handle" | "enroll" | "subscribe" | "exit" | "log"
+  | "stats"
+  | "clock"
+  | "handle"
+  | "enroll"
+  | "subscribe"
+  | "exit"
+  | "log"
+  | "observeClaude"
 >;
 
 // What an answer owes its sender once its fate is known: the exit it carries,
@@ -383,6 +404,10 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
   const accepted = { ...daemon.stats.accept(), lost: lost.signal };
   daemon.stats.inFlight++;
   let phase: Phase = { kind: "awaiting" };
+  // [LAW:one-source-of-truth] How this connection's answers are written: as
+  // frames, unless its first byte opened an HTTP request (startsHttp). A
+  // connection that never writes is answered as a frame client.
+  let answerOf: (resp: Response) => Reply = replyOf;
 
   // Per-request timeout protects the daemon from a single slow request
   // (e.g. a hung git call) blocking subsequent connections. It abandons the
@@ -412,7 +437,7 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
       daemon.clock.defer("request backstop", () =>
         on({
           kind: "deadline",
-          answer: replyOf(timeoutResponse(accepted.id)),
+          answer: answerOf(timeoutResponse(accepted.id)),
         }),
       ),
   );
@@ -568,7 +593,7 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
     daemon.log("warn", `frame parse failed: ${err.message}`);
     on({
       kind: "unparsed",
-      answer: replyOf({
+      answer: answerOf({
         ok: false,
         error: err.message,
         code: "BAD_REQUEST",
@@ -671,7 +696,68 @@ export function handleConnection(daemon: ConnectionDaemon, sock: Duplex): void {
     on({ kind: "attached", release, told: null });
   }
 
-  sock.on("data", makeFrameReader(receivedFrame, unparsed));
+  // A Claude Code instance's observation, over HTTP: answered at once, or,
+  // for a claim on focus, standing until the registry ends it or its
+  // instance's side closes, which is the claim's release.
+  function receivedHttp(request: HttpRequest): void {
+    on({ kind: "read", opens: { kind: "answering" } });
+    const refuse = (error: string): void => {
+      daemon.log("warn", `claude observation refused: ${error}`);
+      on({
+        kind: "replied",
+        answer: httpReplyOf({
+          ok: false,
+          error,
+          code: "BAD_REQUEST",
+          daemonV: PROTOCOL_VERSION,
+        }),
+      });
+    };
+    if (request.method !== "POST" || request.target !== OBSERVATION_PATH)
+      return refuse(`nothing answers ${request.method} ${request.target}`);
+    const parsed = parseObservation(request.body);
+    if (!parsed.ok) return refuse(parsed.problem);
+    if (parsed.unread.length > 0)
+      daemon.log(
+        "info",
+        `claude observation pid=${parsed.observation.pid} carried fields this build lacks: ${parsed.unread.join(",")}`,
+      );
+    let taking: ReturnType<ConnectionDaemon["observeClaude"]>;
+    try {
+      taking = daemon.observeClaude(parsed.observation, accepted.id, {
+        end: (observed) =>
+          on({ kind: "refused", answer: httpReplyOf({ ok: true, observed }) }),
+      });
+    } catch (err) {
+      // [LAW:no-silent-failure] Answered as a frame request's throw is.
+      daemon.log("error", `claude observation threw: ${inspect(err)}`);
+      return on({ kind: "failed", answer: httpReplyOf(renderFailed(err)) });
+    }
+    switch (taking.kind) {
+      case "held":
+        return on({ kind: "attached", release: taking.release, told: null });
+      case "answered":
+        return on({
+          kind: "replied",
+          answer: httpReplyOf({ ok: true, observed: taking.observed }),
+        });
+      case "refused":
+        return on({ kind: "replied", answer: httpReplyOf(taking.refusal) });
+    }
+  }
+
+  // [LAW:single-enforcer] The connection's reader, chosen once by its first
+  // byte: every accepted stream passes here, counted and under the backstop
+  // whichever protocol it speaks.
+  let read = (chunk: Buffer): void => {
+    if (chunk.length === 0) return;
+    if (startsHttp(chunk[0]!)) {
+      answerOf = httpReplyOf;
+      read = makeHttpRequestReader(receivedHttp, unparsed);
+    } else read = makeFrameReader(receivedFrame, unparsed);
+    read(chunk);
+  };
+  sock.on("data", (chunk: Buffer) => read(chunk));
   // A closed pipe is the client hanging up, which ends a connection and is no
   // fault of the socket: a statusline reply it hung up on is recorded as its
   // request's delivery, a stream it left ends as any stream ends, and any

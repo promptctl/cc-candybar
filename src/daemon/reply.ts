@@ -11,6 +11,7 @@ import { placementSeedOf } from "../config/layout-ops.js";
 import type { DaemonParts } from "./daemon-parts.js";
 import { cacheTallyFacts } from "./readings.js";
 import { failedWith, framedResponse } from "./foundations/render-answers.js";
+import { encodeHttpResponse } from "./foundations/http-request.js";
 import {
   answerStatusline,
   NOTHING_TO_SETTLE,
@@ -200,6 +201,17 @@ export function replyOf(
   const { sent, frame, unsent } = framedResponse(resp);
   return { resp: sent, frame, unsent, afterFlush, settled };
 }
+
+// [LAW:single-enforcer] The one way a reply to an HTTP request is made: the
+// response as an HTTP answer (foundations/http-request.ts), which ends the
+// connection as a framed reply does.
+export const httpReplyOf = (resp: Response): Reply => ({
+  resp,
+  frame: encodeHttpResponse(resp),
+  unsent: null,
+  afterFlush: STAY_UP,
+  settled: NOTHING_TO_SETTLE,
+});
 
 const stay = (resp: Response): Reply => replyOf(resp);
 

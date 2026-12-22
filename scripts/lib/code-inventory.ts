@@ -10,7 +10,7 @@ export interface OwnedSource {
   readonly path: string;
   readonly row: string;
   readonly zone: string;
-  readonly environment: "node" | "jest" | "browser";
+  readonly environment: "node" | "jest" | "browser" | "claude-mod";
 }
 
 // A direct interpreter, or the program in a plain env invocation, is known.

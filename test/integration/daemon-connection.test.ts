@@ -48,6 +48,11 @@ import { renderFailed } from "../../src/daemon/foundations/render-answers";
 import { RuntimeStats } from "../../src/daemon/stats";
 import { memoryConnection } from "../helpers/memory-connection";
 import { openedOn, type Opened } from "../helpers/opened-connection";
+import type { ClaimHolder } from "../../src/daemon/claude-instances";
+import {
+  OBSERVATION_PATH,
+  type Observation,
+} from "../../plugin/hooks/observation";
 
 jest.setTimeout(30_000);
 
@@ -153,6 +158,9 @@ describe("a connection over a stream", () => {
     handle: async () => replyWith(),
     enroll: () => {
       throw new Error("unexpected physical enrollment");
+    },
+    observeClaude: () => {
+      throw new Error("unexpected Claude observation");
     },
     subscribe: (_sessionId, subscriber) => {
       subscriptions.push(subscriber);
@@ -1272,6 +1280,134 @@ describe("a connection over a stream", () => {
         "a",
         "d",
       ]);
+    });
+  });
+
+  // [LAW:behavior-not-structure] The cc-candybar plugin's hooks module speaks
+  // HTTP on the same socket, since it reaches a unix socket through
+  // `$.http.fetch` alone.
+  describe("a Claude Code instance's observation over HTTP", () => {
+    const OBSERVATION: Observation = {
+      pid: 4242,
+      copy: "a-copy",
+      seq: 3,
+      said: { kind: "present", focus: "focused", conversation: "c-1" },
+    };
+    const post = (body: string, target = OBSERVATION_PATH): string =>
+      `POST ${target} HTTP/1.1\r\nHost: cc-candybar\r\n` +
+      `Content-Type: application/json\r\nContent-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`;
+
+    // The client's end, read as the raw bytes it was sent.
+    const openHttp = (daemon: ConnectionDaemon) => {
+      const { daemonEnd, client } = memoryConnection();
+      handleConnection(daemon, daemonEnd);
+      let text = "";
+      let over = false;
+      client.on("data", (chunk: Buffer) => (text += chunk.toString("utf8")));
+      client.on("end", () => (over = true));
+      return { client, text: () => text, ended: () => over };
+    };
+
+    test("a report is taken and answered at once, and the connection ends", async () => {
+      const taken: [Observation, number][] = [];
+      const daemon = standIn({
+        observeClaude: (observation, order) => {
+          taken.push([observation, order]);
+          return { kind: "answered", observed: "taken" };
+        },
+      });
+      const { client, text, ended } = openHttp(daemon);
+      // Written in two pieces: a request is read once it has all arrived.
+      const request = post(JSON.stringify(OBSERVATION));
+      client.write(request.slice(0, 20));
+      await settled();
+      expect(taken).toEqual([]);
+      client.write(request.slice(20));
+      await settled();
+      expect(taken).toEqual([[OBSERVATION, expect.any(Number)]]);
+      expect(text()).toMatch(/^HTTP\/1\.1 200 OK\r\n/);
+      expect(text()).toContain("Connection: close");
+      expect(text().split("\r\n\r\n")[1]).toBe(
+        JSON.stringify({ ok: true, observed: "taken" }),
+      );
+      expect(ended()).toBe(true);
+      expect(daemon.stats.inFlight).toBe(0);
+    });
+
+    test("a claim stands past the backstop until the registry ends it", async () => {
+      let holder: ClaimHolder | undefined;
+      const release = jest.fn();
+      const daemon = standIn({
+        observeClaude: (_observation, _order, h) => {
+          holder = h;
+          return { kind: "held", release };
+        },
+      });
+      const { client, text, ended } = openHttp(daemon);
+      client.write(post(JSON.stringify(OBSERVATION)));
+      await settled();
+      jest.advanceTimersByTime(REQUEST_TIMEOUT_MS * 3);
+      await settled();
+      expect(text()).toBe("");
+      expect(daemon.stats.requestsTimedOut).toBe(0);
+
+      holder!.end("superseded");
+      await settled();
+      expect(text().split("\r\n\r\n")[1]).toBe(
+        JSON.stringify({ ok: true, observed: "superseded" }),
+      );
+      expect(ended()).toBe(true);
+    });
+
+    test("a claim whose instance's side closes is released", async () => {
+      const release = jest.fn();
+      const daemon = standIn({
+        observeClaude: () => ({ kind: "held", release }),
+      });
+      const { client } = openHttp(daemon);
+      client.write(post(JSON.stringify(OBSERVATION)));
+      await settled();
+      expect(release).not.toHaveBeenCalled();
+      client.destroy();
+      await settled();
+      expect(release).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([
+      ["a path nothing answers", post("{}", "/elsewhere"), "nothing answers"],
+      ["a body that is not an observation", post('{"pid":1}'), "copy"],
+      [
+        "a chunked body",
+        `POST ${OBSERVATION_PATH} HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n`,
+        "Content-Length",
+      ],
+    ])("%s is refused as a bad request", async (_name, request, says) => {
+      const daemon = standIn();
+      const { client, text, ended } = openHttp(daemon);
+      client.write(request);
+      await settled();
+      expect(text()).toMatch(/^HTTP\/1\.1 400 Bad Request\r\n/);
+      expect(JSON.parse(text().split("\r\n\r\n")[1]!)).toMatchObject({
+        ok: false,
+        code: "BAD_REQUEST",
+        error: expect.stringContaining(says),
+      });
+      expect(ended()).toBe(true);
+    });
+
+    test("an unfinished request is answered by the backstop, over HTTP", async () => {
+      const daemon = standIn();
+      const { client, text, ended } = openHttp(daemon);
+      client.write(`POST ${OBSERVATION_PATH} HTTP/1.1\r\nContent-Len`);
+      await settled();
+      jest.advanceTimersByTime(REQUEST_TIMEOUT_MS);
+      await settled();
+      expect(text()).toMatch(/^HTTP\/1\.1 503 Service Unavailable\r\n/);
+      expect(JSON.parse(text().split("\r\n\r\n")[1]!)).toMatchObject({
+        code: "TIMEOUT",
+      });
+      expect(ended()).toBe(true);
+      expect(daemon.stats.requestsTimedOut).toBe(1);
     });
   });
 });

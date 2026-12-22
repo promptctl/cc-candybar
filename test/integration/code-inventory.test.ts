@@ -7,6 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { REPO } from "../../scripts/lib/repo.cjs";
+import { TYPE_CONFIGS } from "../../scripts/lib/type-coverage";
 
 test("inventory checks the working tree and normal lint names an unowned source", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "candy-inventory-"));
@@ -167,9 +168,7 @@ test("normal lint requires a named exemption for a source with all its code disa
       "eslint.tools.config.mjs",
       "eslint.tests.config.mjs",
       "scripts/import-zones.mjs",
-      "tsconfig.json",
-      "tsconfig.browser.json",
-      "test/tsconfig.json",
+      ...Object.values(TYPE_CONFIGS),
     ])
       write(file, fs.readFileSync(path.join(REPO, file), "utf8"));
     fs.symlinkSync(
@@ -188,6 +187,7 @@ test("normal lint requires a named exemption for a source with all its code disa
       "test/fixture.cjs",
       "/* eslint-disable no-undef */\nwindow.check();\n",
     );
+    write("plugin/hooks/observed.ts", "export const observed = 1;\n");
     write(
       "scripts/line.mjs",
       "// eslint-disable-next-line no-undef\nexpect(1);\n",

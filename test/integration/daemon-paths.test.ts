@@ -58,10 +58,14 @@ describe("a daemon aimed by its paths value", () => {
     CC_CANDYBAR_SOCKET: path.join(root, "aimed", "sockets", "socket"),
   });
 
+  // A daemon aimed at its own socket places no link under a session's HOME:
+  // the link is the live daemon's, and the plugin of a session aimed here
+  // names this socket itself.
   test("every path of the value is under the directories its environment names", () => {
-    const aimed = daemonPaths(hostOf(aimedEnv()));
+    const { linkedSocket, ...paths } = daemonPaths(hostOf(aimedEnv()));
+    expect(linkedSocket).toBeNull();
     expect(
-      Object.values(aimed).filter(
+      Object.values(paths).filter(
         (p) => !p.startsWith(path.join(root, "aimed")),
       ),
     ).toEqual([]);
@@ -102,8 +106,11 @@ describe("a daemon aimed by its paths value", () => {
   test("what its adapters write lands under the value, and the environment's directories stay empty", async () => {
     const aimed = daemonPaths(hostOf(aimedEnv()));
     // The fixture is sound: the ambient layout is the one the directories were made for.
+    const { linkedSocket: _, ...ambientPaths } = daemonPaths(
+      hostOf(ambientEnv()),
+    );
     expect(
-      Object.values(daemonPaths(hostOf(ambientEnv()))).filter(
+      Object.values(ambientPaths).filter(
         (p) => !p.startsWith(path.join(root, "ambient")),
       ),
     ).toEqual([]);

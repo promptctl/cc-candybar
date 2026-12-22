@@ -98,6 +98,16 @@ The window changes only when someone types /autocompact in the session. It is re
 
 The pane comes from the tmux variables of the session's reported environment, read once by the host. The daemon's own TMUX and TMUX_PANE are never read. A slash click types into that pane, so every bundled slash control is gated on the session being in tmux.
 
+## Claude Code's own focus and conversation
+
+The cc-candybar Claude Code plugin reports, from inside each Claude Code process, whether its window has focus and which conversation it shows, so an idle session is followed without waiting for a statusline tick. Its hooks module has no Node: the only way it reaches a unix socket is an HTTP fetch, so the daemon's socket also reads one HTTP request per connection, told from a frame by the first byte (a frame's length header can never start with a capital letter).
+
+- Claude Code aborts every plugin fetch at 30 s, so presence cannot stand on one held request per session without a renewal per session. Only a stale "focused" does harm, so only the focused instance holds a request, renewed before the abort, and its close (exit, kill, a module reload, the daemon's own death) withdraws it. Every other instance sends on change, and one the host has not heard reads unknown, which nothing treats as focused.
+- Claude Code says a window is focused where the terminal reports nothing, so a `true` means something only after the instance has once seen `false`; until then, and while the band the observer draws in is collapsed or yielded to a survey, focus is unknown.
+- After `/clear` the next statusline read can still name the conversation that just ended, so the plugin refuses that id until it has read another.
+- The plugin cannot learn its UID, which names the default socket, so a link under each session's HOME points at it. Only a daemon serving the default socket writes it: a test or development daemon on an override would otherwise take the live daemon's link.
+- An organization's mod can pass Claude Code's own session-start event on past other plugins, so the conversation comes from the statusline read, never from that event.
+
 ## Authoring a data-backed segment
 
 docs/segment-authoring.md walks through it, and its snippets run in CI. A built-in segment is authored the same way against the bundled default. The one difference is the data source: a provider fills it into the payload, and input variables read it.

@@ -13,6 +13,13 @@ import type { DurableContext } from "../renderer-interface/request-context.js";
 import { Runs } from "./runs.js";
 import { openAgentWindow } from "./agent-window.js";
 import { locations, type DaemonPaths } from "./paths";
+import {
+  ClaudeInstances,
+  type ClaimHolder,
+  type Taking,
+} from "./claude-instances.js";
+import { NO_SOCKET_LINK, socketLink } from "./claude-socket-link.js";
+import type { Observation } from "../../plugin/hooks/observation.js";
 import type { Host } from "../host";
 import type { RepositoryReads } from "./cache/git-service.js";
 import { DaemonLog } from "./log";
@@ -302,6 +309,7 @@ export interface DaemonInputs extends DaemonAdapters {
   readonly paths: Pick<
     DaemonPaths,
     | "socket"
+    | "linkedSocket"
     | "state"
     | "pollMisses"
     | "watchProbe"
@@ -370,6 +378,12 @@ export interface ServedDaemon extends DaemonResources {
   ) => Promise<Reply>;
   readonly subscribe: FrameFeeds<CheckedRenderRequest>["subscribe"];
   readonly enroll: DeclaredSurfaces["enroll"];
+  // A Claude Code instance's observation, sent by the connection `holder`.
+  readonly observeClaude: (
+    observation: Observation,
+    order: RequestId,
+    holder: ClaimHolder,
+  ) => Taking;
   // The site resets a simulated file that its watches cannot hear.
   readonly rediscover: () => void;
   readonly written: (file: string) => void;
@@ -737,6 +751,7 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
   const linkSigner = linkSignerOver(inputs.linkKey);
   const publishFrame = publishingFrames(linkSigner);
   const sessionBook = new SessionBook(inputs.sessionBook(log), storeStanding);
+  const claudeInstances = new ClaudeInstances(log);
   // [LAW:one-source-of-truth] One set of session files for every renderer:
   // a renderer that starts, or takes a session over, is handed what the
   // last one left.
@@ -2026,6 +2041,11 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
     sourceDigest: bundle.digest,
     sessionBook,
     continuity: new SessionContinuity(inputs.claudeProcessStart),
+    claudeInstances,
+    claudeSocketLink:
+      paths.linkedSocket === null
+        ? NO_SOCKET_LINK
+        : socketLink(paths.linkedSocket, log),
     // [LAW:locality-or-seam] The source's files are the session's own,
     // whichever renderer served it, and whether the target is new is the
     // host's hold, whichever renderer it is routed to.
@@ -2247,6 +2267,14 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
           );
           return () => {};
         },
+      ),
+    observeClaude: (observation, order, holder) =>
+      admit(
+        () => claudeInstances.take(observation, order, holder),
+        () => ({
+          kind: "refused",
+          refusal: failedWith(new DaemonClosing("observe").message),
+        }),
       ),
     enroll: (hello, stream) =>
       admit(

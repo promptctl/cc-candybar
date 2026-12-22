@@ -1,11 +1,16 @@
 {
   "name": "cc-candybar",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "CCCandybar statusline setup wizard",
   "author": {
     "name": "promptctl"
   },
   "repository": "https://github.com/promptctl/cc-candybar",
   "license": "MIT",
-  "keywords": ["powerline", "statusline", "claude-code", "setup"]
+  "keywords": [
+    "powerline",
+    "statusline",
+    "claude-code",
+    "setup"
+  ]
 }
