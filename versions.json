@@ -2,6 +2,21 @@
   "schema": 2,
   "versions": [
     {
+      "version": "main",
+      "ref": "refs/heads/main",
+      "sha": "dc7dd18b3826ea2122083d341c15767e9de994c5",
+      "timestamp": "2026-12-22T23:17:05.974Z",
+      "commits": [
+        {
+          "sha": "dc7dd18b3826ea2122083d341c15767e9de994c5",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-22T16:14:51-07:00",
+          "message": "fix(daemon): keep polls moving while another session reads checkout metadata (#1255)\n\nResolve workspace and Git metadata asynchronously while preserving the session selected by each agent, the current workspace and the original poll budget. Account for preparation and thread CPU in missed polls. Covers candybar-daemon-health-ajx0.jy9."
+        }
+      ]
+    },
+    {
       "version": "pr-1256",
       "ref": "refs/pull/1256/merge",
       "sha": "96f9e1f82a83ee391f806af89983e809ab4247c3",
@@ -34,21 +49,6 @@
           "author_email": "530235+brandon-fryslie@users.noreply.github.com",
           "timestamp": "2026-12-22T16:05:51-07:00",
           "message": "feat(motion): preserve material and grip identity through reconstruction\n"
-        }
-      ]
-    },
-    {
-      "version": "main",
-      "ref": "refs/heads/main",
-      "sha": "4119a40ab9faa47be467526026d29f444858d6ea",
-      "timestamp": "2026-12-22T23:08:26.828Z",
-      "commits": [
-        {
-          "sha": "4119a40ab9faa47be467526026d29f444858d6ea",
-          "author_name": "semantic-release-bot",
-          "author_email": "semantic-release-bot@martynus.net",
-          "timestamp": "2026-12-22T23:05:53Z",
-          "message": "chore(release): set `package.json` to 1.327.0\n\n## [1.327.0](https://github.com/promptctl/cc-candybar/compare/v1.326.0...v1.327.0) (2026-12-22)\n\n### Features\n\n* **motion:** undo a collision without losing later inputs ([#1254](https://github.com/promptctl/cc-candybar/issues/1254)) ([82fff60](https://github.com/promptctl/cc-candybar/commit/82fff607ba5e0a67226120e0216a097b39bc9b45))\n"
         }
       ]
     },
