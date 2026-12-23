@@ -1,3 +1,9 @@
+## [1.337.1](https://github.com/promptctl/cc-candybar/compare/v1.337.0...v1.337.1) (2026-12-23)
+
+### Bug Fixes
+
+* **window:** end a panel's height whichever renderer's attachment ends ([#1274](https://github.com/promptctl/cc-candybar/issues/1274)) ([8b37a0c](https://github.com/promptctl/cc-candybar/commit/8b37a0cf0386653931bc37bc08f27e1be399794b))
+
 ## [1.337.0](https://github.com/promptctl/cc-candybar/compare/v1.336.0...v1.337.0) (2026-12-23)
 
 ### Features
