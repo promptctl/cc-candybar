@@ -250,12 +250,15 @@ const line = (value: object) => JSON.stringify(value) + "\n";
       // Asked again to show nothing, a window that shows nothing says so.
       f.channel.panels([]);
       expect(f.cleared()).toBe(2);
+      // A helper that ends with an attachment open leaves no window.
+      f.channel.panels(["s1"]);
     } finally {
       f.channel.end();
       f.ended.resolve({ ok: true, stdout: "", stderr: "", exitCode: 0 });
       await f.channel.ended;
       fs.rmSync(f.root, { recursive: true, force: true });
     }
+    expect(f.cleared()).toBe(3);
   },
 );
 

@@ -53,34 +53,9 @@ for invalid in [
     expect((try? JSONDecoder().decode(Probe.self, from: Data(invalid.utf8))) == nil, "Invalid probe accepted: " + invalid)
 }
 
-// [LAW:no-ambient-temporal-coupling] The host's layouts for two sessions can
-// arrive in either order when the answer moves between them. Both orders leave
-// the newcomer holding the display and displace the old holder at most once.
-do {
-    final class Claimant: DisplayClaimant {
-        func state(_ report: PanelPresence) {}
-        func realign() {}
-    }
-    let a = Claimant(), b = Claimant()
-    var hiddenFirst = DisplayClaims()
-    expect(hiddenFirst.claim(a) == nil && hiddenFirst.holder === a, "The first ask holds the display")
-    expect(hiddenFirst.release(a) && hiddenFirst.holder == nil, "The holder's release empties the display")
-    expect(hiddenFirst.claim(b) == nil && hiddenFirst.holder === b, "An ask after the release displaces nobody")
-    var insetFirst = DisplayClaims()
-    _ = insetFirst.claim(a)
-    expect(insetFirst.claim(b) === a && insetFirst.holder === b, "A new ask displaces the holder")
-    expect(insetFirst.claim(a) == nil && insetFirst.holder === b, "A displaced session asking again cannot take it back")
-    expect(!insetFirst.release(a) && insetFirst.holder === b, "The old holder's late release leaves the newcomer")
-    expect(insetFirst.claim(b) == nil && insetFirst.holder === b, "The holder asking again displaces nobody")
-    var handBack = DisplayClaims()
-    _ = handBack.claim(a)
-    _ = handBack.claim(b)
-    expect(handBack.release(b) && handBack.holder === a, "A release hands the display to the newest session still asking")
-}
-
-// [LAW:no-ambient-temporal-coupling] Every change of holder empties the window
-// before any session hears of it, so no session is told it holds the display
-// while another's picture or document is still in it.
+// [LAW:no-ambient-temporal-coupling] The display shows one attachment. Its
+// release takes the picture off the screen and the document out of the window
+// before the detach is answered, and a release by anyone else touches nothing.
 do {
     final class Log { var lines: [String] = [] }
     final class Session: DisplayClaimant {
@@ -103,35 +78,21 @@ do {
         func acceptInput() { log.lines.append("takes clicks") }
         func empty() { log.lines.append("emptied") }
     }
-    func run(_ steps: (PanelDisplay, Session, Session) -> Void) -> [String] {
-        let log = Log()
-        let display = PanelDisplay(Window(log))
-        steps(display, Session("A", log), Session("B", log))
-        return log.lines
-    }
+    let log = Log()
+    let display = PanelDisplay(Window(log))
+    let a = Session("A", log), b = Session("B", log)
     let fit = PanelFit { _, _ in }
-    func ask(_ display: PanelDisplay, _ session: Session) {
+    func ask(_ session: Session) {
         display.place(session, frame: .zero, terminal: 1, area: .zero, cell: CGSize(width: 8, height: 16), fit: fit)
     }
-    let held = PanelDisplay.heldElsewhere
-    let handBack = run { display, a, b in
-        ask(display, a)
-        ask(display, b)
-        ask(display, a)
-        display.release(b)
-        display.release(a)
-    }
-    expect(handBack == ["placed A", "hidden", "emptied", "A: " + held, "placed B", "A: " + held,
-                        "hidden", "emptied", "A realigns", "hidden", "emptied"],
-           "A new ask empties the window before the old holder hears it is hidden, and a release empties it before handing it back: \(handBack)")
-    let lateHide = run { display, a, b in
-        ask(display, a)
-        ask(display, b)
-        display.release(a)
-        display.release(b)
-    }
-    expect(lateHide == ["placed A", "hidden", "emptied", "A: " + held, "placed B", "hidden", "emptied"],
-           "A displaced session's late release touches nothing, and the holder's release hands the display to nobody: \(lateHide)")
+    ask(a)
+    ask(a)
+    display.release(b)
+    display.release(a)
+    display.release(a)
+    ask(b)
+    expect(log.lines == ["placed A", "placed A", "hidden", "emptied", "placed B"],
+           "Only the holder's release empties the window, once, and the next attachment finds it empty: \(log.lines)")
 }
 
 // Exercise the benchmark's display gate without opening a window.

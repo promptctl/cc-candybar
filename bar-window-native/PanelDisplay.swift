@@ -37,31 +37,6 @@ protocol DisplayWindow: AnyObject {
 #endif
 }
 
-// [LAW:types-are-the-program] Who the one display shows: the newest placement
-// still asking for it. Asking again keeps a placement's place, so only a new
-// ask displaces the holder, and a release hands the display back to the
-// newest placement still asking, whatever order the host's layouts arrive in.
-struct DisplayClaims {
-    private var asking: [DisplayClaimant] = []
-
-    var holder: DisplayClaimant? { asking.last }
-
-    // The holder this ask displaced, if it displaced one.
-    mutating func claim(_ claimant: DisplayClaimant) -> DisplayClaimant? {
-        guard !asking.contains(where: { $0 === claimant }) else { return nil }
-        let displaced = holder
-        asking.append(claimant)
-        return displaced
-    }
-
-    // Whether the holder changed.
-    mutating func release(_ claimant: DisplayClaimant) -> Bool {
-        let held = holder === claimant
-        asking.removeAll { $0 === claimant }
-        return held
-    }
-}
-
 // [LAW:single-enforcer] A native window a bar is drawn in. Only it moves,
 // stacks and fills its panel.
 final class PanelWindow: BarSurface, DisplayWindow {
@@ -156,56 +131,46 @@ final class PanelWindow: BarSurface, DisplayWindow {
 #endif
 }
 
-// [LAW:single-enforcer] The one native window a renderer draws its bar in, for
-// every session it serves. Only the placement holding it is placed in it or
-// fills it, so a switch can never show one session's picture at another's
-// rows or let it take a click.
+// [LAW:single-enforcer] The one native window a renderer draws its bar in.
+// The host binds the display to one session, and the renderer refuses a
+// second attachment, so at most one placement is ever placed in it or fills
+// it: no session's picture can show at another's rows or take its click.
 final class PanelDisplay: BarSurface {
     private let window: DisplayWindow
-    private var claims = DisplayClaims()
+    // The placement shown, while it is placed.
+    private var holder: DisplayClaimant?
 
     init(_ window: DisplayWindow) { self.window = window }
 
-    static let heldElsewhere = "Another session's bar holds the display"
-
     func place(_ claimant: DisplayClaimant, frame: NSRect, terminal: CGWindowID, area: CGRect, cell: CGSize,
                fit: PanelFit) {
-        guard hold(claimant) else { return claimant.state(.hidden(PanelDisplay.heldElsewhere)) }
+        hold(claimant)
         window.place(claimant, frame: frame, terminal: terminal, area: area, cell: cell, fit: fit)
     }
 
-    private func hold(_ claimant: DisplayClaimant) -> Bool {
-        if let displaced = claims.claim(claimant) {
-            vacate()
-            displaced.state(.hidden(PanelDisplay.heldElsewhere))
-        }
-        return claims.holder === claimant
+    private func hold(_ claimant: DisplayClaimant) {
+        precondition(holder == nil || holder === claimant, "The display shows one attachment at a time")
+        holder = claimant
     }
 
+    // [LAW:no-ambient-temporal-coupling] A placement that lets go takes its
+    // picture off the screen and its document out of the window, and the
+    // window stops taking clicks, before its detach is answered.
     func release(_ claimant: DisplayClaimant) {
-        guard claims.release(claimant) else { return }
-        vacate()
-        claims.holder?.realign()
-    }
-
-    // [LAW:no-ambient-temporal-coupling] Every change of holder goes through
-    // here before the next holder can be placed or asked to draw: the old
-    // picture leaves the screen, its document leaves the window, and the
-    // window stops taking clicks. So a return always finds the window empty
-    // of every other session, whenever the old session's hide arrives.
-    private func vacate() {
+        guard holder === claimant else { return }
+        holder = nil
         window.hide()
         window.empty()
     }
 
     func document(for claimant: DisplayClaimant) -> WKWebView? {
-        claims.holder === claimant ? window.document : nil
+        holder === claimant ? window.document : nil
     }
 
     // Only the holder's return opens a document, so the display holds at
     // most the one it is drawing.
     func install(_ configuration: WKWebViewConfiguration, for claimant: DisplayClaimant) -> WKWebView {
-        precondition(claims.holder === claimant, "Only the placement holding the display may open a document in it")
+        precondition(holder === claimant, "Only the placement holding the display may open a document in it")
         return window.fill(configuration)
     }
 
@@ -216,19 +181,18 @@ final class PanelDisplay: BarSurface {
 
     // A placement that leaves takes its document, if it still has one.
     func remove(_ claimant: DisplayClaimant) {
-        if claims.holder === claimant { window.empty() }
+        if holder === claimant { window.empty() }
     }
 
 #if DIRECT_PANEL_TEST
     // [LAW:single-enforcer] The test asks through the same hold a placement's
     // layout does, and leaves through the same release. It sets the frame but
     // never orders the window in.
-    func directPanelTestShow(_ claimant: DisplayClaimant, frame: NSRect) -> Bool {
-        guard hold(claimant) else { return false }
+    func directPanelTestShow(_ claimant: DisplayClaimant, frame: NSRect) {
+        hold(claimant)
         window.directPanelTestMove(frame)
-        return true
     }
-    var directPanelTestHolder: DisplayClaimant? { claims.holder }
+    var directPanelTestHolder: DisplayClaimant? { holder }
     var directPanelTestFacts: [String: Any] { window.directPanelTestFacts }
     func directPanelTestHit(_ screen: NSPoint) -> (web: WKWebView, point: NSPoint)? { window.directPanelTestHit(screen) }
 #endif

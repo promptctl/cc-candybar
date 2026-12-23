@@ -52,8 +52,8 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
     private let generation: String
     private let observe: ObserveTerminal
     private let web: WKWebView
-    // [LAW:one-source-of-truth] One window shows every session's bar, one
-    // session at a time, however many sessions the renderer serves.
+    // [LAW:one-source-of-truth] One window shows the bar of the one session
+    // the host binds the display to.
     private let display = PanelDisplay(PanelWindow())
     // [LAW:one-source-of-truth] The display's one observer of each client it
     // watches, kept across the attachments it shows.
@@ -104,7 +104,7 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
             placement.state(.hidden("Test terminal hidden"))
             return done(true)
         }
-        guard display.directPanelTestShow(placement, frame: frame) else { return done(false) }
+        display.directPanelTestShow(placement, frame: frame)
         if panel.ready { return done(true) }
         placement.state(.returning { [weak placement] in
             placement?.state(.ready)
@@ -282,8 +282,13 @@ final class RendererPeer: NSObject, WKUIDelegate, WKNavigationDelegate, WKScript
             switch command {
             case let .attachPanel(source):
                 guard source.generation == self.generation else { done(); return }
-                guard !source.attachment.isEmpty, !source.session.isEmpty, self.panels[source.attachment] == nil else {
-                    throw LocationFailure("Invalid or duplicate renderer attachment")
+                guard !source.attachment.isEmpty, !source.session.isEmpty else {
+                    throw LocationFailure("Invalid renderer attachment")
+                }
+                // [LAW:single-enforcer] The host binds the display to one
+                // session and detaches the last before it attaches the next.
+                guard self.panels.isEmpty else {
+                    throw LocationFailure("The display already shows an attachment")
                 }
                 self.panels[source.attachment] = self.observePanel(source)
                 self.deliver(command, onError: { self.lost(source, $0) }, done)
