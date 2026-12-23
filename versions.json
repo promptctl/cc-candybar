@@ -2,6 +2,42 @@
   "schema": 2,
   "versions": [
     {
+      "version": "pr-1275",
+      "ref": "refs/pull/1275/merge",
+      "sha": "e4bae7622d4041e3e21bdba094a43262fe6e7c01",
+      "timestamp": "2026-12-23T17:20:15.855Z",
+      "commits": [
+        {
+          "sha": "e4bae7622d4041e3e21bdba094a43262fe6e7c01",
+          "author_name": "Brandon Fryslie",
+          "author_email": "530235+brandon-fryslie@users.noreply.github.com",
+          "timestamp": "2026-12-23T10:18:09-07:00",
+          "message": "Merge 1d5e46b18e557bd3fd05679d87de0a78d9fbd56c into 3cd7280ff3cc2892ec7d08ec97cefc1b6fe3ef81\n"
+        },
+        {
+          "sha": "1d5e46b18e557bd3fd05679d87de0a78d9fbd56c",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T10:14:51-07:00",
+          "message": "docs(site): say what a visitor sees when Qwen loses its GPU device\n"
+        },
+        {
+          "sha": "aa2b01ec9f0bf65e5b0b6fc4dfbc664aa22005c5",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T09:16:00-07:00",
+          "message": "fix(site): say Qwen lost its GPU device instead of a freed-object error\n\nWebLLM logs a lost device to the console and unloads the model, so the\nvisitor saw \"Cannot pass deleted object as a pointer of type GrammarMatcher\".\nThe worker now watches each device it grants WebLLM and reports a loss in\nthe browser's words, with what the visitor can do. The host already\nreplaces a worker that errs, so the next message reloads the cached model.\n"
+        },
+        {
+          "sha": "6af48c45dd37002662186022f700efac8b15800f",
+          "author_name": "elton-prawn",
+          "author_email": "264370887+elton-prawn@users.noreply.github.com",
+          "timestamp": "2026-12-23T08:47:07-07:00",
+          "message": "fix(site): end a Qwen turn whose step repeats the previous action and result\n\nDecoding is greedy, so a repeated action with the same result hands the next\nchoice the same evidence. Qwen 4B kept re-sending an edit that returned the\nsaved file for 11 steps after its fix passed every check; 0.8B repeated one\nrejected range 12 times. The turn now answers after the first repeat.\n"
+        }
+      ]
+    },
+    {
       "version": "pr-1266",
       "ref": "refs/pull/1266/merge",
       "sha": "051dcfd63781e186b0ef9c84bed512f53eb7e891",
