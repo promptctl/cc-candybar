@@ -413,7 +413,7 @@ class Portion {
       this.seat();
       // [LAW:one-source-of-truth] Moving a fixed anchor changes the load of
       // every connection on it, though the joint and its points are reused.
-      for (const link of this.links) link.wake();
+      this.wakeJoined();
     }
   }
 
@@ -438,6 +438,9 @@ class Portion {
     const travel = { departs: now, arrives, remaining, speed };
     this.pin = { goal: to, travel };
     this.body.setLinvel(prescribed(travel), true);
+    // A departing pin changes the load of every connection on it, as a
+    // moved fixed anchor does.
+    this.wakeJoined();
   }
 
   /** The instant on the physical timeline when the current trip ends. */
@@ -523,6 +526,17 @@ class Portion {
 
   wakeUp() {
     this.body.wakeUp();
+  }
+
+  // [LAW:one-source-of-truth] A changed load on this body reaches every
+  // body joined to it, however far along the joints. Rapier wakes a joined
+  // island together, but only within the step, after contact prediction
+  // has looked, and prediction treats a body still asleep as still.
+  wakeJoined() {
+    const joined = new Set<Portion>([this]);
+    for (const portion of joined)
+      for (const link of portion.links) joined.add(link.other(portion));
+    for (const portion of joined) portion.wakeUp();
   }
 
   push([x, y]: Impulse, totalMass: number) {
@@ -627,6 +641,8 @@ class Portion {
 /** A connection as one of its bodies sees it. */
 interface Tie {
   tether(portion: Portion): Tether;
+  /** The body at the connection's other end. */
+  other(portion: Portion): Portion;
   /** A changed attachment changes the load on every body it joins. */
   wake(): void;
   detach(): void;
@@ -741,6 +757,11 @@ class Link<K> implements Tie {
         );
       })
     );
+  }
+
+  other(portion: Portion) {
+    const [a, b] = this.ends;
+    return (a.portion === portion ? b : a).portion;
   }
 
   tether(portion: Portion): Tether {

@@ -524,4 +524,42 @@ describe("a spring's load reaches a wall within one tick", () => {
     expect(held.velocity[0]).toBeLessThan(0.05);
     expect(later.contacts.reduce((sum, c) => sum + c.normalImpulse, 0)).toBeGreaterThan(0);
   });
+
+  // A pin that departs changes the load on every body hanging from it, at
+  // any depth, before the first step it moves in. Each settles asleep just
+  // above a wall, and the one at the end of the chain strikes it.
+  type Chain = Part | "tail";
+  const bottom = (pieces: ReadonlyArray<{ key: string; centre: readonly [number, number] }>, key: Chain) =>
+    pieces.find(p => p.key === key)!.centre[1] * 1000 + 10;
+  function departing(...hanging: Chain[]) {
+    const world = new Dynamics<Chain>();
+    atTestEnd("the motion solver", () => world.dispose());
+    const ties = hanging.map((key, i) =>
+      spring<Chain>({ key: i ? hanging[i - 1]! : "hook", at: centre }, { key, at: centre }, { stiffness: 2, damping: 0.05, length: 0.03 }));
+    world.configure(0, resolve([[
+      hold("hook", { speed: 1 }), solid("wall", surface),
+      ...hanging.flatMap(key => [free(key), solid(key, surface)]), ...ties,
+    ]]));
+    const at = (wall: Bounds, hook = box(0, 0, 20, 20)) =>
+      fit<Chain>({ hook, wall, ...Object.fromEntries(hanging.map((key, i) => [key, box(0, 30 * (i + 1), 20, 20)])) });
+    world.fit(0, at(box(-40, 400, 100, 1)));
+    let pieces = world.sample(100, "explicit").observation.pieces;
+    for (let t = 200; t <= 6000; t += 100) pieces = world.sample(t, "explicit").observation.pieces;
+    expect(world.moving).toBe(false);
+    const last = hanging.at(-1)!, floor = bottom(pieces, last) + 0.05;
+    world.fit(6000, at(box(-40, floor, 100, 1)));
+    world.fit(6000, at(box(-40, floor, 100, 1), box(0, 100, 20, 20)));
+    const first = world.sample(6000 + tick, "explicit").observation;
+    return { ...first, floor, last };
+  }
+  test.each([[["tag"]], [["tag", "tail"]]] as Chain[][][])("a chain asleep under a pin that starts down: %j", (hanging) => {
+    const { contacts, pieces, floor, last } = departing(...hanging);
+    expect(contacts.length).toBeGreaterThan(0);
+    expect(contacts.reduce((sum, c) => sum + c.normalImpulse, 0)).toBeGreaterThan(0);
+    // The wall stops it within the tick, while the still-stretching spring
+    // presses it a fraction of a pixel in. Unpredicted, the tag ended this
+    // tick 3.4 px inside at 0.69 m/s with no contact.
+    expect(Math.abs(pieces.find(p => p.key === last)!.velocity[1])).toBeLessThan(0.05);
+    expect(bottom(pieces, last)).toBeLessThan(floor + 0.5);
+  });
 });
