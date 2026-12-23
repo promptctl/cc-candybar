@@ -8,7 +8,7 @@ import {
   type Edit,
   type Editor,
 } from "./edit.js";
-import type { MaterialFit } from "./geometry.js";
+import type { MaterialFit, MaterialPoint } from "./geometry.js";
 import {
   liveChange,
   recorded,
@@ -198,7 +198,7 @@ export function history<K extends string>(
     if (input.kind === "pull") {
       const { key, portion, start, target, grip } = input;
       const hand = start
-        ? physical.pick(key, portion, start[0], start[1], grip)
+        ? physical.pick({ key, portion, at: start }, grip)
         : physical.grip(key, portion, grip);
       if (!hand && target && replay)
         throw new HistoryConflict(replay, key, new MotionError("Missing grip"));
@@ -370,13 +370,7 @@ export function history<K extends string>(
 
   // A press creates no physical load. Start recording with the first
   // effective pull, and date all its later targets alongside other edits.
-  function gesture(
-    key: K,
-    portion: number,
-    u: number,
-    v: number,
-    grip: symbol,
-  ) {
+  function gesture({ key, portion, at }: MaterialPoint<K>, grip: symbol) {
     const hand = () => host.live().grip(key, portion, grip);
     let moved = false;
     const id = identify();
@@ -400,7 +394,7 @@ export function history<K extends string>(
               portion,
               grip,
               target,
-              start: before && [u, v],
+              start: before && at,
             },
             id,
           );

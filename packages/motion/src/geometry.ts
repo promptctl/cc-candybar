@@ -11,6 +11,16 @@ export function coordinates([u, v]: Vec, [w, h]: Vec, [left, right]: Vec): Vec {
   ];
 }
 
+/**
+ * A point on one piece of a control's material, in its sheet's CSS pixels.
+ * The piece is named by the start of its interval.
+ */
+export interface MaterialPoint<K> {
+  readonly key: K;
+  readonly portion: number;
+  readonly at: Vec;
+}
+
 export interface Bounds {
   readonly originPx: Vec;
   readonly sizePx: Vec;

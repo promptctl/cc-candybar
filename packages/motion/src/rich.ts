@@ -268,10 +268,11 @@ function sheet<K extends string>(
     triangles,
     source: key,
     generation,
-    actionAt: (u, v) =>
-      actions
-        .get(top + Math.floor((v * height) / ch))
-        ?.get(Math.floor(left + u * columns)) ?? null,
+    // [LAW:one-source-of-truth] Cells are half-open in the same pixels the
+    // material's faces use, so a cut on a cell boundary names one cell.
+    actionAt: ([x, y]) =>
+      actions.get(top + Math.floor(y / ch))?.get(left + Math.floor(x / cw)) ??
+      null,
   };
 }
 

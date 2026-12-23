@@ -1,4 +1,4 @@
-import type { Clock, Reading } from "./contract.js";
+import type { Clock, Reading, Vec } from "./contract.js";
 import type { Bounds, Member } from "./geometry.js";
 
 export { pixelsPerMetre, type Member, type Triangle } from "./geometry.js";
@@ -19,7 +19,8 @@ export interface Placement extends Sheet {
   /** A remounted node can reuse the same key with a fresh action lifetime. */
   readonly source: string | symbol;
   readonly generation: number | null;
-  readonly actionAt: (u: number, v: number) => Region | null;
+  /** The action at a material point in this sheet's CSS pixels. */
+  readonly actionAt: (at: Vec) => Region | null;
 }
 
 export interface Stamp {

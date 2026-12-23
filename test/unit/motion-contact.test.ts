@@ -275,7 +275,7 @@ test("drive and contact claims compose independently and reject conflicts before
 
 test("pinning cancels a grip and releasing a moving pin carries its velocity across the change", () => {
   const world = mounted({ a: box(0) }, elastic, follow("a"), grab("a"));
-  const grip = world.pick("a", 0, 0.5, 0.5)!;
+  const grip = world.pick({ key: "a", portion: 0, at: [24, 9] })!;
   grip.move(0, [0.03, 0.009]);
   const surface = solid("a", elastic);
   world.configure(12, resolve([[surface, grab("a"), hold("a", {speed: 0.4})]]));
@@ -402,7 +402,7 @@ test("a friction change reaches an existing contact and the new rebound applies 
   const world = mounted({ load: box(0), floor: box(-24, 21, 96) }, rough, free("load"), grab("load"));
   for (let t = 100; t <= 3000; t += 100) world.sample(t);
   expect(world.moving).toBe(false);
-  const grip = world.pick("load", 0, 0.5, 0.5)!;
+  const grip = world.pick({ key: "load", portion: 0, at: [24, 9] })!;
   const rules = [free("load"), grab("load"), solid("load", { friction: 0, restitution: 0 })];
   const smooth = solid("floor", { friction: 0, restitution: 0 });
   expect(world.configure(3000, resolve([[...rules, smooth]]))).toBe(true);

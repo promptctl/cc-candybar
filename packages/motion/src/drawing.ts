@@ -15,7 +15,8 @@ import {
   type WebGLRenderer,
 } from "three";
 import type { MaterialSample } from "./dynamics.js";
-import { pixelsPerMetre, type Sheet } from "./layout.js";
+import type { MaterialPoint } from "./geometry.js";
+import { pixelsPerMetre, type Sheet, type Triangle } from "./layout.js";
 
 export type Image<K> = MaterialSample<K, Sheet>;
 
@@ -55,6 +56,7 @@ function pair(count: number) {
 // [LAW:one-source-of-truth] Each instance maps the unit triangle onto a
 // material face. The raycaster uses that very transform. The three texture
 // attributes map its barycentric coordinates to the original inscription.
+// They are float32 and only paint. A hit reads the face's own triangle.
 class Layer<K> {
   readonly mesh: InstancedMesh<BufferGeometry, ShaderMaterial>;
   private readonly ink: { value: CanvasTexture };
@@ -62,6 +64,7 @@ class Layer<K> {
   private readonly along: InstancedBufferAttribute;
   private readonly across: InstancedBufferAttribute;
   private readonly portions: number[] = [];
+  private readonly faces: Triangle[] = [];
   private mapped: ReadonlyArray<Image<K>["fragments"][number]["cut"]> = [];
   private readonly pose = new Matrix4();
   private readonly face = new Matrix4();
@@ -151,6 +154,7 @@ class Layer<K> {
           this.along.setXY(i, (b[0] - a[0]) / width, (b[1] - a[1]) / height);
           this.across.setXY(i, (c[0] - a[0]) / width, (c[1] - a[1]) / height);
           this.portions[i] = cut.interval[0];
+          this.faces[i] = [a, b, c];
         }
         i++;
       }
@@ -167,12 +171,27 @@ class Layer<K> {
     return depth;
   }
 
-  point(i: number, { x, y }: Vector2) {
-    const u =
-      this.origin.getX(i) + x * this.along.getX(i) + y * this.across.getX(i);
-    const v =
-      this.origin.getY(i) + x * this.along.getY(i) + y * this.across.getY(i);
-    return { key: this.key, portion: this.portions[i]!, u, v };
+  // [LAW:parse-dont-validate] The raycast chose this face, so the point is
+  // held on it. A cut edge is then the very number the cut produced, and
+  // the cell and the physical anchor both read this one point.
+  point(i: number, { x: s, y: t }: Vector2): MaterialPoint<K> {
+    const face = this.faces[i]!;
+    const [a, b, c] = face;
+    const along = Math.max(0, s),
+      across = Math.max(0, t);
+    const scale = Math.min(1, 1 / (along + across));
+    const onFace = (axis: 0 | 1) => {
+      const value =
+        a[axis] +
+        scale * (along * (b[axis] - a[axis]) + across * (c[axis] - a[axis]));
+      const ends = face.map((p) => p[axis]);
+      return Math.min(Math.max(value, Math.min(...ends)), Math.max(...ends));
+    };
+    return {
+      key: this.key,
+      portion: this.portions[i]!,
+      at: [onFace(0), onFace(1)],
+    };
   }
 
   dispose() {

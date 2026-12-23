@@ -195,13 +195,13 @@ export function motion<K extends string>(
 
   // [LAW:one-source-of-truth] The camera supplies a point, never an event
   // timestamp or a velocity. Captures use the same timeline as fit and kick.
-  const pick: PickGrip<K> = (key, portion, u, v) => {
+  const pick: PickGrip<K> = (point) => {
     if (session.state !== "active" || dynamics.suspended) return;
     // [LAW:effects-at-boundaries] The camera retains the identity of the
     // pull. Its spring may now be owned by a reconstructed solver.
-    const id = dynamics.pick(key, portion, u, v)?.id;
+    const id = dynamics.pick(point)?.id;
     if (id === undefined) return;
-    const grip = changes.gesture(key, portion, u, v, id);
+    const grip = changes.gesture(point, id);
     return {
       get valid() {
         return session.state !== "disposed" && grip.valid;
