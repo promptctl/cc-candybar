@@ -1,3 +1,4 @@
+import { defaultProject, projects } from "../../examples/plugins/service/projects.mjs";
 import { aimAt, centre, click, drag, fail, key, named, pickOnBar, press, typed, until, type Point } from "./runner";
 
 // The phase runs on the built homepage, which boots itself, so it reads the
@@ -39,8 +40,17 @@ export async function afterglow() {
   const lab = document.querySelector<HTMLDialogElement>("dialog.lab")!;
   const launch = () => lab.querySelector<HTMLButtonElement>(".launch button:enabled");
   await until("the launch button", () => !!launch());
+  // [LAW:verifiable-goals] The picker opens on the default project, and the
+  // project the visitor picks is the one the session works on.
+  const picked = () => lab.querySelector<HTMLInputElement>('.launch input[name="project"]:checked')?.value;
+  if (picked() !== defaultProject.id) throw fail(`The picker opened on ${picked()}, not ${defaultProject.id}`);
+  const chosen = projects.find(project => project !== defaultProject)!;
+  await press(lab.querySelector(`.launch input[name="project"][value="${chosen.id}"]`)!.closest("label")!);
+  await until(`${chosen.title} to be picked`, () => picked() === chosen.id);
   await press(launch()!);
   await until("the launch screen to give way to the workspace", () => !lab.querySelector(".launch"));
+  const opening = () => lab.querySelector(".xterm .xterm-rows")?.textContent ?? "";
+  await until(`${chosen.title}'s brief in the terminal`, () => opening().includes("INBOX · " + chosen.title));
   const controls = () => Array.from(lab.querySelectorAll<HTMLButtonElement>(".agent-shell > .grid-links button:enabled"));
   const isHealth = (control: Element) => control.textContent!.includes("/health");
   const health = () => controls().find(isHealth);

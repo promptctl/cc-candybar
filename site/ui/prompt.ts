@@ -81,6 +81,11 @@ export class Prompt {
     return undefined;
   }
 
+  /** Offers text as the draft, ready to edit or send. */
+  propose(text: string) {
+    this.line.update(text, text.length);
+  }
+
   accept(text: string) {
     if (text.trim()) this.history.append(text);
     this.clear();

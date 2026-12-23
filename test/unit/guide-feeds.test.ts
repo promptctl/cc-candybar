@@ -77,6 +77,7 @@ function fixture(...tasks: ("EDIT" | "HEALTH" | "TEST")[]) {
   const controller = new AbortController();
   const session = {
     id: "turn-2",
+    brief: "Doors open in an hour.\nNobody can get tickets.",
     get source() {
       return files.at(-1) ?? source;
     },

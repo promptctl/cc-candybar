@@ -6,6 +6,8 @@ test("service navigation preserves locations while responses use the pathname", 
     import assert from "node:assert/strict";
     import { route, Service } from "./examples/plugins/service/app.mjs";
     import { parsePage } from "./examples/plugins/service/html.mjs";
+    import { projects } from "./examples/plugins/service/projects.mjs";
+    const boxOffice = projects.find((project) => project.id === "box-office");
 
     for (const href of ["poster.css", "./poster.css", "/poster.css", "poster.css?v=1"]) {
       const page = '<!doctype html><link rel=" STYLESHEET " href="' + href + '"><body>ok</body>';
@@ -16,6 +18,19 @@ test("service navigation preserves locations while responses use the pathname", 
     assert.throws(() => parsePage('<!doctype html><link rel="stylesheet" href="//afterglow.local/poster.css"><body>ok</body>'), /complete HTML page/);
     assert.throws(() => parsePage('<!doctype html><link rel="stylesheet" href="/\t/afterglow.local/poster.css"><body>ok</body>'), /complete HTML page/);
     assert.throws(() => parsePage('<!doctype html><link rel="stylesheet" href="poster.css"><body>unfinished'), /complete HTML page/);
+    // A second document merges into the first body, so it is refused, in
+    // the shapes a model appends one: straight after, or on later lines.
+    for (const { id, home } of projects)
+      for (const doubled of [home + home, home + "\\n\\n" + home, home.replace("</body>", "</body></html>") + "\\n" + home])
+        assert.throws(() => parsePage(doubled), /more than one HTML document/, id);
+    // The same text inside a comment, a script, a title, an attribute or
+    // template content is no doctype.
+    for (const quoted of ["<!-- <!doctype html> -->", "<script>'<!doctype html>'</script>", '<p title="<!doctype html>">x</p>', '<template><p title="<!doctype html>">x</p></template>']) {
+      const page = boxOffice.home.replace("<h1>", quoted + "<h1>");
+      assert.equal(parsePage(page).source, page, quoted);
+    }
+    const titled = boxOffice.home.replace("<title>", "<title><!doctype html> ");
+    assert.equal(parsePage(titled).source, titled);
 
     const location = route("./tickets?seat=4#pay");
     assert.equal(location, "/tickets?seat=4#pay");
@@ -24,10 +39,10 @@ test("service navigation preserves locations while responses use the pathname", 
     assert.equal(route("../", location), "/");
 
     const service = new Service(
+      boxOffice,
       '<h1>Afterglow</h1><a id="box-office" href="./tickets?seat=4#pay">Tickets</a>',
       "",
     );
-    assert.equal(service.app.href, location);
     assert.ok(service.results.every(test => test.passed));
     assert.equal(service.get(location).status, 200);
     assert.match(service.get(location).body, /Box office open/);

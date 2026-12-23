@@ -1,4 +1,5 @@
 import { operate, Service } from "../../examples/plugins/service/app.mjs";
+import { defaultProject } from "../../examples/plugins/service/projects.mjs";
 import type { Display, Examples, Guide } from "../../site/guide-api";
 import { responseMs } from "../../src/render/response";
 import { WASH_MS } from "../../src/window-app/motion";
@@ -100,7 +101,7 @@ export async function recovered(guide: Guide) {
   };
   const healthTop = () => Math.min(...spansOf(bar(), "/health").map((span) => span.getBoundingClientRect().top));
   try {
-    const failing = new Service(original, "");
+    const failing = new Service(defaultProject, original, "");
     await publish(failing, "/health 503");
     await document.fonts.ready;
     turn(half);
@@ -114,13 +115,13 @@ export async function recovered(guide: Guide) {
     expectLit([], "A repaint of the same readings");
 
     // A broken edit that leaves the server running moves only what it broke.
-    await publish(new Service(unnamed(original), ""), "1 pass · 3 fail");
+    await publish(new Service(defaultProject, unnamed(original), ""), "1 pass · 3 fail");
     turn(half);
     expectLit(["Boot", "Tests"], "A save that removed the heading");
     settle();
     // A partial recovery: the link is fixed and the tests move, while the
     // heading is still missing and /health still fails, so it stays dark.
-    const partial = () => new Service(unnamed(repaired), "");
+    const partial = () => new Service(defaultProject, unnamed(repaired), "");
     await publish(partial(), "2 pass · 2 fail");
     turn(half);
     expectLit(["Boot", "Tests"], "A save that fixed only the link");
@@ -130,7 +131,7 @@ export async function recovered(guide: Guide) {
     // not a wash masked to the reading, so here the phase asks only that
     // what changed is lit and /health recoils.
     const resting = healthTop();
-    await publish(new Service(repaired, ""), "/health 200");
+    await publish(new Service(defaultProject, repaired, ""), "/health 200");
     turn(peak);
     const landed = light().lit;
     for (const name of ["Boot", "Tests", "/health"] as const)
@@ -146,7 +147,7 @@ export async function recovered(guide: Guide) {
     expectLit(["Boot", "Tests", "/health"], "A save that reverts the repair at the landing's peak");
     settle();
     // The recovery again, then another healthy probe, which replays nothing.
-    const healthy = new Service(repaired, "");
+    const healthy = new Service(defaultProject, repaired, "");
     await publish(healthy, "/health 200");
     settle();
     healthy.probe();
@@ -155,19 +156,19 @@ export async function recovered(guide: Guide) {
     expectLit([], "Another healthy probe");
     // A regression from the healthy service: the save that broke the link
     // again moves its boot warning, its tests and /health together.
-    await publish(new Service(original, ""), "/health 503");
+    await publish(new Service(defaultProject, original, ""), "/health 503");
     turn(half);
     expectLit(["Boot", "Tests", "/health"], "A save that broke the link again");
     // Newer evidence mid-wash plays in full; what it did not change ends on
     // the clock of the change that lit it.
-    await publish(new Service(unnamed(original), ""), "1 pass · 3 fail");
+    await publish(new Service(defaultProject, unnamed(original), ""), "1 pass · 3 fail");
     turn(half + 1);
     expectLit(["Boot", "Tests"], "A save landing halfway through the regression's wash");
     settle();
     // The server's own controls: stopping and starting light the process and
     // its health. A restart that changed nothing changes no reading: only
     // the new process's probe count starts again.
-    const boot = () => new Service(unnamed(original), "");
+    const boot = () => new Service(defaultProject, unnamed(original), "");
     let server = operate(boot(), "stop", boot).service;
     await publish(server, "Server stopped");
     turn(half);
@@ -186,14 +187,14 @@ export async function recovered(guide: Guide) {
     expectLit([], "A restart on the same document");
     // A server that fails to start lights every reading it changed. Its
     // tests read 1 of 4 passing, as they already did.
-    await publish(new Service('<!doctype html><link rel="stylesheet" href="poster.css"><body><main><h1>Nothing to click</h1></main></body>', ""), "Server failed");
+    await publish(new Service(defaultProject, '<!doctype html><link rel="stylesheet" href="poster.css"><body><main><h1>Nothing to click</h1></main></body>', ""), "Server failed");
     turn(half);
     expectLit(["Server", "Boot", "/health"], "A save that stopped the server");
     settle();
 
     // A bar mounted again observes afresh.
     stage.unmount();
-    await publish(new Service(original, ""), "Server running");
+    await publish(new Service(defaultProject, original, ""), "Server running");
     turn(half);
     expectLit([], "A remounted bar's first observation");
     // A tab hidden as the browser reports one, through the page's own
@@ -204,7 +205,7 @@ export async function recovered(guide: Guide) {
     // would be a first observation, whatever it should have shown.
     unlisten = player.listen();
     hide(true);
-    report(new Service(repaired, ""));
+    report(new Service(defaultProject, repaired, ""));
     hide(false);
     await draw("/health 200");
     turn(peak);
