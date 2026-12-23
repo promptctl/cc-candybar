@@ -18,6 +18,12 @@ import type {
   PanelGeometry,
 } from "../../src/bar-window/panel-protocol";
 import type { KeyboardAt } from "../../src/bar-window/availability";
+import { processRenderer } from "../../src/daemon/renderer-process";
+import { DEFAULT_RENDERER_NAME } from "../../src/daemon/foundations/renderer-name";
+import { heldClock } from "../helpers/held-clock";
+import { eventually } from "../helpers/test-end";
+import { SAMPLE_REGION } from "../../scripts/lib/draw-fixtures/sample-region.js";
+import { byteCountOf } from "../../src/daemon/foundations/memory-limit";
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "wk-test-"));
@@ -33,12 +39,15 @@ function fixture() {
   const observed: DisplayObservation[] = [];
   const unobserved: Parameters<PanelPorts["unobserved"]>[0][] = [];
   let cleared = 0;
+  // What a reset does beyond the channel, as the host's ports can: move the
+  // display at once, say.
+  const hooks = { reset: (_session: string) => {} };
   const panel: PanelPorts = {
     keyboard: (at) => keyboard.push(at),
     observed: (event) => observed.push(event),
     unobserved: (clients) => unobserved.push(clients),
     cleared: () => cleared++,
-    reset: () => {},
+    reset: (session) => hooks.reset(session),
     geometry: (event) => geometry.push(event),
     input: (event, current) => {
       if (event.kind === "panelActivate") activations.push(current);
@@ -75,6 +84,7 @@ function fixture() {
     keyboard,
     observed,
     unobserved,
+    hooks,
     cleared: () => cleared,
   };
 }
@@ -266,6 +276,84 @@ const line = (value: object) => JSON.stringify(value) + "\n";
 );
 
 (process.platform === "darwin" ? test : test.skip)(
+  "a lost panel keeps its window from being clear until the helper says it closed, even when its reset moves the display at once",
+  async () => {
+    const f = fixture();
+    try {
+      f.channel.panels(["s1"]);
+      const opts = await f.launched;
+      const generation = String(opts.args?.at(-1));
+      opts.heard.stdout(line({ kind: "engineReady", generation }));
+      const { session, attachment } = f.written
+        .map((text) => JSON.parse(text))
+        .find((message) => message.kind === "attachPanel");
+      // The reset ends the switch that held the panel, and the display moves
+      // away before the channel's handler returns.
+      f.hooks.reset = () => f.channel.panels([]);
+      opts.heard.stdout(
+        line({ kind: "panelLost", generation, session, attachment, reason: "gone" }),
+      );
+      expect(f.cleared()).toBe(0);
+      opts.heard.stdout(
+        line({ kind: "panelDetached", generation, session, attachment }),
+      );
+      expect(f.cleared()).toBe(1);
+    } finally {
+      f.channel.end();
+      f.ended.resolve({ ok: true, stdout: "", stderr: "", exitCode: 0 });
+      await f.channel.ended;
+      fs.rmSync(f.root, { recursive: true, force: true });
+    }
+  },
+);
+
+(process.platform === "darwin" ? test : test.skip)(
+  "a closing window whose helper still draws a panel is not clear until the helper ends",
+  async () => {
+    const f = fixture();
+    try {
+      f.channel.panels(["s1"]);
+      const opts = await f.launched;
+      const generation = String(opts.args?.at(-1));
+      opts.heard.stdout(line({ kind: "engineReady", generation }));
+      // The channel closes with s1's attachment open: the attachment ends,
+      // but its panel is on screen until the helper exits.
+      f.channel.end();
+      f.channel.panels([]);
+      expect(f.cleared()).toBe(0);
+      f.ended.resolve({ ok: true, stdout: "", stderr: "", exitCode: 0 });
+      await f.channel.ended;
+      expect(f.cleared()).toBe(1);
+    } finally {
+      fs.rmSync(f.root, { recursive: true, force: true });
+    }
+  },
+);
+
+(process.platform === "darwin" ? test : test.skip)(
+  "a helper that exited by itself attaches nothing, and its window is clear",
+  async () => {
+    const f = fixture();
+    try {
+      f.channel.panels(["s1"]);
+      const opts = await f.launched;
+      const generation = String(opts.args?.at(-1));
+      opts.heard.stdout(line({ kind: "engineReady", generation }));
+      f.ended.resolve({ ok: true, stdout: "", stderr: "", exitCode: 0 });
+      await f.channel.ended;
+      expect(f.cleared()).toBe(1);
+      const sent = f.written.length;
+      f.channel.panels(["s2"]);
+      expect(f.written).toHaveLength(sent);
+      f.channel.panels([]);
+      expect(f.cleared()).toBe(2);
+    } finally {
+      fs.rmSync(f.root, { recursive: true, force: true });
+    }
+  },
+);
+
+(process.platform === "darwin" ? test : test.skip)(
   "a stop while the launched helper connects leaves its socket open until exit",
   async () => {
     const f = fixture();
@@ -330,3 +418,55 @@ const line = (value: object) => JSON.stringify(value) + "\n";
     fs.rmSync(f.root, { recursive: true, force: true });
   },
 );
+
+// Off macOS the helper needs a GUI session, and on it this entry has no
+// helper beside it: either way the channel fails as it opens.
+test("a WebKit engine whose helper cannot open goes down saying why", async () => {
+  const logs: string[] = [];
+  const link = processRenderer({
+    log: (_level, message) => void logs.push(message),
+    clock: heldClock(new Date(0)),
+    start: async () => {},
+    ended: () => {},
+    wrote: () => {},
+    launcher: {
+      launchChannel: () => {
+        throw new Error("a helper that cannot open is never launched");
+      },
+    },
+    node: [process.execPath],
+    entry: path.join(os.tmpdir(), "no-such-install", "dist", "index.mjs"),
+    cwd: os.tmpdir(),
+    heapCapMb: 512,
+    engine: "webkit",
+    panel: {
+      keyboard: () => {},
+      observed: () => {},
+      unobserved: () => {},
+      cleared: () => {},
+      reset: () => {},
+      geometry: () => {},
+      input: () => {},
+    },
+    name: DEFAULT_RENDERER_NAME,
+    boot: () => ({
+      settingsTransactions: true,
+      settingsReels: true,
+      locations: {
+        home: "/home",
+        configHome: "/config",
+        dataHome: "/data",
+        dataDirs: [],
+      },
+      region: SAMPLE_REGION,
+      memoryLimitBytes: byteCountOf(1),
+    }),
+  });
+  link.arm();
+  const why = /requires a macOS GUI session|Missing cc-candybar-window/;
+  await eventually(() => {
+    const state = link.process();
+    return state.kind === "not-running" && why.test(state.why);
+  }, "the engine down with its helper's reason");
+  link.suspend();
+});

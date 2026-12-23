@@ -108,6 +108,22 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
   const clear = () => attachments.size === 0 && detaching.size === 0;
   const live = (session: string) =>
     finished || closing ? undefined : attachments.get(session);
+  // [LAW:nothing-unseen] Every attachment begins and ends here, so the log
+  // says why the session's panel starts again.
+  const restart = (session: string, why: string) => {
+    options.observed(`panel sid=${JSON.stringify(session)} ${why}`);
+    panel.reset(session);
+  };
+  // [LAW:no-ambient-temporal-coupling] An attachment ends the moment it stops
+  // being live, not when the helper exits. Its panel stays on screen until
+  // the helper says it closed or exits, so the window is not clear before.
+  const endAll = (why: string) => {
+    for (const [session, { id }] of attachments) {
+      detaching.add(id);
+      restart(session, why);
+    }
+    attachments.clear();
+  };
   const retries = new Map<string, () => void>();
   const failures = new Map<string, number>();
   function cancelRetries() {
@@ -124,8 +140,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
     if (finished) return;
     finished = true;
     cancelRetries();
-    for (const session of attachments.keys()) panel.reset(session);
-    attachments.clear();
+    endAll("closed");
     detaching.clear();
     panel.cleared();
     panel.unobserved(observing);
@@ -147,6 +162,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
   function stop() {
     closing = true;
     cancelRetries();
+    endAll("closing");
     // [LAW:no-ambient-temporal-coupling] Control EOF asks the owner to
     // retire. Keep the renderer socket open until finish so a disconnect
     // cannot race that request and report a transport failure.
@@ -180,7 +196,9 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
   const watches = (client: Client) =>
     observing.some((known) => clientKey(known) === clientKey(client));
   function reconcile() {
-    if (!ready || closing) return;
+    // [LAW:single-enforcer] Only a live helper takes attachments, as only a
+    // live one's reports count.
+    if (!ready || finished || closing) return;
     const selected = new Set(desired);
     for (const [session, cancel] of retries) {
       if (!selected.has(session)) {
@@ -194,7 +212,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
       if (selected.has(session)) continue;
       attachments.delete(session);
       detaching.add(attachment);
-      panel.reset(session);
+      restart(session, "detach");
       control({ kind: "detachPanel", generation, session, attachment });
     }
     for (const session of selected) {
@@ -202,7 +220,7 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
       const attachment = randomUUID();
       attachments.set(session, { id: attachment, sequence: 0 });
       control({ kind: "attachPanel", generation, session, attachment });
-      panel.reset(session);
+      restart(session, "attach");
     }
   }
   const events = lineSplitter((line) => {
@@ -255,18 +273,18 @@ export function webkitChannel(options: LaunchPeer): WindowChannel {
         switch (event.kind) {
           case "panelLost": {
             const { session, attachment, reason } = event;
+            // [LAW:no-ambient-temporal-coupling] The window holds the lost
+            // panel until the helper says it closed, and says so before any
+            // port runs: a reset can move the display at once.
             attachments.delete(session);
-            panel.reset(session);
+            detaching.add(attachment);
+            control({ kind: "detachPanel", generation, session, attachment });
+            restart(session, `lost: ${reason}`);
             panel.geometry({
               ...event,
               kind: "panelState",
               state: "unavailable",
             });
-            options.observed(
-              `panel sid=${JSON.stringify(session)} lost: ${reason}`,
-            );
-            detaching.add(attachment);
-            control({ kind: "detachPanel", generation, session, attachment });
             const count = (failures.get(session) ?? 0) + 1;
             failures.set(session, count);
             retries.set(

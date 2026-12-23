@@ -169,6 +169,7 @@ import type {
 } from "../renderer-interface/interface.js";
 import type { RendererLink, RendererPort } from "./renderer-process.js";
 import type { PanelPorts } from "./webkit-channel.js";
+import { panelPresentation } from "./panel-presentation.js";
 import type { TranscriptParserPort } from "../utils/transcript-parser.js";
 import { variableOf, type Environment } from "./foundations/session-env.js";
 import {
@@ -1598,33 +1599,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
       observed: (event) => windowFollowers.observed(event),
       unobserved: (clients) => windowFollowers.unobserved(clients),
       cleared: () => displayBinding.cleared(name),
-      reset(id) {
-        const session = sessionIdOf(id);
-        if (panelOf(session) === name) {
-          handoffs.lost(session);
-          windowFollowers.reset(session);
-        }
-      },
-      geometry(event) {
-        const session = sessionIdOf(event.session);
-        if (panelOf(session) !== name) return;
-        // A cold panel reports hidden while it locates its first viewer, and
-        // a returning one reports hidden until it is ready: native keeps
-        // covered between itself and its page. A visible panel that stops
-        // presenting is lost; one waiting for its viewer is not.
-        if (
-          event.kind === "panelState" &&
-          (event.state === "unavailable" ||
-            (event.state !== "ready" && windowFollowers.visible(session)))
-        )
-          handoffs.lost(session);
-        windowFollowers.geometry(session, event);
-        if (event.kind === "panelState" && event.state === "ready")
-          handoffs.arrive(session);
-      },
+      ...panelPresentation(name, handoffs, windowFollowers),
       input(event, current) {
         const session = sessionIdOf(event.session);
-        if (!current() || panelOf(session) !== name) return;
         if (event.kind === "attachedPresented")
           return handoffs.presented(session, event.presented.revision);
         if (event.kind === "handoffEnded")
@@ -1633,7 +1610,9 @@ export function createDaemon(inputs: DaemonInputs): PreparedDaemon {
         const previous = clicks.get(event.attachment) ?? Promise.resolve();
         const done = previous
           .then(async () => {
-            if (!current() || panelOf(session) !== name) return;
+            // [LAW:single-enforcer] A live attachment is the session's own
+            // panel: the binding detaches it the moment its owner moves.
+            if (!current()) return;
             const href =
               event.kind === "attachedPress"
                 ? handoffs.href(session, event.press)

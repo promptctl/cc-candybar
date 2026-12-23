@@ -90,6 +90,11 @@ export async function drag(from: Point, to: Point) {
   await mouse({ type: "mouseReleased", ...to, button: "left", buttons: 0, clickCount: 1 });
 }
 
+// A wheel turned over a point, scrolling down by `deltaY` CSS pixels.
+// Chrome refuses a wheel event that lacks either delta.
+export const wheel = (at: Point, deltaY: number) =>
+  send("Input.dispatchMouseEvent", { type: "mouseWheel", ...at, deltaX: 0, deltaY });
+
 // A left click: the same press and release, with no travel between them.
 export const click = (at: Point) => drag(at, at);
 

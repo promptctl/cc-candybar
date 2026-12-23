@@ -165,6 +165,10 @@ export class WindowFollowers {
   private readonly watched = observable.box<Watching | null>(null, {
     deep: false,
   });
+  // [LAW:one-source-of-truth] What the session's one attachment measured. It
+  // ends only as an attachment begins or ends: the page reports a height only
+  // when it changes, so one ended while its attachment lives is never
+  // re-learned.
   private readonly height = observable.map<
     SessionId,
     Extract<PanelGeometry, { kind: "contentHeight" }>
@@ -272,7 +276,7 @@ export class WindowFollowers {
       this.clickIssue(session, "");
       this.height.delete(session);
       if (this.presence.has(session))
-        this.present(session, "measuring", "a new attachment");
+        this.present(session, "measuring", "its attachment began or ended");
     });
     const follower = this.followerOf(session);
     if (!follower) return;
@@ -585,10 +589,7 @@ export class WindowFollowers {
     // follows what changed.
     runInAction(() => {
       for (const [session, next] of this.desired.declare(desired))
-        if (next === null) {
-          this.height.delete(session);
-          this.inputIssues.delete(session);
-        }
+        if (next === null) this.inputIssues.delete(session);
     });
   }
 
